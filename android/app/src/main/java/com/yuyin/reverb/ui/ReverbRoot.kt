@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.yuyin.reverb.BuildConfig
 import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.ui.components.DissolveLayer
 import com.yuyin.reverb.ui.components.DissolveRequest
@@ -252,10 +253,14 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
         composable("about") { FullScreen { AboutScreen(onBack = { rootNav.popBackStack() }) } }
         composable("licenses") { FullScreen { LicensesScreen(onBack = { rootNav.popBackStack() }) } }
     }
-    // 应用内更新那一个弹窗(Android 只有一份包,它对所有分发都出;合并前商店那份渲染空)。
+    // 应用内更新那一个弹窗。**只在完整包出现**(`SELF_UPDATE`):商店包由市场升级,
+    // 应用内去 GitHub 拉新包是各家商店明令禁止的。这一句必须跟着常量走 ——
+    // 它若无条件挂在这里,R8 就会把整个 SelfUpdate 链路(含接口地址)留在商店包里。
     // 挂在最外层而不是某个页面里:它是**跨页面的启动提示**,谁在前台都该看得见,
     // 而且它只在有状态时才组合出东西(见 SelfUpdateUi),常驻在这里的成本是一次 Flow 订阅。
-    SelfUpdateHost()
+    if (BuildConfig.SELF_UPDATE) {
+        SelfUpdateHost()
+    }
     // 卡片冷启动时从「首页」到「播放页」之间那一帧必须盖住(H268 的同一条:
     // 等待本身会把不该看到的那一页画出来)。纯色、不转场,导航完 320ms 再揭。
     if (bootCover) {

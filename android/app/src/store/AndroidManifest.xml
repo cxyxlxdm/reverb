@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  商店包(BuildConfig.CATALOG=false / SELF_UPDATE=false)的清单增量。
+
+  这里的每一条都是**减项**,没有加项 —— 商店包不做应用内更新,所以:
+
+  · `REQUEST_INSTALL_PACKAGES`:唯一的消费者就是应用内更新(见 main 的 manifest 注释
+    与 update/SelfUpdate.kt)。商店由市场负责升级,这条权限没有消费者,留着只会
+    在市场侧多一轮敏感权限举证。
+  · `UpdateDownloadService`:自更新的安装包下载服务。摘掉声明之后它变成不可达类,
+    R8 会把整条链路(含 `api.github.com` 的接口地址)一起剔掉 ——
+    验收方式是解包 `strings` 搜 `api.github.com` 为 0(硬规矩 1)。
+
+  ⚠️ 这两条与 `BuildConfig.SELF_UPDATE` 是**同一件事的两半**:常量管代码分支,
+  清单管声明。只做一半的话,包里仍然能搜到 GitHub 的地址。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+
+    <application>
+        <service
+            android:name=".update.UpdateDownloadService"
+            tools:node="remove" />
+    </application>
+</manifest>

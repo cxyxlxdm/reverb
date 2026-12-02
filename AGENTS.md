@@ -640,7 +640,7 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 | `ui/share/` | 剪藏与足迹海报 | 分享图 |
 | `cast/` | 自研 DLNA 投播:`CastController`(应用级状态机)· `SsdpDiscovery`(M-SEARCH + MulticastLock)· `DlnaClient`(SOAP AVTransport)· `CastDevice`;弹层在 `ui/screens/CastDialog.kt` | 投播链路;设备描述用 DOM 解析(JVM 单测里 XmlPullParser 是 stub) |
 | `ui/screens/RadioScreen.kt` + `data/local/StationStore.kt` + `data/remote/RadioBrowserSource.kt` | 直播电台 tab。完整包:`radio_full_enabled` 默认关(只搜索与试听),开了恢复我的电台 / 热门 / 随包精选与增删改。**商店包**:恒为「搜索 + 我的电台 + 收藏」,没有热门/精选/开关,`radio_stations.json` 也不在包里。macOS / iOS 仍是完整形态 |
-| `update/` | WorkManager 订阅巡检 + 新集通知 + 应用内更新(`SelfUpdate`)。自更新**只在完整包**(`BuildConfig.SELF_UPDATE`) | 后台刷新、更新检查 |
+| `update/` | WorkManager 订阅巡检 + 新集通知 + 应用内更新(`SelfUpdate`)。自更新**只在完整包**:调用点收在 `BuildConfig.SELF_UPDATE` 分支里,`src/store/AndroidManifest.xml` 再摘掉下载服务与 `REQUEST_INSTALL_PACKAGES` —— 两半都做,商店包里才搜不到 `api.github.com` | 后台刷新、更新检查 |
 | `app/src/full/` | 只有 `assets/seed_podcasts.json` 与 `assets/radio_stations.json` | 这两份清单是**渠道差异的资产面**:store 包里不存在,判据是解包 grep |
 | `android/tools/` | `build-asr.sh` · `glass-shot.sh` · `play-button-check.sh` | ASR 产物、截图、播放键几何 |
 
