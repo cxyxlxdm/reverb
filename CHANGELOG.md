@@ -134,10 +134,22 @@ versionCode 不升(维护者 2026-12-02 决定:Android 仍 `11`,鸿蒙仍 `10000
   三方内容默认改为开 —— 没有榜单可关,它只剩「要不要下载三方封面」,关掉就是一片占位图。
 - 关键词检索**不再受 `CATALOG` 限制**(三端同改):被禁的是下拉可见的内置内容,
   用户自己敲进去的那一句是被允许的入口。原先商店包只接受 URL,已作废。
-- **release 资产已替换**(2026-12-02):公开仓 `reverb-cast` 的 `1.1.0` tag 与其余 5 个资产不动,
-  只把 `reverb.apk` 换成新包 —— 远端 `size=270355732`、`digest=sha256:3278da2a…`,与本地一致。
-  旧资产(270,327,060 B / `575b6c57…`)已下载留档到 `android/dist/_backup-1.1.0-release-asset-20261202/`。
+- **release 资产已替换**(2026-12-02):公开仓 `reverb-cast` 的 `1.1.0` tag、`Reverb.dmg`、
+  `-Reverb-1.1.0-universal.dmg`、iOS 开发签名包三个资产不动,其余三份换成新产物:
+  `reverb.apk` 270,355,732 B / `3278da2a…`;`reverb-harmony-1.1.0.app.zip` 181,896,658 B /
+  `4b82cee4…`(内含 `reverb.app` 182,082,486 B / `95fe2fd5…`);`reverb-symbol.zip`
+  14,981,517 B / `5821a75c…`。三份都逐字核对过远端 `digest` 与本地 `shasum -a 256`。
+  旧字节全部留档在 `android/dist/_backup-1.1.0-release-asset-20261202/` 与
+  `harmony/dist/_backup-1.1.0-release-asset-20261202/`。
   已装旧 1.1.0 的用户不会收到这次修复(新口径下同为 `versionCode=11`),要重新下载安装。
+- **README 与 release 正文已同步**:包信息表按新字节数 / 新哈希回填,并注明
+  `reverb.apk` 是完整包、商店包另行提交市场(不含内置内容、不投播、不自更新)。
+- **两端的提审资料包已换新**(2026-12-02):`android/dist/reverb-store-submission-kit/` 里的
+  `reverb.apk` 换成 `reverb-store.apk`(270,281,861 B / `1e1c50c3…`)、`reverb-mapping.txt` 换成
+  `storeRelease` 的 mapping;`harmony/dist/reverb-harmony-submission-kit/` 里的 `reverb.app` 换成
+  新包(182,082,486 B / `95fe2fd5…`)、`reverb-symbol.zip` 一并换新。旧件留档在各自的
+  `_backup-1.1.0-kitPreRepack-20261202/`。**这两个 kit 里的 `store-copy.txt` 仍是 1.0.9 口径
+  (还写着投播、随包精选、热门),提审前必须按 1.1.0 + 渠道分流重写。**
 - 验收:Android 两渠道各 136 条单测全绿、`compileReleaseKotlin` 双渠道通过、两份包都出包并
   签名;`build-release.sh` 新增解包判据(store 必须没有两份 json,full 必须有)。鸿蒙 debug HAP
   编译通过,包内已无 `radio_stations.json`。**未验**:真机界面(本轮没有设备在手)、
