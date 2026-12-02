@@ -15065,6 +15065,11 @@ fyyd / gpodder 对这类中文节目基本没有覆盖。所以"全部换成非�
    功能开关里去掉三项;播放页去掉 `AVCastPicker`(维护者拍板:投播仍可从系统控制中心的
    播控卡片发起,那是系统的入口,空态不归本应用)。
 5. **投播入口**:Android 商店包 `CAST=false` 整颗不出现;完整包不变。
+6. **自更新只在完整包,而且是结构性的**:`SelfUpdate` 的四处引用(冷启动、设置页那一行、
+   `SelfUpdateHost` 弹窗)全部收进 `if (BuildConfig.SELF_UPDATE)`,并新增
+   `src/store/AndroidManifest.xml` 摘掉 `UpdateDownloadService` 与
+   `REQUEST_INSTALL_PACKAGES`。只加常量不加清单时,商店包里仍能搜到 `api.github.com`
+   (实测 1 处)—— 两半都做才等于"没有"。
 
 **验收**。Android `compileStoreReleaseKotlin` / `compileFullReleaseKotlin` exit 0;
 两渠道各 136 条单测全绿(0 failure / 0 error);`./build-release.sh --store` 与
@@ -15072,6 +15077,8 @@ fyyd / gpodder 对这类中文节目基本没有覆盖。所以"全部换成非�
 `assets/seed_podcasts.json` / `assets/radio_stations.json` 均 0 命中,
 `reverb.apk` 均命中;store 包的 dex 里已搜不到 `marketingtools`(Apple Charts 被 R8 剔掉)。
 鸿蒙 debug HAP `BUILD SUCCESSFUL`,包内无 `radio_stations.json`。
+商店包 dex 对 `api.github.com` / `SelfUpdate` / `UpdateDownloadService` / `REQUEST_INSTALL_PACKAGES`
+全部 0 命中,`aapt2 dump permissions` 也读不到安装权限;完整包仍有(3 处 / 7 处)。
 **未验**:真机界面(本轮没有设备在手)、华为复审结果。
 
 **教训 / 可复用的规律**。

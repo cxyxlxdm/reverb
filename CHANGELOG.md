@@ -125,7 +125,10 @@ versionCode 不升(维护者 2026-12-02 决定:Android 仍 `11`,鸿蒙仍 `10000
 - **投播入口不再出现在商店包**,鸿蒙播放页也去掉了系统 `AVCastPicker`:审核测试环境里
   没有接收端,这个入口必然点开一个空面板,而系统公开 API 拿不到「附近有没有设备」。
   完整包的 DLNA 投播不变;鸿蒙仍可从系统控制中心的播控卡片投播。
-- **应用内更新只在完整包**:商店包由市场升级(`SELF_UPDATE=false`),设置页那一行随之消失。
+- **应用内更新只在完整包**:商店包由市场升级 —— 不只是设置页那一行消失,整条链路都不在包里:
+  `SelfUpdate` 的调用点全部收进 `BuildConfig.SELF_UPDATE` 分支(R8 连类一起剔掉),
+  `src/store/AndroidManifest.xml` 摘掉 `UpdateDownloadService` 与 `REQUEST_INSTALL_PACKAGES`。
+  解包 `strings` 搜 `api.github.com` / `SelfUpdate` 均为 0。
 - **鸿蒙同口径**:`Features.CATALOG=false`,`rawfile/radio_stations.json` 删除,
   「完整直播电台」「三方内容」「投放」三项从功能开关里移除;「地区」保留(检索仍按地区)。
   三方内容默认改为开 —— 没有榜单可关,它只剩「要不要下载三方封面」,关掉就是一片占位图。

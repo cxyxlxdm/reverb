@@ -121,9 +121,9 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: 
     } else {
         REGION_OPTIONS
     }
-    // 应用内更新的状态机(SelfUpdate.state)。这一行只**读**它,不写:
-    // 需要用户决定的状态由 SelfUpdateHost 的弹窗承担,这里只留「读数」。
-    val updateState by SelfUpdate.state.collectAsStateWithLifecycle()
+    // 应用内更新的状态机在下面那一行里读(见 `BuildConfig.SELF_UPDATE` 那一段)。
+    // **不放在这里**:商店包没有自更新,这里的无条件订阅会让 R8 留着整个 SelfUpdate
+    // (含 GitHub 接口地址)—— 实测过,删掉之后 store 包的 dex 里就搜不到了。
 
     // 录音权限申请:仅在用户主动开启「真实频谱」时触发;授权成功才落地开关
     val recordAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -448,6 +448,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: 
             // 「检查更新」只在自分发包出现。商店包由应用市场负责升级 —— 应用内去 GitHub
             // 拉新包是各家商店明令禁止的(2026-12-02 重新分流时按 `BuildConfig.SELF_UPDATE` 门控)。
             if (BuildConfig.SELF_UPDATE) {
+                // 这一行只**读**状态机,不写:需要用户决定的状态由 SelfUpdateHost 的弹窗承担。
+                val updateState by SelfUpdate.state.collectAsStateWithLifecycle()
                 SettingRow(
                     stringResource(R.string.set_check_update),
                     subtitle = when (val u = updateState) {
