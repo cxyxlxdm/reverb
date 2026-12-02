@@ -556,7 +556,7 @@
     <string name="radio_group_music">Music</string>
     <string name="radio_group_talk">Talk</string>
     <string name="radio_group_retro">Retro</string>
-    <string name="radio_empty_my">No stations yet. Tap + to add one, or pick from below</string>
+    <string name="radio_empty_my">No stations yet. Tap + to add one, or tap + on a search result</string>
     <string name="radio_empty_search">No station found. Try another name</string>
     <string name="radio_load_failed">The online directory is unreachable right now</string>
     <string name="radio_retry">Retry</string>

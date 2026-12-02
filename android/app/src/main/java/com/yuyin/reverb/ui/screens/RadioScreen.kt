@@ -60,6 +60,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yuyin.reverb.BuildConfig
 import com.yuyin.reverb.R
 import com.yuyin.reverb.data.model.Station
 import com.yuyin.reverb.playback.PlayerController
@@ -74,7 +75,9 @@ import com.yuyin.reverb.ui.radioViewModel
  * 直播电台页:自己的电台账本(增 / 改 / 删)+ 在线目录检索 + 随包精选兜底。
  *
  * [radioFullEnabled] 默认 false,与鸿蒙使用同一个偏好键:关闭时只保留搜索、结果与试听;
- * 开启后恢复完整形态。代码、账本、备份与 `radio_stations.json` 始终保留。
+ * 开启后恢复完整形态。完整包里代码、账本、备份与 `radio_stations.json` 始终保留;
+ * **商店包(`BuildConfig.CATALOG=false`)里既没有 `radio_stations.json`,也没有这个开关**,
+ * 页面恒为「搜索 + 我的电台」,热门与精选两段整块不存在(见下方 `builtin` / `fullUi`)。
  *
  * 起播走 `RadioViewModel.play` → 合成 `isLive` 的 Episode,与"把流地址粘进搜索框"
  * 是同一条播放路径(历史 / 缓存 / 断点续播全部不参与)。
@@ -89,8 +92,22 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
     val keyboard = LocalSoftwareKeyboardController.current
     val stations by vm.stations.collectAsStateWithLifecycle()
     val current by PlayerController.current.collectAsStateWithLifecycle()
-    val seed = remember(radioFullEnabled) {
-        if (radioFullEnabled) vm.seedStations() else emptyList()
+    /**
+     * 两个不同的维度,别再合成一个布尔(2026-12-02):
+     *
+     * - `builtin` = 包里有没有内置内容。商店包为 false —— 没有随包精选、没有热门目录,
+     *   也没有「完整直播电台」这个开关(没有东西可恢复,开关留着就是死设置)。
+     * - `fullUi` = 这一页能不能**管理**自己的电台(我的电台 / 添加 / 编辑 / 删除 / 收藏)。
+     *   完整包仍跟用户那个开关走(默认关);商店包恒为 true —— 用户搜到一台电台之后
+     *   必须能收藏、能起播,这正是审核要求的那条路。
+     *
+     * 于是:完整包关闭开关 = 只能搜索试听;商店包 = 搜索 + 我的电台 + 收藏,没有热门与精选。
+     */
+    val builtin = BuildConfig.CATALOG
+    val fullUi = !builtin || radioFullEnabled
+    val showHot = builtin && fullUi
+    val seed = remember(fullUi, builtin) {
+        if (builtin && fullUi) vm.seedStations() else emptyList()
     }
     val listState = rememberLazyListState()
 
@@ -102,9 +119,9 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
     val alreadyAdded = stringResource(R.string.radio_already_added)
     val savedToast = stringResource(R.string.radio_added)
 
-    LaunchedEffect(radioFullEnabled) {
-        vm.ensureDirectory(radioFullEnabled)
-        if (!radioFullEnabled) {
+    LaunchedEffect(fullUi, showHot) {
+        vm.ensureDirectory(showHot)
+        if (!fullUi) {
             editorOpen = false
             editorFor = null
             deleteFor = null
@@ -119,15 +136,15 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
         ScreenHeader(
             title = stringResource(R.string.nav_radio),
             subtitle = stringResource(
-                if (radioFullEnabled) R.string.radio_subtitle else R.string.radio_search_subtitle
+                if (fullUi) R.string.radio_subtitle else R.string.radio_search_subtitle
             )
         )
         RadioSearchField(
             query = vm.query,
-            onQueryChange = { vm.onQueryChange(it, radioFullEnabled) },
+            onQueryChange = { vm.onQueryChange(it, showHot) },
             onSearch = {
                 keyboard?.hide()
-                vm.search(radioFullEnabled)
+                vm.search(showHot)
             }
         )
         LazyColumn(
@@ -138,7 +155,7 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
                 bottom = LocalGlassBottomPad.current + 24.dp
             )
         ) {
-            if (radioFullEnabled) {
+            if (fullUi) {
                 item(key = "my-header") {
                     SectionTitle(
                         title = stringResource(R.string.radio_my_stations),
@@ -182,7 +199,7 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
                 }
             }
 
-            if (radioFullEnabled || vm.query.isNotBlank()) {
+            if (showHot || vm.query.isNotBlank()) {
                 item(key = "dir-header") {
                     SectionTitle(
                         title = stringResource(
@@ -191,7 +208,7 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
                     )
                 }
             }
-            if (radioFullEnabled || vm.query.isNotBlank()) {
+            if (showHot || vm.query.isNotBlank()) {
                 when (val s = vm.directoryState) {
                     is DirectoryState.Loading -> item(key = "dir-loading") {
                     Row(
@@ -219,7 +236,7 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = { vm.retry(radioFullEnabled) }) {
+                        TextButton(onClick = { vm.retry(showHot) }) {
                             Text(stringResource(R.string.radio_retry))
                         }
                     }
@@ -236,7 +253,7 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
                         subtitle = subtitleOf(st),
                         onClick = { vm.play(st, liveLabel) },
                         trailing = {
-                            if (radioFullEnabled) {
+                            if (fullUi) {
                                 val saved = vm.isSaved(st)
                                 IconButton(
                                     enabled = !saved,
@@ -269,7 +286,7 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
                     )
                 }
 
-                DirectoryState.Idle -> if (!radioFullEnabled) {
+                DirectoryState.Idle -> if (!showHot) {
                     item(key = "search-idle") { HintText(stringResource(R.string.radio_search_subtitle)) }
                 } else Unit
                 }
@@ -277,7 +294,7 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
                 item(key = "search-idle") { HintText(stringResource(R.string.radio_search_subtitle)) }
             }
 
-            if (radioFullEnabled && vm.query.isBlank() && seed.isNotEmpty()) {
+            if (builtin && fullUi && vm.query.isBlank() && seed.isNotEmpty()) {
                 item(key = "seed-header") {
                     SectionTitle(title = stringResource(R.string.radio_seed_stations))
                 }
@@ -316,7 +333,7 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
         }
     }
 
-    if (radioFullEnabled && editorOpen) {
+    if (fullUi && editorOpen) {
         StationEditorDialog(
             station = editorFor,
             saving = vm.saving,
@@ -331,7 +348,7 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
         )
     }
 
-    if (radioFullEnabled) {
+    if (fullUi) {
         deleteFor?.let { st ->
             AlertDialog(
                 onDismissRequest = { deleteFor = null },

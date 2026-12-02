@@ -129,12 +129,11 @@ export class PodcastRepository {
       return { podcasts: [], sourceLabel: 'RSS', failed: true };
     }
 
-    // `CATALOG=false` 的降级档到此为止:关键词检索返回的是节目列表,同样构成动态目录。
-    // 与 Android `PodcastRepository.search` 同址同判据(那里是 `BuildConfig.CATALOG`,
-    // 编译期常量 → R8 连三个数据源一起剔掉;本端没有 DCE,**代码仍在包里** ——
-    // 要"真的没有"只能把整支移出编译树,见硬规矩 2)。上面两条(粘视频链接 / 粘 RSS 地址)
-    // 在闸前返回,它们不是"下拉就能翻到的目录"。
-    if (!Features.CATALOG) return { podcasts: [], sourceLabel: '', failed: true };
+    // **关键词检索不受 `CATALOG` 闸管**(2026-12-02 改口径)。原先这里在商店档直接返回空,
+    // 那是「纯 RSS 阅读器」口径;华为两次驳回(审核指南 9.5)之后维护者定的新口径是
+    // 「内容只能由用户输入或搜索得到」—— 检索本身正是被允许的那一步,被禁的是
+    // **下拉可见**的榜单、分类与精选清单(`cachedPopular` / `refreshPopular` 仍按
+    // `Features.CATALOG` 短路,见 `catalogEnabled`)。
 
     const apple = CatalogFeedFilter.keepPodcasts(await ITunesSource.search(q, region));
     if (apple.length > 0) {
@@ -160,8 +159,7 @@ export class PodcastRepository {
 
   /// 按关键词搜索单集;URL 输入只参与频道 RSS 直连,不额外请求目录。
   async searchEpisodes(query: string, region: string): Promise<Episode[]> {
-    // 与 Android `PodcastRepository.searchEpisodes` 同址同判据(那里是 BuildConfig.CATALOG)
-    if (!Features.CATALOG) return [];
+    // 与 search 同口径:单集检索也是用户主动输入触发的,不受 `Features.CATALOG` 闸管。
     const q = query.trim();
     if (q.length === 0 || q.startsWith('http://') || q.startsWith('https://')) return [];
     const episodes = CatalogFeedFilter.keepEpisodes(await ITunesSource.searchEpisodes(q, region));

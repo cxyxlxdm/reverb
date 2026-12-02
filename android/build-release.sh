@@ -6,13 +6,15 @@
 #   reverb-mapping.txt   R8 混淆映射 —— **务必留档并上传**,否则崩溃栈无法还原
 #
 # 用法:
-#   ./build-release.sh            → dist/reverb.apk
+#   ./build-release.sh            → dist/reverb.apk         (full 渠道:官网 / GitHub 自分发)
+#   ./build-release.sh --store    → dist/reverb-store.apk   (store 渠道:大陆应用市场)
 #   ./build-release.sh --bundle   同时打 AAB(Google Play 需要 AAB)
 #
-# **2026-10-18:两个 flavor(`default` / `store`)合并成一份包**,所以本脚本不再有渠道参数,
-# 上面那一个产物名就是全部 —— 大陆商店与 GitHub Releases 传的是**同一个 dist/reverb.apk**
-# (应用内更新按资产名 `reverb.apk` 挑,见 update/SelfUpdate.kt)。合并的取舍、代价与
-# 「商店提审口径要跟着这份 manifest 走」那一层,见 TROUBLESHOOTING H205 与 docs/FEATURES.md。
+# **2026-10-18 合并过,2026-12-02 又分流回来**(两段都记一下,免得只看到一半):
+# 10-18 按「只维护一个包」把 default / store 合成一份(H205);12-02 华为以
+# 「应用含知名播客、CCTV 电台等内容,未提供授权证明」第二次驳回 1.1.0,维护者决定
+# 商店包不再内置任何内容目录(H312)。两个渠道**同包名**,只是功能面不同 ——
+# 装哪一份由分发渠道决定,不存在两个应用。
 #
 # 包名自 1.0.1 起就是 com.yuyin.reverb.android(产品决策:鸿蒙端独占 com.yuyin.reverb)。
 #
@@ -43,17 +45,28 @@ if [ ! -f keystore.properties ]; then
   echo "  该文件与 .jks 都不入版本管理。"
 fi
 
-# 解析参数。合并成一份包之后只剩 --bundle;旧的 --store 会落到「未知参数」分支并退出,
-# 这比静默按另一个渠道构建好。
+# 解析参数。2026-12-02 重新分流后又有了渠道:
+#   ./build-release.sh             → full   渠道(自分发,完整)  → dist/reverb.apk
+#   ./build-release.sh --store     → store  渠道(应用市场,无内置内容) → dist/reverb-store.apk
+# 两个渠道的差异只有两处:BuildConfig 里那几个布尔,以及 assets 里两份内置清单
+# (只放在 src/full/assets)。见 app/build.gradle 的 productFlavors 与 H312。
 BUNDLE=0
+FLAVOR=full
 for a in "$@"; do
   case "$a" in
     --bundle) BUNDLE=1 ;;
+    --store) FLAVOR=store ;;
     *) echo "✗ 未知参数:$a"; exit 1 ;;
   esac
 done
 APP_ID="com.yuyin.reverb.android"
-OUT_APK=reverb.apk
+if [ "$FLAVOR" = "store" ]; then
+  OUT_APK=reverb-store.apk
+  GRADLE_FLAVOR=Store
+else
+  OUT_APK=reverb.apk
+  GRADLE_FLAVOR=Full
+fi
 
 # 离线语音识别的产物**不入版本管理**(228 MB 的模型 + 两份 .so + 一个 jar),
 # 由 tools/build-asr.sh 备好。缺了照样能构建成功,只是装上之后转写入口点了没反应 ——
@@ -78,20 +91,20 @@ fi
 
 VER_NAME=$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' app/build.gradle | head -1)
 VER_CODE=$(sed -n 's/.*versionCode \([0-9]*\).*/\1/p' app/build.gradle | head -1)
-echo "▸ 余音 Reverb (Android)  versionName=$VER_NAME  versionCode=$VER_CODE"
+echo "▸ 余音 Reverb (Android · $FLAVOR)  versionName=$VER_NAME  versionCode=$VER_CODE"
 echo "  applicationId=$APP_ID"
 
 echo "▸ 构建 release(R8 混淆 + 资源压缩)"
-./gradlew assembleRelease -q
+./gradlew "assemble${GRADLE_FLAVOR}Release" -q
 if [ "$BUNDLE" = "1" ]; then
   echo "▸ 构建 AAB"
-  ./gradlew bundleRelease -q
+  ./gradlew "bundle${GRADLE_FLAVOR}Release" -q
 fi
 
 DIST="$ROOT/dist"
 mkdir -p "$DIST"
 
-APK=$(find "app/build/outputs/apk/release" -name "*.apk" 2>/dev/null | head -1)
+APK=$(find "app/build/outputs/apk/$FLAVOR/release" -name "*.apk" 2>/dev/null | head -1)
 [ -n "$APK" ] || { echo "✗ 没找到 release APK"; exit 1; }
 
 # 用 apksigner 判定是否真的签了,以及签名者是谁 —— 不靠"有没有 keystore.properties"猜。
@@ -160,8 +173,8 @@ else
   cp "$APK" "$DIST/$OUT_NAME"
 fi
 
-# 校验产物包名。合并后只有一份包,这一步只拦「包名整体错掉」的情形
-# (自 1.0.1 起包名不再能区分渠道,因为渠道只有一个了)。
+# 校验产物包名。两个渠道同包名(自 1.0.1 起就是 com.yuyin.reverb.android),
+# 所以这一步拦的是「包名整体错掉」,不是渠道。
 AAPT=$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
 if [ -n "$AAPT" ]; then
   REAL_ID=$("$AAPT" dump packagename "$DIST/$OUT_NAME" 2>/dev/null || true)
@@ -171,10 +184,29 @@ if [ -n "$AAPT" ]; then
   echo "  产物包名校验通过:$REAL_ID"
 fi
 
+# 渠道验收(硬规矩 1:包里有/没有都要能证明)。store 包里**必须**没有两份内置清单,
+# full 包里**必须**有 —— 两边都查,少查一边就等于没查(某个 flavor 的 source set
+# 放错位置时,只有对照两边才能发现)。
+if command -v unzip >/dev/null 2>&1; then
+  N_SEED=$(unzip -l "$DIST/$OUT_NAME" 2>/dev/null | grep -c 'assets/seed_podcasts.json' || true)
+  N_RADIO=$(unzip -l "$DIST/$OUT_NAME" 2>/dev/null | grep -c 'assets/radio_stations.json' || true)
+  if [ "$FLAVOR" = "store" ]; then
+    if [ "$N_SEED" != "0" ] || [ "$N_RADIO" != "0" ]; then
+      echo "✗ store 包里出现了内置清单(seed=$N_SEED radio=$N_RADIO),资产应只放在 src/full/assets"; exit 1
+    fi
+    echo "  渠道验收:store 包不含 seed_podcasts.json / radio_stations.json ✓"
+  else
+    if [ "$N_SEED" = "0" ] || [ "$N_RADIO" = "0" ]; then
+      echo "✗ full 包里缺内置清单(seed=$N_SEED radio=$N_RADIO),检查 src/full/assets"; exit 1
+    fi
+    echo "  渠道验收:full 包含两份内置清单 ✓"
+  fi
+fi
+
 # R8 映射:发布后要靠它还原崩溃栈,每个版本都必须留档
-MAP=$(find "app/build/outputs/mapping/release" -name mapping.txt 2>/dev/null | head -1 || true)
+MAP=$(find "app/build/outputs/mapping/$FLAVOR" -name mapping.txt 2>/dev/null | head -1 || true)
 [ -n "$MAP" ] && cp "$MAP" "$DIST/${OUT_APK%.apk}-mapping.txt"
-AAB=$(find "app/build/outputs/bundle/release" -name "*.aab" 2>/dev/null | head -1 || true)
+AAB=$(find "app/build/outputs/bundle/$FLAVOR" -name "*.aab" 2>/dev/null | head -1 || true)
 [ -n "$AAB" ] && cp "$AAB" "$DIST/${OUT_APK%.apk}.aab"
 
 echo

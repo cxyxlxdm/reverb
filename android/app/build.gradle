@@ -24,16 +24,12 @@ android {
     // namespace 仍是 com.yuyin.reverb(R 类与 manifest 包名无需变),
     // FileProvider 用的是 ${applicationId}.fileprovider 占位符,会自动跟随。
     //
-    // **2026-10-18:两个 flavor(`default` / `store`)合并成一份包**(用户口径「以后 Android
-    // 版只维护一个包即可」,过程与代价见 H205)。合并取的是**功能完整那一套**:
-    // 离线识别引擎与模型、内置种子清单、真实频谱、应用内更新,原样从 `src/default` 挪进 `src/main`;
-    // `src/store` 那份(空实现桩 + 7 个同名覆盖键)整体删除。
-    //
-    // 下面两个 buildConfigField **不再是渠道差异**,而是留着当合规降级的备用闸:
-    // 原先商店复核前担心「内置内容目录 / 分类浏览 / 内容推荐」被判为视听节目服务(见 H70),
-    // 以及录音/安装未知应用是市场清单里的敏感权限。真被拒时把对应一行改成 false 即可,
-    // 代码里的门控分支原样保留(R8 会连分支与资源引用一起剔掉),不必再恢复 flavor 结构。
-    // ⚠️ 改这两个值 = 包的「有没有」变了,验收方式仍是解包 grep(硬规矩 1)。
+    // **2026-10-18 合并过,2026-12-02 又分流回来**(两段历史都留着,别只看一半):
+    // 10-18 按「只维护一个包」把 `default` / `store` 合成 `src/main` 一份(H205);
+    // 12-02 华为以「应用含知名播客、CCTV 电台等内容,未提供授权证明」(审核指南 9.5)
+    // 第二次驳回 1.1.0,维护者决定**重新分流**:商店包不再内置任何内容目录(H312)。
+    // 代码门控一直是现成的 —— 10-18 合并时就把 `CATALOG` 留成了合规降级闸,
+    // 这次只是把它从「备用闸」改回「渠道差异」,并把两份 assets 挪进 `src/full`。
     defaultConfig {
         applicationId "com.yuyin.reverb.android"
         minSdk 26
@@ -46,10 +42,46 @@ android {
         // 离线语音识别的原生库只带 arm64 —— armeabi-v7a 的机器跑不动这个模型,
         // 给了也是让人干等。1.0.8 起引擎是 sherpa-onnx(onnxruntime + JNI 两份 .so)。
         ndk { abiFilters 'arm64-v8a' }
-        // 真实频谱(Visualizer 读播放输出做 FFT,需 RECORD_AUDIO,默认关闭)。
-        buildConfigField "boolean", "SPECTRUM", "true"
-        // 内容目录(分类热门榜 / 电台推荐 / 内置精选清单)。
-        buildConfigField "boolean", "CATALOG", "true"
+    }
+
+    // **2026-12-02:重新分流成两份包**(H205 合并之后的第二次翻面,起因见 H312)。
+    //
+    //   full   官网 / GitHub 自分发:功能完整,含内置精选清单与随包电台清单。
+    //   store  大陆应用市场:包内**不含**任何内置内容(种子清单、随包电台、分类榜单、
+    //          随机/情境电台、远程推荐),播客与直播电台都只能由用户搜索或粘贴链接得到。
+    //
+    // 差异全部落在两处,不靠运行时开关:
+    //   1. `BuildConfig.CATALOG` —— 编译期常量,R8 把整段目录代码与接口地址一起剔掉;
+    //   2. `assets/` —— 两份 json 只放在 `src/full/assets/`,store 包里根本不存在。
+    // 验收仍是解包 grep(硬规矩 1):`unzip -l` 看不到 `seed_podcasts.json` /
+    // `radio_stations.json`,`aapt2 dump badging` 之外再用 `strings` 搜目录域名。
+    //
+    // ⚠️ 商店包**不裁剪**离线识别、真实频谱、局域网同步、投播 —— 这些在 1.1.0 的
+    // 商店包上已经过审,动它们只会把包面再开一次。分流只解决「内置内容」这一条。
+    flavorDimensions "channel"
+    productFlavors {
+        full {
+            dimension "channel"
+            // 真实频谱(Visualizer 读播放输出做 FFT,需 RECORD_AUDIO,默认关闭)。
+            buildConfigField "boolean", "SPECTRUM", "true"
+            // 内容目录:分类热门榜 / 电台推荐 / 内置精选清单 / 随包电台清单。
+            buildConfigField "boolean", "CATALOG", "true"
+            // 应用内自更新(拉 GitHub Releases)。商店渠道由市场负责升级,必须为 false。
+            buildConfigField "boolean", "SELF_UPDATE", "true"
+            // 投播(DLNA)入口。商店包不出现:见 store 那条的说明。
+            buildConfigField "boolean", "CAST", "true"
+        }
+        store {
+            dimension "channel"
+            buildConfigField "boolean", "SPECTRUM", "true"
+            // false = 包里没有内置内容;关键词检索与粘贴 RSS 仍在(见 PodcastRepository.search)。
+            buildConfigField "boolean", "CATALOG", "false"
+            buildConfigField "boolean", "SELF_UPDATE", "false"
+            // 投播入口不在商店包出现。1.1.0 被驳回的第 1 条就是「投播至:没有可以投播的设备」——
+            // 测试环境里没有接收端,这个入口必然空转,而 DLNA 发现拿不到设备时也没有
+            // 「静默隐藏」以外的做法(不先扫一遍就不知道有没有)。完整包保留(DLNA 仍随包编译)。
+            buildConfigField "boolean", "CAST", "false"
+        }
     }
 
     signingConfigs {

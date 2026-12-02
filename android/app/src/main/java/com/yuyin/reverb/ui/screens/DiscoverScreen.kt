@@ -300,7 +300,10 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                 // 长了会自己折行,把 decoration box 撑成两行高,于是光标看着像"两行居中"。
                 // 见 H224:所以这里要把那层限制补在 Text 上,而不只是写在外层参数里。
                 Text(
-                    stringResource(if (BuildConfig.CATALOG) R.string.search_hint else R.string.search_hint_url),
+                    // 商店包(`CATALOG=false`)与完整包用同一句提示:两边都做关键词检索,
+                    // 差别只在有没有内置榜单。原先商店包写的是「粘贴 RSS 地址」,
+                    // 那条口径已在 2026-12-02 作废(见 PodcastRepository.search 的注释)。
+                    stringResource(R.string.search_hint),
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     softWrap = false,
@@ -340,18 +343,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = {
                 keyboard?.hide()
-                // 关掉内容目录那一档**不做关键词检索** —— 关键词返回的是节目列表,同样构成动态目录。
-                // 只接受 http(s) 的 RSS 地址或一条视频地址(完整链接 / 短链 / BV 号);输入别的就提示一句,不发请求。
-                // 视频地址放行的理由与 `PodcastRepository.search` 里那段相同:粘链接是用户点名的那一条,
-                // 不是"下拉就能翻到的目录"。
-                val q = vm.query.trim()
-                if (!BuildConfig.CATALOG && !q.startsWith("http://", true) &&
-                    !q.startsWith("https://", true) && !BilibiliSource.looksLikeVideo(q)
-                ) {
-                    if (q.isNotEmpty()) Toast.makeText(context, R.string.search_url_only, Toast.LENGTH_SHORT).show()
-                } else {
-                    vm.search(region)
-                }
+                vm.search(region)
             }),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
