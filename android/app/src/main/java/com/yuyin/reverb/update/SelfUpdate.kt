@@ -139,6 +139,9 @@ object SelfUpdate {
      * 那里是「用户已同意隐私政策」之后的唯一入口(见该文件注释:同意之前不得读网络状态)。
      */
     fun start(context: Context, http: OkHttpClient) {
+        // 商店包不带自更新(`SELF_UPDATE=false`)。调用点也做了同样的判断,这里再挡一道 ——
+        // 两个入口(MainActivity 冷启动、设置页手动)漏掉一个就会在商店包里发出一次 GitHub 请求。
+        if (!BuildConfig.SELF_UPDATE) return
         if (!started.compareAndSet(false, true)) return
         init(context, http)
         scope.launch { checkOnce(manual = false) }

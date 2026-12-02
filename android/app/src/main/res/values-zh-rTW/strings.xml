@@ -556,7 +556,7 @@
     <string name="radio_group_music">音樂</string>
     <string name="radio_group_talk">談話</string>
     <string name="radio_group_retro">懷舊</string>
-    <string name="radio_empty_my">還沒有自己的電台。點右上角「+」手動新增，或從下面挑一個</string>
+    <string name="radio_empty_my">還沒有自己的電台。點右上角「+」手動新增，或搜尋到之後點「+」收藏</string>
     <string name="radio_empty_search">找不到這個電台，換個名字試試</string>
     <string name="radio_load_failed">線上目錄暫時連不上</string>
     <string name="radio_retry">重試</string>

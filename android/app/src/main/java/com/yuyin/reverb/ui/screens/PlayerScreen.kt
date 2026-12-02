@@ -254,7 +254,9 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (castEnabled) {
+                // `BuildConfig.CAST`:商店包不出现这颗(1.1.0 被驳回的第 1 条就是
+                // 「投播至:没有可以投播的设备」—— 测试环境没有接收端,入口必然空转)。
+                if (castEnabled && BuildConfig.CAST) {
                     BarIconButton(
                         icon = if (isCasting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
                         description = stringResource(R.string.a11y_cast),
@@ -617,7 +619,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
         )
     }
 
-    if (castOpen && castEnabled) {
+    if (castOpen && castEnabled && BuildConfig.CAST) {
         CastDialog(cast = container.cast, episode = episode, onDismiss = { castOpen = false })
     }
 }

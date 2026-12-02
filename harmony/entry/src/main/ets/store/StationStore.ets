@@ -147,9 +147,9 @@ export class StationStore {
    * 随包精选(**只读**,不进本账本)。首次调用时从 rawfile 读 `radio_stations.json`;
    * 文件缺失或格式变化一律退化为空,不影响手动添加与在线目录。
    *
-   * 鸿蒙完整电台开关关闭时不调用这里;开启后才加载随包精选。
-   * 合规口径:清单继续随包分发,完整功能由维护者 2026-11-24 决定的
-   * `radio_full_enabled` 开关默认隐藏,不靠删资源或删读取分支规避审核。
+   * **2026-12-02 起这份文件已从 rawfile 删除**(`Features.CATALOG=false`,华为第二次
+   * 以「含 CCTV 电台等内容未授权」驳回):读取分支保留,缺文件即返回空 ——
+   * 删文件而不是删代码,是为了让「包里有没有」在解包时能直接证明(硬规矩 1)。
    */
   seedStations(): Station[] {
     if (this.seedLoaded) return this.seeds;

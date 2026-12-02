@@ -60,8 +60,13 @@ class PickerSpec {
 class FeatureRow {
   label: string = '';
   on: boolean = false;
+  /// 稳定键。**不能用下标**:2026-12-02 起商店包里的开关项是条件出现的
+  /// (完整电台 / 投播 / 三方内容都随 `Features.CATALOG` 与投播入口一起消失),
+  /// 下标会跟着少一项,`applyFeature` 就会把「局域网同步」当成「投播」去写。
+  key: string = '';
 
-  constructor(label: string, on: boolean) {
+  constructor(key: string, label: string, on: boolean) {
+    this.key = key;
     this.label = label;
     this.on = on;
   }
@@ -185,13 +190,11 @@ export struct SettingsPage {
         // (原先是 外观 → 内容 → 播放 → 备份 → 其他,自成一套。)
         Column({ space: 0 }) {
           this.sectionLabel(L.s('sec_content'))
-          // 「地区」只作用于分类榜单、关键词检索与电台的取材范围;
-          // 与电台模式一起受 CATALOG 门控,合规要求降级时两项会同步隐藏。
-          if (Features.CATALOG) {
-            this.choiceRow(L.s('set_region'), () => '', () => this.regionOptions().map((r: RegionOption) => regionLabel(r)),
-              () => this.regionIndex(),
-              (i: number) => { this.settings.setRegionOverride(this.regionOptions()[i].code); this.onChanged(); })
-          }
+          // 「地区」作用于关键词检索(Apple 按地区返回)与榜单取材范围。
+          // 商店包没有榜单但检索还在,所以这一行**不再**跟 `Features.CATALOG` 走(2026-12-02)。
+          this.choiceRow(L.s('set_region'), () => '', () => this.regionOptions().map((r: RegionOption) => regionLabel(r)),
+            () => this.regionIndex(),
+            (i: number) => { this.settings.setRegionOverride(this.regionOptions()[i].code); this.onChanged(); })
           // 听觉足迹:Android 也是放在这一段的一条,不在音阁页头
           this.actionRow(L.s('set_footprint'), () => L.s('set_footprint_sub'), () => this.onOpenFootprint())
           // 电台模式管的是首页那个随机 / 情境电台,与底栏「电台」那格(直播流)无关,
@@ -344,7 +347,7 @@ export struct SettingsPage {
           scheme: this.scheme,
           fontScale: this.fontScale,
           settings: this.settings,
-          onToggle: (idx: number, on: boolean) => { this.applyFeature(idx, on); },
+          onToggle: (key: string, on: boolean) => { this.applyFeature(key, on); },
           onDismiss: () => { this.features = false; }
         })
       }
@@ -453,33 +456,19 @@ export struct SettingsPage {
    * - 关同步:把已经打开的面板收起。
    * - 关三方内容:停掉依赖榜单的随机 / 情境电台,并让封面与桌面卡片立即退回占位图。
    */
-  private applyFeature(idx: number, on: boolean): void {
-    if (idx === 0) {
+  private applyFeature(key: string, on: boolean): void {
+    if (key === 'transcription') {
       this.settings.setTranscriptionEnabled(on);
-    } else if (idx === 1) {
+    } else if (key === 'radio') {
       this.settings.setRadioEnabled(on);
       const cur = this.app.player.current;
       if (!on && cur !== null && cur.isLive === true) this.app.player.close();
-    } else if (idx === 2) {
-      this.settings.setRadioFullEnabled(on);
-    } else if (idx === 3) {
-      this.settings.setCastEnabled(on);
-    } else if (idx === 4) {
+    } else if (key === 'lan_sync') {
       this.settings.setLanSyncEnabled(on);
       if (!on) this.lanSync = false;
-    } else {
-        if (on) {
-          const selected = this.settings.regionOverride.toLowerCase();
-          if (selected.length === 0 || selected === 'hk' || selected === 'tw' || selected === 'mo') {
-            // 开关回调会立刻拉榜,必须先把它将看到的有效地区落成 us。
-            this.settings.setRegionOverride('us');
-          }
-        }
-        this.settings.setThirdPartyContentEnabled(on);
-        if (!on) RadioStation.get().stop();
-        AvSessionBridge.get().sync(this.app.player);
-        WidgetUpdater.request(this.settings, true);
-      }
+    }
+    // 2026-12-02:完整电台 / 投播 / 三方内容三项在商店包里已不再出现(见 rows()),
+    // 这里对应不再有分支 —— 若哪天 CATALOG 恢复 true,记得把三项的键与分支一起加回来。
     this.onChanged();
   }
 
@@ -489,7 +478,9 @@ export struct SettingsPage {
   }
 
   private regionOptions(): RegionOption[] {
-    if (!this.settings.thirdPartyContentEnabled) return REGIONS;
+    // 只在完整包里按三方内容开关收窄;商店包(Features.CATALOG=false)没有榜单,
+    // 地区只作用于检索,选项保持完整 —— 否则默认 true 的三方内容会把「自动」也滤掉。
+    if (!Features.CATALOG || !this.settings.thirdPartyContentEnabled) return REGIONS;
     return REGIONS.filter((r: RegionOption) => r.code !== '' && r.code !== 'hk' && r.code !== 'tw' && r.code !== 'mo');
   }
 
@@ -1050,19 +1041,18 @@ struct FeatureSwitchDialog {
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @ObjectLink settings: SettingsStore;
-  onToggle: (idx: number, on: boolean) => void = () => {};
+  onToggle: (key: string, on: boolean) => void = () => {};
   onDismiss: () => void = () => {};
 
-  /// 顺序即 idx,与页面的 applyFeature 一一对应。
+  /// 键与页面的 applyFeature 一一对应(不再靠下标,见 FeatureRow.key)。
+  /// 完整电台 / 投播 / 三方内容三项在商店包里不存在,所以这里条件出现。
   private rows(): FeatureRow[] {
-    return [
-      new FeatureRow(L.s('set_transcription'), this.settings.transcriptionEnabled),
-      new FeatureRow(L.s('nav_radio'), this.settings.radioEnabled),
-      new FeatureRow(L.s('radio_full_title'), this.settings.radioFullEnabled),
-      new FeatureRow(L.s('a11y_cast'), this.settings.castEnabled),
-      new FeatureRow(L.s('set_lan_sync'), this.settings.lanSyncEnabled),
-      new FeatureRow(L.s('third_party_content_title'), this.settings.thirdPartyContentEnabled)
+    const out: FeatureRow[] = [
+      new FeatureRow('transcription', L.s('set_transcription'), this.settings.transcriptionEnabled),
+      new FeatureRow('radio', L.s('nav_radio'), this.settings.radioEnabled),
+      new FeatureRow('lan_sync', L.s('set_lan_sync'), this.settings.lanSyncEnabled)
     ];
+    return out;
   }
 
   build() {
@@ -1086,7 +1076,7 @@ struct FeatureSwitchDialog {
             .margin({ bottom: 12 })
             .alignSelf(ItemAlign.Start)
 
-          ForEach(this.rows(), (row: FeatureRow, idx: number) => {
+          ForEach(this.rows(), (row: FeatureRow) => {
             Row({ space: 14 }) {
               Toggle({ type: ToggleType.Checkbox, isOn: row.on })
                 .selectedColor(this.scheme.primary)
@@ -1099,20 +1089,8 @@ struct FeatureSwitchDialog {
             }
             .width('100%')
             .padding({ top: 14, bottom: 14 })
-            .onClick(() => { this.onToggle(idx, !row.on); })
-          }, (row: FeatureRow, idx: number) => `${idx}-${row.on ? 1 : 0}`)
-
-          Text(L.s('radio_full_hint'))
-            .fontSize(TypeScale.label * this.fontScale)
-            .fontColor(this.scheme.onSurfaceVariant)
-            .margin({ top: 10 })
-            .alignSelf(ItemAlign.Start)
-
-          Text(L.s('third_party_content_hint'))
-            .fontSize(TypeScale.label * this.fontScale)
-            .fontColor(this.scheme.onSurfaceVariant)
-            .margin({ top: 10 })
-            .alignSelf(ItemAlign.Start)
+            .onClick(() => { this.onToggle(row.key, !row.on); })
+          }, (row: FeatureRow) => `${row.key}-${row.on ? 1 : 0}`)
 
           Text(L.s('action_done'))
             .fontSize(TypeScale.label * this.fontScale)

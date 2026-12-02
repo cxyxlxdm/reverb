@@ -170,11 +170,12 @@ export class SettingsStore {
   /// 局域网同步(默认开):设置里的入口。关闭即隐藏入口并收起已打开的面板。
   lanSyncEnabled: boolean = true;
   /**
-   * 三方内容目录与封面(默认关):同时控制播客榜单、随包种子与三方封面。
-   * 开启后目录默认走美国地区,只有用户明确选择中国内地才使用中文种子。
-   * 关键词搜索与用户主动粘贴的 RSS / 视频链接不属于这个开关的裁剪范围。
+   * 三方内容目录与封面。`Features.CATALOG=false`(2026-12-02 起)之后它只剩
+   * 「要不要下载三方封面」这一层作用 —— 榜单与种子本来就不在包里了,
+   * 所以**默认改为 true**:节目全是用户自己搜来或粘来的,封面不加载只剩一片占位图。
+   * 开关本身也不再出现在设置页(没有目录可关,留着就是死设置)。
    */
-  thirdPartyContentEnabled: boolean = false;
+  thirdPartyContentEnabled: boolean = true;
   /**
    * 逐字高亮:跟读时**逐字点亮**,而不是整句一起亮。与 Android `wordHighlight` 对齐。
    *
@@ -220,7 +221,7 @@ export class SettingsStore {
     this.radioFullEnabled = Prefs.getBool('radio_full_enabled', false);
     this.castEnabled = Prefs.getBool('cast_enabled', true);
     this.lanSyncEnabled = Prefs.getBool('lan_sync_enabled', true);
-    this.thirdPartyContentEnabled = Prefs.getBool(SettingsStore.THIRD_PARTY_KEY, false);
+    this.thirdPartyContentEnabled = Prefs.getBool(SettingsStore.THIRD_PARTY_KEY, true);
     SettingsStore.writeThirdPartyContentForWidget(this.thirdPartyContentEnabled);
     AppStorage.setOrCreate(SettingsStore.THIRD_PARTY_KEY, this.thirdPartyContentEnabled);
     this.wordHighlight = Prefs.getBool('word_highlight', true);

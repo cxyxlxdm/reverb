@@ -22,7 +22,6 @@ import { Features } from '../Features';
 import { Episode } from '../model/Models';
 import { Log } from '../util/Logger';
 import type common from '@ohos.app.ability.common';
-import AVCastPicker from '@ohos.multimedia.avCastPicker';
 
 /// 全屏播放页:两页轮播(封面+水墨 / shownotes)+ 进度 + 主控制 + 倍速/睡眠/收藏。
 /// 对应 Android `PlayerScreen.kt`(首版不含印记/剪藏/队列页)。
@@ -168,21 +167,16 @@ export struct PlayerPage {
         Blank()
         // 间距统一由这里决定(各元素的视觉盒都贴紧内容,见 iconAction 注释)
         Row({ space: 14 }) {
-          // 投播:系统自带的接收端选择器。不引三方 SDK、不自己扫网 —— 列表与动作
-          // 由系统 AVSession 提供,本页已有的会话就是它的输入(见 AvSessionBridge)。
-          // 着色跟主题走:未投放时与其它图标同色,投放中变主色(与 Android 那枚
-          // CastConnected 的判据一致)。
-          if (this.settings.castEnabled) {
-            AVCastPicker({
-              normalColor: this.scheme.onSurfaceVariant,
-              activeColor: this.scheme.primary
-            })
-              .width(24)
-              .height(24)
-              .margin({ left: -4, right: -3 })
-              .responseRegion({ x: -6, y: -10, width: 38, height: 42 })
-              .accessibilityText(L.s('a11y_cast'))
-          }
+          // 投播:2026-12-02 起**本页不再放接收端选择器**。
+          //
+          // 起因是华为 1.1.0 的驳回第 1 条:「电台-播放电台-投播至:没有可以投播的设备」。
+          // 这里原本挂的是系统 `AVCastPicker`,面板由系统绘制,应用侧既拿不到
+          // 「附近有没有设备」也改不了那句空态 —— 测试环境里没有接收端时,这个入口
+          // 必然点开一个空面板。系统公开 API 里没有投播设备的枚举(`getAllCastDisplays`
+          // 只回**已投出**的虚拟屏,没有设备时恒为空),所以"没有设备就不显示"这条路走不通。
+          //
+          // 取舍(维护者 2026-12-02 拍板):**去掉这个按钮**。投播仍可从系统控制中心的
+          // 播控卡片发起 —— 那是系统自己的入口,空态也由系统负责,不再是本应用的审核面。
           // 各图标带一点负边距,把「墨迹内缩」抵掉,可见间距才真正齐平。
           //
           // 为什么不是放大图标:图标是**等比缩放**的,放大时内部留白同比例变大 ——

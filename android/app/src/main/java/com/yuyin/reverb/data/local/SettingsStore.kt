@@ -1,6 +1,7 @@
 package com.yuyin.reverb.data.local
 
 import android.content.Context
+import com.yuyin.reverb.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -52,11 +53,17 @@ class SettingsStore(context: Context) {
     /** 局域网同步(默认**开**):设置里的「局域网同步」入口。关掉即隐藏入口并收起已打开的面板。 */
     val lanSyncEnabled = MutableStateFlow(prefs.getBoolean("lan_sync_enabled", true))
     /**
-     * 三方内容目录与封面(默认**关**):同时控制播客榜单、随包种子与三方封面。
-     * 开启后目录默认走美国地区,只有用户明确选择中国内地才使用中文种子。
+     * 三方内容目录与封面(完整包默认**关**,商店包默认**开**)。
+     * 它同时控制播客榜单、随包种子与三方封面;开启后目录默认走美国地区。
      * 关键词搜索与用户主动粘贴的 RSS / 视频链接不属于这个开关的裁剪范围。
+     *
+     * 商店包为什么反过来默认为开:那份包里没有榜单也没有种子(`CATALOG=false`),
+     * 这个开关只剩「要不要下载三方封面」这一层作用 —— 而商店包的节目全是用户自己
+     * 搜来或粘来的,封面不加载就只剩一片占位图。开关本身在商店包里也不出现(见设置页)。
      */
-    val thirdPartyContentEnabled = MutableStateFlow(prefs.getBoolean("third_party_content_enabled", false))
+    val thirdPartyContentEnabled = MutableStateFlow(
+        prefs.getBoolean("third_party_content_enabled", !BuildConfig.CATALOG)
+    )
     /**
      * 逐字高亮(默认开)。它管两件事:
      * - 界面:当前句是**逐字**上色,还是整句一个颜色;
