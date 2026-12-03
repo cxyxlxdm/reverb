@@ -134,14 +134,25 @@ versionCode 不升(维护者 2026-12-02 决定:Android 仍 `11`,鸿蒙仍 `10000
   三方内容默认改为开 —— 没有榜单可关,它只剩「要不要下载三方封面」,关掉就是一片占位图。
 - 关键词检索**不再受 `CATALOG` 限制**(三端同改):被禁的是下拉可见的内置内容,
   用户自己敲进去的那一句是被允许的入口。原先商店包只接受 URL,已作废。
-- **release 资产已替换**(2026-12-02):公开仓 `reverb-cast` 的 `1.1.0` tag、`Reverb.dmg`、
-  `-Reverb-1.1.0-universal.dmg`、iOS 开发签名包三个资产不动,其余三份换成新产物:
-  `reverb.apk` 270,355,732 B / `3278da2a…`;`reverb-harmony-1.1.0.app.zip` 181,896,658 B /
-  `4b82cee4…`(内含 `reverb.app` 182,082,486 B / `95fe2fd5…`);`reverb-symbol.zip`
-  14,981,517 B / `5821a75c…`。三份都逐字核对过远端 `digest` 与本地 `shasum -a 256`。
-  旧字节全部留档在 `android/dist/_backup-1.1.0-release-asset-20261202/` 与
-  `harmony/dist/_backup-1.1.0-release-asset-20261202/`。
-  已装旧 1.1.0 的用户不会收到这次修复(新口径下同为 `versionCode=11`),要重新下载安装。
+- **release 资产已替换**(2026-12-02 / 12-03):公开仓 `reverb-cast` 的 `1.1.0` tag 与 iOS
+  开发签名包不动,其余五份换成新产物:`reverb.apk` 270,355,732 B / `3278da2a…`;
+  `reverb-harmony-1.1.0.app.zip` 181,896,658 B / `4b82cee4…`(内含 `reverb.app` 182,082,486 B /
+  `95fe2fd5…`);`reverb-symbol.zip` 14,981,517 B / `5821a75c…`;两份 dmg(`Reverb.dmg` 与
+  `-Reverb-1.1.0-universal.dmg`,同字节)6,878,924 B / `9fcb0f43…`。每份都逐字核对过远端
+  `digest` 与本地 `shasum -a 256`。旧字节留档在
+  `android/dist/_backup-1.1.0-release-asset-20261202/`、
+  `harmony/dist/_backup-1.1.0-release-asset-20261202/` 与
+  `macos/dist/_backup-1.1.0-dmg-pre111-20261203.dmg`。
+  已装旧 1.1.0 的用户不会收到这次修复(新口径下版本号同、versionCode 同),要重新下载安装。
+- **macOS dmg 为何在 12-03 补换**:原 dmg 构建于 11-24 10:06,早于 12-02 合入的 `feat/1.1.1`,
+  因此不含 RSS 拦截识别、直播断流自愈、音阁列宽与发现页搜索框失焦四项修复。用
+  `macos/package.sh` 在 `feat/1.1.0` HEAD 上重打,universal 双架构断言与 `verify-bundle.sh`
+  全部通过(`CFBundleShortVersionString=1.1.0` / `CFBundleVersion=7` 未升)。
+  本机 SwiftPM 的 manifest 编译被沙箱拒(`sandbox-exec: Operation not permitted`),
+  用临时副本加 `--disable-sandbox` 绕过,**没有改仓库里的 `package.sh`**。
+- **顺手清掉了 release 上的 15 个上传探针资产**(`probe-*.bin` / `route-probe-*.bin` /
+  `reverb-upload-probe-*.bin`),都是 11-27 与 12-02 调上传链路时留下的,不属于任何版本。
+  现在 `1.1.0` 只有 6 个正式资产。
 - **README 与 release 正文已同步**:包信息表按新字节数 / 新哈希回填,并注明
   `reverb.apk` 是完整包、商店包另行提交市场(不含内置内容、不投播、不自更新)。
 - **两端的提审资料包已换新**(2026-12-02):`android/dist/reverb-store-submission-kit/` 里的

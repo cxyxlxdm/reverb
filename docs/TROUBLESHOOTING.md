@@ -15102,3 +15102,55 @@ fyyd / gpodder 对这类中文节目基本没有覆盖。所以"全部换成非�
 ③ 同一份文档里"合并"与"分流"会同时存在 —— 写清楚日期与触发事件,别只留结论,
    否则下一个人会以为其中一处是笔误(本轮 FEATURES / AGENTS / build.gradle 都按这个写法改)。
 ④ 系统组件(投播面板)的空态不归应用控制时,正确做法是**不给入口**,而不是改文案。
+
+---
+
+### H313. 装包报 `packageInfo is null` —— 不是包坏了,是没下完
+
+**症状**。维护者从 `reverb-cast` 的 `1.1.0` 下载 `reverb.apk`(270,355,732 B)去装,安装器
+弹 `packageInfo is null`(等价于「解析包失败」)。第一反应会怀疑:是不是这轮重新打的包签名坏了 /
+AGP 升级把 manifest 编坏了 / compileSdk 37 太新。
+
+**结论:包没问题,文件被截断了。** 排查顺序应当是「先量字节,再谈兼容性」——
+这一步只要一条 `ls -l`,却最容易被跳过。
+
+**实测证据(2026-12-03 上午)**。
+
+- 远端 `reverb.apk` 的 asset `size=270355732`、`digest=sha256:3278da2a…`,与本地
+  `shasum -a 256` 逐字一致 ⇒ 上传那份是完整的。
+- 本机 `gh release download` 15 秒后报 `unexpected EOF`,**只拿到 58,522,229 B(21.6%)**;
+  改用 `curl -L --http1.1 -C -` 断点续传,**反复 5 次**才补齐(中途多次
+  `SSL_ERROR_SYSCALL` / `transfer closed with 204934420 bytes remaining`),补齐后哈希与本地一致。
+- 把完整包 `head -c 58522229` 截一段再喂给工具链,复现出安装器那一类报错:
+  `aapt2 dump badging` → `failed opening zip: Invalid file`;
+  `apksigner verify` → `ApkFormatException: Malformed APK: not a ZIP archive`。
+  这正是 `PackageManager.getPackageArchiveInfo()` 返回 `null` 的成因。
+
+**包本身的体检(两份都过了)**。
+
+| 判据 | `reverb.apk` | `reverb-harmony-1.1.0.app.zip` |
+|---|---|---|
+| 外层 zip CRC | 147 条目全 OK | 1 条目 OK |
+| 签名 | v2 ✅ / v3 ✅(v1 不适用,minSdk 26) | `hap-sign-tool verify-app` → **success**,Digest verify true |
+| 签名 profile | — | `type=release`、`app-distribution-type=app_gallery` |
+| zipalign | `-c -v 4` → Verification successful | — |
+| 版本 | `versionCode=11` / `1.1.0` / 包名 `com.yuyin.reverb.android` | `versionCode=1000010` / `1.1.0` / `com.yuyin.reverb` |
+| 旧工具可读 | build-tools 34 的 `aapt2` 也读得出 | — |
+
+**处置**。README 与 release 正文都加了一节「安装提示 `packageInfo is null` 怎么办」,
+给出「先量字节 → 再断点续传补齐」的两步,并附可直接粘的 `until` 循环:
+
+```bash
+until [ "$(wc -c < reverb.apk)" -ge 270355732 ]; do
+  curl -L --http1.1 -C - -o reverb.apk \
+    https://github.com/cxyxlxdm/reverb-cast/releases/download/1.1.0/reverb.apk
+done
+```
+
+**教训**。
+① 分发包的「能不能下完」是交付质量的一部分,不是用户自己的事。270 MB 单文件在国内直连
+GitHub 基本必断,`gh release download` 自己都不会续传 —— 报错文案却把矛头指向「包坏了」。
+② 判断包坏没坏,**先比字节数与哈希,再做任何工具链检查**。顺序反了会把时间花在
+「是不是 AGP / compileSdk 的锅」上。
+③ 大包下载失败的症状与「签名损坏」「manifest 编坏」高度相似(都是解析期报错),
+但只有前者能用「大小不对」一眼区分。
