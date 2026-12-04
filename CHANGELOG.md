@@ -8,6 +8,27 @@
 
 ---
 
+## 2026-12-04 — 分发口径变更（工程要点）
+
+> **不再向任何应用商店提交包、不再走 TestFlight；四个端只通过 GitHub Releases 分发。**
+> 2026-12-02 为审核拆出的 `store` flavor / 两份 submission kit 仅作历史档案,停止维护。
+> 此前围绕「内置内容授权证明」做的商店合规改造不再是分发前提,但已写进包里的剥离结果不回滚。
+
+- `README.md`、`AGENTS.md`、`docs/RELEASE-NOTES.md` 的「分发」「应用市场」「TestFlight」段落按新口径改写;
+  `docs/STORE-OPS.md`(本就不入库)顶部标注停用。
+- `ios/build-ios.sh` 新增 `EXPORT_METHOD` 环境变量(`development` / `ad-hoc` / `app-store-connect`,
+  默认仍是 `app-store-connect`),方便只做 GitHub 分发时用个人免费团队的 7 天开发签名导出 ipa;
+  `OTHER_SWIFT_FLAGS=-disable-sandbox` 由 xcodebuild 从环境继承,用于绕过本机 Swift 宏插件沙箱拒绝。
+  **默认行为与 TestFlight 上传流程未改。**
+- **iOS 1.1.0 包 12-04 重签并上 tag**:Xcode GUI 先为两个 target 生成 7 天开发描述文件(存于
+  `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`,Xcode 27 新位置),再以
+  `EXPORT_METHOD=development` 归档导出成功 —— `BUILD SUCCEEDED`,脚本八条判据 + `codesign --verify` 全过。
+  ipa `ios/dist/reverb-ios-1.1.0-4.ipa` **2,517,022 B / `0663522c…`**,版本 1.1.0(4),
+  描述文件 2026-12-11T01:23:28Z 到期(北京时间 12-11 09:23),登记 2 台设备。
+  公开仓 `reverb-cast` 的 `reverb-ios-1.1.0-4-development-signed.ipa` 已替换,远端 digest 与本地一致;
+  旧包(3,291,567 B / `983344f1…`)留档在 `ios/dist/_backup-1.1.0-ipa-pre111-20261203.ipa`。
+  新包含 1.1.1 修复,README / Release 正文的有效期与哈希同步回填。
+
 ## 1.1.1 — 2026-11-26（已并入 1.1.0,不再单独发版）
 
 > **2026-12-02:本节内容已随 `feat/1.1.1` 合入 `feat/1.1.0`,并随 1.1.0 的重新提交一起发布。**

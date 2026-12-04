@@ -1,7 +1,9 @@
 # iOS 端
 
-> 2026-11-02 新增的第四个原生端。分发方式:**TestFlight**(暂不上架 App Store)。
-> 本页写「怎么在 iOS 上干活」;功能口径以 `docs/FEATURES.md` 为准。
+> 2026-11-02 新增的第四个原生端。
+> **分发方式(2026-12-04 起)：只通过 GitHub Releases 提供开发签名 ipa,不再走 TestFlight、不提交 App Store。**
+> 本页写「怎么在 iOS 上干活」;后文 TestFlight / App Store Connect 段落是当时的历史流程,不再执行。
+> 功能口径以 `docs/FEATURES.md` 为准。
 
 ---
 
@@ -420,6 +422,23 @@ privacy_version -int <当前版本>` 走的是 cfprefsd,2026-11-09 实测可用(
 上面 ① 的问题是「写文件」而不是 defaultsd,两者别混为一谈。
 
 ---
+
+## 本机现状（2026-12-04 更新）
+
+| 项 | 状态 |
+|---|---|
+| 分发 | ✅ 只通过 GitHub Releases,不再走 TestFlight / App Store |
+| 编译门 | ✅ `./build-ios.sh` / `xcodebuild` 加 `OTHER_SWIFT_FLAGS=-disable-sandbox` 后 `BUILD SUCCEEDED`(本机 Swift 宏插件沙箱拒绝) |
+| 签名 | ✅ 免费 Personal Team `J4YCBW8ZG7`;`Apple Development: ailurus@foxmail.com (ACYBTV5UFW)`;两个 target 的 7 天开发描述文件已生成在 `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`(Xcode 27 新位置,**不是** `~/Library/MobileDevice/Provisioning Profiles/`) |
+| archive / export | ✅ 本次跑通:`DEVELOPMENT_TEAM=J4YCBW8ZG7 EXPORT_METHOD=development OTHER_SWIFT_FLAGS=-disable-sandbox ./build-ios.sh --export`,脚本验收 + `codesign --verify --deep --strict` 全过 |
+| 1.1.0 ipa | ✅ `ios/dist/reverb-ios-1.1.0-4.ipa`,2,517,022 B / `0663522c4eb4d6f962a84b32cf993f4fb69bba302c6d65ed64d1307fc4f9244e`,1.1.0(4),描述文件 2026-12-11 09:23(北京时间)到期,2 台设备;已替换公开仓资产 |
+| 注意 | ⚠️ 7 天描述文件到期后装的 App 会打不开,需重新签名出包并重装;`--upload` / TestFlight 仍不可用(免费账号),也不再需要 |
+
+**Xcode 命令行自动签名的坑（2026-12-04）**：账号加进 GUI 还不够 —— `xcodebuild` 会报
+`Invalid credentials in keychain … missing Xcode-Username` / `No Accounts` / `No profiles were found`。
+必须在 Xcode GUI 打开 `ios/Reverb.xcodeproj`,给 **Reverb** 与 **ReverbWidget** 两个 target 各选一次
+Team 并等 Signing & Capabilities 生成描述文件,命令行才认。生成的文件在 Xcode 27 的用户数据目录,
+不在旧文档说的 `~/Library/MobileDevice/Provisioning Profiles/`。
 
 ## 本机现状(2026-11-24,历史读数保留日期)
 

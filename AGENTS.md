@@ -4,6 +4,10 @@
 > `CLAUDE.md` 只是指向这里的薄指针,不重复内容。
 >
 > 本文只写「怎么在这个仓库里干活」。产品与实现的知识在别处,见文末文档地图。
+>
+> ⚠️ **分发口径变更（2026-12-04）**：只通过 GitHub Releases 分发,**不再向任何应用商店提交包、不再走 TestFlight**。
+> 下文表格 / 段落里出现的「大陆应用市场」「应用市场」「TestFlight」均为当时记录,`store` flavor
+> 与两份 submission kit 已停止维护,不要按它们规划新的出包动作。
 
 ---
 
@@ -13,10 +17,10 @@
 
 | 目录 | 端 | 技术栈 | 分发 |
 |---|---|---|---|
-| `android/` | Android | Kotlin / Jetpack Compose | 大陆应用市场 + GitHub Releases |
-| `harmony/` | HarmonyOS | ArkTS / ArkUI | 应用市场 |
-| `macos/` | macOS | Swift / SwiftUI | 自分发(dmg) |
-| `ios/` | iOS | Swift / SwiftUI | **TestFlight**(2026-11-02 新增;暂不上架 App Store) |
+| `android/` | Android | Kotlin / Jetpack Compose | GitHub Releases(完整包 `reverb.apk`) |
+| `harmony/` | HarmonyOS | ArkTS / ArkUI | GitHub Releases(`reverb.app`) |
+| `macos/` | macOS | Swift / SwiftUI | GitHub Releases(dmg) |
+| `ios/` | iOS | Swift / SwiftUI | GitHub Releases(开发签名 ipa) |
 | `shared/` | 共享物料 | 图标、种子清单、引导音频(脚本分发到各端) | — |
 | `site/` | 个人主页 + 余音官网与隐私政策页(`site/reverb/`) | 静态 HTML | — |
 
@@ -59,10 +63,12 @@ H205;这次翻面回来是 H312,起因是华为两次以审核指南 9.5 驳回 
 | **developer dir 的许可**(macOS 工具链**和 `/usr/bin/git`**都走它的 shim) | Xcode 27.1 已装(10-24),`xcode-select -p` 指向它;CLT 也还在 | `xcrun --show-sdk-path` 给得出路径才算通。**回一句 "You have not agreed to the Xcode license" 就是没通** —— 10-24 实测它 **exit 69**,这个退出码可以直接当脚本里的闸门;那时 `git` / `clang` / `swift` / `python3` 会一起失效,`command -v` 却仍然能找到它们(见 H208 教训 10)。**`macos/tools/selftest-verify.sh` 现在自带这条门**(取不到 SDK 就打印"这是环境门不是断言失败"并 exit 69);它的阳性对照不用等真坏 —— `DEVELOPER_DIR=/tmp/不存在 bash macos/tools/selftest-verify.sh` 必须给出那句话和 69 |
 | iOS 工具链 | Xcode 27.2 / iOS SDK 27.2(与上面同一个 Xcode) | `xcodebuild -project ios/Reverb.xcodeproj -scheme Reverb -showBuildSettings >/dev/null` exit 0 |
 
-⚠️ **iOS 的编译门不需要证书,TestFlight 需要**。2026-11-24 的 1.1.0 仍卡在免费 Personal Team:
-App Store `--export` 未跑通;本轮另用现有开发证书与描述文件签出
-`ios/dist/reverb-ios-1.1.0-4-development-signed.ipa`(仅登记设备可装,2026-11-30 到期),
-它是 Release 构建但**不是 TestFlight 包**;1.1.0 已按维护者要求上传公开分发仓,详见 `docs/IOS.md`。
+⚠️ **iOS 只走 GitHub Releases(2026-12-04 起),编译门不需要证书,7 天开发签名即可**。
+2026-12-04 已跑通:免费 Personal Team `J4YCBW8ZG7`,`EXPORT_METHOD=development` +
+`OTHER_SWIFT_FLAGS=-disable-sandbox`,`./build-ios.sh --export` 全过。ipa 2,517,022 B /
+`0663522c…`,描述文件 12-11 到期、2 台设备;旧 11-24 包(11-30 到期)已留档。
+**坑**:xcodebuild 报 `No Accounts` 时,先在 Xcode GUI 给两个 target 各生成一次描述文件
+(Xcode 27 存在 `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`),详见 `docs/IOS.md`。
 2026-11-02 本机实测:`ios/build-ios.sh`
 (不签名)exit 0、六条判据全过;当晚 Xcode 登录后建了开发证书
 (`Apple Development: ailurus@foxmail.com (ACYBTV5UFW)`,Team `J4YCBW8ZG7`,**免费 Personal Team**),
@@ -901,13 +907,12 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 `reverb.apk` 与 `Reverb.dmg`。1.0.6 起两端都恢复上传;1.0.3~1.0.5 那三版缺 dmg 是事实,别回头补传 ——
 它们对应的 macOS 包本来就没发出去。
 
-**iOS 的正常出口是 TestFlight**:`ios/dist/*.ipa` 默认上传 App Store Connect,
-GitHub Release 不作为常规 iOS 安装入口。**已有两处明确例外**:
-1.0.7 把未签名归档件 `reverb-ios-1.0.7-1-unsigned.ipa` 挂上了 release(理由与读数见 `CHANGELOG.md` 1.0.7 发版记录)——
-它是**归档,不是安装路径**(未签名,`codesign` 直接判 unsigned,侧载也装不上),别在官网/README 里当下载项引用。
-1.1.0 按维护者要求把 development-signed IPA 一并放入四端发布批次;它只登记设备可装、2026-11-30 到期,
-**仍不是 TestFlight 包**。往后再挂不挂由维护者拍,不按「上次挂过」自动类推。
-TestFlight 链接本身也不是公开下载地址,由维护者在 App Store Connect 里邀请测试员。
+**iOS 的正常出口是 GitHub Releases(2026-12-04 起)**,个人免费团队的 7 天开发签名 ipa,
+不再上传 App Store Connect / TestFlight。1.1.0 当前资产 2,517,022 B / `0663522c…`,
+描述文件 12-11 到期、2 台设备;到期前要重签并替换 release 资产。
+**历史例外(别当现行口径)**:1.0.7 挂过的 `reverb-ios-1.0.7-1-unsigned.ipa` 是未签名归档,
+`codesign` 判 unsigned,侧载也装不上,别在官网/README 里当下载项引用。
+11-24 那份 development-signed IPA(11-30 到期)已被 12-04 重签包替换,旧字节留档在 `ios/dist/_backup-*/`。
 
 **两个都没有 `LICENSE` 文件。** 所以缺口的正确表述不是"公开仓库没证书",而是:
 **对外发出去的东西(安装包 + 那个公开仓)没有任何许可声明** —— 用户装了包,法律上却没被告知能装、能备份、能转发到什么程度。
