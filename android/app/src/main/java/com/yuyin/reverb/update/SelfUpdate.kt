@@ -74,7 +74,14 @@ object SelfUpdate {
      * (GitHub 未带 token 是**每 IP 每小时 60 次**,检测必须始终只占 1 次)。
      * draft 与 prerelease 在解析里自己滤掉 —— 滤完这两类,口径与 `latest` 完全一致。
      */
-    private const val RELEASES_URL = "https://api.github.com/repos/cxyxlxdm/reverb/releases?per_page=20"
+    /// 2026-12-04 起主路改读自有镜像的 `releases.json`(与 GitHub Releases API **同构**:
+    /// 一样的 tag_name / draft / prerelease / assets[].name·size·digest·browser_download_url),
+    /// 所以下面的 parse / releaseOf 一行不用改。文件由 GitHub Actions 每次发版自动生成,
+    /// 只含最近 5 个版本,下载直链指向国内可访问的 `cxyxl.cn`,不再吃 GitHub 的 60 次/小时限额。
+    private const val RELEASES_URL = "https://cxyxl.cn/reverb/downloads/releases.json"
+
+    /// GitHub 原接口降级为兜底:镜像站临时不可用时仍能查到更新(只是下载回到 GitHub 线路)。
+    private const val GITHUB_RELEASES_URL = "https://api.github.com/repos/cxyxlxdm/reverb/releases?per_page=20"
 
 
     /// 单个资产的下载端点(拼上 release JSON 里那个数字 `id`)。
@@ -622,23 +629,29 @@ object SelfUpdate {
         return atomLatest()
     }
 
-    /// REST 列表(主路):要 digest 校验下载字节并给落盘文件取名,API 一次就带回来了。
-    /// 限额用尽时它回 403 —— 那只是**降级信号**,不是检测失败,交给 [atomLatest]。
-    private fun apiLatest(): Release? = try {
-        val req = Request.Builder()
-            .url(RELEASES_URL)
-            .header("User-Agent", "Reverb/1.0 (Android podcast client)")
-            .header("Accept", "application/vnd.github+json")
-            .build()
-        client.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) {
-                Logger.w(TAG, "update check http ${resp.code} endpoint=${Logger.endpoint(RELEASES_URL)}")
+    /// 列表接口(主路=自有镜像,兜底=GitHub):要 digest 校验下载字节并给落盘文件取名,
+    /// 列表一次就带回来了。镜像站失败才退 GitHub,两边都失败再交给 [atomLatest]。
+    private fun apiLatest(): Release? {
+        for (url in listOf(RELEASES_URL, GITHUB_RELEASES_URL)) {
+            val rel = try {
+                val req = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Reverb/1.0 (Android podcast client)")
+                    .header("Accept", "application/vnd.github+json")
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        Logger.w(TAG, "update check http ${resp.code} endpoint=${Logger.endpoint(url)}")
+                        null
+                    } else parse(resp.body?.string())
+                }
+            } catch (e: Exception) {
+                Logger.e(TAG, "update check error endpoint=${Logger.endpoint(url)}", e)
                 null
-            } else parse(resp.body?.string())
+            }
+            if (rel != null) return rel
         }
-    } catch (e: Exception) {
-        Logger.e(TAG, "update check error endpoint=${Logger.endpoint(RELEASES_URL)}", e)
-        null
+        return null
     }
 
     /// Atom 兜底:只有 tag,没有大小与 digest,所以拿直链 HEAD 补大小。
@@ -810,7 +823,9 @@ object SelfUpdate {
      * `release-assets.githubusercontent.com` 是 2026-10-17 实测那条端点的落地主机,见 H199)。
      */
     private val TRUSTED_HOSTS = setOf(
-        "api.github.com",
+        "cxyxl.cn",                          // 自有镜像主路(2026-12-04 起)
+        "www.cxyxl.cn",
+        "api.github.com",                    // 以下四条是 GitHub 兜底链路
         "github.com",
         "objects.githubusercontent.com",
         "release-assets.githubusercontent.com"

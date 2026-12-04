@@ -71,7 +71,13 @@ final class SelfUpdate: ObservableObject {
     ///
     /// ⚠️ 2026-11-23 起它**不再是检测主路**:限额用尽时这里回 403,用户侧只看到「检查更新失败」。
     /// 主路改成下面的 Atom 流;这个接口只用来顺手取 digest / 资产端点,以及 Atom 失败时兜底。
-    private nonisolated static let releasesURL = "https://api.github.com/repos/cxyxlxdm/reverb/releases?per_page=20"
+    /// 2026-12-04 起主路改读自有镜像的 `releases.json`(与 GitHub Releases API 同构:
+    /// 一样的 tag_name / draft / prerelease / assets[].name·size·digest·browser_download_url),
+    /// parseReleases / parseAssetMap 一行不用改。由 GitHub Actions 每次发版自动生成,
+    /// 只含最近 5 个版本,直链指向国内可访问的 cxyxl.cn。
+    private nonisolated static let releasesURL = "https://cxyxl.cn/reverb/downloads/releases.json"
+    /// GitHub 原接口降级为兜底:镜像不可用时仍能查到更新(下载回到 GitHub 线路)。
+    private nonisolated static let githubReleasesURL = "https://api.github.com/repos/cxyxlxdm/reverb/releases?per_page=20"
     private nonisolated static let assetAPIURL = "https://api.github.com/repos/cxyxlxdm/reverb/releases/assets/"
     /// 发布流(Atom)。不需要 token、不占 REST API 的每 IP 60 次限额,DNS/TLS 也是另一条链路。
     private nonisolated static let releasesAtomURL = "https://github.com/cxyxlxdm/reverb/releases.atom"
@@ -82,7 +88,8 @@ final class SelfUpdate: ObservableObject {
     /// 302 之后允许落地的主机。请求地址是本应用拼的,但**落地主机是远端给的** ——
     /// 下载到的东西会被用户打开,重定向到任意主机不拦就等于把「下什么」交给对方决定。
     private static let trustedHosts: Set<String> = [
-        "api.github.com", "github.com",
+        "cxyxl.cn", "www.cxyxl.cn",               // 自有镜像主路(2026-12-04 起)
+        "api.github.com", "github.com",            // 以下四条是 GitHub 兜底链路
         "objects.githubusercontent.com", "release-assets.githubusercontent.com",
     ]
 
@@ -181,22 +188,16 @@ final class SelfUpdate: ObservableObject {
 
     /// 拉发布页信息,挑「有 dmg 资产的、版本最高的」那一条。
     ///
-    /// **主路走 Atom 发布流,不走 REST API**(2026-11-23 起):`api.github.com` 未带 token
-    /// 每 IP 每小时只有 60 次,用尽后回 403 / `remaining: 0`;而应用内更新在用户侧只表现为
-    /// 「检查更新失败」,看不出是限额。Atom 流不占 REST 限额,且与 API 不是同一条网络链路
-    /// (2026-11-19 实测 `github.com` 无响应而 `api.github.com` 200),两条互为兜底。
+    /// **2026-12-04 起主路改读自有镜像的 releases.json**(国内可直连、不占 GitHub 限额,
+    /// 且和 API 同构 —— parseReleases 无需改)。镜像拿不到时依次退 GitHub Atom、GitHub REST:
+    /// 两者与镜像不是同一条网络链路,互为兜底。
     ///
-    /// Atom 只给 tag,不给资产大小与 digest。所以:
-    /// ① 先比版本,不是新的就直接返回,一次资产探测都不发;
-    /// ② 是新的才摸资产:直链 HEAD 取字节数;REST API 只作为**可选增强**(有配额时顺带拿 digest
-    ///    与资产端点),拿不到不影响检测;
-    /// ③ Atom 也失败时才退回 REST 列表接口。
-    ///
+    /// 注意 [fetchViaAPI] 现在**先读镜像再读 GitHub**;Atom 那条仍走 github.com,只在前面都失败时用到。
     /// 只对「传输层没拿到响应」重试一次(间隔 1.2 秒),依据是日志里那些瞬时 403/TLS/超时;
     /// 服务端给了非 2xx 是明确答复,不再重试。
     private func fetchLatest(local: String) async -> Release? {
-        if let rel = await fetchViaAtom(local: local) { return rel }
-        return await fetchViaAPI()
+        if let rel = await fetchViaAPI() { return rel }
+        return await fetchViaAtom(local: local)
     }
 
     private func fetchViaAtom(local: String) async -> Release? {
@@ -283,23 +284,26 @@ final class SelfUpdate: ObservableObject {
         return nil
     }
 
-    /// Atom 走不通时退回原来的 REST 列表路径。
+    /// REST 列表路径:先自有镜像(主路),失败退 GitHub(兜底)。两边 JSON 同构,同一个 parseReleases 吃。
     private func fetchViaAPI() async -> Release? {
-        for attempt in 0..<2 {
-            guard let (data, code) = await HTTP.fetch(
-                Self.releasesURL, headers: ["Accept": "application/vnd.github+json"]) else {
-                Log.w(Self.category, "update check transport failed attempt=\(attempt + 1)")
-                if attempt == 0 {
-                    try? await Task.sleep(for: .seconds(1.2))
-                    continue
+        for url in [Self.releasesURL, Self.githubReleasesURL] {
+            for attempt in 0..<2 {
+                guard let (data, code) = await HTTP.fetch(
+                    url, headers: ["Accept": "application/vnd.github+json"]) else {
+                    Log.w(Self.category, "update check transport failed attempt=\(attempt + 1) endpoint=\(Log.endpoint(url))")
+                    if attempt == 0 {
+                        try? await Task.sleep(for: .seconds(1.2))
+                        continue
+                    }
+                    break
                 }
-                return nil
+                guard (200...299).contains(code) else {
+                    Log.w(Self.category, "update check http \(code) endpoint=\(Log.endpoint(url))")
+                    break
+                }
+                if let rel = Self.parseReleases(data) { return rel }
+                break
             }
-            guard (200...299).contains(code) else {
-                Log.w(Self.category, "update check http \(code) endpoint=\(Log.endpoint(Self.releasesURL))")
-                return nil
-            }
-            return Self.parseReleases(data)
         }
         return nil
     }

@@ -31,8 +31,23 @@
 
 ## 1.1.1 — 2026-12-04（基于最新 master 重新开工）
 
-> 分发口径已变为"只走 GitHub Releases",上一轮的 1.1.1(11-26)已随 1.1.0 发布。
-> 本节是 12-04 删除旧 `feat/1.1.1`、基于 master 重建后重新开始的内容。
+> 分发口径:先"只走 GitHub Releases",同日又改为**自有镜像为主、GitHub 兜底**;
+> 上一轮的 1.1.1(11-26)已随 1.1.0 发布。本节是 12-04 删除旧 `feat/1.1.1`、
+> 基于 master 重建后重新开始的内容。
+
+### 应用内更新改走自有镜像(国内可达)
+
+- 主仓 `reverb` 转 public 成为唯一公开仓;公开分发仓 `reverb-cast` 的 10 个 release /
+  22 个资产全量迁入并逐项校验 digest 一致,旧仓归档只读。
+- 阿里云 `cxyxl.cn/reverb/downloads/` 做国内镜像:GitHub Actions 在发版时自动同步
+  **最近 5 个版本**的资产(sha256 双重校验),生成 `manifest.json` 与 `releases.json`。
+- `releases.json` 与 GitHub Releases API **同构**(tag_name / draft / prerelease /
+  assets[].name·size·digest·browser_download_url),两端解析代码无需改动;
+  故意不带 asset `id`,避免客户端去拼不存在的 GitHub asset 端点。
+- Android `RELEASES_URL` 与 macOS `releasesURL` 改读镜像,GitHub 原接口降级为兜底;
+  两端信任主机名单加 `cxyxl.cn` / `www.cxyxl.cn`。macOS 主路从 Atom 改为镜像 REST。
+- 断点续传照旧:nginx 原生支持 Range,实测返回 206。验证:两端单测全绿,
+  线上 releases.json 模拟解析挑中 1.1.0、拿到的直链与 digest 正确。
 
 ### 四端不再有渠道差异,内置内容恢复公开
 
