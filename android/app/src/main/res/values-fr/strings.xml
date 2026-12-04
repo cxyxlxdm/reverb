@@ -359,7 +359,7 @@
     <string name="set_licenses">Licences open source</string>
     <string name="set_version">Version</string>
     <string name="set_check_update">Rechercher des mises à jour</string>
-    <string name="set_check_update_sub">Consulte GitHub pour un paquet plus récent ; en données mobiles, il demande avant de télécharger</string>
+    <string name="set_check_update_sub">Consultez notre source de mises à jour pour un paquet plus récent ; en données mobiles, il demande avant de télécharger</string>
 
     <string name="dlg_region_title">Choisir la région</string>
     <string name="dlg_theme_title">Thème</string>
