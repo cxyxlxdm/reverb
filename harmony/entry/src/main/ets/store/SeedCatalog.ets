@@ -15,8 +15,8 @@ import { Log } from '../util/Logger';
 /// 读 rawfile 是同步的(getRawFileContentSync),50KB 量级,放在 boot 里一次读完即可。
 export class SeedCatalog {
   private lists: Record<string, Podcast[]> = {};
-  /// 主 feedUrl → 备用源数组。来自 rawfile/feed_alternates.json(只有映射、无内容元数据,
-  /// 不构成"内置内容目录"),供主源被平台拦截时换源(H311)。与 lists 分开:鸿蒙不打完整清单。
+  /// 主 feedUrl → 备用源数组。来自 rawfile/feed_alternates.json(只有映射、无内容元数据),
+  /// 供主源被平台拦截时换源(H311)。与 lists 分开存,当前替代表已全部换成可达源,映射为空。
   private alternates: Record<string, string[]> = {};
   private generated: string = '';
   private loaded: boolean = false;

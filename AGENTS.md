@@ -147,8 +147,9 @@ adb install -r dist/reverb.apk
 mapping **本地只此一份**,重打前先归档(H204 踩过的同类事故,H205 又写了一遍;
 2026-12-02 重打 1.1.0 时已归档到 `dist/_backup-1.1.0-published-20261202/`)。
 
-⚠️ **脚本末尾自带渠道验收**:store 包里 `seed_podcasts.json` / `radio_stations.json`
-必须 0 命中,full 包必须命中 —— 资产放错 source set 时只有这条能拦住。
+⚠️ **`seed_podcasts.json` / `radio_stations.json` 随唯一那份包分发**(H314 起无渠道差异)。
+改种子后先 `python3 shared/seed/gen-seed.py --opml` 再 `./shared/seed/sync.sh`,
+最后 `./shared/seed/sync.sh --check` 确认四端副本一致(含鸿蒙 rawfile)。
 
 ### HarmonyOS
 
@@ -645,7 +646,7 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 | `cast/` | 自研 DLNA 投播:`CastController`(应用级状态机)· `SsdpDiscovery`(M-SEARCH + MulticastLock)· `DlnaClient`(SOAP AVTransport)· `CastDevice`;弹层在 `ui/screens/CastDialog.kt` | 投播链路;设备描述用 DOM 解析(JVM 单测里 XmlPullParser 是 stub) |
 | `ui/screens/RadioScreen.kt` + `data/local/StationStore.kt` + `data/remote/RadioBrowserSource.kt` | 直播电台 tab。我的电台 / 热门 / 随包精选与增删改齐全;`radio_full_enabled` 默认开(2026-12-04,H314),用户可手动关到只剩搜索与试听。四端同形态 |
 | `update/` | WorkManager 订阅巡检 + 新集通知 + 应用内更新(`SelfUpdate`)。versionCode 相同不提示不下载(H306);四端只有 Android / macOS 有这套 | 后台刷新、更新检查 |
-| `app/src/main/assets/` | `seed_podcasts.json` 与 `radio_stations.json` | 两份内置清单随唯一那份包分发(2026-12-04 起无渠道差异,H314) |
+| `app/src/main/assets/` | `seed_podcasts.json` 与 `radio_stations.json` | 两份内置清单随唯一那份包分发;种子由 `shared/seed/sync.sh` 同步四端(2026-12-04 起无渠道差异,H314/H317) |
 | `android/tools/` | `build-asr.sh` · `glass-shot.sh` · `play-button-check.sh` | ASR 产物、截图、播放键几何 |
 
 ### HarmonyOS(`harmony/entry/src/main/ets/`)
