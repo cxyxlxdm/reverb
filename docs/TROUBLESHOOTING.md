@@ -15189,15 +15189,24 @@ namecache 大文件也一起回滚,而那份是另一批同步的产物、与渠
 `NSLocalizedString("yyyy年M月d日")`,但英文 lproj 里这个 key 被译成 `"MMM d, yyyy"`,
 英文系统下就是 issue 截图那样。
 
-**处置**。四端统一固定字面格式 `yyyy年M月d日`(如 2026年8月21日),不跟随系统语言 ——
-中文界面与英文界面显示同一种字面格式,同一集在两台机器上一致、便于对版;开关不做,
-因为新格式对所有语言用户都可读,再给开关只是把简单问题复杂化。解析失败仍退回原始串前
-16 字符。Android `Locale.CHINESE`、鸿蒙本地 Date 取值(不用 UTC)、苹果 `Locale(identifier:"zh_CN")`。
-**验收**。四端单测全绿;鸿蒙 `DateParse.test.ets` 旧断言"定死英文缩写"改为中文年月日正则。
+**处置(两轮)**。第一轮按 issue 字面诉求把四端统一成固定字面格式 `yyyy年M月d日`,
+不跟随语言。用户随即补充"**如果切换为英文,要自动转换成英文日期**",于是第二轮改成
+**跟随界面语言**:中文 `2026年8月21日`、英文 `Aug 21, 2026`、法西各自本地化月份。
+- 苹果端各 lproj 早有这个 key 的本地化值(en=`MMM d, yyyy` / fr·es=`d MMM yyyy` /
+  zh-Hant=`yyyy年M月d日`),恢复 `NSLocalizedString` + `Locale.autoupdatingCurrent` 即可 ——
+  应用内 `AppleLanguages` 切换同时改写选中 lproj 与 locale,格式串与月份名自动同步。
+- Android 用 `Locale.getDefault()`:应用内语言由 `LocaleUtil` 写进 default(见 SettingsStore.language),
+  按 `locale.language` 选 zh / en / fr·es 三种格式串。
+- 鸿蒙读 `i18n.System.getAppPreferredLanguage()`(应用内切换当场写入,见 SettingsStore.applyLanguage),
+  本地化月份名另备英/法/西三张表;新增可注入语言的 `formatPubDateWithLang` 供单测覆盖四分支。
+- 开关不做:格式随界面语言自动切换,再给开关只是把简单问题复杂化。解析失败仍退回原始串前 16 字符。
+**验收**。Android 编译+单测、macOS 120 项、鸿蒙 89 项全绿;iOS 编译门通过。鸿蒙
+`DateParse.test.ets` 由旧断言"定死英文缩写→固定中文"再改为四语言分支逐条断言。
 
 **教训**。多语言 key 的**默认值**也是一种"配置":`NSLocalizedString("yyyy年M月d日")` 看着像
-中文,实际英文 lproj 覆盖后不是。要固定格式就别走本地化 key,直接写字面量 —— 想跟随
-语言就四端都跟随,别让"源码看是中文、产物看是英文"。
+中文,实际英文 lproj 覆盖后不是。但这不是"key 有 bug",而是需求先被理解成"固定中文"、
+后来才明确"跟随语言"—— 先做固定字面格式反而把已有的本地化能力拆掉了。遇到"看不懂/要中文"
+这类反馈,先确认是"默认界面语言不对"还是"格式不该跟随语言",两者改法完全相反。
 
 ### H316. macOS 冷启动直接落在「最近搜索」而不是推荐首页
 

@@ -428,21 +428,28 @@ fun formatTime(ms: Long): String {
 fun formatDurationSec(sec: Long): String = if (sec <= 0) "" else formatTime(sec * 1000)
 
 /**
- * 单集发布日期的展示形态:`Fri, 21 Aug 2026`。
+ * 单集发布日期的展示形态:中文 `2026年8月21日`,英文 `Aug 21, 2026`。
  *
  * 原先这里是 `episode.pubDate.take(16)` —— 直接把 RSS 里的 pubDate 原始串**截前 16 字符**。
- * 对 RFC-822 的源(`Fri, 21 Aug 2026 10:00:00 +0800`)恰好得到想要的样子,所以一直没露馅,
- * 但换成 ISO-8601 的源就会截出 `2026-08-21T10:00` 这种半截货 —— 而 RSS 里两种都常见。
- * 取法改成**先解析再格式化**。
+ * 对 RFC-822 的源恰好得到想要的样子,但换成 ISO-8601 的源就会截出 `2026-08-21T10:00`
+ * 这种半截货 —— 而 RSS 里两种都常见。取法改成**先解析再格式化**。
  *
- * 2026-12-04 起固定输出中文年月日 `2026年8月21日`,四端一致(issue reverb-cast#1:用户反馈
- * 英文日期看不懂)。不跟随界面语言:中文界面与英文界面都显示同一种字面格式,这样同一集
- * 在两台机器上显示相同、对得了版。解析失败时仍退回截前 16 字符 —— 至少还能看出个大概。
+ * 2026-12-04 的格式演化:先按 issue reverb-cast#1 固定成中文年月日(用户看不懂英文),
+ * 同日用户补充"切到英文要自动变回英文日期",故改为**跟随界面语言**。语言取自
+ * `Locale.getDefault()` —— 应用内切换已由 `LocaleUtil` 写进 default(见 SettingsStore.language),
+ * 所以这里无需再读设置。格式串与苹果端各 lproj 对齐:zh=`yyyy年M月d日`、
+ * en=`MMM d, yyyy`、fr/es=`d MMM yyyy`。解析失败仍退回截前 16 字符。
  */
 fun formatPubDate(raw: String): String {
     val ms = InboxStore.parsePubMillis(raw)
     if (ms <= 0L) return raw.trim().take(16)
-    return SimpleDateFormat("yyyy年M月d日", Locale.CHINESE).format(Date(ms))
+    val locale = Locale.getDefault()
+    val pattern = when (locale.language.lowercase(Locale.ROOT)) {
+        "zh" -> "yyyy年M月d日"
+        "fr", "es" -> "d MMM yyyy"
+        else -> "MMM d, yyyy"
+    }
+    return SimpleDateFormat(pattern, locale).format(Date(ms))
 }
 
 /** 人类可读的累计时长:"X 小时 Y 分" / "Y 分钟" / "小于 1 分钟"(用于收听时长展示)。 */
