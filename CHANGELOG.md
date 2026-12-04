@@ -117,6 +117,9 @@
 - 实测:岩中花述 `feed.xyzfm.space/hwen8wf69c6g` → 反查到
   `rssgen.podwise.ai/rss/xyz/625635587bfca4e73e990703`;
   忽左忽右 → `www.ximalaya.com/album/12817863.xml`。
+- iPhone 16 Pro 真机(1.1.0 build 6)从「每日热门」点进去:主源被拦 → 换用备用源 #1
+  成功 → 15 集 → 播放正常,音频 108 MB 完整下载、进度递增、自动续播下一集。
+  第二次进入直接命中熔断,连那一次 302 都省了。
 
 ### 播客更新日期跟随界面语言(issue reverb-cast#1)
 

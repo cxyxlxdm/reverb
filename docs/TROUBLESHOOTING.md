@@ -15297,6 +15297,21 @@ iOS 用户反馈"岩中花述还是播不了"时,第一反应是转接源挂了 
 `feed.xyzfm.space/hwen8wf69c6g` → `rssgen.podwise.ai/rss/xyz/625635587bfca4e73e990703`;
 `feed.xyzfm.space/cv4bkgpuglwp`(忽左忽右)→ `www.ximalaya.com/album/12817863.xml`。
 
+**真机验收(iPhone 16 Pro,1.1.0 build 6)**。从「每日热门」点岩中花述,日志逐行对上:
+
+```
+18:31:38.994 [RSS] fetch https://feed.xyzfm.space
+18:31:39.274 [W] 源被平台限制 code=200 mime=text/html final=https://other-qiniu.jellow.site
+18:31:39.280 [W] feed 备用源 #0 被平台限制
+18:31:39.280 [RSS] fetch https://rssgen.podwise.ai
+18:31:41.166 [I] fetch "岩中花述" → 15 单集 (1885ms)
+18:31:41.166 [I] feed 主源被拦,换用备用源 #1 成功 episodes=15
+```
+
+随后 `AVPlayerItem readyToPlay`、`AudioCache cache done bytes=108296876`(108 MB 完整音频,
+不是试听片段)、进度 0.1→0.4 递增,自动续播下一集也正常。第二次进入时命中平台级熔断
+(`fetch 平台级拦截熔断中 https://feed.xyzfm.space (1ms)`),连那一次 302 都省了。
+
 **教训**。"同一节目"在系统里可能对应多个地址,凡是按 URL 建索引的地方都要问一句:
 这个键从别的入口进来会不会不一样?内置清单和线上榜单是两个数据源,
 只修其中一条路的映射,另一条路会以"看起来完全没修"的方式失败。
