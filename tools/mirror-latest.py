@@ -102,4 +102,23 @@ remote_tmp = "/tmp/mirror-manifest.json"
 run(["scp", "-i", key, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
      mp, f"{user}@{host}:{remote_tmp}"])
 remote(f"sudo install -m 644 {remote_tmp} {WEBROOT}/manifest.json && rm -f {remote_tmp}")
-print(f"\n✓ 镜像完成: {len(keep)} 个版本,manifest 已更新", flush=True)
+
+# 生成与 GitHub Releases API 同构的 releases.json,供客户端更新检测直接读取。
+# asset 不带 id —— 客户端见到 id>0 会去拼 api.github.com/assets/<id>,阿里云没有那个端点。
+compat = []
+for v in manifest["versions"]:
+    compat.append({
+        "tag_name": v["tag"], "name": v["tag"], "draft": False, "prerelease": False,
+        "published_at": v.get("published_at"),
+        "assets": [{"name": a["name"], "size": a["size"],
+                    "digest": "sha256:" + a["sha256"],
+                    "browser_download_url": a["url"]} for a in v["assets"]],
+    })
+cp = os.path.join(tmp, "releases.json")
+with open(cp, "w") as f:
+    json.dump(compat, f, ensure_ascii=False, indent=1)
+remote_tmp2 = "/tmp/mirror-releases.json"
+run(["scp", "-i", key, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
+     cp, f"{user}@{host}:{remote_tmp2}"])
+remote(f"sudo install -m 644 {remote_tmp2} {WEBROOT}/releases.json && rm -f {remote_tmp2}")
+print(f"\n✓ 镜像完成: {len(keep)} 个版本,manifest 与 releases.json 已更新", flush=True)
