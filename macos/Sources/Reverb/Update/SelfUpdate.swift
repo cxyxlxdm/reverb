@@ -71,10 +71,10 @@ final class SelfUpdate: ObservableObject {
     ///
     /// ⚠️ 2026-11-23 起它**不再是检测主路**:限额用尽时这里回 403,用户侧只看到「检查更新失败」。
     /// 主路改成下面的 Atom 流;这个接口只用来顺手取 digest / 资产端点,以及 Atom 失败时兜底。
-    private nonisolated static let releasesURL = "https://api.github.com/repos/cxyxlxdm/revert-cast/releases?per_page=20"
-    private nonisolated static let assetAPIURL = "https://api.github.com/repos/cxyxlxdm/revert-cast/releases/assets/"
+    private nonisolated static let releasesURL = "https://api.github.com/repos/cxyxlxdm/reverb/releases?per_page=20"
+    private nonisolated static let assetAPIURL = "https://api.github.com/repos/cxyxlxdm/reverb/releases/assets/"
     /// 发布流(Atom)。不需要 token、不占 REST API 的每 IP 60 次限额,DNS/TLS 也是另一条链路。
-    private nonisolated static let releasesAtomURL = "https://github.com/cxyxlxdm/revert-cast/releases.atom"
+    private nonisolated static let releasesAtomURL = "https://github.com/cxyxlxdm/reverb/releases.atom"
     /// 发布物按名字挑,不取 `assets[0]`:同一个 release 里还挂着 `reverb.apk`,
     /// 数组顺序不是契约(Android 侧同一条注释)。
     private nonisolated static let dmgAssetName = "Reverb.dmg"
@@ -306,7 +306,7 @@ final class SelfUpdate: ObservableObject {
 
     nonisolated static func directDMGURL(tag: String) -> String {
         let safe = tag.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? tag
-        return "https://github.com/cxyxlxdm/revert-cast/releases/download/\(safe)/\(dmgAssetName)"
+        return "https://github.com/cxyxlxdm/reverb/releases/download/\(safe)/\(dmgAssetName)"
     }
 
     /// Atom 流里每条 entry 的 `<title>` 就是 tag。只认纯数字版本(可带 v 前缀);

@@ -37,7 +37,7 @@ final class SelfUpdateParseTests: XCTestCase {
         XCTAssertEqual(rel?.size, 444)
         XCTAssertEqual(rel?.sha256, "cc")
         // API 端点排第一,直链是退路 —— 顺序是契约,不是实现细节。
-        XCTAssertEqual(rel?.urls.first, "https://api.github.com/repos/cxyxlxdm/revert-cast/releases/assets/4")
+        XCTAssertEqual(rel?.urls.first, "https://api.github.com/repos/cxyxlxdm/reverb/releases/assets/4")
         XCTAssertEqual(rel?.urls.count, 2)
     }
 
@@ -66,7 +66,7 @@ final class SelfUpdateParseTests: XCTestCase {
     func testAtomTagsAreNumericSortedAndFiltered() {
         let xml = """
         <feed>
-          <title>Release notes from revert-cast</title>
+          <title>Release notes from reverb</title>
           <entry><title>1.0.8</title></entry>
           <entry><title>1.0.10</title></entry>
           <entry><title>v1.0.9</title></entry>
@@ -85,7 +85,7 @@ final class SelfUpdateParseTests: XCTestCase {
         XCTAssertEqual(map["1.0.8"]?.size, 444)
         XCTAssertEqual(map["1.0.8"]?.sha256, "cc")
         XCTAssertEqual(map["1.0.8"]?.urls.first,
-                       "https://api.github.com/repos/cxyxlxdm/revert-cast/releases/assets/4")
+                       "https://api.github.com/repos/cxyxlxdm/reverb/releases/assets/4")
         // prerelease 不进表;只有 apk 的 1.0.9 也不进。
         XCTAssertNil(map["1.0.10-beta"])
         XCTAssertNil(map["1.0.9"])

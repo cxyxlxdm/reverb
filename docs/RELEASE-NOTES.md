@@ -8,7 +8,7 @@
 
 ## 1.1.0 — 2026-11-24（2026-12-02 重新发布；macOS / iOS 12-03/04 补换）
 
-> 下载：[GitHub Releases](https://github.com/cxyxlxdm/reverb-cast/releases/tag/1.1.0)
+> 下载：[GitHub Releases](https://github.com/cxyxlxdm/reverb/releases/tag/1.1.0)
 >
 > 2026-12-02 重新发布:版本名仍是 `1.1.0`、versionCode 未变,只换了安装包。已装旧 1.1.0 的用户不会收到自动提示,需重新下载安装。
 

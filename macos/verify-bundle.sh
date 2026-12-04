@@ -115,7 +115,7 @@ WORDS=(
   sym:NoteStore
   sym:EpisodeNote
   'lit16:retry after fast failure elapsed='
-  'lit16:repos/cxyxlxdm/revert-cast'
+  'lit16:repos/cxyxlxdm/reverb'
   'lit16:update_skipped_tag'
   sym:UpdateDownloader
   sym:noteComposer
