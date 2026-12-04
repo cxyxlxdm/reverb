@@ -556,7 +556,7 @@
     <string name="radio_group_music">Música</string>
     <string name="radio_group_talk">Charla</string>
     <string name="radio_group_retro">Retro</string>
-    <string name="radio_empty_my">Aún no hay emisoras. Toca + para añadir una o toca + en un resultado de búsqueda</string>
+    <string name="radio_empty_my">Aún no hay emisoras. Toca + para añadir una o elige una de abajo</string>
     <string name="radio_empty_search">No se encontró la emisora. Prueba con otro nombre</string>
     <string name="radio_load_failed">El directorio en línea no está disponible ahora mismo</string>
     <string name="radio_retry">Reintentar</string>

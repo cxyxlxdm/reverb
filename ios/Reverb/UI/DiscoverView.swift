@@ -87,6 +87,8 @@ struct DiscoverView: View {
     @State private var toastToken = 0
     /// 搜索框焦点:只有聚焦且输入为空时展示历史记录。
     @FocusState private var searchFocused: Bool
+    /// 用户是否主动点过搜索框:冷启动的系统自动聚焦不算,默认仍落在推荐首页(与 macOS 同口径)。
+    @State private var searchActivated = false
     /// 语音搜索:录音 → 本机识别 → 回填查询词并直接搜(点一下开始、再点一下结束)。
     @StateObject private var voice = VoiceSearchController()
     @State private var confirmClearHistory = false
@@ -382,7 +384,8 @@ struct DiscoverView: View {
     private var searchBar: some View {
         SearchBarView(query: $searchText, focus: $searchFocused,
                       onSubmit: { runSearch() },
-                      onClear: { searchText = ""; searchFocused = false },
+                      onClear: { searchText = ""; searchFocused = false; searchActivated = false },
+                      onActivate: { searchActivated = true },
                       trailing: voiceButton)
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
@@ -412,7 +415,8 @@ struct DiscoverView: View {
     }
 
     private var showingHistory: Bool {
-        searchFocused
+        searchActivated   // 冷启动自动聚焦不算,必须用户主动点过搜索框
+            && searchFocused
             && searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !env.searchHistory.items.isEmpty
     }
@@ -714,6 +718,8 @@ private struct SearchBarView<Trailing: View>: View {
     var focus: FocusState<Bool>.Binding
     var onSubmit: () -> Void
     var onClear: () -> Void
+    /// 用户主动点击搜索框时回调(区分系统自动聚焦与用户交互,见 DiscoverView.searchActivated)。
+    var onActivate: () -> Void
     /// 语音按钮作为尾随内容传入,避免把 `VoiceSearchController` 的状态耦合成搜索条参数。
     var trailing: Trailing
 
@@ -722,6 +728,7 @@ private struct SearchBarView<Trailing: View>: View {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField("搜索播客/视频或粘贴 RSS、直播流、视频链接", text: $query)
                 .focused(focus)
+                .onTapGesture { onActivate() }
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)

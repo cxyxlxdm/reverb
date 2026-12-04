@@ -82,7 +82,7 @@ class SeedCatalog(private val context: Context) {
                             artworkUrl = o.optString("artworkUrl"),
                             feedUrl = feed,
                             genre = o.optString("genre"),
-                            // 同节目备用源（可达优先、小宇宙垫底），主源被拦时按顺序重试
+                            // 同节目备用源（可达优先），主源被拦时按顺序重试
                             altFeeds = o.optJSONArray("altFeeds")?.let { arr ->
                                 (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
                             } ?: emptyList()

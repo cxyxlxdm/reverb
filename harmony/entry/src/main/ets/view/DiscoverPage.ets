@@ -463,8 +463,18 @@ export struct DiscoverPage {
   private async runSearch(): Promise<void> {
     const q = this.query.trim();
     const generation = ++this.searchGeneration;
-    // 关键词检索在商店包里也照常走(2026-12-02 改口径):被禁的是**下拉可见**的榜单与精选,
-    // 不是用户自己敲进去的那一句。原先这里会把非 URL 输入挡回去,已删除。
+    // CATALOG=false 的降级包按「只接受地址」处理:http(s) 的订阅源,或一条视频地址
+    // (完整链接 / 短链 / BV 号)。视频地址放行的理由与 `PodcastRepository.search` 那支相同 ——
+    // 粘链接是用户点名的那一条,不是"下拉就能翻到的目录",不构成动态目录。
+    if (!Features.CATALOG && q.length > 0
+      && !q.startsWith('http://') && !q.startsWith('https://')
+      && !BilibiliSource.looksLikeVideo(q)) {
+      this.searchingPodcasts = false;
+      this.searchingEpisodes = false;
+      this.searched = false;
+      this.importHint = L.s('search_url_only');
+      return;
+    }
     if (q.length === 0) {
       this.searchingPodcasts = false;
       this.searchingEpisodes = false;
@@ -1236,7 +1246,7 @@ export struct DiscoverPage {
         .width(20).height(20)
         .fillColor(this.scheme.onSurfaceVariant)
       TextInput({
-        placeholder: L.s('search_placeholder'),
+        placeholder: Features.CATALOG ? L.s('search_placeholder') : L.s('search_hint_url'),
         text: this.query
       })
         .placeholderColor(this.scheme.onSurfaceVariant)

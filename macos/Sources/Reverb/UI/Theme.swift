@@ -102,14 +102,18 @@ enum Fmt {
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// 尽力把 RSS 的 pubDate 解析为中文短日期,失败则原样截断。
+    /// 尽力把 RSS 的 pubDate 解析为中文短日期 `2026年8月21日`,失败则原样截断。
+    /// 2026-12-04 起固定中文年月日、不随系统语言(issue reverb-cast#1):
+    /// 原先走 `NSLocalizedString("yyyy年M月d日")`,英文 lproj 里被译成 "MMM d, yyyy",
+    /// 英文系统下的用户看到的就是"Aug 21, 2026" —— 正是 issue 报的现象。四端统一成
+    /// 同一种字面格式,同一集在任何机器上都显示一样,便于对版。
     static func pubDate(_ raw: String) -> String {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return "" }
         if let d = parseDate(s) {
             let out = DateFormatter()
-            out.locale = Locale.autoupdatingCurrent
-            out.dateFormat = NSLocalizedString("yyyy年M月d日", comment: "date format")
+            out.locale = Locale(identifier: "zh_CN")
+            out.dateFormat = "yyyy年M月d日"
             return out.string(from: d)
         }
         return String(s.prefix(16))

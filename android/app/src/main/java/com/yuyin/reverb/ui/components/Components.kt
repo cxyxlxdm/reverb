@@ -433,15 +433,16 @@ fun formatDurationSec(sec: Long): String = if (sec <= 0) "" else formatTime(sec 
  * 原先这里是 `episode.pubDate.take(16)` —— 直接把 RSS 里的 pubDate 原始串**截前 16 字符**。
  * 对 RFC-822 的源(`Fri, 21 Aug 2026 10:00:00 +0800`)恰好得到想要的样子,所以一直没露馅,
  * 但换成 ISO-8601 的源就会截出 `2026-08-21T10:00` 这种半截货 —— 而 RSS 里两种都常见。
- * 格式保留(与鸿蒙侧 formatPubDate 逐字一致),取法改成**先解析再格式化**。
+ * 取法改成**先解析再格式化**。
  *
- * 定死 `Locale.ENGLISH`,不跟随界面语言:两端定死才能保证同一集在两台机器上显示相同,
- * 对不了版就不好排查。解析失败时仍退回截前 16 字符 —— 至少还能看出个大概。
+ * 2026-12-04 起固定输出中文年月日 `2026年8月21日`,四端一致(issue reverb-cast#1:用户反馈
+ * 英文日期看不懂)。不跟随界面语言:中文界面与英文界面都显示同一种字面格式,这样同一集
+ * 在两台机器上显示相同、对得了版。解析失败时仍退回截前 16 字符 —— 至少还能看出个大概。
  */
 fun formatPubDate(raw: String): String {
     val ms = InboxStore.parsePubMillis(raw)
     if (ms <= 0L) return raw.trim().take(16)
-    return SimpleDateFormat("EEE, dd MMM yyyy", Locale.ENGLISH).format(Date(ms))
+    return SimpleDateFormat("yyyy年M月d日", Locale.CHINESE).format(Date(ms))
 }
 
 /** 人类可读的累计时长:"X 小时 Y 分" / "Y 分钟" / "小于 1 分钟"(用于收听时长展示)。 */

@@ -1,7 +1,6 @@
 package com.yuyin.reverb.data.local
 
 import android.content.Context
-import com.yuyin.reverb.BuildConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -41,29 +40,28 @@ class SettingsStore(context: Context) {
      */
     val radioEnabled = MutableStateFlow(prefs.getBoolean("radio_enabled", true))
     /**
-     * 完整直播电台(默认**关**)。关闭后「电台」页只保留搜索与试听;
+     * 完整直播电台(默认**开**)。关闭后「电台」页只保留搜索与试听;
      * 开启后恢复我的电台、热门、随包精选与添加/编辑/删除。代码、账本、备份与资源都保留。
+     *
+     * 2026-12-04 起四个端都只走 GitHub Releases,不再向商店提交包 —— 当初为华为审核
+     * (指南 9.5)默认关掉内置内容的理由已不存在,默认值翻成 true,与其它三端一致。
+     * 开关本身保留,用户仍可手动关掉;老用户已存的值不受影响(prefs 有值就沿用)。
      *
      * 与 [radioEnabled] 分开:后者管整个电台入口,前者只管入口里面的完整形态。
      * 鸿蒙使用同一个 `radio_full_enabled` 键与默认值,Android / 鸿蒙之外不新增这个开关。
      */
-    val radioFullEnabled = MutableStateFlow(prefs.getBoolean("radio_full_enabled", false))
+    val radioFullEnabled = MutableStateFlow(prefs.getBoolean("radio_full_enabled", true))
     /** 投播(默认**开**):播放页顶栏那颗接收端选择器。关掉即隐藏入口,已连上的会话当场断开。 */
     val castEnabled = MutableStateFlow(prefs.getBoolean("cast_enabled", true))
     /** 局域网同步(默认**开**):设置里的「局域网同步」入口。关掉即隐藏入口并收起已打开的面板。 */
     val lanSyncEnabled = MutableStateFlow(prefs.getBoolean("lan_sync_enabled", true))
     /**
-     * 三方内容目录与封面(完整包默认**关**,商店包默认**开**)。
-     * 它同时控制播客榜单、随包种子与三方封面;开启后目录默认走美国地区。
+     * 三方内容目录与封面(默认**开**):同时控制播客榜单、随包种子与三方封面。
+     * 2026-12-04 起不再向应用商店提交包,当初为合规默认关掉内置目录的理由已不存在,
+     * 默认值翻成 true、与其它三端一致;开关保留,老用户已存的值仍沿用。
      * 关键词搜索与用户主动粘贴的 RSS / 视频链接不属于这个开关的裁剪范围。
-     *
-     * 商店包为什么反过来默认为开:那份包里没有榜单也没有种子(`CATALOG=false`),
-     * 这个开关只剩「要不要下载三方封面」这一层作用 —— 而商店包的节目全是用户自己
-     * 搜来或粘来的,封面不加载就只剩一片占位图。开关本身在商店包里也不出现(见设置页)。
      */
-    val thirdPartyContentEnabled = MutableStateFlow(
-        prefs.getBoolean("third_party_content_enabled", !BuildConfig.CATALOG)
-    )
+    val thirdPartyContentEnabled = MutableStateFlow(prefs.getBoolean("third_party_content_enabled", true))
     /**
      * 逐字高亮(默认开)。它管两件事:
      * - 界面:当前句是**逐字**上色,还是整句一个颜色;

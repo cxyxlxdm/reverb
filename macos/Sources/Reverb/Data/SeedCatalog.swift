@@ -73,7 +73,7 @@ final class SeedCatalog {
                     artworkUrl: (o["artworkUrl"] as? String) ?? "",
                     feedUrl: feed,
                     genre: (o["genre"] as? String) ?? "",
-                    // 同一节目的备用 RSS 源(可达优先、小宇宙垫底),主源被拦时按顺序重试
+                    // 同一节目的备用 RSS 源(可达优先),主源被拦时按顺序重试
                     altFeeds: (o["altFeeds"] as? [String]) ?? []
                     // 生成脚本已排除付费节目(点开播不了比空白更糟),故无需 isPaid
                 )

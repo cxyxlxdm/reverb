@@ -556,7 +556,7 @@
     <string name="radio_group_music">Musique</string>
     <string name="radio_group_talk">Parole</string>
     <string name="radio_group_retro">Rétro</string>
-    <string name="radio_empty_my">Aucune radio pour l\'instant. Touchez + pour en ajouter une ou + sur un résultat de recherche</string>
+    <string name="radio_empty_my">Aucune radio pour l\'instant. Touchez + pour en ajouter une ou choisissez ci-dessous</string>
     <string name="radio_empty_search">Aucune radio trouvée. Essayez un autre nom</string>
     <string name="radio_load_failed">Le répertoire en ligne est injoignable pour le moment</string>
     <string name="radio_retry">Réessayer</string>

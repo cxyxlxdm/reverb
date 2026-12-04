@@ -575,7 +575,7 @@
     <string name="radio_group_music">音乐</string>
     <string name="radio_group_talk">谈话</string>
     <string name="radio_group_retro">怀旧</string>
-    <string name="radio_empty_my">还没有自己的电台。点右上角「+」手动添加，或搜索到之后点「+」收藏</string>
+    <string name="radio_empty_my">还没有自己的电台。点右上角「+」手动添加，或从下面挑一个</string>
     <string name="radio_empty_search">没找到这个电台，换个名字试试</string>
     <string name="radio_load_failed">在线目录暂时连不上</string>
     <string name="radio_retry">重试</string>
