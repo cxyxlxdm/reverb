@@ -2,7 +2,7 @@
 
 > 一款安静的多端播客客户端。**没有推荐流、没有广告、不需要注册、没有服务器。**
 > 现有四个原生版本:**Android**(Kotlin / Compose)、**macOS**(Swift / SwiftUI)、
-> **HarmonyOS**(ArkTS / ArkUI)、**iOS**(Swift / SwiftUI,经 TestFlight 分发,暂不上架 App Store)。
+> **HarmonyOS**(ArkTS / ArkUI)、**iOS**(Swift / SwiftUI,开发签名自分发,不进 App Store)。
 >
 > 这份文档是**面向使用者与评审的完整介绍**:每个功能是什么、怎么用、在哪一端什么样。
 > 需要逐项对照的开发用矩阵见 `FEATURES.md`(那份是权威清单,本文档不重复它的表格细节);
@@ -10,10 +10,12 @@
 >
 > **Android 只有一份包**(2026-10-18 起;原先「自分发版 / 大陆商店版」两套功能范围不同,
 > 起因是合规口径 —— 那段叙述见 `docs/HISTORY.md` 阶段五,合并的经过与验收记在
-> `docs/TROUBLESHOOTING.md` H205)。现在同一份 `reverb.apk` 既交大陆应用市场、也放 GitHub Releases。
-> Android 与鸿蒙的播客榜单、随包种子与三方封面由「三方内容」开关控制,**默认关闭**;
-> macOS / iOS 保持完整形态。鸿蒙仍只有商店一种,macOS 自分发;端与端之间的差异见文末「渠道差异」一节,
-> 凡有差异之处本文都会点明。
+> `docs/TROUBLESHOOTING.md` H205)。
+> **1.1.1 起不再向任何应用市场提交**:四端安装包统一由自有镜像
+> `https://cxyxl.cn/reverb/download.html` 提供,GitHub Releases 兜底,Android / macOS 另有应用内更新。
+> 播客榜单、随包种子与三方封面的「三方内容」开关以及「完整直播电台」**默认开启**,地区自动跟随设备;
+> 历史版本里「商店版 / 自分发版」的功能差异与「开启后默认美国地区」的说法只作记录,见文末「渠道差异」与
+> `docs/FEATURES.md` 的对应说明,不代表 1.1.1 的行为。
 
 ---
 

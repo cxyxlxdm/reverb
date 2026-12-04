@@ -34,6 +34,8 @@ h1{font-size:40px;letter-spacing:.04em;margin:22px 0 6px;font-weight:700}
 .pitch{font-size:19px;color:var(--sub);margin:0 auto;max-width:30em}
 .badges{margin-top:26px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .badge{border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-size:14px;color:var(--sub);background:var(--surface)}
+.cta{display:inline-block;margin-top:24px;padding:11px 30px;border-radius:999px;background:var(--accent);color:var(--bg);font-weight:600;text-decoration:none}
+.cta:hover{filter:brightness(1.08)}
 .rule{width:44px;height:3px;border-radius:2px;background:var(--gold);margin:30px auto 0}
 
 /* ── 通用区块 ── */
@@ -86,6 +88,7 @@ footer a{margin:0 8px}
       <span class="badge">零后端 · 无账号 · 无广告</span>
     </div>
     <div class="rule"></div>
+    <a class="cta" href="download.html">下载余音</a>
   </div>
 </header>
 
@@ -131,7 +134,7 @@ footer a{margin:0 8px}
     <h3>找得到</h3>
     <ul>
       <li>主动搜索节目与单集,或直接粘贴 RSS 地址</li>
-      <li>Android / 鸿蒙可在设置中开启「三方内容」,按分类浏览热门榜单并显示三方封面;开启后默认美国地区</li>
+      <li>三方内容与完整直播电台默认开启,按分类浏览热门榜单;地区自动跟随设备</li>
       <li>已有心爱的播客?粘贴 RSS 地址即可订阅</li>
       <li>粘贴视频链接,直接听音频 —— 不登录,也不用打开浏览器</li>
       <li>取源多层兜底,一处不通自动换下一处</li>
@@ -175,8 +178,8 @@ footer a{margin:0 8px}
 <section class="wrap">
   <h2>获取</h2>
   <div class="get">
-    <p><b>HarmonyOS NEXT</b> — 已上架 <a href="https://appgallery.huawei.com/app/detail?id=com.yuyin.reverb&amp;channelId=SHARE&amp;source=appshare" target="_blank" rel="noopener">华为应用市场</a>。</p>
-    <p><b>Android / macOS / iOS / HarmonyOS</b> — 安装包发布于 <a href="https://github.com/cxyxlxdm/reverb/releases/" target="_blank" rel="noopener">GitHub Releases</a>。</p>
+    <p><b>Android / macOS / iOS / HarmonyOS NEXT</b> — 四个平台的安装包都在 <a href="download.html">下载页</a>。</p>
+    <p class="note">本站镜像优先、<a href="https://github.com/cxyxlxdm/reverb/releases/" target="_blank" rel="noopener">GitHub Releases</a> 兜底;不再通过应用市场分发。Android / macOS 也可以在应用内检查更新。</p>
     <p class="note">余音是纯客户端应用,不含任何后端服务;音频一律直连播客发布方提供的原始地址,本应用不转存、不代理。</p>
   </div>
 </section>
@@ -184,6 +187,7 @@ footer a{margin:0 8px}
 <footer>
   <div class="wrap">
     <p>
+      <a href="download.html">下载</a>·
       <a href="privacy.html">隐私政策</a>·
       <a href="mailto:ailurus@foxmail.com">ailurus@foxmail.com</a>
     </p>
