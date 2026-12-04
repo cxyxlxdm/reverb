@@ -34,25 +34,47 @@ UA = "Reverb/1.0 (podcast client; seed generator)"
 TIMEOUT = 20
 
 # 小宇宙的 feed 有 IP ACL:不在白名单的网络会被 302 到 HTML 拦截页,客户端拿不到 RSS。
-# 2026-12-04 起**彻底停用**:清单里不再出现 feed.xyzfm.space 主源,也不再作为候选垫底。
-# 原因:(1) 它本身是最大不可达源;(2) 用户明确要求"小宇宙 RSS 不再启用"。
-# 历史:H311 曾把它排在最后一位仍保留,本轮改为移除(见 H314)。
+# 清单里不再出现 feed.xyzfm.space 主源,也不再作为候选垫底(见 H314 / H317)。
 LOW_PRIO_FEED_HOSTS = ("feed.xyzfm.space",)
 
-# 小宇宙节目 → 实测可达的公开 RSS(喜马拉雅专辑 XML,2026-12-04 实测 200 + 完整 enclosure)。
-# 只收录**有公开 RSS 的专辑**:专辑页存在但 /album/<id>.xml 返回 204 的不列(如岩中花述
-# 63466746 —— 有页面、无 RSS,找不到替代源,因此从清单中剔除而不是留一个打不开的地址)。
-# 验证口径:GET 返回 200、正文开头 XML、<item> 数与 <enclosure> 数相等(已逐条核对)。
+# Apple 中国区榜单里仍有一批节目只在小宇宙发布 feedUrl,直接写进清单就是打不开的地址。
+# 2026-12-04 第二轮改为使用第三方转接源:
+#   - 有原生公开 RSS 的节目继续用喜马拉雅专辑 XML;
+#   - 其余全部用 GetPodcast / Podwise 的标准 RSS 转接 `rssgen.podwise.ai/rss/xyz/<id>`,
+#     音频 enclosure 指向 media.xyzcdn.net,普通 UA 可播、支持 Range(逐条实测)。
+# 用户口径:不再分发应用商店,能内置就内置,第一优先级是能正常播放。
+# 验证口径:feed 200 + XML,<item> 有 enclosure,首条音频 Range 请求返回 206。
 XIAOYUZHOU_REPLACEMENTS = {
-    "自我进化论": "https://www.ximalaya.com/album/21056542.xml",
-    "知行小酒馆": "https://www.ximalaya.com/album/46199233.xml",
-    "天真不天真": "https://www.ximalaya.com/album/80499437.xml",
-    "霓达播客": "https://www.ximalaya.com/album/57123137.xml",
-    "出海进行时": "https://www.ximalaya.com/album/49364527.xml",
+    "42章经": "https://rssgen.podwise.ai/rss/xyz/648b0b641c48983391a63f98",
     "乱翻书": "https://www.ximalaya.com/album/58236027.xml",
-    "无人知晓": "https://www.ximalaya.com/album/52156660.xml",
+    "出海进行时": "https://www.ximalaya.com/album/49364527.xml",
+    "十字路口Crossing": "https://rssgen.podwise.ai/rss/xyz/60502e253c92d4f62c2a9577",
+    "商业早8点": "https://rssgen.podwise.ai/rss/xyz/697a0a6f24d11032619793d1",
+    "大罗小罗聊热点": "https://rssgen.podwise.ai/rss/xyz/69aa5412681b50260a1bc357",
+    "天真不天真": "https://www.ximalaya.com/album/80499437.xml",
+    "姜思达": "https://rssgen.podwise.ai/rss/xyz/5fe489dadee9c1e16dbe7524",
+    "小小新问 LittleNews": "https://rssgen.podwise.ai/rss/xyz/668181dc0082d528c09016a1",
+    "岩中花述": "https://rssgen.podwise.ai/rss/xyz/625635587bfca4e73e990703",
+    "张小珺Jùn｜商业访谈录": "https://rssgen.podwise.ai/rss/xyz/626b46ea9cbbf0451cf5a962",
     "忽左忽右": "https://www.ximalaya.com/album/12817863.xml",
+    "投资ABC": "https://rssgen.podwise.ai/rss/xyz/64b0bfde585daadfc82f3b12",
+    "摸鱼早报": "https://rssgen.podwise.ai/rss/xyz/66dddbf6bfd7110df42ba906",
+    "无人知晓": "https://www.ximalaya.com/album/52156660.xml",
+    "果壳时间": "https://rssgen.podwise.ai/rss/xyz/663d818aaf6f88d32f7cde07",
+    "灰度纪年": "https://rssgen.podwise.ai/rss/xyz/6772652715a5fd520eb5f758",
+    "独树不成林": "https://rssgen.podwise.ai/rss/xyz/64acd33c7a3d479103fbd32d",
+    "睡前短资讯": "https://rssgen.podwise.ai/rss/xyz/68fc7da329016a657cdb3024",
+    "知行小酒馆": "https://www.ximalaya.com/album/46199233.xml",
+    "罗永浩的十字路口": "https://rssgen.podwise.ai/rss/xyz/68981df29e7bcd326eb91d88",
+    "自我进化论": "https://www.ximalaya.com/album/21056542.xml",
+    "西西弗高速": "https://rssgen.podwise.ai/rss/xyz/665c17db078f60650296f455",
+    "谭立人": "https://rssgen.podwise.ai/rss/xyz/65a2d0f07242f9fc1c1df60a",
     "资讯早7点": "https://www.ximalaya.com/album/109369793.xml",
+    "起朱楼宴宾客": "https://rssgen.podwise.ai/rss/xyz/61dd99a47b29652ff572257b",
+    "跨国串门儿计划": "https://rssgen.podwise.ai/rss/xyz/670f3da40d2f24f28978736f",
+    "跨海电波": "https://rssgen.podwise.ai/rss/xyz/685e89128d5a9c9c2e692797",
+    "难得正经｜商业版今夜不设防": "https://rssgen.podwise.ai/rss/xyz/68c2889c9eff50753c639da0",
+    "霓达播客": "https://www.ximalaya.com/album/57123137.xml",
 }
 
 # 只种子化「发现」页前几个分类 —— 首屏能横滑到的那几屏。genreId 0 = 综合推荐。
@@ -282,11 +304,26 @@ def selftest():
     ranked = rank_candidates(feeds)
     assert all(not is_low_priority_feed(u) for u in ranked), ranked
     assert set(ranked) == {"https://www.ximalaya.com/b", "https://bojilab.com/c"}, ranked
-    # 替换表本身也不能含小宇宙源
+    # 替换表本身也不能含小宇宙源,且要覆盖此前被剔除的那批节目
     assert all(not is_low_priority_feed(u) for u in XIAOYUZHOU_REPLACEMENTS.values())
+    assert len(XIAOYUZHOU_REPLACEMENTS) >= 30, len(XIAOYUZHOU_REPLACEMENTS)
+    assert XIAOYUZHOU_REPLACEMENTS["岩中花述"].startswith("https://rssgen.podwise.ai/rss/xyz/")
     assert same_show("忽左忽右", "JustPod") == ("忽左忽右", "justpod")
     assert same_show(" 忽左 忽右 ", "JustPod")[0] == "忽左忽右"
-    print("✓ 候选源自检通过(小宇宙彻底排除 / 替换表干净 / host 精确匹配)")
+    # H318:清单里的别名必须指向"可请求"的替换源,且不能是它自己
+    with open(OUT, encoding="utf-8") as f:
+        catalog = json.load(f)
+    aliased = 0
+    for entries in catalog.get("lists", {}).values():
+        for e in entries:
+            feed = e.get("feedUrl") or ""
+            assert not is_low_priority_feed(feed), f"主源不得是小宇宙: {feed}"
+            for a in e.get("aliases") or []:
+                aliased += 1
+                assert a != feed, f"别名不能等于主源: {a}"
+                assert is_low_priority_feed(a), f"别名只记小宇宙历史地址: {a}"
+    assert aliased >= 30, f"别名太少({aliased}),--aliases 没跑过?"
+    print(f"✓ 候选源自检通过(小宇宙源排除 / 替代表覆盖完整 / host 精确匹配 / 别名 {aliased} 条)")
 
 
 def rank_candidates(feeds):
@@ -404,11 +441,11 @@ BLOCK_MARKERS = ("不在安全策略", "not allowed by", "blocked by", "proxy")
 
 def enrich(path):
     """
-    彻底停用小宇宙源:有实测替代的节目换主 feedUrl,没有的整条剔除。
+    把 Apple 榜单里的小宇宙主源换成实测可播的替代 feed,一条都不丢。
 
-    2026-12-04 起不再"补候选、小宇宙垫底" —— 用户明确要求小宇宙 RSS 不再启用,
-    清单里既不能有以它为主源的程序,也不能有 altFeeds 里的残留。
-    替换表 XIAOYUZHOU_REPLACEMENTS 的每一项都经过实测(200 + XML + 完整 enclosure)。
+    2026-12-04 第二轮口径:能内置就内置、先保证能播。有原生公开 RSS 的用喜马拉雅,
+    其余用 Podwise 第三方转接。替换表 XIAOYUZHOU_REPLACEMENTS 的每一项都经过实测
+    (feed 200 + XML,首条 enclosure Range 206)。表里没有的才剔除,作为安全兜底。
     返回 (处理的条数, 成功替换的条数)。
     """
     with open(path, encoding="utf-8") as f:
@@ -430,6 +467,10 @@ def enrich(path):
             replacement = XIAOYUZHOU_REPLACEMENTS.get(e.get("title", ""))
             if replacement:
                 e["feedUrl"] = replacement
+                # 原始小宇宙地址留作「别名」(不是候选):Apple 榜单/搜索结果拿到的是它,
+                # 客户端靠别名反查出替换源(见 H318)。它与 altFeeds 分开存,是因为
+                # altFeeds 表示「可请求的备用源」,而这里记的地址恰好不可请求。
+                e["aliases"] = [feed]
                 e.pop("altFeeds", None)   # 替换源已可达,无需候选
                 kept.append(e)
                 replaced += 1
@@ -442,12 +483,68 @@ def enrich(path):
         else:
             del data["lists"][key]
     if touched:
-        data["note"] = ("小宇宙源已彻底停用(2026-12-04);有公开替代的换源,其余剔除。"
-                        "候选源映射由本清单生成。")
+        data["note"] = ("Apple 榜单快照 + 实测可播的替代源(喜马拉雅公开 RSS / Podwise 转接);"
+                        "feed.xyzfm.space 不再直接进清单。由 shared/seed/gen-seed.py 生成。")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
             f.write("\n")
     return touched, replaced
+
+
+def backfill_aliases(path):
+    """
+    给「已被替换成转接源」的条目补回原始小宇宙地址,记为 `aliases`(H318)。
+
+    为什么需要:Apple 榜单 / iTunes 搜索返回的 feedUrl 仍是 `feed.xyzfm.space/...`,
+    客户端从榜单点进去时拿到的就是这个地址,它被 IP ACL 拦成 HTML 拦截页。种子里
+    同一个节目的 feedUrl 已经换成转接源,但两边地址不同 —— 没有别名就关联不起来,
+    换源逻辑查不到替代源,只能报「数据源暂不可用」。
+
+    别名**不是候选源**:读取侧一律不请求它,只用来把「榜单地址」映射到「替换源」。
+    幂等:已有 aliases 的条目跳过,重复执行不会改出第二份。
+    """
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    targets = []
+    for entries in data["lists"].values():
+        for e in entries:
+            if e.get("aliases"):
+                continue
+            if any(v == e.get("feedUrl") for v in XIAOYUZHOU_REPLACEMENTS.values()):
+                targets.append(e)
+    if not targets:
+        print("别名已齐,无需补。")
+        return 0
+
+    by_id = {}
+    ids = [e["id"] for e in targets if e.get("id")]
+    for i in range(0, len(ids), 25):
+        url = ("https://itunes.apple.com/lookup?"
+               + urllib.parse.urlencode({"id": ",".join(ids[i:i + 25]),
+                                         "entity": "podcast", "country": "cn"}))
+        try:
+            payload = json.loads(get(url))
+        except Exception as ex:
+            print(f"  lookup 失败({ex}),这一批跳过")
+            continue
+        for x in payload.get("results", []):
+            by_id[str(x.get("collectionId"))] = x.get("feedUrl") or ""
+
+    filled = 0
+    for e in targets:
+        original = by_id.get(str(e.get("id")), "")
+        if not is_low_priority_feed(original) or original == e.get("feedUrl"):
+            continue
+        e["aliases"] = [original]
+        filled += 1
+        print(f"  {e['title']} ← 别名 {original}")
+
+    if filled:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
+            f.write("\n")
+    print(f"补别名 {filled}/{len(targets)} 条")
+    return filled
 
 
 def check(path, prune=False):
@@ -605,7 +702,9 @@ def main():
     ap.add_argument("--manual-only", action="store_true",
                     help="不重抓榜单,只把 MANUAL_PODCASTS 合并进现有清单(generatedAt 原样保留)")
     ap.add_argument("--enrich", "--drop-xyzfm", action="store_true",
-                    help="彻底停用小宇宙源:有实测替代的换源,其余从清单剔除(2026-12-04 口径)")
+                    help="把小宇宙主源换成实测可播的公开 RSS / 第三方转接源(2026-12-04 口径)")
+    ap.add_argument("--aliases", action="store_true",
+                    help="给已替换成转接源的条目补回原始小宇宙地址(别名),供客户端换源反查")
     ap.add_argument("--selftest", action="store_true", help="纯逻辑自检,不打网络")
     args = ap.parse_args()
 
@@ -616,7 +715,12 @@ def main():
     if args.enrich:
         touched, replaced = enrich(OUT)
         print(f"\n✓ {touched} 条小宇宙源已处理,其中 {replaced} 条换成公开源、其余剔除")
-        print("  接着跑 ./sync.sh 分发到三端")
+        print("  接着跑 --aliases 补别名,再 ./sync.sh 分发到各端")
+        sys.exit(0)
+
+    if args.aliases:
+        backfill_aliases(OUT)
+        print("  接着跑 ./sync.sh 分发到各端")
         sys.exit(0)
 
     if args.manual_only:

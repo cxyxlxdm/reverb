@@ -20,10 +20,16 @@ APP="Reverb"
 CONFIG="release"
 # 出包架构:与「在架的那台构建机芯片」解耦。要单架构改这里即可。
 ARCHS=(--arch arm64 --arch x86_64)
+# SwiftPM 编译 manifest 时会自己套一层 sandbox-exec。若外层已经有沙箱(CI 容器、
+# 受管终端、或任何禁止再嵌套 sandbox_apply 的环境),那层会直接报
+# `sandbox-exec: sandbox_apply: Operation not permitted`,连 manifest 都编不过。
+# --disable-sandbox 只关掉 SwiftPM 自己那层,不影响产物 —— 与 `swift test` 同一条口径。
+SB=()
+if [ "${SWIFTPM_DISABLE_SANDBOX:-1}" = "1" ]; then SB=(--disable-sandbox); fi
 
 echo "==> swift build ($CONFIG ${ARCHS[*]})"
-swift build -c "$CONFIG" "${ARCHS[@]}"
-BINDIR="$(swift build -c "$CONFIG" "${ARCHS[@]}" --show-bin-path)"
+swift build -c "$CONFIG" "${ARCHS[@]}" "${SB[@]}"
+BINDIR="$(swift build -c "$CONFIG" "${ARCHS[@]}" "${SB[@]}" --show-bin-path)"
 
 # 架构硬断言(在组装 .app 之前,免得失败时浪费一次签名与打包)。
 # 判据只看产物,不看构建日志:SwiftPM 多 --arch 可能只出一份。

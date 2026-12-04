@@ -147,8 +147,9 @@ adb install -r dist/reverb.apk
 mapping **本地只此一份**,重打前先归档(H204 踩过的同类事故,H205 又写了一遍;
 2026-12-02 重打 1.1.0 时已归档到 `dist/_backup-1.1.0-published-20261202/`)。
 
-⚠️ **脚本末尾自带渠道验收**:store 包里 `seed_podcasts.json` / `radio_stations.json`
-必须 0 命中,full 包必须命中 —— 资产放错 source set 时只有这条能拦住。
+⚠️ **`seed_podcasts.json` / `radio_stations.json` 随唯一那份包分发**(H314 起无渠道差异)。
+改种子后先 `python3 shared/seed/gen-seed.py --opml` 再 `./shared/seed/sync.sh`,
+最后 `./shared/seed/sync.sh --check` 确认四端副本一致(含鸿蒙 rawfile)。
 
 ### HarmonyOS
 
@@ -645,7 +646,7 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 | `cast/` | 自研 DLNA 投播:`CastController`(应用级状态机)· `SsdpDiscovery`(M-SEARCH + MulticastLock)· `DlnaClient`(SOAP AVTransport)· `CastDevice`;弹层在 `ui/screens/CastDialog.kt` | 投播链路;设备描述用 DOM 解析(JVM 单测里 XmlPullParser 是 stub) |
 | `ui/screens/RadioScreen.kt` + `data/local/StationStore.kt` + `data/remote/RadioBrowserSource.kt` | 直播电台 tab。我的电台 / 热门 / 随包精选与增删改齐全;`radio_full_enabled` 默认开(2026-12-04,H314),用户可手动关到只剩搜索与试听。四端同形态 |
 | `update/` | WorkManager 订阅巡检 + 新集通知 + 应用内更新(`SelfUpdate`)。versionCode 相同不提示不下载(H306);四端只有 Android / macOS 有这套 | 后台刷新、更新检查 |
-| `app/src/main/assets/` | `seed_podcasts.json` 与 `radio_stations.json` | 两份内置清单随唯一那份包分发(2026-12-04 起无渠道差异,H314) |
+| `app/src/main/assets/` | `seed_podcasts.json` 与 `radio_stations.json` | 两份内置清单随唯一那份包分发;种子由 `shared/seed/sync.sh` 同步四端(2026-12-04 起无渠道差异,H314/H317) |
 | `android/tools/` | `build-asr.sh` · `glass-shot.sh` · `play-button-check.sh` | ASR 产物、截图、播放键几何 |
 
 ### HarmonyOS(`harmony/entry/src/main/ets/`)
@@ -693,12 +694,12 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 
 ### 版本号一共四处,没有单一来源
 
-| 端 | 文件 | 字段 | 当前值(2026-11-24,1.1.0 发布批次) |
+| 端 | 文件 | 字段 | 当前值(2026-12-04,1.1.1 发布批次) |
 |---|---|---|---|
-| Android | `android/app/build.gradle:41-42` | `versionCode` / `versionName` | `11` / `1.1.0` |
-| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000010` / `1.1.0` |
-| macOS | `macos/Info.plist:29-32` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.1.0` / `7` |
-| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.1.0` / `4` |
+| Android | `android/app/build.gradle:41-42` | `versionCode` / `versionName` | `12` / `1.1.1` |
+| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000011` / `1.1.1` |
+| macOS | `macos/Info.plist:29-32` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.1.1` / `8` |
+| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.1.1` / `8` |
 
 **四处必须手改,漏一处不会有任何东西报错。** 改完用这条核:
 
@@ -889,7 +890,8 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 
 | 仓库 | 可见性 | 装什么 |
 |---|---|---|
-| `github.com/cxyxlxdm/reverb` = **本机 git remote** = **唯一公开仓**(2026-12-04 起) | **PUBLIC** | 全部源码与文档 + **Releases**(Android `reverb.apk`、macOS `Reverb.dmg`、iOS ipa、鸿蒙 app 与符号包)。四端应用内更新都查它 —— **latest 是哪版别抄文档,现算**:`gh api repos/cxyxlxdm/reverb/releases/latest --jq .tag_name` |
+| `github.com/cxyxlxdm/reverb` = **本机 git remote** = **唯一公开仓**(2026-12-04 起) | **PUBLIC** | 全部源码与文档 + **Releases**(Android `reverb.apk`、macOS `Reverb.dmg`、iOS ipa、鸿蒙 app 与符号包)。**发版源**;latest 别抄文档,现算:`gh api repos/cxyxlxdm/reverb/releases/latest --jq .tag_name` |
+| 阿里云 `cxyxl.cn/reverb/downloads/` | 静态镜像 | **应用内更新的主路**:发版时由 GitHub Actions 自动同步最近 5 个版本,`releases.json` 与 GitHub API 同构、直链指向本站。GitHub 接口只作兜底。验收:`curl https://cxyxl.cn/reverb/downloads/releases.json` |
 | `github.com/cxyxlxdm/reverb-cast` | 公开,**已停止发布、待归档** | 历史 1.0.1~1.1.0 的 release 与资产已全部迁到 `reverb`;归档后只读,不再更新。旧更新地址会以 301 落到 `reverb-cast`,所以已装旧包仍能取到最后一版,但不会再收到新版本提示 |
 
 **2026-12-04 仓库合并**:主仓 `reverb` 由 private 转 public,成为唯一源码与分发仓;

@@ -15226,3 +15226,92 @@ iOS 同构实现同改,保持苹果两端一致。
 **教训**。SwiftUI 的 `@FocusState` 初值不一定等于"用户没交互过"—— 系统自动聚焦与用户点击
 在值上无法区分。凡是"聚焦才显示"的面板,都要另设一个显式的"用户交互过"状态,否则
 首启一定被系统自动聚焦带偏。
+
+### H317. 第三方转接源把被剔除的 21 档节目内置回来
+
+**现象**。H314 第一轮按"小宇宙 RSS 不再启用"处理时,只找到 9 档喜马拉雅公开 RSS,
+其余 21 档(岩中花述、谭立人、独树不成林、罗永浩的十字路口、张小珺、42章经、
+十字路口Crossing、投资ABC、起朱楼宴宾客、跨海电波、难得正经、姜思达、西西弗高速、
+大罗小罗聊热点、灰度纪年、摸鱼早报、睡前短资讯、小小新问、商业早8点、跨国串门儿计划、
+果壳时间)从种子清单剔除。用户随后明确:不再分发应用商店、没有审核约束,
+"能内置就内置,第一要素是保证可以正常播放,其他都不重要"。
+
+**根因**。第一轮把"没有小宇宙以外的公开源"等同于"找不到可用源",漏掉了第三方转接:
+Apple 目录里这些节目的 `feedUrl` 指向 `feed.xyzfm.space/<hash>`,直连会 302 到 HTML 拦截页;
+但 GetPodcast 有公开的 `https://cgi.getpodcast.xyz/cgi/parse?url=<feedUrl>` 接口,
+能把 hash 换成标准 RSS `https://rssgen.podwise.ai/rss/xyz/<24hex-id>`。
+
+**处置**。
+① 用该接口批量转换 30 档原本只有小宇宙 feed 的节目:9 档保留已验证的喜马拉雅 XML,
+21 档改用 Podwise 转接 feed。
+② 逐条实测:feed 200 + XML;每档 11~15 集;首条 enclosure 指向 `media.xyzcdn.net`;
+普通 UA 带 `Range: bytes=0-1023` 全部返回 206, Content-Range 显示完整文件大小
+(不是蜻蜓那种 25KB 试听片段)。岩中花述最新 2026-11-24,罗永浩最大 254MB。
+③ `XIAOYUZHOU_REPLACEMENTS` 从 9 项扩到 30 项,`enrich()` 不再丢节目,
+`--selftest` 断言"覆盖 ≥30 + 不含小宇宙直链 + 岩中花述走 rssgen.podwise.ai"。
+④ 以 H314 之前的清单为模板,把 21 档按原榜单位置插回;四端种子 + 官网 OPML 同步。
+⑤ `sync.sh` 补上鸿蒙 `rawfile/seed_podcasts.json` —— `SeedCatalog.ets` 本来就按这个名字读,
+只是 H314 没拷进去;补完四端首屏都有兜底清单。
+⑥ `feed_alternates.json` 为空映射(替代表已全部可达),保留兼容旧缓存的换源路径。
+
+**验收**。`gen-seed.py --selftest` 通过;`sync.sh --check` 四端副本一致;
+OPML 15 条含岩中花述、灰度纪年、罗永浩的十字路口、独树不成林。
+
+**同意页收尾**。这两个地址属于"新增/变更网络访问地址",按仓库硬规矩四端
+`PRIVACY_VERSION` +1(Android / 鸿蒙 7 → 8,macOS / iOS 8 → 9);同意页"联网时"段
+写明默认开启的三方内容开关与转接源,Android / macOS 的"应用内更新"段改成镜像主路、
+GitHub 兜底。Android / 鸿蒙五语种与 macOS / iOS 四语种 `.strings` 同步改完;
+官网 `privacy.html` 已单文件部署并四方 SHA-256 验收。`docs/PRIVACY.md` 与官网页面
+先于本次同意页改动完成,版本号提升后才把用户侧文案追齐。
+
+**教训**。"非某平台源"和"不可播放"是两件事。用户要的是能播,不是来源洁癖;
+直接 feed 被拦时,先找第三方转接/聚合,再决定是否真的无解。另一个坑是校验音频不能只看
+HTTP 200——蜻蜓的 enclosure 也 200,但只有 25KB,必须看 `Content-Range` 总长度。
+
+### H318. 内置精选能播了,从「每日热门」点进去还是"数据源暂不可用"
+
+**现象**。H317 之后从「内置精选 · 推荐」点岩中花述能正常加载 15 集、能播;
+但同一条节目从「每日热门」(Apple 榜单)点进去仍然失败,Android / iOS 都一样。
+iOS 用户反馈"岩中花述还是播不了"时,第一反应是转接源挂了 —— 实际转接源好好的。
+
+**根因**。种子里那些节目的 `feedUrl` 已经被 `enrich()` 换成转接源,但
+**Apple 榜单 / iTunes 搜索返回的 `feedUrl` 仍是 `feed.xyzfm.space/<hash>`**。
+换源逻辑 `altFeeds(for:)` 按 URL **精确相等**匹配,两个地址不同就查不到替代源,
+于是主源(小宇宙)被 ACL 拦成 HTML 拦截页后无源可换,直接落 `unavailable`。
+
+两个入口走的是两条不同的地址,这才是关键 —— 同一个节目,两条路一条通一条不通。
+
+**处置**。
+① 种子条目录入原始地址作别名:`enrich()` 替换时写 `aliases: [原始 xyzfm 地址]`;
+   `gen-seed.py --aliases` 用 iTunes `lookup?id=...` 按 id 反查补齐(幂等,已补 31 条)。
+② 四端 `altFeeds(for:)` 支持两种命中:主 feedUrl 相等,或传入地址命中别名
+   (命中别名时返回该节目的替换源)。别名**不是候选源** —— 返回值统一过滤
+   `feed.xyzfm.space`,否则只是把"被拦"再试一次,白等一个超时。
+③ `sync.sh` 把别名一并写进鸿蒙的 `feed_alternates.json`(29 条),
+   鸿蒙 `SeedCatalog.ets` 走同一套过滤;Android / macOS / iOS 在各自 `SeedCatalog` 里做。
+④ 新增单测:岩中花述原始地址必须反查到 `rssgen.podwise.ai/...`、候选里不得出现小宇宙、
+   从替换源本身进来不得反向给出候选。
+
+**验收**。macOS `swift test` 123 项通过(含新增 3 项);Android `gradlew test` 通过;
+鸿蒙 `assembleHap` BUILD SUCCESSFUL。映射实测:
+`feed.xyzfm.space/hwen8wf69c6g` → `rssgen.podwise.ai/rss/xyz/625635587bfca4e73e990703`;
+`feed.xyzfm.space/cv4bkgpuglwp`(忽左忽右)→ `www.ximalaya.com/album/12817863.xml`。
+
+**真机验收(iPhone 16 Pro,1.1.0 build 6)**。从「每日热门」点岩中花述,日志逐行对上:
+
+```
+18:31:38.994 [RSS] fetch https://feed.xyzfm.space
+18:31:39.274 [W] 源被平台限制 code=200 mime=text/html final=https://other-qiniu.jellow.site
+18:31:39.280 [W] feed 备用源 #0 被平台限制
+18:31:39.280 [RSS] fetch https://rssgen.podwise.ai
+18:31:41.166 [I] fetch "岩中花述" → 15 单集 (1885ms)
+18:31:41.166 [I] feed 主源被拦,换用备用源 #1 成功 episodes=15
+```
+
+随后 `AVPlayerItem readyToPlay`、`AudioCache cache done bytes=108296876`(108 MB 完整音频,
+不是试听片段)、进度 0.1→0.4 递增,自动续播下一集也正常。第二次进入时命中平台级熔断
+(`fetch 平台级拦截熔断中 https://feed.xyzfm.space (1ms)`),连那一次 302 都省了。
+
+**教训**。"同一节目"在系统里可能对应多个地址,凡是按 URL 建索引的地方都要问一句:
+这个键从别的入口进来会不会不一样?内置清单和线上榜单是两个数据源,
+只修其中一条路的映射,另一条路会以"看起来完全没修"的方式失败。

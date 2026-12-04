@@ -272,9 +272,15 @@ class SettingsStore(context: Context) {
          *       不上传,可单条删除或一键清空;语音搜索只在用户点按麦克风时录音,
          *       识别在本机离线完成,录音只活在内存里、用完即丢。
          *       同轮鸿蒙 6 → 7、macOS/iOS 7 → 8。
+         *   8 = 未发版(1.1.1)。新增网络访问地址:开发者只读静态下载镜像
+         *       `cxyxl.cn/reverb/downloads/releases.json` 与同域安装包直链(GitHub 降为兜底),
+         *       以及第三方转接源 `rssgen.podwise.ai` / 音频 CDN `media.xyzcdn.net`
+         *       (部分内置精选节目的原始 feed 无法直接读取时才使用)。按口径 +1,
+         *       同意页的「联网时」与「应用内更新」两段同步改写。同轮鸿蒙 7 → 8、
+         *       macOS/iOS 8 → 9。
          *
          * 改这个数之后**必须重新打包**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
          */
-        const val PRIVACY_VERSION = 7
+        const val PRIVACY_VERSION = 8
     }
 }

@@ -3,6 +3,17 @@
  "lists": {
   "cn:0": [
    {
+    "aliases": [
+     "https://feed.xyzfm.space/hwen8wf69c6g"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/66/61/68/6661682f-e63e-e4ae-9a2b-24e0f469e691/mza_10195277240598994553.jpg/600x600bb.jpg",
+    "author": "GIADA",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/625635587bfca4e73e990703",
+    "genre": "arts",
+    "id": "1582119137",
+    "title": "岩中花述"
+   },
+   {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts113/v4/30/24/93/302493e7-be1c-958c-366e-8d13c2fc698c/mza_10993420535667969042.jpg/600x600bb.jpg",
     "author": "凹凸电波",
     "feedUrl": "https://www.ximalaya.com/album/19206382.xml",
@@ -19,6 +30,9 @@
     "title": "声动早咖啡"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/artr8kfmlmxh"
+    ],
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts125/v4/7e/9f/2c/7e9f2c84-e756-b687-391e-83a27724645d/mza_1150423139010350989.jpg/600x600bb.jpg",
     "author": "颜晓静Athena",
     "feedUrl": "https://www.ximalaya.com/album/21056542.xml",
@@ -27,6 +41,9 @@
     "title": "自我进化论"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/j8yp8gxkmgqr"
+    ],
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts112/v4/b3/96/fc/b396fcc5-6e2b-d34e-8d3d-c849c43b6215/mza_4090324763067558601.jpeg/600x600bb.jpg",
     "author": "有知有行",
     "feedUrl": "https://www.ximalaya.com/album/46199233.xml",
@@ -35,6 +52,9 @@
     "title": "知行小酒馆"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/mcklbwxjdvfu"
+    ],
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/c8/bf/ca/c8bfca7f-a52c-67e1-6d93-fb31fb559324/mza_5986718045801936242.jpg/600x600bb.jpg",
     "author": "杨天真本真",
     "feedUrl": "https://www.ximalaya.com/album/80499437.xml",
@@ -51,6 +71,20 @@
     "title": "肥话连篇"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/nh9mphjxn8u7"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/79/b1/6c/79b16c71-d7c8-47d1-8f30-0e555cc88f0e/mza_12677056158333262421.jpg/600x600bb.jpg",
+    "author": "谭立人",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/65a2d0f07242f9fc1c1df60a",
+    "genre": "leisure",
+    "id": "1771401634",
+    "title": "谭立人"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/xlgejk3wbj8q"
+    ],
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/31/20/de/3120de83-d957-83de-8224-092c98de7189/mza_18215723817537101746.png/600x600bb.jpg",
     "author": "霓达播台NidaMedia",
     "feedUrl": "https://www.ximalaya.com/album/57123137.xml",
@@ -73,10 +107,35 @@
     "genre": "纪实",
     "id": "1676099257",
     "title": "搞钱女孩"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/y9qnpfdrctnx"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/ed/eb/31/edeb317e-c0f3-082f-0085-ed2a2e260fcd/mza_16685195048261598038.png/600x600bb.jpg",
+    "author": "鬼鬼祟祟的树",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/64acd33c7a3d479103fbd32d",
+    "genre": "社会与文化",
+    "id": "1711052890",
+    "title": "独树不成林"
    }
   ],
   "cn:1318": [
    {
+    "aliases": [
+     "https://feed.xyzfm.space/wmnkvmrpwuww"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/79/45/99/794599ee-b368-ad32-08c1-10fb8da1ab96/mza_4122156040194880124.png/600x600bb.jpg",
+    "author": "罗永浩的十字路口",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/68981df29e7bcd326eb91d88",
+    "genre": "tech",
+    "id": "1834069371",
+    "title": "罗永浩的十字路口"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/cf4yqd4g79lv"
+    ],
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts115/v4/9a/97/8e/9a978eab-6739-aed3-b50d-bb5b1c658133/mza_2133866217340529633.jpeg/600x600bb.jpg",
     "author": "出海进行时",
     "feedUrl": "https://www.ximalaya.com/album/49364527.xml",
@@ -91,6 +150,17 @@
     "genre": "tech",
     "id": "1498541229",
     "title": "硅谷101"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/dk4yh3pkpjp3"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/e6/74/44/e674449c-c2ac-50c4-0099-7e37c330e6c5/mza_16442776193352459849.png/600x600bb.jpg",
+    "author": "张小珺",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/626b46ea9cbbf0451cf5a962",
+    "genre": "tech",
+    "id": "1634356920",
+    "title": "张小珺Jùn｜商业访谈录"
    },
    {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts116/v4/f8/99/2a/f8992af8-b391-a6e9-72a2-dda4c223ace8/mza_3325716517235553759.jpg/600x600bb.jpg",
@@ -125,6 +195,28 @@
     "title": "All-In with Chamath, Jason, Sacks & Friedberg"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/evgg6xle9rdc"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/33/6c/3f/336c3fea-4e5a-9524-6b7d-92c1080a6db9/mza_9247514814536235437.png/600x600bb.jpg",
+    "author": "KaiQu",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/648b0b641c48983391a63f98",
+    "genre": "tech",
+    "id": "1700299886",
+    "title": "42章经"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/68fyjknth9hj"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/d8/14/eb/d814eb12-0a75-e0b4-33a1-c6a2dae2b516/mza_4023160414676912809.png/600x600bb.jpg",
+    "author": "Koji",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/60502e253c92d4f62c2a9577",
+    "genre": "tech",
+    "id": "1729552193",
+    "title": "十字路口Crossing"
+   },
+   {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/6e/d0/de/6ed0dedb-d782-a562-e40b-043ce20441d3/mza_5066303992234991879.jpeg/600x600bb.jpg",
     "author": "刘飞Lufy",
     "feedUrl": "https://proxy.wavpub.com/35huan.xml",
@@ -133,6 +225,9 @@
     "title": "三五环"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/yxuruh3f9mc4"
+    ],
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts122/v4/ea/72/29/ea722999-7d8f-bec9-4cbf-a5eb055bdc53/mza_6606904668877953006.jpg/600x600bb.jpg",
     "author": "潘乱",
     "feedUrl": "https://www.ximalaya.com/album/58236027.xml",
@@ -151,6 +246,9 @@
     "title": "声动早咖啡"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/j8yp8gxkmgqr"
+    ],
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts112/v4/b3/96/fc/b396fcc5-6e2b-d34e-8d3d-c849c43b6215/mza_4090324763067558601.jpeg/600x600bb.jpg",
     "author": "有知有行",
     "feedUrl": "https://www.ximalaya.com/album/46199233.xml",
@@ -175,12 +273,37 @@
     "title": "商业就是这样"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/ypn9dydpbxpc"
+    ],
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts125/v4/99/76/95/99769525-5b7f-b1f4-3d11-b669ad4d0f71/mza_7503501950013528617.jpeg/600x600bb.jpg",
     "author": "孟岩",
     "feedUrl": "https://www.ximalaya.com/album/52156660.xml",
     "genre": "商务",
     "id": "1581271335",
     "title": "无人知晓"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/vnft9yjykgpx"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/7a/bf/5b/7abf5b50-5bd5-1bbf-4b46-9a369feb0d4f/mza_1431314858414054444.jpg/600x600bb.jpg",
+    "author": "电波编辑部",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/685e89128d5a9c9c2e692797",
+    "genre": "商务",
+    "id": "1825177303",
+    "title": "跨海电波"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/rhvblm9uaqkx"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/0b/db/d0/0bdbd07f-05b6-79af-990d-0d72ba530794/mza_10646727941260686393.png/600x600bb.jpg",
+    "author": "Iris的小宇宙",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/68c2889c9eff50753c639da0",
+    "genre": "商务",
+    "id": "1850377938",
+    "title": "难得正经｜商业版今夜不设防"
    },
    {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/9e/99/2d/9e992db6-195b-b089-9a7c-3ec116bd2c41/mza_9806639323537372163.jpg/600x600bb.jpg",
@@ -191,12 +314,34 @@
     "title": "Business English from All Ears English"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/9bmupxfae9qd"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/f6/69/4b/f6694b0a-3656-d022-8b77-f8d1c8ad7170/mza_4275285412086419569.jpg/600x600bb.jpg",
+    "author": "有知有行",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/64b0bfde585daadfc82f3b12",
+    "genre": "商务",
+    "id": "1703939182",
+    "title": "投资ABC"
+   },
+   {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/0e/a3/48/0ea34886-96c0-8299-e16c-d039cfaedc78/mza_5307345217675863813.jpg/600x600bb.jpg",
     "author": "Matt Abrahams, Think Fast Talk Smart",
     "feedUrl": "https://feeds.transistor.fm/think-fast-talk-smart-communication-techniques",
     "genre": "职业",
     "id": "1494989268",
     "title": "Think Fast Talk Smart: Communication Techniques"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/ahng8d9qlywl"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/f5/6b/50/f56b5057-f86f-5ed4-9f08-69a431aa439c/mza_7689765908257751654.png/600x600bb.jpg",
+    "author": "大卫翁",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/61dd99a47b29652ff572257b",
+    "genre": "商务",
+    "id": "1607724726",
+    "title": "起朱楼宴宾客"
    },
    {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts115/v4/e8/d8/8e/e8d88ed9-b12c-b8d9-5e5d-25682f72c182/mza_4966428153200416701.png/600x600bb.jpg",
@@ -217,6 +362,50 @@
     "title": "搞钱女孩"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/y9qnpfdrctnx"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/ed/eb/31/edeb317e-c0f3-082f-0085-ed2a2e260fcd/mza_16685195048261598038.png/600x600bb.jpg",
+    "author": "鬼鬼祟祟的树",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/64acd33c7a3d479103fbd32d",
+    "genre": "社会与文化",
+    "id": "1711052890",
+    "title": "独树不成林"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/tdjvf7vfnbqq"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/26/7a/4c/267a4c48-29b9-a86c-a1f8-03d23f386ae2/mza_15360284930671706473.jpg/600x600bb.jpg",
+    "author": "姜思达",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/5fe489dadee9c1e16dbe7524",
+    "genre": "社会与文化",
+    "id": "1546599837",
+    "title": "姜思达"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/76evp7fxkeu8"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/39/33/c8/3933c812-a713-a8b3-2046-9d82db97ccb3/mza_12071338705578516728.jpg/600x600bb.jpg",
+    "author": "西西弗高速",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/665c17db078f60650296f455",
+    "genre": "社会与文化",
+    "id": "1770713549",
+    "title": "西西弗高速"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/7gjx6ktvjygb"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/c6/ac/a0/c6aca07b-ffd4-1901-f802-797c85367c47/mza_14282362779161109181.png/600x600bb.jpg",
+    "author": "小罗啦",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/69aa5412681b50260a1bc357",
+    "genre": "社会与文化",
+    "id": "1885501096",
+    "title": "大罗小罗聊热点"
+   },
+   {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/df/e5/47/dfe547ef-339e-df3b-6286-b5864238865a/mza_8940796662846356781.jpg/600x600bb.jpg",
     "author": "China Plus",
     "feedUrl": "https://aezfm.meldingcloud.com/rss/program/11",
@@ -225,6 +414,9 @@
     "title": "Round Table China"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/cv4bkgpuglwp"
+    ],
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/57/ff/ae/57ffae55-7f91-adfe-b34b-e5621f6a4f75/mza_14365442965271077171.png/600x600bb.jpg",
     "author": "JustPod",
     "feedUrl": "https://www.ximalaya.com/album/12817863.xml",
@@ -291,6 +483,28 @@
     "title": "资讯早7点"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/6keeqnqy6vrr"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/06/c6/09/06c609b2-49a6-547b-b9ce-7f53b68fade7/mza_17209107453686065829.jpg/600x600bb.jpg",
+    "author": "冬石不语",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/6772652715a5fd520eb5f758",
+    "genre": "news",
+    "id": "1791081576",
+    "title": "灰度纪年"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/p3uyn6vmyxn3"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/ab/c7/8b/abc78bdf-3940-2271-d606-9c30d7460fc5/mza_700633992953381604.jpg/600x600bb.jpg",
+    "author": "夏昂",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/66dddbf6bfd7110df42ba906",
+    "genre": "news",
+    "id": "1846847443",
+    "title": "摸鱼早报"
+   },
+   {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts115/v4/f0/1a/11/f01a11cb-659f-4cb4-bb52-75e28d00bd12/mza_1283289663695120004.jpeg/600x600bb.jpg",
     "author": "36氪音频",
     "feedUrl": "https://www.ximalaya.com/album/8125936.xml",
@@ -307,12 +521,34 @@
     "title": "花花回忆"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/rkue48tfd8yk"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/02/fe/52/02fe5240-b3a9-b1fc-adda-c6a2a08cf7b2/mza_14836547709347823998.jpg/600x600bb.jpg",
+    "author": "今夜说晚安",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/68fc7da329016a657cdb3024",
+    "genre": "news",
+    "id": "1881023229",
+    "title": "睡前短资讯"
+   },
+   {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/0e/35/25/0e352569-e694-81d9-ea55-5f935981c15a/mza_1788275989855583986.png/600x600bb.jpg",
     "author": "NPR",
     "feedUrl": "https://feeds.npr.org/510318/podcast.xml",
     "genre": "每日新闻",
     "id": "1222114325",
     "title": "Up First from NPR"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/hnfe787jlyua"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/b2/1c/d7/b21cd798-0ec2-66e6-36a0-9070d0dca1fa/mza_15916846574961363131.png/600x600bb.jpg",
+    "author": "小小新闻",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/668181dc0082d528c09016a1",
+    "genre": "news",
+    "id": "1768223885",
+    "title": "小小新问 LittleNews"
    },
    {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts126/v4/e8/be/a9/e8bea9f5-b9d5-3d40-45ec-e5421c3d4d52/mza_16479438975290967201.png/600x600bb.jpg",
@@ -337,6 +573,17 @@
     "genre": "商业新闻",
     "id": "1718883666",
     "title": "虎嗅·商业有味道"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/9ha89f9rlwul"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/ec/52/8f/ec528f5d-94cf-fccf-9e00-d95da6ffd080/mza_7555955897991233537.png/600x600bb.jpg",
+    "author": "之远不知远",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/697a0a6f24d11032619793d1",
+    "genre": "news",
+    "id": "1873988966",
+    "title": "商业早8点"
    }
   ],
   "cn:1533": [
@@ -357,12 +604,34 @@
     "title": "原来是这样 Dscience"
    },
    {
+    "aliases": [
+     "https://feed.xyzfm.space/r8t44lmvu99m"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/90/9e/4c/909e4cb0-d57c-f14f-6cab-36a7364e6bf4/mza_5345648791325918502.png/600x600bb.jpg",
+    "author": "yikai",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/670f3da40d2f24f28978736f",
+    "genre": "科学",
+    "id": "1850900599",
+    "title": "跨国串门儿计划"
+   },
+   {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/0c/56/28/0c5628bf-de4c-3354-a001-559c938e8aaf/mza_12665711008271561779.jpeg/600x600bb.jpg",
     "author": "学术打工人",
     "feedUrl": "https://www.ximalaya.com/album/87785286.xml",
     "genre": "生命科学",
     "id": "1830152204",
     "title": "生物解码 BioDecoder"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/6bxx4bm3u78e"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/6f/6a/1d/6f6a1d19-c6c9-a185-e600-8bf9085a10b9/mza_14949325060891371646.jpg/600x600bb.jpg",
+    "author": "果壳",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/663d818aaf6f88d32f7cde07",
+    "genre": "科学",
+    "id": "1745853892",
+    "title": "果壳时间"
    },
    {
     "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts116/v4/2a/a7/3e/2aa73e4a-4b73-166f-6aec-c12dfb374e5b/mza_12175918391886409973.jpeg/600x600bb.jpg",
@@ -1002,5 +1271,5 @@
    }
   ]
  },
- "note": "小宇宙源已彻底停用(2026-12-04);有公开替代的换源,其余剔除。候选源映射由本清单生成。"
+ "note": "Apple Podcasts 榜单快照 + 实测可播的替代源(喜马拉雅公开 RSS / Podwise 转接),作为无网络时的兜底清单。由 shared/seed/gen-seed.py 生成。"
 }

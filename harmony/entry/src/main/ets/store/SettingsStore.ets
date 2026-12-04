@@ -50,10 +50,14 @@ export class SettingsStore {
    *       语音搜索只在用户点按麦克风时录音,识别在本机离线完成(sherpa-onnx + SenseVoice),
    *       录音只活在内存里、用完即丢。同意页多一段「搜索历史与语音搜索」。
    *       同轮 Android 6 → 7、macOS / iOS 7 → 8。
+   *   8 = 未发版(1.1.1)。新增网络访问地址:第三方转接源 `rssgen.podwise.ai` 与音频 CDN
+   *       `media.xyzcdn.net`(部分内置精选节目的原始 feed 无法直接读取时才使用)。
+   *       本端没有应用内更新,所以不新增下载镜像地址;同意页「联网时」那一段同步改写。
+   *       同轮 Android 7 → 8、macOS / iOS 8 → 9。
    *
    * 改这个数之后**必须重新打包两端**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
    */
-  static readonly PRIVACY_VERSION: number = 7;
+  static readonly PRIVACY_VERSION: number = 8;
   /// 跨 ArkUI 组件同步三方内容开关;持久化键与 Android 保持一致。
   static readonly THIRD_PARTY_KEY: string = 'third_party_content_enabled';
   /// 地区选择要通知已经留在页面栈里的发现页重拉榜单,不能只依赖 preferences。

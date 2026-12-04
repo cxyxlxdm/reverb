@@ -30,16 +30,30 @@ class SeedCatalog(private val context: Context) {
         return generated
     }
 
-    /** 按主 feedUrl 反查同节目备用源列表（H311）。榜单/搜索解析出的 Podcast 不带 altFeeds，
-     *  换源时统一从这份内置清单查 —— 它按 feedUrl 匹配，与数据来源无关。 */
+    /**
+     * 按地址反查该节目的**可请求**备用源（H311 / H318）。
+     *
+     * 榜单/搜索解析出的 Podcast 不带 altFeeds，换源时统一从这份内置清单查。两种命中方式：
+     * 主 feedUrl 直接相等；或传入的是该节目的历史别名（小宇宙原始地址），此时返回清单里的
+     * 替换源。小宇宙地址本身一律不出现在返回值里 —— 它对非白名单 IP 只返回拦截页，
+     * 当候选请求纯属白等一次超时。
+     */
     fun altFeeds(forFeed: String): List<String> {
         for (list in load().values) {
-            for (p in list) if (p.feedUrl == forFeed) return p.altFeeds
+            for (p in list) {
+                if (p.feedUrl == forFeed) return p.altFeeds.filter { !isLowPriority(it) }
+            }
         }
-        return emptyList()
+        val canonical = aliasIndex[forFeed]
+        return if (canonical != null && canonical != forFeed) listOf(canonical) else emptyList()
     }
 
     private var generated: String = ""
+
+    /** 别名地址 → 清单里该节目的替换源（H318）。Apple 榜单 / iTunes 搜索返回的 feedUrl
+     *  仍是 `feed.xyzfm.space/...`，而清单里同一节目的 feedUrl 早已换成转接源；两边地址
+     *  不同，没有这张表就关联不起来，从榜单点进去只能报「数据源暂不可用」。 */
+    private val aliasIndex = HashMap<String, String>()
 
     /**
      * 种子只打包了 cn / us 两份榜单。只有用户明确选择中国内地才落到 cn,
@@ -74,6 +88,13 @@ class SeedCatalog(private val context: Context) {
                     val o = arr.optJSONObject(i) ?: continue
                     val feed = o.optString("feedUrl")
                     if (feed.isBlank()) continue
+                    // 别名只用来反查，不进 Podcast —— 它不是候选源，UI 也不该看到
+                    o.optJSONArray("aliases")?.let { arr ->
+                        for (j in 0 until arr.length()) {
+                            val alias = arr.optString(j)
+                            if (alias.isNotBlank()) aliasIndex[alias] = feed
+                        }
+                    }
                     items.add(
                         Podcast(
                             id = o.optString("id").ifBlank { feed },
@@ -104,5 +125,9 @@ class SeedCatalog(private val context: Context) {
     private companion object {
         const val ASSET = "seed_podcasts.json"
         const val TAG = "Seed"
+
+        /** 小宇宙主源：有 IP ACL，不在白名单的网络拿到的是 HTML 拦截页（见 H314/H317）。 */
+        fun isLowPriority(raw: String): Boolean =
+            runCatching { java.net.URI(raw).host?.lowercase() }.getOrNull() == "feed.xyzfm.space"
     }
 }

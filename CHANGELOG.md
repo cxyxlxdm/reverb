@@ -29,10 +29,50 @@
   旧包(3,291,567 B / `983344f1…`)留档在 `ios/dist/_backup-1.1.0-ipa-pre111-20261203.ipa`。
   新包含 1.1.1 修复,README / Release 正文的有效期与哈希同步回填。
 
-## 1.1.1 — 2026-12-04（基于最新 master 重新开工）
+## 1.1.1 — 2026-12-04
 
-> 分发口径已变为"只走 GitHub Releases",上一轮的 1.1.1(11-26)已随 1.1.0 发布。
-> 本节是 12-04 删除旧 `feat/1.1.1`、基于 master 重建后重新开始的内容。
+> 分发口径:先"只走 GitHub Releases",同日又改为**自有镜像为主、GitHub 兜底**;
+> 上一轮的 1.1.1(11-26)已随 1.1.0 发布。本节是 12-04 删除旧 `feat/1.1.1`、
+> 基于 master 重建后重新开始的内容。
+
+### 应用内更新改走自有镜像(国内可达)
+
+- 主仓 `reverb` 转 public 成为唯一公开仓;公开分发仓 `reverb-cast` 的 10 个 release /
+  22 个资产全量迁入并逐项校验 digest 一致,旧仓归档只读。
+- 阿里云 `cxyxl.cn/reverb/downloads/` 做国内镜像:GitHub Actions 在发版时自动同步
+  **最近 5 个版本**的资产(sha256 双重校验),生成 `manifest.json` 与 `releases.json`。
+- `releases.json` 与 GitHub Releases API **同构**(tag_name / draft / prerelease /
+  assets[].name·size·digest·browser_download_url),两端解析代码无需改动;
+  故意不带 asset `id`,避免客户端去拼不存在的 GitHub asset 端点。
+- Android `RELEASES_URL` 与 macOS `releasesURL` 改读镜像,GitHub 原接口降级为兜底;
+  两端信任主机名单加 `cxyxl.cn` / `www.cxyxl.cn`。macOS 主路从 Atom 改为镜像 REST。
+- 断点续传照旧:nginx 原生支持 Range,实测返回 206。验证:两端单测全绿,
+  线上 releases.json 模拟解析挑中 1.1.0、拿到的直链与 digest 正确。
+
+### 隐私政策同步
+
+- `docs/PRIVACY.md` 与 `site/reverb/privacy.html` 同步:应用内更新主路改为自有静态镜像
+  `https://cxyxl.cn/reverb/downloads/releases.json`,安装包直链走 `cxyxl.cn/reverb/downloads/`;
+  GitHub 接口与发布流降为镜像不可用时的兜底。
+- 明确镜像只提供公开安装包与更新清单、不设接收用户数据的接口;常规网络访问仍只暴露
+  IP、User-Agent 与所访问资源。删除「没有自建服务器」「这条请求直接发往 GitHub」等过时表述。
+- 同步撤销商店分发与同版本号重新询问口径:Android 不再有商店包,同 versionCode / 版本名
+  即使重出了字节不同的安装包也不提示、不下载。
+- 「三方内容」与「完整直播电台」开关改为默认开启、地区跟随设备,隐私页相关段落一并更新。
+- 内置精选改用第三方转接源后,隐私页网络地址表补 `rssgen.podwise.ai` 与
+  `media.xyzcdn.net`:只取公开 RSS / 音频,不发送账号、标识符或收听内容。
+- 官网 `privacy.html` 已单文件部署:仓库 / 服务器 / `cxyxl.cn` / `www.cxyxl.cn`
+  四方 SHA-256 一致(`72e34538…`,45,451 B),关键口径线上可 grep 到。
+
+### 同意页与隐私版本同步
+
+- 新增自有镜像与第三方转接源都属于"新增/变更网络访问地址",按硬规矩四端
+  `PRIVACY_VERSION` +1:Android / 鸿蒙 7 → 8,macOS / iOS 8 → 9(两端共用 `Stores.swift`)。
+- 同意页正文同步改写:"三方内容"默认开启且可随时关闭;部分内置节目经
+  `rssgen.podwise.ai` 取公开 RSS、音频来自 `media.xyzcdn.net`;Android / macOS 的
+  "应用内更新"段改为镜像主路 + GitHub 兜底。Android / 鸿蒙五语种、macOS / iOS
+  四语种 `.strings` 均已对齐;iOS 那条未使用的 GitHub 更新旧键改成
+  "iOS 版不提供应用内更新",避免留下失实文案。
 
 ### 四端不再有渠道差异,内置内容恢复公开
 
@@ -44,17 +84,42 @@
   地区选择不再被开关改写为"强制美国/港澳台回落",四端一致跟随设备地区。
 - 用户仍可手动关掉那两个开关 —— 取消的是"为合规默认隐藏",不是取消用户自主权。
 
-### 小宇宙 RSS 彻底停用,可达节目换公开源
+### 小宇宙源改走第三方转接,被剔除节目全部内置回来(两轮处置)
 
-- 用户反馈"还有一部分节目仍然无法加载和播放,如岩中花述等",并明确"小宇宙 rss 源不再启用"。
-- 实测:Apple Podcasts 目录里岩中花述等 10 档节目只有小宇宙 feedUrl;喜马拉雅有专辑页,
-  但部分专辑的 `/album/<id>.xml` 返回 204(无公开 RSS),确实找不到替代源。
-- 9 档节目(忽左忽右、知行小酒馆、自我进化论、天真不天真、霓达播客、出海进行时、
-  乱翻书、无人知晓、资讯早7点)换成实测可达的喜马拉雅专辑 RSS(200 + 完整 enclosure,
-  音频直链普通 UA 即可 206 播放);其余从内置清单剔除 —— 留着仍是打不开的地址。
-- `shared/seed/gen-seed.py` 从"小宇宙垫底"改为"彻底排除",`--enrich` / `--drop-xyzfm`
-  执行替换与剔除,`--selftest` 钉住不变量;三端种子 + 鸿蒙候选映射(现为空)+ 官网 OPML 已同步。
-  已订阅的小宇宙地址若仍在用户本地,会按 1.1.1 的拦截识别显示"数据源暂不可用",不再静默重试。
+- 第一轮:用户反馈"还有一部分节目仍然无法加载和播放,如岩中花述等",并明确
+  "小宇宙 rss 源不再启用"。当时只找到 9 档有喜马拉雅公开 RSS 的节目换源,
+  其余 21 档因 `/album/<id>.xml` 返回 204 而从内置清单剔除。
+- 第二轮:用户改口径——不再分发应用商店,没有审核约束,"能内置就内置",
+  第一优先级是正常播放。于是对那 21 档逐条找第三方转接源:
+  GetPodcast 的公开 `cgi/parse` 能把小宇宙 feed 地址换成
+  `https://rssgen.podwise.ai/rss/xyz/<id>` 标准 RSS。
+- 实测 21 档全部可用:feed 200 + XML,单集 11~15 条,首条 enclosure 指向
+  `media.xyzcdn.net`,普通 UA 的 Range 请求全部返回 206(完整音频,不是试听片段)。
+  例:岩中花述 15 集、最新 2026-11-24;罗永浩的十字路口 15 集、最大 254 MB。
+- `shared/seed/gen-seed.py` 的替换表扩到 30 档(9 档保留喜马拉雅原生 RSS,
+  21 档用 Podwise 转接),`--enrich` / `--drop-xyzfm` 不再丢节目,
+  `--selftest` 钉住"覆盖完整 + 不含小宇宙直链";四端种子 + 鸿蒙 rawfile +
+  官网 OPML(15 条,含岩中花述)已同步。
+- 用户本地仍存着 `feed.xyzfm.space` 订阅的,继续按 1.1.1 的拦截识别显示
+  "数据源暂不可用";需要的话可在设置里换成本轮内置的替代源。
+
+### 从榜单点进被拦节目时也能换源(H318)
+
+- 上一轮只解决了「内置精选」里的入口:种子里那些节目的 `feedUrl` 已经是转接源。
+  但 Apple 榜单 / iTunes 搜索返回的 `feedUrl` 仍是 `feed.xyzfm.space/...` ——
+  从「每日热门」点岩中花述,拿到的就是被 ACL 拦成 HTML 拦截页的地址,
+  换源逻辑按 URL 精确匹配,查不到替代源,只能报"数据源暂不可用"。
+- 修法:种子里给被替换的条目补 `aliases`(原始小宇宙地址),四端读取时建一张
+  "别名 → 替换源"的反查表,`altFeeds(for:)` 两种命中方式都认。
+  别名**不是候选源**:返回值里一律过滤 `feed.xyzfm.space`,否则只会白等一次超时。
+- `gen-seed.py` 新增 `--aliases`(按 iTunes id 反查原始地址补别名,幂等),
+  `sync.sh` 把别名一并写进鸿蒙的 `feed_alternates.json`(29 条)。
+- 实测:岩中花述 `feed.xyzfm.space/hwen8wf69c6g` → 反查到
+  `rssgen.podwise.ai/rss/xyz/625635587bfca4e73e990703`;
+  忽左忽右 → `www.ximalaya.com/album/12817863.xml`。
+- iPhone 16 Pro 真机(1.1.0 build 6)从「每日热门」点进去:主源被拦 → 换用备用源 #1
+  成功 → 15 集 → 播放正常,音频 108 MB 完整下载、进度递增、自动续播下一集。
+  第二次进入直接命中熔断,连那一次 302 都省了。
 
 ### 播客更新日期跟随界面语言(issue reverb-cast#1)
 
@@ -74,6 +139,31 @@
   自动聚焦首个 TextField,使 `showingHistory` 成立。
 - macOS 与 iOS 都加"用户主动点过搜索框"闸门(`searchActivated` + `onActivate`),
   系统自动聚焦不再触发历史页,推荐首页成为真正的首屏。
+
+### 发版(2026-12-04)
+
+四端同一版本号 `1.1.1`,产物与校验值如下(字节数 / SHA-256 均为本地实测):
+
+| 端 | 产物 | 版本 | 字节 | SHA-256 |
+|---|---|---|---|---|
+| Android | `reverb.apk` | 1.1.1(12) | 270,359,828 | `b23c595e…` |
+| 鸿蒙 | `reverb.app` | 1.1.1(1000011) | 182,110,716 | `019a0498…` |
+| macOS | `余音-Reverb-1.1.1-universal.dmg` | 1.1.1(8) | 6,885,655 | `013fa91c…` |
+| iOS | `reverb-ios-1.1.1-8.ipa` | 1.1.1(8) | 2,518,197 | `9b8344b1…` |
+
+附带的符号/映射文件:`reverb-mapping.txt`(51,000,235 B)、`reverb-symbol.zip`(14,982,121 B)。
+
+- 解包验收:Android `aapt2 dump badging` = `versionCode='12' versionName='1.1.1'`;
+  鸿蒙 `pack.info` = `code 1000011 / name 1.1.1`,hap 内 `rawfile/feed_alternates.json`
+  29 条、岩中花述映射指向 `rssgen.podwise.ai`;macOS `CFBundleVersion 8`、universal
+  双架构、`codesign --verify` 通过;iOS 1.1.1(8)、Widget 扩展同版本、描述文件在包内。
+- 四端包内种子均含 31 条 `aliases`(H318),即"从榜单点进去也能换源"的修复随包生效。
+- iOS 仍是个人免费团队的 7 天开发签名(`EXPORT_METHOD=development`),到期需重签;
+  `build-ios.sh` 必须 `export OTHER_SWIFT_FLAGS='-disable-sandbox'`,否则 Swift 宏插件
+  沙箱被拒,归档会以 `SwiftCompile` 失败的形式报出来、且不显眼。
+- `macos/package.sh` 补 `--disable-sandbox`(可用 `SWIFTPM_DISABLE_SANDBOX=0` 关掉):
+  外层已有沙箱时 SwiftPM 自己那层会报 `sandbox_apply: Operation not permitted`,
+  连 manifest 都编不过。
 
 ### 工程要点
 
