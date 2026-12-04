@@ -1,0 +1,26 @@
+name: One-shot release migration (auto-cleanup)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Migrate releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/actions-migrate.py
+      - name: Self-cleanup files
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for p in tools/actions-migrate.py .github/workflows/migrate-releases.yml; do
+            sha=$(gh api repos/${{ github.repository }}/contents/$p --jq .sha 2>/dev/null) || continue
+            gh api -X DELETE repos/${{ github.repository }}/contents/$p -f message="chore: cleanup one-shot migration" -f sha="$sha" >/dev/null 2>&1 || true
+          done
