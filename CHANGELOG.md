@@ -103,6 +103,21 @@
 - 用户本地仍存着 `feed.xyzfm.space` 订阅的,继续按 1.1.1 的拦截识别显示
   "数据源暂不可用";需要的话可在设置里换成本轮内置的替代源。
 
+### 从榜单点进被拦节目时也能换源(H318)
+
+- 上一轮只解决了「内置精选」里的入口:种子里那些节目的 `feedUrl` 已经是转接源。
+  但 Apple 榜单 / iTunes 搜索返回的 `feedUrl` 仍是 `feed.xyzfm.space/...` ——
+  从「每日热门」点岩中花述,拿到的就是被 ACL 拦成 HTML 拦截页的地址,
+  换源逻辑按 URL 精确匹配,查不到替代源,只能报"数据源暂不可用"。
+- 修法:种子里给被替换的条目补 `aliases`(原始小宇宙地址),四端读取时建一张
+  "别名 → 替换源"的反查表,`altFeeds(for:)` 两种命中方式都认。
+  别名**不是候选源**:返回值里一律过滤 `feed.xyzfm.space`,否则只会白等一次超时。
+- `gen-seed.py` 新增 `--aliases`(按 iTunes id 反查原始地址补别名,幂等),
+  `sync.sh` 把别名一并写进鸿蒙的 `feed_alternates.json`(29 条)。
+- 实测:岩中花述 `feed.xyzfm.space/hwen8wf69c6g` → 反查到
+  `rssgen.podwise.ai/rss/xyz/625635587bfca4e73e990703`;
+  忽左忽右 → `www.ximalaya.com/album/12817863.xml`。
+
 ### 播客更新日期跟随界面语言(issue reverb-cast#1)
 
 - 用户反馈英文日期看不懂 → 先改成中文;同日补充"切到英文要自动变回英文日期" →

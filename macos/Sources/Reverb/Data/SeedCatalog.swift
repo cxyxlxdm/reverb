@@ -11,6 +11,10 @@ import Foundation
 final class SeedCatalog {
     private var lists: [String: [Podcast]]?
     private var generated = ""
+    /// 别名地址 → 清单里该节目的替换源(H318)。Apple 榜单 / iTunes 搜索返回的 feedUrl
+    /// 仍是 `feed.xyzfm.space/...`,而清单里同一节目的 feedUrl 早已换成转接源;两边地址
+    /// 不同,没有这张表就关联不起来,从榜单点进去只能报「数据源暂不可用」。
+    private var aliasIndex: [String: String] = [:]
 
     /// 该地区+分类的内置清单;没有则空。genreId 为 nil 表示综合推荐。
     func get(genreId: Int?, region: String) -> [Podcast] {
@@ -23,15 +27,28 @@ final class SeedCatalog {
         return generated
     }
 
-    /// 按主 feedUrl 反查该节目的备用源列表(H311)。榜单/搜索解析出来的 Podcast 不带
-    /// altFeeds,所以换源时统一从这份内置清单查 —— 它按 feedUrl 索引,与来源无关。
+    /// 按地址反查该节目的**可请求**备用源(H311/H318)。
+    ///
+    /// 榜单/搜索解析出来的 Podcast 不带 altFeeds,所以换源时统一从这份内置清单查。
+    /// 两种命中方式:主 feedUrl 直接相等;或传入的是该节目的历史别名(小宇宙原始地址),
+    /// 此时返回清单里的替换源。小宇宙地址本身一律不出现在返回值里 —— 它对非白名单 IP
+    /// 只会返回拦截页,当候选请求纯属白等一次超时。
     func altFeeds(for feedUrl: String) -> [String] {
         for entries in load().values {
             for p in entries where p.feedUrl == feedUrl {
-                return p.altFeeds
+                return p.altFeeds.filter { !Self.isLowPriority($0) }
             }
         }
+        if let canonical = aliasIndex[feedUrl], canonical != feedUrl {
+            return [canonical]
+        }
         return []
+    }
+
+    /// 小宇宙主源:有 IP ACL,不在白名单的网络拿到的是 HTML 拦截页(见 H314/H317)。
+    static func isLowPriority(_ raw: String) -> Bool {
+        guard let host = URL(string: raw)?.host?.lowercased() else { return false }
+        return host == "feed.xyzfm.space"
     }
 
     // MARK: - 私有
@@ -66,6 +83,10 @@ final class SeedCatalog {
             let items: [Podcast] = entries.compactMap { o in
                 let feed = (o["feedUrl"] as? String) ?? ""
                 guard !feed.isEmpty else { return nil }
+                // 别名只用来反查,不进 Podcast —— 它不是候选源,UI 也不该看到
+                for alias in (o["aliases"] as? [String]) ?? [] where !alias.isEmpty {
+                    aliasIndex[alias] = feed
+                }
                 return Podcast(
                     id: (o["id"] as? String) ?? feed,
                     title: (o["title"] as? String) ?? "",

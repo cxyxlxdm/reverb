@@ -96,12 +96,23 @@ export class SeedCatalog {
     return this.generated;
   }
 
-  /// 按主 feedUrl 反查同节目备用源列表(H311)。榜单/搜索解析出的 Podcast 不带 altFeeds,
-  /// 换源时统一从这份内置清单查 —— 按 feedUrl 匹配,与数据来源无关。
+  /// 按地址反查该节目的**可请求**候选源(H311/H318)。榜单/搜索解析出的 Podcast 不带
+  /// altFeeds,换源时统一从这份映射查。映射里既有主 feedUrl,也有小宇宙原始地址作别名
+  /// —— 后者指向替换源,否则从 Apple 榜单点进去只能报「数据源暂不可用」。
+  /// 小宇宙地址本身一律不出现在返回值里:它对非白名单 IP 只返回拦截页,当候选纯属白等。
   altFeeds(forFeed: string): string[] {
     this.load();
     const direct = this.alternates[forFeed];
-    return direct === undefined ? [] : direct;
+    if (direct === undefined) return [];
+    return direct.filter((u: string) => !SeedCatalog.isLowPriority(u) && u !== forFeed);
+  }
+
+  /// 小宇宙主源:有 IP ACL,不在白名单的网络拿到的是 HTML 拦截页(见 H314/H317)。
+  private static isLowPriority(raw: string): boolean {
+    const i = raw.indexOf('://');
+    const rest = i < 0 ? raw : raw.substring(i + 3);
+    const host = rest.split('/')[0].split('?')[0].toLowerCase();
+    return host === 'feed.xyzfm.space';
   }
 
   /// 种子只打包 cn / us 两份榜单。只有用户明确选择中国内地才落到 cn,

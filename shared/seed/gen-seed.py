@@ -310,7 +310,20 @@ def selftest():
     assert XIAOYUZHOU_REPLACEMENTS["岩中花述"].startswith("https://rssgen.podwise.ai/rss/xyz/")
     assert same_show("忽左忽右", "JustPod") == ("忽左忽右", "justpod")
     assert same_show(" 忽左 忽右 ", "JustPod")[0] == "忽左忽右"
-    print("✓ 候选源自检通过(小宇宙源排除 / 替代表覆盖完整 / host 精确匹配)")
+    # H318:清单里的别名必须指向"可请求"的替换源,且不能是它自己
+    with open(OUT, encoding="utf-8") as f:
+        catalog = json.load(f)
+    aliased = 0
+    for entries in catalog.get("lists", {}).values():
+        for e in entries:
+            feed = e.get("feedUrl") or ""
+            assert not is_low_priority_feed(feed), f"主源不得是小宇宙: {feed}"
+            for a in e.get("aliases") or []:
+                aliased += 1
+                assert a != feed, f"别名不能等于主源: {a}"
+                assert is_low_priority_feed(a), f"别名只记小宇宙历史地址: {a}"
+    assert aliased >= 30, f"别名太少({aliased}),--aliases 没跑过?"
+    print(f"✓ 候选源自检通过(小宇宙源排除 / 替代表覆盖完整 / host 精确匹配 / 别名 {aliased} 条)")
 
 
 def rank_candidates(feeds):
@@ -454,6 +467,10 @@ def enrich(path):
             replacement = XIAOYUZHOU_REPLACEMENTS.get(e.get("title", ""))
             if replacement:
                 e["feedUrl"] = replacement
+                # 原始小宇宙地址留作「别名」(不是候选):Apple 榜单/搜索结果拿到的是它,
+                # 客户端靠别名反查出替换源(见 H318)。它与 altFeeds 分开存,是因为
+                # altFeeds 表示「可请求的备用源」,而这里记的地址恰好不可请求。
+                e["aliases"] = [feed]
                 e.pop("altFeeds", None)   # 替换源已可达,无需候选
                 kept.append(e)
                 replaced += 1
@@ -472,6 +489,62 @@ def enrich(path):
             json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
             f.write("\n")
     return touched, replaced
+
+
+def backfill_aliases(path):
+    """
+    给「已被替换成转接源」的条目补回原始小宇宙地址,记为 `aliases`(H318)。
+
+    为什么需要:Apple 榜单 / iTunes 搜索返回的 feedUrl 仍是 `feed.xyzfm.space/...`,
+    客户端从榜单点进去时拿到的就是这个地址,它被 IP ACL 拦成 HTML 拦截页。种子里
+    同一个节目的 feedUrl 已经换成转接源,但两边地址不同 —— 没有别名就关联不起来,
+    换源逻辑查不到替代源,只能报「数据源暂不可用」。
+
+    别名**不是候选源**:读取侧一律不请求它,只用来把「榜单地址」映射到「替换源」。
+    幂等:已有 aliases 的条目跳过,重复执行不会改出第二份。
+    """
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    targets = []
+    for entries in data["lists"].values():
+        for e in entries:
+            if e.get("aliases"):
+                continue
+            if any(v == e.get("feedUrl") for v in XIAOYUZHOU_REPLACEMENTS.values()):
+                targets.append(e)
+    if not targets:
+        print("别名已齐,无需补。")
+        return 0
+
+    by_id = {}
+    ids = [e["id"] for e in targets if e.get("id")]
+    for i in range(0, len(ids), 25):
+        url = ("https://itunes.apple.com/lookup?"
+               + urllib.parse.urlencode({"id": ",".join(ids[i:i + 25]),
+                                         "entity": "podcast", "country": "cn"}))
+        try:
+            payload = json.loads(get(url))
+        except Exception as ex:
+            print(f"  lookup 失败({ex}),这一批跳过")
+            continue
+        for x in payload.get("results", []):
+            by_id[str(x.get("collectionId"))] = x.get("feedUrl") or ""
+
+    filled = 0
+    for e in targets:
+        original = by_id.get(str(e.get("id")), "")
+        if not is_low_priority_feed(original) or original == e.get("feedUrl"):
+            continue
+        e["aliases"] = [original]
+        filled += 1
+        print(f"  {e['title']} ← 别名 {original}")
+
+    if filled:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
+            f.write("\n")
+    print(f"补别名 {filled}/{len(targets)} 条")
+    return filled
 
 
 def check(path, prune=False):
@@ -630,6 +703,8 @@ def main():
                     help="不重抓榜单,只把 MANUAL_PODCASTS 合并进现有清单(generatedAt 原样保留)")
     ap.add_argument("--enrich", "--drop-xyzfm", action="store_true",
                     help="把小宇宙主源换成实测可播的公开 RSS / 第三方转接源(2026-12-04 口径)")
+    ap.add_argument("--aliases", action="store_true",
+                    help="给已替换成转接源的条目补回原始小宇宙地址(别名),供客户端换源反查")
     ap.add_argument("--selftest", action="store_true", help="纯逻辑自检,不打网络")
     args = ap.parse_args()
 
@@ -640,7 +715,12 @@ def main():
     if args.enrich:
         touched, replaced = enrich(OUT)
         print(f"\n✓ {touched} 条小宇宙源已处理,其中 {replaced} 条换成公开源、其余剔除")
-        print("  接着跑 ./sync.sh 分发到三端")
+        print("  接着跑 --aliases 补别名,再 ./sync.sh 分发到各端")
+        sys.exit(0)
+
+    if args.aliases:
+        backfill_aliases(OUT)
+        print("  接着跑 ./sync.sh 分发到各端")
         sys.exit(0)
 
     if args.manual_only:

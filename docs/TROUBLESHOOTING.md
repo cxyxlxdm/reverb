@@ -15267,3 +15267,36 @@ GitHub 兜底。Android / 鸿蒙五语种与 macOS / iOS 四语种 `.strings` �
 **教训**。"非某平台源"和"不可播放"是两件事。用户要的是能播,不是来源洁癖;
 直接 feed 被拦时,先找第三方转接/聚合,再决定是否真的无解。另一个坑是校验音频不能只看
 HTTP 200——蜻蜓的 enclosure 也 200,但只有 25KB,必须看 `Content-Range` 总长度。
+
+### H318. 内置精选能播了,从「每日热门」点进去还是"数据源暂不可用"
+
+**现象**。H317 之后从「内置精选 · 推荐」点岩中花述能正常加载 15 集、能播;
+但同一条节目从「每日热门」(Apple 榜单)点进去仍然失败,Android / iOS 都一样。
+iOS 用户反馈"岩中花述还是播不了"时,第一反应是转接源挂了 —— 实际转接源好好的。
+
+**根因**。种子里那些节目的 `feedUrl` 已经被 `enrich()` 换成转接源,但
+**Apple 榜单 / iTunes 搜索返回的 `feedUrl` 仍是 `feed.xyzfm.space/<hash>`**。
+换源逻辑 `altFeeds(for:)` 按 URL **精确相等**匹配,两个地址不同就查不到替代源,
+于是主源(小宇宙)被 ACL 拦成 HTML 拦截页后无源可换,直接落 `unavailable`。
+
+两个入口走的是两条不同的地址,这才是关键 —— 同一个节目,两条路一条通一条不通。
+
+**处置**。
+① 种子条目录入原始地址作别名:`enrich()` 替换时写 `aliases: [原始 xyzfm 地址]`;
+   `gen-seed.py --aliases` 用 iTunes `lookup?id=...` 按 id 反查补齐(幂等,已补 31 条)。
+② 四端 `altFeeds(for:)` 支持两种命中:主 feedUrl 相等,或传入地址命中别名
+   (命中别名时返回该节目的替换源)。别名**不是候选源** —— 返回值统一过滤
+   `feed.xyzfm.space`,否则只是把"被拦"再试一次,白等一个超时。
+③ `sync.sh` 把别名一并写进鸿蒙的 `feed_alternates.json`(29 条),
+   鸿蒙 `SeedCatalog.ets` 走同一套过滤;Android / macOS / iOS 在各自 `SeedCatalog` 里做。
+④ 新增单测:岩中花述原始地址必须反查到 `rssgen.podwise.ai/...`、候选里不得出现小宇宙、
+   从替换源本身进来不得反向给出候选。
+
+**验收**。macOS `swift test` 123 项通过(含新增 3 项);Android `gradlew test` 通过;
+鸿蒙 `assembleHap` BUILD SUCCESSFUL。映射实测:
+`feed.xyzfm.space/hwen8wf69c6g` → `rssgen.podwise.ai/rss/xyz/625635587bfca4e73e990703`;
+`feed.xyzfm.space/cv4bkgpuglwp`(忽左忽右)→ `www.ximalaya.com/album/12817863.xml`。
+
+**教训**。"同一节目"在系统里可能对应多个地址,凡是按 URL 建索引的地方都要问一句:
+这个键从别的入口进来会不会不一样?内置清单和线上榜单是两个数据源,
+只修其中一条路的映射,另一条路会以"看起来完全没修"的方式失败。

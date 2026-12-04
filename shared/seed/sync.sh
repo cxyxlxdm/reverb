@@ -53,8 +53,11 @@ for t in "${TARGETS[@]}"; do
   fi
 done
 
-# 候选源映射:只有 "主 feedUrl → 备用源数组",与完整清单分开存,
-# 仅用于主源被平台拦截时换源(H311)。当前替代表已全部换成可达源,所以映射为空。
+# 候选源映射:只有 "地址 → 可请求的候选源数组",与完整清单分开存,
+# 仅用于主源被平台拦截时换源(H311)。两个来源:
+#   1) altFeeds —— 同一节目的备用源
+#   2) aliases  —— 小宇宙原始地址反查到替换源(H318),否则从 Apple 榜单点进去
+#      拿到的仍是 xyzfm 地址,映射里查不到任何替代源
 HM_MAP="$ROOT/harmony/entry/src/main/resources/rawfile/feed_alternates.json"
 python3 - "$SRC" "$HM_MAP" <<'PY'
 import json, sys
@@ -67,6 +70,9 @@ for entries in data.get("lists", {}).values():
         alts = e.get("altFeeds") or []
         if alts:
             m[e["feedUrl"]] = alts
+        for a in e.get("aliases") or []:
+            if a and a != e["feedUrl"]:
+                m[a] = [e["feedUrl"]]
 with open(out, "w", encoding="utf-8") as f:
     json.dump(m, f, ensure_ascii=False, indent=1, sort_keys=True)
     f.write("\n")
