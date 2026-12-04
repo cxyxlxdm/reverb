@@ -56,6 +56,12 @@ MIGRATION.txt.bak-*
 ios/*.xcarchive
 ios/*.ipa
 
+# Xcode GUI 打开工程后自动生成的每用户状态/界面状态:含本机窗口与账号选择,
+# 不是工程配置;GUI 选 Team 时还会顺手把 DEVELOPMENT_TEAM 写进 pbxproj,
+# 那属于签名配置,按硬规矩提交前 git checkout -- 撤销,只保留命令行传入。
+ios/Reverb.xcodeproj/xcuserdata/
+ios/Reverb.xcodeproj/project.xcworkspace/xcuserdata/
+
 # 宣传片与营销物料(硬规矩 19 同一口径):整目录只留本地 —— 里面是渲染帧序列
 # (src/frames-305/ 上千张 jpg)、成片、封面与配乐,单目录 ≈400 MB,且截图素材含真实收听数据。
 # **文件一律不删**:流水线说明在 marketing/README.md(改文案 → 重渲染 → 重编码三条命令),

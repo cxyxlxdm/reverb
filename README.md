@@ -4,8 +4,9 @@
 
 一款轻量的多端播客客户端，四个原生端：**Android**(Kotlin / Compose)、**HarmonyOS**(ArkTS / ArkUI)、**macOS**(Swift / SwiftUI)、**iOS**(Swift / SwiftUI)。水墨底 + 青瓷 + 梁金配色，图标以「金色横梁 + 环绕向上的声波」诠释「余音绕梁」。
 
-> iOS 版 2026-11-02 加入，先走 **TestFlight** 分发（暂不上架 App Store），与 macOS 共用同一套数据 / 播放层。
-> 构建命令、TestFlight 前置条件与本机现状见 `docs/IOS.md`。
+> **分发口径（2026-12-04 起）**：四个端**只通过 GitHub Releases 分发**，不再向任何应用商店提交包，也不再走 TestFlight。此前为商店审核做的渠道分流与内容剥离仅作为历史方案保留在仓库里，不是当前分发路径。
+>
+> iOS 版 2026-11-02 加入，与 macOS 共用同一套数据 / 播放层；构建命令见 `docs/IOS.md`（其中 TestFlight 相关段落仅作历史参考）。
 
 ---
 
@@ -25,10 +26,10 @@
 
 > 为什么不用需要 Key 的目录（如 PodcastIndex）或自建代理服务？——Key 会带来配置负担且易被限流，自建服务会引入托管成本、维护与单点故障，均与「零成本、无限制、打开即用」相悖。上述全部源都是公开、免鉴权的，无需任何后端。
 
-> **上表当前适用于三个端。** Android 只有一份安装包(2026-10-18 合并了原先的两个 flavor,见 H205),
-> 它同时交大陆应用市场与 GitHub Releases;鸿蒙端只有商店渠道。两端都已具备在线分类榜、
-> 节目 + 单集关键词检索、随机 / 情境电台。内置 `seed_podcasts.json` 只随 Android 那份包与 macOS 走,
-> **鸿蒙包里仍没有它**,首启内容靠在线榜单。若合规要求按纯 RSS 工具口径降级,再移除目录实现(见 H70)。
+> **上表当前适用于 GitHub 上分发的完整包**（Android `reverb.apk`、鸿蒙 `reverb.app`、macOS dmg、iOS ipa）。
+> 四个端都具备在线分类榜、节目 + 单集关键词检索、随机 / 情境电台；Android / macOS / iOS 随包带
+> `seed_podcasts.json`，鸿蒙包按 2026-12-02 的商店口径剥离了随包清单，首启内容靠在线榜单。
+> 仓库里另存的 `store` flavor / 提审资料包是当年的商店方案，**现已不再提交、也不再维护**。
 > 见 `docs/FEATURES.md`「渠道差异」。
 
 ### 关于 getpodcast.xyz

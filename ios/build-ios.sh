@@ -15,6 +15,10 @@
 # 签名与凭据都从环境变量读,**不写进工程文件、不改任何签名材料**
 # (本项目约束:keystore / 口令 / 签名配置一律只读):
 #   签名:  DEVELOPMENT_TEAM=<10 位 Team ID>
+#   导出方式:EXPORT_METHOD=development|ad-hoc|app-store-connect(默认 app-store-connect)
+#     只通过 GitHub 分发、用个人团队直接装到登记设备时传 development;
+#     传 TestFlight 时保持默认。Swift 宏插件被沙箱拒的机器可传
+#     OTHER_SWIFT_FLAGS=-disable-sandbox(xcodebuild 会从环境继承该构建设置)。
 #   上传(二选一):
 #     ① App Store Connect API Key:ASC_KEY_ID + ASC_ISSUER_ID
 #        私钥 AuthKey_<ASC_KEY_ID>.p8 放在 altool 会找的位置之一:
@@ -228,7 +232,7 @@ do_export() {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>method</key><string>app-store-connect</string>
+  <key>method</key><string>${EXPORT_METHOD:-app-store-connect}</string>
   <key>destination</key><string>export</string>
   <key>signingStyle</key><string>automatic</string>
   <key>teamID</key><string>${DEVELOPMENT_TEAM:-}</string>
@@ -239,7 +243,7 @@ do_export() {
 </dict>
 </plist>
 EOF
-  say "导出 ipa(app-store-connect 方法)"
+  say "导出 ipa(${EXPORT_METHOD:-app-store-connect} 方法)"
   xcodebuild -exportArchive \
     -archivePath "$ARCHIVE" \
     -exportPath "$EXPORT_DIR" \
