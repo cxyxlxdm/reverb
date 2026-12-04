@@ -61,6 +61,18 @@
 - 「三方内容」与「完整直播电台」开关改为默认开启、地区跟随设备,隐私页相关段落一并更新。
 - 内置精选改用第三方转接源后,隐私页网络地址表补 `rssgen.podwise.ai` 与
   `media.xyzcdn.net`:只取公开 RSS / 音频,不发送账号、标识符或收听内容。
+- 官网 `privacy.html` 已单文件部署:仓库 / 服务器 / `cxyxl.cn` / `www.cxyxl.cn`
+  四方 SHA-256 一致(`72e34538…`,45,451 B),关键口径线上可 grep 到。
+
+### 同意页与隐私版本同步
+
+- 新增自有镜像与第三方转接源都属于"新增/变更网络访问地址",按硬规矩四端
+  `PRIVACY_VERSION` +1:Android / 鸿蒙 7 → 8,macOS / iOS 8 → 9(两端共用 `Stores.swift`)。
+- 同意页正文同步改写:"三方内容"默认开启且可随时关闭;部分内置节目经
+  `rssgen.podwise.ai` 取公开 RSS、音频来自 `media.xyzcdn.net`;Android / macOS 的
+  "应用内更新"段改为镜像主路 + GitHub 兜底。Android / 鸿蒙五语种、macOS / iOS
+  四语种 `.strings` 均已对齐;iOS 那条未使用的 GitHub 更新旧键改成
+  "iOS 版不提供应用内更新",避免留下失实文案。
 
 ### 四端不再有渠道差异,内置内容恢复公开
 

@@ -422,13 +422,18 @@ enum AppSupport {
     /// 并新增麦克风用途:语音搜索只在用户点按麦克风时录音,识别在本机离线完成,
     /// 录音只活在内存里、用完即丢(NSMicrophoneUsageDescription 已同步改写)。
     /// 同意页多一段「搜索历史与语音搜索」。同轮 Android / 鸿蒙 6 → 7。
+    /// **9 = 未发版(1.1.1)** —— 新增网络访问地址:开发者只读静态下载镜像
+    /// `cxyxl.cn/reverb/downloads/releases.json` 与同域安装包直链(GitHub 降为兜底),
+    /// 以及第三方转接源 `rssgen.podwise.ai` / 音频 CDN `media.xyzcdn.net`
+    /// (部分内置精选节目的原始 feed 无法直接读取时才使用)。同意页「联网时」与
+    /// 「应用内更新」两段同步改写。同轮 Android / 鸿蒙 7 → 8。
     ///
     /// ⚠️ 4 是**唯一一次**桌面比手机先行:Android 自 1.0.5 起就在请求同一个接口,
     /// 它的同意页早就写过这件事,所以 Android / 鸿蒙的 `PRIVACY_VERSION` 当时停在 3 不动 ——
     /// 让手机用户为一件他们已经同意过的事再点一次同意,不是谨慎,是骚扰。
     /// **1.0.7 的直播流没有 +1**:它不引入任何有名有姓的第三方 —— 请求的就是用户自己
     /// 粘贴的那条流地址,与「粘 RSS」同一类,同意页正文早已写明「直接请求发布方或托管方」。
-    static let privacyVersion = 8
+    static let privacyVersion = 9
     @Published private(set) var privacyAccepted: Bool
     /// 界面语言。"" = 跟随系统;否则为语言代码(zh-Hans/zh-Hant/en/fr/es)。写入 AppleLanguages,重启后生效。
     @Published var language: String {

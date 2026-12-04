@@ -15257,6 +15257,13 @@ Apple 目录里这些节目的 `feedUrl` 指向 `feed.xyzfm.space/<hash>`,直连
 **验收**。`gen-seed.py --selftest` 通过;`sync.sh --check` 四端副本一致;
 OPML 15 条含岩中花述、灰度纪年、罗永浩的十字路口、独树不成林。
 
+**同意页收尾**。这两个地址属于"新增/变更网络访问地址",按仓库硬规矩四端
+`PRIVACY_VERSION` +1(Android / 鸿蒙 7 → 8,macOS / iOS 8 → 9);同意页"联网时"段
+写明默认开启的三方内容开关与转接源,Android / macOS 的"应用内更新"段改成镜像主路、
+GitHub 兜底。Android / 鸿蒙五语种与 macOS / iOS 四语种 `.strings` 同步改完;
+官网 `privacy.html` 已单文件部署并四方 SHA-256 验收。`docs/PRIVACY.md` 与官网页面
+先于本次同意页改动完成,版本号提升后才把用户侧文案追齐。
+
 **教训**。"非某平台源"和"不可播放"是两件事。用户要的是能播,不是来源洁癖;
 直接 feed 被拦时,先找第三方转接/聚合,再决定是否真的无解。另一个坑是校验音频不能只看
 HTTP 200——蜻蜓的 enclosure 也 200,但只有 25KB,必须看 `Content-Range` 总长度。
