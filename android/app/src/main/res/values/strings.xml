@@ -370,7 +370,7 @@
     <string name="set_licenses">开源许可</string>
     <string name="set_version">版本</string>
     <string name="set_check_update">检查更新</string>
-    <string name="set_check_update_sub">到 GitHub 查一次有没有新的安装包；蜂窝网络会先问一句再下载</string>
+    <string name="set_check_update_sub">到本站更新源查一次有没有新的安装包；蜂窝网络会先问一句再下载</string>
 
     <!-- 设置对话框标题 -->
     <string name="dlg_region_title">选择地区</string>

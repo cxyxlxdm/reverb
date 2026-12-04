@@ -359,7 +359,7 @@
     <string name="set_licenses">開源授權</string>
     <string name="set_version">版本</string>
     <string name="set_check_update">檢查更新</string>
-    <string name="set_check_update_sub">到 GitHub 查一次有沒有新的安裝包；行動網路會先問一句再下載</string>
+    <string name="set_check_update_sub">到本站更新來源查一次有沒有新的安裝包；行動網路會先問一句再下載</string>
 
     <string name="dlg_region_title">選擇地區</string>
     <string name="dlg_theme_title">主題</string>

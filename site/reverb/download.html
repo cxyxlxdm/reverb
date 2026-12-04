@@ -46,6 +46,19 @@ details{margin-top:14px;font-size:13.5px;color:var(--sub)}
 summary{cursor:pointer;color:var(--accent)}
 details code{display:block;margin:10px 0;word-break:break-all;font-size:12px;line-height:1.6}
 details p{margin:6px 0}
+.history{margin-top:26px;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:0 20px}
+.history>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;
+  padding:15px 0;color:var(--fg);font-weight:600;cursor:pointer}
+.history>summary::-webkit-details-marker{display:none}
+.history>summary::after{content:'+';color:var(--accent);font-size:21px;font-weight:400}
+.history[open]>summary::after{content:'−'}
+.history-list{border-top:1px solid var(--line);padding:4px 0 10px}
+.hrow{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;
+  flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+.hrow:last-child{border-bottom:0}
+.hrow b{font-size:15px}
+.hrow span{display:block;font-size:12.5px;color:var(--sub)}
+.hlinks{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
 .notice{background:var(--surface);border:1px solid var(--line);border-radius:16px;
   padding:20px 22px;margin:26px 0 0;color:var(--sub);font-size:14.5px}
 .notice b{color:var(--fg)}
@@ -128,6 +141,32 @@ footer a{margin:0 8px}
 
   </div>
 
+  <details class="history" id="history">
+    <summary>历史版本下载（5 个版本）</summary>
+    <div class="history-list" id="history-list">
+      <div class="hrow"><div><b>1.1.1</b><span>2026-12-04 · 当前版本</span></div><div class="hlinks">
+        <a href="downloads/1.1.1/reverb.apk">Android</a>
+        <a href="downloads/1.1.1/Reverb.dmg">macOS</a>
+        <a href="downloads/1.1.1/reverb-harmony-1.1.1.app.zip">HarmonyOS</a>
+        <a href="downloads/1.1.1/reverb-ios-1.1.1-8-development-signed.ipa">iOS</a></div></div>
+      <div class="hrow"><div><b>1.1.0</b><span>2026-12-04</span></div><div class="hlinks">
+        <a href="downloads/1.1.0/reverb.apk">Android</a>
+        <a href="downloads/1.1.0/Reverb.dmg">macOS</a>
+        <a href="downloads/1.1.0/reverb-harmony-1.1.0.app.zip">HarmonyOS</a>
+        <a href="downloads/1.1.0/reverb-ios-1.1.0-4-development-signed.ipa">iOS</a></div></div>
+      <div class="hrow"><div><b>1.0.9</b><span>2026-12-04</span></div><div class="hlinks">
+        <a href="downloads/1.0.9/reverb.apk">Android</a>
+        <a href="downloads/1.0.9/Reverb.dmg">macOS</a></div></div>
+      <div class="hrow"><div><b>1.0.8</b><span>2026-12-04</span></div><div class="hlinks">
+        <a href="downloads/1.0.8/reverb.apk">Android</a>
+        <a href="downloads/1.0.8/Reverb.dmg">macOS</a></div></div>
+      <div class="hrow"><div><b>1.0.7</b><span>2026-12-04</span></div><div class="hlinks">
+        <a href="downloads/1.0.7/reverb.apk">Android</a>
+        <a href="downloads/1.0.7/Reverb.dmg">macOS</a>
+        <a href="downloads/1.0.7/reverb-ios-1.0.7-1-unsigned.ipa">iOS（未签名）</a></div></div>
+    </div>
+  </details>
+
   <div class="notice">
     <b>关于下载</b>：所有安装包由本站只读镜像提供,与
     <a href="https://github.com/cxyxlxdm/reverb/releases/" target="_blank" rel="noopener">GitHub Releases</a>
@@ -163,6 +202,51 @@ footer a{margin:0 8px}
   function humanSize(bytes) {
     if (!bytes || isNaN(bytes)) return '';
     return (bytes / 1024 / 1024).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1) + ' MB';
+  }
+  function platformOf(name) {
+    if (name === 'reverb.apk') return 'Android';
+    if (name === 'Reverb.dmg') return 'macOS';
+    if (/^reverb-harmony-.*\.app\.zip$/.test(name)) return 'HarmonyOS';
+    if (/^reverb-ios-.*\.ipa$/.test(name)) {
+      return /unsigned/.test(name) ? 'iOS（未签名）' : 'iOS';
+    }
+    return null;  // 符号表 / mapping 之类不是安装包,不列出来
+  }
+  function renderHistory(list) {
+    var box = document.getElementById('history-list');
+    if (!box) return;
+    var frag = document.createDocumentFragment();
+    list.forEach(function (rel, idx) {
+      var links = document.createElement('div');
+      links.className = 'hlinks';
+      (rel.assets || []).forEach(function (a) {
+        var label = platformOf(a.name || '');
+        if (!label) return;
+        var a2 = document.createElement('a');
+        a2.textContent = label;
+        a2.href = a.browser_download_url ||
+          ('downloads/' + rel.tag_name + '/' + encodeURIComponent(a.name));
+        links.appendChild(a2);
+      });
+      if (!links.childNodes.length) return;
+      var left = document.createElement('div');
+      var b = document.createElement('b');
+      b.textContent = rel.tag_name || '';
+      var day = document.createElement('span');
+      day.textContent = (rel.published_at || '').slice(0, 10) + (idx === 0 ? ' · 当前版本' : '');
+      left.appendChild(b);
+      left.appendChild(day);
+      var row = document.createElement('div');
+      row.className = 'hrow';
+      row.appendChild(left);
+      row.appendChild(links);
+      frag.appendChild(row);
+    });
+    if (!frag.childNodes.length) return;
+    box.innerHTML = '';
+    box.appendChild(frag);
+    var sum = document.querySelector('.history > summary');
+    if (sum) sum.textContent = '历史版本下载（' + list.length + ' 个版本）';
   }
   fetch('downloads/releases.json', { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw 0; return r.json(); })
@@ -201,6 +285,7 @@ footer a{margin:0 8px}
         if (gh) gh.href = 'https://github.com/cxyxlxdm/reverb/releases/download/' +
           rel.tag_name + '/' + encodeURIComponent(asset.name);
       });
+      renderHistory(list);
     })
     .catch(function () { /* 静态值兜底,不打扰用户 */ });
 })();

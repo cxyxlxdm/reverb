@@ -359,7 +359,7 @@
     <string name="set_licenses">Open-source licenses</string>
     <string name="set_version">Version</string>
     <string name="set_check_update">Check for updates</string>
-    <string name="set_check_update_sub">Look on GitHub for a newer package; on a cellular network it asks before downloading</string>
+    <string name="set_check_update_sub">Check our update feed for a newer package; on a cellular network it asks before downloading</string>
 
     <string name="dlg_region_title">Choose region</string>
     <string name="dlg_theme_title">Theme</string>
