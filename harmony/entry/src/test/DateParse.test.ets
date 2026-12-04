@@ -34,11 +34,12 @@ export default function dateParseTest(): void {
       expect(parsePubMillis('not a date')).assertEqual(0);
     });
 
-    it('展示格式定死英文缩写,不跟语言', 0, () => {
+    it('展示格式固定中文年月日,不跟语言', 0, () => {
       const s = formatPubDate('Fri, 21 Aug 2026 12:30:00 +0800');
-      // 形如 "Fri, 21 Aug 2026";时区依赖本机,所以只断言形状与年月日
-      expect(/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} 2026$/.test(s)).assertTrue();
-      expect(s.indexOf('Aug 2026') > 0).assertTrue();
+      // 形如 "2026年8月21日";时区依赖本机,所以只断言形状与年月日
+      expect(/^2026年\d{1,2}月\d{1,2}日$/.test(s)).assertTrue();
+      expect(s.indexOf('2026年') === 0).assertTrue();
+      expect(s.indexOf('Aug') < 0).assertTrue();
     });
 
     it('解析不出时退回原始串前 16 字符', 0, () => {

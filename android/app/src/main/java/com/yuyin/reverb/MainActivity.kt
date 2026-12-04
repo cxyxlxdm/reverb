@@ -95,11 +95,8 @@ class MainActivity : ComponentActivity() {
         }
         // 应用内更新:每次进程只检测一次([SelfUpdate.start] 内部挡重)。放在这里而不是
         // Application.onCreate —— 它要读网络状态判「是不是 Wi-Fi」,与上面两条同一个门。
-        // **只有自分发包做这件事**(`SELF_UPDATE`):商店包由市场负责升级,应用内去 GitHub
-        // 拉新包是各家商店明令禁止的;2026-12-02 重新分流时按渠道常量门控。
-        if (BuildConfig.SELF_UPDATE) {
-            SelfUpdate.start(applicationContext, container.httpClient)
-        }
+        // 合并前商店那份是空实现,现在只有一份包、这一条对所有分发都生效(见 SelfUpdate.kt 与 H205)。
+        SelfUpdate.start(applicationContext, container.httpClient)
     }
 
     // 服务已在运行、Activity 处于 SINGLE_TOP 复用时，新意图走这里

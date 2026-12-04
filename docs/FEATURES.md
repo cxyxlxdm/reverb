@@ -51,68 +51,56 @@
 
 ## 渠道差异(重要)
 
-**2026-12-02:Android 重新分流成两份包**(10-18 合并过一次,这次是翻面回来,H312)。
-现在的口径是 **Android 完整包 + Android 商店包 + 鸿蒙商店包** 三种产物:
+**2026-12-04:不再有渠道差异。** 四个端都只通过 GitHub Releases 分发,不再向任何应用商店
+提交包、不再走 TestFlight。2026-12-02 为审核拆出的 `store` flavor 与两份 submission kit 是
+历史档案,已停止维护;围绕内置内容合规做的剥离与默认隐藏全部回滚。
 
-- **完整包** `reverb.apk` —— 官网 / GitHub 自分发。功能全开,含内置精选清单与随包电台清单。
-- **商店包** `reverb-store.apk` —— 大陆应用市场。**包内不含任何内置内容**:种子清单、
-  随包电台、分类榜单、随机/情境电台、远程推荐订阅全部不在包里;播客与直播电台只能由
-  用户**搜索或粘贴链接**得到,订阅 / 收藏 / 播放照常。自更新与投播入口也不在商店包里。
-- **鸿蒙** `reverb.app` —— 只有商店这一种分发,按商店包口径(`Features.CATALOG=false`),
-  且 rawfile 里已没有 `radio_stations.json`。
+- **Android** `dist/reverb.apk` —— 唯一那份,功能全开:内置精选清单、随包电台清单、分类
+  榜单、随机/情境电台、应用内更新、投播入口都在。`src/main/assets/` 下两份 json 随包,
+  `build.gradle` 只有一份 `defaultConfig`(`CATALOG` / `SPECTRUM` / `SELF_UPDATE` / `CAST` 均为
+  `true`),`AsrFactory.HAS_ENGINE=true`。`build-release.sh` 不带渠道参数。
+- **鸿蒙** `dist/reverb.app` —— 与 Android 同口径:`Features.CATALOG=true`,
+  `rawfile/radio_stations.json` 恢复随包,设置页与首页的目录入口齐全。
+- **macOS** dmg / **iOS** 开发签名 ipa —— 本就没有渠道拆分,待遇与上面两端一致。
 
-差异靠**编译期常量 + 资产位置**落地,不靠运行时开关:`BuildConfig.CATALOG` /
-`SELF_UPDATE` / `CAST` 三个布尔(R8 连代码与接口地址一起剔掉),两份 json 只放在
-`src/full/assets/`。验收方式是解包 grep(硬规矩 1),`build-release.sh` 里已内置这条判据。
+当初的合规背景(留作历史,不再是设计输入):华为 2026-11-24 与 12-02 两次以「应用含有知名播客、
+CCTV 电台等内容,未提供授权证明」(审核指南 9.5)驳回 1.1.0,于是先有「三方内容」运行时开关
+(默认关闭),后有编译期 channel 剥离(H312)。两者都随这次"只走 GitHub"的口径变更取消。
 
-起因是大陆分发合规口径:华为 2026-11-24 与 12-02 两次以「应用含有知名播客、CCTV 电台等内容,
-未提供授权证明」(审核指南 9.5)驳回 1.1.0。第一次的处理是「运行时默认关闭 + 可手动开启」
-(1.1.0 的「三方内容」开关),第二次驳回说明**开关挡不住**——审核看的是"包里有没有"。
-于是这一轮改成编译期剥离:用户主动搜到的那一条是用户自己要的内容,内置清单不是。
+| 能力 | Android `reverb.apk` | 鸿蒙 `reverb.app` | macOS | iOS |
+|---|---|---|---|---|
+| 分发 | GitHub Releases(唯一) | GitHub Releases(唯一) | GitHub Releases(dmg) | GitHub Releases(开发签名 ipa) |
+| 包名 | `com.yuyin.reverb.android` | `com.yuyin.reverb` | — | — |
+| 分类热门榜 + chips + 横滑分页 | 有 | 有 | 有(分类下拉菜单 + 卡片网格) | 有 |
+| 随机 / 情境电台 | 有 | 有 | 有 | 有 |
+| 内置精选清单(144 条) | 有(`src/main/assets/seed_podcasts.json`) | 有(在线目录;不打包种子) | 有(`macos/Resources/`) | 有(`ios/Resources/`) |
+| 随包直播电台清单 | 有(`src/main/assets/radio_stations.json`) | 有(`rawfile/radio_stations.json`) | 有 | 有 |
+| 关键词检索(Apple/fyyd/gpodder + B 站) | 有(节目 + 单集) | 有 | 有 | 有 |
+| 电台页 | 我的电台 + 热门 + 精选 + 搜索;「完整直播电台」开关默认开 | 同 Android | 同 Android(无该开关,恒开) | 同 Android(无该开关,恒开) |
+| 首屏 | 分类榜单 | 分类榜单 | 推荐首页(发现) | 分类榜单 |
+| 应用内更新(1.0.5 起) | 有:冷启动读 GitHub release 列表,versionCode 相同不提示(H306);前台服务下载、通知栏进度、断点续传 | 无(本端从来没有这套代码) | 有(设置页 + 启动查一次) | 无(iOS 不自检) |
+| 投播 | 有:DLNA 发现 + 投播 | 有:系统 `AVCastPicker` | 无 | 无 |
+| 真实频谱(麦克风) | 有(可选,默认关),`RECORD_AUDIO` 随包 | 无 —— 平台没有对应 API,不是渠道选择 | 无 | 无 |
+| 逐字稿(播放页第三页) | 有:发布方没给稿时 sherpa-onnx + SenseVoiceSmall int8 本机识别。只认 zh/en/ja/ko/yue | 有:同一套引擎,`Features.LOCAL_ASR=true` | 有:官方稿 + 系统支持时本机识别 | 同 macOS |
+| 播放 / 订阅 / 最新聚合 / 下载 / 收藏 / 历史 / 印记 / 批注 / 收听时长 / 备份 / OPML 导入导出 | 有 | 有 | 有 | 有 |
+| 局域网同步(1.0.8) | 有,与 macOS / iOS 互通(同一套 TCP + ECDH/AES-GCM + 六位配对码),删除随快照传播(90 天墓碑) | 有(同一套协议,真机双向跑通) | 有 | 有 |
 
-| | Android 完整包 `reverb.apk` | Android 商店包 `reverb-store.apk` | 鸿蒙(商店) |
-|---|---|---|---|
-| 分发 | 官网 / GitHub Releases 自分发 | 大陆应用市场 | 鸿蒙端**只有商店这一种**(不支持自由侧载) |
-| 包名 | `com.yuyin.reverb.android`(1.0.1 起统一,包名只区分平台) | 同左 | `com.yuyin.reverb` |
-| 分类热门榜 + chips + 横滑分页 | **有** | **无**(`CATALOG=false`,R8 连 Apple Charts 一起剔掉) | **无**(`Features.CATALOG=false`) |
-| 随机 / 情境电台 | **有** | **无** | **无** |
-| 内置精选清单(144 条) | **有**(`src/full/assets/seed_podcasts.json`) | **包里没有**(资产只在 `src/full`) | **包里没有**(鸿蒙从不打包种子文件) |
-| 随包直播电台清单 | **有**(`src/full/assets/radio_stations.json`) | **包里没有** | **包里没有**(2026-12-02 删掉 rawfile 那一份) |
-| 关键词检索(Apple/fyyd/gpodder + B 站) | 有(节目 + 单集) | **有** —— 这是商店包唯一的内容入口 | **有** |
-| 电台页 | 我的电台 + 热门 + 精选 + 搜索;「完整直播电台」开关默认关,开了恢复全部 | 我的电台 + 搜索 + 收藏;**没有**热门、精选与那个开关 | 同商店包 |
-| 首屏 | 分类榜单 | 订阅引导 + 继续收听 + 最新更新 | 同商店包 |
-| 应用内更新(1.0.5 起) | **有**:冷启动读 GitHub release 列表,判据是版本名(同版本名不再提示,H306);下载跑前台服务、通知栏进度、断点续传;设置页可主动查一次。实现细节见 H234 / H289 / H306 | **无**(`SELF_UPDATE=false`):调用点全部收进常量分支、清单里摘掉下载服务与安装权限,R8 把整条链路剔掉(解包搜 `api.github.com` 为 0);商店包由市场升级 | **无**(本端从来没有这套代码) |
-| 投播 | **有**:DLNA 发现 + 投播 | **无入口**(`CAST=false`) | **无入口**:2026-12-02 起播放页不再挂系统 `AVCastPicker`(H312) |
-| 真实频谱(麦克风) | **有**(可选,默认关),`RECORD_AUDIO` 随包 | 有(同左) | **无** —— 平台没有 Android `Visualizer` 那个抓系统输出混音的口子,不是渠道选择 |
-| 逐字稿(播放页第三页) | **有**:发布方没给稿时用内置 sherpa-onnx + SenseVoiceSmall int8 本机识别(1.0.8 起)。只认 zh/en/ja/ko/yue;fr/es 没有本机识别,只显示官方稿 | 有(同左) | **有**:同一套引擎,`Features.LOCAL_ASR = true` |
-| 播放 / 订阅 / 最新聚合 / 下载 / 收藏 / 历史 / 印记 / 批注 / 收听时长 / 备份 / OPML 导入导出 | 有 | 有 | 有 |
-| 局域网同步(1.0.8) | **有**,与 macOS / iOS 互通(同一套 TCP + ECDH/AES-GCM + 六位配对码),合并订阅 / 收藏 / 印记 / 批注 / 历史 / 收听统计,删除随快照传播(90 天墓碑)。详见下文「十四、局域网同步」 | 有(同左) | **有**(2026-11-13,与 Android 真机双向跑通)—— 同一套协议与六位配对码,合并同样六个分区,删除墓碑同样随快照传播。入口:设置 → 局域网 → 局域网同步。详见下文「十四、局域网同步」 |
+端与端的真实差距(与分发无关)逐条看 `docs/MACOS-GAPS.md` 与 `docs/IOS.md`。
 
-macOS 走 dmg 自行分发,不涉及应用商店,**没有渠道差异**;端与端的差距是另一回事
-(不含真实频谱;逐字稿读发布方官方稿,系统支持时也能本机识别,见上表)—— 逐条看 `docs/MACOS-GAPS.md`。
-**iOS 走 TestFlight**(2026-11-02 起,暂不上架 App Store),也不涉及渠道差异;
-待遇与 macOS 相近;2026-11-04 起「仅 Wi-Fi 下载」闸门、海报分享、多选入队与订阅更新提醒已与手机端对齐(见上文 iOS 块)。
+**隐私同意门四端一致**:`MainActivity` 里是无条件门控(`if (accepted) … else PrivacyConsentScreen`)。
+同意页正文如实说明麦克风权限那一条(见 `privacy_consent_mic`,只有一份,**恒显示**)。
 
-**隐私同意门不分渠道**:`MainActivity` 里是无条件门控(`if (accepted) … else PrivacyConsentScreen`)。
-此前本表写成「默认渠道无」是错的 —— 而这条影响的不只是文档:同意页正文必须把麦克风权限那一条
-如实说明(见 `privacy_consent_mic`;它原先分渠道、国内渠道为空串,合并后只有一份,那一条**恒显示**)。
-
-⚠️ **关于页的自述在 Android 从此只有一份文件**:合并前 `app/src/store/res` 里另有一份**覆盖**
+⚠️ **关于页的自述在 Android 只有一份文件**:合并前 `app/src/store/res` 里另有一份**覆盖**
 (flavor 是覆盖不是继承 ⇒ 同一句要改两处、五语各两份 = 10 份文件),2026-10-10 就漏过一整轮,
-记在 **H169**。**合并把那两份并成一份**(`src/main/res`,五语各 402 键,用 `grep -c '<string name='` 现算)—— 那份覆盖没了,
-所以"按 5 份去数"从此是对的;但**别把它当成从来如此**,H169 的教训在鸿蒙与 macOS 上同样成立。
+记在 **H169**。现在那份覆盖已不存在,所以"按 5 份去数"是对的;但**别把它当成从来如此**,
+H169 的教训在鸿蒙与 macOS 上同样成立。
 
-**当前开关状态**(2026-12-02):Android 在 `app/build.gradle` 的 `productFlavors` 里,按渠道各写一份 ——
-`full`:`CATALOG=true` / `SPECTRUM=true` / `SELF_UPDATE=true` / `CAST=true`;
-`store`:`CATALOG=false` / `SPECTRUM=true` / `SELF_UPDATE=false` / `CAST=false`。
-`AsrFactory.HAS_ENGINE` 两份都是 `true`。鸿蒙 `Features.CATALOG=false`、`Features.LOCAL_ASR=true`。
-
-- 降级某一项 = 改那一行常量;**资产不会跟着走** —— 内置清单靠 `src/full/assets` 的位置隔离,
-  不是靠常量。要真正"包里没有",资产必须移出该渠道的 source set(硬规矩 3)。
-- **鸿蒙没有 DCE**:常量只关调用路径,代码仍编进包。所以鸿蒙这一轮的"没有"由两件事证明:
-  rawfile 里确实没有 `radio_stations.json`,以及设置页/首页不再出现任何目录入口。
-- 无论恢复还是移除,都要解包 grep 验证,并同步本表(合并那一轮的判据与实测数字见 H205,
-  分流这一轮的判据见 H312)。
+**当前开关状态**:`BuildConfig.CATALOG` / `SPECTRUM` / `SELF_UPDATE` / `CAST` 均为 `true`,
+`AsrFactory.HAS_ENGINE=true`;鸿蒙 `Features.CATALOG=true`、`Features.LOCAL_ASR=true`。
+Android / 鸿蒙的两个备用运行时开关(「三方内容」`third_party_content_enabled`、「完整直播电台」
+`radio_full_enabled`)默认均为 `true` —— 当初为审核默认关闭,现随渠道取消翻成开启;
+老用户已存的值仍沿用,开关本身保留以便用户自主关闭。地区选择不再受「三方内容」开关影响,
+自动跟随设备,`hk` / `tw` / `mo` 的显式选择同样生效。
 
 ## 信息架构(IA)
 

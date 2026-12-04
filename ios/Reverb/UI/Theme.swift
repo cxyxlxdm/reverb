@@ -78,13 +78,16 @@ enum Fmt {
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// 固定输出中文年月日 `2026年8月21日`,不随系统语言(issue reverb-cast#1,与 macOS 同改)。
+    /// 原先走 `NSLocalizedString("yyyy年M月d日")`,英文 lproj 里译成 "MMM d, yyyy",
+    /// 英文系统下就是 issue 报的"Aug 21, 2026"。四端统一字面格式便于对版。
     static func pubDate(_ raw: String) -> String {
         let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.isEmpty else { return "" }
         if let d = parseDate(s) {
             let out = DateFormatter()
-            out.locale = Locale.autoupdatingCurrent
-            out.dateFormat = NSLocalizedString("yyyy年M月d日", comment: "date format")
+            out.locale = Locale(identifier: "zh_CN")
+            out.dateFormat = "yyyy年M月d日"
             return out.string(from: d)
         }
         return String(s.prefix(16))

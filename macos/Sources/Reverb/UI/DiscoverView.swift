@@ -87,6 +87,10 @@ struct DiscoverView: View {
     @State private var authPrompt: FeedAuthChallenge?
     /// 搜索框焦点:只有聚焦且输入为空时展示历史记录。
     @FocusState private var searchFocused: Bool
+    /// 用户是否**主动点过**搜索框。macOS 冷启动时窗口成为 key window,SwiftUI 会把
+    /// 首个 TextField 自动聚焦 —— 若只看 `searchFocused`,每次打开都直接落到「最近搜索」,
+    /// 而不是推荐首页(1.1.1)。加这道闸门后,系统自动聚焦不显示历史,用户点一下才显示。
+    @State private var searchActivated = false
     /// 语音搜索:录音 → 本机识别 → 回填查询词并直接搜(点一下开始、再点一下结束)。
     @StateObject private var voice = VoiceSearchController()
     @State private var confirmClearHistory = false
@@ -347,7 +351,8 @@ struct DiscoverView: View {
     private var searchBar: some View {
         SearchBarView(query: $searchText, focus: $searchFocused,
                       onSubmit: { runSearch() },
-                      onClear: { searchText = ""; searchFocused = false },
+                      onClear: { searchText = ""; searchFocused = false; searchActivated = false },
+                      onActivate: { searchActivated = true },
                       trailing: voiceButton)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
@@ -379,7 +384,8 @@ struct DiscoverView: View {
     }
 
     private var showingHistory: Bool {
-        searchFocused
+        searchActivated   // 冷启动的自动聚焦不算,必须用户主动点过搜索框
+            && searchFocused
             && searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !env.searchHistory.items.isEmpty
     }
@@ -694,6 +700,8 @@ private struct SearchBarView<Trailing: View>: View {
     var focus: FocusState<Bool>.Binding
     var onSubmit: () -> Void
     var onClear: () -> Void
+    /// 用户主动点击搜索框时回调(与系统冷启动自动聚焦区分开,见 DiscoverView.searchActivated)。
+    var onActivate: () -> Void
     /// 语音按钮作为尾随内容传入,避免把 `VoiceSearchController` 的状态耦合成搜索条参数。
     var trailing: Trailing
 
@@ -703,6 +711,8 @@ private struct SearchBarView<Trailing: View>: View {
             TextField("搜索播客/视频或粘贴 RSS、直播流、视频链接", text: $query)
                 .textFieldStyle(.plain)
                 .focused(focus)
+                // 点击手势与 TextField 编辑并行,不拦截光标定位;只用来标记"用户主动要搜"。
+                .onTapGesture { onActivate() }
                 .onSubmit {
                     focus.wrappedValue = false
                     onSubmit()

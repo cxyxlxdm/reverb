@@ -12,7 +12,7 @@ struct Podcast: Codable, Identifiable, Hashable {
     var isPaid: Bool = false
     var fundingUrl: String = ""
     var fundingLabel: String = ""
-    /// 同一节目的备用 RSS 地址,按优先级排序(非小宇宙源在前,小宇宙垫底)。
+    /// 同一节目的备用 RSS 地址,按优先级排序(可达源在前)。
     /// 由种子清单的 `altFeeds` 读入;主源被判定为平台拦截时按此顺序逐个重试(见 H311)。
     /// 默认空数组,旧缓存/备份解码仍兼容(见下方自定义 init(from:))。
     var altFeeds: [String] = []

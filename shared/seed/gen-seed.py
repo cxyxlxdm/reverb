@@ -34,9 +34,26 @@ UA = "Reverb/1.0 (podcast client; seed generator)"
 TIMEOUT = 20
 
 # 小宇宙的 feed 有 IP ACL:不在白名单的网络会被 302 到 HTML 拦截页,客户端拿不到 RSS。
-# 这些 host 在候选排序里**永远垫底** —— 即使探测显示"可达"也不优先,因为它们随时可能翻脸。
-# 注意:这里不是"剔除",只是降到最后一位;其他源全挂时仍会试它(见 H311)。
+# 2026-12-04 起**彻底停用**:清单里不再出现 feed.xyzfm.space 主源,也不再作为候选垫底。
+# 原因:(1) 它本身是最大不可达源;(2) 用户明确要求"小宇宙 RSS 不再启用"。
+# 历史:H311 曾把它排在最后一位仍保留,本轮改为移除(见 H314)。
 LOW_PRIO_FEED_HOSTS = ("feed.xyzfm.space",)
+
+# 小宇宙节目 → 实测可达的公开 RSS(喜马拉雅专辑 XML,2026-12-04 实测 200 + 完整 enclosure)。
+# 只收录**有公开 RSS 的专辑**:专辑页存在但 /album/<id>.xml 返回 204 的不列(如岩中花述
+# 63466746 —— 有页面、无 RSS,找不到替代源,因此从清单中剔除而不是留一个打不开的地址)。
+# 验证口径:GET 返回 200、正文开头 XML、<item> 数与 <enclosure> 数相等(已逐条核对)。
+XIAOYUZHOU_REPLACEMENTS = {
+    "自我进化论": "https://www.ximalaya.com/album/21056542.xml",
+    "知行小酒馆": "https://www.ximalaya.com/album/46199233.xml",
+    "天真不天真": "https://www.ximalaya.com/album/80499437.xml",
+    "霓达播客": "https://www.ximalaya.com/album/57123137.xml",
+    "出海进行时": "https://www.ximalaya.com/album/49364527.xml",
+    "乱翻书": "https://www.ximalaya.com/album/58236027.xml",
+    "无人知晓": "https://www.ximalaya.com/album/52156660.xml",
+    "忽左忽右": "https://www.ximalaya.com/album/12817863.xml",
+    "资讯早7点": "https://www.ximalaya.com/album/109369793.xml",
+}
 
 # 只种子化「发现」页前几个分类 —— 首屏能横滑到的那几屏。genreId 0 = 综合推荐。
 # 与 Android DISCOVER_CATEGORIES / 鸿蒙 Genres 的 genreId 保持一致。
@@ -254,39 +271,36 @@ def collect_candidates(entry, region="cn"):
 
 
 def selftest():
-    """纯逻辑自检,不打网络(CI/提交前用)。验证候选排序的核心不变量。"""
+    """纯逻辑自检,不打网络(CI/提交前用)。验证小宇宙彻底排除的核心不变量。"""
     assert is_low_priority_feed("https://feed.xyzfm.space/cv4bkgpuglwp")
     assert is_low_priority_feed("http://FEED.XYZFM.SPACE/x")
     assert not is_low_priority_feed("https://www.ximalaya.com/album/12817863.xml")
     assert not is_low_priority_feed("https://feed.xyzfm.space.evil.com/x")
-    # 模拟排序键:小宇宙即使"看起来可达",也永远排在其他源之后
-    def key(i_url):
-        i, url = i_url
-        return (1 if is_low_priority_feed(url) else 0, i)
+    # 小宇宙源一律不进候选(不是垫底,是移除)
     feeds = ["https://feed.xyzfm.space/a", "https://www.ximalaya.com/b",
              "https://bojilab.com/c", "https://feed.xyzfm.space/d"]
-    ranked = [url for _, url in sorted(enumerate(feeds), key=key)]
-    assert ranked == ["https://www.ximalaya.com/b", "https://bojilab.com/c",
-                      "https://feed.xyzfm.space/a", "https://feed.xyzfm.space/d"], ranked
-    # 同优先级内保持原顺序(稳定排序:可达性相同时不重新洗牌)
+    ranked = rank_candidates(feeds)
+    assert all(not is_low_priority_feed(u) for u in ranked), ranked
+    assert set(ranked) == {"https://www.ximalaya.com/b", "https://bojilab.com/c"}, ranked
+    # 替换表本身也不能含小宇宙源
+    assert all(not is_low_priority_feed(u) for u in XIAOYUZHOU_REPLACEMENTS.values())
     assert same_show("忽左忽右", "JustPod") == ("忽左忽右", "justpod")
     assert same_show(" 忽左 忽右 ", "JustPod")[0] == "忽左忽右"
-    print("✓ 候选源优先级自检通过(小宇宙垫底 / 稳定排序 / host 精确匹配)")
+    print("✓ 候选源自检通过(小宇宙彻底排除 / 替换表干净 / host 精确匹配)")
 
 
 def rank_candidates(feeds):
     """
-    候选排序:可达的非小宇宙源在前,小宇宙一律最后。
+    候选排序:剔除小宇宙源,其余按可达性排序。
 
-    可达性用 `_probe` 判 —— 但它对 302→HTML 会误判成 ok(2xx/3xx 都算活着),
-    所以这里额外要求**正文开头像 RSS/Atom**,不满足的降到最后但保留(供人工核对)。
-    排序键:(是否小宇宙, 是否疑似被拦, 原始顺序),稳定排序保证同优先级不动。
+    2026-12-04 起小宇宙不再"垫底保留"而是直接移除 —— 用户要求彻底停用,留着就还有
+    被用到的路径。可达性用 `_probe_looks_rss` 判正文是否像 RSS,不像的排后面但保留。
     """
+    cleaned = [url for url in feeds if not is_low_priority_feed(url)]
     def key(item):
         i, url = item
-        looks_rss = _probe_looks_rss(url)
-        return (1 if is_low_priority_feed(url) else 0, 0 if looks_rss else 1, i)
-    return [url for _, url in sorted(enumerate(feeds), key=key)]
+        return (0 if _probe_looks_rss(url) else 1, i)
+    return [url for _, url in sorted(enumerate(cleaned), key=key)]
 
 
 def _probe_looks_rss(url):
@@ -390,46 +404,50 @@ BLOCK_MARKERS = ("不在安全策略", "not allowed by", "blocked by", "proxy")
 
 def enrich(path):
     """
-    给现有清单里**主 feed 是小宇宙**的节目补 `altFeeds` 候选列表。
-    不重抓榜单、不改其他字段 —— 这是"现有清单升级"的入口,diff 最小。
-    返回 (改动条数, 找到候选的条数)。
+    彻底停用小宇宙源:有实测替代的节目换主 feedUrl,没有的整条剔除。
+
+    2026-12-04 起不再"补候选、小宇宙垫底" —— 用户明确要求小宇宙 RSS 不再启用,
+    清单里既不能有以它为主源的程序,也不能有 altFeeds 里的残留。
+    替换表 XIAOYUZHOU_REPLACEMENTS 的每一项都经过实测(200 + XML + 完整 enclosure)。
+    返回 (处理的条数, 成功替换的条数)。
     """
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
-    touched = enriched = 0
-    cache = {}   # title|author → 候选,避免同一节目跨榜单重复搜
-    for key, entries in data["lists"].items():
-        for e in entries:
+    touched = replaced = dropped = 0
+    for key in list(data["lists"].keys()):
+        kept = []
+        for e in data["lists"][key]:
             feed = (e.get("feedUrl") or "")
             if not is_low_priority_feed(feed):
+                # 非小宇宙主源也把 altFeeds 里的小宇宙残留清掉
+                alts = [u for u in (e.get("altFeeds") or []) if not is_low_priority_feed(u)]
+                if alts != e.get("altFeeds"):
+                    if alts: e["altFeeds"] = alts
+                    else: e.pop("altFeeds", None)
+                kept.append(e)
                 continue
-            # 已有 altFeeds 时只做 https 升级,不再打 iTunes(避免密集请求触发 429/403)。
-            existing = e.get("altFeeds") or []
-            if existing:
-                upgraded = [u.replace("http://", "https://", 1) if u.startswith("http://") else u
-                            for u in existing]
-                e["altFeeds"] = upgraded
-                print(f"  {key}/{e.get('title','')}: 已有 {len(upgraded)} 个候选(升级 https)")
-                continue
-            cache_key = (e.get("title", ""), e.get("author", ""))
-            if cache_key not in cache:
-                raw = collect_candidates(e)
-                # 去重;主 feed 固定在候选里,且排序后仍在最后(小宇宙垫底)
-                raw = list(dict.fromkeys([feed] + [u for u in raw if u != feed]))
-                cache[cache_key] = rank_candidates(raw)
-            alts = cache[cache_key]
-            if len(alts) > 1:
-                e["altFeeds"] = alts
-                enriched += 1
-                print(f"  {key}/{e['title']}: {len(alts)} 个候选 → {alts[0]}")
-            elif "altFeeds" in e:
-                e.pop("altFeeds")
             touched += 1
+            replacement = XIAOYUZHOU_REPLACEMENTS.get(e.get("title", ""))
+            if replacement:
+                e["feedUrl"] = replacement
+                e.pop("altFeeds", None)   # 替换源已可达,无需候选
+                kept.append(e)
+                replaced += 1
+                print(f"  {key}/{e['title']} → {replacement}")
+            else:
+                dropped += 1
+                print(f"  ✗ 剔除 {key}/{e['title']}(无公开替代源)")
+        if kept:
+            data["lists"][key] = kept
+        else:
+            del data["lists"][key]
     if touched:
+        data["note"] = ("小宇宙源已彻底停用(2026-12-04);有公开替代的换源,其余剔除。"
+                        "候选源映射由本清单生成。")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1, sort_keys=True)
             f.write("\n")
-    return touched, enriched
+    return touched, replaced
 
 
 def check(path, prune=False):
@@ -533,11 +551,11 @@ def build_opml(path_out, catalog):
         for e in entries:
             if len(picked) >= OPML_COUNT or taken >= quota:
                 break
-            # 主源是小宇宙且有替代源时,OPML 直接输出可达源(H311):推荐订阅是给用户在
-            # 任何网络下导入都能听的,不该把已知会被拦的小宇宙地址写进官网清单。
-            alts = e.get("altFeeds") or []
+            # 小宇宙源 2026-12-04 起已从清单彻底剔除(enrich),这里再做一道防御:
+            # 即便有人手工把小宇宙地址塞回清单,也绝不写进官网 OPML。
+            alts = [u for u in (e.get("altFeeds") or []) if not is_low_priority_feed(u)]
             out_feed = alts[0] if is_low_priority_feed(e["feedUrl"]) and alts else e["feedUrl"]
-            if out_feed in seen or not e["title"]:
+            if is_low_priority_feed(out_feed) or out_feed in seen or not e["title"]:
                 continue
             # 手工精选条目**不**流入 OPML:种子清单是自分发渠道/离线兜底的面,
             # OPML 是大陆商店渠道「导入推荐订阅」的功能面,两者收录口径从此分离,
@@ -586,8 +604,8 @@ def main():
                     help="校验后剔除**确认失效**(404/410)的条目;受限/无法判定的一律保留")
     ap.add_argument("--manual-only", action="store_true",
                     help="不重抓榜单,只把 MANUAL_PODCASTS 合并进现有清单(generatedAt 原样保留)")
-    ap.add_argument("--enrich", action="store_true",
-                    help="只给现有清单里的小宇宙源补 altFeeds 候选(可达优先、小宇宙垫底),不重抓榜单")
+    ap.add_argument("--enrich", "--drop-xyzfm", action="store_true",
+                    help="彻底停用小宇宙源:有实测替代的换源,其余从清单剔除(2026-12-04 口径)")
     ap.add_argument("--selftest", action="store_true", help="纯逻辑自检,不打网络")
     args = ap.parse_args()
 
@@ -596,8 +614,8 @@ def main():
         sys.exit(0)
 
     if args.enrich:
-        touched, enriched = enrich(OUT)
-        print(f"\n✓ {touched} 条小宇宙源已处理,其中 {enriched} 条找到替代候选")
+        touched, replaced = enrich(OUT)
+        print(f"\n✓ {touched} 条小宇宙源已处理,其中 {replaced} 条换成公开源、其余剔除")
         print("  接着跑 ./sync.sh 分发到三端")
         sys.exit(0)
 

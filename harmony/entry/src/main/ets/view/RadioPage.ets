@@ -1,5 +1,4 @@
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
-import { Features } from '../Features';
 import util from '@ohos.util';
 import { L } from '../util/L';
 import { Episode } from '../model/Models';
@@ -62,29 +61,12 @@ export struct RadioPage {
 
   @State pendingDelete: Station | null = null;
 
-  /**
-   * 两个不同的维度,别再合成一个布尔(2026-12-02,与 Android RadioScreen 同构):
-   *
-   * - `Features.CATALOG` = 包里有没有内置内容。鸿蒙只有商店渠道,恒为 false ——
-   *   没有随包精选、没有热门目录,也没有「完整直播电台」这个开关。
-   * - `fullUi` = 这一页能不能**管理**自己的电台(我的 / 添加 / 编辑 / 删除 / 收藏)。
-   *   没有内置内容时恒为 true:用户搜到一台电台之后必须能收藏、能起播。
-   */
-  private fullUi(): boolean {
-    return !Features.CATALOG || this.full;
-  }
-
-  /** 热门与精选都来自内置/远程目录,只在完整包里出现。 */
-  private showHot(): boolean {
-    return Features.CATALOG && this.full;
-  }
-
   private directory: RadioBrowserSource = new RadioBrowserSource();
   private scroller: Scroller = new Scroller();
   private generation: number = 0;
 
   aboutToAppear(): void {
-    if (this.showHot()) this.loadPopular();
+    if (this.full) this.loadPopular();
   }
 
   /** 开关在页面栈里变化也要即时生效;关时顺手收掉已打开的编辑器与删除确认。 */
@@ -299,7 +281,7 @@ export struct RadioPage {
 
   @Builder
   headerAction() {
-    if (this.fullUi()) {
+    if (this.full) {
       Button() {
         Glyph({ symbol: Sym.plus, dim: 20, color: this.scheme.primary })
       }
@@ -390,7 +372,7 @@ export struct RadioPage {
       // 点「编辑」顺手把台开起来。ArkUI 的点击是向上传递的,这里用"只挂在内层"隔开。
       .onClick(() => this.play(s))
 
-      if (this.fullUi()) {
+      if (this.full) {
         if (mine) {
           Button() {
             Glyph({ symbol: Sym.noteDelete, dim: 18, color: this.scheme.onSurfaceVariant })
@@ -531,7 +513,7 @@ export struct RadioPage {
   @Builder
   body() {
     List({ scroller: this.scroller }) {
-      if (this.fullUi()) {
+      if (this.full) {
         ListItem() {
           this.sectionTitle(L.s('radio_my_stations'))
         }
@@ -578,7 +560,7 @@ export struct RadioPage {
             }
           }, (s: Station) => 'dir:' + s.id)
         }
-      } else if (this.showHot()) {
+      } else if (this.full) {
         ListItem() {
           this.sectionTitle(L.s('radio_hot_stations'))
         }
@@ -633,7 +615,7 @@ export struct RadioPage {
         .fontColor(this.scheme.primary)
         .onClick(() => {
           if (this.searched) this.runSearch();
-          else if (this.showHot()) this.loadPopular();
+          else if (this.full) this.loadPopular();
         })
     }
     .width('100%')
@@ -647,7 +629,7 @@ export struct RadioPage {
           scheme: this.scheme,
           fontScale: this.fontScale,
           title: L.s('nav_radio'),
-          subtitle: L.s(this.fullUi() ? 'radio_subtitle' : 'radio_search_subtitle'),
+          subtitle: L.s(this.full ? 'radio_subtitle' : 'radio_search_subtitle'),
           action: () => { this.headerAction() }
         })
         this.searchBar()
@@ -655,11 +637,11 @@ export struct RadioPage {
       }
       .width('100%').height('100%')
 
-      if (this.fullUi() && this.editorOpen) {
+      if (this.full && this.editorOpen) {
         this.editorOverlay()
       }
 
-      if (this.fullUi() && this.pendingDelete !== null) {
+      if (this.full && this.pendingDelete !== null) {
         ConfirmDialog({
           scheme: this.scheme,
           fontScale: this.fontScale,

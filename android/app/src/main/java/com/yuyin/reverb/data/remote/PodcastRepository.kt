@@ -200,12 +200,13 @@ class PodcastRepository(
             }
         }
 
-        // **关键词检索不受 `CATALOG` 闸管**(2026-12-02 改口径)。原先商店包在这里直接返回空:
-        // 那时商店渠道按「纯 RSS 阅读器」提审,关键词检索被算成"动态目录"。华为两次驳回
-        // (审核指南 9.5)之后,维护者定的新口径是「内容只能由用户输入或搜索得到」——
-        // 检索本身正是被允许的那一步,被禁的是**内置/下拉可见**的榜单与精选清单。
-        // 因此商店包(`CATALOG=false`)照样走 Apple / fyyd / gpodder 三路检索,
-        // 只是不请求榜单(`cachedPopular` / `refreshPopular` 仍按 `directoryEnabled()` 短路)。
+        // 关掉内容目录(`CATALOG=false`)的那份包到此为止:关键词检索返回的是节目列表,
+        // 同样构成动态目录。用 BuildConfig 这个**编译期常量**做门,R8 会把下面整段连同
+        // iTunes/fyyd/gpodder 三个数据源一起消掉 —— 那个 APK 里因此连目录接口的地址字符串
+        // 都不存在,而不只是"界面上点不到"。(合并前这是商店渠道的常态,现在是备用闸,见 H205)
+        if (!com.yuyin.reverb.BuildConfig.CATALOG) {
+            return SearchOutcome(emptyList(), "", failed = true)
+        }
 
         // 1) 默认源 Apple（按地区）
         itunes.search(q, region).let {
@@ -228,12 +229,14 @@ class PodcastRepository(
 
     /** 按关键字检索单集（可直接播放）。URL 输入直接指向频道，不参与单集检索。 */
     suspend fun searchEpisodes(query: String, region: String = ""): List<Episode> {
-        // 与 search 同口径:单集检索也是用户主动输入触发的,不受 `CATALOG` 闸管。
+        // 关掉内容目录那一档不做单集检索(同 search 的理由);编译期常量门 → R8 剔掉 ITunesSource
+        if (!com.yuyin.reverb.BuildConfig.CATALOG) return emptyList()
         val q = query.trim()
         if (q.isBlank() || q.startsWith("http", true)) return emptyList()
         log.i(TAG, "searchEpisodes queryWords=${q.split(Regex("\\s+")).count { it.isNotEmpty() }} region='$region'")
         val out = ArrayList<Episode>(itunes.searchEpisodes(q, region))
-        // B 站的视频粒度和「单集」是同一件事,直接并进这一路。
+        // B 站的视频粒度和「单集」是同一件事,直接并进这一路。**受 CATALOG 闸管**:
+        // 关键词检索拿到的是动态目录,与 Apple/fyyd/gpodder 同一口径(见 search() 里的那段注释)。
         // 搜索失败不拖垮整列 —— 上面的 Apple 结果照常返回。
         runCatching { bilibili.searchEpisodes(q) }
             .onSuccess { out.addAll(it) }
@@ -307,7 +310,7 @@ class PodcastRepository(
             fetchWithRetry(url, inline ?: authStore.get(url)) { _authRequired.tryEmit(url) }
         }
 
-        // 主源被平台拦截时,按种子清单里的备用源(可达优先、小宇宙垫底)逐个重试(H311)。
+        // 主源被平台拦截时,按种子清单里的备用源逐个重试(H311/H314)。
         // 只对 PLATFORM_BLOCKED 换源:网络抖动/解析失败是另一类问题,换源只会白等一次超时;
         // 401 是用户凭据问题,也不该悄悄换到另一个源。
         if (result == null && !BilibiliSource.isPseudo(url)) {
@@ -432,14 +435,17 @@ class PodcastRepository(
          * 三方目录的有效地区。关闭时保留原来的设备 / 覆盖值供关键词搜索使用;
          * 开启后默认美国,只有明确选择 cn 才保留中文地区,hk/tw/mo 及其它未明确项回落 us。
          */
+        /**
+         * 目录地区:显式覆盖优先,否则跟随设备地区,都没有才回落 `us`。
+         *
+         * `enabled` 参数保留是为了不动调用方与备份兼容;2026-12-04 起不再向商店提交包,
+         * 当初「开启三方内容就把地区强制成美国、港澳台一律回落」是合规妥协,已取消 ——
+         * 现在与 macOS / iOS 一样正常跟随设备,`hk` / `tw` / `mo` 的显式选择同样生效。
+         */
+        @Suppress("UNUSED_PARAMETER")
         fun catalogRegion(enabled: Boolean, override: String?, systemCountry: String): String {
             val selected = com.yuyin.reverb.data.local.RegionStore.normalize(override).orEmpty()
-            if (!enabled) return (selected.ifBlank { systemCountry.lowercase() }).ifBlank { "us" }
-            return if (selected == "cn" || (selected.isNotEmpty() && selected !in setOf("hk", "tw", "mo"))) {
-                selected
-            } else {
-                "us"
-            }
+            return (selected.ifBlank { systemCountry.lowercase() }).ifBlank { "us" }
         }
     }
 }

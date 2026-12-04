@@ -4,21 +4,23 @@ import { SettingsStore } from '../main/ets/store/SettingsStore';
 
 export default function catalogRegionTest(): void {
   describe('CatalogRegion', () => {
-    it('关闭目录时保留设备地区或显式覆盖', 0, () => {
-      expect(PodcastRepository.catalogRegion(false, '', 'CN')).assertEqual('cn');
-      expect(PodcastRepository.catalogRegion(false, 'HK', 'US')).assertEqual('hk');
-      expect(PodcastRepository.catalogRegion(false, '', '')).assertEqual('us');
+    it('目录地区显式覆盖或跟随设备', 0, () => {
+      expect(PodcastRepository.catalogRegion(true, '', 'CN')).assertEqual('cn');
+      expect(PodcastRepository.catalogRegion(true, 'HK', 'US')).assertEqual('hk');
+      expect(PodcastRepository.catalogRegion(true, '', '')).assertEqual('us');
     });
 
-    it('开启目录时空值与港澳台回落美国', 0, () => {
-      ['', 'hk', 'TW', 'mo'].forEach((selected: string) => {
-        expect(PodcastRepository.catalogRegion(true, selected, 'CN')).assertEqual('us');
+    it('港澳台的显式选择也生效', 0, () => {
+      ['hk', 'TW', 'mo'].forEach((selected: string) => {
+        expect(PodcastRepository.catalogRegion(true, selected, 'CN')).assertEqual(selected.toLowerCase());
       });
+      // 没有显式选择时跟随设备,不再是强制美国
+      expect(PodcastRepository.catalogRegion(true, '', 'CN')).assertEqual('cn');
     });
 
-    it('中国内地只有显式选择时才生效', 0, () => {
+    it('中国内地显式选择或设备地区都生效', 0, () => {
       expect(PodcastRepository.catalogRegion(true, 'CN', 'US')).assertEqual('cn');
-      expect(PodcastRepository.catalogRegion(true, '', 'CN')).assertEqual('us');
+      expect(PodcastRepository.catalogRegion(true, '', 'CN')).assertEqual('cn');
     });
 
     it('其它明确选择的非中文地区保留并归一大小写', 0, () => {
@@ -26,12 +28,19 @@ export default function catalogRegionTest(): void {
       expect(PodcastRepository.catalogRegion(true, 'gb', 'US')).assertEqual('gb');
     });
 
-    it('备份里的未知地区码回落自动并在开启时使用美国', 0, () => {
+    it('备份里的未知地区码回落设备地区', 0, () => {
       ['zh', 'zh-CN', 'xx', ' unknown '].forEach((selected: string) => {
         expect(SettingsStore.normalizeRegionOverride(selected)).assertEqual('');
-        expect(PodcastRepository.catalogRegion(true, selected, 'CN')).assertEqual('us');
+        expect(PodcastRepository.catalogRegion(true, selected, 'CN')).assertEqual('cn');
       });
       expect(SettingsStore.normalizeRegionOverride(' CN ')).assertEqual('cn');
+    });
+
+    it('enabled 参数不再影响地区结果', 0, () => {
+      expect(PodcastRepository.catalogRegion(false, '', 'CN'))
+        .assertEqual(PodcastRepository.catalogRegion(true, '', 'CN'));
+      expect(PodcastRepository.catalogRegion(false, 'HK', 'US'))
+        .assertEqual(PodcastRepository.catalogRegion(true, 'HK', 'US'));
     });
   });
 }

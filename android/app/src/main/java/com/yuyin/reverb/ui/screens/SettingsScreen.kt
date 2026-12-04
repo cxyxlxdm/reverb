@@ -113,17 +113,12 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: 
     val wordHighlight by settings.wordHighlight.collectAsStateWithLifecycle()
     val contextualRadio by settings.contextualRadio.collectAsStateWithLifecycle()
     val regionOverride by regionStore.override.collectAsStateWithLifecycle()
-    // 地区选项只在**完整包**里按三方内容开关收窄(开启时不再给「自动 / 港 / 台 / 澳」)。
-    // 商店包没有榜单,地区只作用于检索,选项保持完整 —— 否则 `thirdPartyContentEnabled`
-    // 在商店包里恒为 true(见 SettingsStore),会把「自动」也一起滤掉。
-    val regionChoices = if (BuildConfig.CATALOG && thirdPartyContentEnabled) {
-        REGION_OPTIONS.filter { it.code !in setOf(null, "hk", "tw", "mo") }
-    } else {
-        REGION_OPTIONS
-    }
-    // 应用内更新的状态机在下面那一行里读(见 `BuildConfig.SELF_UPDATE` 那一段)。
-    // **不放在这里**:商店包没有自更新,这里的无条件订阅会让 R8 留着整个 SelfUpdate
-    // (含 GitHub 接口地址)—— 实测过,删掉之后 store 包的 dex 里就搜不到了。
+    // 2026-12-04:不再向商店提交包,「开启三方内容就屏蔽自动/港澳台」的合规妥协取消,
+    // 地区选项始终完整、与其它三端一致。thirdPartyContentEnabled 仍用于封面等其它门控。
+    val regionChoices = REGION_OPTIONS
+    // 应用内更新的状态机(SelfUpdate.state)。这一行只**读**它,不写:
+    // 需要用户决定的状态由 SelfUpdateHost 的弹窗承担,这里只留「读数」。
+    val updateState by SelfUpdate.state.collectAsStateWithLifecycle()
 
     // 录音权限申请:仅在用户主动开启「真实频谱」时触发;授权成功才落地开关
     val recordAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -289,12 +284,14 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: 
                 .verticalScroll(rememberScrollState())
         ) {
             SectionLabel(stringResource(R.string.sec_content))
-            // 「地区」作用于关键词检索(Apple 按地区返回)与榜单取材范围。商店包没有榜单,
-            // 但检索还在,所以这一行**两个渠道都留** —— 2026-12-02 起不再跟 `CATALOG` 走。
-            SettingRow(
-                stringResource(R.string.set_region),
-                value = stringResource(REGION_OPTIONS.firstOrNull { it.code == regionOverride }?.labelRes ?: R.string.region_auto)
-            ) { dlg = Dlg.REGION }
+            // 「地区」只作用于分类榜单、关键词检索与电台的取材范围 —— 这三者都受
+            // `BuildConfig.CATALOG` 门控,把它降到 false 时留着就是个改了也没反应的死设置。
+            if (BuildConfig.CATALOG) {
+                SettingRow(
+                    stringResource(R.string.set_region),
+                    value = stringResource(REGION_OPTIONS.firstOrNull { it.code == regionOverride }?.labelRes ?: R.string.region_auto)
+                ) { dlg = Dlg.REGION }
+            }
             SettingRow(stringResource(R.string.set_footprint), stringResource(R.string.set_footprint_sub)) { onOpenFootprint() }
             // 「电台模式」管的是首页右上角那个随机 / 情境电台,与底栏「电台」那格(直播流)
             // 是两件东西 —— 所以功能开关里关掉「电台」时,**这一行不跟着藏**。
@@ -445,32 +442,26 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: 
             // 于是"我到底是不是最新"在界面上一句都读不出来 —— 这一行补的就是那句读数。
             // 副标题在没结果时写"去哪儿查、什么时候才会下载"(与隐私同意页那段同口径),
             // 有结果时换成结果本身;弹窗负责所有需要用户决定的状态。见 SelfUpdate.checkNow。
-            // 「检查更新」只在自分发包出现。商店包由应用市场负责升级 —— 应用内去 GitHub
-            // 拉新包是各家商店明令禁止的(2026-12-02 重新分流时按 `BuildConfig.SELF_UPDATE` 门控)。
-            if (BuildConfig.SELF_UPDATE) {
-                // 这一行只**读**状态机,不写:需要用户决定的状态由 SelfUpdateHost 的弹窗承担。
-                val updateState by SelfUpdate.state.collectAsStateWithLifecycle()
-                SettingRow(
-                    stringResource(R.string.set_check_update),
-                    subtitle = when (val u = updateState) {
-                        SelfUpdate.UpdateState.Checking -> stringResource(R.string.update_checking)
-                        is SelfUpdate.UpdateState.UpToDate ->
-                            stringResource(R.string.update_is_latest, u.tag)
-                        SelfUpdate.UpdateState.CheckFailed -> stringResource(R.string.update_check_failed)
-                        is SelfUpdate.UpdateState.Downloading -> stringResource(R.string.update_downloading, u.percent)
-                        else -> stringResource(R.string.set_check_update_sub)
-                    },
-                    trailing = if (updateState is SelfUpdate.UpdateState.Checking) {
-                        { CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) }
-                    } else null,
-                    onClick = {
-                        // 下载收进通知栏之后,这一行也是"把进度弹窗再叫出来"的入口:
-                        // 不然收起弹窗后又想取消,只剩通知栏那一条动作为可走的路
-                        if (updateState is SelfUpdate.UpdateState.Downloading) SelfUpdate.setDialogVisible(true)
-                        else SelfUpdate.checkNow(context)
-                    }
-                )
-            }
+            SettingRow(
+                stringResource(R.string.set_check_update),
+                subtitle = when (val u = updateState) {
+                    SelfUpdate.UpdateState.Checking -> stringResource(R.string.update_checking)
+                    is SelfUpdate.UpdateState.UpToDate ->
+                        stringResource(R.string.update_is_latest, u.tag)
+                    SelfUpdate.UpdateState.CheckFailed -> stringResource(R.string.update_check_failed)
+                    is SelfUpdate.UpdateState.Downloading -> stringResource(R.string.update_downloading, u.percent)
+                    else -> stringResource(R.string.set_check_update_sub)
+                },
+                trailing = if (updateState is SelfUpdate.UpdateState.Checking) {
+                    { CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) }
+                } else null,
+                onClick = {
+                    // 下载收进通知栏之后,这一行也是"把进度弹窗再叫出来"的入口:
+                    // 不然收起弹窗后又想取消,只剩通知栏那一条动作为可走的路
+                    if (updateState is SelfUpdate.UpdateState.Downloading) SelfUpdate.setDialogVisible(true)
+                    else SelfUpdate.checkNow(context)
+                }
+            )
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -897,25 +888,14 @@ private fun FeatureSwitchDialog(
     onThirdPartyContent: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    // 商店包(`CATALOG=false`)没有内置内容,这两项在这里没有意义:
-    // 「完整直播电台」要恢复的随包精选清单根本不在包里;「三方内容」关的是榜单、种子与
-    // 三方封面 —— 没有榜单可关,而封面是用户自己搜来订阅的节目必需的(关掉就是一片占位图)。
-    // 所以两项都只在完整包里出现,商店包的 `third_party_content_enabled` 默认 true(见 SettingsStore)。
-    val rows: List<Triple<String, Boolean, (Boolean) -> Unit>> = buildList {
-        add(Triple(stringResource(R.string.set_transcription), transcription, onTranscription))
-        add(Triple(stringResource(R.string.nav_radio), radio, onRadio))
-        if (BuildConfig.CATALOG) {
-            add(Triple(stringResource(R.string.radio_full_title), radioFull, onRadioFull))
-        }
-        // 投播入口本身只随完整包出现,商店包里这一行留着就是死设置。
-        if (BuildConfig.CAST) {
-            add(Triple(stringResource(R.string.a11y_cast), cast, onCast))
-        }
-        add(Triple(stringResource(R.string.set_lan_sync), lanSync, onLanSync))
-        if (BuildConfig.CATALOG) {
-            add(Triple(stringResource(R.string.third_party_content_title), thirdPartyContent, onThirdPartyContent))
-        }
-    }
+    val rows: List<Triple<String, Boolean, (Boolean) -> Unit>> = listOf(
+        Triple(stringResource(R.string.set_transcription), transcription, onTranscription),
+        Triple(stringResource(R.string.nav_radio), radio, onRadio),
+        Triple(stringResource(R.string.radio_full_title), radioFull, onRadioFull),
+        Triple(stringResource(R.string.a11y_cast), cast, onCast),
+        Triple(stringResource(R.string.set_lan_sync), lanSync, onLanSync),
+        Triple(stringResource(R.string.third_party_content_title), thirdPartyContent, onThirdPartyContent)
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.dlg_features_title)) },

@@ -15154,3 +15154,66 @@ GitHub 基本必断,`gh release download` 自己都不会续传 —— 报错文
 「是不是 AGP / compileSdk 的锅」上。
 ③ 大包下载失败的症状与「签名损坏」「manifest 编坏」高度相似(都是解析期报错),
 但只有前者能用「大小不对」一眼区分。
+
+---
+
+### H314. 不再向商店提交包后,为审核做的渠道拆分与内容隐藏就成了纯负担
+
+**现象**。2026-12-04 维护者决定四端只走 GitHub Releases,不再提交任何应用商店、不再走
+TestFlight。回头看 12-02 为华为审核做的两件事都失去了意义:Android 的 `full` / `store`
+两个 flavor(+ 鸿蒙 `Features.CATALOG=false`),以及 1.1.0 引入的两个"默认关"运行时开关
+(三方内容、完整直播电台)—— 后者是第一次驳回时的妥协,前者是第二次驳回时的妥协。
+
+**处置**。
+① 代码层把 H312 涉及的 33 个代码文件恢复到拆分前(`8ee42d1^`),删掉 `src/full/` 与
+`src/store/`,两份 json 回 `src/main/assets/`,鸿蒙 `radio_stations.json` 回 rawfile;
+`build.gradle` 只剩一份 `defaultConfig`,`build-release.sh` 不再收渠道参数。
+② 两个开关默认值 false→true(键不变),老用户已存值仍沿用;地区选择不再被"三方内容"
+开关改写(开启时强制美国、港澳台回落的那套逻辑删除),四端一致跟随设备。
+③ 文档 `docs/FEATURES.md` 的「渠道差异」整节重写为"四端无差异";CHANGELOG 记口径。
+**验收**。Android `compileReleaseKotlin` + `testDebugUnitTest` 全绿;解包确认只有一份
+`reverb.apk`,`src/full` / `src/store` 不存在。
+
+**教训**。合规改造要当成"有到期日"的技术债登记 —— 一旦分发口径变更,编译期 split + 默认
+关开关 + 地区强制回落这一串耦合要能一次性拆干净,否则留着就是"没人敢动"的死代码。回滚时
+按文件粒度 `git checkout <before> -- <files>` 比 `git revert` 更稳:后者会把同提交里的
+namecache 大文件也一起回滚,而那份是另一批同步的产物、与渠道无关。
+
+### H315. 播客更新日期英文显示,用户看不懂(issue reverb-cast#1)
+
+**现象**。GitHub issue #1:用户截图里单集更新日期是英文 `Fri, 21 Aug 2026`,
+"我这种小学生看着真费劲",希望中文年月日,给个开关也可以。
+
+**根因**。四端格式不统一:Android 用 `SimpleDateFormat("EEE, dd MMM yyyy", Locale.ENGLISH)`;
+鸿蒙手写 `WEEKDAY_NAMES/MONTH_NAMES` 拼英文;macOS / iOS 虽然源码写的是
+`NSLocalizedString("yyyy年M月d日")`,但英文 lproj 里这个 key 被译成 `"MMM d, yyyy"`,
+英文系统下就是 issue 截图那样。
+
+**处置**。四端统一固定字面格式 `yyyy年M月d日`(如 2026年8月21日),不跟随系统语言 ——
+中文界面与英文界面显示同一种字面格式,同一集在两台机器上一致、便于对版;开关不做,
+因为新格式对所有语言用户都可读,再给开关只是把简单问题复杂化。解析失败仍退回原始串前
+16 字符。Android `Locale.CHINESE`、鸿蒙本地 Date 取值(不用 UTC)、苹果 `Locale(identifier:"zh_CN")`。
+**验收**。四端单测全绿;鸿蒙 `DateParse.test.ets` 旧断言"定死英文缩写"改为中文年月日正则。
+
+**教训**。多语言 key 的**默认值**也是一种"配置":`NSLocalizedString("yyyy年M月d日")` 看着像
+中文,实际英文 lproj 覆盖后不是。要固定格式就别走本地化 key,直接写字面量 —— 想跟随
+语言就四端都跟随,别让"源码看是中文、产物看是英文"。
+
+### H316. macOS 冷启动直接落在「最近搜索」而不是推荐首页
+
+**现象**。用户反馈 macOS 版打开后默认显示搜索历史页,期望是推荐首页。
+
+**根因**。代码里 `RootView.section` 默认就是 `.discover`,`DiscoverView` 的正文三分支是
+`isSearchActive ? 搜索结果 : showingHistory ? 最近搜索 : 榜单`,而
+`showingHistory = searchFocused && 空查询 && 历史非空`。没有任何代码在启动时写
+`searchFocused = true` —— 是 macOS SwiftUI 在窗口成为 key window 时把首个 `TextField`
+**自动聚焦**,于是条件成立、冷启动直接落到历史页。代码层找不到"凶手",因为它是系统行为。
+
+**处置**。加一道"用户主动激活"闸门:`DiscoverView` 新增 `@State searchActivated`,
+`showingHistory` 额外要求它为真;`SearchBarView` 新增 `onActivate` 回调,由 TextField 的
+`.onTapGesture` 触发(点击手势与编辑并行,不拦光标定位)。清除搜索时一并复位。
+iOS 同构实现同改,保持苹果两端一致。
+
+**教训**。SwiftUI 的 `@FocusState` 初值不一定等于"用户没交互过"—— 系统自动聚焦与用户点击
+在值上无法区分。凡是"聚焦才显示"的面板,都要另设一个显式的"用户交互过"状态,否则
+首启一定被系统自动聚焦带偏。

@@ -34,19 +34,20 @@ iOS 与 macOS **共用同一份 `Data/` + `Playback/` 源码**(路径仍是 `mac
 3. **合规是设计输入。** 隐私同意门与功能隔离在架构层面体现,不是界面上加判断。
 4. **包里有 / 没有,都必须可验证。** 声明某份包包含或不含某功能,验收方式是**解包 grep**。
 
-Android **2026-12-02 起重新分成两份包**(10-18 合并过一次,见 `docs/TROUBLESHOOTING.md`
-H205;这次翻面回来是 H312,起因是华为两次以审核指南 9.5 驳回 1.1.0):
+**2026-12-04 起四端无渠道差异**(H314):只通过 GitHub Releases 分发,不再向任何应用商店提交
+包、不再走 TestFlight。12-02 为审核拆出的 `full` / `store` flavor 与鸿蒙的
+`Features.CATALOG=false` 均已回滚(历史见 `docs/TROUBLESHOOTING.md` H312)。
 
-| 产物 | 渠道 | 包里有什么 |
+| 端 | 唯一产物 | 包里有什么 |
 |---|---|---|
-| `android/dist/reverb.apk` | 官网 / GitHub Releases 自分发 | 全功能,含内置精选清单与随包电台清单 |
-| `android/dist/reverb-store.apk` | 大陆应用市场 | **不含任何内置内容**:无种子清单、无随包电台、无分类榜单、无随机电台;播客与直播电台只能搜索或粘贴链接得到;无应用内更新、无投播入口 |
+| Android | `android/dist/reverb.apk` | 全功能,内置精选清单与随包电台清单在 `src/main/assets/`,`CATALOG` / `SELF_UPDATE` / `CAST` / `HAS_ENGINE` 均 true |
+| HarmonyOS | `harmony/dist/reverb.app` | 与 Android 同口径:`Features.CATALOG=true`,`rawfile/radio_stations.json` 随包 |
+| macOS | dmg | 自分发,无渠道拆分 |
+| iOS | 开发签名 ipa | GitHub Releases 自分发,无渠道拆分 |
 
-差异落在**两处**,不是运行时开关:`app/build.gradle` 的 `productFlavors`
-(`CATALOG` / `SELF_UPDATE` / `CAST` 三个布尔)与资产位置(两份 json 只在 `src/full/assets`)。
-`AsrFactory.HAS_ENGINE` 仍留在 `src/main`,两份包都是 `true`。
-鸿蒙只有商店渠道,按商店包口径(`Features.CATALOG=false`);macOS / iOS 自分发。
-口径见 `docs/FEATURES.md`「渠道差异」。
+`build.gradle` 只有一份 `defaultConfig`,`build-release.sh` 不带渠道参数。
+「三方内容」与「完整直播电台」两个备用运行时开关默认均为开(老用户已存值沿用),
+地区选择不再被开关改写、四端一致跟随设备。口径见 `docs/FEATURES.md`「渠道差异」。
 
 ---
 
@@ -118,16 +119,14 @@ AGP 9.5.1 / Gradle 9.9.1 / Kotlin 2.2.10,仍跑在 Temurin 21 上,见 H282)。�
 写成裸 `aapt2 … | grep -c` 时命令**根本没跑**,`grep -c` 对着空 stdin 报 **0** ——
 这正是 H156 那次"两个渠道都被读成没有录音权限"的成因。期望 0 的判据先看命令自己的退出码。
 
-**一分钟自检**(本机唯一能跑的产品级验证;2026-12-02 分流后**两条都要跑**):
+**一分钟自检**(本机唯一能跑的产品级验证;2026-12-04 单包后只剩一条):
 
 ```bash
 cd android && export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk-21.0.12.1+1.jdk/Contents/Home \
-  && ./gradlew :app:compileFullReleaseKotlin :app:compileStoreReleaseKotlin -q; echo "exit=$?"
+  && ./gradlew :app:compileReleaseKotlin -q; echo "exit=$?"
 ```
 
-任务名带渠道前缀(`compileFullReleaseKotlin` / `compileStoreReleaseKotlin`),
-因为 `CATALOG` / `SELF_UPDATE` / `CAST` 三个常量是按 flavor 取值的 —— 只编一个渠道,
-另一个渠道的门控分支根本没被编译过。
+`CATALOG` / `SELF_UPDATE` / `CAST` 是 `defaultConfig` 里固定的 true,不再按 flavor 取值。
 
 ## 常用命令
 
@@ -135,11 +134,10 @@ cd android && export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk
 
 ```bash
 cd android
-./build-release.sh                 # 完整包 → dist/reverb.apk(≈264 MB,含 239 MB 语音模型)
-./build-release.sh --store            # 商店包 → dist/reverb-store.apk(不含两份内置清单)
+./build-release.sh                 # 唯一那份 → dist/reverb.apk(≈264 MB,含 239 MB 语音模型)
 ./build-release.sh --bundle           # 另出 .aab
-# 只想过编译(快;两个渠道各一遍):
-./gradlew :app:compileFullReleaseKotlin :app:compileStoreReleaseKotlin -q
+# 只想过编译(快):
+./gradlew :app:compileReleaseKotlin -q
 # 备齐离线识别的五样产物(模型 + 词表 + jar + 两个 .so;不入版本管理,缺了打包会报错退出):
 ./tools/build-asr.sh [--force]
 adb install -r dist/reverb.apk
@@ -604,7 +602,7 @@ SenseVoice 模型(239,233,841 B)、词表、sherpa-onnx 的 `classes.jar` 与两
 
 | 端 | 发布物 | 判据 |
 |---|---|---|
-| Android | **两份**:`android/dist/reverb.apk`(完整包 → GitHub Releases / 官网)与 `android/dist/reverb-store.apk`(商店包 → 大陆应用市场)。**别拿一份顶另一份** | `./build-release.sh`(完整)/ `./build-release.sh --store`(商店);脚本末尾自带渠道验收(store 必须没有两份内置清单,full 必须有);脚本里已用 `apksigner` 读证书 DN,**是调试证书就 exit 1**(不是"verify 通过"就算数)。版本再对 `CHANGELOG.md`:`aapt2 dump badging` —— 注意 **aapt2 不在开发机 PATH**(H156),用 `$SDK/build-tools/<ver>/aapt2` 全路径,且"命令没跑成"和"版本不对"要按退出码分开读。⚠️ 重打前按 H204/H205 归档在架那份的 mapping |
+| Android | **唯一一份** `android/dist/reverb.apk`(→ GitHub Releases);不再有商店包(H314) | `./build-release.sh`;脚本里已用 `apksigner` 读证书 DN,**是调试证书就 exit 1**(不是"verify 通过"就算数)。版本再对 `CHANGELOG.md`:`aapt2 dump badging` —— 注意 **aapt2 不在开发机 PATH**(H156),用 `$SDK/build-tools/<ver>/aapt2` 全路径,且"命令没跑成"和"版本不对"要按退出码分开读。⚠️ 重打前按 H204/H205 归档在架那份的 mapping |
 | HarmonyOS | `harmony/dist/reverb.app` **+ `reverb-symbol.zip`**(符号包一并传,否则市场侧还原不了崩溃栈) | `build-release.sh` 末尾那条 `debugKey` 断言(命中即 exit 1);`reverb-unsigned.app` **只是备查,别传** |
 | macOS | `macos/dist/余音-Reverb-<版本>-universal.dmg`(架构标记由 `EXPECTED` 推导,不是写死);Release 上的资产名是 **`Reverb.dmg`**(应用内更新按这个名字挑) | `./package.sh` 的架构硬断言(缺一个架构就不出 dmg);**`…-1.0.2-arm64.dmg` 那种单架构历史包不能顶替** —— Intel Mac 装 arm64 没有退路 |
 | iOS | `ios/dist/reverb-ios-<版本>-<构建号>.ipa`(TestFlight 上传的就是它) | `./build-ios.sh --export` 的验收段:版本/构建号与工程设置一致、4 套 `.lproj` 集合相等、后台音频、内置物料、图标、arm64;**ipa 解包后 `embedded.mobileprovision` 必须在、`codesign --verify` 必须过**。⚠️ 构建号每次上传递增,同名/同号会被 TestFlight 拒 |
@@ -645,9 +643,9 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 | `ui/components/` | 复用组件(`Components.kt` 1 444 行,已偏大) | 加通用控件 |
 | `ui/share/` | 剪藏与足迹海报 | 分享图 |
 | `cast/` | 自研 DLNA 投播:`CastController`(应用级状态机)· `SsdpDiscovery`(M-SEARCH + MulticastLock)· `DlnaClient`(SOAP AVTransport)· `CastDevice`;弹层在 `ui/screens/CastDialog.kt` | 投播链路;设备描述用 DOM 解析(JVM 单测里 XmlPullParser 是 stub) |
-| `ui/screens/RadioScreen.kt` + `data/local/StationStore.kt` + `data/remote/RadioBrowserSource.kt` | 直播电台 tab。完整包:`radio_full_enabled` 默认关(只搜索与试听),开了恢复我的电台 / 热门 / 随包精选与增删改。**商店包**:恒为「搜索 + 我的电台 + 收藏」,没有热门/精选/开关,`radio_stations.json` 也不在包里。macOS / iOS 仍是完整形态 |
-| `update/` | WorkManager 订阅巡检 + 新集通知 + 应用内更新(`SelfUpdate`)。自更新**只在完整包**:调用点收在 `BuildConfig.SELF_UPDATE` 分支里,`src/store/AndroidManifest.xml` 再摘掉下载服务与 `REQUEST_INSTALL_PACKAGES` —— 两半都做,商店包里才搜不到 `api.github.com` | 后台刷新、更新检查 |
-| `app/src/full/` | 只有 `assets/seed_podcasts.json` 与 `assets/radio_stations.json` | 这两份清单是**渠道差异的资产面**:store 包里不存在,判据是解包 grep |
+| `ui/screens/RadioScreen.kt` + `data/local/StationStore.kt` + `data/remote/RadioBrowserSource.kt` | 直播电台 tab。我的电台 / 热门 / 随包精选与增删改齐全;`radio_full_enabled` 默认开(2026-12-04,H314),用户可手动关到只剩搜索与试听。四端同形态 |
+| `update/` | WorkManager 订阅巡检 + 新集通知 + 应用内更新(`SelfUpdate`)。versionCode 相同不提示不下载(H306);四端只有 Android / macOS 有这套 | 后台刷新、更新检查 |
+| `app/src/main/assets/` | `seed_podcasts.json` 与 `radio_stations.json` | 两份内置清单随唯一那份包分发(2026-12-04 起无渠道差异,H314) |
 | `android/tools/` | `build-asr.sh` · `glass-shot.sh` · `play-button-check.sh` | ASR 产物、截图、播放键几何 |
 
 ### HarmonyOS(`harmony/entry/src/main/ets/`)
@@ -751,9 +749,7 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
   `gh api repos/cxyxlxdm/reverb-cast/releases/tags/<上一版> --jq '.assets[]|"\(.name) \(.size) \(.digest)"'`
   与本地那份 `shasum -a 256` 比 —— **digest 相等才叫"外面有一份一样的",字节数相等不算**(同日实测有两个包同为
   64 958 828 B 而 sha256 不同,见 `docs/TROUBLESHOOTING.md` H154 那轮)。
-  ⚠️ **但大陆商店那一侧的上一版只能回市场侧取** —— 公开仓上那个 apk 是**完整包口径**构建的,
-  与交给商店的 `reverb-store.apk` 不是同一个文件(2026-12-02 重新分流之后,两份包的资产与常量都不同)。
-  而**它的 mapping 本地只此一份**,`build-release.sh` 重打时会 `rm -f` 顶掉(H205 的坑 3,已归档)。
+  ⚠️ `build-release.sh` 重打时会 `rm -f` 顶掉在架那份的 mapping —— 本地只此一份,先归档(H205 的坑 3)。
 - **鸿蒙**:release 的 `.app` 与 `reverb-symbol.zip` 是 `dist/` 里的**同名文件,每次重打直接覆写**,
   所以"上一版"在本地只可能活在归档里 —— 而归档往往是 **kit zip** 形态,**那份 zip 里就内嵌 `.app` 与符号包**
   (判据:`unzip -l <kit>.zip` 数得见 `reverb.app` / `reverb-symbol.zip` 两个条目)。

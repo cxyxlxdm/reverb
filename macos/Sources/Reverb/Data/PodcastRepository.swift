@@ -219,7 +219,7 @@ final class PodcastRepository {
             if let result, !result.episodes.isEmpty { feedCache.put(url, result) }
             return result
         }
-        // 候选顺序:主源在前,其后是种子清单里同一节目的备用源(可达优先、小宇宙垫底,见 H311)。
+        // 候选顺序:主源在前,其后是种子清单里同一节目的备用源(可达优先,见 H311/H314)。
         // 只有**主源**被判平台拦截才换源 —— 网络失败/解析失败不换,那是另一类问题,换源只会
         // 白等一次超时;401 也不换,那是用户凭据问题。
         let candidates = [url] + seed.altFeeds(for: url)

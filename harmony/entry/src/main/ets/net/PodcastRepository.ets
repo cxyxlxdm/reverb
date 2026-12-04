@@ -129,11 +129,12 @@ export class PodcastRepository {
       return { podcasts: [], sourceLabel: 'RSS', failed: true };
     }
 
-    // **关键词检索不受 `CATALOG` 闸管**(2026-12-02 改口径)。原先这里在商店档直接返回空,
-    // 那是「纯 RSS 阅读器」口径;华为两次驳回(审核指南 9.5)之后维护者定的新口径是
-    // 「内容只能由用户输入或搜索得到」—— 检索本身正是被允许的那一步,被禁的是
-    // **下拉可见**的榜单、分类与精选清单(`cachedPopular` / `refreshPopular` 仍按
-    // `Features.CATALOG` 短路,见 `catalogEnabled`)。
+    // `CATALOG=false` 的降级档到此为止:关键词检索返回的是节目列表,同样构成动态目录。
+    // 与 Android `PodcastRepository.search` 同址同判据(那里是 `BuildConfig.CATALOG`,
+    // 编译期常量 → R8 连三个数据源一起剔掉;本端没有 DCE,**代码仍在包里** ——
+    // 要"真的没有"只能把整支移出编译树,见硬规矩 2)。上面两条(粘视频链接 / 粘 RSS 地址)
+    // 在闸前返回,它们不是"下拉就能翻到的目录"。
+    if (!Features.CATALOG) return { podcasts: [], sourceLabel: '', failed: true };
 
     const apple = CatalogFeedFilter.keepPodcasts(await ITunesSource.search(q, region));
     if (apple.length > 0) {
@@ -159,7 +160,8 @@ export class PodcastRepository {
 
   /// 按关键词搜索单集;URL 输入只参与频道 RSS 直连,不额外请求目录。
   async searchEpisodes(query: string, region: string): Promise<Episode[]> {
-    // 与 search 同口径:单集检索也是用户主动输入触发的,不受 `Features.CATALOG` 闸管。
+    // 与 Android `PodcastRepository.searchEpisodes` 同址同判据(那里是 BuildConfig.CATALOG)
+    if (!Features.CATALOG) return [];
     const q = query.trim();
     if (q.length === 0 || q.startsWith('http://') || q.startsWith('https://')) return [];
     const episodes = CatalogFeedFilter.keepEpisodes(await ITunesSource.searchEpisodes(q, region));
@@ -254,7 +256,7 @@ export class PodcastRepository {
     const credential = inline !== null ? inline : this.authStore.get(url);
     let outcome = await this.feedWithRetry(url, PodcastRepository.RSS_TIMEOUT_MS, credential,
       directoryToken, force);
-    // 主源被平台拦截时,按种子清单里的备用源(可达优先、小宇宙垫底)逐个重试(H311)。
+    // 主源被平台拦截时,按种子清单里的备用源逐个重试(H311/H314)。
     // 只对 platformBlocked 换源:网络/解析失败是另一类问题,换源只会白等一次超时;
     // 401 是用户凭据问题,也不该悄悄换源。force=true 让备用源绕过它自己 host 的熔断。
     if (outcome.result === null && outcome.platformBlocked && !outcome.unauthorized) {
@@ -636,14 +638,14 @@ export class PodcastRepository {
   }
 
   /**
-   * 三方目录的有效地区。关闭时保留原来的设备 / 覆盖值供关键词搜索使用;
-   * 开启后默认美国,只有明确选择 cn 才保留中文地区,hk/tw/mo 及其它未明确项回落 us。
+   * 目录的有效地区:显式覆盖优先,否则跟随设备地区,都没有才回落 'us'。
+   *
+   * `enabled` 参数保留以兼容调用方;2026-12-04 起不再向商店提交包,当初「开启三方内容
+   * 就强制美国、hk/tw/mo 一律回落」的合规妥协已取消,现在与 macOS / iOS 一致正常跟随设备。
    */
   static catalogRegion(enabled: boolean, override: string, systemCountry: string): string {
     const selected = SettingsStore.normalizeRegionOverride(override);
-    if (!enabled) return (selected.length > 0 ? selected : systemCountry.toLowerCase()) || 'us';
-    return (selected === 'cn' || (selected.length > 0 && selected !== 'hk' && selected !== 'tw' && selected !== 'mo'))
-      ? selected : 'us';
+    return (selected.length > 0 ? selected : systemCountry.toLowerCase()) || 'us';
   }
 }
 
