@@ -1,8 +1,12 @@
 # 余音 · Reverb 功能清单
 
 > 一款轻量的多端播客客户端。**纯客户端、零开发者后端、零 API Key、不接广告、统计等数据上报 SDK,打开即用。**
-> 现已提供 **Android**(Kotlin / Jetpack Compose)、**macOS**(Swift / SwiftUI)、**鸿蒙**(ArkTS / ArkUI,HarmonyOS NEXT)、**iOS**(Swift / SwiftUI,TestFlight)四个原生版本。
+> 现已提供 **Android**(Kotlin / Jetpack Compose)、**macOS**(Swift / SwiftUI)、**鸿蒙**(ArkTS / ArkUI,HarmonyOS NEXT)、**iOS**(Swift / SwiftUI,开发签名自分发)四个原生版本。
 > 本文档按功能域汇总当前全部能力,供产品与开发对齐。凡各端行为不同或为单端独有,均在「平台差异/说明」注明。
+>
+> **1.1.1 口径**:「三方内容」与「完整直播电台」默认开启,地区自动跟随设备;不再向应用市场提交,
+> 四端安装包统一从 `https://cxyxl.cn/reverb/download.html` 获取。下文表格里「默认关闭 / 开启后默认美国地区 /
+> 升级由应用市场负责」等表述是 1.1.0 及更早版本的历史记录,读的时候以本段为准。
 >
 > **鸿蒙端已具备**:取源与 RSS 解析、分类热门榜、节目 + 单集关键词搜索、RSS 导入、频道详情与订阅、
 > 随机 / 情境电台、**顶层四入口(发现 / 电台 / 追更 / 音阁)**、音阁六分段(订阅/收藏/下载/待播/历史/批注)、播放页 + 后台播放 + 进度续播 + 系统媒体会话与锁屏控制、

@@ -6,7 +6,8 @@ App 包里写死的 URL 依赖这个路径,不能改(见下方「目录结构不
 
 【网站】上传到 cxyxl.cn/reverb/  ← 域名已定为 cxyxl.cn(登记主体域名)
   index.html          官网首页(图标已内联,只依赖 shots/)
-  privacy.html        隐私政策(分发平台填的 URL 指向它)
+  download.html       全平台下载页(镜像优先、GitHub 兜底;不通过应用市场分发)
+  privacy.html        隐私政策(同意页外链 + 设置页入口)
   shots/*.jpg         官网用截图(已压缩,32–68 KB),4 张:
                         01-discover / 03-player / 09-settings / 10-licenses
                         由发布原图缩放而来(scale=407:900),生成口径见
@@ -24,7 +25,7 @@ App 包里写死的 URL 依赖这个路径,不能改(见下方「目录结构不
   注意:index.html 页脚的隐私链接写的是相对路径 privacy.html,
   若你把隐私页放在别处,记得同步改那一处。
 
-【应用市场素材】不在本目录,也不要上传到官网
+【应用市场素材】1.1.1 起已不再向应用市场提交,以下只作历史归档;不要上传到官网
   发布用截图(原生分辨率直出、零黑边,1.0.2 起弃用 9:16 垫边):
     鸿蒙 → harmony/dist/store/*.png(8 张,1216×2688,01-start…09-settings)
     Android → android/dist/store/*.png(8 张,1272×2659,裁掉状态栏,命名同名同序)
