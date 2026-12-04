@@ -889,12 +889,13 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 
 | 仓库 | 可见性 | 装什么 |
 |---|---|---|
-| `github.com/cxyxlxdm/reverb` = **本机 git remote** | **私有**(匿名 API 404) | 全部源码与文档 —— 就是你在读的这个仓库 |
-| `github.com/cxyxlxdm/reverb-cast` | **公开** | 只有 `README.md` + **Releases**(Android `reverb.apk` 与 macOS `Reverb.dmg` 的分发处;1.0.1 / 1.0.2 放过 dmg,1.0.3~1.0.5 断过三版,1.0.6 起恢复每版都带 dmg;1.1.0 起按维护者要求同时放四端包与鸿蒙符号包 —— 见下一段的后果)。Android 应用内更新查的就是它的 `releases/latest` —— **latest 是哪版别抄文档,现算**:`gh api repos/cxyxlxdm/reverb-cast/releases/latest --jq .tag_name` |
+| `github.com/cxyxlxdm/reverb` = **本机 git remote** = **唯一公开仓**(2026-12-04 起) | **PUBLIC** | 全部源码与文档 + **Releases**(Android `reverb.apk`、macOS `Reverb.dmg`、iOS ipa、鸿蒙 app 与符号包)。四端应用内更新都查它 —— **latest 是哪版别抄文档,现算**:`gh api repos/cxyxlxdm/reverb/releases/latest --jq .tag_name` |
+| `github.com/cxyxlxdm/reverb-cast` | 公开,**已停止发布、待归档** | 历史 1.0.1~1.1.0 的 release 与资产已全部迁到 `reverb`;归档后只读,不再更新。旧更新地址会以 301 落到 `reverb-cast`,所以已装旧包仍能取到最后一版,但不会再收到新版本提示 |
 
-**2026-11-24 仓名更正**:维护者确认公开分发仓应为 `reverb-cast`,不是早期文档里的 `revert-cast`。
-现行命令与对外链接统一用新名;历史记录保留旧名。GitHub 的旧仓重定向继续兼容已发布包内的旧更新地址,
-本轮不为此重打四端包;下一版再统一源码 URL。
+**2026-12-04 仓库合并**:主仓 `reverb` 由 private 转 public,成为唯一源码与分发仓;
+公开分发仓 `reverb-cast` 的全部 release(含资产)迁入主仓后归档。代码里的更新 URL 从早年的
+`revert-cast`(GitHub 旧名重定向到 `reverb-cast`)统一改为 `cxyxlxdm/reverb`,四端同步。
+历史文档里的旧仓名保留原样(那是当时的真实状态),不要回改。
 
 ⚠️ **macOS 那份 dmg 不是附带物,是 macOS 应用内更新的唯一来源**(2026-11-13 核对:1.0.3 起的「只传 apk」写法已过时,
 按它出包会让 macOS 端从此查不到新版本,而且**没有任何报错** —— `SelfUpdate.swift` 在 release 列表里找

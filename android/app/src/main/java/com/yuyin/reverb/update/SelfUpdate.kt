@@ -74,7 +74,7 @@ object SelfUpdate {
      * (GitHub 未带 token 是**每 IP 每小时 60 次**,检测必须始终只占 1 次)。
      * draft 与 prerelease 在解析里自己滤掉 —— 滤完这两类,口径与 `latest` 完全一致。
      */
-    private const val RELEASES_URL = "https://api.github.com/repos/cxyxlxdm/revert-cast/releases?per_page=20"
+    private const val RELEASES_URL = "https://api.github.com/repos/cxyxlxdm/reverb/releases?per_page=20"
 
 
     /// 单个资产的下载端点(拼上 release JSON 里那个数字 `id`)。
@@ -88,15 +88,15 @@ object SelfUpdate {
     ///
     /// ⚠️ 这条路每次下载都吃一次 API 限额(未带 token 是**每 IP 每小时 60 次**;检测只占 1 次/冷启动,
     /// 一次完整下载再占 1 次)。对本功能这个量级完全够,但别把它挪到定时器上。
-    private const val ASSET_API_URL = "https://api.github.com/repos/cxyxlxdm/revert-cast/releases/assets/"
+    private const val ASSET_API_URL = "https://api.github.com/repos/cxyxlxdm/reverb/releases/assets/"
 
     /// Atom 发布流:检测主路的兜底。不需要 token,也不占 REST API 的每 IP 60 次限额。
     /// 2026-11-23 起 macOS 已把它当主路;Android 仍先走 API(要 digest 校验下载字节),
     /// 限额用尽(403 / remaining=0)时再用它把「有新版本」这件事问出来。
-    private const val ATOM_URL = "https://github.com/cxyxlxdm/revert-cast/releases.atom"
+    private const val ATOM_URL = "https://github.com/cxyxlxdm/reverb/releases.atom"
 
     /// 直链前缀。Atom 里只有 tag,资产直链按「tag + 固定文件名」自己拼。
-    private const val DOWNLOAD_BASE = "https://github.com/cxyxlxdm/revert-cast/releases/download/"
+    private const val DOWNLOAD_BASE = "https://github.com/cxyxlxdm/reverb/releases/download/"
 
     private val ATOM_ENTRY = Regex("<entry>.*?<title>([^<]+)</title>", RegexOption.DOT_MATCHES_ALL)
 
