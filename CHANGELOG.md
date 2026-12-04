@@ -29,7 +29,7 @@
   旧包(3,291,567 B / `983344f1…`)留档在 `ios/dist/_backup-1.1.0-ipa-pre111-20261203.ipa`。
   新包含 1.1.1 修复,README / Release 正文的有效期与哈希同步回填。
 
-## 1.1.1 — 2026-12-04（基于最新 master 重新开工）
+## 1.1.1 — 2026-12-04
 
 > 分发口径:先"只走 GitHub Releases",同日又改为**自有镜像为主、GitHub 兜底**;
 > 上一轮的 1.1.1(11-26)已随 1.1.0 发布。本节是 12-04 删除旧 `feat/1.1.1`、
@@ -139,6 +139,31 @@
   自动聚焦首个 TextField,使 `showingHistory` 成立。
 - macOS 与 iOS 都加"用户主动点过搜索框"闸门(`searchActivated` + `onActivate`),
   系统自动聚焦不再触发历史页,推荐首页成为真正的首屏。
+
+### 发版(2026-12-04)
+
+四端同一版本号 `1.1.1`,产物与校验值如下(字节数 / SHA-256 均为本地实测):
+
+| 端 | 产物 | 版本 | 字节 | SHA-256 |
+|---|---|---|---|---|
+| Android | `reverb.apk` | 1.1.1(12) | 270,359,828 | `b23c595e…` |
+| 鸿蒙 | `reverb.app` | 1.1.1(1000011) | 182,110,716 | `019a0498…` |
+| macOS | `余音-Reverb-1.1.1-universal.dmg` | 1.1.1(8) | 6,885,655 | `013fa91c…` |
+| iOS | `reverb-ios-1.1.1-8.ipa` | 1.1.1(8) | 2,518,197 | `9b8344b1…` |
+
+附带的符号/映射文件:`reverb-mapping.txt`(51,000,235 B)、`reverb-symbol.zip`(14,982,121 B)。
+
+- 解包验收:Android `aapt2 dump badging` = `versionCode='12' versionName='1.1.1'`;
+  鸿蒙 `pack.info` = `code 1000011 / name 1.1.1`,hap 内 `rawfile/feed_alternates.json`
+  29 条、岩中花述映射指向 `rssgen.podwise.ai`;macOS `CFBundleVersion 8`、universal
+  双架构、`codesign --verify` 通过;iOS 1.1.1(8)、Widget 扩展同版本、描述文件在包内。
+- 四端包内种子均含 31 条 `aliases`(H318),即"从榜单点进去也能换源"的修复随包生效。
+- iOS 仍是个人免费团队的 7 天开发签名(`EXPORT_METHOD=development`),到期需重签;
+  `build-ios.sh` 必须 `export OTHER_SWIFT_FLAGS='-disable-sandbox'`,否则 Swift 宏插件
+  沙箱被拒,归档会以 `SwiftCompile` 失败的形式报出来、且不显眼。
+- `macos/package.sh` 补 `--disable-sandbox`(可用 `SWIFTPM_DISABLE_SANDBOX=0` 关掉):
+  外层已有沙箱时 SwiftPM 自己那层会报 `sandbox_apply: Operation not permitted`,
+  连 manifest 都编不过。
 
 ### 工程要点
 
