@@ -1,5 +1,7 @@
 /// RSS pubDate 解析。ArkTS 无 SimpleDateFormat,手写 RFC-822 + ISO-8601 解析器,
 /// 覆盖 Android `InboxStore` 的 8 个模板所能处理的形态。解析失败返回 0(排最后)。
+import i18n from '@ohos.i18n';
+import { Log } from './Logger';
 
 const MONTHS: Record<string, number> = {
   'jan': 0, 'feb': 1, 'mar': 2, 'apr': 3, 'may': 4, 'jun': 5,
@@ -100,17 +102,55 @@ export function formatCachedAt(ms: number): string {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+/// 展示用月份缩写(解析用 MONTHS 是「缩写→序号」,方向相反)。四端格式串对齐苹果 lproj:
+/// en=`MMM d, yyyy`、fr/es=`d MMM yyyy`,月份名也按各自语言,与 NSLocalizedDate 行为一致。
+const MONTH_ABBR_EN: string[] = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_ABBR_FR: string[] = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
+  'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const MONTH_ABBR_ES: string[] = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.',
+  'jul.', 'ago.', 'sept.', 'oct.', 'nov.', 'dic.'];
+
+/// 当前界面语言标签:应用内覆盖优先('' 表示跟随系统),与 NumberFmt.currentTag() 同口径。
+function currentLangTag(): string {
+  try {
+    const pref = i18n.System.getAppPreferredLanguage();
+    if (pref.length > 0) return pref;
+  } catch (e) {
+    Log.w('DateParse', `getAppPreferredLanguage 失败,回落系统 locale`);
+  }
+  try {
+    return i18n.System.getSystemLocaleInstance().toString();
+  } catch (e) {
+    return 'en';
+  }
+}
+
 /**
- * 单集发布日期的展示形态:`2026年8月21日`。
+ * 单集发布日期的展示形态:中文 `2026年8月21日`,英文 `Aug 21, 2026`,法西 `21 août 2026`。
  *
- * 2026-12-04 起四端统一固定中文年月日(issue reverb-cast#1:用户反馈英文日期看不懂)。
- * 不跟随界面语言:中文界面与英文界面都显示同一种字面格式,这样同一集在两台机器上
- * 显示相同、对得了版。时区按本机(用 `new Date(ms)` 的本地取值,不用 `toISOString`,
- * 那个固定 UTC,见 H24)。解析不出来时退回原始串截前 16 字符。
+ * 2026-12-04 格式演化:先按 issue reverb-cast#1 固定中文年月日(用户看不懂英文),
+ * 同日用户补充"切到英文要自动变回英文日期",故改为**跟随界面语言**。语言取自
+ * `i18n.System.getAppPreferredLanguage()`(应用内切换会当场写进去,见 SettingsStore.applyLanguage),
+ * 各语言格式串与苹果端 lproj 对齐:zh=`yyyy年M月d日` / en=`MMM d, yyyy` / fr·es=`d MMM yyyy`。
+ * 时区按本机(用 `new Date(ms)` 的本地取值,不用 `toISOString`,那个固定 UTC,见 H24)。
+ * 解析不出来时退回原始串截前 16 字符。
  */
 export function formatPubDate(raw: string): string {
+  return formatPubDateWithLang(raw, currentLangTag());
+}
+
+/// 可注入语言标签的版本,供单测覆盖各语言分支;生产只走上面的 formatPubDate。
+export function formatPubDateWithLang(raw: string, lang: string): string {
   const ms = parsePubMillis(raw);
   if (ms === 0) return raw.trim().substring(0, 16);
   const d = new Date(ms);
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  const tag = lang.toLowerCase();
+  const y = `${d.getFullYear()}`;
+  const mo = d.getMonth() + 1;
+  const day = `${d.getDate()}`;
+  if (tag.startsWith('zh')) return `${y}年${mo}月${day}日`;
+  if (tag.startsWith('fr')) return `${day} ${MONTH_ABBR_FR[d.getMonth()]} ${y}`;
+  if (tag.startsWith('es')) return `${day} ${MONTH_ABBR_ES[d.getMonth()]} ${y}`;
+  return `${MONTH_ABBR_EN[d.getMonth()]} ${day}, ${y}`;
 }

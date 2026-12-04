@@ -56,12 +56,17 @@
   执行替换与剔除,`--selftest` 钉住不变量;三端种子 + 鸿蒙候选映射(现为空)+ 官网 OPML 已同步。
   已订阅的小宇宙地址若仍在用户本地,会按 1.1.1 的拦截识别显示"数据源暂不可用",不再静默重试。
 
-### 播客更新日期改中文年月日(issue reverb-cast#1)
+### 播客更新日期跟随界面语言(issue reverb-cast#1)
 
-- 用户反馈英文日期看不懂。四端统一输出 `yyyy年M月d日`(如 2026年8月21日),不跟随系统语言。
-- 苹果端原先的 `NSLocalizedString("yyyy年M月d日")` 在英文 lproj 里被译成 "MMM d, yyyy",
-  这正是 issue 截图里 "Aug 21, 2026" 的来源 —— 改为固定字面格式后对版一致。
-- 未做开关:新格式对所有语言用户都可读,再给开关只是把简单问题复杂化。
+- 用户反馈英文日期看不懂 → 先改成中文;同日补充"切到英文要自动变回英文日期" →
+  最终口径为**跟随界面语言**:中文 `2026年8月21日`、英文 `Aug 21, 2026`、
+  法/西 `21 août 2026` / `21 ago 2026`。
+- 苹果端各 lproj 早有本地化格式串(zh=`yyyy年M月d日` / en=`MMM d, yyyy` /
+  fr·es=`d MMM yyyy`),恢复 `NSLocalizedString` + `Locale.autoupdatingCurrent`;
+  应用内 `AppleLanguages` 切换会同步改写选中的 lproj 与 locale,无需语言分支。
+- Android 按 `Locale.getDefault()`(应用内语言已写进 default)选格式串;鸿蒙读
+  `i18n.System.getAppPreferredLanguage()` 并本地化月份名,四端逐字对齐。
+- 未做开关:格式随界面语言自动切换,再给开关只是把简单问题复杂化。
 
 ### macOS 冷启动默认从搜索历史改回推荐首页
 
