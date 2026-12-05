@@ -433,7 +433,7 @@ enum AppSupport {
     /// 让手机用户为一件他们已经同意过的事再点一次同意,不是谨慎,是骚扰。
     /// **1.0.7 的直播流没有 +1**:它不引入任何有名有姓的第三方 —— 请求的就是用户自己
     /// 粘贴的那条流地址,与「粘 RSS」同一类,同意页正文早已写明「直接请求发布方或托管方」。
-    static let privacyVersion = 10
+    static let privacyVersion = 11
     @Published private(set) var privacyAccepted: Bool
     /// 界面语言。"" = 跟随系统;否则为语言代码(zh-Hans/zh-Hant/en/fr/es)。写入 AppleLanguages,重启后生效。
     @Published var language: String {

@@ -731,15 +731,14 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
    (TestFlight 还要 `--upload`);
 3. 按硬规矩 20 做**解包验收 + mtime/SHA 判据**,不是看构建日志;
 4. 界面动过 → 截图整套重拍 → 商店图与官网 `shots/` 是**同源两条出口,两侧都要换**;
-5. 部署官网 → 上传 GitHub Releases(**唯一公开仓 `cxyxlxdm/reverb`,不再有商店渠道,也不要传旧分发仓
-   `reverb-cast`** —— 旧仓已归档只读,仅留 1.1.1 兼容 APK 供写死旧地址的客户端检测更新;
-   传错边应用内更新就查不到新包,见「仓库的对外边界」与 H203)。
+5. 部署官网 → 上传 GitHub Releases(**唯一公开仓 `cxyxlxdm/reverb`**,不再有商店渠道)。
+   这是**发布源**:资产随后由 `mirror-releases.yml` 同步到阿里云静态镜像,客户端只从镜像检查更新与下载。
    资产名沿用 `reverb.apk` 与 `Reverb.dmg`(两端都按名字挑,不是取 `assets[0]`;漏传 dmg 的后果见上一节 ⚠️);
    **传完必查两条**:`gh api repos/cxyxlxdm/reverb/releases/latest --jq .tag_name` 要等于新版本号
    (指针真的移过来了),`--jq '.assets[0].digest'` 要等于本地 `shasum -a 256` 那份(上传没换字节)。
    多端同发时逐项核:`--jq '.assets[] | "\(.name) \(.size) \(.digest)"'` 的条目数 = 本轮上传件数,别只看第一条。
-   同版本重出包时还要把同一份 APK 平移到旧仓的 1.1.1 兼容发布(临时解档 → 替换 → 恢复归档),
-   否则旧 1.1.0 客户端拿到的仍是旧字节。
+   **2026-12-05 起不再维护旧仓 `reverb-cast` 的兼容发布**:归档仓保持只读,里面的 1.1.1 APK 是历史留档,
+   新版本不再平移 APK 过去。旧 1.1.0 客户端已过兼容窗口,不再为其保持版本同步。
 
 **回滚预案见 `docs/ROLLBACK.md`**(2026-11-13 落文,`REVIEW-2026-10-18.md` P0 第 7 条至此有正文)。
 一句话口径:**回滚 = 用旧代码出一个版本号更高的包**,不是把版本号退回去 —— 四端都只对"更高版本"提示更新,
@@ -895,7 +894,7 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 |---|---|---|
 | `github.com/cxyxlxdm/reverb` = **本机 git remote** = **唯一公开仓**(2026-12-04 起) | **PUBLIC** | 全部源码与文档 + **Releases**(Android `reverb.apk`、macOS `Reverb.dmg`、iOS ipa、鸿蒙 app 与符号包)。**发版源**;latest 别抄文档,现算:`gh api repos/cxyxlxdm/reverb/releases/latest --jq .tag_name` |
 | 阿里云 `cxyxl.cn/reverb/downloads/` | 静态镜像 | **应用内更新的主路**:发版时由 GitHub Actions 自动同步最近 5 个版本,`releases.json` 与 GitHub API 同构、直链指向本站。GitHub 接口只作兜底。验收:`curl https://cxyxl.cn/reverb/downloads/releases.json` |
-| `github.com/cxyxlxdm/reverb-cast` | 公开,**已归档只读,仅保留兼容发布** | 历史 1.0.1~1.1.0 的 release 与资产已全部迁到 `reverb`。旧更新地址 `revert-cast` 会 301 落到这里,所以只在 1.1.1 tag 保留一份与主仓逐字节相同的 `reverb.apk` 供旧 1.1.0 客户端查更新;发布正文指向主仓与本站下载页。**不再往这里传新包** |
+| `github.com/cxyxlxdm/reverb-cast` | 公开,**已归档只读,纯历史留档** | 历史 1.0.1~1.1.0 的 release 与资产已全部迁到 `reverb`。旧更新地址 `revert-cast` 会 301 落到这里,1.1.1 tag 那份 APK 是与主仓同字节的历史留档。自 2026-12-05 起**不再维护兼容发布**:新版本不往这里传 APK,旧 1.1.0 客户端已过兼容窗口;发布正文指向主仓与本站下载页 |
 
 **2026-12-04 仓库合并**:主仓 `reverb` 由 private 转 public,成为唯一源码与分发仓;
 公开分发仓 `reverb-cast` 的全部 release(含资产)迁入主仓后归档。代码里的更新 URL 从早年的
