@@ -75,7 +75,8 @@ footer a{margin:0 8px}
     <h1>下载 余音 Reverb</h1>
     <p class="slogan">听见余音绕梁,纯粹只为听</p>
     <p class="lead">四个平台都从这里取安装包。本站镜像优先,GitHub Releases 兜底;不再通过应用市场分发。</p>
-    <span class="version" data-role="version">v1.1.1 · 2026-12-04</span>
+    <p class="lead">v1.1.1 于 2026-12-05 同版本重发:修复小宇宙源无法加载与播放。版本号未变,已安装 1.1.1 的用户不会收到自动更新提示,需要的话请在这里重新下载安装。</p>
+    <span class="version" data-role="version">v1.1.1 · 2026-12-05 重发</span>
   </div>
 </header>
 
@@ -92,7 +93,7 @@ footer a{margin:0 8px}
         <a class="btn ghost" data-role="github" href="https://github.com/cxyxlxdm/reverb/releases/tag/1.1.1" target="_blank" rel="noopener">GitHub 备用</a>
       </div>
       <details><summary>校验值与说明</summary>
-        <code data-role="sha">sha256:b23c595efa314fa211df8f33229ad24ff519e7175e912698b76ff9a3c845aa85</code>
+        <code data-role="sha">sha256:1f85a18929426351e4ab74709363712fa7133d54dcd183f735dbdf6187df23c9</code>
         <p>下载完成后可在电脑上用 <code>shasum -a 256 reverb.apk</code> 校验。</p>
       </details>
     </article>
@@ -106,7 +107,7 @@ footer a{margin:0 8px}
         <a class="btn ghost" data-role="github" href="https://github.com/cxyxlxdm/reverb/releases/tag/1.1.1" target="_blank" rel="noopener">GitHub 备用</a>
       </div>
       <details><summary>校验值与说明</summary>
-        <code data-role="sha">sha256:013fa91c401f9d748768974d3d6f278d0175f1f8a6d99e8353c5a081fbfcbae7</code>
+        <code data-role="sha">sha256:cc787182ea62df325d3932c4a04e6f8f39ce613f80c35822a9286b9240df8e33</code>
         <p>首次打开若提示「无法验证开发者」,到「系统设置 → 隐私与安全性」点「仍要打开」。</p>
       </details>
     </article>
@@ -120,7 +121,7 @@ footer a{margin:0 8px}
         <a class="btn ghost" data-role="github" href="https://github.com/cxyxlxdm/reverb/releases/tag/1.1.1" target="_blank" rel="noopener">GitHub 备用</a>
       </div>
       <details><summary>校验值与安装步骤</summary>
-        <code data-role="sha">sha256:019a049805b4e6cf0adc871cd32f18ca1887fdd1abe4a17c6512479321a5f76f</code>
+        <code data-role="sha">sha256:e3ed557572ac5f517ef76116a4924e24baf42c2471855a3cdb889ce6c98a39d2</code>
         <p>解压后执行 <code>hdc install entry-default.hap</code>。需要一台已开启开发者模式的设备与 hdc 工具。</p>
       </details>
     </article>
@@ -134,7 +135,7 @@ footer a{margin:0 8px}
         <a class="btn ghost" data-role="github" href="https://github.com/cxyxlxdm/reverb/releases/tag/1.1.1" target="_blank" rel="noopener">GitHub 备用</a>
       </div>
       <details><summary>校验值与说明</summary>
-        <code data-role="sha">sha256:9b8344b15314da330c904b556ba5a9ad5f44d58e4ef40e95c354055cfb5e0805</code>
+        <code data-role="sha">sha256:ed9f0b0c2d5d25a5df4d8fd1b864f1691ed6c61aad7ac717ee672e92857bec81</code>
         <p>可用 AltStore / Sideloadly 等工具安装;签名有效期 7 天,到期后 App 无法启动,需重签或更新安装包。</p>
       </details>
     </article>
@@ -144,7 +145,7 @@ footer a{margin:0 8px}
   <details class="history" id="history">
     <summary>历史版本下载（5 个版本）</summary>
     <div class="history-list" id="history-list">
-      <div class="hrow"><div><b>1.1.1</b><span>2026-12-04 · 当前版本</span></div><div class="hlinks">
+      <div class="hrow"><div><b>1.1.1</b><span>2026-12-05 重发 · 当前版本</span></div><div class="hlinks">
         <a href="downloads/1.1.1/reverb.apk">Android</a>
         <a href="downloads/1.1.1/Reverb.dmg">macOS</a>
         <a href="downloads/1.1.1/reverb-harmony-1.1.1.app.zip">HarmonyOS</a>
@@ -203,6 +204,11 @@ footer a{margin:0 8px}
     if (!bytes || isNaN(bytes)) return '';
     return (bytes / 1024 / 1024).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1) + ' MB';
   }
+  // 1.1.1 在 12-05 同版本重发:Release 的 published_at 仍是首发日,这里单独标注重发。
+  function releaseDay(rel) {
+    if (rel.tag_name === '1.1.1') return '2026-12-05 重发';
+    return (rel.published_at || '').slice(0, 10);
+  }
   function platformOf(name) {
     if (name === 'reverb.apk') return 'Android';
     if (name === 'Reverb.dmg') return 'macOS';
@@ -233,7 +239,7 @@ footer a{margin:0 8px}
       var b = document.createElement('b');
       b.textContent = rel.tag_name || '';
       var day = document.createElement('span');
-      day.textContent = (rel.published_at || '').slice(0, 10) + (idx === 0 ? ' · 当前版本' : '');
+      day.textContent = releaseDay(rel) + (idx === 0 ? ' · 当前版本' : '');
       left.appendChild(b);
       left.appendChild(day);
       var row = document.createElement('div');
@@ -259,7 +265,7 @@ footer a{margin:0 8px}
       if (!rel || !Array.isArray(rel.assets)) throw 0;
       var version = document.querySelector('[data-role="version"]');
       if (version) {
-        var day = (rel.published_at || '').slice(0, 10);
+        var day = releaseDay(rel);
         version.textContent = 'v' + rel.tag_name + (day ? ' · ' + day : '');
       }
       Array.prototype.forEach.call(document.querySelectorAll('[data-asset]'), function (card) {
