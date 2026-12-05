@@ -731,12 +731,15 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
    (TestFlight 还要 `--upload`);
 3. 按硬规矩 20 做**解包验收 + mtime/SHA 判据**,不是看构建日志;
 4. 界面动过 → 截图整套重拍 → 商店图与官网 `shots/` 是**同源两条出口,两侧都要换**;
-5. 部署官网 → 上传商店 / GitHub Releases(**Releases 传的是公开分发仓 `reverb-cast`,不是本机 git remote
-   那个私有 `reverb`** —— 传错边,应用内更新就查不到新包,见「仓库的对外边界」与 H203)。
+5. 部署官网 → 上传 GitHub Releases(**唯一公开仓 `cxyxlxdm/reverb`,不再有商店渠道,也不要传旧分发仓
+   `reverb-cast`** —— 旧仓已归档只读,仅留 1.1.1 兼容 APK 供写死旧地址的客户端检测更新;
+   传错边应用内更新就查不到新包,见「仓库的对外边界」与 H203)。
    资产名沿用 `reverb.apk` 与 `Reverb.dmg`(两端都按名字挑,不是取 `assets[0]`;漏传 dmg 的后果见上一节 ⚠️);
-   **传完必查两条**:`gh api repos/cxyxlxdm/reverb-cast/releases/latest --jq .tag_name` 要等于新版本号
+   **传完必查两条**:`gh api repos/cxyxlxdm/reverb/releases/latest --jq .tag_name` 要等于新版本号
    (指针真的移过来了),`--jq '.assets[0].digest'` 要等于本地 `shasum -a 256` 那份(上传没换字节)。
    多端同发时逐项核:`--jq '.assets[] | "\(.name) \(.size) \(.digest)"'` 的条目数 = 本轮上传件数,别只看第一条。
+   同版本重出包时还要把同一份 APK 平移到旧仓的 1.1.1 兼容发布(临时解档 → 替换 → 恢复归档),
+   否则旧 1.1.0 客户端拿到的仍是旧字节。
 
 **回滚预案见 `docs/ROLLBACK.md`**(2026-11-13 落文,`REVIEW-2026-10-18.md` P0 第 7 条至此有正文)。
 一句话口径:**回滚 = 用旧代码出一个版本号更高的包**,不是把版本号退回去 —— 四端都只对"更高版本"提示更新,
@@ -747,7 +750,7 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 
 - **Android(完整包 / 商店包各一份)**:自分发那一侧的上一版包本身就在公开分发仓的 release 上,资产自带 sha256,
   所以"留着"的正确形态是**能取到 + 能证明它是那一版**,不是在 `dist/` 多存一份 65 MB 的旧 apk。核对:
-  `gh api repos/cxyxlxdm/reverb-cast/releases/tags/<上一版> --jq '.assets[]|"\(.name) \(.size) \(.digest)"'`
+  `gh api repos/cxyxlxdm/reverb/releases/tags/<上一版> --jq '.assets[]|"\(.name) \(.size) \(.digest)"'`
   与本地那份 `shasum -a 256` 比 —— **digest 相等才叫"外面有一份一样的",字节数相等不算**(同日实测有两个包同为
   64 958 828 B 而 sha256 不同,见 `docs/TROUBLESHOOTING.md` H154 那轮)。
   ⚠️ `build-release.sh` 重打时会 `rm -f` 顶掉在架那份的 mapping —— 本地只此一份,先归档(H205 的坑 3)。
@@ -892,7 +895,7 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 |---|---|---|
 | `github.com/cxyxlxdm/reverb` = **本机 git remote** = **唯一公开仓**(2026-12-04 起) | **PUBLIC** | 全部源码与文档 + **Releases**(Android `reverb.apk`、macOS `Reverb.dmg`、iOS ipa、鸿蒙 app 与符号包)。**发版源**;latest 别抄文档,现算:`gh api repos/cxyxlxdm/reverb/releases/latest --jq .tag_name` |
 | 阿里云 `cxyxl.cn/reverb/downloads/` | 静态镜像 | **应用内更新的主路**:发版时由 GitHub Actions 自动同步最近 5 个版本,`releases.json` 与 GitHub API 同构、直链指向本站。GitHub 接口只作兜底。验收:`curl https://cxyxl.cn/reverb/downloads/releases.json` |
-| `github.com/cxyxlxdm/reverb-cast` | 公开,**已停止发布、待归档** | 历史 1.0.1~1.1.0 的 release 与资产已全部迁到 `reverb`;归档后只读,不再更新。旧更新地址会以 301 落到 `reverb-cast`,所以已装旧包仍能取到最后一版,但不会再收到新版本提示 |
+| `github.com/cxyxlxdm/reverb-cast` | 公开,**已归档只读,仅保留兼容发布** | 历史 1.0.1~1.1.0 的 release 与资产已全部迁到 `reverb`。旧更新地址 `revert-cast` 会 301 落到这里,所以只在 1.1.1 tag 保留一份与主仓逐字节相同的 `reverb.apk` 供旧 1.1.0 客户端查更新;发布正文指向主仓与本站下载页。**不再往这里传新包** |
 
 **2026-12-04 仓库合并**:主仓 `reverb` 由 private 转 public,成为唯一源码与分发仓;
 公开分发仓 `reverb-cast` 的全部 release(含资产)迁入主仓后归档。代码里的更新 URL 从早年的
@@ -902,7 +905,7 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 ⚠️ **macOS 那份 dmg 不是附带物,是 macOS 应用内更新的唯一来源**(2026-11-13 核对:1.0.3 起的「只传 apk」写法已过时,
 按它出包会让 macOS 端从此查不到新版本,而且**没有任何报错** —— `SelfUpdate.swift` 在 release 列表里找
 `name == "Reverb.dmg"` 的资产,找不到就跳过整条 release,用户侧表现是「已是最新」)。
-自检:`gh api repos/cxyxlxdm/reverb-cast/releases/latest --jq '.assets[].name'` 里必须同时有
+自检:`gh api repos/cxyxlxdm/reverb/releases/latest --jq '.assets[].name'` 里必须同时有
 `reverb.apk` 与 `Reverb.dmg`。1.0.6 起两端都恢复上传;1.0.3~1.0.5 那三版缺 dmg 是事实,别回头补传 ——
 它们对应的 macOS 包本来就没发出去。
 
