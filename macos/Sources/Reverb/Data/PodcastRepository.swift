@@ -41,6 +41,9 @@ final class PodcastRepository {
     let authRequired = PassthroughSubject<FeedAuthChallenge, Never>()
     // 随包内置的精选清单:缓存为空(首启/清缓存/无网)时给发现页兜底,避免首屏空白
     private let seed = SeedCatalog()
+    /// 小宇宙源的动态换址(H320)。种子里的 aliases 只覆盖内置精选,榜单/搜索进来的
+    /// 任意 xyz 地址靠它在运行时换出可访问的 RSS。
+    private let aliases = FeedAliasResolver()
     // 频道详情(解析后的 RSS)缓存:详情页秒开,且断网时仍能看已访问过的频道
     let feedCache = FeedCacheStore()
     /// 视频当播客听。播放前解析也走它(见 `PlayerController.resolvePseudoUrl`)——
@@ -107,24 +110,10 @@ final class PodcastRepository {
             return ([], "")
         }
         if q.hasPrefix("http://") || q.hasPrefix("https://") {
-            // 凭据要从 URL 里拆出来:它不该进订阅、备份与日志,只该进本机凭据账本。
-            let (url, inline) = FeedCredential.splitUrl(q)
-            switch await rss.fetch(url, auth: inline ?? authStore.get(url)) {
-            case .success(let result):
-                // 只在**确实读到了内容**之后才落盘:401 的那对错凭据不该覆盖原有的
-                if let inline { authStore.save(url, inline) }
-                return ([result.podcast], "RSS")
-            case .unauthorized:
-                challenge(url)
-                return ([], "")
-            case .unavailable:
-                // 平台拦截的源不该在搜索里显示成「没搜到」,但仍不能假装命中。
-                Log.w("Repo", "搜索的 RSS 源被平台限制 endpoint=\(Log.endpoint(url))")
-                setFeedStatus(.unavailable, for: url)
-                return ([], "")
-            case .failed:
-                return ([], "")
-            }
+            // 统一走 feed():凭据拆分、平台拦截换源(H320)与缓存兜底都只有这一处实现。
+            // 搜索粘进来的小宇宙地址因此也能自动换出可访问的 RSS,而不是显示成「没搜到」。
+            if let result = await feed(q) { return ([result.podcast], "RSS") }
+            return ([], "")
         }
 
         let apple = await itunes.search(q, country: region)
@@ -220,10 +209,13 @@ final class PodcastRepository {
             return result
         }
         // 候选顺序:主源在前,其后是种子清单里同一节目的备用源(可达优先,见 H311/H314)。
-        // 只有**主源**被判平台拦截才换源 —— 网络失败/解析失败不换,那是另一类问题,换源只会
-        // 白等一次超时;401 也不换,那是用户凭据问题。
-        let candidates = [url] + seed.altFeeds(for: url)
-        for (index, candidate) in candidates.enumerated() {
+        // 小宇宙地址的动态换址(H320)**只在主源被判平台拦截后**才请求解析服务并追加候选:
+        // 网络失败/解析失败不换,那是另一类问题,换源只会白等一次超时;401 也不换。
+        var candidates = [url] + seed.altFeeds(for: url)
+        var dynamicResolved = false
+        var index = 0
+        while index < candidates.count {
+            let candidate = candidates[index]
             switch await rss.fetch(candidate, auth: inline ?? authStore.get(candidate)) {
             case .success(let result):
                 setFeedStatus(.ok, for: url)
@@ -238,8 +230,15 @@ final class PodcastRepository {
                 challenge(candidate)
                 return nil
             case .unavailable:
-                // 平台拦截:试下一个候选;全都不行才落 .unavailable。
+                // 平台拦截:主源这一枪之后才换出动态候选,再逐个试;全都不行才落 .unavailable。
                 Log.w("Repo", "feed 备用源 #\(index) 被平台限制 endpoint=\(Log.endpoint(candidate))")
+                if index == 0 && !dynamicResolved {
+                    dynamicResolved = true
+                    if let dynamic = await aliases.resolve(url), !candidates.contains(dynamic) {
+                        candidates.append(dynamic)
+                    }
+                }
+                index += 1
                 continue
             case .failed:
                 // 主源失败不换源;备用源失败则继续试下一个。
@@ -247,6 +246,7 @@ final class PodcastRepository {
                     setFeedStatus(.failed, for: url)
                     return nil
                 }
+                index += 1
                 continue
             }
         }

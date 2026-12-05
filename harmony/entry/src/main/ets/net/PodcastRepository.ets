@@ -12,6 +12,7 @@ import { FeedCredential } from '../model/FeedCredential';
 import { Log } from '../util/Logger';
 import { CatalogFeedFilter } from './CatalogFeedFilter';
 import { BilibiliSource } from './BilibiliSource';
+import { FeedAliasResolver } from './FeedAliasResolver';
 import { Features } from '../Features';
 import { SettingsStore } from '../store/SettingsStore';
 
@@ -49,6 +50,8 @@ export class PodcastRepository {
   private cache: PopularCacheStore;
   /// 随包内置的精选清单:缓存为空(首装/清缓存/无网)时给发现页兜底,避免首屏空白
   private seed: SeedCatalog;
+  /// 小宇宙源的动态换址(H320):种子 aliases 只覆盖内置精选,榜单/搜索进来的任意 xyz 靠它。
+  private readonly aliasResolver: FeedAliasResolver = new FeedAliasResolver();
   /// 频道详情(解析后的 RSS)缓存:详情页秒开,且断网时仍能看已访问过的频道
   private feedCache: FeedCacheStore;
   /// 三方内容目录与封面的运行时总开关;后台订阅更新传入 false,不影响已有 feed 解析。
@@ -261,6 +264,9 @@ export class PodcastRepository {
     // 401 是用户凭据问题,也不该悄悄换源。force=true 让备用源绕过它自己 host 的熔断。
     if (outcome.result === null && outcome.platformBlocked && !outcome.unauthorized) {
       const alts = this.seed.altFeeds(url);
+      // 小宇宙地址按通类规则换址(H320):不逐档补种子,榜单/搜索进来的任意节目都能走。
+      const dynamic = await this.aliasResolver.resolve(url);
+      if (dynamic !== null && dynamic !== url && alts.indexOf(dynamic) < 0) alts.push(dynamic);
       for (const alt of alts) {
         Log.i('Repo', `feed 主源被拦,尝试备用源 endpoint=${Log.endpoint(alt)}`);
         const altOutcome = await this.feedWithRetry(

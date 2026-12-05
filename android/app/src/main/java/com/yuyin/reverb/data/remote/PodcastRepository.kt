@@ -33,6 +33,8 @@ class PodcastRepository(
     private val gpodder = GpodderSource(client)
     private val charts = AppleChartsSource(client, itunes)
     private val rss = RssParser(client)
+    /** 小宇宙源的动态换址(H320):种子 aliases 只覆盖内置精选,榜单/搜索进来的任意 xyz 靠它。 */
+    private val aliasResolver = FeedAliasResolver(client)
     /** 视频当播客听。播放前解析也走它(见 [com.yuyin.reverb.playback.PlayerController])。 */
     val bilibili = BilibiliSource(client)
     /** 直播流(A 档):粘一个音频流地址,直接当一路直播放。只在检索全部落空之后才探测。 */
@@ -190,11 +192,10 @@ class PodcastRepository(
         if (q.startsWith("http://", true) || q.startsWith("https://", true)) {
             // `https://user:pass@host/feed.xml` 是私有源最常见的粘贴形态(见 H253)。
             // 凭据要从 URL 里拆出来:它不该进订阅、备份与日志,只该进本机凭据账本。
-            val (url, inline) = FeedCredential.splitUrl(q)
-            val fetched = rss.fetch(url, inline ?: authStore.get(url)) { _authRequired.tryEmit(url) }
+            // 走 feed() 而不是直接 rss.fetch():凭据拆分、平台拦截换源(H320)与缓存兜底
+            // 都只有这一处实现。搜索粘进来的小宇宙地址因此也能自动换出可访问的 RSS。
+            val fetched = feed(q)
             if (fetched != null) {
-                // 只在**确实读到了内容**之后才落盘:401 的那对错凭据不该覆盖原有的
-                if (inline != null) authStore.save(url, inline)
                 log.i(TAG, "search via RSS ok title='${fetched.podcast.title}'")
                 return SearchOutcome(listOf(fetched.podcast), "RSS")
             }
@@ -316,7 +317,11 @@ class PodcastRepository(
         if (result == null && !BilibiliSource.isPseudo(url)) {
             val failure = feedFailures[url]
             if (failure?.kind == FeedFailure.Kind.PLATFORM_BLOCKED) {
-                val alts = seed.altFeeds(url)
+                val alts = seed.altFeeds(url).toMutableList()
+                // 小宇宙地址按通类规则换址(H320):不逐档补种子,榜单/搜索进来的任意节目都能走。
+                aliasResolver.resolve(url)?.let { dynamic ->
+                    if (dynamic != url && !alts.contains(dynamic)) alts.add(dynamic)
+                }
                 for (alt in alts) {
                     log.i(TAG, "feed 主源被拦,尝试备用源 endpoint=${alt.substringBefore('?')}")
                     val altResult = fetchWithRetry(

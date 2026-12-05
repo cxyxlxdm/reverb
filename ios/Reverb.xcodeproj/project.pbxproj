@@ -16,6 +16,7 @@
 		7B70E0CD36BC33FA1FF41D04 /* DownloadStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075EF5AA2609890B8490377F /* DownloadStore.swift */; };
 		19FB9CC8D5802A03A31D6E4B /* FeedCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */; };
 		A1B2C3D4E5F60718293A0001 /* FeedAuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A0011 /* FeedAuthStore.swift */; };
+		F1A2B3C4D5E60718293A0F01 /* FeedAliasResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E60718293A0F02 /* FeedAliasResolver.swift */; };
 		A1B2C3D4E5F60718293A0002 /* FeedCredential.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A0012 /* FeedCredential.swift */; };
 		0D444DAC871EC8F496AEB52A /* FyydSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C52FE37921F1891D489B66E3 /* FyydSource.swift */; };
 		0C02E34BAED1D7F578485DFF /* GpodderSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2BF825992D7B366E4081316 /* GpodderSource.swift */; };
@@ -111,6 +112,7 @@
 		075EF5AA2609890B8490377F /* DownloadStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DownloadStore.swift; path = "../macos/Sources/Reverb/Data/DownloadStore.swift"; sourceTree = "<group>"; };
 		4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedCacheStore.swift; path = "../macos/Sources/Reverb/Data/FeedCacheStore.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A0011 /* FeedAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedAuthStore.swift; path = "../macos/Sources/Reverb/Data/FeedAuthStore.swift"; sourceTree = "<group>"; };
+		F1A2B3C4D5E60718293A0F02 /* FeedAliasResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedAliasResolver.swift; path = "../macos/Sources/Reverb/Data/FeedAliasResolver.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A0012 /* FeedCredential.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedCredential.swift; path = "../macos/Sources/Reverb/Data/FeedCredential.swift"; sourceTree = "<group>"; };
 		C52FE37921F1891D489B66E3 /* FyydSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FyydSource.swift; path = "../macos/Sources/Reverb/Data/FyydSource.swift"; sourceTree = "<group>"; };
 		A2BF825992D7B366E4081316 /* GpodderSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GpodderSource.swift; path = "../macos/Sources/Reverb/Data/GpodderSource.swift"; sourceTree = "<group>"; };
@@ -244,6 +246,7 @@
 				075EF5AA2609890B8490377F /* DownloadStore.swift */,
 				4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */,
 				A1B2C3D4E5F60718293A0011 /* FeedAuthStore.swift */,
+				F1A2B3C4D5E60718293A0F02 /* FeedAliasResolver.swift */,
 				A1B2C3D4E5F60718293A0012 /* FeedCredential.swift */,
 				C52FE37921F1891D489B66E3 /* FyydSource.swift */,
 				A2BF825992D7B366E4081316 /* GpodderSource.swift */,
@@ -445,6 +448,7 @@
 				7B70E0CD36BC33FA1FF41D04 /* DownloadStore.swift in Sources */,
 				19FB9CC8D5802A03A31D6E4B /* FeedCacheStore.swift in Sources */,
 				A1B2C3D4E5F60718293A0001 /* FeedAuthStore.swift in Sources */,
+				F1A2B3C4D5E60718293A0F01 /* FeedAliasResolver.swift in Sources */,
 				A1B2C3D4E5F60718293A0002 /* FeedCredential.swift in Sources */,
 				0D444DAC871EC8F496AEB52A /* FyydSource.swift in Sources */,
 				0C02E34BAED1D7F578485DFF /* GpodderSource.swift in Sources */,

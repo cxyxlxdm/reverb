@@ -2,6 +2,7 @@ import dateParseTest from './DateParse.test';
 import htmlTextTest from './HtmlText.test';
 import feedGuardTest from './FeedGuard.test';
 import liveStreamTest from './LiveStream.test';
+import feedAliasResolverTest from './FeedAliasResolver.test';
 import transcriptLinesTest from './TranscriptLines.test';
 import chaptersTest from './Chapters.test';
 import transcriptSearchExportTest from './TranscriptSearchExport.test';
@@ -23,6 +24,7 @@ export default function testsuite(): void {
   htmlTextTest();
   feedGuardTest();
   liveStreamTest();
+  feedAliasResolverTest();
   transcriptLinesTest();
   chaptersTest();
   transcriptSearchExportTest();
