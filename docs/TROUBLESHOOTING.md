@@ -15343,3 +15343,33 @@ iOS 用户反馈"岩中花述还是播不了"时,第一反应是转接源挂了 
 **教训**。分发地址改了之后,**已发出去的包不会跟着改**。兼容不是"让旧仓自己成为第二套真相",
 而是把旧地址当成一条转发通道:资产逐字节相同、说明指向新地址、每次发版同步平移。
 否则旧用户在自己的设置页里会看到"永远没有更新",而我们这边看到的是"明明能检测到"。
+
+### H320. 时雨集 / 洪晃播客等小宇宙源无法看列表与播放
+
+**现象**。Apple 榜单与关键词搜索给出的 `feedUrl` 是 `feed.xyzfm.space/<短码>`；真机上这些地址
+被平台换成 `text/html`（鸿蒙日志还能看到最终落到 `other-qiniu.jellow.site`），于是频道页空白、
+搜索页只剩无关结果。H311/H314 曾在随包种子里逐档补 `aliases`，只覆盖了内置精选那几档；
+时雨集、洪晃播客这类从榜单/搜索进来的节目不在清单里，补一档解决一档不是方案。
+
+**根因**。小宇宙拦截是**通类**的，而换源表是**逐档**的。更小的坑是入口分叉：Android 与 Swift
+的搜索页粘贴 URL 分支直接调 `rss.fetch`，绕开了 `feed()` 里唯一的平台拦截换源分支；鸿蒙
+搜索本来走 `feed()`，所以只有前两端多一层缺口。
+
+**处置**。四端统一新增 `FeedAliasResolver`：仅在主源返回平台拦截后，向公开接口
+`cgi.getpodcast.xyz/cgi/parse?url=...` 送那一个公开 feed 地址，带浏览器 UA 与
+`Referer: https://getpodcast.xyz/`（默认客户端 UA 会被 Cloudflare 挡掉）；返回值必须满足
+`https://rssgen.podwise.ai/rss/xyz/...` 白名单才追加为候选，并缓存成功结果。任何失败都只是
+"没有这个候选"，原有种子备用源与缓存兜底不动。Android / Swift 的搜索直链改走 `feed()`，
+三条入口收敛到同一条换源链。隐私政策与四端同意页补 `cgi.getpodcast.xyz`；同意版本
+Android / 鸿蒙 `8→9`、macOS / iOS 共享层 `9→10`。
+
+**验收**。Swift 128 项、Android 全量单测与 release 编译、鸿蒙 91 项单测与 debug 编译全绿；
+`tools/check-l10n.py` PASS。Pixel 3 debug 包与时雨集 / 洪晃播客原始地址：
+`[Alias] xyz feed 自动换址` → `[Rss] parse ok episodes=15` → `search via RSS ok`，
+洪晃频道页列出 15 集，点第一集 `state READY dur=1654900` 且音频缓存完成。
+华为真机同样两档都命中换址并解析出 15 集。iOS 工程需把新增 Swift 文件加入 `project.pbxproj`
+（显式文件清单），编译用 `OTHER_SWIFT_FLAGS=-disable-sandbox` 规避本机宏插件沙箱。
+
+**边界**。解析服务只收到公开 feed 地址，不带账号、标识符、订阅列表或收听内容；白名单
+保证接口若哪天返回别的 host 就宁可放弃。换址不是把 `rssgen` 当作新主源——服务端地址仍是
+用户原有的小宇宙地址，缓存键与订阅凭据也都按原地址记账。
