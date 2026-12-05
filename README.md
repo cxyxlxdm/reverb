@@ -4,7 +4,9 @@
 
 一款轻量的多端播客客户端，四个原生端：**Android**(Kotlin / Compose)、**HarmonyOS**(ArkTS / ArkUI)、**macOS**(Swift / SwiftUI)、**iOS**(Swift / SwiftUI)。水墨底 + 青瓷 + 梁金配色，图标以「金色横梁 + 环绕向上的声波」诠释「余音绕梁」。
 
-> **分发口径（2026-12-04 起）**：四个端**只通过 GitHub Releases 分发**，不再向任何应用商店提交包，也不再走 TestFlight。此前为商店审核做的渠道分流与内容剥离仅作为历史方案保留在仓库里，不是当前分发路径。
+> **分发口径（2026-12-04 起）**：四个端不再向任何应用商店提交包，也不再走 TestFlight。
+> 用户统一从 https://cxyxl.cn/reverb/download.html 下载安装包：本站静态镜像为主、GitHub Releases 兜底；
+> 应用内更新与下载页读取同一份 `downloads/releases.json`。此前为商店审核做的渠道分流与内容剥离仅作为历史方案保留在仓库里，不是当前分发路径。
 >
 > iOS 版 2026-11-02 加入，与 macOS 共用同一套数据 / 播放层；构建命令见 `docs/IOS.md`（其中 TestFlight 相关段落仅作历史参考）。
 
@@ -69,7 +71,7 @@ update/         WorkManager 订阅更新巡检 + 新集通知
 - `android/` — Android 版(Kotlin / Jetpack Compose)
 - `harmony/` — HarmonyOS 版(ArkTS / ArkUI)
 - `macos/` — macOS 版(Swift / SwiftUI)
-- `ios/` — iOS 版(Swift / SwiftUI,与 macOS 共用 `Data` / `Playback`;分发走 TestFlight)
+- `ios/` — iOS 版(Swift / SwiftUI,与 macOS 共用 `Data` / `Playback`;ipa 由下载页分发)
 - `docs/PRODUCT.md` — **功能介绍**(面向使用者与评审:每个功能是什么、怎么用、各端之间有何不同)
 - `docs/FEATURES.md` — **功能清单**(开发用矩阵,逐项标注平台差异;需要精确对照时以这份为准)
 - `docs/ARCHITECTURE.md` — **核心技术实现**(分层、播放链路、持久化、渠道隔离、native 模块、性能规律)
@@ -101,7 +103,7 @@ update/         WorkManager 订阅更新巡检 + 新集通知
 cd android
 export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk-21.0.12.1+1.jdk/Contents/Home   # 绝对路径,原因见下方说明
 ./tools/build-asr.sh                # 备齐离线识别的模型/词表/jar/两个 .so(不入版本管理,缺了打包会报错)
-./build-release.sh                  # 唯一那份 → dist/reverb.apk(1.0.8 起约 270 MB,含 239 MB 语音模型;同时交大陆应用市场与 GitHub Releases)
+./build-release.sh                  # 唯一那份 → dist/reverb.apk(1.0.8 起约 270 MB,含 239 MB 语音模型;发布到本站镜像与 GitHub Releases)
                                     # 2026-10-18 合并 flavor 后没有 `--store` 了(见 H205)
 ./gradlew :app:assembleDebug        # 只要一个能装的 debug 包
 ```
