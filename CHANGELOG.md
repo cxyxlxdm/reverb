@@ -31,6 +31,23 @@
   `releases.json`；`manifest.json` 保留原 tag，官网下载页版本号仍显示 `1.1.1`。
 - 覆盖范围：本轮**只重出 macOS**（横滑修复只影响桌面），Android / iOS / 鸿蒙维持 1.1.1 不动。
 
+### 发版资产（macOS 重出，2026-12-07）
+
+版本名仍是 `1.1.1`，build `8 → 9`，**同名替换** GitHub Release 的 `Reverb.dmg` 与镜像上的
+`downloads/1.1.1/Reverb.dmg`；其余三端资产不动。
+
+| 端 | 发布资产 | 版本 | 字节 | SHA-256 |
+|---|---|---|---|---|
+| macOS | `余音-Reverb-1.1.1-universal.dmg`（上传名 `Reverb.dmg`） | 1.1.1(9) | 6,908,181 | `c583d775337d048a65c12298b41ff8c906c739010ce8ae3991a96bb8a111f180` |
+
+装过旧 1.1.1 的设备这次**会**收到更新提示（`1.1.1.1 > 1.1.1`）；也可以直接从
+https://cxyxl.cn/reverb/download.html 重下。装完用这两条自证：
+
+```bash
+strings /Applications/Reverb.app/Contents/MacOS/Reverb | grep -c HScrollRow          # 2
+strings /Applications/Reverb.app/Contents/MacOS/Reverb | grep -c cgi.getpodcast.xyz  # 4
+```
+
 ## 未发布 — 2026-12-05（更新服务口径收拢）
 
 ### 阿里云成为唯一正式更新服务
