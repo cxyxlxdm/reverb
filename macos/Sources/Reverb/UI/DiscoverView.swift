@@ -237,19 +237,15 @@ struct DiscoverView: View {
     private var continueStrip: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("继续收听").font(.title3).fontWeight(.semibold)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 18) {
-                    ForEach(continueItems) { entry in
-                        ContinueCard(entry: entry, accent: accent) {
-                            player.playQueue([entry.episode], startIndex: 0)
-                        }
-                        // 横条卡是全 App **唯一**保留正向「标记为已播完」的地方(H192 / D7):
-                        // 它按"未播完"过滤,这颗同时是把条目从横条上拿掉的入口。两端同口径。
-                        .episodeContextMenu(entry.episode,
-                                            onMarkPlayed: { env.history.markPlayed(entry.episode.id, true) })
-                    }
+            // macOS 的横向 ScrollView 不响应鼠标滚轮 / 拖动(H321),用带左右箭头的容器补鼠标入口。
+            HScrollRow(items: continueItems, pageSize: 3) { entry in
+                ContinueCard(entry: entry, accent: accent) {
+                    player.playQueue([entry.episode], startIndex: 0)
                 }
-                .padding(.vertical, 2)
+                // 横条卡是全 App **唯一**保留正向「标记为已播完」的地方(H192 / D7):
+                // 它按"未播完"过滤,这颗同时是把条目从横条上拿掉的入口。两端同口径。
+                .episodeContextMenu(entry.episode,
+                                    onMarkPlayed: { env.history.markPlayed(entry.episode.id, true) })
             }
         }
     }
