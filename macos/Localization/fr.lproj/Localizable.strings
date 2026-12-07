@@ -365,7 +365,7 @@
 /* In-app update */
 "更新" = "Mise à jour";
 "检查更新" = "Rechercher des mises à jour";
-"到 GitHub 查一次有没有新的安装包" = "Interroger GitHub pour savoir si un nouvel installateur est disponible";
+"到本站更新源查一次有没有新的安装包" = "Interroger une fois le miroir de mises à jour du site pour savoir si un nouvel installateur est disponible";
 "正在检查…" = "Vérification…";
 "已是最新版本 %@" = "Vous utilisez la dernière version %@";
 "检查失败，看看网络之后再试一次" = "Échec de la vérification. Vérifiez votre connexion et réessayez.";

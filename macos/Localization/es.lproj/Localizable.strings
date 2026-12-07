@@ -360,7 +360,7 @@
 /* In-app update */
 "更新" = "Actualización";
 "检查更新" = "Buscar actualizaciones";
-"到 GitHub 查一次有没有新的安装包" = "Preguntar a GitHub una vez si hay un instalador nuevo";
+"到本站更新源查一次有没有新的安装包" = "Consultar una vez el espejo de actualizaciones del sitio para ver si hay un instalador nuevo";
 "正在检查…" = "Comprobando…";
 "已是最新版本 %@" = "Ya tienes la última versión %@";
 "检查失败，看看网络之后再试一次" = "La comprobación falló. Revisa la red e inténtalo de nuevo.";

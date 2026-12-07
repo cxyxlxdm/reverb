@@ -15387,6 +15387,7 @@ Android / 鸿蒙 `8→9`、macOS / iOS 共享层 `9→10`。
 | 首发 12-04 | `013fa91c…`（6,885,655 B） | 0 次 | 无 |
 | 重发 12-05 | `cc787182…`（6,892,307 B） | 4 次 | 有 |
 | 重发 12-07（build 9） | `c583d775…`（6,908,181 B） | 4 次 | 有 + 横滑修复 |
+| 重发 12-07（build 10） | `f68534bb…`（6,909,417 B） | 4 次 | 有 + 横滑 + 文案/去重提示修复 |
 
 装到首发版时：换源代码根本不在包里 → 节目听不了；而远端版本号也是 1.1.1 → `isNewer` 恒 false
 → 检查更新永远「已是最新」，用户拿不到重发版。这是「同版本重发」与「按版本名判新旧」叠加出的死结
@@ -15396,15 +15397,19 @@ Android / 鸿蒙 `8→9`、macOS / iOS 共享层 `9→10`。
 ——0 是首发版，4 是 12-05 之后的重发版；`grep -c HScrollRow` —— 0 是 12-07 之前，2 是 12-07 版
 （横滑箭头）。或比对 dmg 字节数 6,885,655 / 6,892,307 / 6,908,181。
 
-**处置**。让用户装最新那份（`c583d775…`，build 9）。**彻底解法已经落地（12-07）**：
-不改版本名，改发布页 tag 的段数 —— 镜像 `releases.json` 里这条写 `tag_name: "1.1.1.1"`，
-而 `Info.plist` 仍是 `CFBundleShortVersionString = 1.1.1`。`isNewer` 逐段比数字、缺段补 0，
-比较到第四段就是 `1 > 0`，**连没升级过的旧客户端也能识别**，不需要改更新代码。
-映射写在 `tools/mirror-latest.py` 的 `TAG_OVERRIDES`，只作用于客户端读的 `releases.json`；
-`manifest.json` 保留原 tag，官网下载页仍显示 `1.1.1`。回归测试见
+**处置**。让用户装最新那份（`f68534bb…`，build 10）。**彻底解法已经落地（12-07）**：
+不改版本名，改发布页 tag 的段数 —— 镜像 `releases.json` 里这条写 `tag_name: "1.1.1.1"`
+（build 10 起 `1.1.1.2`），而 `Info.plist` 仍是 `CFBundleShortVersionString = 1.1.1`。
+`isNewer` 逐段比数字、缺段补 0，比较到第四段就是 `1 > 0`，**连没升级过的旧客户端也能识别**，
+不需要改更新代码。映射写在 `tools/mirror-latest.py` 的 `TAG_OVERRIDES`，只作用于客户端读的
+`releases.json`；`manifest.json` 保留原 tag，官网下载页仍显示 `1.1.1`。回归测试见
 `SelfUpdateParseTests.testFourSegmentTagBeatsSameTripleVersion`。
 
-⚠️ 仍然成立的一条：**同版本重发必须同时改 build 号**（本轮 8 → 9），否则「关于」里分不出装的是哪一次构建。
+⚠️ **四段 tag 的尾巴（build 10 修掉）**：版本名不变意味着装完之后 `isNewer` 仍判有更新，
+用户每次手动检查都被同一个包打扰。现在客户端在「打开安装包」时记下 `update_installed_tag`，
+同一个 tag 不再提示；这条判断排在 `update_skipped_tag` **之前**（「已装」≠「暂时跳过」）。
+
+⚠️ 仍然成立的一条：**同版本重发必须同时改 build 号**（本轮 9 → 10），否则「关于」里分不出装的是哪一次构建。
 
 ### H322. macOS 横向 ScrollView 不响应鼠标滚轮与拖动（继续收听滑不动）
 

@@ -100,6 +100,13 @@ final class SelfUpdate: ObservableObject {
     ]
 
     private static let skippedKey = "update_skipped_tag"
+    /// 已经打开过安装包的那一版 tag。
+    ///
+    /// 四段 tag(见 H321)解决了「同版本重发推不到」,但带来一个尾巴:装完之后
+    /// `CFBundleShortVersionString` 仍是 `1.1.1`,而远端 tag 是 `1.1.1.1`,`isNewer` 会**一直**
+    /// 判有更新,用户每次点「检查更新」都被同一个包打扰。这里记下用户已经打开过安装包的 tag,
+    /// 同一个 tag 不再提示;等到下一个 tag(`1.1.1.2`)出现时照常提示。
+    private static let installedKey = "update_installed_tag"
     private nonisolated static let category = "Update"
 
     /// 每次进程只自动跑一次。主动点「检查更新」不受它限制。
@@ -151,6 +158,14 @@ final class SelfUpdate: ObservableObject {
         guard Self.isNewer(rel.tag, than: local) else {
             Log.i(Self.category, "update check up-to-date local=\(local) remote=\(rel.tag)")
             state = manual ? .upToDate(rel.tag) : .idle
+            return
+        }
+        // 同版本重发的尾巴:版本名没变,`isNewer` 会一直判有更新。用户已经打开过安装包的
+        // 那一版就不再打扰(见 installedKey 的注释)。这一条要在 skip 判断**之前** ——
+        // 装完了才是「真的最新」,和「暂时跳过」不是一回事。
+        if UserDefaults.standard.string(forKey: Self.installedKey) == rel.tag {
+            Log.i(Self.category, "update already installed tag=\(rel.tag) local=\(local)")
+            state = manual ? .upToDate(local) : .idle
             return
         }
         if !manual && (UserDefaults.standard.string(forKey: Self.skippedKey) == rel.tag) {
@@ -575,6 +590,8 @@ final class SelfUpdate: ObservableObject {
         NSApp.activate(ignoringOtherApps: true)
         if alert.runModal() == .alertFirstButtonReturn {
             NSWorkspace.shared.open(file)
+            // 记下这一版已经交付给用户安装了 —— 四段 tag 下版本名不会变,不记就会反复提示同一个包。
+            UserDefaults.standard.set(rel.tag, forKey: Self.installedKey)
             state = .idle
             Log.i(Self.category, "已打开安装包 tag=\(rel.tag)")
         } else {

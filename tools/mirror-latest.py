@@ -19,7 +19,7 @@ WEBROOT = "/var/www/cxyxl.cn/html/reverb/downloads"
 #
 # 只作用于 releases.json(客户端读的那份);manifest.json 保留 GitHub 原 tag,
 # 免得官网下载页的版本号显示成 `1.1.1.1`。
-TAG_OVERRIDES = {"1.1.1": "1.1.1.1"}
+TAG_OVERRIDES = {"1.1.1": "1.1.1.2"}
 
 def run(cmd, **kw):
     return subprocess.run(cmd, check=True, **kw)

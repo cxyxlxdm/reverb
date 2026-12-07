@@ -367,7 +367,7 @@
 /* In-app update */
 "更新" = "Update";
 "检查更新" = "Check for updates";
-"到 GitHub 查一次有没有新的安装包" = "Ask GitHub once whether a newer installer is available";
+"到本站更新源查一次有没有新的安装包" = "Ask this site’s update mirror once whether a newer installer is available";
 "正在检查…" = "Checking…";
 "已是最新版本 %@" = "You’re on the latest version %@";
 "检查失败，看看网络之后再试一次" = "Check failed. Check your network and try again.";

@@ -410,7 +410,10 @@ private struct SettingsForm: View {
     private var updateStatusText: String {
         switch update.state {
         case .idle:
-            return String(localized: "到 GitHub 查一次有没有新的安装包")
+            // 口径与 Android `set_check_update_sub` 一致：只说「本站更新源」，不点名 GitHub。
+            // 2026-12-05 起自有镜像就是唯一正式更新服务，GitHub 只在镜像异常时内部兜底；
+            // 这里原来写的是「到 GitHub 查一次」，行为早改了、文案没跟上，会把用户引到错的地方。
+            return String(localized: "到本站更新源查一次有没有新的安装包")
         case .checking:
             return String(localized: "正在检查…")
         case .upToDate(let tag):

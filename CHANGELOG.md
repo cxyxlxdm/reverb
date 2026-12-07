@@ -23,24 +23,36 @@
 - 12-04 首发与 12-05 重发的 1.1.1 版本号完全相同（build 8）但内容不同，`isNewer` 按版本名判
   新旧，装到首发版的用户检查更新永远「已是最新」（H321）。
 - 这一版不改版本名，改**发布页 tag 的段数**：镜像 `releases.json` 里这条的 `tag_name` 写
-  `1.1.1.1`，而 `Info.plist` 仍是 `CFBundleShortVersionString=1.1.1`。`isNewer` 逐段比数字、
-  缺段补 0，比较到第四段就是 `1 > 0`，**连没升级过的旧客户端也能识别出这是更新**，
-  不需要改一行更新代码。
-- 本包 `CFBundleVersion` 为 `9`（上一版是 `8`），「关于」里可以据此确认装的是哪一次构建。
+  `1.1.1.1`（build 10 起为 `1.1.1.2`），而 `Info.plist` 仍是 `CFBundleShortVersionString=1.1.1`。
+  `isNewer` 逐段比数字、缺段补 0，比较到第四段就是 `1 > 0`，**连没升级过的旧客户端也能识别出
+  这是更新**，不需要改一行更新代码。
+- 本包 `CFBundleVersion` 为 `10`（上一版是 `9`），「关于」里可以据此确认装的是哪一次构建。
 - 工程要点：tag 映射写在 `tools/mirror-latest.py` 的 `TAG_OVERRIDES`，只作用于客户端读的
   `releases.json`；`manifest.json` 保留原 tag，官网下载页版本号仍显示 `1.1.1`。
 - 覆盖范围：本轮**只重出 macOS**（横滑修复只影响桌面），Android / iOS / 鸿蒙维持 1.1.1 不动。
 
+### 设置页文案纠正 + 不再反复提示同一个包（build 10）
+
+- **设置页「检查更新」的说明文字写错了地方**：`.idle` 状态显示的是「到 GitHub 查一次有没有新的
+  安装包」，而 12-05 起自有镜像 `cxyxl.cn/reverb/downloads/releases.json` 就是唯一正式更新服务，
+  GitHub 只在镜像异常时内部兜底。行为早改了、文案停在旧口径，会把用户引到错的方向。现改为
+  「到本站更新源查一次有没有新的安装包」，与 Android `set_check_update_sub` 对齐；四语言同步。
+- **装完还一直提示同一个包**：四段 tag 解决了「推不到」，但版本名没变，`isNewer` 会一直判有更新，
+  用户每次手动检查都被同一个包打扰。新增 `update_installed_tag`：在「打开安装包」那一刻记下这一版，
+  同一个 tag 不再提示；等下一个 tag 出现时照常提示。这条判断在 `update_skipped_tag` **之前**——
+  「已经装了」和「暂时跳过」不是一回事，前者手动检查应回「已是最新」。
+- 工程要点：Swift 129 项测试全绿。
+
 ### 发版资产（macOS 重出，2026-12-07）
 
-版本名仍是 `1.1.1`，build `8 → 9`，**同名替换** GitHub Release 的 `Reverb.dmg` 与镜像上的
+版本名仍是 `1.1.1`，build `9 → 10`，**同名替换** GitHub Release 的 `Reverb.dmg` 与镜像上的
 `downloads/1.1.1/Reverb.dmg`；其余三端资产不动。
 
 | 端 | 发布资产 | 版本 | 字节 | SHA-256 |
 |---|---|---|---|---|
-| macOS | `余音-Reverb-1.1.1-universal.dmg`（上传名 `Reverb.dmg`） | 1.1.1(9) | 6,908,181 | `c583d775337d048a65c12298b41ff8c906c739010ce8ae3991a96bb8a111f180` |
+| macOS | `余音-Reverb-1.1.1-universal.dmg`（上传名 `Reverb.dmg`） | 1.1.1(10) | 6,909,417 | `f68534bbf3aa3069043ecc332957b788e7fa5e04744c99fc8d58376ff5091075` |
 
-装过旧 1.1.1 的设备这次**会**收到更新提示（`1.1.1.1 > 1.1.1`）；也可以直接从
+装过 build 8 / 9 的设备这次**会**收到更新提示（`1.1.1.2 > 1.1.1`）；也可以直接从
 https://cxyxl.cn/reverb/download.html 重下。装完用这两条自证：
 
 ```bash
