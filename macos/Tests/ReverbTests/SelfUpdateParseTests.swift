@@ -61,6 +61,17 @@ final class SelfUpdateParseTests: XCTestCase {
         XCTAssertFalse(SelfUpdate.isNewer("1.0.9", than: "1.0.10"))
     }
 
+    func testFourSegmentTagBeatsSameTripleVersion() {
+        // 同版本重发的唯一出路(H321):版本名不动,发布页 tag 多写一段。
+        // 缺段补 0,所以比较到第四段就是 1 > 0 —— 装 1.1.1 的旧客户端也能收到这个更新。
+        XCTAssertTrue(SelfUpdate.isNewer("1.1.1.1", than: "1.1.1"))
+        XCTAssertFalse(SelfUpdate.isNewer("1.1.1", than: "1.1.1.1"))
+        // 不能因此把「同名 tag」判成更新,否则每次检查都会提示同一个包。
+        XCTAssertFalse(SelfUpdate.isNewer("1.1.1", than: "1.1.1"))
+        // 四段 tag 之间仍按数字比,1.1.1.10 要大于 1.1.1.9(字符串比会反过来)。
+        XCTAssertTrue(SelfUpdate.isNewer("1.1.1.10", than: "1.1.1.9"))
+    }
+
     // MARK: - Atom 发布流(2026-11-23 起检测主路)
 
     func testAtomTagsAreNumericSortedAndFiltered() {
