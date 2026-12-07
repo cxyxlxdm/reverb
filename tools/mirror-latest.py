@@ -10,6 +10,17 @@ REPO = "cxyxlxdm/reverb"
 KEEP = 5
 WEBROOT = "/var/www/cxyxl.cn/html/reverb/downloads"
 
+# GitHub 的 tag → 写进 releases.json 的 tag_name。
+#
+# 为什么需要这一层:客户端 `SelfUpdate.isNewer` 只逐段比**数字**,缺段补 0。同版本重发时
+# GitHub tag 仍是 `1.1.1`(资产同名替换),客户端拿到的远端 tag 与本地 `1.1.1` 逐段相等,
+# 恒判"已是最新"——用户永远收不到重发包(H321)。把 tag 写成四段 `1.1.1.1`,比较到第四段
+# 就是 `1 > 0`,旧客户端也能识别,而 `CFBundleShortVersionString` 一个字都不用改。
+#
+# 只作用于 releases.json(客户端读的那份);manifest.json 保留 GitHub 原 tag,
+# 免得官网下载页的版本号显示成 `1.1.1.1`。
+TAG_OVERRIDES = {"1.1.1": "1.1.1.1"}
+
 def run(cmd, **kw):
     return subprocess.run(cmd, check=True, **kw)
 
@@ -107,8 +118,10 @@ remote(f"sudo install -m 644 {remote_tmp} {WEBROOT}/manifest.json && rm -f {remo
 # asset 不带 id —— 客户端见到 id>0 会去拼 api.github.com/assets/<id>,阿里云没有那个端点。
 compat = []
 for v in manifest["versions"]:
+    # 见 TAG_OVERRIDES:只改客户端读的这份,manifest 保持原 tag 供页面显示。
+    ctag = TAG_OVERRIDES.get(v["tag"], v["tag"])
     compat.append({
-        "tag_name": v["tag"], "name": v["tag"], "draft": False, "prerelease": False,
+        "tag_name": ctag, "name": ctag, "draft": False, "prerelease": False,
         "published_at": v.get("published_at"),
         "assets": [{"name": a["name"], "size": a["size"],
                     "digest": "sha256:" + a["sha256"],
