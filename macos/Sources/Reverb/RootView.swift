@@ -153,6 +153,7 @@ struct RootView: View {
                 .environmentObject(player)
                 .environmentObject(settings)
                 .environmentObject(env.transcripts)
+                .environmentObject(env.translator)
                 .themedSheet(settings)
         }
     }

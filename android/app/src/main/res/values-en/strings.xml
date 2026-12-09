@@ -458,6 +458,13 @@
     <string name="transcript_fetching">Fetching the publisher\'s transcript…</string>
     <string name="transcript_preparing_audio">Preparing audio…</string>
     <string name="transcript_loading_model">Loading the speech model…</string>
+    <string name="model_downloading">Downloading the speech model %1$d%% (%2$s / %3$s)</string>
+    <string name="model_download_hint">On-device transcription needs a speech model first (about 228 MB, Wi-Fi recommended). Download only — nothing is uploaded.</string>
+    <string name="model_row_title">Offline speech model</string>
+    <string name="model_row_ready">Downloaded %1$s</string>
+    <string name="model_row_absent">Not downloaded</string>
+    <string name="confirm_delete_model">Deleting it means the next transcription has to download it again (about 228 MB). Transcripts already generated are kept.</string>
+    <string name="action_download">Download</string>
     <string name="transcript_running">Transcribing — the first line will appear shortly…</string>
     <string name="transcript_failed">Transcription failed. Tap to retry</string>
     <string name="transcript_none">The publisher provides no transcript for this episode, and this build has no on-device recognition</string>
@@ -483,7 +490,7 @@
          原先它们在自分发渠道的 source set 里,商店渠道另有一份同名覆盖;现在只有一份包、一份文案。
          ⚠️ 正文由同意页用 stringResource 取**纯文本**渲染:`**` 会原样上屏、`<b>` 会被 aapt
          收成样式跨度后再摊平(不掉字形也不加粗)⇒ 强调只能靠措辞与标点。 -->
-    <string name="privacy_consent_asr">Offline speech-to-text. This build bundles offline speech recognition (the open-source sherpa-onnx runtime with the SenseVoiceSmall model). Turning an episode\'s audio into text happens <b>entirely on your device — the audio is never uploaded, never leaves the device, and never passes through any server</b>. Transcription currently supports Chinese, English, Japanese, Korean and Cantonese. You can turn this off in Settings.</string>
+    <string name="privacy_consent_asr">Offline speech-to-text. This build includes the offline speech recognition engine (the open-source sherpa-onnx runtime). Turning an episode\'s audio into text happens <b>entirely on your device — the audio is never uploaded, never leaves the device, and never passes through any server</b>. The recognition model (SenseVoiceSmall, about 228 MB) is <b>not</b> bundled: the first time you use Generate transcript or voice search, it is downloaded once from the developer\'s read-only static mirror at cxyxl.cn/reverb/models/. That request only downloads — it uploads nothing, and carries no account, identifier or listening data. Transcription currently supports Chinese, English, Japanese, Korean and Cantonese. You can turn this off in Settings, and a downloaded model can be deleted there too.</string>
     <string name="set_word_highlight_sub">Light up each word as it is spoken. On-device recognition produces word timings along the way, so this costs no extra transcription time.</string>
     <string name="privacy_consent_mic">Real spectrum (optional). Turning on "Real spectrum" in Settings makes the ink wave follow the actual loudness. That needs microphone access, which the system asks for separately when you enable it; the audio is only analysed on device — never recorded, stored or sent anywhere — and is no longer used once you turn the switch off.</string>
     <string name="privacy_consent_voice">Search history and voice search (optional). The search box remembers what you recently searched for (up to 20 entries, stored only on this device); you can delete entries one by one or clear them all at once. Search history is never included in backups or LAN sync, and is never uploaded to any server. The microphone button next to the search box is for voice search: tap to start recording and tap again to stop, and what you said is turned into text on device by the offline recogniser and placed in the search box; the recording is held only briefly in memory and discarded immediately after recognition — it is never stored or sent anywhere. Microphone access is requested only when you tap that button.</string>

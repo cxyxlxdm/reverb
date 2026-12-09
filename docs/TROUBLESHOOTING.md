@@ -15424,3 +15424,165 @@ Android / 鸿蒙 `8→9`、macOS / iOS 共享层 `9→10`。
 时出现——只有一张卡时本就无需滑动。
 
 **边界**。仅 macOS target 编译（iOS 有自己的 UI 目录，不共用 `UI/`）。Swift 128 项测试全绿。
+
+### H323. 「独树不成林」显示「数据源暂不可用」——源没挂,是当时网络整体不通
+
+**现象**。用户反馈「独树不成林」点进去加载不出节目,空态是「数据源暂不可用」。
+这是 1.1.2 开工第一天要确认的第一件事:又是 H317/H318 那种转接源失效吗?
+
+**查证**。三条独立证据,结论一致:
+
+1. **公网侧源是活的**。取 `https://rssgen.podwise.ai/rss/xyz/64acd33c7a3d479103fbd32d`
+   是合法 RSS 2.0,频道「独树不成林」,**15 集**,`lastBuildDate` 是当天 12:57。
+2. **应用自己的日志**（`~/Library/Application Support/Reverb/Logs/reverb.log`,20:52 那一段）:
+   ```
+   [D] [RSS] fetch https://rssgen.podwise.ai
+   [E] [HTTP] 传输失败 https://rssgen.podwise.ai
+       ↳ NSURLErrorDomain -1001 请求超时
+   [W] [RSS] fetch 空数据 https://rssgen.podwise.ai (21001ms)
+   ```
+   **同一次启动里** `rss.marketingtools.apple.com`、`api.fyyd.de`、`radio-browser` 也全部超时。
+   一个源挂了不会连 Apple 榜单一起挂 —— 是当时这台机器的网络不通。
+3. **界面文案的来源**。详情页的 `sourceUnavailable` 取的是 `feedStatus(feedUrl) == .unavailable`。
+   从榜单点进去时 `podcast.feedUrl` 还是 `feed.xyzfm.space/...`,那一路 302 到 HTML 拦截页
+   (`.unavailable`),而备用源 podwise 是超时(`.failed`) —— 于是页面显示「数据源暂不可用」。
+   **文案说的是"主源被拦",不是"这一档的源坏了"**。
+
+**处置**。不改源、不改代码:换网络或重试即可。真正值得记的是下面两条排查口径。
+
+**教训**。
+
+1. **本机沙箱出网是域名白名单,`curl` 打不通不能当证据**。本轮实测:`baidu.com` 200,
+   `github.com` / `google.com` / `r.jina.ai` / `check-host.net` 全部
+   `SSL_ERROR_SYSCALL`;同 IP 换 SNI 立刻握手成功(拿到的是 apple.com 的证书,说明是
+   按 SNI 拦截的透明代理)。所以「我这里 curl 不通」只说明沙箱不放行,与用户网络无关。
+   定性要靠**应用自己的日志**与**公网侧取回的内容**两头对齐。
+2. **`.unavailable` 与 `.failed` 在界面上是同一句话**。前者是"平台拦截页",后者是"网络失败",
+   用户看到的都是「数据源暂不可用」。这次恰好两者同时发生,更容易误判。若以后要再细分,
+   得先给两端加一档文案(五语),不是改一处字符串。
+
+### H324. macOS 选了分类,标签还是「分类 科技」两截并排
+
+**现象**。发现页右上角的分类下拉,选完「科技」之后显示的是「分类 科技」,看起来像没选中。
+
+**根因**。`categoryMenu` 的 label 是 `Text("分类")` + `Text(selected.name)` 两段并排:
+「分类」是固定前缀,所选分类名只是接在后面,从来没有"替换"过。1.1.1 之前一直是这个形状,
+只是分类少、用户没在意。
+
+**处置**。标签位只放当前分类名,前面留一个 `line.3.horizontal.decrease` 图标表示"这是筛选器";
+「分类」两个字退到 `.help()` 与 `.accessibilityLabel("分类：科技")`。iOS 没有这个下拉
+(它用的是胶囊条),不用改。
+
+**教训**。占位词 + 值并排的写法,在"值就是用户的选择结果"时会被读成"没生效"。
+标签位该放**结果**,把"这是什么控件"交给图标与无障碍标签。
+
+### H325. 逐字稿翻译的两个坑:`minimalIdentifier` 折简繁、`translationTask` 不重跑
+
+**现象**。1.1.2 第一版翻译单测红了 5 条:中文稿判出来的标签是 `zh` / `zh-TW` 而不是
+`zh-Hans` / `zh-Hant`;缓存文件名断言也跟着红。
+
+**根因 1**。`Locale.Language.minimalIdentifier` 不是"原样返回构造时的标识":
+`zh-Hans → zh`、`zh-Hant → zh-TW`、`en-US → en`。拿它当缓存键,简繁两种稿会得到两个
+形状不一致的键;拿它判"是不是中文"又得再写一次前缀匹配。`maximalIdentifier` 也不行
+(`zh-Hans-CN`,带地区,换个地区就换了缓存键)。
+**修法**:`TranscriptTranslation.tag(_:)` 只出 `zh-Hans` / `zh-Hant` / `en` 三个值,
+缓存键、摘要、方向判断全走它。
+
+**根因 2**。同一对语言第二次点「翻译」(上次失败或被取消)不会重跑:`.translationTask`
+的 configuration 在 `==` 上没变,SwiftUI 认为任务没变。**修法**:重试前
+`configuration.invalidate()` 抬一次版本号。
+
+**另一条必须知道的**:`prepareTranslation()` 是唯一能触发"下载语言包"确认的入口,而它只能
+从 `.translationTask` 给的会话里调 —— 命令行、后台任务都替代不了。所以「翻译功能有没有
+真的能用」这件事,单测与编译门都证明不了,必须在 GUI 里点一次。本机 `en ↔ zh-Hans`
+的 `LanguageAvailability.status` 是 `supported`(未安装)。
+
+**2026-12-09 补**:系统下载弹窗已经截图确认(见 `05-翻译语言包下载提示.png`)——
+标题 `Download Languages to Translate`,列出 `English (US)` 与 `Chinese (Mandarin, Simplified)`,
+各有 `Download`,底部 `Done`,说明「下载的语言在所有 App 里可用、在 System Settings 管理」。
+做法是编译一个最小 SwiftUI 探针,在 `.translationTask` 里直接 `prepareTranslation()`,
+不依赖鼠标点击(本机 System Events / AX 权限被拒,CGEvent 只能移光标不能触发 SwiftUI 点击)。
+**注意这只是系统弹窗的证据,不是从余音的翻译按钮点出来的**;译文本身仍需在真机 GUI 里
+点一次 Download 后再点翻译验证。探针与临时改动都已清掉,产物未受影响。
+
+---
+
+### H326. 语音模型按需下载：判据方向反转、老用户不重下、233 MB 文件怎么挪
+
+**症状 / 诉求**：安装包 258 MB（鸿蒙 173 MB），其中 228 MB 是从来不转录的人也每次更新都要重下的模型。1.1.2 要求把语音识别模型与翻译模型都做成按需下载。
+
+**结论**：模型移出包，落点**不变**（`filesDir/sensevoice/`），所以老用户零下载。翻译模型在 macOS / iOS 本来就是系统下载、包里零字节；Android / 鸿蒙没有翻译功能，没有可搬的模型。
+
+**坑 1：判据方向反转，别照旧文档验包。**
+旧口径是「解包 grep 到模型 = 对」，新口径**反过来**：`assets/sensevoice` / `rawfile/sensevoice` 必须 **0 命中**，而下载器必须在包里。下载器不能查类名（R8 / ArkTS 编译会改），查的是日志 tag `ModelStore` 这个字符串常量：
+```bash
+unzip -l dist/reverb.apk | grep -c 'assets/sensevoice'                    # 0
+unzip -p dist/reverb.apk 'classes*.dex' | grep -ac 'ModelStore'           # > 0
+```
+实测 APK 31,018,466 B（旧 258 MB）、鸿蒙 `dist/reverb.app` 16,207 KB（旧 173 MB），两端判据都过。`AGENTS.md` 的命令已同步改掉——**照旧那节验会把正确的包判成失败**。
+
+**坑 2：模型文件必须真的从构建树里移走。**
+`build-asr.sh` 原先下载到 `app/src/main/assets/sensevoice/`，而 `noCompress 'onnx'` 让它一分不压地进包。只改代码不改脚本，包体一点不会变小。现在脚本下载到 `.asr-cache/models/` 并**主动删掉** assets/rawfile 里的旧目录；`build-release.sh` 见到残留直接 `exit 1`。本机迁移用的是 `mv` 而不是重下（沙箱出网是域名白名单，hf-mirror 打不通）。
+
+**坑 3：只信文件大小会给坏模型开门。**
+旧代码按大小判断就绪；1.1.2 改成「大小 + sha256」双判据，并把验过的结果记在一个小标记文件里（含 mtime）。这样老用户第一次用只多花 1~2 s 校验，之后每次都走快路径。校验不过就**删掉重下**，不在坏 `.part` 上续传——续上去只会得到一个 sha 永远不对的死循环。
+
+**坑 4：ArkTS 的枚举带不了负载。**
+Android 把 `AsrEngine.Stage` 从 `enum` 改成 `sealed interface` 才带上 `DownloadingModel(done, total)`；鸿蒙的 `TranscriptState` 仍是数字枚举，只能加一个 `DownloadingModel` 标记，进度放在 `TranscriptStore.modelDone/modelTotal` 两个 `@Observed` 字段里。两端界面文案一致，实现形态不同，这是语言限制不是漏改。
+
+**坑 5：`Promise<boolean>` 永远为真。**
+鸿蒙 `ModelStore.ensure()` 里写 `if (this.verified(false))` 被 ArkTS 编译期直接判死：`verified` 是 async，返回的是 `Promise<boolean>`，这个条件恒真。补 `await` 才过。ArkTS 这类检查比 Kotlin 严，跨平台照抄实现时要逐行看 `await`。
+
+**已补（2026-12-09）**：两个源都已上传并核验，见下面 H327。
+
+**Android 真机已验（2026-12-09，Pixel 3 / Android 12，1.1.2-debug）**：装 1.1.2 debug 包覆盖旧 debug，隐私版本升到 11 弹出同意页；同意后逐项实测：
+
+| 项 | 结果 |
+| --- | --- |
+| 老用户迁移 | 本地模型仍在 → 点「生成逐字稿」直接进识别，**无下载**，日志只有 `模型已加载`，并产出中文逐字稿 |
+| 首次下载 | 清掉 `files/sensevoice/` 后点按钮 → UI 显示「正在下载语音模型 13%(30.3 MB / 228.5 MB)」+ 说明文字；下载完自动转写并出稿 |
+| 断点续传 | 下载到 176,144,112 B 时 `am force-stop` → `.part` 保留；重进再点，UI 从 **82%(187.4 MB)** 继续，最终文件落地 |
+| 落地校验 | 设备端 `sha256sum` 两文件与 `ModelCatalog` 逐字一致：模型 `c71f0ce0…cd51`、词表 `f449eb28…a1dc` |
+| 删除 / 重下 | 设置页「离线语音模型 已下载 228.5 MB」→ 删除确认（提示"已生成逐字稿不受影响"）→ 变「未下载 下载」→ 点下载恢复；两次 sha 都对 |
+| 闸门 | 飞行模式 + 关 Wi-Fi 后，音频下载报「关闭后蜂窝网络也允许下载与缓存」+ 重试；语音搜索触发模型时日志 `模型下载被计费链路拦下`，均**不静默跑流量** |
+| 语音搜索 | 点麦克风录音 → 结束 → 走同一个 `ModelStore`（离线时被闸门拦下，日志有 `Reverb/ModelStore`），确认不是只有逐字稿页会触发 |
+
+设备网络与设置已恢复到测试前状态（Wi-Fi 开、飞行模式关、逐字稿开关开、模型已下载）。
+
+**仍未验**：① **鸿蒙真机**：本机没有 `hdc`、也没有连接设备，H326 的六步只验了 Android；② **Apple 翻译语言包**：`en ↔ zh-Hans` 状态仍是 `supported`（未安装），必须在 GUI 里点一次系统下载；③ **真实蜂窝计量网络**：Pixel 3 无 SIM（`mDataRegState=OUT_OF_SERVICE`），只能飞行模式 / 无网络覆盖同一 `CellularGate` 分支，没能插 SIM 实测计量蜂窝。设计、体积账、代码地图与验收清单见 `docs/ON-DEMAND-ASSETS.md`。
+
+---
+
+### H327. 上传 239 MB release 资产：`gh release create` 会 `unexpected EOF`，改用 curl + HTTP/1.1
+
+**现象**。用 `gh release create models-v1 ... model.int8.onnx tokens.txt` 一次上传两个资产，
+小文件传完之前大文件先报：
+```
+Post "https://uploads.github.com/repos/.../assets?name=model.int8.onnx": unexpected EOF
+```
+约 2 分钟后断开；release 本身也没有创建成功（`gh release view` 报 not found），小文件得重传。
+
+**绕法**（已实测成功，2026-12-09）：
+
+1. 先用小文件建 release：`gh release create models-v1 ... tokens.txt` —— 这一步正常；
+2. 取数字 ID（GraphQL 的 `id` 不是上传 URL 要的）：
+   `gh api repos/cxyxlxdm/reverb/releases/tags/models-v1 --jq '.id'`；
+3. 大文件用 curl 直传，**显式 `--http1.1`**：
+   ```bash
+   TOKEN=$(gh auth token)
+   curl --http1.1 --fail-with-body -X POST \
+     -H "Authorization: Bearer $TOKEN" \
+     -H "Accept: application/vnd.github+json" \
+     -H "Content-Type: application/octet-stream" \
+     --data-binary @model.int8.onnx \
+     "https://uploads.github.com/repos/cxyxlxdm/reverb/releases/<数字ID>/assets?name=model.int8.onnx"
+   ```
+
+**为什么**：默认 HTTP/2 的大 body 走当前出网代理会在 framing 层断掉，裸 `curl` 报
+`(16) Error in the HTTP2 framing layer`；降到 HTTP/1.1 后 43 s 传完。`gh` 没有关 HTTP/2
+的开关，所以这一步只能绕开它。
+
+**验收**：`gh release view ... --json assets` 返回两个资产的 `size` 与 `digest`，与
+`ModelCatalog` 里的字节数 / sha256 逐字一致；直链 `curl -L -H 'Range: bytes=1000-'`
+返回 `206 Partial Content`，断点续传可用。主镜像 `cxyxl.cn` 侧 `Accept-Ranges: bytes`、
+两个 `Content-Length` 也对。

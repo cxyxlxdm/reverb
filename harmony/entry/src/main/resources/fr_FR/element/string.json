@@ -1462,7 +1462,7 @@
     },
     {
       "name": "privacy_consent_asr",
-      "value": "Transcription vocale hors ligne. Cette version intègre la reconnaissance hors ligne (le moteur open source sherpa-onnx et le modèle SenseVoiceSmall). La conversion de l’audio d’un épisode en texte s’effectue entièrement sur votre appareil : l’audio n’est jamais envoyé, ne quitte jamais l’appareil et ne transite par aucun serveur. La transcription prend actuellement en charge le chinois, l’anglais, le japonais, le coréen et le cantonais. Vous pouvez désactiver cette fonction dans les réglages."
+      "value": "Transcription vocale hors ligne. Cette version intègre le moteur de reconnaissance hors ligne (le moteur open source sherpa-onnx). La conversion de l’audio d’un épisode en texte s’effectue entièrement sur votre appareil : l’audio n’est jamais envoyé, ne quitte jamais l’appareil et ne transite par aucun serveur. Le modèle de reconnaissance (SenseVoiceSmall, environ 228 Mo) n’est pas fourni avec l’application : lors de la première utilisation de « Générer la transcription » ou de la recherche vocale, il est téléchargé une fois depuis le miroir statique en lecture seule de l’éditeur, cxyxl.cn/reverb/models/. Cette requête ne fait que télécharger — elle n’envoie rien et ne comporte ni compte, ni identifiant, ni donnée d’écoute. La transcription prend actuellement en charge le chinois, l’anglais, le japonais, le coréen et le cantonais. Vous pouvez désactiver cette fonction dans les réglages, et y supprimer un modèle déjà téléchargé."
     },
     {
       "name": "privacy_consent_voice",
@@ -1991,6 +1991,30 @@
     {
       "name": "voice_empty",
       "value": "Je n'ai pas compris. Réessayez."
+    },
+    {
+      "name": "model_downloading",
+      "value": "Téléchargement du modèle vocal %1$d%% (%2$s / %3$s)"
+    },
+    {
+      "name": "model_download_hint",
+      "value": "La transcription sur l’appareil nécessite d’abord un modèle vocal (environ 228 Mo, Wi-Fi recommandé). Téléchargement uniquement, aucune donnée envoyée."
+    },
+    {
+      "name": "model_row_title",
+      "value": "Modèle vocal hors ligne"
+    },
+    {
+      "name": "model_row_ready",
+      "value": "Téléchargé %1$s"
+    },
+    {
+      "name": "model_row_absent",
+      "value": "Non téléchargé"
+    },
+    {
+      "name": "confirm_delete_model",
+      "value": "Si vous le supprimez, la prochaine transcription devra le retélécharger (environ 228 Mo). Les transcriptions déjà générées sont conservées."
     }
   ]
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import Translation
 
 /// 段落 = 连续 3 句(≈3 行),段间比行间多留 `paraGap`。
 ///
@@ -18,6 +19,7 @@ struct TranscriptPage: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var transcripts: TranscriptStore
+    @EnvironmentObject var translator: TranscriptTranslator
 
     let episode: Episode
     let accent: Color
@@ -41,6 +43,41 @@ struct TranscriptPage: View {
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// 译文用哪种中文:跟随界面语言 —— 繁体界面译成繁体,其余一律简体。
+    private var chineseTarget: Locale.Language {
+        Locale.Language(identifier: env.settings.language == "zh-Hant" ? "zh-Hant" : "zh-Hans")
+    }
+
+    /// 翻译过程的唯一一行状态。失败也走这里(重试入口仍是头部那颗按钮)。
+    @ViewBuilder private var translationStatus: some View {
+        switch translator.state {
+        case .preparing:
+            statusLine("正在准备语言包…")
+        case .translating(let done, let total):
+            statusLine("正在翻译 \(done)/\(total)")
+        case .failed(let msg):
+            statusLine(LocalizedStringKey(msg))
+        case .unsupported:
+            statusLine("这一集的稿子不是中文或英文，暂不支持翻译")
+        default:
+            EmptyView()
+        }
+    }
+
+    private func statusLine(_ text: LocalizedStringKey) -> some View {
+        HStack(spacing: 6) {
+            Text(text).font(.caption).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// 第 idx 句的译文;没有(未译/原文为空)时返回 nil。
+    private func translated(_ idx: Int) -> String? {
+        guard idx >= 0, idx < translator.lines.count else { return nil }
+        let t = translator.lines[idx]
+        return t.isEmpty ? nil : t
+    }
+
     /// 搜索且有关键词时不自动跟读 —— 否则播放每两句就把用户从命中处拽走。
     private var autoFollow: Bool { !(searching && !trimmedQuery.isEmpty) }
 
@@ -60,11 +97,14 @@ struct TranscriptPage: View {
     var body: some View {
         VStack(spacing: 12) {
             header
+            translationStatus
             content
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
         .task(id: episode.id + "|" + localeId) {
+            // 换集/换语言:在途翻译与旧译文一并作废(磁盘缓存不动)
+            translator.reset()
             await transcripts.prepare(episode: episode, localeId: localeId)
         }
         .onChange(of: player.positionMs) { _, new in
@@ -98,6 +138,15 @@ struct TranscriptPage: View {
                     Image(systemName: "magnifyingglass")
                 }
                 .accessibilityLabel(Text("搜索逐字稿"))
+                // 译稿入口只在稿子齐了之后出现:流式识别期间每来一句都要重译。
+                if case .done = transcripts.state, !transcripts.segments.isEmpty {
+                    if #available(iOS 18, *) {
+                        TranslateButton(episode: episode,
+                                        segments: transcripts.segments,
+                                        chinese: chineseTarget,
+                                        accent: accent)
+                    }
+                }
                 if textFile != nil || markdownFile != nil {
                     TranscriptExportMenu(textFile: textFile, markdownFile: markdownFile)
                 }
@@ -234,20 +283,26 @@ struct TranscriptPage: View {
     @ViewBuilder private func row(idx: Int, seg: TranscribedSegment, current: Int?) -> some View {
         let marks = searchResult.rangesByIndex[idx] ?? []
         let markColor = Color.primary.opacity(0.20)
-        Group {
-            if idx == current {
-                KaraokeLine(seg: seg, accent: accent,
-                            anchorMs: anchorMs, anchorAt: anchorAt,
-                            speed: player.speed, isPlaying: player.isPlaying && active,
-                            marks: marks, markColor: markColor)
-            } else if marks.isEmpty {
-                Text(seg.text).foregroundColor(idx < (current ?? -1) ? .secondary : .primary)
-            } else {
-                Text(Self.marked(seg.text, marks, color: markColor))
-                    .foregroundColor(idx < (current ?? -1) ? .secondary : .primary)
+        VStack(alignment: .leading, spacing: 3) {
+            Group {
+                if idx == current {
+                    KaraokeLine(seg: seg, accent: accent,
+                                anchorMs: anchorMs, anchorAt: anchorAt,
+                                speed: player.speed, isPlaying: player.isPlaying && active,
+                                marks: marks, markColor: markColor)
+                } else if marks.isEmpty {
+                    Text(seg.text).foregroundColor(idx < (current ?? -1) ? .secondary : .primary)
+                } else {
+                    Text(Self.marked(seg.text, marks, color: markColor))
+                        .foregroundColor(idx < (current ?? -1) ? .secondary : .primary)
+                }
+            }
+            .font(.body)
+            // 译文是正文的第二行:对照着读才是这个功能的意义。
+            if translator.showsTranslation, let t = translated(idx) {
+                Text(t).font(.callout).foregroundStyle(.secondary)
             }
         }
-        .font(.body)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture { player.seek(toMs: seg.startMs) }
@@ -431,5 +486,70 @@ private struct KaraokeLine: View {
             times.append(seg.startMs + Int(Double(span) * frac))
         }
         return (seg.text, times)
+    }
+}
+/// 头部的「翻译」入口。
+///
+/// 单独一个视图,是为了把 `.translationTask` 连同 `TranslationSession.Configuration`
+/// 一起关进 iOS 18 的可用性门里:`TranscriptPage` 本身从 iOS 17 起就要能用
+/// (发布方官方稿那条路既不需要 26 也不需要 18)。
+@available(iOS 18, *)
+private struct TranslateButton: View {
+    @EnvironmentObject var translator: TranscriptTranslator
+
+    let episode: Episode
+    let segments: [TranscribedSegment]
+    let chinese: Locale.Language
+    let accent: Color
+
+    /// 非 nil 时 `.translationTask` 才会去要会话。**必须可重设**:
+    /// 同一对语言第二次点(上次失败/被取消)要能重新起一次任务。
+    @State private var configuration: TranslationSession.Configuration?
+
+    private var busy: Bool {
+        switch translator.state {
+        case .preparing, .translating: return true
+        default: return false
+        }
+    }
+
+    var body: some View {
+        Button(action: tap) {
+            if busy {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: "translate")
+                    .foregroundStyle(translator.showsTranslation ? accent : Color.primary)
+            }
+        }
+        .disabled(busy)
+        .accessibilityLabel(Text(labelText))
+        .translationTask(configuration) { session in
+            await translator.run(session: session)
+        }
+    }
+
+    private var labelText: LocalizedStringKey {
+        if translator.showsTranslation { return "隐藏译文" }
+        switch translator.state {
+        case .done: return "显示译文"
+        case .unsupported: return "这一集的稿子不是中文或英文，暂不支持翻译"
+        default:
+            guard let source = translator.sourceLanguage else { return "翻译逐字稿" }
+            return TranscriptTranslation.isChinese(source) ? "译成英文" : "译成中文"
+        }
+    }
+
+    private func tap() {
+        if translator.showsTranslation { translator.toggleVisible(); return }
+        if translator.state == .done { translator.showsTranslation = true; return }
+        Task {
+            guard await translator.begin(episode: episode, segments: segments, chinese: chinese) else { return }
+            var config = TranslationSession.Configuration(source: translator.sourceLanguage,
+                                                          target: translator.targetLanguage)
+            // 重试同一对语言时配置在 `==` 上没变,`.translationTask` 不会重跑。
+            config.invalidate()
+            configuration = config
+        }
     }
 }

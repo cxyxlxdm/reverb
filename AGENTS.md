@@ -5,7 +5,13 @@
 >
 > 本文只写「怎么在这个仓库里干活」。产品与实现的知识在别处,见文末文档地图。
 >
-> ⚠️ **分发口径变更（2026-12-04）**：只通过 GitHub Releases 分发,**不再向任何应用商店提交包、不再走 TestFlight**。
+> ⚠️ **体积口径变更（2026-12-08，1.1.2）**：语音识别模型**不再随包**,改为首次使用时从本站
+静态镜像下载(Android / 鸿蒙)。APK 258 MB → **约 30 MB**,鸿蒙 `.app` 173 MB → **约 16 MB**;
+macOS / iOS 本来就没有模型,不受影响。识别**引擎**(jar / `.so` / har)仍随包,没变。
+**判据方向反转**:解包时 `assets/sensevoice`(鸿蒙 `rawfile/sensevoice`)必须是 **0 命中**,
+而下载器 `ModelStore` 必须在包里。全套口径见 `docs/ON-DEMAND-ASSETS.md`。
+
+⚠️ **分发口径变更（2026-12-04）**：只通过 GitHub Releases 分发,**不再向任何应用商店提交包、不再走 TestFlight**。
 > 下文表格 / 段落里出现的「大陆应用市场」「应用市场」「TestFlight」均为当时记录,`store` flavor
 > 与两份 submission kit 已停止维护,不要按它们规划新的出包动作。
 
@@ -134,12 +140,14 @@ cd android && export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk
 
 ```bash
 cd android
-./build-release.sh                 # 唯一那份 → dist/reverb.apk(≈264 MB,含 239 MB 语音模型)
+./build-release.sh                 # 唯一那份 → dist/reverb.apk(≈30 MB,模型**不在包里**)
 ./build-release.sh --bundle           # 另出 .aab
 # 只想过编译(快):
 ./gradlew :app:compileReleaseKotlin -q
-# 备齐离线识别的五样产物(模型 + 词表 + jar + 两个 .so;不入版本管理,缺了打包会报错退出):
+# 备齐离线识别的引擎(jar + 两个 .so,**入包**)+ 模型词表(放 .asr-cache,**不入包**):
 ./tools/build-asr.sh [--force]
+# 模型要上传镜像时:生成待上传目录并核对 sha256 → dist/models/asr-sensevoice-int8/v1/
+./tools/pack-models.sh
 adb install -r dist/reverb.apk
 ```
 
@@ -157,13 +165,13 @@ mapping **本地只此一份**,重打前先归档(H204 踩过的同类事故,H20
 cd harmony
 export DEVECO_SDK_HOME=/Applications/DevEco-Studio.app/Contents/sdk
 HV=/Applications/DevEco-Studio.app/Contents/tools/hvigor/bin/hvigorw
-# 离线识别产物(模型 228 MB + 词表;不入库,缺了打包会报错退出):
+# 离线识别产物:引擎由 ohpm 装 har;模型词表落 .asr-cache,**不进包**
 ./tools/build-asr.sh [--force]          # 同机有 Android 那份时直接按 sha256 拷过来,不再下载
-# debug hap(装机调试用;模型进了 rawfile 之后约 271 MB)
+# debug hap(装机调试用;约 40 MB,模型不在里面)
 $HV assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
 ./tools/install-device.sh              # 装机一条命令:覆盖装 + 签名口径冲突识别(见 H216)
 # 发布包(build-release.sh 自带 node 版本闸,≥23 会自动切 ~/Library/OpenHarmony 的 node 22,见 H216)
-./build-release.sh [--fast]        # → dist/reverb.app + reverb-symbol.zip;出包前后各查一次模型在不在
+./build-release.sh [--fast]        # → dist/reverb.app(≈16 MB)+ reverb-symbol.zip;解包断言模型**不在**、下载器**在**
 ```
 
 `hdc` 在 `$DEVECO_SDK_HOME/default/openharmony/toolchains/`;本机还有一份较新的在
@@ -350,20 +358,23 @@ BUILD_NUMBER=2 DEVELOPMENT_TEAM=XXXXXXXXXX \
 ### 1. 包里有 / 没有,以解包 grep 为准
 
 ```bash
-# Android 唯一那份,当前期望(H205 / 1.0.8):功能全开,所以四项都非 0
-unzip -l dist/reverb.apk | grep -icE 'lib/|assets/sensevoice/'         # 非 0(4:两个 .so + 模型 + 词表)
+# Android 唯一那份,1.1.2 起判据反转:引擎进包、模型不进包(见 docs/ON-DEMAND-ASSETS.md)
+unzip -l dist/reverb.apk | grep -cE 'lib/'                             # 非 0(2:两个 .so,引擎代码仍在)
+unzip -l dist/reverb.apk | grep -c 'assets/sensevoice'                  # **必须 0**(模型/词表按需下载)
+unzip -p dist/reverb.apk 'classes*.dex' | LC_ALL=C grep -ac 'ModelStore'  # 非 0(下载器在包里;查字符串常量,类名会被 R8 改掉)
 unzip -l dist/reverb.apk | grep -cE 'assets/seed_podcasts\.json'       # 非 0(1)
 unzip -l dist/reverb.apk | grep -cE 'assets/radio_stations\.json'      # 非 0(1;1.0.9 起的电台精选)
 unzip -p dist/reverb.apk classes.dex | LC_ALL=C grep -ao 'itunes.apple.com\|fyyd\|gpodder' | wc -l  # 非 0(13,4/5/4)
 unzip -p dist/reverb.apk classes.dex | LC_ALL=C grep -ao 'radio-browser\.info' | wc -l  # 非 0(1.0.9 电台目录地址,至少 1)
 "$SDK/build-tools/<ver>/aapt2" dump permissions dist/reverb.apk | grep -cE 'RECORD_AUDIO|REQUEST_INSTALL_PACKAGES|ACCESS_LOCAL_NETWORK'   # 非 0(3;Android 17 起)
-# HarmonyOS 商店包:模型、词表与识别库都在**嵌套的 entry-default.hap** 里 ——
-# 直接对 dist/reverb.app grep 这两条会恒得 0(2026-11-13 实测,外层 .app 里只有一个 .hap 条目),
+# HarmonyOS:识别库在**嵌套的 entry-default.hap** 里,模型 1.1.2 起不在包里 ——
+# 直接对 dist/reverb.app grep 会恒得 0(2026-11-13 实测,外层 .app 里只有一个 .hap 条目),
 # 那不是"包里没有",是"查错了容器"。先解一层,清单落文件再数(H272:`grep -q` 直连管道会假阴性)。
 T=$(mktemp -d); unzip -o -q dist/reverb.app '*.hap' -d "$T"
 unzip -l "$T/entry-default.hap" > "$T/hap.list"
 wc -l < "$T/hap.list"                                                         # 先看处理量:非 0 才谈下面的 0
-grep -cE 'rawfile/sensevoice/(model\.int8\.onnx|tokens\.txt)' "$T/hap.list"   # 非 0(2)
+grep -cE 'rawfile/sensevoice/(model\.int8\.onnx|tokens\.txt)' "$T/hap.list"   # **必须 0**(按需下载)
+unzip -p "$T/entry-default.hap" | LC_ALL=C grep -ac 'ModelStore'             # 非 0(下载器在包里)
 grep -cE 'libs/arm64-v8a/lib(sherpa|onnxruntime)' "$T/hap.list"               # 非 0(3)
 grep -cE 'rawfile/radio_stations\.json' "$T/hap.list"                          # 非 0(1;完整功能默认隐藏,但清单仍随包)
 grep -cE 'CNR-|CCTV-|qtfm|myalicdn' "$T/hap.list"                             # 非 0(台名仍在;开关只藏界面,不删资源)
@@ -409,12 +420,16 @@ Kotlin/R8 会折叠常量并删掉整支;**ArkTS 没有 DCE**,`Features.X ? A : 
 
 ### 3. R8 删不掉 `.so` 与 assets
 
-native 库与模型是构建系统按 source set 打进包的,R8 只折叠代码分支。合并 flavor 之后这两样
-都在 `app/src/main/`(`jniLibs/arm64-v8a/libonnxruntime.so` + `libsherpa-onnx-jni.so`、
-`assets/sensevoice/model.int8.onnx` + `tokens.txt`、`assets/seed_podcasts.json`),
-所以**把 `AsrFactory.HAS_ENGINE` 降到 `false` 并不会让那 239 MB 模型与 26.9 MB native 库从包里消失** ——
-它只是让界面与调用路径不再用它。真要做到「包里没有」,只能把文件本身移出构建树
-(`tools/build-asr.sh` 负责放进来,`.gitignore` 已遮住)。
+native 库是构建系统按 source set 打进包的,R8 只折叠代码分支。合并 flavor 之后
+`jniLibs/arm64-v8a/libonnxruntime.so` + `libsherpa-onnx-jni.so` 都在 `app/src/main/`,
+所以**把 `AsrFactory.HAS_ENGINE` 降到 `false` 并不会让那 26.9 MB native 库从包里消失** ——
+它只是让界面与调用路径不再用它。真要做到「包里没有」,只能把文件本身移出构建树。
+
+**模型是例外(1.1.2 起)**:它不是"删不掉",而是**主动搬走了** ——
+`assets/sensevoice/`(`harmony/entry/src/main/resources/rawfile/sensevoice/`)里现在必须为空,
+模型落在 `android/.asr-cache/models/`,首次使用时由 `ModelStore` 从本站镜像下载。
+所以 `HAS_ENGINE=false` 时包里**仍有 26.9 MB native 库,但没有 228 MB 模型** ——
+这两件事现在要分开说,别再拿旧口径去解包验收(判据见上一节)。
 
 ### 4. 修完 bug 或性能问题,必须更新 `docs/TROUBLESHOOTING.md`
 
@@ -564,9 +579,14 @@ ArkTS 没有协程,**没有 `withContext(Dispatchers.IO)` 这种一行搬走的�
 
 ### 16. 大产物不入版本管理
 
-SenseVoice 模型(239,233,841 B)、词表、sherpa-onnx 的 `classes.jar` 与两个 `.so` 由
-两端的 `tools/build-asr.sh` 各自备齐(固定上游版本 + 校验 sha256;鸿蒙那份还会按 sha256
-从同机 Android 目录直接拷贝);`harmony/entry/src/main/resources/rawfile/sensevoice/`、
+SenseVoice 模型(239,233,841 B)与词表由两端的 `tools/build-asr.sh` 备到各自
+`.asr-cache/models/`(固定上游版本 + 校验 sha256;鸿蒙那份按 sha256 从同机 Android 目录拷贝),
+**不入版本管理、也不进包** —— 1.1.2 起按需下载,见 `docs/ON-DEMAND-ASSETS.md`。
+上传镜像用 `android/tools/pack-models.sh` 生成待上传目录并核对 sha256;
+**没上传之前新装用户点「生成转录」会下不到**。
+
+sherpa-onnx 的 `classes.jar` 与两个 `.so` 仍由 Android 的 `tools/build-asr.sh` 备齐并**进包**
+(那是代码不是数据)。`android/.asr-cache/`、`harmony/.asr-cache/`、
 `harmony/entry/.cxx`、`dist/`、`build-profile.json5`(含签名口令)都在 `.gitignore` 里。
 
 ### 17. 「系统有这个 API」不等于「这个 API 能干这件事」

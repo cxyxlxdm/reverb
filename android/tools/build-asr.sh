@@ -5,8 +5,14 @@
 #   app/libs/sherpa-onnx.jar                                sherpa-onnx 2.0.1 的 Java API(约 240 KB)
 #   app/src/main/jniLibs/arm64-v8a/libonnxruntime.so        ONNX Runtime(约 21 MB)
 #   app/src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so    sherpa-onnx 的 JNI 入口(约 4.4 MB)
-#   app/src/main/assets/sensevoice/model.int8.onnx          SenseVoiceSmall int8(约 228 MB)
-#   app/src/main/assets/sensevoice/tokens.txt               词表(约 0.3 MB)
+#   .asr-cache/models/model.int8.onnx                       SenseVoiceSmall int8(约 228 MB)
+#   .asr-cache/models/tokens.txt                            词表(约 0.3 MB)
+#
+# ⚠️ **模型不进包**(1.1.2 起改为按需下载,见 `docs/ON-DEMAND-ASSETS.md`)。所以它落在
+# `.asr-cache/` 而不是 `app/src/main/assets/` —— 后者会被原样打进 APK。
+# 要上传到镜像时用 `tools/pack-models.sh`,它从这里取文件并打印 sha256 供核对。
+# 脚本会**主动清掉** `app/src/main/assets/sensevoice/` 里的残留:老机器上那一份是
+# 1.1.1 及以前拷进去的,留着就会被静默打进包,包体与"包里有什么"两边都失真。
 #
 # 用法:
 #   ./tools/build-asr.sh          备齐(已存在且校验通过则跳过)
@@ -50,13 +56,20 @@ CACHE="$ROOT/.asr-cache"
 AAR="$CACHE/sherpa-onnx-${SHERPA_VERSION}.aar"
 JAR_OUT="$ROOT/app/libs/sherpa-onnx.jar"
 JNI_DIR="$ROOT/app/src/main/jniLibs/arm64-v8a"
-ASSET_DIR="$ROOT/app/src/main/assets/sensevoice"
-MODEL_OUT="$ASSET_DIR/model.int8.onnx"
-TOKENS_OUT="$ASSET_DIR/tokens.txt"
+# 模型**不进包**:落 .asr-cache,由 tools/pack-models.sh 上传到镜像
+MODEL_DIR="$CACHE/models"
+MODEL_OUT="$MODEL_DIR/model.int8.onnx"
+TOKENS_OUT="$MODEL_DIR/tokens.txt"
 
 # 旧版(whisper)的产物:**必须删掉**,否则 57 MB 的模型与 1.6 MB 的 .so 会继续被打进包,
 # 而代码早就改用新引擎了 —— 包体积和「包里有什么」两边都失真(硬规矩 1)。
 rm -f "$ROOT/app/src/main/assets/whisper-model.bin" "$JNI_DIR/libreverb_asr.so"
+# 1.1.1 及以前模型是随包的,放在 assets 里。1.1.2 起按需下载,**这一份必须移走**,
+# 否则它会被原样打进 APK(noCompress onnx),258 MB 的包一点没变小。
+if [ -d "$ROOT/app/src/main/assets/sensevoice" ]; then
+  echo "▸ 清掉 assets 里的旧模型(1.1.2 起按需下载,不该再随包)"
+  rm -rf "$ROOT/app/src/main/assets/sensevoice"
+fi
 
 check_sha() {   # check_sha <文件> <期望值>
   local actual
@@ -92,8 +105,8 @@ unzip -q -o "$AAR" 'jni/arm64-v8a/*' -d "$TMP"
 cp "$TMP/jni/arm64-v8a/libonnxruntime.so" "$JNI_DIR/"
 cp "$TMP/jni/arm64-v8a/libsherpa-onnx-jni.so" "$JNI_DIR/"
 
-# ── 2. 模型与词表 ──
-mkdir -p "$ASSET_DIR"
+# ── 2. 模型与词表(不打包,供上传镜像)──
+mkdir -p "$MODEL_DIR"
 fetch() {   # fetch <url> <out> <sha> <说明>
   if [ $FORCE -eq 1 ] || [ ! -f "$2" ]; then
     echo "▸ 下载$4"
@@ -114,5 +127,7 @@ echo "✓ $MODEL_OUT ($(du -h "$MODEL_OUT" | cut -f1))"
 echo "✓ $TOKENS_OUT ($(du -h "$TOKENS_OUT" | cut -f1))"
 echo
 echo "  只有 arm64-v8a:armeabi-v7a 的机器跑不动这个模型,给了也是让人干等。"
-echo "  带上这些东西之后那份包会从约 4 MB 涨到约 270 MB —— 体积换本地识别质量,"
-echo "  取舍与实测数据见 docs/research/2026-11-11-offline-asr-engine.md。"
+echo "  包里的只有 jar + 两份 .so(约 26 MB);模型在 .asr-cache/models/,"
+echo "  **不进包** —— 上传到镜像用 tools/pack-models.sh。"
+echo "  体积与本地识别质量的取舍见 docs/research/2026-11-11-offline-asr-engine.md,"
+echo "  按需下载的口径见 docs/ON-DEMAND-ASSETS.md。"

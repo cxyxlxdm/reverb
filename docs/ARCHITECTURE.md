@@ -494,10 +494,12 @@ app/src/{default,store}/   ← 已删除(H205)
   三个 `const` 现在都是 `true`(= 编译期全开;Android / 鸿蒙播客目录在运行时还受默认关闭的
   「三方内容」开关控制)。它们不再是"渠道差异的实现",而是**合规回退时的
   一行降级闸**:某条口径要求收回目录、真实频谱或本机转写,把对应常量降到 `false`,R8 会折叠掉整支代码。
-- **⚠️ 这条降级只删代码,不删文件**(硬规矩 3):两个 `.so`、239 MB 模型与词表、内置种子在 `src/main` 里,
-  降到 `false` 之后**包里仍然有它们**。真要做到「包里没有」,得把文件本身移出构建树
-  (`tools/build-asr.sh` 是把它们放进来的那一步)。合并前这件事是靠 store 的 source set 天然保证的,
-  现在那层保护没了 —— 所以降级档必须按下面那套解包 grep 重验一遍。
+- **⚠️ 这条降级只删代码,不删文件**(硬规矩 3):两个 `.so` 与内置种子在 `src/main` 里,
+  降到 `false` 之后**包里仍然有它们**。真要做到「包里没有」,得把文件本身移出构建树。
+  **239 MB 模型是例外(1.1.2 起)**:它已被 `tools/build-asr.sh` 放到 `.asr-cache/`,
+  本来就**不在包里**、首次使用时下载 —— 所以降级档里 `HAS_ENGINE=false` 只留下 26.9 MB native 库,
+  不再有模型。合并前这件事是靠 store 的 source set 天然保证的,现在那层保护没了 ——
+  所以降级档必须按下面那套解包 grep 重验一遍(判据已反转,见 `AGENTS.md` 与 `ON-DEMAND-ASSETS.md`)。
 - **文案侧**:合并前关于页与部分副标题在 `src/store/res` 里各有一套(资源**覆盖**,不是继承,见 H169);
   合并时把两边都带进 `src/main/res`,五语各从 353 键变成 367 键(1.0.8 换引擎后又加了三条许可,
   2026-11-11 现数是 402)。**改资源时数一下键数** ——
@@ -824,8 +826,8 @@ Compose 的 `consumed.y` **与手指方向反号**(向上划报负值),以及
 
 | | 命令 | 产物 |
 |---|---|---|
-| Android | `android/build-release.sh` | `dist/reverb.apk`(**1.0.8 起约 270 MB**,含 239 MB 模型;1.0.7 是约 65 MB)+ mapping —— **唯一那份**,同时交大陆应用市场与 GitHub Releases(合并 flavor 前还有 `--store` 出的 3.9 MB 那份,H205) |
-| HarmonyOS | `harmony/build-release.sh` | `dist/reverb.app`(约 952 KB)+ 符号包 |
+| Android | `android/build-release.sh` | `dist/reverb.apk`(1.0.8~1.1.1 约 270 MB 含 239 MB 模型;**1.1.2 起约 30 MB,模型按需下载**)+ mapping —— **唯一那份**,只通过 GitHub Releases 分发(2026-12-04 起,见 H314;合并 flavor 前还有 `--store` 出的 3.9 MB 那份,H205) |
+| HarmonyOS | `harmony/build-release.sh` | `dist/reverb.app`(1.1.1 约 173 MB 含模型;**1.1.2 起约 16 MB**)+ 符号包 |
 | macOS | `macos/package.sh` | dmg |
 
 几条刻意的构建约定:

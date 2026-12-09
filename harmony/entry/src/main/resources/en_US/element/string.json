@@ -1462,7 +1462,7 @@
     },
     {
       "name": "privacy_consent_asr",
-      "value": "Offline speech-to-text. This build bundles offline speech recognition (the open-source sherpa-onnx runtime with the SenseVoiceSmall model). Turning an episode’s audio into text happens entirely on your device — the audio is never uploaded, never leaves the device, and never passes through any server. Transcription currently supports Chinese, English, Japanese, Korean and Cantonese. You can turn this off in Settings."
+      "value": "Offline speech-to-text. This build includes the offline speech recognition engine (the open-source sherpa-onnx runtime). Turning an episode’s audio into text happens entirely on your device — the audio is never uploaded, never leaves the device, and never passes through any server. The recognition model (SenseVoiceSmall, about 228 MB) is not bundled: the first time you use Generate transcript or voice search, it is downloaded once from the developer’s read-only static mirror at cxyxl.cn/reverb/models/. That request only downloads — it uploads nothing, and carries no account, identifier or listening data. Transcription currently supports Chinese, English, Japanese, Korean and Cantonese. You can turn this off in Settings, and a downloaded model can be deleted there too."
     },
     {
       "name": "privacy_consent_voice",
@@ -1991,6 +1991,30 @@
     {
       "name": "voice_empty",
       "value": "Didn't catch that. Try again."
+    },
+    {
+      "name": "model_downloading",
+      "value": "Downloading the speech model %1$d%% (%2$s / %3$s)"
+    },
+    {
+      "name": "model_download_hint",
+      "value": "On-device transcription needs a speech model first (about 228 MB, Wi-Fi recommended). Download only — nothing is uploaded."
+    },
+    {
+      "name": "model_row_title",
+      "value": "Offline speech model"
+    },
+    {
+      "name": "model_row_ready",
+      "value": "Downloaded %1$s"
+    },
+    {
+      "name": "model_row_absent",
+      "value": "Not downloaded"
+    },
+    {
+      "name": "confirm_delete_model",
+      "value": "Deleting it means the next transcription has to download it again (about 228 MB). Transcripts already generated are kept."
     }
   ]
 }

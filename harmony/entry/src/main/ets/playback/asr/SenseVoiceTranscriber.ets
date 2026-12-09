@@ -2,11 +2,11 @@ import worker from '@ohos.worker';
 import type { MessageEvents, ErrorEvent } from '@ohos.worker';
 import http from '@ohos.net.http';
 import fs from '@ohos.file.fs';
-import resourceManager from '@ohos.resourceManager';
 import type common from '@ohos.app.ability.common';
 import { Episode, TranscribedSegment } from '../../model/Models';
 import { TranscriptState, TranscriptSink, SpeechTranscriberLike } from '../../store/TranscriptStore';
 import { SettingsStore } from '../../store/SettingsStore';
+import { ModelEnsure, ModelStore } from '../../data/ModelStore';
 import { blockedByCellular } from '../../util/CellularGate';
 import { Log } from '../../util/Logger';
 import { PcmReader } from '../PcmReader';
@@ -44,12 +44,14 @@ interface AsrMessage {
  * 为什么换掉系统识别(真机实测的结论,见 Features.LOCAL_ASR 的注释与 H62):
  * 系统的 Core Speech Kit 离线档是给"短语音输入/命令词"设计的 —— 一次会话的 VAD
  * 检测到句末静音就收工,10 分钟的中文单集只出 14 行碎片。换成本端后同一段素材能出完整稿件,
- * 中文准确率也明显更好;代价是模型 228 MB 要进包(与 Android 同一取舍,用户已拍板)。
+ * 中文准确率也明显更好;代价是模型 228 MB(与 Android 同一取舍,用户已拍板)。
+ * **1.1.2 起这 228 MB 不再随包**,改为首次使用时从镜像下载(见 `docs/ON-DEMAND-ASSETS.md`),
+ * 落点仍是 `filesDir/sensevoice/` —— 与 1.1.1 从 rawfile 拷贝的目标路径一致,老用户零下载。
  *
  * 结构上与 Android `SenseVoiceEngine` 一一对应,但**多一层 Worker**:
  * sherpa 的 `decode()` 是同步阻塞的 native 调用,放在 UI 线程上每块 26 秒音频要冻两三秒
- * (见 `asr/AsrWorker.ets` 的文件头)。宿主这里只负责:下载音频 → 把模型从 rawfile
- * 拷到私有目录 → 起 Worker → 把 Worker 回传的句子转给 `TranscriptStore`。
+ * (见 `asr/AsrWorker.ets` 的文件头)。宿主这里只负责:下载音频 → 让 `ModelStore` 备好模型
+ * → 起 Worker → 把 Worker 回传的句子转给 `TranscriptStore`。
  *
  * 与另三端的差别(写在这里免得对不上):
  *  - 官方逐字稿那条路不经过这里,与引擎是否可用无关;
@@ -57,9 +59,6 @@ interface AsrMessage {
  */
 export class SenseVoiceTranscriber implements SpeechTranscriberLike {
   private static readonly TAG: string = 'SenseVoice';
-  /// rawfile 里的目录与文件名(与 Android assets/sensevoice/ 同名)
-  private static readonly RAW_MODEL: string = 'sensevoice/model.int8.onnx';
-  private static readonly RAW_TOKENS: string = 'sensevoice/tokens.txt';
   private static readonly MODEL_NAME: string = 'model.int8.onnx';
   private static readonly TOKENS_NAME: string = 'tokens.txt';
   /// Worker 脚本路径:相对模块根(entry),不是相对本文件。改路径要同时改
@@ -71,6 +70,11 @@ export class SenseVoiceTranscriber implements SpeechTranscriberLike {
   private ctx: common.UIAbilityContext;
   /// 蜂窝闸门的判据要读它(用户那个开关)。构造时由 `AppContainer` 传进来。
   private settings: SettingsStore | null;
+  /**
+   * 按需下载的模型(1.1.2 起模型不再随包,见 `docs/ON-DEMAND-ASSETS.md`)。
+   * 与设置页共用同一个实例 —— 否则一边在下、另一边还写着"未下载"。
+   */
+  private models: ModelStore;
   private cancelled: boolean = false;
   /// 常驻 Worker:模型只加载一次,复用同一线程(理由见 AsrWorker 文件头)
   private wk: worker.ThreadWorker | null = null;
@@ -91,19 +95,33 @@ export class SenseVoiceTranscriber implements SpeechTranscriberLike {
   /// 在途的音频下载。取消时顺手断掉 —— 否则切集之后那几十 MB 还会继续下完才停
   /// (数据最终会被 stale 分支清掉,但流量与时间已经花了)
   private req: http.HttpRequest | null = null;
+  /**
+   * 上一次 `downloadToCache` 是不是**被闸门拦下**的。
+   *
+   * 为什么要一个字段:那个方法用空串表示"没拿到音频",而"被闸门拦下"与"网络失败"
+   * 是两件必须说不同话的事(前者改个开关就能用,后者只能重试)。加一个返回值类型会牵动
+   * 所有调用点,而这里只有一个调用点 —— 一个私有布尔更小。
+   */
+  private audioBlocked: boolean = false;
 
-  constructor(ctx: common.UIAbilityContext, settings: SettingsStore | null) {
+  constructor(ctx: common.UIAbilityContext, settings: SettingsStore | null, models: ModelStore) {
     this.ctx = ctx;
     this.settings = settings;
+    this.models = models;
+  }
+
+  /// 设置页那一行要显示"已下载 / 未下载 / 进度",它读的就是同一个 `ModelStore`
+  modelStore(): ModelStore {
+    return this.models;
   }
 
   /**
    * 引擎在这台设备上能不能用。两条都要:**native 的 PCM 解码模块在**
-   * (ArkTS 层没有解封装/解码 API,只能走 native,见 `PcmReader`),而且 rawfile 里的
-   * 模型没有被漏掉。
+   * (ArkTS 层没有解封装/解码 API,只能走 native,见 `PcmReader`),而且模型下得下来。
    *
-   * 模型是否存在不在这里读一遍(228 MB):`build-release.sh` 会在出包前检查它,
-   * 漏了会在第一次转写时如实失败并打日志,而不是让"能不能用"每次切集都去碰一个大文件。
+   * **不看模型在不在**:模型是 228 MB 的外部资源,1.1.2 起按需下载 —— 把它算进
+   * "能不能用"会让第一次使用的用户在按钮出现之前就被判成"没有引擎"。
+   * 模型缺失由 `transcribe` 里那一步下载负责(它会如实报下载进度或失败)。
    */
   available(): boolean {
     return PcmReader.available();
@@ -147,7 +165,8 @@ export class SenseVoiceTranscriber implements SpeechTranscriberLike {
     localeId: string,
     sink: TranscriptSink,
     onState: (s: TranscriptState) => void,
-    stale: () => boolean
+    stale: () => boolean,
+    onModelProgress: (done: number, total: number) => void
   ): Promise<boolean> {
     this.cancelled = false;
     const lang = SenseVoiceText.engineLanguage(localeId);
@@ -162,7 +181,12 @@ export class SenseVoiceTranscriber implements SpeechTranscriberLike {
     if (audio.length === 0 || !SenseVoiceTranscriber.exists(audio)) {
       onState(TranscriptState.DownloadingAudio);
       temp = await this.downloadToCache(episode);
-      if (temp.length === 0) return false;
+      if (temp.length === 0) {
+        // 被闸门拦下时要说清"改哪个开关",不要落成泛泛的失败(见 TranscriptState.NeedUnmetered);
+        // 网络失败仍然是失败,两者不能混成一句话
+        if (!this.cancelled && this.audioBlocked) onState(TranscriptState.NeedUnmetered);
+        return false;
+      }
       audio = temp;
     }
     if (stale() || this.cancelled) {
@@ -170,10 +194,22 @@ export class SenseVoiceTranscriber implements SpeechTranscriberLike {
       return false;
     }
 
-    // 2) 模型:首次把 rawfile 拷到私有目录(之后按大小跳过)
-    onState(TranscriptState.Running);
-    const files = await this.ensureModelFiles();
-    if (files === null) {
+    // 2) 模型:1.1.2 起**按需下载**(首次 228 MB)。老用户文件已在 filesDir/sensevoice/,只补一次 sha
+    if (this.models.sizesMatch()) {
+      // 文件齐了,但可能还要补一次 228 MB 的 sha256(约 1~2 s):先占位,别让界面停在上一态
+      onState(TranscriptState.Running);
+    } else {
+      onState(TranscriptState.DownloadingModel);
+      onModelProgress(0, this.models.totalBytes());
+    }
+    const ensure = await this.models.ensure(onModelProgress);
+    if (ensure === ModelEnsure.NeedUnmetered) {
+      SenseVoiceTranscriber.cleanup(temp);
+      onState(TranscriptState.NeedUnmetered);
+      return false;
+    }
+    if (ensure !== ModelEnsure.Ready) {
+      Log.e(SenseVoiceTranscriber.TAG, '模型不可用,本次无法转写');
       SenseVoiceTranscriber.cleanup(temp);
       return false;
     }
@@ -181,6 +217,11 @@ export class SenseVoiceTranscriber implements SpeechTranscriberLike {
       SenseVoiceTranscriber.cleanup(temp);
       return false;
     }
+    onState(TranscriptState.Running);
+    const files: ModelFiles = {
+      model: this.models.modelPath(),
+      tokens: this.models.tokensPath()
+    };
 
     // 3) 起 Worker,流式拿句子
     const w = this.ensureWorker();
@@ -255,8 +296,14 @@ export class SenseVoiceTranscriber implements SpeechTranscriberLike {
   async transcribeSamples(samples: Float32Array, localeId: string): Promise<string | null> {
     const lang = SenseVoiceText.engineLanguage(localeId);
     if (lang.length === 0 || samples.length === 0) return null;
-    const files = await this.ensureModelFiles();
-    if (files === null) return null;
+    // 语音搜索也会触发模型下载(首次 228 MB)。这里没有阶段可报 ——
+    // 界面上是搜索按钮自己在转圈,见 docs/ON-DEMAND-ASSETS.md 第六节。
+    const ensure = await this.models.ensure((done: number, total: number) => {});
+    if (ensure !== ModelEnsure.Ready) return null;
+    const files: ModelFiles = {
+      model: this.models.modelPath(),
+      tokens: this.models.tokensPath()
+    };
     const w = this.ensureVoiceWorker();
     if (w === null) return null;
     const jobId = this.voiceJobSeq + 1;
@@ -348,150 +395,16 @@ export class SenseVoiceTranscriber implements SpeechTranscriberLike {
   }
 
   /**
-   * 把内置的模型与词表拷到私有目录(只做一次)。
-   *
-   * 模型按**大小**判断是否已就绪:拷贝中途被杀会留下半个文件,大小不对就重拷
-   * (与 Android `ensureModelFiles` 同一条)。期望大小从 rawfile 描述符取,不用把
-   * 228 MB 读进内存。词表只有 300 KB,直接整读逐字节写。
-   *
-   * 为什么必须拷:rawfile 在 hap 里没有普通文件路径,而 228 MB 也不该让 native
-   * 每次再从压缩包里解一遍 —— 私有目录上的真实路径才是可直接 mmap 的形态。
-   */
-  private async ensureModelFiles(): Promise<ModelFiles | null> {
-    const dir = `${this.ctx.filesDir}/sensevoice`;
-    try {
-      if (!fs.accessSync(dir)) fs.mkdirSync(dir);
-    } catch (e) {
-      Log.e(SenseVoiceTranscriber.TAG, `建模型目录失败:${(e as Error).message}`);
-      return null;
-    }
-    const model = `${dir}/${SenseVoiceTranscriber.MODEL_NAME}`;
-    const tokens = `${dir}/${SenseVoiceTranscriber.TOKENS_NAME}`;
-
-    let expected = 0;
-    try {
-      expected = SenseVoiceTranscriber.rawSize(this.ctx.resourceManager, SenseVoiceTranscriber.RAW_MODEL);
-    } catch (e) {
-      Log.e(SenseVoiceTranscriber.TAG,
-        `读不到内置模型(是否漏跑 tools/build-asr.sh?):${(e as Error).message}`);
-      return null;
-    }
-
-    let need = true;
-    try {
-      need = fs.statSync(model).size !== expected;
-    } catch (e) {
-      need = true;
-    }
-    if (need) {
-      Log.i(SenseVoiceTranscriber.TAG, `首次拷贝模型 ${Math.round(expected / 1024 / 1024)} MB`);
-      // 流式拷贝;失败时退回整读(rawfile 若被压缩,fd 路径不可用)
-      const copied = await this.copyFromFd(this.ctx.resourceManager, SenseVoiceTranscriber.RAW_MODEL, model, expected);
-      if (!copied) {
-        Log.e(SenseVoiceTranscriber.TAG, '模型拷贝失败');
-        return null;
-      }
-    }
-
-    try {
-      const bytes = this.ctx.resourceManager.getRawFileContentSync(SenseVoiceTranscriber.RAW_TOKENS);
-      let same = false;
-      try {
-        same = fs.statSync(tokens).size === bytes.byteLength;
-      } catch (e) {
-        same = false;
-      }
-      if (!same) {
-        const f = fs.openSync(tokens, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
-        try {
-          const exact = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-          fs.writeSync(f.fd, exact);
-        } finally {
-          fs.closeSync(f);
-        }
-        Log.i(SenseVoiceTranscriber.TAG, `词表落地 ${bytes.byteLength} 字节`);
-      }
-    } catch (e) {
-      Log.e(SenseVoiceTranscriber.TAG, `词表不可用:${(e as Error).message}`);
-      return null;
-    }
-
-    return { model: model, tokens: tokens } as ModelFiles;
-  }
-
-  /**
-   * 从 rawfile 的描述符按 1 MB 一块流式拷贝到私有目录。
-   *
-   * 不一次 `getRawFileContent`:228 MB 的 ArrayBuffer 在手机上就是一次 OOM 边缘的分配。
-   * 每块 `await` 一次也让 UI 线程有机会喘气(这一步跑在宿主线程上)。
-   *
-   * @returns 拷贝完整(字节数对上)才算成功
-   */
-  private async copyFromFd(rm: resourceManager.ResourceManager,
-    raw: string, dest: string, expected: number): Promise<boolean> {
-    let desc: resourceManager.RawFileDescriptor;
-    try {
-      desc = rm.getRawFdSync(raw);
-    } catch (e) {
-      Log.w(SenseVoiceTranscriber.TAG, `rawfile 描述符不可用,回退整读:${(e as Error).message}`);
-      return await this.copyWhole(rm, raw, dest, expected);
-    }
-    const out = await fs.open(dest, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
-    let pos = 0;
-    try {
-      const buf = new ArrayBuffer(1 << 20);
-      while (pos < expected) {
-        const len = Math.min(buf.byteLength, expected - pos);
-        const n = await fs.read(desc.fd, buf, { offset: desc.offset + pos, length: len });
-        if (n <= 0) break;
-        await fs.write(out.fd, buf, { offset: pos, length: n });
-        pos += n;
-      }
-      const size = (await fs.stat(dest)).size;
-      if (pos === expected && size === expected) return true;
-      Log.w(SenseVoiceTranscriber.TAG, `模型拷贝不完整 ${pos}/${expected}(落盘 ${size})`);
-      return false;
-    } catch (e) {
-      Log.w(SenseVoiceTranscriber.TAG, `流式拷贝失败,回退整读:${(e as Error).message}`);
-      return await this.copyWhole(rm, raw, dest, expected);
-    } finally {
-      await fs.close(out);
-      try {
-        rm.closeRawFdSync(raw);
-      } catch (e) {
-        // 忽略
-      }
-    }
-  }
-
-  private async copyWhole(rm: resourceManager.ResourceManager,
-    raw: string, dest: string, expected: number): Promise<boolean> {
-    try {
-      const bytes = await rm.getRawFileContent(raw);
-      const out = await fs.open(dest, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
-      try {
-        const exact = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-        await fs.write(out.fd, exact);
-      } finally {
-        await fs.close(out);
-      }
-      const size = (await fs.stat(dest)).size;
-      return size === expected;
-    } catch (e) {
-      Log.e(SenseVoiceTranscriber.TAG, `整读拷贝失败:${(e as Error).message}`);
-      return false;
-    }
-  }
-
-  /**
    * 转写前把整集音频拉下来。这是本端**第三条**大流量路径,必须过同一道蜂窝闸门
-   * (见 REVIEW-2026-10-25 中-3 与 `util/CellularGate.ets`)。拦下来时返回空串,
-   * 调用方按既有失败路径走:界面显示失败,不写坏稿、不留半截文件。
+   * (见 REVIEW-2026-10-25 中-3 与 `util/CellularGate.ets`)。拦下来时返回空串并把
+   * `audioBlocked` 置真,调用方据此报 `NeedUnmetered` 而不是"失败"。
    */
   private async downloadToCache(episode: Episode): Promise<string> {
     if (episode.audioUrl.length === 0) return '';
+    this.audioBlocked = false;
     if (await blockedByCellular(this.settings, SenseVoiceTranscriber.TAG)) {
       Log.w(SenseVoiceTranscriber.TAG, '蜂窝闸门拦下待转写音频的下载(整集几十 MB),本次转换不启动');
+      this.audioBlocked = true;
       return '';
     }
     // 临时件名带本次调用号:这个文件转完就删、没有调用点按 id 反推路径,
@@ -560,16 +473,6 @@ export class SenseVoiceTranscriber implements SpeechTranscriberLike {
       } catch (e) {
         // 忽略
       }
-    }
-  }
-
-  /// rawfile 的字节数(只取描述符,不读内容)。描述符用完立刻关,不泄漏 fd
-  private static rawSize(rm: resourceManager.ResourceManager, raw: string): number {
-    const desc: resourceManager.RawFileDescriptor = rm.getRawFdSync(raw);
-    try {
-      return desc.length;
-    } finally {
-      rm.closeRawFdSync(raw);
     }
   }
 

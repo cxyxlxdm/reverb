@@ -1462,7 +1462,7 @@
     },
     {
       "name": "privacy_consent_asr",
-      "value": "離線語音轉文字。本版本內建離線語音辨識(開源元件 sherpa-onnx 與隨附的 SenseVoiceSmall 模型),將單集音訊轉成文字,全程在本機完成 —— 音訊不上傳、不離開裝置,也不經過任何伺服器。辨識目前支援中文、英語、日語、韓語與粵語。此功能可在設定中關閉。"
+      "value": "離線語音轉文字。本版本內建離線語音辨識引擎(開源元件 sherpa-onnx),將單集音訊轉成文字,全程在本機完成 —— 音訊不上傳、不離開裝置,也不經過任何伺服器。辨識模型(SenseVoiceSmall,約 228 MB)不隨安裝檔分發:首次使用「產生逐字稿」或語音搜尋時,會從開發者營運的唯讀靜態鏡像 cxyxl.cn/reverb/models/ 下載一次,只下載、不上傳任何資料,該請求不攜帶帳號、識別碼或收聽內容。辨識目前支援中文、英語、日語、韓語與粵語。此功能可在設定中關閉,已下載的模型也可以在設定中刪除。"
     },
     {
       "name": "privacy_consent_voice",
@@ -1991,6 +1991,30 @@
     {
       "name": "voice_empty",
       "value": "沒聽清，再試一次。"
+    },
+    {
+      "name": "model_downloading",
+      "value": "正在下載語音模型 %1$d%%(%2$s / %3$s)"
+    },
+    {
+      "name": "model_download_hint",
+      "value": "首次在本機轉寫需要先下載語音模型(約 228 MB,建議 Wi-Fi)。只下載,不上傳任何資料。"
+    },
+    {
+      "name": "model_row_title",
+      "value": "離線語音模型"
+    },
+    {
+      "name": "model_row_ready",
+      "value": "已下載 %1$s"
+    },
+    {
+      "name": "model_row_absent",
+      "value": "未下載"
+    },
+    {
+      "name": "confirm_delete_model",
+      "value": "刪除後下次轉寫要重新下載(約 228 MB)。已經產生的逐字稿不受影響。"
     }
   ]
 }

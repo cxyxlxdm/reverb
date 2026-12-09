@@ -55,9 +55,10 @@ done
 APP_ID="com.yuyin.reverb.android"
 OUT_APK=reverb.apk
 
-# 离线语音识别的产物**不入版本管理**(228 MB 的模型 + 两份 .so + 一个 jar),
-# 由 tools/build-asr.sh 备好。缺了照样能构建成功,只是装上之后转写入口点了没反应 ——
-# 那种"打出来才发现"的包最难查,所以在这里挡住。
+# 离线语音识别的产物**不入版本管理**。1.1.2 起分两类:
+#  - **代码**(jar + 两份 .so,约 26 MB):必须进包,由 tools/build-asr.sh 备好;
+#  - **模型**(228 MB + 词表):**不许进包**,按需下载(见 docs/ON-DEMAND-ASSETS.md)。
+# 两类都缺一样东西就出问题,而且都是"打出来装上才发现"的那种,所以在这里挡住。
 # 只有引擎真的启用时才检查 —— HAS_ENGINE 是合规降级的备用闸,置成 false 时
 # 任何机器都该能直接构建,不该被这些本地产物挡住。
 ASR_ON=$(grep -c 'HAS_ENGINE = true' app/src/main/java/com/yuyin/reverb/playback/asr/AsrFactory.kt || true)
@@ -66,12 +67,17 @@ if [ "$ASR_ON" != "0" ]; then
   [ -f app/libs/sherpa-onnx.jar ] || MISSING=1
   [ -f app/src/main/jniLibs/arm64-v8a/libonnxruntime.so ] || MISSING=1
   [ -f app/src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so ] || MISSING=1
-  [ -f app/src/main/assets/sensevoice/model.int8.onnx ] || MISSING=1
-  [ -f app/src/main/assets/sensevoice/tokens.txt ] || MISSING=1
   if [ "$MISSING" = "1" ]; then
     echo "✗ 缺少离线识别的产物,先跑一次:"
     echo "    ./tools/build-asr.sh"
     echo "  (会下载 sherpa-onnx 的 AAR 与约 228 MB 的 SenseVoice 模型;只需跑一次)"
+    exit 1
+  fi
+  # 模型留在 assets 里就会被原样打进包(noCompress onnx),包体一点没变小 ——
+  # 这正是 1.1.2 要解决的问题本身,所以它是**硬错误**,不是提醒。
+  if [ -e app/src/main/assets/sensevoice ]; then
+    echo "✗ app/src/main/assets/sensevoice 还在 —— 1.1.2 起模型按需下载,不该随包。"
+    echo "    ./tools/build-asr.sh   # 会清掉这一份,并把模型放到 .asr-cache/models/"
     exit 1
   fi
 fi
@@ -169,6 +175,26 @@ if [ -n "$AAPT" ]; then
     echo "✗ 产物包名是 $REAL_ID,期望 $APP_ID"; exit 1
   fi
   echo "  产物包名校验通过:$REAL_ID"
+fi
+
+# ── 解包审计(硬规矩 4:包里有 / 没有,都必须可验证)─────────────────────
+# 1.1.2 起**判据方向反转**:模型不该在包里,下载器该在。
+# 这两条都必须直接读产物,不能看构建日志 —— 日志说"打进去了"与包里有是两件事。
+if command -v unzip >/dev/null 2>&1; then
+  N=$(unzip -l "$DIST/$OUT_NAME" 2>/dev/null | grep -c 'assets/sensevoice' || true)
+  if [ "$N" != "0" ]; then
+    echo "✗ 包里还有 assets/sensevoice($N 项)—— 模型应当按需下载"
+    exit 1
+  fi
+  echo "  ✓ 包里没有语音模型(assets/sensevoice 0 项)"
+  # 下载器在不在:查 dex 里的字符串常量。**不能查类名** —— R8 会把类重命名,
+  # 而 `ModelStore` 作为日志 tag 与 `.verified.json` 是字符串常量,它们才活得过混淆。
+  D=$(unzip -p "$DIST/$OUT_NAME" 'classes*.dex' 2>/dev/null | grep -ac 'ModelStore' || true)
+  if [ "$D" = "0" ]; then
+    echo "✗ 包里找不到 ModelStore —— 下载器没进去,新装用户会下不到模型"
+    exit 1
+  fi
+  echo "  ✓ 下载器在包里(ModelStore 命中 $D 处)"
 fi
 
 # R8 映射:发布后要靠它还原崩溃栈,每个版本都必须留档

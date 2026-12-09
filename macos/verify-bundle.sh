@@ -119,6 +119,10 @@ WORDS=(
   'lit16:update_skipped_tag'
   sym:UpdateDownloader
   sym:noteComposer
+  # 1.1.2 逐字稿翻译:类名进符号表、缓存后缀是 17 字节字面量(能整词 grep)。
+  # 这两条同时钉住"翻译功能确实在这份包里",而不是只看到一颗按钮。
+  sym:TranscriptTranslator
+  'lit16:.translation.json'
 )
 echo "   判据词(${#WORDS[@]} 个,期望全部非 0):"
 for spec in "${WORDS[@]}"; do

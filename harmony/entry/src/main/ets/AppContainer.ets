@@ -23,6 +23,7 @@ import { ChapterStore } from './store/ChapterStore';
 import { WidgetUpdater } from './widget/WidgetUpdater';
 import { SpeechTranscriber } from './playback/SpeechTranscriber';
 import { SenseVoiceTranscriber } from './playback/asr/SenseVoiceTranscriber';
+import { ModelStore } from './data/ModelStore';
 import { VoiceSearch } from './playback/VoiceSearch';
 import { DownloadManager } from './playback/DownloadManager';
 import { AudioCacheManager } from './playback/AudioCacheManager';
@@ -63,6 +64,14 @@ export class AppContainer {
   readonly categoryStore: CategoryStore = new CategoryStore();
   /// 逐字稿:状态机 + 缓存。识别实现由 boot 注入(见下)
   readonly transcripts: TranscriptStore = new TranscriptStore();
+  /**
+   * 按需下载的模型(1.1.2 起语音识别模型不再随包,见 `docs/ON-DEMAND-ASSETS.md`)。
+   *
+   * 为什么不是字段初始化而是 boot 里创建:它要 `UIAbilityContext`(filesDir),而字段初始化
+   * 时容器还没拿到 ctx。**只此一份**:设置页那一行与识别器读的是同一个实例,
+   * 各建一个就是两套状态(一边在下、另一边写着"未下载"),而下载互斥也挡不住两路各拉 228 MB。
+   */
+  modelStore: ModelStore | null = null;
   /// 章节表(podcast:chapters):状态机 + 缓存;章表取回后离线也能跳(与 Android 同名同职责)
   readonly chapters: ChapterStore = new ChapterStore();
   readonly downloads: DownloadStore = new DownloadStore();
@@ -145,7 +154,10 @@ export class AppContainer {
     // 这里只**装配**一个外壳:模型到第一次转写才拷贝/加载,不占启动时间、不联网。
     // 旧实现 `SpeechTranscriber`(系统 Core Speech Kit)留着对照,不再装配。
     if (Features.LOCAL_ASR) {
-      const asr = new SenseVoiceTranscriber(ctx, this.settings);
+      // 模型按需下载(1.1.2):识别器与设置页共用同一个 ModelStore
+      const models = new ModelStore(ctx, this.settings);
+      this.modelStore = models;
+      const asr = new SenseVoiceTranscriber(ctx, this.settings, models);
       this.transcripts.transcriber = asr;
       // 语音搜索共用同一个引擎实例(模型拷贝与媒体能力都在它身上);它有自己的 Worker,
       // 不会和整集转写排队。这里只记引用 —— 麦克风权限在用户第一次点麦克风时才申请。
