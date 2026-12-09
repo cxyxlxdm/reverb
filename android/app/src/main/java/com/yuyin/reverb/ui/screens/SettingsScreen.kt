@@ -56,6 +56,7 @@ import com.yuyin.reverb.AppContainer
 import com.yuyin.reverb.BuildConfig
 import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
+import com.yuyin.reverb.data.assets.ModelStore
 import com.yuyin.reverb.data.local.BackupManager
 import com.yuyin.reverb.data.local.SettingsStore
 import com.yuyin.reverb.data.model.Podcast
@@ -112,6 +113,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: 
     val thirdPartyContentEnabled by settings.thirdPartyContentEnabled.collectAsStateWithLifecycle()
     val wordHighlight by settings.wordHighlight.collectAsStateWithLifecycle()
     val contextualRadio by settings.contextualRadio.collectAsStateWithLifecycle()
+    // 离线语音模型的状态(已下载 / 未下载 / 进度)。1.1.2 起模型按需下载,这一行只是管理入口。
+    val modelStatus by container.modelStore.status.collectAsStateWithLifecycle()
     val regionOverride by regionStore.override.collectAsStateWithLifecycle()
     // 2026-12-04:不再向商店提交包,「开启三方内容就屏蔽自动/港澳台」的合规妥协取消,
     // 地区选项始终完整、与其它三端一致。thirdPartyContentEnabled 仍用于封面等其它门控。
@@ -165,6 +168,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: 
     var confirmDownloads by remember { mutableStateOf(false) }
     var confirmHistory by remember { mutableStateOf(false) }
     var confirmClearLog by remember { mutableStateOf(false) }
+    // 删模型要确认一次:重下是 228 MB,误触的代价太大(而且多半是在蜂窝上误触)
+    var confirmModelDelete by remember { mutableStateOf(false) }
+
+    // 进设置页时重算一次模型状态。只比大小,不读 228 MB 算 sha(见 ModelStore.refresh)
+    LaunchedEffect(Unit) { container.modelStore.refresh() }
 
     var cacheBytes by remember { mutableStateOf(-1L) }
     var dlBytes by remember { mutableStateOf(-1L) }
@@ -347,6 +355,44 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: 
                     stringResource(R.string.set_transcription_sub),
                     checked = transcriptionEnabled
                 ) { on -> settings.setTranscriptionEnabled(on) }
+
+                /**
+                 * 离线语音模型(1.1.2 起**按需下载**,见 `docs/ON-DEMAND-ASSETS.md`)。
+                 *
+                 * 为什么要有这一行:模型不再随包,用户就有了一件可以自己管的事 ——
+                 * 已经下过的人要能看见"它占了 228 MB",下过又不想要的人要能删掉。
+                 * 但**默认什么都不问**:不点「生成转录」就永远不下,这一行只是入口与账目。
+                 *
+                 * 副标题复用 `model_downloading`(带百分比)—— 下载中与播放页那屏是同一句话,
+                 * 用户在两处看到的进度不会一个 37% 一个 38%。
+                 */
+                val modelBytes = remember(modelStatus) { container.modelStore.usageBytes() }
+                SettingRow(
+                    stringResource(R.string.model_row_title),
+                    subtitle = when (val ms = modelStatus) {
+                        is ModelStore.Status.Ready -> stringResource(R.string.model_row_ready, human(modelBytes))
+                        is ModelStore.Status.Downloading -> stringResource(
+                            R.string.model_downloading,
+                            ((ms.done * 100) / ms.total.coerceAtLeast(1)).toInt(),
+                            human(ms.done),
+                            human(ms.total)
+                        )
+                        else -> stringResource(R.string.model_row_absent)
+                    },
+                    trailing = {
+                        when (modelStatus) {
+                            is ModelStore.Status.Ready -> TextButton(onClick = { confirmModelDelete = true }) {
+                                Text(stringResource(R.string.action_delete))
+                            }
+                            // 下载中不给按钮:这个下载器没有"暂停"的语义,
+                            // 摆一个点了没用的按钮比不摆更差(见 `Hint` 的同一条理由)
+                            is ModelStore.Status.Downloading -> Unit
+                            else -> TextButton(onClick = { scope.launch { container.modelStore.ensure() } }) {
+                                Text(stringResource(R.string.action_download))
+                            }
+                        }
+                    }
+                )
             }
             // 逐字高亮的副标题原先两个渠道各写一份(完整版说"不额外增加转写耗时",国内版说
             // "依赖发布方的逐字稿且要带逐字时间")。现在只有一份包、一份文案,留的是完整版那句(见 H205)。
@@ -582,6 +628,13 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: 
         onConfirm = { container.historyStore.clear(); confirmHistory = false },
         onDismiss = { confirmHistory = false }
     )
+    if (confirmModelDelete) ConfirmDialog(
+        stringResource(R.string.model_row_title),
+        stringResource(R.string.confirm_delete_model),
+        stringResource(R.string.action_delete),
+        onConfirm = { container.modelStore.delete(); confirmModelDelete = false },
+        onDismiss = { confirmModelDelete = false }
+    )
     if (confirmClearLog) ConfirmDialog(
         stringResource(R.string.set_clear_log), stringResource(R.string.log_clear_confirm), stringResource(R.string.action_clear_confirm),
         onConfirm = { com.yuyin.reverb.util.Logger.clear(); confirmClearLog = false; refreshTick++ },
@@ -765,14 +818,7 @@ private suspend fun mailLog(context: Context, onFailed: (String) -> Unit) {
  */
 private fun speedLabel(v: Float): String = "%.2f".format(v).trimEnd('0').trimEnd('.', ',') + "×"
 
-private fun human(bytes: Long): String {
-    if (bytes < 1024) return "$bytes B"
-    val kb = bytes / 1024.0
-    if (kb < 1024) return "%.0f KB".format(kb)
-    val mb = kb / 1024.0
-    if (mb < 1024) return "%.1f MB".format(mb)
-    return "%.2f GB".format(mb / 1024.0)
-}
+private fun human(bytes: Long): String = com.yuyin.reverb.util.Bytes.human(bytes)
 
 @Composable
 private fun accentColor(index: Int): Color {

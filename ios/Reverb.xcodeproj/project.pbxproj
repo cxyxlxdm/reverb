@@ -46,6 +46,7 @@
 		B7C1D2E3F4012345678ABC02 /* ChaptersFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C1D2E3F4012345678ABCD2 /* ChaptersFetcher.swift */; };
 		3270ED5CF294D6C0D5679CF8 /* TranscriptLines.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBC13DFF3D51FD74D2C2F24B /* TranscriptLines.swift */; };
 		79C4FF1BA9454EDAD1C665C7 /* TranscriptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E530EE8E76DEBDB4AA85692C /* TranscriptStore.swift */; };
+		A1B2C3D4E5F60718293A00E2 /* TranscriptTranslation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00E1 /* TranscriptTranslation.swift */; };
 		B1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift */; };
 		B1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift */; };
 		B1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift */; };
@@ -142,6 +143,7 @@
 		B7C1D2E3F4012345678ABCD2 /* ChaptersFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChaptersFetcher.swift; path = "../macos/Sources/Reverb/Data/ChaptersFetcher.swift"; sourceTree = "<group>"; };
 		CBC13DFF3D51FD74D2C2F24B /* TranscriptLines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptLines.swift; path = "../macos/Sources/Reverb/Data/TranscriptLines.swift"; sourceTree = "<group>"; };
 		E530EE8E76DEBDB4AA85692C /* TranscriptStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptStore.swift; path = "../macos/Sources/Reverb/Data/TranscriptStore.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00E1 /* TranscriptTranslation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptTranslation.swift; path = "../macos/Sources/Reverb/Data/TranscriptTranslation.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptSearch.swift; path = "../macos/Sources/Reverb/Data/TranscriptSearch.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptExport.swift; path = "../macos/Sources/Reverb/Data/TranscriptExport.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptTools.swift; path = "../macos/Sources/Reverb/UI/TranscriptTools.swift"; sourceTree = "<group>"; };
@@ -273,6 +275,7 @@
 				65E8B85C61A8BB6469BADA08 /* TranscriptFetcher.swift */,
 				CBC13DFF3D51FD74D2C2F24B /* TranscriptLines.swift */,
 				E530EE8E76DEBDB4AA85692C /* TranscriptStore.swift */,
+				A1B2C3D4E5F60718293A00E1 /* TranscriptTranslation.swift */,
 				A1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift */,
 				A1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift */,
 				A1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift */,
@@ -477,6 +480,7 @@
 				B7C1D2E3F4012345678ABC02 /* ChaptersFetcher.swift in Sources */,
 				3270ED5CF294D6C0D5679CF8 /* TranscriptLines.swift in Sources */,
 				79C4FF1BA9454EDAD1C665C7 /* TranscriptStore.swift in Sources */,
+				A1B2C3D4E5F60718293A00E2 /* TranscriptTranslation.swift in Sources */,
 				B1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift in Sources */,
 				B1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift in Sources */,
 				B1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift in Sources */,
@@ -635,14 +639,14 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reverb.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -658,14 +662,14 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reverb.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -680,13 +684,13 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ReverbWidget/ReverbWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ReverbWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -702,13 +706,13 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ReverbWidget/ReverbWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ReverbWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

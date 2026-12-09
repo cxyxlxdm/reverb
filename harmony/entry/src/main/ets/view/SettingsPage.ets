@@ -18,6 +18,7 @@ import type common from '@ohos.app.ability.common';
 import { RadioStation } from '../playback/RadioStation';
 import { AvSessionBridge } from '../playback/AvSessionBridge';
 import { WidgetUpdater } from '../widget/WidgetUpdater';
+import { ModelEnsure } from '../data/ModelStore';
 
 /// 开发者邮箱。**与 Android 是同一个地址**(Android 那份写在 `SettingsScreen.kt` 的
 /// `mailLog()` 里,`EXTRA_EMAIL`)。本端必须把它显示出来:ShareKit 的 `SharedRecord`
@@ -107,6 +108,11 @@ function historyConfirm(page: SettingsPage): ConfirmSpec {
   return new ConfirmSpec(L.s('set_clear_history'), L.s('confirm_clear_history'), L.s('action_clear_confirm'),
     () => page.doClearHistory());
 }
+/// 删除模型要确认一次:重下是 228 MB,误触的代价太大(而且多半是在蜂窝上误触)
+function modelConfirm(page: SettingsPage): ConfirmSpec {
+  return new ConfirmSpec(L.s('model_row_title'), L.s('confirm_delete_model'), L.s('action_delete'),
+    () => page.doDeleteModel());
+}
 function logConfirm(page: SettingsPage): ConfirmSpec {
   return new ConfirmSpec(L.s('set_clear_log'), L.s('log_clear_confirm'), L.s('action_clear_confirm'),
     () => page.doClearLog());
@@ -159,6 +165,15 @@ export struct SettingsPage {
   @State cacheBytes: number = -1;
   @State dlBytes: number = -1;
   @State logBytes: number = -1;
+  /**
+   * 离线语音模型(1.1.2 起按需下载,见 `docs/ON-DEMAND-ASSETS.md`)。
+   * 这一行只是管理入口与账目:**默认什么都不问**,不点「生成转录」就永远不下。
+   */
+  @State modelReady: boolean = false;
+  @State modelDownloading: boolean = false;
+  @State modelDone: number = 0;
+  @State modelTotal: number = 0;
+  @State modelBytes: number = 0;
 
   private app: AppContainer = AppContainer.get();
   private themeLabels(): string[] { return [L.s('theme_system'), L.s('theme_light'), L.s('theme_dark'), L.s('theme_white')]; }
@@ -243,6 +258,9 @@ export struct SettingsPage {
             this.switchRow(L.s('set_transcription'), () => L.s('set_transcription_sub'),
               () => this.settings.transcriptionEnabled,
               (on: boolean) => { this.settings.setTranscriptionEnabled(on); })
+            // 离线语音模型(1.1.2 起**按需下载**)。副标题复用 model_downloading,
+            // 下载中与播放页那屏是同一句话,两处看到的进度不会一个 37% 一个 38%
+            this.modelRow()
           }
           // 逐字高亮**保留**:官方的 JSON 稿一词一条、自带词级时间,那个效果是真的
           this.switchRow(L.s('set_word_highlight'), () => L.s('set_word_highlight_sub'),
@@ -605,8 +623,78 @@ export struct SettingsPage {
     })
   }
 
+  /**
+   * 离线语音模型那一行。不用 `choiceRow`:它是"从几个选项里选一个",弹的是选项对话框;
+   * 而这是一次**动作**(下载 / 删除),右侧就该是一颗按钮。
+   */
+  @Builder
+  modelRow() {
+    Row() {
+      this.rowText(L.s('model_row_title'), () => this.modelSubtitle())
+      Button(this.modelReady ? L.s('action_delete') : L.s('action_download'))
+        .fontSize(TypeScale.label * this.fontScale)
+        .backgroundColor(this.modelReady ? this.scheme.surfaceVariant : this.scheme.primary)
+        .fontColor(this.modelReady ? this.scheme.onSurfaceVariant : this.scheme.onPrimary)
+        // 下载中不给按钮:这个下载器没有"暂停"的语义,摆一个点了没用的按钮比不摆更差
+        .visibility(this.modelDownloading ? Visibility.None : Visibility.Visible)
+        .onClick(() => { this.onModelAction(); })
+    }
+    .width('100%')
+    .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 14, bottom: 14 })
+  }
+
   aboutToAppear(): void {
     this.recomputeSizes();
+    this.recomputeModel();
+  }
+
+  /// 重算模型那一行。只比大小,不读 228 MB 算 sha(见 ModelStore.sizesMatch)
+  private recomputeModel(): void {
+    const m = this.app.modelStore;
+    this.modelReady = m !== null && m.sizesMatch();
+    this.modelBytes = m === null ? 0 : m.usageBytes();
+  }
+
+  private modelSubtitle(): string {
+    if (this.modelDownloading) {
+      return L.f('model_downloading', Math.floor(this.modelTotal > 0
+        ? this.modelDone * 100 / this.modelTotal : 0),
+        humanBytes(this.modelDone), humanBytes(this.modelTotal));
+    }
+    return this.modelReady ? L.f('model_row_ready', humanBytes(this.modelBytes)) : L.s('model_row_absent');
+  }
+
+  /// 下载 / 删除。删除走通用确认框;下载直接开始,进度由回调推到 @State
+  private async onModelAction(): Promise<void> {
+    const m = this.app.modelStore;
+    if (m === null) return;
+    if (this.modelReady) {
+      this.confirm = modelConfirm(this);
+      return;
+    }
+    if (this.modelDownloading) return;
+    this.modelDownloading = true;
+    this.modelDone = 0;
+    this.modelTotal = m.totalBytes();
+    const result = await m.ensure((done: number, total: number) => {
+      this.modelDone = done;
+      this.modelTotal = total;
+    });
+    this.modelDownloading = false;
+    if (result === ModelEnsure.NeedUnmetered) {
+      // 与逐字稿页那屏同一句话(五语已翻),不自造失败文案
+      this.hint = L.s('set_wifi_only_sub');
+      return;
+    }
+    if (result !== ModelEnsure.Ready) this.hint = L.s('transcript_failed');
+    this.recomputeModel();
+  }
+
+  doDeleteModel(): void {
+    const m = this.app.modelStore;
+    if (m !== null) m.deleteAll();
+    this.recomputeModel();
+    Log.i('Settings', '已删除离线语音模型');
   }
 
   /**

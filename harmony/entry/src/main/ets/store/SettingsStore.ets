@@ -54,10 +54,23 @@ export class SettingsStore {
    *       `media.xyzcdn.net`(部分内置精选节目的原始 feed 无法直接读取时才使用)。
    *       本端没有应用内更新,所以不新增下载镜像地址;同意页「联网时」那一段同步改写。
    *       同轮 Android 7 → 8、macOS / iOS 8 → 9。
+   *   9 = 未发版(1.1.1 小宇宙源兼容,2026-12-04)。新增解析服务 `cgi.getpodcast.xyz`
+   *       (只收到用户粘贴的公开地址,不收到账号、标识符、订阅列表或收听内容)。
+   *   10 = 未发版(1.1.1,2026-12-05)。自有镜像(cxyxl.cn)成为唯一正式更新服务口径,
+   *        同意页与隐私政策同步改写。本端没有应用内更新,但与另三端一起重问,
+   *        避免四端的"已同意版本"语义分叉。
+   *   11 = 未发版(1.1.2)。**语音识别模型改为按需下载**(`docs/ON-DEMAND-ASSETS.md`):
+   *        安装包里不再有 228 MB 的模型,首次使用「生成转录」或语音搜索时,从
+   *        `cxyxl.cn/reverb/models/asr-sensevoice-int8/v1/` 下载一次。这是**既有域名的
+   *        新用途**(下载可执行模型的二进制),也是"改变数据的用途",按口径 +1。
+   *        请求只有 `GET` 一个静态文件与可选的 `Range` 头,不携带账号、标识符、
+   *        订阅列表或收听内容;模型只进不出,不上传任何东西。
+   *        同意页「离线语音转文字」一段整段改写(原来写的是"随包的 SenseVoiceSmall 模型")。
+   *        同轮 Android 10 → 11、macOS / iOS 11 → 12 —— 政策文本是同一份,四端一起重问。
    *
    * 改这个数之后**必须重新打包两端**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
    */
-  static readonly PRIVACY_VERSION: number = 10;
+  static readonly PRIVACY_VERSION: number = 11;
   /// 跨 ArkUI 组件同步三方内容开关;持久化键与 Android 保持一致。
   static readonly THIRD_PARTY_KEY: string = 'third_party_content_enabled';
   /// 地区选择要通知已经留在页面栈里的发现页重拉榜单,不能只依赖 preferences。

@@ -21,12 +21,14 @@ export class Features {
   /**
    * 是否提供**本机语音转写**(没有官方逐字稿时,自己把音频转成文字)。
    *
-   * **1.0.8 起为 true**:引擎换成了 sherpa-onnx + 随包的 SenseVoiceSmall int8
+   * **1.0.8 起为 true**:引擎换成了 sherpa-onnx + SenseVoiceSmall int8
+   * (**1.1.2 起模型不随包**,首次使用时由 `ModelStore` 下载,见 docs/ON-DEMAND-ASSETS.md)
    * (实现见 `playback/asr/`,跑在 Worker 子线程)。原先 false 的理由是**真机实测的结论**:
    * 系统的 Core Speech Kit 离线档是给"短语音输入/命令词"设计的 —— 一次会话的 VAD
    * 检测到句末静音就收工,10 分钟的中文单集只出 14 行碎片(见 TROUBLESHOOTING H62)。
-   * 换引擎之后同一段素材能出完整稿件,中文准确率也明显更好;代价是模型 228 MB 要进包
-   * (与 Android 同一取舍,用户已拍板"只带 SenseVoice")。
+   * 换引擎之后同一段素材能出完整稿件,中文准确率也明显更好;代价是模型 228 MB
+   * (与 Android 同一取舍,用户已拍板"只带 SenseVoice")。1.1.2 起这份代价改为
+   * 首次使用时下载,安装包从 173 MB 降到约 16 MB。
    *
    * 翻成 true 意味着三条同时生效:
    *  - 播放页第三页对任何一集都出现(受设置里「逐字稿」总开关控制);

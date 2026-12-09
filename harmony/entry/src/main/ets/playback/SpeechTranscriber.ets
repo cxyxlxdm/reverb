@@ -114,7 +114,10 @@ export class SpeechTranscriber implements SpeechTranscriberLike {
     localeId: string,
     sink: TranscriptSink,
     onState: (s: TranscriptState) => void,
-    stale: () => boolean
+    stale: () => boolean,
+    /// 模型下载进度。本实现用系统 Core Speech Kit,没有"下载模型"这一步,直接忽略 ——
+    /// 参数留在接口上是为了让 `SenseVoiceTranscriber`(1.1.2 起模型按需下载)能报进度。
+    onModelProgress: (done: number, total: number) => void
   ): Promise<boolean> {
     this.cancelled = false;
 

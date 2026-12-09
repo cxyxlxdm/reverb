@@ -19,6 +19,7 @@ struct ReverbApp: App {
             .environmentObject(env.downloadManager)
             .environmentObject(env.listenStats)
             .environmentObject(env.transcripts)
+            .environmentObject(env.translator)
             // 深链挂在**同意门外面**:未同意时 `RootView` 不存在,挂在它身上的
             // `.onOpenURL` 也不会存在,卡片点进来的那一次会被丢掉(macOS 上踩过,见 H249)。
             // 这里先收进 `DeepLinkInbox`,等同意后 `RootView` 出现再由 onAppear 取走。

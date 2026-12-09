@@ -44,6 +44,13 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         data object FetchingOfficial : State
         /** 流式单集:先把音频下载到临时文件 */
         data object DownloadingAudio : State
+        /**
+         * 首次使用:正在下载语音模型(1.1.2 起模型按需下载,见 `docs/ON-DEMAND-ASSETS.md`)。
+         *
+         * 与 [LoadingModel] 分开:这一步是几百 MB、几分钟,界面要显示"37% / 228 MB",
+         * 用户才知道还要等多久;一个不动的圈在这里等于"卡住了"。
+         */
+        data class DownloadingModel(val done: Long, val total: Long) : State
         /** 首次加载识别模型 */
         data object LoadingModel : State
         data object Running : State
@@ -224,6 +231,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                 if (!stale()) {
                     _state.value = when (stage) {
                         AsrEngine.Stage.DownloadingAudio -> State.DownloadingAudio
+                        is AsrEngine.Stage.DownloadingModel -> State.DownloadingModel(stage.done, stage.total)
                         AsrEngine.Stage.LoadingModel -> State.LoadingModel
                         AsrEngine.Stage.Running -> State.Running
                         // 引擎说"被计费链路拦下",这里就照它是"拦下"报,不要折成泛泛的失败

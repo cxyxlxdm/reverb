@@ -152,6 +152,7 @@ struct NowPlayingBar: View {
                 .environmentObject(player)
                 .environmentObject(settings)
                 .environmentObject(env.transcripts)
+                .environmentObject(env.translator)
                 .themedSheet(settings)
         }
         .sheet(isPresented: $showQueue) {

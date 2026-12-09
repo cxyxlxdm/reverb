@@ -127,6 +127,14 @@ class AppContainer(app: Application) {
     }
     val chapterStore = com.yuyin.reverb.data.local.ChapterStore(app, chaptersFetcher)
     /**
+     * 按需下载的模型(1.1.2 起语音识别模型不再随包,见 `docs/ON-DEMAND-ASSETS.md`)。
+     *
+     * 放在容器里而不是让引擎自己 new:设置页的「离线语音模型」那一行要读**同一份**
+     * `status`(已下载 / 未下载 / 进度),各 new 一个就是两套状态,一边在下、另一边还写着"未下载"。
+     * (下载本身由 `ModelStore` 里的进程级互斥锁挡重复,不依赖"只有一个实例"这件事。)
+     */
+    val modelStore = com.yuyin.reverb.data.assets.ModelStore(app, httpClient, settingsStore)
+    /**
      * 离线识别引擎。**只有一份包,所以它不带 null 那一支了** —— 合并前商店那个 flavor 的
      * `AsrFactory` 是空实现,包里连 `.so` 与模型都没有(见 `playback/asr/AsrEngine` 的注释与 H205)。
      * 用 lazy:模型是几十 MB,不能在应用启动时就读进内存,得等用户真的要转写。

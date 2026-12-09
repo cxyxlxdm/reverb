@@ -458,6 +458,13 @@
     <string name="transcript_fetching">Obteniendo la transcripción del editor…</string>
     <string name="transcript_preparing_audio">Preparando el audio…</string>
     <string name="transcript_loading_model">Cargando el modelo de voz…</string>
+    <string name="model_downloading">Descargando el modelo de voz %1$d%% (%2$s / %3$s)</string>
+    <string name="model_download_hint">La transcripción en el dispositivo requiere descargar antes un modelo de voz (unos 228 MB, se recomienda Wi-Fi). Solo descarga, no se envía nada.</string>
+    <string name="model_row_title">Modelo de voz sin conexión</string>
+    <string name="model_row_ready">Descargado %1$s</string>
+    <string name="model_row_absent">Sin descargar</string>
+    <string name="confirm_delete_model">Si lo eliminas, la próxima transcripción tendrá que descargarlo de nuevo (unos 228 MB). Las transcripciones ya generadas se conservan.</string>
+    <string name="action_download">Descargar</string>
     <string name="transcript_running">Transcribiendo: la primera línea aparecerá en breve…</string>
     <string name="transcript_failed">La transcripción falló. Toca para reintentar</string>
     <string name="transcript_none">El editor no ofrece transcripción de este episodio y esta versión no incluye reconocimiento en el dispositivo</string>
@@ -483,7 +490,7 @@
          原先它们在自分发渠道的 source set 里,商店渠道另有一份同名覆盖;现在只有一份包、一份文案。
          ⚠️ 正文由同意页用 stringResource 取**纯文本**渲染:`**` 会原样上屏、`<b>` 会被 aapt
          收成样式跨度后再摊平(不掉字形也不加粗)⇒ 强调只能靠措辞与标点。 -->
-    <string name="privacy_consent_asr">Transcripción de voz sin conexión. Esta versión incluye reconocimiento sin conexión (el motor de código abierto sherpa-onnx y el modelo SenseVoiceSmall). La conversión del audio de un episodio en texto se realiza <b>por completo en tu dispositivo: el audio nunca se sube, nunca sale del dispositivo y nunca pasa por ningún servidor</b>. La transcripción admite por ahora chino, inglés, japonés, coreano y cantonés. Puedes desactivar esta función en Ajustes.</string>
+    <string name="privacy_consent_asr">Transcripción de voz sin conexión. Esta versión incluye el motor de reconocimiento sin conexión (el motor de código abierto sherpa-onnx). La conversión del audio de un episodio en texto se realiza <b>por completo en tu dispositivo: el audio nunca se sube, nunca sale del dispositivo y nunca pasa por ningún servidor</b>. El modelo de reconocimiento (SenseVoiceSmall, unos 228 MB) <b>no</b> se incluye en la app: la primera vez que uses «Generar transcripción» o la búsqueda por voz, se descarga una vez desde el espejo estático de solo lectura del desarrollador, cxyxl.cn/reverb/models/. Esa petición solo descarga —no envía nada y no incluye cuenta, identificador ni datos de escucha—. La transcripción admite por ahora chino, inglés, japonés, coreano y cantonés. Puedes desactivar esta función en Ajustes, donde también puedes eliminar un modelo ya descargado.</string>
     <string name="set_word_highlight_sub">Ilumina cada palabra mientras se pronuncia. El reconocimiento en el dispositivo obtiene los tiempos por palabra de paso, así que no añade tiempo de transcripción.</string>
     <string name="privacy_consent_mic">Espectro real (opcional). Al activar «Espectro real» en Ajustes, la onda de tinta sigue el volumen real. Requiere acceso al micrófono, que el sistema solicita por separado al activarlo; el audio solo se analiza en el dispositivo — nunca se graba, guarda ni envía — y deja de usarse al desactivar la opción.</string>
     <string name="privacy_consent_voice">Historial de búsqueda y búsqueda por voz (opcional). El cuadro de búsqueda recuerda lo que has buscado recientemente (como máximo 20 entradas, guardadas solo en este dispositivo); puedes borrar entradas una a una o vaciarlas todas de golpe. El historial nunca entra en las copias de seguridad ni en la sincronización por red local, y nunca se envía a ningún servidor. El botón de micrófono junto al cuadro sirve para la búsqueda por voz: toca para empezar a grabar y toca otra vez para terminar; lo que dices se convierte en texto en el dispositivo con el reconocedor sin conexión y se coloca en el cuadro. La grabación solo se mantiene en memoria durante la transcripción y se descarta al instante: nunca se guarda ni se envía. El acceso al micrófono solo se solicita al tocar ese botón.</string>

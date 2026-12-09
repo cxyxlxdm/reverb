@@ -42,7 +42,22 @@ export enum TranscriptState {
    * 中间那几十毫秒如果沿用 `Idle`,界面会**闪一下「开始转写」按钮**再跳到全文。
    * 与 `FetchingOfficial` 分开是因为这一步没有联网,文案不能说"正在取官方稿"。
    */
-  LoadingCache = 7
+  LoadingCache = 7,
+  /**
+   * 首次使用:正在下载语音模型(1.1.2 起模型按需下载,见 `docs/ON-DEMAND-ASSETS.md`)。
+   *
+   * 与 `Running` 分开:这一步是几百 MB、几分钟,界面要显示"37% / 228 MB",
+   * 用户才知道还要等多久;一个不动的圈在这里等于"卡住了"。
+   * 进度数在 `TranscriptStore.modelDone` / `modelTotal`(枚举带不了负载)。
+   */
+  DownloadingModel = 9,
+  /**
+   * 要下的大流量(整集音频,或模型)被**蜂窝闸门**拦下了 —— **不是失败**,是"改个开关就能用"。
+   *
+   * 报成 `Failed` 的话,界面给的只有"再点一次",而再点一次会被同样拦下,看起来就是坏了。
+   * 界面复用既有的 `set_wifi_only_sub` 文案(五语已翻)+「重试」,与 Android 同口径。
+   */
+  NeedUnmetered = 10
 }
 
 /**
@@ -101,6 +116,16 @@ export class TranscriptStore implements TranscriptSink {
   state: TranscriptState = TranscriptState.Idle;
   segments: TranscribedSegment[] = [];
   volatileTail: string = '';
+  /**
+   * 模型下载进度(1.1.2 起模型按需下载,见 `docs/ON-DEMAND-ASSETS.md`)。
+   *
+   * 为什么放在 store 而不是让界面去问 `ModelStore`:ArkTS 的枚举带不了负载
+   * (`TranscriptState.DownloadingModel` 只是个标记),而界面要显示"37% / 228 MB"
+   * 就必须有这两个数;store 是 `@Observed`,改它们界面会跟着重渲。
+   * Android 那边是 `data class DownloadingModel(done, total)`,这里等价。
+   */
+  modelDone: number = 0;
+  modelTotal: number = 0;
 
   private filesDir: string = '';
   private episodeId: string = '';
@@ -149,6 +174,8 @@ export class TranscriptStore implements TranscriptSink {
     this.localeId = loc;
     this.volatileTail = '';
     this.segments = [];
+    this.modelDone = 0;
+    this.modelTotal = 0;
 
     // 读缓存在子线程里,期间用 LoadingCache 占位(否则会闪一下"开始转写")
     this.state = TranscriptState.LoadingCache;
@@ -193,6 +220,8 @@ export class TranscriptStore implements TranscriptSink {
     this.localeId = loc;
     this.segments = [];
     this.volatileTail = '';
+    this.modelDone = 0;
+    this.modelTotal = 0;
     this.running = true;
     try {
       await this.run(gen, episode, loc, localPath);
@@ -259,11 +288,22 @@ export class TranscriptStore implements TranscriptSink {
     }
     const ok = await t.transcribe(episode, localPath, loc, this, (s: TranscriptState) => {
       if (gen === this.generation) this.state = s;
-    }, () => gen !== this.generation);
+    }, () => gen !== this.generation, (done: number, total: number) => {
+      // 模型下载进度(1.1.2 起模型按需下载)。与状态一样要判代次 ——
+      // 切集之后旧任务的进度不该写进这一集
+      if (gen === this.generation) {
+        this.modelDone = done;
+        this.modelTotal = total;
+      }
+    });
     if (gen !== this.generation) return;
     this.volatileTail = '';
     if (this.segments.length === 0) {
-      this.state = TranscriptState.Failed;
+      /**
+       * 引擎已经给出**明确原因**(被蜂窝闸门拦下)时不要把它盖成泛泛的失败:
+       * 那一屏给的是"改哪个开关"和重试,而"失败"给的是"再点一次",后者在这个网络下必然又拦一次。
+       */
+      if (this.state !== TranscriptState.NeedUnmetered) this.state = TranscriptState.Failed;
     } else {
       this.state = ok ? TranscriptState.Done : TranscriptState.Failed;
       // 半截的稿也存 —— 但标 complete=false,下次不会当成完整稿显示(与另两端一致)
@@ -570,6 +610,12 @@ export interface SpeechTranscriberLike {
     localeId: string,
     sink: TranscriptSink,
     onState: (s: TranscriptState) => void,
-    stale: () => boolean
+    stale: () => boolean,
+    /**
+     * 模型下载进度(1.1.2 起模型按需下载)。`(已下载, 总字节)`,每 200 ms 或每 4 MB 一次。
+     * 加在接口上而不是让界面去问 `ModelStore`:识别实现不认识 UI,但它是**唯一**知道
+     * "现在下到哪儿"的那一层;store 只是转交。
+     */
+    onModelProgress: (done: number, total: number) => void
   ): Promise<boolean>;
 }

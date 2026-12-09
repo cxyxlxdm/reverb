@@ -10,6 +10,16 @@ import { Log } from '../util/Logger';
 import common from '@ohos.app.ability.common';
 import { Glyph, Sym } from './Widgets';
 
+/// 字节数 → 人类可读。与 Android `Bytes.human` / 设置页 `humanBytes` 同档位。
+function humanBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  const mb = kb / 1024;
+  if (mb < 1024) return `${mb.toFixed(1)} MB`;
+  return `${(mb / 1024).toFixed(2)} GB`;
+}
+
 /**
  * 一段要画的文字。`hit` = 落在搜索命中的区间里(贴底色);
  * `spoken` = 落在"正在读的那个词"里(强调色 + 半粗)。两者可以同时为 true ——
@@ -375,6 +385,14 @@ export struct TranscriptPane {
         this.progress(L.s('transcript_fetching'))
       } else if (this.store.state === TranscriptState.DownloadingAudio) {
         this.progress(L.s('transcript_preparing_audio'))
+      } else if (this.store.state === TranscriptState.DownloadingModel) {
+        // 1.1.2:模型按需下载。**要有进度条**,不能只给一个转圈的圈 —— 这一步是几百 MB、
+        // 几分钟,用户唯一的疑问是"还要多久",一个不动的圈回答不了。
+        this.modelProgress()
+      } else if (this.store.state === TranscriptState.NeedUnmetered) {
+        // 大流量(模型 / 整集音频)被计费闸门拦下。不是失败,是"改哪个开关就能用";
+        // 复用设置里那条既有文案(五语已翻),留一颗「重试」:切 Wi-Fi 后点它就能走通
+        this.hint(L.s('set_wifi_only_sub'), L.s('action_retry'), true)
       } else if (this.store.state === TranscriptState.Failed) {
         this.hint(L.s('transcript_failed'), L.s('action_retry'), true)
       } else if (this.store.state === TranscriptState.UnsupportedLocale) {
@@ -639,6 +657,34 @@ export struct TranscriptPane {
         .fontSize(TypeScale.caption * this.fontScale)
         .fontColor(this.scheme.onSurfaceVariant)
         .textAlign(TextAlign.Center)
+    }
+    .width('100%').height('100%')
+    .justifyContent(FlexAlign.Center)
+  }
+
+  /**
+   * 首次使用时的模型下载进度(1.1.2 起模型按需下载)。
+   *
+   * 与 [progress] 的区别只有一处:这里是**确定进度**(线性条 + 百分比 + 已下/总量),
+   * 因为 228 MB 在移动网络上是分钟级的,"一个转圈的圈"在这里等于没有信息。
+   */
+  @Builder
+  modelProgress() {
+    Column({ space: 14 }) {
+      Text(L.f('model_downloading', Math.floor(this.store.modelTotal > 0
+        ? this.store.modelDone * 100 / this.store.modelTotal : 0),
+        humanBytes(this.store.modelDone), humanBytes(this.store.modelTotal)))
+        .fontSize(TypeScale.caption * this.fontScale)
+        .fontColor(this.scheme.onSurface)
+        .textAlign(TextAlign.Center)
+      Progress({ value: this.store.modelDone, total: Math.max(this.store.modelTotal, 1) })
+        .width('80%')
+        .color(this.scheme.primary)
+      Text(L.s('model_download_hint'))
+        .fontSize(TypeScale.caption * this.fontScale)
+        .fontColor(this.scheme.onSurfaceVariant)
+        .textAlign(TextAlign.Center)
+        .padding({ left: 40, right: 40 })
     }
     .width('100%').height('100%')
     .justifyContent(FlexAlign.Center)

@@ -23,6 +23,8 @@ final class AppEnvironment: ObservableObject {
     let downloadManager: DownloadManager
     let audioCache = AudioCacheManager()
     let transcripts = TranscriptStore()
+    /// 译文:与转录分开注入,理由见 `TranscriptTranslator` 顶部注释。
+    let translator = TranscriptTranslator()
     /// 章表:只在用户点开弹层时变一次,频率极低 —— 转发到 env,播放页直接观察 env 即可。
     let chapters = ChapterStore()
     let listenStats = ListenStatsStore()

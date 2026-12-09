@@ -24,7 +24,9 @@ import java.io.File
  * 为什么换:同一段真实中文播客上,SenseVoice 的中文文本明显更准(whisper base 的同音字与
  * 断句错误更多),速度也更快,还**自带标点与词级时刻** —— 换过来之后"逐字高亮"不再需要
  * 任何额外计算。代价有两个,都在界面上如实说了:
- * 1. **模型大一个量级**(228 MB vs 57 MB),包从约 65 MB 涨到约 270 MB;
+ * 1. **模型大一个量级**(228 MB vs 57 MB)。1.0.8 那版是随包分发,包从约 65 MB 涨到约 270 MB;
+ *    **1.1.2 起模型改为按需下载**(见 `docs/ON-DEMAND-ASSETS.md`),包回到约 30 MB,
+ *    代价是首次用「生成转录」要先下 228 MB;
  * 2. **只认 zh / en / ja / ko / yue 五种语言**。法语、西语界面没有本机识别,只能看
  *    发布方给的官方稿(`AsrFactory.supports` 负责这条判定,界面据此显示原因)。
  *
@@ -84,9 +86,9 @@ class SenseVoiceEngine(context: Context) : AsrEngine {
         }
 
         try {
-            // 2) 模型(首次:从 assets 拷到私有目录)
-            onStage(AsrEngine.Stage.LoadingModel)
-            val files = ensureModelFiles() ?: return@withContext false
+            // 2) 模型:1.1.2 起**按需下载**(首次要下 228 MB,见 docs/ON-DEMAND-ASSETS.md)。
+            //    老用户升级后文件已在 filesDir/sensevoice/,只补一次 sha 校验,零下载。
+            val files = ensureModelFiles(onStage) ?: return@withContext false
             val rec = ensureRecognizer(files, lang) ?: return@withContext false
 
             // 3) 分块识别
@@ -155,7 +157,9 @@ class SenseVoiceEngine(context: Context) : AsrEngine {
         withContext(Dispatchers.Default) {
             val lang = AsrFactory.engineLanguage(localeId) ?: return@withContext null
             if (samples.isEmpty()) return@withContext null
-            val files = ensureModelFiles() ?: return@withContext null
+            // 语音搜索也会触发模型下载(首次用时下 228 MB)。这里没有阶段可报 ——
+            // 界面上是搜索按钮自己在转圈,见 docs/ON-DEMAND-ASSETS.md 第六节。
+            val files = ensureModelFiles { } ?: return@withContext null
             val rec = ensureRecognizer(files, lang) ?: return@withContext null
             try {
                 val stream = rec.createStream()
@@ -202,8 +206,8 @@ class SenseVoiceEngine(context: Context) : AsrEngine {
             config.modelConfig.provider = "cpu"
             config.modelConfig.debug = false
             config.decodingMethod = "greedy_search"
-            // 传 null 表示"模型在真实文件路径上"(已拷到 filesDir),不走 AssetManager ——
-            // assets 里的文件没有路径,而 228 MB 的模型也不该让 native 再从压缩包里解一遍。
+            // 传 null 表示"模型在真实文件路径上"(1.1.2 起由 ModelStore 下到 filesDir),
+            // 不走 AssetManager —— 包里已经没有这份模型了。
             val created = OfflineRecognizer(null, config)
             recognizer = created
             recognizerLang = lang
@@ -280,32 +284,37 @@ class SenseVoiceEngine(context: Context) : AsrEngine {
     }
 
     /**
-     * 把内置的模型与词表拷到私有目录(只做一次)。
+     * 把模型备到私有目录。1.1.2 之前是"从 assets 拷到 `filesDir/sensevoice/`";
+     * 现在模型不在包里了,这一步交给 [com.yuyin.reverb.data.assets.ModelStore] ——
+     * **落点没变**,所以老用户升级后不会重下(见 `docs/ON-DEMAND-ASSETS.md` 第五节)。
      *
-     * 模型按**大小**判断是否已就绪:拷贝中途被杀会留下半个文件,大小不对就重拷。
-     * 词表只有 300 KB,直接逐字节比对 —— 它没有 openFd 可用(压缩过的 txt 在 assets 里
-     * 拿不到文件描述符),而读一遍 300 KB 的成本可以忽略。
+     * 三种结局在这里都要变成"引擎能懂的东西":
+     * - 就绪 → 返回两个文件;
+     * - 被计费闸门拦下 → 报 [AsrEngine.Stage.NeedUnmetered],**不能**报成失败
+     *   (失败态只给"再点一次",而再点一次还会被同样拦下);
+     * - 下载/校验失败 → 返回 null,由 `TranscriptStore` 落到 `Failed`。
+     *
+     * 为什么"文件已齐"时先报 `LoadingModel`:那一支可能要补一次 228 MB 的 sha256(约 1~2 s),
+     * 不报任何阶段的话界面会停在上一态不动,看着像卡住。
      */
-    private fun ensureModelFiles(): Pair<File, File>? = try {
-        val dir = File(appCtx.filesDir, "sensevoice").apply { mkdirs() }
-        val model = File(dir, MODEL_FILE)
-        val expected = appCtx.assets.openFd("$ASSET_DIR/$MODEL_FILE").use { it.length }
-        if (!model.exists() || model.length() != expected) {
-            com.yuyin.reverb.util.Logger.i(TAG, "首次拷贝模型 ${expected / 1024 / 1024} MB")
-            appCtx.assets.open("$ASSET_DIR/$MODEL_FILE").use { input ->
-                model.outputStream().use { out -> input.copyTo(out, 1 shl 16) }
+    private suspend fun ensureModelFiles(onStage: (AsrEngine.Stage) -> Unit): Pair<File, File>? {
+        val store = runCatching { (appCtx as ReverbApp).container.modelStore }.getOrNull()
+        if (store == null) {
+            com.yuyin.reverb.util.Logger.e(TAG, "拿不到 ModelStore,模型无法准备", null)
+            return null
+        }
+        if (store.sizesMatch()) onStage(AsrEngine.Stage.LoadingModel)
+        return when (store.ensure { done, total -> onStage(AsrEngine.Stage.DownloadingModel(done, total)) }) {
+            com.yuyin.reverb.data.assets.ModelStore.Ensure.Ready -> store.modelFile() to store.tokensFile()
+            com.yuyin.reverb.data.assets.ModelStore.Ensure.NeedUnmetered -> {
+                onStage(AsrEngine.Stage.NeedUnmetered)
+                null
+            }
+            com.yuyin.reverb.data.assets.ModelStore.Ensure.Failed -> {
+                com.yuyin.reverb.util.Logger.w(TAG, "模型下载失败,本次无法转写")
+                null
             }
         }
-        val tokens = File(dir, TOKENS_FILE)
-        val tokensBytes = appCtx.assets.open("$ASSET_DIR/$TOKENS_FILE").use { it.readBytes() }
-        val same = tokens.exists() && tokens.length() == tokensBytes.size.toLong() &&
-            tokens.readBytes().contentEquals(tokensBytes)
-        if (!same) tokens.writeBytes(tokensBytes)
-        model to tokens
-    } catch (e: Exception) {
-        // openFd 失败通常意味着模型被压缩了(打包时漏了 noCompress),这是构建配置问题
-        com.yuyin.reverb.util.Logger.e(TAG, "模型准备失败(检查 noCompress 配置)", e)
-        null
     }
 
     private fun downloadToCache(episode: Episode): File? = try {
@@ -330,9 +339,6 @@ class SenseVoiceEngine(context: Context) : AsrEngine {
     }
 
     companion object {
-        private const val ASSET_DIR = "sensevoice"
-        private const val MODEL_FILE = "model.int8.onnx"
-        private const val TOKENS_FILE = "tokens.txt"
         /**
          * 4 个线程。SenseVoice 的编码器是卷积+注意力的整段前向,4 线程在手机上
          * 已经能跑到十几倍实时;再多只会抢核降频(与 whisper 那版同一个经验值)。

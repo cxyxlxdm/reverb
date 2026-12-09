@@ -34,6 +34,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -241,6 +242,9 @@ fun TranscriptPane(
 
             is TranscriptStore.State.FetchingOfficial -> Progress(stringResource(R.string.transcript_fetching))
             is TranscriptStore.State.DownloadingAudio -> Progress(stringResource(R.string.transcript_preparing_audio))
+            // 1.1.2:模型按需下载。**要有进度条**,不能只给一个转圈的圈 —— 这一步是几百 MB、
+            // 几分钟,用户唯一的疑问是"还要多久",一个不动的圈回答不了。
+            is TranscriptStore.State.DownloadingModel -> ModelProgress(s.done, s.total)
             is TranscriptStore.State.LoadingModel -> Progress(stringResource(R.string.transcript_loading_model))
 
             /**
@@ -677,6 +681,51 @@ private fun Progress(text: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 12.dp)
+        )
+    }
+}
+
+/**
+ * 首次使用时的模型下载进度。
+ *
+ * 与 [Progress] 的区别只有一处:这里是**确定进度**(线性条 + 百分比 + 已下/总量),
+ * 因为 228 MB 在移动网络上是分钟级的,"一个转圈的圈"在这里等于没有信息。
+ * 下面那行说明只在下载时出现 —— 它回答的是"为什么要下这么多",下完之后就不该再占屏。
+ */
+@Composable
+private fun ModelProgress(done: Long, total: Long) {
+    val fraction = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val pct = (fraction * 100).toInt()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 40.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            stringResource(
+                R.string.model_downloading,
+                pct,
+                com.yuyin.reverb.util.Bytes.human(done),
+                com.yuyin.reverb.util.Bytes.human(total)
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+        LinearProgressIndicator(
+            progress = fraction,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 14.dp)
+        )
+        Text(
+            stringResource(R.string.model_download_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 14.dp)
         )
     }
 }

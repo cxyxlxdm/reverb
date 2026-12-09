@@ -138,18 +138,19 @@ VER_CODE=$(sed -n 's/.*"versionCode"[^0-9]*\([0-9]*\).*/\1/p' AppScope/app.json5
 echo "▸ 余音 Reverb  versionName=$VER_NAME  versionCode=$VER_CODE"
 
 # ── 离线识别产物闸门(硬规矩 3 / 16)──────────────────────────────────────
-# SenseVoice 的模型与词表(239 MB + 316 KB)不入版本管理,由 tools/build-asr.sh 备齐。
-# **缺了 hvigor 不会报错** —— 它只打它看见的 rawfile,应用照常编译、照常出包,
-# 要等装到手机上点「开始转写」才失败。所以在出包前 1 秒内判掉。
+# 1.1.2 起**判据方向反转**:引擎代码(.so 等)要进包,**模型不许进包**
+# (改用按需下载,见 docs/ON-DEMAND-ASSETS.md)。
+#
+# 模型留在 rawfile 里就会被原样打进 hap,173 MB 的包一点没变小 —— 这正是 1.1.2
+# 要解决的问题本身,所以它是**硬错误**,不是提醒。hvigor 对多出来的 rawfile 不会报警,
+# 只有在出包后查清单才能自证,见下面那段解包审计。
 ASR_DIR="entry/src/main/resources/rawfile/sensevoice"
-for f in model.int8.onnx tokens.txt; do
-  if [ ! -s "$ASR_DIR/$f" ]; then
-    echo "✗ 缺 $ASR_DIR/$f —— 没有它,本机转写会在手机上直接失败(而打包不会报警)。"
-    echo "  先跑:./tools/build-asr.sh"
-    exit 1
-  fi
-done
-echo "▸ 离线识别产物齐:$(du -h "$ASR_DIR/model.int8.onnx" | cut -f1) 模型 + $(du -h "$ASR_DIR/tokens.txt" | cut -f1) 词表"
+if [ -e "$ASR_DIR" ]; then
+  echo "✗ $ASR_DIR 还在 —— 1.1.2 起模型按需下载,不该随包。"
+  echo "    ./tools/build-asr.sh   # 会清掉这一份,并把模型放到 .asr-cache/models/"
+  exit 1
+fi
+echo "▸ rawfile 里没有模型(按需下载,正确)"
 
 if [ "${1:-}" != "--fast" ]; then
   echo "▸ 清理构建缓存(避免资源走缓存,见脚本头部说明)"
@@ -279,8 +280,8 @@ if grep -aq debugKey "$HAP" 2>/dev/null; then
 fi
 
 # 硬规矩 1:包里有 / 没有以解包为准。上面只证明了磁盘上有模型 —— rawfile 是否真的
-# 被收进 hap 是另一回事(资源目录名写错不会有任何提示)。这里对最终 .hap 数条目,
-# 两份都必须在,缺一份就等于本机转写必失败。
+# 被收进 hap 是另一回事(资源目录名写错不会有任何提示)。这里对最终 .app 数条目,
+# 1.1.2 起判据**反转**:模型必须在包里**不存在**,下载器必须在包里**存在**。
 #
 # ⚠️ 别写成 `unzip -l "$HAP" | grep -q "$f"`(2026-11-13 实测,见 H272):
 # `grep -q` 一命中就关管道,`unzip` 还在写清单时会吃到 SIGPIPE(141),
@@ -289,17 +290,25 @@ fi
 # 清单先落文件,再对文件 grep —— 没有管道,也就没有这个竞态。
 HAP_LIST="$BUILD_TMP/hap.list"
 if ! unzip -l "$HAP" > "$HAP_LIST" 2>/dev/null; then
-  echo "✗ 读不出 hap 的条目清单 —— 这是解包工具或包结构的问题,不是「没有模型」。"
+  echo "✗ 读不出 hap 的条目清单 —— 这是解包工具或包结构的问题,不是「有没有模型」。"
   exit 1
 fi
 for f in sensevoice/model.int8.onnx sensevoice/tokens.txt; do
-  if ! grep -q "$f" "$HAP_LIST"; then
-    echo "✗ 最终包里没有 $f —— 磁盘上有但没被打进 hap,本机转写会在手机上失败。"
-    echo "  查 entry/src/main/resources/rawfile/ 的目录层级与 build-profile 的 resources 配置。"
+  if grep -q "$f" "$HAP_LIST"; then
+    echo "✗ 最终包里还有 $f —— 1.1.2 起模型按需下载,不该随包。"
     exit 1
   fi
 done
-echo "▸ 解包核对:模型与词表都在 hap 内"
+echo "▸ 解包核对:模型与词表都不在 hap 内(按需下载)"
+# 下载器在不在:直接对最终包的所有条目做字符串扫描,不能只看磁盘源码。
+# 与 Android 同理,查的是日志 tag `ModelStore` —— 它是字符串常量,活得过编译期改名。
+DOWNLOADER_HITS=$(unzip -p "$HAP" 2>/dev/null | grep -ac 'ModelStore' || true)
+if [ "$DOWNLOADER_HITS" = "0" ]; then
+  echo "✗ 包里找不到 ModelStore —— 下载器没进去,新装用户会下不到模型。"
+  echo "  这是解包审计的结果,不是编译错误;先查 entry/build-profile.json5 的源码范围。"
+  exit 1
+fi
+echo "▸ 解包核对:下载器在包内(ModelStore 命中 $DOWNLOADER_HITS 处)"
 rm -rf "$BUILD_TMP"
 
 echo

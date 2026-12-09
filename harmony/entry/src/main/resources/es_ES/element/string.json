@@ -1462,7 +1462,7 @@
     },
     {
       "name": "privacy_consent_asr",
-      "value": "Transcripción de voz sin conexión. Esta versión incluye reconocimiento sin conexión (el motor de código abierto sherpa-onnx y el modelo SenseVoiceSmall). La conversión del audio de un episodio en texto se realiza por completo en tu dispositivo: el audio nunca se sube, nunca sale del dispositivo y nunca pasa por ningún servidor. La transcripción admite por ahora chino, inglés, japonés, coreano y cantonés. Puedes desactivar esta función en Ajustes."
+      "value": "Transcripción de voz sin conexión. Esta versión incluye el motor de reconocimiento sin conexión (el motor de código abierto sherpa-onnx). La conversión del audio de un episodio en texto se realiza por completo en tu dispositivo: el audio nunca se sube, nunca sale del dispositivo y nunca pasa por ningún servidor. El modelo de reconocimiento (SenseVoiceSmall, unos 228 MB) no se incluye en la app: la primera vez que uses «Generar transcripción» o la búsqueda por voz, se descarga una vez desde el espejo estático de solo lectura del desarrollador, cxyxl.cn/reverb/models/. Esa petición solo descarga —no envía nada y no incluye cuenta, identificador ni datos de escucha—. La transcripción admite por ahora chino, inglés, japonés, coreano y cantonés. Puedes desactivar esta función en Ajustes, donde también puedes eliminar un modelo ya descargado."
     },
     {
       "name": "privacy_consent_voice",
@@ -1991,6 +1991,30 @@
     {
       "name": "voice_empty",
       "value": "No te he entendido. Inténtalo de nuevo."
+    },
+    {
+      "name": "model_downloading",
+      "value": "Descargando el modelo de voz %1$d%% (%2$s / %3$s)"
+    },
+    {
+      "name": "model_download_hint",
+      "value": "La transcripción en el dispositivo requiere descargar antes un modelo de voz (unos 228 MB, se recomienda Wi-Fi). Solo descarga, no se envía nada."
+    },
+    {
+      "name": "model_row_title",
+      "value": "Modelo de voz sin conexión"
+    },
+    {
+      "name": "model_row_ready",
+      "value": "Descargado %1$s"
+    },
+    {
+      "name": "model_row_absent",
+      "value": "Sin descargar"
+    },
+    {
+      "name": "confirm_delete_model",
+      "value": "Si lo eliminas, la próxima transcripción tendrá que descargarlo de nuevo (unos 228 MB). Las transcripciones ya generadas se conservan."
     }
   ]
 }

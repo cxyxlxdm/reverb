@@ -16,12 +16,24 @@ import com.yuyin.reverb.data.model.TranscribedSegment
 interface AsrEngine {
 
     /// 识别过程的阶段。界面文案由 `TranscriptStore` 映射,引擎不关心 UI。
-    enum class Stage {
+    ///
+    /// 1.1.2 从 `enum` 改成 `sealed interface`:模型不再随包,首次使用要**下载 228 MB**,
+    /// 而"正在下 37%"与"正在加载模型"是两件不同的事 —— 前者用户能判断还要等多久,
+    /// 后者只是一个不动的圈。枚举带不了 `(done, total)`。
+    sealed interface Stage {
         /** 流式单集:识别前要先把音频下载到临时文件 */
-        DownloadingAudio,
-        /** 首次:把模型读进内存 */
-        LoadingModel,
-        Running,
+        data object DownloadingAudio : Stage
+        /**
+         * 首次使用:正在下载语音模型(1.1.2 起模型按需下载,见 `docs/ON-DEMAND-ASSETS.md`)。
+         *
+         * 单独一阶段而不是折进 [LoadingModel]:这一步是**几百 MB、几分钟**,
+         * 用户需要看到进度与总量才知道"是不是卡住了"。`total` 来自客户端清单
+         * (`ModelCatalog`),不是服务端 `Content-Length` —— 后者在续传时给的是剩余量。
+         */
+        data class DownloadingModel(val done: Long, val total: Long) : Stage
+        /** 把模型读进内存(以及老用户升级后补一次 sha256 校验) */
+        data object LoadingModel : Stage
+        data object Running : Stage
         /**
          * 识别前那一步「把整集音频下到临时文件」被**蜂窝/计费网络闸门**拦下了(没下,也不会下)。
          *
@@ -31,8 +43,10 @@ interface AsrEngine {
          *  - 报成"转写失败"的话,用户唯一能做的是再点一次重试 —— 而它还会被同样拦下,
          *    看起来就像这个功能坏了。
          * 引擎这里只报"因为网络被拦"这个事实,具体那句话怎么说归 UI(见 `TranscriptStore.State.NeedUnmetered`)。
+         *
+         * 1.1.2 起它同时覆盖**模型下载**被拦的情形:两者是同一道闸门、同一句文案。
          */
-        NeedUnmetered
+        data object NeedUnmetered : Stage
     }
 
     /**

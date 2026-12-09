@@ -458,6 +458,13 @@
     <string name="transcript_fetching">正在取得發布方提供的逐字稿…</string>
     <string name="transcript_preparing_audio">正在準備音訊…</string>
     <string name="transcript_loading_model">正在載入辨識模型…</string>
+    <string name="model_downloading">正在下載語音模型 %1$d%%(%2$s / %3$s)</string>
+    <string name="model_download_hint">首次在本機轉寫需要先下載語音模型(約 228 MB,建議 Wi-Fi)。只下載,不上傳任何資料。</string>
+    <string name="model_row_title">離線語音模型</string>
+    <string name="model_row_ready">已下載 %1$s</string>
+    <string name="model_row_absent">未下載</string>
+    <string name="confirm_delete_model">刪除後下次轉寫要重新下載(約 228 MB)。已經產生的逐字稿不受影響。</string>
+    <string name="action_download">下載</string>
     <string name="transcript_running">正在辨識,第一句稍後出現…</string>
     <string name="transcript_failed">轉寫失敗,點按重試</string>
     <string name="transcript_none">這一集發布方未提供逐字稿,本版本也不含離線辨識</string>
@@ -483,7 +490,7 @@
          原先它们在自分发渠道的 source set 里,商店渠道另有一份同名覆盖;现在只有一份包、一份文案。
          ⚠️ 正文由同意页用 stringResource 取**纯文本**渲染:`**` 会原样上屏、`<b>` 会被 aapt
          收成样式跨度后再摊平(不掉字形也不加粗)⇒ 强调只能靠措辞与标点。 -->
-    <string name="privacy_consent_asr">離線語音轉文字。本版本內建離線語音辨識(開源元件 sherpa-onnx 與隨附的 SenseVoiceSmall 模型),將單集音訊轉成文字,全程在本機完成 —— 音訊不上傳、不離開裝置,也不經過任何伺服器。辨識目前支援中文、英語、日語、韓語與粵語。此功能可在設定中關閉。</string>
+    <string name="privacy_consent_asr">離線語音轉文字。本版本內建離線語音辨識引擎(開源元件 sherpa-onnx),將單集音訊轉成文字,全程在本機完成 —— 音訊不上傳、不離開裝置,也不經過任何伺服器。辨識模型(SenseVoiceSmall,約 228 MB)不隨安裝檔分發:首次使用「產生逐字稿」或語音搜尋時,會從開發者營運的唯讀靜態鏡像 cxyxl.cn/reverb/models/ 下載一次,只下載、不上傳任何資料,該請求不攜帶帳號、識別碼或收聽內容。辨識目前支援中文、英語、日語、韓語與粵語。此功能可在設定中關閉,已下載的模型也可以在設定中刪除。</string>
     <string name="set_word_highlight_sub">跟讀時逐字點亮。本機辨識順帶就能算出逐字時間,不額外增加轉寫耗時</string>
     <string name="privacy_consent_mic">真實頻譜（可選）。在設定裡開啟「真實頻譜」後，封面的水墨聲波會跟隨實際音量起伏。這需要麥克風權限，系統會在你開啟時單獨徵求同意；音訊只在本機做頻譜計算：不錄製、不儲存、不外傳，關掉這個開關即不再使用。</string>
     <string name="privacy_consent_voice">搜尋記錄與語音搜尋（可選）。搜尋框會記住你最近搜過的詞（最多 20 條，只儲存在本機），可單條刪除，也可以一鍵清空；搜尋記錄不進備份、不參與區域網路同步、不上傳給任何伺服器。搜尋框右側的麥克風按鈕用於語音搜尋：點按開始錄音、再點結束，你說的話交給本機離線辨識引擎轉成文字並填入搜尋框；錄音只短暫保存在記憶體裡，辨識完立即丟棄，不儲存、不外傳。麥克風權限只在你點按這個按鈕時才申請。</string>

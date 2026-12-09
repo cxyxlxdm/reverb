@@ -312,12 +312,19 @@ struct DiscoverView: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Text("分类").foregroundStyle(.secondary)
+                // 标签位只放**当前选中的分类名**:选完还是「分类 科技」两截并排,
+                // 看起来就像没选中(1.1.2 用户反馈)。图标保留"这是一个筛选器"的线索,
+                // 「分类」两个字退到无障碍标签与悬停提示里。
+                Image(systemName: "line.3.horizontal.decrease")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 Text(LocalizedStringKey(selected.name)).foregroundStyle(accent)
                 Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
             }
             .font(.callout)
+            .help(Text("分类"))
         }
+        .accessibilityLabel(Text("分类：\(Text(LocalizedStringKey(selected.name)))"))
         .menuStyle(.borderlessButton)
         .fixedSize()
         .noFocusRing()
