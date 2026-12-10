@@ -11635,6 +11635,6 @@
     },
     "obfName": "oh_modules/.ohpm/sherpa_onnx@1.13.3/oh_modules/sherpa_onnx/src/main/ets/components/Vad.ets"
   },
-  "compileSdkVersion": "26.0.0.105",
-  "entryPackageInfo": "entry|1.0.0"
+  "entryPackageInfo": "entry|1.0.0",
+  "compileSdkVersion": "26.0.0.105"
 }
