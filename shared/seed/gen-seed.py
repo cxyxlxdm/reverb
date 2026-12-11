@@ -75,6 +75,11 @@ XIAOYUZHOU_REPLACEMENTS = {
     "跨海电波": "https://rssgen.podwise.ai/rss/xyz/685e89128d5a9c9c2e692797",
     "难得正经｜商业版今夜不设防": "https://rssgen.podwise.ai/rss/xyz/68c2889c9eff50753c639da0",
     "霓达播客": "https://www.ximalaya.com/album/57123137.xml",
+    # 鼓腹而游(JustPod,id 1525513899):Apple feed 是 feed.xyzfm.space/vhe8xbavy8f8,
+    # 实测返回 text/html 拦截页;喜马拉雅专辑 47378023 返回 204 空。改走 Podwise
+    # 转接源(小宇宙 podcast id),2026-12-11 实测:feed 200 XML、15 条带 enclosure、
+    # 首条 media.xyzcdn.net 音频 Range 206。榜单前 40 未收录,另见 MANUAL_PODCASTS。
+    "鼓腹而游": "https://rssgen.podwise.ai/rss/xyz/5f2162169504bbdb772facc3",
 }
 
 # 只种子化「发现」页前几个分类 —— 首屏能横滑到的那几屏。genreId 0 = 综合推荐。
@@ -159,6 +164,20 @@ MANUAL_PODCASTS = {
             # cn 区 lookup 回来的 primaryGenreName 是"社会与文化",不在中文兼容表里,
             # 榜单路径同样原样保留(与清单里既有 cn:1324 条目一致),故此处照抄
             "genre": "社会与文化",
+        },
+        {
+            # 鼓腹而游(JustPod,id 1525513899):Apple 榜单前 40 未收录,但它就在
+            # 「社会与文化」分类里,用户从 iTunes 搜索点进去拿到的是小宇宙拦截地址,
+            # 报"数据源暂不可用"。feedUrl 用实测可播的 Podwise 转接源;aliases
+            # 记下原始 xyzfm 地址,sync.sh 会把它写进 feed_alternates.json,
+            # 让榜单入口按别名反查换源(H318)。另见 XIAOYUZHOU_REPLACEMENTS。
+            "id": "1525513899",
+            "title": "鼓腹而游",
+            "author": "鼓腹而游播客",
+            "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/f3/b5/49/f3b54996-3a8b-ce46-3477-6ced3cad39ba/mza_1362176372699595436.jpg/600x600bb.jpg",
+            "feedUrl": "https://rssgen.podwise.ai/rss/xyz/5f2162169504bbdb772facc3",
+            "genre": "社会与文化",
+            "aliases": ["https://feed.xyzfm.space/vhe8xbavy8f8"],
         },
     ],
 }

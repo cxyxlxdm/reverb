@@ -10,6 +10,16 @@
 
 ## 未发布（1.1.3 候选）
 
+### 修复「鼓腹而游」数据源不可用
+
+- 该节目(JustPod，Apple id 1525513899)的 Apple feed 是小宇宙拦截源，返回 HTML 拦截页；
+  它既不在种子替换表也不在手动清单，H318 的别名换源机制没覆盖到，从榜单/iTunes 点进去
+  报"数据源暂不可用"。
+- 补 `XIAOYUZHOU_REPLACEMENTS` 与 `MANUAL_PODCASTS`：改用实测可播的 Podwise 转接源
+  (feed 200 XML、15 条带 enclosure、音频 Range 206)，并登记原始 xyzfm 地址为别名，
+  四端 `altFeeds(for:)` 均可反查换源。排查与选源实测见 `docs/TROUBLESHOOTING.md` H329。
+- 四端换源映射 5/5 验证通过；gen-seed selftest、Android 142 项单测全绿。
+
 ### Android 逐字稿页的按钮收进播放页顶栏
 
 - 第三页原来在页内自成一排的「搜索 / 分享」两颗图标搬到播放页顶栏：搜索保留为图标，
