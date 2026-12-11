@@ -471,6 +471,17 @@
     "genre": "社会与文化",
     "id": "1492414487",
     "title": "梁文道·八分"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/vhe8xbavy8f8"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/f3/b5/49/f3b54996-3a8b-ce46-3477-6ced3cad39ba/mza_1362176372699595436.jpg/600x600bb.jpg",
+    "author": "鼓腹而游播客",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/5f2162169504bbdb772facc3",
+    "genre": "社会与文化",
+    "id": "1525513899",
+    "title": "鼓腹而游"
    }
   ],
   "cn:1489": [
@@ -1271,5 +1282,5 @@
    }
   ]
  },
- "note": "Apple Podcasts 榜单快照 + 实测可播的替代源(喜马拉雅公开 RSS / Podwise 转接),作为无网络时的兜底清单。由 shared/seed/gen-seed.py 生成。"
+ "note": "Apple Podcasts 榜单快照 + 少量手工精选条目,作为无网络时的兜底清单。由 shared/seed/gen-seed.py 生成。"
 }

@@ -15636,3 +15636,42 @@ pagerState.currentPage)`，滑离第三页也收掉搜索与菜单，避免键�
 **教训**。收到"按钮换行了"这类描述时，先确认那一端用的是 `Row` 还是 `FlowRow`，再决定是修
 布局还是改信息架构；这一例是后者。另外顶栏加控件前先在真机上量可用宽度，别只看图标数量。
 溢出菜单这类有强惯例的控件，位置按规范来，不要按"就近塞进空位"来。
+
+### H329. 「鼓腹而游」从榜单/iTunes 点进去还是"数据源暂不可用"——它是 H318 漏掉的节目
+
+**现象**。用户反馈「鼓腹而游」数据源还是不可用。全仓 `grep 鼓腹` 零命中——它既不在
+种子清单的 `XIAOYUZHOU_REPLACEMENTS`，也不在 `MANUAL_PODCASTS`，所以 H318 那套别名
+反查对它完全没生效。
+
+**根因**。Apple 中国区 iTunes 里这档节目(id `1525513899`，JustPod 出品)的 `feedUrl`
+是 `https://feed.xyzfm.space/vhe8xbavy8f8`——小宇宙 IP ACL 源。本机实测该地址返回
+`text/html` 拦截页(不是 RSS)，H318 的"主源被平台限制"判定就会命中；但因为没有别名
+映射，`altFeeds(for:)` 查不到任何替代源，直接落 `unavailable`。
+另外它不在 Apple 榜单前 40(`gen-seed.py` 的 `FETCH_LIMIT`)，所以连自动 `enrich()` 替换
+都不会发生在它身上——两条路都没覆盖到。
+
+**处置**(与 H318 同构，两处都补)：
+① `gen-seed.py` 的 `XIAOYUZHOU_REPLACEMENTS` 加 `"鼓腹而游"` → Podwise 转接源，
+   覆盖"若它进入榜单被 enrich 时"的替换路径；
+② `MANUAL_PODCASTS["cn:1324"]` 加手工条目(id 1525513899)，`feedUrl` 用转接源，
+   `aliases` 记下原始 xyzfm 地址——这是覆盖当前场景的关键：sync.sh 会把别名写进
+   鸿蒙 `feed_alternates.json`，四端 `SeedCatalog` 也能从 seed 的 aliases 反查。
+
+**选源依据**(2026-12-11 实测，按脚本第七节的验收口径)：
+- 原源 `feed.xyzfm.space/vhe8xbavy8f8` → 200 但 `text/html` 拦截页 ✗
+- 喜马拉雅专辑 `album/47378023.xml` → 204 空 ✗
+- Podwise 转接 `rssgen.podwise.ai/rss/xyz/5f2162169504bbdb772facc3` → 200 XML、
+  channel 标题「鼓腹而游」、15 条 item 全带 `media.xyzcdn.net` enclosure、
+  首条音频 `Range: bytes=0-100` 返回 **206** ✓
+  (注意 id 用**小宇宙 podcast id** `5f2162169504bbdb772facc3`，不是 xyzfm 短 hash，
+  也不是 iTunes id；用后两者分别得到 000 与 500。)
+
+**验收**。四端换源映射针对性验证：`feed.xyzfm.space/vhe8xbavy8f8` 在 shared /
+Android / macOS / iOS 的 seed aliases 与鸿蒙 `feed_alternates.json` 里全部反查到
+Podwise 源(5/5 OK)；`gen-seed.py --selftest` 通过(别名 31→32)；Android 142 项单测全绿。
+`sync.sh` 分发后四端副本一致。
+
+**教训**。"某节目数据源不可用"类反馈，先查它在不在 `XIAOYUZHOU_REPLACEMENTS` 和
+`MANUAL_PODCASTS`——H318 的机制只对登记过的节目生效，新节目要手工补登记。
+另外 Podwise 转接源的 id 是小宇宙 podcast id(24 位 hex)，与 Apple id / xyzfm 短 hash
+都不同，选源时要从节目小宇宙页 URL 里取。
