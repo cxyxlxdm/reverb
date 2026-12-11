@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,12 +25,9 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -110,7 +106,13 @@ fun TranscriptPane(
     uiLanguage: String,
     localPath: String?,
     engine: com.yuyin.reverb.playback.asr.AsrEngine?,
-    active: Boolean
+    active: Boolean,
+    /**
+     * 搜索展开状态与顶栏共用。1.1.2 起搜索入口搬到了播放页顶栏(第三页才出现):
+     * 逐字稿页里再摆一排图标会显得是顶栏溢出的第二行,而顶栏本来就快占满 393dp。
+     */
+    searching: Boolean,
+    onSearchingChange: (Boolean) -> Unit
 ) {
     val state by store.state.collectAsStateWithLifecycle()
     val segments by store.segments.collectAsStateWithLifecycle()
@@ -153,7 +155,6 @@ fun TranscriptPane(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var cursor by remember { mutableIntStateOf(0) }
     val trimmedQuery = query.trim()
@@ -189,27 +190,19 @@ fun TranscriptPane(
                     Progress(stringResource(R.string.transcript_running))
                 } else {
                     Column(Modifier.fillMaxSize()) {
-                        // 一句都没有时搜索无对象、导出只剩标题 —— 工具栏先不摆
-                        if (segments.isNotEmpty()) {
+                        // 搜索条只在展开时占一行;平时正文从页面顶端开始(顶栏那一排归播放页)
+                        if (segments.isNotEmpty() && searching) {
                             TranscriptToolbar(
-                                searching = searching,
                                 query = query,
                                 onQueryChange = { query = it },
                                 onSearchingChange = { on ->
-                                    searching = on
+                                    onSearchingChange(on)
                                     if (!on) query = ""
                                 },
                                 matchCount = search.hits.size,
                                 cursor = safeCursor,
                                 onPrev = { step(-1) },
-                                onNext = { step(1) },
-                                onExport = { format ->
-                                    scope.launch {
-                                        shareTranscript(context, episode, segments, format) {
-                                            Toast.makeText(context, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
+                                onNext = { step(1) }
                             )
                         }
                         TranscriptList(
@@ -479,27 +472,22 @@ private fun AnnotatedString.Builder.addSearchMarks(ranges: List<IntRange>, color
 }
 
 /**
- * 逐字稿顶上那条工具带:搜索 / 上一处 / 下一处 / 导出。
+ * 搜索展开后的输入条:搜索词 / 命中数 / 上一处 / 下一处 / 关闭。
  *
- * 平时只露两颗图标 —— 逐字稿页的主体是正文,工具栏不该常驻一行输入框。
- * 导出收进菜单而不是两颗常驻按钮:`.txt` 与 `.md` 是同一件事的两种出口,
- * 两个并排的按钮会让人以为它们导出的是不同内容。
+ * 1.1.2 起搜索与导出入口都在播放页顶栏(第三页才出现)。这里只在展开时占一行,
+ * 顶栏是唯一的常驻控件行,正文从页面顶端开始 —— 不再有"图标溢出到第二行"的观感。
  */
 @Composable
 private fun TranscriptToolbar(
-    searching: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
     onSearchingChange: (Boolean) -> Unit,
     matchCount: Int,
     cursor: Int,
     onPrev: () -> Unit,
-    onNext: () -> Unit,
-    onExport: (TranscriptExport.Format) -> Unit
+    onNext: () -> Unit
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    var exportOpen by remember { mutableStateOf(false) }
-    if (searching) {
         val focus = remember { FocusRequester() }
         // 点开搜索就聚焦并弹出键盘 —— 否则用户还得再点一下输入框
         LaunchedEffect(Unit) {
@@ -588,46 +576,6 @@ private fun TranscriptToolbar(
                     modifier = Modifier.size(20.dp)
                 )
             }
-        }
-    } else {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { onSearchingChange(true) }) {
-                Icon(
-                    Icons.Rounded.Search,
-                    contentDescription = stringResource(R.string.transcript_search),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Box {
-                IconButton(onClick = { exportOpen = true }) {
-                    Icon(
-                        Icons.Rounded.Share,
-                        contentDescription = stringResource(R.string.transcript_export),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                DropdownMenu(expanded = exportOpen, onDismissRequest = { exportOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.transcript_export_text)) },
-                        onClick = {
-                            exportOpen = false
-                            onExport(TranscriptExport.Format.Text)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.transcript_export_markdown)) },
-                        onClick = {
-                            exportOpen = false
-                            onExport(TranscriptExport.Format.Markdown)
-                        }
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -637,7 +585,7 @@ private fun TranscriptToolbar(
  * **失败必须出声**:面板没弹、界面也没提示,用户看到的就是"点了没反应"(H142 的同一族)。
  * 拼装与落盘都放在 IO 线程 —— 一集几千行的文本拼起来不该占着 UI 线程。
  */
-private suspend fun shareTranscript(
+internal suspend fun shareTranscript(
     context: Context,
     episode: Episode,
     segments: List<TranscribedSegment>,
