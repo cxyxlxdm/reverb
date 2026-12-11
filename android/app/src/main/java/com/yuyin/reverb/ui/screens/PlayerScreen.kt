@@ -32,11 +32,14 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -94,6 +97,7 @@ import com.yuyin.reverb.ui.components.formatTime
 import com.yuyin.reverb.ui.components.rememberSpectrumState
 import com.yuyin.reverb.ui.share.ShareCards
 import com.yuyin.reverb.ui.share.rememberImageSaver
+import com.yuyin.reverb.util.TranscriptExport
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 
@@ -111,6 +115,11 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     val playbackError by PlayerController.playbackError.collectAsStateWithLifecycle()
 
     val container = (LocalContext.current.applicationContext as ReverbApp).container
+    // 逐字稿的搜索与导出在顶栏(第三页),状态必须比 `TranscriptPane` 高一层:
+    // 顶栏与页内容同属这一屏,谁持有都行,但只能在一个人手里。
+    val transcriptSegments by container.transcriptStore.segments.collectAsStateWithLifecycle()
+    var transcriptSearchOpen by remember { mutableStateOf(false) }
+    var transcriptMoreOpen by remember { mutableStateOf(false) }
     val backSec by container.settingsStore.skipBackSec.collectAsStateWithLifecycle()
     val fwdSec by container.settingsStore.skipForwardSec.collectAsStateWithLifecycle()
     val favorites by container.favoriteStore.favorites.collectAsStateWithLifecycle()
@@ -224,6 +233,17 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     val pageCount = if (showTranscript) 3 else 2
     val uiLanguage by container.settingsStore.language.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(pageCount = { pageCount })
+    // 切集或滑离第三页都要收掉搜索/菜单:搜索态归顶栏与页内输入条两处共用,
+    // 若在别的页还留着,键盘不会收、滑回来又凭空展开,像卡住了一样。
+    LaunchedEffect(current?.id, pagerState.currentPage) {
+        if (pagerState.currentPage != 2) {
+            transcriptSearchOpen = false
+            transcriptMoreOpen = false
+        }
+    }
+    // 第三页且有稿子:顶栏右侧那两颗通用图标(投播 / 队列)换成逐字稿动作(搜索 / ⋮)。
+    // 一换一,顶栏宽度不增加 —— 393dp 真机上原有五个控件已经把一行占满。
+    val transcriptActions = showTranscript && pagerState.currentPage == 2 && transcriptSegments.isNotEmpty()
 
     Column(
         Modifier
@@ -254,27 +274,42 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (castEnabled) {
+                // 投播的权限闸门只有一份,第三页折进 ⋮ 后仍走它,不能在菜单里另写一遍。
+                val openCast: () -> Unit = {
+                    val needPerm = Build.VERSION.SDK_INT >= 37 &&
+                        ContextCompat.checkSelfPermission(ctx.applicationContext, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
+                        PackageManager.PERMISSION_GRANTED
+                    if (needPerm) castPermLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                    else castOpen = true
+                }
+                if (castEnabled && !transcriptActions) {
                     BarIconButton(
                         icon = if (isCasting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
                         description = stringResource(R.string.a11y_cast),
                         tint = if (isCasting) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = {
-                            val needPerm = Build.VERSION.SDK_INT >= 37 &&
-                                ContextCompat.checkSelfPermission(ctx.applicationContext, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
-                                PackageManager.PERMISSION_GRANTED
-                            if (needPerm) castPermLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                            else castOpen = true
-                        }
+                        onClick = openCast
                     )
                 }
-                BarIconButton(
-                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                    description = stringResource(R.string.a11y_queue),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = onOpenQueue
-                )
+                if (!transcriptActions) {
+                    BarIconButton(
+                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                        description = stringResource(R.string.a11y_queue),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = onOpenQueue
+                    )
+                }
+                if (transcriptActions) {
+                    // 搜索展开时这颗变成关闭键;正文里那条输入行仍归 TranscriptPane 画
+                    BarIconButton(
+                        icon = if (transcriptSearchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
+                        description = stringResource(
+                            if (transcriptSearchOpen) R.string.action_cancel else R.string.transcript_search
+                        ),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        onClick = { transcriptSearchOpen = !transcriptSearchOpen }
+                    )
+                }
                 // 直播不给倍速:它是线性源,倍速只会让声音脱离直播边缘;鸿蒙那边的
                 // AVPlayer 更是直接拒绝(`Operate Not Permit: not support rate`,见 H239),
                 // 三端一起藏掉,免得同一颗控件在一端能按、一端按了没反应。
@@ -289,6 +324,55 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
                         favorited = isFavorite,
                         onToggle = { container.favoriteStore.toggle(episode) }
                     )
+                }
+                // 溢出菜单固定在最右端:这是 Material 的惯例,也是用户扫视顶栏的预期落点。
+                // 早先把它夹在搜索与倍速之间,等于放在中间,既反直觉又和别页不一致。
+                if (transcriptActions) {
+                    Box {
+                        BarIconButton(
+                            icon = Icons.Rounded.MoreVert,
+                            description = stringResource(R.string.transcript_export),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            onClick = { transcriptMoreOpen = true }
+                        )
+                        DropdownMenu(
+                            expanded = transcriptMoreOpen,
+                            onDismissRequest = { transcriptMoreOpen = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.a11y_queue)) },
+                                onClick = { transcriptMoreOpen = false; onOpenQueue() }
+                            )
+                            if (castEnabled) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.a11y_cast)) },
+                                    onClick = { transcriptMoreOpen = false; openCast() }
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.transcript_export_text)) },
+                                onClick = {
+                                    transcriptMoreOpen = false
+                                    scope.launch {
+                                        shareTranscript(ctx, episode, transcriptSegments, TranscriptExport.Format.Text) {
+                                            Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.transcript_export_markdown)) },
+                                onClick = {
+                                    transcriptMoreOpen = false
+                                    scope.launch {
+                                        shareTranscript(ctx, episode, transcriptSegments, TranscriptExport.Format.Markdown) {
+                                            Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -330,7 +414,9 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
                         ?.takeIf { java.io.File(it).exists() }
                         ?: com.yuyin.reverb.playback.AudioCacheManager.localPath(episode.id),
                     engine = container.asrEngine,
-                    active = pagerState.currentPage == 2
+                    active = pagerState.currentPage == 2,
+                    searching = transcriptSearchOpen,
+                    onSearchingChange = { transcriptSearchOpen = it }
                 )
             }
         }
