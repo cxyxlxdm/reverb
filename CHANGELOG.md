@@ -34,6 +34,9 @@
 - 文档：`ROADMAP.md` 按文档写作规矩 2 拆成五件套（`ROADMAP-OPEN` / `ROADMAP-ARCHIVE` /
   `ROADMAP-GATES-104` / `ROADMAP-GATES-105`），原文照抄未改一字，逐行核对零丢失；
   旧「一」的就地注记（商店在架/提审叙述）进 ARCHIVE，当前状态改为四端 1.1.3 + 官网/Releases 分发的简表。
+- 文档：`TROUBLESHOOTING.md`（1.36 MB）拆成索引 + 15 个 H 块（`TROUBLESHOOTING-H-01..15.md`，
+  各 ≤95 KB）：330 条 H 条目原文照抄进块，主文件留维护约定、通用/Android/macOS 三节与
+  编号→块→标题索引表；逐行核对仅旧节名一行按设计被索引节替代。新增 H 条目追加到最大块号末尾。
 
 ---
 

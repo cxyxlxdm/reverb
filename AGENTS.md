@@ -857,9 +857,10 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 1. **一条知识只写一次,其它地方写编号。** 例如"缓存 300 MB 淘汰"只写在 `FEATURES.md`,
    代码注释里写 `见 docs/FEATURES.md 缓存一节`,不要复制一段。
 2. **单个 `.md` 不超过 100 KB。** 超了就拆,原位置留一行指针。
-   现在 `TROUBLESHOOTING.md` 已超,是待拆项;`ROADMAP.md` 已于 2026-12-14 拆成五件套
-   (`ROADMAP.md` + `ROADMAP-OPEN` + `ROADMAP-ARCHIVE` + `ROADMAP-GATES-104` + `ROADMAP-GATES-105`,
-   各份头部有指针,原文照抄未改一字),全部回到 100 KB 以内。
+   两个超限件都已于 2026-12-14 拆完:`ROADMAP.md` 拆成五件套
+   (`ROADMAP-OPEN` / `ROADMAP-ARCHIVE` / `ROADMAP-GATES-104` / `ROADMAP-GATES-105`),
+   `TROUBLESHOOTING.md` 拆成索引 + 15 个 H 块(`TROUBLESHOOTING-H-01..15.md`);
+   各份头部有指针,原文照抄未改一字,全部回到 100 KB 以内。新增 H 条目追加到最大块号文件末尾。
 3. **状态汇报用表格,不用散文。** `ROADMAP.md` 平均每行 334 字节,意味着大量单段数千字的叙述 ——
    这类内容三个月后只有作者本人能读懂。
 4. **`CHANGELOG.md` 是内部账本,不是对外文案。** 它含"一条没走""未验过"这类内部措辞,
@@ -877,7 +878,8 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 | `docs/FEATURES.md` | 功能清单(矩阵,**精确对照以这份为准**) |
 | `docs/ARCHITECTURE.md` | 核心技术实现(分层、播放、持久化、渠道与降级闸、native、性能规律) |
 | `docs/TRANSCRIPT.md` | 逐字稿专篇(三端取字方式与取舍,含鸿蒙换引擎的迁移路径) |
-| `docs/TROUBLESHOOTING.md` | **踩坑记录**:现象/根因/修法/可复用的规律 |
+| `docs/TROUBLESHOOTING.md` | **踩坑记录索引**:维护约定 + 通用/Android/macOS 三节原文 + H 编号索引表(编号→块→标题);引用「见 Hxxx」先在这张表查块号 |
+| `docs/TROUBLESHOOTING-H-01..15.md` | **踩坑记录 H 条目拆块(2026-12-14)**:330 条跨端坑原文(现象/根因/修法/教训),原文照抄未改一字;新增条目追加到最大块号末尾,超 95 KB 新开一块并进索引 |
 | `docs/HISTORY.md` | 开发历程(顺序与因果,返工写得更详细) |
 | `docs/ROADMAP.md` | 进度、遗留问题、演进方向(现状表 + 指针;**没验过清单的明细在 `ROADMAP-OPEN.md`**) |
 | `docs/ROADMAP-OPEN.md` · `ROADMAP-ARCHIVE.md` · `ROADMAP-GATES-104.md` · `ROADMAP-GATES-105.md` | **ROADMAP 拆分件(2026-12-14)**:没验过路径明细(逐行带判据,补验以这份为准)/ 已结历史(旧就地注记、A2 复核、3-A 已结行、1.0.8 收尾)/ 1.0.4 与 1.0.5 发版门原文。引旧门号、已结行、旧判据先来这里;原文照抄、未改一字 |
