@@ -7,6 +7,37 @@
 > 四个平台统一从 https://cxyxl.cn/reverb/download.html 下载：本站镜像为主，GitHub Releases 兜底。
 > 文中提到的「商店包」是 2026-12-02 为审核临时拆出的历史渠道，已不再提交，也不代表当前下载到的是哪一版。
 
+## 1.1.3 — 2026-12-14（四端）
+
+> 下载：https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）
+
+### 修复
+
+- **几档节目的「数据源暂不可用」**：鼓腹而游、科技早8点、NoteBookLM的自我思考、
+  TIANYU2FM — 对谈未知领域原先在小宇宙的地址会返回拦截页，换源服务也解析不出来。
+  现在已换成可播放的公开转接源，从榜单、搜索或 iTunes 点进去都能加载节目列表并收听。
+- **Android 逐字稿页的按钮排布**：搜索与导出收进播放页顶栏，原来挤到第二行的图标
+  回到同一行；更多操作统一收进最右侧的「⋮」（待播、投放、纯文本、Markdown），
+  搜索展开与切页时的状态也一并修好。
+
+### 下载与安装
+
+| 平台 | 文件名 | 大小 | SHA-256 |
+|---|---|---:|---|
+| Android | `reverb.apk` | 31,018,107 B | `9b0844d0fff80dc0d9ac5032f6d611cb81f8f7f4fb1eaff213914aa5ca9a9431` |
+| macOS | `Reverb.dmg` | 7,005,046 B | `e177a46662dd06303dbbf5b2420a00c1052ffe97124564313d23bd217b45c342` |
+| HarmonyOS NEXT | `reverb-harmony-1.1.3.app.zip` | 16,455,472 B | `72d80380e457f76699b5e7210b45d2cfb429a0d0ad426b97cac7e35120116f5f` |
+| iOS | `reverb-ios-1.1.3-10-development-signed.ipa` | 2,550,854 B | `b4c737b7246e20cbbb28c7a9d8970becc5fe2cee91defc4b6352eb3695b67e53` |
+
+- Android：Android 8.0 及以上，安装时允许「未知来源」；应用内更新指向本站镜像上的同一份 `reverb.apk`。
+- macOS：通用二进制，Apple Silicon 与 Intel 都可用。
+- HarmonyOS NEXT：zip 解压后得到 `reverb.app`，需在开发者模式下用 hdc 安装。
+- iOS：个人团队 7 天开发签名，需侧载安装，到期后请重新下载 1.1.2 安装包。
+
+### 说明
+
+- 1.1.2 及更早版本可以通过「设置 → 检查更新」收到 1.1.3（iOS 为侧载安装，不会收到自动更新提示）。
+
 ## 1.1.2 — 2026-12-10
 
 > 下载：https://cxyxl.cn/reverb/download.html （Android / macOS / HarmonyOS NEXT / iOS 四端安装包与 SHA-256 都在这里）

@@ -234,6 +234,28 @@
     "genre": "tech",
     "id": "1591595410",
     "title": "乱翻书"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/3kwtwbl9bjpm"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/2d/0d/2c/2d0d2c87-2ef2-d037-a895-b5e0371f7a3e/mza_5343840853894442505.jpg/600x600bb.jpg",
+    "author": "之远不知远",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/6974dcfecc1b94e8e864d34c",
+    "genre": "科技",
+    "id": "1872051855",
+    "title": "科技早8点"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/n4axfbahfq84"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/f6/c3/47/f6c3472d-477d-3dc6-7bb3-e6ed019950a1/mza_17556004959904771042.jpg/600x600bb.jpg",
+    "author": "谢可新",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/6811f40a6b45dee62db6b477",
+    "genre": "科技",
+    "id": "1811972474",
+    "title": "NoteBookLM的自我思考"
    }
   ],
   "cn:1321": [
@@ -482,6 +504,17 @@
     "genre": "社会与文化",
     "id": "1525513899",
     "title": "鼓腹而游"
+   },
+   {
+    "aliases": [
+     "https://feed.xyzfm.space/m3rxnd7cqa86"
+    ],
+    "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts125/v4/40/44/1d/40441d44-21e1-ebcd-b56a-9a35ac393530/mza_3574455763269208570.jpeg/600x600bb.jpg",
+    "author": "TIANYU2FM",
+    "feedUrl": "https://rssgen.podwise.ai/rss/xyz/5f22729f9504bbdb77253e46",
+    "genre": "社会与文化",
+    "id": "1525369049",
+    "title": "TIANYU2FM — 对谈未知领域"
    }
   ],
   "cn:1489": [
