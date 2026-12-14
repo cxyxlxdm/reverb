@@ -8,11 +8,7 @@
 
 ---
 
-## 2026-12-14 — 1.1.3 已发布（Android / 鸿蒙 / macOS；iOS 仍为 1.1.2）
-
-> 本轮 iOS 未出包：Xcode 里 Apple ID 账号已掉登录、免费团队描述文件 12-11 到期被清掉，
-> `build-ios.sh --export` 报 `No Accounts` / `No profiles for 'com.yuyin.reverb'`。
-> 用户决定本次 iOS 保持 1.1.2，代码里的 iOS 版本号也已撤回；下载页 iOS 一项继续指向 1.1.2。
+## 2026-12-14 — 1.1.3 已发布（四端）
 
 ### 修复「鼓腹而游」数据源不可用
 

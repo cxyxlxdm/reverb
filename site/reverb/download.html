@@ -75,7 +75,7 @@ footer a{margin:0 8px}
     <h1>下载 余音 Reverb</h1>
     <p class="slogan">听见余音绕梁,纯粹只为听</p>
     <p class="lead">四个平台都从这里取安装包。本站镜像优先,GitHub Releases 兜底;不再通过应用市场分发。</p>
-    <p class="lead">v1.1.3 于 2026-12-14 发布:修复几档节目的数据源,并把 Android 逐字稿的搜索与导出收进播放页顶栏。Android / 鸿蒙 / macOS 可通过应用内更新升级;iOS 本轮未出包,仍是 1.1.2。</p>
+    <p class="lead">v1.1.3 于 2026-12-14 发布:修复几档节目的数据源,并把 Android 逐字稿的搜索与导出收进播放页顶栏。已安装 1.1.2 及更早版本的用户可通过应用内更新升级。</p>
     <span class="version" data-role="version">v1.1.3 · 2026-12-14</span>
   </div>
 </header>
@@ -128,14 +128,14 @@ footer a{margin:0 8px}
 
     <article class="card" data-asset="ios">
       <div class="head"><h3>iOS</h3><span class="pill">IPA</span></div>
-      <p class="desc">没有 App Store 版本。ipa 为个人团队 7 天开发签名,需通过侧载工具安装,到期后重新安装。本轮未出 1.1.3,这里仍是 1.1.2。</p>
-      <div class="meta"><span data-role="filename">reverb-ios-1.1.2-9-development-signed.ipa</span> · <span data-role="size">2.4 MB</span></div>
+      <p class="desc">没有 App Store 版本。ipa 为个人团队 7 天开发签名,需通过侧载工具安装,到期后重新安装。</p>
+      <div class="meta"><span data-role="filename">reverb-ios-1.1.3-10-development-signed.ipa</span> · <span data-role="size">2.4 MB</span></div>
       <div class="actions">
-        <a class="btn" data-role="link" href="downloads/1.1.2/reverb-ios-1.1.2-9-development-signed.ipa" download>下载 IPA</a>
-        <a class="btn ghost" data-role="github" href="https://github.com/cxyxlxdm/reverb/releases/tag/1.1.2" target="_blank" rel="noopener">GitHub 备用</a>
+        <a class="btn" data-role="link" href="downloads/1.1.3/reverb-ios-1.1.3-10-development-signed.ipa" download>下载 IPA</a>
+        <a class="btn ghost" data-role="github" href="https://github.com/cxyxlxdm/reverb/releases/tag/1.1.3" target="_blank" rel="noopener">GitHub 备用</a>
       </div>
       <details><summary>校验值与说明</summary>
-        <code data-role="sha">sha256:eb5c88706be9354881127cd476430ab8fbef69971a93fde8b2c92f0013232eb4</code>
+        <code data-role="sha">sha256:b4c737b7246e20cbbb28c7a9d8970becc5fe2cee91defc4b6352eb3695b67e53</code>
         <p>可用 AltStore / Sideloadly 等工具安装;签名有效期 7 天,到期后 App 无法启动,需重签或更新安装包。</p>
       </details>
     </article>
@@ -148,7 +148,8 @@ footer a{margin:0 8px}
       <div class="hrow"><div><b>1.1.3</b><span>2026-12-14 · 当前版本</span></div><div class="hlinks">
         <a href="downloads/1.1.3/reverb.apk">Android</a>
         <a href="downloads/1.1.3/Reverb.dmg">macOS</a>
-        <a href="downloads/1.1.3/reverb-harmony-1.1.3.app.zip">HarmonyOS</a></div></div>
+        <a href="downloads/1.1.3/reverb-harmony-1.1.3.app.zip">HarmonyOS</a>
+        <a href="downloads/1.1.3/reverb-ios-1.1.3-10-development-signed.ipa">iOS</a></div></div>
       <div class="hrow"><div><b>1.1.2</b><span>2026-12-10</span></div><div class="hlinks">
         <a href="downloads/1.1.2/reverb.apk">Android</a>
         <a href="downloads/1.1.2/Reverb.dmg">macOS</a>
@@ -201,7 +202,7 @@ footer a{margin:0 8px}
 </footer>
 
 <script>
-// 静态链接是 1.1.3(iOS 仍为 1.1.2);能读到镜像清单时自动升级,读不到就保持静态值。
+// 静态链接是 1.1.3;能读到镜像清单时自动升级到最新版本,读不到就保持静态值。
 (function () {
   var matchers = {
     android: function (n) { return n === 'reverb.apk'; },
