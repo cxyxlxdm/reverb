@@ -509,3 +509,6 @@
 "这台设备不支持本机语音识别。" = "Este dispositivo no admite reconocimiento de voz en el dispositivo.";
 "无法开始录音，请重试。" = "No se pudo iniciar la grabación. Inténtalo de nuevo.";
 "没听清，再试一次。" = "No se entendió. Inténtalo de nuevo.";
+
+// 2026-12-14 补:同意门正文四段在 1.0.8/1.1.0 改写后旧键成孤儿、新键缺译
+"余音以本机处理为主。没有接收用户数据的开发者业务后端（只有只读静态下载镜像）、账号、广告、统计、归因、第三方登录、第三方推送、崩溃上报或跨应用追踪。订阅、历史、收藏、下载、收听统计、设置、批注与运行日志都在本机处理，不会自动上传给开发者；macOS 版只使用系统自带的框架，不含任何第三方 SDK。若你在系统设置里开启 Time Machine 备份，系统会把本机数据一并备份到你自己的备份磁盘。" = "Reverb procesa la mayoría de los datos en tu dispositivo. No tiene backend del desarrollador que reciba datos de usuario (solo un espejo estático de solo lectura para las descargas), ni cuenta, ni anuncios, ni estadísticas, ni atribución, ni inicio de sesión ni push de terceros, ni informes de fallos, ni rastreo entre apps. Las suscripciones, el historial, los favoritos, las descargas, las estadísticas de escucha, los ajustes, las notas y los registros se procesan localmente y no se suben automáticamente al desarrollador. La versión para macOS solo usa los frameworks del sistema de Apple y no incluye SDK de terceros. Si activas Time Machine en Ajustes del Sistema, el sistema copia estos datos junto con el resto de tu Mac a tu propio disco de copia de seguridad.";
