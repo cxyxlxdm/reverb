@@ -336,6 +336,30 @@ xattr -p com.apple.metadata:com_apple_backup_excludeItem \
   "$C/Library/Application Support/Reverb/popular_cn_default.json"  # → com.apple.MobileBackup
 ```
 
+### 3.1 2026-12-14 1.1.3 模拟器复核(分发口径变更后的第一次帧级复核)
+
+- 环境:Xcode 27.2 / iPhone 17 模拟器(iOS 27.2,24B8117);**Release** 包
+  (`-sdk iphonesimulator`、`CODE_SIGNING_ALLOWED=NO`、DerivedData `build/DerivedData-sim`),
+  不是 Debug 包 —— 这轮验的是要发出去的包形状。
+- **同意门第一帧抓到一个真回归**:iOS 同意门正文三段与 macOS 版一段在 1.0.8/1.1.0 改写后,
+  新键在 en/es/fr/zh-Hant 四语缺译(旧键成孤儿;`Text(字面量)` 拿字面量当键,缺键回落中文
+  字面量)—— 英文系统下标题与按钮是英文、正文是中文。修法:补 16 条译文
+  (4 语 × iOS 三段 + 4 语 × macOS 一段),8 份 `.strings` `plutil -lint` 全 OK,
+  键集审计(代码字面量 ↔ 各语键值)missing=0;重建后模拟器英正文帧截图验过。
+- 过门仍走 `simctl spawn defaults write com.yuyin.reverb privacy_version -int 12`
+  (当前 privacyVersion=12);**直接改容器 plist 会被 cfprefsd 缓存盖掉**(本轮实测:
+  改完重启门照旧弹),照本节开头那条警告走 cfprefsd 正路。
+- 主界面帧:发现页宫格(榜单 + 封面齐)、搜索框(带麦克风)、五格玻璃栏渲染正常;
+  日志链 `启动 v1.1.3 (10) → store 装载 → 预载(暂停) → 本地数据就绪 → refreshPopular` 齐;
+  全会话 `[E]` 一行(`rss.marketingtools.apple.com` 瞬断,页面有兜底、宫格照渲染),无崩溃件。
+- `[W] Widget 没有 App Group 容器` 是**签名限制不是代码缺陷**:本轮 `CODE_SIGNING_ALLOWED=NO`
+  免签,免费团队那档限制本节已记;要验卡片走付费团队路径。
+- 观察一条(不作缺陷判定):1206 px 宽下搜索提示省略成「Search podcasts/videos or paste an…」——
+  与鸿蒙侧 1.0.6 那轮已知可接受截断同族,归「最窄窗口 × 五语」待验档(`ROADMAP-OPEN.md`),先记这里。
+- 点击注入仍不可用,所以这轮是**帧 + 日志验收**,不是交互验收;
+  `ROADMAP-OPEN.md` 里「1.1.0 搜索历史与 1.0.8 逐字稿搜索导出在 iOS 零帧」两行仍未验。
+- 验完 `simctl shutdown`,不留常驻进程。
+
 ### 4. 真机验收(2026-11-02 深夜实测)
 
 真机的点击注入仍然缺(WDA Runner 装机三次都是 `host_command_failed`),所以**逐页取证靠同一组

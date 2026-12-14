@@ -8,6 +8,35 @@
 
 ---
 
+## 未发布 — 2026-12-14 晚（隐私同意页四语缺译修复 + 验收工具修复 + macOS/iOS 运行验收）
+
+### 修复：隐私同意页正文在 en / es / fr / zh-Hant 下回落中文
+
+- 1.0.8 / 1.1.0 给同意门加段落时改写了正文，旧翻译键成了孤儿、新键四语都没译；
+  `Text(字面量)` 拿字面量当本地化键，缺键就回落中文 —— 英文系统下标题与按钮是英文、
+  正文却是中文（iOS 模拟器首帧抓到的；macOS 同族缺一段）。
+- 补 16 条译文（4 语 × iOS 三段 + 4 语 × macOS 一段），8 份 `.strings` 全部 `plutil -lint` 通过，
+  键集审计（代码字面量 ↔ 各语键值）missing=0；iOS 模拟器重建后英正文帧截图验过。
+- 孤儿旧键**不删**：Android / 鸿蒙侧可能有同族字面量，删之前要跨端核，另议。
+
+### 工程要点（只影响开发与发布流程）
+
+- `macos/verify-bundle.sh`：bash 3.2 + `set -u` 下不传 `--archs` 时 `EXPECTED[@]: unbound variable`
+  假报红（真包 exit 1 而断言一条没败）；空数组展开加守卫后，1.1.3 包在「不传期望」与
+  「全期望」两种口径下都 exit 0、全部断言通过。
+- `macos/tools/selftest-verify.sh`：判据词表滞后 verify-bundle 两个词
+  （`TranscriptTranslator` / `.translation.json`，1.1.2 加的），正向用例假红；补齐后自检
+  pass=17 fail=0。词表与判据表是两份副本、一漂就炸的设计，这次就是漂的那一次。
+- 运行验收（见 `docs/MACOS-GAPS.md` §6.1 与 `docs/IOS.md` §3.1）：
+  macOS 1.1.3 启动冒烟（日志链齐、`预载(暂停)` 不出声、窗口枚举成立、SIGTERM 干净退出、0 错误 0 崩溃）；
+  iOS 模拟器 1.1.3 **第一次帧级复核**（同意门 → 主界面，Release 免签包）。
+  两端的 UI 交互路径（搜索历史面板、逐字稿搜索/导出、语音搜索）仍没验，清单在 `docs/ROADMAP-OPEN.md`。
+- 文档：`ROADMAP.md` 按文档写作规矩 2 拆成五件套（`ROADMAP-OPEN` / `ROADMAP-ARCHIVE` /
+  `ROADMAP-GATES-104` / `ROADMAP-GATES-105`），原文照抄未改一字，逐行核对零丢失；
+  旧「一」的就地注记（商店在架/提审叙述）进 ARCHIVE，当前状态改为四端 1.1.3 + 官网/Releases 分发的简表。
+
+---
+
 ## 2026-12-14 — 1.1.3 已发布（四端）
 
 ### 修复「鼓腹而游」数据源不可用

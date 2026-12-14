@@ -135,6 +135,25 @@ App 日志与 `~/Library/Application Support/Reverb/` 下的 JSON 现读。
 
 ---
 
+### 6.1 2026-12-14 启动冒烟(1.1.3;**不是** UI 帧级验收)
+
+这轮跑的是**冒烟级**,不是 §6 那种 UI 帧级 —— 屏幕锁着、System Events 无辅助功能权限,
+截图与 AX 驱动都做不了(与 10-25 那轮同一拦路,要维护者解锁):
+
+- `build/Reverb.app`(1.1.3 / build 12,universal,出包后源码零改动)经 `open` 起:
+  日志 `启动 余音 Reverb v1.1.3 (12)` → store 装载(订阅 0 / 电台 1 / 历史 18)→
+  `启动读回播放态` → `预载(暂停)`(**不自动出声**)→ `update check up-to-date local=1.1.3 remote=1.1.3`
+  → Widget 卡片已更新 → `refreshPopular → 27 频道`;`[E]`/`[W]` 0 行,Diagnostics 无崩溃件。
+- 窗口证据走 `CGWindowListCopyWindowInfo`(不需要屏幕录制权限):主窗 1240×860 @344,111
+  加若干菜单栏相关窗,owner = `余音 Reverb`。
+- `SIGTERM` 干净退出,无残留进程;验完把 `/Applications` 里用户自己那份(1.1.2)拉回运行态。
+- 工具侧同轮修两处:`verify-bundle.sh` 在 bash 3.2 + `set -u` 下不传 `--archs` 时
+  `EXPECTED[@]: unbound variable` 假报红(真包 exit 1 而断言一条没败);
+  `tools/selftest-verify.sh` 判据词表滞后两个词(`TranscriptTranslator` / `.translation.json`),
+  补齐后自检 pass=17 fail=0。
+- **UI 帧级项(搜索历史面板、逐字稿搜索/导出、语音搜索等)仍未验**,见 `ROADMAP-OPEN.md` 对应行;
+  「macOS 运行验收固定在另一台机器」这条边界仍归维护者拍。
+
 ## 七、2026-11-09 跨端同时新增:继续收听小组件 / 服务卡片
 
 **这一项不是缺口** —— 四端是同一轮一起做的。单列在这里,是因为 macOS 的落点与手机三端**形态差得最多**,
