@@ -80,6 +80,12 @@ XIAOYUZHOU_REPLACEMENTS = {
     # 转接源(小宇宙 podcast id),2026-12-11 实测:feed 200 XML、15 条带 enclosure、
     # 首条 media.xyzcdn.net 音频 Range 206。榜单前 40 未收录,另见 MANUAL_PODCASTS。
     "鼓腹而游": "https://rssgen.podwise.ai/rss/xyz/5f2162169504bbdb772facc3",
+    # 2026-12-14 补另三个通类换址例外。小宇宙 podcast id 从 Apple 节目页的音频直链
+    # (dts-api.xiaoyuzhoufm.com/track/<id>/...) 反查得到 —— Podwise 的 RSS 路径用的
+    # 就是同一组 id。三个源实测:feed 200 XML、各 15 条 enclosure、首条音频 Range 206。
+    "科技早8点": "https://rssgen.podwise.ai/rss/xyz/6974dcfecc1b94e8e864d34c",
+    "NoteBookLM的自我思考": "https://rssgen.podwise.ai/rss/xyz/6811f40a6b45dee62db6b477",
+    "TIANYU2FM — 对谈未知领域": "https://rssgen.podwise.ai/rss/xyz/5f22729f9504bbdb77253e46",
 }
 
 # 只种子化「发现」页前几个分类 —— 首屏能横滑到的那几屏。genreId 0 = 综合推荐。
@@ -178,6 +184,42 @@ MANUAL_PODCASTS = {
             "feedUrl": "https://rssgen.podwise.ai/rss/xyz/5f2162169504bbdb772facc3",
             "genre": "社会与文化",
             "aliases": ["https://feed.xyzfm.space/vhe8xbavy8f8"],
+        },
+        {
+            # TIANYU2FM(id 1525369049):Apple feed 是 feed.xyzfm.space/m3rxnd7cqa86,
+            # 通类换址接口 code:-1。喜马拉雅 album/40320716.xml 虽是合法 RSS,
+            # 但 enclosure 指向 jt.ximalaya.com,实测带 Range/UA/Referer 均 403;
+            # 改用 Apple 页反查到的小宇宙 id 走 Podwise,音频 206 可播。
+            "id": "1525369049",
+            "title": "TIANYU2FM — 对谈未知领域",
+            "author": "TIANYU2FM",
+            "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts125/v4/40/44/1d/40441d44-21e1-ebcd-b56a-9a35ac393530/mza_3574455763269208570.jpeg/600x600bb.jpg",
+            "feedUrl": "https://rssgen.podwise.ai/rss/xyz/5f22729f9504bbdb77253e46",
+            "genre": "社会与文化",
+            "aliases": ["https://feed.xyzfm.space/m3rxnd7cqa86"],
+        },
+    ],
+    "cn:1318": [
+        {
+            # 科技早8点(id 1872051855)/ NoteBookLM的自我思考(id 1811972474):
+            # Apple feed 均为 feed.xyzfm.space,通类换址接口查不到;
+            # 小宇宙 id 同样从 Apple 页音频直链反查,Podwise RSS 实测可播。
+            "id": "1872051855",
+            "title": "科技早8点",
+            "author": "之远不知远",
+            "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/2d/0d/2c/2d0d2c87-2ef2-d037-a895-b5e0371f7a3e/mza_5343840853894442505.jpg/600x600bb.jpg",
+            "feedUrl": "https://rssgen.podwise.ai/rss/xyz/6974dcfecc1b94e8e864d34c",
+            "genre": "科技",
+            "aliases": ["https://feed.xyzfm.space/3kwtwbl9bjpm"],
+        },
+        {
+            "id": "1811972474",
+            "title": "NoteBookLM的自我思考",
+            "author": "谢可新",
+            "artworkUrl": "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/f6/c3/47/f6c3472d-477d-3dc6-7bb3-e6ed019950a1/mza_17556004959904771042.jpg/600x600bb.jpg",
+            "feedUrl": "https://rssgen.podwise.ai/rss/xyz/6811f40a6b45dee62db6b477",
+            "genre": "科技",
+            "aliases": ["https://feed.xyzfm.space/n4axfbahfq84"],
         },
     ],
 }

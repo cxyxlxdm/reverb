@@ -15675,3 +15675,47 @@ Podwise 源(5/5 OK)；`gen-seed.py --selftest` 通过(别名 31→32)；Android 
 `MANUAL_PODCASTS`——H318 的机制只对登记过的节目生效，新节目要手工补登记。
 另外 Podwise 转接源的 id 是小宇宙 podcast id(24 位 hex)，与 Apple id / xyzfm 短 hash
 都不同，选源时要从节目小宇宙页 URL 里取。
+
+### H330. 鼓腹而游不是孤例：榜单未登记的 xyzfm 源是共性缺口
+
+**追问**。用户问"是不是只有鼓腹而游受影响，有没有共性问题"。答案是**不是孤例，但也不是
+大面积失效**——种子清单本身干净：145 条，主源 `feed.xyzfm.space` 0 命中，32 条 aliases
+兜底。缺口在"榜单里有、清单没登记"的节目：它们的 `feedUrl` 直接继承自 Apple lookup
+的小宇宙拦截地址。
+
+**普查口径与读数**。抓 Apple 中国区综合 + 新闻 / 商业 / 科技 / 文化 / 知识多分类榜单
+(`limit=40`)，lookup 后去重 200 个节目，筛出主源仍是 xyzfm 且未在种子登记的节目：
+**43 个**。把这 43 个短码逐一喂给 H320 的通类换址接口
+`https://cgi.getpodcast.xyz/cgi/parse?url=https://feed.xyzfm.space/<short>`：
+**40 个返回 `code:0` 并给出 Podwise RSS，3 个失败**。加上鼓腹而游(此前已知接口也失败，
+但不在榜单前 40 里)，共 4 个例外短码：
+
+| 节目 | Apple id | xyzfm 短码 | 接口 |
+|---|---|---|---|
+| 鼓腹而游 | 1525513899 | `vhe8xbavy8f8` | `code:-1 无法解析链接` |
+| 科技早8点 | 1872051855 | `3kwtwbl9bjpm` | `code:-1 无法解析链接` |
+| NoteBookLM的自我思考 | 1811972474 | `n4axfbahfq84` | `code:-1 无法解析链接` |
+| TIANYU2FM — 对谈未知领域 | 1525369049 | `m3rxnd7cqa86` | `code:-1 无法解析链接` |
+
+**关键技巧：从小宇宙 ID 反查可播源**。接口查不到时，不要去搜"某节目 RSS"——直接抓
+Apple 节目页 `https://podcasts.apple.com/cn/podcast/id<Apple id>`，页面里嵌着该节目单集
+的音频直链 `https://dts-api.xiaoyuzhoufm.com/track/<podcastId>/...`。中间那段 24 位 hex
+就是小宇宙 podcast id，而 Podwise 的转接路径用的正是同一组 id：
+`https://rssgen.podwise.ai/rss/xyz/<podcastId>`。三个例外的 id 分别反查为
+`6974dcfecc1b94e8e864d34c` / `6811f40a6b45dee62db6b477` / `5f22729f9504bbdb77253e46`。
+
+**排除的候选**：科技早8点的喜马拉雅 `album/115845138.xml` 返回 204 空；TIANYU2FM 的
+`album/40320716.xml` 虽是 200 XML / 176 条 enclosure，但音频落在 `jt.ximalaya.com`，
+带 Range / UA / Referer 一律 403——注意**种子里已有的喜马拉雅源同样 403**，这条不能单独
+用来否定喜马拉雅源，但既然有能 206 的 Podwise 源就没有理由改用 403 的那条。NoteBookLM
+的 Spotify 页接口也解析失败。
+
+**处置**。三节目同样两处都补：`XIAOYUZHOU_REPLACEMENTS` 加标题映射(覆盖榜单 enrich 路径)，
+`MANUAL_PODCASTS["cn:1318"]` 加两条、`["cn:1324"]` 加一条(覆盖搜索/iTunes 点入路径)，
+`aliases` 记下原 xyzfm 地址。2026-12-14 实测：三份 RSS 均 200 `application/rss+xml`、
+channel 标题与 Apple 一致、各 15 条 item 带 `media.xyzcdn.net` enclosure、首条音频
+`Range: bytes=0-1023` 返回 206 `audio/mp4`。
+
+**边界要说清**：这次补的是"接口解析失败的例外"，**不是**给全部 43 个节目做静态登记。
+另外 40 个靠 H320 运行时通类换址就能救活，不需要进包；接口本身挂掉的风险由
+`docs/ON-DEVICE-TRANSLATION.md` 之外的换源链路现状决定，不在这轮改动内。

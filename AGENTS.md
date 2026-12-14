@@ -714,12 +714,12 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 
 ### 版本号一共四处,没有单一来源
 
-| 端 | 文件 | 字段 | 当前值(2026-12-10,1.1.2 发布批次) |
+| 端 | 文件 | 字段 | 当前值(2026-12-14,1.1.3 发布批次) |
 |---|---|---|---|
-| Android | `android/app/build.gradle:41-42` | `versionCode` / `versionName` | `13` / `1.1.2` |
-| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000012` / `1.1.2` |
-| macOS | `macos/Info.plist:29-32` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.1.2` / `11` |
-| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.1.2` / `9` |
+| Android | `android/app/build.gradle:41-42` | `versionCode` / `versionName` | `14` / `1.1.3` |
+| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000013` / `1.1.3` |
+| macOS | `macos/Info.plist:29-32` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.1.3` / `12` |
+| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.1.2` / `9`（1.1.3 未出 iOS 包：Xcode 账号掉登录、描述文件过期，见 CHANGELOG） |
 
 **四处必须手改,漏一处不会有任何东西报错。** 改完用这条核:
 
