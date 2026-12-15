@@ -596,4 +596,23 @@
     <string name="voice_unsupported">Este dispositivo no admite reconocimiento de voz en el dispositivo.</string>
     <string name="voice_failed">El reconocimiento de voz falló. Inténtalo de nuevo.</string>
     <string name="voice_empty">No se entendió. Inténtalo de nuevo.</string>
+    <!-- 1.1.4 Seguidos de Bilibili -->
+    <string name="bili_follow_entry">Seguidos de Bilibili</string>
+    <string name="bili_follow_title">Seguidos de Bilibili</string>
+    <string name="bili_login_title">Vincular tu cuenta de Bilibili</string>
+    <string name="bili_login_desc">Escanea para iniciar sesión y escuchar las novedades de los creadores que sigues. Las credenciales se quedan en este dispositivo y nunca se suben.</string>
+    <string name="bili_login_scan">Escanear para iniciar sesión</string>
+    <string name="bili_login_refresh">Actualizar código QR</string>
+    <string name="bili_login_waiting">Escanea con la app de Bilibili</string>
+    <string name="bili_login_scanned">Escaneado: confirma en tu teléfono</string>
+    <string name="bili_login_expired">El código QR caducó: pulsa Actualizar para reintentar</string>
+    <string name="bili_login_failed">No se pudo obtener el código QR: comprueba la red</string>
+    <string name="bili_logout">Cerrar sesión</string>
+    <string name="bili_tab_feed">Novedades</string>
+    <string name="bili_tab_following">Siguiendo</string>
+    <string name="bili_feed_empty">No hay novedades de tus seguidos</string>
+    <string name="bili_following_empty">Aún no sigues a ningún creador</string>
+    <string name="bili_up_empty">Este creador aún no tiene publicaciones</string>
+    <string name="bili_back">Volver</string>
+    <string name="search_load_more">Cargar más vídeos</string>
 </resources>

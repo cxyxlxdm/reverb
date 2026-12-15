@@ -203,6 +203,37 @@ class DiscoverViewModel(
      */
     private var searchGen = 0
 
+    /** 「加载更多视频」的翻页状态(只翻 B 站那一列)。 */
+    var episodesPage by mutableStateOf(1)
+        private set
+    var loadingMoreEpisodes by mutableStateOf(false)
+        private set
+    var noMoreEpisodes by mutableStateOf(false)
+        private set
+
+    /** 追加一页 B 站视频到当前搜索结果末尾(见 `PodcastRepository.searchMoreEpisodes`)。 */
+    fun loadMoreEpisodes() {
+        val cur = state as? DiscoverState.Success ?: return
+        if (loadingMoreEpisodes || noMoreEpisodes) return
+        val q = query.trim()
+        if (q.isBlank() || q.startsWith("http://", true) || q.startsWith("https://", true)) return
+        val gen = searchGen
+        val next = episodesPage + 1
+        loadingMoreEpisodes = true
+        viewModelScope.launch {
+            val more = runCatching { repo.searchMoreEpisodes(q, next) }.getOrDefault(emptyList())
+            loadingMoreEpisodes = false
+            if (gen != searchGen) return@launch
+            val now = state as? DiscoverState.Success ?: return@launch
+            if (more.isEmpty()) {
+                noMoreEpisodes = true
+            } else {
+                episodesPage = next
+                state = now.copy(episodes = cur.episodes + more)
+            }
+        }
+    }
+
     fun search(region: String) {
         val q = query.trim()
         lastRegion = region
@@ -217,6 +248,9 @@ class DiscoverViewModel(
         }
         // 只在真正发起检索时记历史(输入到一半、粘贴了却不提交都不记),与另三端同口径。
         searchHistory.record(q)
+        episodesPage = 1
+        noMoreEpisodes = false
+        loadingMoreEpisodes = false
         val gen = ++searchGen
         viewModelScope.launch {
             state = DiscoverState.Loading

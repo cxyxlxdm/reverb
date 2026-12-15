@@ -172,6 +172,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     var showReorder by remember { mutableStateOf(false) }
+    var showBiliFollow by remember { mutableStateOf(false) }
 
     // 搜索历史与语音搜索(1.1.0)
     var searchFocused by remember { mutableStateOf(false) }
@@ -360,6 +361,15 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
             )
         )
 
+        // 1.1.4「B 站关注」入口:只在三方内容开启时出现(它是视频源内容的一部分)。
+        if (thirdPartyContentEnabled) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                TextButton(onClick = { showBiliFollow = true }) {
+                    Text(stringResource(R.string.bili_follow_entry))
+                }
+            }
+        }
+
         val showHistory = browsing && searchFocused && vm.query.isBlank() && searchHistory.isNotEmpty()
         if (showHistory) {
             SearchHistoryPanel(
@@ -423,7 +433,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
             when (val s = vm.state) {
                 DiscoverState.Loading -> LoadingBox()
                 DiscoverState.Empty -> EmptyHint(stringResource(R.string.load_failed))
-                is DiscoverState.Success -> SearchResults(s = s, onOpen = onOpen, scrollTopToken = scrollTopToken)
+                is DiscoverState.Success -> SearchResults(s = s, vm = vm, onOpen = onOpen, scrollTopToken = scrollTopToken)
                 is DiscoverState.Live -> LiveResult(s.episode)
                 DiscoverState.Idle -> Unit
             }
@@ -458,6 +468,10 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                 showReorder = false
             }
         )
+    }
+
+    if (showBiliFollow) {
+        BilibiliFollowDialog(onDismiss = { showBiliFollow = false })
     }
 
     // 粘进来的是私有源且被打回 401:弹一次凭据,保存后用同一地区重搜
@@ -1159,6 +1173,7 @@ private fun LiveResult(ep: Episode) {
 @Composable
 private fun SearchResults(
     s: DiscoverState.Success,
+    vm: DiscoverViewModel,
     onOpen: (Podcast) -> Unit,
     scrollTopToken: Int = 0
 ) {
@@ -1219,6 +1234,23 @@ private fun SearchResults(
                             onPlayNext = { PlayerController.playNext(ep) },
                             onEnqueue = { PlayerController.enqueue(ep) }
                         )
+                    }
+                    // 1.1.4:视频搜索结果支持翻页(单页 20 条,「加载更多」追加 B 站下一页)。
+                    if (s.episodes.any { BilibiliSource.isPseudo(it.feedUrl) } && !vm.noMoreEpisodes) {
+                        item {
+                            Box(
+                                Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (vm.loadingMoreEpisodes) {
+                                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                } else {
+                                    TextButton(onClick = { vm.loadMoreEpisodes() }) {
+                                        Text(stringResource(R.string.search_load_more))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

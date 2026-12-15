@@ -618,4 +618,23 @@
     <string name="voice_unsupported">这台设备不支持本机语音识别。</string>
     <string name="voice_failed">语音识别失败，请重试。</string>
     <string name="voice_empty">没听清，再试一次。</string>
+    <!-- 1.1.4 B 站关注 -->
+    <string name="bili_follow_entry">B 站关注</string>
+    <string name="bili_follow_title">B 站关注</string>
+    <string name="bili_login_title">关联 B 站账号</string>
+    <string name="bili_login_desc">扫码登录后可以收听关注 UP 主的更新。登录凭证只保存在本机，不会上传。</string>
+    <string name="bili_login_scan">扫码登录</string>
+    <string name="bili_login_refresh">刷新二维码</string>
+    <string name="bili_login_waiting">请用 B 站 App 扫码</string>
+    <string name="bili_login_scanned">已扫码，请在手机上确认</string>
+    <string name="bili_login_expired">二维码已过期，点「刷新二维码」重试</string>
+    <string name="bili_login_failed">二维码获取失败，请检查网络</string>
+    <string name="bili_logout">退出登录</string>
+    <string name="bili_tab_feed">最新动态</string>
+    <string name="bili_tab_following">我的关注</string>
+    <string name="bili_feed_empty">关注的人暂时没有更新</string>
+    <string name="bili_following_empty">还没有关注任何 UP 主</string>
+    <string name="bili_up_empty">这个 UP 主暂时没有投稿</string>
+    <string name="bili_back">返回</string>
+    <string name="search_load_more">加载更多视频</string>
 </resources>

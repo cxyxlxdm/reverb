@@ -596,4 +596,23 @@
     <string name="voice_unsupported">This device does not support on-device speech recognition.</string>
     <string name="voice_failed">Speech recognition failed. Please try again.</string>
     <string name="voice_empty">Did not catch that. Try again.</string>
+    <!-- 1.1.4 Bilibili follows -->
+    <string name="bili_follow_entry">Bilibili follows</string>
+    <string name="bili_follow_title">Bilibili follows</string>
+    <string name="bili_login_title">Link your Bilibili account</string>
+    <string name="bili_login_desc">Scan to sign in and listen to updates from creators you follow. Credentials stay on this device and are never uploaded.</string>
+    <string name="bili_login_scan">Scan to sign in</string>
+    <string name="bili_login_refresh">Refresh QR code</string>
+    <string name="bili_login_waiting">Scan with the Bilibili app</string>
+    <string name="bili_login_scanned">Scanned — confirm on your phone</string>
+    <string name="bili_login_expired">QR code expired — tap Refresh to retry</string>
+    <string name="bili_login_failed">Couldn\'t get the QR code — check your network</string>
+    <string name="bili_logout">Sign out</string>
+    <string name="bili_tab_feed">Latest</string>
+    <string name="bili_tab_following">Following</string>
+    <string name="bili_feed_empty">Nothing new from people you follow</string>
+    <string name="bili_following_empty">You don\'t follow any creators yet</string>
+    <string name="bili_up_empty">This creator has no uploads yet</string>
+    <string name="bili_back">Back</string>
+    <string name="search_load_more">Load more videos</string>
 </resources>

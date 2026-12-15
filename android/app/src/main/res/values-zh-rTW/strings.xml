@@ -596,4 +596,23 @@
     <string name="voice_unsupported">這台裝置不支援本機語音辨識。</string>
     <string name="voice_failed">語音辨識失敗，請重試。</string>
     <string name="voice_empty">沒聽清，再試一次。</string>
+    <!-- 1.1.4 B 站關注 -->
+    <string name="bili_follow_entry">B 站關注</string>
+    <string name="bili_follow_title">B 站關注</string>
+    <string name="bili_login_title">關聯 B 站帳號</string>
+    <string name="bili_login_desc">掃碼登入後可以收聽關注 UP 主的更新。登入憑證只保存在本機，不會上傳。</string>
+    <string name="bili_login_scan">掃碼登入</string>
+    <string name="bili_login_refresh">重新整理 QR Code</string>
+    <string name="bili_login_waiting">請用 B 站 App 掃碼</string>
+    <string name="bili_login_scanned">已掃碼，請在手機上確認</string>
+    <string name="bili_login_expired">QR Code 已過期，點「重新整理」重試</string>
+    <string name="bili_login_failed">取得 QR Code 失敗，請檢查網路</string>
+    <string name="bili_logout">登出</string>
+    <string name="bili_tab_feed">最新動態</string>
+    <string name="bili_tab_following">我的關注</string>
+    <string name="bili_feed_empty">關注的人暫時沒有更新</string>
+    <string name="bili_following_empty">還沒有關注任何 UP 主</string>
+    <string name="bili_up_empty">這個 UP 主暫時沒有投稿</string>
+    <string name="bili_back">返回</string>
+    <string name="search_load_more">載入更多影片</string>
 </resources>

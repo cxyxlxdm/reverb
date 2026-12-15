@@ -64,10 +64,17 @@ class AppContainer(app: Application) {
      */
     val feedAuthStore = com.yuyin.reverb.data.local.FeedAuthStore(app)
 
+    /**
+     * B 站账号登录态(1.1.4)。只存本机、不进任何备份;只发给 B 站自己的接口域。
+     * 与「余音没有账号体系」不冲突 —— 这是用户主动关联的外部平台账号。
+     */
+    val bilibiliAuthStore = com.yuyin.reverb.data.local.BilibiliAuthStore(app)
+
     // (私有源是用户自己带凭据的那一类,不改变"公共目录零配置"这条。)
     val repository = PodcastRepository(
         httpClient, popularCache, seedCatalog, feedCache, feedAuthStore,
-        thirdPartyContentEnabled = { settingsStore.thirdPartyContentEnabled.value }
+        thirdPartyContentEnabled = { settingsStore.thirdPartyContentEnabled.value },
+        bilibiliAuth = bilibiliAuthStore
     )
 
     init {

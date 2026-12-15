@@ -596,4 +596,23 @@
     <string name="voice_unsupported">Cet appareil ne prend pas en charge la reconnaissance vocale hors ligne.</string>
     <string name="voice_failed">La reconnaissance vocale a échoué. Réessayez.</string>
     <string name="voice_empty">Je n’ai pas bien saisi. Réessayez.</string>
+    <!-- 1.1.4 Suivis Bilibili -->
+    <string name="bili_follow_entry">Suivis Bilibili</string>
+    <string name="bili_follow_title">Suivis Bilibili</string>
+    <string name="bili_login_title">Associer votre compte Bilibili</string>
+    <string name="bili_login_desc">Scannez pour vous connecter et écouter les mises à jour des créateurs que vous suivez. Les identifiants restent sur cet appareil et ne sont jamais envoyés.</string>
+    <string name="bili_login_scan">Scanner pour se connecter</string>
+    <string name="bili_login_refresh">Actualiser le QR code</string>
+    <string name="bili_login_waiting">Scannez avec l\'application Bilibili</string>
+    <string name="bili_login_scanned">Scanné — confirmez sur votre téléphone</string>
+    <string name="bili_login_expired">QR code expiré — appuyez sur Actualiser pour réessayer</string>
+    <string name="bili_login_failed">Impossible d\'obtenir le QR code — vérifiez le réseau</string>
+    <string name="bili_logout">Se déconnecter</string>
+    <string name="bili_tab_feed">Dernières</string>
+    <string name="bili_tab_following">Abonnements</string>
+    <string name="bili_feed_empty">Aucune nouveauté de vos abonnements</string>
+    <string name="bili_following_empty">Vous ne suivez encore aucun créateur</string>
+    <string name="bili_up_empty">Ce créateur n\'a encore rien publié</string>
+    <string name="bili_back">Retour</string>
+    <string name="search_load_more">Charger plus de vidéos</string>
 </resources>
