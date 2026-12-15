@@ -2015,6 +2015,78 @@
     {
       "name": "confirm_delete_model",
       "value": "Deleting it means the next transcription has to download it again (about 228 MB). Transcripts already generated are kept."
+    },
+    {
+      "name": "bili_follow_entry",
+      "value": "Bilibili follows"
+    },
+    {
+      "name": "bili_follow_title",
+      "value": "Bilibili follows"
+    },
+    {
+      "name": "bili_login_title",
+      "value": "Link your Bilibili account"
+    },
+    {
+      "name": "bili_login_desc",
+      "value": "Scan to sign in and listen to updates from creators you follow. Credentials stay on this device and are never uploaded."
+    },
+    {
+      "name": "bili_login_scan",
+      "value": "Scan to sign in"
+    },
+    {
+      "name": "bili_login_refresh",
+      "value": "Refresh QR code"
+    },
+    {
+      "name": "bili_login_waiting",
+      "value": "Scan with the Bilibili app"
+    },
+    {
+      "name": "bili_login_scanned",
+      "value": "Scanned — confirm on your phone"
+    },
+    {
+      "name": "bili_login_expired",
+      "value": "QR code expired — tap Refresh to retry"
+    },
+    {
+      "name": "bili_login_failed",
+      "value": "Couldn't get the QR code — check your network"
+    },
+    {
+      "name": "bili_logout",
+      "value": "Sign out"
+    },
+    {
+      "name": "bili_tab_feed",
+      "value": "Latest"
+    },
+    {
+      "name": "bili_tab_following",
+      "value": "Following"
+    },
+    {
+      "name": "bili_feed_empty",
+      "value": "Nothing new from people you follow"
+    },
+    {
+      "name": "bili_following_empty",
+      "value": "You don't follow any creators yet"
+    },
+    {
+      "name": "bili_up_empty",
+      "value": "This creator has no uploads yet"
+    },
+    {
+      "name": "bili_back",
+      "value": "Back"
+    },
+    {
+      "name": "search_load_more",
+      "value": "Load more videos"
     }
   ]
 }

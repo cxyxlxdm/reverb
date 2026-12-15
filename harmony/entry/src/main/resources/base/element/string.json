@@ -2015,6 +2015,78 @@
     {
       "name": "confirm_delete_model",
       "value": "删除后下次转写要重新下载(约 228 MB)。已经生成的逐字稿不受影响。"
+    },
+    {
+      "name": "bili_follow_entry",
+      "value": "B 站关注"
+    },
+    {
+      "name": "bili_follow_title",
+      "value": "B 站关注"
+    },
+    {
+      "name": "bili_login_title",
+      "value": "关联 B 站账号"
+    },
+    {
+      "name": "bili_login_desc",
+      "value": "扫码登录后可以收听关注 UP 主的更新。登录凭证只保存在本机，不会上传。"
+    },
+    {
+      "name": "bili_login_scan",
+      "value": "扫码登录"
+    },
+    {
+      "name": "bili_login_refresh",
+      "value": "刷新二维码"
+    },
+    {
+      "name": "bili_login_waiting",
+      "value": "请用 B 站 App 扫码"
+    },
+    {
+      "name": "bili_login_scanned",
+      "value": "已扫码，请在手机上确认"
+    },
+    {
+      "name": "bili_login_expired",
+      "value": "二维码已过期，点「刷新二维码」重试"
+    },
+    {
+      "name": "bili_login_failed",
+      "value": "二维码获取失败，请检查网络"
+    },
+    {
+      "name": "bili_logout",
+      "value": "退出登录"
+    },
+    {
+      "name": "bili_tab_feed",
+      "value": "最新动态"
+    },
+    {
+      "name": "bili_tab_following",
+      "value": "我的关注"
+    },
+    {
+      "name": "bili_feed_empty",
+      "value": "关注的人暂时没有更新"
+    },
+    {
+      "name": "bili_following_empty",
+      "value": "还没有关注任何 UP 主"
+    },
+    {
+      "name": "bili_up_empty",
+      "value": "这个 UP 主暂时没有投稿"
+    },
+    {
+      "name": "bili_back",
+      "value": "返回"
+    },
+    {
+      "name": "search_load_more",
+      "value": "加载更多视频"
     }
   ]
 }

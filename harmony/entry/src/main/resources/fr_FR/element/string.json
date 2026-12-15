@@ -2015,6 +2015,78 @@
     {
       "name": "confirm_delete_model",
       "value": "Si vous le supprimez, la prochaine transcription devra le retélécharger (environ 228 Mo). Les transcriptions déjà générées sont conservées."
+    },
+    {
+      "name": "bili_follow_entry",
+      "value": "Suivis Bilibili"
+    },
+    {
+      "name": "bili_follow_title",
+      "value": "Suivis Bilibili"
+    },
+    {
+      "name": "bili_login_title",
+      "value": "Associer votre compte Bilibili"
+    },
+    {
+      "name": "bili_login_desc",
+      "value": "Scannez pour vous connecter et écouter les mises à jour des créateurs que vous suivez. Les identifiants restent sur cet appareil et ne sont jamais envoyés."
+    },
+    {
+      "name": "bili_login_scan",
+      "value": "Scanner pour se connecter"
+    },
+    {
+      "name": "bili_login_refresh",
+      "value": "Actualiser le QR code"
+    },
+    {
+      "name": "bili_login_waiting",
+      "value": "Scannez avec l'application Bilibili"
+    },
+    {
+      "name": "bili_login_scanned",
+      "value": "Scanné — confirmez sur votre téléphone"
+    },
+    {
+      "name": "bili_login_expired",
+      "value": "QR code expiré — appuyez sur Actualiser pour réessayer"
+    },
+    {
+      "name": "bili_login_failed",
+      "value": "Impossible d'obtenir le QR code — vérifiez le réseau"
+    },
+    {
+      "name": "bili_logout",
+      "value": "Se déconnecter"
+    },
+    {
+      "name": "bili_tab_feed",
+      "value": "Dernières"
+    },
+    {
+      "name": "bili_tab_following",
+      "value": "Abonnements"
+    },
+    {
+      "name": "bili_feed_empty",
+      "value": "Aucune nouveauté de vos abonnements"
+    },
+    {
+      "name": "bili_following_empty",
+      "value": "Vous ne suivez encore aucun créateur"
+    },
+    {
+      "name": "bili_up_empty",
+      "value": "Ce créateur n'a encore rien publié"
+    },
+    {
+      "name": "bili_back",
+      "value": "Retour"
+    },
+    {
+      "name": "search_load_more",
+      "value": "Charger plus de vidéos"
     }
   ]
 }

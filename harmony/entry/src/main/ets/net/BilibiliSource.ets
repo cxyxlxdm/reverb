@@ -2,6 +2,8 @@ import { Http, J, RedirectProbe } from './Http';
 import { Episode, FeedResult, Podcast, emptyPodcast } from '../model/Models';
 import { htmlToText } from '../util/HtmlText';
 import { Log } from '../util/Logger';
+import { BilibiliWbi } from './BilibiliWbi';
+import { BilibiliAuthStore } from '../store/BilibiliAuthStore';
 
 /**
  * 把一段视频当成一集播客来播。与 Android `BilibiliSource.kt` 同一个口径、同一套伪地址,
@@ -148,6 +150,10 @@ export class BilibiliSource {
   private cookie: string = '';
   /** 正在取 Cookie 的那一次请求。搜索一进来就是 20 条并发的 `isCharging`,不合并就会发 20 次 spi。 */
   private cookieFetching: Promise<string> | null = null;
+
+  /** WBI 签名用的 mixinKey(见 [BilibiliWbi])。6 小时换一次,只在内存里。 */
+  private mixinKey: string = '';
+  private mixinKeyAt: number = 0;
 
   // ---------------------------------------------------------------- 伪地址
 
@@ -606,14 +612,258 @@ export class BilibiliSource {
     return this.cookie;
   }
 
-  /** 接口头。`withCookie` 只在 `view` 打开 —— 搜索带上它反而被软拦(见 [ensureCookie])。 */
-  private async apiHeaders(withCookie: boolean): Promise<Record<string, string>> {
+  /** 接口头。`withCookie` 只在 `view` 打开 —— 搜索带上它反而被软拦(见 [ensureCookie])。
+   *  `withAuth` 只给「必须登录」的端点(关注列表 / 动态流),与匿名 buvid 二选一。 */
+  private async apiHeaders(withCookie: boolean, withAuth: boolean = false): Promise<Record<string, string>> {
     const h = BilibiliSource.headers();
+    if (withAuth) {
+      const c = BilibiliAuthStore.get().cookieHeader();
+      if (c.length > 0) h['Cookie'] = c;
+      return h;
+    }
     if (!withCookie) return h;
     const c = await this.ensureCookie();
     if (c.length === 0) return h;
     h['Cookie'] = c;
     return h;
+  }
+
+  // ---------------------------------------------------------------- B 站账号(扫码登录)
+
+  /**
+   * 生成扫码登录二维码。`passport.bilibili.com` 而不是 `api.bilibili.com`。
+   */
+  async qrcodeGenerate(): Promise<QrLogin | null> {
+    const url = 'https://passport.bilibili.com/x/passport-login/web/qrcode/generate?source=main-web';
+    const root = await this.getJson(url);
+    const data = J.obj(root, 'data');
+    if (data === null) return null;
+    const qrUrl = J.str(data, 'url');
+    const key = J.str(data, 'qrcode_key');
+    if (qrUrl.length === 0 || key.length === 0) return null;
+    return new QrLogin(qrUrl, key);
+  }
+
+  /**
+   * 轮询扫码状态。状态码在 `data.code`(顶层恒 0):86101 未扫码 / 86090 已扫码待确认 /
+   * 86038 二维码失效 / 0 成功。成功时从响应头 `Set-Cookie` 取凭证并落 [BilibiliAuthStore]。
+   */
+  async qrcodePoll(qrcodeKey: string): Promise<QrPoll> {
+    const url = `https://passport.bilibili.com/x/passport-login/web/qrcode/poll?qrcode_key=${Http.encode(qrcodeKey)}`;
+    const raw = await Http.rawWithHeaders(url, BilibiliSource.headers(), BilibiliSource.API_TIMEOUT_MS);
+    if (raw === null) return new QrPoll(QrPollState.ERROR, 'network');
+    let root: Record<string, Object> | null = null;
+    try {
+      root = JSON.parse(raw.body) as Record<string, Object>;
+    } catch (_e) {
+      return new QrPoll(QrPollState.ERROR, 'parse');
+    }
+    const data = J.obj(root, 'data');
+    if (data === null) return new QrPoll(QrPollState.ERROR, 'data');
+    const code = J.num(data, 'code');
+    if (code === 86101) return new QrPoll(QrPollState.WAITING);
+    if (code === 86090) return new QrPoll(QrPollState.SCANNED);
+    if (code === 86038) return new QrPoll(QrPollState.EXPIRED);
+    if (code !== 0) return new QrPoll(QrPollState.WAITING);
+    const cookie = BilibiliSource.cookieFromSetCookie(raw.setCookie);
+    if (cookie.length === 0) return new QrPoll(QrPollState.ERROR, 'no-cookie');
+    const profile = await this.navProfile(cookie);
+    let mid = profile === null ? '' : profile.mid;
+    if (mid.length === 0) mid = BilibiliSource.midFromCookie(cookie);
+    if (mid.length === 0) return new QrPoll(QrPollState.ERROR, 'no-mid');
+    BilibiliAuthStore.get().save(cookie, mid,
+      profile === null ? '' : profile.uname, profile === null ? '' : profile.face);
+    Log.i('Bilibili', `login ok mid=${mid} uname=${profile === null ? '' : profile.uname}`);
+    return new QrPoll(QrPollState.SUCCESS);
+  }
+
+  /** 我关注的人(`x/relation/followings`,必须带登录 Cookie;ps 上限 50)。 */
+  async fetchFollowings(pn: number = 1, ps: number = 50): Promise<FollowingsPage | null> {
+    const mid = BilibiliAuthStore.get().currentMid();
+    if (mid.length === 0) return null;
+    const url = `${BilibiliSource.API}/relation/followings?vmid=${mid}&pn=${pn}&ps=${ps}&order=desc`;
+    const root = await this.getJson(url, false, true);
+    const data = J.obj(root, 'data');
+    if (data === null) return null;
+    const arr = J.arr(data, 'list');
+    const users: BiliUser[] = [];
+    for (let i = 0; i < arr.length; i++) {
+      const o = J.asObj(arr[i]);
+      if (o === null) continue;
+      const m = J.str(o, 'mid');
+      if (m.length === 0) continue;
+      users.push(new BiliUser(m, J.str(o, 'uname'), https(J.str(o, 'face')), J.str(o, 'sign')));
+    }
+    Log.i('Bilibili', `followings pn=${pn} count=${users.length} total=${J.num(data, 'total')}`);
+    return new FollowingsPage(users, J.num(data, 'total'));
+  }
+
+  /**
+   * 某位 UP 主的一页投稿(按发布时间倒序,每页 30 条)。
+   * 必须带 WBI 签名;412 / -352 是间歇性的,最多重试 3 次、每次重新签名。
+   */
+  async fetchUpVideos(mid: string, pn: number = 1): Promise<Episode[]> {
+    if (mid.length === 0) return [];
+    let root: Record<string, Object> | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const key = await this.ensureMixinKey();
+      if (key.length === 0) break;
+      const params: Record<string, string> = {
+        'mid': mid, 'pn': `${pn}`, 'ps': '30',
+        'order': 'pubdate', 'platform': 'web', 'web_location': '1550101'
+      };
+      const query = BilibiliWbi.sign(params, key, Math.floor(Date.now() / 1000));
+      root = await this.getJson(`${BilibiliSource.API}/space/wbi/arc/search?${query}`);
+      if (root !== null) break;
+      if (attempt === 0) this.mixinKey = '';
+      await sleep(700 * (attempt + 1));
+    }
+    const data = J.obj(root, 'data');
+    const list = J.obj(data, 'list');
+    const vlist = J.arr(list, 'vlist');
+    const out: Episode[] = [];
+    for (let i = 0; i < vlist.length; i++) {
+      const o = J.asObj(vlist[i]);
+      if (o === null) continue;
+      const bvid = J.str(o, 'bvid');
+      if (bvid.length === 0) continue;
+      out.push({
+        id: `bilibili:search:${bvid}`,
+        title: htmlToText(J.str(o, 'title')),
+        description: htmlToText(J.str(o, 'description')),
+        audioUrl: BilibiliSource.videoUri(bvid),
+        artworkUrl: https(J.str(o, 'pic')),
+        podcastTitle: J.str(o, 'author'),
+        durationSec: BilibiliSource.parseLength(J.str(o, 'length')),
+        pubDate: dateOf(J.num(o, 'created')),
+        feedUrl: BilibiliSource.videoUri(bvid),
+        transcriptUrl: '',
+        transcriptType: '',
+        chaptersUrl: '',
+        chaptersType: ''
+      });
+    }
+    Log.i('Bilibili', `up videos mid=${mid} pn=${pn} count=${out.length}`);
+    return out;
+  }
+
+  /** 关注动态流(所有关注 UP 的最新投稿,按时间倒序,一次请求)。需签名 + 登录 Cookie。 */
+  async fetchFollowingFeed(offset: string = ''): Promise<Episode[]> {
+    if (BilibiliAuthStore.get().cookieHeader().length === 0) return [];
+    let root: Record<string, Object> | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const key = await this.ensureMixinKey();
+      if (key.length === 0) break;
+      const params: Record<string, string> = { 'type': 'video', 'page': '1' };
+      if (offset.length > 0) params['offset'] = offset;
+      const query = BilibiliWbi.sign(params, key, Math.floor(Date.now() / 1000));
+      root = await this.getJson(`${BilibiliSource.API}/polymer/web-dynamic/v1/feed/all?${query}`, false, true);
+      if (root !== null) break;
+      if (attempt === 0) this.mixinKey = '';
+      await sleep(700 * (attempt + 1));
+    }
+    const data = J.obj(root, 'data');
+    const items = J.arr(data, 'items');
+    const out: Episode[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = J.asObj(items[i]);
+      if (item === null) continue;
+      const modules = J.obj(item, 'modules');
+      const author = J.obj(modules, 'module_author');
+      const dyn = J.obj(modules, 'module_dynamic');
+      const major = J.obj(dyn, 'major');
+      const archive = J.obj(major, 'archive');
+      if (archive === null) continue;
+      const bvid = J.str(archive, 'bvid');
+      if (bvid.length === 0) continue;
+      out.push({
+        id: `bilibili:search:${bvid}`,
+        title: htmlToText(J.str(archive, 'title')),
+        description: htmlToText(J.str(archive, 'desc')),
+        audioUrl: BilibiliSource.videoUri(bvid),
+        artworkUrl: https(J.str(archive, 'cover')),
+        podcastTitle: author === null ? '' : J.str(author, 'name'),
+        durationSec: BilibiliSource.parseLength(J.str(archive, 'duration_text')),
+        pubDate: dateOf(author === null ? 0 : J.num(author, 'pub_ts')),
+        feedUrl: BilibiliSource.videoUri(bvid),
+        transcriptUrl: '',
+        transcriptType: '',
+        chaptersUrl: '',
+        chaptersType: ''
+      });
+    }
+    Log.i('Bilibili', `following feed count=${out.length}`);
+    return out;
+  }
+
+  /** 取并缓存 WBI 的 mixinKey。nav 未登录回 code=-101 但 `wbi_img` 照发。 */
+  private async ensureMixinKey(): Promise<string> {
+    if (this.mixinKey.length > 0 && Date.now() - this.mixinKeyAt < 6 * 3600 * 1000) {
+      return this.mixinKey;
+    }
+    const root = await Http.json(`${BilibiliSource.API}/web-interface/nav`,
+      BilibiliSource.API_TIMEOUT_MS, BilibiliSource.headers());
+    if (root === null) return '';
+    const data = J.obj(root, 'data');
+    const img = J.obj(data, 'wbi_img');
+    if (img === null) return '';
+    const key = BilibiliWbi.mixinKey(
+      BilibiliWbi.keyOf(J.str(img, 'img_url')),
+      BilibiliWbi.keyOf(J.str(img, 'sub_url'))
+    );
+    if (key.length !== 32) return '';
+    this.mixinKey = key;
+    this.mixinKeyAt = Date.now();
+    return key;
+  }
+
+  /** 用登录 Cookie 问一次 nav,拿 mid / uname / face。失败回 null(登录仍算成功)。 */
+  private async navProfile(cookie: string): Promise<NavProfile | null> {
+    const h = BilibiliSource.headers();
+    h['Cookie'] = cookie;
+    const root = await Http.json(`${BilibiliSource.API}/web-interface/nav`,
+      BilibiliSource.API_TIMEOUT_MS, h);
+    if (root === null) return null;
+    const data = J.obj(root, 'data');
+    if (data === null) return null;
+    return new NavProfile(J.str(data, 'mid'), J.str(data, 'uname'), https(J.str(data, 'face')));
+  }
+
+  /** 从 `Set-Cookie` 里提取关键登录凭证。合并成一条也能认(按 name 找,不按逗号切)。 */
+  private static cookieFromSetCookie(list: string[]): string {
+    const wanted: string[] = ['SESSDATA', 'bili_jct', 'DedeUserID', 'DedeUserID__ckMd5', 'sid'];
+    const found: Record<string, string> = {};
+    const re = /(?:^|[;,\s])\s*(SESSDATA|bili_jct|DedeUserID__ckMd5|DedeUserID|sid)=([^;,\s]+)/g;
+    for (let i = 0; i < list.length; i++) {
+      let m = re.exec(list[i]);
+      while (m !== null) {
+        found[m[1]] = m[2];
+        m = re.exec(list[i]);
+      }
+    }
+    const parts: string[] = [];
+    for (let i = 0; i < wanted.length; i++) {
+      const k = wanted[i];
+      const v = found[k];
+      if (v !== undefined) parts.push(`${k}=${v}`);
+    }
+    return parts.join('; ');
+  }
+
+  private static midFromCookie(cookie: string): string {
+    const m = /(?:^|;\s*)DedeUserID=([^;]+)/.exec(cookie);
+    return m === null ? '' : m[1];
+  }
+
+  private static parseLength(raw: string): number {
+    const parts = raw.trim().split(':');
+    if (parts.length === 2) {
+      return (Number(parts[0]) || 0) * 60 + (Number(parts[1]) || 0);
+    }
+    if (parts.length === 3) {
+      return (Number(parts[0]) || 0) * 3600 + (Number(parts[1]) || 0) * 60 + (Number(parts[2]) || 0);
+    }
+    return 0;
   }
 
   /**
@@ -631,11 +881,12 @@ export class BilibiliSource {
    *  - 补的这一次**也**走 [API_TIMEOUT_MS],总等待上限约 20 秒,由调用方的 generation
    *    判据兜住"用户已经切走了"那种情况。
    */
-  private async getJson(url: string, withCookie: boolean = false): Promise<Record<string, Object> | null> {
+  private async getJson(url: string, withCookie: boolean = false,
+    withAuth: boolean = false): Promise<Record<string, Object> | null> {
     let root: Record<string, Object> | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       const startedAt = Date.now();
-      const headers = await this.apiHeaders(withCookie);
+      const headers = await this.apiHeaders(withCookie, withAuth);
       root = await Http.json(url, BilibiliSource.API_TIMEOUT_MS, headers);
       if (root !== null) {
         const code = J.num(root, 'code');
@@ -747,4 +998,67 @@ function sleep(ms: number): Promise<void> {
   return new Promise<void>((resolve: () => void) => {
     setTimeout(() => { resolve(); }, ms);
   });
+}
+
+// ---------------------------------------------------------------- B 站账号相关的数据结构
+
+/** 关注列表里的一位 UP 主。 */
+export class BiliUser {
+  readonly mid: string;
+  readonly uname: string;
+  readonly face: string;
+  readonly sign: string;
+
+  constructor(mid: string, uname: string, face: string, sign: string) {
+    this.mid = mid;
+    this.uname = uname;
+    this.face = face;
+    this.sign = sign;
+  }
+}
+
+/** 关注列表一页。 */
+export class FollowingsPage {
+  readonly users: BiliUser[];
+  readonly total: number;
+
+  constructor(users: BiliUser[], total: number) {
+    this.users = users;
+    this.total = total;
+  }
+}
+
+/** 扫码登录二维码:`url` 画成二维码,`qrcodeKey` 用来轮询。 */
+export class QrLogin {
+  readonly url: string;
+  readonly qrcodeKey: string;
+
+  constructor(url: string, qrcodeKey: string) {
+    this.url = url;
+    this.qrcodeKey = qrcodeKey;
+  }
+}
+
+export enum QrPollState { WAITING, SCANNED, EXPIRED, SUCCESS, ERROR }
+
+export class QrPoll {
+  readonly state: QrPollState;
+  readonly message: string;
+
+  constructor(state: QrPollState, message: string = '') {
+    this.state = state;
+    this.message = message;
+  }
+}
+
+class NavProfile {
+  readonly mid: string;
+  readonly uname: string;
+  readonly face: string;
+
+  constructor(mid: string, uname: string, face: string) {
+    this.mid = mid;
+    this.uname = uname;
+    this.face = face;
+  }
 }

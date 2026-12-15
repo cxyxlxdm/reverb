@@ -2015,6 +2015,78 @@
     {
       "name": "confirm_delete_model",
       "value": "Si lo eliminas, la próxima transcripción tendrá que descargarlo de nuevo (unos 228 MB). Las transcripciones ya generadas se conservan."
+    },
+    {
+      "name": "bili_follow_entry",
+      "value": "Seguidos de Bilibili"
+    },
+    {
+      "name": "bili_follow_title",
+      "value": "Seguidos de Bilibili"
+    },
+    {
+      "name": "bili_login_title",
+      "value": "Vincular tu cuenta de Bilibili"
+    },
+    {
+      "name": "bili_login_desc",
+      "value": "Escanea para iniciar sesión y escuchar las novedades de los creadores que sigues. Las credenciales se quedan en este dispositivo y nunca se suben."
+    },
+    {
+      "name": "bili_login_scan",
+      "value": "Escanear para iniciar sesión"
+    },
+    {
+      "name": "bili_login_refresh",
+      "value": "Actualizar código QR"
+    },
+    {
+      "name": "bili_login_waiting",
+      "value": "Escanea con la app de Bilibili"
+    },
+    {
+      "name": "bili_login_scanned",
+      "value": "Escaneado: confirma en tu teléfono"
+    },
+    {
+      "name": "bili_login_expired",
+      "value": "El código QR caducó: pulsa Actualizar para reintentar"
+    },
+    {
+      "name": "bili_login_failed",
+      "value": "No se pudo obtener el código QR: comprueba la red"
+    },
+    {
+      "name": "bili_logout",
+      "value": "Cerrar sesión"
+    },
+    {
+      "name": "bili_tab_feed",
+      "value": "Novedades"
+    },
+    {
+      "name": "bili_tab_following",
+      "value": "Siguiendo"
+    },
+    {
+      "name": "bili_feed_empty",
+      "value": "No hay novedades de tus seguidos"
+    },
+    {
+      "name": "bili_following_empty",
+      "value": "Aún no sigues a ningún creador"
+    },
+    {
+      "name": "bili_up_empty",
+      "value": "Este creador aún no tiene publicaciones"
+    },
+    {
+      "name": "bili_back",
+      "value": "Volver"
+    },
+    {
+      "name": "search_load_more",
+      "value": "Cargar más vídeos"
     }
   ]
 }

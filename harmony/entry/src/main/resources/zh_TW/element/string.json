@@ -2015,6 +2015,78 @@
     {
       "name": "confirm_delete_model",
       "value": "刪除後下次轉寫要重新下載(約 228 MB)。已經產生的逐字稿不受影響。"
+    },
+    {
+      "name": "bili_follow_entry",
+      "value": "B 站關注"
+    },
+    {
+      "name": "bili_follow_title",
+      "value": "B 站關注"
+    },
+    {
+      "name": "bili_login_title",
+      "value": "關聯 B 站帳號"
+    },
+    {
+      "name": "bili_login_desc",
+      "value": "掃碼登入後可以收聽關注 UP 主的更新。登入憑證只保存在本機，不會上傳。"
+    },
+    {
+      "name": "bili_login_scan",
+      "value": "掃碼登入"
+    },
+    {
+      "name": "bili_login_refresh",
+      "value": "重新整理 QR Code"
+    },
+    {
+      "name": "bili_login_waiting",
+      "value": "請用 B 站 App 掃碼"
+    },
+    {
+      "name": "bili_login_scanned",
+      "value": "已掃碼，請在手機上確認"
+    },
+    {
+      "name": "bili_login_expired",
+      "value": "QR Code 已過期，點「重新整理」重試"
+    },
+    {
+      "name": "bili_login_failed",
+      "value": "取得 QR Code 失敗，請檢查網路"
+    },
+    {
+      "name": "bili_logout",
+      "value": "登出"
+    },
+    {
+      "name": "bili_tab_feed",
+      "value": "最新動態"
+    },
+    {
+      "name": "bili_tab_following",
+      "value": "我的關注"
+    },
+    {
+      "name": "bili_feed_empty",
+      "value": "關注的人暫時沒有更新"
+    },
+    {
+      "name": "bili_following_empty",
+      "value": "還沒有關注任何 UP 主"
+    },
+    {
+      "name": "bili_up_empty",
+      "value": "這個 UP 主暫時沒有投稿"
+    },
+    {
+      "name": "bili_back",
+      "value": "返回"
+    },
+    {
+      "name": "search_load_more",
+      "value": "載入更多影片"
     }
   ]
 }
