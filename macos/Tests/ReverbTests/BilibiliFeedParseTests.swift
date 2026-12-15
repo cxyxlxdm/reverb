@@ -68,6 +68,24 @@ final class BilibiliFeedParseTests: XCTestCase {
         XCTAssertEqual(c, "SESSDATA=s1; bili_jct=j2; DedeUserID=42; sid=xx")
     }
 
+
+    /// relation/followings 的 mid 是 JSON int(实测 3707054489340601),
+    /// 字符串版 str 会全读成空 → 434 个关注显示 0 个。
+    @MainActor func testFollowingsMidAsJsonNumber() {
+        let data: [String: Any] = [
+            "total": 434,
+            "list": [
+                ["mid": 3707054489340601 as NSNumber, "uname": "Tim潘子",
+                 "face": "http://i0.hdslb.com/bfs/face/a.jpg", "sign": "hi"],
+                ["mid": "97888686", "uname": "山河调查局", "face": "", "sign": ""]]]
+        let page = BilibiliSource.parseFollowings(data)
+        XCTAssertEqual(page.users.count, 2)
+        XCTAssertEqual(page.users[0].mid, "3707054489340601")
+        XCTAssertEqual(page.users[0].uname, "Tim潘子")
+        XCTAssertEqual(page.users[1].mid, "97888686")
+        XCTAssertEqual(page.total, 434)
+    }
+
     private static func videoItem(bvid: String, title: String, desc: String, cover: String,
                                   duration: String, author: String, pubTs: Int) -> [String: Any] {
         return [

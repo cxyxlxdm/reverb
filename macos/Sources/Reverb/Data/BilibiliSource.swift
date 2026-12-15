@@ -624,7 +624,14 @@ final class BilibiliSource {
 
     private static func arr(_ d: [String: Any]?, _ k: String) -> [Any] { d?[k] as? [Any] ?? [] }
 
-    private static func str(_ d: [String: Any]?, _ k: String) -> String { d?[k] as? String ?? "" }
+    /// 接口的 id / mid 常以 JSON number 下发(`relation/followings` 的 `mid` 实测是 int)。
+    /// 只认 String 会把它们全读成空串 —— 关注列表那次 count=0 total=434 就是这么来的。
+    /// 与 Android `optString`、鸿蒙 `J.str` 同口径:数字也转字符串。
+    private static func str(_ d: [String: Any]?, _ k: String) -> String {
+        if let s = d?[k] as? String { return s }
+        if let n = d?[k] as? NSNumber { return n.stringValue }
+        return ""
+    }
 
     private static func num(_ d: [String: Any]?, _ k: String) -> Int {
         if let n = d?[k] as? NSNumber { return n.intValue }
@@ -773,6 +780,14 @@ extension BilibiliSource {
         guard let mid = authStore.currentMid() else { return nil }
         let url = "\(Self.api)/relation/followings?vmid=\(mid)&pn=\(pn)&ps=\(ps)&order=desc"
         guard let data = Self.obj(await getJson(url, withAuth: true), "data") else { return nil }
+        let page = Self.parseFollowings(data)
+        Log.i("Bilibili", "followings pn=\(pn) count=\(page.users.count) total=\(page.total)")
+        return page
+    }
+
+    /// 关注列表页解析。抽出来定点测:`mid` 实测是 JSON **int**,`str` 若只认 String
+    /// 会把 434 个关注全读成空串跳过(2026-12-15 真机 count=0 total=434)。
+    static func parseFollowings(_ data: [String: Any]) -> FollowingsPage {
         let arr = Self.arr(data, "list")
         var users: [BiliUser] = []
         for raw in arr {
@@ -784,7 +799,6 @@ extension BilibiliSource {
                                   sign: Self.str(o, "sign")))
         }
         let total = Self.num(data, "total")
-        Log.i("Bilibili", "followings pn=\(pn) count=\(users.count) total=\(total)")
         return FollowingsPage(users: users, total: total > 0 ? total : users.count)
     }
 
