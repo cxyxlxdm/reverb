@@ -12,6 +12,9 @@
 		F219F848495CE5E7B9F65E19 /* AudioCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D645F0A8520F9F84C7EEA645 /* AudioCacheStore.swift */; };
 		0A5EB0780C02DED29B3B4FAC /* BackupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6E6B67BB8B9865D33062F99 /* BackupManager.swift */; };
 		2B206ABA5C9AD4EC8352BEFF /* BilibiliSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */; };
+		A1B2C3D4E5F60718293B0011 /* BilibiliWbi.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */; };
+		A1B2C3D4E5F60718293B0012 /* BilibiliAuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */; };
+		A1B2C3D4E5F60718293B0013 /* BilibiliFollowSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0003 /* BilibiliFollowSheet.swift */; };
 		28419EB933F7F4B3D3843D68 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00373261B979F08F6E89A04E /* DownloadManager.swift */; };
 		7B70E0CD36BC33FA1FF41D04 /* DownloadStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075EF5AA2609890B8490377F /* DownloadStore.swift */; };
 		19FB9CC8D5802A03A31D6E4B /* FeedCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */; };
@@ -109,6 +112,9 @@
 		D645F0A8520F9F84C7EEA645 /* AudioCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AudioCacheStore.swift; path = "../macos/Sources/Reverb/Data/AudioCacheStore.swift"; sourceTree = "<group>"; };
 		D6E6B67BB8B9865D33062F99 /* BackupManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupManager.swift; path = "../macos/Sources/Reverb/Data/BackupManager.swift"; sourceTree = "<group>"; };
 		46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliSource.swift; path = "../macos/Sources/Reverb/Data/BilibiliSource.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliWbi.swift; path = "../macos/Sources/Reverb/Data/BilibiliWbi.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliAuthStore.swift; path = "../macos/Sources/Reverb/Data/BilibiliAuthStore.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0003 /* BilibiliFollowSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliFollowSheet.swift; path = "../macos/Sources/Reverb/UI/BilibiliFollowSheet.swift"; sourceTree = "<group>"; };
 		00373261B979F08F6E89A04E /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DownloadManager.swift; path = "../macos/Sources/Reverb/Data/DownloadManager.swift"; sourceTree = "<group>"; };
 		075EF5AA2609890B8490377F /* DownloadStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DownloadStore.swift; path = "../macos/Sources/Reverb/Data/DownloadStore.swift"; sourceTree = "<group>"; };
 		4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedCacheStore.swift; path = "../macos/Sources/Reverb/Data/FeedCacheStore.swift"; sourceTree = "<group>"; };
@@ -242,6 +248,9 @@
 				D645F0A8520F9F84C7EEA645 /* AudioCacheStore.swift */,
 				D6E6B67BB8B9865D33062F99 /* BackupManager.swift */,
 				46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */,
+				A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */,
+				A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */,
+				A1B2C3D4E5F60718293B0003 /* BilibiliFollowSheet.swift */,
 				B7C1D2E3F4012345678ABCD1 /* ChapterStore.swift */,
 				B7C1D2E3F4012345678ABCD2 /* ChaptersFetcher.swift */,
 				00373261B979F08F6E89A04E /* DownloadManager.swift */,
@@ -447,6 +456,9 @@
 				F219F848495CE5E7B9F65E19 /* AudioCacheStore.swift in Sources */,
 				0A5EB0780C02DED29B3B4FAC /* BackupManager.swift in Sources */,
 				2B206ABA5C9AD4EC8352BEFF /* BilibiliSource.swift in Sources */,
+				A1B2C3D4E5F60718293B0011 /* BilibiliWbi.swift in Sources */,
+				A1B2C3D4E5F60718293B0012 /* BilibiliAuthStore.swift in Sources */,
+				A1B2C3D4E5F60718293B0013 /* BilibiliFollowSheet.swift in Sources */,
 				28419EB933F7F4B3D3843D68 /* DownloadManager.swift in Sources */,
 				7B70E0CD36BC33FA1FF41D04 /* DownloadStore.swift in Sources */,
 				19FB9CC8D5802A03A31D6E4B /* FeedCacheStore.swift in Sources */,

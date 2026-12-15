@@ -71,6 +71,25 @@ enum HTTP {
         }
     }
 
+    /// 扫码登录轮询用:把状态码和**响应头**一起交回。
+    ///
+    /// 登录成功的凭证只在 `Set-Cookie` 里,body 里没有 —— `fetch(_:)` 只回 data/code,
+    /// 拿不到它,所以单独开一个重载。非 2xx 也算"取到了响应",调用方要看 body 里的
+    /// `data.code`(86101/86090/86038/0),不能按 HTTP 状态判成败。
+    static func fetchRaw(_ urlString: String, headers: [String: String] = [:],
+                         timeout: TimeInterval = 20)
+        async -> (data: Data, code: Int, headers: [AnyHashable: Any])? {
+        guard let req = request(urlString, headers: headers, timeout: timeout) else { return nil }
+        do {
+            let (data, response) = try await session.data(for: req)
+            let http = response as? HTTPURLResponse
+            return (data, http?.statusCode ?? 0, http?.allHeaderFields ?? [:])
+        } catch {
+            Log.e("HTTP", "传输失败 \(urlString)", error: error)
+            return nil
+        }
+    }
+
     /// 拉取并解析为 JSON 字典。失败返回 nil。
     static func json(_ urlString: String) async -> [String: Any]? {
         guard let data = await data(urlString) else { return nil }

@@ -94,6 +94,12 @@ struct DiscoverView: View {
     /// 语音搜索:录音 → 本机识别 → 回填查询词并直接搜(点一下开始、再点一下结束)。
     @StateObject private var voice = VoiceSearchController()
     @State private var confirmClearHistory = false
+    /// 1.1.4「关联 B 站账号」面板。入口挂在搜索条上(与另两端同位置)。
+    @State private var showBiliFollow = false
+    /// 搜索结果的「加载更多视频」:只翻 B 站那一列,Apple 那一列不动。
+    @State private var episodesPage = 1
+    @State private var loadingMoreEpisodes = false
+    @State private var noMoreEpisodes = false
     @State private var toast: String?
     @State private var toastToken = 0
 
@@ -124,6 +130,9 @@ struct DiscoverView: View {
                 searchEpisodes = []
                 searchSource = ""
                 liveEpisode = nil
+                episodesPage = 1
+                noMoreEpisodes = false
+                loadingMoreEpisodes = false
             }
         }
         .onChange(of: voiceActive) { visible in
@@ -156,6 +165,12 @@ struct DiscoverView: View {
                 },
                 onCancel: { authPrompt = nil }
             )
+        }
+        .sheet(isPresented: $showBiliFollow) {
+            BilibiliFollowSheet()
+                .environmentObject(env)
+                .environmentObject(player)
+                .environmentObject(settings)
         }
         .sheet(isPresented: $showReorder) {
             CategoryOrderSheet(initial: categories) { ordered in
@@ -356,7 +371,16 @@ struct DiscoverView: View {
                       onSubmit: { runSearch() },
                       onClear: { searchText = ""; searchFocused = false; searchActivated = false },
                       onActivate: { searchActivated = true },
-                      trailing: voiceButton)
+                      trailing: HStack(spacing: 6) {
+                          voiceButton
+                          // 1.1.4:入口与另两端同在搜索条上。Apple 端无渠道差异(H314),
+                          // 不按运行时开关隐藏。
+                          Button { showBiliFollow = true } label: {
+                              Text(NSLocalizedString("关联 B 站账号", comment: "B 站关注入口"))
+                                  .font(.caption)
+                          }
+                          .buttonStyle(.plain)
+                      })
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
@@ -554,6 +578,23 @@ struct DiscoverView: View {
                                     onPlay: { player.playOrToggle(ep, queue: searchEpisodes) })
                                     .episodeContextMenu(ep)
                             }
+                            // 只有结果里出现视频源才需要翻页:纯 Apple 结果没有下一页。
+                            // 空页后置 noMore,整行消失 —— 与 Android / 鸿蒙同口径。
+                            if hasSearchVideos && !noMoreEpisodes {
+                                HStack {
+                                    Spacer()
+                                    if loadingMoreEpisodes {
+                                        ProgressView().controlSize(.small)
+                                    } else {
+                                        Button(NSLocalizedString("加载更多视频", comment: "")) {
+                                            Task { await loadMoreEpisodes() }
+                                        }
+                                        .buttonStyle(.borderless)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(.vertical, 8)
+                            }
                         }
                     }
                 }
@@ -574,10 +615,39 @@ struct DiscoverView: View {
         return searchSource
     }
 
+    /// 结果里至少有一条视频才显示翻页入口。`isPseudo` 判的是 feedUrl,
+    /// 而 macOS 搜索行上的来源角标判的是 audioUrl —— 两条伪地址都由 BilibiliSource 写,
+    /// 这里按 feedUrl 判与 Android / 鸿蒙完全一致。
+    private var hasSearchVideos: Bool {
+        searchEpisodes.contains { BilibiliSource.isPseudo($0.feedUrl) }
+    }
+
+    /// 只追加一页视频站结果,不重拉 Apple。generation 用 submittedQuery 兜住:
+    /// 换词后旧页回来不许盖新结果(另两端同判据)。
+    private func loadMoreEpisodes() async {
+        guard !loadingMoreEpisodes, !noMoreEpisodes else { return }
+        let q = submittedQuery
+        guard !q.isEmpty, !q.hasPrefix("http://"), !q.hasPrefix("https://") else { return }
+        let next = episodesPage + 1
+        loadingMoreEpisodes = true
+        let more = await env.repository.searchMoreEpisodes(q, page: next)
+        loadingMoreEpisodes = false
+        guard submittedQuery == q else { return }
+        if more.isEmpty {
+            noMoreEpisodes = true
+        } else {
+            episodesPage = next
+            searchEpisodes.append(contentsOf: more)
+        }
+    }
+
     private func runSearch() {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
         submittedQuery = q
+        episodesPage = 1
+        noMoreEpisodes = false
+        loadingMoreEpisodes = false
         // 只在真正发起检索时记历史(输入到一半、粘贴了却不提交都不记),与另三端同口径。
         env.searchHistory.record(q)
         searching = true

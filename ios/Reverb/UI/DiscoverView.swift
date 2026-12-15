@@ -92,6 +92,11 @@ struct DiscoverView: View {
     /// 语音搜索:录音 → 本机识别 → 回填查询词并直接搜(点一下开始、再点一下结束)。
     @StateObject private var voice = VoiceSearchController()
     @State private var confirmClearHistory = false
+    /// 1.1.4「关联 B 站账号」面板与搜索翻页状态(与 macOS 同一口径)。
+    @State private var showBiliFollow = false
+    @State private var episodesPage = 1
+    @State private var loadingMoreEpisodes = false
+    @State private var noMoreEpisodes = false
 
     private var accent: Color { Theme.accent(settings.accentIndex) }
     private var isSearchActive: Bool { !submittedQuery.isEmpty }
@@ -133,6 +138,9 @@ struct DiscoverView: View {
                 searchEpisodes = []
                 searchSource = ""
                 liveEpisode = nil
+                episodesPage = 1
+                noMoreEpisodes = false
+                loadingMoreEpisodes = false
             }
         }
         .onChange(of: voiceActive) { visible in
@@ -163,6 +171,9 @@ struct DiscoverView: View {
                 runSearch(q)
             }
             #endif
+        }
+        .sheet(isPresented: $showBiliFollow) {
+            BilibiliFollowSheet()
         }
         .sheet(isPresented: $showReorder) {
             CategoryOrderSheet(initial: categories) { ordered in
@@ -386,7 +397,15 @@ struct DiscoverView: View {
                       onSubmit: { runSearch() },
                       onClear: { searchText = ""; searchFocused = false; searchActivated = false },
                       onActivate: { searchActivated = true },
-                      trailing: voiceButton)
+                      trailing: HStack(spacing: 6) {
+                          voiceButton
+                          // 1.1.4:入口与另两端同在搜索条上,Apple 端无渠道差异。
+                          Button { showBiliFollow = true } label: {
+                              Text(NSLocalizedString("关联 B 站账号", comment: "B 站关注入口"))
+                                  .font(.caption)
+                          }
+                          .buttonStyle(.plain)
+                      })
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
@@ -578,6 +597,21 @@ struct DiscoverView: View {
                                     onPlay: { player.playOrToggle(ep, queue: searchEpisodes) }
                                 )
                             }
+                            if hasSearchVideos && !noMoreEpisodes {
+                                HStack {
+                                    Spacer()
+                                    if loadingMoreEpisodes {
+                                        ProgressView()
+                                    } else {
+                                        Button(NSLocalizedString("加载更多视频", comment: "")) {
+                                            Task { await loadMoreEpisodes() }
+                                        }
+                                        .buttonStyle(.borderless)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(.vertical, 8)
+                            }
                         }
                     }
                 }
@@ -592,10 +626,35 @@ struct DiscoverView: View {
         return searchSource
     }
 
+    private var hasSearchVideos: Bool {
+        searchEpisodes.contains { BilibiliSource.isPseudo($0.feedUrl) }
+    }
+
+    /// 只追加一页视频站结果。`submittedQuery` 当 generation 用,换词后旧页不盖新结果。
+    private func loadMoreEpisodes() async {
+        guard !loadingMoreEpisodes, !noMoreEpisodes else { return }
+        let q = submittedQuery
+        guard !q.isEmpty, !q.hasPrefix("http://"), !q.hasPrefix("https://") else { return }
+        let next = episodesPage + 1
+        loadingMoreEpisodes = true
+        let more = await env.repository.searchMoreEpisodes(q, page: next)
+        loadingMoreEpisodes = false
+        guard submittedQuery == q else { return }
+        if more.isEmpty {
+            noMoreEpisodes = true
+        } else {
+            episodesPage = next
+            searchEpisodes.append(contentsOf: more)
+        }
+    }
+
     private func runSearch(_ raw: String? = nil) {
         let q = (raw ?? searchText).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
         submittedQuery = q
+        episodesPage = 1
+        noMoreEpisodes = false
+        loadingMoreEpisodes = false
         // 只在真正发起检索时记历史(输入到一半、粘贴了却不提交都不记),与另三端同口径。
         env.searchHistory.record(q)
         searching = true

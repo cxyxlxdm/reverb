@@ -1,0 +1,264 @@
+import SwiftUI
+import CoreImage
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
+/// 1.1.4「关联 B 站账号」面板。macOS 与 iOS 共用这一份 —— 两端都是 SwiftUI,
+/// 且数据层(`BilibiliSource` / `BilibiliAuthStore`)本来就是同一批源码。
+///
+/// 为什么二维码走 CoreImage:两端都有系统 `CIQRCodeGenerator`,而项目约束是不接三方 SDK。
+/// Android / 鸿蒙没有系统生成 API,才各自手写了 QR 编码器。
+///
+/// 三种形态:未登录(扫码)→ 最新动态 / 我的关注 → 某位 UP 的投稿页。
+/// 视频当一集播:点行直接交给播放器,伪地址 `bilibili://video/<bvid>` 由播放层解析。
+struct BilibiliFollowSheet: View {
+    @EnvironmentObject private var env: AppEnvironment
+    @EnvironmentObject private var player: PlayerController
+    @EnvironmentObject private var settings: SettingsStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var auth: BilibiliAuthStore.Auth?
+    @State private var qr: QrLogin?
+    @State private var qrMessage = ""
+    @State private var feed: [Episode] = []
+    @State private var following: [BiliUser] = []
+    @State private var selectedUp: BiliUser?
+    @State private var upVideos: [Episode] = []
+    @State private var tab = 0
+    @State private var busy = false
+
+    private var source: BilibiliSource { env.repository.bilibili }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                if selectedUp != nil {
+                    Button { selectedUp = nil } label: {
+                        Label(NSLocalizedString("返回", comment: "返回关注列表"),
+                              systemImage: "chevron.left")
+                    }
+                } else {
+                    Text(NSLocalizedString("关联 B 站账号", comment: "B 站关注面板标题"))
+                        .font(.headline)
+                }
+                Spacer()
+                if auth != nil {
+                    Button(NSLocalizedString("退出登录", comment: "")) {
+                        env.repository.biliAuthStore.clear()
+                        feed = []
+                        following = []
+                        selectedUp = nil
+                        qr = nil
+                    }
+                }
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .accessibilityLabel(Text("关闭"))
+            }
+
+            if let auth {
+                if let up = selectedUp {
+                    upPage(up)
+                } else {
+                    Picker("", selection: $tab) {
+                        Text(NSLocalizedString("最新动态", comment: "")).tag(0)
+                        Text(NSLocalizedString("我的关注", comment: "")).tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    if tab == 0 { episodeList(feed, empty: NSLocalizedString("没有动态", comment: "")) }
+                    else { followingList }
+                }
+                Text("\(auth.uname) · \(auth.mid)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                loginPane
+            }
+        }
+        .padding(16)
+        .frame(minWidth: 380, idealWidth: 440, minHeight: 360, idealHeight: 520)
+        // sheet 不继承窗口的主题(见 `themedSheet` 注释),两端都要显式指定。
+        .preferredColorScheme(Theme.colorScheme(settings.themeMode))
+        .onReceive(env.repository.biliAuthStore.$auth) { auth = $0 }
+        .task(id: auth?.mid) {
+            if auth == nil {
+                await generateQr()
+            } else {
+                await reload()
+            }
+        }
+        .task(id: qr?.qrcodeKey) { await pollLoop() }
+    }
+
+    // MARK: - 扫码登录
+
+    private var loginPane: some View {
+        VStack(spacing: 14) {
+            Text(NSLocalizedString("请用 B 站 App 扫描下方二维码", comment: ""))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if let qr, let image = Self.qrImage(qr.url) {
+                image
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 220, height: 220)
+                    .padding(10)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 8))
+            } else {
+                ProgressView()
+                    .frame(width: 220, height: 220)
+            }
+            if !qrMessage.isEmpty {
+                Text(qrMessage).font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                Button(NSLocalizedString("刷新二维码", comment: "")) {
+                    Task { await generateQr() }
+                }
+                if busy { ProgressView().controlSize(.small) }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func generateQr() async {
+        busy = true
+        qrMessage = ""
+        qr = await source.qrcodeGenerate()
+        if qr == nil { qrMessage = NSLocalizedString("登录失败，请重试", comment: "") }
+        busy = false
+    }
+
+    /// 每 2 秒问一次。成功时 `qrcodePoll` 自己落凭证,这里只等 `@Published auth` 变。
+    /// 过期不自动刷新 —— 让用户自己点那颗按钮,免得后台一直轮询。
+    private func pollLoop() async {
+        guard let key = qr?.qrcodeKey else { return }
+        while !Task.isCancelled, env.repository.biliAuthStore.cookieHeader() == nil {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard let current = qr?.qrcodeKey, current == key else { return }
+            let result = await source.qrcodePoll(key)
+            switch result.state {
+            case .waiting: qrMessage = NSLocalizedString("等待扫码", comment: "")
+            case .scanned: qrMessage = NSLocalizedString("已扫码，请在 App 里确认", comment: "")
+            case .expired:
+                qrMessage = NSLocalizedString("二维码已过期，点此刷新", comment: "")
+                qr = nil
+                return
+            case .success: return
+            case .error:
+                qrMessage = NSLocalizedString("登录失败，请重试", comment: "")
+                return
+            }
+        }
+    }
+
+    // MARK: - 数据
+
+    private func reload() async {
+        guard env.repository.biliAuthStore.cookieHeader() != nil else { return }
+        busy = true
+        async let f = source.fetchFollowingFeed()
+        async let u = source.fetchFollowings()
+        let a = await f
+        let b = await u
+        feed = a
+        following = b?.users ?? []
+        busy = false
+    }
+
+    private func openUp(_ up: BiliUser) async {
+        selectedUp = up
+        busy = true
+        upVideos = await source.fetchUpVideos(mid: up.mid)
+        busy = false
+    }
+
+    // MARK: - 列表
+
+    @ViewBuilder
+    private func episodeList(_ list: [Episode], empty: String) -> some View {
+        if busy && list.isEmpty {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if list.isEmpty {
+            Text(empty).font(.subheadline).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    ForEach(list) { ep in
+                        Button { player.playOrToggle(ep, queue: list) } label: {
+                            HStack(spacing: 10) {
+                                Text(ep.title).font(.subheadline).lineLimit(2)
+                                Spacer()
+                                Text(ep.podcastTitle).font(.caption).foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Divider()
+                    }
+                }
+            }
+        }
+    }
+
+    private var followingList: some View {
+        Group {
+            if busy && following.isEmpty {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if following.isEmpty {
+                Text(NSLocalizedString("还没有关注任何账号", comment: ""))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(following) { up in
+                            Button { Task { await openUp(up) } } label: {
+                                HStack(spacing: 10) {
+                                    Text(up.uname).font(.subheadline).lineLimit(1)
+                                    Spacer()
+                                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Divider()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func upPage(_ up: BiliUser) -> some View {
+        VStack(spacing: 8) {
+            Text(up.uname).font(.subheadline).foregroundStyle(.secondary)
+            episodeList(upVideos, empty: NSLocalizedString("没有动态", comment: ""))
+        }
+    }
+
+    // MARK: - 二维码
+
+    /// CoreImage 生成二维码。纠错等级 L —— 与另两端手写编码器同口径,
+    /// 且登录 URL 不长,L 已经足够;等级越高码越密,小尺寸下反而难扫。
+    private static func qrImage(_ text: String) -> Image? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        filter.setValue("L", forKey: "inputCorrectionLevel")
+        guard let out = filter.outputImage,
+              let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
+        #if os(macOS)
+        return Image(nsImage: NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height)))
+        #else
+        return Image(uiImage: UIImage(cgImage: cg))
+        #endif
+    }
+}

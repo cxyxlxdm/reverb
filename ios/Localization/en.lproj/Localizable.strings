@@ -566,3 +566,19 @@
 "余音以本机处理为主。没有接收用户数据的开发者业务后端（只有供其他平台下载安装包的只读静态镜像，iOS 版不请求它）、账号、广告、统计、归因、第三方登录、第三方推送、崩溃上报或跨应用追踪。订阅、历史、收藏、下载、收听统计、设置、批注与运行日志都在本机处理，不会自动上传给开发者；iOS 版只使用系统自带的框架，不含任何第三方 SDK。若你在系统设置里开启了 iCloud 备份，系统会把本机数据一并备份到你自己的 iCloud 空间。" = "Reverb processes most data on your device. It has no developer backend that receives user data (only a read-only static mirror for downloading the installer on other platforms, which the iOS build does not request), no account, ads, analytics, attribution, third-party login or push, crash reporting, or cross-app tracking. Subscriptions, history, favorites, downloads, listening statistics, settings, notes and runtime logs are processed locally and are not automatically uploaded to the developer; the iOS build uses only Apple's system frameworks and bundles no third-party SDKs. If you have iCloud backup enabled in System Settings, the system backs this data up to your own iCloud space along with the rest of the device.";
 "联网时，搜索词、地区或分类会发给 Apple、fyyd、gpodder 等公开目录；「三方内容」默认开启，可随时关闭。RSS、封面与音频直接请求发布方或托管方；部分内置精选节目的原始地址无法直接读取，会改由第三方转接源 rssgen.podwise.ai 提供公开 RSS、音频来自 media.xyzcdn.net，这些服务会看到 IP 地址、User-Agent 和访问资源。小宇宙地址（feed.xyzfm.space）被平台拦截时，本应用会把这个公开地址交给解析服务 cgi.getpodcast.xyz，换出可访问的 rssgen.podwise.ai 地址；它只收到公开地址，不收到账号、标识符、订阅列表或收听内容。日志可能包含节目或单集标识及所访问服务的主机名，只有你主动分享或导出时才离开应用。详情请阅读完整隐私政策。" = "When online, search terms, region or category are sent to public directories such as Apple, fyyd and gpodder. “Third-party content” is on by default and can be turned off at any time. RSS, artwork and audio are requested directly from publishers or hosts. Some bundled shows whose original feeds cannot be read directly get their public RSS from the third-party relay rssgen.podwise.ai, with audio from media.xyzcdn.net; those services see your IP address, User-Agent and requested resource. When a Xiaoyuzhou address (feed.xyzfm.space) is blocked by a platform, the app hands that public address to the resolver cgi.getpodcast.xyz and gets back an accessible rssgen.podwise.ai address; the resolver only sees the public address, not your account, identifiers, subscription list or listening content. Logs may contain show or episode identifiers and the host names of accessed services; they leave the app only when you choose to share or export them. Read the full policy for details.";
 "直播电台与投播（可选）。「电台」栏可以手动添加网络电台地址，也可以按关键词搜索公开的在线电台目录（radio-browser.info）：搜索词只发给这个目录，不登录、不带用户标识。目录返回结果后，本应用会向结果里的每个电台地址各发一次只取响应头的请求，用来隐藏连不上的台；这些电台的服务器会看到你的 IP 地址与 User-Agent。添加的电台名称与地址只保存在本机，并随完整备份导出。播放页的「投放」使用系统自带的接收端选择器（AirPlay）：由系统发现同一 Wi-Fi 下的电视、音箱等设备并传输音频；设备名称与地址不会上传给开发者。" = "Live radio and casting (optional). In the Radio tab you can add a station address manually, or search the public online radio directory (radio-browser.info) by keyword: your search term is sent only to that directory, with no login and no user identifier. After the directory returns results, the app sends one header-only request to each station address in the results to hide stations that cannot be connected; those stations' servers see your IP address and User-Agent. The station names and addresses you add stay on this device and travel only in a full backup you export. On the player, Cast uses the system route picker (AirPlay): the system discovers TVs, speakers and other devices on the same Wi-Fi and carries the audio. Device names and addresses are never uploaded to the developer.";
+
+/* 1.1.4 Bilibili account */
+"关联 B 站账号" = "Link Bilibili account";
+"请用 B 站 App 扫描下方二维码" = "Scan the QR code below with the Bilibili app";
+"刷新二维码" = "Refresh QR code";
+"登录失败，请重试" = "Sign-in failed. Try again.";
+"等待扫码" = "Waiting for scan";
+"已扫码，请在 App 里确认" = "Scanned - confirm in the app";
+"二维码已过期，点此刷新" = "QR code expired. Tap to refresh";
+"退出登录" = "Sign out";
+"最新动态" = "Latest activity";
+"我的关注" = "Following";
+"没有动态" = "No activity yet";
+"还没有关注任何账号" = "You are not following anyone yet";
+"返回" = "Back";
+"加载更多视频" = "Load more videos";
