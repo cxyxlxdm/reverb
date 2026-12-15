@@ -845,11 +845,21 @@ extension BilibiliSource {
             try? await Task.sleep(nanoseconds: UInt64(700_000_000 * (attempt + 1)))
         }
         guard let d = Self.obj(root, "data"), let items = d["items"] as? [Any] else { return [] }
+        let out = Self.parseFeedItems(items)
+        Log.i("Bilibili", "following feed count=\(out.count)")
+        return out
+    }
+
+    /// 动态流单条 → Episode。抽出来是为了用真实响应定点测:视频的 `archive`
+    /// 在 `module_dynamic.major.archive`,**少读一层 major 就永远 0 条**(2026-12-15
+    /// 拿 `x/polymer/web-dynamic/v1/feed/space?host_mid=546195` 实测钉住)。
+    static func parseFeedItems(_ items: [Any]) -> [Episode] {
         var out: [Episode] = []
         for raw in items {
             guard let item = raw as? [String: Any],
                   let modules = item["modules"] as? [String: Any],
-                  let major = Self.obj(modules, "module_dynamic"),
+                  let dynamic = Self.obj(modules, "module_dynamic"),
+                  let major = Self.obj(dynamic, "major"),
                   let archive = Self.obj(major, "archive") else { continue }
             let bvid = Self.str(archive, "bvid")
             if bvid.isEmpty { continue }
@@ -865,7 +875,6 @@ extension BilibiliSource {
                 pubDate: Self.dateOf(Self.num(author, "pub_ts")),
                 feedUrl: Self.videoUri(bvid)))
         }
-        Log.i("Bilibili", "following feed count=\(out.count)")
         return out
     }
 
