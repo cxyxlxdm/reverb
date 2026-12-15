@@ -615,4 +615,5 @@
     <string name="bili_up_empty">This creator has no uploads yet</string>
     <string name="bili_back">Back</string>
     <string name="search_load_more">Load more videos</string>
+    <string name="privacy_consent_bili">Bilibili account link (optional). Tap Link Bilibili account on Discover and scan the QR code with the Bilibili app to read the accounts you follow and their latest posts, and listen to videos as episodes. The sign-in cookie issued after a successful scan is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous. Without linking an account, everything works as before.</string>
 </resources>

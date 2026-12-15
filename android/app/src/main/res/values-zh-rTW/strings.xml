@@ -615,4 +615,5 @@
     <string name="bili_up_empty">這個 UP 主暫時沒有投稿</string>
     <string name="bili_back">返回</string>
     <string name="search_load_more">載入更多影片</string>
+    <string name="privacy_consent_bili">B 站帳號關聯（可選）。你可以在發現頁點「關聯 B 站帳號」，用 B 站 App 掃碼登入，讀取你追蹤的帳號與最新投稿，把影片當單集收聽。掃碼成功後影片站下發的登入 Cookie 只保存在本機 bilibili_auth.json，不進入備份、匯出或日誌，退出登入即刪除；它只發給該影片站自己的介面，關鍵詞搜尋與播放仍不帶帳號資訊。不關聯帳號時原有功能不變。</string>
 </resources>

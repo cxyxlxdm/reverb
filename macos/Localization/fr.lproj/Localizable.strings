@@ -533,3 +533,6 @@
 "还没有关注任何账号" = "Vous ne suivez encore personne";
 "返回" = "Retour";
 "加载更多视频" = "Charger plus de vidéos";
+
+/* 1.1.4 Bilibili account consent */
+"B 站账号关联（可选）。你可以在发现页点「关联 B 站账号」，用 B 站 App 扫码登录，读取你关注的账号与最新投稿，把视频当单集收听。扫码成功后视频站下发的登录 Cookie 只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。不关联账号时原有功能不变。" = "Liaison du compte Bilibili (facultative). Touchez Lier le compte Bilibili dans Découvrir et scannez le code QR avec l application Bilibili pour lire les comptes suivis et leurs publications récentes, et écouter des vidéos comme des épisodes. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n est envoyé qu aux services de Bilibili; la recherche et la lecture restent anonymes. Sans liaison de compte, tout fonctionne comme avant.";

@@ -129,7 +129,10 @@ fun PrivacyConsentScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
                             stringResource(R.string.privacy_consent_mic),
                             stringResource(R.string.privacy_consent_voice),
                             stringResource(R.string.privacy_consent_lan),
-                            stringResource(R.string.privacy_consent_radio)
+                            stringResource(R.string.privacy_consent_radio),
+                            // 1.1.4:账号凭证是一类新的本机数据,按口径进同意页并让
+                            // PRIVACY_VERSION +1,老用户重看一次(见 SettingsStore 历史表)。
+                            stringResource(R.string.privacy_consent_bili)
                         ).filter { it.isNotBlank() }.joinToString("\n\n"),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

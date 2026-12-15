@@ -296,9 +296,14 @@ class SettingsStore(context: Context) {
          *       订阅列表或收听内容;模型只进不出,不上传任何东西。
          *       同意页「离线语音转文字」一段整段改写(原来写的是"随包的 SenseVoiceSmall 模型")。
          *       同轮鸿蒙 10 → 11、macOS/iOS 11 → 12 —— 政策文本是同一份,四端一起重问。
+         *   12 = 未发版(1.1.4)。**关联 B 站账号**:扫码登录成功后把视频站的登录 Cookie
+         *        (`SESSDATA` 等)存进本机 `bilibili_auth.json`,不进备份 / 导出 / 日志;
+         *        新增登录域名 `passport.bilibili.com`,关注 / 动态 / 投稿请求带这份 Cookie。
+         *        同意页新增「B 站账号关联」一段,隐私政策同步。同轮鸿蒙 11 → 12、
+         *        macOS / iOS 12 → 13 —— 政策文本四端共用一份。
          *
          * 改这个数之后**必须重新打包**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
          */
-        const val PRIVACY_VERSION = 11
+        const val PRIVACY_VERSION = 12
     }
 }

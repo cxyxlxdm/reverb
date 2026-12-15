@@ -438,13 +438,18 @@ enum AppSupport {
     /// 本端没有这份模型(Speech 框架的模型由系统下载),但**隐私政策文本是四端共用的一份**,
     /// 按仓库惯例四端一起重问,避免"已同意版本"语义分叉。
     /// 同轮 Android / 鸿蒙 10 → 11。
+    /// **13 = 未发版(1.1.4)** —— 关联 B 站账号:扫码成功后把登录 Cookie(`SESSDATA` 等)
+    /// 存进本机 `bilibili_auth.json`,不进备份 / 导出 / 日志;新增登录域名
+    /// `passport.bilibili.com`,关注 / 动态 / 投稿请求带这份 Cookie,
+    /// 关键词搜索与播放仍匿名。同意页新增一段,隐私政策同步。
+    /// 同轮 Android / 鸿蒙 11 → 12。
     ///
     /// ⚠️ 4 是**唯一一次**桌面比手机先行:Android 自 1.0.5 起就在请求同一个接口,
     /// 它的同意页早就写过这件事,所以 Android / 鸿蒙的 `PRIVACY_VERSION` 当时停在 3 不动 ——
     /// 让手机用户为一件他们已经同意过的事再点一次同意,不是谨慎,是骚扰。
     /// **1.0.7 的直播流没有 +1**:它不引入任何有名有姓的第三方 —— 请求的就是用户自己
     /// 粘贴的那条流地址,与「粘 RSS」同一类,同意页正文早已写明「直接请求发布方或托管方」。
-    static let privacyVersion = 12
+    static let privacyVersion = 13
     @Published private(set) var privacyAccepted: Bool
     /// 界面语言。"" = 跟随系统;否则为语言代码(zh-Hans/zh-Hant/en/fr/es)。写入 AppleLanguages,重启后生效。
     @Published var language: String {

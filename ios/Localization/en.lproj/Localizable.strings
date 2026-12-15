@@ -582,3 +582,6 @@
 "还没有关注任何账号" = "You are not following anyone yet";
 "返回" = "Back";
 "加载更多视频" = "Load more videos";
+
+/* 1.1.4 Bilibili account consent */
+"B 站账号关联（可选）。你可以在发现页点「关联 B 站账号」，用 B 站 App 扫码登录，读取你关注的账号与最新投稿，把视频当单集收听。扫码成功后视频站下发的登录 Cookie 只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。不关联账号时原有功能不变。" = "Bilibili account link (optional). Tap Link Bilibili account on Discover and scan the QR code with the Bilibili app to read the accounts you follow and their latest posts, and listen to videos as episodes. The sign-in cookie issued after a successful scan is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous. Without linking an account, everything works as before.";

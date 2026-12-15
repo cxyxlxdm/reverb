@@ -70,7 +70,9 @@ export struct PrivacyConsentPage {
           // 系统接收端选择器(本端不自己扫网),所以那一段的措辞与 Android 不同。
           // 1.1.0 的搜索历史 + 语音搜索:本端此前不声明麦克风权限,这一段是新增权限的
           // 首次告知;录音只进内存(不落盘),与 Android 的措辞一致。
-          Text(`${L.s('privacy_consent_body')}\n\n${L.s('privacy_consent_auth')}\n\n${L.s('privacy_consent_video')}\n\n${L.s('privacy_consent_asr')}\n\n${L.s('privacy_consent_voice')}\n\n${L.s('privacy_consent_lan')}\n\n${L.s('privacy_consent_radio')}`)
+          // 1.1.4 账号凭证是新的本机数据,单独一段;与 Android 同批进同意页,
+          // 两端 PRIVACY_VERSION 一起 +1 让老用户重看一次。
+          Text(`${L.s('privacy_consent_body')}\n\n${L.s('privacy_consent_auth')}\n\n${L.s('privacy_consent_video')}\n\n${L.s('privacy_consent_asr')}\n\n${L.s('privacy_consent_voice')}\n\n${L.s('privacy_consent_lan')}\n\n${L.s('privacy_consent_radio')}\n\n${L.s('privacy_consent_bili')}`)
             .fontSize(TypeScale.bodyLarge * this.fontScale)
             .fontColor(this.scheme.onSurfaceVariant)
             .lineHeight(TypeScale.bodyLarge * this.fontScale * 1.7)

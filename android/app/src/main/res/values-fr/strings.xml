@@ -615,4 +615,5 @@
     <string name="bili_up_empty">Ce créateur n\'a encore rien publié</string>
     <string name="bili_back">Retour</string>
     <string name="search_load_more">Charger plus de vidéos</string>
+    <string name="privacy_consent_bili">Liaison du compte Bilibili (facultative). Touchez Lier le compte Bilibili dans Découvrir et scannez le code QR avec l application Bilibili pour lire les comptes suivis et leurs publications récentes, et écouter des vidéos comme des épisodes. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n est envoyé qu aux services de Bilibili; la recherche et la lecture restent anonymes. Sans liaison de compte, tout fonctionne comme avant.</string>
 </resources>
