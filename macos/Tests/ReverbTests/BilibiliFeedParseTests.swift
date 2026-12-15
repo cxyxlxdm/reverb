@@ -43,6 +43,31 @@ final class BilibiliFeedParseTests: XCTestCase {
         XCTAssertTrue(BilibiliSource.parseFeedItems([draw, noBvid]).isEmpty)
     }
 
+
+    /// 扫码成功的登录凭证分在**多个** Set-Cookie 头里。早先只读第一个头,
+    /// SESSDATA 不在首个头时登录失败。这里把真实形态钉住。
+    @MainActor func testLoginCookiesAcrossMultipleSetCookieHeaders() {
+        // NSURLSession 的 allHeaderFields 会把同名头合并成逗号串,键本身唯一;
+        // 这里用两个不同键覆盖「大小写不同键」的输入,验证遍历不早退。
+        let headers: [AnyHashable: Any] = [
+            "Set-Cookie": "buvid3=anonymous; Path=/; Domain=.bilibili.com",
+            "set-cookie": "SESSDATA=abc%2Fdef; Path=/; HttpOnly; Domain=.bilibili.com, bili_jct=token123; Path=/, DedeUserID=123456; Path=/",
+            "Content-Type": "application/json"]
+        let c = BilibiliSource.cookieFrom(headers: headers)
+        XCTAssertTrue(c.contains("SESSDATA=abc%2Fdef"), c)
+        XCTAssertTrue(c.contains("bili_jct=token123"), c)
+        XCTAssertTrue(c.contains("DedeUserID=123456"), c)
+        XCTAssertFalse(c.contains("buvid3"), c)
+    }
+
+    /// 合并成单个逗号分隔头(NSURLSession 的一种实际形态)也要能全部取到。
+    @MainActor func testLoginCookiesInOneMergedHeader() {
+        let headers: [AnyHashable: Any] = [
+            "Set-Cookie": "SESSDATA=s1; Path=/, bili_jct=j2; Path=/, DedeUserID=42; Path=/, sid=xx; Path=/"]
+        let c = BilibiliSource.cookieFrom(headers: headers)
+        XCTAssertEqual(c, "SESSDATA=s1; bili_jct=j2; DedeUserID=42; sid=xx")
+    }
+
     private static func videoItem(bvid: String, title: String, desc: String, cover: String,
                                   duration: String, author: String, pubTs: Int) -> [String: Any] {
         return [

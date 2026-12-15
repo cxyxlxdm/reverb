@@ -914,12 +914,16 @@ extension BilibiliSource {
 
     /// `Set-Cookie` 在 URLSession 里可能被合成一个逗号分隔的串,
     /// 所以按「白名单 cookie 名 = 值」扫,而不是按分号切。
-    private static func cookieFrom(headers: [AnyHashable: Any]) -> String {
+    /// 登录响应里留哪些 Cookie,按这个顺序拼回 Cookie 头。
+    /// internal 而非 private:单测要钉住「多 Set-Cookie 头」这个真实响应形态。
+    static func cookieFrom(headers: [AnyHashable: Any]) -> String {
+        // 五个登录凭证**分在多个 Set-Cookie 头**里(Android / 鸿蒙都遍历全部头)。
+        // 早先这里遇到第一个就 break,SESSDATA 不在首个头时会拼出半份 Cookie → 登录失败。
         var raw = ""
         for (k, v) in headers {
             if "\(k)".caseInsensitiveCompare("Set-Cookie") == .orderedSame {
-                raw = "\(v)"
-                break
+                if !raw.isEmpty { raw += ", " }
+                raw += "\(v)"
             }
         }
         var found: [String] = []

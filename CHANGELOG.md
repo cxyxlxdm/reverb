@@ -32,14 +32,20 @@
 
 - 四端共用的 WBI 算法各有一组固定向量测试（Android / 鸿蒙 / Apple），`wts=1700000000` 下 `w_rid=6f90d19fd77ae80541c6e37b332bab1f`。
 - 版本号四处升到 1.1.4，构建号同步 +1；**官网下载页仍指向 1.1.3 的已发布资产**，等真正出包后再改静态链接。
+- 用公开接口（无需登录）把四端新增解析路径逐一对照过真实响应：`qrcode/generate`、`nav` 的 `wbi_img`、`space/wbi/arc/search`（`bvid/title/description/pic/author/length/created`）、`web-dynamic/feed/space` 的动态结构。`arc/search` 偶发 412 / `-352`、重试即过的注释也得到复核。过程中修掉两处**只在 Apple 共享层**的 bug（见下）。
+
+### 修复：Apple 端关注动态恒为空 + 登录只取第一个 Set-Cookie
+
+- 关注动态视频条目的 `archive` 在 `modules.module_dynamic.major.archive`；Apple 共享层少读一层 `major`，`DYNAMIC_TYPE_AV` 全被跳过，动态流永远是 0 条、UI 静默降级到关注列表。Android / 鸿蒙本来就对了。解析抽成 `parseFeedItems` 并用真实响应定点测（含防退化的负例）。
+- 扫码成功的五个登录凭证分在多个 `Set-Cookie` 头里；Apple 的 `cookieFrom` 遇到第一个头就 `break`，`SESSDATA` 不在首个头时会拼出半份 Cookie 导致登录失败。改为遍历全部头（与 Android / 鸿蒙同口径），补多头和合并头两种真实形态的单测。
 
 ### 验收
 
-- Android `:app:compileReleaseKotlin` exit 0、单测 149 项全绿；鸿蒙 `assembleHap` exit 0、单测 97 项全绿；Apple 双端 `swift build` / `build-ios.sh` exit 0、macOS 单测 143 项全绿；`tools/check-l10n.py` PASS。
+- Android `:app:compileReleaseKotlin` exit 0、单测 149 项全绿；鸿蒙 `assembleHap` exit 0、单测 97 项全绿；Apple 双端 `swift build` / `build-ios.sh` exit 0、macOS 单测 148 项全绿（新增 5 项解析/Cookie 测试）；`tools/check-l10n.py` PASS。
 
 ### 未做 / 待验
 
-- 扫码登录、关注列表、关注动态、UP 投稿都还没用真实 B 站账号跑过；二维码只做到矩阵级 / 系统 API 级验证，未真机扫码。
+- 扫码登录成功路径、关注列表仍需真实 B 站账号跑一次：登录态 Cookie 下的 `relation/followings` 与 `feed/all` 带 Cookie 响应无法匿名复现，只能靠真机。二维码只做到矩阵级 / 系统 API 级验证，未真机扫码。
 - 鸿蒙 debug 包未装这一版；四端 1.1.4 正式包与官网下载页链接都还没出。
 
 ---
