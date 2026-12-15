@@ -360,6 +360,30 @@ xattr -p com.apple.metadata:com_apple_backup_excludeItem \
   `ROADMAP-OPEN.md` 里「1.1.0 搜索历史与 1.0.8 逐字稿搜索导出在 iOS 零帧」两行仍未验。
 - 验完 `simctl shutdown`,不留常驻进程。
 
+### 3.2 2026-12-15 Debug 启动参数帧级验收(iPhone 17 / iOS 27.2,Debug 免签包)
+
+Release 包没有注入路径、模拟器又没有点击注入工具,于是用 Debug 独有的启动参数
+(`-start-tab settings|library|inbox` / `-open-player` / `-search <q>`,见 `RootView.swift` 与
+`DiscoverView.swift` 的 `#if DEBUG` 钩子)逐页取帧,**五页全拿到**:设置(英文排版、Appearance/Content/Play
+分组)、音阁(Subscribe/Favorites/Downloads/Up next  chips + 一条订阅)、追更(声动早咖啡 Dec 3–15 新集带播放键)、
+播放页空态("Now Playing / Nothing playing")、搜索结果(搜 `crime`,Shows from Apple 网格 + 搜索框清除键)。
+顺带看到 1.1.4 的「Link Bilibili account」入口已上发现页搜索行。
+
+两个与 §3.1 不同的操作口径,都实测踩过:
+
+1. **同意门旁路的落点变了。** 1.1.4 把 `privacyVersion` 提到 **13**(关联 B 站账号,见 `Stores.swift` 注释),
+   12 不再够。且 `xcrun simctl spawn <UDID> defaults write com.yuyin.reverb privacy_version -int N`
+   **写进的是 root 域**(`data/Library/Preferences/`),app 读的是**容器域**
+   (`simctl get_app_container` 指的 `Containers/Data/Application/<id>/Library/Preferences/`)—— 今天按 §3.1
+   的命令写 13,门照弹。可靠做法:停 app → `xcrun simctl spawn <UDID> launchctl asuser 501 /usr/bin/killall cfprefsd`
+   (mobile 侧缓存必须杀,绝对路径,`launchctl asuser` 不带路径会报 posix_spawn 错)→ 直接改容器 plist 的
+   `privacy_version` → 再启动。cfprefsd 不杀时它会用旧缓存服务 app 甚至回写盖掉手改(§3.1 警告的那条,今天复现)。
+2. **`-search` 要等 `loadPopular` 回来才生效。** `DiscoverView` 的 `.task` 先 `await loadPopular(initial:)`
+   再进 DEBUG 块;榜单没返回时(Daily Trending 转圈)设进去的查询不落地。等 10–12 秒取到的是发现页本身,
+   等 30 秒才拿到结果帧。写验收脚本时等待下限按 30 秒给。
+
+仍没验:历史面板与语音交互(无注入路径)、逐字稿页(要系统转写 + 点击)。与 macOS 侧同口径,见 MACOS-GAPS §6.2。
+
 ### 4. 真机验收(2026-11-02 深夜实测)
 
 真机的点击注入仍然缺(WDA Runner 装机三次都是 `host_command_failed`),所以**逐页取证靠同一组
