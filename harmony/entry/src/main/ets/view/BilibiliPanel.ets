@@ -419,7 +419,7 @@ export struct BilibiliPanel {
         // 极验官方 H5;滑块由人完成,JS 桥回传 validate / seccode,不接三方 SDK。
         Web({ src: $rawfile('geetest.html'), controller: this.webController })
           .width('100%')
-          .height(220)
+          .layoutWeight(1)
           .javaScriptProxy({
             object: this.bridge!,
             name: 'reverbBridge',

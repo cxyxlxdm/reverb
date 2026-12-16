@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -58,6 +59,7 @@ import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.remote.BilibiliSource
 import com.yuyin.reverb.playback.PlayerController
+import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 import com.yuyin.reverb.util.QrCode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -114,6 +116,7 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
 
     var hot by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var hotLoading by remember { mutableStateOf(false) }
+    var hotReload by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
@@ -137,8 +140,8 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
         }
     }
 
-    // 热门榜匿名可取;进第一格且还没拉过时拉一次。失败留空由 UI 提示,不反复重试。
-    LaunchedEffect(pane, a) {
+    // 热门榜匿名可取;进第一格且还没拉过时拉一次。失败留空由 UI 提示,点重试再拉。
+    LaunchedEffect(pane, a, hotReload) {
         if (a == null && pane == 0 && hot.isEmpty() && !hotLoading) {
             hotLoading = true
             hot = runCatching { container.repository.bilibili.fetchPopular() }.getOrDefault(emptyList())
@@ -295,7 +298,20 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
 
                     a == null -> {
                         if (hotLoading) CenterSpinner()
-                        else if (hot.isEmpty()) EmptyText(stringResource(R.string.bili_hot_empty))
+                        else if (hot.isEmpty()) Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                stringResource(R.string.bili_hot_empty),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            TextButton(onClick = { hotReload++ }) {
+                                Text(stringResource(R.string.action_retry))
+                            }
+                        }
                         else EpisodeList(hot)
                     }
 
@@ -308,7 +324,10 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
 
                     else -> {
                         if (following.isEmpty()) EmptyText(stringResource(R.string.bili_following_empty))
-                        else LazyColumn(Modifier.fillMaxSize()) {
+                        else LazyColumn(
+                            Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 24.dp + LocalGlassBottomPad.current)
+                        ) {
                             items(following, key = { it.mid }) { u ->
                                 Column(
                                     Modifier
@@ -427,7 +446,10 @@ private fun LoginPane(
 
 @Composable
 private fun EpisodeList(list: List<Episode>, modifier: Modifier = Modifier) {
-    LazyColumn(modifier.fillMaxSize()) {
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp + LocalGlassBottomPad.current)
+    ) {
         // 不用 id 做 key:动态流里同一条视频可能被不同 UP 转发,id 会重复,重复 key 会崩。
         items(list) { ep ->
             Column(

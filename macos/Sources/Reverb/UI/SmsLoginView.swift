@@ -46,8 +46,7 @@ struct SmsLoginView: View {
                                 }, onError: {
                                     message = NSLocalizedString("验证加载失败，请重试", comment: "")
                                 })
-                    .frame(height: 220)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .border(Color.secondary.opacity(0.3))
                     #else
                     GeetestViewIOS(gt: c.gt, challenge: c.challenge,
@@ -56,8 +55,7 @@ struct SmsLoginView: View {
                                    }, onError: {
                                        message = NSLocalizedString("验证加载失败，请重试", comment: "")
                                    })
-                    .frame(height: 220)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .border(Color.secondary.opacity(0.3))
                     #endif
                 }

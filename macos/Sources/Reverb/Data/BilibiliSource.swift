@@ -57,6 +57,11 @@ final class BilibiliSource {
     private static let uaBrowser =
         "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 "
         + "(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
+    /// 公开热门榜专用 UA。iPhone 串打 `ranking/v2` 会稳定回 `code=-352`(风控),
+    /// 桌面 Chrome 串实测三次都是 `code=0` + 100 条;搜索与取流仍用 `uaBrowser`。
+    private static let uaDesktop =
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+        + "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
     private static let bvRe = try! NSRegularExpression(pattern: "BV[0-9A-Za-z]{10}")
     private static let hhmmRe = try! NSRegularExpression(pattern: "^([0-9]+):([0-9]+)$")
     /// 接口超时。比 `HTTP.session` 默认的 20 秒短:这一串请求挡在「点播放」与出声之间,
@@ -329,7 +334,8 @@ final class BilibiliSource {
     /// 匿名公开热门榜(`x/web-interface/ranking/v2`,实测免 Cookie / 免 WBI)。
     /// 未关联账号的音阁第七段靠它撑起来,不是只有"去登录"一块空壳。
     func fetchPopular(limit: Int = 20) async -> [Episode] {
-        guard let root = await getJson("\(Self.api)/web-interface/ranking/v2?rid=0&type=all"),
+        guard let root = await getJson("\(Self.api)/web-interface/ranking/v2?rid=0&type=all",
+                                       ua: Self.uaDesktop),
               let data = Self.obj(root, "data") else { return [] }
         let arr = Self.arr(data, "list")
         var out: [Episode] = []
@@ -596,8 +602,10 @@ final class BilibiliSource {
     /// 接口头。`withCookie` 只在 `view` 打开 —— 搜索带上它反而被软拦(见 `ensureCookie()`）。
     /// `withAuth` 是 1.1.4 的登录态:只给 followings / dynamic 那几个端点。
     /// 两者互斥 —— 登录时不再叠 buvid,免得两种身份的 Cookie 互相干扰。
-    private func apiHeaders(withCookie: Bool, withAuth: Bool = false) async -> [String: String] {
+    private func apiHeaders(withCookie: Bool, withAuth: Bool = false,
+                            ua: String = BilibiliSource.uaBrowser) async -> [String: String] {
         var h = Self.headers
+        h["User-Agent"] = ua
         if withAuth {
             if let c = authStore.cookieHeader() { h["Cookie"] = c }
         } else if withCookie, let c = await ensureCookie() {
@@ -626,10 +634,10 @@ final class BilibiliSource {
     ///  - **`code≠0` 不补**:那是接口在说话(下架 / 风控),再来一次不会变;
     ///  - 重试的这一次也受 `apiTimeout` 约束,失败后照样回 nil,由播放层提示。
     private func getJson(_ url: String, withCookie: Bool = false,
-                         withAuth: Bool = false) async -> [String: Any]? {
+                         withAuth: Bool = false, ua: String = BilibiliSource.uaBrowser) async -> [String: Any]? {
         for attempt in 0..<2 {
             let startedAt = Date()
-            let headers = await apiHeaders(withCookie: withCookie, withAuth: withAuth)
+            let headers = await apiHeaders(withCookie: withCookie, withAuth: withAuth, ua: ua)
             if let root = await HTTP.json(url, headers: headers, timeout: Self.apiTimeout) {
                 let code = Self.num(root, "code")
                 if code != 0 {

@@ -153,6 +153,13 @@ class BilibiliSource(
         private const val UA =
             "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 " +
                 "(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
+        /**
+         * 公开热门榜专用 UA。iPhone 串打 `ranking/v2` 会稳定回 `code=-352`(风控),
+         * 桌面 Chrome 串实测三次都是 `code=0` + 100 条;搜索与取流仍用 [UA]。
+         */
+        private const val WEB_UA =
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         private val BV_RE = Regex("BV[0-9A-Za-z]{10}")
         private val HHMM_RE = Regex("^(\\d+):(\\d+)$")
 
@@ -489,7 +496,7 @@ class BilibiliSource(
      * 只取前 [limit] 条:整段是"先看看有什么",不是无限列表。
      */
     suspend fun fetchPopular(limit: Int = 20): List<Episode> = withContext(Dispatchers.IO) {
-        val arr = getJson("$API/web-interface/ranking/v2?rid=0&type=all")
+        val arr = getJson("$API/web-interface/ranking/v2?rid=0&type=all", ua = WEB_UA)
             ?.optJSONObject("data")?.optJSONArray("list") ?: run {
             Logger.w(TAG, "popular ranking failed")
             return@withContext emptyList()
@@ -1098,11 +1105,12 @@ class BilibiliSource(
      * [withCookie] 默认关:**搜索带上它反而被软拦**(见 [ensureCookie] 与 H236),
      * 所以只有需要它的那两条 `view` 调用显式传 true。
      */
-    private suspend fun getJson(url: String, withCookie: Boolean = false, withAuth: Boolean = false): JSONObject? {
+    private suspend fun getJson(url: String, withCookie: Boolean = false, withAuth: Boolean = false,
+                                ua: String = UA): JSONObject? {
         ensureCookie()
         for (attempt in 0 until 2) {
             val startedAt = System.currentTimeMillis()
-            val json = getJsonOnce(url, withCookie, withAuth)
+            val json = getJsonOnce(url, withCookie, withAuth, ua)
             if (json != null) {
                 val code = json.optInt("code", 0)
                 if (code != 0) {
@@ -1123,10 +1131,11 @@ class BilibiliSource(
     }
 
     /** 单次请求:非 200 / 空体 / 传输异常都回 null,是否补一次由 [getJson] 决定。 */
-    private fun getJsonOnce(url: String, withCookie: Boolean = false, withAuth: Boolean = false): JSONObject? = try {
+    private fun getJsonOnce(url: String, withCookie: Boolean = false, withAuth: Boolean = false,
+                            ua: String = UA): JSONObject? = try {
         val req = Request.Builder()
             .url(url)
-            .header("User-Agent", UA)
+            .header("User-Agent", ua)
             // Referer 对这个接口族**不是统一要求**,而是按端点分:
             //  - 搜索(type)**缺了就被风控软拦** —— 回 code=0 + `data:{"v_voucher":…}` + 零条,
             //    看起来"没搜到"(见类注释第 4 条);

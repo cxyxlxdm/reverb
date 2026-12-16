@@ -8,6 +8,21 @@
 
 ---
 
+## 1.1.5（2026-12-16 发布 · 安卓模拟器验收修复）
+
+- **公开热门榜**：B 站 `ranking/v2` 对应用统一的 iOS Safari UA 稳定回 `code=-352` 风控，改为热门榜单独使用桌面 Chrome UA（搜索与取流 UA 不变）；Android 模拟器实测列表恢复。
+- **短信验证码登录**：极验 WebView 原先固定 220dp 高，验证码图片和提示被裁切，无法完成验证；Android / iOS / macOS / HarmonyOS 改为占满剩余空间，完整显示提示、图片与确认按钮。
+- 热门榜加载失败时提供「重试」入口（Android）；音阁 B 站列表底部增加留白，不再被底部导航遮挡。
+- 版本号四端升到 1.1.5，构建号同步 +1（Android 16 / HarmonyOS 1000015 / macOS 14 / iOS 12）。
+
+### 验证
+
+- Android 模拟器（Android 17，1080×2400）：五格底栏、发现页旧入口移除、音阁第七段、公开热门、搜索、扫码二维码、设置 → 账号关联、短信极验完整渲染、B 站点播播放均实测通过。
+- Android `compileReleaseKotlin` + `testDebugUnitTest`（149 项）通过；macOS `swift build` + `swift test`（152 项）通过；iOS Release 编译门通过；HarmonyOS `assembleHap` + `test`（97 项）通过。
+- 真机扫码登录、短信真实发码 / 登录仍需真实账号与手机号验证。
+
+---
+
 ## 1.1.4（2026-12-16 发布 · B 站账号关联 + 鸿蒙 hdc 侧载教程）
 
 ### 新增：关联 B 站账号（四端）
