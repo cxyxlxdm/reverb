@@ -69,6 +69,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -91,6 +92,7 @@ import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.cast.CastController
 import com.yuyin.reverb.data.model.Episode
+import com.yuyin.reverb.data.model.TranscribedSegment
 import com.yuyin.reverb.data.local.ChapterStore
 import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.playback.asr.AsrFactory
@@ -122,9 +124,8 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     // 顶栏与页内容同属这一屏,谁持有都行,但只能在一个人手里。
     val transcriptSegments by container.transcriptStore.segments.collectAsStateWithLifecycle()
     var transcriptSearchOpen by remember { mutableStateOf(false) }
-    var transcriptMoreOpen by remember { mutableStateOf(false) }
-    /// 「更多」里图标被长按时显示的文字说明(短按直接执行动作)。
-    var moreHint by remember { mutableStateOf<String?>(null) }
+    // 「更多」菜单的展开态与长按提示已收进 TranscriptMoreMenu 自己:
+    // 放在这一层会让每次开菜单都重组整个播放页(含逐字稿的长列表),点开明显卡一下。
     val backSec by container.settingsStore.skipBackSec.collectAsStateWithLifecycle()
     val fwdSec by container.settingsStore.skipForwardSec.collectAsStateWithLifecycle()
     val favorites by container.favoriteStore.favorites.collectAsStateWithLifecycle()
@@ -242,13 +243,11 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     val pageCount = if (showTranscript) 3 else 2
     val uiLanguage by container.settingsStore.language.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(pageCount = { pageCount })
-    // 切集或滑离第三页都要收掉搜索/菜单:搜索态归顶栏与页内输入条两处共用,
+    // 切集或滑离第三页都要收掉搜索:搜索态归顶栏与页内输入条两处共用,
     // 若在别的页还留着,键盘不会收、滑回来又凭空展开,像卡住了一样。
+    // 菜单态由 TranscriptMoreMenu 自己持有,离页时组件被移除自然收起。
     LaunchedEffect(current?.id, pagerState.currentPage) {
-        if (pagerState.currentPage != 2) {
-            transcriptSearchOpen = false
-            transcriptMoreOpen = false
-        }
+        if (pagerState.currentPage != 2) transcriptSearchOpen = false
     }
     // 第三页且有稿子:顶栏右侧那两颗通用图标(投播 / 队列)换成逐字稿动作(搜索 / ⋮)。
     // 一换一,顶栏宽度不增加 —— 393dp 真机上原有五个控件已经把一行占满。
@@ -336,73 +335,17 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
                 }
                 // 溢出菜单固定在最右端:这是 Material 的惯例,也是用户扫视顶栏的预期落点。
                 // 早先把它夹在搜索与倍速之间,等于放在中间,既反直觉又和别页不一致。
+                // 展开态与长按提示都收在 TranscriptMoreMenu 里:点开菜单只重组这几颗图标,
+                // 不再让整页(尤其逐字稿的长列表)跟着重组,这就是原来"点一下卡一下"的来源。
                 if (transcriptActions) {
-                    Box {
-                        BarIconButton(
-                            icon = Icons.Rounded.MoreVert,
-                            description = stringResource(R.string.transcript_export),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            onClick = { transcriptMoreOpen = true }
+                    key(episode.id) {
+                        TranscriptMoreMenu(
+                            castEnabled = castEnabled,
+                            episode = episode,
+                            segments = transcriptSegments,
+                            onOpenQueue = onOpenQueue,
+                            openCast = openCast
                         )
-                        DropdownMenu(
-                            expanded = transcriptMoreOpen,
-                            onDismissRequest = { transcriptMoreOpen = false; moreHint = null }
-                        ) {
-                            // 只放图标:以前四行文字把菜单撑得很长,逐字稿页顶部又挤;
-                            // 长按任一图标在上方显示它的文字说明(短按仍是直接执行)。
-                            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                if (moreHint != null) {
-                                    Text(
-                                        moreHint!!,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-                                    )
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    MoreActionIcon(
-                                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                                        label = stringResource(R.string.a11y_queue),
-                                        onHint = { moreHint = it },
-                                        onClick = { transcriptMoreOpen = false; onOpenQueue() }
-                                    )
-                                    if (castEnabled) {
-                                        MoreActionIcon(
-                                            icon = Icons.Rounded.Cast,
-                                            label = stringResource(R.string.a11y_cast),
-                                            onHint = { moreHint = it },
-                                            onClick = { transcriptMoreOpen = false; openCast() }
-                                        )
-                                    }
-                                    MoreActionIcon(
-                                        icon = Icons.Rounded.Description,
-                                        label = stringResource(R.string.transcript_export_text),
-                                        onHint = { moreHint = it },
-                                        onClick = {
-                                            transcriptMoreOpen = false
-                                            scope.launch {
-                                                shareTranscript(ctx, episode, transcriptSegments, TranscriptExport.Format.Text) {
-                                                    Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
-                                                }
-                                            }
-                                        }
-                                    )
-                                    MoreActionIcon(
-                                        icon = Icons.Rounded.Code,
-                                        label = stringResource(R.string.transcript_export_markdown),
-                                        onHint = { moreHint = it },
-                                        onClick = {
-                                            transcriptMoreOpen = false
-                                            scope.launch {
-                                                shareTranscript(ctx, episode, transcriptSegments, TranscriptExport.Format.Markdown) {
-                                                    Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
-                                                }
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -930,6 +873,89 @@ private fun MoreActionIcon(
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(22.dp)
         )
+    }
+}
+
+/**
+ * 逐字稿页顶栏的「更多」。展开态/长按提示刻意收在这里,不放在 PlayerScreen:
+ * PlayerScreen 每 500ms 跟一次播放位置,再把菜单状态也抬到那一层,
+ * 点一次 ⋮ 就会把整个播放页(含逐字稿长列表)一起重组,体感就是"卡一下"。
+ */
+@Composable
+private fun TranscriptMoreMenu(
+    castEnabled: Boolean,
+    episode: Episode,
+    segments: List<TranscribedSegment>,
+    onOpenQueue: () -> Unit,
+    openCast: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var hint by remember { mutableStateOf<String?>(null) }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun export(format: TranscriptExport.Format) {
+        expanded = false
+        hint = null
+        scope.launch {
+            shareTranscript(ctx, episode, segments, format) {
+                Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    Box {
+        BarIconButton(
+            icon = Icons.Rounded.MoreVert,
+            description = stringResource(R.string.transcript_export),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            onClick = { expanded = true }
+        )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false; hint = null }
+        ) {
+            // 只放图标:以前四行文字把菜单撑得很长,逐字稿页顶部又挤;
+            // 长按任一图标在上方显示它的文字说明(短按仍是直接执行)。
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                if (hint != null) {
+                    Text(
+                        hint!!,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MoreActionIcon(
+                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                        label = stringResource(R.string.a11y_queue),
+                        onHint = { hint = it },
+                        onClick = { expanded = false; onOpenQueue() }
+                    )
+                    if (castEnabled) {
+                        MoreActionIcon(
+                            icon = Icons.Rounded.Cast,
+                            label = stringResource(R.string.a11y_cast),
+                            onHint = { hint = it },
+                            onClick = { expanded = false; openCast() }
+                        )
+                    }
+                    MoreActionIcon(
+                        icon = Icons.Rounded.Description,
+                        label = stringResource(R.string.transcript_export_text),
+                        onHint = { hint = it },
+                        onClick = { export(TranscriptExport.Format.Text) }
+                    )
+                    MoreActionIcon(
+                        icon = Icons.Rounded.Code,
+                        label = stringResource(R.string.transcript_export_markdown),
+                        onHint = { hint = it },
+                        onClick = { export(TranscriptExport.Format.Markdown) }
+                    )
+                }
+            }
+        }
     }
 }
 
