@@ -51,6 +51,19 @@ export class HttpResult {
   }
 }
 
+/// 带响应头的原始响应(目前只给 B 站扫码登录读 `Set-Cookie` 用)。
+export class HttpRaw {
+  readonly code: number;
+  readonly body: string;
+  readonly setCookie: string[];
+
+  constructor(code: number, body: string, setCookie: string[]) {
+    this.code = code;
+    this.body = body;
+    this.setCookie = setCookie;
+  }
+}
+
 export class Http {
   /**
    * GET 取文本。失败返回 null(不抛),由调用方走降级链。
@@ -277,6 +290,130 @@ export class Http {
   }
 
   /// GET 取 JSON 对象。解析失败返回 null。
+  /**
+   * GET 取「状态码 + 正文 + Set-Cookie」。与 [`fetchText`] 同一套硬超时;
+   * 只多读一个响应头 —— B 站扫码登录成功的凭证只在 `Set-Cookie` 里,正文里没有。
+   */
+  static async rawWithHeaders(url: string, headers?: Record<string, string>,
+    timeoutMs: number = READ_TIMEOUT): Promise<HttpRaw | null> {
+    const req = http.createHttp();
+    const host = Http.host(url);
+    return await new Promise<HttpRaw | null>((resolve: (value: HttpRaw | null) => void) => {
+      let settled = false;
+      let timerId: number = -1;
+      const finish = (value: HttpRaw | null, stage: string): void => {
+        if (settled) return;
+        settled = true;
+        if (timerId >= 0) clearTimeout(timerId);
+        try {
+          req.destroy();
+        } catch (_e) {
+          // 释放失败不影响结果
+        }
+        if (value === null) Log.w('Http', `host=${host} 阶段=${stage}`);
+        resolve(value);
+      };
+      timerId = setTimeout(() => { finish(null, '硬超时'); }, Math.max(1, timeoutMs));
+      try {
+        req.request(url, {
+          method: http.RequestMethod.GET,
+          header: Http.headersOf(headers),
+          connectTimeout: Math.min(CONNECT_TIMEOUT, timeoutMs),
+          readTimeout: timeoutMs,
+          expectDataType: http.HttpDataType.STRING
+        }).then((resp: http.HttpResponse) => {
+          const body = typeof resp.result === 'string' ? resp.result as string : '';
+          const hdr = J.asObj(resp.header);
+          const cookies: string[] = [];
+          if (hdr !== null) {
+            const keys = Object.keys(hdr);
+            for (let i = 0; i < keys.length; i++) {
+              const k = keys[i];
+              if (k.toLowerCase() !== 'set-cookie') continue;
+              const v = hdr[k];
+              if (typeof v === 'string') {
+                cookies.push(v);
+              } else if (Array.isArray(v)) {
+                const arr = v as Object[];
+                for (let j = 0; j < arr.length; j++) {
+                  if (typeof arr[j] === 'string') cookies.push(arr[j] as string);
+                }
+              }
+            }
+          }
+          finish(new HttpRaw(resp.responseCode, body, cookies), '完成');
+        }).catch((e: BusinessError) => {
+          Log.w('Http', `host=${host} 请求异常 code=${e.code} msg=${e.message}`);
+          finish(null, '请求异常');
+        });
+      } catch (_e) {
+        finish(null, '启动异常');
+      }
+    });
+  }
+
+  /// POST form-urlencoded,返回带 Set-Cookie 的原始响应(短信登录用)。
+  /// 与 rawWithHeaders 同构,只改 method 与 extraData。
+  static async postForm(url: string, params: Record<string, string>,
+    headers?: Record<string, string>, timeoutMs: number = READ_TIMEOUT): Promise<HttpRaw | null> {
+    const req = http.createHttp();
+    const host = Http.host(url);
+    const pairs: string[] = [];
+    const keys = Object.keys(params);
+    for (let i = 0; i < keys.length; i++) {
+      pairs.push(`${keys[i]}=${params[keys[i]]}`);
+    }
+    const h = Http.headersOf(headers);
+    h['Content-Type'] = 'application/x-www-form-urlencoded';
+    return await new Promise<HttpRaw | null>((resolve: (value: HttpRaw | null) => void) => {
+      let settled = false;
+      let timerId: number = -1;
+      const finish = (value: HttpRaw | null, stage: string): void => {
+        if (settled) return;
+        settled = true;
+        if (timerId >= 0) clearTimeout(timerId);
+        try { req.destroy(); } catch (_e) { }
+        if (value === null) Log.w('Http', `post host=${host} 阶段=${stage}`);
+        resolve(value);
+      };
+      timerId = setTimeout(() => { finish(null, '硬超时'); }, Math.max(1, timeoutMs));
+      try {
+        req.request(url, {
+          method: http.RequestMethod.POST,
+          header: h,
+          extraData: pairs.join('&'),
+          connectTimeout: Math.min(CONNECT_TIMEOUT, timeoutMs),
+          readTimeout: timeoutMs,
+          expectDataType: http.HttpDataType.STRING
+        }).then((resp: http.HttpResponse) => {
+          const body = typeof resp.result === 'string' ? resp.result as string : '';
+          const hdr = J.asObj(resp.header);
+          const cookies: string[] = [];
+          if (hdr !== null) {
+            const hk = Object.keys(hdr);
+            for (let i = 0; i < hk.length; i++) {
+              if (hk[i].toLowerCase() !== 'set-cookie') continue;
+              const v = hdr[hk[i]];
+              if (typeof v === 'string') cookies.push(v as string);
+              else if (Array.isArray(v)) {
+                const arr = v as Object[];
+                for (let j = 0; j < arr.length; j++) {
+                  if (typeof arr[j] === 'string') cookies.push(arr[j] as string);
+                }
+              }
+            }
+          }
+          finish(new HttpRaw(resp.responseCode, body, cookies), '完成');
+        }).catch((e: BusinessError) => {
+          Log.w('Http', `post host=${host} 异常 code=${e.code}`);
+          finish(null, '请求异常');
+        });
+      } catch (_e) {
+        finish(null, '启动异常');
+      }
+    });
+  }
+
   static async json(url: string, timeoutMs: number = READ_TIMEOUT,
     headers?: Record<string, string>): Promise<Record<string, Object> | null> {
     const s = await Http.text(url, timeoutMs, headers);

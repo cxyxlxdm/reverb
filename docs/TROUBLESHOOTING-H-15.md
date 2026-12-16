@@ -1,0 +1,735 @@
+# 余音 · Reverb 踩坑记录 HH310–HH330(第 15 块)
+
+> 2026-12-14 自 [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) 拆出(文档写作规矩 2:单文件 ≤100 KB),
+> 原文照抄、未改一字。索引与其余块见 [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)。
+> 原节名「鸿蒙(HarmonyOS NEXT / ArkTS)」是历史遗留(H 号起于鸿蒙侧),条目实际跨端。
+
+### H310. 发现页搜索框点一下就失焦 —— 搜索条与正文分支挂在同一视图,分支切换把它整段换掉
+
+**现象**(PDF 实测 macOS 1.1.0(7);iOS 同构)。点顶部搜索框出现一次明显刷新,占位文案不动、
+光标不出现,键入无反应;同进程电台页搜索框完全正常。无障碍树在点击前后从元素 2~47 整体变成
+74~107,说明从搜索框到「每日热门」整段被替换。
+
+**根因**。`DiscoverView.body` 里 `Group { if isSearchActive / else if showingHistory / else popularContent }`
+与 `.safeAreaInset(edge:.top) { searchBar }` 挂在同一视图。点击 → `.focused($searchFocused)` →
+`showingHistory` 翻转 → 分支切换 → inset 里的 TextField 被销毁重建,`@FocusState` 随之失效。
+PDF 猜的是榜单刷新导致,实际与榜单无关;电台页正常是因为它用系统 `.searchable`,输入框由工具栏持有。
+Android / 鸿蒙的搜索框本来就在分支之外,没有这个缺陷。
+
+**修法**(macOS / iOS)。把搜索条拆成独立 `SearchBarView`,固定为外层容器的第一个子视图;
+正文三分支放到第二个子视图里切换。`@FocusState` 由不会被重建的父视图持有,经
+`FocusState.Binding` 接给输入框;不加变化的 `.id()`、不把输入框放进 if/else。清空与提交路径保留。
+
+**验收**。判据是点击后光标立即出现、连打 20 字符不丢、中文候选正常、输入时「继续收听」/「每日热门」
+不重排、电台页搜索框保持正常。仓库没有 UI 测试,这些需要在出包机器上手工过;本轮只过编译门。
+
+**教训 / 可复用的规律**。
+① 「控件坏了」先查视图身份:句柄立刻失效 + 整段 AX 编号变化,指向的是重建而不是输入法或权限。
+② `.safeAreaInset` / 修饰器挂在同一视图上时,里面内容会随视图 body 的分支切换一起重建。
+③ 高频状态隔离(鸿蒙 H64 那种)适用于榜单;焦点问题则是「低频但会换分支」的状态同样能毁掉控件。
+### H311. 小宇宙 feed 被 IP ACL 拦截后没有替代源 —— 国内厂商源太封闭,改用 Apple 目录里同节目的其他公开 feed
+
+**现象**。不在小宇宙白名单的网络下打开「忽左忽右」等频道,即使 H307 的拦截识别生效,
+也只是显示「数据源暂不可用」,依旧看不到单集。实测 `feed.xyzfm.space/cv4bkgpuglwp`
+302 → `other-qiniu.jellow.site` 的 HTML 页;本机缓存也没有这些源。
+
+**根因**。Apple Podcasts 只是**目录索引**,它的 `feedUrl` 由播客作者自己提交 —— 大量中文节目
+在 Apple 目录里只有一个小宇宙条目,而小宇宙的 feed 有 IP ACL,换个网络就被拦。之前的实现只认
+Apple 返回的第一条 feedUrl,没有任何「同一节目的多个候选源 + 失败换源」机制。
+需要说清楚边界:**Apple 不是 RSS 托管方**,它不提供"非国内厂商的 RSS",
+公开 `itunes.apple.com/search` 用全名搜「忽左忽右」甚至搜不到(返回 1 条不相干的),
+用缩写或作者名才出现两条 —— 一条小宇宙(被拦)、一条喜马拉雅(可访问)。
+Apple Podcasts App 用的是内部 `amp-api`(裸请求 401),那条路不能走(零后端 + 不接三方 SDK)。
+fyyd / gpodder 对这类中文节目基本没有覆盖。所以"全部换成非国内厂商源"在中文播客上无源可用,
+本次口径是**可达优先、小宇宙垫底**:其它源在前,小宇宙留作最后兜底。
+
+**修法**(四端)。
+1) `gen-seed.py --enrich` 构建期给种子清单里的小宇宙源补 `altFeeds`:用作者名/节目名搜 Apple
+   目录,收集同名条目的 feedUrl,按可达性排序、小宇宙永远垫底(`--selftest` 验优先级断言)。
+   实测 32 条小宇宙源里只有 2 条在 Apple 有第二个不同 host 的条目
+   (忽左忽右 → 喜马拉雅、自我进化论 → bojilab),其余本就没有替代源,这是 Apple 目录的覆盖上限。
+2) 四端 `Podcast` 加 `altFeeds` 字段(旧缓存/备份解码为空,保持兼容);三端种子清单随包带候选,
+   鸿蒙单独打一份 `rawfile/feed_alternates.json`(只有映射、无内容元数据,不构成可浏览目录)。
+3) 四端 `PodcastRepository.feed()` 在主源被判平台拦截时按 altFeeds 逐个重试;网络失败/解析失败/
+   401 都不换源;换源成功按主 URL 记账缓存,下次进详情页仍秒开。
+4) 官网 `recommended.opml` 优先输出可达源,不再把已知会被拦的小宇宙地址写进推荐清单。
+
+**验收**。2026-11-28 本机实测:`PodcastRepository.feed(小宇宙 URL)` 返回喜马拉雅源的 584 集
+「忽左忽右」,全链路打通。单测:macOS +3(Codable 兼容/往返/种子断言)、Android +2(PodcastJson
+往返/旧数据兼容)、Python `--selftest`;三端全量 macOS 119 / Android 136 / 鸿蒙 88 全绿。
+
+**教训 / 可复用的规律**。
+① 「换源」的前提是构建期就得把候选找齐 —— 运行时单看 Apple 返回的第一条,选中哪个源靠运气。
+② 目录索引 ≠ RSS 托管方:Apple 不替作者托管 feed,想绕开某个托管商要先确认目录里有没有别的条目。
+③ 限流(429/403)会让"没找到替代源"和"没查到"混淆 —— enrich 不重试、可重复跑、已补全的跳过,
+   避免把限流误判成结论。
+④ 主源被拦才换源,别把网络抖动/401 也拿去换 —— 那会把凭据问题和可用性问题搅在一起。
+### H312. 华为两次驳回同一版:运行时开关挡不住「包里有」——商店包要按编译期剥离重做
+
+**现象**。2026-11-24 与 12-02,华为对 1.1.0 给出同一类拒因(审核指南 9.5):
+「应用含有知名播客、CCTV 电台等内容,但未提供相关授权证明」。第一次的处理是
+**运行时默认关闭 + 用户可手动开启**(1.1.0 的「三方内容」与「完整直播电台」两个开关),
+第二次驳回说明这条不成立 —— 审核看的是**包里有没有**,不是默认开没开。
+同时两条功能问题:①「发现-每日热门-详情:当前网络无法访问该频道」;
+②「电台-播放电台-投播至:没有可以投播的设备」。
+
+**根因**。
+- 开关是运行时状态,清单、种子、目录接口全在包里;审核员一旦打开开关(或换一版默认值),
+  内容就回来了。合规上要能"证明包里没有",只有**不打包**这一条路(硬规矩 1)。
+- ① 是 H308/H311 那条:小宇宙 feed 被 CDN 拦成 HTML,详情页只剩一句笼统错误。
+  已在 `feat/1.1.1` 修掉(拦截识别 + 候选源换源),本轮只是把它合进 1.1.0。
+- ② 是投播入口的**空态**:鸿蒙挂的是系统 `AVCastPicker`,面板归系统画;Android 是自研 DLNA,
+  但"没设备"的弹层同样是个死胡同。测试环境没有接收端,这个入口必然空转。
+  鸿蒙公开 API 里没有"附近有哪些投播设备"的查询(`getAllCastDisplays` 只回**已投出**的
+  虚拟屏,没设备时恒为空),所以"没设备就不显示"在鸿蒙上做不到。
+
+**修法**(2026-12-02)。
+1. **Android 重新分流**:`productFlavors` 恢复 `full` / `store` 两个渠道,
+   `BuildConfig.CATALOG` / `SELF_UPDATE` / `CAST` 三个常量按渠道取值;
+   两份内置清单从 `src/main/assets` 挪到 `src/full/assets` —— store 包里根本不存在。
+   `build-release.sh` 加 `--store`,并在出包后**双向**解包判据:store 必须 0 命中、full 必须命中。
+2. **商店包的功能面**:电台页改成「搜索 + 我的电台 + 收藏」(能收藏、能编辑、能播放,
+   但没有热门、精选与「完整直播电台」开关);首页没有分类榜单与随机电台,首屏是订阅引导;
+   设置页隐藏「完整电台」「三方内容」「投放」「检查更新」四项(它们在该包里没有作用面)。
+3. **关键词检索不再受 `CATALOG` 限制**(Android / 鸿蒙同改)。这是口径修正:被禁的是
+   **下拉可见**的内置内容,用户自己敲进去的那一句是被允许的入口。原先商店包只收 URL。
+4. **鸿蒙同口径**:`Features.CATALOG=false`、删 `rawfile/radio_stations.json`、
+   功能开关里去掉三项;播放页去掉 `AVCastPicker`(维护者拍板:投播仍可从系统控制中心的
+   播控卡片发起,那是系统的入口,空态不归本应用)。
+5. **投播入口**:Android 商店包 `CAST=false` 整颗不出现;完整包不变。
+6. **自更新只在完整包,而且是结构性的**:`SelfUpdate` 的四处引用(冷启动、设置页那一行、
+   `SelfUpdateHost` 弹窗)全部收进 `if (BuildConfig.SELF_UPDATE)`,并新增
+   `src/store/AndroidManifest.xml` 摘掉 `UpdateDownloadService` 与
+   `REQUEST_INSTALL_PACKAGES`。只加常量不加清单时,商店包里仍能搜到 `api.github.com`
+   (实测 1 处)—— 两半都做才等于"没有"。
+
+**验收**。Android `compileStoreReleaseKotlin` / `compileFullReleaseKotlin` exit 0;
+两渠道各 136 条单测全绿(0 failure / 0 error);`./build-release.sh --store` 与
+`./build-release.sh` 都出包并签名,解包判据:`reverb-store.apk` 内
+`assets/seed_podcasts.json` / `assets/radio_stations.json` 均 0 命中,
+`reverb.apk` 均命中;store 包的 dex 里已搜不到 `marketingtools`(Apple Charts 被 R8 剔掉)。
+鸿蒙 debug HAP `BUILD SUCCESSFUL`,包内无 `radio_stations.json`。
+商店包 dex 对 `api.github.com` / `SelfUpdate` / `UpdateDownloadService` / `REQUEST_INSTALL_PACKAGES`
+全部 0 命中,`aapt2 dump permissions` 也读不到安装权限;完整包仍有(3 处 / 7 处)。
+**未验**:真机界面(本轮没有设备在手)、华为复审结果。
+
+**release 资产替换**(2026-12-02)。本机到 `uploads.github.com` 的长连接这次更糟:整包在
+~3.4 s 处被重置(HTTP/2 与 HTTP/1.1、走代理与直连、沙箱内外都一样),连 2 MB 探针都过不去,
+只有 1 MB 能稳定 201。于是按 H301 那条老路重走一遍:切 258 个 1 MB 分片 → 逐段传成资产
+(258/258,大小逐片核对)→ 一次性 `workflow_dispatch` 在 runner 上拼回、校验
+`size=270355732` / `sha256=3278da2a…`、上传正式 `reverb.apk`、删掉分片 → 删工作流文件。
+`gh release upload --clobber` 会**先删后传**,第一次失败时把在架的 `reverb.apk` 删掉了 ——
+靠事先留档的旧字节(270,327,060 B / `575b6c57…`,与 release digest 一致)才没有丢东西。
+
+**补记(同日,换鸿蒙包时找到真凶)**。同一台机器、同一条链路,`curl --http1.1` 一次就把
+181,896,658 B 传完(33.8 s,201,digest 与本地一致);默认 HTTP/2 则在 6 s 处报
+`curl: (16) Error in the HTTP2 framing layer`。所以那一夜的「~3.4 s 必断」不是带宽也不是
+代理,是 **HTTP/2 framing 在大 body 上的失败**。今后替换 release 资产的顺序改成:
+① `curl --http1.1 --data-binary @file` 直传 → ② 失败再退到分片 + 一次性 workflow。
+先用 `--http1.1` 这一步成本几乎为零,分片那条路留作兜底,别再默认走它。
+
+**教训 / 可复用的规律**。
+① 「默认关闭」不是合规证据,「不在包里」才是。凡是拿得出解包判据的,就别拿开关当交付。
+② 渠道差异要落在**编译期常量 + 资产位置**两处;只改常量不改资产位置,包里仍然有那份文件。
+③ 同一份文档里"合并"与"分流"会同时存在 —— 写清楚日期与触发事件,别只留结论,
+   否则下一个人会以为其中一处是笔误(本轮 FEATURES / AGENTS / build.gradle 都按这个写法改)。
+④ 系统组件(投播面板)的空态不归应用控制时,正确做法是**不给入口**,而不是改文案。
+
+---
+### H313. 装包报 `packageInfo is null` —— 不是包坏了,是没下完
+
+**症状**。维护者从 `reverb-cast` 的 `1.1.0` 下载 `reverb.apk`(270,355,732 B)去装,安装器
+弹 `packageInfo is null`(等价于「解析包失败」)。第一反应会怀疑:是不是这轮重新打的包签名坏了 /
+AGP 升级把 manifest 编坏了 / compileSdk 37 太新。
+
+**结论:包没问题,文件被截断了。** 排查顺序应当是「先量字节,再谈兼容性」——
+这一步只要一条 `ls -l`,却最容易被跳过。
+
+**实测证据(2026-12-03 上午)**。
+
+- 远端 `reverb.apk` 的 asset `size=270355732`、`digest=sha256:3278da2a…`,与本地
+  `shasum -a 256` 逐字一致 ⇒ 上传那份是完整的。
+- 本机 `gh release download` 15 秒后报 `unexpected EOF`,**只拿到 58,522,229 B(21.6%)**;
+  改用 `curl -L --http1.1 -C -` 断点续传,**反复 5 次**才补齐(中途多次
+  `SSL_ERROR_SYSCALL` / `transfer closed with 204934420 bytes remaining`),补齐后哈希与本地一致。
+- 把完整包 `head -c 58522229` 截一段再喂给工具链,复现出安装器那一类报错:
+  `aapt2 dump badging` → `failed opening zip: Invalid file`;
+  `apksigner verify` → `ApkFormatException: Malformed APK: not a ZIP archive`。
+  这正是 `PackageManager.getPackageArchiveInfo()` 返回 `null` 的成因。
+
+**包本身的体检(两份都过了)**。
+
+| 判据 | `reverb.apk` | `reverb-harmony-1.1.0.app.zip` |
+|---|---|---|
+| 外层 zip CRC | 147 条目全 OK | 1 条目 OK |
+| 签名 | v2 ✅ / v3 ✅(v1 不适用,minSdk 26) | `hap-sign-tool verify-app` → **success**,Digest verify true |
+| 签名 profile | — | `type=release`、`app-distribution-type=app_gallery` |
+| zipalign | `-c -v 4` → Verification successful | — |
+| 版本 | `versionCode=11` / `1.1.0` / 包名 `com.yuyin.reverb.android` | `versionCode=1000010` / `1.1.0` / `com.yuyin.reverb` |
+| 旧工具可读 | build-tools 34 的 `aapt2` 也读得出 | — |
+
+**处置**。README 与 release 正文都加了一节「安装提示 `packageInfo is null` 怎么办」,
+给出「先量字节 → 再断点续传补齐」的两步,并附可直接粘的 `until` 循环:
+
+```bash
+until [ "$(wc -c < reverb.apk)" -ge 270355732 ]; do
+  curl -L --http1.1 -C - -o reverb.apk \
+    https://github.com/cxyxlxdm/reverb-cast/releases/download/1.1.0/reverb.apk
+done
+```
+
+**教训**。
+① 分发包的「能不能下完」是交付质量的一部分,不是用户自己的事。270 MB 单文件在国内直连
+GitHub 基本必断,`gh release download` 自己都不会续传 —— 报错文案却把矛头指向「包坏了」。
+② 判断包坏没坏,**先比字节数与哈希,再做任何工具链检查**。顺序反了会把时间花在
+「是不是 AGP / compileSdk 的锅」上。
+③ 大包下载失败的症状与「签名损坏」「manifest 编坏」高度相似(都是解析期报错),
+但只有前者能用「大小不对」一眼区分。
+
+---
+### H314. 不再向商店提交包后,为审核做的渠道拆分与内容隐藏就成了纯负担
+
+**现象**。2026-12-04 维护者决定四端只走 GitHub Releases,不再提交任何应用商店、不再走
+TestFlight。回头看 12-02 为华为审核做的两件事都失去了意义:Android 的 `full` / `store`
+两个 flavor(+ 鸿蒙 `Features.CATALOG=false`),以及 1.1.0 引入的两个"默认关"运行时开关
+(三方内容、完整直播电台)—— 后者是第一次驳回时的妥协,前者是第二次驳回时的妥协。
+
+**处置**。
+① 代码层把 H312 涉及的 33 个代码文件恢复到拆分前(`8ee42d1^`),删掉 `src/full/` 与
+`src/store/`,两份 json 回 `src/main/assets/`,鸿蒙 `radio_stations.json` 回 rawfile;
+`build.gradle` 只剩一份 `defaultConfig`,`build-release.sh` 不再收渠道参数。
+② 两个开关默认值 false→true(键不变),老用户已存值仍沿用;地区选择不再被"三方内容"
+开关改写(开启时强制美国、港澳台回落的那套逻辑删除),四端一致跟随设备。
+③ 文档 `docs/FEATURES.md` 的「渠道差异」整节重写为"四端无差异";CHANGELOG 记口径。
+**验收**。Android `compileReleaseKotlin` + `testDebugUnitTest` 全绿;解包确认只有一份
+`reverb.apk`,`src/full` / `src/store` 不存在。
+
+**教训**。合规改造要当成"有到期日"的技术债登记 —— 一旦分发口径变更,编译期 split + 默认
+关开关 + 地区强制回落这一串耦合要能一次性拆干净,否则留着就是"没人敢动"的死代码。回滚时
+按文件粒度 `git checkout <before> -- <files>` 比 `git revert` 更稳:后者会把同提交里的
+namecache 大文件也一起回滚,而那份是另一批同步的产物、与渠道无关。
+### H315. 播客更新日期英文显示,用户看不懂(issue reverb-cast#1)
+
+**现象**。GitHub issue #1:用户截图里单集更新日期是英文 `Fri, 21 Aug 2026`,
+"我这种小学生看着真费劲",希望中文年月日,给个开关也可以。
+
+**根因**。四端格式不统一:Android 用 `SimpleDateFormat("EEE, dd MMM yyyy", Locale.ENGLISH)`;
+鸿蒙手写 `WEEKDAY_NAMES/MONTH_NAMES` 拼英文;macOS / iOS 虽然源码写的是
+`NSLocalizedString("yyyy年M月d日")`,但英文 lproj 里这个 key 被译成 `"MMM d, yyyy"`,
+英文系统下就是 issue 截图那样。
+
+**处置(两轮)**。第一轮按 issue 字面诉求把四端统一成固定字面格式 `yyyy年M月d日`,
+不跟随语言。用户随即补充"**如果切换为英文,要自动转换成英文日期**",于是第二轮改成
+**跟随界面语言**:中文 `2026年8月21日`、英文 `Aug 21, 2026`、法西各自本地化月份。
+- 苹果端各 lproj 早有这个 key 的本地化值(en=`MMM d, yyyy` / fr·es=`d MMM yyyy` /
+  zh-Hant=`yyyy年M月d日`),恢复 `NSLocalizedString` + `Locale.autoupdatingCurrent` 即可 ——
+  应用内 `AppleLanguages` 切换同时改写选中 lproj 与 locale,格式串与月份名自动同步。
+- Android 用 `Locale.getDefault()`:应用内语言由 `LocaleUtil` 写进 default(见 SettingsStore.language),
+  按 `locale.language` 选 zh / en / fr·es 三种格式串。
+- 鸿蒙读 `i18n.System.getAppPreferredLanguage()`(应用内切换当场写入,见 SettingsStore.applyLanguage),
+  本地化月份名另备英/法/西三张表;新增可注入语言的 `formatPubDateWithLang` 供单测覆盖四分支。
+- 开关不做:格式随界面语言自动切换,再给开关只是把简单问题复杂化。解析失败仍退回原始串前 16 字符。
+**验收**。Android 编译+单测、macOS 120 项、鸿蒙 89 项全绿;iOS 编译门通过。鸿蒙
+`DateParse.test.ets` 由旧断言"定死英文缩写→固定中文"再改为四语言分支逐条断言。
+
+**教训**。多语言 key 的**默认值**也是一种"配置":`NSLocalizedString("yyyy年M月d日")` 看着像
+中文,实际英文 lproj 覆盖后不是。但这不是"key 有 bug",而是需求先被理解成"固定中文"、
+后来才明确"跟随语言"—— 先做固定字面格式反而把已有的本地化能力拆掉了。遇到"看不懂/要中文"
+这类反馈,先确认是"默认界面语言不对"还是"格式不该跟随语言",两者改法完全相反。
+### H316. macOS 冷启动直接落在「最近搜索」而不是推荐首页
+
+**现象**。用户反馈 macOS 版打开后默认显示搜索历史页,期望是推荐首页。
+
+**根因**。代码里 `RootView.section` 默认就是 `.discover`,`DiscoverView` 的正文三分支是
+`isSearchActive ? 搜索结果 : showingHistory ? 最近搜索 : 榜单`,而
+`showingHistory = searchFocused && 空查询 && 历史非空`。没有任何代码在启动时写
+`searchFocused = true` —— 是 macOS SwiftUI 在窗口成为 key window 时把首个 `TextField`
+**自动聚焦**,于是条件成立、冷启动直接落到历史页。代码层找不到"凶手",因为它是系统行为。
+
+**处置**。加一道"用户主动激活"闸门:`DiscoverView` 新增 `@State searchActivated`,
+`showingHistory` 额外要求它为真;`SearchBarView` 新增 `onActivate` 回调,由 TextField 的
+`.onTapGesture` 触发(点击手势与编辑并行,不拦光标定位)。清除搜索时一并复位。
+iOS 同构实现同改,保持苹果两端一致。
+
+**教训**。SwiftUI 的 `@FocusState` 初值不一定等于"用户没交互过"—— 系统自动聚焦与用户点击
+在值上无法区分。凡是"聚焦才显示"的面板,都要另设一个显式的"用户交互过"状态,否则
+首启一定被系统自动聚焦带偏。
+### H317. 第三方转接源把被剔除的 21 档节目内置回来
+
+**现象**。H314 第一轮按"小宇宙 RSS 不再启用"处理时,只找到 9 档喜马拉雅公开 RSS,
+其余 21 档(岩中花述、谭立人、独树不成林、罗永浩的十字路口、张小珺、42章经、
+十字路口Crossing、投资ABC、起朱楼宴宾客、跨海电波、难得正经、姜思达、西西弗高速、
+大罗小罗聊热点、灰度纪年、摸鱼早报、睡前短资讯、小小新问、商业早8点、跨国串门儿计划、
+果壳时间)从种子清单剔除。用户随后明确:不再分发应用商店、没有审核约束,
+"能内置就内置,第一要素是保证可以正常播放,其他都不重要"。
+
+**根因**。第一轮把"没有小宇宙以外的公开源"等同于"找不到可用源",漏掉了第三方转接:
+Apple 目录里这些节目的 `feedUrl` 指向 `feed.xyzfm.space/<hash>`,直连会 302 到 HTML 拦截页;
+但 GetPodcast 有公开的 `https://cgi.getpodcast.xyz/cgi/parse?url=<feedUrl>` 接口,
+能把 hash 换成标准 RSS `https://rssgen.podwise.ai/rss/xyz/<24hex-id>`。
+
+**处置**。
+① 用该接口批量转换 30 档原本只有小宇宙 feed 的节目:9 档保留已验证的喜马拉雅 XML,
+21 档改用 Podwise 转接 feed。
+② 逐条实测:feed 200 + XML;每档 11~15 集;首条 enclosure 指向 `media.xyzcdn.net`;
+普通 UA 带 `Range: bytes=0-1023` 全部返回 206, Content-Range 显示完整文件大小
+(不是蜻蜓那种 25KB 试听片段)。岩中花述最新 2026-11-24,罗永浩最大 254MB。
+③ `XIAOYUZHOU_REPLACEMENTS` 从 9 项扩到 30 项,`enrich()` 不再丢节目,
+`--selftest` 断言"覆盖 ≥30 + 不含小宇宙直链 + 岩中花述走 rssgen.podwise.ai"。
+④ 以 H314 之前的清单为模板,把 21 档按原榜单位置插回;四端种子 + 官网 OPML 同步。
+⑤ `sync.sh` 补上鸿蒙 `rawfile/seed_podcasts.json` —— `SeedCatalog.ets` 本来就按这个名字读,
+只是 H314 没拷进去;补完四端首屏都有兜底清单。
+⑥ `feed_alternates.json` 为空映射(替代表已全部可达),保留兼容旧缓存的换源路径。
+
+**验收**。`gen-seed.py --selftest` 通过;`sync.sh --check` 四端副本一致;
+OPML 15 条含岩中花述、灰度纪年、罗永浩的十字路口、独树不成林。
+
+**同意页收尾**。这两个地址属于"新增/变更网络访问地址",按仓库硬规矩四端
+`PRIVACY_VERSION` +1(Android / 鸿蒙 7 → 8,macOS / iOS 8 → 9);同意页"联网时"段
+写明默认开启的三方内容开关与转接源,Android / macOS 的"应用内更新"段改成镜像主路、
+GitHub 兜底。Android / 鸿蒙五语种与 macOS / iOS 四语种 `.strings` 同步改完;
+官网 `privacy.html` 已单文件部署并四方 SHA-256 验收。`docs/PRIVACY.md` 与官网页面
+先于本次同意页改动完成,版本号提升后才把用户侧文案追齐。
+
+**教训**。"非某平台源"和"不可播放"是两件事。用户要的是能播,不是来源洁癖;
+直接 feed 被拦时,先找第三方转接/聚合,再决定是否真的无解。另一个坑是校验音频不能只看
+HTTP 200——蜻蜓的 enclosure 也 200,但只有 25KB,必须看 `Content-Range` 总长度。
+### H318. 内置精选能播了,从「每日热门」点进去还是"数据源暂不可用"
+
+**现象**。H317 之后从「内置精选 · 推荐」点岩中花述能正常加载 15 集、能播;
+但同一条节目从「每日热门」(Apple 榜单)点进去仍然失败,Android / iOS 都一样。
+iOS 用户反馈"岩中花述还是播不了"时,第一反应是转接源挂了 —— 实际转接源好好的。
+
+**根因**。种子里那些节目的 `feedUrl` 已经被 `enrich()` 换成转接源,但
+**Apple 榜单 / iTunes 搜索返回的 `feedUrl` 仍是 `feed.xyzfm.space/<hash>`**。
+换源逻辑 `altFeeds(for:)` 按 URL **精确相等**匹配,两个地址不同就查不到替代源,
+于是主源(小宇宙)被 ACL 拦成 HTML 拦截页后无源可换,直接落 `unavailable`。
+
+两个入口走的是两条不同的地址,这才是关键 —— 同一个节目,两条路一条通一条不通。
+
+**处置**。
+① 种子条目录入原始地址作别名:`enrich()` 替换时写 `aliases: [原始 xyzfm 地址]`;
+   `gen-seed.py --aliases` 用 iTunes `lookup?id=...` 按 id 反查补齐(幂等,已补 31 条)。
+② 四端 `altFeeds(for:)` 支持两种命中:主 feedUrl 相等,或传入地址命中别名
+   (命中别名时返回该节目的替换源)。别名**不是候选源** —— 返回值统一过滤
+   `feed.xyzfm.space`,否则只是把"被拦"再试一次,白等一个超时。
+③ `sync.sh` 把别名一并写进鸿蒙的 `feed_alternates.json`(29 条),
+   鸿蒙 `SeedCatalog.ets` 走同一套过滤;Android / macOS / iOS 在各自 `SeedCatalog` 里做。
+④ 新增单测:岩中花述原始地址必须反查到 `rssgen.podwise.ai/...`、候选里不得出现小宇宙、
+   从替换源本身进来不得反向给出候选。
+
+**验收**。macOS `swift test` 123 项通过(含新增 3 项);Android `gradlew test` 通过;
+鸿蒙 `assembleHap` BUILD SUCCESSFUL。映射实测:
+`feed.xyzfm.space/hwen8wf69c6g` → `rssgen.podwise.ai/rss/xyz/625635587bfca4e73e990703`;
+`feed.xyzfm.space/cv4bkgpuglwp`(忽左忽右)→ `www.ximalaya.com/album/12817863.xml`。
+
+**真机验收(iPhone 16 Pro,1.1.0 build 6)**。从「每日热门」点岩中花述,日志逐行对上:
+
+```
+18:31:38.994 [RSS] fetch https://feed.xyzfm.space
+18:31:39.274 [W] 源被平台限制 code=200 mime=text/html final=https://other-qiniu.jellow.site
+18:31:39.280 [W] feed 备用源 #0 被平台限制
+18:31:39.280 [RSS] fetch https://rssgen.podwise.ai
+18:31:41.166 [I] fetch "岩中花述" → 15 单集 (1885ms)
+18:31:41.166 [I] feed 主源被拦,换用备用源 #1 成功 episodes=15
+```
+
+随后 `AVPlayerItem readyToPlay`、`AudioCache cache done bytes=108296876`(108 MB 完整音频,
+不是试听片段)、进度 0.1→0.4 递增,自动续播下一集也正常。第二次进入时命中平台级熔断
+(`fetch 平台级拦截熔断中 https://feed.xyzfm.space (1ms)`),连那一次 302 都省了。
+
+**教训**。"同一节目"在系统里可能对应多个地址,凡是按 URL 建索引的地方都要问一句:
+这个键从别的入口进来会不会不一样?内置清单和线上榜单是两个数据源,
+只修其中一条路的映射,另一条路会以"看起来完全没修"的方式失败。
+### H319. 1.1.0 release 包检查更新永远说"已是最新版本"
+
+**现象**。用户自己的手机装的是 1.1.0 release,启动自动检查与设置页手动检查都报
+"已是最新版本";而同一版本号的本地开发包能正常发现 1.1.1。
+
+**根因**。两包写死的更新地址不同。1.1.0 release 是 12-04 14:59 发的,早于
+`7ceb602`(15:18,仓库名改 `revert-cast` → `reverb`)和
+`25baebe`(15:54,更新主路改自有镜像),包里仍指向
+`api.github.com/repos/cxyxlxdm/revert-cast/releases`。这个旧名重定向到已归档的
+`cxyxlxdm/reverb-cast`,那里最新就是 1.1.0 —— 它当然查不到 1.1.1。
+从旧包 dex 里可以直接搜到 `https://github.com/cxyxlxdm/revert-cast`。
+
+**处置**。不能改已装客户端的地址,只能把"旧地址"这一路也平移到新版本:
+在旧仓补 1.1.1 兼容发布,资产用主仓同一份 `reverb.apk`(SHA-256 一致),
+发布说明指向主仓与 `https://cxyxl.cn/reverb/download.html`。
+标题必须是纯 `1.1.1` —— 旧包在 GitHub API 403 时走 Atom 回退,
+`parseAtomTags()` 只认 `^\d+(\.\d+)*$` 的 `<title>`,带中文后缀的标题会被跳过。
+旧仓操作完立刻改回归档状态。
+
+**验收**。真机重装 1.1.0 release 后:自动检查先命中"以后再说"留下的跳过键
+(`update skipped key=1.1.1@b23c595e…`),手动检查
+`update available remote=1.1.1 local=1.1.0(11) size=270359828 manual=true`,
+弹窗出现"发现新版本 1.1.1 / 新版本已下载完成(约 258 MB)"。
+
+**教训**。分发地址改了之后,**已发出去的包不会跟着改**。兼容不是"让旧仓自己成为第二套真相",
+而是把旧地址当成一条转发通道:资产逐字节相同、说明指向新地址、每次发版同步平移。
+否则旧用户在自己的设置页里会看到"永远没有更新",而我们这边看到的是"明明能检测到"。
+### H320. 时雨集 / 洪晃播客等小宇宙源无法看列表与播放
+
+**现象**。Apple 榜单与关键词搜索给出的 `feedUrl` 是 `feed.xyzfm.space/<短码>`；真机上这些地址
+被平台换成 `text/html`（鸿蒙日志还能看到最终落到 `other-qiniu.jellow.site`），于是频道页空白、
+搜索页只剩无关结果。H311/H314 曾在随包种子里逐档补 `aliases`，只覆盖了内置精选那几档；
+时雨集、洪晃播客这类从榜单/搜索进来的节目不在清单里，补一档解决一档不是方案。
+
+**根因**。小宇宙拦截是**通类**的，而换源表是**逐档**的。更小的坑是入口分叉：Android 与 Swift
+的搜索页粘贴 URL 分支直接调 `rss.fetch`，绕开了 `feed()` 里唯一的平台拦截换源分支；鸿蒙
+搜索本来走 `feed()`，所以只有前两端多一层缺口。
+
+**处置**。四端统一新增 `FeedAliasResolver`：仅在主源返回平台拦截后，向公开接口
+`cgi.getpodcast.xyz/cgi/parse?url=...` 送那一个公开 feed 地址，带浏览器 UA 与
+`Referer: https://getpodcast.xyz/`（默认客户端 UA 会被 Cloudflare 挡掉）；返回值必须满足
+`https://rssgen.podwise.ai/rss/xyz/...` 白名单才追加为候选，并缓存成功结果。任何失败都只是
+"没有这个候选"，原有种子备用源与缓存兜底不动。Android / Swift 的搜索直链改走 `feed()`，
+三条入口收敛到同一条换源链。隐私政策与四端同意页补 `cgi.getpodcast.xyz`；同意版本
+Android / 鸿蒙 `8→9`、macOS / iOS 共享层 `9→10`。
+
+**验收**。Swift 128 项、Android 全量单测与 release 编译、鸿蒙 91 项单测与 debug 编译全绿；
+`tools/check-l10n.py` PASS。Pixel 3 debug 包与时雨集 / 洪晃播客原始地址：
+`[Alias] xyz feed 自动换址` → `[Rss] parse ok episodes=15` → `search via RSS ok`，
+洪晃频道页列出 15 集，点第一集 `state READY dur=1654900` 且音频缓存完成。
+华为真机同样两档都命中换址并解析出 15 集。iOS 工程需把新增 Swift 文件加入 `project.pbxproj`
+（显式文件清单），编译用 `OTHER_SWIFT_FLAGS=-disable-sandbox` 规避本机宏插件沙箱。
+
+**边界**。解析服务只收到公开 feed 地址，不带账号、标识符、订阅列表或收听内容；白名单
+保证接口若哪天返回别的 host 就宁可放弃。换址不是把 `rssgen` 当作新主源——服务端地址仍是
+用户原有的小宇宙地址，缓存键与订阅凭据也都按原地址记账。
+### H321. 两个版本号完全相同的 1.1.1(8)，内容不同（macOS 装错那份 = 换源缺失）
+
+**现象**。macOS 用户反复「从官网下载、覆盖安装」，版本号显示 `1.1.1(8)` 没错，但小宇宙源依旧
+听不了、检查更新永远「已是最新」。同一版本号却拿不到修复。
+
+**根因**。1.1.1 在 12-04 首发、12-05 因 H320 换源**同版本重发**，两次产物版本号都是
+`1.1.1 build 8`，但字节不同：
+
+| 版本 | dmg SHA-256 | `cgi.getpodcast.xyz` | 换源 |
+|---|---|---|---|
+| 首发 12-04 | `013fa91c…`（6,885,655 B） | 0 次 | 无 |
+| 重发 12-05 | `cc787182…`（6,892,307 B） | 4 次 | 有 |
+| 重发 12-07（build 9） | `c583d775…`（6,908,181 B） | 4 次 | 有 + 横滑修复 |
+| 重发 12-07（build 10） | `f68534bb…`（6,909,417 B） | 4 次 | 有 + 横滑 + 文案/去重提示修复 |
+
+装到首发版时：换源代码根本不在包里 → 节目听不了；而远端版本号也是 1.1.1 → `isNewer` 恒 false
+→ 检查更新永远「已是最新」，用户拿不到重发版。这是「同版本重发」与「按版本名判新旧」叠加出的死结
+（macOS `SelfUpdate` 明确不检测同版本重发，见源码顶部注释）。
+
+**判据**。解包看二进制：`strings Reverb.app/Contents/MacOS/Reverb | grep -c cgi.getpodcast.xyz`
+——0 是首发版，4 是 12-05 之后的重发版；`grep -c HScrollRow` —— 0 是 12-07 之前，2 是 12-07 版
+（横滑箭头）。或比对 dmg 字节数 6,885,655 / 6,892,307 / 6,908,181。
+
+**处置**。让用户装最新那份（`f68534bb…`，build 10）。**彻底解法已经落地（12-07）**：
+不改版本名，改发布页 tag 的段数 —— 镜像 `releases.json` 里这条写 `tag_name: "1.1.1.1"`
+（build 10 起 `1.1.1.2`），而 `Info.plist` 仍是 `CFBundleShortVersionString = 1.1.1`。
+`isNewer` 逐段比数字、缺段补 0，比较到第四段就是 `1 > 0`，**连没升级过的旧客户端也能识别**，
+不需要改更新代码。映射写在 `tools/mirror-latest.py` 的 `TAG_OVERRIDES`，只作用于客户端读的
+`releases.json`；`manifest.json` 保留原 tag，官网下载页仍显示 `1.1.1`。回归测试见
+`SelfUpdateParseTests.testFourSegmentTagBeatsSameTripleVersion`。
+
+⚠️ **四段 tag 的尾巴（build 10 修掉）**：版本名不变意味着装完之后 `isNewer` 仍判有更新，
+用户每次手动检查都被同一个包打扰。现在客户端在「打开安装包」时记下 `update_installed_tag`，
+同一个 tag 不再提示；这条判断排在 `update_skipped_tag` **之前**（「已装」≠「暂时跳过」）。
+
+⚠️ 仍然成立的一条：**同版本重发必须同时改 build 号**（本轮 9 → 10），否则「关于」里分不出装的是哪一次构建。
+### H322. macOS 横向 ScrollView 不响应鼠标滚轮与拖动（继续收听滑不动）
+
+**现象**。macOS 上「继续收听」横向卡片，用鼠标滚轮滚不动、按住拖动也滑不动；触控板双指横滑可以。
+安卓是触摸屏，无此问题——所以这是 macOS 独有。
+
+**根因**。SwiftUI 的 `ScrollView(.horizontal)` 在 macOS 上：滚轮只滚垂直方向，不会转成横向；
+鼠标拖动本就不是桌面滚动方式（那是 iOS 触摸手势）。桌面上没有横向滚动入口，用户只能干看着。
+
+**处置**。新增 `UI/HScrollRow.swift`：在系统 `ScrollView` 外套一层，两侧加左右箭头（点一下翻一屏），
+滚动仍由系统负责、触控板横滑照常。继续收听改用它（`pageSize: 3`）。箭头只在 `items.count > pageSize`
+时出现——只有一张卡时本就无需滑动。
+
+**边界**。仅 macOS target 编译（iOS 有自己的 UI 目录，不共用 `UI/`）。Swift 128 项测试全绿。
+### H323. 「独树不成林」显示「数据源暂不可用」——源没挂,是当时网络整体不通
+
+**现象**。用户反馈「独树不成林」点进去加载不出节目,空态是「数据源暂不可用」。
+这是 1.1.2 开工第一天要确认的第一件事:又是 H317/H318 那种转接源失效吗?
+
+**查证**。三条独立证据,结论一致:
+
+1. **公网侧源是活的**。取 `https://rssgen.podwise.ai/rss/xyz/64acd33c7a3d479103fbd32d`
+   是合法 RSS 2.0,频道「独树不成林」,**15 集**,`lastBuildDate` 是当天 12:57。
+2. **应用自己的日志**（`~/Library/Application Support/Reverb/Logs/reverb.log`,20:52 那一段）:
+   ```
+   [D] [RSS] fetch https://rssgen.podwise.ai
+   [E] [HTTP] 传输失败 https://rssgen.podwise.ai
+       ↳ NSURLErrorDomain -1001 请求超时
+   [W] [RSS] fetch 空数据 https://rssgen.podwise.ai (21001ms)
+   ```
+   **同一次启动里** `rss.marketingtools.apple.com`、`api.fyyd.de`、`radio-browser` 也全部超时。
+   一个源挂了不会连 Apple 榜单一起挂 —— 是当时这台机器的网络不通。
+3. **界面文案的来源**。详情页的 `sourceUnavailable` 取的是 `feedStatus(feedUrl) == .unavailable`。
+   从榜单点进去时 `podcast.feedUrl` 还是 `feed.xyzfm.space/...`,那一路 302 到 HTML 拦截页
+   (`.unavailable`),而备用源 podwise 是超时(`.failed`) —— 于是页面显示「数据源暂不可用」。
+   **文案说的是"主源被拦",不是"这一档的源坏了"**。
+
+**处置**。不改源、不改代码:换网络或重试即可。真正值得记的是下面两条排查口径。
+
+**教训**。
+
+1. **本机沙箱出网是域名白名单,`curl` 打不通不能当证据**。本轮实测:`baidu.com` 200,
+   `github.com` / `google.com` / `r.jina.ai` / `check-host.net` 全部
+   `SSL_ERROR_SYSCALL`;同 IP 换 SNI 立刻握手成功(拿到的是 apple.com 的证书,说明是
+   按 SNI 拦截的透明代理)。所以「我这里 curl 不通」只说明沙箱不放行,与用户网络无关。
+   定性要靠**应用自己的日志**与**公网侧取回的内容**两头对齐。
+2. **`.unavailable` 与 `.failed` 在界面上是同一句话**。前者是"平台拦截页",后者是"网络失败",
+   用户看到的都是「数据源暂不可用」。这次恰好两者同时发生,更容易误判。若以后要再细分,
+   得先给两端加一档文案(五语),不是改一处字符串。
+### H324. macOS 选了分类,标签还是「分类 科技」两截并排
+
+**现象**。发现页右上角的分类下拉,选完「科技」之后显示的是「分类 科技」,看起来像没选中。
+
+**根因**。`categoryMenu` 的 label 是 `Text("分类")` + `Text(selected.name)` 两段并排:
+「分类」是固定前缀,所选分类名只是接在后面,从来没有"替换"过。1.1.1 之前一直是这个形状,
+只是分类少、用户没在意。
+
+**处置**。标签位只放当前分类名,前面留一个 `line.3.horizontal.decrease` 图标表示"这是筛选器";
+「分类」两个字退到 `.help()` 与 `.accessibilityLabel("分类：科技")`。iOS 没有这个下拉
+(它用的是胶囊条),不用改。
+
+**教训**。占位词 + 值并排的写法,在"值就是用户的选择结果"时会被读成"没生效"。
+标签位该放**结果**,把"这是什么控件"交给图标与无障碍标签。
+### H325. 逐字稿翻译的两个坑:`minimalIdentifier` 折简繁、`translationTask` 不重跑
+
+**现象**。1.1.2 第一版翻译单测红了 5 条:中文稿判出来的标签是 `zh` / `zh-TW` 而不是
+`zh-Hans` / `zh-Hant`;缓存文件名断言也跟着红。
+
+**根因 1**。`Locale.Language.minimalIdentifier` 不是"原样返回构造时的标识":
+`zh-Hans → zh`、`zh-Hant → zh-TW`、`en-US → en`。拿它当缓存键,简繁两种稿会得到两个
+形状不一致的键;拿它判"是不是中文"又得再写一次前缀匹配。`maximalIdentifier` 也不行
+(`zh-Hans-CN`,带地区,换个地区就换了缓存键)。
+**修法**:`TranscriptTranslation.tag(_:)` 只出 `zh-Hans` / `zh-Hant` / `en` 三个值,
+缓存键、摘要、方向判断全走它。
+
+**根因 2**。同一对语言第二次点「翻译」(上次失败或被取消)不会重跑:`.translationTask`
+的 configuration 在 `==` 上没变,SwiftUI 认为任务没变。**修法**:重试前
+`configuration.invalidate()` 抬一次版本号。
+
+**另一条必须知道的**:`prepareTranslation()` 是唯一能触发"下载语言包"确认的入口,而它只能
+从 `.translationTask` 给的会话里调 —— 命令行、后台任务都替代不了。所以「翻译功能有没有
+真的能用」这件事,单测与编译门都证明不了,必须在 GUI 里点一次。本机 `en ↔ zh-Hans`
+的 `LanguageAvailability.status` 是 `supported`(未安装)。
+
+**2026-12-09 补**:系统下载弹窗已经截图确认(见 `05-翻译语言包下载提示.png`)——
+标题 `Download Languages to Translate`,列出 `English (US)` 与 `Chinese (Mandarin, Simplified)`,
+各有 `Download`,底部 `Done`,说明「下载的语言在所有 App 里可用、在 System Settings 管理」。
+做法是编译一个最小 SwiftUI 探针,在 `.translationTask` 里直接 `prepareTranslation()`,
+不依赖鼠标点击(本机 System Events / AX 权限被拒,CGEvent 只能移光标不能触发 SwiftUI 点击)。
+**注意这只是系统弹窗的证据,不是从余音的翻译按钮点出来的**;译文本身仍需在真机 GUI 里
+点一次 Download 后再点翻译验证。探针与临时改动都已清掉,产物未受影响。
+
+---
+### H326. 语音模型按需下载：判据方向反转、老用户不重下、233 MB 文件怎么挪
+
+**症状 / 诉求**：安装包 258 MB（鸿蒙 173 MB），其中 228 MB 是从来不转录的人也每次更新都要重下的模型。1.1.2 要求把语音识别模型与翻译模型都做成按需下载。
+
+**结论**：模型移出包，落点**不变**（`filesDir/sensevoice/`），所以老用户零下载。翻译模型在 macOS / iOS 本来就是系统下载、包里零字节；Android / 鸿蒙没有翻译功能，没有可搬的模型。
+
+**坑 1：判据方向反转，别照旧文档验包。**
+旧口径是「解包 grep 到模型 = 对」，新口径**反过来**：`assets/sensevoice` / `rawfile/sensevoice` 必须 **0 命中**，而下载器必须在包里。下载器不能查类名（R8 / ArkTS 编译会改），查的是日志 tag `ModelStore` 这个字符串常量：
+```bash
+unzip -l dist/reverb.apk | grep -c 'assets/sensevoice'                    # 0
+unzip -p dist/reverb.apk 'classes*.dex' | grep -ac 'ModelStore'           # > 0
+```
+实测 APK 31,018,466 B（旧 258 MB）、鸿蒙 `dist/reverb.app` 16,207 KB（旧 173 MB），两端判据都过。`AGENTS.md` 的命令已同步改掉——**照旧那节验会把正确的包判成失败**。
+
+**坑 2：模型文件必须真的从构建树里移走。**
+`build-asr.sh` 原先下载到 `app/src/main/assets/sensevoice/`，而 `noCompress 'onnx'` 让它一分不压地进包。只改代码不改脚本，包体一点不会变小。现在脚本下载到 `.asr-cache/models/` 并**主动删掉** assets/rawfile 里的旧目录；`build-release.sh` 见到残留直接 `exit 1`。本机迁移用的是 `mv` 而不是重下（沙箱出网是域名白名单，hf-mirror 打不通）。
+
+**坑 3：只信文件大小会给坏模型开门。**
+旧代码按大小判断就绪；1.1.2 改成「大小 + sha256」双判据，并把验过的结果记在一个小标记文件里（含 mtime）。这样老用户第一次用只多花 1~2 s 校验，之后每次都走快路径。校验不过就**删掉重下**，不在坏 `.part` 上续传——续上去只会得到一个 sha 永远不对的死循环。
+
+**坑 4：ArkTS 的枚举带不了负载。**
+Android 把 `AsrEngine.Stage` 从 `enum` 改成 `sealed interface` 才带上 `DownloadingModel(done, total)`；鸿蒙的 `TranscriptState` 仍是数字枚举，只能加一个 `DownloadingModel` 标记，进度放在 `TranscriptStore.modelDone/modelTotal` 两个 `@Observed` 字段里。两端界面文案一致，实现形态不同，这是语言限制不是漏改。
+
+**坑 5：`Promise<boolean>` 永远为真。**
+鸿蒙 `ModelStore.ensure()` 里写 `if (this.verified(false))` 被 ArkTS 编译期直接判死：`verified` 是 async，返回的是 `Promise<boolean>`，这个条件恒真。补 `await` 才过。ArkTS 这类检查比 Kotlin 严，跨平台照抄实现时要逐行看 `await`。
+
+**已补（2026-12-09）**：两个源都已上传并核验，见下面 H327。
+
+**Android 真机已验（2026-12-09，Pixel 3 / Android 12，1.1.2-debug）**：装 1.1.2 debug 包覆盖旧 debug，隐私版本升到 11 弹出同意页；同意后逐项实测：
+
+| 项 | 结果 |
+| --- | --- |
+| 老用户迁移 | 本地模型仍在 → 点「生成逐字稿」直接进识别，**无下载**，日志只有 `模型已加载`，并产出中文逐字稿 |
+| 首次下载 | 清掉 `files/sensevoice/` 后点按钮 → UI 显示「正在下载语音模型 13%(30.3 MB / 228.5 MB)」+ 说明文字；下载完自动转写并出稿 |
+| 断点续传 | 下载到 176,144,112 B 时 `am force-stop` → `.part` 保留；重进再点，UI 从 **82%(187.4 MB)** 继续，最终文件落地 |
+| 落地校验 | 设备端 `sha256sum` 两文件与 `ModelCatalog` 逐字一致：模型 `c71f0ce0…cd51`、词表 `f449eb28…a1dc` |
+| 删除 / 重下 | 设置页「离线语音模型 已下载 228.5 MB」→ 删除确认（提示"已生成逐字稿不受影响"）→ 变「未下载 下载」→ 点下载恢复；两次 sha 都对 |
+| 闸门 | 飞行模式 + 关 Wi-Fi 后，音频下载报「关闭后蜂窝网络也允许下载与缓存」+ 重试；语音搜索触发模型时日志 `模型下载被计费链路拦下`，均**不静默跑流量** |
+| 语音搜索 | 点麦克风录音 → 结束 → 走同一个 `ModelStore`（离线时被闸门拦下，日志有 `Reverb/ModelStore`），确认不是只有逐字稿页会触发 |
+
+设备网络与设置已恢复到测试前状态（Wi-Fi 开、飞行模式关、逐字稿开关开、模型已下载）。
+
+**仍未验**：① **鸿蒙真机**：本机没有 `hdc`、也没有连接设备，H326 的六步只验了 Android；② **Apple 翻译语言包**：`en ↔ zh-Hans` 状态仍是 `supported`（未安装），必须在 GUI 里点一次系统下载；③ **真实蜂窝计量网络**：Pixel 3 无 SIM（`mDataRegState=OUT_OF_SERVICE`），只能飞行模式 / 无网络覆盖同一 `CellularGate` 分支，没能插 SIM 实测计量蜂窝。设计、体积账、代码地图与验收清单见 `docs/ON-DEMAND-ASSETS.md`。
+
+---
+### H327. 上传 239 MB release 资产：`gh release create` 会 `unexpected EOF`，改用 curl + HTTP/1.1
+
+**现象**。用 `gh release create models-v1 ... model.int8.onnx tokens.txt` 一次上传两个资产，
+小文件传完之前大文件先报：
+```
+Post "https://uploads.github.com/repos/.../assets?name=model.int8.onnx": unexpected EOF
+```
+约 2 分钟后断开；release 本身也没有创建成功（`gh release view` 报 not found），小文件得重传。
+
+**绕法**（已实测成功，2026-12-09）：
+
+1. 先用小文件建 release：`gh release create models-v1 ... tokens.txt` —— 这一步正常；
+2. 取数字 ID（GraphQL 的 `id` 不是上传 URL 要的）：
+   `gh api repos/cxyxlxdm/reverb/releases/tags/models-v1 --jq '.id'`；
+3. 大文件用 curl 直传，**显式 `--http1.1`**：
+   ```bash
+   TOKEN=$(gh auth token)
+   curl --http1.1 --fail-with-body -X POST \
+     -H "Authorization: Bearer $TOKEN" \
+     -H "Accept: application/vnd.github+json" \
+     -H "Content-Type: application/octet-stream" \
+     --data-binary @model.int8.onnx \
+     "https://uploads.github.com/repos/cxyxlxdm/reverb/releases/<数字ID>/assets?name=model.int8.onnx"
+   ```
+
+**为什么**：默认 HTTP/2 的大 body 走当前出网代理会在 framing 层断掉，裸 `curl` 报
+`(16) Error in the HTTP2 framing layer`；降到 HTTP/1.1 后 43 s 传完。`gh` 没有关 HTTP/2
+的开关，所以这一步只能绕开它。
+
+**验收**：`gh release view ... --json assets` 返回两个资产的 `size` 与 `digest`，与
+`ModelCatalog` 里的字节数 / sha256 逐字一致；直链 `curl -L -H 'Range: bytes=1000-'`
+返回 `206 Partial Content`，断点续传可用。主镜像 `cxyxl.cn` 侧 `Accept-Ranges: bytes`、
+两个 `Content-Length` 也对。
+### H328. 逐字稿页的图标看着"溢出到第二行"——其实是页内那一排，顶栏本身已经占满
+
+**症状**。用户反馈 Android 转录页的搜索和分享按钮跑到第二行，要求收进顶栏同一行并折叠。
+
+**根因**。代码里 `TranscriptToolbar` 的常态分支本来就是 `Row(fillMaxWidth, Arrangement.End)`
+里两颗图标，Compose 的 `Row` 不会换行，所以不存在真正的折行。用户看到的"第二行"是这排图标
+**自己单独占了一行**、浮在播放页顶栏下面；而顶栏右侧已有投播 / 队列 / 倍速 / 睡眠 / 收藏五个
+控件，Pixel 3（1080×2160 / 393dp）真机量下来几乎占满 345dp 可用宽度，再直接加两颗 38dp
+图标必然挤出屏幕。
+
+**修法**。把搜索、导出搬进顶栏，同时把投播、队列从顶栏移走，收进新加的 `⋮`：
+一换一，顶栏宽度不增加。`⋮` 里按顺序是待播 / 投放 / 纯文本 / Markdown，全部复用已有五语
+字符串，不新增未翻译的键。搜索展开状态从 `TranscriptPane` 提到 `PlayerScreen`，由顶栏与页内
+输入条共用；顶栏那颗图标在展开时变成关闭键。
+
+**验收**。debug 包（独立 applicationId `.debug`，可与正式包共存）装 Pixel 3，用历史里
+`xmly_track_1039736346` 那条已缓存逐字稿的稿子进第三页：顶栏从左到右收起 / 搜索 /
+1× / 睡眠 / 收藏 / ⋮ 全部同排、无挤压；`⋮` 四项齐全；点搜索后顶栏变关闭键、页内出现输入条并聚焦。
+验证完卸载 debug 包，正式包恢复原页面与暂停状态。142 项单测全绿。
+
+**2026-12-10 晚补做端到端**：把 debug 包重新装上，给内置引导音频（id `reverb://guide-intro`，
+缓存文件名 `reverb___guide_intro`）注入一份测试稿，逐条验了两颗按钮的实际功能而不是只看位置：
+顶栏搜索输入 `REVERBALPHA` → 命中 `1 / 1` 且正文高亮；`⋮` → 纯文本 → 系统分享面板出现
+`余音使用引导.txt`；`⋮` → Markdown → 面板出现 `余音使用引导.md`。截图 12–14 号。
+
+**2026-12-11 修正：⋮ 归位到最右端**。首版把 `⋮` 放在搜索与倍速之间，用户一眼指出"三个点
+肯定放最右边"。Material 的溢出菜单是顶栏的末尾锚点，夹在中间既反直觉也和其他页不一致。
+把它整块移到收藏按钮之后，顺序变成收起 / 搜索 / 1× / 睡眠 / 收藏 / ⋮，控件数不变、宽度不变。
+Pixel 3 重装 debug 包复验：六控件同排无挤压，`⋮` 从右端弹出，四项仍是待播 / 投放 /
+纯文本 / Markdown。截图 15–16 号。编译 exit 0。
+
+**2026-12-11 完整验收（提交前）**。静态：release 编译门 exit 0、142 项单测全绿、
+`build-release.sh` 出包 exit 0，解包审计模型 0 命中 / 下载器在包里 / 30 MB。
+真机：Pixel 3 装带修复的 debug 包逐页走查——四个 tab 可达；第一页顶栏是收起 / 投播 /
+队列 / 1× / 睡眠 / 收藏；第三页有稿时换成收起 / 搜索 / 1× / 睡眠 / 收藏 / ⋮，
+无稿时不出现搜索 / ⋮（显示"生成逐字稿"空状态）；搜索展开顶栏变关闭键、输入框聚焦、
+键盘弹出，搜 `lululemon` 显示 `1 / 5` 且正文高亮；⋮ 四项从右端弹出；txt/md 导出
+分享面板文件名正确；设置页离线模型 228.5 MB 与清除缓存入口正常。
+
+**同轮发现并修掉的边界**：搜索态早先只在切集时重置。现补 `LaunchedEffect(current?.id,
+pagerState.currentPage)`，滑离第三页也收掉搜索与菜单，避免键盘不收、滑回来凭空展开。
+真机尝试复现时发现搜索展开时横滑会被输入条 / 正文列表吃掉、页本身翻不动，所以该边界
+在 UI 上不可达；修复无害，作为防御保留。
+
+**设备已复原**：测试逐字稿从 debug 包缓存删除，播放暂停，回到发现页。截图 17–22 号。
+
+**教训**。收到"按钮换行了"这类描述时，先确认那一端用的是 `Row` 还是 `FlowRow`，再决定是修
+布局还是改信息架构；这一例是后者。另外顶栏加控件前先在真机上量可用宽度，别只看图标数量。
+溢出菜单这类有强惯例的控件，位置按规范来，不要按"就近塞进空位"来。
+### H329. 「鼓腹而游」从榜单/iTunes 点进去还是"数据源暂不可用"——它是 H318 漏掉的节目
+
+**现象**。用户反馈「鼓腹而游」数据源还是不可用。全仓 `grep 鼓腹` 零命中——它既不在
+种子清单的 `XIAOYUZHOU_REPLACEMENTS`，也不在 `MANUAL_PODCASTS`，所以 H318 那套别名
+反查对它完全没生效。
+
+**根因**。Apple 中国区 iTunes 里这档节目(id `1525513899`，JustPod 出品)的 `feedUrl`
+是 `https://feed.xyzfm.space/vhe8xbavy8f8`——小宇宙 IP ACL 源。本机实测该地址返回
+`text/html` 拦截页(不是 RSS)，H318 的"主源被平台限制"判定就会命中；但因为没有别名
+映射，`altFeeds(for:)` 查不到任何替代源，直接落 `unavailable`。
+另外它不在 Apple 榜单前 40(`gen-seed.py` 的 `FETCH_LIMIT`)，所以连自动 `enrich()` 替换
+都不会发生在它身上——两条路都没覆盖到。
+
+**处置**(与 H318 同构，两处都补)：
+① `gen-seed.py` 的 `XIAOYUZHOU_REPLACEMENTS` 加 `"鼓腹而游"` → Podwise 转接源，
+   覆盖"若它进入榜单被 enrich 时"的替换路径；
+② `MANUAL_PODCASTS["cn:1324"]` 加手工条目(id 1525513899)，`feedUrl` 用转接源，
+   `aliases` 记下原始 xyzfm 地址——这是覆盖当前场景的关键：sync.sh 会把别名写进
+   鸿蒙 `feed_alternates.json`，四端 `SeedCatalog` 也能从 seed 的 aliases 反查。
+
+**选源依据**(2026-12-11 实测，按脚本第七节的验收口径)：
+- 原源 `feed.xyzfm.space/vhe8xbavy8f8` → 200 但 `text/html` 拦截页 ✗
+- 喜马拉雅专辑 `album/47378023.xml` → 204 空 ✗
+- Podwise 转接 `rssgen.podwise.ai/rss/xyz/5f2162169504bbdb772facc3` → 200 XML、
+  channel 标题「鼓腹而游」、15 条 item 全带 `media.xyzcdn.net` enclosure、
+  首条音频 `Range: bytes=0-100` 返回 **206** ✓
+  (注意 id 用**小宇宙 podcast id** `5f2162169504bbdb772facc3`，不是 xyzfm 短 hash，
+  也不是 iTunes id；用后两者分别得到 000 与 500。)
+
+**验收**。四端换源映射针对性验证：`feed.xyzfm.space/vhe8xbavy8f8` 在 shared /
+Android / macOS / iOS 的 seed aliases 与鸿蒙 `feed_alternates.json` 里全部反查到
+Podwise 源(5/5 OK)；`gen-seed.py --selftest` 通过(别名 31→32)；Android 142 项单测全绿。
+`sync.sh` 分发后四端副本一致。
+
+**教训**。"某节目数据源不可用"类反馈，先查它在不在 `XIAOYUZHOU_REPLACEMENTS` 和
+`MANUAL_PODCASTS`——H318 的机制只对登记过的节目生效，新节目要手工补登记。
+另外 Podwise 转接源的 id 是小宇宙 podcast id(24 位 hex)，与 Apple id / xyzfm 短 hash
+都不同，选源时要从节目小宇宙页 URL 里取。
+### H330. 鼓腹而游不是孤例：榜单未登记的 xyzfm 源是共性缺口
+
+**追问**。用户问"是不是只有鼓腹而游受影响，有没有共性问题"。答案是**不是孤例，但也不是
+大面积失效**——种子清单本身干净：145 条，主源 `feed.xyzfm.space` 0 命中，32 条 aliases
+兜底。缺口在"榜单里有、清单没登记"的节目：它们的 `feedUrl` 直接继承自 Apple lookup
+的小宇宙拦截地址。
+
+**普查口径与读数**。抓 Apple 中国区综合 + 新闻 / 商业 / 科技 / 文化 / 知识多分类榜单
+(`limit=40`)，lookup 后去重 200 个节目，筛出主源仍是 xyzfm 且未在种子登记的节目：
+**43 个**。把这 43 个短码逐一喂给 H320 的通类换址接口
+`https://cgi.getpodcast.xyz/cgi/parse?url=https://feed.xyzfm.space/<short>`：
+**40 个返回 `code:0` 并给出 Podwise RSS，3 个失败**。加上鼓腹而游(此前已知接口也失败，
+但不在榜单前 40 里)，共 4 个例外短码：
+
+| 节目 | Apple id | xyzfm 短码 | 接口 |
+|---|---|---|---|
+| 鼓腹而游 | 1525513899 | `vhe8xbavy8f8` | `code:-1 无法解析链接` |
+| 科技早8点 | 1872051855 | `3kwtwbl9bjpm` | `code:-1 无法解析链接` |
+| NoteBookLM的自我思考 | 1811972474 | `n4axfbahfq84` | `code:-1 无法解析链接` |
+| TIANYU2FM — 对谈未知领域 | 1525369049 | `m3rxnd7cqa86` | `code:-1 无法解析链接` |
+
+**关键技巧：从小宇宙 ID 反查可播源**。接口查不到时，不要去搜"某节目 RSS"——直接抓
+Apple 节目页 `https://podcasts.apple.com/cn/podcast/id<Apple id>`，页面里嵌着该节目单集
+的音频直链 `https://dts-api.xiaoyuzhoufm.com/track/<podcastId>/...`。中间那段 24 位 hex
+就是小宇宙 podcast id，而 Podwise 的转接路径用的正是同一组 id：
+`https://rssgen.podwise.ai/rss/xyz/<podcastId>`。三个例外的 id 分别反查为
+`6974dcfecc1b94e8e864d34c` / `6811f40a6b45dee62db6b477` / `5f22729f9504bbdb77253e46`。
+
+**排除的候选**：科技早8点的喜马拉雅 `album/115845138.xml` 返回 204 空；TIANYU2FM 的
+`album/40320716.xml` 虽是 200 XML / 176 条 enclosure，但音频落在 `jt.ximalaya.com`，
+带 Range / UA / Referer 一律 403——注意**种子里已有的喜马拉雅源同样 403**，这条不能单独
+用来否定喜马拉雅源，但既然有能 206 的 Podwise 源就没有理由改用 403 的那条。NoteBookLM
+的 Spotify 页接口也解析失败。
+
+**处置**。三节目同样两处都补：`XIAOYUZHOU_REPLACEMENTS` 加标题映射(覆盖榜单 enrich 路径)，
+`MANUAL_PODCASTS["cn:1318"]` 加两条、`["cn:1324"]` 加一条(覆盖搜索/iTunes 点入路径)，
+`aliases` 记下原 xyzfm 地址。2026-12-14 实测：三份 RSS 均 200 `application/rss+xml`、
+channel 标题与 Apple 一致、各 15 条 item 带 `media.xyzcdn.net` enclosure、首条音频
+`Range: bytes=0-1023` 返回 206 `audio/mp4`。
+
+**边界要说清**：这次补的是"接口解析失败的例外"，**不是**给全部 43 个节目做静态登记。
+另外 40 个靠 H320 运行时通类换址就能救活，不需要进包；接口本身挂掉的风险由
+`docs/ON-DEVICE-TRANSLATION.md` 之外的换源链路现状决定，不在这轮改动内。

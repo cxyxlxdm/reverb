@@ -71,6 +71,25 @@ enum HTTP {
         }
     }
 
+    /// 扫码登录轮询用:把状态码和**响应头**一起交回。
+    ///
+    /// 登录成功的凭证只在 `Set-Cookie` 里,body 里没有 —— `fetch(_:)` 只回 data/code,
+    /// 拿不到它,所以单独开一个重载。非 2xx 也算"取到了响应",调用方要看 body 里的
+    /// `data.code`(86101/86090/86038/0),不能按 HTTP 状态判成败。
+    static func fetchRaw(_ urlString: String, headers: [String: String] = [:],
+                         timeout: TimeInterval = 20)
+        async -> (data: Data, code: Int, headers: [AnyHashable: Any])? {
+        guard let req = request(urlString, headers: headers, timeout: timeout) else { return nil }
+        do {
+            let (data, response) = try await session.data(for: req)
+            let http = response as? HTTPURLResponse
+            return (data, http?.statusCode ?? 0, http?.allHeaderFields ?? [:])
+        } catch {
+            Log.e("HTTP", "传输失败 \(urlString)", error: error)
+            return nil
+        }
+    }
+
     /// 拉取并解析为 JSON 字典。失败返回 nil。
     static func json(_ urlString: String) async -> [String: Any]? {
         guard let data = await data(urlString) else { return nil }
@@ -108,6 +127,34 @@ enum HTTP {
             return data
         } catch {
             Log.e("HTTP", "传输失败 \(urlString)", error: error)
+            return nil
+        }
+    }
+
+    /// POST form-urlencoded,把**响应头也交回**(登录成功要读 Set-Cookie)。
+    /// 只有 B 站短信登录那一步用得上。body 用 `application/x-www-form-urlencoded`,
+    /// 键顺序按调用方给的 `params` 数组(保留顺序,便于复现)。
+    static func postForm(_ urlString: String,
+                         params: [(String, String)],
+                         headers: [String: String] = [:],
+                         timeout: TimeInterval = 20) async -> (data: Data, headers: [AnyHashable: Any])? {
+        guard let url = URL(string: urlString) else {
+            Log.w("HTTP", "非法 URL: \(urlString)")
+            return nil
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = timeout
+        let pairs = params.map { "\($0.0)=\($0.1)" }.joined(separator: "&")
+        req.httpBody = pairs.data(using: .utf8)
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+        do {
+            let (data, response) = try await session.data(for: req)
+            let http = response as? HTTPURLResponse
+            return (data, http?.allHeaderFields ?? [:])
+        } catch {
+            Log.e("HTTP", "POST 传输失败 \(urlString)", error: error)
             return nil
         }
     }

@@ -140,6 +140,10 @@ export struct DiscoverPage {
   @State searchTab: number = 0;            // 0 节目 / 1 单集
   @State searchPodcasts: Podcast[] = [];
   @State searchEpisodes: Episode[] = [];
+  /** 「加载更多视频」:只翻 B 站那一列(与 Android DiscoverViewModel 同口径)。 */
+  @State episodesPage: number = 1;
+  @State loadingMoreEpisodes: boolean = false;
+  @State noMoreEpisodes: boolean = false;
   @State searchProbeStates: FeedProbeState[] = [];
   @State searchLabel: string = '';
   @State searchRssFailed: boolean = false;
@@ -481,6 +485,9 @@ export struct DiscoverPage {
       this.searched = false;
       this.searchPodcasts = [];
       this.searchEpisodes = [];
+      this.episodesPage = 1;
+      this.noMoreEpisodes = false;
+      this.loadingMoreEpisodes = false;
       this.searchProbeStates = [];
       this.searchRssFailed = false;
       this.liveEpisode = null;
@@ -497,6 +504,9 @@ export struct DiscoverPage {
     this.searchingEpisodes = true;
     this.searchPodcasts = [];
     this.searchEpisodes = [];
+    this.episodesPage = 1;
+    this.noMoreEpisodes = false;
+    this.loadingMoreEpisodes = false;
     this.searchProbeStates = [];
     this.searchLabel = '';
     this.searchRssFailed = false;
@@ -555,6 +565,38 @@ export struct DiscoverPage {
     this.searchEpisodes = episodes;
     this.searchingEpisodes = false;
     Log.i('Discover', `单集搜索完成 count=${episodes.length}`);
+  }
+
+  /**
+   * 追加一页 B 站视频。generation 判据与 `runSearch` 共用:换词后旧页回来不许盖新结果。
+   * 空页即到底 —— 不自动再试下一页,留一个「没有更多」的确定态给用户。
+   */
+  private async loadMoreEpisodes(): Promise<void> {
+    if (this.loadingMoreEpisodes || this.noMoreEpisodes) return;
+    const q = this.query.trim();
+    if (q.length === 0 || q.startsWith('http://') || q.startsWith('https://')) return;
+    const generation = this.searchGeneration;
+    const next: number = this.episodesPage + 1;
+    this.loadingMoreEpisodes = true;
+    let more: Episode[] = [];
+    try {
+      more = await this.app.repository.searchMoreEpisodes(q, next);
+    } catch (_e) {
+      Log.w('Discover', '加载更多视频异常');
+    }
+    this.loadingMoreEpisodes = false;
+    if (generation !== this.searchGeneration || this.query.trim() !== q) return;
+    if (more.length === 0) {
+      this.noMoreEpisodes = true;
+      return;
+    }
+    this.episodesPage = next;
+    this.searchEpisodes = this.searchEpisodes.concat(more);
+  }
+
+  /// 结果里至少有一条视频才显示翻页入口 —— 纯 Apple 结果没有下一页可翻。
+  private hasSearchVideos(): boolean {
+    return this.searchEpisodes.some((e: Episode): boolean => BilibiliSource.isPseudo(e.feedUrl));
   }
 
   /** 前四条预检，固定两个 worker；第五条以后保持未检测且可点击。 */
@@ -636,6 +678,9 @@ export struct DiscoverPage {
     this.searched = false;
     this.searchPodcasts = [];
     this.searchEpisodes = [];
+    this.episodesPage = 1;
+    this.noMoreEpisodes = false;
+    this.loadingMoreEpisodes = false;
     this.searchProbeStates = [];
     this.searchLabel = '';
     this.searchRssFailed = false;
@@ -1678,6 +1723,24 @@ export struct DiscoverPage {
                 })
               }
             }, (e: Episode) => e.id)
+            // 「加载更多视频」:只翻 B 站那一页,Apple 那一列不动。空页后置 noMore,整行消失。
+            if (this.hasSearchVideos() && !this.noMoreEpisodes) {
+              ListItem() {
+                Row() {
+                  if (this.loadingMoreEpisodes) {
+                    LoadingProgress().width(18).height(18).color(this.scheme.primary)
+                  } else {
+                    Text(L.s('search_load_more'))
+                      .fontSize(TypeScale.labelLarge * this.fontScale)
+                      .fontColor(this.scheme.primary)
+                  }
+                }
+                .width('100%')
+                .justifyContent(FlexAlign.Center)
+                .padding({ top: 14, bottom: 14 })
+                .onClick(() => { this.loadMoreEpisodes(); })
+              }
+            }
           }
           .scrollBar(BarState.Off)
           .contentEndOffset(this.bottomPad)

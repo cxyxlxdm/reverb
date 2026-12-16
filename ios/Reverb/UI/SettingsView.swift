@@ -42,6 +42,8 @@ struct SettingsView: View {
     @State private var showLanSync = false
     /// 功能聚合开关(1.1.0)。
     @State private var showFeatures = false
+    /// 1.1.5:第三方账号关联入口。
+    @State private var showBiliAccount = false
     @State private var mailDraft = false
     @State private var mailBody = ""
     @State private var mailLogData = Data()
@@ -85,6 +87,17 @@ struct SettingsView: View {
                 Text("重启后生效")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            // 1.1.5:第三方账号关联集中在此;B 站节目在「音阁 · 哔哩哔哩」段。
+            Section("账号关联") {
+                Button { showBiliAccount = true } label: {
+                    HStack {
+                        Label("关联 B 站账号", systemImage: "link")
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    }
+                }
             }
 
             Section("内容") {
@@ -347,6 +360,12 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showLicenses) {
             LicensesView().environmentObject(settings)
+        }
+        .sheet(isPresented: $showBiliAccount) {
+            BilibiliFollowSheet()
+                .environmentObject(env)
+                .environmentObject(player)
+                .environmentObject(settings)
         }
         .sheet(isPresented: $showFootprint) {
             FootprintView().environmentObject(env).environmentObject(settings)

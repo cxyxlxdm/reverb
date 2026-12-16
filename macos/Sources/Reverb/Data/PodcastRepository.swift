@@ -46,9 +46,12 @@ final class PodcastRepository {
     private let aliases = FeedAliasResolver()
     // 频道详情(解析后的 RSS)缓存:详情页秒开,且断网时仍能看已访问过的频道
     let feedCache = FeedCacheStore()
+    /// B 站扫码登录态。与 `bilibili` 共用同一个实例,界面退出登录后数据层立刻看到。
+    /// 只存本机、不进备份、不发往非视频站主机(见 `BilibiliAuthStore`)。
+    let biliAuthStore = BilibiliAuthStore()
     /// 视频当播客听。播放前解析也走它(见 `PlayerController.resolvePseudoUrl`)——
-    /// 播放层与检索**共用这一个实例**,候选流缓存与探活游标才有意义。
-    let bilibili = BilibiliSource()
+    /// 播放层与检索共用这一个实例,候选流缓存与探活游标才有意义。
+    let bilibili: BilibiliSource
 
     /// 每个 feed 最近一次的抓取结局。只给详情页选文案用,不落盘 ——
     /// 进程重启后按「没有记录」走通用文案即可,不该把一次网络失败带过重启。
@@ -63,6 +66,9 @@ final class PodcastRepository {
     }
 
     init() {
+        // 必须显式注入同一个 authStore:用默认参数会各造一份,用户退出登录后数据层
+        // 还拿着旧 Cookie。
+        bilibili = BilibiliSource(authStore: biliAuthStore)
         charts = AppleChartsSource(itunes: itunes)
     }
 
@@ -140,6 +146,15 @@ final class PodcastRepository {
         let video = await bilibili.searchEpisodes(q)
         Log.i("Repo", "searchEpisodes 命中 \(apple.count + video.count) 条 (视频 \(video.count))")
         return apple + video
+    }
+
+    /// 「加载更多视频」:只翻视频站那一列,不重拉 Apple。第一页是混排结果,
+    /// 后续页只有视频站有分页接口,调用方把返回值追加到列表末尾即可。
+    func searchMoreEpisodes(_ query: String, page: Int) async -> [Episode] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard page >= 2, !q.isEmpty,
+              !q.hasPrefix("http://"), !q.hasPrefix("https://") else { return [] }
+        return await bilibili.searchEpisodes(q, page: page)
     }
 
     // MARK: - 榜单缓存

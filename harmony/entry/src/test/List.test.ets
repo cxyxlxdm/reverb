@@ -11,6 +11,7 @@ import lanSyncLiveTest from './LanSyncLive.test';
 import radioStationsTest from './RadioStations.test';
 import catalogRegionTest from './CatalogRegion.test';
 import contentGateTest from './ContentGate.test';
+import bilibiliWbiTest from './BilibiliWbi.test';
 
 /**
  * 本地单测入口。`hvigorw test` 会生成 `.test/testability/pages/Index.ets`,
@@ -33,4 +34,5 @@ export default function testsuite(): void {
   radioStationsTest();
   catalogRegionTest();
   contentGateTest();
+  bilibiliWbiTest();
 }

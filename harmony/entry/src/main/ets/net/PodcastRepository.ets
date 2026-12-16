@@ -182,6 +182,23 @@ export class PodcastRepository {
     return out;
   }
 
+  /**
+   * 「加载更多视频」:只翻 B 站那一列,不重拉 Apple。
+   * 与 Android `PodcastRepository.searchMoreEpisodes` 同口径 —— 第一页是混排结果,
+   * 后续页只有视频站有分页接口,调用方把返回值追加到列表末尾即可。
+   */
+  async searchMoreEpisodes(query: string, page: number): Promise<Episode[]> {
+    if (!Features.CATALOG) return [];
+    const q = query.trim();
+    if (q.length === 0 || q.startsWith('http://') || q.startsWith('https://') || page < 2) return [];
+    try {
+      return await this.bilibili.searchEpisodes(q, page);
+    } catch (_e) {
+      Log.w('Repo', `视频站单集搜索第 ${page} 页失败`);
+      return [];
+    }
+  }
+
   cacheKey(genreId: number, region: string): string {
     return `${region}:${genreId > 0 ? `${genreId}` : 'default'}`;
   }

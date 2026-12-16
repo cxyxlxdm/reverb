@@ -26,9 +26,14 @@ import Foundation
 ///     唯一判据是 `view` 的 `data.is_upower_exclusive` ⇒ 只能在搜到之后补一次 view 再筛,
 ///     见 `isCharging` 与 H231。
 ///
-/// ⚠️ `x/space/<mid>/arc/search`(UP 主投稿列表)是整条链路上唯一被风控挡住的部分
-/// (`-352` / `-412` / `-799`),所以**「订阅 UP 主」不做**(2026-10-28 拍板)。
-/// 这里没有任何代码去碰它 —— 别再顺手加回来。
+/// ⚠️ 2026-10-28 记的「UP 主投稿被风控挡住,所以订阅 UP 主不做」在 2026-12-14 复测推翻:
+/// 挡住的是**没带 WBI 签名**。带正确 `w_rid` 的 `x/space/wbi/arc/search` 匿名即回
+/// `code=0` + 30 条 vlist,翻页也通(偶发 412,重试一次即过)。
+/// 关注列表 `x/relation/followings` 反过来**必须登录**(匿名回 `-101`),所以 1.1.4
+/// 做扫码登录 + 关注。见文件末尾的 Account 扩展与 `BilibiliWbi`。
+///
+/// ⚠️ 另一个端点口径别混:搜索(`wbi/search/type`)不校验签名,而且**带登录 Cookie 会被
+/// 软拦**(v_voucher 零条);space / dynamic 那一路才既要签名又可带登录态。
 ///
 /// 标 `@MainActor`:候选流缓存与探活游标是两份字典,只在主 actor 上读写才不用锁
 /// (网络等待本身是挂起,不占主线程)。这与两端「一个实例被仓库与播放层共用」同形。
@@ -111,6 +116,22 @@ final class BilibiliSource {
     private var cookie: String?
     /// 正在取 Cookie 的那一次请求。搜索一进来就是 20 条并发的 `isCharging`,不合并会发 20 次 spi。
     private var cookieTask: Task<String?, Never>?
+
+    /// 1.1.4 扫码登录态。只存本机、只发给视频站自己的主机(见 `BilibiliAuthStore`)。
+    /// 由仓储注入同一个实例,界面退出登录后这一份立刻看到。
+    let authStore: BilibiliAuthStore
+
+    /// WBI mixin key 缓存。nav 未登录也下发 `wbi_img`,6 小时有效(与另两端同口径)。
+    /// 用 Task 合并并发取 key —— 关注动态和 UP 投稿可能同时进来,不合并会发两次 nav。
+    private var mixinKey: String?
+    private var mixinKeyAt: Date?
+    private var mixinTask: Task<String?, Never>?
+
+    /// 默认参数写成 optional 是因为 `BilibiliAuthStore` 是 @MainActor:
+    /// 默认实参在非隔离的调用点求值,直接 new 会被 Swift 6 的 actor 检查挡住。
+    init(authStore: BilibiliAuthStore? = nil) {
+        self.authStore = authStore ?? BilibiliAuthStore()
+    }
 
     // MARK: - 伪地址
 
@@ -305,6 +326,35 @@ final class BilibiliSource {
     ///
     /// 结果天然是视频粒度,正好对上「单集」;每个视频各自成一个 `bilibili://video/<bvid>`
     /// 频道,进频道页会重新取元信息(见 `PodcastRepository.feed`)。
+    /// 匿名公开热门榜(`x/web-interface/ranking/v2`,实测免 Cookie / 免 WBI)。
+    /// 未关联账号的音阁第七段靠它撑起来,不是只有"去登录"一块空壳。
+    func fetchPopular(limit: Int = 20) async -> [Episode] {
+        guard let root = await getJson("\(Self.api)/web-interface/ranking/v2?rid=0&type=all"),
+              let data = Self.obj(root, "data") else { return [] }
+        let arr = Self.arr(data, "list")
+        var out: [Episode] = []
+        for raw in arr.prefix(limit) {
+            guard let o = raw as? [String: Any] else { continue }
+            let bvid = Self.str(o, "bvid")
+            if bvid.isEmpty { continue }
+            let owner = Self.obj(o, "owner")
+            out.append(Episode(
+                // 与搜索 / UP 投稿同形,同一视频从三个入口进来留同一条历史。
+                id: "\(Self.scheme):search:\(bvid)",
+                title: Fmt.plainText(Self.str(o, "title")),
+                description: Fmt.plainText(Self.str(o, "desc")),
+                audioUrl: Self.videoUri(bvid),
+                artworkUrl: Self.https(Self.str(o, "pic")),
+                podcastTitle: Fmt.plainText(Self.str(owner, "name")),
+                durationSec: Self.num(o, "duration"),
+                pubDate: Self.dateOf(Self.num(o, "pubdate")),
+                feedUrl: Self.videoUri(bvid),
+                transcriptUrl: "", transcriptType: ""))
+        }
+        Log.i("Bilibili", "popular count=\(out.count)")
+        return out
+    }
+
     func searchEpisodes(_ keyword: String, page: Int = 1) async -> [Episode] {
         let kw = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         if kw.isEmpty { return [] }
@@ -544,10 +594,24 @@ final class BilibiliSource {
     }
 
     /// 接口头。`withCookie` 只在 `view` 打开 —— 搜索带上它反而被软拦(见 `ensureCookie()`）。
-    private func apiHeaders(withCookie: Bool) async -> [String: String] {
+    /// `withAuth` 是 1.1.4 的登录态:只给 followings / dynamic 那几个端点。
+    /// 两者互斥 —— 登录时不再叠 buvid,免得两种身份的 Cookie 互相干扰。
+    private func apiHeaders(withCookie: Bool, withAuth: Bool = false) async -> [String: String] {
         var h = Self.headers
-        if withCookie, let c = await ensureCookie() { h["Cookie"] = c }
+        if withAuth {
+            if let c = authStore.cookieHeader() { h["Cookie"] = c }
+        } else if withCookie, let c = await ensureCookie() {
+            h["Cookie"] = c
+        }
         return h
+    }
+
+    /// nav 专用:不按 `code` 过滤。未登录时 nav 回 `code=-101` 但仍下发 `wbi_img`,
+    /// 走 `getJson` 会被当成失败,签名 key 就永远取不到(另两端同口径)。
+    private func getJsonOnce(_ url: String, withAuth: Bool = false) async -> [String: Any]? {
+        let headers = await apiHeaders(withCookie: false, withAuth: withAuth)
+        guard let data = await HTTP.data(url, headers: headers, timeout: Self.apiTimeout) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
     }
 
     /// 接口族的统一 GET。**网络层快速失败补一次**(见 H233)。
@@ -561,10 +625,11 @@ final class BilibiliSource {
     ///    「播放页转圈」翻倍;
     ///  - **`code≠0` 不补**:那是接口在说话(下架 / 风控),再来一次不会变;
     ///  - 重试的这一次也受 `apiTimeout` 约束,失败后照样回 nil,由播放层提示。
-    private func getJson(_ url: String, withCookie: Bool = false) async -> [String: Any]? {
+    private func getJson(_ url: String, withCookie: Bool = false,
+                         withAuth: Bool = false) async -> [String: Any]? {
         for attempt in 0..<2 {
             let startedAt = Date()
-            let headers = await apiHeaders(withCookie: withCookie)
+            let headers = await apiHeaders(withCookie: withCookie, withAuth: withAuth)
             if let root = await HTTP.json(url, headers: headers, timeout: Self.apiTimeout) {
                 let code = Self.num(root, "code")
                 if code != 0 {
@@ -588,7 +653,14 @@ final class BilibiliSource {
 
     private static func arr(_ d: [String: Any]?, _ k: String) -> [Any] { d?[k] as? [Any] ?? [] }
 
-    private static func str(_ d: [String: Any]?, _ k: String) -> String { d?[k] as? String ?? "" }
+    /// 接口的 id / mid 常以 JSON number 下发(`relation/followings` 的 `mid` 实测是 int)。
+    /// 只认 String 会把它们全读成空串 —— 关注列表那次 count=0 total=434 就是这么来的。
+    /// 与 Android `optString`、鸿蒙 `J.str` 同口径:数字也转字符串。
+    private static func str(_ d: [String: Any]?, _ k: String) -> String {
+        if let s = d?[k] as? String { return s }
+        if let n = d?[k] as? NSNumber { return n.stringValue }
+        return ""
+    }
 
     private static func num(_ d: [String: Any]?, _ k: String) -> Int {
         if let n = d?[k] as? NSNumber { return n.intValue }
@@ -650,5 +722,365 @@ final class BilibiliSource {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: Date(timeIntervalSince1970: TimeInterval(epochSec)))
+    }
+}
+
+// MARK: - 1.1.4 账号
+
+/// 关注列表里的一位 UP。用 mid 做 id(mid 才是稳定标识,uname 会改)。
+struct BiliUser: Identifiable, Hashable {
+    let mid: String
+    let uname: String
+    let face: String
+    let sign: String
+    var id: String { mid }
+}
+
+struct FollowingsPage {
+    let users: [BiliUser]
+    let total: Int
+}
+
+struct QrLogin {
+    let url: String
+    let qrcodeKey: String
+}
+
+enum QrPollState: Equatable {
+    case waiting, scanned, expired, success, error
+}
+
+struct QrPoll {
+    let state: QrPollState
+    var message: String = ""
+}
+
+/// 短信登录第一步拿到的极验参数。WebView 用 gt + challenge 跑滑块,
+/// 成功后把 validate / seccode 回填,连同 token 一起发给 sms/send。
+struct SmsCaptcha {
+    let gt: String
+    let challenge: String
+    /// captcha 接口下发的 token,sms/send 要用。
+    let token: String
+    /// 极验验证通过后由 WebView 回填。
+    var validate: String = ""
+    var seccode: String = ""
+}
+
+enum SmsSendState: Equatable {
+    case sent(captchaKey: String), captchaFailed, tooFrequent, error(String)
+}
+
+enum SmsLoginState: Equatable {
+    case success, wrongCode, expired, error(String)
+}
+
+/// 账号相关的接口都放在这里,与直播播放那一大段分开。
+/// 与 Android `BilibiliSource.kt` / 鸿蒙 `BilibiliSource.ets` 同端点、同状态机。
+extension BilibiliSource {
+    private static let passport = "https://passport.bilibili.com/x/passport-login/web"
+    /// 登录响应里真正要留的五项。其余(trace-id、buvid 等)不属于登录凭证。
+    private static let loginCookies = ["SESSDATA", "bili_jct", "DedeUserID", "DedeUserID__ckMd5", "sid"]
+
+    /// 生成扫码登录二维码。passport 域,不是 api 域 —— 拼错域会回 404。
+    func qrcodeGenerate() async -> QrLogin? {
+        let url = "\(Self.passport)/qrcode/generate?source=main-web"
+        guard let data = Self.obj(await getJson(url), "data") else {
+            Log.w("Bilibili", "qrcode generate failed")
+            return nil
+        }
+        let qrUrl = Self.str(data, "url")
+        let key = Self.str(data, "qrcode_key")
+        guard !qrUrl.isEmpty, !key.isEmpty else { return nil }
+        return QrLogin(url: qrUrl, qrcodeKey: key)
+    }
+
+    /// 轮询扫码状态。成功时从 `Set-Cookie` 取凭证并落 `authStore`。
+    ///
+    /// 状态码在 `data.code` 而不是顶层 code(顶层恒 0):86101 未扫 / 86090 已扫待确认 /
+    /// 86038 过期 / 0 成功。`refresh_token` 刻意不存。
+    func qrcodePoll(_ key: String) async -> QrPoll {
+        let url = "\(Self.passport)/qrcode/poll?qrcode_key=\(key)"
+        guard let resp = await HTTP.fetchRaw(url, headers: Self.headers, timeout: Self.apiTimeout),
+              let root = (try? JSONSerialization.jsonObject(with: resp.data)) as? [String: Any],
+              let data = Self.obj(root, "data") else {
+            return QrPoll(state: .error, message: "network")
+        }
+        switch Self.num(data, "code") {
+        case 86101: return QrPoll(state: .waiting)
+        case 86090: return QrPoll(state: .scanned)
+        case 86038: return QrPoll(state: .expired)
+        case 0:
+            let cookie = Self.cookieFrom(headers: resp.headers)
+            guard !cookie.isEmpty else { return QrPoll(state: .error, message: "no-cookie") }
+            let profile = await navProfile(cookie)
+            var mid = Self.cookieValue(cookie, "DedeUserID")
+            if let p = profile, !p.mid.isEmpty { mid = p.mid }
+            guard !mid.isEmpty else { return QrPoll(state: .error, message: "no-mid") }
+            authStore.save(cookie: cookie, mid: mid,
+                           uname: profile?.uname ?? "", face: profile?.face ?? "")
+            return QrPoll(state: .success)
+        default: return QrPoll(state: .waiting)
+        }
+    }
+
+    // MARK: - 短信验证码登录 (1.1.4)
+
+    /// 第一步:取极验参数。WebView 拿 gt + challenge 跑滑块,
+    /// 回调里把 validate / seccode 填回 SmsCaptcha 再调 smsSend。
+    /// captcha 接口在未登录时正常下发(实测 code=0)。
+    func smsCaptcha() async -> SmsCaptcha? {
+        guard let root = await getJson("\(Self.passport)/captcha?source=main_web"),
+              let data = Self.obj(root, "data"),
+              let geetest = Self.obj(data, "geetest") else { return nil }
+        let gt = Self.str(geetest, "gt")
+        let challenge = Self.str(geetest, "challenge")
+        let token = Self.str(data, "token")
+        guard !gt.isEmpty, !challenge.isEmpty, !token.isEmpty else { return nil }
+        return SmsCaptcha(gt: gt, challenge: challenge, token: token)
+    }
+
+    /// 第二步:发短信。validate / seccode 来自极验滑块。
+    /// 成功返回 captcha_key(登录时要带);极验没过回 -105 → captchaFailed。
+    func smsSend(tel: String, cid: String = "1", captcha: SmsCaptcha) async -> SmsSendState {
+        let params: [(String, String)] = [
+            ("tel", HTTP.encode(tel)), ("cid", cid), ("source", "main_web"),
+            ("token", HTTP.encode(captcha.token)),
+            ("challenge", HTTP.encode(captcha.challenge)),
+            ("validate", HTTP.encode(captcha.validate)),
+            ("seccode", HTTP.encode(captcha.seccode))
+        ]
+        guard let resp = await HTTP.postForm("\(Self.passport)/sms/send",
+                                             params: params, headers: Self.headers),
+              let root = (try? JSONSerialization.jsonObject(with: resp.data)) as? [String: Any] else {
+            return .error("network")
+        }
+        switch Self.num(root, "code") {
+        case 0:
+            let key = Self.str(Self.obj(root, "data"), "captcha_key")
+            return key.isEmpty ? .error("no-captcha-key") : .sent(captchaKey: key)
+        case -105, -2001: return .captchaFailed
+        case -2032, -3009: return .tooFrequent
+        default: return .error("code=\(Self.num(root, "code"))")
+        }
+    }
+
+    /// 第三步:用短信验证码登录。成功后从响应头取凭证存 authStore。
+    /// captcha_key 是 smsSend 返回的那个。
+    func smsLogin(tel: String, code: String, captchaKey: String,
+                  cid: String = "1") async -> SmsLoginState {
+        let params: [(String, String)] = [
+            ("cid", cid), ("tel", HTTP.encode(tel)), ("code", HTTP.encode(code)),
+            ("source", "main_web"), ("captcha_key", HTTP.encode(captchaKey)),
+            ("keep", "true")
+        ]
+        guard let resp = await HTTP.postForm("\(Self.passport)/login/sms",
+                                             params: params, headers: Self.headers),
+              let root = (try? JSONSerialization.jsonObject(with: resp.data)) as? [String: Any] else {
+            return .error("network")
+        }
+        switch Self.num(root, "code") {
+        case 0:
+            let cookie = Self.cookieFrom(headers: resp.headers)
+            guard !cookie.isEmpty else { return .error("no-cookie") }
+            let profile = await navProfile(cookie)
+            var mid = Self.cookieValue(cookie, "DedeUserID")
+            if let p = profile, !p.mid.isEmpty { mid = p.mid }
+            guard !mid.isEmpty else { return .error("no-mid") }
+            authStore.save(cookie: cookie, mid: mid,
+                           uname: profile?.uname ?? "", face: profile?.face ?? "")
+            return .success
+        case -2001, 120: return .wrongCode
+        default: return .error("code=\(Self.num(root, "code"))")
+        }
+    }
+
+    /// 我关注的人。匿名回 `-101`,必须带登录 Cookie;`ps` 上限 50。
+    func fetchFollowings(pn: Int = 1, ps: Int = 50) async -> FollowingsPage? {
+        guard let mid = authStore.currentMid() else { return nil }
+        let url = "\(Self.api)/relation/followings?vmid=\(mid)&pn=\(pn)&ps=\(ps)&order=desc"
+        guard let data = Self.obj(await getJson(url, withAuth: true), "data") else { return nil }
+        let page = Self.parseFollowings(data)
+        Log.i("Bilibili", "followings pn=\(pn) count=\(page.users.count) total=\(page.total)")
+        return page
+    }
+
+    /// 关注列表页解析。抽出来定点测:`mid` 实测是 JSON **int**,`str` 若只认 String
+    /// 会把 434 个关注全读成空串跳过(2026-12-15 真机 count=0 total=434)。
+    static func parseFollowings(_ data: [String: Any]) -> FollowingsPage {
+        let arr = Self.arr(data, "list")
+        var users: [BiliUser] = []
+        for raw in arr {
+            guard let o = raw as? [String: Any] else { continue }
+            let m = Self.str(o, "mid")
+            if m.isEmpty { continue }
+            users.append(BiliUser(mid: m, uname: Self.str(o, "uname"),
+                                  face: Self.https(Self.str(o, "face")),
+                                  sign: Self.str(o, "sign")))
+        }
+        let total = Self.num(data, "total")
+        return FollowingsPage(users: users, total: total > 0 ? total : users.count)
+    }
+
+    /// 某位 UP 的一页投稿(按发布时间倒序,每页 30)。**必须带 WBI 签名**;
+    /// 偶发 412,最多重试 3 次、每次重新签名(换 wts),失败一次清 mixin key 缓存。
+    /// 投稿列表没有充电标记,这里不逐条补 view(那会是 30 次请求)。
+    func fetchUpVideos(mid: String, pn: Int = 1) async -> [Episode] {
+        guard !mid.isEmpty else { return [] }
+        var root: [String: Any]?
+        for attempt in 0..<3 {
+            guard let key = await ensureMixinKey() else { break }
+            let query = BilibiliWbi.sign([
+                "mid": mid, "pn": String(pn), "ps": "30",
+                "order": "pubdate", "platform": "web", "web_location": "1550101"
+            ], mixinKey: key)
+            root = await getJson("\(Self.api)/space/wbi/arc/search?\(query)")
+            if root != nil { break }
+            if attempt == 0 { mixinKey = nil }
+            try? await Task.sleep(nanoseconds: UInt64(700_000_000 * (attempt + 1)))
+        }
+        guard let list = Self.obj(Self.obj(root, "data"), "list"),
+              let vlist = list["vlist"] as? [Any] else { return [] }
+        var out: [Episode] = []
+        for raw in vlist {
+            guard let o = raw as? [String: Any] else { continue }
+            let bvid = Self.str(o, "bvid")
+            if bvid.isEmpty { continue }
+            // 与搜索结果同形,同一个视频从搜索 / UP 主页进来留同一条历史。
+            out.append(Episode(
+                id: "\(Self.scheme):search:\(bvid)",
+                title: Fmt.plainText(Self.str(o, "title")),
+                description: Fmt.plainText(Self.str(o, "description")),
+                audioUrl: Self.videoUri(bvid),
+                artworkUrl: Self.https(Self.str(o, "pic")),
+                podcastTitle: Self.str(o, "author"),
+                durationSec: Self.parseLength(Self.str(o, "length")),
+                pubDate: Self.dateOf(Self.num(o, "created")),
+                feedUrl: Self.videoUri(bvid)))
+        }
+        Log.i("Bilibili", "up videos mid=\(mid) pn=\(pn) count=\(out.count)")
+        return out
+    }
+
+    /// 关注动态:所有关注 UP 的最新投稿,按时间倒序,一次请求。
+    /// 比逐个拉 UP 投稿省一个量级 —— 关注几百人时逐个拉必撞风控。
+    /// 结构不稳时回空列表,UI 会降级到关注列表。
+    func fetchFollowingFeed(offset: String = "") async -> [Episode] {
+        guard authStore.cookieHeader() != nil else { return [] }
+        var root: [String: Any]?
+        for attempt in 0..<3 {
+            guard let key = await ensureMixinKey() else { break }
+            var params = ["type": "video", "page": "1"]
+            if !offset.isEmpty { params["offset"] = offset }
+            let query = BilibiliWbi.sign(params, mixinKey: key)
+            root = await getJson("\(Self.api)/polymer/web-dynamic/v1/feed/all?\(query)", withAuth: true)
+            if root != nil { break }
+            if attempt == 0 { mixinKey = nil }
+            try? await Task.sleep(nanoseconds: UInt64(700_000_000 * (attempt + 1)))
+        }
+        guard let d = Self.obj(root, "data"), let items = d["items"] as? [Any] else { return [] }
+        let out = Self.parseFeedItems(items)
+        Log.i("Bilibili", "following feed count=\(out.count)")
+        return out
+    }
+
+    /// 动态流单条 → Episode。抽出来是为了用真实响应定点测:视频的 `archive`
+    /// 在 `module_dynamic.major.archive`,**少读一层 major 就永远 0 条**(2026-12-15
+    /// 拿 `x/polymer/web-dynamic/v1/feed/space?host_mid=546195` 实测钉住)。
+    static func parseFeedItems(_ items: [Any]) -> [Episode] {
+        var out: [Episode] = []
+        for raw in items {
+            guard let item = raw as? [String: Any],
+                  let modules = item["modules"] as? [String: Any],
+                  let dynamic = Self.obj(modules, "module_dynamic"),
+                  let major = Self.obj(dynamic, "major"),
+                  let archive = Self.obj(major, "archive") else { continue }
+            let bvid = Self.str(archive, "bvid")
+            if bvid.isEmpty { continue }
+            let author = Self.obj(modules, "module_author")
+            out.append(Episode(
+                id: "\(Self.scheme):search:\(bvid)",
+                title: Fmt.plainText(Self.str(archive, "title")),
+                description: Fmt.plainText(Self.str(archive, "desc")),
+                audioUrl: Self.videoUri(bvid),
+                artworkUrl: Self.https(Self.str(archive, "cover")),
+                podcastTitle: Self.str(author, "name"),
+                durationSec: Self.parseLength(Self.str(archive, "duration_text")),
+                pubDate: Self.dateOf(Self.num(author, "pub_ts")),
+                feedUrl: Self.videoUri(bvid)))
+        }
+        return out
+    }
+
+    /// 取并缓存 WBI mixin key。nav 未登录回 code=-101 但 `wbi_img` 照发,
+    /// 所以这里用 `getJsonOnce` 而不是会按 code 过滤的 `getJson`。
+    private func ensureMixinKey() async -> String? {
+        if let key = mixinKey, let at = mixinKeyAt,
+           Date().timeIntervalSince(at) < 6 * 3600 { return key }
+        if let running = mixinTask { return await running.value }
+        let task: Task<String?, Never> = Task { @MainActor in
+            if let key = self.mixinKey, let at = self.mixinKeyAt,
+               Date().timeIntervalSince(at) < 6 * 3600 { return key }
+            guard let root = await self.getJsonOnce("\(Self.api)/web-interface/nav"),
+                  let img = Self.obj(Self.obj(root, "data"), "wbi_img") else { return nil }
+            let key = BilibiliWbi.mixinKey(imgKey: BilibiliWbi.keyOf(Self.str(img, "img_url")),
+                                           subKey: BilibiliWbi.keyOf(Self.str(img, "sub_url")))
+            guard key.count == 32 else { return nil }
+            self.mixinKey = key
+            self.mixinKeyAt = Date()
+            return key
+        }
+        mixinTask = task
+        defer { mixinTask = nil }
+        return await task.value
+    }
+
+    /// nav 拿登录用户的 (mid, uname, face)。失败回 nil —— 登录仍算成功。
+    private func navProfile(_ cookie: String) async -> (mid: String, uname: String, face: String)? {
+        var h = Self.headers
+        h["Cookie"] = cookie
+        guard let data = await HTTP.data("\(Self.api)/web-interface/nav",
+                                          headers: h, timeout: Self.apiTimeout),
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let d = Self.obj(root, "data") else { return nil }
+        return (Self.str(d, "mid"), Self.str(d, "uname"), Self.https(Self.str(d, "face")))
+    }
+
+    /// `Set-Cookie` 在 URLSession 里可能被合成一个逗号分隔的串,
+    /// 所以按「白名单 cookie 名 = 值」扫,而不是按分号切。
+    /// 登录响应里留哪些 Cookie,按这个顺序拼回 Cookie 头。
+    /// internal 而非 private:单测要钉住「多 Set-Cookie 头」这个真实响应形态。
+    static func cookieFrom(headers: [AnyHashable: Any]) -> String {
+        // 五个登录凭证**分在多个 Set-Cookie 头**里(Android / 鸿蒙都遍历全部头)。
+        // 早先这里遇到第一个就 break,SESSDATA 不在首个头时会拼出半份 Cookie → 登录失败。
+        var raw = ""
+        for (k, v) in headers {
+            if "\(k)".caseInsensitiveCompare("Set-Cookie") == .orderedSame {
+                if !raw.isEmpty { raw += ", " }
+                raw += "\(v)"
+            }
+        }
+        var found: [String] = []
+        for name in loginCookies {
+            guard let range = raw.range(of: "\(name)=") else { continue }
+            let tail = raw[range.upperBound...]
+            let value = tail.prefix { $0 != ";" && $0 != "," && !$0.isWhitespace }
+            if !value.isEmpty { found.append("\(name)=\(value)") }
+        }
+        return found.joined(separator: "; ")
+    }
+
+    private static func cookieValue(_ cookie: String, _ name: String) -> String {
+        guard let range = cookie.range(of: "\(name)=") else { return "" }
+        return String(cookie[range.upperBound...].prefix { $0 != ";" && !$0.isWhitespace })
+    }
+
+    /// 投稿 / 动态里的时长,可能是 `mm:ss` 或 `hh:mm:ss`。取不出来回 0。
+    private static func parseLength(_ raw: String) -> Int {
+        let parts = raw.trimmingCharacters(in: .whitespaces).split(separator: ":", omittingEmptySubsequences: false)
+        guard (2...3).contains(parts.count), let last = Int(parts.last ?? "") else { return 0 }
+        if parts.count == 2, let m = Int(parts[0]) { return m * 60 + last }
+        if parts.count == 3, let h = Int(parts[0]), let m = Int(parts[1]) { return h * 3600 + m * 60 + last }
+        return 0
     }
 }

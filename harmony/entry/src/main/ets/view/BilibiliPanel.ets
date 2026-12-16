@@ -1,0 +1,625 @@
+import webview from '@ohos.web.webview';
+import { L } from '../util/L';
+import { Log } from '../util/Logger';
+import { AppContainer } from '../AppContainer';
+import {
+  BilibiliSource, BiliUser, QrLogin, QrPoll, QrPollState,
+  SmsCaptcha, SmsSendState, SmsLoginState
+} from '../net/BilibiliSource';
+import { BilibiliAuthStore, BiliAuth } from '../store/BilibiliAuthStore';
+import { PlayerController } from '../playback/PlayerController';
+import { Scheme, TypeScale, Metrics } from '../theme/Theme';
+import { Episode } from '../model/Models';
+import { QrCanvas } from './QrCanvas';
+
+/** 极验页面通过 JS 桥把 validate / seccode 回传给原生。 */
+class GeetestBridge {
+  private done: (v: string, s: string) => void;
+  private failed: () => void;
+
+  constructor(done: (v: string, s: string) => void, failed: () => void) {
+    this.done = done;
+    this.failed = failed;
+  }
+
+  geetest(validate: string, seccode: string): void {
+    this.done(validate, seccode);
+  }
+
+  fail(): void {
+    this.failed();
+  }
+}
+
+/**
+ * B 站面板主体。两处挂载共用:
+ * - 音阁第七段直接内嵌(showClose=false);
+ * - 设置里的账号关联弹层包一层 CustomDialog(showClose=true)。
+ *
+ * 未关联账号也有内容:公开热门榜 + 站内搜索,两者匿名可取;登录只解锁关注动态与关注列表。
+ */
+@Component
+export struct BilibiliPanel {
+  @Prop scheme: Scheme;
+  @Prop fontScale: number = 1;
+  @Prop showClose: boolean = false;
+  onDismiss: () => void = () => {};
+
+  @State auth: BiliAuth | null = null;
+  @State pane: number = 0;
+  @State loginTab: number = 1; // 手机端默认短信:扫码需要第二台设备
+  @State qr: QrLogin | null = null;
+  @State qrState: QrPollState = QrPollState.WAITING;
+  @State qrFailed: boolean = false;
+  @State feed: Episode[] = [];
+  @State following: BiliUser[] = [];
+  @State upVideos: Episode[] = [];
+  @State selectedUp: BiliUser | null = null;
+  @State loading: boolean = false;
+
+  @State hot: Episode[] = [];
+  @State hotLoading: boolean = false;
+  @State query: string = '';
+  @State results: Episode[] = [];
+  @State searching: boolean = false;
+  @State searched: boolean = false;
+  @State page: number = 1;
+
+  // 短信登录:0 手机号 → 1 极验滑块 → 2 验证码
+  @State smsStep: number = 0;
+  @State tel: string = '';
+  @State code: string = '';
+  @State smsMsg: string = '';
+  @State captcha: SmsCaptcha | null = null;
+  @State captchaKey: string = '';
+  private webController: webview.WebviewController = new webview.WebviewController();
+  private bridge: GeetestBridge | null = null;
+  private alive: boolean = true;
+
+  private source(): BilibiliSource {
+    return AppContainer.get().repository.bilibili;
+  }
+
+  aboutToAppear(): void {
+    this.alive = true;
+    this.auth = BilibiliAuthStore.get().current();
+    this.bridge = new GeetestBridge((v: string, s: string) => {
+      const c = this.captcha;
+      if (c !== null) {
+        c.validate = v;
+        c.seccode = s;
+      }
+      this.sendSms();
+    }, () => {
+      this.smsMsg = L.s('bili_sms_verify_fail');
+    });
+    this.reload();
+    if (this.auth === null) this.loadHot();
+    this.pollLoop();
+  }
+
+  aboutToDisappear(): void {
+    this.alive = false;
+  }
+
+  private async reload(): Promise<void> {
+    this.loading = true;
+    if (this.auth === null) {
+      this.feed = [];
+      this.following = [];
+      this.loading = false;
+      return;
+    }
+    try {
+      this.feed = await this.source().fetchFollowingFeed();
+      const p = await this.source().fetchFollowings(1, 50);
+      this.following = p === null ? [] : p.users;
+    } catch (e) {
+      Log.w('Bilibili', `reload failed ${(e as Error).message}`);
+    }
+    this.loading = false;
+  }
+
+  private async loadHot(): Promise<void> {
+    if (this.hot.length > 0 || this.hotLoading) return;
+    this.hotLoading = true;
+    try {
+      this.hot = await this.source().fetchPopular(20);
+    } catch (e) {
+      Log.w('Bilibili', `popular failed ${(e as Error).message}`);
+    }
+    this.hotLoading = false;
+  }
+
+  private async pollLoop(): Promise<void> {
+    while (this.alive) {
+      await new Promise<void>((resolve: () => void) => setTimeout(resolve, 2000));
+      if (!this.alive) return;
+      const key = this.qr === null ? '' : this.qr.qrcodeKey;
+      if (key.length === 0 || this.auth !== null) continue;
+      try {
+        const r: QrPoll = await this.source().qrcodePoll(key);
+        this.qrState = r.state;
+        if (r.state === QrPollState.SUCCESS) {
+          this.qr = null;
+          this.auth = BilibiliAuthStore.get().current();
+          this.reload();
+          break;
+        }
+        if (r.state === QrPollState.EXPIRED || r.state === QrPollState.ERROR) break;
+      } catch (e) {
+        Log.w('Bilibili', `qr poll failed ${(e as Error).message}`);
+        break;
+      }
+    }
+  }
+
+  private async startScan(): Promise<void> {
+    this.qrFailed = false;
+    this.qr = null;
+    this.qrState = QrPollState.WAITING;
+    try {
+      const q = await this.source().qrcodeGenerate();
+      if (q === null) this.qrFailed = true;
+      else this.qr = q;
+    } catch (e) {
+      this.qrFailed = true;
+    }
+  }
+
+  private async openUp(up: BiliUser): Promise<void> {
+    this.selectedUp = up;
+    try {
+      this.upVideos = await this.source().fetchUpVideos(up.mid, 1);
+    } catch (e) {
+      this.upVideos = [];
+    }
+  }
+
+  private logout(): void {
+    BilibiliAuthStore.get().clear();
+    this.auth = null;
+    this.selectedUp = null;
+    this.upVideos = [];
+    this.pane = 0;
+    this.reload();
+  }
+
+  private play(ep: Episode, list: Episode[]): void {
+    PlayerController.get().playOrToggle(ep, list);
+  }
+
+  private async doSearch(nextPage: number): Promise<void> {
+    const q = this.query.trim();
+    if (q.length === 0 || this.searching) return;
+    this.searching = true;
+    try {
+      const got: Episode[] = nextPage === 1
+        ? await this.source().searchEpisodes(q, 1)
+        : await AppContainer.get().repository.searchMoreEpisodes(q, nextPage);
+      if (nextPage === 1) {
+        this.results = got;
+        this.page = 1;
+      } else if (got.length > 0) {
+        this.results = this.results.concat(got);
+        this.page = nextPage;
+      }
+      this.searched = true;
+    } catch (e) {
+      Log.w('Bilibili', `search failed ${(e as Error).message}`);
+    }
+    this.searching = false;
+  }
+
+  private async startSms(): Promise<void> {
+    this.smsMsg = '';
+    try {
+      const c = await this.source().smsCaptcha();
+      if (c === null) {
+        this.smsMsg = L.s('bili_sms_get_fail');
+        return;
+      }
+      this.captcha = c;
+      this.smsStep = 1;
+    } catch (e) {
+      this.smsMsg = L.s('bili_sms_get_fail');
+    }
+  }
+
+  // WebView onPageEnd 里调用:把 gt / challenge 交给极验官方脚本。
+  private startGeetest(): void {
+    const c = this.captcha;
+    if (c === null) return;
+    this.webController.runJavaScript(
+      `window.startCaptcha(${JSON.stringify(c.gt)}, ${JSON.stringify(c.challenge)});`);
+  }
+
+  private async sendSms(): Promise<void> {
+    const c = this.captcha;
+    if (c === null || this.tel.trim().length === 0) return;
+    try {
+      const r = await this.source().smsSend(this.tel.trim(), c);
+      if (r.state === SmsSendState.SENT) {
+        this.captchaKey = r.captchaKey;
+        this.smsMsg = L.s('bili_sms_sent');
+        this.smsStep = 2;
+      } else if (r.state === SmsSendState.TOO_FREQUENT) {
+        this.smsMsg = L.s('bili_sms_freq');
+      } else if (r.state === SmsSendState.CAPTCHA_FAILED) {
+        this.smsMsg = L.s('bili_sms_verify_fail');
+        this.startSms();
+      } else {
+        this.smsMsg = r.reason.length > 0 ? r.reason : L.s('bili_sms_send_fail');
+      }
+    } catch (e) {
+      this.smsMsg = L.s('bili_sms_send_fail');
+    }
+  }
+
+  private async loginSms(): Promise<void> {
+    if (this.code.trim().length === 0) return;
+    try {
+      const r = await this.source().smsLogin(this.tel.trim(), this.code.trim(), this.captchaKey);
+      if (r.state === SmsLoginState.SUCCESS) {
+        this.auth = BilibiliAuthStore.get().current();
+        this.smsStep = 0;
+        this.loginTab = 0;
+        this.pane = 0;
+        this.reload();
+      } else if (r.state === SmsLoginState.WRONG_CODE) {
+        this.smsMsg = L.s('bili_sms_wrong_code');
+      } else {
+        this.smsMsg = r.reason.length > 0 ? r.reason : L.s('bili_sms_login_fail');
+      }
+    } catch (e) {
+      this.smsMsg = L.s('bili_sms_login_fail');
+    }
+  }
+
+  @Builder
+  episodeList(list: Episode[]) {
+    List({ space: 0 }) {
+      ForEach(list, (ep: Episode) => {
+        ListItem() {
+          Column({ space: 2 }) {
+            Text(ep.title)
+              .fontSize(TypeScale.body * this.fontScale)
+              .fontColor(this.scheme.onBackground)
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .width('100%')
+            Row({ space: 8 }) {
+              if (ep.podcastTitle.length > 0) {
+                Text(ep.podcastTitle)
+                  .fontSize(TypeScale.caption * this.fontScale)
+                  .fontColor(this.scheme.onSurfaceVariant)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
+              if (ep.pubDate.length > 0) {
+                Text(ep.pubDate)
+                  .fontSize(TypeScale.caption * this.fontScale)
+                  .fontColor(this.scheme.onSurfaceVariant)
+              }
+            }.width('100%')
+          }
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 10, bottom: 10 })
+          .width('100%')
+          .onClick(() => this.play(ep, list))
+        }
+      }, (ep: Episode) => ep.id)
+    }
+    .scrollBar(BarState.Off)
+    .layoutWeight(1)
+    .width('100%')
+  }
+
+  @Builder
+  labelRow(labels: string[]) {
+    Row({ space: 16 }) {
+      ForEach(labels, (label: string, i: number) => {
+        Text(label)
+          .fontSize(TypeScale.label * this.fontScale)
+          .fontColor(this.pane === i ? this.scheme.primary : this.scheme.onSurfaceVariant)
+          .onClick(() => {
+            this.pane = i;
+            if (i === 0) this.loadHot();
+          })
+      }, (label: string) => label)
+    }
+    .width('100%')
+    .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, bottom: 8 })
+  }
+
+  @Builder
+  searchPane() {
+    Column() {
+      Row({ space: 8 }) {
+        TextInput({ placeholder: L.s('bili_search_hint') })
+          .fontSize(TypeScale.body * this.fontScale)
+          .layoutWeight(1)
+          .onChange((v: string) => { this.query = v; })
+        Button(L.s('bili_search_action'))
+          .fontSize(TypeScale.label * this.fontScale)
+          .enabled(this.query.trim().length > 0 && !this.searching)
+          .onClick(() => this.doSearch(1))
+      }
+      .width('100%')
+      .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, bottom: 8 })
+
+      if (this.searching && this.results.length === 0) {
+        LoadingProgress().width(28).height(28).color(this.scheme.primary)
+      } else if (this.searched && this.results.length === 0) {
+        Text(L.s('bili_search_empty'))
+          .fontSize(TypeScale.caption * this.fontScale)
+          .fontColor(this.scheme.onSurfaceVariant)
+      } else if (this.results.length > 0) {
+        this.episodeList(this.results)
+        Text(L.s('bili_more'))
+          .fontSize(TypeScale.label * this.fontScale)
+          .fontColor(this.scheme.primary)
+          .padding(8)
+          .onClick(() => this.doSearch(this.page + 1))
+      }
+    }
+    .width('100%')
+    .layoutWeight(1)
+  }
+
+  @Builder
+  qrPane() {
+    Column({ space: 10 }) {
+      Text(L.s('bili_login_desc'))
+        .fontSize(TypeScale.caption * this.fontScale)
+        .fontColor(this.scheme.onSurfaceVariant)
+        .textAlign(TextAlign.Center)
+      if (this.qr !== null) {
+        QrCanvas({ url: this.qr.url, dim: 180 })
+        Text(this.qrState === QrPollState.SCANNED ? L.s('bili_login_scanned')
+          : this.qrState === QrPollState.EXPIRED ? L.s('bili_login_expired')
+            : this.qrState === QrPollState.ERROR ? L.s('bili_login_failed')
+              : L.s('bili_login_waiting'))
+          .fontSize(TypeScale.caption * this.fontScale)
+          .fontColor(this.scheme.onSurfaceVariant)
+        Text(L.s('bili_login_refresh'))
+          .fontSize(TypeScale.label * this.fontScale)
+          .fontColor(this.scheme.primary)
+          .onClick(() => this.startScan())
+      } else {
+        Button(L.s('bili_login_scan'))
+          .fontSize(TypeScale.label * this.fontScale)
+          .onClick(() => this.startScan())
+        if (this.qrFailed) {
+          Text(L.s('bili_login_failed'))
+            .fontSize(TypeScale.caption * this.fontScale)
+            .fontColor(this.scheme.error)
+        }
+      }
+    }
+    .width('100%')
+    .layoutWeight(1)
+    .justifyContent(FlexAlign.Center)
+    .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding })
+  }
+
+  @Builder
+  smsPane() {
+    Column({ space: 10 }) {
+      if (this.smsStep === 0) {
+        TextInput({ placeholder: L.s('bili_sms_phone') })
+          .fontSize(TypeScale.body * this.fontScale)
+          .width('100%')
+          .onChange((v: string) => { this.tel = v; })
+        Button(L.s('bili_sms_next'))
+          .fontSize(TypeScale.label * this.fontScale)
+          .enabled(this.tel.trim().length > 0)
+          .onClick(() => this.startSms())
+      } else if (this.smsStep === 1 && this.captcha !== null) {
+        // 极验官方 H5;滑块由人完成,JS 桥回传 validate / seccode,不接三方 SDK。
+        Web({ src: $rawfile('geetest.html'), controller: this.webController })
+          .width('100%')
+          .height(220)
+          .javaScriptProxy({
+            object: this.bridge!,
+            name: 'reverbBridge',
+            methodList: ['geetest', 'fail'],
+            controller: this.webController
+          })
+          .onPageEnd(() => this.startGeetest())
+          .domStorageAccess(true)
+          .mixedMode(MixedMode.All)
+      } else {
+        Text(L.s('bili_sms_sent'))
+          .fontSize(TypeScale.caption * this.fontScale)
+          .fontColor(this.scheme.onSurfaceVariant)
+        TextInput({ placeholder: L.s('bili_sms_code') })
+          .fontSize(TypeScale.body * this.fontScale)
+          .width('100%')
+          .onChange((v: string) => { this.code = v; })
+        Button(L.s('bili_sms_login'))
+          .fontSize(TypeScale.label * this.fontScale)
+          .enabled(this.code.trim().length > 0)
+          .onClick(() => this.loginSms())
+        Text(L.s('bili_sms_resend'))
+          .fontSize(TypeScale.label * this.fontScale)
+          .fontColor(this.scheme.primary)
+          .onClick(() => this.startSms())
+      }
+      if (this.smsMsg.length > 0) {
+        Text(this.smsMsg)
+          .fontSize(TypeScale.caption * this.fontScale)
+          .fontColor(this.scheme.error)
+          .textAlign(TextAlign.Center)
+      }
+    }
+    .width('100%')
+    .layoutWeight(1)
+    .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 8 })
+  }
+
+  @Builder
+  loginPane() {
+    Column() {
+      Row({ space: 16 }) {
+        Text(L.s('bili_login_scan_tab'))
+          .fontSize(TypeScale.label * this.fontScale)
+          .fontColor(this.loginTab === 0 ? this.scheme.primary : this.scheme.onSurfaceVariant)
+          .onClick(() => { this.loginTab = 0; })
+        Text(L.s('bili_login_sms_tab'))
+          .fontSize(TypeScale.label * this.fontScale)
+          .fontColor(this.loginTab === 1 ? this.scheme.primary : this.scheme.onSurfaceVariant)
+          .onClick(() => { this.loginTab = 1; })
+      }
+      .padding({ bottom: 8 })
+      if (this.loginTab === 0) this.qrPane()
+      else this.smsPane()
+    }
+    .width('100%')
+    .layoutWeight(1)
+  }
+
+  @Builder
+  followingPane() {
+    if (this.loading) {
+      LoadingProgress().width(28).height(28).color(this.scheme.primary)
+    } else if (this.following.length === 0) {
+      Text(L.s('bili_following_empty'))
+        .fontSize(TypeScale.caption * this.fontScale)
+        .fontColor(this.scheme.onSurfaceVariant)
+    } else {
+      List({ space: 0 }) {
+        ForEach(this.following, (u: BiliUser) => {
+          ListItem() {
+            Column({ space: 2 }) {
+              Text(u.uname)
+                .fontSize(TypeScale.body * this.fontScale)
+                .fontColor(this.scheme.onBackground)
+              if (u.sign.length > 0) {
+                Text(u.sign)
+                  .fontSize(TypeScale.caption * this.fontScale)
+                  .fontColor(this.scheme.onSurfaceVariant)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
+            }
+            .alignItems(HorizontalAlign.Start)
+            .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 10, bottom: 10 })
+            .width('100%')
+            .onClick(() => this.openUp(u))
+          }
+        }, (u: BiliUser) => u.mid)
+      }
+      .scrollBar(BarState.Off)
+      .layoutWeight(1)
+      .width('100%')
+    }
+  }
+
+  build() {
+    Column() {
+      Row() {
+        if (this.selectedUp !== null) {
+          Text('‹')
+            .fontSize(26)
+            .fontColor(this.scheme.onSurfaceVariant)
+            .onClick(() => { this.selectedUp = null; this.upVideos = []; })
+        }
+        Text(this.selectedUp === null ? L.s('bili_follow_title') : this.selectedUp.uname)
+          .fontSize(TypeScale.titleMedium * this.fontScale)
+          .fontColor(this.scheme.onBackground)
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (this.auth !== null && this.selectedUp === null) {
+          Text(L.s('bili_logout'))
+            .fontSize(TypeScale.label * this.fontScale)
+            .fontColor(this.scheme.primary)
+            .onClick(() => this.logout())
+        }
+        if (this.showClose) {
+          Text('✕')
+            .fontSize(18)
+            .fontColor(this.scheme.onSurfaceVariant)
+            .onClick(() => this.onDismiss())
+        }
+      }
+      .width('100%')
+      .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 10, bottom: 10 })
+
+      if (this.selectedUp !== null) {
+        if (this.upVideos.length === 0) {
+          Text(L.s('bili_up_empty'))
+            .fontSize(TypeScale.caption * this.fontScale)
+            .fontColor(this.scheme.onSurfaceVariant)
+        } else {
+          this.episodeList(this.upVideos)
+        }
+      } else if (this.auth === null) {
+        this.labelRow([L.s('bili_tab_hot'), L.s('bili_tab_search'), L.s('bili_tab_login')])
+        if (this.pane === 0) {
+          if (this.hotLoading) {
+            LoadingProgress().width(28).height(28).color(this.scheme.primary)
+          } else if (this.hot.length === 0) {
+            Text(L.s('bili_hot_empty'))
+              .fontSize(TypeScale.caption * this.fontScale)
+              .fontColor(this.scheme.onSurfaceVariant)
+          } else {
+            this.episodeList(this.hot)
+          }
+        } else if (this.pane === 1) {
+          this.searchPane()
+        } else {
+          this.loginPane()
+        }
+      } else {
+        this.labelRow([L.s('bili_tab_feed'), L.s('bili_tab_following'), L.s('bili_tab_search')])
+        if (this.pane === 2) {
+          this.searchPane()
+        } else if (this.pane === 1) {
+          this.followingPane()
+        } else if (this.loading) {
+          LoadingProgress().width(28).height(28).color(this.scheme.primary)
+        } else if (this.feed.length === 0) {
+          Text(L.s('bili_feed_empty'))
+            .fontSize(TypeScale.caption * this.fontScale)
+            .fontColor(this.scheme.onSurfaceVariant)
+        } else {
+          this.episodeList(this.feed)
+        }
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.scheme.surface)
+  }
+}
+
+/** 设置里「关联 B 站账号」点出来的面板:复用主体,加一层半透明遮罩与关闭按钮。 */
+@Component
+export struct BilibiliAccountSheet {
+  @Prop scheme: Scheme;
+  @Prop fontScale: number = 1;
+  onDismiss: () => void = () => {};
+
+  build() {
+    Column() {
+      Row().layoutWeight(1).width('100%').onClick(() => this.onDismiss())
+      Column() {
+        BilibiliPanel({
+          scheme: this.scheme,
+          fontScale: this.fontScale,
+          showClose: true,
+          onDismiss: () => this.onDismiss()
+        })
+      }
+      .width('100%')
+      .height('82%')
+      .backgroundColor(this.scheme.surface)
+      .borderRadius({ topLeft: 20, topRight: 20 })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#66000000')
+  }
+}

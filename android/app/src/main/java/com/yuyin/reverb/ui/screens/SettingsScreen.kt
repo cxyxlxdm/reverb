@@ -88,7 +88,13 @@ private val SKIP_FWD_OPTIONS = listOf(15, 30, 45, 60)
 private val LANG_TAGS = listOf("", "zh-CN", "zh-TW", "en", "fr", "es")
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: () -> Unit, onOpenFootprint: () -> Unit = {}) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenLicenses: () -> Unit,
+    onOpenFootprint: () -> Unit = {},
+    onOpenBilibiliAccount: () -> Unit = {}
+) {
     val context = LocalContext.current
     val container = (context.applicationContext as ReverbApp).container
     val settings = container.settingsStore
@@ -444,6 +450,14 @@ fun SettingsScreen(onBack: () -> Unit, onOpenAbout: () -> Unit, onOpenLicenses: 
                     else showLanSync = true
                 }
             }
+
+            // 1.1.5:账号关联收在设置里(不再挂在发现页搜索框下方)。以后 spotify /
+            // youtube 等账号也放这一节,每个账号一行,不占内容页的位置。
+            SectionLabel(stringResource(R.string.sec_accounts))
+            SettingRow(
+                stringResource(R.string.bili_account_entry),
+                subtitle = stringResource(R.string.bili_account_sub)
+            ) { onOpenBilibiliAccount() }
 
             // 功能聚合开关放在维护区(日志之前),不进页首:它是"改应用形态"的元设置,
             // 一进设置先看到它会把内容/外观这些高频项压到下面。六项逐项即时生效。

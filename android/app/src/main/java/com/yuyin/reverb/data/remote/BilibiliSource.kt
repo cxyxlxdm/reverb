@@ -3,12 +3,14 @@ package com.yuyin.reverb.data.remote
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.FeedResult
 import com.yuyin.reverb.data.model.Podcast
+import com.yuyin.reverb.util.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -57,13 +59,20 @@ import java.util.concurrent.ConcurrentHashMap
  *     唯一判据是 `view` 的 `data.is_upower_exclusive` ⇒ 只能在搜到之后补一次 view 再筛,
  *     见 [isCharging] 与 H231。
  *
- * ⚠️ `x/space/<mid>/arc/search`(UP 主投稿列表)是另一件事:实测 `-352` / `-412` / `-799`,
- * 是整条链路上唯一被风控挡住的部分,所以**「订阅 UP 主」这个功能不做**(2026-10-28 拍板)。
- * 这里没有任何代码去碰它 —— 别再顺手加回来。
+ * ⚠️ `x/space/<mid>/arc/search`(UP 主投稿列表)曾于 2026-10-28 被记成「被风控挡住
+ * (`-352` / `-412` / `-799`),所以订阅 UP 主不做」。**2026-12-14 复测推翻了这条**:
+ * 挡住的是**没带 WBI 签名**,不是接口。同一台机器、同一出口,带正确 `w_rid` 的
+ * `x/space/wbi/arc/search` 匿名就回 `code=0` + 30 条 vlist、翻页正常(偶发 HTTP 412,
+ * 重试一次即过);不带签名则回 `-352`。签名实现见 [BilibiliWbi]。
+ * 关注列表 `x/relation/followings` 反过来**必须登录**(匿名回 `-101 账号未登录`),
+ * 所以 1.1.4 的「B 站关注」= 扫码登录拿 `SESSDATA` + 签名拉投稿。
  * (上面这条路径**不写通配星号**:Kotlin 的块注释可以嵌套,星号紧跟在斜杠后面
  * 会当场把注释吃掉 —— 第一版就是这么编不过的。)
  */
-class BilibiliSource(private val client: OkHttpClient) {
+class BilibiliSource(
+    private val client: OkHttpClient,
+    private val authStore: com.yuyin.reverb.data.local.BilibiliAuthStore? = null
+) {
 
     private val TAG = "Bilibili"
 
@@ -87,6 +96,14 @@ class BilibiliSource(private val client: OkHttpClient) {
      */
     @Volatile private var cookie: String? = null
     private val cookieLock = Any()
+
+    /**
+     * WBI 签名的 mixinKey 缓存(见 [BilibiliWbi])。从 `nav` 的 `wbi_img` 算出来,
+     * 6 小时换一次 —— B 站每天轮换 key,留足余量;只在内存里。
+     */
+    @Volatile private var mixinKey: String? = null
+    @Volatile private var mixinKeyAt: Long = 0L
+    private val wbiLock = Any()
 
     /**
      * 一次解析的结果:探通的直链 + **这一 P 的真实时长(秒)**。
@@ -465,6 +482,44 @@ class BilibiliSource(private val client: OkHttpClient) {
     }
 
     /**
+     * 匿名公开热门榜(`x/web-interface/ranking/v2`),给音阁「哔哩哔哩」段在未关联账号时撑起来。
+     *
+     * 这条接口**不需要 Cookie 也不需要 WBI 签名**(2026-12-16 实测 code=0 / 100 条);
+     * 条目自带 `cid`,所以与搜索结果不同,这里给出的 `audioUrl` 是真地址。
+     * 只取前 [limit] 条:整段是"先看看有什么",不是无限列表。
+     */
+    suspend fun fetchPopular(limit: Int = 20): List<Episode> = withContext(Dispatchers.IO) {
+        val arr = getJson("$API/web-interface/ranking/v2?rid=0&type=all")
+            ?.optJSONObject("data")?.optJSONArray("list") ?: run {
+            Logger.w(TAG, "popular ranking failed")
+            return@withContext emptyList()
+        }
+        val out = ArrayList<Episode>(minOf(limit, arr.length()))
+        for (i in 0 until minOf(limit, arr.length())) {
+            val o = arr.optJSONObject(i) ?: continue
+            val bvid = o.optString("bvid")
+            if (bvid.isBlank()) continue
+            out.add(
+                Episode(
+                    // id / audioUrl 与搜索、UP 投稿同形 —— 同一视频从三个入口进来
+                    // 留的是同一条历史、同一份缓存,别再引入第三种形态。
+                    id = "$SCHEME:search:$bvid",
+                    title = stripTags(o.optString("title")),
+                    description = stripTags(o.optString("desc")),
+                    audioUrl = videoUri(bvid),
+                    artworkUrl = https(o.optString("pic")),
+                    podcastTitle = stripTags(o.optJSONObject("owner")?.optString("name").orEmpty()),
+                    durationSec = o.optLong("duration"),
+                    pubDate = date(o.optLong("pubdate")),
+                    feedUrl = videoUri(bvid)
+                )
+            )
+        }
+        Logger.i(TAG, "popular count=${out.size}")
+        out
+    }
+
+    /**
      * 这条视频是不是「充电专属」(UP 主设了付费门槛)。见类注释第 6 条与 H231。
      *
      * 只认 `view` 的 `data.is_upower_exclusive`:搜索接口对这类视频**不带任何标记**
@@ -481,6 +536,377 @@ class BilibiliSource(private val client: OkHttpClient) {
         if (charging.size > 512) charging.clear()
         charging[bvid] = exclusive
         return exclusive
+    }
+
+    // ---------------------------------------------------------------- B 站账号(扫码登录)
+
+    /** 关注列表里的一位 UP 主。 */
+    data class BiliUser(val mid: String, val uname: String, val face: String, val sign: String)
+
+    /** 关注列表一页。 */
+    data class FollowingsPage(val users: List<BiliUser>, val total: Int)
+
+    /** 扫码登录二维码:`url` 画成二维码,`qrcodeKey` 用来轮询。 */
+    data class QrLogin(val url: String, val qrcodeKey: String)
+
+    /**
+     * 轮询结果。[state]:WAITING 未扫码 / SCANNED 已扫码未确认 / EXPIRED 二维码失效 /
+     * SUCCESS 成功 / ERROR 网络或接口失败。
+     */
+    data class QrPoll(val state: State, val message: String = "") {
+        enum class State { WAITING, SCANNED, EXPIRED, SUCCESS, ERROR }
+    }
+
+    /** 短信登录第一步的极验参数。滑块成功后把 validate / seccode 回填再发短信。 */
+    data class SmsCaptcha(val gt: String, val challenge: String, val token: String,
+                          var validate: String = "", var seccode: String = "")
+
+    sealed class SmsSendResult {
+        data class Sent(val captchaKey: String) : SmsSendResult()
+        object CaptchaFailed : SmsSendResult()
+        object TooFrequent : SmsSendResult()
+        data class Error(val reason: String) : SmsSendResult()
+    }
+
+    sealed class SmsLoginResult {
+        object Success : SmsLoginResult()
+        object WrongCode : SmsLoginResult()
+        object Expired : SmsLoginResult()
+        data class Error(val reason: String) : SmsLoginResult()
+    }
+
+    // ---- 短信验证码登录(1.1.5) ----
+
+    /** POST form,返回 (JSONObject, Set-Cookie 列表);任何失败回 null。 */
+    private fun postForm(url: String, params: List<Pair<String, String>>): Pair<JSONObject, List<String>>? = try {
+        val body = FormBody.Builder().apply {
+            params.forEach { add(it.first, it.second) }
+        }.build()
+        val req = Request.Builder()
+            .url(url).post(body)
+            .header("User-Agent", UA)
+            .header("Referer", "https://passport.bilibili.com/login")
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val text = resp.body?.string()
+            if (!resp.isSuccessful || text.isNullOrBlank()) null
+            else JSONObject(text) to resp.headers("Set-Cookie")
+        }
+    } catch (e: Exception) {
+        Logger.e(TAG, "postForm error", e)
+        null
+    }
+
+    /** 第一步:取极验参数。滑块由 WebView 跑,成功后回填 validate/seccode。 */
+    suspend fun smsCaptcha(): SmsCaptcha? = withContext(Dispatchers.IO) {
+        val root = getJson("https://passport.bilibili.com/x/passport-login/captcha?source=main_web")
+            ?: return@withContext null
+        val data = root.optJSONObject("data") ?: return@withContext null
+        val g = data.optJSONObject("geetest") ?: return@withContext null
+        val gt = g.optString("gt")
+        val challenge = g.optString("challenge")
+        val token = data.optString("token")
+        if (gt.isBlank() || challenge.isBlank() || token.isBlank()) return@withContext null
+        SmsCaptcha(gt, challenge, token)
+    }
+
+    /** 第二步:发短信。-105 是极验没过。 */
+    suspend fun smsSend(tel: String, captcha: SmsCaptcha, cid: String = "1"): SmsSendResult = withContext(Dispatchers.IO) {
+        val result = postForm("https://passport.bilibili.com/x/passport-login/web/sms/send", listOf(
+            "tel" to tel, "cid" to cid, "source" to "main_web",
+            "token" to captcha.token, "challenge" to captcha.challenge,
+            "validate" to captcha.validate, "seccode" to captcha.seccode
+        )) ?: return@withContext SmsSendResult.Error("network")
+        when (val code = result.first.optInt("code")) {
+            0 -> {
+                val key = result.first.optJSONObject("data")?.optString("captcha_key").orEmpty()
+                if (key.isBlank()) SmsSendResult.Error("no-captcha-key") else SmsSendResult.Sent(key)
+            }
+            -105, -2001 -> SmsSendResult.CaptchaFailed
+            -2032, -3009 -> SmsSendResult.TooFrequent
+            else -> SmsSendResult.Error("code=$code")
+        }
+    }
+
+    /** 第三步:验证码登录,成功后从 Set-Cookie 取凭证落 authStore。 */
+    suspend fun smsLogin(tel: String, code: String, captchaKey: String,
+                         cid: String = "1"): SmsLoginResult = withContext(Dispatchers.IO) {
+        val result = postForm("https://passport.bilibili.com/x/passport-login/web/login/sms", listOf(
+            "cid" to cid, "tel" to tel, "code" to code, "source" to "main_web",
+            "captcha_key" to captchaKey, "keep" to "true"
+        )) ?: return@withContext SmsLoginResult.Error("network")
+        when (val c = result.first.optInt("code")) {
+            0 -> {
+                val cookie = cookieFromSetCookie(result.second)
+                if (cookie.isBlank()) return@withContext SmsLoginResult.Error("no-cookie")
+                val profile = navProfile(cookie)
+                var mid = cookieValue(cookie, "DedeUserID")
+                if (profile != null && profile.first.isNotBlank()) mid = profile.first
+                if (mid.isBlank()) return@withContext SmsLoginResult.Error("no-mid")
+                authStore?.save(cookie, mid, profile?.second ?: "", profile?.third ?: "")
+                SmsLoginResult.Success
+            }
+            -2001, 120 -> SmsLoginResult.WrongCode
+            else -> SmsLoginResult.Error("code=$c")
+        }
+    }
+
+    /** 从 Cookie 串里取某个键的值。 */
+    private fun cookieValue(cookie: String, name: String): String {
+        val marker = "$name="
+        val i = cookie.indexOf(marker)
+        if (i < 0) return ""
+        return cookie.substring(i + marker.length)
+            .substringBefore(';').trim()
+    }
+
+    /**
+     * 生成扫码登录二维码。`passport.bilibili.com` 而不是 `api.bilibili.com` ——
+     * 登录相关全挂在 passport 域下,拼错域会回 404 而不是可读的错。
+     */
+    suspend fun qrcodeGenerate(): QrLogin? = withContext(Dispatchers.IO) {
+        val url = "https://passport.bilibili.com/x/passport-login/web/qrcode/generate?source=main-web"
+        val data = getJson(url)?.optJSONObject("data") ?: run {
+            Logger.w(TAG, "qrcode generate failed")
+            return@withContext null
+        }
+        val qrUrl = data.optString("url")
+        val key = data.optString("qrcode_key")
+        if (qrUrl.isBlank() || key.isBlank()) return@withContext null
+        QrLogin(qrUrl, key)
+    }
+
+    /**
+     * 轮询扫码状态。成功时从响应头 `Set-Cookie` 里取登录凭证并落 [authStore]。
+     *
+     * 状态码是 `data.code` 而不是顶层 `code`(顶层恒 0):86101 未扫码 / 86090 已扫码
+     * 待确认 / 86038 二维码失效 / 0 成功。成功响应同时带回 `refresh_token`,
+     * 这里不存 —— 我们不需要续期,过期后重新扫码即可,少存一份凭证少一处泄露面。
+     */
+    suspend fun qrcodePoll(qrcodeKey: String): QrPoll = withContext(Dispatchers.IO) {
+        val url = "https://passport.bilibili.com/x/passport-login/web/qrcode/poll?qrcode_key=$qrcodeKey"
+        val resp = getRaw(url) ?: return@withContext QrPoll(QrPoll.State.ERROR, "network")
+        val root = resp.second ?: return@withContext QrPoll(QrPoll.State.ERROR, "parse")
+        val data = root.optJSONObject("data") ?: return@withContext QrPoll(QrPoll.State.ERROR, "data")
+        when (data.optInt("code", -1)) {
+            86101 -> QrPoll(QrPoll.State.WAITING)
+            86090 -> QrPoll(QrPoll.State.SCANNED)
+            86038 -> QrPoll(QrPoll.State.EXPIRED)
+            0 -> {
+                val cookie = cookieFromSetCookie(resp.third)
+                if (cookie.isBlank()) return@withContext QrPoll(QrPoll.State.ERROR, "no-cookie")
+                val profile = navProfile(cookie)
+                val mid = profile?.first?.takeIf { it.isNotBlank() }
+                    ?: cookie.split(';').map { it.trim() }
+                        .firstOrNull { it.startsWith("DedeUserID=") }
+                        ?.substringAfter('=')?.substringBefore('&') ?: ""
+                if (mid.isBlank()) return@withContext QrPoll(QrPoll.State.ERROR, "no-mid")
+                authStore?.save(cookie, mid, profile?.second ?: "", profile?.third ?: "")
+                Logger.i(TAG, "login ok mid=$mid uname=${profile?.second ?: ""}")
+                QrPoll(QrPoll.State.SUCCESS)
+            }
+            else -> QrPoll(QrPoll.State.WAITING)
+        }
+    }
+
+    /**
+     * 我关注的人。`x/relation/followings` 匿名回 `-101 账号未登录`,必须带登录 Cookie;
+     * `ps` 上限 50,`pn` 从 1 开始。只取自己(`vmid = 当前登录 mid`)。
+     */
+    suspend fun fetchFollowings(pn: Int = 1, ps: Int = 50): FollowingsPage? = withContext(Dispatchers.IO) {
+        val mid = authStore?.currentMid() ?: return@withContext null
+        val url = "$API/relation/followings?vmid=$mid&pn=$pn&ps=$ps&order=desc"
+        val data = getJson(url, withAuth = true)?.optJSONObject("data") ?: return@withContext null
+        val arr = data.optJSONArray("list") ?: return@withContext null
+        val users = ArrayList<BiliUser>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val m = o.optString("mid")
+            if (m.isBlank()) continue
+            users.add(BiliUser(m, o.optString("uname"), https(o.optString("face")), o.optString("sign")))
+        }
+        Logger.i(TAG, "followings pn=$pn count=${users.size} total=${data.optInt("total", users.size)}")
+        FollowingsPage(users, data.optInt("total", users.size))
+    }
+
+    /**
+     * 某位 UP 主的一页投稿(按发布时间倒序,每页 30 条)。
+     *
+     * **必须带 WBI 签名**:不带时 `-352 风控校验失败` 或 HTTP 412(见类注释与 [BilibiliWbi])。
+     * 签名后匿名即可用,不需要登录 Cookie。412 是间歇性的 ⇒ 外层最多重试 3 次、
+     * 每次重新签名(换 `wts`);key 也可能轮换,失败一次就清掉 [mixinKey] 缓存。
+     *
+     * 投稿列表里没有「充电专属」标记(那要逐条 `view`),所以这里**不逐条过滤** ——
+     * 点开充电视频时由 [resolvePlayback] / 播放层按原路径提示「播不了」,不在这里
+     * 多打 30 个 view 请求。
+     */
+    suspend fun fetchUpVideos(mid: String, pn: Int = 1): List<Episode> = withContext(Dispatchers.IO) {
+        if (mid.isBlank()) return@withContext emptyList()
+        var root: JSONObject? = null
+        for (attempt in 0 until 3) {
+            val key = ensureMixinKey() ?: break
+            val query = BilibiliWbi.sign(
+                mapOf(
+                    "mid" to mid, "pn" to pn.toString(), "ps" to "30",
+                    "order" to "pubdate", "platform" to "web", "web_location" to "1550101"
+                ), key
+            )
+            root = getJson("$API/space/wbi/arc/search?$query")
+            if (root != null) break
+            if (attempt == 0) mixinKey = null
+            delay(700L * (attempt + 1))
+        }
+        val vlist = root?.optJSONObject("data")?.optJSONObject("list")?.optJSONArray("vlist")
+            ?: return@withContext emptyList()
+        val out = ArrayList<Episode>(vlist.length())
+        for (i in 0 until vlist.length()) {
+            val o = vlist.optJSONObject(i) ?: continue
+            val bvid = o.optString("bvid")
+            if (bvid.isBlank()) continue
+            out.add(
+                Episode(
+                    // 与搜索结果同形(一个视频一条),这样同一个视频从搜索进来和从 UP 主页
+                    // 进来留的是同一条历史、同一份缓存 —— 别再引入第三种 id 形态。
+                    id = "$SCHEME:search:$bvid",
+                    title = stripTags(o.optString("title")),
+                    description = stripTags(o.optString("description")),
+                    audioUrl = videoUri(bvid),
+                    artworkUrl = https(o.optString("pic")),
+                    podcastTitle = o.optString("author"),
+                    durationSec = parseLength(o.optString("length")),
+                    pubDate = date(o.optLong("created", 0L)),
+                    feedUrl = videoUri(bvid)
+                )
+            )
+        }
+        Logger.i(TAG, "up videos mid=$mid pn=$pn count=${out.size}")
+        out
+    }
+
+    /**
+     * 关注动态流(所有关注 UP 的最新投稿,按时间倒序,一次请求)。
+     *
+     * 比「遍历关注列表逐个拉投稿」省一个量级的请求:关注几百人时逐个拉会直接撞风控。
+     * 同样要 WBI 签名 + 登录 Cookie。结构不稳时返回空列表,由 UI 降级到关注列表。
+     */
+    suspend fun fetchFollowingFeed(offset: String = ""): List<Episode> = withContext(Dispatchers.IO) {
+        if (authStore?.cookieHeader() == null) return@withContext emptyList()
+        var root: JSONObject? = null
+        for (attempt in 0 until 3) {
+            val key = ensureMixinKey() ?: break
+            val params = LinkedHashMap<String, String>()
+            params["type"] = "video"
+            params["page"] = "1"
+            if (offset.isNotBlank()) params["offset"] = offset
+            val query = BilibiliWbi.sign(params, key)
+            root = getJson("$API/polymer/web-dynamic/v1/feed/all?$query", withAuth = true)
+            if (root != null) break
+            if (attempt == 0) mixinKey = null
+            delay(700L * (attempt + 1))
+        }
+        val items = root?.optJSONObject("data")?.optJSONArray("items") ?: return@withContext emptyList()
+        val out = ArrayList<Episode>(items.length())
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            val modules = item.optJSONObject("modules") ?: continue
+            val author = modules.optJSONObject("module_author")
+            val major = modules.optJSONObject("module_dynamic")?.optJSONObject("major") ?: continue
+            val archive = major.optJSONObject("archive") ?: continue
+            val bvid = archive.optString("bvid")
+            if (bvid.isBlank()) continue
+            out.add(
+                Episode(
+                    id = "$SCHEME:search:$bvid",
+                    title = stripTags(archive.optString("title")),
+                    description = stripTags(archive.optString("desc")),
+                    audioUrl = videoUri(bvid),
+                    artworkUrl = https(archive.optString("cover")),
+                    podcastTitle = author?.optString("name") ?: "",
+                    durationSec = parseLength(archive.optString("duration_text")),
+                    pubDate = date(author?.optLong("pub_ts", 0L) ?: 0L),
+                    feedUrl = videoUri(bvid)
+                )
+            )
+        }
+        Logger.i(TAG, "following feed count=${out.size}")
+        out
+    }
+
+    /** 取并缓存 WBI 的 mixinKey(见 [BilibiliWbi])。nav 未登录回 code=-101 但 `wbi_img` 照发。 */
+    private suspend fun ensureMixinKey(): String? {
+        val cached = mixinKey
+        if (cached != null && System.currentTimeMillis() - mixinKeyAt < 6 * 3600_000L) return cached
+        synchronized(wbiLock) {
+            val again = mixinKey
+            if (again != null && System.currentTimeMillis() - mixinKeyAt < 6 * 3600_000L) return again
+            val root = getJsonOnce("$API/web-interface/nav")
+            val img = root?.optJSONObject("data")?.optJSONObject("wbi_img") ?: return null
+            val key = BilibiliWbi.mixinKey(
+                BilibiliWbi.keyOf(img.optString("img_url")),
+                BilibiliWbi.keyOf(img.optString("sub_url"))
+            )
+            if (key.length != 32) return null
+            mixinKey = key
+            mixinKeyAt = System.currentTimeMillis()
+            return key
+        }
+    }
+
+    /** 需要读响应头(Set-Cookie)的请求:回 `(状态码, JSON, Set-Cookie 列表)`。 */
+    private fun getRaw(url: String, withAuth: Boolean = false): Triple<Int, JSONObject?, List<String>>? = try {
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", UA)
+            .header("Referer", REFERER)
+            .apply { if (withAuth) authStore?.cookieHeader()?.let { header("Cookie", it) } }
+            .build()
+        client.newCall(req).execute().use { r ->
+            val body = r.body?.string()
+            val json = if (!body.isNullOrBlank()) runCatching { JSONObject(body) }.getOrNull() else null
+            Triple(r.code, json, r.headers.values("Set-Cookie"))
+        }
+    } catch (e: Exception) {
+        Logger.w(TAG, "raw http error")
+        null
+    }
+
+    /** 每个 `Set-Cookie` 取分号前那段 `name=value`,拼成请求头形态。 */
+    private fun cookieFromSetCookie(headers: List<String>): String {
+        val out = ArrayList<String>(headers.size)
+        for (h in headers) {
+            val first = h.substringBefore(';').trim()
+            if (first.contains('=')) out.add(first)
+        }
+        return out.joinToString("; ")
+    }
+
+    /** 用登录 Cookie 问一次 `nav`,拿 `(mid, uname, face)`。失败回 null(登录仍算成功)。 */
+    private fun navProfile(cookie: String): Triple<String, String, String>? = try {
+        val req = Request.Builder()
+            .url("$API/web-interface/nav")
+            .header("User-Agent", UA)
+            .header("Referer", REFERER)
+            .header("Cookie", cookie)
+            .build()
+        client.newCall(req).execute().use { r ->
+            val body = r.body?.string()
+            val data = if (!body.isNullOrBlank()) JSONObject(body).optJSONObject("data") else null
+            if (data == null) null
+            else Triple(data.optString("mid"), data.optString("uname"), https(data.optString("face")))
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    /** 时长字符串:`"mm:ss"` 或 `"hh:mm:ss"`,解析失败回 0。 */
+    private fun parseLength(raw: String): Long {
+        val parts = raw.trim().split(':')
+        return when (parts.size) {
+            2 -> (parts[0].toLongOrNull() ?: 0L) * 60 + (parts[1].toLongOrNull() ?: 0L)
+            3 -> (parts[0].toLongOrNull() ?: 0L) * 3600 +
+                (parts[1].toLongOrNull() ?: 0L) * 60 + (parts[2].toLongOrNull() ?: 0L)
+            else -> 0L
+        }
     }
 
     // ---------------------------------------------------------------- 播放前解析
@@ -672,11 +1098,11 @@ class BilibiliSource(private val client: OkHttpClient) {
      * [withCookie] 默认关:**搜索带上它反而被软拦**(见 [ensureCookie] 与 H236),
      * 所以只有需要它的那两条 `view` 调用显式传 true。
      */
-    private suspend fun getJson(url: String, withCookie: Boolean = false): JSONObject? {
+    private suspend fun getJson(url: String, withCookie: Boolean = false, withAuth: Boolean = false): JSONObject? {
         ensureCookie()
         for (attempt in 0 until 2) {
             val startedAt = System.currentTimeMillis()
-            val json = getJsonOnce(url, withCookie)
+            val json = getJsonOnce(url, withCookie, withAuth)
             if (json != null) {
                 val code = json.optInt("code", 0)
                 if (code != 0) {
@@ -697,7 +1123,7 @@ class BilibiliSource(private val client: OkHttpClient) {
     }
 
     /** 单次请求:非 200 / 空体 / 传输异常都回 null,是否补一次由 [getJson] 决定。 */
-    private fun getJsonOnce(url: String, withCookie: Boolean = false): JSONObject? = try {
+    private fun getJsonOnce(url: String, withCookie: Boolean = false, withAuth: Boolean = false): JSONObject? = try {
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", UA)
@@ -708,7 +1134,12 @@ class BilibiliSource(private val client: OkHttpClient) {
             // 所以这里一律带上:省掉"哪个接口要哪个不要"的分叉,也少一条被当异常客户端的理由。
             .header("Referer", REFERER)
             // Cookie 反过来**不能一律带**:搜索带上就是 v_voucher(见 [ensureCookie])。
-            .apply { if (withCookie) cookie?.let { header("Cookie", it) } }
+            // withAuth 只给「必须登录」的端点(关注列表 / 动态流),登录 Cookie 与匿名 buvid
+            // 二选一 —— 不混拼,省得哪天又出现"某个端点讨厌多一个键"。
+            .apply {
+                if (withAuth) authStore?.cookieHeader()?.let { header("Cookie", it) }
+                else if (withCookie) cookie?.let { header("Cookie", it) }
+            }
             .build()
         client.newCall(req).execute().use { resp ->
             val body = resp.body?.string()

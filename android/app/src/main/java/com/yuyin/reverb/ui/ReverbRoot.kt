@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RssFeed
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Rect
@@ -238,13 +239,20 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
             }
         }
         composable("settings") {
+            var showBiliAccount by remember { mutableStateOf(false) }
             FullScreen {
                 SettingsScreen(
                     onBack = { rootNav.popBackStack() },
                     onOpenAbout = { rootNav.navigate("about") },
                     onOpenLicenses = { rootNav.navigate("licenses") },
-                    onOpenFootprint = { rootNav.navigate("footprint") }
+                    onOpenFootprint = { rootNav.navigate("footprint") },
+                    onOpenBilibiliAccount = { showBiliAccount = true }
                 )
+                if (showBiliAccount) {
+                    com.yuyin.reverb.ui.screens.BilibiliFollowDialog(
+                        onDismiss = { showBiliAccount = false }
+                    )
+                }
             }
         }
         composable("footprint") { FullScreen { StampsScreen(onBack = { rootNav.popBackStack() }) } }
@@ -317,14 +325,16 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
     val radioFullEnabled by container.settingsStore.radioFullEnabled.collectAsStateWithLifecycle()
+    // 1.1.5:设置按 iOS 同形做成第五格常驻页(不是跳出去的全屏路由)。
     val kinds = remember(radioEnabled) {
-        if (radioEnabled) listOf(0, 1, 2, 3) else listOf(0, 2, 3)
+        if (radioEnabled) listOf(0, 1, 2, 3, 4) else listOf(0, 2, 3, 4)
     }
     val tabs = kinds.map { kind ->
         when (kind) {
             1 -> GlassTabSpec(stringResource(R.string.nav_radio), Icons.Rounded.Radio)
             2 -> GlassTabSpec(stringResource(R.string.nav_feed), Icons.Rounded.RssFeed)
             3 -> GlassTabSpec(stringResource(R.string.nav_library), Icons.Rounded.LibraryMusic)
+            4 -> GlassTabSpec(stringResource(R.string.nav_settings), Icons.Rounded.Settings)
             else -> GlassTabSpec(stringResource(R.string.nav_discover), Icons.Rounded.Explore)
         }
     }
@@ -344,7 +354,9 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
     var seenRadio by rememberSaveable { mutableStateOf(false) }
     var seenFeed by rememberSaveable { mutableStateOf(false) }
     var seenLibrary by rememberSaveable { mutableStateOf(false) }
-
+    var seenSettings by rememberSaveable { mutableStateOf(false) }
+    /// 设置页「账号关联」点出来的 B 站面板;音阁第七段那份自己内嵌,不走这里。
+    var showBiliAccount by remember { mutableStateOf(false) }
     /**
      * 「双击当前 tab → 列表回顶」的下发量。**每格一份**而不是一个共享计数器:
      * 三页在叠层里长期共存(见上面那段差分),共享一个数会让没打开的那页也收到同一次请求,
@@ -375,6 +387,7 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
         if (kind == 1) seenRadio = true
         if (kind == 2) seenFeed = true
         if (kind == 3) seenLibrary = true
+        if (kind == 4) seenSettings = true
         selectedKind = kind
     }
 
@@ -540,11 +553,32 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
                 ) {
                     LibraryScreen(
                         onOpen = { p -> rootNav.navigate("podcast/${Uri.encode(p.feedUrl)}") },
-                        onOpenSettings = { rootNav.navigate("settings") },
+                        onOpenSettings = { select(kinds.lastIndex) },
                         onOpenListenStats = { rootNav.navigate("listen_stats") },
                         scrollTopToken = libraryTopToken
                     )
                 }
+            }
+            if (seenSettings) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .zIndex(if (selectedKind == 4) Z_VISIBLE else Z_HIDDEN)
+                        .tabKept(selectedKind != 4)
+                ) {
+                    SettingsScreen(
+                        onBack = { select(0) },
+                        onOpenAbout = { rootNav.navigate("about") },
+                        onOpenLicenses = { rootNav.navigate("licenses") },
+                        onOpenFootprint = { rootNav.navigate("footprint") },
+                        onOpenBilibiliAccount = { showBiliAccount = true }
+                    )
+                }
+            }
+            if (showBiliAccount) {
+                com.yuyin.reverb.ui.screens.BilibiliFollowDialog(
+                    onDismiss = { showBiliAccount = false }
+                )
             }
             // **吸收层**:夹在所有内容页之上、底部栏之下(命中顺序 可见页 [Z_VISIBLE] → 吸收层 [Z_SHIELD] → 隐藏页 [Z_HIDDEN])。
             // 隐藏页现在有三张(电台 / 追更 / 音阁),它们都在 Z_HIDDEN 同一档,而吸收层排在**全部**内容页之后,

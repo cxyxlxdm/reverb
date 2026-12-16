@@ -423,7 +423,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
             when (val s = vm.state) {
                 DiscoverState.Loading -> LoadingBox()
                 DiscoverState.Empty -> EmptyHint(stringResource(R.string.load_failed))
-                is DiscoverState.Success -> SearchResults(s = s, onOpen = onOpen, scrollTopToken = scrollTopToken)
+                is DiscoverState.Success -> SearchResults(s = s, vm = vm, onOpen = onOpen, scrollTopToken = scrollTopToken)
                 is DiscoverState.Live -> LiveResult(s.episode)
                 DiscoverState.Idle -> Unit
             }
@@ -1159,6 +1159,7 @@ private fun LiveResult(ep: Episode) {
 @Composable
 private fun SearchResults(
     s: DiscoverState.Success,
+    vm: DiscoverViewModel,
     onOpen: (Podcast) -> Unit,
     scrollTopToken: Int = 0
 ) {
@@ -1219,6 +1220,23 @@ private fun SearchResults(
                             onPlayNext = { PlayerController.playNext(ep) },
                             onEnqueue = { PlayerController.enqueue(ep) }
                         )
+                    }
+                    // 1.1.4:视频搜索结果支持翻页(单页 20 条,「加载更多」追加 B 站下一页)。
+                    if (s.episodes.any { BilibiliSource.isPseudo(it.feedUrl) } && !vm.noMoreEpisodes) {
+                        item {
+                            Box(
+                                Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (vm.loadingMoreEpisodes) {
+                                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                } else {
+                                    TextButton(onClick = { vm.loadMoreEpisodes() }) {
+                                        Text(stringResource(R.string.search_load_more))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

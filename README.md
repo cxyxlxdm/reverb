@@ -77,9 +77,13 @@ update/         WorkManager 订阅更新巡检 + 新集通知
 - `docs/ARCHITECTURE.md` — **核心技术实现**(分层、播放链路、持久化、渠道隔离、native 模块、性能规律)
 - `docs/HISTORY.md` — **开发历程**(顺序与因果,以及哪里返了工)
 - `docs/ROADMAP.md` — **进度、遗留问题与演进方向**(各端到哪一步、哪些路径还没验过、以后可能往哪走)
+  —— 2026-12-14 起拆成五件套:没验过清单明细在 `docs/ROADMAP-OPEN.md`,已结历史在 `docs/ROADMAP-ARCHIVE.md`,
+  1.0.4 / 1.0.5 发版门原文在 `docs/ROADMAP-GATES-104.md` / `ROADMAP-GATES-105.md`(原文照抄)
 - `docs/TRANSCRIPT.md` — 逐字稿 / 语音转文字的实现与取舍(含鸿蒙接入 sherpa-onnx 的落地记录)
 - `docs/IOS.md` — **iOS 端**:与 macOS 的共享层、工程结构、编译门、TestFlight 前置条件与流程、本机现状
 - `docs/TROUBLESHOOTING.md` — 踩坑记录:现象、根因、修法、可复用的规律
+  —— 2026-12-14 起为**索引**(维护约定 + 通用/Android/macOS 三节 + H 编号→块索引表);
+  330 条 H 条目原文拆在 `docs/TROUBLESHOOTING-H-01..15.md`,引用「见 Hxxx」先查索引表
 - `docs/PRIVACY.md` — 隐私政策(与 `site/reverb/privacy.html` 必须同步)
 - `CHANGELOG.md` — 更新日志(面向使用者的版本变更记录)
 - `docs/LOCAL-ASSETS.md` — **本地资产与换机迁移**(哪些东西不在 git 里、换一台电脑怎么完整重建)

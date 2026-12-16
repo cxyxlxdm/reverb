@@ -2015,6 +2015,187 @@
     {
       "name": "confirm_delete_model",
       "value": "Deleting it means the next transcription has to download it again (about 228 MB). Transcripts already generated are kept."
-    }
+    },
+    {
+      "name": "bili_follow_entry",
+      "value": "Bilibili follows"
+    },
+    {
+      "name": "bili_follow_title",
+      "value": "Bilibili follows"
+    },
+    {
+      "name": "bili_login_title",
+      "value": "Link your Bilibili account"
+    },
+    {
+      "name": "bili_login_desc",
+      "value": "Scan to sign in and listen to updates from creators you follow. Credentials stay on this device and are never uploaded."
+    },
+    {
+      "name": "bili_login_scan",
+      "value": "Scan to sign in"
+    },
+    {
+      "name": "bili_login_refresh",
+      "value": "Refresh QR code"
+    },
+    {
+      "name": "bili_login_waiting",
+      "value": "Scan with the Bilibili app"
+    },
+    {
+      "name": "bili_login_scanned",
+      "value": "Scanned — confirm on your phone"
+    },
+    {
+      "name": "bili_login_expired",
+      "value": "QR code expired — tap Refresh to retry"
+    },
+    {
+      "name": "bili_login_failed",
+      "value": "Couldn't get the QR code — check your network"
+    },
+    {
+      "name": "bili_logout",
+      "value": "Sign out"
+    },
+    {
+      "name": "bili_tab_feed",
+      "value": "Latest"
+    },
+    {
+      "name": "bili_tab_following",
+      "value": "Following"
+    },
+    {
+      "name": "bili_feed_empty",
+      "value": "Nothing new from people you follow"
+    },
+    {
+      "name": "bili_following_empty",
+      "value": "You don't follow any creators yet"
+    },
+    {
+      "name": "bili_up_empty",
+      "value": "This creator has no uploads yet"
+    },
+    {
+      "name": "bili_back",
+      "value": "Back"
+    },
+    {
+      "name": "nav_settings",
+      "value": "Settings"
+    },
+    {
+      "name": "lib_bilibili",
+      "value": "Bilibili"
+    },
+    {
+      "name": "sec_accounts",
+      "value": "Linked accounts"
+    },
+    {
+      "name": "bili_account_entry",
+      "value": "Link Bilibili account"
+    },
+    {
+      "name": "bili_account_sub",
+      "value": "Sign in with QR code or SMS to listen to UP creators you follow"
+    },
+    {
+      "name": "bili_tab_hot",
+      "value": "Public popular"
+    },
+    {
+      "name": "bili_tab_search",
+      "value": "Search shows"
+    },
+    {
+      "name": "bili_tab_login",
+      "value": "Link account"
+    },
+    {
+      "name": "bili_hot_empty",
+      "value": "Could not load the popular list. Try again later."
+    },
+    {
+      "name": "bili_search_hint",
+      "value": "Search Bilibili shows"
+    },
+    {
+      "name": "bili_search_action",
+      "value": "Search"
+    },
+    {
+      "name": "bili_search_empty",
+      "value": "Nothing found. Try another keyword."
+    },
+    {
+      "name": "bili_more",
+      "value": "Load more"
+    },
+    {
+      "name": "bili_sms_title",
+      "value": "SMS code sign-in"
+    },
+    {
+      "name": "bili_sms_phone",
+      "value": "Phone number"
+    },
+    {
+      "name": "bili_sms_next",
+      "value": "Next"
+    },
+    {
+      "name": "bili_sms_sent",
+      "value": "Code sent. Check your messages."
+    },
+    {
+      "name": "bili_sms_code",
+      "value": "6-digit code"
+    },
+    {
+      "name": "bili_sms_resend",
+      "value": "Resend"
+    },
+    {
+      "name": "bili_sms_login",
+      "value": "Sign in"
+    },
+    {
+      "name": "bili_sms_code_hint",
+      "value": "Wrong or expired code"
+    },
+    {
+      "name": "bili_sms_verify_fail",
+      "value": "Verification failed. Try again."
+    },
+    {
+      "name": "bili_sms_freq",
+      "value": "Too many requests. Try again later."
+    },
+    {
+      "name": "bili_sms_send_fail",
+      "value": "Could not send the code. Try again."
+    },
+    {
+      "name": "bili_sms_get_fail",
+      "value": "Could not start verification. Try again."
+    },
+    {
+      "name": "bili_sms_wrong_code",
+      "value": "Wrong code"
+    },
+    {
+      "name": "bili_sms_login_fail",
+      "value": "Sign-in failed. Try again."
+    },
+    {
+      "name": "search_load_more",
+      "value": "Load more videos"
+    },
+    {"name": "privacy_consent_bili", "value": "Bilibili account link (optional). Open Settings → Linked accounts and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous."}
   ]
 }

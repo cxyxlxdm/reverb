@@ -135,6 +135,45 @@ App 日志与 `~/Library/Application Support/Reverb/` 下的 JSON 现读。
 
 ---
 
+### 6.1 2026-12-14 启动冒烟(1.1.3;**不是** UI 帧级验收)
+
+这轮跑的是**冒烟级**,不是 §6 那种 UI 帧级 —— 屏幕锁着、System Events 无辅助功能权限,
+截图与 AX 驱动都做不了(与 10-25 那轮同一拦路,要维护者解锁):
+
+- `build/Reverb.app`(1.1.3 / build 12,universal,出包后源码零改动)经 `open` 起:
+  日志 `启动 余音 Reverb v1.1.3 (12)` → store 装载(订阅 0 / 电台 1 / 历史 18)→
+  `启动读回播放态` → `预载(暂停)`(**不自动出声**)→ `update check up-to-date local=1.1.3 remote=1.1.3`
+  → Widget 卡片已更新 → `refreshPopular → 27 频道`;`[E]`/`[W]` 0 行,Diagnostics 无崩溃件。
+- 窗口证据走 `CGWindowListCopyWindowInfo`(不需要屏幕录制权限):主窗 1240×860 @344,111
+  加若干菜单栏相关窗,owner = `余音 Reverb`。
+- `SIGTERM` 干净退出,无残留进程;验完把 `/Applications` 里用户自己那份(1.1.2)拉回运行态。
+- 工具侧同轮修两处:`verify-bundle.sh` 在 bash 3.2 + `set -u` 下不传 `--archs` 时
+  `EXPECTED[@]: unbound variable` 假报红(真包 exit 1 而断言一条没败);
+  `tools/selftest-verify.sh` 判据词表滞后两个词(`TranscriptTranslator` / `.translation.json`),
+  补齐后自检 pass=17 fail=0。
+- **UI 帧级项(搜索历史面板、逐字稿搜索/导出、语音搜索等)仍未验**,见 `ROADMAP-OPEN.md` 对应行;
+  「macOS 运行验收固定在另一台机器」这条边界仍归维护者拍。
+
+### 6.2 2026-12-15 夜:屏幕解锁后的 macOS UI 验收尝试(1.1.3 = `build/Reverb.app`)
+
+环境比 12-14 变了:**屏幕不再锁**(`screencapture -x` 可用)、**自动化权限在**(System Events 能读前台进程)。
+于是重跑 10-25 那轮被拦的验收,结果分三层:
+
+- **能做的**:截图取证;LaunchServices 激活(`NSRunningApplication.activate`,不走合成事件);
+  深链 `reverb://player?id=<episodeId>` —— 播放页首次拿到帧级证据:封面、标题、进度条(0:14)、
+  五枚播放控制键、八枚功能键(倍速/收藏/睡眠定时器/…)、三页页码点,渲染正常(截图 `/tmp/probe6.png`,未入库)。
+- **被 TCC 拦的**:**一切合成输入**。向已聚焦的搜索框注键 `ab` 框内无字;点「电台」页签页面不切;
+  点播放条播放键后 unified log 无任何 player 行(对照:深链 prepare 有 CoreMedia 行)。
+  `osascript` 走 System Events 报 `-25211`「不允许辅助访问」。**缺的是「辅助功能」授权**,
+  与已有的「自动化」是两条 TCC 记录;负责进程是独立二进制 `/Users/cxyxl/.local/bin/node-dsh`
+  (不嵌在任何 GUI app 里),授权入口:系统设置 → 隐私与安全性 → 辅助功能 → 加入该路径。
+  未授权前,交互路径(页签切换、搜索历史面板、逐字稿、设置)依旧零帧 —— 与 10-25 的结论一致,只是拦路项换了名字。
+- **观察项(非本轮引入,未修)**:启动后窗口列表里除主窗(1240×860 @344,111)外,
+  还有 `"余音 Reverb"设置`(772×842 @730,40)与同名「余音」主窗一份(1240×860 @373,44);
+  统一日志里有 `NSPersistentUIManager flushAllChanges` —— 形态上像**状态恢复**把历史会话的设置窗与
+  重复主窗一起开了出来(合成输入既已排除,便不可能由本轮操作开出)。是否产品问题待复判:
+  干净退出(⌘Q)后再启动若仍复现,再立条目。
+
 ## 七、2026-11-09 跨端同时新增:继续收听小组件 / 服务卡片
 
 **这一项不是缺口** —— 四端是同一轮一起做的。单列在这里,是因为 macOS 的落点与手机三端**形态差得最多**,

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://static.geetest.com/static/js/gt.0.4.9.js"></script>
+  <style>
+    html, body { margin: 0; padding: 0; background: transparent; font-family: sans-serif; }
+    #captcha { width: 100%; display: flex; justify-content: center; }
+  </style>
+</head>
+<body>
+  <div id="captcha"></div>
+  <script>
+    window.startCaptcha = function (gt, challenge) {
+      if (typeof initGeetest !== 'function') {
+        if (window.reverbBridge) window.reverbBridge.fail();
+        return;
+      }
+      initGeetest({
+        gt: gt,
+        challenge: challenge,
+        offline: false,
+        new_captcha: true,
+        product: 'popup',
+        width: '300px'
+      }, function (captchaObj) {
+        captchaObj.appendTo('#captcha');
+        captchaObj.onSuccess(function () {
+          var r = captchaObj.getValidate();
+          if (window.reverbBridge) {
+            window.reverbBridge.geetest(r.geetest_validate || '', r.geetest_seccode || '');
+          }
+        });
+        captchaObj.onError(function () {
+          if (window.reverbBridge) window.reverbBridge.fail();
+        });
+      });
+    };
+  </script>
+</body>
+</html>

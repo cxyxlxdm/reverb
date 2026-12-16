@@ -80,6 +80,8 @@ CCTV 电台等内容,未提供授权证明」(审核指南 9.5)驳回 1.1.0,于�
 | 内置精选清单(144 条) | 有(`src/main/assets/seed_podcasts.json`) | 有(在线目录;不打包种子) | 有(`macos/Resources/`) | 有(`ios/Resources/`) |
 | 随包直播电台清单 | 有(`src/main/assets/radio_stations.json`) | 有(`rawfile/radio_stations.json`) | 有 | 有 |
 | 关键词检索(Apple/fyyd/gpodder + B 站) | 有(节目 + 单集) | 有 | 有 | 有 |
+| 关联 B 站账号(1.1.4,可选) | 扫码登录 → 最新动态 / 我的关注 / UP 投稿;搜索结果可翻下一页视频 | 有 | 有 | 有 |
+| 鸿蒙安装包获取方式 | — | 官网下载正式包留档;装机按 `docs/HARMONYOS-SIDELoad.md` 用 debug 包 + hdc | — | — |
 | 电台页 | 我的电台 + 热门 + 精选 + 搜索;「完整直播电台」开关默认开 | 同 Android | 同 Android(无该开关,恒开) | 同 Android(无该开关,恒开) |
 | 首屏 | 分类榜单 | 分类榜单 | 推荐首页(发现) | 分类榜单 |
 | 应用内更新(1.0.5 起) | 有:冷启动读 GitHub release 列表,versionCode 相同不提示(H306);前台服务下载、通知栏进度、断点续传 | 无(本端从来没有这套代码) | 有(设置页 + 启动查一次) | 无(iOS 不自检) |

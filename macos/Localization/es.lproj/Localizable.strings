@@ -509,3 +509,25 @@
 "这台设备不支持本机语音识别。" = "Este dispositivo no admite reconocimiento de voz en el dispositivo.";
 "无法开始录音，请重试。" = "No se pudo iniciar la grabación. Inténtalo de nuevo.";
 "没听清，再试一次。" = "No se entendió. Inténtalo de nuevo.";
+
+// 2026-12-14 补:同意门正文四段在 1.0.8/1.1.0 改写后旧键成孤儿、新键缺译
+"余音以本机处理为主。没有接收用户数据的开发者业务后端（只有只读静态下载镜像）、账号、广告、统计、归因、第三方登录、第三方推送、崩溃上报或跨应用追踪。订阅、历史、收藏、下载、收听统计、设置、批注与运行日志都在本机处理，不会自动上传给开发者；macOS 版只使用系统自带的框架，不含任何第三方 SDK。若你在系统设置里开启 Time Machine 备份，系统会把本机数据一并备份到你自己的备份磁盘。" = "Reverb procesa la mayoría de los datos en tu dispositivo. No tiene backend del desarrollador que reciba datos de usuario (solo un espejo estático de solo lectura para las descargas), ni cuenta, ni anuncios, ni estadísticas, ni atribución, ni inicio de sesión ni push de terceros, ni informes de fallos, ni rastreo entre apps. Las suscripciones, el historial, los favoritos, las descargas, las estadísticas de escucha, los ajustes, las notas y los registros se procesan localmente y no se suben automáticamente al desarrollador. La versión para macOS solo usa los frameworks del sistema de Apple y no incluye SDK de terceros. Si activas Time Machine en Ajustes del Sistema, el sistema copia estos datos junto con el resto de tu Mac a tu propio disco de copia de seguridad.";
+
+/* 1.1.4 Bilibili account */
+"关联 B 站账号" = "Vincular cuenta de Bilibili";
+"请用 B 站 App 扫描下方二维码" = "Escanea el código QR con la app de Bilibili";
+"刷新二维码" = "Actualizar código QR";
+"登录失败，请重试" = "Error de inicio de sesión. Inténtalo de nuevo.";
+"等待扫码" = "Esperando el escaneo";
+"已扫码，请在 App 里确认" = "Escaneado: confirma en la app";
+"二维码已过期，点此刷新" = "El código QR caducó. Toca para actualizar";
+"退出登录" = "Cerrar sesión";
+"最新动态" = "Actividad reciente";
+"我的关注" = "Siguiendo";
+"没有动态" = "Aún no hay actividad";
+"还没有关注任何账号" = "Aún no sigues a nadie";
+"返回" = "Atrás";
+"加载更多视频" = "Cargar más vídeos";
+
+/* 1.1.4 Bilibili account consent */
+"B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Vinculación con Bilibili (opcional). Abre Ajustes → Cuentas vinculadas e inicia sesión con código QR o SMS para leer las cuentas que sigues y sus publicaciones recientes, y escuchar vídeos como episodios. Sin iniciar sesión puedes ver lo popular y buscar programas en la sección Bilibili de Biblioteca. La cookie de inicio de sesión se guarda solo en este dispositivo en bilibili_auth.json, nunca en copias de seguridad, exportaciones ni registros, y se elimina al cerrar sesión. Solo se envía a los endpoints de Bilibili; la búsqueda por palabra clave y la reproducción siguen siendo anónimas.";

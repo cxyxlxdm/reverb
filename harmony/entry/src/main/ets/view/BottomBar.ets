@@ -215,7 +215,7 @@ export const BALL_DIAM: number = 52;
  * 且**取选中态那一枚**(实心变体)。没有实心变体的那一格仍用描边 + 加粗,与
  * [SystemTabItem.hasFill] 同一条规则。
  */
-export const BALL_ICONS: Resource[] = [Sym.discoverFill, Sym.radio, Sym.feed, Sym.libraryFill];
+export const BALL_ICONS: Resource[] = [Sym.discoverFill, Sym.radio, Sym.feed, Sym.libraryFill, Sym.settings];
 /// 与 [BALL_ICONS] 同序:该格有没有实心变体(没有的用字重区分选中态)
 export const BALL_ICONS_BOLD: boolean[] = [false, true, true, false];
 

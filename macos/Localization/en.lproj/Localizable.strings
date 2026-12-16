@@ -516,3 +516,25 @@
 "这台设备不支持本机语音识别。" = "This device does not support on-device speech recognition.";
 "无法开始录音，请重试。" = "Could not start recording. Please try again.";
 "没听清，再试一次。" = "Did not catch that. Try again.";
+
+// 2026-12-14 补:同意门正文四段在 1.0.8/1.1.0 改写后旧键成孤儿、新键缺译
+"余音以本机处理为主。没有接收用户数据的开发者业务后端（只有只读静态下载镜像）、账号、广告、统计、归因、第三方登录、第三方推送、崩溃上报或跨应用追踪。订阅、历史、收藏、下载、收听统计、设置、批注与运行日志都在本机处理，不会自动上传给开发者；macOS 版只使用系统自带的框架，不含任何第三方 SDK。若你在系统设置里开启 Time Machine 备份，系统会把本机数据一并备份到你自己的备份磁盘。" = "Reverb processes most data on your device. It has no developer backend that receives user data (only a read-only static download mirror), no account, ads, analytics, attribution, third-party login or push, crash reporting, or cross-app tracking. Subscriptions, history, favorites, downloads, listening statistics, settings, notes and runtime logs are processed locally and are not automatically uploaded to the developer. The macOS build uses only Apple's system frameworks and bundles no third-party SDKs. If you enable Time Machine in System Settings, the system backs this data up to your own backup disk along with the rest of your Mac.";
+
+/* 1.1.4 Bilibili account */
+"关联 B 站账号" = "Link Bilibili account";
+"请用 B 站 App 扫描下方二维码" = "Scan the QR code below with the Bilibili app";
+"刷新二维码" = "Refresh QR code";
+"登录失败，请重试" = "Sign-in failed. Try again.";
+"等待扫码" = "Waiting for scan";
+"已扫码，请在 App 里确认" = "Scanned - confirm in the app";
+"二维码已过期，点此刷新" = "QR code expired. Tap to refresh";
+"退出登录" = "Sign out";
+"最新动态" = "Latest activity";
+"我的关注" = "Following";
+"没有动态" = "No activity yet";
+"还没有关注任何账号" = "You are not following anyone yet";
+"返回" = "Back";
+"加载更多视频" = "Load more videos";
+
+/* 1.1.4 Bilibili account consent */
+"B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Bilibili account link (optional). Open Settings → Linked accounts and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous.";

@@ -26,7 +26,9 @@ class PodcastRepository(
     private val seed: com.yuyin.reverb.data.local.SeedCatalog,
     private val feedCache: com.yuyin.reverb.data.local.FeedCacheStore,
     private val authStore: com.yuyin.reverb.data.local.FeedAuthStore,
-    private val thirdPartyContentEnabled: () -> Boolean = { false }
+    private val thirdPartyContentEnabled: () -> Boolean = { false },
+    /** B 站账号登录态(扫码登录后落盘)。不传则「B 站关注」不可用,其余功能不受影响。 */
+    private val bilibiliAuth: com.yuyin.reverb.data.local.BilibiliAuthStore? = null
 ) {
     private val itunes = ITunesSource(client)
     private val fyyd = FyydSource(client)
@@ -36,7 +38,7 @@ class PodcastRepository(
     /** 小宇宙源的动态换址(H320):种子 aliases 只覆盖内置精选,榜单/搜索进来的任意 xyz 靠它。 */
     private val aliasResolver = FeedAliasResolver(client)
     /** 视频当播客听。播放前解析也走它(见 [com.yuyin.reverb.playback.PlayerController])。 */
-    val bilibili = BilibiliSource(client)
+    val bilibili = BilibiliSource(client, bilibiliAuth)
     /** 直播流(A 档):粘一个音频流地址,直接当一路直播放。只在检索全部落空之后才探测。 */
     val live = LiveStreamSource(client)
 
@@ -244,6 +246,20 @@ class PodcastRepository(
             .onFailure { log.w(TAG, "bilibili searchEpisodes failed") }
         log.i(TAG, "searchEpisodes count=${out.size}")
         return out
+    }
+
+    /**
+     * 「加载更多」:只翻视频站(B 站)的单集搜索,不重拉 Apple。
+     * 关键词搜索第一页由 [searchEpisodes] 混排返回;后续页只有 B 站有分页接口,
+     * 所以这里单独走一路,调用方追加到列表末尾即可。
+     */
+    suspend fun searchMoreEpisodes(query: String, page: Int): List<Episode> {
+        if (!com.yuyin.reverb.BuildConfig.CATALOG) return emptyList()
+        val q = query.trim()
+        if (q.isBlank() || q.startsWith("http", true) || page < 2) return emptyList()
+        return runCatching { bilibili.searchEpisodes(q, page) }
+            .onFailure { log.w(TAG, "bilibili searchEpisodes page=$page failed") }
+            .getOrDefault(emptyList())
     }
 
     // 发现页热门推荐：磁盘缓存(按 地区+分类) + 每日刷新。cachedPopular 立即返回上次结果，refreshPopular 走网络并回写。

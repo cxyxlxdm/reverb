@@ -2015,6 +2015,187 @@
     {
       "name": "confirm_delete_model",
       "value": "刪除後下次轉寫要重新下載(約 228 MB)。已經產生的逐字稿不受影響。"
-    }
+    },
+    {
+      "name": "bili_follow_entry",
+      "value": "B 站關注"
+    },
+    {
+      "name": "bili_follow_title",
+      "value": "B 站關注"
+    },
+    {
+      "name": "bili_login_title",
+      "value": "關聯 B 站帳號"
+    },
+    {
+      "name": "bili_login_desc",
+      "value": "掃碼登入後可以收聽關注 UP 主的更新。登入憑證只保存在本機，不會上傳。"
+    },
+    {
+      "name": "bili_login_scan",
+      "value": "掃碼登入"
+    },
+    {
+      "name": "bili_login_refresh",
+      "value": "重新整理 QR Code"
+    },
+    {
+      "name": "bili_login_waiting",
+      "value": "請用 B 站 App 掃碼"
+    },
+    {
+      "name": "bili_login_scanned",
+      "value": "已掃碼，請在手機上確認"
+    },
+    {
+      "name": "bili_login_expired",
+      "value": "QR Code 已過期，點「重新整理」重試"
+    },
+    {
+      "name": "bili_login_failed",
+      "value": "取得 QR Code 失敗，請檢查網路"
+    },
+    {
+      "name": "bili_logout",
+      "value": "登出"
+    },
+    {
+      "name": "bili_tab_feed",
+      "value": "最新動態"
+    },
+    {
+      "name": "bili_tab_following",
+      "value": "我的關注"
+    },
+    {
+      "name": "bili_feed_empty",
+      "value": "關注的人暫時沒有更新"
+    },
+    {
+      "name": "bili_following_empty",
+      "value": "還沒有關注任何 UP 主"
+    },
+    {
+      "name": "bili_up_empty",
+      "value": "這個 UP 主暫時沒有投稿"
+    },
+    {
+      "name": "bili_back",
+      "value": "返回"
+    },
+    {
+      "name": "nav_settings",
+      "value": "設定"
+    },
+    {
+      "name": "lib_bilibili",
+      "value": "嗶哩嗶哩"
+    },
+    {
+      "name": "sec_accounts",
+      "value": "帳號關聯"
+    },
+    {
+      "name": "bili_account_entry",
+      "value": "關聯 B 站帳號"
+    },
+    {
+      "name": "bili_account_sub",
+      "value": "掃碼或簡訊登入，收聽關注 UP 主的節目"
+    },
+    {
+      "name": "bili_tab_hot",
+      "value": "公開熱門"
+    },
+    {
+      "name": "bili_tab_search",
+      "value": "搜尋節目"
+    },
+    {
+      "name": "bili_tab_login",
+      "value": "關聯帳號"
+    },
+    {
+      "name": "bili_hot_empty",
+      "value": "暫時無法取得熱門榜，稍後再試"
+    },
+    {
+      "name": "bili_search_hint",
+      "value": "搜尋 B 站節目"
+    },
+    {
+      "name": "bili_search_action",
+      "value": "搜尋"
+    },
+    {
+      "name": "bili_search_empty",
+      "value": "找不到節目，試試其他關鍵字"
+    },
+    {
+      "name": "bili_more",
+      "value": "載入更多"
+    },
+    {
+      "name": "bili_sms_title",
+      "value": "簡訊驗證碼登入"
+    },
+    {
+      "name": "bili_sms_phone",
+      "value": "手機號碼"
+    },
+    {
+      "name": "bili_sms_next",
+      "value": "下一步"
+    },
+    {
+      "name": "bili_sms_sent",
+      "value": "驗證碼已傳送，請查收簡訊"
+    },
+    {
+      "name": "bili_sms_code",
+      "value": "6 位驗證碼"
+    },
+    {
+      "name": "bili_sms_resend",
+      "value": "重新傳送"
+    },
+    {
+      "name": "bili_sms_login",
+      "value": "登入"
+    },
+    {
+      "name": "bili_sms_code_hint",
+      "value": "驗證碼錯誤或已過期"
+    },
+    {
+      "name": "bili_sms_verify_fail",
+      "value": "驗證未通過，請重試"
+    },
+    {
+      "name": "bili_sms_freq",
+      "value": "傳送太頻繁，請稍後再試"
+    },
+    {
+      "name": "bili_sms_send_fail",
+      "value": "傳送失敗，請重試"
+    },
+    {
+      "name": "bili_sms_get_fail",
+      "value": "取得驗證失敗，請重試"
+    },
+    {
+      "name": "bili_sms_wrong_code",
+      "value": "驗證碼錯誤"
+    },
+    {
+      "name": "bili_sms_login_fail",
+      "value": "登入失敗，請重試"
+    },
+    {
+      "name": "search_load_more",
+      "value": "載入更多影片"
+    },
+    {"name": "privacy_consent_bili", "value": "B 站帳號關聯（選用）。你可以在設定 → 帳號關聯裡用掃碼或簡訊驗證碼登入，讀取你關注的帳號與最新投稿，把影片當單集收聽；不登入也能在音閣的嗶哩嗶哩段看公開熱門並搜尋節目。登入憑證只保存在本機 bilibili_auth.json，不進入備份、匯出或日誌，退出登入即刪除；它只發給該影片站自己的介面，關鍵字搜尋與播放仍不帶帳號資訊。"}
   ]
 }

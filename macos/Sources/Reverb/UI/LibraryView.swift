@@ -13,6 +13,7 @@ struct LibraryView: View {
         case queue = "待播"
         case history = "历史"
         case notes = "批注"
+        case bilibili = "哔哩哔哩"
         var id: String { rawValue }
     }
 
@@ -42,7 +43,7 @@ struct LibraryView: View {
         case .favorites: return env.favorites.favorites
         case .downloads: return downloads.downloads.map { $0.episode }
         case .history: return env.history.history.map { $0.episode }
-        case .subscriptions, .queue, .notes: return []
+        case .subscriptions, .queue, .notes, .bilibili: return []
         }
     }
 
@@ -67,7 +68,7 @@ struct LibraryView: View {
         switch segment {
         case .favorites: return ListTag.fav
         case .downloads: return ListTag.dl
-        case .subscriptions, .queue, .history, .notes: return nil
+        case .subscriptions, .queue, .history, .notes, .bilibili: return nil
         }
     }
 
@@ -99,6 +100,7 @@ struct LibraryView: View {
                 case .queue: queueSegment
                 case .history: historyList
                 case .notes: notesList
+                case .bilibili: BilibiliFollowSheet(embedded: true)
                 }
             }
         }

@@ -8,6 +8,85 @@
 
 ---
 
+## 未发布 — 1.1.4（B 站账号关联 + 鸿蒙 hdc 侧载教程）
+
+### 新增：关联 B 站账号（四端）
+
+- B 站节目统一收进**音阁第七段「哔哩哔哩」**（与「订阅 / 收藏 / 下载 / 待播 / 历史 / 批注」并列），不关联账号也有内容：**匿名公开热门榜**（`ranking/v2`，无需 Cookie / WBI）+ 站内搜索 + 搜索「加载更多」。关联后同一段变成「最新动态 / 我的关注 / 搜索」三格，点某位 UP 进他的投稿页；视频仍按一集播客收听，历史 / 队列 / 播放态存的都是 `bilibili://video/<bvid>` 伪地址，音频直链只在播放前现取。
+- 账号关联入口从发现页搜索框挪到**设置 → 账号关联**，为以后 spotify / youtube 等账号留出同一节位置。手机端默认**短信验证码登录**（扫码需要第二台设备），桌面端默认扫码；短信要手动完成一次极验滑块，滑块用系统 WebView 加载极验官方 H5，不接三方 SDK。
+- Android / HarmonyOS 底栏改为**五格常驻页**（发现 / 电台 / 追更 / 音阁 / 设置），设置不再是从页面里跳出去的全屏路由；iOS 原本就是五格，macOS 保持顶部工具栏与音阁分段桌面形态。
+- 取消关联后凭证立即删除；不关联账号时，原来的关键词搜索与粘贴视频链接照常可用，且不带任何账号信息。
+
+### 为什么重做「订阅 UP 主」
+
+- 2026-10-28 记的「UP 主投稿被风控挡住，所以不做」在 2026-12-14 复测推翻：挡住的是**没带 WBI 签名**。带正确 `w_rid` 的 `x/space/wbi/arc/search` 匿名即回 `code=0` + 30 条，翻页也通（偶发 412，重试一次即过）。关注列表 `x/relation/followings` 反过来必须登录（匿名回 `-101`），所以这一版做扫码登录 + 关注。
+- 登录凭证只存本机 `bilibili_auth.json`，不进备份、导出或日志，日志只记 mid / uname，只发给视频站自己的接口。扫码登录带来新的本地数据与新的登录域名，隐私政策、四端同意页正文与隐私版本同步更新（Android / 鸿蒙 11 → 12，macOS / iOS 12 → 13），老用户会重新同意一次。
+- 二维码：Android / 鸿蒙无系统生成 API，手写 QR 编码器（Byte 模式 / 纠错 L / 版本 1–9），与 Python `qrcode` 库 8 种掩码逐格比对 diff=0；macOS / iOS 用系统 CoreImage。项目约束「不接任何第三方 SDK」不变。
+
+### 修复：关注列表 0 条 + 真机反馈的 UI 问题
+
+- Apple 共享层 `str(_:_:)` 只认 `as? String`，而 `x/relation/followings` 的 `mid` 是 JSON number，434 个关注全被读成空串后按 `isEmpty` 跳过，界面恒显「还没有关注任何账号」。改为兼容 `NSNumber` 并抽 `parseFollowings` 加定点测试。
+- 关注动态视频条目的 `archive` 在 `modules.module_dynamic.major.archive`；Apple 少读一层 `major`，动态流永远 0 条。抽 `parseFeedItems` 并加真实结构与负例测试。
+- 扫码成功的五个登录凭证分在多个 `Set-Cookie` 头里；Apple 的 `cookieFrom` 遇到第一个就 `break`，`SESSDATA` 不在首个头时会拼出半份 Cookie。改为遍历全部头，补多头 / 合并头测试。
+- 关联后关掉对话框，发现页搜索框仍挂着「关联 B 站账号」占位——入口整体挪进设置，搜索框恢复原样。
+
+### 鸿蒙侧载：改做教程，不做网页点击即装
+
+- 目标「官网点一下安装包就自动装到鸿蒙手机」在个人主体、不上架的路径下做不到：HarmonyOS NEXT 没有「未知来源」开关，网页下载的 `.hap` 走正式签名校验；AGC 内部测试需要企业主体 + UDID 白名单（100 台 / 90 天）。
+- 正式签名包也不能 hdc 侧载：本机 2026-10-25 实测 `9568448 verify app signature failed`，而含本机 UDID 的 debug hap 同机可装。
+- 替代方案写成 `docs/HARMONYOS-SIDELoad.md`：开发者模式 → DevEco 自动签名 → `assembleHap` debug → `hdc install`，并列出 `9568286` / `9568448` 与「hdc 失败也 exit 0」这几个坑。
+
+### 工程要点
+
+- 四端共用的 WBI 算法各有一组固定向量测试（Android / 鸿蒙 / Apple），`wts=1700000000` 下 `w_rid=6f90d19fd77ae80541c6e37b332bab1f`。
+- 版本号四处升到 1.1.4，构建号同步 +1；**官网下载页仍指向 1.1.3 的已发布资产**，等真正出包后再改静态链接。
+- 用公开接口（无需登录）把四端新增解析路径逐一对照过真实响应：`qrcode/generate`、`nav` 的 `wbi_img`、`space/wbi/arc/search`（`bvid/title/description/pic/author/length/created`）、`web-dynamic/feed/space` 的动态结构。`arc/search` 偶发 412 / `-352`、重试即过的注释也得到复核。过程中修掉两处**只在 Apple 共享层**的 bug（见下）。
+
+### 验收
+
+- Android `:app:compileReleaseKotlin` exit 0、单测 149 项全绿；鸿蒙 `assembleHap` exit 0、单测 97 项全绿；Apple 双端 `swift build` / iOS `xcodebuild` 编译门 exit 0、macOS 单测 152 项全绿；`tools/check-l10n.py` PASS（四端键集齐、繁体用字与非中文含汉字两项均过）。
+- 公开接口实测：`ranking/v2?rid=0&type=all` 匿名 `code=0` / 100 条，四端都按前 20 条解析；短信 `sms/send` 不带极验参数回 `-105`，确认极验滑块不可省。
+
+### 未做 / 待验
+
+- 扫码 / 短信登录成功路径仍需真实 B 站账号跑一次：登录态 Cookie 下的 `relation/followings` 与 `feed/all` 无法匿名复现。本机当前无 adb / hdc 设备，四端 UI 的扫码、短信极验滑块、五格底栏与音阁第七段都还没做真机点按验收。
+- 鸿蒙 debug 包未装这一版；四端 1.1.4 正式包与官网下载页链接都还没出。
+- 隐私同意版本随短信登录新增的 `static.geetest.com` 再 +1：Android / 鸿蒙 12 → 13，macOS / iOS 13 → 14，老用户会再同意一次。
+
+---
+
+## 未发布 — 2026-12-14 晚（隐私同意页四语缺译修复 + 验收工具修复 + macOS/iOS 运行验收）
+
+### 修复：隐私同意页正文在 en / es / fr / zh-Hant 下回落中文
+
+- 1.0.8 / 1.1.0 给同意门加段落时改写了正文，旧翻译键成了孤儿、新键四语都没译；
+  `Text(字面量)` 拿字面量当本地化键，缺键就回落中文 —— 英文系统下标题与按钮是英文、
+  正文却是中文（iOS 模拟器首帧抓到的；macOS 同族缺一段）。
+- 补 16 条译文（4 语 × iOS 三段 + 4 语 × macOS 一段），8 份 `.strings` 全部 `plutil -lint` 通过，
+  键集审计（代码字面量 ↔ 各语键值）missing=0；iOS 模拟器重建后英正文帧截图验过。
+- 孤儿旧键**不删**：Android / 鸿蒙侧可能有同族字面量，删之前要跨端核，另议。
+
+### 工程要点（只影响开发与发布流程）
+
+- `macos/verify-bundle.sh`：bash 3.2 + `set -u` 下不传 `--archs` 时 `EXPECTED[@]: unbound variable`
+  假报红（真包 exit 1 而断言一条没败）；空数组展开加守卫后，1.1.3 包在「不传期望」与
+  「全期望」两种口径下都 exit 0、全部断言通过。
+- `macos/tools/selftest-verify.sh`：判据词表滞后 verify-bundle 两个词
+  （`TranscriptTranslator` / `.translation.json`，1.1.2 加的），正向用例假红；补齐后自检
+  pass=17 fail=0。词表与判据表是两份副本、一漂就炸的设计，这次就是漂的那一次。
+- 运行验收（见 `docs/MACOS-GAPS.md` §6.1 与 `docs/IOS.md` §3.1）：
+  macOS 1.1.3 启动冒烟（日志链齐、`预载(暂停)` 不出声、窗口枚举成立、SIGTERM 干净退出、0 错误 0 崩溃）；
+  iOS 模拟器 1.1.3 **第一次帧级复核**（同意门 → 主界面，Release 免签包）。
+  两端的 UI 交互路径（搜索历史面板、逐字稿搜索/导出、语音搜索）仍没验，清单在 `docs/ROADMAP-OPEN.md`。
+- 文档：`ROADMAP.md` 按文档写作规矩 2 拆成五件套（`ROADMAP-OPEN` / `ROADMAP-ARCHIVE` /
+  `ROADMAP-GATES-104` / `ROADMAP-GATES-105`），原文照抄未改一字，逐行核对零丢失；
+  旧「一」的就地注记（商店在架/提审叙述）进 ARCHIVE，当前状态改为四端 1.1.3 + 官网/Releases 分发的简表。
+- 文档：`TROUBLESHOOTING.md`（1.36 MB）拆成索引 + 15 个 H 块（`TROUBLESHOOTING-H-01..15.md`，
+  各 ≤95 KB）：330 条 H 条目原文照抄进块，主文件留维护约定、通用/Android/macOS 三节与
+  编号→块→标题索引表；逐行核对仅旧节名一行按设计被索引节替代。新增 H 条目追加到最大块号末尾。
+
+---
+
 ## 2026-12-14 — 1.1.3 已发布（四端）
 
 ### 修复「鼓腹而游」数据源不可用

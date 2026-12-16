@@ -859,7 +859,8 @@ struct Index {
       if (kind === 0) this.discoverTopToken++;
       else if (kind === 1) this.radioTopToken++;
       else if (kind === 2) this.feedTopToken++;
-      else this.libraryTopToken++;
+      else if (kind === 3) this.libraryTopToken++;
+      // kind 4 = 设置:没有列表,双击不做事。
     } else {
       this.lastTabTapAt = now;
       this.lastTabTapIdx = i;
@@ -868,7 +869,8 @@ struct Index {
 
   /// 底栏可见页的稳定页号序列。关掉直播电台时整格从列表里消失,不是灰掉。
   private visibleKinds(): number[] {
-    return this.settings.radioEnabled ? [0, 1, 2, 3] : [0, 2, 3];
+    // 1.1.5:底栏固定五格(发现 / 电台 / 追更 / 音阁 / 设置);电台关掉时那一格消失。
+    return this.settings.radioEnabled ? [0, 1, 2, 3, 4] : [0, 2, 3, 4];
   }
 
   /// 稳定页号 → 可见下标;页不可见时落回 0(调用方只会在可见页上问)。
@@ -1023,6 +1025,18 @@ struct Index {
   }
 
   @Builder
+  slotSettings(index: number) {
+    SystemTabItem({
+      index: index,
+      label: $r('app.string.nav_settings'),
+      icon: Sym.settings,
+      iconFill: Sym.settings,
+      hasFill: false,
+      settings: this.settings
+    })
+  }
+
+  @Builder
   shell() {
     // Stack 叠层(自上而下两层):内容(HdsTabs,栏由它画)在底、播放条在顶。
     // 之所以还要这层 Stack:播放条要能**落进**栏那 56vp 里(收束态),而栏是悬浮胶囊、
@@ -1115,6 +1129,27 @@ struct Index {
             })
           }
           .tabBar(this.slotLibrary(this.visibleIndexOf(3)))
+
+          // 1.1.5:设置从音阁页头 / 导航栈里挪到底栏最后一格(与 Android 五格同形)。
+          TabContent() {
+            SettingsPage({
+              scheme: this.scheme(),
+              fontScale: this.fontScale(),
+              settings: this.settings,
+              embedded: true,
+              onBack: () => { this.tabKind = 0; this.tab = 0; },
+              onChanged: () => {
+                this.tick = this.tick + 1;
+                this.applySystemBar();
+                this.applyColorMode();
+                this.syncTabToVisible();
+              },
+              onOpenAbout: () => { this.stack.pushPathByName('about', null); },
+              onOpenLicenses: () => { this.stack.pushPathByName('licenses', null); },
+              onOpenFootprint: () => { this.stack.pushPathByName('footprint', null); }
+            })
+          }
+          .tabBar(this.slotSettings(this.visibleIndexOf(4)))
 
         }
         /**

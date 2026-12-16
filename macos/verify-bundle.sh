@@ -229,16 +229,23 @@ else
     WARCHS=$(LC_ALL=C lipo -archs "$WIDGET_BIN" 2>/dev/null || echo '')
     echo "      卡片扩展架构:${WARCHS:-<读不出>}"
     [ -n "$WARCHS" ] || fail "卡片扩展二进制架构读不出来(lipo -archs 空)"
-    for a in "${EXPECTED[@]}"; do
-      case " $WARCHS " in *" $a "*) ;; *) fail "卡片扩展缺架构 $a" ;; esac
-    done
+    # ⚠️ bash 3.2 + set -u 下,空数组的 "${arr[@]}" 展开会报 unbound variable
+    # (2026-12-14 在真包上踩到:不传 --archs 时脚本在这里 exit 1,而一条断言都没失败)。
+    # 空集合 = 「没传期望架构,只断言能读出来」,与主程序那条 elif 同口径,跳过循环。
+    if [ ${#EXPECTED[@]} -gt 0 ]; then
+      for a in "${EXPECTED[@]}"; do
+        case " $WARCHS " in *" $a "*) ;; *) fail "卡片扩展缺架构 $a" ;; esac
+      done
+    else
+      echo "      卡片扩展架构:未传期望架构,只断言「能读出来」"
+    fi
   fi
   # 画廊文案:正文由 App 写,这里只要求每门语言都有表、且能取到那个键
-  APPEX_WANT=("${WANT_LANGS[@]}")
+  APPEX_WANT=(${WANT_LANGS[@]+"${WANT_LANGS[@]}"})
   if [ ${#APPEX_WANT[@]} -eq 0 ]; then
     APPEX_WANT=($(find "$APPEX/Contents/Resources" -maxdepth 1 -type d -name '*.lproj' 2>/dev/null | while IFS= read -r d; do basename "$d" .lproj; done))
   fi
-  for l in "${APPEX_WANT[@]}"; do
+  for l in ${APPEX_WANT[@]+"${APPEX_WANT[@]}"}; do
     f="$APPEX/Contents/Resources/$l.lproj/Localizable.strings"
     if [ ! -f "$f" ]; then
       fail "卡片扩展缺 $l.lproj/Localizable.strings —— 小组件库里的名字会退回英文/键名"

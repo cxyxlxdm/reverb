@@ -67,10 +67,14 @@ export class SettingsStore {
    *        订阅列表或收听内容;模型只进不出,不上传任何东西。
    *        同意页「离线语音转文字」一段整段改写(原来写的是"随包的 SenseVoiceSmall 模型")。
    *        同轮 Android 10 → 11、macOS / iOS 11 → 12 —— 政策文本是同一份,四端一起重问。
+   *   12 = 未发版(1.1.4)。扫码关联 B 站账号后,登录 Cookie(`SESSDATA` 等)只存本机
+   *        `bilibili_auth.json`,不进备份 / 导出 / 日志;登录接口 `passport.bilibili.com`
+   *        是新增域名,关注 / 动态 / 投稿请求带这份 Cookie。同意页新增一段,
+   *        同轮 Android 11 → 12、macOS / iOS 12 → 13。
    *
    * 改这个数之后**必须重新打包两端**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
    */
-  static readonly PRIVACY_VERSION: number = 11;
+  static readonly PRIVACY_VERSION: number = 13;
   /// 跨 ArkUI 组件同步三方内容开关;持久化键与 Android 保持一致。
   static readonly THIRD_PARTY_KEY: string = 'third_party_content_enabled';
   /// 地区选择要通知已经留在页面栈里的发现页重拉榜单,不能只依赖 preferences。
