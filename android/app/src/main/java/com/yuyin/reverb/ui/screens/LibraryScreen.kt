@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -107,6 +110,7 @@ private const val SEG_DL = 2
 private const val SEG_QUEUE = 3
 private const val SEG_HISTORY = 4
 private const val SEG_NOTES = 5
+private const val SEG_BILIBILI = 6
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -138,7 +142,8 @@ fun LibraryScreen(
         stringResource(R.string.lib_downloads),
         stringResource(R.string.lib_queue),
         stringResource(R.string.lib_history),
-        stringResource(R.string.lib_notes)
+        stringResource(R.string.lib_notes),
+        stringResource(R.string.lib_bilibili)
     )
     val pagerState = rememberPagerState(pageCount = { sections.size })
     val section = pagerState.currentPage
@@ -207,6 +212,7 @@ fun LibraryScreen(
                     // 加第 6 段时若不拆开,历史会被挤到批注段的位置上(点了历史看到批注)。
                     SEG_HISTORY -> HistorySection(history, scrollTopToken)
                     SEG_NOTES -> NotesSection(scrollTopToken)
+                    SEG_BILIBILI -> BilibiliFollowDialog(onDismiss = {}, embedded = true)
                 }
             }
             GlassChipsRow(
@@ -724,3 +730,4 @@ private fun ScrollTopEffect(token: Int, scroll: suspend () -> Unit) {
         if (token > 0) scroll()
     }
 }
+

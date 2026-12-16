@@ -2085,9 +2085,117 @@
       "value": "Retour"
     },
     {
+      "name": "nav_settings",
+      "value": "Réglages"
+    },
+    {
+      "name": "lib_bilibili",
+      "value": "Bilibili"
+    },
+    {
+      "name": "sec_accounts",
+      "value": "Comptes liés"
+    },
+    {
+      "name": "bili_account_entry",
+      "value": "Lier un compte Bilibili"
+    },
+    {
+      "name": "bili_account_sub",
+      "value": "Connectez-vous par QR code ou SMS pour écouter les UP suivis"
+    },
+    {
+      "name": "bili_tab_hot",
+      "value": "Populaire public"
+    },
+    {
+      "name": "bili_tab_search",
+      "value": "Rechercher des émissions"
+    },
+    {
+      "name": "bili_tab_login",
+      "value": "Lier un compte"
+    },
+    {
+      "name": "bili_hot_empty",
+      "value": "Impossible de charger les populaires. Réessayez plus tard."
+    },
+    {
+      "name": "bili_search_hint",
+      "value": "Rechercher des émissions Bilibili"
+    },
+    {
+      "name": "bili_search_action",
+      "value": "Rechercher"
+    },
+    {
+      "name": "bili_search_empty",
+      "value": "Aucun résultat. Essayez un autre mot-clé."
+    },
+    {
+      "name": "bili_more",
+      "value": "Charger plus"
+    },
+    {
+      "name": "bili_sms_title",
+      "value": "Connexion par SMS"
+    },
+    {
+      "name": "bili_sms_phone",
+      "value": "Numéro de téléphone"
+    },
+    {
+      "name": "bili_sms_next",
+      "value": "Suivant"
+    },
+    {
+      "name": "bili_sms_sent",
+      "value": "Code envoyé. Consultez vos messages."
+    },
+    {
+      "name": "bili_sms_code",
+      "value": "Code à 6 chiffres"
+    },
+    {
+      "name": "bili_sms_resend",
+      "value": "Renvoyer"
+    },
+    {
+      "name": "bili_sms_login",
+      "value": "Se connecter"
+    },
+    {
+      "name": "bili_sms_code_hint",
+      "value": "Code incorrect ou expiré"
+    },
+    {
+      "name": "bili_sms_verify_fail",
+      "value": "Vérification échouée. Réessayez."
+    },
+    {
+      "name": "bili_sms_freq",
+      "value": "Trop de demandes. Réessayez plus tard."
+    },
+    {
+      "name": "bili_sms_send_fail",
+      "value": "Envoi du code impossible. Réessayez."
+    },
+    {
+      "name": "bili_sms_get_fail",
+      "value": "Impossible de démarrer la vérification. Réessayez."
+    },
+    {
+      "name": "bili_sms_wrong_code",
+      "value": "Code incorrect"
+    },
+    {
+      "name": "bili_sms_login_fail",
+      "value": "Échec de connexion. Réessayez."
+    },
+    {
       "name": "search_load_more",
       "value": "Charger plus de vidéos"
     },
-    {"name": "privacy_consent_bili", "value": "Liaison du compte Bilibili (facultative). Touchez Lier le compte Bilibili dans Découvrir et scannez le code QR avec l application Bilibili pour lire les comptes suivis et leurs publications récentes, et écouter des vidéos comme des épisodes. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n est envoyé qu aux services de Bilibili; la recherche et la lecture restent anonymes. Sans liaison de compte, tout fonctionne comme avant."}
+    {"name": "privacy_consent_bili", "value": "Liaison avec Bilibili (facultative). Ouvrez Réglages → Comptes liés et connectez-vous par QR code ou SMS pour lire les comptes suivis et leurs dernières publications, et écouter les vidéos comme des épisodes. Sans connexion, vous pouvez tout de même voir les vidéos populaires et rechercher des émissions dans la section Bilibili de la Médiathèque. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n'est envoyé qu'aux endpoints de Bilibili ; la recherche par mot-clé et la lecture restent anonymes."}
   ]
 }

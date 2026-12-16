@@ -94,8 +94,6 @@ struct DiscoverView: View {
     /// 语音搜索:录音 → 本机识别 → 回填查询词并直接搜(点一下开始、再点一下结束)。
     @StateObject private var voice = VoiceSearchController()
     @State private var confirmClearHistory = false
-    /// 1.1.4「关联 B 站账号」面板。入口挂在搜索条上(与另两端同位置)。
-    @State private var showBiliFollow = false
     /// 搜索结果的「加载更多视频」:只翻 B 站那一列,Apple 那一列不动。
     @State private var episodesPage = 1
     @State private var loadingMoreEpisodes = false
@@ -165,12 +163,6 @@ struct DiscoverView: View {
                 },
                 onCancel: { authPrompt = nil }
             )
-        }
-        .sheet(isPresented: $showBiliFollow) {
-            BilibiliFollowSheet()
-                .environmentObject(env)
-                .environmentObject(player)
-                .environmentObject(settings)
         }
         .sheet(isPresented: $showReorder) {
             CategoryOrderSheet(initial: categories) { ordered in
@@ -371,16 +363,7 @@ struct DiscoverView: View {
                       onSubmit: { runSearch() },
                       onClear: { searchText = ""; searchFocused = false; searchActivated = false },
                       onActivate: { searchActivated = true },
-                      trailing: HStack(spacing: 6) {
-                          voiceButton
-                          // 1.1.4:入口与另两端同在搜索条上。Apple 端无渠道差异(H314),
-                          // 不按运行时开关隐藏。
-                          Button { showBiliFollow = true } label: {
-                              Text(NSLocalizedString("关联 B 站账号", comment: "B 站关注入口"))
-                                  .font(.caption)
-                          }
-                          .buttonStyle(.plain)
-                      })
+                      trailing: voiceButton)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))

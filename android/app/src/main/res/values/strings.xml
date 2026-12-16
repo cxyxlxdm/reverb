@@ -637,7 +637,7 @@
     <string name="bili_up_empty">这个 UP 主暂时没有投稿</string>
     <string name="bili_back">返回</string>
     <string name="search_load_more">加载更多视频</string>
-    <string name="privacy_consent_bili">B 站账号关联（可选）。你可以在发现页点「关联 B 站账号」，用 B 站 App 扫码登录，读取你关注的账号与最新投稿，把视频当单集收听。扫码成功后视频站下发的登录 Cookie 只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。不关联账号时原有功能不变。</string>
+    <string name="privacy_consent_bili">B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。</string>
     <string name="bili_login_scan_tab">扫码登录</string>
     <string name="bili_login_sms_tab">短信登录</string>
     <string name="bili_sms_title">短信验证码登录</string>
@@ -655,4 +655,20 @@
     <string name="bili_sms_load_fail">验证加载失败，请重试</string>
     <string name="bili_sms_login_fail">登录失败，请重试</string>
     <string name="bili_sms_wrong_code">验证码错误</string>
+    <string name="nav_settings">设置</string>
+    <string name="lib_bilibili">哔哩哔哩</string>
+    <string name="bili_section_title">B 站节目</string>
+    <string name="bili_section_hint_guest">关联 B 站账号后，可在这里收听关注账号的节目</string>
+    <string name="bili_section_hint_user">收听关注动态、关注列表与 UP 主投稿</string>
+    <string name="bili_tab_hot">公开热门</string>
+    <string name="bili_tab_search">搜索节目</string>
+    <string name="bili_tab_login">关联账号</string>
+    <string name="bili_hot_empty">暂时拿不到热门榜，稍后再试</string>
+    <string name="bili_search_hint">搜索 B 站节目</string>
+    <string name="bili_search_action">搜索</string>
+    <string name="bili_search_empty">没有找到节目，换个关键词试试</string>
+    <string name="bili_more">加载更多</string>
+    <string name="sec_accounts">账号关联</string>
+    <string name="bili_account_entry">关联 B 站账号</string>
+    <string name="bili_account_sub">扫码或短信登录，收听关注 UP 主的节目</string>
 </resources>

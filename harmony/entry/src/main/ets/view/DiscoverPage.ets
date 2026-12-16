@@ -20,7 +20,6 @@ import { TapGuard } from '../util/TapGuard';
 import { Log } from '../util/Logger';
 import { SearchHistoryStore } from '../store/SearchHistoryStore';
 import { VoiceSearch, VoiceStart } from '../playback/VoiceSearch';
-import { BilibiliFollowDialog } from './BilibiliFollowDialog';
 import i18n from '@ohos.i18n';
 
 /**
@@ -57,17 +56,6 @@ export struct DiscoverPage {
   private liveScroller: Scroller = new Scroller();
   private searchPodcastsScroller: Scroller = new Scroller();
   private searchEpisodesScroller: Scroller = new Scroller();
-  /** 1.1.4「B 站关注」弹层控制器(只在三方内容开启时挂)。 */
-  private biliFollowController: CustomDialogController = new CustomDialogController({
-    builder: BilibiliFollowDialog({
-      scheme: this.scheme,
-      fontScale: this.fontScale,
-      onDismiss: () => { }
-    }),
-    alignment: DialogAlignment.Center,
-    customStyle: true,
-    autoCancel: true
-  });
   /**
    * 把这一帧的滚动量(vp,向下为正)交给外壳,由它决定播放条收不收进栏(`Index.feedScroll`)。
    *
@@ -1361,18 +1349,6 @@ export struct DiscoverPage {
     .backgroundColor(withAlpha(this.scheme.onSurfaceVariant, 0.10))
     .borderRadius(12)
     .alignItems(VerticalAlign.Center)
-    // 1.1.4「B 站关注」入口:只在三方内容开启时出现(它是视频源内容的一部分)。
-    if (Features.CATALOG && this.thirdPartyContentEnabled) {
-      Row() {
-        Text(L.s('bili_follow_entry'))
-          .fontSize(TypeScale.caption * this.fontScale)
-          .fontColor(this.scheme.primary)
-      }
-      .width('100%')
-      .justifyContent(FlexAlign.End)
-      .padding({ top: 8, bottom: 2 })
-      .onClick(() => this.biliFollowController.open())
-    }
     }
     .width('100%')
     .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding })

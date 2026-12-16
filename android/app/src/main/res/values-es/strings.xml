@@ -615,7 +615,7 @@
     <string name="bili_up_empty">Este creador aún no tiene publicaciones</string>
     <string name="bili_back">Volver</string>
     <string name="search_load_more">Cargar más vídeos</string>
-    <string name="privacy_consent_bili">Vinculación de cuenta de Bilibili (opcional). Toca Vincular cuenta de Bilibili en Descubrir y escanea el código QR con la app de Bilibili para leer las cuentas que sigues y sus publicaciones recientes, y escuchar vídeos como episodios. La cookie de inicio de sesión se guarda solo en este dispositivo, en bilibili_auth.json, y nunca entra en copias de seguridad, exportaciones ni registros; se elimina al cerrar sesión. Solo se envía a los endpoints del propio servicio; la búsqueda y la reproducción siguen siendo anónimas. Sin vincular una cuenta, todo funciona como antes.</string>
+    <string name="privacy_consent_bili">Vinculación con Bilibili (opcional). Abre Ajustes → Cuentas vinculadas e inicia sesión con código QR o SMS para leer las cuentas que sigues y sus publicaciones recientes, y escuchar vídeos como episodios. Sin iniciar sesión puedes ver lo popular y buscar programas en la sección Bilibili de Biblioteca. La cookie de inicio de sesión se guarda solo en este dispositivo en bilibili_auth.json, nunca en copias de seguridad, exportaciones ni registros, y se elimina al cerrar sesión. Solo se envía a los endpoints de Bilibili; la búsqueda por palabra clave y la reproducción siguen siendo anónimas.</string>
     <string name="bili_login_scan_tab">Escaneo</string>
     <string name="bili_login_sms_tab">SMS</string>
     <string name="bili_sms_title">Iniciar sesión por SMS</string>
@@ -633,4 +633,20 @@
     <string name="bili_sms_load_fail">La verificación no cargó. Inténtalo de nuevo.</string>
     <string name="bili_sms_login_fail">Error de inicio de sesión. Inténtalo de nuevo.</string>
     <string name="bili_sms_wrong_code">Código incorrecto</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="lib_bilibili">Bilibili</string>
+    <string name="bili_section_title">Vídeos de Bilibili</string>
+    <string name="bili_section_hint_guest">Vincula tu cuenta de Bilibili para escuchar vídeos de las cuentas que sigues</string>
+    <string name="bili_section_hint_user">Escucha tu feed, tu lista de seguimiento y las publicaciones de UP</string>
+    <string name="bili_tab_hot">Popular público</string>
+    <string name="bili_tab_search">Buscar programas</string>
+    <string name="bili_tab_login">Vincular cuenta</string>
+    <string name="bili_hot_empty">No se pudo cargar la lista popular. Inténtalo de nuevo.</string>
+    <string name="bili_search_hint">Buscar programas de Bilibili</string>
+    <string name="bili_search_action">Buscar</string>
+    <string name="bili_search_empty">No hay resultados. Prueba otra palabra clave.</string>
+    <string name="bili_more">Cargar más</string>
+    <string name="sec_accounts">Cuentas vinculadas</string>
+    <string name="bili_account_entry">Vincular cuenta de Bilibili</string>
+    <string name="bili_account_sub">Inicia sesión con QR o SMS para escuchar a los UP que sigues</string>
 </resources>

@@ -10,6 +10,7 @@ import { PlayerController } from '../playback/PlayerController';
 import { ScreenHeader, EmptyHint, Glyph, Sym, Artwork } from './Widgets';
 import { PodcastListItem, PodcastGridItem, EpisodeListItem, ChipsRow, CHIPS_RESERVE_H, ChipsSwipeSync, PlayModeButton, ConfirmDialog, ConfirmSpec, formatTime, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { QueueBody } from './QueuePage';
+import { BilibiliPanel } from './BilibiliPanel';
 
 /**
  * 音阁两段的「列身份」。与 Android `LibraryScreen.kt` 的 `TAG_FAV/TAG_DL` 同值。
@@ -44,6 +45,7 @@ const SEG_DL: number = 2;
 const SEG_QUEUE: number = 3;
 const SEG_HISTORY: number = 4;
 const SEG_NOTES: number = 5;
+const SEG_BILIBILI: number = 6;
 
 /// 音阁:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 六分段。
 /// 对应 Android `LibraryScreen.kt`。分段用 chips + Swiper 双向联动。
@@ -152,7 +154,7 @@ export struct LibraryPage {
    */
   private segments(): string[] {
     return [L.s('lib_subscriptions'), L.s('lib_favorites'), L.s('lib_downloads'),
-      L.s('lib_queue'), L.s('lib_history'), L.s('lib_notes')];
+      L.s('lib_queue'), L.s('lib_history'), L.s('lib_notes'), L.s('lib_bilibili')];
   }
 
   // ── 「最新」的进页刷新已经跟着那一列搬到 `FeedPage.aboutToAppear()` ──
@@ -182,6 +184,8 @@ export struct LibraryPage {
             this.queueSection()
             this.historySection()
             this.notesSection()
+            // 1.1.5:B 站节目统一收在第七段,是否关联账号都能进去(未登录看公开热门/搜索)。
+            this.bilibiliSection()
           }
           .index(this.seg)
           .loop(false)
@@ -759,6 +763,17 @@ export struct LibraryPage {
    * 为什么不是按单集分组、也不是按 `positionMs` 排:这个列表要回答的是
    * "我都在哪些时刻停下来写过话",那正是书写时刻的顺序;分组会把刚写的那条埋进某一集里。
    */
+  @Builder
+  bilibiliSection() {
+    Column() {
+      // 分段条压在内容上方;这里留出它那一行,与第一格各段的占位同口径。
+      Row().width('100%').height(CHIPS_RESERVE_H)
+      BilibiliPanel({ scheme: this.scheme, fontScale: this.fontScale })
+    }
+    .width('100%')
+    .height('100%')
+  }
+
   @Builder
   notesSection() {
     Column() {

@@ -12,15 +12,23 @@
 
 ### 新增：关联 B 站账号（四端）
 
-- 发现页搜索条新增「关联 B 站账号」。用 B 站 App 扫码登录后可看**关注动态**（所有关注 UP 的最新投稿，一次请求）与**我的关注**列表，点某位 UP 进他的投稿页；视频仍按一集播客收听，历史 / 队列 / 播放态存的都是 `bilibili://video/<bvid>` 伪地址，音频直链只在播放前现取。
+- B 站节目统一收进**音阁第七段「哔哩哔哩」**（与「订阅 / 收藏 / 下载 / 待播 / 历史 / 批注」并列），不关联账号也有内容：**匿名公开热门榜**（`ranking/v2`，无需 Cookie / WBI）+ 站内搜索 + 搜索「加载更多」。关联后同一段变成「最新动态 / 我的关注 / 搜索」三格，点某位 UP 进他的投稿页；视频仍按一集播客收听，历史 / 队列 / 播放态存的都是 `bilibili://video/<bvid>` 伪地址，音频直链只在播放前现取。
+- 账号关联入口从发现页搜索框挪到**设置 → 账号关联**，为以后 spotify / youtube 等账号留出同一节位置。手机端默认**短信验证码登录**（扫码需要第二台设备），桌面端默认扫码；短信要手动完成一次极验滑块，滑块用系统 WebView 加载极验官方 H5，不接三方 SDK。
+- Android / HarmonyOS 底栏改为**五格常驻页**（发现 / 电台 / 追更 / 音阁 / 设置），设置不再是从页面里跳出去的全屏路由；iOS 原本就是五格，macOS 保持顶部工具栏与音阁分段桌面形态。
 - 取消关联后凭证立即删除；不关联账号时，原来的关键词搜索与粘贴视频链接照常可用，且不带任何账号信息。
-- 搜索结果底部新增「加载更多视频」：只追加视频站下一页，不重拉 Apple；空页后入口消失。
 
 ### 为什么重做「订阅 UP 主」
 
 - 2026-10-28 记的「UP 主投稿被风控挡住，所以不做」在 2026-12-14 复测推翻：挡住的是**没带 WBI 签名**。带正确 `w_rid` 的 `x/space/wbi/arc/search` 匿名即回 `code=0` + 30 条，翻页也通（偶发 412，重试一次即过）。关注列表 `x/relation/followings` 反过来必须登录（匿名回 `-101`），所以这一版做扫码登录 + 关注。
 - 登录凭证只存本机 `bilibili_auth.json`，不进备份、导出或日志，日志只记 mid / uname，只发给视频站自己的接口。扫码登录带来新的本地数据与新的登录域名，隐私政策、四端同意页正文与隐私版本同步更新（Android / 鸿蒙 11 → 12，macOS / iOS 12 → 13），老用户会重新同意一次。
 - 二维码：Android / 鸿蒙无系统生成 API，手写 QR 编码器（Byte 模式 / 纠错 L / 版本 1–9），与 Python `qrcode` 库 8 种掩码逐格比对 diff=0；macOS / iOS 用系统 CoreImage。项目约束「不接任何第三方 SDK」不变。
+
+### 修复：关注列表 0 条 + 真机反馈的 UI 问题
+
+- Apple 共享层 `str(_:_:)` 只认 `as? String`，而 `x/relation/followings` 的 `mid` 是 JSON number，434 个关注全被读成空串后按 `isEmpty` 跳过，界面恒显「还没有关注任何账号」。改为兼容 `NSNumber` 并抽 `parseFollowings` 加定点测试。
+- 关注动态视频条目的 `archive` 在 `modules.module_dynamic.major.archive`；Apple 少读一层 `major`，动态流永远 0 条。抽 `parseFeedItems` 并加真实结构与负例测试。
+- 扫码成功的五个登录凭证分在多个 `Set-Cookie` 头里；Apple 的 `cookieFrom` 遇到第一个就 `break`，`SESSDATA` 不在首个头时会拼出半份 Cookie。改为遍历全部头，补多头 / 合并头测试。
+- 关联后关掉对话框，发现页搜索框仍挂着「关联 B 站账号」占位——入口整体挪进设置，搜索框恢复原样。
 
 ### 鸿蒙侧载：改做教程，不做网页点击即装
 
@@ -34,19 +42,16 @@
 - 版本号四处升到 1.1.4，构建号同步 +1；**官网下载页仍指向 1.1.3 的已发布资产**，等真正出包后再改静态链接。
 - 用公开接口（无需登录）把四端新增解析路径逐一对照过真实响应：`qrcode/generate`、`nav` 的 `wbi_img`、`space/wbi/arc/search`（`bvid/title/description/pic/author/length/created`）、`web-dynamic/feed/space` 的动态结构。`arc/search` 偶发 412 / `-352`、重试即过的注释也得到复核。过程中修掉两处**只在 Apple 共享层**的 bug（见下）。
 
-### 修复：Apple 端关注动态恒为空 + 登录只取第一个 Set-Cookie
-
-- 关注动态视频条目的 `archive` 在 `modules.module_dynamic.major.archive`；Apple 共享层少读一层 `major`，`DYNAMIC_TYPE_AV` 全被跳过，动态流永远是 0 条、UI 静默降级到关注列表。Android / 鸿蒙本来就对了。解析抽成 `parseFeedItems` 并用真实响应定点测（含防退化的负例）。
-- 扫码成功的五个登录凭证分在多个 `Set-Cookie` 头里；Apple 的 `cookieFrom` 遇到第一个头就 `break`，`SESSDATA` 不在首个头时会拼出半份 Cookie 导致登录失败。改为遍历全部头（与 Android / 鸿蒙同口径），补多头和合并头两种真实形态的单测。
-
 ### 验收
 
-- Android `:app:compileReleaseKotlin` exit 0、单测 149 项全绿；鸿蒙 `assembleHap` exit 0、单测 97 项全绿；Apple 双端 `swift build` / `build-ios.sh` exit 0、macOS 单测 148 项全绿（新增 5 项解析/Cookie 测试）；`tools/check-l10n.py` PASS。
+- Android `:app:compileReleaseKotlin` exit 0、单测 149 项全绿；鸿蒙 `assembleHap` exit 0、单测 97 项全绿；Apple 双端 `swift build` / iOS `xcodebuild` 编译门 exit 0、macOS 单测 152 项全绿；`tools/check-l10n.py` PASS（四端键集齐、繁体用字与非中文含汉字两项均过）。
+- 公开接口实测：`ranking/v2?rid=0&type=all` 匿名 `code=0` / 100 条，四端都按前 20 条解析；短信 `sms/send` 不带极验参数回 `-105`，确认极验滑块不可省。
 
 ### 未做 / 待验
 
-- 扫码登录成功路径、关注列表仍需真实 B 站账号跑一次：登录态 Cookie 下的 `relation/followings` 与 `feed/all` 带 Cookie 响应无法匿名复现，只能靠真机。二维码只做到矩阵级 / 系统 API 级验证，未真机扫码。
+- 扫码 / 短信登录成功路径仍需真实 B 站账号跑一次：登录态 Cookie 下的 `relation/followings` 与 `feed/all` 无法匿名复现。本机当前无 adb / hdc 设备，四端 UI 的扫码、短信极验滑块、五格底栏与音阁第七段都还没做真机点按验收。
 - 鸿蒙 debug 包未装这一版；四端 1.1.4 正式包与官网下载页链接都还没出。
+- 隐私同意版本随短信登录新增的 `static.geetest.com` 再 +1：Android / 鸿蒙 12 → 13，macOS / iOS 13 → 14，老用户会再同意一次。
 
 ---
 

@@ -19,6 +19,8 @@ struct BilibiliFollowSheet: View {
     @EnvironmentObject private var player: PlayerController
     @EnvironmentObject private var settings: SettingsStore
     @Environment(\.dismiss) private var dismiss
+    /// 内嵌在音阁「哔哩哔哩」段时为 true:不显示关闭按钮、不限死 sheet 尺寸。
+    var embedded: Bool = false
 
     @State private var auth: BilibiliAuthStore.Auth?
     @State private var qr: QrLogin?
@@ -29,6 +31,12 @@ struct BilibiliFollowSheet: View {
     @State private var upVideos: [Episode] = []
     @State private var tab = 0
     @State private var busy = false
+    /// 未关联账号也能看:匿名公开热门 + 站内搜索,不需要 Cookie。
+    @State private var hot: [Episode] = []
+    @State private var query = ""
+    @State private var results: [Episode] = []
+    @State private var searched = false
+    @State private var page = 1
     /// 1.1.5:登录方式切换 —— 扫码(桌面)或短信(手机)。macOS 默认扫码,iOS 默认短信。
     @State private var loginMode: LoginMode = {
         #if os(macOS)
@@ -64,10 +72,12 @@ struct BilibiliFollowSheet: View {
                         qr = nil
                     }
                 }
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                if !embedded {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .accessibilityLabel(Text("关闭"))
                 }
-                .accessibilityLabel(Text("关闭"))
             }
 
             if let auth {
@@ -77,34 +87,51 @@ struct BilibiliFollowSheet: View {
                     Picker("", selection: $tab) {
                         Text(NSLocalizedString("最新动态", comment: "")).tag(0)
                         Text(NSLocalizedString("我的关注", comment: "")).tag(1)
+                        Text(NSLocalizedString("搜索节目", comment: "")).tag(2)
                     }
                     .pickerStyle(.segmented)
                     if tab == 0 { episodeList(feed, empty: NSLocalizedString("没有动态", comment: "")) }
-                    else { followingList }
+                    else if tab == 1 { followingList }
+                    else { searchPane }
                 }
                 Text("\(auth.uname) · \(auth.mid)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                // 1.1.5:扫码 / 短信两种登录方式。
-                Picker("", selection: $loginMode) {
-                    Text(NSLocalizedString("扫码登录", comment: "")).tag(LoginMode.qr)
-                    Text(NSLocalizedString("短信登录", comment: "")).tag(LoginMode.sms)
+                Picker("", selection: $tab) {
+                    Text(NSLocalizedString("公开热门", comment: "")).tag(0)
+                    Text(NSLocalizedString("搜索节目", comment: "")).tag(1)
+                    Text(NSLocalizedString("关联账号", comment: "")).tag(2)
                 }
                 .pickerStyle(.segmented)
-                if loginMode == .qr { loginPane }
-                else {
-                    SmsLoginView { }
+                if tab == 0 {
+                    episodeList(hot, empty: NSLocalizedString("暂时拿不到热门榜，稍后再试", comment: ""))
+                } else if tab == 1 {
+                    searchPane
+                } else {
+                    // 1.1.5:扫码 / 短信两种登录方式。
+                    Picker("", selection: $loginMode) {
+                        Text(NSLocalizedString("扫码登录", comment: "")).tag(LoginMode.qr)
+                        Text(NSLocalizedString("短信登录", comment: "")).tag(LoginMode.sms)
+                    }
+                    .pickerStyle(.segmented)
+                    if loginMode == .qr { loginPane }
+                    else { SmsLoginView { } }
                 }
             }
         }
         .padding(16)
-        .frame(minWidth: 380, idealWidth: 440, minHeight: 360, idealHeight: 520)
-        // sheet 不继承窗口的主题(见 `themedSheet` 注释),两端都要显式指定。
-        .preferredColorScheme(Theme.colorScheme(settings.themeMode))
+        // sheet 形态给一个舒适的最小尺寸;内嵌在音阁段里则铺满父容器。
+        .frame(minWidth: embedded ? nil : 380, idealWidth: embedded ? nil : 440,
+               minHeight: embedded ? nil : 360, idealHeight: embedded ? nil : 520,
+               maxHeight: embedded ? .infinity : nil)
+        // sheet 不继承窗口的主题(见 `themedSheet` 注释);内嵌时已在窗口主题里,不重复指定。
+        .preferredColorScheme(embedded ? nil : Theme.colorScheme(settings.themeMode))
         .onReceive(env.repository.biliAuthStore.$auth) { auth = $0 }
         .task(id: auth?.mid) {
+            tab = 0
             if auth == nil {
+                if hot.isEmpty { await loadHot() }
                 if loginMode == .qr { await generateQr() }
             } else {
                 await reload()
@@ -174,6 +201,54 @@ struct BilibiliFollowSheet: View {
                 return
             }
         }
+    }
+
+    // MARK: - 公开热门 / 搜索
+
+    private var searchPane: some View {
+        VStack(spacing: 8) {
+            HStack {
+                TextField(NSLocalizedString("搜索 B 站节目", comment: ""), text: $query)
+                    .textFieldStyle(.roundedBorder)
+                Button(NSLocalizedString("搜索", comment: "")) {
+                    Task { await doSearch(page: 1) }
+                }
+                .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
+            }
+            episodeList(results, empty: searched
+                ? NSLocalizedString("没有找到节目，换个关键词试试", comment: "")
+                : NSLocalizedString("输入关键词搜索节目", comment: ""))
+            if !results.isEmpty {
+                Button(NSLocalizedString("加载更多", comment: "")) {
+                    Task { await doSearch(page: page + 1) }
+                }
+                .disabled(busy)
+            }
+        }
+    }
+
+    private func loadHot() async {
+        busy = true
+        hot = await source.fetchPopular()
+        busy = false
+    }
+
+    private func doSearch(page target: Int) async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if q.isEmpty || busy { return }
+        busy = true
+        let got = target == 1
+            ? await env.repository.bilibili.searchEpisodes(q, page: 1)
+            : await env.repository.searchMoreEpisodes(q, page: target)
+        if target == 1 {
+            results = got
+            page = 1
+        } else if !got.isEmpty {
+            results.append(contentsOf: got)
+            page = target
+        }
+        searched = true
+        busy = false
     }
 
     // MARK: - 数据

@@ -2085,9 +2085,117 @@
       "value": "返回"
     },
     {
+      "name": "nav_settings",
+      "value": "设置"
+    },
+    {
+      "name": "lib_bilibili",
+      "value": "哔哩哔哩"
+    },
+    {
+      "name": "sec_accounts",
+      "value": "账号关联"
+    },
+    {
+      "name": "bili_account_entry",
+      "value": "关联 B 站账号"
+    },
+    {
+      "name": "bili_account_sub",
+      "value": "扫码或短信登录，收听关注 UP 主的节目"
+    },
+    {
+      "name": "bili_tab_hot",
+      "value": "公开热门"
+    },
+    {
+      "name": "bili_tab_search",
+      "value": "搜索节目"
+    },
+    {
+      "name": "bili_tab_login",
+      "value": "关联账号"
+    },
+    {
+      "name": "bili_hot_empty",
+      "value": "暂时拿不到热门榜，稍后再试"
+    },
+    {
+      "name": "bili_search_hint",
+      "value": "搜索 B 站节目"
+    },
+    {
+      "name": "bili_search_action",
+      "value": "搜索"
+    },
+    {
+      "name": "bili_search_empty",
+      "value": "没有找到节目，换个关键词试试"
+    },
+    {
+      "name": "bili_more",
+      "value": "加载更多"
+    },
+    {
+      "name": "bili_sms_title",
+      "value": "短信验证码登录"
+    },
+    {
+      "name": "bili_sms_phone",
+      "value": "手机号"
+    },
+    {
+      "name": "bili_sms_next",
+      "value": "下一步"
+    },
+    {
+      "name": "bili_sms_sent",
+      "value": "验证码已发送，请查收短信"
+    },
+    {
+      "name": "bili_sms_code",
+      "value": "6 位验证码"
+    },
+    {
+      "name": "bili_sms_resend",
+      "value": "重新发送"
+    },
+    {
+      "name": "bili_sms_login",
+      "value": "登录"
+    },
+    {
+      "name": "bili_sms_code_hint",
+      "value": "验证码错误或已过期"
+    },
+    {
+      "name": "bili_sms_verify_fail",
+      "value": "验证未通过，请重试"
+    },
+    {
+      "name": "bili_sms_freq",
+      "value": "发送太频繁，请稍后再试"
+    },
+    {
+      "name": "bili_sms_send_fail",
+      "value": "发送失败，请重试"
+    },
+    {
+      "name": "bili_sms_get_fail",
+      "value": "获取验证失败，请重试"
+    },
+    {
+      "name": "bili_sms_wrong_code",
+      "value": "验证码错误"
+    },
+    {
+      "name": "bili_sms_login_fail",
+      "value": "登录失败，请重试"
+    },
+    {
       "name": "search_load_more",
       "value": "加载更多视频"
     },
-    {"name": "privacy_consent_bili", "value": "B 站账号关联（可选）。你可以在发现页点「关联 B 站账号」，用 B 站 App 扫码登录，读取你关注的账号与最新投稿，把视频当单集收听。扫码成功后视频站下发的登录 Cookie 只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。不关联账号时原有功能不变。"}
+    {"name": "privacy_consent_bili", "value": "B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。"}
   ]
 }

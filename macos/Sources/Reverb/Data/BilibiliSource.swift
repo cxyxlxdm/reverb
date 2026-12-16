@@ -326,6 +326,35 @@ final class BilibiliSource {
     ///
     /// 结果天然是视频粒度,正好对上「单集」;每个视频各自成一个 `bilibili://video/<bvid>`
     /// 频道,进频道页会重新取元信息(见 `PodcastRepository.feed`)。
+    /// 匿名公开热门榜(`x/web-interface/ranking/v2`,实测免 Cookie / 免 WBI)。
+    /// 未关联账号的音阁第七段靠它撑起来,不是只有"去登录"一块空壳。
+    func fetchPopular(limit: Int = 20) async -> [Episode] {
+        guard let root = await getJson("\(Self.api)/web-interface/ranking/v2?rid=0&type=all"),
+              let data = Self.obj(root, "data") else { return [] }
+        let arr = Self.arr(data, "list")
+        var out: [Episode] = []
+        for raw in arr.prefix(limit) {
+            guard let o = raw as? [String: Any] else { continue }
+            let bvid = Self.str(o, "bvid")
+            if bvid.isEmpty { continue }
+            let owner = Self.obj(o, "owner")
+            out.append(Episode(
+                // 与搜索 / UP 投稿同形,同一视频从三个入口进来留同一条历史。
+                id: "\(Self.scheme):search:\(bvid)",
+                title: Fmt.plainText(Self.str(o, "title")),
+                description: Fmt.plainText(Self.str(o, "desc")),
+                audioUrl: Self.videoUri(bvid),
+                artworkUrl: Self.https(Self.str(o, "pic")),
+                podcastTitle: Fmt.plainText(Self.str(owner, "name")),
+                durationSec: Self.num(o, "duration"),
+                pubDate: Self.dateOf(Self.num(o, "pubdate")),
+                feedUrl: Self.videoUri(bvid),
+                transcriptUrl: "", transcriptType: ""))
+        }
+        Log.i("Bilibili", "popular count=\(out.count)")
+        return out
+    }
+
     func searchEpisodes(_ keyword: String, page: Int = 1) async -> [Episode] {
         let kw = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         if kw.isEmpty { return [] }

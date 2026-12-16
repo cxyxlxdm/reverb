@@ -28,6 +28,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -36,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,20 +63,39 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * 「B 站关注」全屏弹层(1.1.4):扫码登录 → 关注动态 / 关注列表 → 点 UP 看投稿。
+ * B 站面板(1.1.4 → 1.1.5)。
  *
- * 三条产品口径:
- *  1. **登录只用于拉关注列表与动态**;UP 主投稿靠 WBI 签名匿名就能拿(见 `BilibiliWbi`),
- *     所以没登录也能通过搜索/UP 主页听,登录只解锁「我关注的人」。
- *  2. **凭证只存本机**(`BilibiliAuthStore`),退出登录即删文件。
- *  3. 播放复用现有 `PlayerController.playOrToggle(ep, list)`,视频条目走 `bilibili://video/…`
- *     伪地址,播放前由 `resolvePlayback` 解析。
+ * 两种挂载形态共用同一份状态与逻辑:
+ * - [embedded] = true:音阁第七段里的常驻内容,没有关闭按钮、没有固定尺寸;
+ * - [embedded] = false:设置页「账号关联」点出来的全屏弹层。
+ *
+ * 未关联账号也有东西可看:公开热门榜 + 站内搜索(两者都匿名,不需要 Cookie / WBI);
+ * 关联后换成关注动态 / 我的关注 / 搜索。登录只用于拉「我关注的人」,
+ * 凭证只存本机 [com.yuyin.reverb.data.local.BilibiliAuthStore],退出登录即删文件。
  */
 @Composable
-fun BilibiliFollowDialog(onDismiss: () -> Unit) {
+fun BilibiliFollowDialog(onDismiss: () -> Unit, embedded: Boolean = false) {
+    if (embedded) {
+        BilibiliFollowBody(onDismiss = {}, embedded = true)
+    } else {
+        Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.86f),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                BilibiliFollowBody(onDismiss = onDismiss, embedded = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
     val context = LocalContext.current
     val container = (context.applicationContext as ReverbApp).container
-    val auth by container.bilibiliAuthStore.auth.collectAsStateWithLifecycle()
+    val authState by container.bilibiliAuthStore.auth.collectAsStateWithLifecycle()
+    val a = authState
     val scope = rememberCoroutineScope()
 
     var qr by remember { mutableStateOf<BilibiliSource.QrLogin?>(null) }
@@ -83,32 +104,52 @@ fun BilibiliFollowDialog(onDismiss: () -> Unit) {
     var feed by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var following by remember { mutableStateOf<List<BilibiliSource.BiliUser>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
-    var tab by remember { mutableStateOf(0) }
+    // 0=动态/热门,1=关注/搜索,2=登录/搜索(按登录态解释为三组标签)。
+    var pane by remember { mutableIntStateOf(0) }
     var selectedUp by remember { mutableStateOf<BilibiliSource.BiliUser?>(null) }
     var upVideos by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var upLoading by remember { mutableStateOf(false) }
-    // 1.1.5:登录方式 0=扫码 1=短信。Android 是手机端,默认短信(扫码需要第二台设备)。
-    var loginTab by remember { mutableStateOf(1) }
+    // 登录方式 0=扫码 1=短信。Android 是手机端,默认短信(扫码需要第二台设备)。
+    var loginTab by remember { mutableIntStateOf(1) }
 
-    // 登录态一变就重载两块数据(退出登录时清空)。
-    LaunchedEffect(auth) {
+    var hot by remember { mutableStateOf<List<Episode>>(emptyList()) }
+    var hotLoading by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Episode>>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var searched by remember { mutableStateOf(false) }
+    var page by remember { mutableIntStateOf(1) }
+
+    // 登录态一变就重载两块数据(退出登录时清空),并把面板拨回第一格。
+    LaunchedEffect(a) {
+        pane = 0
         selectedUp = null
         upVideos = emptyList()
-        if (auth == null) {
+        if (a == null) {
             feed = emptyList()
             following = emptyList()
         } else {
             loading = true
             feed = runCatching { container.repository.bilibili.fetchFollowingFeed() }.getOrDefault(emptyList())
-            following = runCatching { container.repository.bilibili.fetchFollowings(1)?.users }.getOrNull() ?: emptyList()
+            following = runCatching { container.repository.bilibili.fetchFollowings(1)?.users }
+                .getOrNull() ?: emptyList()
             loading = false
         }
     }
 
+    // 热门榜匿名可取;进第一格且还没拉过时拉一次。失败留空由 UI 提示,不反复重试。
+    LaunchedEffect(pane, a) {
+        if (a == null && pane == 0 && hot.isEmpty() && !hotLoading) {
+            hotLoading = true
+            hot = runCatching { container.repository.bilibili.fetchPopular() }.getOrDefault(emptyList())
+            hotLoading = false
+        }
+    }
+
     // 轮询二维码:2 秒一次,直到成功 / 过期 / 出错。登录成功后 auth 变化会重启本效应并自然退出。
-    LaunchedEffect(qr?.qrcodeKey, auth) {
+    LaunchedEffect(qr?.qrcodeKey, a) {
         val key = qr?.qrcodeKey ?: return@LaunchedEffect
-        if (auth != null) return@LaunchedEffect
+        if (a != null) return@LaunchedEffect
         while (true) {
             delay(2000)
             val r = container.repository.bilibili.qrcodePoll(key)
@@ -117,7 +158,9 @@ fun BilibiliFollowDialog(onDismiss: () -> Unit) {
                 qr = null
                 break
             }
-            if (r.state == BilibiliSource.QrPoll.State.EXPIRED || r.state == BilibiliSource.QrPoll.State.ERROR) break
+            if (r.state == BilibiliSource.QrPoll.State.EXPIRED ||
+                r.state == BilibiliSource.QrPoll.State.ERROR
+            ) break
         }
     }
 
@@ -125,39 +168,104 @@ fun BilibiliFollowDialog(onDismiss: () -> Unit) {
     LaunchedEffect(selectedUp) {
         val up = selectedUp ?: return@LaunchedEffect
         upLoading = true
-        upVideos = runCatching { container.repository.bilibili.fetchUpVideos(up.mid, 1) }.getOrDefault(emptyList())
+        upVideos = runCatching { container.repository.bilibili.fetchUpVideos(up.mid, 1) }
+            .getOrDefault(emptyList())
         upLoading = false
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.86f),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            Column(Modifier.fillMaxSize().padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (selectedUp != null) {
-                        IconButton(onClick = { selectedUp = null }) {
-                            Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
+    fun doSearch(nextPage: Int) {
+        val q = query.trim()
+        if (q.isBlank() || searching) return
+        scope.launch {
+            searching = true
+            val r = if (nextPage == 1) {
+                runCatching { container.repository.bilibili.searchEpisodes(q, 1) }
+            } else {
+                runCatching { container.repository.searchMoreEpisodes(q, nextPage) }
+            }
+            val got = r.getOrDefault(emptyList())
+            if (nextPage == 1) {
+                results = got
+                page = 1
+            } else if (got.isNotEmpty()) {
+                results = results + got
+                page = nextPage
+            }
+            searched = true
+            searching = false
+        }
+    }
+
+    val labels = if (a == null) {
+        listOf(
+            stringResource(R.string.bili_tab_hot),
+            stringResource(R.string.bili_tab_search),
+            stringResource(R.string.bili_tab_login)
+        )
+    } else {
+        listOf(
+            stringResource(R.string.bili_tab_feed),
+            stringResource(R.string.bili_tab_following),
+            stringResource(R.string.bili_tab_search)
+        )
+    }
+
+    Column(Modifier.fillMaxSize().padding(if (embedded) 12.dp else 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selectedUp != null) {
+                IconButton(onClick = { selectedUp = null }) {
+                    Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
+                }
+            }
+            Text(
+                text = selectedUp?.uname ?: stringResource(R.string.bili_follow_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val user = a
+            if (user != null) {
+                TextButton(onClick = { container.bilibiliAuthStore.clear() }) {
+                    Text(stringResource(R.string.bili_logout))
+                }
+            }
+            if (!embedded) {
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, contentDescription = null)
+                }
+            }
+        }
+
+        when {
+            selectedUp != null -> {
+                if (upLoading) CenterSpinner()
+                else if (upVideos.isEmpty()) EmptyText(stringResource(R.string.bili_up_empty))
+                else EpisodeList(upVideos)
+            }
+
+            else -> {
+                TabRow(selectedTabIndex = pane) {
+                    labels.forEachIndexed { i, label ->
+                        Tab(selected = pane == i, onClick = { pane = i }) {
+                            Text(label, Modifier.padding(8.dp), maxLines = 1)
                         }
                     }
-                    Text(
-                        text = selectedUp?.uname ?: stringResource(R.string.bili_follow_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = null)
-                    }
                 }
-
+                val searchPane = if (a == null) pane == 1 else pane == 2
                 when {
-                    auth == null -> {
+                    searchPane -> SearchPane(
+                        query = query,
+                        onQuery = { query = it },
+                        results = results,
+                        searching = searching,
+                        searched = searched,
+                        canLoadMore = results.isNotEmpty() && searched,
+                        onSearch = { doSearch(1) },
+                        onMore = { doSearch(page + 1) }
+                    )
+
+                    a == null && pane == 2 -> {
                         TabRow(selectedTabIndex = loginTab) {
                             Tab(selected = loginTab == 0, onClick = { loginTab = 0 }) {
                                 Text(stringResource(R.string.bili_login_scan_tab), Modifier.padding(8.dp))
@@ -184,56 +292,84 @@ fun BilibiliFollowDialog(onDismiss: () -> Unit) {
                             SmsLoginPane(onSuccess = { loginTab = 0 })
                         }
                     }
-                    selectedUp != null -> {
-                        if (upLoading) CenterSpinner()
-                        else if (upVideos.isEmpty()) EmptyText(stringResource(R.string.bili_up_empty))
-                        else EpisodeList(upVideos)
+
+                    a == null -> {
+                        if (hotLoading) CenterSpinner()
+                        else if (hot.isEmpty()) EmptyText(stringResource(R.string.bili_hot_empty))
+                        else EpisodeList(hot)
                     }
+
+                    loading -> CenterSpinner()
+
+                    pane == 0 -> {
+                        if (feed.isEmpty()) EmptyText(stringResource(R.string.bili_feed_empty))
+                        else EpisodeList(feed)
+                    }
+
                     else -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = auth?.uname?.ifBlank { auth?.mid.orEmpty() }.orEmpty(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = { container.bilibiliAuthStore.clear() }) {
-                                Text(stringResource(R.string.bili_logout))
-                            }
-                        }
-                        TabRow(selectedTabIndex = tab) {
-                            Tab(selected = tab == 0, onClick = { tab = 0 },
-                                text = { Text(stringResource(R.string.bili_tab_feed)) })
-                            Tab(selected = tab == 1, onClick = { tab = 1 },
-                                text = { Text(stringResource(R.string.bili_tab_following)) })
-                        }
-                        if (loading) {
-                            CenterSpinner()
-                        } else if (tab == 0) {
-                            if (feed.isEmpty()) EmptyText(stringResource(R.string.bili_feed_empty))
-                            else EpisodeList(feed)
-                        } else {
-                            if (following.isEmpty()) EmptyText(stringResource(R.string.bili_following_empty))
-                            else LazyColumn(Modifier.fillMaxSize()) {
-                                items(following, key = { it.mid }) { u ->
-                                    Column(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .clickable { selectedUp = u }
-                                            .padding(vertical = 10.dp)
-                                    ) {
-                                        Text(u.uname, style = MaterialTheme.typography.bodyMedium)
-                                        if (u.sign.isNotBlank()) {
-                                            Text(
-                                                u.sign,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
+                        if (following.isEmpty()) EmptyText(stringResource(R.string.bili_following_empty))
+                        else LazyColumn(Modifier.fillMaxSize()) {
+                            items(following, key = { it.mid }) { u ->
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { selectedUp = u }
+                                        .padding(vertical = 10.dp)
+                                ) {
+                                    Text(u.uname, style = MaterialTheme.typography.bodyMedium)
+                                    if (u.sign.isNotBlank()) {
+                                        Text(
+                                            u.sign,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchPane(
+    query: String,
+    onQuery: (String) -> Unit,
+    results: List<Episode>,
+    searching: Boolean,
+    searched: Boolean,
+    canLoadMore: Boolean,
+    onSearch: () -> Unit,
+    onMore: () -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQuery,
+                label = { Text(stringResource(R.string.bili_search_hint)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = onSearch, enabled = query.isNotBlank() && !searching) {
+                Text(stringResource(R.string.bili_search_action))
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            when {
+                searching && results.isEmpty() -> CenterSpinner()
+                searched && results.isEmpty() -> EmptyText(stringResource(R.string.bili_search_empty))
+                results.isNotEmpty() -> Column {
+                    EpisodeList(results, Modifier.weight(1f))
+                    if (canLoadMore) {
+                        TextButton(onClick = onMore, enabled = !searching) {
+                            Text(stringResource(R.string.bili_more))
                         }
                     }
                 }
@@ -251,7 +387,8 @@ private fun LoginPane(
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(top = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Top
     ) {
         Text(stringResource(R.string.bili_login_title), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
@@ -289,8 +426,8 @@ private fun LoginPane(
 }
 
 @Composable
-private fun EpisodeList(list: List<Episode>) {
-    LazyColumn(Modifier.fillMaxSize()) {
+private fun EpisodeList(list: List<Episode>, modifier: Modifier = Modifier) {
+    LazyColumn(modifier.fillMaxSize()) {
         // 不用 id 做 key:动态流里同一条视频可能被不同 UP 转发,id 会重复,重复 key 会崩。
         items(list) { ep ->
             Column(

@@ -482,6 +482,44 @@ class BilibiliSource(
     }
 
     /**
+     * 匿名公开热门榜(`x/web-interface/ranking/v2`),给音阁「哔哩哔哩」段在未关联账号时撑起来。
+     *
+     * 这条接口**不需要 Cookie 也不需要 WBI 签名**(2026-12-16 实测 code=0 / 100 条);
+     * 条目自带 `cid`,所以与搜索结果不同,这里给出的 `audioUrl` 是真地址。
+     * 只取前 [limit] 条:整段是"先看看有什么",不是无限列表。
+     */
+    suspend fun fetchPopular(limit: Int = 20): List<Episode> = withContext(Dispatchers.IO) {
+        val arr = getJson("$API/web-interface/ranking/v2?rid=0&type=all")
+            ?.optJSONObject("data")?.optJSONArray("list") ?: run {
+            Logger.w(TAG, "popular ranking failed")
+            return@withContext emptyList()
+        }
+        val out = ArrayList<Episode>(minOf(limit, arr.length()))
+        for (i in 0 until minOf(limit, arr.length())) {
+            val o = arr.optJSONObject(i) ?: continue
+            val bvid = o.optString("bvid")
+            if (bvid.isBlank()) continue
+            out.add(
+                Episode(
+                    // id / audioUrl 与搜索、UP 投稿同形 —— 同一视频从三个入口进来
+                    // 留的是同一条历史、同一份缓存,别再引入第三种形态。
+                    id = "$SCHEME:search:$bvid",
+                    title = stripTags(o.optString("title")),
+                    description = stripTags(o.optString("desc")),
+                    audioUrl = videoUri(bvid),
+                    artworkUrl = https(o.optString("pic")),
+                    podcastTitle = stripTags(o.optJSONObject("owner")?.optString("name").orEmpty()),
+                    durationSec = o.optLong("duration"),
+                    pubDate = date(o.optLong("pubdate")),
+                    feedUrl = videoUri(bvid)
+                )
+            )
+        }
+        Logger.i(TAG, "popular count=${out.size}")
+        out
+    }
+
+    /**
      * 这条视频是不是「充电专属」(UP 主设了付费门槛)。见类注释第 6 条与 H231。
      *
      * 只认 `view` 的 `data.is_upower_exclusive`:搜索接口对这类视频**不带任何标记**

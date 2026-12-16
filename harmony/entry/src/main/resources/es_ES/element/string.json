@@ -2085,9 +2085,117 @@
       "value": "Volver"
     },
     {
+      "name": "nav_settings",
+      "value": "Ajustes"
+    },
+    {
+      "name": "lib_bilibili",
+      "value": "Bilibili"
+    },
+    {
+      "name": "sec_accounts",
+      "value": "Cuentas vinculadas"
+    },
+    {
+      "name": "bili_account_entry",
+      "value": "Vincular cuenta de Bilibili"
+    },
+    {
+      "name": "bili_account_sub",
+      "value": "Inicia sesión con QR o SMS para escuchar a los UP que sigues"
+    },
+    {
+      "name": "bili_tab_hot",
+      "value": "Popular público"
+    },
+    {
+      "name": "bili_tab_search",
+      "value": "Buscar programas"
+    },
+    {
+      "name": "bili_tab_login",
+      "value": "Vincular cuenta"
+    },
+    {
+      "name": "bili_hot_empty",
+      "value": "No se pudo cargar la lista popular. Inténtalo de nuevo."
+    },
+    {
+      "name": "bili_search_hint",
+      "value": "Buscar programas de Bilibili"
+    },
+    {
+      "name": "bili_search_action",
+      "value": "Buscar"
+    },
+    {
+      "name": "bili_search_empty",
+      "value": "No hay resultados. Prueba otra palabra clave."
+    },
+    {
+      "name": "bili_more",
+      "value": "Cargar más"
+    },
+    {
+      "name": "bili_sms_title",
+      "value": "Inicio de sesión por SMS"
+    },
+    {
+      "name": "bili_sms_phone",
+      "value": "Número de teléfono"
+    },
+    {
+      "name": "bili_sms_next",
+      "value": "Siguiente"
+    },
+    {
+      "name": "bili_sms_sent",
+      "value": "Código enviado. Revisa tus mensajes."
+    },
+    {
+      "name": "bili_sms_code",
+      "value": "Código de 6 dígitos"
+    },
+    {
+      "name": "bili_sms_resend",
+      "value": "Reenviar"
+    },
+    {
+      "name": "bili_sms_login",
+      "value": "Iniciar sesión"
+    },
+    {
+      "name": "bili_sms_code_hint",
+      "value": "Código incorrecto o caducado"
+    },
+    {
+      "name": "bili_sms_verify_fail",
+      "value": "Verificación fallida. Inténtalo de nuevo."
+    },
+    {
+      "name": "bili_sms_freq",
+      "value": "Demasiadas solicitudes. Inténtalo más tarde."
+    },
+    {
+      "name": "bili_sms_send_fail",
+      "value": "No se pudo enviar el código. Inténtalo de nuevo."
+    },
+    {
+      "name": "bili_sms_get_fail",
+      "value": "No se pudo iniciar la verificación. Inténtalo de nuevo."
+    },
+    {
+      "name": "bili_sms_wrong_code",
+      "value": "Código incorrecto"
+    },
+    {
+      "name": "bili_sms_login_fail",
+      "value": "Error de inicio de sesión. Inténtalo de nuevo."
+    },
+    {
       "name": "search_load_more",
       "value": "Cargar más vídeos"
     },
-    {"name": "privacy_consent_bili", "value": "Vinculación de cuenta de Bilibili (opcional). Toca Vincular cuenta de Bilibili en Descubrir y escanea el código QR con la app de Bilibili para leer las cuentas que sigues y sus publicaciones recientes, y escuchar vídeos como episodios. La cookie de inicio de sesión se guarda solo en este dispositivo, en bilibili_auth.json, y nunca entra en copias de seguridad, exportaciones ni registros; se elimina al cerrar sesión. Solo se envía a los endpoints del propio servicio; la búsqueda y la reproducción siguen siendo anónimas. Sin vincular una cuenta, todo funciona como antes."}
+    {"name": "privacy_consent_bili", "value": "Vinculación con Bilibili (opcional). Abre Ajustes → Cuentas vinculadas e inicia sesión con código QR o SMS para leer las cuentas que sigues y sus publicaciones recientes, y escuchar vídeos como episodios. Sin iniciar sesión puedes ver lo popular y buscar programas en la sección Bilibili de Biblioteca. La cookie de inicio de sesión se guarda solo en este dispositivo en bilibili_auth.json, nunca en copias de seguridad, exportaciones ni registros, y se elimina al cerrar sesión. Solo se envía a los endpoints de Bilibili; la búsqueda por palabra clave y la reproducción siguen siendo anónimas."}
   ]
 }

@@ -338,6 +338,37 @@ export class BilibiliSource {
 
   // ---------------------------------------------------------------- 关键词搜单集
 
+  /** 匿名公开热门榜(ranking/v2,实测免 Cookie / 免 WBI),给音阁第七段未登录时撑场面。 */
+  async fetchPopular(limit: number = 20): Promise<Episode[]> {
+    const root = await this.getJson(`${BilibiliSource.API}/web-interface/ranking/v2?rid=0&type=all`);
+    const arr = J.arr(J.obj(root, 'data'), 'list');
+    const out: Episode[] = [];
+    for (let i = 0; i < Math.min(limit, arr.length); i++) {
+      const o = J.asObj(arr[i]);
+      if (o === null) continue;
+      const bvid = J.str(o, 'bvid');
+      if (bvid.length === 0) continue;
+      const owner = J.obj(o, 'owner');
+      out.push({
+        id: `bilibili:search:${bvid}`,
+        title: htmlToText(J.str(o, 'title')),
+        description: htmlToText(J.str(o, 'desc')),
+        audioUrl: BilibiliSource.videoUri(bvid),
+        artworkUrl: https(J.str(o, 'pic')),
+        podcastTitle: htmlToText(J.str(owner, 'name')),
+        durationSec: J.num(o, 'duration'),
+        pubDate: dateOf(J.num(o, 'pubdate')),
+        feedUrl: BilibiliSource.videoUri(bvid),
+        transcriptUrl: '',
+        transcriptType: '',
+        chaptersUrl: '',
+        chaptersType: ''
+      });
+    }
+    Log.i('Bilibili', `popular count=${out.length}`);
+    return out;
+  }
+
   /**
    * 搜"单集",不搜频道。路径带 `wbi` 但实测免签(类注释第 1 条)—— 别看到路径名就去
    * 实现签名,那是原始调研里最贵的一块,而且并不需要。

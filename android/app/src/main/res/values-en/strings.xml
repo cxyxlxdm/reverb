@@ -615,7 +615,7 @@
     <string name="bili_up_empty">This creator has no uploads yet</string>
     <string name="bili_back">Back</string>
     <string name="search_load_more">Load more videos</string>
-    <string name="privacy_consent_bili">Bilibili account link (optional). Tap Link Bilibili account on Discover and scan the QR code with the Bilibili app to read the accounts you follow and their latest posts, and listen to videos as episodes. The sign-in cookie issued after a successful scan is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous. Without linking an account, everything works as before.</string>
+    <string name="privacy_consent_bili">Bilibili account link (optional). Open Settings → Linked accounts and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous.</string>
     <string name="bili_login_scan_tab">Scan</string>
     <string name="bili_login_sms_tab">SMS</string>
     <string name="bili_sms_title">Sign in with SMS</string>
@@ -633,4 +633,20 @@
     <string name="bili_sms_load_fail">Verification did not load. Try again.</string>
     <string name="bili_sms_login_fail">Sign-in failed. Try again.</string>
     <string name="bili_sms_wrong_code">Wrong code</string>
+    <string name="nav_settings">Settings</string>
+    <string name="lib_bilibili">Bilibili</string>
+    <string name="bili_section_title">Bilibili videos</string>
+    <string name="bili_section_hint_guest">Link your Bilibili account to listen to videos from accounts you follow</string>
+    <string name="bili_section_hint_user">Listen to your feed, following list and UP posts</string>
+    <string name="bili_tab_hot">Public popular</string>
+    <string name="bili_tab_search">Search shows</string>
+    <string name="bili_tab_login">Link account</string>
+    <string name="bili_hot_empty">Could not load the popular list. Try again later.</string>
+    <string name="bili_search_hint">Search Bilibili shows</string>
+    <string name="bili_search_action">Search</string>
+    <string name="bili_search_empty">Nothing found. Try another keyword.</string>
+    <string name="bili_more">Load more</string>
+    <string name="sec_accounts">Linked accounts</string>
+    <string name="bili_account_entry">Link Bilibili account</string>
+    <string name="bili_account_sub">Sign in with QR code or SMS to listen to UP creators you follow</string>
 </resources>

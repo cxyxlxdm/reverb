@@ -615,7 +615,7 @@
     <string name="bili_up_empty">Ce créateur n\'a encore rien publié</string>
     <string name="bili_back">Retour</string>
     <string name="search_load_more">Charger plus de vidéos</string>
-    <string name="privacy_consent_bili">Liaison du compte Bilibili (facultative). Touchez Lier le compte Bilibili dans Découvrir et scannez le code QR avec l application Bilibili pour lire les comptes suivis et leurs publications récentes, et écouter des vidéos comme des épisodes. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n est envoyé qu aux services de Bilibili; la recherche et la lecture restent anonymes. Sans liaison de compte, tout fonctionne comme avant.</string>
+    <string name="privacy_consent_bili">Liaison avec Bilibili (facultative). Ouvrez Réglages → Comptes liés et connectez-vous par QR code ou SMS pour lire les comptes suivis et leurs dernières publications, et écouter les vidéos comme des épisodes. Sans connexion, vous pouvez tout de même voir les vidéos populaires et rechercher des émissions dans la section Bilibili de la Médiathèque. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n\'est envoyé qu\'aux endpoints de Bilibili ; la recherche par mot-clé et la lecture restent anonymes.</string>
     <string name="bili_login_scan_tab">Scanner</string>
     <string name="bili_login_sms_tab">SMS</string>
     <string name="bili_sms_title">Connexion par SMS</string>
@@ -633,4 +633,20 @@
     <string name="bili_sms_load_fail">La vérification ne s est pas chargée. Réessayez.</string>
     <string name="bili_sms_login_fail">Échec de connexion. Réessayez.</string>
     <string name="bili_sms_wrong_code">Code incorrect</string>
+    <string name="nav_settings">Réglages</string>
+    <string name="lib_bilibili">Bilibili</string>
+    <string name="bili_section_title">Vidéos Bilibili</string>
+    <string name="bili_section_hint_guest">Liez votre compte Bilibili pour écouter les vidéos des comptes suivis</string>
+    <string name="bili_section_hint_user">Écoutez votre flux, vos abonnements et les publications des UP</string>
+    <string name="bili_tab_hot">Populaire public</string>
+    <string name="bili_tab_search">Rechercher des émissions</string>
+    <string name="bili_tab_login">Lier un compte</string>
+    <string name="bili_hot_empty">Impossible de charger les populaires. Réessayez plus tard.</string>
+    <string name="bili_search_hint">Rechercher des émissions Bilibili</string>
+    <string name="bili_search_action">Rechercher</string>
+    <string name="bili_search_empty">Aucun résultat. Essayez un autre mot-clé.</string>
+    <string name="bili_more">Charger plus</string>
+    <string name="sec_accounts">Comptes liés</string>
+    <string name="bili_account_entry">Lier un compte Bilibili</string>
+    <string name="bili_account_sub">Connectez-vous par QR code ou SMS pour écouter les UP suivis</string>
 </resources>

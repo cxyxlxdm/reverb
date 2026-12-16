@@ -74,6 +74,8 @@ private struct SettingsForm: View {
     @State private var showLanSync = false
     /// 功能聚合开关(1.1.0)。
     @State private var showFeatures = false
+    /// 1.1.5:账号关联入口(B 站,后续 spotify/youtube 同类)。
+    @State private var showBiliAccount = false
     /// 本视图所在窗口的激活态。**重算时机要挂在它上面,而不是只挂 `.onAppear`**:
     /// SwiftUI 的 `Settings` scene 关掉窗口是**隐藏、不销毁** ⇒ 一次运行里 `.onAppear` 只跑第一次,
     /// 第二次 ⌘, 打开时缓存与日志两个数还停在第一次那一刻(用户读到的是永不过期的假值,见 H215)。
@@ -120,6 +122,18 @@ private struct SettingsForm: View {
                     Text("随机").tag(false)
                     Text("情境").tag(true)
                 }
+            }
+
+            // 1.1.5:第三方账号关联入口集中在此。B 站节目本身在「音阁 · 哔哩哔哩」段。
+            Section("账号关联") {
+                Button { showBiliAccount = true } label: {
+                    HStack {
+                        Label("关联 B 站账号", systemImage: "link")
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                    }
+                }
+                .buttonStyle(.plain)
             }
 
             Section("播放") {
@@ -339,6 +353,13 @@ private struct SettingsForm: View {
         .sheet(isPresented: $showFootprint) {
             FootprintView()
                 .environmentObject(env)
+                .environmentObject(settings)
+                .themedSheet(settings)
+        }
+        .sheet(isPresented: $showBiliAccount) {
+            BilibiliFollowSheet()
+                .environmentObject(env)
+                .environmentObject(player)
                 .environmentObject(settings)
                 .themedSheet(settings)
         }

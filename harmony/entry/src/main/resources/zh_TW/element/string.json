@@ -2085,9 +2085,117 @@
       "value": "返回"
     },
     {
+      "name": "nav_settings",
+      "value": "設定"
+    },
+    {
+      "name": "lib_bilibili",
+      "value": "嗶哩嗶哩"
+    },
+    {
+      "name": "sec_accounts",
+      "value": "帳號關聯"
+    },
+    {
+      "name": "bili_account_entry",
+      "value": "關聯 B 站帳號"
+    },
+    {
+      "name": "bili_account_sub",
+      "value": "掃碼或簡訊登入，收聽關注 UP 主的節目"
+    },
+    {
+      "name": "bili_tab_hot",
+      "value": "公開熱門"
+    },
+    {
+      "name": "bili_tab_search",
+      "value": "搜尋節目"
+    },
+    {
+      "name": "bili_tab_login",
+      "value": "關聯帳號"
+    },
+    {
+      "name": "bili_hot_empty",
+      "value": "暫時無法取得熱門榜，稍後再試"
+    },
+    {
+      "name": "bili_search_hint",
+      "value": "搜尋 B 站節目"
+    },
+    {
+      "name": "bili_search_action",
+      "value": "搜尋"
+    },
+    {
+      "name": "bili_search_empty",
+      "value": "找不到節目，試試其他關鍵字"
+    },
+    {
+      "name": "bili_more",
+      "value": "載入更多"
+    },
+    {
+      "name": "bili_sms_title",
+      "value": "簡訊驗證碼登入"
+    },
+    {
+      "name": "bili_sms_phone",
+      "value": "手機號碼"
+    },
+    {
+      "name": "bili_sms_next",
+      "value": "下一步"
+    },
+    {
+      "name": "bili_sms_sent",
+      "value": "驗證碼已傳送，請查收簡訊"
+    },
+    {
+      "name": "bili_sms_code",
+      "value": "6 位驗證碼"
+    },
+    {
+      "name": "bili_sms_resend",
+      "value": "重新傳送"
+    },
+    {
+      "name": "bili_sms_login",
+      "value": "登入"
+    },
+    {
+      "name": "bili_sms_code_hint",
+      "value": "驗證碼錯誤或已過期"
+    },
+    {
+      "name": "bili_sms_verify_fail",
+      "value": "驗證未通過，請重試"
+    },
+    {
+      "name": "bili_sms_freq",
+      "value": "傳送太頻繁，請稍後再試"
+    },
+    {
+      "name": "bili_sms_send_fail",
+      "value": "傳送失敗，請重試"
+    },
+    {
+      "name": "bili_sms_get_fail",
+      "value": "取得驗證失敗，請重試"
+    },
+    {
+      "name": "bili_sms_wrong_code",
+      "value": "驗證碼錯誤"
+    },
+    {
+      "name": "bili_sms_login_fail",
+      "value": "登入失敗，請重試"
+    },
+    {
       "name": "search_load_more",
       "value": "載入更多影片"
     },
-    {"name": "privacy_consent_bili", "value": "B 站帳號關聯（可選）。你可以在發現頁點「關聯 B 站帳號」，用 B 站 App 掃碼登入，讀取你追蹤的帳號與最新投稿，把影片當單集收聽。掃碼成功後影片站下發的登入 Cookie 只保存在本機 bilibili_auth.json，不進入備份、匯出或日誌，退出登入即刪除；它只發給該影片站自己的介面，關鍵詞搜尋與播放仍不帶帳號資訊。不關聯帳號時原有功能不變。"}
+    {"name": "privacy_consent_bili", "value": "B 站帳號關聯（選用）。你可以在設定 → 帳號關聯裡用掃碼或簡訊驗證碼登入，讀取你關注的帳號與最新投稿，把影片當單集收聽；不登入也能在音閣的嗶哩嗶哩段看公開熱門並搜尋節目。登入憑證只保存在本機 bilibili_auth.json，不進入備份、匯出或日誌，退出登入即刪除；它只發給該影片站自己的介面，關鍵字搜尋與播放仍不帶帳號資訊。"}
   ]
 }
