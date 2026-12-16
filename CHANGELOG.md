@@ -8,7 +8,7 @@
 
 ---
 
-## 未发布 — 1.1.4（B 站账号关联 + 鸿蒙 hdc 侧载教程）
+## 1.1.4（2026-12-16 发布 · B 站账号关联 + 鸿蒙 hdc 侧载教程）
 
 ### 新增：关联 B 站账号（四端）
 
@@ -39,7 +39,7 @@
 ### 工程要点
 
 - 四端共用的 WBI 算法各有一组固定向量测试（Android / 鸿蒙 / Apple），`wts=1700000000` 下 `w_rid=6f90d19fd77ae80541c6e37b332bab1f`。
-- 版本号四处升到 1.1.4，构建号同步 +1；**官网下载页仍指向 1.1.3 的已发布资产**，等真正出包后再改静态链接。
+- 版本号四处升到 1.1.4，构建号同步 +1（Android 15 / macOS 13 / iOS 11）；四端 release 包已出、GitHub Release 已建，官网下载页静态链接已指向 1.1.4。
 - 用公开接口（无需登录）把四端新增解析路径逐一对照过真实响应：`qrcode/generate`、`nav` 的 `wbi_img`、`space/wbi/arc/search`（`bvid/title/description/pic/author/length/created`）、`web-dynamic/feed/space` 的动态结构。`arc/search` 偶发 412 / `-352`、重试即过的注释也得到复核。过程中修掉两处**只在 Apple 共享层**的 bug（见下）。
 
 ### 验收
@@ -50,7 +50,7 @@
 ### 未做 / 待验
 
 - 扫码 / 短信登录成功路径仍需真实 B 站账号跑一次：登录态 Cookie 下的 `relation/followings` 与 `feed/all` 无法匿名复现。本机当前无 adb / hdc 设备，四端 UI 的扫码、短信极验滑块、五格底栏与音阁第七段都还没做真机点按验收。
-- 鸿蒙 debug 包未装这一版；四端 1.1.4 正式包与官网下载页链接都还没出。
+- 鸿蒙 debug 包未装这一版；真机侧载与点按验收仍需在有设备的环境补做。
 - 隐私同意版本随短信登录新增的 `static.geetest.com` 再 +1：Android / 鸿蒙 12 → 13，macOS / iOS 13 → 14，老用户会再同意一次。
 
 ---
