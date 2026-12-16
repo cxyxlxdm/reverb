@@ -11,6 +11,7 @@ import { PlayerController } from '../playback/PlayerController';
 import { Scheme, TypeScale, Metrics } from '../theme/Theme';
 import { Episode } from '../model/Models';
 import { QrCanvas } from './QrCanvas';
+import { Glyph, Sym } from './Widgets';
 
 /** 极验页面通过 JS 桥把 validate / seccode 回传给原生。 */
 class GeetestBridge {
@@ -46,7 +47,7 @@ export struct BilibiliPanel {
   /// 作为音阁子页内嵌时置 true:子页的 TopBar 已经给了标题与右上角的
   /// 登录 / 退出登录,面板里那行标题整行让出去(与 Android 内嵌同形)。
   @Prop embedded: boolean = false;
-  /// 音阁子页标题栏那颗「关联账号」点一下就递增,面板收到后拨到登录格。
+  /// 音阁子页标题栏那颗「关联账号」点一下就递增,面板收到后弹登录对话框。
   @Prop @Watch('onLoginSignal') loginSignal: number = 0;
   /// 子页标题栏「退出登录」点一下就递增:面板自己那一份 auth 也要跟着清,
   /// 否则 store 清了、标题切回「关联账号」,面板里还停着登录后的三格。
@@ -57,6 +58,8 @@ export struct BilibiliPanel {
 
   @State auth: BiliAuth | null = null;
   @State pane: number = 0;
+  /// 登录不再占节目分段的一格,改由右上角入口弹这个对话框。
+  @State showLogin: boolean = false;
   @State loginTab: number = 1; // 手机端默认短信:扫码需要第二台设备
   @State qr: QrLogin | null = null;
   @State qrState: QrPollState = QrPollState.WAITING;
@@ -91,11 +94,12 @@ export struct BilibiliPanel {
   }
 
   onLoginSignal(): void {
-    if (this.loginSignal > 0) this.pane = this.auth === null ? 2 : 0;
+    if (this.loginSignal > 0 && this.auth === null) this.showLogin = true;
   }
 
   onLogoutSignal(): void {
     if (this.logoutSignal === 0 || this.auth === null) return;
+    this.showLogin = false;
     this.auth = null;
     this.pane = 0;
     this.selectedUp = null;
@@ -168,6 +172,7 @@ export struct BilibiliPanel {
         if (r.state === QrPollState.SUCCESS) {
           this.qr = null;
           this.auth = BilibiliAuthStore.get().current();
+          this.showLogin = false;
           this.onAuthChanged(this.auth);
           this.reload();
           break;
@@ -289,6 +294,7 @@ export struct BilibiliPanel {
       const r = await this.source().smsLogin(this.tel.trim(), this.code.trim(), this.captchaKey);
       if (r.state === SmsLoginState.SUCCESS) {
         this.auth = BilibiliAuthStore.get().current();
+        this.showLogin = false;
         this.onAuthChanged(this.auth);
         this.smsStep = 0;
         this.loginTab = 0;
@@ -363,15 +369,25 @@ export struct BilibiliPanel {
   @Builder
   searchPane() {
     Column() {
-      Row({ space: 8 }) {
+      // 与首页同形:放大镜在输入框内,搜索键收在尾端,回车即搜,不再并排放一颗大按钮。
+      Stack({ alignContent: Alignment.End }) {
         TextInput({ placeholder: L.s('bili_search_hint') })
           .fontSize(TypeScale.body * this.fontScale)
-          .layoutWeight(1)
+          .width('100%')
+          .padding({ right: 48 })
           .onChange((v: string) => { this.query = v; })
-        Button(L.s('bili_search_action'))
-          .fontSize(TypeScale.label * this.fontScale)
-          .enabled(this.query.trim().length > 0 && !this.searching)
-          .onClick(() => this.doSearch(1))
+          .onSubmit(() => this.doSearch(1))
+        Button() {
+          Glyph({ symbol: Sym.search, dim: 20, color: this.scheme.primary })
+        }
+        .type(ButtonType.Circle)
+        .backgroundColor(Color.Transparent)
+        .width(36)
+        .height(36)
+        .margin({ right: 4 })
+        .enabled(this.query.trim().length > 0 && !this.searching)
+        .accessibilityText(L.s('bili_search_action'))
+        .onClick(() => this.doSearch(1))
       }
       .width('100%')
       .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, bottom: 8 })
@@ -544,7 +560,56 @@ export struct BilibiliPanel {
     }
   }
 
+  /// 右上角「关联 B 站账号」弹出的登录对话框:扫码 / 短信两个 tab,
+  /// 复用面板里已有的 qrPane / smsPane 状态,不另起一套登录逻辑。
+  @Builder
+  loginDialog() {
+    Column() {
+      Column() {
+        Row() {
+          Text(L.s('bili_login_title'))
+            .fontSize(TypeScale.titleMedium * this.fontScale)
+            .fontColor(this.scheme.onBackground)
+            .layoutWeight(1)
+          Text('✕')
+            .fontSize(18)
+            .fontColor(this.scheme.onSurfaceVariant)
+            .onClick(() => { this.showLogin = false; })
+        }
+        .width('100%')
+        .padding({ bottom: 12 })
+
+        Row({ space: 16 }) {
+          Text(L.s('bili_login_scan_tab'))
+            .fontSize(TypeScale.label * this.fontScale)
+            .fontColor(this.loginTab === 0 ? this.scheme.primary : this.scheme.onSurfaceVariant)
+            .onClick(() => { this.loginTab = 0; })
+          Text(L.s('bili_login_sms_tab'))
+            .fontSize(TypeScale.label * this.fontScale)
+            .fontColor(this.loginTab === 1 ? this.scheme.primary : this.scheme.onSurfaceVariant)
+            .onClick(() => { this.loginTab = 1; })
+        }
+        .width('100%')
+        .padding({ bottom: 8 })
+
+        if (this.loginTab === 0) this.qrPane()
+        else this.smsPane()
+      }
+      .width('88%')
+      .height('72%')
+      .padding(16)
+      .backgroundColor(this.scheme.surface)
+      .borderRadius(16)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#66000000')
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+  }
+
   build() {
+    Stack() {
     Column() {
       // 内嵌进音阁子页时标题行整个让给子页 TopBar(登录/退出已在右上角);
       // 只有进到某个 UP 主页才在这里画「返回 + UP 名」。设置里的弹层仍画完整标题。
@@ -565,6 +630,13 @@ export struct BilibiliPanel {
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           } else {
             Blank()
+          }
+          // 设置里的账号面板没有子页 TopBar,这里补一颗登录入口。
+          if (!this.embedded && this.auth === null && this.selectedUp === null) {
+            Text(L.s('bili_tab_login'))
+              .fontSize(TypeScale.label * this.fontScale)
+              .fontColor(this.scheme.primary)
+              .onClick(() => { this.showLogin = true; })
           }
           if (this.auth !== null && this.selectedUp === null) {
             Text(L.s('bili_logout'))
@@ -592,7 +664,8 @@ export struct BilibiliPanel {
           this.episodeList(this.upVideos)
         }
       } else if (this.auth === null) {
-        this.labelRow([L.s('bili_tab_hot'), L.s('bili_tab_search'), L.s('bili_tab_login')])
+        // 登录不再占一格:右上角「关联 B 站账号」弹对话框。
+        this.labelRow([L.s('bili_tab_hot'), L.s('bili_tab_search')])
         if (this.pane === 0) {
           if (this.hotLoading) {
             LoadingProgress().width(28).height(28).color(this.scheme.primary)
@@ -603,10 +676,8 @@ export struct BilibiliPanel {
           } else {
             this.episodeList(this.hot)
           }
-        } else if (this.pane === 1) {
-          this.searchPane()
         } else {
-          this.loginPane()
+          this.searchPane()
         }
       } else {
         this.labelRow([L.s('bili_tab_feed'), L.s('bili_tab_following'), L.s('bili_tab_search')])
@@ -628,6 +699,13 @@ export struct BilibiliPanel {
     .width('100%')
     .height('100%')
     .backgroundColor(this.scheme.surface)
+
+      if (this.showLogin && this.auth === null) {
+        this.loginDialog()
+      }
+    }
+    .width('100%')
+    .height('100%')
   }
 }
 
