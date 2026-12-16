@@ -43,9 +43,16 @@ export struct BilibiliPanel {
   @Prop scheme: Scheme;
   @Prop fontScale: number = 1;
   @Prop showClose: boolean = false;
-  /// 作为音阁子页内嵌时置 true:子页的 TopBar 已经给了标题,面板里那行
-  /// 「哔哩哔哩 / 退出登录」只保留「退出登录」(与 Android 内嵌同形)。
+  /// 作为音阁子页内嵌时置 true:子页的 TopBar 已经给了标题与右上角的
+  /// 登录 / 退出登录,面板里那行标题整行让出去(与 Android 内嵌同形)。
   @Prop embedded: boolean = false;
+  /// 音阁子页标题栏那颗「关联账号」点一下就递增,面板收到后拨到登录格。
+  @Prop @Watch('onLoginSignal') loginSignal: number = 0;
+  /// 子页标题栏「退出登录」点一下就递增:面板自己那一份 auth 也要跟着清,
+  /// 否则 store 清了、标题切回「关联账号」,面板里还停着登录后的三格。
+  @Prop @Watch('onLogoutSignal') logoutSignal: number = 0;
+  /// 登录态变化回传给外层:子页标题栏的「关联账号 / 退出登录」跟着切。
+  onAuthChanged: (auth: BiliAuth | null) => void = () => {};
   onDismiss: () => void = () => {};
 
   @State auth: BiliAuth | null = null;
@@ -81,6 +88,21 @@ export struct BilibiliPanel {
 
   private source(): BilibiliSource {
     return AppContainer.get().repository.bilibili;
+  }
+
+  onLoginSignal(): void {
+    if (this.loginSignal > 0) this.pane = this.auth === null ? 2 : 0;
+  }
+
+  onLogoutSignal(): void {
+    if (this.logoutSignal === 0 || this.auth === null) return;
+    this.auth = null;
+    this.pane = 0;
+    this.selectedUp = null;
+    this.upVideos = [];
+    this.feed = [];
+    this.following = [];
+    this.loadHot();
   }
 
   aboutToAppear(): void {
@@ -146,6 +168,7 @@ export struct BilibiliPanel {
         if (r.state === QrPollState.SUCCESS) {
           this.qr = null;
           this.auth = BilibiliAuthStore.get().current();
+          this.onAuthChanged(this.auth);
           this.reload();
           break;
         }
@@ -182,6 +205,7 @@ export struct BilibiliPanel {
   private logout(): void {
     BilibiliAuthStore.get().clear();
     this.auth = null;
+    this.onAuthChanged(null);
     this.selectedUp = null;
     this.upVideos = [];
     this.pane = 0;
@@ -265,6 +289,7 @@ export struct BilibiliPanel {
       const r = await this.source().smsLogin(this.tel.trim(), this.code.trim(), this.captchaKey);
       if (r.state === SmsLoginState.SUCCESS) {
         this.auth = BilibiliAuthStore.get().current();
+        this.onAuthChanged(this.auth);
         this.smsStep = 0;
         this.loginTab = 0;
         this.pane = 0;
@@ -521,7 +546,9 @@ export struct BilibiliPanel {
 
   build() {
     Column() {
-      if (!this.embedded || this.selectedUp !== null || this.auth !== null) {
+      // 内嵌进音阁子页时标题行整个让给子页 TopBar(登录/退出已在右上角);
+      // 只有进到某个 UP 主页才在这里画「返回 + UP 名」。设置里的弹层仍画完整标题。
+      if (!this.embedded || this.selectedUp !== null) {
         Row() {
           if (this.selectedUp !== null) {
             Text('‹')

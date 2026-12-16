@@ -203,6 +203,9 @@ export struct ScreenHeader {
         this.action()
       }
       .width('100%')
+      // 三页右侧 action 槽大小不同(发现随机电台 40、音阁图标 22、电台无按钮),
+      // Row 按内容自适应会让标题上下跳;定高与 Android ScreenHeader 的 48dp 对齐。
+      .height(48)
       .alignItems(VerticalAlign.Center)
 
       // 35×3 圆角细线,用「梁金」次强调色。金线紧跟标题行、标语降为线下方

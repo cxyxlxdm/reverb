@@ -248,10 +248,30 @@ fun LibrarySectionScreen(
     }
 
     if (section == LIB_SEC_BILIBILI) {
+        // 登录 / 退出登录与标题同一行(右上角),不再在标题栏下面另占一行。
+        val biliAuth by container.bilibiliAuthStore.auth.collectAsStateWithLifecycle()
+        var biliLoginSignal by remember { mutableStateOf(0) }
         Column(Modifier.fillMaxSize()) {
-            TopBar(title = title, onBack = onBack)
+            TopBar(
+                title = title,
+                onBack = onBack,
+                action = {
+                    TextButton(onClick = {
+                        if (biliAuth != null) container.bilibiliAuthStore.clear()
+                        else biliLoginSignal++
+                    }) {
+                        Text(
+                            stringResource(
+                                if (biliAuth != null) R.string.bili_logout
+                                else R.string.bili_login_title
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+            )
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                BilibiliFollowDialog(onDismiss = {}, embedded = true)
+                BilibiliFollowDialog(onDismiss = {}, embedded = true, loginSignal = biliLoginSignal)
             }
         }
         return

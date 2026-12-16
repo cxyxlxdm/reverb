@@ -22,7 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -76,9 +76,13 @@ import kotlinx.coroutines.launch
  * 凭证只存本机 [com.yuyin.reverb.data.local.BilibiliAuthStore],退出登录即删文件。
  */
 @Composable
-fun BilibiliFollowDialog(onDismiss: () -> Unit, embedded: Boolean = false) {
+fun BilibiliFollowDialog(
+    onDismiss: () -> Unit,
+    embedded: Boolean = false,
+    loginSignal: Int = 0
+) {
     if (embedded) {
-        BilibiliFollowBody(onDismiss = {}, embedded = true)
+        BilibiliFollowBody(onDismiss = {}, embedded = true, loginSignal = loginSignal)
     } else {
         Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(
@@ -86,14 +90,14 @@ fun BilibiliFollowDialog(onDismiss: () -> Unit, embedded: Boolean = false) {
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface
             ) {
-                BilibiliFollowBody(onDismiss = onDismiss, embedded = false)
+                BilibiliFollowBody(onDismiss = onDismiss, embedded = false, loginSignal = loginSignal)
             }
         }
     }
 }
 
 @Composable
-private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
+private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean, loginSignal: Int = 0) {
     val context = LocalContext.current
     val container = (context.applicationContext as ReverbApp).container
     val authState by container.bilibiliAuthStore.auth.collectAsStateWithLifecycle()
@@ -108,6 +112,10 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
     var loading by remember { mutableStateOf(false) }
     // 0=动态/热门,1=关注/搜索,2=登录/搜索(按登录态解释为三组标签)。
     var pane by remember { mutableIntStateOf(0) }
+    // 标题栏那颗「关联账号」点一下就把面板拨到登录页(登录入口统一收在页头)。
+    LaunchedEffect(loginSignal) {
+        if (loginSignal > 0) pane = if (a == null) 2 else 0
+    }
     var selectedUp by remember { mutableStateOf<BilibiliSource.BiliUser?>(null) }
     var upVideos by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var upLoading by remember { mutableStateOf(false) }
@@ -214,14 +222,14 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
     }
 
     Column(Modifier.fillMaxSize().padding(if (embedded) 12.dp else 16.dp)) {
-        // 1.1.6:内嵌进音阁子页时,页面顶栏已经有「哔哩哔哩」标题与返回键,这里不再重复标题;
-        // 只在已登录时保留一行右对齐的「退出登录」,以及进到某个 UP 主页时的返回 + UP 名。
+        // 1.1.6:内嵌进音阁子页时,页面顶栏已经有「哔哩哔哩」标题、返回键与右上角的
+        // 登录 / 退出登录,这里整行让出去;只有进到某个 UP 主页才画「返回 + UP 名」。
         val user = a
-        if (!embedded || selectedUp != null || user != null) {
+        if (!embedded || selectedUp != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (selectedUp != null) {
                     IconButton(onClick = { selectedUp = null }) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
                     }
                 }
                 if (!embedded) {

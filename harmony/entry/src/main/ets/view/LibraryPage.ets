@@ -12,6 +12,7 @@ import { ScreenHeader, TopBar, EmptyHint, Glyph, Sym, Artwork } from './Widgets'
 import { PodcastListItem, PodcastGridItem, EpisodeListItem, PlayModeButton, ConfirmDialog, ConfirmSpec, formatTime, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { QueueBody } from './QueuePage';
 import { BilibiliPanel } from './BilibiliPanel';
+import { BilibiliAuthStore, BiliAuth } from '../store/BilibiliAuthStore';
 import { FeedPage } from './FeedPage';
 
 /**
@@ -107,7 +108,11 @@ export struct LibraryPage {
   onBack: () => void = () => {};
 
   /// 当前段(空串 = 音阁菜单页)。
-  @State section: string = '';
+  @State @Watch('onSectionChanged') section: string = '';
+  /// B 站登录态与登录触发:标题栏的「关联账号 / 退出登录」与面板共用这一份。
+  @State biliAuth: BiliAuth | null = null;
+  @State biliLoginSignal: number = 0;
+  @State biliLogoutSignal: number = 0;
   /// 待确认的「删除某集下载」(非 null 即弹框)。null 表示没在确认。
   @State pendingDelete: ConfirmSpec | null = null;
   /// 待确认的「清空某一段」(历史 / 待播)。与 pendingDelete 分开两颗,是因为两者的
@@ -145,6 +150,13 @@ export struct LibraryPage {
 
   aboutToAppear(): void {
     this.section = this.initialSection;
+    this.biliAuth = BilibiliAuthStore.get().current();
+  }
+
+  onSectionChanged(): void {
+    if (this.section === LIB_SEC_BILIBILI) {
+      this.biliAuth = BilibiliAuthStore.get().current();
+    }
   }
 
   /// 音阁菜单八行(与 Android `LibraryScreen` 同序):追更 / 订阅 / 收藏 / 下载 /
@@ -393,6 +405,22 @@ export struct LibraryPage {
     // 追更(原顶层 tab,1.1.6 并入音阁子页):本列自己的播放模式按钮跟着搬进来。
     if (this.section === LIB_SEC_FEED) {
       PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_INBOX })
+    }
+    // 哔哩哔哩:登录 / 退出登录收在标题栏右上角,与 Android 的 TopBar action 同形。
+    if (this.section === LIB_SEC_BILIBILI) {
+      Text(this.biliAuth === null ? L.s('bili_login_title') : L.s('bili_logout'))
+        .fontSize(TypeScale.labelLarge * this.fontScale)
+        .fontColor(this.scheme.primary)
+        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+        .onClick(() => {
+          if (this.biliAuth !== null) {
+            BilibiliAuthStore.get().clear();
+            this.biliAuth = null;
+            this.biliLogoutSignal++;
+          } else {
+            this.biliLoginSignal++;
+          }
+        })
     }
     /**
      * 第 6 段(批注)**刻意没有动作**,不是漏做:
@@ -787,8 +815,15 @@ export struct LibraryPage {
   @Builder
   bilibiliSection() {
     Column() {
-      // 子页的 TopBar 已给了标题,面板内嵌时不再重复画那行标题(只留「退出登录」)。
-      BilibiliPanel({ scheme: this.scheme, fontScale: this.fontScale, embedded: true })
+      // 子页的 TopBar 已给了标题与右上角的登录 / 退出,面板内嵌时不再重复画那行标题。
+      BilibiliPanel({
+        scheme: this.scheme,
+        fontScale: this.fontScale,
+        embedded: true,
+        loginSignal: this.biliLoginSignal,
+        logoutSignal: this.biliLogoutSignal,
+        onAuthChanged: (auth: BiliAuth | null) => { this.biliAuth = auth; }
+      })
     }
     .width('100%')
     .height('100%')

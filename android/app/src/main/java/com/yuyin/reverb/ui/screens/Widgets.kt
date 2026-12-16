@@ -125,7 +125,12 @@ fun ScreenHeader(
         // 动作键会差出一个副标题的高度,随机电台与设置按钮就不在同一条水平线上了。
         // 标题 weight(1f) 把行撑满、动作键自然贴右缘;不能用 fill=false + Spacer,
         // 那会让整行退成包裹宽度(Row 不再填满,动作键悬在半路)。
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        // 固定标题行高度:三页的 action 槽大小不同(发现 48dp 圆钮、音阁 IconButton、
+        // 电台没有),Row 若按内容自适应,标题会随 action 高低上下跳。48dp 与那颗圆钮同高。
+        Row(
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            modifier = Modifier.height(48.dp)
+        ) {
             Text(
                 title,
                 style = MaterialTheme.typography.headlineMedium,
