@@ -29,6 +29,16 @@ struct BilibiliFollowSheet: View {
     @State private var upVideos: [Episode] = []
     @State private var tab = 0
     @State private var busy = false
+    /// 1.1.5:登录方式切换 —— 扫码(桌面)或短信(手机)。macOS 默认扫码,iOS 默认短信。
+    @State private var loginMode: LoginMode = {
+        #if os(macOS)
+        return .qr
+        #else
+        return .sms
+        #endif
+    }()
+
+    private enum LoginMode { case qr, sms }
 
     private var source: BilibiliSource { env.repository.bilibili }
 
@@ -76,7 +86,16 @@ struct BilibiliFollowSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                loginPane
+                // 1.1.5:扫码 / 短信两种登录方式。
+                Picker("", selection: $loginMode) {
+                    Text(NSLocalizedString("扫码登录", comment: "")).tag(LoginMode.qr)
+                    Text(NSLocalizedString("短信登录", comment: "")).tag(LoginMode.sms)
+                }
+                .pickerStyle(.segmented)
+                if loginMode == .qr { loginPane }
+                else {
+                    SmsLoginView { }
+                }
             }
         }
         .padding(16)
@@ -86,7 +105,7 @@ struct BilibiliFollowSheet: View {
         .onReceive(env.repository.biliAuthStore.$auth) { auth = $0 }
         .task(id: auth?.mid) {
             if auth == nil {
-                await generateQr()
+                if loginMode == .qr { await generateQr() }
             } else {
                 await reload()
             }

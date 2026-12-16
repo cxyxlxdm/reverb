@@ -131,6 +131,34 @@ enum HTTP {
         }
     }
 
+    /// POST form-urlencoded,把**响应头也交回**(登录成功要读 Set-Cookie)。
+    /// 只有 B 站短信登录那一步用得上。body 用 `application/x-www-form-urlencoded`,
+    /// 键顺序按调用方给的 `params` 数组(保留顺序,便于复现)。
+    static func postForm(_ urlString: String,
+                         params: [(String, String)],
+                         headers: [String: String] = [:],
+                         timeout: TimeInterval = 20) async -> (data: Data, headers: [AnyHashable: Any])? {
+        guard let url = URL(string: urlString) else {
+            Log.w("HTTP", "非法 URL: \(urlString)")
+            return nil
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.timeoutInterval = timeout
+        let pairs = params.map { "\($0.0)=\($0.1)" }.joined(separator: "&")
+        req.httpBody = pairs.data(using: .utf8)
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
+        do {
+            let (data, response) = try await session.data(for: req)
+            let http = response as? HTTPURLResponse
+            return (data, http?.allHeaderFields ?? [:])
+        } catch {
+            Log.e("HTTP", "POST 传输失败 \(urlString)", error: error)
+            return nil
+        }
+    }
+
     /// 带请求头的 JSON 拉取。失败返回 nil。
     static func json(_ urlString: String, headers: [String: String],
                      timeout: TimeInterval = 20) async -> [String: Any]? {

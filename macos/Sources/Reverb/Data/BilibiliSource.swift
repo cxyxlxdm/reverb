@@ -726,6 +726,26 @@ struct QrPoll {
     var message: String = ""
 }
 
+/// 短信登录第一步拿到的极验参数。WebView 用 gt + challenge 跑滑块,
+/// 成功后把 validate / seccode 回填,连同 token 一起发给 sms/send。
+struct SmsCaptcha {
+    let gt: String
+    let challenge: String
+    /// captcha 接口下发的 token,sms/send 要用。
+    let token: String
+    /// 极验验证通过后由 WebView 回填。
+    var validate: String = ""
+    var seccode: String = ""
+}
+
+enum SmsSendState: Equatable {
+    case sent(captchaKey: String), captchaFailed, tooFrequent, error(String)
+}
+
+enum SmsLoginState: Equatable {
+    case success, wrongCode, expired, error(String)
+}
+
 /// 账号相关的接口都放在这里,与直播播放那一大段分开。
 /// 与 Android `BilibiliSource.kt` / 鸿蒙 `BilibiliSource.ets` 同端点、同状态机。
 extension BilibiliSource {
@@ -772,6 +792,77 @@ extension BilibiliSource {
                            uname: profile?.uname ?? "", face: profile?.face ?? "")
             return QrPoll(state: .success)
         default: return QrPoll(state: .waiting)
+        }
+    }
+
+    // MARK: - 短信验证码登录 (1.1.4)
+
+    /// 第一步:取极验参数。WebView 拿 gt + challenge 跑滑块,
+    /// 回调里把 validate / seccode 填回 SmsCaptcha 再调 smsSend。
+    /// captcha 接口在未登录时正常下发(实测 code=0)。
+    func smsCaptcha() async -> SmsCaptcha? {
+        guard let root = await getJson("\(Self.passport)/captcha?source=main_web"),
+              let data = Self.obj(root, "data"),
+              let geetest = Self.obj(data, "geetest") else { return nil }
+        let gt = Self.str(geetest, "gt")
+        let challenge = Self.str(geetest, "challenge")
+        let token = Self.str(data, "token")
+        guard !gt.isEmpty, !challenge.isEmpty, !token.isEmpty else { return nil }
+        return SmsCaptcha(gt: gt, challenge: challenge, token: token)
+    }
+
+    /// 第二步:发短信。validate / seccode 来自极验滑块。
+    /// 成功返回 captcha_key(登录时要带);极验没过回 -105 → captchaFailed。
+    func smsSend(tel: String, cid: String = "1", captcha: SmsCaptcha) async -> SmsSendState {
+        let params: [(String, String)] = [
+            ("tel", HTTP.encode(tel)), ("cid", cid), ("source", "main_web"),
+            ("token", HTTP.encode(captcha.token)),
+            ("challenge", HTTP.encode(captcha.challenge)),
+            ("validate", HTTP.encode(captcha.validate)),
+            ("seccode", HTTP.encode(captcha.seccode))
+        ]
+        guard let resp = await HTTP.postForm("\(Self.passport)/sms/send",
+                                             params: params, headers: Self.headers),
+              let root = (try? JSONSerialization.jsonObject(with: resp.data)) as? [String: Any] else {
+            return .error("network")
+        }
+        switch Self.num(root, "code") {
+        case 0:
+            let key = Self.str(Self.obj(root, "data"), "captcha_key")
+            return key.isEmpty ? .error("no-captcha-key") : .sent(captchaKey: key)
+        case -105, -2001: return .captchaFailed
+        case -2032, -3009: return .tooFrequent
+        default: return .error("code=\(Self.num(root, "code"))")
+        }
+    }
+
+    /// 第三步:用短信验证码登录。成功后从响应头取凭证存 authStore。
+    /// captcha_key 是 smsSend 返回的那个。
+    func smsLogin(tel: String, code: String, captchaKey: String,
+                  cid: String = "1") async -> SmsLoginState {
+        let params: [(String, String)] = [
+            ("cid", cid), ("tel", HTTP.encode(tel)), ("code", HTTP.encode(code)),
+            ("source", "main_web"), ("captcha_key", HTTP.encode(captchaKey)),
+            ("keep", "true")
+        ]
+        guard let resp = await HTTP.postForm("\(Self.passport)/login/sms",
+                                             params: params, headers: Self.headers),
+              let root = (try? JSONSerialization.jsonObject(with: resp.data)) as? [String: Any] else {
+            return .error("network")
+        }
+        switch Self.num(root, "code") {
+        case 0:
+            let cookie = Self.cookieFrom(headers: resp.headers)
+            guard !cookie.isEmpty else { return .error("no-cookie") }
+            let profile = await navProfile(cookie)
+            var mid = Self.cookieValue(cookie, "DedeUserID")
+            if let p = profile, !p.mid.isEmpty { mid = p.mid }
+            guard !mid.isEmpty else { return .error("no-mid") }
+            authStore.save(cookie: cookie, mid: mid,
+                           uname: profile?.uname ?? "", face: profile?.face ?? "")
+            return .success
+        case -2001, 120: return .wrongCode
+        default: return .error("code=\(Self.num(root, "code"))")
         }
     }
 

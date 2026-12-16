@@ -10,6 +10,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -516,6 +517,109 @@ class BilibiliSource(
      */
     data class QrPoll(val state: State, val message: String = "") {
         enum class State { WAITING, SCANNED, EXPIRED, SUCCESS, ERROR }
+    }
+
+    /** 短信登录第一步的极验参数。滑块成功后把 validate / seccode 回填再发短信。 */
+    data class SmsCaptcha(val gt: String, val challenge: String, val token: String,
+                          var validate: String = "", var seccode: String = "")
+
+    sealed class SmsSendResult {
+        data class Sent(val captchaKey: String) : SmsSendResult()
+        object CaptchaFailed : SmsSendResult()
+        object TooFrequent : SmsSendResult()
+        data class Error(val reason: String) : SmsSendResult()
+    }
+
+    sealed class SmsLoginResult {
+        object Success : SmsLoginResult()
+        object WrongCode : SmsLoginResult()
+        object Expired : SmsLoginResult()
+        data class Error(val reason: String) : SmsLoginResult()
+    }
+
+    // ---- 短信验证码登录(1.1.5) ----
+
+    /** POST form,返回 (JSONObject, Set-Cookie 列表);任何失败回 null。 */
+    private fun postForm(url: String, params: List<Pair<String, String>>): Pair<JSONObject, List<String>>? = try {
+        val body = FormBody.Builder().apply {
+            params.forEach { add(it.first, it.second) }
+        }.build()
+        val req = Request.Builder()
+            .url(url).post(body)
+            .header("User-Agent", UA)
+            .header("Referer", "https://passport.bilibili.com/login")
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val text = resp.body?.string()
+            if (!resp.isSuccessful || text.isNullOrBlank()) null
+            else JSONObject(text) to resp.headers("Set-Cookie")
+        }
+    } catch (e: Exception) {
+        Logger.e(TAG, "postForm error", e)
+        null
+    }
+
+    /** 第一步:取极验参数。滑块由 WebView 跑,成功后回填 validate/seccode。 */
+    suspend fun smsCaptcha(): SmsCaptcha? = withContext(Dispatchers.IO) {
+        val root = getJson("https://passport.bilibili.com/x/passport-login/captcha?source=main_web")
+            ?: return@withContext null
+        val data = root.optJSONObject("data") ?: return@withContext null
+        val g = data.optJSONObject("geetest") ?: return@withContext null
+        val gt = g.optString("gt")
+        val challenge = g.optString("challenge")
+        val token = data.optString("token")
+        if (gt.isBlank() || challenge.isBlank() || token.isBlank()) return@withContext null
+        SmsCaptcha(gt, challenge, token)
+    }
+
+    /** 第二步:发短信。-105 是极验没过。 */
+    suspend fun smsSend(tel: String, captcha: SmsCaptcha, cid: String = "1"): SmsSendResult = withContext(Dispatchers.IO) {
+        val result = postForm("https://passport.bilibili.com/x/passport-login/web/sms/send", listOf(
+            "tel" to tel, "cid" to cid, "source" to "main_web",
+            "token" to captcha.token, "challenge" to captcha.challenge,
+            "validate" to captcha.validate, "seccode" to captcha.seccode
+        )) ?: return@withContext SmsSendResult.Error("network")
+        when (val code = result.first.optInt("code")) {
+            0 -> {
+                val key = result.first.optJSONObject("data")?.optString("captcha_key").orEmpty()
+                if (key.isBlank()) SmsSendResult.Error("no-captcha-key") else SmsSendResult.Sent(key)
+            }
+            -105, -2001 -> SmsSendResult.CaptchaFailed
+            -2032, -3009 -> SmsSendResult.TooFrequent
+            else -> SmsSendResult.Error("code=$code")
+        }
+    }
+
+    /** 第三步:验证码登录,成功后从 Set-Cookie 取凭证落 authStore。 */
+    suspend fun smsLogin(tel: String, code: String, captchaKey: String,
+                         cid: String = "1"): SmsLoginResult = withContext(Dispatchers.IO) {
+        val result = postForm("https://passport.bilibili.com/x/passport-login/web/login/sms", listOf(
+            "cid" to cid, "tel" to tel, "code" to code, "source" to "main_web",
+            "captcha_key" to captchaKey, "keep" to "true"
+        )) ?: return@withContext SmsLoginResult.Error("network")
+        when (val c = result.first.optInt("code")) {
+            0 -> {
+                val cookie = cookieFromSetCookie(result.second)
+                if (cookie.isBlank()) return@withContext SmsLoginResult.Error("no-cookie")
+                val profile = navProfile(cookie)
+                var mid = cookieValue(cookie, "DedeUserID")
+                if (profile != null && profile.first.isNotBlank()) mid = profile.first
+                if (mid.isBlank()) return@withContext SmsLoginResult.Error("no-mid")
+                authStore?.save(cookie, mid, profile?.second ?: "", profile?.third ?: "")
+                SmsLoginResult.Success
+            }
+            -2001, 120 -> SmsLoginResult.WrongCode
+            else -> SmsLoginResult.Error("code=$c")
+        }
+    }
+
+    /** 从 Cookie 串里取某个键的值。 */
+    private fun cookieValue(cookie: String, name: String): String {
+        val marker = "$name="
+        val i = cookie.indexOf(marker)
+        if (i < 0) return ""
+        return cookie.substring(i + marker.length)
+            .substringBefore(';').trim()
     }
 
     /**
