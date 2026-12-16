@@ -82,13 +82,13 @@ fun OfflineNotice(cachedAt: Long) {
     )
 }
 
-/** 二级页面返回顶栏。 */
+/** 二级页面返回顶栏(可带右侧动作,如音阁子页的布局切换 / 播放模式 / 清空)。 */
 @Composable
-fun TopBar(title: String, onBack: () -> Unit) {
+fun TopBar(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, top = 24.dp, end = 16.dp, bottom = 8.dp),
+            .padding(start = 4.dp, top = 24.dp, end = 12.dp, bottom = 8.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
@@ -99,8 +99,10 @@ fun TopBar(title: String, onBack: () -> Unit) {
             title,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f)
         )
+        if (action != null) action()
     }
 }
 
@@ -137,13 +139,15 @@ fun ScreenHeader(title: String, subtitle: String? = null, action: (@Composable (
                 .clip(RoundedCornerShape(2.dp))
                 .background(MaterialTheme.colorScheme.secondary)
         )
-        if (!subtitle.isNullOrBlank()) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary
-            )
-        }
+        // 1.1.6:副标题位**恒占一行**(没有副标题的页面放一个不换行空格)。
+        // 原先没有副标题的页面整块高度少约 32dp,切 tab 时下方搜索框/列表整体上下跳;
+        // 固定高度后 发现/电台/音阁 三页的标题区完全对齐,切换不再跳动。
+        Spacer(Modifier.height(12.dp))
+        Text(
+            subtitle?.takeIf { it.isNotBlank() } ?: "\u00A0",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.secondary,
+            maxLines = 1
+        )
     }
 }

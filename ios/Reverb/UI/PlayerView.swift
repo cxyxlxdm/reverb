@@ -491,7 +491,10 @@ struct PlayerView: View {
             // 四颗胶囊,末尾的下载按钮会被挤出屏幕 —— 这是排版问题,不该靠截断解决。
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
                 secondaryButton("简介", symbol: "text.alignleft") { showNotes = true }
-                if !ep.isLive && (env.settings.transcriptionEnabled || !ep.transcriptUrl.isEmpty) {
+                // B 站视频没有可转写的音轨,不给逐字稿入口(与 Android / 鸿蒙 / macOS 同一条)。
+                if !ep.isLive
+                    && !BilibiliSource.isPseudo(ep.feedUrl) && !BilibiliSource.isPseudo(ep.audioUrl)
+                    && (env.settings.transcriptionEnabled || !ep.transcriptUrl.isEmpty) {
                     secondaryButton("逐字稿", symbol: "text.viewfinder") { showTranscript = true }
                 }
                 secondaryButton("待播", symbol: "text.line.first.and.arrowtriangle.forward") { showQueue = true }

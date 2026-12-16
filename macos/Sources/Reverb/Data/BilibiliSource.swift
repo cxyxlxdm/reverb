@@ -365,7 +365,7 @@ final class BilibiliSource {
         let kw = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
         if kw.isEmpty { return [] }
         let url = "\(Self.api)/web-interface/wbi/search/type?search_type=video"
-            + "&keyword=\(HTTP.encode(kw))&page=\(page)&page_size=20"
+            + "&keyword=\(HTTP.encode(kw))&page=\(page)&page_size=50"
         let root = await getJson(url)
         let data = Self.obj(root, "data")
         let arr = Self.arr(data, "result")
@@ -416,14 +416,26 @@ final class BilibiliSource {
         // 充电专属视频要在这里就剔掉(见类注释第 5 条):用户点它只会看到播放条切走、
         // 然后「播放失败」,而重试永远不会成功 —— 看起来完全是播放器的 bug。
         // 搜索接口不带判据,只能逐条补一次 view(`isCharging` 有内存缓存,同一视频不重复问)。
-        // 并发发、按索引收(组里按完成顺序交付,不能直接 append):20 条约 0.5 s,
-        // 实测没有触发风控;一条失败就放行,不误删正常视频。
+        // 限并发(8 路)发、按索引收(组里按完成顺序交付,不能直接 append):
+        // 一次取 50 条后若还按 50 路并发打 view,会撞风控;8 路实测稳定。
+        // 一条失败就放行,不误删正常视频。
         var flags = [Bool](repeating: false, count: bvids.count)
+        let limit = 8
         await withTaskGroup(of: (Int, Bool).self) { group in
-            for (i, bv) in bvids.enumerated() {
+            var next = 0
+            for _ in 0..<min(limit, bvids.count) {
+                let i = next; next += 1
+                let bv = bvids[i]
                 group.addTask { (i, await self.isCharging(bv)) }
             }
-            for await (i, isCharge) in group { flags[i] = isCharge }
+            while let (i, isCharge) = await group.next() {
+                flags[i] = isCharge
+                if next < bvids.count {
+                    let j = next; next += 1
+                    let bv = bvids[j]
+                    group.addTask { (j, await self.isCharging(bv)) }
+                }
+            }
         }
         var kept: [Episode] = []
         var dropped = 0

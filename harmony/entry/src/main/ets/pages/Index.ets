@@ -1,4 +1,4 @@
-import { Theme, Scheme, TypeScale, Tracking, Metrics } from '../theme/Theme';
+import { Theme, Scheme, TypeScale, Tracking, Metrics, withAlpha } from '../theme/Theme';
 import { SettingsStore } from '../store/SettingsStore';
 import { SubscriptionStore, FavoriteStore, HistoryStore } from '../store/Stores';
 import { SearchHistoryStore } from '../store/SearchHistoryStore';
@@ -12,7 +12,6 @@ import { RadioStation } from '../playback/RadioStation';
 import { AppContainer } from '../AppContainer';
 import { ScreenHeader, EmptyHint, Glyph, Sym } from '../view/Widgets';
 import { DiscoverPage } from '../view/DiscoverPage';
-import { FeedPage } from '../view/FeedPage';
 import { RadioPage } from '../view/RadioPage';
 import { PodcastDetailPage } from '../view/PodcastDetailPage';
 import { NoteStore, EpisodeNote } from '../store/NoteStore';
@@ -169,6 +168,13 @@ struct Index {
   @State stack: NavPathStack = new NavPathStack();
   /// 当前要展示的频道(进详情页前设置;ArkTS 的 NavPathStack 传参用 param,这里用状态更直观)
   @State detailSeed: Podcast = emptyPodcast();
+  /// 音阁子页要展示的段 id(进子页前设置;同 detailSeed 的思路,避免往栈里塞裸字符串参数)
+  @State libSection: string = '';
+  /// 左侧抽屉(设置 / 听觉足迹 / 关于余音):drawerOpen 决定挂不挂,drawerFrac 是 0..1 的进度。
+  @State drawerOpen: boolean = false;
+  @State drawerFrac: number = 0;
+  /// 抽屉拖动是否已起手(只在手势回调里读写,不进状态)。
+  private drawerDragging: boolean = false;
   /// 状态栏 / 导航条避让高度(px→vp)。窗口设了全屏布局,故需自行避让。
   @State topInset: number = 0;
   @State bottomInset: number = 0;
@@ -513,6 +519,15 @@ struct Index {
     this.player.playAt(n.episode, n.positionMs);
   }
 
+  /// 系统返回:抽屉开着先关抽屉(与 Android BackHandler 同一条)。
+  onBackPress(): boolean {
+    if (this.drawerOpen) {
+      this.closeDrawer();
+      return true;
+    }
+    return false;
+  }
+
   build() {
     // 未同意隐私政策时**整棵界面树只有同意页** —— 发现页一进来就会拉榜单,
     // 只要它没被渲染,同意前就一个网络请求都不会发生(平台合规指引)。
@@ -701,6 +716,52 @@ struct Index {
       .padding({ top: this.topInset, bottom: this.bottomInset })
       .backgroundColor(this.scheme().background)
     }
+    else if (name === 'library_section') {
+      // 音阁子页(追更 / 订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩):
+      // 全屏页,底栏收起,悬浮迷你条常驻 —— 与 Android `library/{section}` 路由同形。
+      NavDestination() {
+        Stack({ alignContent: Alignment.Bottom }) {
+          LibraryPage({
+            scheme: this.scheme(),
+            fontScale: this.fontScale(),
+            initialSection: this.libSection,
+            onBack: () => { this.stack.pop(); },
+            player: this.player,
+            settings: this.settings,
+            subscriptions: this.subscriptions,
+            inbox: this.inbox,
+            favorites: this.favorites,
+            downloads: this.downloads,
+            history: this.history,
+            notes: this.notes,
+            downloadManager: this.downloadManager,
+            bottomPad: this.player.current === null
+              ? this.bottomInset : this.detailLanding() + MINI_H,
+            onOpenPodcast: (p: Podcast) => this.openPodcast(p),
+            onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+            onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
+            onPlayNote: (n: EpisodeNote) => this.playNote(n)
+          })
+          if (this.player.current !== null) {
+            MiniPlayerBar({
+              scheme: this.scheme(),
+              fontScale: this.fontScale(),
+              player: this.player,
+              onExpand: () => { this.stack.pushPathByName('player', null); },
+              onOpenQueue: () => { this.stack.pushPathByName('queue', null); },
+              onClose: () => this.closeMini(this.detailMiniRect())
+            })
+              .margin({ bottom: this.detailLanding() })
+              .opacity(this.barGhost ? 0 : 1)
+          }
+        }
+        .width('100%')
+        .height('100%')
+      }
+      .hideTitleBar(true)
+      .padding({ top: this.topInset })
+      .backgroundColor(this.scheme().background)
+    }
     else if (name === 'queue') {
       NavDestination() {
         QueuePage({
@@ -858,9 +919,7 @@ struct Index {
       const kind = this.kindAt(i);
       if (kind === 0) this.discoverTopToken++;
       else if (kind === 1) this.radioTopToken++;
-      else if (kind === 2) this.feedTopToken++;
       else if (kind === 3) this.libraryTopToken++;
-      // kind 4 = 设置:没有列表,双击不做事。
     } else {
       this.lastTabTapAt = now;
       this.lastTabTapIdx = i;
@@ -869,8 +928,8 @@ struct Index {
 
   /// 底栏可见页的稳定页号序列。关掉直播电台时整格从列表里消失,不是灰掉。
   private visibleKinds(): number[] {
-    // 1.1.5:底栏固定五格(发现 / 电台 / 追更 / 音阁 / 设置);电台关掉时那一格消失。
-    return this.settings.radioEnabled ? [0, 1, 2, 3, 4] : [0, 2, 3, 4];
+    // 1.1.6:底栏只留三格(发现 0 / 电台 1 / 音阁 3);追更并入音阁菜单,设置移入左侧抽屉。
+    return this.settings.radioEnabled ? [0, 1, 3] : [0, 3];
   }
 
   /// 稳定页号 → 可见下标;页不可见时落回 0(调用方只会在可见页上问)。
@@ -999,39 +1058,12 @@ struct Index {
   }
 
   @Builder
-  slotFeed(index: number) {
-    SystemTabItem({
-      index: index,
-      label: $r('app.string.nav_feed'),
-      // 追更那枚在 symbol 表里**没有实心变体**(radiowaves 家族全量只有 `dot_radiowaves` /
-      // `dot_radiowaves_message(_fill)` / `music_note_radiowaves_left_and_right` 等,
-      // `dot_radiowaves_left_and_right_fill` 不存在),选中态改由"换色 + 加粗"表达(见 Sym.feed)
-      icon: Sym.feed,
-      iconFill: Sym.feed,
-      hasFill: false,
-      settings: this.settings
-    })
-  }
-
-  @Builder
   slotLibrary(index: number) {
     SystemTabItem({
       index: index,
       label: $r('app.string.nav_library'),
       icon: Sym.library,
       iconFill: Sym.libraryFill,
-      settings: this.settings
-    })
-  }
-
-  @Builder
-  slotSettings(index: number) {
-    SystemTabItem({
-      index: index,
-      label: $r('app.string.nav_settings'),
-      icon: Sym.settings,
-      iconFill: Sym.settings,
-      hasFill: false,
       settings: this.settings
     })
   }
@@ -1089,23 +1121,6 @@ struct Index {
           }
 
           TabContent() {
-            FeedPage({
-              scheme: this.scheme(),
-              fontScale: this.fontScale(),
-              player: this.player,
-              inbox: this.inbox,
-              subscriptions: this.subscriptions,
-              history: this.history,
-              bottomPad: this.underBarPad(),
-              onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-              scrollTopToken: this.feedTopToken,
-              onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-              onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
-            })
-          }
-          .tabBar(this.slotFeed(this.visibleIndexOf(2)))
-
-          TabContent() {
             LibraryPage({
               scheme: this.scheme(),
               fontScale: this.fontScale(),
@@ -1122,34 +1137,18 @@ struct Index {
               onOpenPodcast: (p: Podcast) => this.openPodcast(p),
               onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
               notes: this.notes,
+              inbox: this.inbox,
               onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
               onPlayNote: (n: EpisodeNote) => this.playNote(n),
-              onOpenSettings: () => { this.stack.pushPathByName('settings', null); },
-              onOpenListenStats: () => { this.stack.pushPathByName('listen_stats', null); }
+              onOpenListenStats: () => { this.stack.pushPathByName('listen_stats', null); },
+              // 菜单某一行 → 全屏子页(底栏收起,悬浮迷你条常驻,与 Android `library/{section}` 同形)
+              onOpenSection: (id: string) => {
+                this.libSection = id;
+                this.stack.pushPathByName('library_section', null);
+              }
             })
           }
           .tabBar(this.slotLibrary(this.visibleIndexOf(3)))
-
-          // 1.1.5:设置从音阁页头 / 导航栈里挪到底栏最后一格(与 Android 五格同形)。
-          TabContent() {
-            SettingsPage({
-              scheme: this.scheme(),
-              fontScale: this.fontScale(),
-              settings: this.settings,
-              embedded: true,
-              onBack: () => { this.tabKind = 0; this.tab = 0; },
-              onChanged: () => {
-                this.tick = this.tick + 1;
-                this.applySystemBar();
-                this.applyColorMode();
-                this.syncTabToVisible();
-              },
-              onOpenAbout: () => { this.stack.pushPathByName('about', null); },
-              onOpenLicenses: () => { this.stack.pushPathByName('licenses', null); },
-              onOpenFootprint: () => { this.stack.pushPathByName('footprint', null); }
-            })
-          }
-          .tabBar(this.slotSettings(this.visibleIndexOf(4)))
 
         }
         /**
@@ -1198,6 +1197,12 @@ struct Index {
       .width('100%')
       .height('100%')
       .padding({ top: this.topInset })
+      // 抽屉拉出时主界面轻微缩小(6%)并模糊(Android 12+ 同一效果,与 Android 侧同值)。
+      .scale({
+        x: 1 - 0.06 * this.drawerFrac,
+        y: 1 - 0.06 * this.drawerFrac
+      })
+      .blur(this.drawerOpen ? 6 * this.drawerFrac : 0)
 
       /**
        * 播放条。**挂在 Tabs 之后**:两者同处底部对齐的 Stack,后写的在上,
@@ -1241,9 +1246,150 @@ struct Index {
           .combine(TransitionEffect.OPACITY)
           .animation({ curve: morphSpring() }))
       }
+
+      // 左缘起手条:20vp 宽全高透明条。放在抽屉之前 ⇒ 抽屉打开后它被面板盖住,不会挡条目点击。
+      if (!this.drawerOpen) {
+        Row()
+          .width(20)
+          .height('100%')
+          .position({ x: 0, y: 0 })
+          .gesture(
+            PanGesture({ direction: PanDirection.Horizontal, distance: 4 })
+              .onActionStart(() => { this.drawerDragging = true; this.drawerOpen = true; })
+              .onActionUpdate((e: GestureEvent) => {
+                if (!this.drawerDragging) return;
+                this.drawerFrac = this.clampFrac(e.offsetX / this.drawerW());
+              })
+              .onActionEnd(() => { this.endDrawerDrag(); })
+              .onActionCancel(() => { this.endDrawerDrag(); })
+          )
+      }
+
+      // ── 侧边抽屉 ──
+      if (this.drawerOpen) {
+        Row()
+          .width('100%')
+          .height('100%')
+          .position({ x: 0, y: 0 })
+          .backgroundColor('#000000')
+          .opacity(0.45 * this.drawerFrac)
+          .onClick(() => { this.closeDrawer(); })
+
+        Column() {
+          Column({ space: 6 }) {
+            Text($r('app.string.app_name'))
+              .fontSize(TypeScale.headlineMedium * this.fontScale())
+              .fontWeight(600)
+              .fontColor(this.scheme().onSurface)
+            Text(L.s('app_slogan'))
+              .fontSize(TypeScale.label * this.fontScale())
+              .fontColor(this.scheme().onSurfaceVariant)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+          .padding({ left: 24, right: 24, top: 28, bottom: 18 })
+
+          Divider()
+            .strokeWidth(0.5)
+            .color(withAlpha(this.scheme().outline, 0.5))
+            .margin({ left: 20, right: 20 })
+          Row().width('100%').height(8)
+
+          this.drawerItem(Sym.settings, L.s('nav_settings'), () => {
+            this.closeDrawer();
+            this.stack.pushPathByName('settings', null);
+          })
+          this.drawerItem(Sym.footprint, L.s('footprint_title'), () => {
+            this.closeDrawer();
+            this.stack.pushPathByName('footprint', null);
+          })
+          this.drawerItem(Sym.info, L.s('set_about'), () => {
+            this.closeDrawer();
+            this.stack.pushPathByName('about', null);
+          })
+        }
+        .width(this.drawerW())
+        .height('100%')
+        .position({ x: 0, y: 0 })
+        .translate({ x: -this.drawerW() * (1 - this.drawerFrac) })
+        .backgroundColor(this.scheme().surface)
+        .padding({ top: this.topInset, bottom: this.bottomInset })
+        .gesture(
+          PanGesture({ direction: PanDirection.Horizontal, distance: 8 })
+            .onActionStart(() => { this.drawerDragging = true; })
+            .onActionUpdate((e: GestureEvent) => {
+              if (!this.drawerDragging || e.offsetX >= 0) return;
+              this.drawerFrac = this.clampFrac(1 + e.offsetX / this.drawerW());
+            })
+            .onActionEnd(() => { this.endDrawerDrag(); })
+            .onActionCancel(() => { this.endDrawerDrag(); })
+        )
+      }
     }
     .width('100%')
     .height('100%')
     .backgroundColor(this.scheme().background)
+  }
+
+  /// 抽屉宽度:300vp 与屏宽 78% 取小(与 Android 侧同式)。
+  private drawerW(): number {
+    const w = this.windowWVp > 0 ? this.windowWVp * 0.78 : 300;
+    return Math.min(300, w);
+  }
+
+  private clampFrac(v: number): number {
+    if (v < 0) return 0;
+    if (v > 1) return 1;
+    return v;
+  }
+
+  /// 松手:过半就开,否则合(阈值 0.35,与 Android 一致)。
+  private endDrawerDrag(): void {
+    if (!this.drawerDragging) return;
+    this.drawerDragging = false;
+    const open = this.drawerFrac > 0.35;
+    this.getUIContext().animateTo({ duration: 300, curve: Curve.Friction }, () => {
+      this.drawerFrac = open ? 1 : 0;
+    });
+    if (!open) {
+      setTimeout(() => {
+        if (!this.drawerDragging && this.drawerFrac < 0.01) this.drawerOpen = false;
+      }, 320);
+    }
+  }
+
+  private closeDrawer(): void {
+    this.drawerDragging = false;
+    this.getUIContext().animateTo({ duration: 260, curve: Curve.Friction }, () => {
+      this.drawerFrac = 0;
+    });
+    setTimeout(() => { this.drawerOpen = false; }, 280);
+  }
+
+  /// 抽屉里的一行:图标圆角底 + 文字 + 右箭头(与 Android DrawerItem 同形)。
+  @Builder
+  drawerItem(icon: Resource, label: string, act: () => void) {
+    Row() {
+      Row() {
+        Glyph({ symbol: icon, dim: 20, color: this.scheme().primary })
+      }
+      .width(36)
+      .height(36)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor(withAlpha(this.scheme().primary, 0.12))
+      .borderRadius(10)
+
+      Text(label)
+        .fontSize(TypeScale.body * this.fontScale())
+        .fontColor(this.scheme().onSurface)
+        .margin({ left: 14 })
+        .layoutWeight(1)
+
+      Glyph({ symbol: Sym.chevronRight, dim: 18, color: this.scheme().onSurfaceVariant })
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 12, bottom: 12 })
+    .alignItems(VerticalAlign.Center)
+    .onClick(act)
   }
 }

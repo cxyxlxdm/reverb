@@ -43,6 +43,8 @@ export struct FeedPage {
   @Prop fontScale: number;
   /// 底部栏悬浮,列表要让出的空间(与音阁/发现同一口径,Index 算好传入)
   @Prop bottomPad: number = 0;
+  /// 作为音阁子页内嵌时置 true:标题与播放模式按钮由子页 TopBar 承担,本页不再画页头。
+  @Prop subPage: boolean = false;
   /**
    * 双击底部「追更」格回顶的触发器(Index 递增,见那里的 `onTabBarClick`)。
    * 只认"变了":首次挂载时 `@Watch` 不会回调,所以不需要挡第一趟。
@@ -146,15 +148,17 @@ export struct FeedPage {
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
-        ScreenHeader({
-          scheme: this.scheme,
-          fontScale: this.fontScale,
-          title: L.s('nav_feed'),
-          // 标题栏右端这颗是**本列的播放模式按钮**。它原先挂在音阁分段条的右端,
-          // 搬家不能把功能搬丢:三态图标与点击口径与频道主页、收藏、下载共用同一颗
-          // (`Components.PlayModeButton`)。
-          action: () => { this.modeAction() }
-        })
+        if (!this.subPage) {
+          ScreenHeader({
+            scheme: this.scheme,
+            fontScale: this.fontScale,
+            title: L.s('nav_feed'),
+            // 标题栏右端这颗是**本列的播放模式按钮**。它原先挂在音阁分段条的右端,
+            // 搬家不能把功能搬丢:三态图标与点击口径与频道主页、收藏、下载共用同一颗
+            // (`Components.PlayModeButton`)。
+            action: () => { this.modeAction() }
+          })
+        }
 
         Refresh({ refreshing: this.inbox.refreshing }) {
           Column() {

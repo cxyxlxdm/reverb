@@ -228,7 +228,11 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     val transcriptEnabled by container.settingsStore.transcriptionEnabled.collectAsStateWithLifecycle()
     // 直播流不给第三页:逐字稿要么下载整段、要么转写整段,而直播没有"整段"这个边界 ——
     // 挂上去就是一个永远转不完、也永远不落盘的任务。
-    val showTranscript = !liveNoTimeline &&
+    // 1.1.6:B 站视频同样不给转录页 —— 视频音轨拿不到可转写的整段音频(解析失败/无音轨),
+    // 用户点进去只会一直转不出来;播放页只保留封面与节目笔记两页。
+    val isBilibiliVideo = com.yuyin.reverb.data.remote.BilibiliSource.isPseudo(episode.feedUrl) ||
+        com.yuyin.reverb.data.remote.BilibiliSource.isPseudo(episode.audioUrl)
+    val showTranscript = !liveNoTimeline && !isBilibiliVideo &&
         ((AsrFactory.HAS_ENGINE && transcriptEnabled) || episode.transcriptUrl.isNotBlank())
     val pageCount = if (showTranscript) 3 else 2
     val uiLanguage by container.settingsStore.language.collectAsStateWithLifecycle()

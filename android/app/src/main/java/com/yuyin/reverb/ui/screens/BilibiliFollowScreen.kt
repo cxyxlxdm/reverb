@@ -214,28 +214,44 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
     }
 
     Column(Modifier.fillMaxSize().padding(if (embedded) 12.dp else 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selectedUp != null) {
-                IconButton(onClick = { selectedUp = null }) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
+        // 1.1.6:内嵌进音阁子页时,页面顶栏已经有「哔哩哔哩」标题与返回键,这里不再重复标题;
+        // 只在已登录时保留一行右对齐的「退出登录」,以及进到某个 UP 主页时的返回 + UP 名。
+        val user = a
+        if (!embedded || selectedUp != null || user != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selectedUp != null) {
+                    IconButton(onClick = { selectedUp = null }) {
+                        Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
+                    }
                 }
-            }
-            Text(
-                text = selectedUp?.uname ?: stringResource(R.string.bili_follow_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val user = a
-            if (user != null) {
-                TextButton(onClick = { container.bilibiliAuthStore.clear() }) {
-                    Text(stringResource(R.string.bili_logout))
+                if (!embedded) {
+                    Text(
+                        text = selectedUp?.uname ?: stringResource(R.string.bili_follow_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else if (selectedUp != null) {
+                    Text(
+                        text = selectedUp?.uname.orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
-            }
-            if (!embedded) {
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = null)
+                if (user != null && selectedUp == null) {
+                    TextButton(onClick = { container.bilibiliAuthStore.clear() }) {
+                        Text(stringResource(R.string.bili_logout))
+                    }
+                }
+                if (!embedded) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = null)
+                    }
                 }
             }
         }

@@ -158,6 +158,16 @@ export class Sym {
    * ⚠️ **装机要扫一眼它画得出图形**:表里有名只等于"不会被静默丢弃",不等于真机渲染得出。
    */
   static readonly selectAll: Resource = $r('sys.symbol.checkmark_square_on_square'); // Rounded.SelectAll
+  /** 音阁竖向菜单行末箭头(Android Rounded.ChevronRight)。名字取自 SDK id_defined.json,已核对存在。 */
+  static readonly chevronRight: Resource = $r('sys.symbol.chevron_right');
+  /** 音阁菜单·订阅(Android Rounded.Subscriptions)。Symbol 表里对等形状是 podcast。 */
+  static readonly subscribe: Resource = $r('sys.symbol.podcast');
+  /** 音阁菜单·历史(Android Rounded.History)。Symbol 表里用 clock(无 history 名)。 */
+  static readonly historyClock: Resource = $r('sys.symbol.clock');
+  /** 音阁菜单·哔哩哔哩(Android Rounded.SmartDisplay)。Symbol 表里用 video。 */
+  static readonly biliVideo: Resource = $r('sys.symbol.video');
+  /** 抽屉·关于余音(Android Rounded.Info)。 */
+  static readonly info: Resource = $r('sys.symbol.info_circle');
 }
 
 /// 顶层页大标题头:标题 + 可选副标 + 右侧动作插槽 + 下方一道「梁金」细线。
@@ -209,12 +219,13 @@ export struct ScreenHeader {
         .borderRadius(2)
         .margin({ top: 4 })
 
-      if (this.subtitle.length > 0) {
-        Text(this.subtitle)
-          .fontSize(TypeScale.label * this.fontScale)
-          .fontColor(this.scheme.onSurfaceVariant)
-          .margin({ top: 10 })
-      }
+      // 副标恒占一行:没有副标的页也保留同高的一格(空串用不换行空格占位),
+      // 否则切 tab 时整页内容会上下跳(与 Android ScreenHeader 同一修法)。
+      Text(this.subtitle.length > 0 ? this.subtitle : '\u00A0')
+        .fontSize(TypeScale.label * this.fontScale)
+        .fontColor(this.scheme.onSurfaceVariant)
+        .margin({ top: 10 })
+        .maxLines(1)
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
@@ -229,6 +240,10 @@ export struct TopBar {
   @Prop fontScale: number;
   @Prop title: string;
   onBack: () => void = () => {};
+  /// 右侧动作插槽(子页里的布局切换 / 清空 / 播放模式按钮)。默认空。
+  @BuilderParam action: () => void = this.emptyAction;
+
+  @Builder emptyAction(): void {}
 
   build() {
     Row({ space: 4 }) {
@@ -250,6 +265,8 @@ export struct TopBar {
         .layoutWeight(1)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+      this.action()
     }
     .width('100%')
     .padding({ left: 4, right: 12, top: 6, bottom: 6 })

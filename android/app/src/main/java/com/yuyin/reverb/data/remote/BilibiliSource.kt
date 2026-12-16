@@ -9,6 +9,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
@@ -416,7 +418,10 @@ class BilibiliSource(
     suspend fun searchEpisodes(keyword: String, page: Int = 1): List<Episode> = withContext(Dispatchers.IO) {
         val kw = keyword.trim()
         if (kw.isEmpty()) return@withContext emptyList()
-        val url = "$API/web-interface/wbi/search/type?search_type=video&keyword=${enc(kw)}&page=$page&page_size=20"
+        // 1.1.6:page_size 20 → 50(实测接口接受 50,返回仍是完整字段)。原先一页 20 条再经
+        // 标题相关性与充电专属两道过滤,用户一屏常常只剩个位数,「加载更多」翻一页也只补几条;
+        // 一页 50 条过滤后约 45 条,手感接近正常搜索结果。上限就是 50(再大接口只回 20)。
+        val url = "$API/web-interface/wbi/search/type?search_type=video&keyword=${enc(kw)}&page=$page&page_size=50"
         val data = getJson(url)?.optJSONObject("data")
         val arr = data?.optJSONArray("result") ?: run {
             // 风控软拦的指纹是 `v_voucher`(code 仍是 0,没有 result)。单独报一句,
@@ -473,9 +478,11 @@ class BilibiliSource(
         // 充电专属视频要在这里就剔掉(见类注释第 6 条):用户点它只会看到播放条切走、
         // 然后「播放失败,点按重试」,而那个重试永远不会成功 —— 看起来完全是播放器的 bug。
         // 搜索接口不带判据,只能逐条补一次 view(`isCharging` 有内存缓存,同一视频不重复问)。
-        // 并发发、顺序收:20 条实测约 0.5 s,且没有触发风控;一条失败就放行,不误删正常视频。
+        // 一页 50 条不能一次全并发(50 个 view 同时出去容易撞风控),用信号量把并发压到 8;
+        // 顺序收、一条失败就放行,不误删正常视频。
+        val gate = Semaphore(8)
         val flags = coroutineScope {
-            poolIdx.map { i -> async { isCharging(bvids[i]) } }.awaitAll()
+            poolIdx.map { i -> async { gate.withPermit { isCharging(bvids[i]) } } }.awaitAll()
         }
         val kept = ArrayList<Episode>(poolIdx.size)
         for (j in poolIdx.indices) if (!flags[j]) kept.add(out[poolIdx[j]])

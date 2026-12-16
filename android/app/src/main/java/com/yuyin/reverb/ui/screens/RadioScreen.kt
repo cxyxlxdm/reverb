@@ -116,12 +116,10 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(R.string.nav_radio),
-            subtitle = stringResource(
-                if (radioFullEnabled) R.string.radio_subtitle else R.string.radio_search_subtitle
-            )
-        )
+        // 1.1.6:去掉电台专属副标题(「我的直播电台，随时开听」/「搜索并试听在线电台」)。
+        // 其他 tab 的页头是「标题 + 金线」,只有电台多一行说明,切过来一眼就不像同一套外壳;
+        // 统一成同一形态,副标题位由 ScreenHeader 恒占一行保证三页等高不跳动。
+        ScreenHeader(title = stringResource(R.string.nav_radio))
         RadioSearchField(
             query = vm.query,
             onQueryChange = { vm.onQueryChange(it, radioFullEnabled) },

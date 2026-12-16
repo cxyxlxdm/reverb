@@ -43,6 +43,9 @@ export struct BilibiliPanel {
   @Prop scheme: Scheme;
   @Prop fontScale: number = 1;
   @Prop showClose: boolean = false;
+  /// 作为音阁子页内嵌时置 true:子页的 TopBar 已经给了标题,面板里那行
+  /// 「哔哩哔哩 / 退出登录」只保留「退出登录」(与 Android 内嵌同形)。
+  @Prop embedded: boolean = false;
   onDismiss: () => void = () => {};
 
   @State auth: BiliAuth | null = null;
@@ -518,34 +521,40 @@ export struct BilibiliPanel {
 
   build() {
     Column() {
-      Row() {
-        if (this.selectedUp !== null) {
-          Text('‹')
-            .fontSize(26)
-            .fontColor(this.scheme.onSurfaceVariant)
-            .onClick(() => { this.selectedUp = null; this.upVideos = []; })
+      if (!this.embedded || this.selectedUp !== null || this.auth !== null) {
+        Row() {
+          if (this.selectedUp !== null) {
+            Text('‹')
+              .fontSize(26)
+              .fontColor(this.scheme.onSurfaceVariant)
+              .onClick(() => { this.selectedUp = null; this.upVideos = []; })
+          }
+          if (!this.embedded || this.selectedUp !== null) {
+            Text(this.selectedUp === null ? L.s('bili_follow_title') : this.selectedUp.uname)
+              .fontSize(TypeScale.titleMedium * this.fontScale)
+              .fontColor(this.scheme.onBackground)
+              .layoutWeight(1)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          } else {
+            Blank()
+          }
+          if (this.auth !== null && this.selectedUp === null) {
+            Text(L.s('bili_logout'))
+              .fontSize(TypeScale.label * this.fontScale)
+              .fontColor(this.scheme.primary)
+              .onClick(() => this.logout())
+          }
+          if (this.showClose) {
+            Text('✕')
+              .fontSize(18)
+              .fontColor(this.scheme.onSurfaceVariant)
+              .onClick(() => this.onDismiss())
+          }
         }
-        Text(this.selectedUp === null ? L.s('bili_follow_title') : this.selectedUp.uname)
-          .fontSize(TypeScale.titleMedium * this.fontScale)
-          .fontColor(this.scheme.onBackground)
-          .layoutWeight(1)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-        if (this.auth !== null && this.selectedUp === null) {
-          Text(L.s('bili_logout'))
-            .fontSize(TypeScale.label * this.fontScale)
-            .fontColor(this.scheme.primary)
-            .onClick(() => this.logout())
-        }
-        if (this.showClose) {
-          Text('✕')
-            .fontSize(18)
-            .fontColor(this.scheme.onSurfaceVariant)
-            .onClick(() => this.onDismiss())
-        }
+        .width('100%')
+        .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 10, bottom: 10 })
       }
-      .width('100%')
-      .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 10, bottom: 10 })
 
       if (this.selectedUp !== null) {
         if (this.upVideos.length === 0) {

@@ -19,6 +19,7 @@ import { TranscriptPane } from './TranscriptPane';
 import { ChapterEntry, ChapterSheetView } from './ChapterPanel';
 import { ChapterStore } from '../store/ChapterStore';
 import { Features } from '../Features';
+import { BilibiliSource } from '../net/BilibiliSource';
 import { Episode } from '../model/Models';
 import { Log } from '../util/Logger';
 import type common from '@ohos.app.ability.common';
@@ -118,6 +119,9 @@ export struct PlayerPage {
     // 直播流不给第三页:逐字稿要么下载整段、要么转写整段,而直播没有"整段"这个边界 ——
     // 挂上去就是一个永远转不完、也永远不落盘的任务(与 Android / macOS 同一条)。
     if (e.isLive === true) return false;
+    // B 站视频没有可转写的音轨(播放靠解析出来的视频流),不给第三页:
+    // 摆一个永远转不出东西的空页只会让人以为卡住了(与 Android / macOS 同一条)。
+    if (BilibiliSource.isPseudo(e.feedUrl) || BilibiliSource.isPseudo(e.audioUrl)) return false;
     return (Features.LOCAL_ASR && this.settings.transcriptionEnabled) || e.transcriptUrl.length > 0;
   }
 
