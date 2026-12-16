@@ -249,6 +249,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
             title = stringResource(R.string.app_name),
+            titleSizeSp = 24f,
             subtitle = stringResource(R.string.slogan),
             action = {
                 // 电台受 `BuildConfig.CATALOG` 门控。原先它是渠道差异(商店那份也开着),

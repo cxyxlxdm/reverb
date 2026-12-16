@@ -767,6 +767,7 @@ export struct DiscoverPage {
           // 与 Android 一致:发现页顶部是**应用名 + slogan**,不是「发现」二字
           // (「发现」只作底部 tab 的标签)。
           title: L.s('app_title'),
+          titleSize: 22,
           subtitle: L.s('app_slogan'),
           // 电台是**内容推荐**功能,`CATALOG=false` 的降级渠道不出现(见 Features.CATALOG)
           action: () => { this.headerAction() }

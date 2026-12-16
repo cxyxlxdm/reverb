@@ -94,7 +94,8 @@ import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.ui.components.DissolveLayer
 import com.yuyin.reverb.ui.components.DissolveRequest
-import com.yuyin.reverb.ui.components.DockedNavBar
+import com.yuyin.reverb.ui.components.GlassNavBar
+import com.yuyin.reverb.ui.components.GLASS_BAR_H
 import com.yuyin.reverb.ui.components.GlassTabSpec
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 import com.yuyin.reverb.ui.components.LocalOpenPodcastChannel
@@ -526,16 +527,18 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
                         }
                 )
             }
-            // 底部常驻区:迷你播放条(在播时)叠在通栏底栏上方;整体高度注入 LocalGlassBottomPad 让列表让位。
+            // 底部常驻区:玻璃胶囊栏贴底撑满整宽(横滑可切 tab),播放条在它上方留一道缝。
+            // 整体高度注入 LocalGlassBottomPad 让列表让位。
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .zIndex(Z_BAR)
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .onSizeChanged { overlayPx = it.height }
             ) {
                 val bandH by animateDpAsState(
-                    targetValue = if (playing) MINI_H + MINI_GAP else 0.dp,
+                    targetValue = if (playing) GLASS_BAR_H + MINI_GAP + MINI_H else GLASS_BAR_H,
                     animationSpec = spring(dampingRatio = MINI_MORPH_DAMP, stiffness = MINI_MORPH_STIFFNESS),
                     label = "playerBandH"
                 )
@@ -544,21 +547,25 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
                         .fillMaxWidth()
                         .height(bandH)
                 ) {
+                    GlassNavBar(
+                        tabs = tabs,
+                        selected = selectedIndex,
+                        onSelect = { i -> select(i) },
+                        onDoubleTap = { i -> requestScrollTop(i) },
+                        collapsed = false,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
                     MiniPlayerBar(
                         onExpand = onOpenPlayer,
                         onOpenQueue = { rootNav.navigate("queue") },
                         onDissolveRequest = { dissolve.burst(it) },
                         collapsed = false,
                         collapseIntoBar = false,
-                        modifier = Modifier.align(Alignment.BottomCenter)
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = GLASS_BAR_H + MINI_GAP)
                     )
                 }
-                DockedNavBar(
-                    tabs = tabs,
-                    selected = selectedIndex,
-                    onSelect = { i -> select(i) },
-                    onDoubleTap = { i -> requestScrollTop(i) }
-                )
             }
             DissolveLayer(
                 dissolve,

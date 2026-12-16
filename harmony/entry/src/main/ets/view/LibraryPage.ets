@@ -217,6 +217,7 @@ export struct LibraryPage {
         scheme: this.scheme,
         fontScale: this.fontScale,
         title: L.s('nav_library'),
+        titleSize: 22,
         action: () => { this.headerActions() }
       })
 

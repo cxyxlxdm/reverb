@@ -177,6 +177,8 @@ export struct ScreenHeader {
   @Prop fontScale: number;
   @Prop title: string;
   @Prop subtitle: string = '';
+  /// 标题字号(vp)。0 = 用 headlineMedium(24);发现/音阁传 22,与电台观感齐。
+  @Prop titleSize: number = 0;
   @BuilderParam action: () => void = this.emptyAction;
 
   @Builder emptyAction(): void {}
@@ -188,7 +190,7 @@ export struct ScreenHeader {
       // 同一条水平线上了(与 Android ScreenHeader 同一修法)。
       Row() {
         Text(this.title)
-          .fontSize(TypeScale.headlineMedium * this.fontScale)
+          .fontSize((this.titleSize > 0 ? this.titleSize : TypeScale.headlineMedium) * this.fontScale)
           // **SemiBold,对齐 Android**:`ui/screens/Widgets.kt` 的 ScreenHeader
           // 显式写了 `fontWeight = FontWeight.SemiBold`。这里原先是 Bold(700),
           // 同一档字号下粗一档就读成"大一号"——用户反馈的"鸿蒙字体有些大",

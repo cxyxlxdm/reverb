@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.yuyin.reverb.R
 
@@ -108,7 +109,13 @@ fun TopBar(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? 
 
 /** 顶部标题栏：大字标题 + 可选副标（Slogan），下方一道梁金细线；右侧可放操作(如设置)。 */
 @Composable
-fun ScreenHeader(title: String, subtitle: String? = null, action: (@Composable () -> Unit)? = null) {
+fun ScreenHeader(
+    title: String,
+    subtitle: String? = null,
+    action: (@Composable () -> Unit)? = null,
+    /** 标题字号(sp)。留空走 Material 的 headlineMedium;发现/音阁显式收一档,与电台观感齐。 */
+    titleSizeSp: Float? = null
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -122,6 +129,7 @@ fun ScreenHeader(title: String, subtitle: String? = null, action: (@Composable (
             Text(
                 title,
                 style = MaterialTheme.typography.headlineMedium,
+                fontSize = titleSizeSp?.sp ?: MaterialTheme.typography.headlineMedium.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f)

@@ -115,7 +115,7 @@ private const val ASPECT = 1.9f
  * = REST_H × [LENS_SCALE](≈58.6),必须比栏高 56 多出一点点,"玻璃浮在栏外面"才读得出来
  * (只抬栏不抬它,透镜反而被装进板子里 —— 理由见 [GLASS_BAR_H])。
  */
-private val REST_H = 48.dp
+private val REST_H = 40.dp
 private val REST_W = REST_H * ASPECT
 
 /** 静止底的颜色浓度(onSurfaceVariant 的 alpha)。再深就开始和玻璃抢戏。 */
@@ -151,7 +151,7 @@ private const val LENS_SCALE = 1.22f
  * 播放条展开态那一档 + 手势区),这等价于鸿蒙那边 `barFootprint()` 的"同一个式子算两处",
  * 不要再在别处写第二个栏高。
  */
-val GLASS_BAR_H = 56.dp
+val GLASS_BAR_H = 48.dp
 
 /**
  * 整条栏距屏幕左右:胶囊放大后不能顶出屏幕(12 那一档被反馈"栏太长、顶到边")。
@@ -159,7 +159,7 @@ val GLASS_BAR_H = 56.dp
  * 栏改了播放条跟着改,不会各漂各的;鸿蒙那边是同一对常量
  * (`BAR_SIDE_MARGIN` / `MINI_SIDE_MARGIN`)承担同一条约束。
  */
-val GLASS_SIDE_PAD = 24.dp
+val GLASS_SIDE_PAD = 0.dp
 
 /**
  * tab 内容的中心从栏边缘内收这么多 —— 按钮间距就是这么收小的。

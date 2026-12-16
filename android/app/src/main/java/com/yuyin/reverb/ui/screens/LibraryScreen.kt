@@ -131,6 +131,7 @@ fun LibraryScreen(
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
             title = stringResource(R.string.nav_library),
+            titleSizeSp = 24f,
             action = {
                 IconButton(onClick = onOpenListenStats) {
                     Icon(

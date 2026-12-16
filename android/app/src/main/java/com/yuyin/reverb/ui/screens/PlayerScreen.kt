@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,9 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -120,6 +123,8 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     val transcriptSegments by container.transcriptStore.segments.collectAsStateWithLifecycle()
     var transcriptSearchOpen by remember { mutableStateOf(false) }
     var transcriptMoreOpen by remember { mutableStateOf(false) }
+    /// 「更多」里图标被长按时显示的文字说明(短按直接执行动作)。
+    var moreHint by remember { mutableStateOf<String?>(null) }
     val backSec by container.settingsStore.skipBackSec.collectAsStateWithLifecycle()
     val fwdSec by container.settingsStore.skipForwardSec.collectAsStateWithLifecycle()
     val favorites by container.favoriteStore.favorites.collectAsStateWithLifecycle()
@@ -341,40 +346,62 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
                         )
                         DropdownMenu(
                             expanded = transcriptMoreOpen,
-                            onDismissRequest = { transcriptMoreOpen = false }
+                            onDismissRequest = { transcriptMoreOpen = false; moreHint = null }
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.a11y_queue)) },
-                                onClick = { transcriptMoreOpen = false; onOpenQueue() }
-                            )
-                            if (castEnabled) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.a11y_cast)) },
-                                    onClick = { transcriptMoreOpen = false; openCast() }
-                                )
+                            // 只放图标:以前四行文字把菜单撑得很长,逐字稿页顶部又挤;
+                            // 长按任一图标在上方显示它的文字说明(短按仍是直接执行)。
+                            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                if (moreHint != null) {
+                                    Text(
+                                        moreHint!!,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    MoreActionIcon(
+                                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                                        label = stringResource(R.string.a11y_queue),
+                                        onHint = { moreHint = it },
+                                        onClick = { transcriptMoreOpen = false; onOpenQueue() }
+                                    )
+                                    if (castEnabled) {
+                                        MoreActionIcon(
+                                            icon = Icons.Rounded.Cast,
+                                            label = stringResource(R.string.a11y_cast),
+                                            onHint = { moreHint = it },
+                                            onClick = { transcriptMoreOpen = false; openCast() }
+                                        )
+                                    }
+                                    MoreActionIcon(
+                                        icon = Icons.Rounded.Description,
+                                        label = stringResource(R.string.transcript_export_text),
+                                        onHint = { moreHint = it },
+                                        onClick = {
+                                            transcriptMoreOpen = false
+                                            scope.launch {
+                                                shareTranscript(ctx, episode, transcriptSegments, TranscriptExport.Format.Text) {
+                                                    Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        }
+                                    )
+                                    MoreActionIcon(
+                                        icon = Icons.Rounded.Code,
+                                        label = stringResource(R.string.transcript_export_markdown),
+                                        onHint = { moreHint = it },
+                                        onClick = {
+                                            transcriptMoreOpen = false
+                                            scope.launch {
+                                                shareTranscript(ctx, episode, transcriptSegments, TranscriptExport.Format.Markdown) {
+                                                    Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
                             }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.transcript_export_text)) },
-                                onClick = {
-                                    transcriptMoreOpen = false
-                                    scope.launch {
-                                        shareTranscript(ctx, episode, transcriptSegments, TranscriptExport.Format.Text) {
-                                            Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.transcript_export_markdown)) },
-                                onClick = {
-                                    transcriptMoreOpen = false
-                                    scope.launch {
-                                        shareTranscript(ctx, episode, transcriptSegments, TranscriptExport.Format.Markdown) {
-                                            Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
-                            )
                         }
                     }
                 }
@@ -881,6 +908,31 @@ private fun BarIconButton(
 }
 
 /** 倍速:点开下拉框选择,替代过去点一下换一档。 */
+/** 「更多」菜单里的一颗图标按钮:短按执行,长按把文字说明交给调用方显示。 */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MoreActionIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onHint: (String) -> Unit,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .combinedClickable(onClick = onClick, onLongClick = { onHint(label) }),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
 @Composable
 private fun SpeedChip(speed: Float) {
     var open by remember { mutableStateOf(false) }
