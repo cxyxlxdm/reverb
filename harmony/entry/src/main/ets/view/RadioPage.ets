@@ -631,6 +631,7 @@ export struct RadioPage {
           // 不再挂副标:四端只有这一页在标题下多一行字,切 tab 时整页内容跟着上下跳
           // (发现/音阁/追更都没有)。说明文字改由列表里的空态/分区说明承担。
           title: L.s('nav_radio'),
+          titleSize: 22,
           action: () => { this.headerAction() }
         })
         this.searchBar()
