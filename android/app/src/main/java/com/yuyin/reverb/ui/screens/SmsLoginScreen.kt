@@ -120,7 +120,7 @@ fun SmsLoginPane(onSuccess: () -> Unit) {
                     GeetestWebView(gt = c.gt, challenge = c.challenge,
                                    onResult = { v, s -> sendSms(v, s) },
                                    onError = { message = context.getString(R.string.bili_sms_verify_fail) },
-                                   modifier = Modifier.fillMaxWidth().height(220.dp))
+                                   modifier = Modifier.fillMaxWidth().weight(1f))
                 }
             }
             Stage.CODE -> {

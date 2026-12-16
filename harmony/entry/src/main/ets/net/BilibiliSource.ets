@@ -56,6 +56,13 @@ export class BilibiliSource {
   private static readonly UA_BROWSER: string =
     'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 ' +
       '(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+  /**
+   * 公开热门榜专用 UA。iPhone 串打 `ranking/v2` 会稳定回 `code=-352`(风控),
+   * 桌面 Chrome 串实测三次都是 `code=0` + 100 条;搜索与取流仍用 [UA_BROWSER]。
+   */
+  private static readonly UA_DESKTOP: string =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
+      '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
   private static readonly BV_RE: RegExp = new RegExp('BV[0-9A-Za-z]{10}');
   /**
    * 标题强相关过滤的停用词。搜「怎么做一个播客」时,「怎么/做一个」不承担检索语义,
@@ -340,7 +347,9 @@ export class BilibiliSource {
 
   /** 匿名公开热门榜(ranking/v2,实测免 Cookie / 免 WBI),给音阁第七段未登录时撑场面。 */
   async fetchPopular(limit: number = 20): Promise<Episode[]> {
-    const root = await this.getJson(`${BilibiliSource.API}/web-interface/ranking/v2?rid=0&type=all`);
+    const root = await this.getJson(
+      `${BilibiliSource.API}/web-interface/ranking/v2?rid=0&type=all`,
+      false, false, BilibiliSource.UA_DESKTOP);
     const arr = J.arr(J.obj(root, 'data'), 'list');
     const out: Episode[] = [];
     for (let i = 0; i < Math.min(limit, arr.length); i++) {
@@ -645,8 +654,10 @@ export class BilibiliSource {
 
   /** 接口头。`withCookie` 只在 `view` 打开 —— 搜索带上它反而被软拦(见 [ensureCookie])。
    *  `withAuth` 只给「必须登录」的端点(关注列表 / 动态流),与匿名 buvid 二选一。 */
-  private async apiHeaders(withCookie: boolean, withAuth: boolean = false): Promise<Record<string, string>> {
+  private async apiHeaders(withCookie: boolean, withAuth: boolean = false,
+    ua: string = ''): Promise<Record<string, string>> {
     const h = BilibiliSource.headers();
+    if (ua.length > 0) h['User-Agent'] = ua;
     if (withAuth) {
       const c = BilibiliAuthStore.get().cookieHeader();
       if (c.length > 0) h['Cookie'] = c;
@@ -978,11 +989,11 @@ export class BilibiliSource {
    *    判据兜住"用户已经切走了"那种情况。
    */
   private async getJson(url: string, withCookie: boolean = false,
-    withAuth: boolean = false): Promise<Record<string, Object> | null> {
+    withAuth: boolean = false, ua: string = ''): Promise<Record<string, Object> | null> {
     let root: Record<string, Object> | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       const startedAt = Date.now();
-      const headers = await this.apiHeaders(withCookie, withAuth);
+      const headers = await this.apiHeaders(withCookie, withAuth, ua);
       root = await Http.json(url, BilibiliSource.API_TIMEOUT_MS, headers);
       if (root !== null) {
         const code = J.num(root, 'code');
