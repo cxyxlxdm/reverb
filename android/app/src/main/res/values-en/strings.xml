@@ -616,4 +616,21 @@
     <string name="bili_back">Back</string>
     <string name="search_load_more">Load more videos</string>
     <string name="privacy_consent_bili">Bilibili account link (optional). Tap Link Bilibili account on Discover and scan the QR code with the Bilibili app to read the accounts you follow and their latest posts, and listen to videos as episodes. The sign-in cookie issued after a successful scan is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous. Without linking an account, everything works as before.</string>
+    <string name="bili_login_scan_tab">Scan</string>
+    <string name="bili_login_sms_tab">SMS</string>
+    <string name="bili_sms_title">Sign in with SMS</string>
+    <string name="bili_sms_phone">Phone number</string>
+    <string name="bili_sms_next">Next</string>
+    <string name="bili_sms_sent">Code sent. Check your messages.</string>
+    <string name="bili_sms_code">6-digit code</string>
+    <string name="bili_sms_resend">Resend</string>
+    <string name="bili_sms_login">Sign in</string>
+    <string name="bili_sms_code_hint">Wrong or expired code</string>
+    <string name="bili_sms_verify_fail">Verification failed. Try again.</string>
+    <string name="bili_sms_freq">Too many requests. Try again later.</string>
+    <string name="bili_sms_send_fail">Send failed. Try again.</string>
+    <string name="bili_sms_get_fail">Could not load verification. Try again.</string>
+    <string name="bili_sms_load_fail">Verification did not load. Try again.</string>
+    <string name="bili_sms_login_fail">Sign-in failed. Try again.</string>
+    <string name="bili_sms_wrong_code">Wrong code</string>
 </resources>

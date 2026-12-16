@@ -628,6 +628,71 @@ export class BilibiliSource {
     return h;
   }
 
+  // ---------------------------------------------------------------- B 站账号(短信登录 1.1.5)
+
+  /** 第一步:取极验参数(gt/challenge/token)。滑块由 WebView 跑。 */
+  async smsCaptcha(): Promise<SmsCaptcha | null> {
+    const root = await this.getJson('https://passport.bilibili.com/x/passport-login/captcha?source=main_web');
+    const data = J.obj(root, 'data');
+    if (data === null) return null;
+    const g = J.obj(data, 'geetest');
+    if (g === null) return null;
+    const gt = J.str(g, 'gt');
+    const challenge = J.str(g, 'challenge');
+    const token = J.str(data, 'token');
+    if (gt.length === 0 || challenge.length === 0 || token.length === 0) return null;
+    return new SmsCaptcha(gt, challenge, token);
+  }
+
+  /** 第二步:发短信。极验没过回 CAPTCHA_FAILED。 */
+  async smsSend(tel: string, captcha: SmsCaptcha, cid: string = '1'): Promise<SmsSendResult> {
+    const raw = await Http.postForm('https://passport.bilibili.com/x/passport-login/web/sms/send', {
+      'tel': tel, 'cid': cid, 'source': 'main_web',
+      'token': captcha.token, 'challenge': captcha.challenge,
+      'validate': captcha.validate, 'seccode': captcha.seccode
+    });
+    if (raw === null) return new SmsSendResult(SmsSendState.ERROR, '', 'network');
+    const root: Record<string, Object> | null = J.asObj(JSON.parse(raw.body) as Object);
+    if (root === null) return new SmsSendResult(SmsSendState.ERROR, '', 'bad-json');
+    const code = J.num(root, 'code');
+    if (code === 0) {
+      const d = J.obj(root, 'data');
+      const key = d === null ? '' : J.str(d, 'captcha_key');
+      return key.length === 0
+        ? new SmsSendResult(SmsSendState.ERROR, '', 'no-captcha-key')
+        : new SmsSendResult(SmsSendState.SENT, key, '');
+    }
+    if (code === -105 || code === -2001) return new SmsSendResult(SmsSendState.CAPTCHA_FAILED, '', '');
+    if (code === -2032 || code === -3009) return new SmsSendResult(SmsSendState.TOO_FREQUENT, '', '');
+    return new SmsSendResult(SmsSendState.ERROR, '', `code=${code}`);
+  }
+
+  /** 第三步:验证码登录,成功后从 Set-Cookie 取凭证存 authStore。 */
+  async smsLogin(tel: string, code: string, captchaKey: string,
+    cid: string = '1'): Promise<SmsLoginResult> {
+    const raw = await Http.postForm('https://passport.bilibili.com/x/passport-login/web/login/sms', {
+      'cid': cid, 'tel': tel, 'code': code, 'source': 'main_web',
+      'captcha_key': captchaKey, 'keep': 'true'
+    });
+    if (raw === null) return new SmsLoginResult(SmsLoginState.ERROR, 'network');
+    const root: Record<string, Object> | null = J.asObj(JSON.parse(raw.body) as Object);
+    if (root === null) return new SmsLoginResult(SmsLoginState.ERROR, 'bad-json');
+    const c = J.num(root, 'code');
+    if (c === 0) {
+      const cookie = BilibiliSource.cookieFromSetCookie(raw.setCookie);
+      if (cookie.length === 0) return new SmsLoginResult(SmsLoginState.ERROR, 'no-cookie');
+      const profile = await this.navProfile(cookie);
+      let mid = BilibiliSource.midFromCookie(cookie);
+      if (profile !== null && profile.mid.length > 0) mid = profile.mid;
+      if (mid.length === 0) return new SmsLoginResult(SmsLoginState.ERROR, 'no-mid');
+      BilibiliAuthStore.get().save(cookie, mid,
+        profile === null ? '' : profile.uname, profile === null ? '' : profile.face);
+      return new SmsLoginResult(SmsLoginState.SUCCESS, '');
+    }
+    if (c === -2001 || c === 120) return new SmsLoginResult(SmsLoginState.WRONG_CODE, '');
+    return new SmsLoginResult(SmsLoginState.ERROR, `code=${c}`);
+  }
+
   // ---------------------------------------------------------------- B 站账号(扫码登录)
 
   /**
@@ -1048,6 +1113,42 @@ export class QrPoll {
   constructor(state: QrPollState, message: string = '') {
     this.state = state;
     this.message = message;
+  }
+}
+
+/** 短信登录第一步的极验参数。 */
+export class SmsCaptcha {
+  readonly gt: string;
+  readonly challenge: string;
+  readonly token: string;
+  validate: string = '';
+  seccode: string = '';
+  constructor(gt: string, challenge: string, token: string) {
+    this.gt = gt;
+    this.challenge = challenge;
+    this.token = token;
+  }
+}
+
+export enum SmsSendState { SENT, CAPTCHA_FAILED, TOO_FREQUENT, ERROR }
+export class SmsSendResult {
+  readonly state: SmsSendState;
+  readonly captchaKey: string;
+  readonly reason: string;
+  constructor(state: SmsSendState, captchaKey: string = '', reason: string = '') {
+    this.state = state;
+    this.captchaKey = captchaKey;
+    this.reason = reason;
+  }
+}
+
+export enum SmsLoginState { SUCCESS, WRONG_CODE, ERROR }
+export class SmsLoginResult {
+  readonly state: SmsLoginState;
+  readonly reason: string;
+  constructor(state: SmsLoginState, reason: string = '') {
+    this.state = state;
+    this.reason = reason;
   }
 }
 

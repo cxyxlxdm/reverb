@@ -87,6 +87,8 @@ fun BilibiliFollowDialog(onDismiss: () -> Unit) {
     var selectedUp by remember { mutableStateOf<BilibiliSource.BiliUser?>(null) }
     var upVideos by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var upLoading by remember { mutableStateOf(false) }
+    // 1.1.5:登录方式 0=扫码 1=短信。Android 是手机端,默认短信(扫码需要第二台设备)。
+    var loginTab by remember { mutableStateOf(1) }
 
     // 登录态一变就重载两块数据(退出登录时清空)。
     LaunchedEffect(auth) {
@@ -155,19 +157,33 @@ fun BilibiliFollowDialog(onDismiss: () -> Unit) {
                 }
 
                 when {
-                    auth == null -> LoginPane(
-                        qr = qr,
-                        qrState = qrState,
-                        qrError = qrError,
-                        onScan = {
-                            scope.launch {
-                                qrError = false
-                                qrState = null
-                                val g = runCatching { container.repository.bilibili.qrcodeGenerate() }.getOrNull()
-                                if (g == null) qrError = true else qr = g
+                    auth == null -> {
+                        TabRow(selectedTabIndex = loginTab) {
+                            Tab(selected = loginTab == 0, onClick = { loginTab = 0 }) {
+                                Text(stringResource(R.string.bili_login_scan_tab), Modifier.padding(8.dp))
+                            }
+                            Tab(selected = loginTab == 1, onClick = { loginTab = 1 }) {
+                                Text(stringResource(R.string.bili_login_sms_tab), Modifier.padding(8.dp))
                             }
                         }
-                    )
+                        if (loginTab == 0) {
+                            LoginPane(
+                                qr = qr,
+                                qrState = qrState,
+                                qrError = qrError,
+                                onScan = {
+                                    scope.launch {
+                                        qrError = false
+                                        qrState = null
+                                        val g = runCatching { container.repository.bilibili.qrcodeGenerate() }.getOrNull()
+                                        if (g == null) qrError = true else qr = g
+                                    }
+                                }
+                            )
+                        } else {
+                            SmsLoginPane(onSuccess = { loginTab = 0 })
+                        }
+                    }
                     selectedUp != null -> {
                         if (upLoading) CenterSpinner()
                         else if (upVideos.isEmpty()) EmptyText(stringResource(R.string.bili_up_empty))

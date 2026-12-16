@@ -638,4 +638,21 @@
     <string name="bili_back">返回</string>
     <string name="search_load_more">加载更多视频</string>
     <string name="privacy_consent_bili">B 站账号关联（可选）。你可以在发现页点「关联 B 站账号」，用 B 站 App 扫码登录，读取你关注的账号与最新投稿，把视频当单集收听。扫码成功后视频站下发的登录 Cookie 只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。不关联账号时原有功能不变。</string>
+    <string name="bili_login_scan_tab">扫码登录</string>
+    <string name="bili_login_sms_tab">短信登录</string>
+    <string name="bili_sms_title">短信验证码登录</string>
+    <string name="bili_sms_phone">手机号</string>
+    <string name="bili_sms_next">下一步</string>
+    <string name="bili_sms_sent">验证码已发送，请查收短信</string>
+    <string name="bili_sms_code">6 位验证码</string>
+    <string name="bili_sms_resend">重新发送</string>
+    <string name="bili_sms_login">登录</string>
+    <string name="bili_sms_code_hint">验证码错误或已过期</string>
+    <string name="bili_sms_verify_fail">验证未通过，请重试</string>
+    <string name="bili_sms_freq">发送太频繁，请稍后再试</string>
+    <string name="bili_sms_send_fail">发送失败，请重试</string>
+    <string name="bili_sms_get_fail">获取验证失败，请重试</string>
+    <string name="bili_sms_load_fail">验证加载失败，请重试</string>
+    <string name="bili_sms_login_fail">登录失败，请重试</string>
+    <string name="bili_sms_wrong_code">验证码错误</string>
 </resources>

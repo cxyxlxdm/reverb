@@ -616,4 +616,21 @@
     <string name="bili_back">返回</string>
     <string name="search_load_more">載入更多影片</string>
     <string name="privacy_consent_bili">B 站帳號關聯（可選）。你可以在發現頁點「關聯 B 站帳號」，用 B 站 App 掃碼登入，讀取你追蹤的帳號與最新投稿，把影片當單集收聽。掃碼成功後影片站下發的登入 Cookie 只保存在本機 bilibili_auth.json，不進入備份、匯出或日誌，退出登入即刪除；它只發給該影片站自己的介面，關鍵詞搜尋與播放仍不帶帳號資訊。不關聯帳號時原有功能不變。</string>
+    <string name="bili_login_scan_tab">掃碼登入</string>
+    <string name="bili_login_sms_tab">簡訊登入</string>
+    <string name="bili_sms_title">簡訊驗證碼登入</string>
+    <string name="bili_sms_phone">手機號</string>
+    <string name="bili_sms_next">下一步</string>
+    <string name="bili_sms_sent">驗證碼已發送，請查收簡訊</string>
+    <string name="bili_sms_code">6 位驗證碼</string>
+    <string name="bili_sms_resend">重新發送</string>
+    <string name="bili_sms_login">登入</string>
+    <string name="bili_sms_code_hint">驗證碼錯誤或已過期</string>
+    <string name="bili_sms_verify_fail">驗證未通過，請重試</string>
+    <string name="bili_sms_freq">發送太頻繁，請稍後再試</string>
+    <string name="bili_sms_send_fail">發送失敗，請重試</string>
+    <string name="bili_sms_get_fail">獲取驗證失敗，請重試</string>
+    <string name="bili_sms_load_fail">驗證載入失敗，請重試</string>
+    <string name="bili_sms_login_fail">登入失敗，請重試</string>
+    <string name="bili_sms_wrong_code">驗證碼錯誤</string>
 </resources>

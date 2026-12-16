@@ -616,4 +616,21 @@
     <string name="bili_back">Retour</string>
     <string name="search_load_more">Charger plus de vidéos</string>
     <string name="privacy_consent_bili">Liaison du compte Bilibili (facultative). Touchez Lier le compte Bilibili dans Découvrir et scannez le code QR avec l application Bilibili pour lire les comptes suivis et leurs publications récentes, et écouter des vidéos comme des épisodes. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n est envoyé qu aux services de Bilibili; la recherche et la lecture restent anonymes. Sans liaison de compte, tout fonctionne comme avant.</string>
+    <string name="bili_login_scan_tab">Scanner</string>
+    <string name="bili_login_sms_tab">SMS</string>
+    <string name="bili_sms_title">Connexion par SMS</string>
+    <string name="bili_sms_phone">Numéro de téléphone</string>
+    <string name="bili_sms_next">Suivant</string>
+    <string name="bili_sms_sent">Code envoyé. Consultez vos messages.</string>
+    <string name="bili_sms_code">Code à 6 chiffres</string>
+    <string name="bili_sms_resend">Renvoyer</string>
+    <string name="bili_sms_login">Connexion</string>
+    <string name="bili_sms_code_hint">Code incorrect ou expiré</string>
+    <string name="bili_sms_verify_fail">Vérification échouée. Réessayez.</string>
+    <string name="bili_sms_freq">Trop de demandes. Réessayez plus tard.</string>
+    <string name="bili_sms_send_fail">Envoi échoué. Réessayez.</string>
+    <string name="bili_sms_get_fail">Impossible de charger la vérification. Réessayez.</string>
+    <string name="bili_sms_load_fail">La vérification ne s est pas chargée. Réessayez.</string>
+    <string name="bili_sms_login_fail">Échec de connexion. Réessayez.</string>
+    <string name="bili_sms_wrong_code">Code incorrect</string>
 </resources>
