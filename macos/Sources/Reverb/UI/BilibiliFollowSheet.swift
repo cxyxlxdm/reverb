@@ -45,6 +45,8 @@ struct BilibiliFollowSheet: View {
         return .sms
         #endif
     }()
+    /// 1.1.6:登录从分段里搬出来,由右上角入口弹窗承载。
+    @State private var showLoginDialog = false
 
     private enum LoginMode { case qr, sms }
 
@@ -59,10 +61,15 @@ struct BilibiliFollowSheet: View {
                               systemImage: "chevron.left")
                     }
                 } else {
-                    Text(NSLocalizedString("关联 B 站账号", comment: "B 站关注面板标题"))
+                    Text(NSLocalizedString("哔哩哔哩", comment: "B 站子页标题"))
                         .font(.headline)
                 }
                 Spacer()
+                if auth == nil && selectedUp == nil {
+                    Button(NSLocalizedString("关联 B 站账号", comment: "")) {
+                        showLoginDialog = true
+                    }
+                }
                 if auth != nil {
                     Button(NSLocalizedString("退出登录", comment: "")) {
                         env.repository.biliAuthStore.clear()
@@ -98,25 +105,16 @@ struct BilibiliFollowSheet: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
+                // 登录不再占一格:右上角「关联 B 站账号」弹窗。
                 Picker("", selection: $tab) {
                     Text(NSLocalizedString("公开热门", comment: "")).tag(0)
                     Text(NSLocalizedString("搜索节目", comment: "")).tag(1)
-                    Text(NSLocalizedString("关联账号", comment: "")).tag(2)
                 }
                 .pickerStyle(.segmented)
                 if tab == 0 {
                     episodeList(hot, empty: NSLocalizedString("暂时拿不到热门榜，稍后再试", comment: ""))
-                } else if tab == 1 {
-                    searchPane
                 } else {
-                    // 1.1.5:扫码 / 短信两种登录方式。
-                    Picker("", selection: $loginMode) {
-                        Text(NSLocalizedString("扫码登录", comment: "")).tag(LoginMode.qr)
-                        Text(NSLocalizedString("短信登录", comment: "")).tag(LoginMode.sms)
-                    }
-                    .pickerStyle(.segmented)
-                    if loginMode == .qr { loginPane }
-                    else { SmsLoginView { } }
+                    searchPane
                 }
             }
         }
@@ -127,7 +125,7 @@ struct BilibiliFollowSheet: View {
                maxHeight: embedded ? .infinity : nil)
         // sheet 不继承窗口的主题(见 `themedSheet` 注释);内嵌时已在窗口主题里,不重复指定。
         .preferredColorScheme(embedded ? nil : Theme.colorScheme(settings.themeMode))
-        .onReceive(env.repository.biliAuthStore.$auth) { auth = $0 }
+        .onReceive(env.repository.biliAuthStore.$auth) { auth = $0; if $0 != nil { showLoginDialog = false } }
         .task(id: auth?.mid) {
             tab = 0
             if auth == nil {
@@ -138,6 +136,33 @@ struct BilibiliFollowSheet: View {
             }
         }
         .task(id: qr?.qrcodeKey) { await pollLoop() }
+        .sheet(isPresented: $showLoginDialog) { loginDialog }
+    }
+
+    /// 1.1.6:右上角入口弹的登录对话框,扫码 / 短信两个 tab。
+    private var loginDialog: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text(NSLocalizedString("关联 B 站账号", comment: ""))
+                    .font(.headline)
+                Spacer()
+                Button { showLoginDialog = false } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("关闭"))
+            }
+            Picker("", selection: $loginMode) {
+                Text(NSLocalizedString("扫码登录", comment: "")).tag(LoginMode.qr)
+                Text(NSLocalizedString("短信登录", comment: "")).tag(LoginMode.sms)
+            }
+            .pickerStyle(.segmented)
+            if loginMode == .qr { loginPane }
+            else { SmsLoginView { showLoginDialog = false } }
+        }
+        .padding(16)
+        .frame(minWidth: 360, idealWidth: 420, minHeight: 340, idealHeight: 440)
+        .preferredColorScheme(Theme.colorScheme(settings.themeMode))
     }
 
     // MARK: - 扫码登录
@@ -207,14 +232,23 @@ struct BilibiliFollowSheet: View {
 
     private var searchPane: some View {
         VStack(spacing: 8) {
-            HStack {
+            // 首页搜索条同形:放大镜在前、回车即搜,尾端只留清除键不是搜索按钮。
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField(NSLocalizedString("搜索 B 站节目", comment: ""), text: $query)
-                    .textFieldStyle(.roundedBorder)
-                Button(NSLocalizedString("搜索", comment: "")) {
-                    Task { await doSearch(page: 1) }
+                    .textFieldStyle(.plain)
+                    .onSubmit { Task { await doSearch(page: 1) } }
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text("清除"))
                 }
-                .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 8).stroke(.secondary.opacity(0.35)))
             episodeList(results, empty: searched
                 ? NSLocalizedString("没有找到节目，换个关键词试试", comment: "")
                 : NSLocalizedString("输入关键词搜索节目", comment: ""))

@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,8 +25,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -48,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,9 +81,13 @@ import kotlinx.coroutines.launch
  * 凭证只存本机 [com.yuyin.reverb.data.local.BilibiliAuthStore],退出登录即删文件。
  */
 @Composable
-fun BilibiliFollowDialog(onDismiss: () -> Unit, embedded: Boolean = false) {
+fun BilibiliFollowDialog(
+    onDismiss: () -> Unit,
+    embedded: Boolean = false,
+    loginSignal: Int = 0
+) {
     if (embedded) {
-        BilibiliFollowBody(onDismiss = {}, embedded = true)
+        BilibiliFollowBody(onDismiss = {}, embedded = true, loginSignal = loginSignal)
     } else {
         Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(
@@ -86,14 +95,14 @@ fun BilibiliFollowDialog(onDismiss: () -> Unit, embedded: Boolean = false) {
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface
             ) {
-                BilibiliFollowBody(onDismiss = onDismiss, embedded = false)
+                BilibiliFollowBody(onDismiss = onDismiss, embedded = false, loginSignal = loginSignal)
             }
         }
     }
 }
 
 @Composable
-private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
+private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean, loginSignal: Int = 0) {
     val context = LocalContext.current
     val container = (context.applicationContext as ReverbApp).container
     val authState by container.bilibiliAuthStore.auth.collectAsStateWithLifecycle()
@@ -108,6 +117,12 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
     var loading by remember { mutableStateOf(false) }
     // 0=动态/热门,1=关注/搜索,2=登录/搜索(按登录态解释为三组标签)。
     var pane by remember { mutableIntStateOf(0) }
+    // 标题栏那颗「关联 B 站账号」点一下就弹登录对话框(扫码 / 短信两个 tab),
+    // 不再把登录塞进节目列表的分段里。
+    var showLoginDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(loginSignal) {
+        if (loginSignal > 0) showLoginDialog = true
+    }
     var selectedUp by remember { mutableStateOf<BilibiliSource.BiliUser?>(null) }
     var upVideos by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var upLoading by remember { mutableStateOf(false) }
@@ -125,6 +140,7 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
 
     // 登录态一变就重载两块数据(退出登录时清空),并把面板拨回第一格。
     LaunchedEffect(a) {
+        if (a != null) showLoginDialog = false
         pane = 0
         selectedUp = null
         upVideos = emptyList()
@@ -200,10 +216,10 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
     }
 
     val labels = if (a == null) {
+        // 登录不再占一格:右上角「关联 B 站账号」弹对话框。
         listOf(
             stringResource(R.string.bili_tab_hot),
-            stringResource(R.string.bili_tab_search),
-            stringResource(R.string.bili_tab_login)
+            stringResource(R.string.bili_tab_search)
         )
     } else {
         listOf(
@@ -213,29 +229,52 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
         )
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(if (embedded) 12.dp else 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selectedUp != null) {
-                IconButton(onClick = { selectedUp = null }) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
+        // 1.1.6:内嵌进音阁子页时,页面顶栏已经有「哔哩哔哩」标题、返回键与右上角的
+        // 登录 / 退出登录,这里整行让出去;只有进到某个 UP 主页才画「返回 + UP 名」。
+        val user = a
+        if (!embedded || selectedUp != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selectedUp != null) {
+                    IconButton(onClick = { selectedUp = null }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
+                    }
                 }
-            }
-            Text(
-                text = selectedUp?.uname ?: stringResource(R.string.bili_follow_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val user = a
-            if (user != null) {
-                TextButton(onClick = { container.bilibiliAuthStore.clear() }) {
-                    Text(stringResource(R.string.bili_logout))
+                if (!embedded) {
+                    Text(
+                        text = selectedUp?.uname ?: stringResource(R.string.bili_follow_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else if (selectedUp != null) {
+                    Text(
+                        text = selectedUp?.uname.orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
-            }
-            if (!embedded) {
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = null)
+                // 设置里的账号面板没有子页顶栏,这里补一颗登录入口;音阁子页由父级 TopBar 提供。
+                if (!embedded && user == null) {
+                    TextButton(onClick = { showLoginDialog = true }) {
+                        Text(stringResource(R.string.bili_tab_login))
+                    }
+                }
+                if (user != null && selectedUp == null) {
+                    TextButton(onClick = { container.bilibiliAuthStore.clear() }) {
+                        Text(stringResource(R.string.bili_logout))
+                    }
+                }
+                if (!embedded) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = null)
+                    }
                 }
             }
         }
@@ -267,34 +306,6 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
                         onSearch = { doSearch(1) },
                         onMore = { doSearch(page + 1) }
                     )
-
-                    a == null && pane == 2 -> {
-                        TabRow(selectedTabIndex = loginTab) {
-                            Tab(selected = loginTab == 0, onClick = { loginTab = 0 }) {
-                                Text(stringResource(R.string.bili_login_scan_tab), Modifier.padding(8.dp))
-                            }
-                            Tab(selected = loginTab == 1, onClick = { loginTab = 1 }) {
-                                Text(stringResource(R.string.bili_login_sms_tab), Modifier.padding(8.dp))
-                            }
-                        }
-                        if (loginTab == 0) {
-                            LoginPane(
-                                qr = qr,
-                                qrState = qrState,
-                                qrError = qrError,
-                                onScan = {
-                                    scope.launch {
-                                        qrError = false
-                                        qrState = null
-                                        val g = runCatching { container.repository.bilibili.qrcodeGenerate() }.getOrNull()
-                                        if (g == null) qrError = true else qr = g
-                                    }
-                                }
-                            )
-                        } else {
-                            SmsLoginPane(onSuccess = { loginTab = 0 })
-                        }
-                    }
 
                     a == null -> {
                         if (hotLoading) CenterSpinner()
@@ -353,6 +364,62 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean) {
             }
         }
     }
+
+        // 1.1.6:登录从节目分段里搬出来,改成右上角入口弹的对话框。
+        if (showLoginDialog && a == null) {
+            Dialog(
+                onDismissRequest = { showLoginDialog = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(R.string.bili_login_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { showLoginDialog = false }) {
+                                Icon(Icons.Rounded.Close, contentDescription = null)
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        TabRow(selectedTabIndex = loginTab) {
+                            Tab(selected = loginTab == 0, onClick = { loginTab = 0 }) {
+                                Text(stringResource(R.string.bili_login_scan_tab), Modifier.padding(8.dp))
+                            }
+                            Tab(selected = loginTab == 1, onClick = { loginTab = 1 }) {
+                                Text(stringResource(R.string.bili_login_sms_tab), Modifier.padding(8.dp))
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().heightIn(min = 280.dp, max = 460.dp)) {
+                            if (loginTab == 0) {
+                                LoginPane(
+                                    qr = qr,
+                                    qrState = qrState,
+                                    qrError = qrError,
+                                    onScan = {
+                                        scope.launch {
+                                            qrError = false
+                                            qrState = null
+                                            val g = runCatching { container.repository.bilibili.qrcodeGenerate() }.getOrNull()
+                                            if (g == null) qrError = true else qr = g
+                                        }
+                                    }
+                                )
+                            } else {
+                                SmsLoginPane(onSuccess = { showLoginDialog = false; loginTab = 0 })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -367,19 +434,22 @@ private fun SearchPane(
     onMore: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQuery,
-                label = { Text(stringResource(R.string.bili_search_hint)) },
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = onSearch, enabled = query.isNotBlank() && !searching) {
-                Text(stringResource(R.string.bili_search_action))
-            }
-        }
+        // 与首页搜索条同形:放大镜在前、搜索键收在输入框尾端,回车也能搜。
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQuery,
+            placeholder = { Text(stringResource(R.string.bili_search_hint)) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            trailingIcon = {
+                IconButton(onClick = onSearch, enabled = query.isNotBlank() && !searching) {
+                    Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.bili_search_action))
+                }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+            modifier = Modifier.fillMaxWidth()
+        )
         Box(Modifier.weight(1f)) {
             when {
                 searching && results.isEmpty() -> CenterSpinner()

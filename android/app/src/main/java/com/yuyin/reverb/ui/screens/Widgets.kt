@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.yuyin.reverb.R
 
@@ -82,13 +83,13 @@ fun OfflineNotice(cachedAt: Long) {
     )
 }
 
-/** 二级页面返回顶栏。 */
+/** 二级页面返回顶栏(可带右侧动作,如音阁子页的布局切换 / 播放模式 / 清空)。 */
 @Composable
-fun TopBar(title: String, onBack: () -> Unit) {
+fun TopBar(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, top = 24.dp, end = 16.dp, bottom = 8.dp),
+            .padding(start = 4.dp, top = 24.dp, end = 12.dp, bottom = 8.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
@@ -99,14 +100,22 @@ fun TopBar(title: String, onBack: () -> Unit) {
             title,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f)
         )
+        if (action != null) action()
     }
 }
 
 /** 顶部标题栏：大字标题 + 可选副标（Slogan），下方一道梁金细线；右侧可放操作(如设置)。 */
 @Composable
-fun ScreenHeader(title: String, subtitle: String? = null, action: (@Composable () -> Unit)? = null) {
+fun ScreenHeader(
+    title: String,
+    subtitle: String? = null,
+    action: (@Composable () -> Unit)? = null,
+    /** 标题字号(sp)。留空走 Material 的 headlineMedium;发现/音阁显式收一档,与电台观感齐。 */
+    titleSizeSp: Float? = null
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -116,10 +125,16 @@ fun ScreenHeader(title: String, subtitle: String? = null, action: (@Composable (
         // 动作键会差出一个副标题的高度,随机电台与设置按钮就不在同一条水平线上了。
         // 标题 weight(1f) 把行撑满、动作键自然贴右缘;不能用 fill=false + Spacer,
         // 那会让整行退成包裹宽度(Row 不再填满,动作键悬在半路)。
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        // 固定标题行高度:三页的 action 槽大小不同(发现 48dp 圆钮、音阁 IconButton、
+        // 电台没有),Row 若按内容自适应,标题会随 action 高低上下跳。48dp 与那颗圆钮同高。
+        Row(
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            modifier = Modifier.height(48.dp)
+        ) {
             Text(
                 title,
                 style = MaterialTheme.typography.headlineMedium,
+                fontSize = titleSizeSp?.sp ?: MaterialTheme.typography.headlineMedium.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f)
@@ -137,13 +152,15 @@ fun ScreenHeader(title: String, subtitle: String? = null, action: (@Composable (
                 .clip(RoundedCornerShape(2.dp))
                 .background(MaterialTheme.colorScheme.secondary)
         )
-        if (!subtitle.isNullOrBlank()) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary
-            )
-        }
+        // 1.1.6:副标题位**恒占一行**(没有副标题的页面放一个不换行空格)。
+        // 原先没有副标题的页面整块高度少约 32dp,切 tab 时下方搜索框/列表整体上下跳;
+        // 固定高度后 发现/电台/音阁 三页的标题区完全对齐,切换不再跳动。
+        Spacer(Modifier.height(12.dp))
+        Text(
+            subtitle?.takeIf { it.isNotBlank() } ?: "\u00A0",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.secondary,
+            maxLines = 1
+        )
     }
 }

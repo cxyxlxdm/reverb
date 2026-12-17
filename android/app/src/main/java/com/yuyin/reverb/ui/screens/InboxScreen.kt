@@ -201,12 +201,21 @@ const val TAG_INBOX = "inbox"
  * (`Components.kt PlayModeButton`)。位置从分段条右端搬到标题栏,功能不能因为搬家而丢。
  */
 @Composable
-fun FeedScreen(scrollTopToken: Int = 0) {
+fun FeedScreen(scrollTopToken: Int = 0, onBack: (() -> Unit)? = null) {
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(R.string.nav_feed),
-            action = { PlayModeButton(TAG_INBOX) }
-        )
+        if (onBack != null) {
+            // 1.1.6:追更并入音阁菜单后作为子页打开,顶栏用「返回 + 标题 + 播放模式」。
+            TopBar(
+                title = stringResource(R.string.nav_feed),
+                onBack = onBack,
+                action = { PlayModeButton(TAG_INBOX) }
+            )
+        } else {
+            ScreenHeader(
+                title = stringResource(R.string.nav_feed),
+                action = { PlayModeButton(TAG_INBOX) }
+            )
+        }
         InboxBody(scrollTopToken = scrollTopToken)
     }
 }

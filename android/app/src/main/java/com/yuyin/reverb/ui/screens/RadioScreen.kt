@@ -83,7 +83,12 @@ import com.yuyin.reverb.ui.radioViewModel
  * 否则最后一条会被栏压住、滚不出来。
  */
 @Composable
-fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
+fun RadioScreen(
+    scrollTopToken: Int = 0,
+    radioFullEnabled: Boolean = false,
+    /// 作为音阁子页打开时给返回键;顶层页(已不在底栏)留空。
+    onBack: (() -> Unit)? = null
+) {
     val vm = radioViewModel()
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -116,12 +121,15 @@ fun RadioScreen(scrollTopToken: Int = 0, radioFullEnabled: Boolean = false) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(R.string.nav_radio),
-            subtitle = stringResource(
-                if (radioFullEnabled) R.string.radio_subtitle else R.string.radio_search_subtitle
-            )
-        )
+        // 1.1.6:去掉电台专属副标题(「我的直播电台，随时开听」/「搜索并试听在线电台」)。
+        // 其他 tab 的页头是「标题 + 金线」,只有电台多一行说明,切过来一眼就不像同一套外壳;
+        // 统一成同一形态,副标题位由 ScreenHeader 恒占一行保证三页等高不跳动。
+        // 作为音阁子页时用带返回键的 TopBar(电台已经不在底栏,顶层形态留作兜底)。
+        if (onBack != null) {
+            TopBar(title = stringResource(R.string.nav_radio), onBack = onBack)
+        } else {
+            ScreenHeader(title = stringResource(R.string.nav_radio), titleSizeSp = 24f)
+        }
         RadioSearchField(
             query = vm.query,
             onQueryChange = { vm.onQueryChange(it, radioFullEnabled) },

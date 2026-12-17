@@ -76,7 +76,11 @@ struct PlayerView: View {
     private func carousel(_ ep: Episode) -> some View {
         // 直播流不给第三页:逐字稿要么下载整段、要么转写整段,而直播没有"整段"这个边界 ——
         // 挂上去就是一个永远转不完、也永远不落盘的任务。
-        let showTranscript = !ep.isLive && (env.settings.transcriptionEnabled || !ep.transcriptUrl.isEmpty)
+        // B 站视频没有可转写的音轨(播放靠解析出来的视频流),不给第三页:
+        // 摆一个永远转不出东西的空页只会让人以为卡住了(与 Android / 鸿蒙同一条)。
+        let isBilibili = BilibiliSource.isPseudo(ep.feedUrl) || BilibiliSource.isPseudo(ep.audioUrl)
+        let showTranscript = !ep.isLive && !isBilibili
+            && (env.settings.transcriptionEnabled || !ep.transcriptUrl.isEmpty)
         let count = showTranscript ? 3 : 2
         return VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {

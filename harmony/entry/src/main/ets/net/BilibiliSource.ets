@@ -389,7 +389,7 @@ export class BilibiliSource {
     const kw = keyword.trim();
     if (kw.length === 0) return [];
     const url = `${BilibiliSource.API}/web-interface/wbi/search/type?search_type=video` +
-      `&keyword=${Http.encode(kw)}&page=${page}&page_size=20`;
+      `&keyword=${Http.encode(kw)}&page=${page}&page_size=50`;
     const root = await this.getJson(url);
     const data = J.obj(root, 'data');
     const arr = J.arr(data, 'result');
@@ -454,9 +454,21 @@ export class BilibiliSource {
     // 充电专属视频要在这里就剔掉(见类注释第 6 条):用户点它只会看到播放条切走、
     // 然后「播放失败」,而重试永远不会成功 —— 看起来完全是播放器的 bug。
     // 搜索接口不带判据,只能逐条补一次 view(`isCharging` 有内存缓存,同一视频不重复问)。
-    // 并发发、顺序收:20 条约 0.5 s,实测没有触发风控;一条失败就放行,不误删正常视频。
-    const flags: boolean[] = await Promise.all(
-      poolIdx.map((i: number): Promise<boolean> => this.isCharging(bvids[i])));
+    // 限并发(8 路)发、顺序收:一次取 50 条后若还按 50 路并发打 view,会撞风控;
+    // 8 路实测稳定。一条失败就放行,不误删正常视频。
+    const flags: boolean[] = [];
+    for (let i = 0; i < poolIdx.length; i++) flags.push(false);
+    let nextJob: number = 0;
+    const worker = async (): Promise<void> => {
+      while (nextJob < poolIdx.length) {
+        const j = nextJob++;
+        flags[j] = await this.isCharging(bvids[poolIdx[j]]);
+      }
+    };
+    const workers: Promise<void>[] = [];
+    const workerCount: number = Math.min(8, poolIdx.length);
+    for (let w = 0; w < workerCount; w++) workers.push(worker());
+    await Promise.all(workers);
     const kept: Episode[] = [];
     for (let j = 0; j < poolIdx.length; j++) if (!flags[j]) kept.push(out[poolIdx[j]]);
     const dropped = poolIdx.length - kept.length;

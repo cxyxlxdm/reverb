@@ -6,11 +6,15 @@ import { SubscriptionStore, FavoriteStore, HistoryStore } from '../store/Stores'
 import { DownloadStore } from '../store/DownloadStore';
 import { DownloadManager } from '../playback/DownloadManager';
 import { NoteStore, EpisodeNote } from '../store/NoteStore';
+import { InboxStore } from '../store/InboxStore';
 import { PlayerController } from '../playback/PlayerController';
-import { ScreenHeader, EmptyHint, Glyph, Sym, Artwork } from './Widgets';
-import { PodcastListItem, PodcastGridItem, EpisodeListItem, ChipsRow, CHIPS_RESERVE_H, ChipsSwipeSync, PlayModeButton, ConfirmDialog, ConfirmSpec, formatTime, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
+import { ScreenHeader, TopBar, EmptyHint, Glyph, Sym, Artwork } from './Widgets';
+import { PodcastListItem, PodcastGridItem, EpisodeListItem, PlayModeButton, ConfirmDialog, ConfirmSpec, formatTime, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { QueueBody } from './QueuePage';
 import { BilibiliPanel } from './BilibiliPanel';
+import { BilibiliAuthStore, BiliAuth } from '../store/BilibiliAuthStore';
+import { RadioPage } from './RadioPage';
+import { StationStore } from '../store/StationStore';
 
 /**
  * 音阁两段的「列身份」。与 Android `LibraryScreen.kt` 的 `TAG_FAV/TAG_DL` 同值。
@@ -39,13 +43,14 @@ const TAG_DL = 'dl';
  * 「最新」提升成顶层页那次,若只改 `segments()` 不改判断,历史段就会挂上待播的动作。
  * 具名常量把契约写在名字上:**加一段时改的是这一组数,漏改会立刻在名字对不上的地方露出来**。
  */
-const SEG_SUBS: number = 0;
-const SEG_FAV: number = 1;
-const SEG_DL: number = 2;
-const SEG_QUEUE: number = 3;
-const SEG_HISTORY: number = 4;
-const SEG_NOTES: number = 5;
-const SEG_BILIBILI: number = 6;
+const LIB_SEC_SUBS: string = 'subs';
+const LIB_SEC_FAV: string = 'fav';
+const LIB_SEC_DL: string = 'dl';
+const LIB_SEC_QUEUE: string = 'queue';
+const LIB_SEC_HISTORY: string = 'history';
+const LIB_SEC_NOTES: string = 'notes';
+const LIB_SEC_BILIBILI: string = 'bilibili';
+const LIB_SEC_RADIO: string = 'radio';
 
 /// 音阁:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 六分段。
 /// 对应 Android `LibraryScreen.kt`。分段用 chips + Swiper 双向联动。
@@ -77,6 +82,10 @@ export struct LibraryPage {
    */
   @ObjectLink settings: SettingsStore;
   @ObjectLink subscriptions: SubscriptionStore;
+  /// 追更回到底栏后这个 store 在本页已不用;保留prop仅为与 Index 的调用形状兼容。
+  @ObjectLink inbox: InboxStore;
+  /// 电台子页数据源(原来它自己占底栏那一格,1.1.6 随页面一起并进音阁)。
+  @ObjectLink stations: StationStore;
   @ObjectLink favorites: FavoriteStore;
   @ObjectLink downloads: DownloadStore;
   @ObjectLink history: HistoryStore;
@@ -93,21 +102,18 @@ export struct LibraryPage {
   onPlayNote: (n: EpisodeNote) => void = () => {};
   onOpenSettings: () => void = () => {};
   onOpenListenStats: () => void = () => {};
+  /// 点菜单某一行 → 由外壳 push 一个子页(Android 侧是 `library/{section}` 路由)。
+  onOpenSection: (id: string) => void = () => {};
+  /// 子页模式:初始段 id 与返回动作(空串 = 菜单页)。
+  @Prop initialSection: string = '';
+  onBack: () => void = () => {};
 
-  @State seg: number = 0;
-  /**
-   * chips 高亮专用索引,**与驱动 Swiper `.index()` 的 seg 分开**。
-   *
-   * 为什么不共用一个:拖动过程中要让高亮跟着手指走(位移过半就切),但
-   * `.index()` 是 Swiper 的受控属性 —— 手势进行中改它有把页面强行跳走的风险。
-   * 拆成两个后:seg 只由「点 chip」和 onChange(落位)改;chipSel 由手势/动画开始改,
-   * 只影响 chips 的显示。
-   */
-  @State chipSel: number = 0;
-  /// 顶部分类条胶囊与 Swiper 的手势联动总线(每帧只重建胶囊,见 Components 注释)
-  private chipSync: ChipsSwipeSync = new ChipsSwipeSync();
-  /// Swiper 实测宽度,用来判断拖动是否过半
-  @State pageW: number = 0;
+  /// 当前段(空串 = 音阁菜单页)。
+  @State @Watch('onSectionChanged') section: string = '';
+  /// B 站登录态与登录触发:标题栏的「关联账号 / 退出登录」与面板共用这一份。
+  @State biliAuth: BiliAuth | null = null;
+  @State biliLoginSignal: number = 0;
+  @State biliLogoutSignal: number = 0;
   /// 待确认的「删除某集下载」(非 null 即弹框)。null 表示没在确认。
   @State pendingDelete: ConfirmSpec | null = null;
   /// 待确认的「清空某一段」(历史 / 待播)。与 pendingDelete 分开两颗,是因为两者的
@@ -143,102 +149,60 @@ export struct LibraryPage {
   private historyScroller: Scroller = new Scroller();
   private notesScroller: Scroller = new Scroller();
 
-  /**
-   * 六个分段。与 Android `LibraryScreen` 同序(订阅 / 收藏 / 下载 / 待播 / 历史 / 批注)。
-   *
-   * 顺序在两端必须一致:`docs/FEATURES.md` 的分栏叙述、分段条右端那颗动作按 `this.seg === N`
-   * 判断、以及用户的肌肉记忆都挂在这些序号上。
-   *
-   * 2026-10-08 这一轮是**净不移位**改的:删掉「最新」把后面全往前顶一位,再把「待播」插在
-   * 历史之前把它们顶回来 —— 所以 4=历史、5=批注 和改之前一样,挂在序号上的那两处判断不用动。
-   */
-  private segments(): string[] {
-    return [L.s('lib_subscriptions'), L.s('lib_favorites'), L.s('lib_downloads'),
-      L.s('lib_queue'), L.s('lib_history'), L.s('lib_notes'), L.s('lib_bilibili')];
+  aboutToAppear(): void {
+    this.section = this.initialSection;
+    this.biliAuth = BilibiliAuthStore.get().current();
   }
 
-  // ── 「最新」的进页刷新已经跟着那一列搬到 `FeedPage.aboutToAppear()` ──
-  // (原先挂在音阁,因为那时它是音阁的第 2 段。挂在这儿会让冷启动多建一页、多发一轮请求。)
+  onSectionChanged(): void {
+    if (this.section === LIB_SEC_BILIBILI) {
+      this.biliAuth = BilibiliAuthStore.get().current();
+    }
+  }
+
+  /// 音阁菜单(与 Android `LibraryScreen` 同序):订阅 / 收藏 / 下载 / 待播 /
+  /// 历史 / 批注 / 哔哩哔哩 / 电台,一行一个功能并带图标。
+  /// 电台从底栏搬进来后仍受「启用电台」开关控制:关掉时末行不出现。
+  private menuItems(): LibMenuItem[] {
+    const items: LibMenuItem[] = [
+      { id: LIB_SEC_SUBS, label: L.s('lib_subscriptions'), icon: Sym.subscribe },
+      { id: LIB_SEC_FAV, label: L.s('lib_favorites'), icon: Sym.favoriteOff },
+      { id: LIB_SEC_DL, label: L.s('lib_downloads'), icon: Sym.download },
+      { id: LIB_SEC_QUEUE, label: L.s('lib_queue'), icon: Sym.queue },
+      { id: LIB_SEC_HISTORY, label: L.s('lib_history'), icon: Sym.historyClock },
+      { id: LIB_SEC_NOTES, label: L.s('lib_notes'), icon: Sym.note },
+      { id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo }
+    ];
+    if (this.settings.radioEnabled) {
+      items.push({ id: LIB_SEC_RADIO, label: L.s('nav_radio'), icon: Sym.radio });
+    }
+    return items;
+  }
+
+  private sectionTitle(): string {
+    if (this.section === LIB_SEC_SUBS) return L.s('lib_subscriptions');
+    if (this.section === LIB_SEC_FAV) return L.s('lib_favorites');
+    if (this.section === LIB_SEC_DL) return L.s('lib_downloads');
+    if (this.section === LIB_SEC_QUEUE) return L.s('lib_queue');
+    if (this.section === LIB_SEC_HISTORY) return L.s('lib_history');
+    if (this.section === LIB_SEC_NOTES) return L.s('lib_notes');
+    if (this.section === LIB_SEC_BILIBILI) return L.s('lib_bilibili');
+    if (this.section === LIB_SEC_RADIO) return L.s('nav_radio');
+    return '';
+  }
 
   build() {
     // 弹确认框时要连页头一起遮住(与 Android 的 AlertDialog 同范围),所以确认框挂在
-    // 整页的 Stack 上,而不是挂在分段条那个 Stack 里 —— 后者只覆盖内容区。
+    // 整页的 Stack 上。
     Stack() {
-      Column() {
-        ScreenHeader({
-          scheme: this.scheme,
-          fontScale: this.fontScale,
-          title: L.s('nav_library'),
-          action: () => { this.headerActions() }
-        })
-
-        // 玻璃分段条悬浮在内容上,内容从条下滚过(与底部玻璃栏同思路)。
-        // 右侧浮动按钮一并收进条内:chips 会从按钮底下经过,按钮自己也上玻璃
-        // (玻璃叠玻璃)才有遮蔽力;原先的实色背景在玻璃条上是一块补丁。
-        Stack({ alignContent: Alignment.Top }) {
-          Swiper() {
-            this.subscriptionsSection()
-            this.favoritesSection()
-            this.downloadsSection()
-            // 待播段:与独立队列页**同一个组件**(见 `QueuePage.QueueBody`)
-            this.queueSection()
-            this.historySection()
-            this.notesSection()
-            // 1.1.5:B 站节目统一收在第七段,是否关联账号都能进去(未登录看公开热门/搜索)。
-            this.bilibiliSection()
-          }
-          .index(this.seg)
-          .loop(false)
-          .indicator(false)
-          .cachedCount(1)
-          .onAreaChange((_o: Area, n: Area) => { this.pageW = Number(n.width); })
-          // chips 高亮**跟着手指走**:拖动位移过半即切换,与 Compose 的
-          // pagerState.currentPage(过半更新)手感一致。只改 chipSel,不碰 seg —— 见 chipSel 注释。
-          .onGestureSwipe((index: number, e: SwiperAnimationEvent) => {
-            this.chipSel = this.dragTarget(index, e.currentOffset);
-            // 胶囊 1:1 联动:插值目标取拖动方向的相邻页(拖 30% 走 30% 路程),
-            // 与过半预切的 dragTarget 无关;边缘橡皮筋(相邻页不存在)不报,胶囊原地。
-            // currentOffset 实测是**当前页相对其锚点的带符号位移**:向左滑(去下一页,
-            // 序号+1)为负、向右滑为正 —— 与 dragTarget 的方向约定一致
-            // (offset < 0 ? index+1 : index-1);方向写反会被 to<0 边缘保护吞掉(踩过)。
-            if (this.pageW <= 0) return;
-            const to = index + (e.currentOffset < 0 ? 1 : -1);
-            if (to < 0 || to >= this.segments().length) return;
-            this.chipSync.report(index, to,
-              Math.min(1, Math.abs(e.currentOffset) / this.pageW));
-          })
-          // 松手后动画开始就定下目标页(`onChange` 要等动画**结束**才回调,那样 chips 慢一拍)
-          .onAnimationStart((_i: number, target: number) => {
-            this.chipSel = target;
-            // 动画一开始就收束胶囊(提交随落位弹簧、回落原地弹回),不等 onAnimationEnd
-            this.chipSync.end(target);
-          })
-          .onAnimationEnd((_i: number, _e: SwiperAnimationEvent) => {
-            // 兜底:回落若不触发 onAnimationStart,靠这里把胶囊从插值位收回来(幂等)
-            this.chipSync.end(this.chipSel);
-          })
-          .onChange((i: number) => { this.seg = i; this.chipSel = i; })
-          .width('100%')
-          .height('100%')
-
-          ChipsRow({
-            scheme: this.scheme,
-            fontScale: this.fontScale,
-            labels: this.segments(),
-            selected: this.chipSel,
-            sync: this.chipSync,
-            onSelect: (i: number) => { this.seg = i; this.chipSel = i; },
-            // 段尾动作交给条自己摆(条内右端 + 垂直居中)。原先这两个按钮是这里另起一个
-            // Stack 浮在条外面的:右缘按 pagePadding 16 对齐,而条的留白是 12,两者差几 vp
-            // 就对不上条的右圆顶;再各自糊一块 backgroundEffect,玻璃上叠玻璃成了补丁。
-            endAction: () => { this.barActions() }
-          })
-        }
-        .width('100%')
-        .layoutWeight(1)
+      if (this.section.length === 0) {
+        this.libraryMenu()
+      } else if (this.section === LIB_SEC_RADIO) {
+        // 电台子页自带 TopBar(返回 + 新增),不能再套一层 subPage 的通用顶栏。
+        this.sectionBody()
+      } else {
+        this.subPage()
       }
-      .width('100%')
-      .height('100%')
 
       // 删单集下载的二次确认(见 askDeleteDownload)。null → 非 null 才新建组件,
       // 故 ConfirmDialog 里的 spec 一定拿的是最新值。
@@ -265,6 +229,116 @@ export struct LibraryPage {
     .height('100%')
   }
 
+  /// 音阁首页:页头 + 竖向图标菜单(类微信「发现」)。
+  @Builder
+  libraryMenu() {
+    Column() {
+      ScreenHeader({
+        scheme: this.scheme,
+        fontScale: this.fontScale,
+        title: L.s('nav_library'),
+        titleSize: 22,
+        action: () => { this.headerActions() }
+      })
+
+      List() {
+        ForEach(this.menuItems(), (it: LibMenuItem) => {
+          ListItem() {
+            this.menuRow(it)
+          }
+        }, (it: LibMenuItem) => it.id)
+      }
+      .scrollBar(BarState.Off)
+      .divider({
+        strokeWidth: 0.5,
+        color: withAlpha(this.scheme.outline, 0.5),
+        startMargin: 68,
+        endMargin: 16
+      })
+      .contentEndOffset(this.bottomPad + 8)
+      .onDidScroll((dy: number, st: ScrollState): void => this.onScrollDy(dy, st))
+      .width('100%')
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  menuRow(it: LibMenuItem) {
+    Row() {
+      Row() {
+        Glyph({ symbol: it.icon, dim: 20, color: this.scheme.primary })
+      }
+      .width(38)
+      .height(38)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor(withAlpha(this.scheme.primary, 0.12))
+      .borderRadius(10)
+
+      Text(it.label)
+        .fontSize(TypeScale.body * this.fontScale)
+        .fontColor(this.scheme.onBackground)
+        .margin({ left: 14 })
+        .layoutWeight(1)
+
+      Glyph({ symbol: Sym.chevronRight, dim: 18, color: this.scheme.onSurfaceVariant })
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 13, bottom: 13 })
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => this.onOpenSection(it.id))
+  }
+
+  /// 二级页:返回顶栏(带本段动作)+ 本段内容。
+  @Builder
+  subPage() {
+    Column() {
+      TopBar({
+        scheme: this.scheme,
+        fontScale: this.fontScale,
+        title: this.sectionTitle(),
+        onBack: () => this.onBack(),
+        action: () => { this.barActions() }
+      })
+
+      this.sectionBody()
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  sectionBody() {
+    if (this.section === LIB_SEC_RADIO) {
+      RadioPage({
+        scheme: this.scheme,
+        fontScale: this.fontScale,
+        subPage: true,
+        bottomPad: this.bottomPad,
+        player: this.player,
+        stations: this.stations,
+        full: this.settings.radioFullEnabled,
+        onScrollDy: this.onScrollDy,
+        onBack: () => this.onBack()
+      })
+    } else if (this.section === LIB_SEC_SUBS) {
+      this.subscriptionsSection()
+    } else if (this.section === LIB_SEC_FAV) {
+      this.favoritesSection()
+    } else if (this.section === LIB_SEC_DL) {
+      this.downloadsSection()
+    } else if (this.section === LIB_SEC_QUEUE) {
+      this.queueSection()
+    } else if (this.section === LIB_SEC_HISTORY) {
+      this.historySection()
+    } else if (this.section === LIB_SEC_NOTES) {
+      this.notesSection()
+    } else if (this.section === LIB_SEC_BILIBILI) {
+      this.bilibiliSection()
+    }
+  }
+
   /**
    * 分段条右端的动作位(由 `ChipsRow.endAction` 摆位,自己不定位)。
    *
@@ -280,11 +354,9 @@ export struct LibraryPage {
    */
   @Builder
   barActions() {
-    // ⚠️ **不看订阅数**:Android 侧同一颗按钮的条件只有 `section == 0`,没有"非空才显示"。
-    // 这里先前多挂了 `subscriptions.length > 0`,装机表现就是用户反馈的「切到订阅 tab
-    // 右侧没有排序方式按钮」—— 一台还没订阅的手机两边行为立刻不一样,而排列方式是全局
-    // 设置,空列表时切了下次进来看得到,没有任何理由藏起来。
-    if (this.seg === SEG_SUBS) {
+    // ⚠️ **不看订阅数**:Android 侧同一颗按钮的条件只有 `section == "subs"`,没有"非空才显示"。
+    // 排列方式是全局设置,空列表时切了下次进来看得到,没有任何理由藏起来。
+    if (this.section === LIB_SEC_SUBS) {
       // 与 Android 一致:图标按钮,且**图标表示切换后的目标布局**(当前是宫格就显示"列表")
       Glyph({
         symbol: this.settings.subsGrid ? Sym.list : Sym.grid,
@@ -294,7 +366,7 @@ export struct LibraryPage {
         .accessibilityText(L.s('subs_layout_toggle'))
         .onClick(() => { this.settings.setSubsGrid(!this.settings.subsGrid); })
     }
-    if (this.seg === SEG_QUEUE && this.player.userQueue.length > 0) {
+    if (this.section === LIB_SEC_QUEUE && this.player.userQueue.length > 0) {
       // 待播段的动作只有「清空」,**没有播放模式那颗**:这一列就是 `player.userQueue` 本体,
       // 起播走 `playFromQueue`,模式(顺序 / 单曲循环 / 随机)在播放器身上那一层已经生效。
       // 给它挂一颗,它改的是"另一列的设置"而那一列就是它自己 —— 只是多一个能设错的地方。
@@ -311,7 +383,7 @@ export struct LibraryPage {
             L.s('action_clear_confirm'), () => this.player.clearQueue());
         })
     }
-    if (this.seg === SEG_HISTORY && this.history.history.length > 0) {
+    if (this.section === LIB_SEC_HISTORY && this.history.history.length > 0) {
       Text(L.s('action_clear'))
         // 字号取 labelLarge 与 Android 那颗 TextButton 同档(原先是 caption,比另一端小一号)
         .fontSize(TypeScale.labelLarge * this.fontScale)
@@ -331,11 +403,27 @@ export struct LibraryPage {
      * 原先这里有三段(最新 / 收藏 / 下载):「最新」那段 2026-10-08 提升成顶层页,
      * 它的模式按钮跟着搬到 `FeedPage` 的标题栏右端,功能没有因为搬家丢掉。
      */
-    if (this.seg === SEG_FAV) {
+    if (this.section === LIB_SEC_FAV) {
       PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_FAV })
     }
-    if (this.seg === SEG_DL) {
+    if (this.section === LIB_SEC_DL) {
       PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_DL })
+    }
+    // 哔哩哔哩:登录 / 退出登录收在标题栏右上角,与 Android 的 TopBar action 同形。
+    if (this.section === LIB_SEC_BILIBILI) {
+      Text(this.biliAuth === null ? L.s('bili_login_title') : L.s('bili_logout'))
+        .fontSize(TypeScale.labelLarge * this.fontScale)
+        .fontColor(this.scheme.primary)
+        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+        .onClick(() => {
+          if (this.biliAuth !== null) {
+            BilibiliAuthStore.get().clear();
+            this.biliAuth = null;
+            this.biliLogoutSignal++;
+          } else {
+            this.biliLoginSignal++;
+          }
+        })
     }
     /**
      * 第 6 段(批注)**刻意没有动作**,不是漏做:
@@ -347,15 +435,6 @@ export struct LibraryPage {
      */
   }
 
-  /// 拖动位移 → 目标页。位移过半才算切,并夹在合法范围内。
-  /// 正负号不写死:不同版本/方向下 currentOffset 的符号可能相反,用绝对值加方向判断。
-  private dragTarget(index: number, offset: number): number {
-    if (this.pageW <= 0) return index;
-    if (Math.abs(offset) < this.pageW / 2) return index;
-    const next = offset < 0 ? index + 1 : index - 1;
-    return Math.max(0, Math.min(this.segments().length - 1, next));
-  }
-
   /// 与 Android `LibraryScreen.kt` 一致:只有「收听时长」「设置」两个图标按钮。
   /// 「听觉足迹」在 Android 是设置页里的一条(`SettingsScreen.kt` 的 set_footprint),
   /// 不在页头 —— 鸿蒙原先在这儿放了个「印」字按钮,是自创的,已移入设置页对齐。
@@ -365,9 +444,6 @@ export struct LibraryPage {
       Glyph({ symbol: Sym.listenStats, dim: 22, color: this.scheme.onSurfaceVariant })
         .accessibilityText(L.s('listen_stats_title'))
         .onClick(() => this.onOpenListenStats())
-      Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.onSurfaceVariant })
-        .accessibilityText(L.s('action_settings'))
-        .onClick(() => this.onOpenSettings())
     }
   }
 
@@ -387,13 +463,6 @@ export struct LibraryPage {
         // 给死高度,而那个 230 是按两列卡高估的常数:改列数、改字号、改字号倍率都会让它算错
         // (算小了滚不到底,算大了底部拖出一片空白)。直接用 Grid 自己滚,这笔账就不用算。
         Grid(this.subsGridScroller) {
-          // 顶部占位**一整行**:给玻璃分段条让出余量(宫格用不了 List 的 contentStartOffset)。
-          // 个数取 SUBS_GRID_COLS —— 单个 GridItem 只占一格,不占满一行就等于没让位(见该常量注释)。
-          ForEach(subsGridSpacers(), (_p: number, i: number) => {
-            GridItem() {
-              Row().width('100%').height(CHIPS_RESERVE_H)
-            }
-          }, (_p: number, i: number) => `head${i}`)
           ForEach(this.subscriptions.subscriptions, (p: Podcast) => {
             GridItem() {
               PodcastGridItem({
@@ -426,11 +495,6 @@ export struct LibraryPage {
         .width('100%').height('100%')
       } else {
         List({ scroller: this.subsListScroller }) {
-          // 顶部占位:给玻璃分段条让出高度(contentStartOffset 实测是初始滚动位语义,
-          // 列表重建后首项会被顶到条背后;占位 ListItem 是纯布局,保证首项停在条下方)
-          ListItem() {
-            Row().width('100%').height(CHIPS_RESERVE_H)
-          }
           ForEach(this.subscriptions.subscriptions, (p: Podcast) => {
             ListItem() {
               PodcastListItem({
@@ -458,7 +522,7 @@ export struct LibraryPage {
     Column() {
       QueueBody({
         scheme: this.scheme, fontScale: this.fontScale, player: this.player,
-        bottomPad: this.bottomPad, chipReserve: true,
+        bottomPad: this.bottomPad, chipReserve: false,
         showChannelJump: true, onOpenChannel: this.onOpenChannel,
         // 待播段的回顶由 `QueueBody` 自己做(它持有那一列自己的 Scroller),
         // 所以 `onScrollTopToken` 里 SEG_QUEUE 那一支只留了注释、不重复滚。
@@ -477,10 +541,6 @@ export struct LibraryPage {
           EmptyHint({ scheme: this.scheme, fontScale: this.fontScale, text: L.s('empty_favorites') })
         } else {
           List({ scroller: this.favScroller }) {
-            // 顶部占位:理由见订阅段同名注释
-            ListItem() {
-              Row().width('100%').height(CHIPS_RESERVE_H)
-            }
             ForEach(this.favorites.favorites, (e: Episode) => {
               ListItem() {
                 EpisodeListItem({
@@ -540,10 +600,6 @@ export struct LibraryPage {
           EmptyHint({ scheme: this.scheme, fontScale: this.fontScale, text: L.s('empty_downloads') })
         } else {
           List({ scroller: this.dlScroller }) {
-            // 顶部占位:理由见订阅段同名注释
-            ListItem() {
-              Row().width('100%').height(CHIPS_RESERVE_H)
-            }
             ForEach(this.downloads.downloads, (d: DownloadRow) => {
               ListItem() {
                 EpisodeListItem({
@@ -616,19 +672,19 @@ export struct LibraryPage {
    * 订阅段按当前布局选 scroller:行 / 宫格两套容器同时存在,只有挂上的那个能动。
    */
   onScrollTopToken(): void {
-    if (this.seg === SEG_SUBS) {
+    if (this.section === LIB_SEC_SUBS) {
       if (this.settings.subsGrid) this.subsGridScroller.scrollEdge(Edge.Top);
       else this.subsListScroller.scrollEdge(Edge.Top);
-    } else if (this.seg === SEG_FAV) {
+    } else if (this.section === LIB_SEC_FAV) {
       this.favScroller.scrollEdge(Edge.Top);
-    } else if (this.seg === SEG_DL) {
+    } else if (this.section === LIB_SEC_DL) {
       this.dlScroller.scrollEdge(Edge.Top);
-    } else if (this.seg === SEG_HISTORY) {
+    } else if (this.section === LIB_SEC_HISTORY) {
       this.historyScroller.scrollEdge(Edge.Top);
-    } else if (this.seg === SEG_NOTES) {
+    } else if (this.section === LIB_SEC_NOTES) {
       this.notesScroller.scrollEdge(Edge.Top);
     }
-    // SEG_QUEUE 不在这里:待播段是 `QueueBody`,它自己按同一个 token 滚(见 queueSection)
+    // LIB_SEC_QUEUE 不在这里:待播段是 `QueueBody`,它自己按同一个 token 滚(见 queueSection)
   }
 
   /// 选择模式下各列表要多让出的高度(浮条自己 + 它与底部栏的缝),理由见 `BATCH_AVOID`。
@@ -667,10 +723,6 @@ export struct LibraryPage {
           EmptyHint({ scheme: this.scheme, fontScale: this.fontScale, text: L.s('empty_history') })
         } else {
           List({ scroller: this.historyScroller }) {
-            // 顶部占位:理由见订阅段同名注释
-            ListItem() {
-              Row().width('100%').height(CHIPS_RESERVE_H)
-            }
             ForEach(this.history.history, (h: HistoryRow) => {
               ListItem() {
                 EpisodeListItem({
@@ -766,9 +818,15 @@ export struct LibraryPage {
   @Builder
   bilibiliSection() {
     Column() {
-      // 分段条压在内容上方;这里留出它那一行,与第一格各段的占位同口径。
-      Row().width('100%').height(CHIPS_RESERVE_H)
-      BilibiliPanel({ scheme: this.scheme, fontScale: this.fontScale })
+      // 子页的 TopBar 已给了标题与右上角的登录 / 退出,面板内嵌时不再重复画那行标题。
+      BilibiliPanel({
+        scheme: this.scheme,
+        fontScale: this.fontScale,
+        embedded: true,
+        loginSignal: this.biliLoginSignal,
+        logoutSignal: this.biliLogoutSignal,
+        onAuthChanged: (auth: BiliAuth | null) => { this.biliAuth = auth; }
+      })
     }
     .width('100%')
     .height('100%')
@@ -781,10 +839,6 @@ export struct LibraryPage {
         EmptyHint({ scheme: this.scheme, fontScale: this.fontScale, text: L.s('note_empty') })
       } else {
         List({ scroller: this.notesScroller }) {
-          // 顶部占位:理由见订阅段同名注释
-          ListItem() {
-            Row().width('100%').height(CHIPS_RESERVE_H)
-          }
           ForEach(this.notes.notes, (n: EpisodeNote) => {
             ListItem() {
               this.noteRowItem(n)
@@ -928,4 +982,11 @@ interface HistoryRow {
 interface DownloadRow {
   episode: Episode;
   localPath: string;
+}
+
+/// 音阁菜单一行。
+interface LibMenuItem {
+  id: string;
+  label: string;
+  icon: Resource;
 }

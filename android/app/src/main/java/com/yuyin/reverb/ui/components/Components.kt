@@ -1175,7 +1175,7 @@ fun PlayModeButton(tag: String, modifier: Modifier = Modifier) {
  * ⚠️ **纵向 padding 必须由封面反推**(块高 − 封面)/ 2:块高是硬约束(收束 = 栏高),
  * 封面一改 padding 不跟着改整块就会漂。所以 56 这一档配 40 封面,上下各 8dp。
  */
-val MINI_H = GLASS_BAR_H
+val MINI_H = 56.dp
 
 /**
  * 收束态整块高度 = **栏高** [GLASS_BAR_H]。
@@ -1188,7 +1188,7 @@ val MINI_H = GLASS_BAR_H
 val MINI_H_COLLAPSED = GLASS_BAR_H
 
 /** 展开态播放条与底部栏之间的缝(鸿蒙实测 26px = 8vp,本端取同一档)。 */
-val MINI_GAP = 8.dp
+val MINI_GAP = 10.dp
 
 /**
  * 播放条距屏幕左右 = **与玻璃栏同一道缝**([GLASS_SIDE_PAD])。
@@ -1198,7 +1198,7 @@ val MINI_GAP = 8.dp
  * 宽度只有一个来源,栏改了播放条跟着改,不会各漂各的 —— 鸿蒙那边是同一对常量
  * (`BAR_SIDE_MARGIN` / `MINI_SIDE_MARGIN`)承担同一条约束。
  */
-val MINI_SIDE_PAD = GLASS_SIDE_PAD
+val MINI_SIDE_PAD = 16.dp
 
 /**
  * 两态的封面边长。**两态同值 40**(= 块高 56 − 上下各 8),与鸿蒙收束档的 40 同数。

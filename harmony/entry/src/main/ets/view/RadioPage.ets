@@ -8,7 +8,7 @@ import { RadioBrowserSource } from '../net/RadioBrowserSource';
 import { LiveStream } from '../net/LiveStream';
 import { Http } from '../net/Http';
 import { PlayerController } from '../playback/PlayerController';
-import { ScreenHeader, EmptyHint, LoadingBox, Glyph, Sym, Artwork } from './Widgets';
+import { ScreenHeader, TopBar, EmptyHint, LoadingBox, Glyph, Sym, Artwork } from './Widgets';
 import { ConfirmDialog, ConfirmSpec } from './Components';
 import { Log } from '../util/Logger';
 
@@ -38,6 +38,9 @@ export struct RadioPage {
   @ObjectLink stations: StationStore;
   /** 鸿蒙完整电台功能。默认 false:只搜索;true:恢复我的/热门/精选与增删改。 */
   @Prop @Watch('onFullChange') full: boolean = false;
+  /// 作为音阁子页内嵌时置 true:本页自己画带返回键的 TopBar(含「新增」按钮),不再画 ScreenHeader。
+  @Prop subPage: boolean = false;
+  onBack: () => void = () => {};
 
   @State query: string = '';
   @State searching: boolean = false;
@@ -625,13 +628,26 @@ export struct RadioPage {
   build() {
     Stack() {
       Column() {
-        ScreenHeader({
-          scheme: this.scheme,
-          fontScale: this.fontScale,
-          title: L.s('nav_radio'),
-          subtitle: L.s(this.full ? 'radio_subtitle' : 'radio_search_subtitle'),
-          action: () => { this.headerAction() }
-        })
+        if (this.subPage) {
+          // 音阁子页:返回键与「新增」都留在本页,免得完整电台模式少一个入口。
+          TopBar({
+            scheme: this.scheme,
+            fontScale: this.fontScale,
+            title: L.s('nav_radio'),
+            onBack: () => this.onBack(),
+            action: () => { this.headerAction() }
+          })
+        } else {
+          ScreenHeader({
+            scheme: this.scheme,
+            fontScale: this.fontScale,
+            // 不再挂副标:四端只有这一页在标题下多一行字,切 tab 时整页内容跟着上下跳
+            // (发现/音阁/追更都没有)。说明文字改由列表里的空态/分区说明承担。
+            title: L.s('nav_radio'),
+            titleSize: 22,
+            action: () => { this.headerAction() }
+          })
+        }
         this.searchBar()
         this.body()
       }

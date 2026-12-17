@@ -158,6 +158,16 @@ export class Sym {
    * ⚠️ **装机要扫一眼它画得出图形**:表里有名只等于"不会被静默丢弃",不等于真机渲染得出。
    */
   static readonly selectAll: Resource = $r('sys.symbol.checkmark_square_on_square'); // Rounded.SelectAll
+  /** 音阁竖向菜单行末箭头(Android Rounded.ChevronRight)。名字取自 SDK id_defined.json,已核对存在。 */
+  static readonly chevronRight: Resource = $r('sys.symbol.chevron_right');
+  /** 音阁菜单·订阅(Android Rounded.Subscriptions)。Symbol 表里对等形状是 podcast。 */
+  static readonly subscribe: Resource = $r('sys.symbol.podcast');
+  /** 音阁菜单·历史(Android Rounded.History)。Symbol 表里用 clock(无 history 名)。 */
+  static readonly historyClock: Resource = $r('sys.symbol.clock');
+  /** 音阁菜单·哔哩哔哩(Android Rounded.SmartDisplay)。Symbol 表里用 video。 */
+  static readonly biliVideo: Resource = $r('sys.symbol.video');
+  /** 抽屉·关于余音(Android Rounded.Info)。 */
+  static readonly info: Resource = $r('sys.symbol.info_circle');
 }
 
 /// 顶层页大标题头:标题 + 可选副标 + 右侧动作插槽 + 下方一道「梁金」细线。
@@ -167,6 +177,8 @@ export struct ScreenHeader {
   @Prop fontScale: number;
   @Prop title: string;
   @Prop subtitle: string = '';
+  /// 标题字号(vp)。0 = 用 headlineMedium(24);发现/音阁传 22,与电台观感齐。
+  @Prop titleSize: number = 0;
   @BuilderParam action: () => void = this.emptyAction;
 
   @Builder emptyAction(): void {}
@@ -178,7 +190,7 @@ export struct ScreenHeader {
       // 同一条水平线上了(与 Android ScreenHeader 同一修法)。
       Row() {
         Text(this.title)
-          .fontSize(TypeScale.headlineMedium * this.fontScale)
+          .fontSize((this.titleSize > 0 ? this.titleSize : TypeScale.headlineMedium) * this.fontScale)
           // **SemiBold,对齐 Android**:`ui/screens/Widgets.kt` 的 ScreenHeader
           // 显式写了 `fontWeight = FontWeight.SemiBold`。这里原先是 Bold(700),
           // 同一档字号下粗一档就读成"大一号"——用户反馈的"鸿蒙字体有些大",
@@ -191,6 +203,9 @@ export struct ScreenHeader {
         this.action()
       }
       .width('100%')
+      // 三页右侧 action 槽大小不同(发现随机电台 40、音阁图标 22、电台无按钮),
+      // Row 按内容自适应会让标题上下跳;定高与 Android ScreenHeader 的 48dp 对齐。
+      .height(48)
       .alignItems(VerticalAlign.Center)
 
       // 35×3 圆角细线,用「梁金」次强调色。金线紧跟标题行、标语降为线下方
@@ -209,12 +224,13 @@ export struct ScreenHeader {
         .borderRadius(2)
         .margin({ top: 4 })
 
-      if (this.subtitle.length > 0) {
-        Text(this.subtitle)
-          .fontSize(TypeScale.label * this.fontScale)
-          .fontColor(this.scheme.onSurfaceVariant)
-          .margin({ top: 10 })
-      }
+      // 副标恒占一行:没有副标的页也保留同高的一格(空串用不换行空格占位),
+      // 否则切 tab 时整页内容会上下跳(与 Android ScreenHeader 同一修法)。
+      Text(this.subtitle.length > 0 ? this.subtitle : '\u00A0')
+        .fontSize(TypeScale.label * this.fontScale)
+        .fontColor(this.scheme.onSurfaceVariant)
+        .margin({ top: 10 })
+        .maxLines(1)
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
@@ -229,6 +245,10 @@ export struct TopBar {
   @Prop fontScale: number;
   @Prop title: string;
   onBack: () => void = () => {};
+  /// 右侧动作插槽(子页里的布局切换 / 清空 / 播放模式按钮)。默认空。
+  @BuilderParam action: () => void = this.emptyAction;
+
+  @Builder emptyAction(): void {}
 
   build() {
     Row({ space: 4 }) {
@@ -250,6 +270,8 @@ export struct TopBar {
         .layoutWeight(1)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+      this.action()
     }
     .width('100%')
     .padding({ left: 4, right: 12, top: 6, bottom: 6 })
