@@ -6,7 +6,7 @@
 > 做的过程见 `HISTORY.md`,具体故障见 `TROUBLESHOOTING.md`。
 > **本文只记「未完成」与「以后」**,所以通篇偏悲观 —— 那是它的用途。
 >
-> 现状表截止 **2026-12-14**(拆分日现读)。商店时代的「在架/提审」口径已随 2026-12-04 的分发变更作废,
+> 现状表截止 **2026-12-17**(1.1.6 发布日现读)。商店时代的「在架/提审」口径已随 2026-12-04 的分发变更作废,
 > 旧就地注记照抄进 [`ROADMAP-ARCHIVE.md`](ROADMAP-ARCHIVE.md) 「〇」,**别按它们行动**。
 > 本文 2026-12-14 起只留现状、没验过清单的指针、遗留与演进;明细见拆分件(头部各有指针)。
 
@@ -14,12 +14,12 @@
 
 ## 一、三端版本与进度
 
-| 端 | 当前版本(2026-12-14 现读) | 分发 |
+| 端 | 当前版本(2026-12-17 现读) | 分发 |
 |---|---|---|
-| Android | 1.1.3 / versionCode 14(`android/app/build.gradle`) | 官网 download.html + GitHub Releases;应用内更新读 `releases.json` |
-| HarmonyOS | 1.1.3 / 1000013(`harmony/AppScope/app.json5`) | 同上 |
-| macOS | 1.1.3 / build 12(`Info.plist`;`dist/余音-Reverb-1.1.3-universal.dmg`) | 同上(自分发 dmg) |
-| iOS | 1.1.3 / build 10(`ios/dist/` 三份 ipa) | 同上(下载页 ipa) |
+| Android | 1.1.6 / versionCode 17(`android/app/build.gradle`) | 官网 download.html + GitHub Releases;应用内更新读 `releases.json` |
+| HarmonyOS | 1.1.6 / 1000016(`harmony/AppScope/app.json5`) | 同上 |
+| macOS | 1.1.6 / build 15(`Info.plist`;`dist/余音-Reverb-1.1.6-universal.dmg`) | 同上(自分发 dmg) |
+| iOS | 1.1.6 / build 13(`ios/dist/` 开发签名 ipa) | 同上(下载页 ipa) |
 
 - **分发口径 2026-12-04 起**:四端不再提交任何应用商店、不走 TestFlight;下载页静态镜像为主、Releases 兜底。商店时代的在架/提审叙述(含旧「一」的注记与包表)照抄进 [`ROADMAP-ARCHIVE.md`](ROADMAP-ARCHIVE.md) 「〇、旧就地注记」,不再是当前路径。
 - **每端只有一个包**(Android 两 flavor 已于 1.0.5 合并,H205);「就绪」只指代码与产物就绪。
