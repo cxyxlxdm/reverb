@@ -336,6 +336,9 @@
     <string name="theme_light">浅色 · 宣纸</string>
     <string name="theme_dark">深色 · 水墨</string>
     <string name="theme_white">纯白</string>
+    <string name="drawer_dark_mode">夜间模式</string>
+    <string name="drawer_light_mode">日间模式</string>
+    <string name="drawer_listen_total">累计收听</string>
     <string name="set_font">字号</string>
     <string name="font_small">小</string>
     <string name="font_normal">标准</string>

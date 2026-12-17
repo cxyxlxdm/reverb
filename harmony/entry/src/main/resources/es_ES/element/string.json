@@ -601,6 +601,18 @@
       "value": "Blanco puro"
     },
     {
+      "name": "drawer_dark_mode",
+      "value": "Modo oscuro"
+    },
+    {
+      "name": "drawer_light_mode",
+      "value": "Modo claro"
+    },
+    {
+      "name": "drawer_listen_total",
+      "value": "Tiempo escuchado"
+    },
+    {
       "name": "font_small",
       "value": "Pequeño"
     },
@@ -2027,6 +2039,14 @@
     {
       "name": "bili_login_title",
       "value": "Vincular tu cuenta de Bilibili"
+    },
+    {
+      "name": "bili_login_scan_tab",
+      "value": "Escaneo"
+    },
+    {
+      "name": "bili_login_sms_tab",
+      "value": "SMS"
     },
     {
       "name": "bili_login_desc",

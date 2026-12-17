@@ -255,32 +255,9 @@ fun LibrarySectionScreen(
     }
 
     if (section == LIB_SEC_BILIBILI) {
-        // 登录 / 退出登录与标题同一行(右上角),不再在标题栏下面另占一行。
-        val biliAuth by container.bilibiliAuthStore.auth.collectAsStateWithLifecycle()
-        var biliLoginSignal by remember { mutableStateOf(0) }
-        Column(Modifier.fillMaxSize()) {
-            TopBar(
-                title = title,
-                onBack = onBack,
-                action = {
-                    TextButton(onClick = {
-                        if (biliAuth != null) container.bilibiliAuthStore.clear()
-                        else biliLoginSignal++
-                    }) {
-                        Text(
-                            stringResource(
-                                if (biliAuth != null) R.string.bili_logout
-                                else R.string.bili_login_title
-                            ),
-                            maxLines = 1
-                        )
-                    }
-                }
-            )
-            Box(Modifier.fillMaxWidth().weight(1f)) {
-                BilibiliFollowDialog(onDismiss = {}, embedded = true, loginSignal = biliLoginSignal)
-            }
-        }
+        // 1.1.7:标题栏交给内嵌面板自己画 —— 普通页 / UP 主页 / 搜索页三种状态共用同一只
+        // TopBar,进 UP 主页不会再多出一条「哔哩哔哩」标题栏;登录 / 退出仍在标题栏右上角。
+        BilibiliFollowDialog(onDismiss = {}, embedded = true, onBack = onBack)
         return
     }
 

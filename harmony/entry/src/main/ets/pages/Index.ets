@@ -33,7 +33,7 @@ import { FootprintPage } from '../view/FootprintPage';
 import { AboutPage } from '../view/AboutPage';
 import { LicensesPage } from '../view/LicensesPage';
 import { PlayerController } from '../playback/PlayerController';
-import { Podcast, Episode, emptyPodcast } from '../model/Models';
+import { Podcast, Episode, emptyPodcast, listenedMsOf } from '../model/Models';
 import { Log } from '../util/Logger';
 import { L } from '../util/L';
 import { WidgetRoute } from '../widget/WidgetRoute';
@@ -41,6 +41,7 @@ import type common from '@ohos.app.ability.common';
 import ConfigurationConstant from '@ohos.app.ability.ConfigurationConstant';
 import window from '@ohos.window';
 import { TapGuard } from '../util/TapGuard';
+import { formatListenDuration } from '../view/Components';
 
 /**
  * 双击底部 tab 的时间窗(毫秒)。与 Android `GlassNavBar.DOUBLE_TAP_MS` **同值** ——
@@ -633,9 +634,7 @@ struct Index {
             this.syncTabToVisible();
           },
           onOpenAbout: () => { this.stack.pushPathByName('about', null); },
-          onOpenLicenses: () => { this.stack.pushPathByName('licenses', null); },
-          // 听觉足迹入口移到设置页(与 Android 一致),音阁页头不再放
-          onOpenFootprint: () => { this.stack.pushPathByName('footprint', null); }
+          onOpenLicenses: () => { this.stack.pushPathByName('licenses', null); }
         })
       }
       .hideTitleBar(true)
@@ -1076,222 +1075,41 @@ struct Index {
     // 之所以还要这层 Stack:播放条要能**落进**栏那 56vp 里(收束态),而栏是悬浮胶囊、
     // 压在页面内容之上,页面内容进不去 —— 只能盖在上面。
     Stack({ alignContent: Alignment.Bottom }) {
-      Column() {
-        HdsTabs({ barPosition: BarPosition.End, index: this.visibleIndexOf(this.tabKind) }) {
-          TabContent() {
-            DiscoverPage({
-              scheme: this.scheme(),
-              fontScale: this.fontScale(),
-              active: this.tabKind === 0 && this.stack.size() === 0,
-              settings: this.settings,
-              history: this.history,
-              subscriptions: this.subscriptions,
-              searchHistory: this.searchHistory,
-              radio: this.radio,
-              // `CATALOG=false` 的降级渠道下,有订阅的人首屏主体就是「最新」+ 播放态高亮(见 subscribeStarter)
-              inbox: this.inbox,
-              player: this.player,
-              bottomPad: this.underBarPad(),
-              onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-              // 双击底部「发现」回顶(见 [onTabBarClick])
-              scrollTopToken: this.discoverTopToken,
-              onOpenPodcast: (p: Podcast) => this.openPodcast(p),
-              // 封面/头像单独可点 → 频道页。与上面那颗不同:那颗拿整个 Podcast(发现页
-              // 手上就有),这颗只拿 feedUrl(列表行只有这一集),由 openPodcastByFeed 查/合成种子。
-              onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-              onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
-            })
-          }
-          .tabBar(this.slotDiscover(this.visibleIndexOf(0)))
-
-          // 追更回到底栏第二格;电台挪进音阁菜单后,这一格不再受「启用电台」开关影响。
-          TabContent() {
-            FeedPage({
-              scheme: this.scheme(),
-              fontScale: this.fontScale(),
-              player: this.player,
-              inbox: this.inbox,
-              subscriptions: this.subscriptions,
-              history: this.history,
-              bottomPad: this.underBarPad(),
-              onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-              scrollTopToken: this.feedTopToken,
-              onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-              onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
-            })
-          }
-          .tabBar(this.slotFeed(this.visibleIndexOf(2)))
-
-          TabContent() {
-            LibraryPage({
-              scheme: this.scheme(),
-              fontScale: this.fontScale(),
-              player: this.player,
-              settings: this.settings,
-              subscriptions: this.subscriptions,
-              favorites: this.favorites,
-              downloads: this.downloads,
-              history: this.history,
-              downloadManager: this.downloadManager,
-              bottomPad: this.underBarPad(),
-              onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-              scrollTopToken: this.libraryTopToken,
-              onOpenPodcast: (p: Podcast) => this.openPodcast(p),
-              onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-              notes: this.notes,
-              inbox: this.inbox,
-              // 电台作为音阁子页需要电台 store(原来它自己占底栏那一格时由 Index 直传)
-              stations: this.stations,
-              onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
-              onPlayNote: (n: EpisodeNote) => this.playNote(n),
-              onOpenListenStats: () => { this.stack.pushPathByName('listen_stats', null); },
-              // 菜单某一行 → 全屏子页(底栏收起,悬浮迷你条常驻,与 Android `library/{section}` 同形)
-              onOpenSection: (id: string) => {
-                this.libSection = id;
-                this.stack.pushPathByName('library_section', null);
-              }
-            })
-          }
-          .tabBar(this.slotLibrary(this.visibleIndexOf(3)))
-
-        }
-        /**
-         * 栏交给 **`HdsTabs` 的悬浮样式**画(2026-10-14,路线 A;自绘胶囊退役进
-         * `harmony/shelved/PillTabBar.ets`,恢复步骤在那份文件头部)。
-         *
-         * **悬浮样式要求三条同时成立**(官方示例的硬条件,少一条就画成普通通栏):
-         * `barOverlap(true)` + `vertical(false)` + `barPosition(BarPosition.End)`。
-         *
-         * - `barHeight(56)`:系统默认也是 56,显式写出来免得以后有人以为它跟着内容自适应;
-         * - `barOverlap(true)`:栏**透**——糊的是它背后那行列表内容。这要求页面给底部让出
-         *   余量([underBarPad]),否则滚到底末项被栏压住;
-         * - `barFloatingStyle`:侧边距 23vp、宽度 = 窗口宽 − 2×23vp、距屏底 = 整个手势避让区,
-         *   材质档位见 `BottomBar.barFloating`;**其中 `barOpacity` 按 `collapsed` 取**
-         *   (2026-10-15 第五轮):收束态整条系统栏淡到 0,因为那一行由播放条自己当容器,
-         *   两层胶囊叠着就不是参考片那个形态。代价是**这一行三个 tab 在收束态点不动** —— 那条
-         *   现在是设计的必然(先点球展开再切格),不是待修的 bug,口径见 `BottomBar` 头部那一节;
-         * - **不再写 `barBackgroundColor` / `barBackgroundBlurStyle` / `divider`**。这三条是
-         *   "近似磨砂"那一版的零件,而这一版要验的正是**系统材质自己长什么样** —— 同时压上去
-         *   就等于又自绘一层,装机看到的不是系统的东西(深浅态那一侧的坑见 H174);
-         * - `scrollable(false)`:左右滑切页仍关着,与自绘版一致(列表里有横滑组件,会抢手势);
-         * - **`padding` 只留 top**(见下一层):栏底到屏底那一段由 `barBottomMargin` 给,
-         *   所以 Tabs 必须铺到屏底,列表才滚得到栏**背后**。系统栏那版在这里压了
-         *   `bottom: bottomInset`,那是"栏贴着手势区上沿"的形状,已经不适用。
-         */
-        .barHeight(TAB_BAR_H)
-        .barMode(BarMode.Fixed)
-        .vertical(false)
-        .scrollable(false)
-        .barOverlap(true)
-        .barFloatingStyle(barFloating(this.bottomInset, this.windowWVp, this.materialType, this.collapsed))
-        // 双击回顶的判定(见 [onTabBarClick])。⚠️ 它与 `onChange` **不是一回事**:
-        // 点当前那一格不换页、不走 `onChange`,但这里照样回调 —— 双击的第一下只能在这儿数到。
-        .onTabBarClick((i: number) => { this.onTabBarClick(i); })
-        .onChange((i: number) => {
-          this.tab = i;
-          // 同时记下页身份:可见下标会随「电台」在场与否变化,后面所有"在哪一页"的判断读它。
-          this.tabKind = this.kindAt(i);
-          // 换格就把双击窗口清掉:先点 A 切过去、紧接着补一下,不该被读成"双击 A"
-          this.lastTabTapAt = -1;
-          this.lastTabTapIdx = -1;
-        })
-        .width('100%')
-        .height('100%')
-      }
-      .width('100%')
-      .height('100%')
-      .padding({ top: this.topInset })
-      // 抽屉拉出时主界面轻微缩小(6%)并模糊(Android 12+ 同一效果,与 Android 侧同值)。
-      .scale({
-        x: 1 - 0.06 * this.drawerFrac,
-        y: 1 - 0.06 * this.drawerFrac
-      })
-      .blur(this.drawerOpen ? 6 * this.drawerFrac : 0)
-
-      /**
-       * 播放条。**挂在 Tabs 之后**:两者同处底部对齐的 Stack,后写的在上,
-       * 收束态播放条才盖得住悬浮栏那 56vp。
-       */
-      if (this.player.current !== null) {
-        Column() {
-          MiniPlayerBar({
-            scheme: this.scheme(),
-            fontScale: this.fontScale(),
-            player: this.player,
-            collapsed: this.collapsed,
-            // 三个 tab 外壳这一颗**开**封面跳转;频道详情页那处(上面 `podcast` 分支)保持关,
-            // 在那里点自己这档的头像等于往栈上再压一份同一个页面。
-            coverOpensChannel: true,
-            onExpand: () => { this.stack.pushPathByName('player', null); },
-            onOpenQueue: () => { this.stack.pushPathByName('queue', null); },
-            onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-            onBallTap: () => this.expandMini(),
-            onClose: () => this.closeMini(this.tabMiniRect())
-          })
-          .opacity(this.barGhost ? 0 : 1)
-        }
-        .width('100%')
-        /**
-         * 落点随收束态在 `bottomInset` 与 `bottomInset + 56 + 8` 之间弹簧过去,
-         * 曲线与播放条内部那几个几何量同源([morphSpring])—— 两处不同步就是"散架"。
-         */
-        .padding({ bottom: this.miniBottom() })
-        /**
-         * **自身不吃触摸**。这一层是"落点容器",它的 `padding({ bottom })` 一直铺到屏底,
-         * 默认命中模式下会把整块透明区域(含 tab 栏那 56vp)的点击全吞掉 —— 于是
-         * **"只要播放条在显示,三个 tab 就全部点不动"**(装机实测:点音阁无反应,
-         * 而同一坐标在收起态会命中播放条自己的按钮)。
-         * `HitTestMode.None` 只放过容器自身,子节点(播放条那一行)照常响应。
-         */
-        .hitTestBehavior(HitTestMode.None)
-        .animation({ curve: morphSpring() })
-        /** 塌陷退场与频道页那处同一条(见 podcast 分支的注释)。 */
-        .transition(TransitionEffect.scale({ x: 1, y: 0 })
-          .combine(TransitionEffect.OPACITY)
-          .animation({ curve: morphSpring() }))
-      }
-
-      // 左缘起手条:20vp 宽全高透明条。放在抽屉之前 ⇒ 抽屉打开后它被面板盖住,不会挡条目点击。
-      if (!this.drawerOpen) {
-        Row()
-          .width(20)
-          .height('100%')
-          .position({ x: 0, y: 0 })
-          .gesture(
-            PanGesture({ direction: PanDirection.Horizontal, distance: 4 })
-              .onActionStart(() => { this.drawerDragging = true; this.drawerOpen = true; })
-              .onActionUpdate((e: GestureEvent) => {
-                if (!this.drawerDragging) return;
-                this.drawerFrac = this.clampFrac(e.offsetX / this.drawerW());
-              })
-              .onActionEnd(() => { this.endDrawerDrag(); })
-              .onActionCancel(() => { this.endDrawerDrag(); })
-          )
-      }
-
-      // ── 侧边抽屉 ──
+      // ── 侧边抽屉(位于主界面下层,与主界面同一 z 轴高度;主界面整体右移让出抽屉)──
       if (this.drawerOpen) {
-        Row()
-          .width('100%')
-          .height('100%')
-          .position({ x: 0, y: 0 })
-          .backgroundColor('#000000')
-          .opacity(0.45 * this.drawerFrac)
-          .onClick(() => { this.closeDrawer(); })
-
         Column() {
-          Column({ space: 6 }) {
-            Text($r('app.string.app_name'))
-              .fontSize(TypeScale.headlineMedium * this.fontScale())
-              .fontWeight(600)
-              .fontColor(this.scheme().onSurface)
-            Text(L.s('app_slogan'))
-              .fontSize(TypeScale.label * this.fontScale())
-              .fontColor(this.scheme().onSurfaceVariant)
+          // 抽屉顶部不再重复主页的「余音 + 余音绕梁,隽永悠长」,
+          // 改成一枚声波徽标 + 累计收听时长(和听觉足迹呼应的小统计头)。
+          Row({ space: 14 }) {
+            Row() {
+              Glyph({ symbol: Sym.playing, dim: 22, color: this.scheme().primary })
+            }
+            .width(40)
+            .height(40)
+            .justifyContent(FlexAlign.Center)
+            .backgroundColor(withAlpha(this.scheme().primary, 0.14))
+            .borderRadius(12)
+
+            Column({ space: 2 }) {
+              Text(L.s('drawer_listen_total'))
+                .fontSize(TypeScale.label * this.fontScale())
+                .fontColor(this.scheme().onSurfaceVariant)
+              if (this.listenTotalMs() > 0) {
+                Text(formatListenDuration(Math.floor(this.listenTotalMs() / 1000)))
+                  .fontSize(TypeScale.titleMedium * this.fontScale())
+                  .fontWeight(600)
+                  .fontColor(this.scheme().onSurface)
+              } else {
+                Text(L.s('listen_stats_empty'))
+                  .fontSize(TypeScale.body * this.fontScale())
+                  .fontColor(this.scheme().onSurfaceVariant)
+              }
+            }
+            .alignItems(HorizontalAlign.Start)
           }
-          .alignItems(HorizontalAlign.Start)
           .width('100%')
           .padding({ left: 24, right: 24, top: 28, bottom: 18 })
+          .alignItems(VerticalAlign.Center)
 
           Divider()
             .strokeWidth(0.5)
@@ -1299,24 +1117,27 @@ struct Index {
             .margin({ left: 20, right: 20 })
           Row().width('100%').height(8)
 
-          this.drawerItem(Sym.settings, L.s('nav_settings'), () => {
-            this.closeDrawer();
-            this.stack.pushPathByName('settings', null);
-          })
           this.drawerItem(Sym.footprint, L.s('footprint_title'), () => {
             this.closeDrawer();
             this.stack.pushPathByName('footprint', null);
           })
-          this.drawerItem(Sym.info, L.s('set_about'), () => {
+          this.drawerItem(Sym.settings, L.s('nav_settings'), () => {
             this.closeDrawer();
-            this.stack.pushPathByName('about', null);
+            this.stack.pushPathByName('settings', null);
           })
+          // 关于只在设置里有入口;侧边栏不再重复放。
+
+          Blank()
+          // 底部左侧:一键切换日间 / 夜间模式。
+          this.drawerThemeToggle(this.settings.themeMode === 2 ||
+            (this.settings.themeMode === 0 && this.systemDark))
         }
         .width(this.drawerW())
         .height('100%')
         .position({ x: 0, y: 0 })
         .translate({ x: -this.drawerW() * (1 - this.drawerFrac) })
-        .backgroundColor(this.scheme().surface)
+        // 与主界面同用 background(浅色宣纸 / 深色水墨),不用更白的 surface。
+        .backgroundColor(this.scheme().background)
         .padding({ top: this.topInset, bottom: this.bottomInset })
         .gesture(
           PanGesture({ direction: PanDirection.Horizontal, distance: 8 })
@@ -1328,6 +1149,229 @@ struct Index {
             .onActionEnd(() => { this.endDrawerDrag(); })
             .onActionCancel(() => { this.endDrawerDrag(); })
         )
+      }
+
+      // ── 主界面(随抽屉进度整体右移,左侧圆角露出下层抽屉;不缩小/不模糊/不盖遮罩)──
+      Stack({ alignContent: Alignment.Bottom }) {
+          Column() {
+            HdsTabs({ barPosition: BarPosition.End, index: this.visibleIndexOf(this.tabKind) }) {
+              TabContent() {
+                DiscoverPage({
+                  scheme: this.scheme(),
+                  fontScale: this.fontScale(),
+                  active: this.tabKind === 0 && this.stack.size() === 0,
+                  settings: this.settings,
+                  history: this.history,
+                  subscriptions: this.subscriptions,
+                  searchHistory: this.searchHistory,
+                  radio: this.radio,
+                  // `CATALOG=false` 的降级渠道下,有订阅的人首屏主体就是「最新」+ 播放态高亮(见 subscribeStarter)
+                  inbox: this.inbox,
+                  player: this.player,
+                  bottomPad: this.underBarPad(),
+                  onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
+                  // 双击底部「发现」回顶(见 [onTabBarClick])
+                  scrollTopToken: this.discoverTopToken,
+                  onOpenPodcast: (p: Podcast) => this.openPodcast(p),
+                  // 封面/头像单独可点 → 频道页。与上面那颗不同:那颗拿整个 Podcast(发现页
+                  // 手上就有),这颗只拿 feedUrl(列表行只有这一集),由 openPodcastByFeed 查/合成种子。
+                  onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+                  onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
+                })
+              }
+              .tabBar(this.slotDiscover(this.visibleIndexOf(0)))
+
+              // 追更回到底栏第二格;电台挪进音阁菜单后,这一格不再受「启用电台」开关影响。
+              TabContent() {
+                FeedPage({
+                  scheme: this.scheme(),
+                  fontScale: this.fontScale(),
+                  player: this.player,
+                  inbox: this.inbox,
+                  subscriptions: this.subscriptions,
+                  history: this.history,
+                  bottomPad: this.underBarPad(),
+                  onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
+                  scrollTopToken: this.feedTopToken,
+                  onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+                  onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
+                })
+              }
+              .tabBar(this.slotFeed(this.visibleIndexOf(2)))
+
+              TabContent() {
+                LibraryPage({
+                  scheme: this.scheme(),
+                  fontScale: this.fontScale(),
+                  player: this.player,
+                  settings: this.settings,
+                  subscriptions: this.subscriptions,
+                  favorites: this.favorites,
+                  downloads: this.downloads,
+                  history: this.history,
+                  downloadManager: this.downloadManager,
+                  bottomPad: this.underBarPad(),
+                  onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
+                  scrollTopToken: this.libraryTopToken,
+                  onOpenPodcast: (p: Podcast) => this.openPodcast(p),
+                  onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+                  notes: this.notes,
+                  inbox: this.inbox,
+                  // 电台作为音阁子页需要电台 store(原来它自己占底栏那一格时由 Index 直传)
+                  stations: this.stations,
+                  onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
+                  onPlayNote: (n: EpisodeNote) => this.playNote(n),
+                  onOpenListenStats: () => { this.stack.pushPathByName('listen_stats', null); },
+                  // 菜单某一行 → 全屏子页(底栏收起,悬浮迷你条常驻,与 Android `library/{section}` 同形)
+                  onOpenSection: (id: string) => {
+                    this.libSection = id;
+                    this.stack.pushPathByName('library_section', null);
+                  }
+                })
+              }
+              .tabBar(this.slotLibrary(this.visibleIndexOf(3)))
+
+            }
+            /**
+             * 栏交给 **`HdsTabs` 的悬浮样式**画(2026-10-14,路线 A;自绘胶囊退役进
+             * `harmony/shelved/PillTabBar.ets`,恢复步骤在那份文件头部)。
+             *
+             * **悬浮样式要求三条同时成立**(官方示例的硬条件,少一条就画成普通通栏):
+             * `barOverlap(true)` + `vertical(false)` + `barPosition(BarPosition.End)`。
+             *
+             * - `barHeight(56)`:系统默认也是 56,显式写出来免得以后有人以为它跟着内容自适应;
+             * - `barOverlap(true)`:栏**透**——糊的是它背后那行列表内容。这要求页面给底部让出
+             *   余量([underBarPad]),否则滚到底末项被栏压住;
+             * - `barFloatingStyle`:侧边距 23vp、宽度 = 窗口宽 − 2×23vp、距屏底 = 整个手势避让区,
+             *   材质档位见 `BottomBar.barFloating`;**其中 `barOpacity` 按 `collapsed` 取**
+             *   (2026-10-15 第五轮):收束态整条系统栏淡到 0,因为那一行由播放条自己当容器,
+             *   两层胶囊叠着就不是参考片那个形态。代价是**这一行三个 tab 在收束态点不动** —— 那条
+             *   现在是设计的必然(先点球展开再切格),不是待修的 bug,口径见 `BottomBar` 头部那一节;
+             * - **不再写 `barBackgroundColor` / `barBackgroundBlurStyle` / `divider`**。这三条是
+             *   "近似磨砂"那一版的零件,而这一版要验的正是**系统材质自己长什么样** —— 同时压上去
+             *   就等于又自绘一层,装机看到的不是系统的东西(深浅态那一侧的坑见 H174);
+             * - `scrollable(false)`:左右滑切页仍关着,与自绘版一致(列表里有横滑组件,会抢手势);
+             * - **`padding` 只留 top**(见下一层):栏底到屏底那一段由 `barBottomMargin` 给,
+             *   所以 Tabs 必须铺到屏底,列表才滚得到栏**背后**。系统栏那版在这里压了
+             *   `bottom: bottomInset`,那是"栏贴着手势区上沿"的形状,已经不适用。
+             */
+            .barHeight(TAB_BAR_H)
+            .barMode(BarMode.Fixed)
+            .vertical(false)
+            .scrollable(false)
+            .barOverlap(true)
+            .barFloatingStyle(barFloating(this.bottomInset, this.windowWVp, this.materialType, this.collapsed, this.drawerFrac))
+            // 双击回顶的判定(见 [onTabBarClick])。⚠️ 它与 `onChange` **不是一回事**:
+            // 点当前那一格不换页、不走 `onChange`,但这里照样回调 —— 双击的第一下只能在这儿数到。
+            .onTabBarClick((i: number) => { this.onTabBarClick(i); })
+            .onChange((i: number) => {
+              this.tab = i;
+              // 同时记下页身份:可见下标会随「电台」在场与否变化,后面所有"在哪一页"的判断读它。
+              this.tabKind = this.kindAt(i);
+              // 换格就把双击窗口清掉:先点 A 切过去、紧接着补一下,不该被读成"双击 A"
+              this.lastTabTapAt = -1;
+              this.lastTabTapIdx = -1;
+            })
+            .width('100%')
+            .height('100%')
+          }
+          .width('100%')
+          .height('100%')
+          .padding({ top: this.topInset })
+
+        /**
+         * 播放条。**挂在 Tabs 之后**:两者同处底部对齐的 Stack,后写的在上,
+         * 收束态播放条才盖得住悬浮栏那 56vp。
+         */
+        if (this.player.current !== null) {
+          Column() {
+            MiniPlayerBar({
+              scheme: this.scheme(),
+              fontScale: this.fontScale(),
+              player: this.player,
+              collapsed: this.collapsed,
+              // 三个 tab 外壳这一颗**开**封面跳转;频道详情页那处(上面 `podcast` 分支)保持关,
+              // 在那里点自己这档的头像等于往栈上再压一份同一个页面。
+              coverOpensChannel: true,
+              onExpand: () => { this.stack.pushPathByName('player', null); },
+              onOpenQueue: () => { this.stack.pushPathByName('queue', null); },
+              onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+              onBallTap: () => this.expandMini(),
+              onClose: () => this.closeMini(this.tabMiniRect())
+            })
+            .opacity((this.barGhost ? 0 : 1) * (1 - this.drawerFrac))
+          }
+          .width('100%')
+          /**
+           * 落点随收束态在 `bottomInset` 与 `bottomInset + 56 + 8` 之间弹簧过去,
+           * 曲线与播放条内部那几个几何量同源([morphSpring])—— 两处不同步就是"散架"。
+           */
+          .padding({ bottom: this.miniBottom() })
+          /**
+           * **自身不吃触摸**。这一层是"落点容器",它的 `padding({ bottom })` 一直铺到屏底,
+           * 默认命中模式下会把整块透明区域(含 tab 栏那 56vp)的点击全吞掉 —— 于是
+           * **"只要播放条在显示,三个 tab 就全部点不动"**(装机实测:点音阁无反应,
+           * 而同一坐标在收起态会命中播放条自己的按钮)。
+           * `HitTestMode.None` 只放过容器自身,子节点(播放条那一行)照常响应。
+           */
+          .hitTestBehavior(HitTestMode.None)
+          .animation({ curve: morphSpring() })
+          /** 塌陷退场与频道页那处同一条(见 podcast 分支的注释)。 */
+          .transition(TransitionEffect.scale({ x: 1, y: 0 })
+            .combine(TransitionEffect.OPACITY)
+            .animation({ curve: morphSpring() }))
+        }
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(this.scheme().background)
+      .translate({ x: this.drawerW() * this.drawerFrac })
+      .borderRadius({
+        topLeft: 24 * this.drawerFrac,
+        bottomLeft: 24 * this.drawerFrac
+      })
+      .clip(true)
+
+      // 抽屉打开时罩住主界面:轻点收起,向左拖动跟手收起(不让触摸穿透到列表)。
+      if (this.drawerOpen) {
+        Row()
+          .width(Math.max(0, this.windowWVp - this.drawerW() * this.drawerFrac))
+          .height('100%')
+          .position({ x: this.drawerW() * this.drawerFrac, y: 0 })
+          // 不压暗主界面:主界面与抽屉同用 background 底色,压暗会让抽屉显得更白。
+          .onClick(() => { this.closeDrawer(); })
+          .gesture(
+            PanGesture({ direction: PanDirection.Left, distance: 4 })
+              .onActionStart(() => { this.drawerDragging = true; })
+              .onActionUpdate((e: GestureEvent) => {
+                if (!this.drawerDragging) return;
+                this.drawerFrac = this.clampFrac(1 + e.offsetX / this.drawerW());
+              })
+              .onActionEnd(() => { this.endDrawerDrag(); })
+              .onActionCancel(() => { this.endDrawerDrag(); })
+          )
+      }
+
+      // 左侧起手区:原先只有 20vp 窄条,手指稍靠里就拉不动。现在放宽到屏宽 38%;
+      // 透明且不拦下层点击(HitTestMode.Transparent),只认向右的横向拖动。
+      if (!this.drawerOpen) {
+        Row()
+          .width(Math.max(40, this.windowWVp * 0.38))
+          // 底栏那一条的横滑交给 HdsTabs 切页,不能被这里抢成抽屉起手。
+          // 栏顶 = 窗口高 − 手势避让区 − TAB_BAR_H。
+          .height(Math.max(0, this.windowHvp - this.bottomInset - TAB_BAR_H))
+          .position({ x: 0, y: 0 })
+          .hitTestBehavior(HitTestMode.Transparent)
+          .gesture(
+            PanGesture({ direction: PanDirection.Right, distance: 4 })
+              .onActionStart(() => { this.drawerDragging = true; this.drawerOpen = true; })
+              .onActionUpdate((e: GestureEvent) => {
+                if (!this.drawerDragging) return;
+                this.drawerFrac = this.clampFrac(e.offsetX / this.drawerW());
+              })
+              .onActionEnd(() => { this.endDrawerDrag(); })
+              .onActionCancel(() => { this.endDrawerDrag(); })
+          )
       }
     }
     .width('100%')
@@ -1395,5 +1439,47 @@ struct Index {
     .padding({ left: 20, right: 20, top: 12, bottom: 12 })
     .alignItems(VerticalAlign.Center)
     .onClick(act)
+  }
+
+  /// 抽屉底部左侧的日夜切换:当前深色就显示「日间模式」(点一下切浅色),反之亦然。
+  @Builder
+  drawerThemeToggle(dark: boolean) {
+    Row() {
+      Row() {
+        Glyph({ symbol: dark ? Sym.sun : Sym.moon, dim: 20, color: this.scheme().primary })
+      }
+      .width(36)
+      .height(36)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor(withAlpha(this.scheme().primary, 0.12))
+      .borderRadius(10)
+
+      Text(L.s(dark ? 'drawer_light_mode' : 'drawer_dark_mode'))
+        .fontSize(TypeScale.body * this.fontScale())
+        .fontColor(this.scheme().onSurface)
+        .margin({ left: 14 })
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 12, bottom: 12 })
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => { this.toggleTheme(); })
+  }
+
+  /// 抽屉顶部「累计收听」:所有频道累计时长之和。
+  private listenTotalMs(): number {
+    const arr = this.listenStats.stats;
+    let total = 0;
+    for (let i = 0; i < arr.length; i++) total += listenedMsOf(arr[i]);
+    return total;
+  }
+
+  private toggleTheme(): void {
+    const mode: number = this.settings.themeMode;
+    const dark: boolean = mode === 2 || (mode === 0 && this.systemDark);
+    this.settings.setThemeMode(dark ? 1 : 2);
+    this.tick = this.tick + 1;
+    this.applySystemBar();
+    this.applyColorMode();
   }
 }

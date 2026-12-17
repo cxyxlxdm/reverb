@@ -3,8 +3,10 @@ package com.yuyin.reverb.ui.screens
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
@@ -86,7 +89,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -174,7 +178,9 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     var showReorder by remember { mutableStateOf(false) }
 
     // 搜索历史与语音搜索(1.1.0)
-    var searchFocused by remember { mutableStateOf(false) }
+    // 1.1.8:搜索改为独立搜索页 —— 首页只留一条入口,点开才进入输入/历史/结果页;
+    // 清空输入框回到搜索历史(仍在搜索页内),返回才回首页推荐,不再把首页内容顶掉。
+    var searchOpen by remember { mutableStateOf(false) }
     val searchHistory by container.searchHistoryStore.items.collectAsStateWithLifecycle()
     var showClearSearchHistory by remember { mutableStateOf(false) }
     val voice = remember { VoiceSearchController(context) }
@@ -228,7 +234,16 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     // 发现页在 tab 外壳里是常驻组合,切 tab 不会走 onDispose,所以可见性也必须驱动取消。
     LaunchedEffect(visible) { if (!visible) voice.cancel() }
     DisposableEffect(Unit) { onDispose { voice.cancel() } }
-    val browsing = vm.state is DiscoverState.Idle
+    fun closeSearch() {
+        keyboard?.hide()
+        focusManager.clearFocus()
+        voice.cancel()
+        // 清空查询同时把 DiscoverViewModel 的 state 复位到 Idle,
+        // 否则首页会残留上一次的搜索结果/加载态,推荐列表回不来。
+        vm.clearQuery()
+        searchOpen = false
+    }
+    BackHandler(enabled = searchOpen && visible) { closeSearch() }
     val pagerState = rememberPagerState(pageCount = { categories.size })
 
     // 继续收听:进度在 10s..95% 之间且未播完的历史条目,最新在前,最多 15 条
@@ -246,6 +261,110 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     val subs by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
     val firstRun = subs.isEmpty() && history.isEmpty()
 
+    if (searchOpen) {
+        // 独立搜索页:返回 + 输入框(自动聚焦) + 历史/结果占满整页。
+        // 进入时输入框为空,有历史就先铺历史面板;提交后原地出结果;清空回到历史面板;
+        // 返回(或系统返回键)才关页,首页推荐原样还在下面。
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 4.dp, top = 12.dp, end = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { closeSearch() }) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.bili_back)
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                OutlinedTextField(
+                    value = vm.query,
+                    onValueChange = vm::onQueryChange,
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                    placeholder = {
+                        Text(
+                            stringResource(if (BuildConfig.CATALOG) R.string.search_hint else R.string.search_hint_url),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (vm.query.isNotEmpty()) {
+                                IconButton(onClick = {
+                                    vm.clearQuery()
+                                }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
+                                }
+                            }
+                            if (voiceSupported) {
+                                IconButton(onClick = onMicTap,
+                                    enabled = voiceState !is VoiceSearchController.State.Transcribing) {
+                                    when (voiceState) {
+                                        is VoiceSearchController.State.Idle ->
+                                            Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_search))
+                                        is VoiceSearchController.State.Recording ->
+                                            Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.voice_stop),
+                                                tint = MaterialTheme.colorScheme.error)
+                                        is VoiceSearchController.State.Transcribing ->
+                                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        keyboard?.hide()
+                        val q = vm.query.trim()
+                        if (!BuildConfig.CATALOG && !q.startsWith("http://", true) &&
+                            !q.startsWith("https://", true) && !BilibiliSource.looksLikeVideo(q)
+                        ) {
+                            if (q.isNotEmpty()) Toast.makeText(context, R.string.search_url_only, Toast.LENGTH_SHORT).show()
+                        } else {
+                            vm.search(region)
+                        }
+                    }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        cursorColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+            }
+
+            when (val s = vm.state) {
+                DiscoverState.Idle -> {
+                    if (vm.query.isBlank() && searchHistory.isNotEmpty()) {
+                        SearchHistoryPanel(
+                            items = searchHistory,
+                            onPick = { q ->
+                                focusManager.clearFocus()
+                                keyboard?.hide()
+                                vm.onQueryChange(q)
+                                vm.search(region)
+                            },
+                            onDelete = { container.searchHistoryStore.remove(it) },
+                            onClearAll = { showClearSearchHistory = true }
+                        )
+                    }
+                }
+                DiscoverState.Loading -> LoadingBox()
+                DiscoverState.Empty -> EmptyHint(stringResource(R.string.load_failed))
+                is DiscoverState.Success -> SearchResults(s = s, vm = vm, onOpen = onOpen, scrollTopToken = scrollTopToken)
+                is DiscoverState.Live -> LiveResult(s.episode)
+            }
+        }
+    } else {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
             title = stringResource(R.string.app_name),
@@ -289,92 +408,39 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
             }
         )
 
-        OutlinedTextField(
-            value = vm.query,
-            onValueChange = vm::onQueryChange,
+        // 1.1.8:首页只留一条不可编辑的搜索入口,点击进独立搜索页(输入/历史/结果都在那一页)。
+        // 首页自身恒为分类推荐(或降级渠道的订阅首屏),不再被搜索态顶掉。
+        Surface(
+            onClick = { searchOpen = true },
+            shape = RoundedCornerShape(14.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
-                .onFocusChanged { searchFocused = it.isFocused },
-            placeholder = {
-                // `singleLine = true` 只管输入内容,管不到 placeholder —— 它是一个独立的 Text,
-                // 长了会自己折行,把 decoration box 撑成两行高,于是光标看着像"两行居中"。
-                // 见 H224:所以这里要把那层限制补在 Text 上,而不只是写在外层参数里。
+        ) {
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(10.dp))
                 Text(
                     stringResource(if (BuildConfig.CATALOG) R.string.search_hint else R.string.search_hint_url),
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-            },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-            trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (vm.query.isNotEmpty()) {
-                        IconButton(onClick = {
-                            vm.clearQuery()
-                            keyboard?.hide()
-                        }) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
-                        }
-                    }
-                    // 语音搜索:点一下开始、再点一下结束(第二下后自动识别并发起检索)。
-                    if (voiceSupported) {
-                        IconButton(onClick = onMicTap,
-                            enabled = voiceState !is VoiceSearchController.State.Transcribing) {
-                            when (voiceState) {
-                                is VoiceSearchController.State.Idle ->
-                                    Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_search))
-                                is VoiceSearchController.State.Recording ->
-                                    Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.voice_stop),
-                                        tint = MaterialTheme.colorScheme.error)
-                                is VoiceSearchController.State.Transcribing ->
-                                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            }
-                        }
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {
-                keyboard?.hide()
-                // 关掉内容目录那一档**不做关键词检索** —— 关键词返回的是节目列表,同样构成动态目录。
-                // 只接受 http(s) 的 RSS 地址或一条视频地址(完整链接 / 短链 / BV 号);输入别的就提示一句,不发请求。
-                // 视频地址放行的理由与 `PodcastRepository.search` 里那段相同:粘链接是用户点名的那一条,
-                // 不是"下拉就能翻到的目录"。
-                val q = vm.query.trim()
-                if (!BuildConfig.CATALOG && !q.startsWith("http://", true) &&
-                    !q.startsWith("https://", true) && !BilibiliSource.looksLikeVideo(q)
-                ) {
-                    if (q.isNotEmpty()) Toast.makeText(context, R.string.search_url_only, Toast.LENGTH_SHORT).show()
-                } else {
-                    vm.search(region)
-                }
-            }),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                cursorColor = MaterialTheme.colorScheme.primary
-            )
-        )
+            }
+        }
 
-        val showHistory = browsing && searchFocused && vm.query.isBlank() && searchHistory.isNotEmpty()
-        if (showHistory) {
-            SearchHistoryPanel(
-                items = searchHistory,
-                onPick = { q ->
-                    focusManager.clearFocus()
-                    keyboard?.hide()
-                    vm.onQueryChange(q)
-                    vm.search(region)
-                },
-                onDelete = { container.searchHistoryStore.remove(it) },
-                onClearAll = { showClearSearchHistory = true }
-            )
-        } else if (browsing && (!BuildConfig.CATALOG || !thirdPartyContentEnabled)) {
+        if (!BuildConfig.CATALOG || !thirdPartyContentEnabled) {
             // 三方内容关闭:保留搜索、继续收听、已有订阅与内置引导音频,不展示任何节目目录。
             SubscribeStarter(
                 continueEntries = inProgress,
@@ -382,7 +448,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                 showRecommended = showRecommended,
                 scrollTopToken = scrollTopToken
             )
-        } else if (browsing) {
+        } else {
             val selectedIndex = pagerState.currentPage.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
             // 分类玻璃条悬浮在 pager 之上(内容从条下滚过,玻璃才有得"透");胶囊随拖动
             // 1:1 平移、选中项滚进可视区都收在 GlassChipsRow 内部 —— 外部不再需要
@@ -420,15 +486,8 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     }
                 )
             }
-        } else {
-            when (val s = vm.state) {
-                DiscoverState.Loading -> LoadingBox()
-                DiscoverState.Empty -> EmptyHint(stringResource(R.string.load_failed))
-                is DiscoverState.Success -> SearchResults(s = s, vm = vm, onOpen = onOpen, scrollTopToken = scrollTopToken)
-                is DiscoverState.Live -> LiveResult(s.episode)
-                DiscoverState.Idle -> Unit
-            }
         }
+    }
     }
 
     if (showClearSearchHistory) {

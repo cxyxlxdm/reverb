@@ -601,6 +601,18 @@
       "value": "纯白"
     },
     {
+      "name": "drawer_dark_mode",
+      "value": "夜间模式"
+    },
+    {
+      "name": "drawer_light_mode",
+      "value": "日间模式"
+    },
+    {
+      "name": "drawer_listen_total",
+      "value": "累计收听"
+    },
+    {
       "name": "font_small",
       "value": "小"
     },
@@ -2027,6 +2039,14 @@
     {
       "name": "bili_login_title",
       "value": "关联 B 站账号"
+    },
+    {
+      "name": "bili_login_scan_tab",
+      "value": "扫码登录"
+    },
+    {
+      "name": "bili_login_sms_tab",
+      "value": "短信登录"
     },
     {
       "name": "bili_login_desc",

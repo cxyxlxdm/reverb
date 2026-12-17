@@ -3,6 +3,9 @@ package com.yuyin.reverb.ui.screens
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardActions
@@ -23,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -47,10 +52,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -84,10 +94,11 @@ import kotlinx.coroutines.launch
 fun BilibiliFollowDialog(
     onDismiss: () -> Unit,
     embedded: Boolean = false,
+    onBack: () -> Unit = {},
     loginSignal: Int = 0
 ) {
     if (embedded) {
-        BilibiliFollowBody(onDismiss = {}, embedded = true, loginSignal = loginSignal)
+        BilibiliFollowBody(onDismiss = {}, embedded = true, onBack = onBack, loginSignal = loginSignal)
     } else {
         Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(
@@ -101,8 +112,14 @@ fun BilibiliFollowDialog(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean, loginSignal: Int = 0) {
+private fun BilibiliFollowBody(
+    onDismiss: () -> Unit,
+    embedded: Boolean,
+    onBack: () -> Unit = {},
+    loginSignal: Int = 0
+) {
     val context = LocalContext.current
     val container = (context.applicationContext as ReverbApp).container
     val authState by container.bilibiliAuthStore.auth.collectAsStateWithLifecycle()
@@ -133,6 +150,9 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean, loginSi
     var hotLoading by remember { mutableStateOf(false) }
     var hotReload by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
+    // 1.1.7:搜索改成独立页(点搜索框跳进来,输入框在顶栏、结果占满整页),
+    // 不再把结果塞在分段 tab 下面盖住主页面。
+    var searchOpen by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var searched by remember { mutableStateOf(false) }
@@ -144,6 +164,7 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean, loginSi
         pane = 0
         selectedUp = null
         upVideos = emptyList()
+        searchOpen = false
         if (a == null) {
             feed = emptyList()
             following = emptyList()
@@ -215,6 +236,19 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean, loginSi
         }
     }
 
+    // 带着旧关键词重新进搜索页时直接出结果,不用再点一次搜索。
+    LaunchedEffect(searchOpen) {
+        if (searchOpen && query.isNotBlank() && results.isEmpty() && !searching) {
+            doSearch(1)
+        }
+    }
+
+    if (embedded) {
+        BackHandler(enabled = searchOpen || selectedUp != null) {
+            if (searchOpen) searchOpen = false else selectedUp = null
+        }
+    }
+
     val labels = if (a == null) {
         // 登录不再占一格:右上角「关联 B 站账号」弹对话框。
         listOf(
@@ -229,132 +263,196 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean, loginSi
         )
     }
 
+    // 三个标签页支持横滑切换(点标签与横滑双向联动)。
+    val pagerState = rememberPagerState(pageCount = { labels.size })
+    LaunchedEffect(labels.size) { pagerState.scrollToPage(0) }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { pane = it }
+    }
+
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().padding(if (embedded) 12.dp else 16.dp)) {
-        // 1.1.6:内嵌进音阁子页时,页面顶栏已经有「哔哩哔哩」标题、返回键与右上角的
-        // 登录 / 退出登录,这里整行让出去;只有进到某个 UP 主页才画「返回 + UP 名」。
-        val user = a
-        if (!embedded || selectedUp != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (selectedUp != null) {
-                    IconButton(onClick = { selectedUp = null }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
-                    }
-                }
-                if (!embedded) {
-                    Text(
-                        text = selectedUp?.uname ?: stringResource(R.string.bili_follow_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+        Column(Modifier.fillMaxSize()) {
+            // 1.1.7:内嵌进音阁子页时,标题栏由面板自己按状态画:
+            //   - 搜索页:返回 + 输入框(输入框里只留一颗搜索键);
+            //   - UP 主页:返回 + UP 名(与「哔哩哔哩」同一只 TopBar,高度一致);
+            //   - 普通页:返回 + 哔哩哔哩 + 右上角登录 / 退出。
+            // 不再由父级固定画一条「哔哩哔哩」,否则进 UP 主页会出现两条标题栏。
+            if (embedded) {
+                when {
+                    searchOpen -> BiliSearchTopBar(
+                        query = query,
+                        onQuery = { query = it },
+                        onBack = { searchOpen = false },
+                        onSearch = { doSearch(1) },
+                        searching = searching
                     )
-                } else if (selectedUp != null) {
-                    Text(
-                        text = selectedUp?.uname.orEmpty(),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    selectedUp != null -> TopBar(
+                        title = selectedUp?.uname.orEmpty(),
+                        onBack = { selectedUp = null }
                     )
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
-                // 设置里的账号面板没有子页顶栏,这里补一颗登录入口;音阁子页由父级 TopBar 提供。
-                if (!embedded && user == null) {
-                    TextButton(onClick = { showLoginDialog = true }) {
-                        Text(stringResource(R.string.bili_tab_login))
-                    }
-                }
-                if (user != null && selectedUp == null) {
-                    TextButton(onClick = { container.bilibiliAuthStore.clear() }) {
-                        Text(stringResource(R.string.bili_logout))
-                    }
-                }
-                if (!embedded) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = null)
-                    }
+                    else -> TopBar(
+                        title = stringResource(R.string.lib_bilibili),
+                        onBack = onBack,
+                        action = {
+                            TextButton(onClick = {
+                                if (a != null) container.bilibiliAuthStore.clear()
+                                else showLoginDialog = true
+                            }) {
+                                Text(
+                                    stringResource(if (a != null) R.string.bili_logout else R.string.bili_login_title),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    )
                 }
             }
-        }
-
-        when {
-            selectedUp != null -> {
-                if (upLoading) CenterSpinner()
-                else if (upVideos.isEmpty()) EmptyText(stringResource(R.string.bili_up_empty))
-                else EpisodeList(upVideos)
-            }
-
-            else -> {
-                TabRow(selectedTabIndex = pane) {
-                    labels.forEachIndexed { i, label ->
-                        Tab(selected = pane == i, onClick = { pane = i }) {
-                            Text(label, Modifier.padding(8.dp), maxLines = 1)
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(
+                        horizontal = if (embedded) 12.dp else 16.dp,
+                        vertical = if (embedded) 0.dp else 16.dp
+                    )
+            ) {
+                val user = a
+                if (!embedded) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (selectedUp != null) {
+                            IconButton(onClick = { selectedUp = null }) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = stringResource(R.string.bili_back)
+                                )
+                            }
+                        }
+                        Text(
+                            text = selectedUp?.uname ?: stringResource(R.string.bili_follow_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (user == null) {
+                            TextButton(onClick = { showLoginDialog = true }) {
+                                Text(stringResource(R.string.bili_tab_login))
+                            }
+                        }
+                        if (user != null && selectedUp == null) {
+                            TextButton(onClick = { container.bilibiliAuthStore.clear() }) {
+                                Text(stringResource(R.string.bili_logout))
+                            }
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Rounded.Close, contentDescription = null)
                         }
                     }
                 }
-                val searchPane = if (a == null) pane == 1 else pane == 2
+
                 when {
-                    searchPane -> SearchPane(
-                        query = query,
-                        onQuery = { query = it },
+                    selectedUp != null -> {
+                        if (upLoading) CenterSpinner()
+                        else if (upVideos.isEmpty()) EmptyText(stringResource(R.string.bili_up_empty))
+                        else EpisodeList(upVideos)
+                    }
+
+                    embedded && searchOpen -> SearchResultsPane(
                         results = results,
                         searching = searching,
                         searched = searched,
                         canLoadMore = results.isNotEmpty() && searched,
-                        onSearch = { doSearch(1) },
-                        onMore = { doSearch(page + 1) }
+                        onMore = { doSearch(page + 1) },
+                        modifier = Modifier.weight(1f)
                     )
 
-                    a == null -> {
-                        if (hotLoading) CenterSpinner()
-                        else if (hot.isEmpty()) Column(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                stringResource(R.string.bili_hot_empty),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            TextButton(onClick = { hotReload++ }) {
-                                Text(stringResource(R.string.action_retry))
+                    else -> {
+                        val safePane = pane.coerceIn(0, (labels.size - 1).coerceAtLeast(0))
+                        // 默认 containerColor 是 surface(近白),在宣纸/水墨底上会突兀地白一条;
+                        // 用透明让页面底色透上来,标签条与整页同色。
+                        TabRow(selectedTabIndex = safePane, containerColor = Color.Transparent) {
+                            labels.forEachIndexed { i, label ->
+                                Tab(selected = safePane == i, onClick = {
+                                    pane = i
+                                    scope.launch { pagerState.animateScrollToPage(i) }
+                                }) {
+                                    Text(label, Modifier.padding(8.dp), maxLines = 1)
+                                }
                             }
                         }
-                        else EpisodeList(hot)
-                    }
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxWidth().weight(1f)
+                        ) { pagerPage ->
+                            Column(Modifier.fillMaxSize()) {
+                                val searchPane = if (a == null) pagerPage == 1 else pagerPage == 2
+                                when {
+                                    searchPane -> if (embedded) {
+                                        // 1.1.7:搜索节目页只留一个入口,点进独立搜索页;
+                                        // 结果不再挤在分段条下面把主页面盖住。
+                                        SearchEntry(onClick = { searchOpen = true })
+                                    } else SearchPane(
+                                        query = query,
+                                        onQuery = { query = it },
+                                        results = results,
+                                        searching = searching,
+                                        searched = searched,
+                                        canLoadMore = results.isNotEmpty() && searched,
+                                        onSearch = { doSearch(1) },
+                                        onMore = { doSearch(page + 1) }
+                                    )
 
-                    loading -> CenterSpinner()
+                                    a == null -> {
+                                        if (hotLoading) CenterSpinner()
+                                        else if (hot.isEmpty()) Column(
+                                            modifier = Modifier.fillMaxSize(),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                stringResource(R.string.bili_hot_empty),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            TextButton(onClick = { hotReload++ }) {
+                                                Text(stringResource(R.string.action_retry))
+                                            }
+                                        }
+                                        else EpisodeList(hot)
+                                    }
 
-                    pane == 0 -> {
-                        if (feed.isEmpty()) EmptyText(stringResource(R.string.bili_feed_empty))
-                        else EpisodeList(feed)
-                    }
+                                    loading -> CenterSpinner()
 
-                    else -> {
-                        if (following.isEmpty()) EmptyText(stringResource(R.string.bili_following_empty))
-                        else LazyColumn(
-                            Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 24.dp + LocalGlassBottomPad.current)
-                        ) {
-                            items(following, key = { it.mid }) { u ->
-                                Column(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable { selectedUp = u }
-                                        .padding(vertical = 10.dp)
-                                ) {
-                                    Text(u.uname, style = MaterialTheme.typography.bodyMedium)
-                                    if (u.sign.isNotBlank()) {
-                                        Text(
-                                            u.sign,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                    pagerPage == 0 -> {
+                                        if (feed.isEmpty()) EmptyText(stringResource(R.string.bili_feed_empty))
+                                        else EpisodeList(feed)
+                                    }
+
+                                    else -> {
+                                        if (following.isEmpty()) EmptyText(stringResource(R.string.bili_following_empty))
+                                        else LazyColumn(
+                                            Modifier.fillMaxSize(),
+                                            contentPadding = PaddingValues(bottom = 24.dp + LocalGlassBottomPad.current)
+                                        ) {
+                                            items(following, key = { it.mid }) { u ->
+                                                Column(
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable { selectedUp = u }
+                                                        .padding(vertical = 10.dp)
+                                                ) {
+                                                    Text(u.uname, style = MaterialTheme.typography.bodyMedium)
+                                                    if (u.sign.isNotBlank()) {
+                                                        Text(
+                                                            u.sign,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -363,7 +461,6 @@ private fun BilibiliFollowBody(onDismiss: () -> Unit, embedded: Boolean, loginSi
                 }
             }
         }
-    }
 
         // 1.1.6:登录从节目分段里搬出来,改成右上角入口弹的对话框。
         if (showLoginDialog && a == null) {
@@ -434,36 +531,150 @@ private fun SearchPane(
     onMore: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        // 与首页搜索条同形:放大镜在前、搜索键收在输入框尾端,回车也能搜。
+        // 只留输入框尾端这一颗搜索键:原先前后各一颗放大镜,同一个功能画了两遍。
         OutlinedTextField(
             value = query,
             onValueChange = onQuery,
-            placeholder = { Text(stringResource(R.string.bili_search_hint)) },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+            placeholder = {
+                Text(
+                    stringResource(R.string.bili_search_hint),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
             trailingIcon = {
                 IconButton(onClick = onSearch, enabled = query.isNotBlank() && !searching) {
                     Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.bili_search_action))
                 }
             },
             singleLine = true,
+            shape = RoundedCornerShape(12.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
         )
-        Box(Modifier.weight(1f)) {
-            when {
-                searching && results.isEmpty() -> CenterSpinner()
-                searched && results.isEmpty() -> EmptyText(stringResource(R.string.bili_search_empty))
-                results.isNotEmpty() -> Column {
-                    EpisodeList(results, Modifier.weight(1f))
-                    if (canLoadMore) {
-                        TextButton(onClick = onMore, enabled = !searching) {
-                            Text(stringResource(R.string.bili_more))
-                        }
+        SearchResultsPane(
+            results = results,
+            searching = searching,
+            searched = searched,
+            canLoadMore = canLoadMore,
+            onMore = onMore,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun SearchResultsPane(
+    results: List<Episode>,
+    searching: Boolean,
+    searched: Boolean,
+    canLoadMore: Boolean,
+    onMore: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier.fillMaxWidth()) {
+        when {
+            searching && results.isEmpty() -> CenterSpinner()
+            searched && results.isEmpty() -> EmptyText(stringResource(R.string.bili_search_empty))
+            results.isNotEmpty() -> Column(Modifier.fillMaxSize()) {
+                EpisodeList(results, Modifier.weight(1f))
+                if (canLoadMore) {
+                    TextButton(onClick = onMore, enabled = !searching) {
+                        Text(stringResource(R.string.bili_more))
                     }
                 }
             }
         }
+    }
+}
+
+/** 搜索节目分段里的入口:整条可点,点开进独立搜索页(输入框与结果都在那一页)。 */
+@Composable
+private fun SearchEntry(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.bili_search_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Icon(
+                Icons.Rounded.Search,
+                contentDescription = stringResource(R.string.bili_search_action),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+/** 独立搜索页的顶栏:返回键 + 输入框 + 尾端搜索键,高度/边距与 [TopBar] 同档。 */
+@Composable
+private fun BiliSearchTopBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    onBack: () -> Unit,
+    onSearch: () -> Unit,
+    searching: Boolean
+) {
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, top = 24.dp, end = 12.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = {
+            focusManager.clearFocus()
+            onBack()
+        }) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
+        }
+        Spacer(Modifier.width(4.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQuery,
+            placeholder = {
+                Text(
+                    stringResource(R.string.bili_search_hint),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            trailingIcon = {
+                IconButton(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onSearch()
+                    },
+                    enabled = query.isNotBlank() && !searching
+                ) {
+                    Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.bili_search_action))
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = {
+                focusManager.clearFocus()
+                onSearch()
+            }),
+            modifier = Modifier.weight(1f).focusRequester(focusRequester)
+        )
     }
 }
 

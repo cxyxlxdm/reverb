@@ -601,6 +601,18 @@
       "value": "純白"
     },
     {
+      "name": "drawer_dark_mode",
+      "value": "夜間模式"
+    },
+    {
+      "name": "drawer_light_mode",
+      "value": "日間模式"
+    },
+    {
+      "name": "drawer_listen_total",
+      "value": "累計收聽"
+    },
+    {
       "name": "font_small",
       "value": "小"
     },
@@ -2027,6 +2039,14 @@
     {
       "name": "bili_login_title",
       "value": "關聯 B 站帳號"
+    },
+    {
+      "name": "bili_login_scan_tab",
+      "value": "掃碼登入"
+    },
+    {
+      "name": "bili_login_sms_tab",
+      "value": "簡訊登入"
     },
     {
       "name": "bili_login_desc",

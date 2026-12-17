@@ -11,7 +11,7 @@ import { PlayerController } from '../playback/PlayerController';
 import { Scheme, TypeScale, Metrics } from '../theme/Theme';
 import { Episode } from '../model/Models';
 import { QrCanvas } from './QrCanvas';
-import { Glyph, Sym } from './Widgets';
+import { Glyph, Sym, TopBar } from './Widgets';
 
 /** 极验页面通过 JS 桥把 validate / seccode 回传给原生。 */
 class GeetestBridge {
@@ -44,15 +44,16 @@ export struct BilibiliPanel {
   @Prop scheme: Scheme;
   @Prop fontScale: number = 1;
   @Prop showClose: boolean = false;
-  /// 作为音阁子页内嵌时置 true:子页的 TopBar 已经给了标题与右上角的
-  /// 登录 / 退出登录,面板里那行标题整行让出去(与 Android 内嵌同形)。
+  /// 作为音阁子页内嵌时置 true:顶栏由面板自己画 ——
+  /// 普通页「返回 + 哔哩哔哩 + 登录/退出」、UP 主页「返回 + UP 名」、
+  /// 搜索页「返回 + 输入框」共用同一只 TopBar,不会出现两条标题栏。
   @Prop embedded: boolean = false;
-  /// 音阁子页标题栏那颗「关联账号」点一下就递增,面板收到后弹登录对话框。
-  @Prop @Watch('onLoginSignal') loginSignal: number = 0;
-  /// 子页标题栏「退出登录」点一下就递增:面板自己那一份 auth 也要跟着清,
-  /// 否则 store 清了、标题切回「关联账号」,面板里还停着登录后的三格。
-  @Prop @Watch('onLogoutSignal') logoutSignal: number = 0;
-  /// 登录态变化回传给外层:子页标题栏的「关联账号 / 退出登录」跟着切。
+  /// 底部悬浮迷你播放条占的高度,由外层子页传入;列表要给最后几行让位,
+  /// 否则公开热门滚到底时末几条被播放条盖住(与 LibraryPage 其它分段同口径)。
+  @Prop bottomPad: number = 0;
+  /// 内嵌子页左上角返回:回到音阁菜单。
+  onBack: () => void = () => {};
+  /// 登录态变化回传给外层(保留给设置里的账号弹层)。
   onAuthChanged: (auth: BiliAuth | null) => void = () => {};
   onDismiss: () => void = () => {};
 
@@ -73,6 +74,9 @@ export struct BilibiliPanel {
   @State hot: Episode[] = [];
   @State hotLoading: boolean = false;
   @State query: string = '';
+  /// 1.1.7:搜索改成独立页(点搜索入口进来,输入框在顶栏、结果占满整页),
+  /// 不再把结果挤在分段条下面盖住主页面。
+  @State searchOpen: boolean = false;
   @State results: Episode[] = [];
   @State searching: boolean = false;
   @State searched: boolean = false;
@@ -91,22 +95,6 @@ export struct BilibiliPanel {
 
   private source(): BilibiliSource {
     return AppContainer.get().repository.bilibili;
-  }
-
-  onLoginSignal(): void {
-    if (this.loginSignal > 0 && this.auth === null) this.showLogin = true;
-  }
-
-  onLogoutSignal(): void {
-    if (this.logoutSignal === 0 || this.auth === null) return;
-    this.showLogin = false;
-    this.auth = null;
-    this.pane = 0;
-    this.selectedUp = null;
-    this.upVideos = [];
-    this.feed = [];
-    this.following = [];
-    this.loadHot();
   }
 
   aboutToAppear(): void {
@@ -173,6 +161,8 @@ export struct BilibiliPanel {
           this.qr = null;
           this.auth = BilibiliAuthStore.get().current();
           this.showLogin = false;
+          this.pane = 0;
+          this.searchOpen = false;
           this.onAuthChanged(this.auth);
           this.reload();
           break;
@@ -214,7 +204,9 @@ export struct BilibiliPanel {
     this.selectedUp = null;
     this.upVideos = [];
     this.pane = 0;
+    this.searchOpen = false;
     this.reload();
+    this.loadHot();
   }
 
   private play(ep: Episode, list: Episode[]): void {
@@ -345,6 +337,8 @@ export struct BilibiliPanel {
       }, (ep: Episode) => ep.id)
     }
     .scrollBar(BarState.Off)
+    // 末几行要让出底部迷你播放条那一条带;不写的话滚到底正好被它盖住。
+    .contentEndOffset(this.bottomPad)
     .layoutWeight(1)
     .width('100%')
   }
@@ -363,7 +357,29 @@ export struct BilibiliPanel {
       }, (label: string) => label)
     }
     .width('100%')
-    .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, bottom: 8 })
+    .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 16, bottom: 8 })
+  }
+
+  @Builder
+  searchResults() {
+    Column() {
+      if (this.searching && this.results.length === 0) {
+        LoadingProgress().width(28).height(28).color(this.scheme.primary)
+      } else if (this.searched && this.results.length === 0) {
+        Text(L.s('bili_search_empty'))
+          .fontSize(TypeScale.caption * this.fontScale)
+          .fontColor(this.scheme.onSurfaceVariant)
+      } else if (this.results.length > 0) {
+        this.episodeList(this.results)
+        Text(L.s('bili_more'))
+          .fontSize(TypeScale.label * this.fontScale)
+          .fontColor(this.scheme.primary)
+          .padding(8)
+          .onClick(() => this.doSearch(this.page + 1))
+      }
+    }
+    .width('100%')
+    .layoutWeight(1)
   }
 
   @Builder
@@ -392,23 +408,98 @@ export struct BilibiliPanel {
       .width('100%')
       .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, bottom: 8 })
 
-      if (this.searching && this.results.length === 0) {
-        LoadingProgress().width(28).height(28).color(this.scheme.primary)
-      } else if (this.searched && this.results.length === 0) {
-        Text(L.s('bili_search_empty'))
-          .fontSize(TypeScale.caption * this.fontScale)
-          .fontColor(this.scheme.onSurfaceVariant)
-      } else if (this.results.length > 0) {
-        this.episodeList(this.results)
-        Text(L.s('bili_more'))
-          .fontSize(TypeScale.label * this.fontScale)
-          .fontColor(this.scheme.primary)
-          .padding(8)
-          .onClick(() => this.doSearch(this.page + 1))
-      }
+      this.searchResults()
     }
     .width('100%')
     .layoutWeight(1)
+  }
+
+  /// 搜索节目分段里的入口:整条可点,点开进独立搜索页。
+  @Builder
+  searchEntry() {
+    // ArkUI 的坑(与 DiscoverPage.searchBar 同款):`width('100%')` 再写左右 margin,
+    // 右边距会被百分比宽度吃掉,框就贴到右边缘。留白放在外层 Column 的 padding 上。
+    Column() {
+      Row() {
+        Text(L.s('bili_search_hint'))
+          .fontSize(TypeScale.body * this.fontScale)
+          .fontColor(this.scheme.onSurfaceVariant)
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Glyph({ symbol: Sym.search, dim: 20, color: this.scheme.primary })
+      }
+      .width('100%')
+      .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+      .borderRadius(12)
+      .border({ width: 1, color: this.scheme.outline })
+      .onClick(() => {
+        this.searchOpen = true;
+        if (this.query.trim().length > 0 && this.results.length === 0 && !this.searching) {
+          this.doSearch(1);
+        }
+      })
+    }
+    .width('100%')
+    .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 16 })
+  }
+
+  /// 独立搜索页顶栏:返回键 + 输入框 + 尾端搜索键,高度与 TopBar 同档。
+  @Builder
+  searchTopBar() {
+    Row({ space: 4 }) {
+      Button() {
+        Image($r('sys.media.ohos_ic_back'))
+          .width(22).height(22)
+          .fillColor(this.scheme.onBackground)
+      }
+      .type(ButtonType.Circle)
+      .backgroundColor(Color.Transparent)
+      .width(40).height(40)
+      .accessibilityText(L.s('action_back'))
+      .onClick(() => { this.searchOpen = false; })
+
+      Stack({ alignContent: Alignment.End }) {
+        TextInput({ placeholder: L.s('bili_search_hint'), text: this.query })
+          .fontSize(TypeScale.body * this.fontScale)
+          .fontColor(this.scheme.onBackground)
+          .width('100%')
+          .padding({ right: 44 })
+          .onChange((v: string) => { this.query = v; })
+          .onSubmit(() => this.doSearch(1))
+        Button() {
+          Glyph({ symbol: Sym.search, dim: 20, color: this.scheme.primary })
+        }
+        .type(ButtonType.Circle)
+        .backgroundColor(Color.Transparent)
+        .width(36).height(36)
+        .margin({ right: 4 })
+        .enabled(this.query.trim().length > 0 && !this.searching)
+        .accessibilityText(L.s('bili_search_action'))
+        .onClick(() => this.doSearch(1))
+      }
+      .layoutWeight(1)
+    }
+    .width('100%')
+    // 输入框尾端留出与页面一致的边距,不要贴着屏幕右缘。
+    .padding({ left: 4, right: Metrics.pagePadding, top: 6, bottom: 6 })
+    .alignItems(VerticalAlign.Center)
+  }
+
+  /// 内嵌子页右上角的登录 / 退出入口。
+  @Builder
+  biliTopAction() {
+    Text(this.auth === null ? L.s('bili_login_title') : L.s('bili_logout'))
+      .fontSize(TypeScale.labelLarge * this.fontScale)
+      .fontColor(this.scheme.primary)
+      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+      .onClick(() => {
+        if (this.auth !== null) {
+          this.logout();
+        } else {
+          this.showLogin = true;
+        }
+      })
   }
 
   @Builder
@@ -608,97 +699,145 @@ export struct BilibiliPanel {
     .alignItems(HorizontalAlign.Center)
   }
 
+  /// 三个标签页(未登录两格)的横滑容器:标签点击与左右滑动双向联动。
+  @Builder
+  tabPanes(labels: string[]) {
+    Swiper() {
+      ForEach(labels, (_label: string, i: number) => {
+        Column() {
+          if (this.auth === null) {
+            if (i === 0) {
+              if (this.hotLoading) {
+                LoadingProgress().width(28).height(28).color(this.scheme.primary)
+              } else if (this.hot.length === 0) {
+                Text(L.s('bili_hot_empty'))
+                  .fontSize(TypeScale.caption * this.fontScale)
+                  .fontColor(this.scheme.onSurfaceVariant)
+              } else {
+                this.episodeList(this.hot)
+              }
+            } else {
+              if (this.embedded) this.searchEntry()
+              else this.searchPane()
+            }
+          } else {
+            if (i === 2) {
+              if (this.embedded) this.searchEntry()
+              else this.searchPane()
+            } else if (i === 1) {
+              this.followingPane()
+            } else if (this.loading) {
+              LoadingProgress().width(28).height(28).color(this.scheme.primary)
+            } else if (this.feed.length === 0) {
+              Text(L.s('bili_feed_empty'))
+                .fontSize(TypeScale.caption * this.fontScale)
+                .fontColor(this.scheme.onSurfaceVariant)
+            } else {
+              this.episodeList(this.feed)
+            }
+          }
+        }
+        .width('100%')
+        .height('100%')
+      }, (label: string, i: number) => `${i}_${label}`)
+    }
+    .index(this.pane)
+    .loop(false)
+    .indicator(false)
+    .cachedCount(1)
+    .onChange((i: number) => {
+      this.pane = i;
+      if (i === 0) this.loadHot();
+    })
+    .width('100%')
+    .layoutWeight(1)
+  }
+
   build() {
     Stack() {
-    Column() {
-      // 内嵌进音阁子页时标题行整个让给子页 TopBar(登录/退出已在右上角);
-      // 只有进到某个 UP 主页才在这里画「返回 + UP 名」。设置里的弹层仍画完整标题。
-      if (!this.embedded || this.selectedUp !== null) {
-        Row() {
-          if (this.selectedUp !== null) {
-            Text('‹')
-              .fontSize(26)
-              .fontColor(this.scheme.onSurfaceVariant)
-              .onClick(() => { this.selectedUp = null; this.upVideos = []; })
+      Column() {
+        // 1.1.7:内嵌子页时顶栏由面板自己按状态画(与 Android 同形):
+        // 搜索页 / UP 主页 / 普通页共用同一只 TopBar,进 UP 主页不会多出一条标题栏。
+        if (this.embedded) {
+          if (this.searchOpen) {
+            this.searchTopBar()
+          } else if (this.selectedUp !== null) {
+            TopBar({
+              scheme: this.scheme,
+              fontScale: this.fontScale,
+              title: this.selectedUp.uname,
+              onBack: () => { this.selectedUp = null; this.upVideos = []; }
+            })
+          } else {
+            TopBar({
+              scheme: this.scheme,
+              fontScale: this.fontScale,
+              title: L.s('lib_bilibili'),
+              onBack: () => this.onBack(),
+              action: () => { this.biliTopAction() }
+            })
           }
-          if (!this.embedded || this.selectedUp !== null) {
+        } else {
+          // 设置里的账号弹层仍画完整标题行(带返回 / 登录 / 关闭)。
+          Row() {
+            if (this.selectedUp !== null) {
+              Text('‹')
+                .fontSize(26)
+                .fontColor(this.scheme.onSurfaceVariant)
+                .onClick(() => { this.selectedUp = null; this.upVideos = []; })
+            }
             Text(this.selectedUp === null ? L.s('bili_follow_title') : this.selectedUp.uname)
               .fontSize(TypeScale.titleMedium * this.fontScale)
               .fontColor(this.scheme.onBackground)
               .layoutWeight(1)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
-          } else {
-            Blank()
+            if (this.auth === null && this.selectedUp === null) {
+              Text(L.s('bili_tab_login'))
+                .fontSize(TypeScale.label * this.fontScale)
+                .fontColor(this.scheme.primary)
+                .onClick(() => { this.showLogin = true; })
+            }
+            if (this.auth !== null && this.selectedUp === null) {
+              Text(L.s('bili_logout'))
+                .fontSize(TypeScale.label * this.fontScale)
+                .fontColor(this.scheme.primary)
+                .onClick(() => this.logout())
+            }
+            if (this.showClose) {
+              Text('✕')
+                .fontSize(18)
+                .fontColor(this.scheme.onSurfaceVariant)
+                .onClick(() => this.onDismiss())
+            }
           }
-          // 设置里的账号面板没有子页 TopBar,这里补一颗登录入口。
-          if (!this.embedded && this.auth === null && this.selectedUp === null) {
-            Text(L.s('bili_tab_login'))
-              .fontSize(TypeScale.label * this.fontScale)
-              .fontColor(this.scheme.primary)
-              .onClick(() => { this.showLogin = true; })
-          }
-          if (this.auth !== null && this.selectedUp === null) {
-            Text(L.s('bili_logout'))
-              .fontSize(TypeScale.label * this.fontScale)
-              .fontColor(this.scheme.primary)
-              .onClick(() => this.logout())
-          }
-          if (this.showClose) {
-            Text('✕')
-              .fontSize(18)
-              .fontColor(this.scheme.onSurfaceVariant)
-              .onClick(() => this.onDismiss())
-          }
+          .width('100%')
+          .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 10, bottom: 10 })
         }
-        .width('100%')
-        .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 10, bottom: 10 })
-      }
 
-      if (this.selectedUp !== null) {
-        if (this.upVideos.length === 0) {
-          Text(L.s('bili_up_empty'))
-            .fontSize(TypeScale.caption * this.fontScale)
-            .fontColor(this.scheme.onSurfaceVariant)
-        } else {
-          this.episodeList(this.upVideos)
-        }
-      } else if (this.auth === null) {
-        // 登录不再占一格:右上角「关联 B 站账号」弹对话框。
-        this.labelRow([L.s('bili_tab_hot'), L.s('bili_tab_search')])
-        if (this.pane === 0) {
-          if (this.hotLoading) {
-            LoadingProgress().width(28).height(28).color(this.scheme.primary)
-          } else if (this.hot.length === 0) {
-            Text(L.s('bili_hot_empty'))
+        if (this.selectedUp !== null) {
+          if (this.upVideos.length === 0) {
+            Text(L.s('bili_up_empty'))
               .fontSize(TypeScale.caption * this.fontScale)
               .fontColor(this.scheme.onSurfaceVariant)
           } else {
-            this.episodeList(this.hot)
+            this.episodeList(this.upVideos)
           }
+        } else if (this.embedded && this.searchOpen) {
+          this.searchResults()
+        } else if (this.auth === null) {
+          // 登录不再占一格:右上角「关联 B 站账号」弹对话框。
+          this.labelRow([L.s('bili_tab_hot'), L.s('bili_tab_search')])
+          this.tabPanes([L.s('bili_tab_hot'), L.s('bili_tab_search')])
         } else {
-          this.searchPane()
-        }
-      } else {
-        this.labelRow([L.s('bili_tab_feed'), L.s('bili_tab_following'), L.s('bili_tab_search')])
-        if (this.pane === 2) {
-          this.searchPane()
-        } else if (this.pane === 1) {
-          this.followingPane()
-        } else if (this.loading) {
-          LoadingProgress().width(28).height(28).color(this.scheme.primary)
-        } else if (this.feed.length === 0) {
-          Text(L.s('bili_feed_empty'))
-            .fontSize(TypeScale.caption * this.fontScale)
-            .fontColor(this.scheme.onSurfaceVariant)
-        } else {
-          this.episodeList(this.feed)
+          this.labelRow([L.s('bili_tab_feed'), L.s('bili_tab_following'), L.s('bili_tab_search')])
+          this.tabPanes([L.s('bili_tab_feed'), L.s('bili_tab_following'), L.s('bili_tab_search')])
         }
       }
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(this.scheme.surface)
+      .width('100%')
+      .height('100%')
+      // 与音阁/主页同用 background(宣纸 / 水墨),不用近白的 surface。
+      .backgroundColor(this.scheme.background)
 
       if (this.showLogin && this.auth === null) {
         this.loginDialog()
@@ -708,7 +847,6 @@ export struct BilibiliPanel {
     .height('100%')
   }
 }
-
 /** 设置里「关联 B 站账号」点出来的面板:复用主体,加一层半透明遮罩与关闭按钮。 */
 @Component
 export struct BilibiliAccountSheet {

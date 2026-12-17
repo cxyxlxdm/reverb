@@ -3,7 +3,6 @@ package com.yuyin.reverb.ui
 import android.Manifest
 import android.app.Activity
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,7 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,9 +41,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.HorizontalDivider
@@ -64,13 +65,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.boundsInRoot
@@ -104,6 +105,7 @@ import com.yuyin.reverb.ui.components.MINI_GAP
 import com.yuyin.reverb.ui.components.MINI_H
 import com.yuyin.reverb.ui.components.MINI_MORPH_DAMP
 import com.yuyin.reverb.ui.components.MINI_MORPH_STIFFNESS
+import com.yuyin.reverb.ui.components.formatListenDuration
 import com.yuyin.reverb.ui.components.MiniPlayer
 import androidx.compose.material.icons.rounded.RssFeed
 import com.yuyin.reverb.ui.screens.AboutScreen
@@ -274,20 +276,12 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                     }
                 }
                 composable("settings") {
-                    var showBiliAccount by remember { mutableStateOf(false) }
                     FullScreen {
                         SettingsScreen(
                             onBack = { rootNav.popBackStack() },
                             onOpenAbout = { rootNav.navigate("about") },
-                            onOpenLicenses = { rootNav.navigate("licenses") },
-                            onOpenFootprint = { rootNav.navigate("footprint") },
-                            onOpenBilibiliAccount = { showBiliAccount = true }
+                            onOpenLicenses = { rootNav.navigate("licenses") }
                         )
-                        if (showBiliAccount) {
-                            com.yuyin.reverb.ui.screens.BilibiliFollowDialog(
-                                onDismiss = { showBiliAccount = false }
-                            )
-                        }
                     }
                 }
                 composable("footprint") { FullScreen { StampsScreen(onBack = { rootNav.popBackStack() }) } }
@@ -329,7 +323,8 @@ private fun FullScreen(content: @Composable () -> Unit) {
  * 1.1.6 结构调整:
  * - 底栏三格(发现 / 追更 / 音阁):电台挪进音阁菜单「哔哩哔哩」下面,设置挪进左侧抽屉;
  * - 玻璃胶囊栏贴底撑满整宽,横滑切 tab 保留;
- * - 左缘往右滑拉出侧边抽屉(设置 / 听觉足迹 / 关于余音),主界面同时轻微缩小与模糊。
+ * - 主界面左侧约 38% 区域往右滑拉出侧边抽屉(设置 / 听觉足迹,底部日夜切换);
+ *   抽屉在主界面下层、与主界面同层推拉(主界面右移让出抽屉),对齐 DeepSeek 的侧边栏效果。
  */
 @Composable
 private fun MainShell(
@@ -398,19 +393,35 @@ private fun MainShell(
         selectedKind = kind
     }
 
-    // ── 侧边抽屉(左缘往右滑拉出)──
+    // ── 侧边抽屉(主界面左侧约 38% 区域往右滑拉出,DeepSeek 式同层推拉)──
     val density = LocalDensity.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val screenWidthPx = with(density) { screenWidthDp.dp.toPx() }
     val drawerWidthDp = minOf(300.dp, (screenWidthDp * 0.78f).dp)
     val drawerWidthPx = with(density) { drawerWidthDp.toPx() }
-    // 手势导航下,系统会抢占最靠边的触摸(返回手势)。所以触发带取 [系统手势边距, 64dp] 这一段:
-    // 靠外一点起手,既像"从左边滑",又不会被系统抢走。
+    // 起手区:原先只在 [系统手势边距, 64dp] 这一条窄带里能拉,手指稍靠里就拉不动。
+    // 现在放宽到屏宽 38%;最靠边那一条仍留给系统返回手势,不跟它抢。
     val gestureInsetLeftPx = WindowInsets.systemGestures.getLeft(density, LayoutDirection.Ltr).toFloat()
-    val edgePx = with(density) { 64.dp.toPx() }
+    val openZonePx = maxOf(with(density) { 64.dp.toPx() }, screenWidthPx * 0.38f)
+    // 底部胶囊栏那一条横滑是「切 tab」,不是抽屉起手。起手区只到栏顶为止,
+    // 否则在发现 tab 上按住底栏往旁边拖会被抢成右滑拉抽屉。
+    val bottomBarTopFromBottomPx = with(density) { GLASS_BAR_H.toPx() } +
+        WindowInsets.navigationBars.getBottom(density)
     // 抽屉进度 0..1:拖动时直接跟手写状态,松手/点按后用 animate() 弹簧补齐。
     var drawerFraction by remember { mutableFloatStateOf(0f) }
     var drawerMounted by remember { mutableStateOf(false) }
     val drawerScope = rememberCoroutineScope()
+    val themeMode by container.settingsStore.themeMode.collectAsStateWithLifecycle()
+    val listenStats by container.listenStatsStore.stats.collectAsStateWithLifecycle()
+    val totalListenMs = listenStats.sumOf { it.listenedMs }
+    val systemDark = isSystemInDarkTheme()
+    // 当前生效的是不是深色:跟随系统档(0)按系统深浅判断,纯白(3)算浅色。
+    val drawerIsDark = when (themeMode) {
+        2 -> true
+        3 -> false
+        0 -> systemDark
+        else -> false
+    }
 
     fun slideDrawer(target: Float, onEnd: () -> Unit = {}) {
         drawerScope.launch {
@@ -447,26 +458,29 @@ private fun MainShell(
     val playing = currentEpisode != null
     /// 点 X 的粒子消散请求(tab 外壳一份,FloatingMini 自己另有一份 —— 两个外壳互不可见)。
     val dissolve = remember { DissolveRequest() }
-    val blurDp by animateDpAsState(
-        targetValue = if (drawerMounted) 6.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f),
-        label = "drawerBlur"
-    )
+
+    val drawerP = drawerFraction.coerceIn(0f, 1f)
 
     Box(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            // 左缘 28dp 内按下并右滑 → 拉出抽屉;抽屉已打开时交给抽屉里的关闭手势/返回键。
-            .pointerInput(Unit) {
+            // 主界面左侧起手区按下并右滑 → 拉出抽屉;二级页 / 抽屉已打开时不走这里。
+            .pointerInput(drawerWidthPx, openZonePx) {
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    // 走 Initial 阶段:在横向 Pager / 分类条之前截到起手,
+                    // 否则子组件会先把这次右滑吃掉,抽屉永远拉不出来。
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     // 二级页打开时不响应抽屉手势(它在最上层,左滑属于它自己)。
-                    if (drawerMounted || openSection != null || down.position.x < gestureInsetLeftPx || down.position.x > edgePx) return@awaitEachGesture
+                    if (drawerMounted || openSection != null) return@awaitEachGesture
+                    if (down.position.x < gestureInsetLeftPx || down.position.x > openZonePx) return@awaitEachGesture
+                    // 底栏横滑是切 tab:按下点落在胶囊栏(含导航避让区)里就整段放弃,
+                    // 绝不进入抽屉手势。
+                    if (down.position.y > size.height - bottomBarTopFromBottomPx) return@awaitEachGesture
                     var dragging = false
                     var dx = 0f
                     while (true) {
-                        val event = awaitPointerEvent()
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) break
                         dx = change.position.x - down.position.x
@@ -489,19 +503,138 @@ private fun MainShell(
                 }
             }
     ) {
-        // 主界面:抽屉拉出时轻微缩小(6%)+ 模糊(Android 12+ 才有 RenderEffect 模糊)。
+        // ── 侧边抽屉(在主界面下层,与主界面同一 z 轴高度;主界面整体右移让出抽屉)──
+        if (drawerMounted) {
+            // 外层 Box 不位移,指针坐标即屏幕坐标;位移放到内层 Column 上,
+            // 否则拖动过程中坐标跟着层平移,dx 会失真。
+            Box(
+                Modifier
+                    .width(drawerWidthDp)
+                    .fillMaxHeight()
+                    // 面板内向左拖动跟手收起抽屉。
+                    .pointerInput(drawerWidthPx) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var dragging = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                val dx = change.position.x - down.position.x
+                                if (!dragging && dx < -viewConfiguration.touchSlop) dragging = true
+                                if (dragging) {
+                                    change.consume()
+                                    drawerFraction = (1f + dx / drawerWidthPx).coerceIn(0f, 1f)
+                                }
+                            }
+                            if (dragging) {
+                                if (drawerFraction < 0.65f) slideDrawer(0f) { drawerMounted = false }
+                                else slideDrawer(1f)
+                            }
+                        }
+                    }
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { translationX = -drawerWidthPx * (1f - drawerP) }
+                        // 与主界面同用 background(浅色是宣纸底、深色是水墨底),
+                        // 不用更白的 surface,避免「侧边栏纯白、主页宣纸」的割裂感。
+                        .background(MaterialTheme.colorScheme.background)
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                ) {
+                    // 抽屉顶部不再重复主页的「余音 + 余音绕梁,隽永悠长」,
+                    // 改成一枚声波徽标 + 累计收听时长(和听觉足迹呼应的小统计头)。
+                    Row(
+                        Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.GraphicEq,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                stringResource(R.string.drawer_listen_total),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            if (totalListenMs > 0) {
+                                Text(
+                                    formatListenDuration(totalListenMs / 1000),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            } else {
+                                Text(
+                                    stringResource(R.string.listen_stats_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    DrawerItem(
+                        icon = Icons.Rounded.BarChart,
+                        label = stringResource(R.string.footprint_title)
+                    ) {
+                        closeDrawer()
+                        rootNav.navigate("footprint")
+                    }
+                    DrawerItem(
+                        icon = Icons.Rounded.Settings,
+                        label = stringResource(R.string.nav_settings)
+                    ) {
+                        closeDrawer()
+                        rootNav.navigate("settings")
+                    }
+                    // 关于只在设置里有入口;侧边栏不再重复放。
+                    Spacer(Modifier.weight(1f))
+                    // 底部左侧:一键切换日间 / 夜间模式。
+                    DrawerThemeToggle(
+                        isDark = drawerIsDark,
+                        onClick = {
+                            container.settingsStore.setThemeMode(if (drawerIsDark) 1 else 2)
+                        }
+                    )
+                }
+            }
+        }
+
+        // 主界面:随抽屉进度整体向右平移(与抽屉边缘同步跟手),左侧圆角露出下层抽屉。
+        // 不再缩小 / 模糊 / 盖遮罩 —— 与抽屉同一层推拉,对齐 DeepSeek 的侧边栏效果。
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val p = drawerFraction.coerceIn(0f, 1f)
-                    scaleX = 1f - 0.06f * p
-                    scaleY = 1f - 0.06f * p
+                    translationX = drawerWidthPx * drawerP
+                    val corner = RoundedCornerShape(
+                        topStart = (24f * drawerP).dp,
+                        bottomStart = (24f * drawerP).dp
+                    )
+                    shape = corner
+                    clip = drawerP > 0.001f
                 }
-                .then(
-                    if (blurDp > 0.dp && Build.VERSION.SDK_INT >= 31) Modifier.blur(blurDp)
-                    else Modifier
-                )
+                .background(MaterialTheme.colorScheme.background)
                 .statusBarsPadding()
         ) {
             CompositionLocalProvider(LocalGlassBottomPad provides bottomPad) {
@@ -563,6 +696,9 @@ private fun MainShell(
                     .align(Alignment.BottomCenter)
                     .zIndex(Z_BAR)
                     .fillMaxWidth()
+                    // 抽屉打开时底部栏(含迷你播放条)一起淡出:它是主界面的一部分,
+                    // 右移后只会在侧边栏右缘露出一截,看着像压在侧边栏上。
+                    .graphicsLayer { alpha = 1f - drawerP }
                     .navigationBarsPadding()
                     .onSizeChanged { overlayPx = it.height }
             ) {
@@ -622,103 +758,49 @@ private fun MainShell(
                 MaterialTheme.colorScheme.primary,
                 Modifier.fillMaxSize()
             )
-        }
-
-        // ── 侧边抽屉层 ──
-        if (drawerMounted) {
-            val p = drawerFraction.coerceIn(0f, 1f)
-            // 遮罩:点一下关闭;随进度淡入。
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .zIndex(Z_DRAWER)
-                    .background(Color.Black.copy(alpha = 0.45f * p))
-                    .pointerInput(Unit) { detectTapGestures { closeDrawer() } }
-            )
-            Row(
-                Modifier
-                    .fillMaxSize()
-                    .zIndex(Z_DRAWER + 0.1f)
-            ) {
-                // 外层 Box 不位移,指针坐标即屏幕坐标;位移放到内层 Column 上,
-                // 否则拖动过程中坐标跟着层平移,dx 会失真。
+            // 抽屉打开时罩住主界面:轻点收起、向左拖动跟手收起,且不让触摸穿透到列表。
+            if (drawerMounted) {
                 Box(
                     Modifier
-                        .width(drawerWidthDp)
-                        .fillMaxHeight()
-                        // 面板内:轻点不穿透到遮罩;向左拖动跟手收起抽屉。
-                        .pointerInput(Unit) {
+                        .matchParentSize()
+                        .zIndex(10f)
+                        // 不再给主界面压暗:主界面和抽屉用同一张宣纸 / 水墨底色,
+                        // 压暗会让抽屉显得比主页更白(用户反馈「侧边栏就是纯白」)。
+                        .pointerInput(drawerWidthPx) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
+                                // 关键:这层盖在**随抽屉右移的主界面**里,change.position 是
+                                // graphicsLayer 平移后的本地坐标。手指左移时主界面也左移,本地 dx 会被
+                                // 平移量放大,再反算 fraction 就成了正负反馈 —— 主页看着像在抖。
+                                // 还原到屏幕系:screenX = localX + 当前平移量(W * fraction)。
+                                val downFraction = drawerFraction
+                                val downScreenX = down.position.x + drawerWidthPx * downFraction
+                                var lastFraction = downFraction
                                 var dragging = false
+                                var dx = 0f
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                     if (!change.pressed) break
-                                    val dx = change.position.x - down.position.x
+                                    val screenX = change.position.x + drawerWidthPx * lastFraction
+                                    dx = screenX - downScreenX
                                     if (!dragging && dx < -viewConfiguration.touchSlop) dragging = true
                                     if (dragging) {
                                         change.consume()
-                                        drawerFraction = (1f - (-dx) / drawerWidthPx).coerceIn(0f, 1f)
+                                        val next = (downFraction + dx / drawerWidthPx).coerceIn(0f, 1f)
+                                        drawerFraction = next
+                                        lastFraction = next
                                     }
                                 }
                                 if (dragging) {
                                     if (drawerFraction < 0.65f) slideDrawer(0f) { drawerMounted = false }
                                     else slideDrawer(1f)
+                                } else if (kotlin.math.abs(dx) < viewConfiguration.touchSlop) {
+                                    closeDrawer()
                                 }
                             }
                         }
-                ) {
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { translationX = -drawerWidthPx * (1f - p) }
-                            .background(MaterialTheme.colorScheme.surface)
-                            .statusBarsPadding()
-                            .navigationBarsPadding()
-                    ) {
-                    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 18.dp)) {
-                        Text(
-                            stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            stringResource(R.string.slogan),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    DrawerItem(
-                        icon = Icons.Rounded.Settings,
-                        label = stringResource(R.string.nav_settings)
-                    ) {
-                        closeDrawer()
-                        rootNav.navigate("settings")
-                    }
-                    DrawerItem(
-                        icon = Icons.Rounded.BarChart,
-                        label = stringResource(R.string.footprint_title)
-                    ) {
-                        closeDrawer()
-                        rootNav.navigate("footprint")
-                    }
-                    DrawerItem(
-                        icon = Icons.Rounded.Info,
-                        label = stringResource(R.string.set_about)
-                    ) {
-                        closeDrawer()
-                        rootNav.navigate("about")
-                    }
-                    }
-                }
+                )
             }
         }
     }
@@ -763,18 +845,50 @@ private fun DrawerItem(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
+/** 抽屉底部左侧的日夜切换:当前深色就显示「日间模式」(点一下切浅色),反之亦然。 */
+@Composable
+private fun DrawerThemeToggle(isDark: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(
+            stringResource(if (isDark) R.string.drawer_light_mode else R.string.drawer_dark_mode),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
 /**
  * tab 外壳这一层的命中/绘制次序(数值本身没有意义,只要大小关系成立)。
  * [Z_BAR] 必须高于 [Z_VISIBLE]:底部栏是后声明的兄弟节点,可见页一旦带上 zIndex,
- * 不给栏一个更大的数就会被可见页整块压住;抽屉层压过底部栏。
+ * 不给栏一个更大的数就会被可见页整块压住。
  */
 private const val Z_HIDDEN = 0f
 private const val Z_SHIELD = 1f
 private const val Z_VISIBLE = 2f
 private const val Z_BAR = 3f
-/// 音阁二级页叠层:盖住底栏,但仍让抽屉压在它上面。
+/// 音阁二级页叠层:盖住底栏。
 private const val Z_SECTION = 4f
-private const val Z_DRAWER = 5f
 
 /**
  * 「留着但看不见」的 Modifier —— 隐藏页**照做测量与布局**,只是不画、不进无障碍树。

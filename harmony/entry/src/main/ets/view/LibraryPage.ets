@@ -12,7 +12,6 @@ import { ScreenHeader, TopBar, EmptyHint, Glyph, Sym, Artwork } from './Widgets'
 import { PodcastListItem, PodcastGridItem, EpisodeListItem, PlayModeButton, ConfirmDialog, ConfirmSpec, formatTime, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { QueueBody } from './QueuePage';
 import { BilibiliPanel } from './BilibiliPanel';
-import { BilibiliAuthStore, BiliAuth } from '../store/BilibiliAuthStore';
 import { RadioPage } from './RadioPage';
 import { StationStore } from '../store/StationStore';
 
@@ -109,11 +108,7 @@ export struct LibraryPage {
   onBack: () => void = () => {};
 
   /// 当前段(空串 = 音阁菜单页)。
-  @State @Watch('onSectionChanged') section: string = '';
-  /// B 站登录态与登录触发:标题栏的「关联账号 / 退出登录」与面板共用这一份。
-  @State biliAuth: BiliAuth | null = null;
-  @State biliLoginSignal: number = 0;
-  @State biliLogoutSignal: number = 0;
+  @State section: string = '';
   /// 待确认的「删除某集下载」(非 null 即弹框)。null 表示没在确认。
   @State pendingDelete: ConfirmSpec | null = null;
   /// 待确认的「清空某一段」(历史 / 待播)。与 pendingDelete 分开两颗,是因为两者的
@@ -151,13 +146,6 @@ export struct LibraryPage {
 
   aboutToAppear(): void {
     this.section = this.initialSection;
-    this.biliAuth = BilibiliAuthStore.get().current();
-  }
-
-  onSectionChanged(): void {
-    if (this.section === LIB_SEC_BILIBILI) {
-      this.biliAuth = BilibiliAuthStore.get().current();
-    }
   }
 
   /// 音阁菜单(与 Android `LibraryScreen` 同序):订阅 / 收藏 / 下载 / 待播 /
@@ -197,8 +185,9 @@ export struct LibraryPage {
     Stack() {
       if (this.section.length === 0) {
         this.libraryMenu()
-      } else if (this.section === LIB_SEC_RADIO) {
-        // 电台子页自带 TopBar(返回 + 新增),不能再套一层 subPage 的通用顶栏。
+      } else if (this.section === LIB_SEC_RADIO || this.section === LIB_SEC_BILIBILI) {
+        // 电台子页自带 TopBar(返回 + 新增);哔哩哔哩子页的顶栏由 BilibiliPanel 自己画
+        // (普通页 / UP 主页 / 搜索页共用同一只 TopBar),都不能再套通用顶栏。
         this.sectionBody()
       } else {
         this.subPage()
@@ -408,22 +397,6 @@ export struct LibraryPage {
     }
     if (this.section === LIB_SEC_DL) {
       PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_DL })
-    }
-    // 哔哩哔哩:登录 / 退出登录收在标题栏右上角,与 Android 的 TopBar action 同形。
-    if (this.section === LIB_SEC_BILIBILI) {
-      Text(this.biliAuth === null ? L.s('bili_login_title') : L.s('bili_logout'))
-        .fontSize(TypeScale.labelLarge * this.fontScale)
-        .fontColor(this.scheme.primary)
-        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
-        .onClick(() => {
-          if (this.biliAuth !== null) {
-            BilibiliAuthStore.get().clear();
-            this.biliAuth = null;
-            this.biliLogoutSignal++;
-          } else {
-            this.biliLoginSignal++;
-          }
-        })
     }
     /**
      * 第 6 段(批注)**刻意没有动作**,不是漏做:
@@ -823,9 +796,9 @@ export struct LibraryPage {
         scheme: this.scheme,
         fontScale: this.fontScale,
         embedded: true,
-        loginSignal: this.biliLoginSignal,
-        logoutSignal: this.biliLogoutSignal,
-        onAuthChanged: (auth: BiliAuth | null) => { this.biliAuth = auth; }
+        // 与音阁其它分段同一份让位量:末几行不被悬浮迷你播放条盖住。
+        bottomPad: this.bottomPad,
+        onBack: () => this.onBack()
       })
     }
     .width('100%')

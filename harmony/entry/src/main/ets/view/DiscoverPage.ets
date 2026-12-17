@@ -134,6 +134,9 @@ export struct DiscoverPage {
   @State importHint: string = '';
 
   // 搜索
+  /// 1.1.8:独立搜索页显隐。首页只留一条入口,点开才进输入/历史/结果页;
+  /// 清空输入框回到历史(仍在搜索页内),返回才回首页推荐。
+  @State searchOpen: boolean = false;
   @State query: string = '';
   @State searchingPodcasts: boolean = false;
   @State searchingEpisodes: boolean = false;
@@ -717,6 +720,24 @@ export struct DiscoverPage {
     this.runSearch();
   }
 
+  /// 打开独立搜索页:每次进来都是干净的(无残留结果),有历史就先铺历史面板。
+  private openSearch(): void {
+    this.cancelVoice();
+    this.clearSearchResults();
+    this.query = '';
+    this.historyVisible = true;
+    this.searchOpen = true;
+  }
+
+  /// 关闭独立搜索页:放下麦克风、清空结果与输入,首页推荐原样还在。
+  private closeSearch(): void {
+    this.cancelVoice();
+    this.clearSearchResults();
+    this.query = '';
+    this.historyVisible = false;
+    this.searchOpen = false;
+  }
+
   /**
    * 麦克风按钮:点一下开录、再点一下结束并识别,结果直接填进搜索框并检索。
    * 与另三端同一个交互(用户拍板「点按开始 / 再点结束」)。
@@ -761,30 +782,27 @@ export struct DiscoverPage {
   build() {
     Stack() {
       Column() {
-        ScreenHeader({
-          scheme: this.scheme,
-          fontScale: this.fontScale,
-          // 与 Android 一致:发现页顶部是**应用名 + slogan**,不是「发现」二字
-          // (「发现」只作底部 tab 的标签)。
-          title: L.s('app_title'),
-          titleSize: 22,
-          subtitle: L.s('app_slogan'),
-          // 电台是**内容推荐**功能,`CATALOG=false` 的降级渠道不出现(见 Features.CATALOG)
-          action: () => { this.headerAction() }
-        })
-
-        this.searchBar()
-
-        if (this.searched) {
-          this.searchResults()
-        } else if (this.historyVisible && this.query.trim().length === 0
-          && this.searchHistory.items.length > 0) {
-          // 搜索历史:输入框获得焦点且查询为空时铺开(规则见 historyVisible 注释)
-          this.searchHistoryPanel()
-        } else if (!Features.CATALOG || !this.thirdPartyContentEnabled) {
-          // 目录运行时关闭与编译期降级共用无目录首屏:不展示分类、随机电台或远程推荐清单。
-          this.subscribeStarter()
+        if (this.searchOpen) {
+          this.searchPage()
         } else {
+          ScreenHeader({
+            scheme: this.scheme,
+            fontScale: this.fontScale,
+            // 与 Android 一致:发现页顶部是**应用名 + slogan**,不是「发现」二字
+            // (「发现」只作底部 tab 的标签)。
+            title: L.s('app_title'),
+            titleSize: 22,
+            subtitle: L.s('app_slogan'),
+            // 电台是**内容推荐**功能,`CATALOG=false` 的降级渠道不出现(见 Features.CATALOG)
+            action: () => { this.headerAction() }
+          })
+
+          this.searchBar()
+
+          if (!Features.CATALOG || !this.thirdPartyContentEnabled) {
+            // 目录运行时关闭与编译期降级共用无目录首屏:不展示分类、随机电台或远程推荐清单。
+            this.subscribeStarter()
+          } else {
           // 玻璃分段条悬浮在内容上,内容从条下滚过(与底部玻璃栏同思路);
           // 顶部余量由榜单 List 的第一个占位 ListItem 给,高度用 CHIPS_RESERVE_H
           // (比条的盒子高,原因见 Components.ets 该常量注释)。
@@ -852,6 +870,7 @@ export struct DiscoverPage {
           }
           .width('100%')
           .layoutWeight(1)
+          }
         }
       }
       .width('100%')
@@ -1268,92 +1287,130 @@ export struct DiscoverPage {
     }
   }
 
+  /// 1.1.8:首页搜索入口(不可编辑,点击进独立搜索页)。
+  /// 横向留白由外层容器 padding 给;内层 `width('100%')` 百分比按"父内容宽 − padding"算。
   @Builder
   searchBar() {
-    /**
-     * 横向留白由**外层容器的 padding** 给,不要在搜索框自己身上写 margin。
-     *
-     * 原先是 `width('100%')` + `margin({ left: 16, right: 16 })` —— 真机上**右侧留白整个丢了**,
-     * 圆角直接顶在屏幕边缘。ArkUI 里百分比宽度按父容器**内容宽**算出 100%,margin 再加在外面:
-     * 左 margin 把它往右推,右 margin 没有东西可顶,于是整块溢出右缘。
-     * 换成外层 Column 给 padding、内层 `width('100%')`,百分比就按"父内容宽 − padding"算,
-     * 两侧才对称。
-     *
-     * 同样的写法在下面的 guideCard 也有一处,一并改了。**凡是 `width('100%')` 配横向 margin
-     * 都是这个坑**,以后要么给外层加 padding,要么别写 100%。
-     */
     Column() {
-    // 图标 20、间距 12:原先 18 / 8 确实太挤(图标几乎贴着文字),但按 Material 给到
-    // 24 / 16 又太胀 —— 那是 Android 的规范值,本机逻辑宽度更窄,照抄就显大(见 bottomBar 注释)。
-    // 20 / 12 是两端观感之间的取值。**文字**是另一码事:仍按绝对物理尺寸对齐 Android 的
-    // bodyLarge(16),字号是可读性常量,不随平台缩。
-    Row({ space: 12 }) {
-      Image($r('sys.media.ohos_ic_public_search_filled'))
-        .width(20).height(20)
-        .fillColor(this.scheme.onSurfaceVariant)
-      TextInput({
-        placeholder: Features.CATALOG ? L.s('search_placeholder') : L.s('search_hint_url'),
-        text: this.query
-      })
-        .placeholderColor(this.scheme.onSurfaceVariant)
-        .fontColor(this.scheme.onBackground)
-        .fontSize(TypeScale.bodyLarge * this.fontScale)
-        // placeholder 单独收一档(= Android 的 `bodySmall`):1.0.6 把提示语改长之后,
-        // 16fp 在这台(逻辑宽 374vp)差一两个字放不下,尾部直接出省略号,而 "视频链接" 恰好是
-        // 这一版最要紧的那半句。**只改 placeholder,输入文字仍保持 bodyLarge** —— 输入的字要跟
-        // 列表正文同号,提示只是提示。见 H229。
-        .placeholderFont({ size: TypeScale.label * this.fontScale })
-        .backgroundColor(Color.Transparent)
-        .borderRadius(0)
-        .padding(0)
-        .layoutWeight(1)
-        .onChange((v: string) => {
-          if (v !== this.query && this.searched) this.clearSearchResults();
-          this.query = v;
-        })
-        // 获得焦点且查询为空 → 铺开搜索历史(规则见 historyVisible 注释)
-        .onFocus(() => { this.historyVisible = true; })
-        .onSubmit(() => {
-          this.historyVisible = false;
-          this.runSearch();
-        })
-      // 语音搜索:点一下开录、再点一下结束并识别。引擎缺席时整颗不出现(与 Android 同判据)。
-      if (this.voiceSupported()) {
-        Row() {
-          if (this.voiceTranscribing) {
-            LoadingProgress().width(18).height(18).color(this.scheme.primary)
-          } else if (this.voiceRecording) {
-            // 「停止」用红色方块:系统 Symbol 字体里没有 stop 的等价形状
-            Row().width(13).height(13).borderRadius(3).backgroundColor(this.scheme.error)
-          } else {
-            Glyph({ symbol: $r('sys.symbol.mic'), dim: 19, color: this.scheme.onSurfaceVariant })
-          }
-        }
-        .width(28).height(28)
-        .justifyContent(FlexAlign.Center)
-        .accessibilityText(this.voiceRecording ? L.s('voice_stop') : L.s('voice_search'))
-        .onClick(() => { this.toggleVoice(); })
-      }
-      if (this.query.length > 0) {
-        Text(L.s('action_cancel'))
+      Row({ space: 12 }) {
+        Image($r('sys.media.ohos_ic_public_search_filled'))
+          .width(20).height(20)
+          .fillColor(this.scheme.onSurfaceVariant)
+        Text(Features.CATALOG ? L.s('search_placeholder') : L.s('search_hint_url'))
           .fontSize(TypeScale.label * this.fontScale)
-          .fontColor(this.scheme.primary)
-          .onClick(() => {
-            this.clearSearchResults();
-            this.query = '';
-            this.historyVisible = false;
-          })
+          .fontColor(this.scheme.onSurfaceVariant)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
       }
-    }
-    .width('100%')
-    .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-    .backgroundColor(withAlpha(this.scheme.onSurfaceVariant, 0.10))
-    .borderRadius(12)
-    .alignItems(VerticalAlign.Center)
+      .width('100%')
+      .padding({ left: 14, right: 14, top: 14, bottom: 14 })
+      .backgroundColor(withAlpha(this.scheme.onSurfaceVariant, 0.10))
+      .borderRadius(12)
+      .alignItems(VerticalAlign.Center)
+      .onClick(() => { this.openSearch(); })
     }
     .width('100%')
     .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding })
     .margin({ bottom: 8 })
+  }
+
+  /// 独立搜索页:返回 + 输入框(自动聚焦) + 历史/结果占满整页。
+  /// 进入时输入框为空,有历史就先铺历史面板;提交后原地出结果;清空回到历史面板;
+  /// 返回(页内返回键)才关页,首页推荐原样还在下面。
+  @Builder
+  searchPage() {
+    Column() {
+      Row({ space: 4 }) {
+        Button() {
+          Image($r('sys.media.ohos_ic_back'))
+            .width(22).height(22)
+            .fillColor(this.scheme.onBackground)
+        }
+        .type(ButtonType.Circle)
+        .backgroundColor(Color.Transparent)
+        .width(40).height(40)
+        .accessibilityText(L.s('action_back'))
+        .onClick(() => { this.closeSearch(); })
+
+        Row({ space: 8 }) {
+          Image($r('sys.media.ohos_ic_public_search_filled'))
+            .width(18).height(18)
+            .fillColor(this.scheme.onSurfaceVariant)
+          TextInput({
+            placeholder: Features.CATALOG ? L.s('search_placeholder') : L.s('search_hint_url'),
+            text: this.query
+          })
+            .id('discover_search_input')
+            .defaultFocus(true)
+            .placeholderColor(this.scheme.onSurfaceVariant)
+            .fontColor(this.scheme.onBackground)
+            .fontSize(TypeScale.bodyLarge * this.fontScale)
+            .placeholderFont({ size: TypeScale.label * this.fontScale })
+            .backgroundColor(Color.Transparent)
+            .borderRadius(0)
+            .padding(0)
+            .layoutWeight(1)
+            .onChange((v: string) => {
+              if (v !== this.query && this.searched) this.clearSearchResults();
+              this.query = v;
+              // 手动删空输入框 → 回到历史面板(与清空按钮同一落点)
+              if (v.trim().length === 0) this.historyVisible = true;
+            })
+            .onFocus(() => { this.historyVisible = true; })
+            .onSubmit(() => {
+              this.historyVisible = false;
+              this.runSearch();
+            })
+          // 语音搜索:点一下开录、再点一下结束并识别。引擎缺席时整颗不出现(与 Android 同判据)。
+          if (this.voiceSupported()) {
+            Row() {
+              if (this.voiceTranscribing) {
+                LoadingProgress().width(18).height(18).color(this.scheme.primary)
+              } else if (this.voiceRecording) {
+                // 「停止」用红色方块:系统 Symbol 字体里没有 stop 的等价形状
+                Row().width(13).height(13).borderRadius(3).backgroundColor(this.scheme.error)
+              } else {
+                Glyph({ symbol: $r('sys.symbol.mic'), dim: 19, color: this.scheme.onSurfaceVariant })
+              }
+            }
+            .width(28).height(28)
+            .justifyContent(FlexAlign.Center)
+            .accessibilityText(this.voiceRecording ? L.s('voice_stop') : L.s('voice_search'))
+            .onClick(() => { this.toggleVoice(); })
+          }
+          // 清空输入(回到历史面板);退出搜索页走左侧返回键。
+          if (this.query.length > 0) {
+            Glyph({ symbol: Sym.close, dim: 16, color: this.scheme.onSurfaceVariant })
+              .padding(6)
+              .accessibilityText(L.s('action_clear'))
+              .onClick(() => {
+                this.clearSearchResults();
+                this.query = '';
+                this.historyVisible = true;
+              })
+          }
+        }
+        .layoutWeight(1)
+        .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+        .backgroundColor(withAlpha(this.scheme.onSurfaceVariant, 0.10))
+        .borderRadius(12)
+        .alignItems(VerticalAlign.Center)
+      }
+      .width('100%')
+      .padding({ left: 4, right: 12, top: Metrics.topPadding, bottom: 6 })
+      .alignItems(VerticalAlign.Center)
+
+      if (this.searched) {
+        this.searchResults()
+      } else if (this.historyVisible && this.query.trim().length === 0
+        && this.searchHistory.items.length > 0) {
+        // 搜索历史:查询为空时铺开(规则见 historyVisible 注释)
+        this.searchHistoryPanel()
+      }
+    }
+    .width('100%')
+    .layoutWeight(1)
   }
 
   /**
@@ -1385,7 +1442,7 @@ export struct DiscoverPage {
         Text(L.s('action_cancel'))
           .fontSize(TypeScale.label * this.fontScale)
           .fontColor(this.scheme.primary)
-          .onClick(() => { this.historyVisible = false; })
+          .onClick(() => { this.closeSearch(); })
       }
       .width('100%')
       .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 6, bottom: 6 })

@@ -325,6 +325,9 @@
     <string name="theme_light">Clair · Papier</string>
     <string name="theme_dark">Sombre · Encre</string>
     <string name="theme_white">Blanc pur</string>
+    <string name="drawer_dark_mode">Mode sombre</string>
+    <string name="drawer_light_mode">Mode clair</string>
+    <string name="drawer_listen_total">Temps d\'écoute</string>
     <string name="set_font">Taille du texte</string>
     <string name="font_small">Petit</string>
     <string name="font_normal">Standard</string>
