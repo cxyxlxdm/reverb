@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// 根视图:顶部工具栏内的 发现/电台/追更/音阁 分段切换 + 齿轮设置,内容区填满窗口,
+/// 根视图:顶部工具栏内的 发现/追更/音阁 三格切换 + 齿轮设置,内容区填满窗口,
 /// 底部常驻播放条(仅当有正在播放的内容)。使用 NavigationStack 让详情页原生推入。
 struct RootView: View {
-    /// 四格的顺序与手机两端一致(发现 / 电台 / 追更 / 音阁):换端时手指/眼睛不用重新找。
+    /// 三格的顺序与手机两端一致(发现 / 追更 / 音阁):换端时手指/眼睛不用重新找。
     /// 「追更」是 2026-10-25 从音阁分段提上来的第三格(见 docs/MACOS-GAPS.md M6);
-    /// 「电台」是 1.0.9 按商店评论加的独立入口(用户要求:能编辑、能添加、能搜在线台)。
+    /// 1.1.7:电台从顶层格挪进音阁;1.1.8 音阁改横向 tab,关掉电台开关时那一格不出现。
     enum Section: String, CaseIterable, Identifiable {
         case discover = "发现"
-        case radio = "电台"
         case inbox = "追更"
         case library = "音阁"
         var id: String { rawValue }
@@ -28,10 +27,8 @@ struct RootView: View {
     /// 播放条才刚刚因为 `prepare` 有了 current,那条 sheet 根本没被构建过。
     @State private var showPlayerFromURL = false
 
-    /// 分段里当前可见的页。顺序沿用 Section.allCases,只按设置裁剪。
-    private var visibleSections: [Section] {
-        settings.radioEnabled ? Section.allCases : Section.allCases.filter { $0 != .radio }
-    }
+    /// 分段里当前可见的页。三格固定,电台开关只影响音阁菜单里的那一行。
+    private var visibleSections: [Section] { Section.allCases }
 
     var body: some View {
         ZStack {
@@ -40,14 +37,8 @@ struct RootView: View {
                 Group {
                     switch section {
                     case .discover: DiscoverView(active: path.isEmpty && !showPlayerFromURL)
-                    // 电台在设置里被关掉时不进这一页 —— 分段已不显示它,
-                    // 但冷启动恢复的 section 可能还停在它上面。
-                    case .radio:
-                        if settings.radioEnabled { RadioView() } else {
-                            DiscoverView(active: path.isEmpty && !showPlayerFromURL)
-                        }
                     case .inbox: InboxView()
-                    case .library: LibraryView()
+                    case .library: LibraryView(path: $path)
                     }
                 }
                 .navigationDestination(for: Podcast.self) { PodcastDetailView(podcast: $0) }
@@ -58,11 +49,8 @@ struct RootView: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
-                        // 四格是定宽:最长的一组是法语(Découvrir / Radio / Nouveautés / Bibliothèque)。
-                        // 从三格加到四格时把 300 调到 400 —— 加格之后会不会截断标签,
-                        // 仍只有把界面跑起来才看得见,别凭猜再动这个数(本轮屏幕被锁,没看过)。
-                        // 三格时回到 300,四格 400;格子数随「电台」开关变。
-                        .frame(width: settings.radioEnabled ? 400 : 300)
+                        // 三格定宽 300:法语 Découvrir / Nouveautés / Bibliothèque。
+                        .frame(width: 300)
                         // 换分段 = 换了一个根视图,NavigationStack 里已经推上去的详情页要一起清掉
                         // (见 REVIEW-2026-10-25 族 E)。原先只换根视图、`path` 不动,
                         // 于是栈顶停在某频道主页时点「追更」/「音阁」**没有任何可见效果** ——
@@ -71,13 +59,6 @@ struct RootView: View {
                         // 本包 `platforms: [.macOS(.v13)]`,与 `LibraryView` 里那条同段切换清状态的写法保持一致。
                         .onChange(of: section) { _ in
                             path = NavigationPath()
-                        }
-                        // 在同一张设置页里关掉电台:分段当场少一格,若正停在电台要切回发现。
-                        .onChange(of: settings.radioEnabled) { on in
-                            if !on && section == .radio {
-                                section = .discover
-                                path = NavigationPath()
-                            }
                         }
                     }
                     ToolbarItem(placement: .primaryAction) {

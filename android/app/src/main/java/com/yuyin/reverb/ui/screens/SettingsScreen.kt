@@ -91,9 +91,7 @@ private val LANG_TAGS = listOf("", "zh-CN", "zh-TW", "en", "fr", "es")
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
-    onOpenLicenses: () -> Unit,
-    onOpenFootprint: () -> Unit = {},
-    onOpenBilibiliAccount: () -> Unit = {}
+    onOpenLicenses: () -> Unit
 ) {
     val context = LocalContext.current
     val container = (context.applicationContext as ReverbApp).container
@@ -306,7 +304,7 @@ fun SettingsScreen(
                     value = stringResource(REGION_OPTIONS.firstOrNull { it.code == regionOverride }?.labelRes ?: R.string.region_auto)
                 ) { dlg = Dlg.REGION }
             }
-            SettingRow(stringResource(R.string.set_footprint), stringResource(R.string.set_footprint_sub)) { onOpenFootprint() }
+            // 听觉足迹入口只在侧边栏,设置里不再重复放一条。
             // 「电台模式」管的是首页右上角那个随机 / 情境电台,与底栏「电台」那格(直播流)
             // 是两件东西 —— 所以功能开关里关掉「电台」时,**这一行不跟着藏**。
             if (BuildConfig.CATALOG) {
@@ -451,13 +449,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 1.1.5:账号关联收在设置里(不再挂在发现页搜索框下方)。以后 spotify /
-            // youtube 等账号也放这一节,每个账号一行,不占内容页的位置。
-            SectionLabel(stringResource(R.string.sec_accounts))
-            SettingRow(
-                stringResource(R.string.bili_account_entry),
-                subtitle = stringResource(R.string.bili_account_sub)
-            ) { onOpenBilibiliAccount() }
+            // 账号关联收在音阁里(哔哩哔哩子页的登录入口),设置里不再单列账号段。
 
             // 功能聚合开关放在维护区(日志之前),不进页首:它是"改应用形态"的元设置,
             // 一进设置先看到它会把内容/外观这些高频项压到下面。六项逐项即时生效。

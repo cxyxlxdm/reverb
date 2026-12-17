@@ -55,11 +55,16 @@ struct BilibiliFollowSheet: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                if selectedUp != nil {
+                // 1.1.7:UP 主页只保留一条标题栏 —— 返回键和 UP 名同一行,高度与「哔哩哔哩」
+                // 那一条一致;不再先画一条返回栏、下面再写一遍 UP 名。
+                if let up = selectedUp {
                     Button { selectedUp = nil } label: {
                         Label(NSLocalizedString("返回", comment: "返回关注列表"),
                               systemImage: "chevron.left")
                     }
+                    Text(up.uname)
+                        .font(.headline)
+                        .lineLimit(1)
                 } else {
                     Text(NSLocalizedString("哔哩哔哩", comment: "B 站子页标题"))
                         .font(.headline)
@@ -70,7 +75,7 @@ struct BilibiliFollowSheet: View {
                         showLoginDialog = true
                     }
                 }
-                if auth != nil {
+                if auth != nil && selectedUp == nil {
                     Button(NSLocalizedString("退出登录", comment: "")) {
                         env.repository.biliAuthStore.clear()
                         feed = []
@@ -367,10 +372,7 @@ struct BilibiliFollowSheet: View {
 
     @ViewBuilder
     private func upPage(_ up: BiliUser) -> some View {
-        VStack(spacing: 8) {
-            Text(up.uname).font(.subheadline).foregroundStyle(.secondary)
-            episodeList(upVideos, empty: NSLocalizedString("没有动态", comment: ""))
-        }
+        episodeList(upVideos, empty: NSLocalizedString("没有动态", comment: ""))
     }
 
     // MARK: - 二维码

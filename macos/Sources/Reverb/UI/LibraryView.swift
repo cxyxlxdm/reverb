@@ -1,12 +1,10 @@
 import SwiftUI
 
-/// 音阁:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注。分段控制置于内容顶部,内容区宽松展示。
-///
-/// 段的**顺序**与 Android `LibraryScreen.kt` / 鸿蒙 `LibraryPage.ets` 一致(2026-10-08 手机那轮
-/// 把「最新」提成顶层「追更」页,同时把「待播」插在历史之前;桌面 2026-10-25 补齐同一组)。
-/// 三端段序一致,用户换端不用重新找。
+/// 音阁(1.1.8):桌面端用**横向 tab** 切换订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台,
+/// 不再像手机那样一行一个入口再推子页 —— 八行菜单在桌面既占地方又不好看。
+/// tab 内容直接铺在下方;电台关掉时那格不出现。
 struct LibraryView: View {
-    enum Segment: String, CaseIterable, Identifiable {
+    enum Section: String, CaseIterable, Identifiable, Hashable {
         case subscriptions = "订阅"
         case favorites = "收藏"
         case downloads = "下载"
@@ -14,25 +12,118 @@ struct LibraryView: View {
         case history = "历史"
         case notes = "批注"
         case bilibili = "哔哩哔哩"
+        case radio = "电台"
         var id: String { rawValue }
+
+        var symbol: String {
+            switch self {
+            case .subscriptions: return "square.stack"
+            case .favorites: return "heart"
+            case .downloads: return "arrow.down.circle"
+            case .queue: return "text.badge.plus"
+            case .history: return "clock.arrow.circlepath"
+            case .notes: return "square.and.pencil"
+            case .bilibili: return "play.rectangle"
+            case .radio: return "radio"
+            }
+        }
     }
+
+    @EnvironmentObject var env: AppEnvironment
+    @EnvironmentObject var settings: SettingsStore
+    /// 换 tab 时清掉根栈里的频道/UP 主页 —— 否则停在详情页点别的 tab 看着像没反应
+    /// (与根视图切「发现/追更/音阁」时那条同一口径)。
+    @Binding var path: NavigationPath
+    @State private var selected: Section = .subscriptions
+    @State private var showListenStats = false
+
+    private var visibleSections: [Section] {
+        settings.radioEnabled ? Section.allCases : Section.allCases.filter { $0 != .radio }
+    }
+
+    private var accent: Color { Theme.accent(settings.accentIndex) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // 横向 tab:文字 + 当前格下方一道强调色短线。不用 Picker(.segmented):
+            // 八格挤在一个原生分段控件里既窄又糊,文字 tab 桌面上一眼能扫完。
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(visibleSections) { s in
+                        Button {
+                            selected = s
+                            path = NavigationPath()
+                        } label: {
+                            Text(LocalizedStringKey(s.rawValue))
+                                .font(.system(size: 13, weight: selected == s ? .semibold : .regular))
+                                .foregroundStyle(selected == s ? accent : .secondary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 10)
+                                .overlay(alignment: .bottom) {
+                                    Rectangle()
+                                        .frame(height: 2)
+                                        .foregroundStyle(accent)
+                                        .opacity(selected == s ? 1 : 0)
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                // 先按内容宽固定,再放进一整行的居中框:否则 frame 会先把 HStack 撑满,
+                // 子按钮仍然是左对齐。窄到装不下时保留固有宽,交给外层 ScrollView 滚。
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.horizontal, Metrics.pagePadding)
+            }
+            Divider()
+
+            // `.id(selected)` 让每个 tab 各持一份选择态/确认弹窗状态,切回来是干净的一页。
+            LibrarySectionPage(segment: selected)
+                .id(selected)
+        }
+        .navigationTitle("音阁")
+        // 电台开关被关掉时,若当前正停在电台格,退回第一格(与可见 tab 列表保持一致)。
+        .onChange(of: settings.radioEnabled) { enabled in
+            if !enabled && selected == .radio {
+                selected = .subscriptions
+                path = NavigationPath()
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { showListenStats = true } label: {
+                    Label("收听时长", systemImage: "chart.bar.xaxis")
+                }
+                .help("收听时长")
+            }
+        }
+        .sheet(isPresented: $showListenStats) {
+            ListenStatsView()
+                .environmentObject(env.listenStats)
+                .environmentObject(settings)
+                .themedSheet(settings)
+        }
+    }
+}
+
+/// 音阁某个 tab 的内容:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台。
+/// 由上方横向 tab 直接切换(不再推子页);工具栏只放当前 tab 自己的动作。
+struct LibrarySectionPage: View {
+    let segment: LibraryView.Section
 
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var downloads: DownloadStore
     @EnvironmentObject var downloadManager: DownloadManager
-    @State private var segment: Segment = .subscriptions
+
     @State private var pendingDelete: Episode?
     @State private var pendingNoteDelete: EpisodeNote?
-    @State private var showListenStats = false
-    /// 历史清空的二次确认。与 Android `LibraryScreen.kt` 那条路径同口径:
-    /// 清掉的是收听记录与续播位置,桌面没有别的入口能补回来(见 docs/MACOS-GAPS.md M1)。
     @State private var confirmClearHistory = false
-    /// 待播清空同理 —— 与队列页那颗、历史上那颗同一个形状。
     @State private var confirmClearQueue = false
     /// 多选批量加入待播。桌面形态:工具栏「选择」进入,不做手机那条长按浮条(见 M5)。
-    /// 状态放在 `EpisodeSelection` 里,与追更页 / 频道页各持一份(切段时清空,见 `onChange`)。
+    /// 状态放在 `EpisodeSelection` 里,每个子页各持一份(离开子页即清空)。
     @StateObject private var selection = EpisodeSelection()
 
     /// 当前分段里**能批量处理的那一份**列表。订阅/待播/批注不在内:订阅不是单集列表、
@@ -43,7 +134,7 @@ struct LibraryView: View {
         case .favorites: return env.favorites.favorites
         case .downloads: return downloads.downloads.map { $0.episode }
         case .history: return env.history.history.map { $0.episode }
-        case .subscriptions, .queue, .notes, .bilibili: return []
+        case .subscriptions, .queue, .notes, .bilibili, .radio: return []
         }
     }
 
@@ -56,7 +147,7 @@ struct LibraryView: View {
     private let columns = [GridItem(.adaptive(minimum: Metrics.cardMin),
                                     spacing: Metrics.gridSpacing)]
 
-    /// 收藏 / 下载两段的「列身份」。同一个串用在**两处**:分段行右端那颗模式按钮按它读写
+    /// 收藏 / 下载两段的「列身份」。同一个串用在**两处**:工具栏那颗模式按钮按它读写
     /// 自己那一格,段内某一行起播时把它随 `playQueue` 传下去(日志里 `tag='…'` 读到的就是它)。
     /// 订阅 / 待播 / 历史三段返回 nil:订阅不是单集列表;待播段右端是「清空」而不是模式
     /// (这一列就是 `player.userQueue` 本体,换模式没有意义);历史的按钮位置也是「清空」。
@@ -68,30 +159,12 @@ struct LibraryView: View {
         switch segment {
         case .favorites: return ListTag.fav
         case .downloads: return ListTag.dl
-        case .subscriptions, .queue, .history, .notes, .bilibili: return nil
+        case .subscriptions, .queue, .history, .notes, .bilibili, .radio: return nil
         }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Picker("", selection: $segment) {
-                    ForEach(Segment.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                // 分段条是定宽上限,六段里标签最长的是法语/西语那对(Annotations / Anotaciones):
-                // **加第六段之后会不会开始截断标签,只有把界面跑起来才看得见**。
-                // 出包那台机器上按实际宽度定夺,不要现在凭猜改这个数值。
-                .frame(maxWidth: 440)
-                if let tag = segmentTag {
-                    PlayModeButton(tag: tag)
-                }
-            }
-            .padding(.horizontal, Metrics.pagePadding)
-            .padding(.top, Metrics.topPadding)
-            .padding(.bottom, 18)
-
             Group {
                 switch segment {
                 case .subscriptions: subscriptionsGrid
@@ -101,10 +174,10 @@ struct LibraryView: View {
                 case .history: historyList
                 case .notes: notesList
                 case .bilibili: BilibiliFollowSheet(embedded: true)
+                case .radio: RadioView()
                 }
             }
         }
-        .navigationTitle("余音")
         .confirmationDialog("删除此单集的离线文件?", isPresented: Binding(
             get: { pendingDelete != nil },
             set: { if !$0 { pendingDelete = nil } }
@@ -144,24 +217,12 @@ struct LibraryView: View {
         } message: {
             Text("将清空待播队列中的全部单集，无法恢复。")
         }
-        .sheet(isPresented: $showListenStats) {
-            ListenStatsView()
-                .environmentObject(env.listenStats)
-                .environmentObject(settings)
-                .themedSheet(settings)
-        }
-        // 换段 = 换了一列单集:已选集合不能跟着搬过去,否则「在收藏里选了 3 集,切到下载
-        // 按入队」会把收藏那 3 集悄悄加进去(集合里存的是 id,不看当前列)。
-        .onChange(of: segment) { _ in
-            selection.reset()
-        }
         .overlay(alignment: .top) { TopToast(text: selection.toast) }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { showListenStats = true } label: {
-                    Label("收听时长", systemImage: "chart.bar.xaxis")
+            if let tag = segmentTag {
+                ToolbarItem(placement: .primaryAction) {
+                    PlayModeButton(tag: tag)
                 }
-                .help("收听时长")
             }
             if segment == .queue && !player.userQueue.isEmpty {
                 ToolbarItem(placement: .primaryAction) {

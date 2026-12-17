@@ -19,7 +19,6 @@ import { RadioStation } from '../playback/RadioStation';
 import { AvSessionBridge } from '../playback/AvSessionBridge';
 import { WidgetUpdater } from '../widget/WidgetUpdater';
 import { ModelEnsure } from '../data/ModelStore';
-import { BilibiliAccountSheet } from './BilibiliPanel';
 
 /// 开发者邮箱。**与 Android 是同一个地址**(Android 那份写在 `SettingsScreen.kt` 的
 /// `mailLog()` 里,`EXTRA_EMAIL`)。本端必须把它显示出来:ShareKit 的 `SharedRecord`
@@ -151,7 +150,6 @@ export struct SettingsPage {
   onChanged: () => void = () => {};
   onOpenAbout: () => void = () => {};
   onOpenLicenses: () => void = () => {};
-  onOpenFootprint: () => void = () => {};
 
   @State hint: string = '';
   /// 正在进行的「选一项」;null = 无。
@@ -164,8 +162,6 @@ export struct SettingsPage {
   @State features: boolean = false;
   /// 局域网同步面板是否打开。面板自己的状态在子组件里(理由见 LanSyncDialog 头注)。
   @State lanSync: boolean = false;
-  /// 账号关联(B 站)面板。与功能开关同款:布尔一变,整块面板重建。
-  @State biliAccount: boolean = false;
   /// 缓存/下载/日志占用。-1 表示还在算(与 Android 的 size_calculating 一致)。
   @State cacheBytes: number = -1;
   @State dlBytes: number = -1;
@@ -214,8 +210,6 @@ export struct SettingsPage {
               () => this.regionIndex(),
               (i: number) => { this.settings.setRegionOverride(this.regionOptions()[i].code); this.onChanged(); })
           }
-          // 听觉足迹:Android 也是放在这一段的一条,不在音阁页头
-          this.actionRow(L.s('set_footprint'), () => L.s('set_footprint_sub'), () => this.onOpenFootprint())
           // 电台模式管的是首页那个随机 / 情境电台,与底栏「电台」那格(直播流)无关,
           // 所以功能开关里关掉「电台」时这一行照旧在。
           if (Features.CATALOG) {
@@ -305,11 +299,6 @@ export struct SettingsPage {
             this.actionRow(L.s('set_lan_sync'), () => L.s('set_lan_sync_sub'), () => { this.lanSync = true; })
           }
 
-          // 1.1.5:账号统一收在设置里。以后 spotify / youtube 也放这一节。
-          this.sectionLabel(L.s('sec_accounts'))
-          this.actionRow(L.s('bili_account_entry'), () => L.s('bili_account_sub'),
-            () => { this.biliAccount = true; })
-
           // 功能聚合开关放在维护区(日志之前),不进页首:它是"改应用形态"的元设置。
           this.sectionLabel(L.s('sec_features'))
           this.actionRow(L.s('set_features'), () => L.s('set_features_sub'), () => { this.features = true; })
@@ -384,13 +373,6 @@ export struct SettingsPage {
           scheme: this.scheme,
           fontScale: this.fontScale,
           onDismiss: () => { this.lanSync = false; }
-        })
-      }
-      if (this.biliAccount) {
-        BilibiliAccountSheet({
-          scheme: this.scheme,
-          fontScale: this.fontScale,
-          onDismiss: () => { this.biliAccount = false; }
         })
       }
     }
