@@ -151,6 +151,8 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
     var playerFromWidget by remember { mutableStateOf(false) }
     /** 等待冷启动恢复期间盖住首页那一帧;导航完成后留 320ms 再揭(与鸿蒙 widgetBootCover 同一条)。 */
     var bootCover by remember { mutableStateOf(openPlayerSignal > 0) }
+    /** 深链 `library/{section}` 的段 id:只交给常驻 main 外壳,不在路由里直接画二级页。 */
+    var libSectionRequest by remember { mutableStateOf<String?>(null) }
 
     fun exitFromWidgetCard() {
         (context as? Activity)?.finishAndRemoveTask()
@@ -208,7 +210,14 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
     ) {
         Box(Modifier.fillMaxSize()) {
             NavHost(navController = rootNav, startDestination = "main") {
-                composable("main") { MainShell(rootNav, onOpenPlayer = { openPlayerInApp() }) }
+                composable("main") {
+                    MainShell(
+                        rootNav,
+                        onOpenPlayer = { openPlayerInApp() },
+                        sectionRequest = libSectionRequest,
+                        onSectionConsumed = { libSectionRequest = null }
+                    )
+                }
                 // 频道详情作为全屏页(与播放页/设置同级),整体转场,避免进详情时底部栏收起导致的上下闪动;
                 // 仍在底部保留迷你播放条,不显示 tab。
                 composable("podcast/{feed}") { entry ->
@@ -221,20 +230,24 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                         PodcastDetailScreen(feedUrl = feed, onBack = { rootNav.popBackStack() })
                     }
                 }
-                // 1.1.6:音阁改为「微信发现」式菜单,每个功能(含追更)各自是全屏子页。
+                // 深链兼容:外部仍可用 `library/{section}` 直达音阁某一项。这里只做桥接 ——
+                // 把段 id 交给常驻的 main 外壳,立刻回 main。原来在路由里直接画二级页,
+                // 返回时 main 被 dispose 重建成三页(Pixel 3 实测 Skipped 94 帧)。
                 composable("library/{section}") { entry ->
                     val section = entry.arguments?.getString("section").orEmpty()
-                    FloatingMini(
-                        onExpand = { openPlayerInApp() },
-                        onOpenQueue = { rootNav.navigate("queue") },
-                        miniCoverOpensChannel = false
-                    ) {
-                        LibrarySectionScreen(
-                            section = section,
-                            onBack = { rootNav.popBackStack() },
-                            onOpen = { p -> rootNav.navigate("podcast/${Uri.encode(p.feedUrl)}") }
-                        )
+                    LaunchedEffect(section) {
+                        libSectionRequest = section
+                        rootNav.navigate("main") {
+                            popUpTo(entry.destination.route ?: "library/{section}") { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
+                    // 桥接那一帧用背景色盖住,避免闪白。
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                    )
                 }
                 composable("player") {
                     FullScreen {
@@ -319,7 +332,13 @@ private fun FullScreen(content: @Composable () -> Unit) {
  * - 左缘往右滑拉出侧边抽屉(设置 / 听觉足迹 / 关于余音),主界面同时轻微缩小与模糊。
  */
 @Composable
-private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
+private fun MainShell(
+    rootNav: NavHostController,
+    onOpenPlayer: () -> Unit,
+    /// 深链 `library/{section}` 送进来的段 id;消费后由 [onSectionConsumed] 清掉。
+    sectionRequest: String? = null,
+    onSectionConsumed: () -> Unit = {}
+) {
     /**
      * 三个顶层 tab **不走导航栈**,叠在同一个 Box 里用 [tabKept] 切换。
      *
@@ -348,6 +367,19 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
     var discoverTopToken by rememberSaveable { mutableIntStateOf(0) }
     var feedTopToken by rememberSaveable { mutableIntStateOf(0) }
     var libraryTopToken by rememberSaveable { mutableIntStateOf(0) }
+
+    /**
+     * 音阁二级页不走 NavHost:路由一切走,整个 main 就被 dispose,返回时三页从零 compose
+     * (Pixel 3 实测一次返回 Skipped 94 帧 ≈ 1.5s)。改成外壳内的叠层后,返回只是清一个字符串,
+     * 发现 / 追更 / 音阁三页始终留在组合里,不重新测量布局。
+     */
+    var openSection by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(sectionRequest) {
+        if (sectionRequest != null) {
+            openSection = sectionRequest
+            onSectionConsumed()
+        }
+    }
 
     fun kindAt(i: Int): Int = kinds.getOrElse(i) { kinds.first() }
 
@@ -405,7 +437,8 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
 
     // 抽屉打开时系统返回先关抽屉;抽屉关着才走「非首页先回首页」。
     BackHandler(enabled = drawerMounted) { closeDrawer() }
-    BackHandler(enabled = !drawerMounted && selectedKind != 0) { select(0) }
+    BackHandler(enabled = !drawerMounted && openSection == null && selectedKind != 0) { select(0) }
+    BackHandler(enabled = openSection != null) { openSection = null }
 
     var overlayPx by remember { mutableIntStateOf(0) }
     val bottomPad = remember(overlayPx) { with(density) { overlayPx.toFloat().toDp() } + 8.dp }
@@ -428,7 +461,8 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    if (drawerMounted || down.position.x < gestureInsetLeftPx || down.position.x > edgePx) return@awaitEachGesture
+                    // 二级页打开时不响应抽屉手势(它在最上层,左滑属于它自己)。
+                    if (drawerMounted || openSection != null || down.position.x < gestureInsetLeftPx || down.position.x > edgePx) return@awaitEachGesture
                     var dragging = false
                     var dx = 0f
                     while (true) {
@@ -501,7 +535,7 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
                             .tabKept(selectedKind != 3)
                     ) {
                         LibraryScreen(
-                            onOpenSection = { id -> rootNav.navigate("library/$id") },
+                            onOpenSection = { id -> openSection = id },
                             onOpenListenStats = { rootNav.navigate("listen_stats") },
                             scrollTopToken = libraryTopToken
                         )
@@ -560,6 +594,27 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
                             .align(Alignment.BottomCenter)
                             .padding(bottom = GLASS_BAR_H + MINI_GAP)
                     )
+                }
+            }
+            // 音阁二级页:与主界面同处一个 Box,打开/关闭只翻状态,不重建三页。
+            if (openSection != null) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .zIndex(Z_SECTION)
+                        .background(MaterialTheme.colorScheme.background)
+                ) {
+                    FloatingMini(
+                        onExpand = onOpenPlayer,
+                        onOpenQueue = { rootNav.navigate("queue") },
+                        miniCoverOpensChannel = false
+                    ) {
+                        LibrarySectionScreen(
+                            section = openSection!!,
+                            onBack = { openSection = null },
+                            onOpen = { p -> rootNav.navigate("podcast/${Uri.encode(p.feedUrl)}") }
+                        )
+                    }
                 }
             }
             DissolveLayer(
@@ -717,6 +772,8 @@ private const val Z_HIDDEN = 0f
 private const val Z_SHIELD = 1f
 private const val Z_VISIBLE = 2f
 private const val Z_BAR = 3f
+/// 音阁二级页叠层:盖住底栏,但仍让抽屉压在它上面。
+private const val Z_SECTION = 4f
 private const val Z_DRAWER = 5f
 
 /**

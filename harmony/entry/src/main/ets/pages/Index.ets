@@ -167,8 +167,10 @@ struct Index {
   @State stack: NavPathStack = new NavPathStack();
   /// 当前要展示的频道(进详情页前设置;ArkTS 的 NavPathStack 传参用 param,这里用状态更直观)
   @State detailSeed: Podcast = emptyPodcast();
-  /// 音阁子页要展示的段 id(进子页前设置;同 detailSeed 的思路,避免往栈里塞裸字符串参数)
-  @State libSection: string = '';
+  /// 音阁子页要展示的段 id。普通字段就够:只在 push 前写一次、由 NavDestination builder 读一次,
+  /// 不参与渲染。之前用 @State,每次进出子页都额外触发 Index 整页重渲(三 tab + 抽屉 + 播放条),
+  /// 返回时明显发卡 —— 见 2026-12-17 的性能记录。
+  private libSection: string = '';
   /// 左侧抽屉(设置 / 听觉足迹 / 关于余音):drawerOpen 决定挂不挂,drawerFrac 是 0..1 的进度。
   @State drawerOpen: boolean = false;
   @State drawerFrac: number = 0;
