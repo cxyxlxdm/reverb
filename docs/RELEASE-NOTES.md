@@ -27,10 +27,10 @@
 
 | 平台 | 文件名 | 大小 | SHA-256 |
 |---|---|---:|---|
-| Android | `reverb.apk` | __APK_SIZE__ | `__APK_SHA__` |
-| macOS | `Reverb.dmg` | __DMG_SIZE__ | `__DMG_SHA__` |
-| HarmonyOS NEXT | `reverb-harmony-1.1.6.app.zip` | __HAP_SIZE__ | `__HAP_SHA__` |
-| iOS | `reverb-ios-1.1.6-13-development-signed.ipa` | __IPA_SIZE__ | `__IPA_SHA__` |
+| Android | `reverb.apk` | 31,112,315 B | `8ddc78643cdb99be0ead380670d75b457f304c3ede3e8bef2d59b9be36827b04` |
+| macOS | `Reverb.dmg` | 7,433,741 B | `5becb23baef1ab41c4240f427c86aa71f94c94c376bf5f973d8c83f7a513d6a3` |
+| HarmonyOS NEXT | `reverb-harmony-1.1.6.app.zip` | 16,518,039 B | `1bd1f356b02864e9d4cb8aefdba62fdc2d23c641363c04d4b7baf08ad27d7be4` |
+| iOS | `reverb-ios-1.1.6-13-development-signed.ipa` | 2,663,932 B | `2fbc3a382e19539198c24162d8069e46d4a4d2fd982ba7a17b337fd619c8b1a5` |
 
 - Android：Android 8.0 及以上，安装时允许「未知来源」；应用内更新指向本站镜像上的同一份 `reverb.apk`。
 - macOS：通用二进制，Apple Silicon 与 Intel 都可用。
