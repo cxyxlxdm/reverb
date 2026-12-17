@@ -12,7 +12,7 @@ import { RadioStation } from '../playback/RadioStation';
 import { AppContainer } from '../AppContainer';
 import { ScreenHeader, EmptyHint, Glyph, Sym } from '../view/Widgets';
 import { DiscoverPage } from '../view/DiscoverPage';
-import { RadioPage } from '../view/RadioPage';
+import { FeedPage } from '../view/FeedPage';
 import { PodcastDetailPage } from '../view/PodcastDetailPage';
 import { NoteStore, EpisodeNote } from '../store/NoteStore';
 import { ChapterStore } from '../store/ChapterStore';
@@ -110,7 +110,6 @@ struct Index {
    * 但四格各自保住自己的"第几次双击"更简单,而且与 Android 侧 `MainShell` 的四颗同形。
    */
   @State discoverTopToken: number = 0;
-  @State radioTopToken: number = 0;
   @State feedTopToken: number = 0;
   @State libraryTopToken: number = 0;
   /**
@@ -717,7 +716,7 @@ struct Index {
       .backgroundColor(this.scheme().background)
     }
     else if (name === 'library_section') {
-      // 音阁子页(追更 / 订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩):
+      // 音阁子页(订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台):
       // 全屏页,底栏收起,悬浮迷你条常驻 —— 与 Android `library/{section}` 路由同形。
       NavDestination() {
         Stack({ alignContent: Alignment.Bottom }) {
@@ -730,6 +729,7 @@ struct Index {
             settings: this.settings,
             subscriptions: this.subscriptions,
             inbox: this.inbox,
+            stations: this.stations,
             favorites: this.favorites,
             downloads: this.downloads,
             history: this.history,
@@ -915,10 +915,10 @@ struct Index {
     if (this.lastTabTapIdx === i && now - this.lastTabTapAt <= TAB_DOUBLE_TAP_MS) {
       this.lastTabTapAt = -1;
       this.lastTabTapIdx = -1;
-      // 栏给的是可见下标,回顶 token 按**页身份**分发(电台关掉后追更会前移到 1)。
+      // 栏给的是可见下标,回顶 token 按**页身份**分发(底栏现在是发现 0 / 追更 2 / 音阁 3)。
       const kind = this.kindAt(i);
       if (kind === 0) this.discoverTopToken++;
-      else if (kind === 1) this.radioTopToken++;
+      else if (kind === 2) this.feedTopToken++;
       else if (kind === 3) this.libraryTopToken++;
     } else {
       this.lastTabTapAt = now;
@@ -926,10 +926,10 @@ struct Index {
     }
   }
 
-  /// 底栏可见页的稳定页号序列。关掉直播电台时整格从列表里消失,不是灰掉。
+  /// 底栏可见页的稳定页号序列。三格恒定,不再随「启用电台」设置增减。
   private visibleKinds(): number[] {
-    // 1.1.6:底栏只留三格(发现 0 / 电台 1 / 音阁 3);追更并入音阁菜单,设置移入左侧抽屉。
-    return this.settings.radioEnabled ? [0, 1, 3] : [0, 3];
+    // 1.1.6:发现 0 / 追更 2 / 音阁 3;电台挪进音阁菜单「哔哩哔哩」下面,设置移入左侧抽屉。
+    return [0, 2, 3];
   }
 
   /// 稳定页号 → 可见下标;页不可见时落回 0(调用方只会在可见页上问)。
@@ -1045,13 +1045,13 @@ struct Index {
   }
 
   @Builder
-  slotRadio(index: number) {
+  slotFeed(index: number) {
     SystemTabItem({
       index: index,
-      label: $r('app.string.nav_radio'),
-      icon: Sym.radio,
-      iconFill: Sym.radio,
-      // `radio` 在 Symbol 表里没有 `_fill` 变体,选中态只换色 + 加粗(同追更那格)
+      label: $r('app.string.nav_feed'),
+      // 追更那枚在 symbol 表里没有实心变体,选中态换色 + 加粗(Sym.feed)
+      icon: Sym.feed,
+      iconFill: Sym.feed,
       hasFill: false,
       settings: this.settings
     })
@@ -1102,23 +1102,23 @@ struct Index {
           }
           .tabBar(this.slotDiscover(this.visibleIndexOf(0)))
 
-          // 电台整格按设置在场:关掉时**不构建**这一页(TabContent 也不建),
-          // 后面「追更 / 音阁」的可见下标顺延 —— 见 [visibleKinds]。
-          if (this.settings.radioEnabled) {
-            TabContent() {
-              RadioPage({
-                scheme: this.scheme(),
-                fontScale: this.fontScale(),
-                player: this.player,
-                stations: this.stations,
-                full: this.settings.radioFullEnabled,
-                bottomPad: this.underBarPad(),
-                onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-                scrollTopToken: this.radioTopToken
-              })
-            }
-            .tabBar(this.slotRadio(this.visibleIndexOf(1)))
+          // 追更回到底栏第二格;电台挪进音阁菜单后,这一格不再受「启用电台」开关影响。
+          TabContent() {
+            FeedPage({
+              scheme: this.scheme(),
+              fontScale: this.fontScale(),
+              player: this.player,
+              inbox: this.inbox,
+              subscriptions: this.subscriptions,
+              history: this.history,
+              bottomPad: this.underBarPad(),
+              onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
+              scrollTopToken: this.feedTopToken,
+              onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+              onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
+            })
           }
+          .tabBar(this.slotFeed(this.visibleIndexOf(2)))
 
           TabContent() {
             LibraryPage({
@@ -1138,6 +1138,8 @@ struct Index {
               onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
               notes: this.notes,
               inbox: this.inbox,
+              // 电台作为音阁子页需要电台 store(原来它自己占底栏那一格时由 Index 直传)
+              stations: this.stations,
               onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
               onPlayNote: (n: EpisodeNote) => this.playNote(n),
               onOpenListenStats: () => { this.stack.pushPathByName('listen_stats', null); },

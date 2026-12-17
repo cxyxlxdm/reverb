@@ -105,6 +105,7 @@ import com.yuyin.reverb.ui.components.MINI_H
 import com.yuyin.reverb.ui.components.MINI_MORPH_DAMP
 import com.yuyin.reverb.ui.components.MINI_MORPH_STIFFNESS
 import com.yuyin.reverb.ui.components.MiniPlayer
+import androidx.compose.material.icons.rounded.RssFeed
 import com.yuyin.reverb.ui.screens.AboutScreen
 import com.yuyin.reverb.ui.screens.DiscoverScreen
 import com.yuyin.reverb.ui.screens.LibraryScreen
@@ -114,7 +115,7 @@ import com.yuyin.reverb.ui.screens.ListenStatsScreen
 import com.yuyin.reverb.ui.screens.PlayerScreen
 import com.yuyin.reverb.ui.screens.PodcastDetailScreen
 import com.yuyin.reverb.ui.screens.QueueScreen
-import com.yuyin.reverb.ui.screens.RadioScreen
+import com.yuyin.reverb.ui.screens.FeedScreen
 import com.yuyin.reverb.ui.screens.SettingsScreen
 import com.yuyin.reverb.ui.screens.StampsScreen
 import com.yuyin.reverb.update.SelfUpdateHost
@@ -313,8 +314,8 @@ private fun FullScreen(content: @Composable () -> Unit) {
  * 带底部栏的 tab 外壳：顶层 tab 常驻叠层(不走导航栈),详情 / 播放 / 设置由外层承载。
  *
  * 1.1.6 结构调整:
- * - 底栏从五格收成三格(发现 / 电台 / 音阁),追更挪进音阁菜单,设置挪进左侧抽屉;
- * - 底栏从悬浮玻璃胶囊换成 Material 常驻通栏([DockedNavBar]),贴底并铺满整宽;
+ * - 底栏三格(发现 / 追更 / 音阁):电台挪进音阁菜单「哔哩哔哩」下面,设置挪进左侧抽屉;
+ * - 玻璃胶囊栏贴底撑满整宽,横滑切 tab 保留;
  * - 左缘往右滑拉出侧边抽屉(设置 / 听觉足迹 / 关于余音),主界面同时轻微缩小与模糊。
  */
 @Composable
@@ -327,15 +328,12 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
      * 叠层之后每页只在**第一次被选中**时建一次,之后切换只是翻一个整数。
      */
     val container = (LocalContext.current.applicationContext as ReverbApp).container
-    val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
-    val radioFullEnabled by container.settingsStore.radioFullEnabled.collectAsStateWithLifecycle()
-    // 稳定页号:发现 0 / 电台 1 / 音阁 3(追更 2 与设置 4 已从底栏移走,编号不复用)。
-    val kinds = remember(radioEnabled) {
-        if (radioEnabled) listOf(0, 1, 3) else listOf(0, 3)
-    }
+    // 稳定页号:发现 0 / 追更 2 / 音阁 3(电台 1 与设置 4 已从底栏移走,编号不复用)。
+    // 电台挪进音阁子页后不再受 radioEnabled 影响底栏格数 —— 三格恒定。
+    val kinds = listOf(0, 2, 3)
     val tabs = kinds.map { kind ->
         when (kind) {
-            1 -> GlassTabSpec(stringResource(R.string.nav_radio), Icons.Rounded.Radio)
+            2 -> GlassTabSpec(stringResource(R.string.nav_feed), Icons.Rounded.RssFeed)
             3 -> GlassTabSpec(stringResource(R.string.nav_library), Icons.Rounded.LibraryMusic)
             else -> GlassTabSpec(stringResource(R.string.nav_discover), Icons.Rounded.Explore)
         }
@@ -345,10 +343,10 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
     LaunchedEffect(kinds) {
         if (selectedKind !in kinds) selectedKind = 0
     }
-    var seenRadio by rememberSaveable { mutableStateOf(false) }
+    var seenFeed by rememberSaveable { mutableStateOf(false) }
     var seenLibrary by rememberSaveable { mutableStateOf(false) }
     var discoverTopToken by rememberSaveable { mutableIntStateOf(0) }
-    var radioTopToken by rememberSaveable { mutableIntStateOf(0) }
+    var feedTopToken by rememberSaveable { mutableIntStateOf(0) }
     var libraryTopToken by rememberSaveable { mutableIntStateOf(0) }
 
     fun kindAt(i: Int): Int = kinds.getOrElse(i) { kinds.first() }
@@ -356,14 +354,14 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
     fun requestScrollTop(i: Int) {
         when (kindAt(i)) {
             0 -> discoverTopToken++
-            1 -> radioTopToken++
+            2 -> feedTopToken++
             3 -> libraryTopToken++
         }
     }
 
     fun select(i: Int) {
         val kind = kindAt(i)
-        if (kind == 1) seenRadio = true
+        if (kind == 2) seenFeed = true
         if (kind == 3) seenLibrary = true
         selectedKind = kind
     }
@@ -485,17 +483,14 @@ private fun MainShell(rootNav: NavHostController, onOpenPlayer: () -> Unit) {
                         visible = selectedKind == 0
                     )
                 }
-                if (seenRadio && radioEnabled) {
+                if (seenFeed) {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .zIndex(if (selectedKind == 1) Z_VISIBLE else Z_HIDDEN)
-                            .tabKept(selectedKind != 1)
+                            .zIndex(if (selectedKind == 2) Z_VISIBLE else Z_HIDDEN)
+                            .tabKept(selectedKind != 2)
                     ) {
-                        RadioScreen(
-                            scrollTopToken = radioTopToken,
-                            radioFullEnabled = radioFullEnabled
-                        )
+                        FeedScreen(scrollTopToken = feedTopToken)
                     }
                 }
                 if (seenLibrary) {

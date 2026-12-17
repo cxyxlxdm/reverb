@@ -13,7 +13,8 @@ import { PodcastListItem, PodcastGridItem, EpisodeListItem, PlayModeButton, Conf
 import { QueueBody } from './QueuePage';
 import { BilibiliPanel } from './BilibiliPanel';
 import { BilibiliAuthStore, BiliAuth } from '../store/BilibiliAuthStore';
-import { FeedPage } from './FeedPage';
+import { RadioPage } from './RadioPage';
+import { StationStore } from '../store/StationStore';
 
 /**
  * 音阁两段的「列身份」。与 Android `LibraryScreen.kt` 的 `TAG_FAV/TAG_DL` 同值。
@@ -34,8 +35,6 @@ import { FeedPage } from './FeedPage';
  */
 const TAG_FAV = 'fav';
 const TAG_DL = 'dl';
-/// 追更列的身份串,与 FeedPage.ets 的 TAG_INBOX 同值(模式按它存盘,不能改)。
-const TAG_INBOX = 'inbox';
 
 /**
  * 音阁六段的**序号**。与 Android `LibraryScreen.kt` 的 `SEG_*` 同一组数,段的顺序两端一致。
@@ -44,7 +43,6 @@ const TAG_INBOX = 'inbox';
  * 「最新」提升成顶层页那次,若只改 `segments()` 不改判断,历史段就会挂上待播的动作。
  * 具名常量把契约写在名字上:**加一段时改的是这一组数,漏改会立刻在名字对不上的地方露出来**。
  */
-const LIB_SEC_FEED: string = 'feed';
 const LIB_SEC_SUBS: string = 'subs';
 const LIB_SEC_FAV: string = 'fav';
 const LIB_SEC_DL: string = 'dl';
@@ -52,6 +50,7 @@ const LIB_SEC_QUEUE: string = 'queue';
 const LIB_SEC_HISTORY: string = 'history';
 const LIB_SEC_NOTES: string = 'notes';
 const LIB_SEC_BILIBILI: string = 'bilibili';
+const LIB_SEC_RADIO: string = 'radio';
 
 /// 音阁:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 六分段。
 /// 对应 Android `LibraryScreen.kt`。分段用 chips + Swiper 双向联动。
@@ -83,8 +82,10 @@ export struct LibraryPage {
    */
   @ObjectLink settings: SettingsStore;
   @ObjectLink subscriptions: SubscriptionStore;
-  /// 追更子页的数据源(原顶层 tab 的数据,1.1.6 随页面一起并进音阁)。
+  /// 追更回到底栏后这个 store 在本页已不用;保留prop仅为与 Index 的调用形状兼容。
   @ObjectLink inbox: InboxStore;
+  /// 电台子页数据源(原来它自己占底栏那一格,1.1.6 随页面一起并进音阁)。
+  @ObjectLink stations: StationStore;
   @ObjectLink favorites: FavoriteStore;
   @ObjectLink downloads: DownloadStore;
   @ObjectLink history: HistoryStore;
@@ -159,11 +160,11 @@ export struct LibraryPage {
     }
   }
 
-  /// 音阁菜单八行(与 Android `LibraryScreen` 同序):追更 / 订阅 / 收藏 / 下载 /
-  /// 待播 / 历史 / 批注 / 哔哩哔哩,一行一个功能并带图标。
+  /// 音阁菜单(与 Android `LibraryScreen` 同序):订阅 / 收藏 / 下载 / 待播 /
+  /// 历史 / 批注 / 哔哩哔哩 / 电台,一行一个功能并带图标。
+  /// 电台从底栏搬进来后仍受「启用电台」开关控制:关掉时末行不出现。
   private menuItems(): LibMenuItem[] {
-    return [
-      { id: LIB_SEC_FEED, label: L.s('nav_feed'), icon: Sym.feed },
+    const items: LibMenuItem[] = [
       { id: LIB_SEC_SUBS, label: L.s('lib_subscriptions'), icon: Sym.subscribe },
       { id: LIB_SEC_FAV, label: L.s('lib_favorites'), icon: Sym.favoriteOff },
       { id: LIB_SEC_DL, label: L.s('lib_downloads'), icon: Sym.download },
@@ -172,10 +173,13 @@ export struct LibraryPage {
       { id: LIB_SEC_NOTES, label: L.s('lib_notes'), icon: Sym.note },
       { id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo }
     ];
+    if (this.settings.radioEnabled) {
+      items.push({ id: LIB_SEC_RADIO, label: L.s('nav_radio'), icon: Sym.radio });
+    }
+    return items;
   }
 
   private sectionTitle(): string {
-    if (this.section === LIB_SEC_FEED) return L.s('nav_feed');
     if (this.section === LIB_SEC_SUBS) return L.s('lib_subscriptions');
     if (this.section === LIB_SEC_FAV) return L.s('lib_favorites');
     if (this.section === LIB_SEC_DL) return L.s('lib_downloads');
@@ -183,6 +187,7 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_HISTORY) return L.s('lib_history');
     if (this.section === LIB_SEC_NOTES) return L.s('lib_notes');
     if (this.section === LIB_SEC_BILIBILI) return L.s('lib_bilibili');
+    if (this.section === LIB_SEC_RADIO) return L.s('nav_radio');
     return '';
   }
 
@@ -192,6 +197,9 @@ export struct LibraryPage {
     Stack() {
       if (this.section.length === 0) {
         this.libraryMenu()
+      } else if (this.section === LIB_SEC_RADIO) {
+        // 电台子页自带 TopBar(返回 + 新增),不能再套一层 subPage 的通用顶栏。
+        this.sectionBody()
       } else {
         this.subPage()
       }
@@ -302,18 +310,17 @@ export struct LibraryPage {
 
   @Builder
   sectionBody() {
-    if (this.section === LIB_SEC_FEED) {
-      FeedPage({
+    if (this.section === LIB_SEC_RADIO) {
+      RadioPage({
         scheme: this.scheme,
         fontScale: this.fontScale,
         subPage: true,
         bottomPad: this.bottomPad,
         player: this.player,
-        inbox: this.inbox,
-        subscriptions: this.subscriptions,
-        history: this.history,
-        onOpenChannel: this.onOpenChannel,
-        onPlayEpisode: this.onPlayEpisode
+        stations: this.stations,
+        full: this.settings.radioFullEnabled,
+        onScrollDy: this.onScrollDy,
+        onBack: () => this.onBack()
       })
     } else if (this.section === LIB_SEC_SUBS) {
       this.subscriptionsSection()
@@ -401,10 +408,6 @@ export struct LibraryPage {
     }
     if (this.section === LIB_SEC_DL) {
       PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_DL })
-    }
-    // 追更(原顶层 tab,1.1.6 并入音阁子页):本列自己的播放模式按钮跟着搬进来。
-    if (this.section === LIB_SEC_FEED) {
-      PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_INBOX })
     }
     // 哔哩哔哩:登录 / 退出登录收在标题栏右上角,与 Android 的 TopBar action 同形。
     if (this.section === LIB_SEC_BILIBILI) {

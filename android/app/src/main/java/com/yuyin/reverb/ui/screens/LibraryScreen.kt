@@ -35,7 +35,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RssFeed
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material3.AlertDialog
@@ -90,7 +90,6 @@ const val TAG_FAV = "fav"
 const val TAG_DL = "dl"
 
 /** 音阁菜单项标识(也是路由 `library/{section}` 的 section 参数)。 */
-const val LIB_SEC_FEED = "feed"
 const val LIB_SEC_SUBS = "subs"
 const val LIB_SEC_FAV = "fav"
 const val LIB_SEC_DL = "dl"
@@ -98,15 +97,17 @@ const val LIB_SEC_QUEUE = "queue"
 const val LIB_SEC_HISTORY = "history"
 const val LIB_SEC_NOTES = "notes"
 const val LIB_SEC_BILIBILI = "bilibili"
+const val LIB_SEC_RADIO = "radio"
 
 private data class LibraryEntry(val id: String, val label: String, val icon: ImageVector)
 
 /**
  * 音阁(1.1.6):从「横滑分段 + 玻璃 chips」改成微信发现页式的**竖向图标菜单**。
  *
- * 每一行一个功能:追更 / 订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩。
+ * 每一行一个功能:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台。
  * 点进去是各自的全屏子页(带返回顶栏,见 [LibrarySectionScreen]),列表不再挤在同一个
- * Swiper 里靠横滑切换。追更从底部 tab 挪到这里,底栏因此收成三格(发现 / 电台 / 音阁)。
+ * Swiper 里靠横滑切换。电台从底部 tab 挪到「哔哩哔哩」下面,追更回到底栏第二格,
+ * 底栏三格为发现 / 追更 / 音阁。关闭电台设置时菜单不显示这一行。
  */
 @Composable
 fun LibraryScreen(
@@ -118,16 +119,21 @@ fun LibraryScreen(
     LaunchedEffect(scrollTopToken) {
         if (scrollTopToken > 0) listState.animateScrollToItem(0)
     }
-    val entries = listOf(
-        LibraryEntry(LIB_SEC_FEED, stringResource(R.string.nav_feed), Icons.Rounded.RssFeed),
-        LibraryEntry(LIB_SEC_SUBS, stringResource(R.string.lib_subscriptions), Icons.Rounded.Subscriptions),
-        LibraryEntry(LIB_SEC_FAV, stringResource(R.string.lib_favorites), Icons.Rounded.FavoriteBorder),
-        LibraryEntry(LIB_SEC_DL, stringResource(R.string.lib_downloads), Icons.Rounded.Download),
-        LibraryEntry(LIB_SEC_QUEUE, stringResource(R.string.lib_queue), Icons.AutoMirrored.Rounded.QueueMusic),
-        LibraryEntry(LIB_SEC_HISTORY, stringResource(R.string.lib_history), Icons.Rounded.History),
-        LibraryEntry(LIB_SEC_NOTES, stringResource(R.string.lib_notes), Icons.Rounded.EditNote),
-        LibraryEntry(LIB_SEC_BILIBILI, stringResource(R.string.lib_bilibili), Icons.Rounded.SmartDisplay)
-    )
+    val container = (LocalContext.current.applicationContext as ReverbApp).container
+    val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
+    val entries = buildList {
+        add(LibraryEntry(LIB_SEC_SUBS, stringResource(R.string.lib_subscriptions), Icons.Rounded.Subscriptions))
+        add(LibraryEntry(LIB_SEC_FAV, stringResource(R.string.lib_favorites), Icons.Rounded.FavoriteBorder))
+        add(LibraryEntry(LIB_SEC_DL, stringResource(R.string.lib_downloads), Icons.Rounded.Download))
+        add(LibraryEntry(LIB_SEC_QUEUE, stringResource(R.string.lib_queue), Icons.AutoMirrored.Rounded.QueueMusic))
+        add(LibraryEntry(LIB_SEC_HISTORY, stringResource(R.string.lib_history), Icons.Rounded.History))
+        add(LibraryEntry(LIB_SEC_NOTES, stringResource(R.string.lib_notes), Icons.Rounded.EditNote))
+        add(LibraryEntry(LIB_SEC_BILIBILI, stringResource(R.string.lib_bilibili), Icons.Rounded.SmartDisplay))
+        // 电台从底栏搬进来后仍受「启用电台」设置控制:关掉时整行不出现(原来也是整格消失)。
+        if (radioEnabled) {
+            add(LibraryEntry(LIB_SEC_RADIO, stringResource(R.string.nav_radio), Icons.Rounded.Radio))
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
             title = stringResource(R.string.nav_library),
@@ -195,7 +201,7 @@ fun LibraryScreen(
 }
 
 /**
- * 音阁子页:返回顶栏 + 该功能的完整列表。追更直接复用 [FeedScreen];
+ * 音阁子页:返回顶栏 + 该功能的完整列表。电台直接复用 [RadioScreen] 的子页形态;
  * 哔哩哔哩复用 [BilibiliFollowDialog] 的内嵌形态;其余分段与旧版音阁各段是同一份 composable。
  */
 @Composable
@@ -204,11 +210,12 @@ fun LibrarySectionScreen(
     onBack: () -> Unit,
     onOpen: (Podcast) -> Unit
 ) {
-    if (section == LIB_SEC_FEED) {
-        FeedScreen(onBack = onBack)
+    val container = (LocalContext.current.applicationContext as ReverbApp).container
+    if (section == LIB_SEC_RADIO) {
+        val radioFullEnabled by container.settingsStore.radioFullEnabled.collectAsStateWithLifecycle()
+        RadioScreen(onBack = onBack, radioFullEnabled = radioFullEnabled)
         return
     }
-    val container = (LocalContext.current.applicationContext as ReverbApp).container
     val history by container.historyStore.history.collectAsStateWithLifecycle()
     val subsGrid by container.settingsStore.subsGrid.collectAsStateWithLifecycle()
     val queue by PlayerController.userQueue.collectAsStateWithLifecycle()
