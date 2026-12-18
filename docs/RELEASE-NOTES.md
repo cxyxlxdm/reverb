@@ -7,6 +7,38 @@
 > 四个平台统一从 https://cxyxl.cn/reverb/download.html 下载：本站镜像为主，GitHub Releases 兜底。
 > 文中提到的「商店包」是 2026-12-02 为审核临时拆出的历史渠道，已不再提交，也不代表当前下载到的是哪一版。
 
+## 1.1.7 — 2026-12-19（Android / HarmonyOS / macOS / iOS）
+
+> 下载：https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）
+
+### 新增与改进
+
+- **逐字稿中英互译（Android / HarmonyOS）**：英文稿译成中文、中文稿译成英文，方向由正文判断；译文以第二行对照显示，再点一次收起。只支持中英，其它语种会明确提示不支持。
+- **模型按需下载**：推理引擎随包，模型不随包。首次翻译某个语言对时从本站镜像下载（每方向约 246 MB），支持断点续传、字节数与 SHA-256 双校验、蜂窝网络闸门和 GitHub 兜底；原文与译文始终不出设备。
+- **设置页新增离线翻译模型两行**（Android / HarmonyOS）：英译中、中译英分别下载与删除；译文缓存随「清除缓存」一并清掉。
+- **macOS 更新安装**：下载完成后自动打开安装包并退出应用，可直接把新版本拖进「应用程序」覆盖；退出前仍会补写播放进度。
+- **macOS 音阁子 tab 居中**：窗口够宽时整排居中，装不下时保持原宽并横向滚动。
+
+### 下载与安装
+
+| 平台 | 文件名 | 大小 | SHA-256 |
+|---|---|---:|---|
+| Android | `reverb.apk` | 32,095,437 B | `e276e38fa031a6b12325e9943ec3a1aacc894b942bf03d34a0768f640ec28698` |
+| macOS | `Reverb.dmg` | 7,428,744 B | `d9185214d9f4f3674c8a6ee64a4afbaf4ce67b03774b738832f79aae2adc6877` |
+| HarmonyOS NEXT | `reverb-harmony-1.1.7.app.zip` | 16,596,509 B | `776ec64662fb24e580f0275cc97001868b4d522148655f9c7dd9467a4445c03e` |
+| iOS | `reverb-ios-1.1.7-15-development-signed.ipa` | 2,663,140 B | `123549809942c868dff6b6d21076aaaeb441e14fb9469a8a13f8afe62ec579e9` |
+
+- Android：Android 8.0 及以上，安装时允许「未知来源」；应用内更新指向本站镜像上的同一份 `reverb.apk`。
+- macOS：通用二进制，Apple Silicon 与 Intel 都可用。
+- HarmonyOS NEXT：zip 解压后用 hdc 在开发者模式下安装；步骤见 `docs/HARMONYOS-SIDELoad.md`。
+- iOS：个人团队 7 天开发签名，需侧载安装，到期后请重新下载安装。
+
+### 说明
+
+- 隐私同意页新增端侧翻译说明，四端隐私版本 +1，老用户会重看一次同意页。
+- iOS 本轮没有源码改动，仅随四端版本节奏升版并重新签名出包。
+- Android / HarmonyOS 的翻译模型首次使用时才下载；已安装旧版的用户升级后，在逐字稿页点「翻译」即可触发下载。
+
 ## 1.1.6.1 — 2026-12-17（Android / HarmonyOS / macOS / iOS）
 
 > 下载：https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）

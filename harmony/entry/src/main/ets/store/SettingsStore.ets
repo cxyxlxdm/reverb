@@ -71,10 +71,17 @@ export class SettingsStore {
    *        `bilibili_auth.json`,不进备份 / 导出 / 日志;登录接口 `passport.bilibili.com`
    *        是新增域名,关注 / 动态 / 投稿请求带这份 Cookie。同意页新增一段,
    *        同轮 Android 11 → 12、macOS / iOS 12 → 13。
+   *   13 = 未发版(1.1.7)。**端侧翻译模型按需下载**(`docs/ON-DEVICE-TRANSLATION.md`):
+   *        安装包里只有推理引擎,中英双向的 Opus-MT 模型(每方向约 246 MB)不随包,
+   *        首次翻译某个语言对时从 `cxyxl.cn/reverb/models/translate-opus-mt-{en,zh}-en/v1/`
+   *        下载一次;请求只有 `GET` 与可选的 `Range` 头,不携带账号、标识符或逐字稿内容,
+   *        逐字稿原文与译文都不离开设备。这是**既有域名的新用途**(下载另一类模型二进制),
+   *        按口径 +1;同意页新增「端侧离线翻译」一段。
+   *        同轮 Android 13 → 14、macOS / iOS 14 → 15 —— 政策文本四端共用一份。
    *
    * 改这个数之后**必须重新打包两端**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
    */
-  static readonly PRIVACY_VERSION: number = 13;
+  static readonly PRIVACY_VERSION: number = 14;
   /// 跨 ArkUI 组件同步三方内容开关;持久化键与 Android 保持一致。
   static readonly THIRD_PARTY_KEY: string = 'third_party_content_enabled';
   /// 地区选择要通知已经留在页面栈里的发现页重拉榜单,不能只依赖 preferences。

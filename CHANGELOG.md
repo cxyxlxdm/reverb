@@ -8,6 +8,51 @@
 
 ---
 
+## 1.1.7（2026-12-18 发布 · Android / HarmonyOS 端侧离线翻译）
+
+### 逐字稿中英互译（Android / HarmonyOS）
+
+- 逐字稿页新增「翻译逐字稿」：英文稿译成中文、中文稿译成英文，方向由正文判定，不跟界面语言；译文以第二行对照显示，再点一次收起；译完自动显示。
+- 全程在设备上完成，原文与译文不出设备。推理引擎随包（共享 C++ 核心，复用包里已有的 ONNX Runtime），**模型按需下载、不随包**：首次翻译某个语言对时从本站静态镜像下载（每方向约 246 MB，英译中 / 中译英分别触发），支持断点续传、字节数与 SHA-256 校验、蜂窝闸门与 GitHub 兜底。
+- 设置页新增「离线翻译模型（英译中 / 中译英）」两行：显示占用、可分别删除（下次翻译再下）；译文缓存随「清除缓存」一并清掉。
+- 只支持中英：其它语种的稿子（以及法语、西班牙语、德语等非英文拉丁稿）明确显示不支持，不硬塞进英中模型。
+- 进度按 40 句一批显示；翻译在后台线程 / Worker 线程执行，不阻塞播放与界面。
+
+### macOS 更新安装与音阁
+
+- 更新包下载完成后自动打开 dmg 并退出应用，不必再手动 ⌘Q 才能把新版本拖进「应用程序」覆盖；退出前仍会补写去抖中的播放进度。下载失败时的「重试 / 以后再说」弹窗不变。
+- 音阁页的八个横向子 tab 真正居中：窗口够宽时整排居中，装不下时保持原宽、照常横向滚动。
+
+### 隐私与合规
+
+- 隐私同意页新增「端侧离线翻译」一段（五语），说明模型下载与「原文不出设备」；四端 `PRIVACY_VERSION` 同步 +1（Android / HarmonyOS 13 → 14，macOS / iOS 14 → 15），老用户会重看一次同意页。
+- `docs/PRIVACY.md` 与官网隐私页的地址表新增翻译模型下载一行，并补充引擎随包、模型按需的说明。
+
+### 工程要点
+
+- 版本号四端升到 1.1.7，构建号同步 +1（Android 19 / HarmonyOS 1000018 / macOS 17 / iOS 15）。iOS 本轮无源码改动，仅随四端版本节奏升版；macOS 除隐私同意版本 +1 外，改了更新交付流程与音阁 tab 居中。
+- 翻译模型：`onnx-community/opus-mt-en-zh` 与 `opus-mt-zh-en`（Marian int8，模型卡 cc-by-4.0），每方向 encoder / merged decoder / tokenizer 三文件，字节数与 sha256 钉在两端 `ModelCatalog`。
+- Android：`playback/translate/`（引擎调度、语言判定、缓存） + `data/local/TranslationStore.kt` + JNI `libreverb_translate.so`（`android/tools/build-translate.sh`）；鸿蒙：`playback/translate/`（NAPI + Worker） + `store/TranslationStore.ets` + `CMakeLists.txt` 的 `reverb_translate` 库；共享核心在 `shared/native/translate/`。
+- 解包审计：两端 `build-release.sh` 均断言翻译模型 0 命中、`libreverb_translate.so` 在包、下载器在包。
+
+### 验证
+
+- Android：`compileReleaseKotlin` 通过；`TranscriptTranslationTest` 12 条通过；`build-translate.sh --engine-only` 编出 `.so`；`pack-models.sh` 六文件校验通过；release 包解包审计通过。
+- HarmonyOS：`assembleHap` BUILD SUCCESSFUL（含 `libreverb_translate.so`、无翻译模型）；`hvigorw test` 105 条 / 0 失败 / 0 错误（含翻译单测 8 条）。
+- macOS：`swift build -c release`（`--disable-sandbox`）通过；`swift test` 152 条 / 0 失败。自动退出与 tab 居中未做 GUI 实跑。
+- 主机 CLI 实测两方向翻译质量正常（非真机）。
+- 模型上传：6 个 Opus-MT 文件已上镜像与 GitHub `models-v1`；`Content-Length` / `sha256` / `Range 206` 端到端核对通过。
+- Android 真机（Pixel 3 / Android 12，1.1.7-debug）：首下进度、杀进程续传（185.6 MB `.part` → 完整包 + `.verified.json`）、双校验、两方向译文质量、显示/收起、译文缓存、飞行模式离线可译全部通过；`dlopen` 加载 ORT 在真机命中。正式包覆盖安装 1.1.5 → 1.1.7 成功。详细判据见 `docs/ON-DEVICE-TRANSLATION.md` 7.7。
+- HarmonyOS 真机（9CN0224A08003297，1.1.7-debug）：两方向模型首下 / 删除重下、杀进程续传（66 MB `.part` → 38% / 92.9 MB 续到完整）、设备侧 sha256 与 `.verified.txt`、离线转写 + 离线 zh→en 翻译、译文第二行与收起 / 缓存命中全部通过。过程中修掉翻译模型目录未创建、引导音频转写路径、ORT API 版本 / `dlopen` 崩溃、IR 10 兼容四个问题；详细判据见 `docs/ON-DEVICE-TRANSLATION.md` 7.8。
+
+### 未做 / 待验
+
+- en→zh 的鸿蒙端推理未单独跑（引导稿是中文；该方向模型下载与 sha 已验，推理核心与 Android 同一份）。
+- 单句 / 40 句批的耗时与峰值内存未量数字（功能跑通但没做基准，首句含模型加载约 8 秒）。
+- 官网下载页与发布说明待发版时更新。
+
+---
+
 ## 1.1.6.1（2026-12-17 发布 · 1.1.6 真机迭代收尾）
 
 ### 导航与抽屉

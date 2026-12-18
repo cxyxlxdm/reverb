@@ -1,0 +1,6 @@
+{
+  "name": "libreverb_translate.so",
+  "types": "./index.d.ts",
+  "version": "1.0.0",
+  "description": "端侧离线翻译(Opus-MT / ONNX Runtime,中英互译)"
+}

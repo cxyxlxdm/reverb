@@ -149,6 +149,21 @@ class AppContainer(app: Application) {
     val asrEngine: com.yuyin.reverb.playback.asr.AsrEngine? by lazy { AsrFactory.create(app) }
 
     /**
+     * 逐字稿翻译的状态与译文缓存（1.1.7，见 `docs/ON-DEVICE-TRANSLATION.md`）。
+     * 与 Apple 端 `TranscriptTranslator` 同口径，但句柄是端侧模型而不是系统框架。
+     */
+    val translationStore = com.yuyin.reverb.data.local.TranslationStore(app)
+
+    /**
+     * 端侧翻译引擎。**lazy**：模型每个方向约 246 MB，首次点「翻译」时才下载/加载；
+     * 设置页的「离线翻译模型」两行读的是引擎里那两份 [com.yuyin.reverb.data.assets.ModelStore]
+     * 的 `status`（同一个实例，进度才不会两边不一致）。
+     */
+    val translationEngine: com.yuyin.reverb.playback.translate.OpusMtEngine by lazy {
+        com.yuyin.reverb.playback.translate.OpusMtEngine(app, httpClient, settingsStore)
+    }
+
+    /**
      * 局域网同步。**lazy**:监听端口与 mDNS 广播只在用户打开「局域网同步」面板时才开始
      * (见 `LanSyncController.start`),不在启动时付这份代价,也不在后台常驻监听。
      */

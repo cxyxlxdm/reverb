@@ -1477,6 +1477,10 @@
       "value": "Transcripción de voz sin conexión. Esta versión incluye el motor de reconocimiento sin conexión (el motor de código abierto sherpa-onnx). La conversión del audio de un episodio en texto se realiza por completo en tu dispositivo: el audio nunca se sube, nunca sale del dispositivo y nunca pasa por ningún servidor. El modelo de reconocimiento (SenseVoiceSmall, unos 228 MB) no se incluye en la app: la primera vez que uses «Generar transcripción» o la búsqueda por voz, se descarga una vez desde el espejo estático de solo lectura del desarrollador, cxyxl.cn/reverb/models/. Esa petición solo descarga —no envía nada y no incluye cuenta, identificador ni datos de escucha—. La transcripción admite por ahora chino, inglés, japonés, coreano y cantonés. Puedes desactivar esta función en Ajustes, donde también puedes eliminar un modelo ya descargado."
     },
     {
+      "name": "privacy_consent_translate",
+      "value": "Traducción sin conexión en el dispositivo. Esta versión incluye un motor de traducción sin conexión (un núcleo C++ compartido con ONNX Runtime integrado) que traduce las transcripciones entre chino e inglés por completo en tu dispositivo: el texto original y su traducción nunca se suben, nunca salen del dispositivo y nunca pasan por ningún servidor. Los modelos de traducción (Opus-MT, unos 246 MB por dirección) no se incluyen en la app: la primera vez que traduces un par de idiomas, se descargan una vez desde el espejo estático de solo lectura del desarrollador, cxyxl.cn/reverb/models/. Esa petición solo descarga —no envía nada y no incluye cuenta, identificador ni texto de la transcripción—. Los modelos descargados se pueden eliminar en Ajustes, y las traducciones en caché se borran con «Borrar caché»."
+    },
+    {
       "name": "privacy_consent_voice",
       "value": "Historial de búsqueda y búsqueda por voz (opcional). El cuadro de búsqueda recuerda lo que has buscado recientemente (como máximo 20 entradas, guardadas solo en este dispositivo); puedes borrar entradas una a una o vaciarlas todas de golpe. El historial nunca entra en las copias de seguridad ni en la sincronización por red local, y nunca se envía a ningún servidor. El botón de micrófono junto al cuadro sirve para la búsqueda por voz: toca para empezar a grabar y toca otra vez para terminar; lo que dices se convierte en texto en el dispositivo con el reconocedor sin conexión y se coloca en el cuadro. La grabación solo se mantiene en memoria durante la transcripción y se descarta al instante: nunca se guarda ni se envía. El acceso al micrófono solo se solicita al tocar ese botón."
     },
@@ -2216,6 +2220,62 @@
       "name": "search_load_more",
       "value": "Cargar más vídeos"
     },
-    {"name": "privacy_consent_bili", "value": "Vinculación con Bilibili (opcional). Abre Ajustes → Cuentas vinculadas e inicia sesión con código QR o SMS para leer las cuentas que sigues y sus publicaciones recientes, y escuchar vídeos como episodios. Sin iniciar sesión puedes ver lo popular y buscar programas en la sección Bilibili de Biblioteca. La cookie de inicio de sesión se guarda solo en este dispositivo en bilibili_auth.json, nunca en copias de seguridad, exportaciones ni registros, y se elimina al cerrar sesión. Solo se envía a los endpoints de Bilibili; la búsqueda por palabra clave y la reproducción siguen siendo anónimas."}
+    {"name": "privacy_consent_bili", "value": "Vinculación con Bilibili (opcional). Abre Ajustes → Cuentas vinculadas e inicia sesión con código QR o SMS para leer las cuentas que sigues y sus publicaciones recientes, y escuchar vídeos como episodios. Sin iniciar sesión puedes ver lo popular y buscar programas en la sección Bilibili de Biblioteca. La cookie de inicio de sesión se guarda solo en este dispositivo en bilibili_auth.json, nunca en copias de seguridad, exportaciones ni registros, y se elimina al cerrar sesión. Solo se envía a los endpoints de Bilibili; la búsqueda por palabra clave y la reproducción siguen siendo anónimas."},
+    {
+      "name": "translate_button",
+      "value": "Traducir la transcripción"
+    },
+    {
+      "name": "translate_to_en",
+      "value": "Traducir al inglés"
+    },
+    {
+      "name": "translate_to_zh",
+      "value": "Traducir al chino"
+    },
+    {
+      "name": "translate_show",
+      "value": "Mostrar traducción"
+    },
+    {
+      "name": "translate_hide",
+      "value": "Ocultar traducción"
+    },
+    {
+      "name": "translate_unsupported",
+      "value": "La transcripción de este episodio no está en chino ni en inglés, así que aún no se puede traducir"
+    },
+    {
+      "name": "translate_preparing",
+      "value": "Preparando la traducción…"
+    },
+    {
+      "name": "translate_downloading",
+      "value": "Descargando el modelo de traducción %1$d%% (%2$s / %3$s)"
+    },
+    {
+      "name": "translate_loading_model",
+      "value": "Cargando el modelo de traducción…"
+    },
+    {
+      "name": "translate_progress",
+      "value": "Traduciendo %1$d/%2$d"
+    },
+    {
+      "name": "translate_failed",
+      "value": "Error al traducir. Toca para reintentar"
+    },
+    {
+      "name": "translate_model_row_en_zh",
+      "value": "Modelo de traducción sin conexión (inglés → chino)"
+    },
+    {
+      "name": "translate_model_row_zh_en",
+      "value": "Modelo de traducción sin conexión (chino → inglés)"
+    },
+    {
+      "name": "confirm_delete_translate_model",
+      "value": "Si lo borras, la próxima traducción lo volverá a descargar (unos 246 MB). Las traducciones ya generadas no se ven afectadas."
+    }
   ]
 }

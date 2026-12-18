@@ -442,7 +442,7 @@ Markdown 是「`# 集名` / `_频道_` / `- [M:SS] 内容`」。时间戳位数�
 
 ---
 
-## 六、逐字稿翻译：中英互译（1.1.2,macOS / iOS）
+## 六、逐字稿翻译：中英互译（1.1.2 macOS / iOS；1.1.7 Android / HarmonyOS）
 
 **只做中英,方向自动。** 英文稿译中文、中文稿译英文 —— 播客听众的场景就是这两种:
 听英文节目想看懂,或者把中文节目给不懂中文的人看。源语言由正文判定
@@ -468,13 +468,30 @@ Markdown 是「`# 集名` / `_频道_` / `- [M:SS] 内容`」。时间戳位数�
 2. **同一对语言重试不会重跑 `.translationTask`** —— 配置在 `==` 上没变,SwiftUI 认为
    任务没变。重试前必须 `configuration.invalidate()` 抬一次版本号,否则用户点了没反应。
 
-**平台边界(有意为之,不是没做完)**:Android 与鸿蒙这一版没有翻译。两端本机的系统 SDK
+**平台边界与 1.1.7 补端**：Android 与鸿蒙在 1.1.2 时没有翻译 —— 两端本机的系统 SDK
 里都没有文本翻译接口(鸿蒙 `@hms.ai.*` 只有分词与实体识别,`@hms.ai.AICaption` 是黑盒
-字幕组件、拿不到文本),而仓库约束是不接三方 SDK(ML Kit / 云翻译都不行)。要上只能内置
-离线翻译模型,体积与工期都是另一个量级。译文缓存格式三端一致,将来补端不用改数据口径。
-**2026-12-10 更新**:用户已决定立项补这两端,方案、里程碑与验收判据见
-`docs/ON-DEVICE-TRANSLATION.md`(状态:已立项、未实现)。
+字幕组件、拿不到文本),而仓库约束是不接三方 SDK(ML Kit / 云翻译都不行)。1.1.7 起这两端
+补上了**端侧离线翻译**,语义与 Apple 端一致(方向由正文判定、第二行对照、再点收起、40 句
+一批、同样的缓存口径),差别只在引擎与模型:
 
-**未验**:真机上一次完整的翻译还没跑过 —— 本机 `en ↔ zh-Hans` 的语言包状态是
+| 项 | macOS / iOS | Android / HarmonyOS（1.1.7） |
+| --- | --- | --- |
+| 引擎 | 系统 `Translation` 框架(`.translationTask`) | 共享 C++ 核心 `shared/native/translate/translate_engine.cpp`,ONNX Runtime C API 经 `dlopen` 复用包里已有的 `libonnxruntime.so`;Android 走 JNI(`libreverb_translate.so`),鸿蒙走 NAPI(Worker 线程调用) |
+| 模型 | 系统语言包,首次使用时系统下载 | Opus-MT(`onnx-community/opus-mt-en-zh` / `zh-en`,int8),每方向约 246 MB,**不随包**;挂既有 `ModelStore` 按需下载(主源本站镜像 / GitHub `models-v1` 兜底 / `.part` 续传 / size+sha256 双校验 / 蜂窝闸门) |
+| 语言判定 | `NLLanguageRecognizer` | 汉字 / 拉丁 / 其它文字计数 + 拉丁稿英文功能词打分;其它文字占比 > 1/8 或非英文拉丁稿判不支持 |
+| 缓存 | `Transcripts/<id>.<源>.<目标>.translation.json` | 同名同格式(`TranslationStore`),`CACHE_VERSION = 1`,摘要 `sha256("v1|<target>|" + 每句正文 + "\n")` |
+| 状态与入口 | 翻译按钮单独包在 `TranslateButton` 里(可用性门槛 macOS 15 / iOS 18) | 逐字稿页头部翻译条(准备 / 下载进度 / 加载模型 / 翻译进度 / 重试 / 显示或收起);设置页「离线翻译模型(英译中 / 中译英)」可分别删除 |
+
+端侧翻译的完整设计、选型实测与未验项见 `docs/ON-DEVICE-TRANSLATION.md`。**1.1.7 未验**:
+真机上的首次下载 / 续传 / 离线 / 时延与峰值内存尚未实测;模型尚未上传镜像与 GitHub
+`models-v1`;`dlopen` 在真机上的库查找路径需在运行时日志确认。
+
+**未验（Apple 端）**:真机上一次完整的翻译还没跑过 —— 本机 `en ↔ zh-Hans` 的语言包状态是
 `supported`(未安装),首次翻译需要用户在 GUI 里点一次系统下载确认。已验的是:语言判定 /
 方向 / 缓存键 10 条单测、Swift 139 项全绿、macOS Debug+Release 编译、iOS 编译门。
+
+**1.1.7 已验（Android / 鸿蒙）**:Android `compileReleaseKotlin` + `TranscriptTranslationTest` 12 条、
+`build-translate.sh --engine-only` 编出 `.so`、`pack-models.sh` 六文件校验;鸿蒙
+`assembleHap` BUILD SUCCESSFUL(含 `libreverb_translate.so`、无翻译模型)、`hvigorw test`
+105 条 0 失败(含 `Translation.test.ets` 8 条)。**未验**:真机下载 / 续传 / 离线 / 耗时内存,
+见 `docs/ON-DEVICE-TRANSLATION.md` 7.6。

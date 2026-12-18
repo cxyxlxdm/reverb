@@ -8,6 +8,8 @@
   "dependencies": {
     // native 音频解码模块(给语音识别喂 PCM)。类型声明在 src/main/cpp/types/
     "libreverb_pcm.so": "file:./src/main/cpp/types/libreverb_pcm",
+    // 端侧离线翻译(1.1.7):共享 C++ 核心 + NAPI 胶水,模型按需下载
+    "libreverb_translate.so": "file:./src/main/cpp/types/libreverb_translate",
     // 离线语音识别:上游预编译的 har(arm64 的 .so + ArkTS 封装),Apache-2.0。
     // 版本固定在 1.13.3 —— 模型格式与 API 都在演进,浮动跟主线会某天行为突变。
     // 模型本体不在 har 里,由 tools/build-asr.sh 备到 rawfile/sensevoice/(不入库)。

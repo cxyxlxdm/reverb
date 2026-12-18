@@ -47,35 +47,39 @@ struct LibraryView: View {
         VStack(spacing: 0) {
             // 横向 tab:文字 + 当前格下方一道强调色短线。不用 Picker(.segmented):
             // 八格挤在一个原生分段控件里既窄又糊,文字 tab 桌面上一眼能扫完。
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    ForEach(visibleSections) { s in
-                        Button {
-                            selected = s
-                            path = NavigationPath()
-                        } label: {
-                            Text(LocalizedStringKey(s.rawValue))
-                                .font(.system(size: 13, weight: selected == s ? .semibold : .regular))
-                                .foregroundStyle(selected == s ? accent : .secondary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 10)
-                                .overlay(alignment: .bottom) {
-                                    Rectangle()
-                                        .frame(height: 2)
-                                        .foregroundStyle(accent)
-                                        .opacity(selected == s ? 1 : 0)
-                                }
-                                .contentShape(Rectangle())
+            // 居中必须从 GeometryReader 拿视口宽:横向 ScrollView 给内容的是无上界宽度提案,
+            // `.frame(maxWidth: .infinity)` 会跟着内容宽走,八格仍然贴左(2026-12-18 修)。
+            // 这里显式把 frame 的 minWidth 钉成视口宽 —— 内容窄时 alignment 生效居中,
+            // 内容宽时 frame 自动跟着内容走,外层照常滚动。
+            GeometryReader { geo in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(visibleSections) { s in
+                            Button {
+                                selected = s
+                                path = NavigationPath()
+                            } label: {
+                                Text(LocalizedStringKey(s.rawValue))
+                                    .font(.system(size: 13, weight: selected == s ? .semibold : .regular))
+                                    .foregroundStyle(selected == s ? accent : .secondary)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 10)
+                                    .overlay(alignment: .bottom) {
+                                        Rectangle()
+                                            .frame(height: 2)
+                                            .foregroundStyle(accent)
+                                            .opacity(selected == s ? 1 : 0)
+                                    }
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
+                    .padding(.horizontal, Metrics.pagePadding)
+                    .frame(minWidth: geo.size.width, alignment: .center)
                 }
-                // 先按内容宽固定,再放进一整行的居中框:否则 frame 会先把 HStack 撑满,
-                // 子按钮仍然是左对齐。窄到装不下时保留固有宽,交给外层 ScrollView 滚。
-                .fixedSize(horizontal: true, vertical: false)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.horizontal, Metrics.pagePadding)
             }
+            .frame(height: 40)
             Divider()
 
             // `.id(selected)` 让每个 tab 各持一份选择态/确认弹窗状态,切回来是干净的一页。

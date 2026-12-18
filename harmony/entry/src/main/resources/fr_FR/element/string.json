@@ -1477,6 +1477,10 @@
       "value": "Transcription vocale hors ligne. Cette version intègre le moteur de reconnaissance hors ligne (le moteur open source sherpa-onnx). La conversion de l’audio d’un épisode en texte s’effectue entièrement sur votre appareil : l’audio n’est jamais envoyé, ne quitte jamais l’appareil et ne transite par aucun serveur. Le modèle de reconnaissance (SenseVoiceSmall, environ 228 Mo) n’est pas fourni avec l’application : lors de la première utilisation de « Générer la transcription » ou de la recherche vocale, il est téléchargé une fois depuis le miroir statique en lecture seule de l’éditeur, cxyxl.cn/reverb/models/. Cette requête ne fait que télécharger — elle n’envoie rien et ne comporte ni compte, ni identifiant, ni donnée d’écoute. La transcription prend actuellement en charge le chinois, l’anglais, le japonais, le coréen et le cantonais. Vous pouvez désactiver cette fonction dans les réglages, et y supprimer un modèle déjà téléchargé."
     },
     {
+      "name": "privacy_consent_translate",
+      "value": "Traduction hors ligne sur l'appareil. Cette version intègre un moteur de traduction hors ligne (un cœur C++ partagé avec ONNX Runtime embarqué) qui traduit les transcriptions entre le chinois et l'anglais entièrement sur votre appareil : le texte source et sa traduction ne sont jamais envoyés, ne quittent jamais l'appareil et ne transitent par aucun serveur. Les modèles de traduction (Opus-MT, environ 246 Mo par sens) ne sont pas fournis avec l'application : lors de la première traduction d'une paire de langues, ils sont téléchargés une fois depuis le miroir statique en lecture seule de l'éditeur, cxyxl.cn/reverb/models/. Cette requête ne fait que télécharger — elle n'envoie rien et ne comporte ni compte, ni identifiant, ni texte de transcription. Les modèles téléchargés peuvent être supprimés dans les réglages, et les traductions en cache sont effacées avec « Vider le cache »."
+    },
+    {
       "name": "privacy_consent_voice",
       "value": "Historique de recherche et recherche vocale (facultatif). Le champ de recherche mémorise vos recherches récentes (20 entrées au maximum, conservées uniquement sur cet appareil) ; vous pouvez supprimer une entrée ou tout effacer d’un geste. L’historique n’entre jamais dans les sauvegardes ni dans la synchronisation du réseau local, et n’est jamais envoyé à un serveur. Le bouton micro à droite du champ sert à la recherche vocale : appuyez pour commencer l’enregistrement, appuyez de nouveau pour l’arrêter, et vos paroles sont converties en texte sur l’appareil par le moteur de reconnaissance hors ligne puis placées dans le champ ; l’enregistrement ne reste qu’en mémoire le temps de la reconnaissance, puis il est immédiatement supprimé — jamais conservé ni envoyé. L’accès au micro n’est demandé que lorsque vous appuyez sur ce bouton."
     },
@@ -2216,6 +2220,62 @@
       "name": "search_load_more",
       "value": "Charger plus de vidéos"
     },
-    {"name": "privacy_consent_bili", "value": "Liaison avec Bilibili (facultative). Ouvrez Réglages → Comptes liés et connectez-vous par QR code ou SMS pour lire les comptes suivis et leurs dernières publications, et écouter les vidéos comme des épisodes. Sans connexion, vous pouvez tout de même voir les vidéos populaires et rechercher des émissions dans la section Bilibili de la Médiathèque. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n'est envoyé qu'aux endpoints de Bilibili ; la recherche par mot-clé et la lecture restent anonymes."}
+    {"name": "privacy_consent_bili", "value": "Liaison avec Bilibili (facultative). Ouvrez Réglages → Comptes liés et connectez-vous par QR code ou SMS pour lire les comptes suivis et leurs dernières publications, et écouter les vidéos comme des épisodes. Sans connexion, vous pouvez tout de même voir les vidéos populaires et rechercher des émissions dans la section Bilibili de la Médiathèque. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n'est envoyé qu'aux endpoints de Bilibili ; la recherche par mot-clé et la lecture restent anonymes."},
+    {
+      "name": "translate_button",
+      "value": "Traduire la transcription"
+    },
+    {
+      "name": "translate_to_en",
+      "value": "Traduire en anglais"
+    },
+    {
+      "name": "translate_to_zh",
+      "value": "Traduire en chinois"
+    },
+    {
+      "name": "translate_show",
+      "value": "Afficher la traduction"
+    },
+    {
+      "name": "translate_hide",
+      "value": "Masquer la traduction"
+    },
+    {
+      "name": "translate_unsupported",
+      "value": "La transcription de cet épisode n'est ni en chinois ni en anglais, la traduction n'est donc pas prise en charge pour l'instant"
+    },
+    {
+      "name": "translate_preparing",
+      "value": "Préparation de la traduction…"
+    },
+    {
+      "name": "translate_downloading",
+      "value": "Téléchargement du modèle de traduction %1$d%% (%2$s / %3$s)"
+    },
+    {
+      "name": "translate_loading_model",
+      "value": "Chargement du modèle de traduction…"
+    },
+    {
+      "name": "translate_progress",
+      "value": "Traduction en cours %1$d/%2$d"
+    },
+    {
+      "name": "translate_failed",
+      "value": "Échec de la traduction. Touchez pour réessayer"
+    },
+    {
+      "name": "translate_model_row_en_zh",
+      "value": "Modèle de traduction hors ligne (anglais → chinois)"
+    },
+    {
+      "name": "translate_model_row_zh_en",
+      "value": "Modèle de traduction hors ligne (chinois → anglais)"
+    },
+    {
+      "name": "confirm_delete_translate_model",
+      "value": "En le supprimant, la prochaine traduction devra le retélécharger (environ 246 Mo). Les traductions déjà générées ne sont pas affectées."
+    }
   ]
 }

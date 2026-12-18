@@ -126,6 +126,8 @@ fun PrivacyConsentScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
                             stringResource(R.string.privacy_consent_video),
                             stringResource(R.string.privacy_consent_update),
                             stringResource(R.string.privacy_consent_asr),
+                            // 1.1.7:端侧翻译模型与 ASR 模型同样按需从本站镜像下载(既有域名的新用途)。
+                            stringResource(R.string.privacy_consent_translate),
                             stringResource(R.string.privacy_consent_mic),
                             stringResource(R.string.privacy_consent_voice),
                             stringResource(R.string.privacy_consent_lan),

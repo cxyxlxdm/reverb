@@ -1,6 +1,8 @@
-# 端侧离线翻译立项（Android / HarmonyOS）
+# 端侧离线翻译（Android / HarmonyOS，1.1.7）
 
-> 状态：**已立项，未实现**。2026-12-10 由用户决定启动，2026-12-11 用户再次确认方案口径。
+> 状态：**已实现（2026-12-18，1.1.7）**——Android 与 HarmonyOS 两端代码、文案、单测、解包审计与构建门已落地；
+> 真机上的首次下载 / 续传 / 离线 / 时延与内存读数**尚未实测**（见文末「实现记录」的未验清单）。
+> 2026-12-10 由用户决定启动，2026-12-11 用户再次确认方案口径；12-18 完成 M1 / M2 代码与构建验证。
 > 背景：1.1.2 的逐字稿中英互译只在 macOS 15+ / iOS 18+ 可用（系统 `Translation` 框架）。
 > Android / 鸿蒙没有系统级文本翻译接口，仓库又禁止接三方 SDK，所以当时明确列为平台边界。
 > 本文件把「补上这两端」从一句遗憾变成一个有验收口径的工程。
@@ -87,6 +89,11 @@ M0 必须实测而不是照卡片数字：模型文件字节数、sha256、量�
 | M2 HarmonyOS | 同样的六步验收 | 91 项测试全绿；与 Android 同一套文案键 |
 | M3 收口 | 隐私政策、发布说明、下载页、版本表 | 四端文档口径一致；五语资源齐全 |
 
+> **2026-12-18 现状**：M0 的模型体积 / 许可证 / 主机推理已实测，真机时延与内存**未测**；
+> M1 / M2 的代码、构建门、单测与解包审计已完成，真机四项（首次下载 / 续传 / sha 校验 / 离线可译）
+> 待装到 Pixel 3 与鸿蒙机上跑；M3 的隐私版本 / 同意页 / 隐私政策 / 文档与五语文案已同步，
+> 模型上传镜像与 GitHub `models-v1`、发布说明与下载页仍待发版时处理。详见文末「实现记录」。
+
 工期与人力在 M0 报告出来后估，不在没有基准数字时拍脑袋。
 
 ## 五、验收判据（继承仓库硬规矩）
@@ -105,3 +112,145 @@ M0 必须实测而不是照卡片数字：模型文件字节数、sha256、量�
 - **模型体积**：若双向模型合计超过 ASR 模型的 239 MB，需要考虑与 ASR 共用下载框架但分开触发，避免「只想翻译却下语音模型」。
 - **质量基线**：播客口语与 OPUS 训练语域不完全一致，抽样集要自己建，不能用新闻 BLEU 代替。
 - **Apple 端真机译文**：截至 2026-12-10 仍未在 GUI 里跑完一次完整翻译（系统语言包未安装），这一项与本项目无关，但四端对齐验收时要一并补。
+
+---
+
+## 七、实现记录（2026-12-18，1.1.7）
+
+### 7.1 选型与实测（M0 已完成的部分）
+
+- **模型**：`onnx-community/opus-mt-en-zh` 与 `onnx-community/opus-mt-zh-en`（Marian，模型卡声明
+  **cc-by-4.0**；上游 `Helsinki-NLP/opus-mt-*`）。每方向三个文件：
+  `*-encoder.int8.onnx`（52,875,078 B）、`*-decoder.int8.onnx`（193,290,224 B，merged decoder，
+  带 `past_key_values` 与 `use_cache_branch`）、`*-tokenizer.json`（约 6.38 MB）。每方向合计约
+  246 MB；两个方向独立触发，只想翻译不需要下语音模型。文件名带方向前缀（`en-zh-encoder.int8.onnx` 等），
+  因为 GitHub Release 资产名是扁平的。
+- **字节数与 sha256** 钉在 `ModelCatalog`（Android / HarmonyOS 同一组值），已与 Hugging Face API 的
+  `lfs.oid` 逐字节核对；上传镜像前的生成目录用 `android/tools/pack-models.sh`（含 `check`）。
+- **推理**：`shared/native/translate/translate_engine.cpp`，共享 C++ 核心，ONNX Runtime C API 通过
+  `dlopen` 动态取用（进程已加载 → `dlopen("libonnxruntime.so")` → `REVERB_ORT_LIB`），不新增依赖、
+  不链接第二份运行时。greedy 解码；en→zh 加目标语言前缀 `>>cmn_Hans<<`，zh→en 不加；
+  merged decoder 的 encoder past 固定取 step0 的 `present.*.encoder.*`，decoder past 用上一步的
+  `present.*.decoder.*`；词表直接读 `tokenizer.json`（HuggingFace Unigram，65001 项）。
+- **主机 CLI 实测**（macOS 主机加载 Python 版 ONNX Runtime，非真机）：
+  「Hello, this is a podcast about technology and the future of work.」→
+  「你好,这是关于科技和工作未来的播客。」；
+  「今天我们来聊一聊人工智能对工作的影响。」→
+  「Today we're going to talk about the impact of artificial intelligence on work.」。
+  两方向输出可读，**真机时延、峰值内存、40 句批耗时均未测**。
+
+### 7.2 Android
+
+- **下载**：复用 `ModelCatalog` / `ModelStore`，新增 `translateEnZh` / `translateZhEn` 两项，
+  落点 `filesDir/translate-en-zh/` 与 `filesDir/translate-zh-en/`；主源本站镜像
+  `cxyxl.cn/reverb/models/translate-opus-mt-{en,zh}-en/v1/{file}`，兜底 GitHub `models-v1`；
+  `.part` 续传、size + sha256 双校验、`CellularGate` 全部沿用现有实现。
+- **推理**：`playback/translate/TranslateEngine.kt` 的 `OpusMtEngine` 持有两个 `ModelStore`，
+  同一时刻只常驻一个方向的句柄（切方向先关旧的）；JNI 胶水 `android/app/src/main/cpp/translate_jni.cpp`
+  编成 `libreverb_translate.so`（NDK clang，`android/tools/build-translate.sh` 可只编引擎或备模型）。
+- **状态机与 UI**：`data/local/TranslationStore.kt` 负责语言判定、40 句一批、缓存读写与状态；
+  `ui/screens/TranscriptPane.kt` 加翻译条（进度 / 重试 / 显示或收起）与每句第二行译文；
+  `ui/screens/SettingsScreen.kt` 加两行模型管理（已下载显示占用并可删除，未下载可下载）。
+- **文案**：五语各新增 14 键（`translate_*` / `confirm_delete_translate_model`），另为隐私同意页新增
+  `privacy_consent_translate`。
+- **验证**：`./gradlew :app:compileReleaseKotlin` 通过；`TranscriptTranslationTest` 12 条通过
+  （含 en / zh-Hans / zh-Hant / fr / es / ja / ko / 空文本、方向、摘要、缓存文件名、方向与模型清单对齐）；
+  `./tools/build-translate.sh --engine-only` 编出约 0.9 MB 的 stripped `.so`（`-s`），`pack-models.sh` 六文件校验通过；
+  release 包 `android/dist/reverb.apk` 32,095,437 B（versionName 1.1.7 / versionCode 19）解包审计通过：
+  翻译模型 0 命中、`libreverb_translate.so` 在包、dex 含 `TranslateNative`、下载器在包。
+
+### 7.3 HarmonyOS
+
+- **下载**：`data/ModelCatalog.ets` 引入 `ModelSpec`（`asr()` / `translateEnZh()` / `translateZhEn()`），
+  `data/ModelStore.ets` 改为按 `ModelSpec` 实例化（构造参数 `(ctx, settings, model)`），落点
+  `filesDir/translate-en-zh/` 与 `filesDir/translate-zh-en/`；下载器行为与 Android 同口径。
+- **推理**：`entry/src/main/cpp/reverb_translate.cpp` 为 NAPI 模块（`open` / `translate` / `close` /
+  `lastError`），CMake 编成 `libreverb_translate.so`，链接共享核心源码；`playback/translate/TranslateWorker.ets`
+  在 Worker 线程里调用 native（避免阻塞 UI）；`OpusMtEngine.ets` 管模型下载与 Worker 消息协议。
+- **状态机与 UI**：`store/TranslationStore.ets`（`@Observed`）负责语言判定、40 句一批与缓存；
+  `view/TranscriptPane.ets` 加翻译条与第二行译文；`view/PlayerPage.ets` 接按钮；
+  `view/SettingsPage.ets` 加两行模型管理。五语文案键与 Android 完全同名。
+- **验证**：`hvigorw assembleHap` BUILD SUCCESSFUL，产物含 `libreverb_translate.so` 且无翻译模型；
+  `hvigorw test` **105 条 / 0 失败 / 0 错误**（含 `Translation.test.ets` 8 条）；
+  release 包 `harmony/dist/reverb.app` 16,737,989 B 解包审计通过（翻译模型 0 命中、引擎在包、下载器在包、无 debugKey）；
+  构建日志仅剩既有 API 兼容性警告（`createMd` / `digest` 等）。
+
+### 7.4 语言判定与缓存口径（两端逐条对齐）
+
+- 方向：汉字数 / 拉丁字母数 / 其它文字数三者比较；其它文字（假名、谚文、西里尔、阿拉伯、泰文等）
+  占比超过 1/8 判 `null`；拉丁稿再用英 / 其它语言高频功能词打分与非 ASCII 拉丁字母计分，
+  法语 / 西语 / 德语稿判 `null`（UI 显示不支持），避免拿英中模型乱译。
+- 缓存：`CACHE_VERSION = 1`；摘要 `sha256("v1|<target>|" + 每句正文 + "\n")`；
+  文件名 `<sanitize(episodeId) 截 120>.<source>.<target>.translation.json`，与逐字稿同目录，
+  设置页「清除缓存」会一并清掉；换集 / 重转 / 断句变化后摘要不符即失效。
+- 语义与 Apple 端一致：方向由正文判定、译文作为第二行对照、再点收起、40 句一批、译完自动显示。
+
+### 7.5 合规与收口
+
+- 四端 `PRIVACY_VERSION` +1：Android / HarmonyOS 13 → 14、macOS / iOS 14 → 15（共享隐私政策文本同步）；
+  同意页新增「端侧离线翻译」一段（五语）；`docs/PRIVACY.md` 与 `site/reverb/privacy.html`
+  的地址表与说明补上翻译模型下载。
+- 许可：模型卡声明 cc-by-4.0（`onnx-community/opus-mt-en-zh` / `opus-mt-zh-en`），
+  上游为 `Helsinki-NLP/opus-mt-*`；权重许可证与训练语料许可证是两回事，此处只记录模型卡实际声明。
+
+### 7.6 模型上传（2026-12-18 已完成并端到端核对）
+
+- 6 个文件已上传到主镜像 `cxyxl.cn/reverb/models/translate-opus-mt-{en,zh}-en/v1/`：
+  `curl -I` 全部 200、`Content-Length` 与本地字节数逐字一致、`Accept-Ranges: bytes`；
+  两个 encoder 文件经镜像下载后 `shasum -a 256` 与 `ModelCatalog` 一致。
+- GitHub 兜底源 `models-v1` release 追加 6 个资产（共 8 个，含原有 ASR 两文件）：
+  API 返回的 `size` / `digest` 与本地逐字一致；直链 `Range: bytes=1000-` 实测 **206 Partial Content**。
+  大文件按 H327 用 `curl --http1.1` 逐个直传（`gh release create` 传大包会 unexpected EOF）。
+
+### 7.7 真机验证（2026-12-18，Pixel 3 / Android 12，1.1.7-debug）
+
+用 debug 包（独立 applicationId，与正式包共存）注入 10 句英文 / 9 句中文测试稿到引导单集
+`xmly_track_1039736346`，逐条实测（截图为证）：
+
+| 判据 | 结果 |
+| --- | --- |
+| 首下进度 | 翻译条显示「正在下载翻译模型 35% (84.7 MB / 240.8 MB)」，进度与字节数对 |
+| 杀进程续传 | decoder 下到 185,646,832 B 时 force-stop，`.part` 保留；重启再点翻译从断点续到完整 193,290,224 B，生成 `.verified.json` |
+| size + sha256 双校验 | 三个文件落盘字节数与 `ModelCatalog` 一致，`.verified.json` 生成（校验通过的标记） |
+| 运行时加载 `libonnxruntime.so` | **通过**：模型加载完成并产出译文，证明 `dlopen` 链在真机命中（无需 `REVERB_ORT_LIB` 兜底） |
+| en→zh 译文质量 | 「Hello everyone, welcome back to the show.」→「大家好 欢迎回到节目里」；「Artificial intelligence is changing the way we live.」→「人工智能正在改变我们的生活方式」 |
+| zh→en 译文质量 | 「今天我们来聊一聊人工智能对工作的影响。」→「Today we're going to talk about the impact of artificial intelligence on work.」 |
+| 方向判定 | 英文稿显示「译成中文」、中文稿显示「译成英文」，不跟界面语言 |
+| 显示 / 收起 | 译完自动显示第二行；点「隐藏译文」后第二行消失、按钮变「显示译文」 |
+| 译文缓存 | `files/transcripts/` 下写出 `<id>.en.zh-Hans.translation.json` 与 `<id>.zh-Hans.en.translation.json` |
+| 断网离线可译 | 飞行模式 + 重启后点翻译，命中缓存秒显中文译文，无下载 / 加载进度 |
+| 正式包覆盖安装 | `adb install -r android/dist/reverb.apk` 成功，正式包 1.1.5 → 1.1.7（versionCode 16 → 19） |
+
+### 7.8 鸿蒙真机验证（2026-12-19，HarmonyOS 设备 9CN0224A08003297，1.1.7-debug）
+
+用应用自身 UI 走完整链路（沙箱对 `hdc` 只读，逐字稿注入改走应用离线转写）：
+
+| 判据 | 结果 |
+| --- | --- |
+| 设置页首下 | 点「离线翻译模型（英译中）→ 下载」后进度到「已下载 240.8 MB」；`translate-en-zh/` 三文件 + `.verified.txt` 落盘 |
+| sha256 双校验 | 设备侧 `sha256sum` 六个 onnx/json 文件与 `ModelCatalog` 逐字一致，含 `.verified.txt` 标记 |
+| 杀进程续传 | zh→en 下到约 66 MB 时 `aa force-stop`，`.part` 保留；重启再点下载从 38% / 92.9 MB 起步而非从零，完成后六文件 sha256 一致 |
+| 删除 / 重下 | 两方向模型均可从设置页删除（目录清空）、再下载，标记重新生成 |
+| 逐字稿来源 | 顺手修掉一个既有 bug：`PlayerPage.startTranscript()` 只查下载目录，随包引导音频在 `filesDir` 里，导致「转写失败」；改为回落 `GuideEpisode.pathFor()` 后离线转写成功 |
+| zh→en 译文 | 引导稿 8 句逐句译出，如「欢迎使用语音余音是一个纯本地的播客客」→「Welcome to voice-over. It's a strictly local podcast.」，第二行对照显示 |
+| 显示 / 收起 / 缓存 | 「隐藏译文」→「显示译文」正常；点回即由 `reverb___guide_intro.zh-Hans.en.translation.json` 秒显，不再推理 |
+| 断网离线 | `svc wifi disable` 后 `ping cxyxl.cn` 失败；清缓存 → 离线转写 → 离线翻译仍出译文，应用进程存活 |
+| 主线程保护 | 曾试验把推理放主线程：模型 `open` 读 240 MB + ORT 建会话超过 6 秒，被系统 `THREAD_BLOCK_6S` 杀掉；改回 Worker 后连跑三次均正常，无崩溃、无系统 kill |
+
+鸿蒙真机过程中修掉的四个问题（都已进入最终包）：
+
+1. `ModelStore.downloadAll()` 没建目录：ASR 的 `sensevoice/` 是 1.1.1 从 rawfile 拷贝时顺手建的，翻译是新目录，首次下载卡在 `.part` 的 `openSync`；补 `mkdirSync`（与 Android `parentFile?.mkdirs()` 同口径）。
+2. ORT 版本不匹配：har 里是 1.16.3（API 16），最初按 Android 的 1.28.2（API 28）头文件 `GetApi(28)` 取空；改为按端编译、从高到低探测可用 API，并直接链接 har 的运行时（鸿蒙上 `dlopen("libonnxruntime.so")` 实测 SIGSEGV）。
+3. 模型 IR 10 与 1.16.3 不兼容：算子只是 opset 14（完全支持），差的是 `ModelProto.ir_version` 一个字节。鸿蒙编译分支在内存里把 10 改成 9 后用 `CreateSessionFromArray` 建会话，**落盘模型与 sha256 一律不动**，Android / 镜像 / 兜底 release 全保持原样。
+4. NAPI 字符串读取：`napi_get_value_string_utf8(env, v, nullptr, 0, &len)` 在鸿蒙上会 SIGSEGV，改成固定栈缓冲一次读取。
+
+**仍未验 / 如实记录**：① en→zh 的鸿蒙端推理没有单独跑（引导稿是中文，只覆盖 zh→en；该方向模型六文件下载 / sha 已验，推理核心与 Android 同一份且 Android 两方向均通过）；② 单句 / 40 句批的耗时与峰值内存未做基准，只观察到首句含模型加载约 8 秒、其后一句数百毫秒；③ Apple 端真机译文（系统语言包未安装，与本项目无关）。
+
+**测试痕迹已清理**：鸿蒙设备上逐字稿与译文缓存已用设置页「清除缓存」清空，WiFi 已恢复，应用已停止；Android 侧测试稿、两份译文缓存与两个下载模型已删除。原中文测试稿在 Android 覆盖前备份失败，未能还原 —— 那是测试机上可重新生成的缓存，下次点「生成转录」即可重转。
+
+### 7.9 未验 / 待办（如实记录）
+
+1. **真机基准数字**：单句与 40 句批的耗时、峰值内存未量；M0 的两组基准仍缺数字。
+2. **en→zh 鸿蒙推理**：模型下载与校验已过，未找到现成英文逐字稿做端到端翻译。
+3. **文档发布项**：`docs/RELEASE-NOTES.md`、`site/reverb/download.html` 与 macOS / iOS 出包及
+   四端发布包 SHA 待发版时补；`CHANGELOG.md` 1.1.7、`docs/ROADMAP.md` / `AGENTS.md` 版本表已随本轮更新。

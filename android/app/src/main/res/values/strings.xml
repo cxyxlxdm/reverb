@@ -487,6 +487,22 @@
     <string name="model_row_ready">已下载 %1$s</string>
     <string name="model_row_absent">未下载</string>
     <string name="confirm_delete_model">删除后下次转写要重新下载(约 228 MB)。已经生成的逐字稿不受影响。</string>
+    <!-- 端侧翻译(1.1.7):模型按需下载,口径见 docs/ON-DEVICE-TRANSLATION.md。
+         文案键与鸿蒙端 string.json 一一对应。 -->
+    <string name="translate_button">翻译逐字稿</string>
+    <string name="translate_to_en">译成英文</string>
+    <string name="translate_to_zh">译成中文</string>
+    <string name="translate_show">显示译文</string>
+    <string name="translate_hide">隐藏译文</string>
+    <string name="translate_unsupported">这一集的稿子不是中文或英文，暂不支持翻译</string>
+    <string name="translate_preparing">正在准备翻译…</string>
+    <string name="translate_downloading">正在下载翻译模型 %1$d%%(%2$s / %3$s)</string>
+    <string name="translate_loading_model">正在加载翻译模型…</string>
+    <string name="translate_progress">正在翻译 %1$d/%2$d</string>
+    <string name="translate_failed">翻译失败，点按重试</string>
+    <string name="translate_model_row_en_zh">离线翻译模型（英译中）</string>
+    <string name="translate_model_row_zh_en">离线翻译模型（中译英）</string>
+    <string name="confirm_delete_translate_model">删除后下次翻译要重新下载（约 246 MB）。已经生成的译文不受影响。</string>
     <string name="action_download">下载</string>
     <string name="transcript_running">正在识别,第一句稍后出现…</string>
     <string name="transcript_failed">转写失败,点按重试</string>
@@ -516,6 +532,7 @@
     <string name="privacy_consent_asr">离线语音转文字。本版本内置离线语音识别引擎(开源组件 sherpa-onnx),把单集音频转成文字,全程在本机完成 —— 音频不上传、不出设备,也不经过任何服务器。识别模型(SenseVoiceSmall,约 228 MB)不随安装包分发:首次使用「生成转录」或语音搜索时,会从开发者运营的只读静态镜像 cxyxl.cn/reverb/models/ 下载一次,只下载、不上传任何数据,该请求不携带账号、标识符或收听内容。识别目前支持中文、英语、日语、韩语与粤语。该功能可在设置里关闭,已下载的模型也可以在设置里删除。</string>
     <string name="set_word_highlight_sub">跟读时逐字点亮。本机识别顺带就能算出逐字时间,不额外增加转写耗时</string>
     <string name="privacy_consent_mic">真实频谱（可选）。在设置里开启「真实频谱」后，封面的水墨声波会跟随实际音量起伏。这需要麦克风权限，系统会在你开启时单独征求同意；音频只在本机做频谱计算：不录制、不保存、不外发，关掉这个开关即不再使用。</string>
+    <string name="privacy_consent_translate">端侧离线翻译。本版本内置离线翻译引擎(共享 C++ 核心与随包的 ONNX Runtime),把逐字稿在设备上做中英互译,全程在本机完成 —— 逐字稿原文与译文不上传、不出设备,也不经过任何服务器。翻译模型(Opus-MT,每个方向约 246 MB)不随安装包分发:首次翻译某种语言对时,会从开发者运营的只读静态镜像 cxyxl.cn/reverb/models/ 下载一次,只下载、不上传任何数据,该请求不携带账号、标识符或逐字稿内容。已下载的模型可以在设置里删除,译文缓存可随「清除缓存」一并清除。</string>
     <string name="privacy_consent_voice">搜索历史与语音搜索（可选）。搜索框会记住你最近搜过的词（最多 20 条，只保存在本机），可单条删除，也可以一键清空；搜索历史不进备份、不参与局域网同步、不上传给任何服务器。搜索框右侧的麦克风按钮用于语音搜索：点按开始录音、再点结束，你说的话交给本机离线识别引擎转成文字并填入搜索框；录音只短暂保存在内存里，识别完立即丢弃，不保存、不外发。麦克风权限只在你点按这个按钮时才申请。</string>
     <string name="privacy_consent_lan">局域网同步（可选）。在设置里打开「局域网同步」后，本应用会在同一 Wi-Fi 内广播一个服务名（含本机设备名与一段随机标识），并临时打开一个 TCP 端口，页面关闭即停止。你点按对方设备或输入对方地址后，两端会各自显示一个六位配对码，只有你确认两屏一致才开始传输。传送的是「完整备份」里的六个分区（订阅、收藏、印记、批注、历史与收听统计，其中统计按设备标识合并），不含音频、二进制缓存、私有订阅的用户名与密码、应用设置或播放队列；数据用两端临时协商的密钥加密（ECDH P-256 与 AES-256-GCM），只在两台已配对的设备之间直传，不经过任何服务器，也不上传给开发者。删除也会同步：在一台设备上退订、取消收藏、删掉印记或批注时，本机会记下「哪一类、哪一条、什么时候删的」并随同步发给对端，让对端也删掉；这份记录只存在本机，90 天后清除。删除记录优先于对端数据，若另一台在同步前刚重新添加了同一条，这一次仍会被删除。配对之后，只要页面不关闭，这条连接还会用来传「在听什么、听到哪」：正在播放的一台每秒一次把当前这一集的标题、封面与音频地址、播到哪儿、是否在播放与倍速发给对方，暂停、跳转或换集时立即再发一次；你点「在此设备继续」时，播放方先暂停并回传准确位置，另一台按那个位置接着播。这部分不写入任何一方的磁盘、不进备份、不参与统计，不会自动接管或自动播放，直播流不参与，关闭页面连接即断。Android 17 起，首次打开时系统会询问一次「本地网络」权限；拒绝后本功能不可用，可随时在系统设置里改。</string>
     <string name="privacy_consent_radio">直播电台与投播（可选）。「电台」栏可以手动添加网络电台地址，也可以按关键词搜索公开的在线电台目录（radio-browser.info）：搜索词只发给这个目录，不登录、不带用户标识。目录返回结果后，本应用会向结果里的每个电台地址各发一次只取响应头的请求，用来隐藏连不上的台；这些电台的服务器会看到你的 IP 地址与 User-Agent。添加的电台名称与地址只保存在本机，并随完整备份导出。播放页的「投放」会让你把声音交给同一 Wi-Fi 下的另一台设备：本应用会通过 SSDP 查找可投放的媒体渲染设备（如电视、音箱），选中后把这一路音频地址发给它，由它直接拉流；设备名称与地址不会上传给开发者，投播成功后本机暂停出声。Android 17 起，首次查找会询问一次「本地网络」权限。</string>

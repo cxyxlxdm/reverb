@@ -301,9 +301,16 @@ class SettingsStore(context: Context) {
          *        新增登录域名 `passport.bilibili.com`,关注 / 动态 / 投稿请求带这份 Cookie。
          *        同意页新增「B 站账号关联」一段,隐私政策同步。同轮鸿蒙 11 → 12、
          *        macOS / iOS 12 → 13 —— 政策文本四端共用一份。
+         *   13 = 未发版(1.1.7)。**端侧翻译模型按需下载**(`docs/ON-DEVICE-TRANSLATION.md`):
+         *        安装包里只有推理引擎,中英双向的 Opus-MT 模型(每方向约 246 MB)不随包,
+         *        首次翻译某个语言对时从 `cxyxl.cn/reverb/models/translate-opus-mt-{en,zh}-en/v1/`
+         *        下载一次;请求只有 `GET` 与可选的 `Range` 头,不携带账号、标识符或逐字稿内容,
+         *        逐字稿原文与译文都不离开设备。这是**既有域名的新用途**(下载另一类模型二进制),
+         *        按口径 +1;同意页新增「端侧离线翻译」一段。
+         *        同轮鸿蒙 13 → 14、macOS / iOS 14 → 15 —— 政策文本四端共用一份。
          *
          * 改这个数之后**必须重新打包**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
          */
-        const val PRIVACY_VERSION = 13
+        const val PRIVACY_VERSION = 14
     }
 }

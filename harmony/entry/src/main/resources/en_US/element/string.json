@@ -1477,6 +1477,10 @@
       "value": "Offline speech-to-text. This build includes the offline speech recognition engine (the open-source sherpa-onnx runtime). Turning an episode’s audio into text happens entirely on your device — the audio is never uploaded, never leaves the device, and never passes through any server. The recognition model (SenseVoiceSmall, about 228 MB) is not bundled: the first time you use Generate transcript or voice search, it is downloaded once from the developer’s read-only static mirror at cxyxl.cn/reverb/models/. That request only downloads — it uploads nothing, and carries no account, identifier or listening data. Transcription currently supports Chinese, English, Japanese, Korean and Cantonese. You can turn this off in Settings, and a downloaded model can be deleted there too."
     },
     {
+      "name": "privacy_consent_translate",
+      "value": "On-device offline translation. This build includes an offline translation engine (a shared C++ core with the bundled ONNX Runtime) that translates transcripts between Chinese and English entirely on your device — the transcript text and its translation are never uploaded, never leave the device, and never pass through any server. The translation models (Opus-MT, about 246 MB per direction) are not bundled: the first time you translate a language pair, they are downloaded once from the developer's read-only static mirror at cxyxl.cn/reverb/models/. That request only downloads — it uploads nothing, and carries no account, identifier or transcript text. Downloaded models can be deleted in Settings, and cached translations are cleared along with Clear cache."
+    },
+    {
       "name": "privacy_consent_voice",
       "value": "Search history and voice search (optional). The search box remembers what you recently searched for (up to 20 entries, stored only on this device); you can delete entries one by one or clear them all at once. Search history is never included in backups or LAN sync, and is never uploaded to any server. The microphone button next to the search box is for voice search: tap to start recording and tap again to stop, and what you said is turned into text on device by the offline recogniser and placed in the search box; the recording is held only briefly in memory and discarded immediately after recognition — it is never stored or sent anywhere. Microphone access is requested only when you tap that button."
     },
@@ -2216,6 +2220,62 @@
       "name": "search_load_more",
       "value": "Load more videos"
     },
-    {"name": "privacy_consent_bili", "value": "Bilibili account link (optional). Open Settings → Linked accounts and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous."}
+    {"name": "privacy_consent_bili", "value": "Bilibili account link (optional). Open Settings → Linked accounts and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous."},
+    {
+      "name": "translate_button",
+      "value": "Translate transcript"
+    },
+    {
+      "name": "translate_to_en",
+      "value": "Translate to English"
+    },
+    {
+      "name": "translate_to_zh",
+      "value": "Translate to Chinese"
+    },
+    {
+      "name": "translate_show",
+      "value": "Show translation"
+    },
+    {
+      "name": "translate_hide",
+      "value": "Hide translation"
+    },
+    {
+      "name": "translate_unsupported",
+      "value": "This episode's transcript is neither Chinese nor English, so translation isn't supported yet"
+    },
+    {
+      "name": "translate_preparing",
+      "value": "Preparing translation…"
+    },
+    {
+      "name": "translate_downloading",
+      "value": "Downloading the translation model %1$d%% (%2$s / %3$s)"
+    },
+    {
+      "name": "translate_loading_model",
+      "value": "Loading the translation model…"
+    },
+    {
+      "name": "translate_progress",
+      "value": "Translating %1$d/%2$d"
+    },
+    {
+      "name": "translate_failed",
+      "value": "Translation failed. Tap to retry"
+    },
+    {
+      "name": "translate_model_row_en_zh",
+      "value": "Offline translation model (English → Chinese)"
+    },
+    {
+      "name": "translate_model_row_zh_en",
+      "value": "Offline translation model (Chinese → English)"
+    },
+    {
+      "name": "confirm_delete_translate_model",
+      "value": "Deleting means the next translation downloads it again (about 246 MB). Existing translations are kept."
+    }
   ]
 }

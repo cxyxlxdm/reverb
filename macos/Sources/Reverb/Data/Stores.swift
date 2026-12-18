@@ -443,13 +443,19 @@ enum AppSupport {
     /// `passport.bilibili.com`,关注 / 动态 / 投稿请求带这份 Cookie,
     /// 关键词搜索与播放仍匿名。同意页新增一段,隐私政策同步。
     /// 同轮 Android / 鸿蒙 11 → 12。
+    /// **14 = 未发版(1.1.7)** —— Android / 鸿蒙的端侧翻译模型改为按需下载
+    /// (`docs/ON-DEVICE-TRANSLATION.md`):中英双向 Opus-MT 模型(每方向约 246 MB)
+    /// 不在安装包里,首次翻译某个语言对时从 `cxyxl.cn/reverb/models/translate-opus-mt-{en,zh}-en/v1/`
+    /// 下载一次,请求不携带账号、标识符或逐字稿内容。本端仍用系统 Translation 框架
+    /// (语言包由系统下载),但**隐私政策文本是四端共用的一份**,按惯例四端一起重问。
+    /// 同轮 Android / 鸿蒙 13 → 14。
     ///
     /// ⚠️ 4 是**唯一一次**桌面比手机先行:Android 自 1.0.5 起就在请求同一个接口,
     /// 它的同意页早就写过这件事,所以 Android / 鸿蒙的 `PRIVACY_VERSION` 当时停在 3 不动 ——
     /// 让手机用户为一件他们已经同意过的事再点一次同意,不是谨慎,是骚扰。
     /// **1.0.7 的直播流没有 +1**:它不引入任何有名有姓的第三方 —— 请求的就是用户自己
     /// 粘贴的那条流地址,与「粘 RSS」同一类,同意页正文早已写明「直接请求发布方或托管方」。
-    static let privacyVersion = 14
+    static let privacyVersion = 15
     @Published private(set) var privacyAccepted: Bool
     /// 界面语言。"" = 跟随系统;否则为语言代码(zh-Hans/zh-Hant/en/fr/es)。写入 AppleLanguages,重启后生效。
     @Published var language: String {
