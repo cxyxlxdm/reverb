@@ -100,12 +100,13 @@ final class SelfUpdate: ObservableObject {
     ]
 
     private static let skippedKey = "update_skipped_tag"
-    /// 已经打开过安装包的那一版 tag。
+    /// 已经交付过安装包的那一版 tag。
     ///
     /// 四段 tag(见 H321)解决了「同版本重发推不到」,但带来一个尾巴:装完之后
     /// `CFBundleShortVersionString` 仍是 `1.1.1`,而远端 tag 是 `1.1.1.1`,`isNewer` 会**一直**
-    /// 判有更新,用户每次点「检查更新」都被同一个包打扰。这里记下用户已经打开过安装包的 tag,
-    /// 同一个 tag 不再提示;等到下一个 tag(`1.1.1.2`)出现时照常提示。
+    /// 判有更新,用户每次点「检查更新」都被同一个包打扰。这里记下已经把安装包交给用户的 tag
+    /// (2026-12-18 起是「打开 dmg + 退出应用」那一步),同一个 tag 不再提示;
+    /// 等到下一个 tag(`1.1.1.2`)出现时照常提示。
     private static let installedKey = "update_installed_tag"
     private nonisolated static let category = "Update"
 
@@ -178,7 +179,7 @@ final class SelfUpdate: ObservableObject {
         Log.i(Self.category, "update available remote=\(rel.tag) local=\(local) size=\(rel.size)")
         if let file = existingFile(for: rel) {
             state = .ready(rel, file)
-            promptInstall(rel, file)
+            deliverInstall(rel, file)
             return
         }
         state = .downloading(0)
@@ -190,7 +191,7 @@ final class SelfUpdate: ObservableObject {
             return
         }
         state = .ready(rel, file)
-        promptInstall(rel, file)
+        deliverInstall(rel, file)
     }
 
     /// 检测失败的落点。自动那一轮必须回到 `idle` 而不是停在 `checking` —— 停在中间态会让
@@ -578,25 +579,20 @@ final class SelfUpdate: ObservableObject {
 
     // MARK: - 决策弹窗
 
-    /// 下载完成(或上次已下好)后的唯一一次决定:打开安装包,还是以后再说。
-    private func promptInstall(_ rel: Release, _ file: URL) {
-        let alert = NSAlert()
-        alert.messageText = String(format: String(localized: "发现新版本 %@"), rel.tag)
-        alert.informativeText = String(
-            format: String(localized: "新版本 %@ 已下载完成（约 %@），现在打开安装包？"),
-            rel.tag, Self.sizeText(rel.size))
-        alert.addButton(withTitle: String(localized: "打开安装包"))
-        alert.addButton(withTitle: String(localized: "以后再说"))
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn {
-            NSWorkspace.shared.open(file)
-            // 记下这一版已经交付给用户安装了 —— 四段 tag 下版本名不会变,不记就会反复提示同一个包。
-            UserDefaults.standard.set(rel.tag, forKey: Self.installedKey)
-            state = .idle
-            Log.i(Self.category, "已打开安装包 tag=\(rel.tag)")
-        } else {
-            dismiss(rel)
-        }
+    /// 下载完成(或上次已下好)后的交付动作:打开 dmg,然后退出本应用。
+    ///
+    /// 自分发 dmg 的替换方式是把新版本拖进「应用程序」覆盖,而运行中的 App 不能被覆盖 ——
+    /// 原先弹「打开安装包 / 以后再说」,用户点完还得手动 ⌘Q,等于每次都卡最后一步。
+    /// 2026-12-18 起交付即退出:Finder 里是挂载好的安装包,应用已经让出自己。
+    /// `NSApp.terminate` 会走 `ReverbApp.init` 里 `willTerminate` 那道,
+    /// 去抖中的播放进度仍会补写,不会因为自动退出丢掉。
+    private func deliverInstall(_ rel: Release, _ file: URL) {
+        // 先记交付,再开包、再退出:退出若被系统拦下,下次启动也不会反复提示同一个包。
+        UserDefaults.standard.set(rel.tag, forKey: Self.installedKey)
+        state = .idle
+        NSWorkspace.shared.open(file)
+        Log.i(Self.category, "已打开安装包并退出 tag=\(rel.tag) size=\(Self.sizeText(rel.size))")
+        NSApp.terminate(nil)
     }
 
     /// 只有主动检测才弹失败窗 —— 启动时自动查一次而网络不好,不该用模态窗打断用户。

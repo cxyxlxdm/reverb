@@ -1,6 +1,7 @@
 /**
  * **按需下载资源**的清单。1.1.2 起语音识别模型不再随包,改为用到才下
- * (设计口径见 `docs/ON-DEMAND-ASSETS.md`)。
+ * (设计口径见 `docs/ON-DEMAND-ASSETS.md`)；1.1.7 起端侧翻译模型也挂同一份清单
+ * (`docs/ON-DEVICE-TRANSLATION.md`)。
  *
  * 与 Android `data/assets/ModelCatalog.kt` **逐字对齐**:同一份 sha256、同一批字节数、
  * 同一组下载地址。两端各写一份而不是抽成共享物料,是因为 ArkTS 与 Kotlin 没法共用数据类;
@@ -13,6 +14,34 @@ export interface AssetFile {
   name: string;
   bytes: number;
   sha256: string;
+}
+
+/** 一个模型 = 若干文件 + 一串候选源模板(`{file}` 会被替换成文件名,按序尝试)。 */
+export class ModelSpec {
+  id: string;
+  version: number;
+  /** 落点目录名,在 `filesDir/` 下。 */
+  dir: string;
+  files: AssetFile[];
+  sources: string[];
+
+  constructor(id: string, version: number, dir: string, files: AssetFile[], sources: string[]) {
+    this.id = id;
+    this.version = version;
+    this.dir = dir;
+    this.files = files;
+    this.sources = sources;
+  }
+
+  totalBytes(): number {
+    let sum = 0;
+    for (let i = 0; i < this.files.length; i++) sum += this.files[i].bytes;
+    return sum;
+  }
+
+  url(sourceIndex: number, file: string): string {
+    return this.sources[sourceIndex % this.sources.length].replace('{file}', file);
+  }
 }
 
 export class ModelCatalog {
@@ -41,22 +70,78 @@ export class ModelCatalog {
     sha256: 'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc'
   };
 
-  static files(): AssetFile[] {
-    return [ModelCatalog.ASR_MODEL, ModelCatalog.ASR_TOKENS];
-  }
+  // ── 端侧翻译模型(1.1.7,Opus-MT int8,来源 onnx-community/opus-mt-*,cc-by-4.0)──
+  // 文件名带方向前缀:GitHub Release 资产名是扁平的,两个方向都有 encoder.onnx 会互相覆盖。
+  static readonly TRANSLATE_EN_ZH_ID: string = 'translate-opus-mt-en-zh';
+  static readonly TRANSLATE_ZH_EN_ID: string = 'translate-opus-mt-zh-en';
+  static readonly TRANSLATE_DIR_EN_ZH: string = 'translate-en-zh';
+  static readonly TRANSLATE_DIR_ZH_EN: string = 'translate-zh-en';
 
-  static totalBytes(): number {
-    return ModelCatalog.ASR_MODEL.bytes + ModelCatalog.ASR_TOKENS.bytes;
-  }
+  static readonly EN_ZH_ENCODER: AssetFile = {
+    name: 'en-zh-encoder.int8.onnx',
+    bytes: 52875078,
+    sha256: 'cb02c542d2ab3010766031f3ce04e9041ffb6bd2df15caa7c41f3aead7cfe6dc'
+  };
+  static readonly EN_ZH_DECODER: AssetFile = {
+    name: 'en-zh-decoder.int8.onnx',
+    bytes: 193290224,
+    sha256: 'c6fe901b5bae6235237f07ac0dfb421bf2a14aaaa02d4024bd1965be5b1d215e'
+  };
+  static readonly EN_ZH_TOKENIZER: AssetFile = {
+    name: 'en-zh-tokenizer.json',
+    bytes: 6380952,
+    sha256: 'd0c7da27056e8f42adce9e76d8e792e5daa64e15f5acd2e7aabf0121877dd4c1'
+  };
+  static readonly ZH_EN_ENCODER: AssetFile = {
+    name: 'zh-en-encoder.int8.onnx',
+    bytes: 52875078,
+    sha256: '86b0dc5a1d5d8062583800654864aae1311fce2172bba80910d02020d3693577'
+  };
+  static readonly ZH_EN_DECODER: AssetFile = {
+    name: 'zh-en-decoder.int8.onnx',
+    bytes: 193290224,
+    sha256: '714881fafd326c8cb56bc6e3e542d1d106a5acf90e6abb71e20423ebf1b47875'
+  };
+  static readonly ZH_EN_TOKENIZER: AssetFile = {
+    name: 'zh-en-tokenizer.json',
+    bytes: 6381339,
+    sha256: 'b306d0301cf280bfd647d7067b5ade2a97b987e6d678df110703c002433643ff'
+  };
 
-  /**
-   * 下载地址模板,`{file}` 会被替换成文件名。**按序尝试**:主路镜像挂了自动落到 GitHub。
-   * ⚠️ 上线前必须把两个文件传到这两个地址(用 `android/tools/pack-models.sh` 生成并核对)。
-   */
-  static sources(file: string): string[] {
+  private static sources(id: string, version: number): string[] {
     return [
-      `${ModelCatalog.MIRROR}/${ModelCatalog.ASR_ID}/v${ModelCatalog.ASR_VERSION}/${file}`,
-      `${ModelCatalog.GITHUB}/models-v1/${file}`
+      `${ModelCatalog.MIRROR}/${id}/v${version}/{file}`,
+      `${ModelCatalog.GITHUB}/models-v1/{file}`
     ];
+  }
+
+  static asr(): ModelSpec {
+    return new ModelSpec(
+      ModelCatalog.ASR_ID,
+      ModelCatalog.ASR_VERSION,
+      ModelCatalog.ASR_DIR,
+      [ModelCatalog.ASR_MODEL, ModelCatalog.ASR_TOKENS],
+      ModelCatalog.sources(ModelCatalog.ASR_ID, ModelCatalog.ASR_VERSION)
+    );
+  }
+
+  static translateEnZh(): ModelSpec {
+    return new ModelSpec(
+      ModelCatalog.TRANSLATE_EN_ZH_ID,
+      1,
+      ModelCatalog.TRANSLATE_DIR_EN_ZH,
+      [ModelCatalog.EN_ZH_ENCODER, ModelCatalog.EN_ZH_DECODER, ModelCatalog.EN_ZH_TOKENIZER],
+      ModelCatalog.sources(ModelCatalog.TRANSLATE_EN_ZH_ID, 1)
+    );
+  }
+
+  static translateZhEn(): ModelSpec {
+    return new ModelSpec(
+      ModelCatalog.TRANSLATE_ZH_EN_ID,
+      1,
+      ModelCatalog.TRANSLATE_DIR_ZH_EN,
+      [ModelCatalog.ZH_EN_ENCODER, ModelCatalog.ZH_EN_DECODER, ModelCatalog.ZH_EN_TOKENIZER],
+      ModelCatalog.sources(ModelCatalog.TRANSLATE_ZH_EN_ID, 1)
+    );
   }
 }

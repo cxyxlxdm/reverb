@@ -18,7 +18,8 @@ import type common from '@ohos.app.ability.common';
 import { RadioStation } from '../playback/RadioStation';
 import { AvSessionBridge } from '../playback/AvSessionBridge';
 import { WidgetUpdater } from '../widget/WidgetUpdater';
-import { ModelEnsure } from '../data/ModelStore';
+import { ModelEnsure, ModelStore } from '../data/ModelStore';
+import { TranslationDir } from '../playback/translate/OpusMtEngine';
 
 /// 开发者邮箱。**与 Android 是同一个地址**(Android 那份写在 `SettingsScreen.kt` 的
 /// `mailLog()` 里,`EXTRA_EMAIL`)。本端必须把它显示出来:ShareKit 的 `SharedRecord`
@@ -117,6 +118,11 @@ function logConfirm(page: SettingsPage): ConfirmSpec {
   return new ConfirmSpec(L.s('set_clear_log'), L.s('log_clear_confirm'), L.s('action_clear_confirm'),
     () => page.doClearLog());
 }
+/// 删除翻译模型同样要确认一次:重下约 246 MB
+function translateConfirm(page: SettingsPage, dir: TranslationDir, title: string): ConfirmSpec {
+  return new ConfirmSpec(title, L.s('confirm_delete_translate_model'), L.s('action_delete'),
+    () => page.doDeleteTranslation(dir));
+}
 
 /// 字节数 → 人类可读。与 Android `human()` 同档位(B / KB / MB 一位小数 / GB 两位)。
 function humanBytes(bytes: number): string {
@@ -175,6 +181,20 @@ export struct SettingsPage {
   @State modelDone: number = 0;
   @State modelTotal: number = 0;
   @State modelBytes: number = 0;
+  /**
+   * 端侧翻译模型(1.1.7):两个方向各一行,独立下载、独立删除。
+   * 与语音模型同一套管理口径(默认什么都不问,下过的人能看见占了多少、能删)。
+   */
+  @State trEnZhReady: boolean = false;
+  @State trEnZhDownloading: boolean = false;
+  @State trEnZhDone: number = 0;
+  @State trEnZhTotal: number = 0;
+  @State trEnZhBytes: number = 0;
+  @State trZhEnReady: boolean = false;
+  @State trZhEnDownloading: boolean = false;
+  @State trZhEnDone: number = 0;
+  @State trZhEnTotal: number = 0;
+  @State trZhEnBytes: number = 0;
 
   private app: AppContainer = AppContainer.get();
   private themeLabels(): string[] { return [L.s('theme_system'), L.s('theme_light'), L.s('theme_dark'), L.s('theme_white')]; }
@@ -263,6 +283,9 @@ export struct SettingsPage {
             // 下载中与播放页那屏是同一句话,两处看到的进度不会一个 37% 一个 38%
             this.modelRow()
           }
+          // 端侧翻译模型(1.1.7):两个方向各一行,管理方式与语音模型一致
+          this.translationRow(L.s('translate_model_row_en_zh'), TranslationDir.EnZh)
+          this.translationRow(L.s('translate_model_row_zh_en'), TranslationDir.ZhEn)
           // 逐字高亮**保留**:官方的 JSON 稿一词一条、自带词级时间,那个效果是真的
           this.switchRow(L.s('set_word_highlight'), () => L.s('set_word_highlight_sub'),
             () => this.settings.wordHighlight,
@@ -647,6 +670,7 @@ export struct SettingsPage {
   aboutToAppear(): void {
     this.recomputeSizes();
     this.recomputeModel();
+    this.recomputeTranslation();
   }
 
   /// 重算模型那一行。只比大小,不读 228 MB 算 sha(见 ModelStore.sizesMatch)
@@ -696,6 +720,106 @@ export struct SettingsPage {
     if (m !== null) m.deleteAll();
     this.recomputeModel();
     Log.i('Settings', '已删除离线语音模型');
+  }
+
+  // ── 端侧翻译模型(1.1.7) ──
+
+  @Builder
+  translationRow(title: string, dir: TranslationDir) {
+    Row() {
+      this.rowText(title, () => this.trSubtitle(dir))
+      Button(this.trReady(dir) ? L.s('action_delete') : L.s('action_download'))
+        .fontSize(TypeScale.label * this.fontScale)
+        .backgroundColor(this.trReady(dir) ? this.scheme.surfaceVariant : this.scheme.primary)
+        .fontColor(this.trReady(dir) ? this.scheme.onSurfaceVariant : this.scheme.onPrimary)
+        .visibility(this.trDownloading(dir) ? Visibility.None : Visibility.Visible)
+        .onClick(() => { this.onTranslationAction(dir, title); })
+    }
+    .width('100%')
+    .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 14, bottom: 14 })
+  }
+
+  private trStore(dir: TranslationDir): ModelStore | null {
+    const e = this.app.translationEngine;
+    return e === null ? null : e.store(dir);
+  }
+
+  private trReady(dir: TranslationDir): boolean {
+    return dir === TranslationDir.EnZh ? this.trEnZhReady : this.trZhEnReady;
+  }
+
+  private trDownloading(dir: TranslationDir): boolean {
+    return dir === TranslationDir.EnZh ? this.trEnZhDownloading : this.trZhEnDownloading;
+  }
+
+  private trBytes(dir: TranslationDir): number {
+    return dir === TranslationDir.EnZh ? this.trEnZhBytes : this.trZhEnBytes;
+  }
+
+  private trSubtitle(dir: TranslationDir): string {
+    const enZh = dir === TranslationDir.EnZh;
+    if (enZh ? this.trEnZhDownloading : this.trZhEnDownloading) {
+      const done = enZh ? this.trEnZhDone : this.trZhEnDone;
+      const total = enZh ? this.trEnZhTotal : this.trZhEnTotal;
+      return L.f('translate_downloading', total > 0 ? Math.floor(done * 100 / total) : 0,
+        humanBytes(done), humanBytes(total));
+    }
+    return this.trReady(dir)
+      ? L.f('model_row_ready', humanBytes(this.trBytes(dir)))
+      : L.s('model_row_absent');
+  }
+
+  private recomputeTranslation(): void {
+    const en = this.trStore(TranslationDir.EnZh);
+    const zh = this.trStore(TranslationDir.ZhEn);
+    this.trEnZhReady = en !== null && en.sizesMatch();
+    this.trEnZhBytes = en === null ? 0 : en.usageBytes();
+    this.trZhEnReady = zh !== null && zh.sizesMatch();
+    this.trZhEnBytes = zh === null ? 0 : zh.usageBytes();
+  }
+
+  /// 下载 / 删除。删除走通用确认框;下载直接开始,进度由回调推到 @State
+  private async onTranslationAction(dir: TranslationDir, title: string): Promise<void> {
+    const m = this.trStore(dir);
+    if (m === null) return;
+    if (this.trReady(dir)) {
+      this.confirm = translateConfirm(this, dir, title);
+      return;
+    }
+    if (this.trDownloading(dir)) return;
+    if (dir === TranslationDir.EnZh) {
+      this.trEnZhDownloading = true;
+      this.trEnZhDone = 0;
+      this.trEnZhTotal = m.totalBytes();
+    } else {
+      this.trZhEnDownloading = true;
+      this.trZhEnDone = 0;
+      this.trZhEnTotal = m.totalBytes();
+    }
+    const result = await m.ensure((done: number, total: number) => {
+      if (dir === TranslationDir.EnZh) {
+        this.trEnZhDone = done;
+        this.trEnZhTotal = total;
+      } else {
+        this.trZhEnDone = done;
+        this.trZhEnTotal = total;
+      }
+    });
+    if (dir === TranslationDir.EnZh) this.trEnZhDownloading = false;
+    else this.trZhEnDownloading = false;
+    if (result === ModelEnsure.NeedUnmetered) {
+      this.hint = L.s('set_wifi_only_sub');
+      return;
+    }
+    if (result !== ModelEnsure.Ready) this.hint = L.s('transcript_failed');
+    this.recomputeTranslation();
+  }
+
+  doDeleteTranslation(dir: TranslationDir): void {
+    const m = this.trStore(dir);
+    if (m !== null) m.deleteAll();
+    this.recomputeTranslation();
+    Log.i('Settings', `已删除离线翻译模型 dir=${dir}`);
   }
 
   /**

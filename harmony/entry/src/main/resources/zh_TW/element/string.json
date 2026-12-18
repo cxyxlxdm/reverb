@@ -1477,6 +1477,10 @@
       "value": "離線語音轉文字。本版本內建離線語音辨識引擎(開源元件 sherpa-onnx),將單集音訊轉成文字,全程在本機完成 —— 音訊不上傳、不離開裝置,也不經過任何伺服器。辨識模型(SenseVoiceSmall,約 228 MB)不隨安裝檔分發:首次使用「產生逐字稿」或語音搜尋時,會從開發者營運的唯讀靜態鏡像 cxyxl.cn/reverb/models/ 下載一次,只下載、不上傳任何資料,該請求不攜帶帳號、識別碼或收聽內容。辨識目前支援中文、英語、日語、韓語與粵語。此功能可在設定中關閉,已下載的模型也可以在設定中刪除。"
     },
     {
+      "name": "privacy_consent_translate",
+      "value": "離線翻譯。本版本內建離線翻譯引擎(共享 C++ 核心與隨包的 ONNX Runtime),在裝置上將逐字稿做中英互譯,全程在本機完成 —— 逐字稿原文與譯文不上傳、不離開裝置,也不經過任何伺服器。翻譯模型(Opus-MT,每個方向約 246 MB)不隨安裝檔分發:首次翻譯某個語言對時,會從開發者營運的唯讀靜態鏡像 cxyxl.cn/reverb/models/ 下載一次,只下載、不上傳任何資料,該請求不攜帶帳號、識別碼或逐字稿內容。已下載的模型可以在設定中刪除,譯文快取可隨「清除快取」一併清除。"
+    },
+    {
       "name": "privacy_consent_voice",
       "value": "搜尋記錄與語音搜尋（選填）。搜尋框會記住你最近搜過的詞（最多 20 條，只儲存在本機），可單條刪除，也可以一鍵清空；搜尋記錄不進備份、不參與區域網路同步、不上傳給任何伺服器。搜尋框右側的麥克風按鈕用於語音搜尋：點按開始錄音、再點結束，你說的話交給本機離線辨識引擎轉成文字並填入搜尋框；錄音只短暫保存在記憶體裡，辨識完立即丟棄，不儲存、不外傳。麥克風權限只在你點按這個按鈕時才申請。"
     },
@@ -2216,6 +2220,62 @@
       "name": "search_load_more",
       "value": "載入更多影片"
     },
-    {"name": "privacy_consent_bili", "value": "B 站帳號關聯（選用）。你可以在設定 → 帳號關聯裡用掃碼或簡訊驗證碼登入，讀取你關注的帳號與最新投稿，把影片當單集收聽；不登入也能在音閣的嗶哩嗶哩段看公開熱門並搜尋節目。登入憑證只保存在本機 bilibili_auth.json，不進入備份、匯出或日誌，退出登入即刪除；它只發給該影片站自己的介面，關鍵字搜尋與播放仍不帶帳號資訊。"}
+    {"name": "privacy_consent_bili", "value": "B 站帳號關聯（選用）。你可以在設定 → 帳號關聯裡用掃碼或簡訊驗證碼登入，讀取你關注的帳號與最新投稿，把影片當單集收聽；不登入也能在音閣的嗶哩嗶哩段看公開熱門並搜尋節目。登入憑證只保存在本機 bilibili_auth.json，不進入備份、匯出或日誌，退出登入即刪除；它只發給該影片站自己的介面，關鍵字搜尋與播放仍不帶帳號資訊。"},
+    {
+      "name": "translate_button",
+      "value": "翻譯逐字稿"
+    },
+    {
+      "name": "translate_to_en",
+      "value": "譯成英文"
+    },
+    {
+      "name": "translate_to_zh",
+      "value": "譯成中文"
+    },
+    {
+      "name": "translate_show",
+      "value": "顯示譯文"
+    },
+    {
+      "name": "translate_hide",
+      "value": "隱藏譯文"
+    },
+    {
+      "name": "translate_unsupported",
+      "value": "這一集的稿子不是中文或英文，暫不支援翻譯"
+    },
+    {
+      "name": "translate_preparing",
+      "value": "正在準備翻譯…"
+    },
+    {
+      "name": "translate_downloading",
+      "value": "正在下載翻譯模型 %1$d%%(%2$s / %3$s)"
+    },
+    {
+      "name": "translate_loading_model",
+      "value": "正在載入翻譯模型…"
+    },
+    {
+      "name": "translate_progress",
+      "value": "正在翻譯 %1$d/%2$d"
+    },
+    {
+      "name": "translate_failed",
+      "value": "翻譯失敗，點按重試"
+    },
+    {
+      "name": "translate_model_row_en_zh",
+      "value": "離線翻譯模型（英譯中）"
+    },
+    {
+      "name": "translate_model_row_zh_en",
+      "value": "離線翻譯模型（中譯英）"
+    },
+    {
+      "name": "confirm_delete_translate_model",
+      "value": "刪除後下次翻譯要重新下載（約 246 MB）。已經產生的譯文不受影響。"
+    }
   ]
 }

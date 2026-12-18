@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,10 +67,12 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
 import com.yuyin.reverb.data.local.TranscriptStore
+import com.yuyin.reverb.data.local.TranslationStore
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.TranscribedSegment
 import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.playback.asr.AsrFactory
+import com.yuyin.reverb.playback.translate.TranscriptTranslation
 import com.yuyin.reverb.util.TranscriptExport
 import com.yuyin.reverb.util.TranscriptSearch
 import kotlinx.coroutines.Dispatchers
@@ -118,9 +122,9 @@ fun TranscriptPane(
     val segments by store.segments.collectAsStateWithLifecycle()
     val tail by store.volatileTail.collectAsStateWithLifecycle()
     val position by PlayerController.position.collectAsStateWithLifecycle()
+    val container = (LocalContext.current.applicationContext as com.yuyin.reverb.ReverbApp).container
     // 逐字高亮开关。关掉时即使稿里带词级时间也只做整句高亮 —— 用户要的就是"别闪"
-    val wordHighlight by (LocalContext.current.applicationContext as com.yuyin.reverb.ReverbApp)
-        .container.settingsStore.wordHighlight.collectAsStateWithLifecycle()
+    val wordHighlight by container.settingsStore.wordHighlight.collectAsStateWithLifecycle()
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
     // 切集/切语言:交给 store 决定是命中缓存秒显,还是等用户点「生成」
     LaunchedEffect(episode.id, uiLanguage) {
@@ -130,6 +134,30 @@ fun TranscriptPane(
             AsrFactory.HAS_ENGINE,
             AsrFactory.supports(TranscriptStore.localeFor(uiLanguage))
         )
+    }
+
+    // 逐字稿翻译（1.1.7）。状态与译文按「集 × 稿子」同步：换集或重转时在途任务作废、旧译文清空，
+    // 磁盘缓存不动（与 Apple 端 `TranscriptTranslator.reset()` 同口径）。
+    val translationStore = container.translationStore
+    val translationState by translationStore.state.collectAsStateWithLifecycle()
+    val translationLines by translationStore.lines.collectAsStateWithLifecycle()
+    val translationShows by translationStore.showsTranslation.collectAsStateWithLifecycle()
+    val translationSource by translationStore.sourceLanguage.collectAsStateWithLifecycle()
+    LaunchedEffect(episode.id, segments) { translationStore.sync(episode.id, segments) }
+    // 按钮文案要提前知道"译成英文还是中文"：点之前 store 还没判过语言，这里按同一口径预判一次
+    val detectedSource = remember(segments) { TranscriptTranslation.sourceLanguage(segments) }
+    val onTranslate: () -> Unit = {
+        when {
+            translationShows -> translationStore.toggleVisible()
+            translationState is TranslationStore.State.Done -> translationStore.toggleVisible()
+            // 进行中 / 不支持：点按不做事（按钮本身也禁用）
+            translationState is TranslationStore.State.Preparing ||
+                translationState is TranslationStore.State.DownloadingModel ||
+                translationState is TranslationStore.State.LoadingModel ||
+                translationState is TranslationStore.State.Translating ||
+                translationState is TranslationStore.State.Unsupported -> Unit
+            else -> translationStore.begin(episode, segments, container.translationEngine)
+        }
     }
 
     val nowMs = rememberExtrapolatedPosition(position, isPlaying, active)
@@ -205,13 +233,25 @@ fun TranscriptPane(
                                 onNext = { step(1) }
                             )
                         }
+                        // 译稿入口只在稿子齐了之后出现：流式识别期间每来一句都要重译，
+                        // 那是把几分钟的计算浪费在还在变的正文上（与 Apple 端同一条门槛）。
+                        if (state is TranscriptStore.State.Done) {
+                            TranslationBar(
+                                state = translationState,
+                                shows = translationShows,
+                                source = translationSource ?: detectedSource,
+                                onTap = onTranslate
+                            )
+                        }
                         TranscriptList(
                             segments, tail, currentIndex, nowMs,
                             // 搜索开着的时候别跟着播放位置滚 —— 用户正在看的是搜到的那一行
                             autoScroll = active && !(searching && trimmedQuery.isNotEmpty()),
                             wordHighlight,
                             listState,
-                            search.rangesByIndex
+                            search.rangesByIndex,
+                            translations = translationLines,
+                            showTranslation = translationShows
                         )
                     }
                 }
@@ -331,7 +371,9 @@ private fun TranscriptList(
     autoScroll: Boolean,
     wordHighlight: Boolean,
     listState: LazyListState,
-    searchRanges: Map<Int, List<IntRange>>
+    searchRanges: Map<Int, List<IntRange>>,
+    translations: List<String>,
+    showTranslation: Boolean
 ) {
 
     /**
@@ -384,17 +426,27 @@ private fun TranscriptList(
             val rendered = remember(seg, isCurrent, wordHighlight, if (isCurrent && wordHighlight) nowMs / 80 else 0L, marks, mark) {
                 karaokeLine(seg, isCurrent, nowMs, accent, dim, wordHighlight, marks, mark)
             }
-            Text(
-                rendered,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier
+            val translated = if (showTranslation) translations.getOrNull(i).orEmpty() else ""
+            Column(
+                Modifier
                     .fillMaxWidth()
                     .clickable(interactionSource = interaction, indication = null) {
                         PlayerController.seekTo(seg.startMs.toLong())
                     }
                     // 段首多留一块(见文件头 PARA_LINES 那条注释);段内只留 LINE_GAP
                     .padding(top = (if (i > 0 && i % PARA_LINES == 0) PARA_GAP else 0).dp, bottom = LINE_GAP.dp)
-            )
+            ) {
+                Text(rendered, style = MaterialTheme.typography.bodyLarge)
+                // 译文是**正文的第二行**，不是另开一页：对照着读才是这个功能的意义（与 Apple 端同布局）。
+                if (translated.isNotEmpty()) {
+                    Text(
+                        translated,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
         }
         // 识别中尚未定稿的尾巴:浅一档,表示"还会变"
         if (tail.isNotBlank()) {
@@ -468,6 +520,79 @@ private fun AnnotatedString.Builder.addSearchMarks(ranges: List<IntRange>, color
         val start = r.first.coerceIn(0, length)
         val end = (r.last + 1).coerceIn(start, length)
         if (end > start) addStyle(SpanStyle(background = color), start, end)
+    }
+}
+
+/**
+ * 逐字稿页顶部的翻译条（1.1.7）：左边是状态，右边是动作。
+ *
+ * 为什么不放进播放页顶栏：393dp 真机上顶栏已有搜索 / 倍速 / 睡眠 / 收藏 / ⋮ 五个控件，
+ * 再加一颗必然溢出；而翻译状态（正在下载翻译模型 / 正在翻译 x/y）本来就需要一行位置。
+ * 语义与 Apple 端 `TranslateButton` 一致：进行中不给按，失败/被蜂窝闸门拦下时按钮变成「重试」，
+ * 稿子不是中英时如实说「暂不支持」并且不摆按钮。
+ */
+@Composable
+private fun TranslationBar(
+    state: TranslationStore.State,
+    shows: Boolean,
+    source: String?,
+    onTap: () -> Unit
+) {
+    val busy = state is TranslationStore.State.Preparing ||
+        state is TranslationStore.State.DownloadingModel ||
+        state is TranslationStore.State.LoadingModel ||
+        state is TranslationStore.State.Translating
+    val status: String? = when (state) {
+        is TranslationStore.State.Preparing -> stringResource(R.string.translate_preparing)
+        is TranslationStore.State.DownloadingModel -> stringResource(
+            R.string.translate_downloading,
+            ((state.done * 100) / state.total.coerceAtLeast(1)).toInt(),
+            com.yuyin.reverb.util.Bytes.human(state.done),
+            com.yuyin.reverb.util.Bytes.human(state.total)
+        )
+        is TranslationStore.State.LoadingModel -> stringResource(R.string.translate_loading_model)
+        is TranslationStore.State.Translating ->
+            stringResource(R.string.translate_progress, state.done, state.total)
+        is TranslationStore.State.Failed -> stringResource(R.string.translate_failed)
+        is TranslationStore.State.NeedUnmetered -> stringResource(R.string.set_wifi_only_sub)
+        is TranslationStore.State.Unsupported -> stringResource(R.string.translate_unsupported)
+        else -> null
+    }
+    val label: String? = when {
+        state is TranslationStore.State.Unsupported -> null
+        shows -> stringResource(R.string.translate_hide)
+        state is TranslationStore.State.Done -> stringResource(R.string.translate_show)
+        state is TranslationStore.State.Failed || state is TranslationStore.State.NeedUnmetered ->
+            stringResource(R.string.action_retry)
+        source == null -> stringResource(R.string.translate_button)
+        TranscriptTranslation.isChinese(source) -> stringResource(R.string.translate_to_en)
+        else -> stringResource(R.string.translate_to_zh)
+    }
+    val error = state is TranslationStore.State.Failed || state is TranslationStore.State.NeedUnmetered
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.size(8.dp))
+        }
+        if (status != null) {
+            Text(
+                status,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (error) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+        if (label != null) {
+            TextButton(onClick = onTap, enabled = !busy) { Text(label) }
+        }
     }
 }
 

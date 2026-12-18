@@ -152,6 +152,14 @@ if [ -e "$ASR_DIR" ]; then
 fi
 echo "▸ rawfile 里没有模型(按需下载,正确)"
 
+# 端侧翻译模型(1.1.7)同样不许随包;引擎 libreverb_translate.so 由 CMake 随包构建
+if [ -e entry/src/main/resources/rawfile/translate ]; then
+  echo "✗ entry/src/main/resources/rawfile/translate 还在 —— 翻译模型按需下载,不该随包。"
+  echo "    ./tools/build-translate.sh   # 会清掉这一份,并把模型放到 .translate-cache/"
+  exit 1
+fi
+echo "▸ rawfile 里没有翻译模型(按需下载,正确)"
+
 if [ "${1:-}" != "--fast" ]; then
   echo "▸ 清理构建缓存(避免资源走缓存,见脚本头部说明)"
   rm -rf build entry/build .hvigor/cache
@@ -300,6 +308,19 @@ for f in sensevoice/model.int8.onnx sensevoice/tokens.txt; do
   fi
 done
 echo "▸ 解包核对:模型与词表都不在 hap 内(按需下载)"
+# 翻译模型(1.1.7)同样 0 命中;翻译引擎 .so 必须在 hap 内
+for f in translate-opus-mt-en-zh translate-opus-mt-zh-en en-zh-encoder.int8.onnx en-zh-decoder.int8.onnx zh-en-encoder.int8.onnx zh-en-decoder.int8.onnx; do
+  if grep -q "$f" "$HAP_LIST"; then
+    echo "✗ 最终包里还有 $f —— 翻译模型应当按需下载。"
+    exit 1
+  fi
+done
+echo "▸ 解包核对:翻译模型不在 hap 内(按需下载)"
+if ! grep -q 'libreverb_translate.so' "$HAP_LIST"; then
+  echo "✗ 包里没有 libreverb_translate.so —— 翻译引擎没进去(检查 cpp/CMakeLists.txt)。"
+  exit 1
+fi
+echo "▸ 解包核对:翻译引擎在包内(libreverb_translate.so)"
 # 下载器在不在:直接对最终包的所有条目做字符串扫描,不能只看磁盘源码。
 # 与 Android 同理,查的是日志 tag `ModelStore` —— 它是字符串常量,活得过编译期改名。
 DOWNLOADER_HITS=$(unzip -p "$HAP" 2>/dev/null | grep -ac 'ModelStore' || true)

@@ -24,6 +24,9 @@ import { WidgetUpdater } from './widget/WidgetUpdater';
 import { SpeechTranscriber } from './playback/SpeechTranscriber';
 import { SenseVoiceTranscriber } from './playback/asr/SenseVoiceTranscriber';
 import { ModelStore } from './data/ModelStore';
+import { ModelCatalog } from './data/ModelCatalog';
+import { TranslationStore } from './store/TranslationStore';
+import { OpusMtEngine } from './playback/translate/OpusMtEngine';
 import { VoiceSearch } from './playback/VoiceSearch';
 import { DownloadManager } from './playback/DownloadManager';
 import { AudioCacheManager } from './playback/AudioCacheManager';
@@ -72,6 +75,12 @@ export class AppContainer {
    * 各建一个就是两套状态(一边在下、另一边写着"未下载"),而下载互斥也挡不住两路各拉 228 MB。
    */
   modelStore: ModelStore | null = null;
+  /**
+   * 端侧翻译(1.1.7):状态机 + 译文缓存。与逐字稿分开一个 store(生命周期独立,
+   * 见 docs/TRANSCRIPT.md 第六节);`translationEngine` 在 boot 里装配,持有两个方向的 ModelStore。
+   */
+  readonly translations: TranslationStore = new TranslationStore();
+  translationEngine: OpusMtEngine | null = null;
   /// 章节表(podcast:chapters):状态机 + 缓存;章表取回后离线也能跳(与 Android 同名同职责)
   readonly chapters: ChapterStore = new ChapterStore();
   readonly downloads: DownloadStore = new DownloadStore();
@@ -148,6 +157,10 @@ export class AppContainer {
      * 唯一联网的动作是"取发布方的官方稿",那一步由用户点了才发生。
      */
     this.transcripts.init(ctx.filesDir);
+    // 译文缓存与逐字稿同目录(transcripts/),清缓存会连译文一起清掉。
+    this.translations.init(ctx.filesDir);
+    // 端侧翻译引擎(1.1.7):只装配外壳,不加载模型、不联网;首次点「翻译」才下载/加载。
+    this.translationEngine = new OpusMtEngine(ctx, this.settings);
     // 章表缓存同样是**纯本地读**(不联网)。真正取章表由用户点开弹层触发,排在同意门之后。
     this.chapters.load();
     // 本机识别(1.0.8 起 sherpa-onnx + SenseVoice,见 Features.LOCAL_ASR 的长注释)。
@@ -155,7 +168,7 @@ export class AppContainer {
     // 旧实现 `SpeechTranscriber`(系统 Core Speech Kit)留着对照,不再装配。
     if (Features.LOCAL_ASR) {
       // 模型按需下载(1.1.2):识别器与设置页共用同一个 ModelStore
-      const models = new ModelStore(ctx, this.settings);
+      const models = new ModelStore(ctx, this.settings, ModelCatalog.asr());
       this.modelStore = models;
       const asr = new SenseVoiceTranscriber(ctx, this.settings, models);
       this.transcripts.transcriber = asr;

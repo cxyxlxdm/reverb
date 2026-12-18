@@ -1477,6 +1477,10 @@
       "value": "离线语音转文字。本版本内置离线语音识别引擎(开源组件 sherpa-onnx),把单集音频转成文字,全程在本机完成 —— 音频不上传、不出设备,也不经过任何服务器。识别模型(SenseVoiceSmall,约 228 MB)不随安装包分发:首次使用「生成转录」或语音搜索时,会从开发者运营的只读静态镜像 cxyxl.cn/reverb/models/ 下载一次,只下载、不上传任何数据,该请求不携带账号、标识符或收听内容。识别目前支持中文、英语、日语、韩语与粤语。该功能可在设置里关闭,已下载的模型也可以在设置里删除。"
     },
     {
+      "name": "privacy_consent_translate",
+      "value": "端侧离线翻译。本版本内置离线翻译引擎(共享 C++ 核心与随包的 ONNX Runtime),把逐字稿在设备上做中英互译,全程在本机完成 —— 逐字稿原文与译文不上传、不出设备,也不经过任何服务器。翻译模型(Opus-MT,每个方向约 246 MB)不随安装包分发:首次翻译某种语言对时,会从开发者运营的只读静态镜像 cxyxl.cn/reverb/models/ 下载一次,只下载、不上传任何数据,该请求不携带账号、标识符或逐字稿内容。已下载的模型可以在设置里删除,译文缓存可随「清除缓存」一并清除。"
+    },
+    {
       "name": "privacy_consent_voice",
       "value": "搜索历史与语音搜索（可选）。搜索框会记住你最近搜过的词（最多 20 条，只保存在本机），可单条删除，也可以一键清空；搜索历史不进备份、不参与局域网同步、不上传给任何服务器。搜索框右侧的麦克风按钮用于语音搜索：点按开始录音、再点结束，你说的话交给本机离线识别引擎转成文字并填入搜索框；录音只短暂保存在内存里，识别完立即丢弃，不保存、不外发。麦克风权限只在你点按这个按钮时才申请。"
     },
@@ -2216,6 +2220,62 @@
       "name": "search_load_more",
       "value": "加载更多视频"
     },
-    {"name": "privacy_consent_bili", "value": "B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。"}
+    {"name": "privacy_consent_bili", "value": "B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。"},
+    {
+      "name": "translate_button",
+      "value": "翻译逐字稿"
+    },
+    {
+      "name": "translate_to_en",
+      "value": "译成英文"
+    },
+    {
+      "name": "translate_to_zh",
+      "value": "译成中文"
+    },
+    {
+      "name": "translate_show",
+      "value": "显示译文"
+    },
+    {
+      "name": "translate_hide",
+      "value": "隐藏译文"
+    },
+    {
+      "name": "translate_unsupported",
+      "value": "这一集的稿子不是中文或英文，暂不支持翻译"
+    },
+    {
+      "name": "translate_preparing",
+      "value": "正在准备翻译…"
+    },
+    {
+      "name": "translate_downloading",
+      "value": "正在下载翻译模型 %1$d%%(%2$s / %3$s)"
+    },
+    {
+      "name": "translate_loading_model",
+      "value": "正在加载翻译模型…"
+    },
+    {
+      "name": "translate_progress",
+      "value": "正在翻译 %1$d/%2$d"
+    },
+    {
+      "name": "translate_failed",
+      "value": "翻译失败，点按重试"
+    },
+    {
+      "name": "translate_model_row_en_zh",
+      "value": "离线翻译模型（英译中）"
+    },
+    {
+      "name": "translate_model_row_zh_en",
+      "value": "离线翻译模型（中译英）"
+    },
+    {
+      "name": "confirm_delete_translate_model",
+      "value": "删除后下次翻译要重新下载（约 246 MB）。已经生成的译文不受影响。"
+    }
   ]
 }

@@ -13,7 +13,7 @@
       // 离线识别在 Worker 子线程里跑。sherpa 的 decode 是**同步阻塞**的 native 调用,
       // 放在 UI 线程上一块 26 秒音频就要卡住界面几秒。Worker 不是普通源码:
       // 它要被单独编译打包,不列在这里的话 `new ThreadWorker(路径)` 会报 10200007。
-      "workers": ["./src/main/ets/playback/asr/AsrWorker.ets"]
+      "workers": ["./src/main/ets/playback/asr/AsrWorker.ets", "./src/main/ets/playback/translate/TranslateWorker.ets"]
     }
   },
   "buildOptionSet": [

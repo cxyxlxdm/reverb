@@ -82,6 +82,18 @@ if [ "$ASR_ON" != "0" ]; then
   fi
 fi
 
+# 端侧翻译(1.1.7):引擎 .so **必须进包**,模型**不许进包**(与 ASR 同一判据方向)。
+# 翻译不挂在 HAS_ENGINE 闸下(发布方给的官方稿没有 ASR 也能译),所以这里无条件检查。
+if [ ! -f app/src/main/jniLibs/arm64-v8a/libreverb_translate.so ]; then
+  echo "✗ 缺少端侧翻译引擎 app/src/main/jniLibs/arm64-v8a/libreverb_translate.so"
+  echo "    先跑一次:./tools/build-translate.sh --engine-only"
+  exit 1
+fi
+if [ -e app/src/main/assets/translate ]; then
+  echo "✗ app/src/main/assets/translate 还在 —— 翻译模型按需下载,不该随包。"
+  exit 1
+fi
+
 VER_NAME=$(sed -n 's/.*versionName "\([^"]*\)".*/\1/p' app/build.gradle | head -1)
 VER_CODE=$(sed -n 's/.*versionCode \([0-9]*\).*/\1/p' app/build.gradle | head -1)
 echo "▸ 余音 Reverb (Android)  versionName=$VER_NAME  versionCode=$VER_CODE"
@@ -195,6 +207,24 @@ if command -v unzip >/dev/null 2>&1; then
     exit 1
   fi
   echo "  ✓ 下载器在包里(ModelStore 命中 $D 处)"
+  # 翻译模型(1.1.7)同样必须 0 命中;引擎 .so 与 JNI 入口必须在包里。
+  N=$(unzip -l "$DIST/$OUT_NAME" 2>/dev/null | grep -cE 'translate-opus-mt|(en|zh)-en-(encoder|decoder)\.int8\.onnx|(en|zh)-en-tokenizer\.json' || true)
+  if [ "$N" != "0" ]; then
+    echo "✗ 包里还有翻译模型($N 项)—— 模型应当按需下载"
+    exit 1
+  fi
+  echo "  ✓ 包里没有翻译模型(0 项)"
+  SO=$(unzip -l "$DIST/$OUT_NAME" 2>/dev/null | grep -c 'lib/arm64-v8a/libreverb_translate.so' || true)
+  if [ "$SO" = "0" ]; then
+    echo "✗ 包里没有 libreverb_translate.so —— 翻译引擎没进去"
+    exit 1
+  fi
+  T=$(unzip -p "$DIST/$OUT_NAME" 'classes*.dex' 2>/dev/null | grep -ac 'TranslateNative' || true)
+  if [ "$T" = "0" ]; then
+    echo "✗ 包里找不到 TranslateNative —— JNI 入口被混淆或没编进去"
+    exit 1
+  fi
+  echo "  ✓ 翻译引擎在包里(libreverb_translate.so + TranslateNative 命中 $T 处)"
 fi
 
 # R8 映射:发布后要靠它还原崩溃栈,每个版本都必须留档

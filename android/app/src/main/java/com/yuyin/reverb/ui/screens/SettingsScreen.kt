@@ -57,6 +57,7 @@ import com.yuyin.reverb.BuildConfig
 import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.data.assets.ModelStore
+import com.yuyin.reverb.playback.translate.TranslationDirection
 import com.yuyin.reverb.data.local.BackupManager
 import com.yuyin.reverb.data.local.SettingsStore
 import com.yuyin.reverb.data.model.Podcast
@@ -119,6 +120,11 @@ fun SettingsScreen(
     val contextualRadio by settings.contextualRadio.collectAsStateWithLifecycle()
     // 离线语音模型的状态(已下载 / 未下载 / 进度)。1.1.2 起模型按需下载,这一行只是管理入口。
     val modelStatus by container.modelStore.status.collectAsStateWithLifecycle()
+    // 端侧翻译模型(1.1.7):两个方向各自一份，独立下载、独立删除。
+    val enZhStore = container.translationEngine.store(TranslationDirection.EN_ZH)
+    val zhEnStore = container.translationEngine.store(TranslationDirection.ZH_EN)
+    val enZhStatus by enZhStore.status.collectAsStateWithLifecycle()
+    val zhEnStatus by zhEnStore.status.collectAsStateWithLifecycle()
     val regionOverride by regionStore.override.collectAsStateWithLifecycle()
     // 2026-12-04:不再向商店提交包,「开启三方内容就屏蔽自动/港澳台」的合规妥协取消,
     // 地区选项始终完整、与其它三端一致。thirdPartyContentEnabled 仍用于封面等其它门控。
@@ -174,9 +180,15 @@ fun SettingsScreen(
     var confirmClearLog by remember { mutableStateOf(false) }
     // 删模型要确认一次:重下是 228 MB,误触的代价太大(而且多半是在蜂窝上误触)
     var confirmModelDelete by remember { mutableStateOf(false) }
+    // 删翻译模型同样要确认:重下是约 246 MB
+    var confirmTranslateDelete by remember { mutableStateOf<TranslationDirection?>(null) }
 
-    // 进设置页时重算一次模型状态。只比大小,不读 228 MB 算 sha(见 ModelStore.refresh)
-    LaunchedEffect(Unit) { container.modelStore.refresh() }
+    // 进设置页时重算一次模型状态。只比大小,不读几百 MB 算 sha(见 ModelStore.refresh)
+    LaunchedEffect(Unit) {
+        container.modelStore.refresh()
+        enZhStore.refresh()
+        zhEnStore.refresh()
+    }
 
     var cacheBytes by remember { mutableStateOf(-1L) }
     var dlBytes by remember { mutableStateOf(-1L) }
@@ -398,6 +410,22 @@ fun SettingsScreen(
                     }
                 )
             }
+            // 端侧翻译模型(1.1.7):两个方向各一行,管理方式与语音模型一致 ——
+            // 默认什么都不问,下过的人能看见占了多少、不想要的人能删掉。
+            TranslationModelRow(
+                title = stringResource(R.string.translate_model_row_en_zh),
+                status = enZhStatus,
+                bytes = remember(enZhStatus) { enZhStore.usageBytes() },
+                onDelete = { confirmTranslateDelete = TranslationDirection.EN_ZH },
+                onDownload = { scope.launch { enZhStore.ensure() } }
+            )
+            TranslationModelRow(
+                title = stringResource(R.string.translate_model_row_zh_en),
+                status = zhEnStatus,
+                bytes = remember(zhEnStatus) { zhEnStore.usageBytes() },
+                onDelete = { confirmTranslateDelete = TranslationDirection.ZH_EN },
+                onDownload = { scope.launch { zhEnStore.ensure() } }
+            )
             // 逐字高亮的副标题原先两个渠道各写一份(完整版说"不额外增加转写耗时",国内版说
             // "依赖发布方的逐字稿且要带逐字时间")。现在只有一份包、一份文案,留的是完整版那句(见 H205)。
             SettingSwitch(
@@ -641,6 +669,19 @@ fun SettingsScreen(
         onConfirm = { container.modelStore.delete(); confirmModelDelete = false },
         onDismiss = { confirmModelDelete = false }
     )
+    confirmTranslateDelete?.let { dir ->
+        val store = container.translationEngine.store(dir)
+        ConfirmDialog(
+            stringResource(
+                if (dir == TranslationDirection.EN_ZH) R.string.translate_model_row_en_zh
+                else R.string.translate_model_row_zh_en
+            ),
+            stringResource(R.string.confirm_delete_translate_model),
+            stringResource(R.string.action_delete),
+            onConfirm = { store.delete(); confirmTranslateDelete = null },
+            onDismiss = { confirmTranslateDelete = null }
+        )
+    }
     if (confirmClearLog) ConfirmDialog(
         stringResource(R.string.set_clear_log), stringResource(R.string.log_clear_confirm), stringResource(R.string.action_clear_confirm),
         onConfirm = { com.yuyin.reverb.util.Logger.clear(); confirmClearLog = false; refreshTick++ },
@@ -825,6 +866,41 @@ private suspend fun mailLog(context: Context, onFailed: (String) -> Unit) {
 private fun speedLabel(v: Float): String = "%.2f".format(v).trimEnd('0').trimEnd('.', ',') + "×"
 
 private fun human(bytes: Long): String = com.yuyin.reverb.util.Bytes.human(bytes)
+
+/** 设置页的「离线翻译模型」一行。与语音模型那一行同一套副标题与按钮规则。 */
+@Composable
+private fun TranslationModelRow(
+    title: String,
+    status: ModelStore.Status,
+    bytes: Long,
+    onDelete: () -> Unit,
+    onDownload: () -> Unit
+) {
+    SettingRow(
+        title,
+        subtitle = when (status) {
+            is ModelStore.Status.Ready -> stringResource(R.string.model_row_ready, human(bytes))
+            is ModelStore.Status.Downloading -> stringResource(
+                R.string.translate_downloading,
+                ((status.done * 100) / status.total.coerceAtLeast(1)).toInt(),
+                human(status.done),
+                human(status.total)
+            )
+            else -> stringResource(R.string.model_row_absent)
+        },
+        trailing = {
+            when (status) {
+                is ModelStore.Status.Ready -> TextButton(onClick = onDelete) {
+                    Text(stringResource(R.string.action_delete))
+                }
+                is ModelStore.Status.Downloading -> Unit
+                else -> TextButton(onClick = onDownload) {
+                    Text(stringResource(R.string.action_download))
+                }
+            }
+        }
+    )
+}
 
 @Composable
 private fun accentColor(index: Int): Color {

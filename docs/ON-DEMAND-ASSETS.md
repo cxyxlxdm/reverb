@@ -10,6 +10,11 @@
 > 下载器在包里。**两个源都已在 2026-12-09 上传并验证**：主镜像 `cxyxl.cn` 与 GitHub
 > `models-v1` release，两文件的字节数与 sha256 都与客户端清单逐字一致，GitHub 侧
 > `Range` 请求实测返回 206。
+>
+> **1.1.7 追加端侧翻译模型（2026-12-18）**：Android / 鸿蒙的中英双向 Opus-MT 模型同样
+> 不随包、挂同一套 `ModelCatalog` + `ModelStore`，每方向 3 文件、约 246 MB。实现细节与
+> 未验项见 `docs/ON-DEVICE-TRANSLATION.md`；6 个文件已于 2026-12-18 上传到镜像与 GitHub
+> `models-v1` 并端到端核对（内容见下）。
 
 ---
 
@@ -70,6 +75,20 @@ files   = [
 > 主镜像 `Accept-Ranges: bytes`；GitHub 兜底源 `Range: bytes=1000-` 实测返回 **206 Partial
 > Content**，断点续传可用。上传踩坑与绕法记在 `docs/TROUBLESHOOTING.md` H327。
 
+**1.1.7 新增两项翻译模型（Android 与鸿蒙同一份 sha256 / 字节数）**：
+
+| id | 文件 | 字节数 | sha256 |
+| --- | --- | --- | --- |
+| `translate-opus-mt-en-zh` | `en-zh-encoder.int8.onnx` | 52,875,078 | `cb02c542d2ab3010766031f3ce04e9041ffb6bd2df15caa7c41f3aead7cfe6dc` |
+| | `en-zh-decoder.int8.onnx` | 193,290,224 | `c6fe901b5bae6235237f07ac0dfb421bf2a14aaaa02d4024bd1965be5b1d215e` |
+| | `en-zh-tokenizer.json` | 6,380,952 | `d0c7da27056e8f42adce9e76d8e792e5daa64e15f5acd2e7aabf0121877dd4c1` |
+| `translate-opus-mt-zh-en` | `zh-en-encoder.int8.onnx` | 52,875,078 | `86b0dc5a1d5d8062583800654864aae1311fce2172bba80910d02020d3693577` |
+| | `zh-en-decoder.int8.onnx` | 193,290,224 | `714881fafd326c8cb56bc6e3e542d1d106a5acf90e6abb71e20423ebf1b47875` |
+| | `zh-en-tokenizer.json` | 6,381,339 | `b306d0301cf280bfd647d7067b5ade2a97b987e6d678df110703c002433643ff` |
+
+源地址：主镜像 `https://cxyxl.cn/reverb/models/<id>/v1/<file>`，兜底 GitHub `models-v1`。
+**2026-12-18 已上传并核对**：主镜像六个 `Content-Length` / `Accept-Ranges` 全对、encoder 两文件下载后 sha256 一致；GitHub `models-v1` 资产数 8（含原有 ASR 两文件）、每个 `size` / `digest` 与本地逐字一致，`Range: bytes=1000-` 实测 206。Pixel 3 真机首下 / 续传 / 双校验 / 离线可译四项通过，见 `docs/ON-DEVICE-TRANSLATION.md` 7.7。
+
 ## 四、下载器
 
 一个下载器管所有按需资源（将来的翻译模型挂同一个），Android / 鸿蒙各一份实现，行为逐条对齐：
@@ -120,14 +139,18 @@ native 侧崩溃或输出乱码，比下载失败难查得多。
 删除确认），五语齐全。不塞没翻译的串。另外**改写**了同意页的「离线语音转文字」一整段 ——
 原来写的是"随包的 SenseVoiceSmall 模型"，不改就是虚假陈述。
 
-## 七、翻译模型的位置
+## 七、翻译模型的位置（1.1.7 已落地）
 
 - **macOS / iOS 已经是按需**：Translation 框架的模型由系统按语言下载、存在系统里，
   我们的包里**一个字节都没有**（1.1.1 → 1.1.2 dmg 只涨了 94 KB，那是代码与文案）。
   所以"翻译模型按需下载"在这两端**已经成立**，不需要改。
-- **Android / 鸿蒙**：这两端还没有翻译功能。要做，就必须内置一个端侧 NMT 引擎
-  （Opus-MT / M2M100 一类 ONNX 模型 + 分词器），模型 40~80 MB/方向。届时挂**同一个下载器**、
-  同一套状态机，不需要第二套基础设施。**引擎本身是独立工程，不在本次改动内。**
+- **Android / 鸿蒙（1.1.7）**：随包只有推理引擎（共享 C++ 核心编成 `libreverb_translate.so`，
+  通过 `dlopen` 复用包里已有的 `libonnxruntime.so`）；中英双向 Opus-MT 模型不随包，
+  挂**同一个下载器**（`ModelCatalog` + `ModelStore`）、同一套状态机：落点
+  `filesDir/translate-en-zh/` 与 `filesDir/translate-zh-en/`，主源 `cxyxl.cn/reverb/models/`，
+  兜底 GitHub `models-v1`，`.part` 续传、size + sha256 双校验、蜂窝闸门。每方向约 246 MB，
+  首次翻译某个语言对时才下；设置页「离线翻译模型（英译中 / 中译英）」可分别删除。
+  设计、实测与未验项见 `docs/ON-DEVICE-TRANSLATION.md`。
 
 ## 八、隐私与合规
 
@@ -137,9 +160,14 @@ native 侧崩溃或输出乱码，比下载失败难查得多。
   但**隐私政策文本是四端共用的**，且 1.1.2 的 Translation 框架语言包是另一项实质变更）。
   同意页改写「离线语音转文字」整段；`docs/PRIVACY.md` 与 `site/reverb/privacy.html`
   的第三节地址表新增一行，正文两处"随包提供"同步改成"按需下载"。
+- **1.1.7 翻译模型追加**：下载地址仍是既有域名 `cxyxl.cn/reverb/models/`（新路径
+  `translate-opus-mt-{en,zh}-en/v1/`），用途是下载另一类模型二进制，按同一口径四端
+  `PRIVACY_VERSION` 再 **+1**（Android / 鸿蒙 13 → 14、macOS / iOS 14 → 15）；同意页新增
+  「端侧离线翻译」一段，隐私政策地址表与说明同步补一行。
 - 下载过程**不携带**任何设备标识、订阅、收听记录：只有 `GET` 一个静态文件与 `Range` 头。
 - 模型来源与许可证：SenseVoiceSmall（FunASR Model Open Source License 1.1），
-  与 1.0.8 起随包分发时**同一份**，许可证页不变。
+  与 1.0.8 起随包分发时**同一份**，许可证页不变；Opus-MT（`onnx-community/opus-mt-en-zh`
+  与 `opus-mt-zh-en`，模型卡声明 cc-by-4.0）。
 
 ## 九、验收
 
@@ -190,4 +218,10 @@ unzip -p android/dist/reverb.apk classes*.dex | grep -c 'ModelStore' # 期望 > 
 | 构建 | `android/build-release.sh` / `harmony/build-release.sh` | 断言模型**不在**、下载器**在** |
 | 工具 | `android/tools/build-asr.sh` / `harmony/tools/build-asr.sh` | 模型落 `.asr-cache/`，并主动清掉旧的 assets/rawfile 残留 |
 | 工具 | `android/tools/pack-models.sh` | 生成待上传目录并打印 sha256 / 字节数 |
+| Android 翻译 | `data/assets/ModelCatalog.kt`（`translateEnZh` / `translateZhEn`）· `playback/translate/TranslateEngine.kt` · `playback/translate/TranscriptTranslation.kt` · `data/local/TranslationStore.kt` · `ui/screens/TranscriptPane.kt` · `ui/screens/SettingsScreen.kt` | 模型清单 / 推理调度 / 语言判定与缓存 / 状态机 / 翻译条与设置行 |
+| Android native | `app/src/main/cpp/translate_jni.cpp` · `tools/build-translate.sh` | JNI 胶水与 `.so` 构建、模型落 `.translate-cache/` |
+| 鸿蒙翻译 | `data/ModelCatalog.ets`（`ModelSpec` / `translateEnZh` / `translateZhEn`）· `data/ModelStore.ets` · `playback/translate/OpusMtEngine.ets` · `playback/translate/TranslateWorker.ets` · `playback/translate/TranscriptTranslation.ets` · `store/TranslationStore.ets` · `view/TranscriptPane.ets` · `view/SettingsPage.ets` | 与 Android 同构（Worker 线程跑 native） |
+| 鸿蒙 native | `entry/src/main/cpp/reverb_translate.cpp` · `CMakeLists.txt` · `tools/build-translate.sh` | NAPI 模块与 `.so` 构建 |
+| 共享核心 | `shared/native/translate/translate_engine.{h,cpp}` · `translate_cli.cpp` · `onnxruntime/` | ONNX Runtime 动态加载、分词、贪心解码；主机 CLI 自测 |
+| 构建审计 | `android/build-release.sh` / `harmony/build-release.sh` | 翻译模型 0 命中、`libreverb_translate.so` 在包、下载器在包 |
 | 合规 | 四端 `SettingsStore` / `Stores.swift` + 同意页 + 五语 strings | `PRIVACY_VERSION` +1、自述改写 |

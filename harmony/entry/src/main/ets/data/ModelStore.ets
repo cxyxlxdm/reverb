@@ -2,7 +2,7 @@ import http from '@ohos.net.http';
 import fs from '@ohos.file.fs';
 import cryptoFramework from '@ohos.security.cryptoFramework';
 import type common from '@ohos.app.ability.common';
-import { AssetFile, ModelCatalog } from './ModelCatalog';
+import { AssetFile, ModelCatalog, ModelSpec } from './ModelCatalog';
 import { SettingsStore } from '../store/SettingsStore';
 import { blockedByCellular } from '../util/CellularGate';
 import { Log } from '../util/Logger';
@@ -45,6 +45,7 @@ export class ModelStore {
 
   private ctx: common.UIAbilityContext;
   private settings: SettingsStore | null;
+  private model: ModelSpec;
   private dir: string;
 
   /**
@@ -58,10 +59,11 @@ export class ModelStore {
   private req: http.HttpRequest | null = null;
   private cancelled: boolean = false;
 
-  constructor(ctx: common.UIAbilityContext, settings: SettingsStore | null) {
+  constructor(ctx: common.UIAbilityContext, settings: SettingsStore | null, model: ModelSpec) {
     this.ctx = ctx;
     this.settings = settings;
-    this.dir = `${ctx.filesDir}/${ModelCatalog.ASR_DIR}`;
+    this.model = model;
+    this.dir = `${ctx.filesDir}/${model.dir}`;
   }
 
   // ── 对外 ──
@@ -79,7 +81,7 @@ export class ModelStore {
   }
 
   totalBytes(): number {
-    return ModelCatalog.totalBytes();
+    return this.model.totalBytes();
   }
 
   /**
@@ -87,7 +89,7 @@ export class ModelStore {
    * 那里要的是"已下载 / 未下载",不是"校验通过";真正的校验在 `ensure()` 里做。
    */
   sizesMatch(): boolean {
-    const files = ModelCatalog.files();
+    const files = this.model.files;
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
       try {
@@ -102,18 +104,18 @@ export class ModelStore {
   /// 已占用字节(设置页那一行显示用)
   usageBytes(): number {
     let sum = 0;
-    const files = ModelCatalog.files();
+    const files = this.model.files;
     for (let i = 0; i < files.length; i++) {
       try {
         sum += fs.statSync(this.pathOf(files[i].name)).size;
       } catch (e) {
         // 不在就不算
       }
-    }
-    try {
-      sum += fs.statSync(this.pathOf(`${files[0].name}${ModelStore.PART_SUFFIX}`)).size;
-    } catch (e) {
-      // 没有 .part
+      try {
+        sum += fs.statSync(this.pathOf(`${files[i].name}${ModelStore.PART_SUFFIX}`)).size;
+      } catch (e) {
+        // 没有 .part
+      }
     }
     return sum;
   }
@@ -123,7 +125,7 @@ export class ModelStore {
    * 而模型下次转写再下就行。
    */
   deleteAll(): void {
-    const files = ModelCatalog.files();
+    const files = this.model.files;
     for (let i = 0; i < files.length; i++) {
       ModelStore.unlink(this.pathOf(files[i].name));
       ModelStore.unlink(this.pathOf(`${files[i].name}${ModelStore.PART_SUFFIX}`));
@@ -201,7 +203,7 @@ export class ModelStore {
   private async verified(allowHash: boolean): Promise<boolean> {
     const known = this.readMarker();
     let needWrite = known === null;
-    const files = ModelCatalog.files();
+    const files = this.model.files;
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
       const path = this.pathOf(f.name);
@@ -254,7 +256,7 @@ export class ModelStore {
 
   private writeMarker(): void {
     try {
-      const files = ModelCatalog.files();
+      const files = this.model.files;
       let text = '';
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
@@ -276,10 +278,15 @@ export class ModelStore {
   // ── 下载 ──
 
   private async downloadAll(onProgress: (done: number, total: number) => void): Promise<ModelEnsure> {
-    const total = ModelCatalog.totalBytes();
+    // 落点目录不存在时先建:语音模型那一份之所以一直没事,是 1.1.1 从 rawfile 拷贝时
+    // 顺手建过 `sensevoice/`;翻译模型是 1.1.7 全新目录,首次下载会卡在 `.part` 的
+    // `openSync` 上(No such file or directory)。与 Android 侧 `parentFile?.mkdirs()`
+    // 同一个位置、同一条口径。
+    if (!fs.accessSync(this.dir)) fs.mkdirSync(this.dir);
+    const total = this.model.totalBytes();
     onProgress(0, total);
     let base = 0;
-    const files = ModelCatalog.files();
+    const files = this.model.files;
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
       const dest = this.pathOf(f.name);
@@ -315,10 +322,9 @@ export class ModelStore {
   private async fetchWithRetry(f: AssetFile, dest: string,
     onProgress: (got: number) => void): Promise<boolean> {
     const part = `${dest}${ModelStore.PART_SUFFIX}`;
-    const sources = ModelCatalog.sources(f.name);
     for (let attempt = 0; attempt < ModelStore.MAX_ATTEMPTS; attempt++) {
       if (this.cancelled) return false;
-      const url = sources[attempt % sources.length];
+      const url = this.model.url(attempt, f.name);
       try {
         const done = await this.fetchOnce(url, f, part, onProgress);
         if (done > 0) {

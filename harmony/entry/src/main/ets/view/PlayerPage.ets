@@ -16,11 +16,13 @@ import { MomentCard, snapshotToPng, saveToGallery } from './MomentCard';
 import { SeekBar } from './SeekBar';
 import { SleepCountdownText } from './SleepCountdownText';
 import { TranscriptPane } from './TranscriptPane';
+import { TransState } from '../store/TranslationStore';
 import { ChapterEntry, ChapterSheetView } from './ChapterPanel';
 import { ChapterStore } from '../store/ChapterStore';
 import { Features } from '../Features';
 import { BilibiliSource } from '../net/BilibiliSource';
 import { Episode } from '../model/Models';
+import { GuideEpisode } from '../store/GuideEpisode';
 import { Log } from '../util/Logger';
 import type common from '@ohos.app.ability.common';
 import AVCastPicker from '@ohos.multimedia.avCastPicker';
@@ -154,8 +156,26 @@ export struct PlayerPage {
   private startTranscript(): void {
     const e = this.player.current;
     if (e === null) return;
-    const local = this.app.downloads.pathOf(e.id);
+    // 引导音频是随包 rawfile 拷到 filesDir 的,不在下载目录里 —— 只看 downloads.pathOf
+    // 会把它当成"要先下音频",而它的 audioUrl 又是空的,于是静默失败成「转写失败」。
+    const local = this.app.downloads.pathOf(e.id) ?? GuideEpisode.pathFor(e.id);
     this.app.transcripts.start(e, this.settings.language, local === null ? '' : local);
+  }
+
+  /**
+   * 翻译条被点按:与 Apple 端 `TranslateButton.tap()` 同语义 ——
+   * 正在显示就收起;译完了就展开;其余情况(空闲/失败/被闸门拦下)开始或重试。
+   */
+  private startTranslate(): void {
+    const e = this.player.current;
+    if (e === null) return;
+    const tr = this.app.translations;
+    if (tr.showsTranslation) { tr.toggleVisible(); return; }
+    if (tr.state === TransState.Done) { tr.toggleVisible(); return; }
+    if (tr.isBusy() || tr.state === TransState.Unsupported) return;
+    const segs = this.app.transcripts.segments;
+    tr.sync(e.id, segs);
+    tr.begin(e, segs, this.app.translationEngine);
   }
 
   build() {
@@ -219,12 +239,14 @@ export struct PlayerPage {
             fontScale: this.fontScale,
             store: this.app.transcripts,
             player: this.player,
+            translation: this.app.translations,
             active: this.page === 2,
             playing: this.player.isPlaying,
             wordHighlight: this.settings.wordHighlight,
             episodeId: this.player.current === null ? '' : this.player.current.id,
             uiLanguage: this.settings.language,
-            onStart: () => { this.startTranscript(); }
+            onStart: () => { this.startTranscript(); },
+            onTranslate: () => { this.startTranslate(); }
           })
         }
       }

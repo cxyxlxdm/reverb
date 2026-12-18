@@ -22,3 +22,8 @@
 # com.k2fsa.sherpa.onnx.OfflineRecognizer.newFromFile`，而 debug 包完全正常。
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -dontwarn com.k2fsa.sherpa.onnx.**
+
+# 端侧翻译(1.1.7):libreverb_translate.so 按类名+方法名查 JNI 入口
+# (Java_com_yuyin_reverb_playback_translate_TranslateNative_nativeOpen 等)。
+# R8 一旦重命名这个 object,release 包里翻译会直接 UnsatisfiedLinkError,debug 却正常。
+-keep class com.yuyin.reverb.playback.translate.TranslateNative { *; }

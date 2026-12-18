@@ -41,3 +41,4 @@ oh-package-lock.json5
 /.idea/
 /.clangd
 /.clang-tidy
+/.translate-cache/

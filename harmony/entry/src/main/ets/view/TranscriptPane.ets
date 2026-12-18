@@ -2,6 +2,8 @@ import { Scheme, TypeScale, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { PlayerController } from '../playback/PlayerController';
 import { TranscriptStore, TranscriptState } from '../store/TranscriptStore';
+import { TranslationStore, TransState } from '../store/TranslationStore';
+import { TranscriptTranslation } from '../playback/translate/TranscriptTranslation';
 import { TranscribedSegment, TranscribedWord } from '../model/Models';
 import { TranscriptSearch, SearchResult, SearchRange } from '../util/TranscriptSearch';
 import { TranscriptExport, TranscriptFormat } from '../util/TranscriptExport';
@@ -67,6 +69,8 @@ export struct TranscriptPane {
   @Prop fontScale: number;
   @ObjectLink store: TranscriptStore;
   @ObjectLink player: PlayerController;
+  /// 翻译状态与译文(1.1.7)。与逐字稿分开一个 store,生命周期独立(见 docs/TRANSCRIPT.md 第六节)
+  @ObjectLink translation: TranslationStore;
   /**
    * 这一页是否真的滑到眼前;以及是否在播放。外推与自动滚动**只在"可见且在播"时跑** ——
    * 看不见的页上逐帧算纯属白烧电,暂停时位置压根不变。
@@ -85,6 +89,8 @@ export struct TranscriptPane {
   @Prop @Watch('onEpisode') episodeId: string;
   @Prop @Watch('onEpisode') uiLanguage: string;
   onStart: () => void = () => {};
+  /// 翻译条被点按(开始 / 收起 / 重试)。动作在 PlayerPage 里,那里拿得到当前集与引擎。
+  onTranslate: () => void = () => {};
 
   /**
    * 外推出来的"现在播到哪儿了",毫秒。
@@ -142,6 +148,8 @@ export struct TranscriptPane {
     this.scrolledTo = -1;
     this.closeSearch();
     this.store.prepare(e, this.uiLanguage);
+    // 换集 / 换语言:在途翻译与旧译文一并作废(磁盘缓存不动,与 Apple 端 reset 同口径)
+    this.translation.sync(e.id, this.store.segments);
   }
 
   aboutToDisappear(): void {
@@ -361,6 +369,11 @@ export struct TranscriptPane {
       if (this.store.segments.length > 0) {
         this.headBar()
       }
+      // 译稿入口只在稿子齐了之后出现:流式识别期间每来一句都要重译,那是把几分钟的计算
+      // 浪费在还在变的正文上(与 Android / Apple 同一条门槛)。
+      if (this.store.state === TranscriptState.Done && this.store.segments.length > 0) {
+        this.translateBar()
+      }
       if (this.store.state === TranscriptState.Done || this.store.state === TranscriptState.Running) {
         // 已经有句子就显示列表(识别中也边出边看)。**还没有第一句时要给进度** ——
         // 否则这里渲染的是一个空列表,用户看见一整片空白,不知道是在算还是坏了
@@ -479,13 +492,90 @@ export struct TranscriptPane {
     }
   }
 
+  /**
+   * 逐字稿页顶部的翻译条(1.1.7):左边状态、右边动作。
+   * 语义与 Android `TranslationBar` / Apple `TranslateButton` 一致:进行中不给按,
+   * 失败或被蜂窝闸门拦下时按钮变成「重试」,稿子不是中英时如实说「暂不支持」并且不摆按钮。
+   */
+  @Builder
+  translateBar() {
+    Row({ space: 8 }) {
+      if (this.translation.isBusy()) {
+        LoadingProgress().width(16).height(16).color(this.scheme.primary)
+      }
+      Text(this.transStatus())
+        .fontSize(TypeScale.caption * this.fontScale)
+        .fontColor(this.transIsError() ? this.scheme.error : this.scheme.onSurfaceVariant)
+        .layoutWeight(1)
+        .maxLines(2)
+      if (this.transLabel().length > 0) {
+        Button(this.transLabel())
+          .fontSize(TypeScale.label * this.fontScale)
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.translation.showsTranslation ? this.scheme.primary : this.scheme.onSurface)
+          .enabled(!this.translation.isBusy())
+          .padding({ left: 8, right: 8 })
+          .onClick(() => { this.onTranslate(); })
+      }
+    }
+    .width('100%')
+    .padding({ left: 4, right: 4, bottom: 6 })
+    .alignItems(VerticalAlign.Center)
+  }
+
+  private transIsError(): boolean {
+    return this.translation.state === TransState.Failed || this.translation.state === TransState.NeedUnmetered;
+  }
+
+  private transStatus(): string {
+    const t = this.translation;
+    if (t.state === TransState.Preparing) return L.s('translate_preparing');
+    if (t.state === TransState.DownloadingModel) {
+      const pct = t.modelTotal > 0 ? Math.floor(t.modelDone * 100 / t.modelTotal) : 0;
+      return L.f('translate_downloading', pct, humanBytes(t.modelDone), humanBytes(t.modelTotal));
+    }
+    if (t.state === TransState.LoadingModel) return L.s('translate_loading_model');
+    if (t.state === TransState.Translating) return L.f('translate_progress', t.done, t.total);
+    if (t.state === TransState.Failed) return L.s('translate_failed');
+    if (t.state === TransState.NeedUnmetered) return L.s('set_wifi_only_sub');
+    if (t.state === TransState.Unsupported) return L.s('translate_unsupported');
+    return '';
+  }
+
+  private transLabel(): string {
+    const t = this.translation;
+    if (t.state === TransState.Unsupported) return '';
+    if (t.showsTranslation) return L.s('translate_hide');
+    if (t.state === TransState.Done) return L.s('translate_show');
+    if (t.state === TransState.Failed || t.state === TransState.NeedUnmetered) return L.s('action_retry');
+    const src = t.sourceLanguage.length > 0 ? t.sourceLanguage
+      : TranscriptTranslation.sourceLanguage(this.store.segments);
+    if (src === null) return L.s('translate_button');
+    return TranscriptTranslation.isChinese(src) ? L.s('translate_to_en') : L.s('translate_to_zh');
+  }
+
   @Builder
   lines() {
     List({ space: LINE_GAP_VP, scroller: this.scroller }) {
       ForEach(this.store.segments, (seg: TranscribedSegment, index?: number) => {
         ListItem() {
-          this.lineText(seg, index === undefined ? -1 : index,
-            this.isCurrentLine(index === undefined ? -1 : index))
+          Column() {
+            this.lineText(seg, index === undefined ? -1 : index,
+              this.isCurrentLine(index === undefined ? -1 : index))
+            // 译文是**正文的第二行**,不是另开一页:对照着读才是这个功能的意义(与另两端同布局)
+            if (this.translation.showsTranslation && index !== undefined
+              && index >= 0 && index < this.translation.lines.length
+              && this.translation.lines[index].length > 0) {
+              Text(this.translation.lines[index])
+                .fontSize(TypeScale.caption * this.fontScale)
+                .fontColor(this.scheme.onSurfaceVariant)
+                .lineHeight(20)
+                .width('100%')
+                .padding({ top: 2 })
+            }
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
         }
         // 段首多留一块(见文件头 PARA_LINES 那条注释);段内只留 LINE_GAP_VP
         .padding({ top: this.paraTop(index === undefined ? -1 : index) })

@@ -46,7 +46,8 @@ import java.security.MessageDigest
 class ModelStore(
     context: Context,
     private val http: OkHttpClient,
-    private val settings: SettingsStore?
+    private val settings: SettingsStore?,
+    private val model: ModelCatalog.Model = ModelCatalog.asr
 ) {
 
     /** `ensure()` 的三种结局。引擎据此决定报哪个 `Stage`,不在这里编 UI 文案。 */
@@ -72,7 +73,6 @@ class ModelStore(
     }
 
     private val appCtx = context.applicationContext
-    private val model = ModelCatalog.asr
 
     /** 落点目录(`<filesDir>/sensevoice/`)。**与 1.1.1 从 assets 拷贝的目标路径一致** */
     val dir: File = File(appCtx.filesDir, model.dirName)
@@ -113,11 +113,14 @@ class ModelStore(
 
     fun totalBytes(): Long = model.totalBytes
 
-    /** 模型文件路径。调用前应确认 `ensure()` 返回了 [Ensure.Ready]。 */
-    fun modelFile(): File = File(dir, model.modelFile.name)
+    /** 任意模型文件路径。调用前应确认 `ensure()` 返回了 [Ensure.Ready]。 */
+    fun file(name: String): File = File(dir, name)
 
-    /** 词表路径。同上。 */
-    fun tokensFile(): File = File(dir, model.tokensFile.name)
+    /** ASR 模型文件路径（旧调用点保持原样）。 */
+    fun modelFile(): File = file("model.int8.onnx")
+
+    /** ASR 词表路径。 */
+    fun tokensFile(): File = file("tokens.txt")
 
     /**
      * 保证模型就绪。**挂起直到做完或被取消**;取消时 `.part` 保留,下次接着下。
