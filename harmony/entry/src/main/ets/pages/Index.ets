@@ -1132,10 +1132,10 @@ struct Index {
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
-          .padding({ left: 20, right: 20, top: 14, bottom: 18 })
+          // bottom 与 drawerItem 的 vertical 同为 12vp:累计收听 → 听觉足迹的间隙
+          // = 12 + 12 = 24vp,与下面各菜单项之间完全一致(不再另加间隔)。
+          .padding({ left: 20, right: 20, top: 14, bottom: 12 })
           .alignItems(VerticalAlign.Center)
-
-          Row().width('100%').height(8)
 
           this.drawerItem(Sym.footprint, L.s('footprint_title'), () => {
             this.closeDrawer();

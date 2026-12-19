@@ -572,7 +572,9 @@ private fun MainShell(
                     // 与下面的 DrawerItem / 主题切换同一套图标规格(36dp 圆角底 + 20dp 图标)
                     // 与同一左边距(20dp):侧边栏里所有图标必须等大、左缘对齐。
                     Row(
-                        Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 18.dp),
+                        // bottom 与 DrawerItem 的 vertical 同为 12dp:累计收听 → 听觉足迹的间隙
+                        // = 12 + 12 = 24dp,与下面各菜单项之间完全一致(不再另加 Spacer)。
+                        Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -613,7 +615,6 @@ private fun MainShell(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
                     DrawerItem(
                         icon = Icons.Rounded.BarChart,
                         label = stringResource(R.string.footprint_title)
