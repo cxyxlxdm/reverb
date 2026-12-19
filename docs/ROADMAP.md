@@ -6,7 +6,7 @@
 > 做的过程见 `HISTORY.md`,具体故障见 `TROUBLESHOOTING.md`。
 > **本文只记「未完成」与「以后」**,所以通篇偏悲观 —— 那是它的用途。
 >
-> 现状表截止 **2026-12-19**(1.1.7 已发布现读)。商店时代的「在架/提审」口径已随 2026-12-04 的分发变更作废,
+> 现状表截止 **2026-12-19**(1.1.7.1 已发布现读)。商店时代的「在架/提审」口径已随 2026-12-04 的分发变更作废,
 > 旧就地注记照抄进 [`ROADMAP-ARCHIVE.md`](ROADMAP-ARCHIVE.md) 「〇」,**别按它们行动**。
 > 本文 2026-12-14 起只留现状、没验过清单的指针、遗留与演进;明细见拆分件(头部各有指针)。
 
@@ -16,10 +16,10 @@
 
 | 端 | 当前版本(2026-12-19 现读) | 分发 |
 |---|---|---|
-| Android | 1.1.7 / versionCode 19(`android/app/build.gradle`;已发布 2026-12-19) | 官网 download.html + GitHub Releases;应用内更新读 `releases.json` |
-| HarmonyOS | 1.1.7 / 1000018(`harmony/AppScope/app.json5`;已发布 2026-12-19) | 同上 |
-| macOS | 1.1.7 / build 17(`Info.plist`;已发布 2026-12-19,隐私同意版本 +1、更新下载完自动退出、音阁 tab 居中) | 同上(自分发 dmg) |
-| iOS | 1.1.7 / build 15(`ios/Reverb.xcodeproj/project.pbxproj`;已发布 2026-12-19,无源码功能改动) | 同上(下载页 ipa) |
+| Android | 1.1.7.1 / versionCode 20(`android/app/build.gradle`;已发布 2026-12-19) | 官网 download.html + GitHub Releases;应用内更新读 `releases.json` |
+| HarmonyOS | 1.1.7.1 / 1000019(`harmony/AppScope/app.json5`;已发布 2026-12-19) | 同上 |
+| macOS | 1.1.7.1 / build 18(`Info.plist`;已发布 2026-12-19,与 1.1.7 同代码,仅版本号与构建号 +1) | 同上(自分发 dmg) |
+| iOS | 1.1.7.1 / build 16(`ios/Reverb.xcodeproj/project.pbxproj`;已发布 2026-12-19,与 1.1.7 同代码,仅版本号与构建号 +1) | 同上(下载页 ipa) |
 
 - **分发口径 2026-12-04 起**:四端不再提交任何应用商店、不走 TestFlight;下载页静态镜像为主、Releases 兜底。商店时代的在架/提审叙述(含旧「一」的注记与包表)照抄进 [`ROADMAP-ARCHIVE.md`](ROADMAP-ARCHIVE.md) 「〇、旧就地注记」,不再是当前路径。
 - **每端只有一个包**(Android 两 flavor 已于 1.0.5 合并,H205);「就绪」只指代码与产物就绪。
