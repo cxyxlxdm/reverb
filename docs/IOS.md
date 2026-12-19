@@ -514,9 +514,11 @@ iOS 没有点击注入通道(`devicectl` 不能点屏幕,WDA runner 装不上),�
   想删掉注入的两个文件,结果它把**整个应用数据容器**清空了(`Library/Application Support/Reverb`、
   `Library/Preferences`、日志、封面缓存、历史、播放状态全没了,随后报
   `Failed to retrieve the file node for …/Transcripts`)。这台是测试机,丢的是安装当天的默认数据
-  (历史只有引导集、设置全默认),没有用户数据;系统语言包在系统层未受影响。**下次启动余音会重新弹
-  一次隐私同意页**(`PRIVACY_VERSION` 15 的记录随容器没了)。`devicectl` 没有删除单文件的命令,
-  **不要用 `--remove-existing-content` 去清应用容器**;要清靠 App 自己的「清除缓存」或接受整容器重置。
+(历史只有引导集、设置全默认),没有用户数据;系统语言包在系统层未受影响。**重启实测(19:38)**:
+没有重弹隐私同意页(`privacy_version` 由 cfprefsd 缓存着),直接进主界面;丢的是历史与播放状态
+(重启后 Widget `empty=true`、发现页只剩「余音使用引导」卡片),封面与热门缓存在启动时自动重建、
+日志 0 条 `[W]`/`[E]`。`devicectl` 没有删除单文件的命令,**不要用 `--remove-existing-content`
+去清应用容器**;要清靠 App 自己的「清除缓存」或接受整容器重置。
 
 ---
 
