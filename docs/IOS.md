@@ -488,7 +488,35 @@ privacy_version -int <当前版本>` 走的是 cfprefsd,2026-11-09 实测可用(
 说明:① 1.1.7 的 iOS 端无源码改动(只随四端升版本号),本轮验的是「发布包装得上、能起、同意门与主界面正常」;
 ② 无点击注入通道(WDA 不可用),设置页 / 关于页的版本号以 `devicectl device info apps` 读到的安装包版本为准;
 ③ 安装后机上免费开发者名额占用变为:WebDriverAgentRunner-Runner、twoyi、余音;
-④ iOS 真机上的逐字稿译文未跑(与 macOS 共用 `TranscriptTranslation.swift` / `TranscriptPage.swift`,macOS 已于 2026-12-19 从翻译按钮走通,见 `docs/ON-DEVICE-TRANSLATION.md` 7.9;iOS 上点系统语言包弹窗同样需要点击注入)。
+④ 逐字稿翻译的 iOS 真机验证见下 5.1(同一台机器、同一个包,2026-12-19 收尾)。
+
+### 5.1 逐字稿翻译真机验证(2026-12-19 收尾,同一台 iPhone 16 Pro / iOS 27.2.1,1.1.7 build 15)
+
+iOS 没有点击注入通道(`devicectl` 不能点屏幕,WDA runner 装不上),所以注入与取证在主机侧做,
+中间的手指动作由用户在手机上点。
+
+- 注入:`xcrun devicectl device copy to --device <UDID> --domain-type appDataContainer
+  --domain-identifier com.yuyin.reverb --source … --destination "Library/Application Support/Reverb/Transcripts/reverb___guide_intro.zh-Hans.json"`
+  写入 20 句英文稿(`version: 6`,`episodeId: reverb://guide-intro`,时间轴按 32 秒引导音频重排;
+  当时手机正在播「余音使用引导」,也是历史里唯一一集)。
+- 用户操作:点底部迷你播放条进播放页 → 左滑到第三页「转录」→ 点翻译图标 → 系统「下载语言以翻译」
+  → 点「下载」等完 → 点「完成」。
+- 结果:日志 `19:32:41.069 [Translate] 开始翻译 20 句 en→zh-Hans id=reverb://guide-intro`
+  → `19:35:06.856 [Translate] 翻译完成 20 句`(约 146 s,绝大部分是语言包下载);
+  `devicectl device capture screenshot`(1206×2622)显示 20 句英文下方逐句出现中文第二行
+  (如「this message comes from ted's podcast」→「这条消息来自泰德的播客」),头部翻译图标高亮;
+  缓存 `reverb___guide_intro.en.zh-Hans.translation.json`(841 B)落盘:`version: 1`、`source: en`、
+  `target: zh-Hans`、`digest: a7a744f5…`、20 行全非空;翻译窗口内日志 0 条 `[W]` / `[E]`。
+- 未在 iOS 上单点:「显示 / 收起」与「重启命中缓存」两步(共享代码 macOS 已验,见
+  `docs/ON-DEVICE-TRANSLATION.md` 7.9)。
+- **清理时的坑(如实记录)**:用 `devicectl device copy to --source <空目录>
+  --destination "Library/Application Support/Reverb/Transcripts" --remove-existing-content true`
+  想删掉注入的两个文件,结果它把**整个应用数据容器**清空了(`Library/Application Support/Reverb`、
+  `Library/Preferences`、日志、封面缓存、历史、播放状态全没了,随后报
+  `Failed to retrieve the file node for …/Transcripts`)。这台是测试机,丢的是安装当天的默认数据
+  (历史只有引导集、设置全默认),没有用户数据;系统语言包在系统层未受影响。**下次启动余音会重新弹
+  一次隐私同意页**(`PRIVACY_VERSION` 15 的记录随容器没了)。`devicectl` 没有删除单文件的命令,
+  **不要用 `--remove-existing-content` 去清应用容器**;要清靠 App 自己的「清除缓存」或接受整容器重置。
 
 ---
 

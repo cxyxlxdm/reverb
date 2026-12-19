@@ -533,8 +533,9 @@ CGEvent 能点。点第一行「下载」后两行同时开始下载;`defaults r
 `/System/Library/AssetsV2/com_apple_MobileAsset_UAF_Translation_Assets` 约 815 MB。下载完成后
 `prepareTranslation()` 自动返回,`18:26:23` 点下 → `18:29:20` `[Translate] 翻译完成 80 句`
 (约 177 s,绝大部分是语言包下载);第二行对照、显示/收起、缓存落盘、重启 `命中译文缓存 80 句` 全部正常。
-详见 `docs/ON-DEVICE-TRANSLATION.md` 7.9 与 `docs/MACOS-GAPS.md` §6.5。**iOS 真机上仍未跑** ——
-同一份共享代码,macOS 已验,iOS 上点弹窗需要点击注入而 `devicectl` 没有这个通道。
+详见 `docs/ON-DEVICE-TRANSLATION.md` 7.9 与 `docs/MACOS-GAPS.md` §6.5。**iOS 真机 2026-12-19 也走通了**
+(同一份共享代码、同一个流程,用户手动点按钮与系统弹窗:20 句英文稿全译出、缓存落盘,
+`docs/ON-DEVICE-TRANSLATION.md` 7.9.1、`docs/IOS.md` §5.1)。
 
 ---
 ### H326. 语音模型按需下载：判据方向反转、老用户不重下、233 MB 文件怎么挪

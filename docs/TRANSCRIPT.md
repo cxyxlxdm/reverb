@@ -484,10 +484,11 @@ Markdown 是「`# 集名` / `_频道_` / `- [M:SS] 内容`」。时间戳位数�
 
 端侧翻译的完整设计、选型实测与未验项见 `docs/ON-DEVICE-TRANSLATION.md`。
 
-**已验（Apple 端，macOS）**：2026-12-19 从余音转写页的翻译按钮把整条链路走通 —— 系统「下载语言以翻译」
-弹窗 → 下载 英语 (美国) + 中文 (普通话，简体) 语言包（约 815 MB）→ 80 句英文稿 en→zh 全译出、
-第二行对照显示、显示/收起、译文缓存落盘、重启命中缓存秒显（`docs/ON-DEVICE-TRANSLATION.md` 7.9）。
-**iOS 真机译文未跑**（同一份共享代码，`devicectl` 无点击注入通道）。
+**已验（Apple 端，macOS / iOS）**：2026-12-19 从余音转写页的翻译按钮把整条链路走通 —— 系统「下载语言以翻译」
+弹窗 → 下载 英语 (美国) + 中文 (普通话，简体) 语言包（约 815 MB）→ 英文稿 en→zh 全译出、
+第二行对照显示、译文缓存落盘；macOS 另验了显示/收起与重启命中缓存秒显（`docs/ON-DEVICE-TRANSLATION.md` 7.9）。
+iOS 真机（iPhone 16 Pro / iOS 27.2.1，用户手动点按钮与系统弹窗）20 句全部译出、缓存落盘（7.9.1）；
+「显示/收起」与「重启命中缓存」两步未在 iOS 上单点。
 
 **已验（Android / 鸿蒙，1.1.7）**：Android `compileReleaseKotlin` + `TranscriptTranslationTest` 12 条、
 `build-translate.sh --engine-only`、`pack-models.sh` 六文件校验、release 解包审计；鸿蒙 `assembleHap`
