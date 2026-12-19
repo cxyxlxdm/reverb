@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -549,7 +548,7 @@ private fun MainShell(
                     // 品牌放这里比放在某一页的页头更站得住。
                     // 下面那行声波徽标 + 累计收听时长是原有小统计头(与听觉足迹呼应),保留。
                     Column(
-                        Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 4.dp)
+                        Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 14.dp)
                     ) {
                         Text(
                             stringResource(R.string.app_name),
@@ -564,6 +563,12 @@ private fun MainShell(
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
+                    // 分割线放在品牌(余音 + 标语)与累计收听之间 —— 品牌是抽屉的抬头,
+                    // 统计头与下面的菜单项同属功能区。
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                    )
                     Row(
                         Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 18.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -606,10 +611,6 @@ private fun MainShell(
                             }
                         }
                     }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                    )
                     Spacer(Modifier.height(8.dp))
                     DrawerItem(
                         icon = Icons.Rounded.BarChart,
@@ -855,11 +856,7 @@ private fun DrawerItem(icon: ImageVector, label: String, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
-        Icon(
-            Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        // 右侧不画 ">" 箭头:菜单项整行可点、图标与文字已表明是入口(与音阁菜单同一口径)。
     }
 }
 

@@ -1093,7 +1093,14 @@ struct Index {
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)
-          .padding({ left: 24, right: 24, top: 28, bottom: 4 })
+          .padding({ left: 24, right: 24, top: 28, bottom: 14 })
+
+          // 分割线放在品牌(余音 + 标语)与累计收听之间 —— 品牌是抽屉的抬头,
+          // 统计头与下面的菜单项同属功能区。
+          Divider()
+            .strokeWidth(0.5)
+            .color(withAlpha(this.scheme().outline, 0.5))
+            .margin({ left: 20, right: 20 })
 
           Row({ space: 14 }) {
             Row() {
@@ -1126,10 +1133,6 @@ struct Index {
           .padding({ left: 24, right: 24, top: 14, bottom: 18 })
           .alignItems(VerticalAlign.Center)
 
-          Divider()
-            .strokeWidth(0.5)
-            .color(withAlpha(this.scheme().outline, 0.5))
-            .margin({ left: 20, right: 20 })
           Row().width('100%').height(8)
 
           this.drawerItem(Sym.footprint, L.s('footprint_title'), () => {
@@ -1429,7 +1432,8 @@ struct Index {
     setTimeout(() => { this.drawerOpen = false; }, 280);
   }
 
-  /// 抽屉里的一行:图标圆角底 + 文字 + 右箭头(与 Android DrawerItem 同形)。
+  /// 抽屉里的一行:图标圆角底 + 文字(与 Android DrawerItem 同形)。
+  /// 右侧不画 ">" 箭头:整行可点,图标与文字已表明是入口(与音阁菜单同一口径)。
   @Builder
   drawerItem(icon: Resource, label: string, act: () => void) {
     Row() {
@@ -1447,8 +1451,6 @@ struct Index {
         .fontColor(this.scheme().onSurface)
         .margin({ left: 14 })
         .layoutWeight(1)
-
-      Glyph({ symbol: Sym.chevronRight, dim: 18, color: this.scheme().onSurfaceVariant })
     }
     .width('100%')
     .padding({ left: 20, right: 20, top: 12, bottom: 12 })

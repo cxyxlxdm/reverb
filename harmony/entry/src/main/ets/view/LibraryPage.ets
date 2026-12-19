@@ -270,8 +270,7 @@ export struct LibraryPage {
         .fontColor(this.scheme.onBackground)
         .margin({ left: 14 })
         .layoutWeight(1)
-
-      Glyph({ symbol: Sym.chevronRight, dim: 18, color: this.scheme.onSurfaceVariant })
+      // 右侧不画 ">" 箭头:整行可点,图标与文字已表明是入口(与侧边栏同一口径)。
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 13, bottom: 13 })
