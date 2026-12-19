@@ -714,12 +714,12 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 
 ### 版本号一共四处,没有单一来源
 
-| 端 | 文件 | 字段 | 当前值(2026-12-19,1.1.7.1 批次) |
+| 端 | 文件 | 字段 | 当前值(2026-12-19,1.1.7.2 批次) |
 |---|---|---|---|
-| Android | `android/app/build.gradle:41-42` | `versionCode` / `versionName` | `20` / `1.1.7.1` |
-| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000019` / `1.1.7.1` |
-| macOS | `macos/Info.plist:29-32` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.1.7.1` / `18` |
-| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.1.7.1` / `16` |
+| Android | `android/app/build.gradle:41-42` | `versionCode` / `versionName` | `21` / `1.1.7.2` |
+| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000020` / `1.1.7.2` |
+| macOS | `macos/Info.plist:29-32` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.1.7.2` / `19` |
+| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.1.7.2` / `17` |
 
 **四处必须手改,漏一处不会有任何东西报错。** 改完用这条核:
 

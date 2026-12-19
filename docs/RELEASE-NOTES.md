@@ -7,6 +7,30 @@
 > 四个平台统一从 https://cxyxl.cn/reverb/download.html 下载：本站镜像为主，GitHub Releases 兜底。
 > 文中提到的「商店包」是 2026-12-02 为审核临时拆出的历史渠道，已不再提交，也不代表当前下载到的是哪一版。
 
+## 1.1.7.2 — 2026-12-19（Android / HarmonyOS / macOS / iOS）
+
+> 下载：https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）
+
+### 新增与改进
+
+- **发现页顶部只留「发现」二字**（四端）：与追更、音阁同形，不再把「余音 + 余音绕梁，隽永悠长」放在发现页页头。
+- **品牌挪到侧边栏顶部**（Android / HarmonyOS）：侧边栏抬头显示「余音」+「余音绕梁，隽永悠长」，分割线放在标语与「累计收听」之间；「累计收听」统计保留。iOS / macOS 没有侧边栏，品牌与标语留在「关于余音」页。
+- **侧边栏与音阁菜单去掉右侧 `>` 箭头**（Android / HarmonyOS）：整行可点；侧边栏所有图标统一尺寸、左缘对齐。
+
+### 下载与安装
+
+| 平台 | 文件名 | 大小 | SHA-256 |
+|---|---|---:|---|
+| Android | `reverb.apk` | 32,095,437 B | `8408be92ec4fd6e5795a3c7893b519e7d5f7df93a2d3a17402d29f7f7a150826` |
+| macOS | `Reverb.dmg` | 7,428,850 B | `5812ecf08ff52c45b901a327c65b5cc2fcd506cdea85a76c6dd8e5ed5ef6c1d4` |
+| HarmonyOS NEXT | `reverb-harmony-1.1.7.2.app.zip` | 16,596,610 B | `a00205b6547efb30598e6a7adf76b61518fea28254e43101f72782ff6f658e16` |
+| iOS | `reverb-ios-1.1.7.2-17-development-signed.ipa` | 2,663,139 B | `c3cc51addbf1c0b6c1149673a757e8ef79becc2992a9fa8aa74851879bbb0743` |
+
+- Android：Android 8.0 及以上，安装时允许「未知来源」；应用内更新指向本站镜像上的同一份 `reverb.apk`。
+- macOS：通用二进制，Apple Silicon 与 Intel 都可用。
+- HarmonyOS NEXT：zip 解压后用 hdc 在开发者模式下安装；步骤见 `docs/HARMONYOS-SIDELoad.md`。
+- iOS：个人团队 7 天开发签名，需侧载安装，到期后请重新下载安装。
+
 ## 1.1.7.1 — 2026-12-19（Android / HarmonyOS / macOS / iOS）
 
 > 下载：https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）
