@@ -788,11 +788,10 @@ export struct DiscoverPage {
           ScreenHeader({
             scheme: this.scheme,
             fontScale: this.fontScale,
-            // 与 Android 一致:发现页顶部是**应用名 + slogan**,不是「发现」二字
-            // (「发现」只作底部 tab 的标签)。
-            title: L.s('app_title'),
+            // 1.1.8:发现页顶部只留「发现」二字,与追更 / 音阁同形(无副标);
+            // 「余音 + 余音绕梁,隽永悠长」整块挪到侧边抽屉顶部(见 Index.ets 抽屉头)。
+            title: L.s('nav_discover'),
             titleSize: 22,
-            subtitle: L.s('app_slogan'),
             // 电台是**内容推荐**功能,`CATALOG=false` 的降级渠道不出现(见 Features.CATALOG)
             action: () => { this.headerAction() }
           })

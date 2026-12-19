@@ -120,7 +120,9 @@ struct DiscoverView: View {
             branchContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .navigationTitle("余音")
+        // 1.1.8:页头只写「发现」,与追更 / 音阁同形(原先写「余音」当品牌位)。
+        // macOS 没有侧边栏,品牌与标语留在「关于余音」页(AboutView),这里不再占位。
+        .navigationTitle("发现")
         .onChange(of: searchText) { v in
             if v.trimmingCharacters(in: .whitespaces).isEmpty {
                 submittedQuery = ""

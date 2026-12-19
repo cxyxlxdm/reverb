@@ -1078,8 +1078,23 @@ struct Index {
       // ── 侧边抽屉(位于主界面下层,与主界面同一 z 轴高度;主界面整体右移让出抽屉)──
       if (this.drawerOpen) {
         Column() {
-          // 抽屉顶部不再重复主页的「余音 + 余音绕梁,隽永悠长」,
-          // 改成一枚声波徽标 + 累计收听时长(和听觉足迹呼应的小统计头)。
+          // 1.1.8:品牌「余音 + 余音绕梁,隽永悠长」从发现页顶部挪到抽屉顶部 ——
+          // 发现页头部只留「发现」二字,与追更 / 音阁同形;侧边栏是全局入口,
+          // 品牌放这里比放在某一页的页头更站得住。
+          // 下面那行声波徽标 + 累计收听时长是原有小统计头(与听觉足迹呼应),保留。
+          Column({ space: 2 }) {
+            Text(L.s('app_title'))
+              .fontSize(TypeScale.headlineMedium * this.fontScale())
+              .fontWeight(600)
+              .fontColor(this.scheme().onSurface)
+            Text(L.s('app_slogan'))
+              .fontSize(TypeScale.body * this.fontScale())
+              .fontColor(this.scheme().secondary)
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: 24, right: 24, top: 28, bottom: 4 })
+
           Row({ space: 14 }) {
             Row() {
               Glyph({ symbol: Sym.playing, dim: 22, color: this.scheme().primary })
@@ -1108,7 +1123,7 @@ struct Index {
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
-          .padding({ left: 24, right: 24, top: 28, bottom: 18 })
+          .padding({ left: 24, right: 24, top: 14, bottom: 18 })
           .alignItems(VerticalAlign.Center)
 
           Divider()

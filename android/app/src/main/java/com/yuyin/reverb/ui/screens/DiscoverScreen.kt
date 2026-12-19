@@ -367,9 +367,10 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     } else {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
-            title = stringResource(R.string.app_name),
+            // 1.1.8:发现页顶部只留「发现」二字,与追更 / 音阁同形(无副标);
+            // 「余音 + 余音绕梁,隽永悠长」整块挪到侧边抽屉顶部(见 ReverbRoot 抽屉头)。
+            title = stringResource(R.string.nav_discover),
             titleSizeSp = 24f,
-            subtitle = stringResource(R.string.slogan),
             action = {
                 // 电台受 `BuildConfig.CATALOG` 门控。原先它是渠道差异(商店那份也开着),
                 // 现在是合规降级的备用闸:若被判定为「内容推荐」需许可证,改这一行为 false 即整块隐藏。

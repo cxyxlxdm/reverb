@@ -124,7 +124,9 @@ struct DiscoverView: View {
             branchContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .navigationTitle("余音")
+        // 1.1.8:页头只写「发现」,与追更 / 音阁同形(原先写「余音」当品牌位)。
+        // iOS 没有侧边栏,品牌与标语留在「关于余音」页(AboutView),这里不再占位。
+        .navigationTitle("发现")
         // 标题与右侧按钮同处工具栏一行,不再另起一行大标题(四个 tab 同口径)。
         .toolbarTitleDisplayMode(.inlineLarge)
         .onChange(of: searchText) { _, v in

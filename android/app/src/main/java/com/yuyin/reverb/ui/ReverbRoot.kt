@@ -544,10 +544,28 @@ private fun MainShell(
                         .statusBarsPadding()
                         .navigationBarsPadding()
                 ) {
-                    // 抽屉顶部不再重复主页的「余音 + 余音绕梁,隽永悠长」,
-                    // 改成一枚声波徽标 + 累计收听时长(和听觉足迹呼应的小统计头)。
+                    // 1.1.8:品牌「余音 + 余音绕梁,隽永悠长」从发现页顶部挪到抽屉顶部 ——
+                    // 发现页头部只留「发现」二字,与追更 / 音阁同形;侧边栏是全局入口,
+                    // 品牌放这里比放在某一页的页头更站得住。
+                    // 下面那行声波徽标 + 累计收听时长是原有小统计头(与听觉足迹呼应),保留。
+                    Column(
+                        Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 4.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            stringResource(R.string.slogan),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
                     Row(
-                        Modifier.padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 18.dp),
+                        Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 18.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
