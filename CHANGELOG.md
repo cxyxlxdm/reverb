@@ -39,7 +39,7 @@
 
 - Android：`compileReleaseKotlin` 通过；`TranscriptTranslationTest` 12 条通过；`build-translate.sh --engine-only` 编出 `.so`；`pack-models.sh` 六文件校验通过；release 包解包审计通过。
 - HarmonyOS：`assembleHap` BUILD SUCCESSFUL（含 `libreverb_translate.so`、无翻译模型）；`hvigorw test` 105 条 / 0 失败 / 0 错误（含翻译单测 8 条）。
-- macOS：`swift build -c release`（`--disable-sandbox`）通过；`swift test` 152 条 / 0 失败。自动退出与 tab 居中未做 GUI 实跑。
+- macOS：`swift build -c release`（`--disable-sandbox`）通过；`swift test` 152 条 / 0 失败。
 - 主机 CLI 实测两方向翻译质量正常（非真机）。
 - 模型上传：6 个 Opus-MT 文件已上镜像与 GitHub `models-v1`；`Content-Length` / `sha256` / `Range 206` 端到端核对通过。
 - Android 真机（Pixel 3 / Android 12，1.1.7-debug）：首下进度、杀进程续传（185.6 MB `.part` → 完整包 + `.verified.json`）、双校验、两方向译文质量、显示/收起、译文缓存、飞行模式离线可译全部通过；`dlopen` 加载 ORT 在真机命中。正式包覆盖安装 1.1.5 → 1.1.7 成功。详细判据见 `docs/ON-DEVICE-TRANSLATION.md` 7.7。
@@ -47,6 +47,7 @@
 - 鸿蒙真机基准（2026-12-19 收尾，428 句英文稿、冷启动、删译文缓存）：总耗时 97–99 秒，首句含模型加载 7.5 秒，单句中位 194–200 ms / p95 317–322 ms（偶发长句 2.1–2.4 秒），稳态 40 句批 7.3–9.2 秒（均 8.2–8.4 秒）；独立新进程峰值内存 VmHWM 1.24 GB（建会话瞬间），稳态 RSS 约 730 MB（基线 217 MB）。见 `docs/ON-DEVICE-TRANSLATION.md` 7.8.1。
 - Android 真机基准（2026-12-19 收尾，同一份 428 句英文稿，Pixel 3）：总耗时 151 秒，首句含模型加载 3.6 秒，单句中位 319 ms / p95 503 ms，稳态 40 句批 12.5–14.8 秒（均 13.6 秒）；峰值内存 VmHWM 805 MB，稳态 RSS 约 780–796 MB（基线 189 MB）。见 `docs/ON-DEVICE-TRANSLATION.md` 7.7.1。
 - iOS 真机（2026-12-19 收尾，iPhone 16 Pro / iOS 27.2.1）：发布用开发签名包安装成功（先按用户选择卸载一个占免费名额的测试 runner）、信任开发证书后启动，1.1.7 (15) 首启显示隐私同意页、主界面五格 tab 与每日热门 28 频道正常、应用日志 0 条 E/W。iOS 本轮无源码改动，只验发布包；详见 `docs/IOS.md` §5。
+- macOS 1.1.7 GUI 验收（2026-12-19 收尾，1.1.7 dmg 装机）：隐私门 15 重弹并通过；音阁 8 个子 tab 在 1240 / 1100 窗宽下整排居中（偏移 1 pt）；用版本号降为 1.1.6.9 的测试副本触发更新：从镜像下载 1.1.7 dmg（SHA 与发布资产一致）后自动挂载并自行退出，`update_installed_tag` 记为 1.1.7。详见 `docs/MACOS-GAPS.md` §6.4。
 
 ### 未做 / 待验
 

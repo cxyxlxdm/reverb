@@ -219,6 +219,37 @@ App 日志与 `~/Library/Application Support/Reverb/` 下的 JSON 现读。
 **帧清单**(均在 `/tmp`,未入库):cap05 / cap06b 追更空态与音阁菜单首屏、cap07d 搜索框聚焦无面板、
 cap08e coffee 无结果、cap08f 节目详情页(无归因导航)、cap09 设置窗、cur1 锁屏;播放器面板帧待补拍。
 
+### 6.4 2026-12-19:1.1.7 两项交互验收(更新自动退出 + 音阁 tab 居中)
+
+环境:macOS 27(Apple Silicon),屏幕 1920×1080 逻辑 / 3840×2160 像素,屏幕未锁,注入链辅助功能授权在。
+对象:`macos/dist/Reverb.dmg`(SHA-256 `d9185214…`,与 Release 资产一致;解出 1.1.7 / build 17 / adhoc),
+备份原 `/Applications/Reverb.app`(1.1.6.1 / build 16)后 `ditto` 替换安装。首次启动隐私门按 1.1.7 的
+`PRIVACY_VERSION` 15 重弹(1.1.6.1 是 14),CGEvent 点击「同意并继续」通过。
+
+**音阁横向子 tab 居中**:
+
+| 窗口宽度 | 8 个子 tab 文字跨度(像素,2x) | 中心 vs 窗口中心 | 偏移 |
+| --- | --- | --- | --- |
+| 1240×860(默认) | 1498..2354 | 1926 vs 1928 | 1 pt(左偏) |
+| 1100×860(实测最小窗宽) | 1358..2214 | 1786 vs 1788 | 1 pt(左偏) |
+
+两档宽度下 8 个子 tab(订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台)全部完整显示、无压缩,
+整排居中。注:窗口最小宽度 1100 pt,而整排宽约 428 pt,「装不下 → 横向滚动」那一支在当前最小窗宽下
+结构上触发不到(未验)。
+
+**更新下载完自动打开 dmg 并退出**:1.1.7 是最新版,没有「比 1.1.7 更新的远端 tag」可触发,于是拿
+1.1.7 的 `/Applications/Reverb.app` 复制一份到 `/tmp/ReverbUpdateTest.app`,只把 `Info.plist` 的
+`CFBundleShortVersionString` 改成 `1.1.6.9` 并 adhoc 重签(二进制与代码不变),清空
+`~/Library/Caches/Reverb/update/` 后 `open` 启动:
+
+- 18:00:01.679 `[Update] update available remote=1.1.7 local=1.1.6.9 size=7428744`
+- 18:00:02.490 `[Update] update downloaded tag=1.1.7 endpoint=https://cxyxl.cn`
+- 18:00:02.588 `[Update] 已打开安装包并退出 tag=1.1.7 size=7.4 MB`
+- 进程自行退出(无手动 ⌘Q);`Reverb-1.1.7.dmg` 自动挂载到 `/Volumes/余音 Reverb 1`,挂载卷内 App 为
+  1.1.7 (17);缓存文件 SHA-256 = `d9185214…` 与发布资产一致;`defaults` 的 `update_installed_tag` 记为 `1.1.7`。
+
+验收后清理:删除测试副本、卸载两个 dmg 卷、退出测试启动的应用;`/Applications/Reverb.app` 保持 1.1.7 (17)。
+
 ## 七、2026-11-09 跨端同时新增:继续收听小组件 / 服务卡片
 
 **这一项不是缺口** —— 四端是同一轮一起做的。单列在这里,是因为 macOS 的落点与手机三端**形态差得最多**,
