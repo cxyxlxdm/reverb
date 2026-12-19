@@ -252,5 +252,9 @@ M0 必须实测而不是照卡片数字：模型文件字节数、sha256、量�
 
 1. **真机基准数字**：单句与 40 句批的耗时、峰值内存未量；M0 的两组基准仍缺数字。
 2. **en→zh 鸿蒙推理**：模型下载与校验已过，未找到现成英文逐字稿做端到端翻译。
-3. **文档发布项**：`docs/RELEASE-NOTES.md`、`site/reverb/download.html` 与 macOS / iOS 出包及
-   四端发布包 SHA 待发版时补；`CHANGELOG.md` 1.1.7、`docs/ROADMAP.md` / `AGENTS.md` 版本表已随本轮更新。
+3. **发布已完成（2026-12-19）**：tag `1.1.7`、GitHub Release `https://github.com/cxyxlxdm/reverb/releases/tag/1.1.7`
+   已发出，四端资产 `reverb.apk`（`e276e38f…`）、`Reverb.dmg`（`d9185214…`）、
+   `reverb-harmony-1.1.7.app.zip`（`776ec646…`）、`reverb-ios-1.1.7-15-development-signed.ipa`
+   （`12354980…`）与本地 SHA-256 逐字一致；`CHANGELOG.md` / `docs/RELEASE-NOTES.md` /
+   `site/reverb/download.html` / `docs/ROADMAP.md` / `AGENTS.md` 均已同步。
+   官网 `download.html` 与 `privacy.html` 已按单文件流程上传，仓库 / 服务器 / 公网三方 SHA-256 相同。
