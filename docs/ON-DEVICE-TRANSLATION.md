@@ -1,7 +1,7 @@
 # 端侧离线翻译（Android / HarmonyOS，1.1.7）
 
-> 状态：**已实现（2026-12-18，1.1.7）**——Android 与 HarmonyOS 两端代码、文案、单测、解包审计与构建门已落地；
-> 真机上的首次下载 / 续传 / 离线 / 时延与内存读数**尚未实测**（见文末「实现记录」的未验清单）。
+> 状态：**已实现并发布（2026-12-18 / 1.1.7）**——Android 与 HarmonyOS 端侧翻译、macOS 系统翻译均已在真机验过：
+> Android 见 7.7 / 7.7.1，鸿蒙见 7.8 / 7.8.1，macOS 见 7.9；只有 iOS 真机上的译文未跑（共享代码已在 macOS 验过，见 7.10）。
 > 2026-12-10 由用户决定启动，2026-12-11 用户再次确认方案口径；12-18 完成 M1 / M2 代码与构建验证。
 > 背景：1.1.2 的逐字稿中英互译只在 macOS 15+ / iOS 18+ 可用（系统 `Translation` 框架）。
 > Android / 鸿蒙没有系统级文本翻译接口，仓库又禁止接三方 SDK，所以当时明确列为平台边界。
@@ -274,15 +274,34 @@ M0 必须实测而不是照卡片数字：模型文件字节数、sha256、量�
 3. 模型 IR 10 与 1.16.3 不兼容：算子只是 opset 14（完全支持），差的是 `ModelProto.ir_version` 一个字节。鸿蒙编译分支在内存里把 10 改成 9 后用 `CreateSessionFromArray` 建会话，**落盘模型与 sha256 一律不动**，Android / 镜像 / 兜底 release 全保持原样。
 4. NAPI 字符串读取：`napi_get_value_string_utf8(env, v, nullptr, 0, &len)` 在鸿蒙上会 SIGSEGV，改成固定栈缓冲一次读取。
 
-**仍未验 / 如实记录**：① Apple 端真机译文（系统语言包未安装，与本项目无关）。
+**Apple 端**：macOS 已补验，见 7.9；iOS 真机译文未跑，见 7.10。
 
 **测试痕迹已清理**：2026-12-19 收尾时鸿蒙设备上用设置页「清除缓存」清空逐字稿与译文缓存、并「清空播放历史」，应用已停止；此前一轮已清过 Android 侧测试稿、两份译文缓存与两个下载模型。原中文测试稿在 Android 覆盖前备份失败，未能还原 —— 那是测试机上可重新生成的缓存，下次点「生成转录」即可重转。
 
-### 7.9 未验 / 待办（如实记录）
+### 7.9 macOS 系统翻译验证（2026-12-19，1.1.7 正式包 / build 17）
+
+Apple 端走的是系统 `Translation` 框架，语言包由系统提供，与 Android / 鸿蒙的 Opus-MT 是两条独立实现（对照见 `docs/TRANSCRIPT.md` 第六节）。本机（macOS 27，Apple Silicon）此前 `en ↔ zh-Hans` 语言包状态是 `supported`（未安装），这一轮从余音自己的翻译按钮把整条链路走通。
+
+注入方式：把鸿蒙那集 Short Wave 的 80 句英文转写稿写进 `~/Library/Application Support/Reverb/Transcripts/6b1843418b841ef58e5b8981.zh-Hans.json`（`version: 6`，`episodeId` 取本机历史里已有的一集「385-美国黑人如何积累政治力量？为何亚裔难以复制？」），`open "reverb://player?id=…"` 打开播放面板（sheet），CGEvent 点底部第三个分页圆点切到转写页，再点工具栏的翻译图标。
+
+| 判据 | 结果 |
+| --- | --- |
+| 语言包下载确认 | 点翻译按钮后系统弹「下载语言以翻译」，列出 英语 (美国) 与 中文 (普通话，简体)，各有「下载」，右下「完成」；弹窗挂在余音进程自己的 AX 树里（三个按钮 `1263,424` / `1263,480` / `1273,599`，各 50×24），CGEvent 点击可用 |
+| 语言包下载 | 点第一行「下载」后两行同时开始下载（英文进度条刚起步、中文已到约 25%）；完成后 `defaults read com.apple.translationd` 的 `InstalledLocales` 为 `(zh_CN, en_US)`，系统资源 `/System/Library/AssetsV2/com_apple_MobileAsset_UAF_Translation_Assets` 约 815 MB |
+| 译文生成 | 日志 `18:26:23.554 [Translate] 开始翻译 80 句 en→zh-Hans` → `18:29:20.193 [Translate] 翻译完成 80 句`（约 177 s，绝大部分是 815 MB 系统语言包下载；下载完成后系统自动继续，无需再点） |
+| 双语显示 | 每句英文下方出现中文第二行（如「this message comes from ted's podcast」→「这条消息来自ted的播客」），翻译按钮高亮 |
+| 显示 / 收起 | 再点翻译按钮第二行消失（图标恢复普通色），再点一次又出现 |
+| 译文缓存 | `Transcripts/6b1843418b841ef58e5b8981.en.zh-Hans.translation.json` 落盘：`version: 1`、`source: en`、`target: zh-Hans`、`digest: aebdc3b7…`、`lines` 80 条全非空 |
+| 重启缓存命中 | 退出重启后重走一遍（深链 → 圆点 → 翻译按钮），日志 `18:30:15.800 [Translate] 命中译文缓存 80 句`，第二行立即显示，无下载 / 等待 |
+| 日志 | 翻译窗口（18:26–18:35）内 `[W]` / `[E]` 0 条 |
+
+说明：① 译文质量是系统语言包的水平，ASR 稿句首小写、断句碎，译出来也碎（如「S和来自人们的实用见解」），是输入本身的问题，不是缓存或渲染错位；② 系统语言包已留在系统里（系统级资源、所有 App 共用），未卸载；③ 测试注入的逐字稿与译文缓存验收后已从 `Transcripts/` 删除，应用已退出；④ iOS 与 macOS 共用 `TranscriptTranslation.swift` / `TranscriptPage.swift` 这一份代码，iOS 真机上的译文仍未跑（见 7.10）。
+
+### 7.10 未验 / 待办（如实记录）
 
 1. ~~**真机基准数字**~~：✅ 2026-12-19 已补两端读数（鸿蒙见 7.8.1，Android 见 7.7.1）。
 2. ~~**en→zh 鸿蒙推理**~~：✅ 2026-12-19 已补（428 句英文稿全译出，见 7.8）。
-3. **Apple 端真机译文**：系统语言包未安装，与本项目无关。
+3. ~~**Apple 端真机译文**~~：✅ 2026-12-19 macOS 已补（系统语言包下载 + 80 句 en→zh 全译出 + 显示/收起 + 缓存命中，见 7.9）。**iOS 真机译文未跑**：同一份共享代码已在 macOS 验过，iOS 上点系统语言包弹窗需要点击注入，`devicectl` 没有这个通道（WDA 不可用）。
 4. **发布已完成（2026-12-19）**：tag `1.1.7`、GitHub Release `https://github.com/cxyxlxdm/reverb/releases/tag/1.1.7`
    已发出，四端资产 `reverb.apk`（`e276e38f…`）、`Reverb.dmg`（`d9185214…`）、
    `reverb-harmony-1.1.7.app.zip`（`776ec646…`）、`reverb-ios-1.1.7-15-development-signed.ipa`

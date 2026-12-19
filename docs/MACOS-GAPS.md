@@ -250,6 +250,30 @@ cap08e coffee 无结果、cap08f 节目详情页(无归因导航)、cap09 设置
 
 验收后清理:删除测试副本、卸载两个 dmg 卷、退出测试启动的应用;`/Applications/Reverb.app` 保持 1.1.7 (17)。
 
+### 6.5 2026-12-19:1.1.7 逐字稿翻译(系统 Translation 框架)
+
+接 6.4 的同一台机器、同一个 1.1.7 (17) 包。把鸿蒙那集 Short Wave 的 80 句英文转写稿注入
+`~/Library/Application Support/Reverb/Transcripts/6b1843418b841ef58e5b8981.zh-Hans.json`
+(`version: 6`,`episodeId` 对应本机历史里已有的「385-美国黑人如何积累政治力量？为何亚裔难以复制？」),
+`open "reverb://player?id=…"` 打开播放面板(sheet,1260×739),CGEvent 点底部第三个分页圆点进转写页,
+再点工具栏翻译图标(面板内约 1183, 61 pt)。
+
+- 18:26:23 点下翻译:系统弹「下载语言以翻译」(英语 (美国) / 中文 (普通话，简体),各一个「下载」,
+  右下「完成」)。弹窗挂在余音进程自己的 AX 树里(`AXButton 1263,424 50x24` / `1263,480` / `1273,599`),
+  CGEvent 能点。
+- 点第一行「下载」后两行同时开始下载(进度条);系统资源
+  `/System/Library/AssetsV2/com_apple_MobileAsset_UAF_Translation_Assets` 约 815 MB,
+  `defaults read com.apple.translationd` 的 `InstalledLocales = (zh_CN, en_US)`。
+- 18:29:20 `[Translate] 翻译完成 80 句`(从点下到完成约 177 s,绝大部分是语言包下载)。
+  转写页每句英文下方出现中文第二行、翻译按钮高亮;再点一次收起、再点恢复。
+- 缓存 `Transcripts/6b1843418b841ef58e5b8981.en.zh-Hans.translation.json`:`version: 1`、
+  `source: en`、`target: zh-Hans`、`digest: aebdc3b7…`、80 行全非空。
+- 重启后重走:`18:30:15.800 [Translate] 命中译文缓存 80 句`,第二行立即出现。
+- 翻译窗口内日志 0 条 `[W]` / `[E]`。
+
+清理:退出应用、删除注入的逐字稿与译文缓存;系统语言包(en_US / zh_CN)留在系统里未卸。
+详见 `docs/ON-DEVICE-TRANSLATION.md` 7.9。
+
 ## 七、2026-11-09 跨端同时新增:继续收听小组件 / 服务卡片
 
 **这一项不是缺口** —— 四端是同一轮一起做的。单列在这里,是因为 macOS 的落点与手机三端**形态差得最多**,

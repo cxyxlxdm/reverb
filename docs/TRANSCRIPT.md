@@ -482,16 +482,15 @@ Markdown 是「`# 集名` / `_频道_` / `- [M:SS] 内容`」。时间戳位数�
 | 缓存 | `Transcripts/<id>.<源>.<目标>.translation.json` | 同名同格式(`TranslationStore`),`CACHE_VERSION = 1`,摘要 `sha256("v1|<target>|" + 每句正文 + "\n")` |
 | 状态与入口 | 翻译按钮单独包在 `TranslateButton` 里(可用性门槛 macOS 15 / iOS 18) | 逐字稿页头部翻译条(准备 / 下载进度 / 加载模型 / 翻译进度 / 重试 / 显示或收起);设置页「离线翻译模型(英译中 / 中译英)」可分别删除 |
 
-端侧翻译的完整设计、选型实测与未验项见 `docs/ON-DEVICE-TRANSLATION.md`。**1.1.7 未验**:
-真机上的首次下载 / 续传 / 离线 / 时延与峰值内存尚未实测;模型尚未上传镜像与 GitHub
-`models-v1`;`dlopen` 在真机上的库查找路径需在运行时日志确认。
+端侧翻译的完整设计、选型实测与未验项见 `docs/ON-DEVICE-TRANSLATION.md`。
 
-**未验（Apple 端）**:真机上一次完整的翻译还没跑过 —— 本机 `en ↔ zh-Hans` 的语言包状态是
-`supported`(未安装),首次翻译需要用户在 GUI 里点一次系统下载确认。已验的是:语言判定 /
-方向 / 缓存键 10 条单测、Swift 139 项全绿、macOS Debug+Release 编译、iOS 编译门。
+**已验（Apple 端，macOS）**：2026-12-19 从余音转写页的翻译按钮把整条链路走通 —— 系统「下载语言以翻译」
+弹窗 → 下载 英语 (美国) + 中文 (普通话，简体) 语言包（约 815 MB）→ 80 句英文稿 en→zh 全译出、
+第二行对照显示、显示/收起、译文缓存落盘、重启命中缓存秒显（`docs/ON-DEVICE-TRANSLATION.md` 7.9）。
+**iOS 真机译文未跑**（同一份共享代码，`devicectl` 无点击注入通道）。
 
-**1.1.7 已验（Android / 鸿蒙）**:Android `compileReleaseKotlin` + `TranscriptTranslationTest` 12 条、
-`build-translate.sh --engine-only` 编出 `.so`、`pack-models.sh` 六文件校验;鸿蒙
-`assembleHap` BUILD SUCCESSFUL(含 `libreverb_translate.so`、无翻译模型)、`hvigorw test`
-105 条 0 失败(含 `Translation.test.ets` 8 条)。**未验**:真机下载 / 续传 / 离线 / 耗时内存,
-见 `docs/ON-DEVICE-TRANSLATION.md` 7.6。
+**已验（Android / 鸿蒙，1.1.7）**：Android `compileReleaseKotlin` + `TranscriptTranslationTest` 12 条、
+`build-translate.sh --engine-only`、`pack-models.sh` 六文件校验、release 解包审计；鸿蒙 `assembleHap`
++ `hvigorw test` 105 条 0 失败（含翻译单测 8 条）。真机：Pixel 3 与鸿蒙设备两方向模型首下 / 续传 /
+双校验 / 离线 / 译文质量 / 缓存、en→zh 428 句与两端基准均实测，见 `docs/ON-DEVICE-TRANSLATION.md`
+7.7 / 7.7.1 / 7.8 / 7.8.1。

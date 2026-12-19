@@ -487,7 +487,8 @@ privacy_version -int <当前版本>` 走的是 cfprefsd,2026-11-09 实测可用(
 
 说明:① 1.1.7 的 iOS 端无源码改动(只随四端升版本号),本轮验的是「发布包装得上、能起、同意门与主界面正常」;
 ② 无点击注入通道(WDA 不可用),设置页 / 关于页的版本号以 `devicectl device info apps` 读到的安装包版本为准;
-③ 安装后机上免费开发者名额占用变为:WebDriverAgentRunner-Runner、twoyi、余音。
+③ 安装后机上免费开发者名额占用变为:WebDriverAgentRunner-Runner、twoyi、余音;
+④ iOS 真机上的逐字稿译文未跑(与 macOS 共用 `TranscriptTranslation.swift` / `TranscriptPage.swift`,macOS 已于 2026-12-19 从翻译按钮走通,见 `docs/ON-DEVICE-TRANSLATION.md` 7.9;iOS 上点系统语言包弹窗同样需要点击注入)。
 
 ---
 
