@@ -507,8 +507,18 @@ iOS 没有点击注入通道(`devicectl` 不能点屏幕,WDA runner 装不上),�
   (如「this message comes from ted's podcast」→「这条消息来自泰德的播客」),头部翻译图标高亮;
   缓存 `reverb___guide_intro.en.zh-Hans.translation.json`(841 B)落盘:`version: 1`、`source: en`、
   `target: zh-Hans`、`digest: a7a744f5…`、20 行全非空;翻译窗口内日志 0 条 `[W]` / `[E]`。
-- 未在 iOS 上单点:「显示 / 收起」与「重启命中缓存」两步(共享代码 macOS 已验,见
-  `docs/ON-DEVICE-TRANSLATION.md` 7.9)。
+- 第二轮补验(容器重置、重启后,语言包已在系统里,重新注入同一份 20 句稿):
+  - 「显示 / 收起」:用户点翻译图标收起第二行、再点恢复,界面正常(此步无日志)。
+  - 「重启命中缓存」:杀掉并重开 → 点「余音使用引导」→ 播放页 → 转录 → 点翻译:日志
+    `19:54:50.217 [Translate] 命中译文缓存 20 句`;19:55 截图显示 20 句英文下方直接出现中文第二行、
+    翻译图标高亮;缓存文件 digest 仍为 `a7a744f5…`、20 行全非空。
+  - 「清除缓存连译文一起清」:用户点 设置 → 清除缓存 确认后,日志 `20:11:39.136 [Repo] 清除缓存 popular=1 份`、
+    `20:11:39.138 [Transcript] clearAll files=2`(注入的逐字稿 + 译文缓存两份一起删)、
+    `[AudioCache] clearAll entries=0`、`[Artwork] clearAll files=8`;`Transcripts/` 目录 0 文件。
+  - 一条瞬时告警:`19:49:17.031 [W] [Translate] 语言包准备失败:无法翻译`(第二轮第一次点翻译后 0.15 s,
+    界面此时为「需要先下载语言包,请重试」);重试(`19:49:21.600`)后到 `19:54:38.306` 再次开始并
+    `19:54:38.906 翻译完成`(0.6 s)。原因未定位(仅出现一次,用户未描述当时弹窗),
+    后续若复现优先查 iOS 系统日志的 `translationd`。
 - **清理时的坑(如实记录)**:用 `devicectl device copy to --source <空目录>
   --destination "Library/Application Support/Reverb/Transcripts" --remove-existing-content true`
   想删掉注入的两个文件,结果它把**整个应用数据容器**清空了(`Library/Application Support/Reverb`、

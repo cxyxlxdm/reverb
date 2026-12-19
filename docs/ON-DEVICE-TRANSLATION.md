@@ -310,15 +310,18 @@ iOS 上没有点击注入通道（`devicectl` 不能点屏幕，WDA runner 装�
 | 双语显示 | 截图（`devicectl device capture screenshot`，1206×2622）：转录页 20 句英文下方逐句出现中文第二行（如「this message comes from ted's podcast」→「这条消息来自泰德的播客」、「Lly graham uncovers valuable framework」→「Lly graham揭示了有价值的框架」），头部翻译图标高亮 |
 | 译文缓存 | `reverb___guide_intro.en.zh-Hans.translation.json` 落盘（841 B）：`version: 1`、`source: en`、`target: zh-Hans`、`digest: a7a744f5…`、`lines` 20 条全非空 |
 | 日志 | 翻译窗口（19:25–19:39）内 `[W]` / `[E]` 0 条 |
-| 未在 iOS 上单测的两步 | 「显示 / 收起」与「重启命中缓存」：需要再点两次屏幕，共享代码与同一套逻辑已在 macOS 验过（见 7.9） |
+| 显示 / 收起 | 第二轮补验（容器重置、重启后，语言包已在系统里）：用户点翻译图标收起第二行、再点恢复，界面切换正常（此步无日志） |
+| 重启命中缓存 | 杀掉并重开余音 → 点「余音使用引导」→ 播放页 → 转录 → 点翻译：日志 `19:54:50.217 [Translate] 命中译文缓存 20 句`，19:55 截图显示 20 句英文下方直接出现中文第二行、翻译图标高亮；缓存文件 digest 仍为 `a7a744f5…`、20 行全非空 |
+| 清除缓存连译文一起清 | 用户在 设置 → 清除缓存 确认后：日志 `20:11:39.136 [Repo] 清除缓存 popular=1 份`、`20:11:39.138 [Transcript] clearAll files=2`（注入的逐字稿 + 译文缓存两份一起删）、`[AudioCache] clearAll entries=0`、`[Artwork] clearAll files=8`；`Transcripts/` 目录 0 文件 |
+| 一条瞬时告警（如实记录） | 第二轮第一次点翻译（`19:49:16.882`）后 0.15 s 报 `19:49:17.031 [W] [Translate] 语言包准备失败:无法翻译`（界面此时为「需要先下载语言包，请重试」）；重试（`19:49:21.600`）后直到 `19:54:38.306` 才再次 `开始翻译` 并 `19:54:38.906 翻译完成`（0.6 s，语言包已在系统里）。**原因未定位**（仅出现这一次；疑似容器重置/重启后系统翻译服务的瞬时不可用或语言包被要求重新准备，用户未描述当时弹窗），不阻塞结论，后续若复现优先查 iOS 系统日志的 `translationd` |
 
-**清理时踩的坑（如实记录）**：想删掉注入的两个文件，用了 `xcrun devicectl device copy to … --source <空目录> --destination "Library/Application Support/Reverb/Transcripts" --remove-existing-content true` —— 它没有只清 `Transcripts`，而是把**整个应用数据容器**清空了（`Library/Application Support/Reverb`、`Library/Preferences`、日志、封面缓存、历史、播放状态全没了；随后报 `Failed to retrieve the file node for …/Transcripts`）。这台是测试机，丢掉的是安装当天的默认数据（历史里只有引导集，设置全是默认值），没有用户数据；系统语言包在系统层，未受影响。**重启实测（19:38）**：没有重弹隐私同意页（`privacy_version` 由 cfprefsd 缓存着，与「直接写 plist 会被缓存挡住」是同一件事的两面），直接进主界面；丢的是历史与播放状态（重启后 Widget 为 `empty=true`、发现页只剩「余音使用引导」卡片），封面与热门缓存在启动时自动重建、日志 0 条 `[W]`/`[E]`。**`devicectl` 没有删除单文件的命令，也不要用 `--remove-existing-content` 去清应用容器**；要清就删文件后靠 App 自己的「清除缓存」，或者接受整容器重置。
+**清理时踩的坑（如实记录）**：想删掉注入的两个文件，用了 `xcrun devicectl device copy to … --source <空目录> --destination "Library/Application Support/Reverb/Transcripts" --remove-existing-content true` —— 它没有只清 `Transcripts`，而是把**整个应用数据容器**清空了（`Library/Application Support/Reverb`、`Library/Preferences`、日志、封面缓存、历史、播放状态全没了；随后报 `Failed to retrieve the file node for …/Transcripts`）。这台是测试机，丢掉的是安装当天的默认数据（历史里只有引导集，设置全是默认值），没有用户数据；系统语言包在系统层，未受影响。**重启实测（19:38）**：没有重弹隐私同意页（`privacy_version` 由 cfprefsd 缓存着，与「直接写 plist 会被缓存挡住」是同一件事的两面），直接进主界面；丢的是历史与播放状态（重启后 Widget 为 `empty=true`、发现页只剩「余音使用引导」卡片），封面与热门缓存在启动时自动重建、日志 0 条 `[W]`/`[E]`。**`devicectl` 没有删除单文件的命令，也不要用 `--remove-existing-content` 去清应用容器**；要清就靠 App 自己的「清除缓存」（20:11 实测可用，见上表）或接受整容器重置。
 
 ### 7.10 未验 / 待办（如实记录）
 
 1. ~~**真机基准数字**~~：✅ 2026-12-19 已补两端读数（鸿蒙见 7.8.1，Android 见 7.7.1）。
 2. ~~**en→zh 鸿蒙推理**~~：✅ 2026-12-19 已补（428 句英文稿全译出，见 7.8）。
-3. ~~**Apple 端真机译文**~~：✅ 2026-12-19 macOS（7.9）与 iOS（7.9.1）均已补验。iOS 上「显示 / 收起」与「重启命中缓存」两步未单点（共享代码已在 macOS 验过；iOS 无点击注入通道）。
+3. ~~**Apple 端真机译文**~~：✅ 2026-12-19 macOS（7.9）与 iOS（7.9.1）均已补验，iOS 的显示 / 收起、重启命中缓存、清除缓存连译文一起清也已补齐（7.9.1 第二轮）。1.1.7 验证项全部完成。
 4. **发布已完成（2026-12-19）**：tag `1.1.7`、GitHub Release `https://github.com/cxyxlxdm/reverb/releases/tag/1.1.7`
    已发出，四端资产 `reverb.apk`（`e276e38f…`）、`Reverb.dmg`（`d9185214…`）、
    `reverb-harmony-1.1.7.app.zip`（`776ec646…`）、`reverb-ios-1.1.7-15-development-signed.ipa`
