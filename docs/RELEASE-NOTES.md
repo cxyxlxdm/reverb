@@ -7,6 +7,29 @@
 > 四个平台统一从 https://cxyxl.cn/reverb/download.html 下载：本站镜像为主，GitHub Releases 兜底。
 > 文中提到的「商店包」是 2026-12-02 为审核临时拆出的历史渠道，已不再提交，也不代表当前下载到的是哪一版。
 
+## 1.1.7.1 — 2026-12-19（Android / HarmonyOS / macOS / iOS）
+
+> 下载：https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）
+
+### 说明
+
+- 本版是 1.1.7 的版本号收尾：功能与代码同 1.1.7，没有新增或修改功能，只把四端版本号与构建号 +1，并同步 1.1.7 四端真机验收完成后的说明。
+- 已装 1.1.7 的用户可以直接升级到 1.1.7.1（应用内更新会提示）；不升级也不影响使用。
+
+### 下载与安装
+
+| 平台 | 文件名 | 大小 | SHA-256 |
+|---|---|---:|---|
+| Android | `reverb.apk` | 32,095,437 B | `17db33a2241e69e65fef8ef6b35e02206efc3f912b215dee4acaef84fac98c20` |
+| macOS | `Reverb.dmg` | 7,428,863 B | `b3eb5bd4a5defa5a3eb34d77405e06a0a30ca01fbc2f7ea3862510673ef3c005` |
+| HarmonyOS NEXT | `reverb-harmony-1.1.7.1.app.zip` | 16,596,674 B | `23be7c44c0830ad2d253e31dfd118cad109dd4bcd19972b9db138a2d094b7992` |
+| iOS | `reverb-ios-1.1.7.1-16-development-signed.ipa` | 2,663,135 B | `96b9c3f8f356bb2fe9dcb1315e5df130172f62a6b116eb30497e2a27688be3b3` |
+
+- Android：Android 8.0 及以上，安装时允许「未知来源」；应用内更新指向本站镜像上的同一份 `reverb.apk`。
+- macOS：通用二进制，Apple Silicon 与 Intel 都可用。
+- HarmonyOS NEXT：zip 解压后用 hdc 在开发者模式下安装；步骤见 `docs/HARMONYOS-SIDELoad.md`。
+- iOS：个人团队 7 天开发签名，需侧载安装，到期后请重新下载安装。
+
 ## 1.1.7 — 2026-12-19（Android / HarmonyOS / macOS / iOS）
 
 > 下载：https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）
