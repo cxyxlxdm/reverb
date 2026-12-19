@@ -469,6 +469,26 @@ xcodebuild … -configuration Release … && xcrun devicectl device install app 
 privacy_version -int <当前版本>` 走的是 cfprefsd,2026-11-09 实测可用(当时版本 5);
 上面 ① 的问题是「写文件」而不是 defaultsd,两者别混为一谈。
 
+### 5. 真机验收(2026-12-19,1.1.7)
+
+同一台 iPhone 16 Pro(iOS 27.2.1,UDID `00008140-000425693A7B001C`)。装的是发布用开发签名包
+`ios/dist/reverb-ios-1.1.7-15-development-signed.ipa`(解出 `.app` 后 `devicectl device install app`),
+主 App 与 Widget 描述文件 2026-12-21 10:03 UTC 到期、均登记了这台 UDID。
+
+| 步骤 | 结果 |
+| --- | --- |
+| 安装 | **首次因免费开发者名额已满被拒**:`MIInstallerErrorDomain error 13`「maximum number of installed apps using a free developer profile」(机上已有 AgentDeviceRunnerUITests-Runner / WebDriverAgentRunner-Runner / twoyi 三个)。经用户同意卸载 `com.zhonger.codex.agentdevice.runner.uitests.xctrunner` 后安装成功 |
+| 版本 | `devicectl device info apps` 读到 `余音 / com.yuyin.reverb / 1.1.7 / 15` |
+| 首次启动 | 先报 `FBSOpenApplicationErrorDomain error 3`(新证书未信任);用户在 设置 → 通用 → VPN与设备管理 → 开发者 App 信任 `Apple Development: ailurus@foxmail.com (ACYBTV5UFW)` 后正常启动 |
+| 隐私同意门 | 首启显示「隐私政策与数据说明」(1.1.7 `PRIVACY_VERSION` 14 → 15,新装必弹);系统「允许余音使用无线数据」授权后点「同意并继续」进入主界面 |
+| 主界面 | 五格 tab(发现 / 电台 / 追更 / 音阁 / 设置)与「余音使用引导」卡片正常;每日热门从网络拉到 28 个频道与封面(截图为证) |
+| 应用日志 | `Library/Application Support/Reverb/Logs/reverb.log` 31 行,`grep -c ' [EW] '` **0**;`[Charts] top region=cn → 28 频道`、`[Repo] refreshPopular … 28 频道`、Artwork cached 均在 |
+| 进程 | `devicectl device info processes` 可见 `Reverb.app/Reverb`(pid 1518)存活 |
+
+说明:① 1.1.7 的 iOS 端无源码改动(只随四端升版本号),本轮验的是「发布包装得上、能起、同意门与主界面正常」;
+② 无点击注入通道(WDA 不可用),设置页 / 关于页的版本号以 `devicectl device info apps` 读到的安装包版本为准;
+③ 安装后机上免费开发者名额占用变为:WebDriverAgentRunner-Runner、twoyi、余音。
+
 ---
 
 ## 本机现状（2026-12-04 更新）
