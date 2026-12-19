@@ -152,15 +152,18 @@ fun ScreenHeader(
                 .clip(RoundedCornerShape(2.dp))
                 .background(MaterialTheme.colorScheme.secondary)
         )
-        // 1.1.6:副标题位**恒占一行**(没有副标题的页面放一个不换行空格)。
-        // 原先没有副标题的页面整块高度少约 32dp,切 tab 时下方搜索框/列表整体上下跳;
-        // 固定高度后 发现/电台/音阁 三页的标题区完全对齐,切换不再跳动。
-        Spacer(Modifier.height(12.dp))
-        Text(
-            subtitle?.takeIf { it.isNotBlank() } ?: "\u00A0",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.secondary,
-            maxLines = 1
-        )
+        // 1.1.7.2:不再为副标题恒占一行(没有副标题也塞一个不换行空格)。
+        // 发现 / 追更 / 音阁 / 电台都不传副标题,空行会让金线与下方内容之间多出
+        // 约 32dp 空白;去掉后三页标题区仍然等高,切 tab 不会跳动。
+        // 副标题仅在真正传入时显示(金线下 8dp)。
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 1
+            )
+        }
     }
 }

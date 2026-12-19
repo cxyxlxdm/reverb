@@ -15,12 +15,13 @@
 - **发现页顶部只留「发现」二字**（四端）：与追更 / 音阁同形，不再把「余音 + 余音绕梁，隽永悠长」放在发现页页头。
 - **品牌挪到侧边栏顶部**（Android / HarmonyOS）：抽屉抬头显示「余音」+「余音绕梁，隽永悠长」，分割线放在标语与「累计收听」之间；原「累计收听」统计头保留。iOS / macOS 没有侧边栏，品牌与标语留在「关于余音」页，发现页页头同步改为「发现」。
 - **侧边栏与音阁菜单去掉右侧 `>` 箭头**（Android / HarmonyOS）：整行可点，图标与文字已表明是入口；侧边栏所有图标统一为 36dp 圆角底 + 20dp 图标、左缘对齐；累计收听与听觉足迹之间的间距与其他菜单项统一（24dp）。
+- **页头金线与内容间距收紧**（Android）：发现 / 追更 / 音阁顶部标题下的金色短线不再为副标题预留空行，与下方内容的间距由约 40dp 收到 8dp。
 
 ### 工程要点
 
 - 四端版本号升到 1.1.7.2，构建号 +1（Android 21 / HarmonyOS 1000020 / macOS 19 / iOS 17）。
-- 代码改动：Android `ReverbRoot.kt` / `DiscoverScreen.kt` / `LibraryScreen.kt`、HarmonyOS `Index.ets` / `DiscoverPage.ets` / `LibraryPage.ets`、iOS / macOS `DiscoverView.swift`；无数据格式与接口变更。
-- 验证：Android 真机截图（发现页页头、抽屉品牌 / 分割线 / 图标 / 无箭头 / 菜单项等距、音阁无箭头），四端构建门重跑。
+- 代码改动：Android `ReverbRoot.kt` / `DiscoverScreen.kt` / `LibraryScreen.kt` / `Widgets.kt`、HarmonyOS `Index.ets` / `DiscoverPage.ets` / `LibraryPage.ets`、iOS / macOS `DiscoverView.swift`；无数据格式与接口变更。
+- 验证：Android 真机截图（发现页页头、抽屉品牌 / 分割线 / 图标 / 无箭头 / 菜单项等距、三页页头金线间距、音阁无箭头），四端构建门重跑。
 
 ---
 
