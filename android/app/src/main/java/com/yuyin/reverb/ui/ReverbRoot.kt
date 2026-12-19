@@ -569,22 +569,26 @@ private fun MainShell(
                         modifier = Modifier.padding(horizontal = 20.dp),
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                     )
+                    // 与下面的 DrawerItem / 主题切换同一套图标规格(36dp 圆角底 + 20dp 图标)
+                    // 与同一左边距(20dp):侧边栏里所有图标必须等大、左缘对齐。
                     Row(
-                        Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 18.dp),
+                        // bottom 与 DrawerItem 的 vertical 同为 12dp:累计收听 → 听觉足迹的间隙
+                        // = 12 + 12 = 24dp,与下面各菜单项之间完全一致(不再另加 Spacer)。
+                        Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Rounded.GraphicEq,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         Spacer(Modifier.width(14.dp))
@@ -611,7 +615,6 @@ private fun MainShell(
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
                     DrawerItem(
                         icon = Icons.Rounded.BarChart,
                         label = stringResource(R.string.footprint_title)

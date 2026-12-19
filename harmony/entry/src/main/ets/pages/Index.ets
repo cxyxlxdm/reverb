@@ -1102,15 +1102,17 @@ struct Index {
             .color(withAlpha(this.scheme().outline, 0.5))
             .margin({ left: 20, right: 20 })
 
+          // 与下面的 drawerItem / 主题切换同一套图标规格(36vp 圆角底 + 20vp 图标)
+          // 与同一左边距(20vp):侧边栏里所有图标必须等大、左缘对齐。
           Row({ space: 14 }) {
             Row() {
-              Glyph({ symbol: Sym.playing, dim: 22, color: this.scheme().primary })
+              Glyph({ symbol: Sym.playing, dim: 20, color: this.scheme().primary })
             }
-            .width(40)
-            .height(40)
+            .width(36)
+            .height(36)
             .justifyContent(FlexAlign.Center)
-            .backgroundColor(withAlpha(this.scheme().primary, 0.14))
-            .borderRadius(12)
+            .backgroundColor(withAlpha(this.scheme().primary, 0.12))
+            .borderRadius(10)
 
             Column({ space: 2 }) {
               Text(L.s('drawer_listen_total'))
@@ -1130,10 +1132,10 @@ struct Index {
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
-          .padding({ left: 24, right: 24, top: 14, bottom: 18 })
+          // bottom 与 drawerItem 的 vertical 同为 12vp:累计收听 → 听觉足迹的间隙
+          // = 12 + 12 = 24vp,与下面各菜单项之间完全一致(不再另加间隔)。
+          .padding({ left: 20, right: 20, top: 14, bottom: 12 })
           .alignItems(VerticalAlign.Center)
-
-          Row().width('100%').height(8)
 
           this.drawerItem(Sym.footprint, L.s('footprint_title'), () => {
             this.closeDrawer();
