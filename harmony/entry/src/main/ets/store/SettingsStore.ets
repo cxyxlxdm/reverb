@@ -199,6 +199,12 @@ export class SettingsStore {
   /// 局域网同步(默认开):设置里的入口。关闭即隐藏入口并收起已打开的面板。
   lanSyncEnabled: boolean = true;
   /**
+   * 哔哩哔哩(默认**关**):音阁菜单里的「哔哩哔哩」入口与面板。
+   * 2026-12-19 华为应用商店上架档:只有用户在设置 → 功能开关里手动勾选后才显示。
+   * 关闭只影响音阁入口,不影响粘贴 B 站链接当单集播放的既有功能。
+   */
+  bilibiliEnabled: boolean = false;
+  /**
    * 三方内容目录与封面(默认**开**):同时控制播客榜单、随包种子与三方封面。
    * 2026-12-04 起不再向应用商店提交包,当初为合规默认关掉内置目录的理由已不存在,
    * 默认值翻成 true、与其它三端一致;开关保留,老用户已存的值仍沿用。
@@ -250,6 +256,7 @@ export class SettingsStore {
     this.radioFullEnabled = Prefs.getBool('radio_full_enabled', true);
     this.castEnabled = Prefs.getBool('cast_enabled', true);
     this.lanSyncEnabled = Prefs.getBool('lan_sync_enabled', true);
+    this.bilibiliEnabled = Prefs.getBool('bilibili_enabled', false);
     this.thirdPartyContentEnabled = Prefs.getBool(SettingsStore.THIRD_PARTY_KEY, true);
     SettingsStore.writeThirdPartyContentForWidget(this.thirdPartyContentEnabled);
     AppStorage.setOrCreate(SettingsStore.THIRD_PARTY_KEY, this.thirdPartyContentEnabled);
@@ -415,6 +422,10 @@ export class SettingsStore {
   setLanSyncEnabled(v: boolean): void {
     this.lanSyncEnabled = v;
     Prefs.put('lan_sync_enabled', v);
+  }
+  setBilibiliEnabled(v: boolean): void {
+    this.bilibiliEnabled = v;
+    Prefs.put('bilibili_enabled', v);
   }
   setThirdPartyContentEnabled(v: boolean): void {
     this.thirdPartyContentEnabled = v;

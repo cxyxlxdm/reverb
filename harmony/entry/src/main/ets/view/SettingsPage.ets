@@ -373,7 +373,7 @@ export struct SettingsPage {
           onDismiss: () => { this.backup = null; }
         })
       }
-      // 功能聚合开关:六项勾选直接写设置(没有"确定/取消"),故状态由它自己读 store。
+      // 功能聚合开关:各项勾选直接写设置(没有"确定/取消"),故状态由它自己读 store。
       if (this.features) {
         FeatureSwitchDialog({
           scheme: this.scheme,
@@ -480,10 +480,11 @@ export struct SettingsPage {
   }
 
   /**
-   * 聚合开关的一项被改。三项(逐字稿 / 投播 / 局域网同步)都是**当场生效**:
+   * 聚合开关的一项被改。四项(逐字稿 / 投播 / 局域网同步 / 哔哩哔哩)都是**当场生效**:
    * - 关投播:本端播放页的投播是系统 `AVCastPicker`,会话归系统管,关掉入口即不再发起;
    *   已在投的那台由系统面板自己停(应用侧没有可调用的断开接口)。
    * - 关同步:把已经打开的面板收起。
+   * - 哔哩哔哩:音阁菜单与子页是否出现(默认关,只有手动勾选才显示)。
    *
    * 华为应用商店档已去掉电台、完整直播电台、三方内容三项(首页/音阁不再有对应功能)。
    */
@@ -495,6 +496,8 @@ export struct SettingsPage {
     } else if (idx === 2) {
       this.settings.setLanSyncEnabled(on);
       if (!on) this.lanSync = false;
+    } else if (idx === 3) {
+      this.settings.setBilibiliEnabled(on);
     }
     this.onChanged();
   }
@@ -1225,10 +1228,10 @@ struct BackupSectionDialog {
 /**
  * 功能聚合开关(Android `FeatureSwitchDialog` 的同构体)。
  *
- * 与 BackupSectionDialog 的差别:**没有确认按钮**。六项都是勾上/取消即写设置、立即生效,
+ * 与 BackupSectionDialog 的差别:**没有确认按钮**。各项都是勾上/取消即写设置、立即生效,
  * 所以勾选状态的真值在 `SettingsStore` 里,本组件只读不存 —— `@ObjectLink` 保证
  * store 任一字段被赋值时这棵子树重跑 build(H7 那条对象级观察此刻正好帮上忙,
- * 因为这里关心的本来就是"六项里任意一项变了")。
+ * 因为这里关心的本来就是"任意一项变了")。
  *
  * 仍是独立子组件而不是页面里的 `@Builder`:它要在打开期间连点多次并随 store 刷新,
  * 而 `@Builder` 的值参数一次性(H6/H19/H27/H139),挂在页面上不会更新。
@@ -1242,12 +1245,14 @@ struct FeatureSwitchDialog {
   onDismiss: () => void = () => {};
 
   /// 顺序即 idx,与页面的 applyFeature 一一对应。
-  /// 华为应用商店档只留三项:电台、完整直播电台、三方内容已从功能开关里去掉。
+  /// 华为应用商店档只留四项:电台、完整直播电台、三方内容已从功能开关里去掉;
+  /// 哔哩哔哩默认不勾选,勾选后才在音阁显示。
   private rows(): FeatureRow[] {
     return [
       new FeatureRow(L.s('set_transcription'), this.settings.transcriptionEnabled),
       new FeatureRow(L.s('a11y_cast'), this.settings.castEnabled),
-      new FeatureRow(L.s('set_lan_sync'), this.settings.lanSyncEnabled)
+      new FeatureRow(L.s('set_lan_sync'), this.settings.lanSyncEnabled),
+      new FeatureRow(L.s('set_bilibili'), this.settings.bilibiliEnabled)
     ];
   }
 

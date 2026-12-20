@@ -144,22 +144,29 @@ export struct LibraryPage {
 
   aboutToAppear(): void {
     // 华为应用商店档:音阁里没有电台入口;历史深链送进来的 radio 段一律回菜单。
-    this.section = this.initialSection === 'radio' ? '' : this.initialSection;
+    // 哔哩哔哩默认关闭,只有设置 → 功能开关里手动勾选后才有入口。
+    const invalid = this.initialSection === 'radio' ||
+      (this.initialSection === LIB_SEC_BILIBILI && !this.settings.bilibiliEnabled);
+    this.section = invalid ? '' : this.initialSection;
   }
 
   /// 音阁菜单(与 Android `LibraryScreen` 同序):订阅 / 收藏 / 下载 / 待播 /
   /// 历史 / 批注 / 哔哩哔哩,一行一个功能并带图标。
-  /// 华为应用商店档没有电台(连入口一起删掉,不受任何设置开关影响)。
+  /// 华为应用商店档没有电台(连入口一起删掉,不受任何设置开关影响);
+  /// 哔哩哔哩入口受功能开关控制,默认不显示。
   private menuItems(): LibMenuItem[] {
-    return [
+    const items: LibMenuItem[] = [
       { id: LIB_SEC_SUBS, label: L.s('lib_subscriptions'), icon: Sym.subscribe },
       { id: LIB_SEC_FAV, label: L.s('lib_favorites'), icon: Sym.favoriteOff },
       { id: LIB_SEC_DL, label: L.s('lib_downloads'), icon: Sym.download },
       { id: LIB_SEC_QUEUE, label: L.s('lib_queue'), icon: Sym.queue },
       { id: LIB_SEC_HISTORY, label: L.s('lib_history'), icon: Sym.historyClock },
-      { id: LIB_SEC_NOTES, label: L.s('lib_notes'), icon: Sym.note },
-      { id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo }
+      { id: LIB_SEC_NOTES, label: L.s('lib_notes'), icon: Sym.note }
     ];
+    if (this.settings.bilibiliEnabled) {
+      items.push({ id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo });
+    }
+    return items;
   }
 
   private sectionTitle(): string {
@@ -177,7 +184,8 @@ export struct LibraryPage {
     // 弹确认框时要连页头一起遮住(与 Android 的 AlertDialog 同范围),所以确认框挂在
     // 整页的 Stack 上。
     Stack() {
-      if (this.section.length === 0) {
+      if (this.section.length === 0 ||
+        (this.section === LIB_SEC_BILIBILI && !this.settings.bilibiliEnabled)) {
         this.libraryMenu()
       } else if (this.section === LIB_SEC_BILIBILI) {
         // 哔哩哔哩子页的顶栏由 BilibiliPanel 自己画(普通页 / UP 主页 / 搜索页共用

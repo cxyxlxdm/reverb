@@ -63,7 +63,7 @@
   榜单、随机/情境电台、应用内更新、投播入口都在。`src/main/assets/` 下两份 json 随包,
   `build.gradle` 只有一份 `defaultConfig`(`CATALOG` / `SPECTRUM` / `SELF_UPDATE` / `CAST` 均为
   `true`),`AsrFactory.HAS_ENGINE=true`。`build-release.sh` 不带渠道参数。
-- **鸿蒙** `dist/reverb.app` —— **2026-12-19 起华为应用商店上架档 `Features.CATALOG=false`**:无内容目录/推荐/电台/关键词搜索,只收手动粘贴的 RSS / B 站链接;搜索框提示「粘贴 RSS 地址或 B 站链接」,关键词输入提示仅支持这两种方式;音阁无「电台」入口(保留「哔哩哔哩」面板);功能开关只留逐字稿 / 投播 / 局域网同步;关于页、许可页文案同步精简。`rawfile/radio_stations.json` 仍随包但界面不提供入口。
+- **鸿蒙** `dist/reverb.app` —— **2026-12-19 起华为应用商店上架档 `Features.CATALOG=false`**:无内容目录/推荐/电台/关键词搜索,只收手动粘贴的 RSS / B 站链接(界面文案只写「粘贴 rss 地址」,不再提及 B 站);关键词输入提示「仅支持粘贴 rss 地址」;音阁无「电台」入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认关闭,手动勾选后才显示);功能开关为逐字稿 / 投播 / 局域网同步 / 哔哩哔哩;关于页、许可页文案同步精简。`rawfile/radio_stations.json` 仍随包但界面不提供入口。
 - **macOS** dmg / **iOS** 开发签名 ipa —— 本就没有渠道拆分,待遇与上面两端一致。
 
 当初的合规背景(留作历史,不再是设计输入):华为 2026-11-24 与 12-02 两次以「应用含有知名播客、
@@ -79,7 +79,7 @@ CCTV 电台等内容,未提供授权证明」(审核指南 9.5)驳回 1.1.0,于�
 | 内置精选清单(144 条) | 有(`src/main/assets/seed_podcasts.json`) | 无(商店档;在线目录不启用) | 有(`macos/Resources/`) | 有(`ios/Resources/`) |
 | 随包直播电台清单 | 有(`src/main/assets/radio_stations.json`) | 随包但界面不提供入口 | 有 | 有 |
 | 关键词检索(Apple/fyyd/gpodder + B 站) | 有(节目 + 单集) | 无(商店档;只收粘贴的 RSS / B 站链接) | 有 | 有 |
-| 关联 B 站账号(1.1.4,可选) | 扫码登录 → 最新动态 / 我的关注 / UP 投稿;搜索结果可翻下一页视频 | 有 | 有 | 有 |
+| 关联 B 站账号(1.1.4,可选) | 扫码登录 → 最新动态 / 我的关注 / UP 投稿;搜索结果可翻下一页视频 | 需先在功能开关勾选「哔哩哔哩」,音阁才显示入口 | 有 | 有 |
 | 鸿蒙安装包获取方式 | — | 官网下载正式包留档;装机按 `docs/HARMONYOS-SIDELoad.md` 用 debug 包 + hdc | — | — |
 | 电台页 | 我的电台 + 热门 + 精选 + 搜索;「完整直播电台」开关默认开 | 无入口(商店档) | 同 Android(无该开关,恒开) | 同 Android(无该开关,恒开) |
 | 首屏 | 分类榜单 | 粘贴 RSS / B 站链接入口 + 引导卡 | 推荐首页(发现) | 分类榜单 |
