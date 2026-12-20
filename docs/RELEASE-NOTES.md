@@ -8,6 +8,34 @@
 > 文中提到的「商店包」是 2026-12-02 为审核临时拆出的历史渠道，已不再提交，也不代表当前下载到的是哪一版。
 > **例外（2026-12-19 起）**：HarmonyOS 端按华为应用商店上架要求做减法（发现页无推荐/关键词搜索、音阁无电台、功能开关去电台与三方内容），目标重新上架华为应用商店；其余三端分发方式不变。
 
+## 1.1.8 — 2026-12-20（Android / HarmonyOS / macOS / iOS）
+
+> 下载：https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）
+
+### 新增与改进
+
+- **侧边抽屉手势统一**（Android / HarmonyOS）：主界面横向任意位置向右滑都能拉出侧边栏（底栏那一条仍留给 tab 切换）；侧边栏打开后向左滑一小段距离（约抽屉宽度的 12%）即可收起，两端手感与阈值一致。
+- **HarmonyOS 端按华为应用商店上架要求精简**（仅 HarmonyOS）：
+  - 发现页不提供推荐、分类榜与随机电台，也不能按关键词搜索播客或单集，只支持手动粘贴 RSS 地址（仍兼容粘贴 B 站链接 / BV 号，界面文案不再体现）。
+  - 搜索框提示改为「粘贴 rss 地址」，输入关键词时提示「仅支持粘贴 rss 地址」。
+  - 音阁去掉「电台」入口；「哔哩哔哩」入口改由功能开关控制，默认不勾选，手动勾选后才显示。
+  - 功能开关去掉「电台」与「三方内容」，保留逐字稿 / 投播 / 局域网同步，并新增「哔哩哔哩」。
+  - 关于页、开源许可页与引导文案同步精简。
+
+### 下载与安装
+
+| 平台 | 文件名 | 大小 | SHA-256 |
+|---|---|---:|---|
+| Android | `reverb.apk` | 32,095,437 B | `b7d76f70499f66adf95e8bd5e3eff996415616211fbefd9916a081c1a3e3e5e6` |
+| macOS | `Reverb.dmg` | 7,428,824 B | `b6e7211086a2d92d1a8d203e97af5f2f2cc51d359373a46b293a85bdfe3632db` |
+| HarmonyOS NEXT | `reverb-harmony-1.1.8.app.zip` | 16,567,456 B | `a373967b79b6894c0f0ba4f8810ef0caa03888deb28bfbad68128a37169f18e3` |
+| iOS | `reverb-ios-1.1.8-18-development-signed.ipa` | 2,663,133 B | `e9afef667c756f1daac0852e3c7c2bd510e8231b4286fd19e9f6bdb8de1965f4` |
+
+- Android：Android 8.0 及以上，安装时允许「未知来源」；应用内更新指向本站镜像上的同一份 `reverb.apk`。
+- macOS：通用二进制，Apple Silicon 与 Intel 都可用。
+- HarmonyOS NEXT：zip 解压后用 hdc 在开发者模式下安装；步骤见 `docs/HARMONYOS-SIDELoad.md`。
+- iOS：个人团队 7 天开发签名，需侧载安装，到期后请重新下载安装。
+
 ## 1.1.7.2 — 2026-12-19（Android / HarmonyOS / macOS / iOS）
 
 > 下载：https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）

@@ -398,10 +398,9 @@ private fun MainShell(
     val screenWidthPx = with(density) { screenWidthDp.dp.toPx() }
     val drawerWidthDp = minOf(300.dp, (screenWidthDp * 0.78f).dp)
     val drawerWidthPx = with(density) { drawerWidthDp.toPx() }
-    // 起手区:原先只在 [系统手势边距, 64dp] 这一条窄带里能拉,手指稍靠里就拉不动。
-    // 现在放宽到屏宽 38%;最靠边那一条仍留给系统返回手势,不跟它抢。
+    // 起手区:与 Harmony 对齐,横向整屏都能起手(原先只到屏宽 38%,靠右一点就拉不出来);
+    // 最靠左那一条仍留给系统返回手势,不跟它抢。
     val gestureInsetLeftPx = WindowInsets.systemGestures.getLeft(density, LayoutDirection.Ltr).toFloat()
-    val openZonePx = maxOf(with(density) { 64.dp.toPx() }, screenWidthPx * 0.38f)
     // 底部胶囊栏那一条横滑是「切 tab」,不是抽屉起手。起手区只到栏顶为止,
     // 否则在发现 tab 上按住底栏往旁边拖会被抢成右滑拉抽屉。
     val bottomBarTopFromBottomPx = with(density) { GLASS_BAR_H.toPx() } +
@@ -464,15 +463,16 @@ private fun MainShell(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            // 主界面左侧起手区按下并右滑 → 拉出抽屉;二级页 / 抽屉已打开时不走这里。
-            .pointerInput(drawerWidthPx, openZonePx) {
+            // 主界面横向任意位置按下并右滑 → 拉出抽屉;二级页 / 抽屉已打开时不走这里。
+            .pointerInput(drawerWidthPx, screenWidthPx, gestureInsetLeftPx) {
                 awaitEachGesture {
                     // 走 Initial 阶段:在横向 Pager / 分类条之前截到起手,
                     // 否则子组件会先把这次右滑吃掉,抽屉永远拉不出来。
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     // 二级页打开时不响应抽屉手势(它在最上层,左滑属于它自己)。
                     if (drawerMounted || openSection != null) return@awaitEachGesture
-                    if (down.position.x < gestureInsetLeftPx || down.position.x > openZonePx) return@awaitEachGesture
+                    // 只让出最左侧系统返回手势边距,其余横向区域都能起手(与 Harmony 对齐)。
+                    if (down.position.x < gestureInsetLeftPx) return@awaitEachGesture
                     // 底栏横滑是切 tab:按下点落在胶囊栏(含导航避让区)里就整段放弃,
                     // 绝不进入抽屉手势。
                     if (down.position.y > size.height - bottomBarTopFromBottomPx) return@awaitEachGesture
@@ -527,8 +527,10 @@ private fun MainShell(
                                 }
                             }
                             if (dragging) {
-                                if (drawerFraction < 0.65f) slideDrawer(0f) { drawerMounted = false }
-                                else slideDrawer(1f)
+                                // 与 Harmony 对齐:从打开态收起只要滑过抽屉宽度约 12%
+                                // (约 36~45dp)即收起,不再要求拖到 65% 以下。
+                                if (drawerFraction > 0.88f) slideDrawer(1f)
+                                else slideDrawer(0f) { drawerMounted = false }
                             }
                         }
                     }
@@ -815,8 +817,13 @@ private fun MainShell(
                                     }
                                 }
                                 if (dragging) {
-                                    if (drawerFraction < 0.65f) slideDrawer(0f) { drawerMounted = false }
-                                    else slideDrawer(1f)
+                                    // 与 Harmony 同口径:起手在打开态,滑过约 12% 即收起;
+                                    // 起手若在关闭态,仍按 35% 判断是否拉开。
+                                    val wasOpen = downFraction > 0.5f
+                                    val keepOpen = if (wasOpen) drawerFraction > 0.88f
+                                        else drawerFraction > 0.35f
+                                    if (keepOpen) slideDrawer(1f)
+                                    else slideDrawer(0f) { drawerMounted = false }
                                 } else if (kotlin.math.abs(dx) < viewConfiguration.touchSlop) {
                                     closeDrawer()
                                 }

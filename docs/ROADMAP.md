@@ -6,7 +6,7 @@
 > 做的过程见 `HISTORY.md`,具体故障见 `TROUBLESHOOTING.md`。
 > **本文只记「未完成」与「以后」**,所以通篇偏悲观 —— 那是它的用途。
 >
-> 现状表截止 **2026-12-19**(1.1.7.2 已发布现读)。商店时代的「在架/提审」口径已随 2026-12-04 的分发变更作废,
+> 现状表截止 **2026-12-20**(1.1.8 已发布现读)。商店时代的「在架/提审」口径已随 2026-12-04 的分发变更作废,
 > 旧就地注记照抄进 [`ROADMAP-ARCHIVE.md`](ROADMAP-ARCHIVE.md) 「〇」,**别按它们行动**。
 > 本文 2026-12-14 起只留现状、没验过清单的指针、遗留与演进;明细见拆分件(头部各有指针)。
 
@@ -16,10 +16,10 @@
 
 | 端 | 当前版本(2026-12-19 现读) | 分发 |
 |---|---|---|
-| Android | 1.1.7.2 / versionCode 21(`android/app/build.gradle`;已发布 2026-12-19,发现页头部改「发现」、品牌挪侧边栏顶部) | 官网 download.html + GitHub Releases;应用内更新读 `releases.json` |
-| HarmonyOS | 1.1.7.2 / 1000020(`harmony/AppScope/app.json5`;已发布 2026-12-19,同上) | 同上 |
-| macOS | 1.1.7.2 / build 19(`Info.plist`;已发布 2026-12-19,发现页标题改「发现」,其余同 1.1.7.1) | 同上(自分发 dmg) |
-| iOS | 1.1.7.2 / build 17(`ios/Reverb.xcodeproj/project.pbxproj`;已发布 2026-12-19,发现页标题改「发现」,其余同 1.1.7.1) | 同上(下载页 ipa) |
+| Android | 1.1.8 / versionCode 22(`android/app/build.gradle`;已发布 2026-12-20,抽屉手势对齐 Harmony) | 官网 download.html + GitHub Releases;应用内更新读 `releases.json` |
+| HarmonyOS | 1.1.8 / 1000021(`harmony/AppScope/app.json5`;已发布 2026-12-20,商店上架档 + 抽屉手势) | 同上 |
+| macOS | 1.1.8 / build 20(`Info.plist`;已发布 2026-12-20,版本号随 1.1.8 节奏) | 同上(自分发 dmg) |
+| iOS | 1.1.8 / build 18(`ios/Reverb.xcodeproj/project.pbxproj`;已发布 2026-12-20,版本号随 1.1.8 节奏) | 同上(下载页 ipa) |
 
 - **分发口径 2026-12-04 起**:四端不再提交任何应用商店、不走 TestFlight;下载页静态镜像为主、Releases 兜底。商店时代的在架/提审叙述(含旧「一」的注记与包表)照抄进 [`ROADMAP-ARCHIVE.md`](ROADMAP-ARCHIVE.md) 「〇、旧就地注记」,不再是当前路径。
 - **每端只有一个包**(Android 两 flavor 已于 1.0.5 合并,H205);「就绪」只指代码与产物就绪。
