@@ -4,9 +4,11 @@
 
 一款轻量的多端播客客户端，四个原生端：**Android**(Kotlin / Compose)、**HarmonyOS**(ArkTS / ArkUI)、**macOS**(Swift / SwiftUI)、**iOS**(Swift / SwiftUI)。水墨底 + 青瓷 + 梁金配色，图标以「金色横梁 + 环绕向上的声波」诠释「余音绕梁」。
 
-> **分发口径（2026-12-04 起）**：四个端不再向任何应用商店提交包，也不再走 TestFlight。
-> 用户统一从 https://cxyxl.cn/reverb/download.html 下载安装包：本站静态镜像为主、GitHub Releases 兜底；
-> 应用内更新与下载页读取同一份 `downloads/releases.json`。此前为商店审核做的渠道分流与内容剥离仅作为历史方案保留在仓库里，不是当前分发路径。
+> **分发口径（1.1.8）**：Android、macOS、iOS 继续自分发，不走应用商店或 TestFlight；
+> **HarmonyOS 单独面向华为应用商店上架**，当前包为 `Features.CATALOG=false` 的精简档，限制见
+> [`docs/FEATURES.md`](docs/FEATURES.md) 的「渠道差异」。下载页与 Android / macOS 应用内更新使用
+> https://cxyxl.cn/reverb/download.html 与 `downloads/releases.json`，GitHub Releases 是发布与下载兜底。
+> 历史渠道方案不再作为当前构建规则。
 >
 > iOS 版 2026-11-02 加入，与 macOS 共用同一套数据 / 播放层；构建命令见 `docs/IOS.md`（其中 TestFlight 相关段落仅作历史参考）。
 
@@ -28,11 +30,10 @@
 
 > 为什么不用需要 Key 的目录（如 PodcastIndex）或自建代理服务？——Key 会带来配置负担且易被限流，自建服务会引入托管成本、维护与单点故障，均与「零成本、无限制、打开即用」相悖。上述全部源都是公开、免鉴权的，无需任何后端。
 
-> **上表当前适用于 GitHub 上分发的完整包**（Android `reverb.apk`、鸿蒙 `reverb.app`、macOS dmg、iOS ipa）。
-> 四个端都具备在线分类榜、节目 + 单集关键词检索、随机 / 情境电台；Android / macOS / iOS 随包带
-> `seed_podcasts.json`，鸿蒙包按 2026-12-02 的商店口径剥离了随包清单，首启内容靠在线榜单。
-> 仓库里另存的 `store` flavor / 提审资料包是当年的商店方案，**现已不再提交、也不再维护**。
-> 见 `docs/FEATURES.md`「渠道差异」。
+> 上表适用于完整功能档（Android / macOS / iOS）；HarmonyOS 1.1.8 是华为商店精简档，不提供上表的
+> 公开目录浏览和关键词搜索节目，但手动 RSS 取源与音频播放仍可使用。Android / macOS / iOS 随包带
+> `seed_podcasts.json`；HarmonyOS 保留随包电台清单，但当前界面没有电台入口。准确边界以
+> [`docs/FEATURES.md`](docs/FEATURES.md) 的「渠道差异」为准，历史商店方案不再维护。
 
 ### 关于 getpodcast.xyz
 该站点（及同类下载器）本质也是「目录检索 → 解析 RSS → 取 enclosure 直链」这套模型，只是多了一层第三方 Web 中继——会带来可用性风险与潜在 ToS 问题。余音选择**直接对接 Apple / fyyd / gpodder / RSS**，更稳、更可控。
@@ -106,8 +107,8 @@ update/         WorkManager 订阅更新巡检 + 新集通知
 ```bash
 cd android
 export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk-21.0.12.1+1.jdk/Contents/Home   # 绝对路径,原因见下方说明
-./tools/build-asr.sh                # 备齐离线识别的模型/词表/jar/两个 .so(不入版本管理,缺了打包会报错)
-./build-release.sh                  # 唯一那份 → dist/reverb.apk(1.0.8 起约 270 MB,含 239 MB 语音模型;发布到本站镜像与 GitHub Releases)
+./tools/build-asr.sh                # 备齐引擎 jar/两个 .so 和本地模型缓存；引擎进包，模型用于上传，不随包
+./build-release.sh                  # 唯一那份 → dist/reverb.apk(1.1.2 起约 30 MB，模型按需下载；发布到本站镜像与 GitHub Releases)
                                     # 2026-10-18 合并 flavor 后没有 `--store` 了(见 H205)
 ./gradlew :app:assembleDebug        # 只要一个能装的 debug 包
 ```

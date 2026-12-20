@@ -477,7 +477,10 @@ take   {t}      taken {…同 pb 形状…} / {t:"taken",none:true}
 **2026-10-18 的一次口径变化(见 H205)**:Android 的 `default` / `store` 两个 flavor 合并成
 **唯一一份包**,大陆商店与 GitHub Releases 传同一个 `dist/reverb.apk`。于是这一节描述的机制
 在 Android 侧从「两份 source set 各装什么」变成「一份包 + 三个可降级的编译期常量」。
-鸿蒙仍是商店单渠道,macOS 仍自分发,那两端的隔离手法不变。
+**2026-12-22 当前口径**：Android 的“唯一一份包”面向官网／GitHub 完整档，已经不再向 Android 商店提交；
+HarmonyOS 恢复以华为商店档发版，运行时 `Features.CATALOG=false`，部分入口由功能开关控制。
+平台原生限制（如没有可用真实频谱）与该渠道档的产品取舍必须分开看。iOS 与 macOS 仍按
+自分发工程处理，iOS 的开发签名和 `Data/` / `Playback/` 共享边界见 `IOS.md`。
 
 ### Android:一份包 + 三个备用闸
 
