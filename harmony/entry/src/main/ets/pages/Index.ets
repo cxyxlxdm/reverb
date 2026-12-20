@@ -177,6 +177,9 @@ struct Index {
   @State drawerFrac: number = 0;
   /// 抽屉拖动是否已起手(只在手势回调里读写,不进状态)。
   private drawerDragging: boolean = false;
+  /// 本次拖动起手时的抽屉进度(0 = 从关闭态拉开,1 = 从打开态收起),
+  /// 用来区分「拉开阈值」与「收起阈值」—— 收起只需要滑一小段。
+  private drawerStartFrac: number = 0;
   /// 状态栏 / 导航条避让高度(px→vp)。窗口设了全屏布局,故需自行避让。
   @State topInset: number = 0;
   @State bottomInset: number = 0;
@@ -1161,7 +1164,7 @@ struct Index {
         .padding({ top: this.topInset, bottom: this.bottomInset })
         .gesture(
           PanGesture({ direction: PanDirection.Horizontal, distance: 8 })
-            .onActionStart(() => { this.drawerDragging = true; })
+            .onActionStart(() => { this.drawerDragging = true; this.drawerStartFrac = 1; })
             .onActionUpdate((e: GestureEvent) => {
               if (!this.drawerDragging || e.offsetX >= 0) return;
               this.drawerFrac = this.clampFrac(1 + e.offsetX / this.drawerW());
@@ -1362,7 +1365,7 @@ struct Index {
           .onClick(() => { this.closeDrawer(); })
           .gesture(
             PanGesture({ direction: PanDirection.Left, distance: 4 })
-              .onActionStart(() => { this.drawerDragging = true; })
+              .onActionStart(() => { this.drawerDragging = true; this.drawerStartFrac = 1; })
               .onActionUpdate((e: GestureEvent) => {
                 if (!this.drawerDragging) return;
                 this.drawerFrac = this.clampFrac(1 + e.offsetX / this.drawerW());
@@ -1372,11 +1375,11 @@ struct Index {
           )
       }
 
-      // 左侧起手区:原先只有 20vp 窄条,手指稍靠里就拉不动。现在放宽到屏宽 38%;
+      // 左侧起手区:横向整屏都能起手(原先只有屏宽 38%,靠右一点就拉不出来);
       // 透明且不拦下层点击(HitTestMode.Transparent),只认向右的横向拖动。
       if (!this.drawerOpen) {
         Row()
-          .width(Math.max(40, this.windowWVp * 0.38))
+          .width('100%')
           // 底栏那一条的横滑交给 HdsTabs 切页,不能被这里抢成抽屉起手。
           // 栏顶 = 窗口高 − 手势避让区 − TAB_BAR_H。
           .height(Math.max(0, this.windowHvp - this.bottomInset - TAB_BAR_H))
@@ -1384,7 +1387,11 @@ struct Index {
           .hitTestBehavior(HitTestMode.Transparent)
           .gesture(
             PanGesture({ direction: PanDirection.Right, distance: 4 })
-              .onActionStart(() => { this.drawerDragging = true; this.drawerOpen = true; })
+              .onActionStart(() => {
+                this.drawerDragging = true;
+                this.drawerStartFrac = 0;
+                this.drawerOpen = true;
+              })
               .onActionUpdate((e: GestureEvent) => {
                 if (!this.drawerDragging) return;
                 this.drawerFrac = this.clampFrac(e.offsetX / this.drawerW());
@@ -1411,11 +1418,13 @@ struct Index {
     return v;
   }
 
-  /// 松手:过半就开,否则合(阈值 0.35,与 Android 一致)。
+  /// 松手:从关闭态拉开仍要过半(阈值 0.35,与 Android 一致);
+  /// 从打开态收起只要滑一小段 —— 拖过抽屉宽度的 12%(约 36~45vp)就收起。
   private endDrawerDrag(): void {
     if (!this.drawerDragging) return;
     this.drawerDragging = false;
-    const open = this.drawerFrac > 0.35;
+    const wasOpen = this.drawerStartFrac > 0.5;
+    const open = wasOpen ? this.drawerFrac > 0.88 : this.drawerFrac > 0.35;
     this.getUIContext().animateTo({ duration: 300, curve: Curve.Friction }, () => {
       this.drawerFrac = open ? 1 : 0;
     });
