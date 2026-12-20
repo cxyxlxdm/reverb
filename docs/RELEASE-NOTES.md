@@ -6,6 +6,7 @@
 > **分发口径（2026-12-04 起）**：不再提交应用商店、不再走 TestFlight。
 > 四个平台统一从 https://cxyxl.cn/reverb/download.html 下载：本站镜像为主，GitHub Releases 兜底。
 > 文中提到的「商店包」是 2026-12-02 为审核临时拆出的历史渠道，已不再提交，也不代表当前下载到的是哪一版。
+> **例外（2026-12-19 起）**：HarmonyOS 端按华为应用商店上架要求做减法（发现页无推荐/关键词搜索、音阁无电台、功能开关去电台与三方内容），目标重新上架华为应用商店；其余三端分发方式不变。
 
 ## 1.1.7.2 — 2026-12-19（Android / HarmonyOS / macOS / iOS）
 
@@ -17,6 +18,7 @@
 - **品牌挪到侧边栏顶部**（Android / HarmonyOS）：侧边栏抬头显示「余音」+「余音绕梁，隽永悠长」，分割线放在标语与「累计收听」之间；「累计收听」统计保留。iOS / macOS 没有侧边栏，品牌与标语留在「关于余音」页。
 - **侧边栏与音阁菜单去掉右侧 `>` 箭头**（Android / HarmonyOS）：整行可点；侧边栏所有图标统一尺寸、左缘对齐，各菜单项间距一致。
 - **页头金线与内容间距收紧**（Android）：发现 / 追更 / 音阁顶部标题下的金色短线与下方内容之间更紧凑。
+- **HarmonyOS 端按华为应用商店上架要求精简**（仅 HarmonyOS）：发现页不提供推荐与分类榜，也不能按关键词搜索播客或单集，只能手动粘贴 RSS 地址或 B 站链接；搜索框提示改为「粘贴 RSS 地址或 B 站链接」。音阁去掉「电台」入口，功能开关去掉「电台」与「三方内容」（只留逐字稿 / 投播 / 局域网同步）；关于页、许可页与引导文案同步更新。
 
 ### 下载与安装
 
@@ -24,7 +26,7 @@
 |---|---|---:|---|
 | Android | `reverb.apk` | 32,095,437 B | `6373717bcf201f1250b4b440db4917a8172da8c48bd25cefbd9f0a9bd441646c` |
 | macOS | `Reverb.dmg` | 7,428,850 B | `5812ecf08ff52c45b901a327c65b5cc2fcd506cdea85a76c6dd8e5ed5ef6c1d4` |
-| HarmonyOS NEXT | `reverb-harmony-1.1.7.2.app.zip` | 16,596,309 B | `92a2c33ee53a9f6964b3cb9a5b5b60421f0185a44754ceffc1b8cf0f6ca19db0` |
+| HarmonyOS NEXT | `reverb-harmony-1.1.7.2.app.zip` | 16,567,882 B | `1ae0ab67cc484d405908aa567c4d225c590c4d738d4294752fca08c88bf8eb2a` |
 | iOS | `reverb-ios-1.1.7.2-17-development-signed.ipa` | 2,663,139 B | `c3cc51addbf1c0b6c1149673a757e8ef79becc2992a9fa8aa74851879bbb0743` |
 
 - Android：Android 8.0 及以上，安装时允许「未知来源」；应用内更新指向本站镜像上的同一份 `reverb.apk`。

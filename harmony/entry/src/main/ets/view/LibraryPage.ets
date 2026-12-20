@@ -12,7 +12,6 @@ import { ScreenHeader, TopBar, EmptyHint, Glyph, Sym, Artwork } from './Widgets'
 import { PodcastListItem, PodcastGridItem, EpisodeListItem, PlayModeButton, ConfirmDialog, ConfirmSpec, formatTime, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { QueueBody } from './QueuePage';
 import { BilibiliPanel } from './BilibiliPanel';
-import { RadioPage } from './RadioPage';
 import { StationStore } from '../store/StationStore';
 
 /**
@@ -49,7 +48,6 @@ const LIB_SEC_QUEUE: string = 'queue';
 const LIB_SEC_HISTORY: string = 'history';
 const LIB_SEC_NOTES: string = 'notes';
 const LIB_SEC_BILIBILI: string = 'bilibili';
-const LIB_SEC_RADIO: string = 'radio';
 
 /// 音阁:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 六分段。
 /// 对应 Android `LibraryScreen.kt`。分段用 chips + Swiper 双向联动。
@@ -145,14 +143,15 @@ export struct LibraryPage {
   private notesScroller: Scroller = new Scroller();
 
   aboutToAppear(): void {
-    this.section = this.initialSection;
+    // 华为应用商店档:音阁里没有电台入口;历史深链送进来的 radio 段一律回菜单。
+    this.section = this.initialSection === 'radio' ? '' : this.initialSection;
   }
 
   /// 音阁菜单(与 Android `LibraryScreen` 同序):订阅 / 收藏 / 下载 / 待播 /
-  /// 历史 / 批注 / 哔哩哔哩 / 电台,一行一个功能并带图标。
-  /// 电台从底栏搬进来后仍受「启用电台」开关控制:关掉时末行不出现。
+  /// 历史 / 批注 / 哔哩哔哩,一行一个功能并带图标。
+  /// 华为应用商店档没有电台(连入口一起删掉,不受任何设置开关影响)。
   private menuItems(): LibMenuItem[] {
-    const items: LibMenuItem[] = [
+    return [
       { id: LIB_SEC_SUBS, label: L.s('lib_subscriptions'), icon: Sym.subscribe },
       { id: LIB_SEC_FAV, label: L.s('lib_favorites'), icon: Sym.favoriteOff },
       { id: LIB_SEC_DL, label: L.s('lib_downloads'), icon: Sym.download },
@@ -161,10 +160,6 @@ export struct LibraryPage {
       { id: LIB_SEC_NOTES, label: L.s('lib_notes'), icon: Sym.note },
       { id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo }
     ];
-    if (this.settings.radioEnabled) {
-      items.push({ id: LIB_SEC_RADIO, label: L.s('nav_radio'), icon: Sym.radio });
-    }
-    return items;
   }
 
   private sectionTitle(): string {
@@ -175,7 +170,6 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_HISTORY) return L.s('lib_history');
     if (this.section === LIB_SEC_NOTES) return L.s('lib_notes');
     if (this.section === LIB_SEC_BILIBILI) return L.s('lib_bilibili');
-    if (this.section === LIB_SEC_RADIO) return L.s('nav_radio');
     return '';
   }
 
@@ -185,9 +179,9 @@ export struct LibraryPage {
     Stack() {
       if (this.section.length === 0) {
         this.libraryMenu()
-      } else if (this.section === LIB_SEC_RADIO || this.section === LIB_SEC_BILIBILI) {
-        // 电台子页自带 TopBar(返回 + 新增);哔哩哔哩子页的顶栏由 BilibiliPanel 自己画
-        // (普通页 / UP 主页 / 搜索页共用同一只 TopBar),都不能再套通用顶栏。
+      } else if (this.section === LIB_SEC_BILIBILI) {
+        // 哔哩哔哩子页的顶栏由 BilibiliPanel 自己画(普通页 / UP 主页 / 搜索页共用
+        // 同一只 TopBar),不能再套通用顶栏。
         this.sectionBody()
       } else {
         this.subPage()
@@ -298,19 +292,7 @@ export struct LibraryPage {
 
   @Builder
   sectionBody() {
-    if (this.section === LIB_SEC_RADIO) {
-      RadioPage({
-        scheme: this.scheme,
-        fontScale: this.fontScale,
-        subPage: true,
-        bottomPad: this.bottomPad,
-        player: this.player,
-        stations: this.stations,
-        full: this.settings.radioFullEnabled,
-        onScrollDy: this.onScrollDy,
-        onBack: () => this.onBack()
-      })
-    } else if (this.section === LIB_SEC_SUBS) {
+    if (this.section === LIB_SEC_SUBS) {
       this.subscriptionsSection()
     } else if (this.section === LIB_SEC_FAV) {
       this.favoritesSection()

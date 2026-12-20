@@ -526,7 +526,7 @@
     },
     {
       "name": "set_features_sub",
-      "value": "Turn off modules you do not need: transcription, radio, full live radio, casting, local sync and third-party content"
+      "value": "Turn off modules you do not need: transcription, casting and local sync"
     },
     {
       "name": "dlg_features_title",
@@ -1410,7 +1410,7 @@
     },
     {
       "name": "about_p_what",
-      "value": "Reverb is a lightweight podcast client with an ink-and-wash aesthetic. Discover shows, subscribe, download for offline, and resume anytime — focused on listening."
+      "value": "Reverb is a lightweight podcast client with an ink-and-wash aesthetic. Subscribe by pasting an RSS feed or Bilibili link, download for offline, and resume anytime — focused on listening."
     },
     {
       "name": "about_h_features",
@@ -1418,7 +1418,7 @@
     },
     {
       "name": "about_p_features",
-      "value": "· Discover: search for shows or paste an RSS URL; enable “Third-party content” in Feature switches to browse daily charts by region and category, reorder categories and swipe between them\n· Search: find shows or episodes by keyword, or paste an RSS URL; recent searches are kept in a local history (delete one or clear all), tap one to search again, or tap the microphone to turn a spoken sentence into a query\n· Video links: paste a Bilibili video link or BV ID and listen to it as an episode (no sign-in; episodes from video links cannot be downloaded)\n· Share shows: create an image with the show artwork, title, description and Reverb branding\n· Radio: roam at random or follow time-of-day moods\n· Live radio: keep your favourite internet radio streams, search an online directory (radio-browser.info), or add from the built-in selection; tap to listen. On the player page you can cast the sound to a TV or speaker on the same Wi-Fi (this platform uses the system cast picker)\n· Updates: every episode from the shows you follow, newest first, on its own tab\n· Library: six shelves — subscriptions, up next, favorites, downloads, history and notes\n· Batch and shortcuts: tap an episode cover to open its channel; in Updates, Favorites, Downloads, History or a channel page, long-press a row and pick \"Select multiple\" to add the whole batch to Up next\n· Offline: download episodes to this device, optionally Wi-Fi only\n· Playback cache: episodes you play stay on this device and replay offline; loaded lists and artwork stay browsable without a connection, clearable in Settings\n· Playback: speed, skip, sleep timer, play modes (sequential / repeat one / shuffle), resume, background and lock screen controls\n· Transcript: on-device transcription (Chinese, English, Japanese, Korean and Cantonese), or read the publisher’s transcript when provided; full-text search and export as text or Markdown to share\n· Notes: mark the second a line lands on you and write a word about it; the Notes shelf turns them into a timeline you can tap back into\n· Show notes: swipe on the player page\n· Chapters: for episodes whose publisher ships a chapter list, the current chapter appears above the seek bar; tap to jump. The list is cached once fetched, so it works offline\n· Update reminders: get notified when a new episode lands\n· System backup: subscriptions, favorites, history, download records (links only), stamps, notes, listening stats and settings are backed up by the OS and migrate with device changes; audio and transcripts are not included\n· Appearance: dark/light/system, text size, accent colour, multiple languages"
+      "value": "· Discover: paste an RSS feed URL or a Bilibili link above to subscribe — these are the only two ways to add content\n· Search: the search box only accepts RSS feed URLs or Bilibili links; recent links stay in a local history (delete one or clear all)\n· Video links: paste a Bilibili video link or BV ID and listen to it as an episode (no sign-in; episodes from video links cannot be downloaded)\n· Share shows: create an image with the show artwork, title, description and Reverb branding\n· Updates: every episode from the shows you follow, newest first, on its own tab\n· Library: subscriptions, favorites, downloads, up next, history, notes and Bilibili\n· Batch and shortcuts: tap an episode cover to open its channel; in Updates, Favorites, Downloads, History or a channel page, long-press a row and pick \"Select multiple\" to add the whole batch to Up next\n· Offline: download episodes to this device, optionally Wi-Fi only\n· Playback cache: episodes you play stay on this device and replay offline; loaded lists and artwork stay browsable without a connection, clearable in Settings\n· Playback: speed, skip, sleep timer, play modes (sequential / repeat one / shuffle), resume, background and lock screen controls; cast from the player to a TV or speaker on the same Wi-Fi\n· Transcript: on-device transcription (Chinese, English, Japanese, Korean and Cantonese), or read the publisher’s transcript when provided; full-text search and export as text or Markdown to share\n· Notes: mark the second a line lands on you and write a word about it; the Notes shelf turns them into a timeline you can tap back into\n· Show notes: swipe on the player page\n· Chapters: for episodes whose publisher ships a chapter list, the current chapter appears above the seek bar; tap to jump. The list is cached once fetched, so it works offline\n· Update reminders: get notified when a new episode lands\n· System backup: subscriptions, favorites, history, download records (links only), stamps, notes, listening stats and settings are backed up by the OS and migrate with device changes; audio and transcripts are not included\n· Appearance: dark/light/system, text size, accent colour, multiple languages"
     },
     {
       "name": "about_h_philosophy",
@@ -1426,7 +1426,7 @@
     },
     {
       "name": "about_p_philosophy",
-      "value": "The look draws on ink wash, celadon and beam gold; the name and icon echo \"lingering sound\" — a wave wrapping a roof beam.\n\nSourcing stays free end to end, with no login and no API key: discovery uses public directories including Apple, fyyd and gpodder, while playback always comes back to the publisher's own RSS and streams the original audio.\n\nPrivacy: subscriptions, history and downloads stay on your device, are not automatically uploaded to the developer, and are not used for cross-app tracking."
+      "value": "The look draws on ink wash, celadon and beam gold; the name and icon echo \"lingering sound\" — a wave wrapping a roof beam.\n\nSourcing stays free end to end, with no login and no API key: content comes only from RSS feeds or Bilibili links you add yourself, and playback always streams the original audio from the publisher's own address.\n\nPrivacy: subscriptions, history and downloads stay on your device, are not automatically uploaded to the developer, and are not used for cross-app tracking."
     },
     {
       "name": "queue_play_next",
@@ -1514,11 +1514,11 @@
     },
     {
       "name": "starter_desc",
-      "value": "Reverb is a podcast RSS tool: paste a feed address above to subscribe, or import a recommended list in one tap. Your subscriptions stay on this device."
+      "value": "Reverb is a podcast RSS tool: paste an RSS address or a Bilibili link above to subscribe. Your subscriptions stay on this device."
     },
     {
       "name": "starter_desc_local",
-      "value": "Reverb is a podcast RSS tool: paste a feed address above to subscribe, or import a local OPML file from Settings. Your subscriptions stay on this device."
+      "value": "Reverb is a podcast RSS tool: paste an RSS address or a Bilibili link above to subscribe. Your subscriptions stay on this device."
     },
     {
       "name": "import_recommended",
@@ -1546,11 +1546,11 @@
     },
     {
       "name": "search_hint_url",
-      "value": "Paste an RSS address, a stream address or a video link"
+      "value": "Paste an RSS address or a Bilibili link"
     },
     {
       "name": "search_url_only",
-      "value": "Enter an RSS address, a stream address or a video link"
+      "value": "Only RSS addresses and Bilibili links are supported"
     },
     {
       "name": "recommended_opml_url",

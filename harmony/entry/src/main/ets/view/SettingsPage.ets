@@ -15,9 +15,6 @@ import { formatDecimal } from '../util/NumberFmt';
 import { Log } from '../util/Logger';
 import deviceInfo from '@ohos.deviceInfo';
 import type common from '@ohos.app.ability.common';
-import { RadioStation } from '../playback/RadioStation';
-import { AvSessionBridge } from '../playback/AvSessionBridge';
-import { WidgetUpdater } from '../widget/WidgetUpdater';
 import { ModelEnsure, ModelStore } from '../data/ModelStore';
 import { TranslationDir } from '../playback/translate/OpusMtEngine';
 
@@ -222,17 +219,13 @@ export struct SettingsPage {
         // 内容 → 外观 → 播放 → 提醒 → 存储 → 备份 → 功能 → 日志 → 关于。
         // (原先是 外观 → 内容 → 播放 → 备份 → 其他,自成一套。)
         Column({ space: 0 }) {
-          this.sectionLabel(L.s('sec_content'))
-          // 「地区」只作用于分类榜单、关键词检索与电台的取材范围;
-          // 与电台模式一起受 CATALOG 门控,合规要求降级时两项会同步隐藏。
+          // 「内容」分区整段受 CATALOG 门控:华为应用商店档没有地区与电台模式两项,
+          // 连分区标题一起收掉,避免留下一个空标题。
           if (Features.CATALOG) {
+            this.sectionLabel(L.s('sec_content'))
             this.choiceRow(L.s('set_region'), () => '', () => this.regionOptions().map((r: RegionOption) => regionLabel(r)),
               () => this.regionIndex(),
               (i: number) => { this.settings.setRegionOverride(this.regionOptions()[i].code); this.onChanged(); })
-          }
-          // 电台模式管的是首页那个随机 / 情境电台,与底栏「电台」那格(直播流)无关,
-          // 所以功能开关里关掉「电台」时这一行照旧在。
-          if (Features.CATALOG) {
             this.choiceRow(L.s('set_radio_mode'), () => '', () => [L.s('radio_random'), L.s('radio_contextual')],
               () => this.settings.contextualRadio ? 1 : 0,
               (i: number) => { this.settings.setContextualRadio(i === 1); this.onChanged(); })
@@ -487,41 +480,22 @@ export struct SettingsPage {
   }
 
   /**
-   * 聚合开关的一项被改。六项都是**当场生效**;其中电台/投播/同步/三方内容还要收尾:
-   * - 关电台:正在播的直播流直接 `close()` —— 它没有"整段"边界,留着只会持续耗流量;
-   *   普通播客/下载音频不动。
+   * 聚合开关的一项被改。三项(逐字稿 / 投播 / 局域网同步)都是**当场生效**:
    * - 关投播:本端播放页的投播是系统 `AVCastPicker`,会话归系统管,关掉入口即不再发起;
    *   已在投的那台由系统面板自己停(应用侧没有可调用的断开接口)。
    * - 关同步:把已经打开的面板收起。
-   * - 关三方内容:停掉依赖榜单的随机 / 情境电台,并让封面与桌面卡片立即退回占位图。
+   *
+   * 华为应用商店档已去掉电台、完整直播电台、三方内容三项(首页/音阁不再有对应功能)。
    */
   private applyFeature(idx: number, on: boolean): void {
     if (idx === 0) {
       this.settings.setTranscriptionEnabled(on);
     } else if (idx === 1) {
-      this.settings.setRadioEnabled(on);
-      const cur = this.app.player.current;
-      if (!on && cur !== null && cur.isLive === true) this.app.player.close();
-    } else if (idx === 2) {
-      this.settings.setRadioFullEnabled(on);
-    } else if (idx === 3) {
       this.settings.setCastEnabled(on);
-    } else if (idx === 4) {
+    } else if (idx === 2) {
       this.settings.setLanSyncEnabled(on);
       if (!on) this.lanSync = false;
-    } else {
-        if (on) {
-          const selected = this.settings.regionOverride.toLowerCase();
-          if (selected.length === 0 || selected === 'hk' || selected === 'tw' || selected === 'mo') {
-            // 开关回调会立刻拉榜,必须先把它将看到的有效地区落成 us。
-            this.settings.setRegionOverride('us');
-          }
-        }
-        this.settings.setThirdPartyContentEnabled(on);
-        if (!on) RadioStation.get().stop();
-        AvSessionBridge.get().sync(this.app.player);
-        WidgetUpdater.request(this.settings, true);
-      }
+    }
     this.onChanged();
   }
 
@@ -1268,14 +1242,12 @@ struct FeatureSwitchDialog {
   onDismiss: () => void = () => {};
 
   /// 顺序即 idx,与页面的 applyFeature 一一对应。
+  /// 华为应用商店档只留三项:电台、完整直播电台、三方内容已从功能开关里去掉。
   private rows(): FeatureRow[] {
     return [
       new FeatureRow(L.s('set_transcription'), this.settings.transcriptionEnabled),
-      new FeatureRow(L.s('nav_radio'), this.settings.radioEnabled),
-      new FeatureRow(L.s('radio_full_title'), this.settings.radioFullEnabled),
       new FeatureRow(L.s('a11y_cast'), this.settings.castEnabled),
-      new FeatureRow(L.s('set_lan_sync'), this.settings.lanSyncEnabled),
-      new FeatureRow(L.s('third_party_content_title'), this.settings.thirdPartyContentEnabled)
+      new FeatureRow(L.s('set_lan_sync'), this.settings.lanSyncEnabled)
     ];
   }
 
@@ -1315,18 +1287,6 @@ struct FeatureSwitchDialog {
             .padding({ top: 14, bottom: 14 })
             .onClick(() => { this.onToggle(idx, !row.on); })
           }, (row: FeatureRow, idx: number) => `${idx}-${row.on ? 1 : 0}`)
-
-          Text(L.s('radio_full_hint'))
-            .fontSize(TypeScale.label * this.fontScale)
-            .fontColor(this.scheme.onSurfaceVariant)
-            .margin({ top: 10 })
-            .alignSelf(ItemAlign.Start)
-
-          Text(L.s('third_party_content_hint'))
-            .fontSize(TypeScale.label * this.fontScale)
-            .fontColor(this.scheme.onSurfaceVariant)
-            .margin({ top: 10 })
-            .alignSelf(ItemAlign.Start)
 
           Text(L.s('action_done'))
             .fontSize(TypeScale.label * this.fontScale)

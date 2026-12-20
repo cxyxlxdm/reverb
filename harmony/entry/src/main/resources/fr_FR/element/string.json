@@ -526,7 +526,7 @@
     },
     {
       "name": "set_features_sub",
-      "value": "Désactivez les modules inutiles : transcription, radio, radio en direct complète, diffusion, synchronisation locale et contenu tiers"
+      "value": "Désactivez les modules inutiles : transcription, diffusion et synchronisation locale"
     },
     {
       "name": "dlg_features_title",
@@ -1410,7 +1410,7 @@
     },
     {
       "name": "about_p_what",
-      "value": "Reverb est un client de podcasts léger à l'esthétique encre et lavis. Découvrez, abonnez-vous, téléchargez hors ligne et reprenez à tout moment — centré sur l'écoute."
+      "value": "Reverb est un client de podcasts léger à l'esthétique encre et lavis. Abonnez-vous en collant une adresse RSS ou un lien Bilibili, téléchargez hors ligne et reprenez à tout moment — centré sur l'écoute."
     },
     {
       "name": "about_h_features",
@@ -1418,7 +1418,7 @@
     },
     {
       "name": "about_p_features",
-      "value": "· Découvrir : recherchez des émissions ou collez une URL RSS ; activez « Contenu tiers » dans les interrupteurs de fonctionnalités pour parcourir les classements quotidiens par région et catégorie, les réorganiser et glisser de l'un à l'autre\n· Rechercher : trouvez émissions ou épisodes par mot-clé, ou collez une URL RSS ; les recherches récentes restent dans un historique local (supprimez une entrée ou tout effacer), touchez-en une pour la relancer ou le micro pour transformer une phrase dite en recherche\n· Liens vidéo : collez un lien vidéo Bilibili ou un identifiant BV pour l’écouter comme un épisode (sans compte ; les épisodes issus d’une vidéo ne peuvent pas être téléchargés)\n· Partager une émission : créez une image avec sa pochette, son titre, sa description et la marque Reverb\n· Radio : écoute aléatoire ou adaptée au moment de la journée\n· Radio en direct : gardez vos webradios, cherchez dans l’annuaire en ligne (radio-browser.info) ou ajoutez depuis la sélection incluse ; touchez pour écouter. Sur la page de lecture, vous pouvez diffuser le son vers un téléviseur ou une enceinte du même Wi-Fi (cette plateforme utilise le sélecteur système)\n· Nouveautés : tous les épisodes de vos émissions suivies, du plus récent au plus ancien, dans un onglet dédié\n· Bibliothèque : six rubriques — abonnements, à suivre, favoris, téléchargements, historique et annotations\n· Lot et raccourcis : touchez la pochette d'un épisode pour ouvrir sa chaîne ; dans Nouveautés, Favoris, Téléchargements, Historique ou la page d'une émission, appuyez longuement puis choisissez « Sélectionner plusieurs » pour les ajouter en bloc à la file\n· Hors ligne : téléchargez des épisodes sur l'appareil, au besoin uniquement en Wi-Fi\n· Cache de lecture : les épisodes écoutés restent sur l'appareil et se relisent hors connexion ; listes et pochettes déjà chargées restent consultables sans réseau, à effacer dans Réglages\n· Lecture : vitesse, saut, minuteur, modes de lecture (séquentiel / lecture en boucle / aléatoire), reprise, contrôles en arrière-plan et écran verrouillé\n· Transcription : transcription sur l’appareil (chinois, anglais, japonais, coréen et cantonais), ou lisez celle de l’éditeur lorsqu’elle existe ; recherche plein texte, export en texte ou Markdown à partager\n· Annotations : gardez la seconde où une phrase vous touche et écrivez un mot dessus ; la section Annotations en fait une frise que vous relancez d'un geste\n· Notes : glissez sur la page du lecteur\n· Chapitres : pour les épisodes dont l’éditeur fournit une liste de chapitres, le chapitre en cours s’affiche au-dessus de la barre de progression ; touchez pour y aller. La liste est mise en cache et reste consultable hors connexion\n· Rappels : notification à chaque nouvel épisode\n· Sauvegarde système : abonnements, favoris, historique, téléchargements (liens uniquement), sceaux, annotations, statistiques d'écoute et réglages sont sauvegardés par le système et migrent vers un nouvel appareil ; l'audio et les transcriptions ne sont pas inclus\n· Apparence : sombre/clair/système, taille du texte, couleur d'accent, plusieurs langues"
+      "value": "· Découvrir : collez une adresse RSS ou un lien Bilibili ci-dessus pour vous abonner — ce sont les deux seuls moyens d'ajouter du contenu\n· Rechercher : le champ de recherche accepte uniquement les adresses RSS ou les liens Bilibili ; les liens récents restent dans un historique local (supprimez une entrée ou tout effacer)\n· Liens vidéo : collez un lien vidéo Bilibili ou un identifiant BV pour l’écouter comme un épisode (sans compte ; les épisodes issus d’une vidéo ne peuvent pas être téléchargés)\n· Partager une émission : créez une image avec sa pochette, son titre, sa description et la marque Reverb\n· Nouveautés : tous les épisodes de vos émissions suivies, du plus récent au plus ancien, dans un onglet dédié\n· Bibliothèque : abonnements, favoris, téléchargements, à suivre, historique, annotations et Bilibili\n· Lot et raccourcis : touchez la pochette d'un épisode pour ouvrir sa chaîne ; dans Nouveautés, Favoris, Téléchargements, Historique ou la page d'une émission, appuyez longuement puis choisissez « Sélectionner plusieurs » pour les ajouter en bloc à la file\n· Hors ligne : téléchargez des épisodes sur l'appareil, au besoin uniquement en Wi-Fi\n· Cache de lecture : les épisodes écoutés restent sur l'appareil et se relisent hors connexion ; listes et pochettes déjà chargées restent consultables sans réseau, à effacer dans Réglages\n· Lecture : vitesse, saut, minuteur, modes de lecture (séquentiel / lecture en boucle / aléatoire), reprise, contrôles en arrière-plan et écran verrouillé ; diffusion depuis le lecteur vers un téléviseur ou une enceinte du même Wi-Fi\n· Transcription : transcription sur l’appareil (chinois, anglais, japonais, coréen et cantonais), ou lisez celle de l’éditeur lorsqu’elle existe ; recherche plein texte, export en texte ou Markdown à partager\n· Annotations : gardez la seconde où une phrase vous touche et écrivez un mot dessus ; la section Annotations en fait une frise que vous relancez d'un geste\n· Notes : glissez sur la page du lecteur\n· Chapitres : pour les épisodes dont l’éditeur fournit une liste de chapitres, le chapitre en cours s’affiche au-dessus de la barre de progression ; touchez pour y aller. La liste est mise en cache et reste consultable hors connexion\n· Rappels : notification à chaque nouvel épisode\n· Sauvegarde système : abonnements, favoris, historique, téléchargements (liens uniquement), sceaux, annotations, statistiques d'écoute et réglages sont sauvegardés par le système et migrent vers un nouvel appareil ; l'audio et les transcriptions ne sont pas inclus\n· Apparence : sombre/clair/système, taille du texte, couleur d'accent, plusieurs langues"
     },
     {
       "name": "about_h_philosophy",
@@ -1426,7 +1426,7 @@
     },
     {
       "name": "about_p_philosophy",
-      "value": "L’esthétique puise dans le lavis d’encre, le céladon et l’or des poutres ; le nom et l’icône évoquent le « son qui persiste ».\n\nL’approvisionnement reste gratuit de bout en bout, sans compte ni clé d’API : la découverte utilise des annuaires publics comme Apple, fyyd et gpodder, tandis que la lecture revient toujours au flux RSS de l’éditeur.\n\nConfidentialité : abonnements, historique et téléchargements restent sur votre appareil, ne sont pas envoyés automatiquement au développeur et ne servent pas au suivi inter-applications."
+      "value": "L’esthétique puise dans le lavis d’encre, le céladon et l’or des poutres ; le nom et l’icône évoquent le « son qui persiste ».\n\nL’approvisionnement reste gratuit de bout en bout, sans compte ni clé d’API : le contenu provient uniquement des flux RSS ou des liens Bilibili que vous ajoutez vous-même, et la lecture diffuse toujours l’audio original depuis l’adresse de l’éditeur.\n\nConfidentialité : abonnements, historique et téléchargements restent sur votre appareil, ne sont pas envoyés automatiquement au développeur et ne servent pas au suivi inter-applications."
     },
     {
       "name": "queue_play_next",
@@ -1514,11 +1514,11 @@
     },
     {
       "name": "starter_desc",
-      "value": "Reverb est un outil RSS pour podcasts : collez une adresse de flux ci-dessus, ou importez une liste recommandée en un geste. Vos abonnements restent sur cet appareil."
+      "value": "Reverb est un outil RSS pour podcasts : collez une adresse RSS ou un lien Bilibili ci-dessus pour vous abonner. Vos abonnements restent sur cet appareil."
     },
     {
       "name": "starter_desc_local",
-      "value": "Reverb est un outil RSS pour podcasts : collez une adresse de flux ci-dessus, ou importez un fichier OPML local depuis les réglages. Vos abonnements restent sur cet appareil."
+      "value": "Reverb est un outil RSS pour podcasts : collez une adresse RSS ou un lien Bilibili ci-dessus pour vous abonner. Vos abonnements restent sur cet appareil."
     },
     {
       "name": "import_recommended",
@@ -1546,11 +1546,11 @@
     },
     {
       "name": "search_hint_url",
-      "value": "Collez une adresse RSS, une adresse de flux ou un lien vidéo"
+      "value": "Collez une adresse RSS ou un lien Bilibili"
     },
     {
       "name": "search_url_only",
-      "value": "Saisissez une adresse RSS, une adresse de flux ou un lien vidéo"
+      "value": "Seules les adresses RSS et les liens Bilibili sont acceptés"
     },
     {
       "name": "recommended_opml_url",

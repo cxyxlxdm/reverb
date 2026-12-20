@@ -2,7 +2,6 @@ import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { GuideEpisode } from '../store/GuideEpisode';
 import { Features } from '../Features';
-import { Recommended } from '../net/Recommended';
 import { Podcast, Episode, SearchOutcome, HistoryEntry } from '../model/Models';
 import { DISCOVER_CATEGORIES, DiscoverCategory, categoryLabel } from '../model/Genres';
 import { AppContainer } from '../AppContainer';
@@ -128,10 +127,8 @@ export struct DiscoverPage {
   /// 标成「每日热门」会误导,故标题改为「内置精选」。
   @State seedFlags: boolean[] = [];
   @State refreshing: boolean = false;
-  /// 「导入推荐订阅」进行中(`CATALOG=false` 的降级渠道的首屏动作)
-  @State importing: boolean = false;
-  /// 导入结果提示。沿用本项目既有形态(设置页的 hint)——内联一行文字,不用 toast。
-  @State importHint: string = '';
+  /// 搜索页提示(华为应用商店档只收 RSS / B 站链接,输入关键词时在这里说明)。
+  @State searchNotice: string = '';
 
   // 搜索
   /// 1.1.8:独立搜索页显隐。首页只留一条入口,点开才进输入/历史/结果页;
@@ -476,28 +473,16 @@ export struct DiscoverPage {
     if (!Features.CATALOG && q.length > 0
       && !q.startsWith('http://') && !q.startsWith('https://')
       && !BilibiliSource.looksLikeVideo(q)) {
-      this.searchingPodcasts = false;
-      this.searchingEpisodes = false;
-      this.searched = false;
-      this.importHint = L.s('search_url_only');
+      this.clearSearchResults();
+      this.searchNotice = L.s('search_url_only');
       return;
     }
     if (q.length === 0) {
-      this.searchingPodcasts = false;
-      this.searchingEpisodes = false;
-      this.searched = false;
-      this.searchPodcasts = [];
-      this.searchEpisodes = [];
-      this.episodesPage = 1;
-      this.noMoreEpisodes = false;
-      this.loadingMoreEpisodes = false;
-      this.searchProbeStates = [];
-      this.searchRssFailed = false;
-      this.liveEpisode = null;
+      this.clearSearchResults();
       return;
     }
 
-    this.importHint = '';
+    this.searchNotice = '';
     // 只在**真正发起检索**时记历史(输入到一半、粘贴了却不提交都不记),与另三端同口径。
     // 放在降级闸之后:那一支没有真正去搜,记下来会变成"点了却没搜过"的假历史。
     this.searchHistory.record(q);
@@ -518,7 +503,8 @@ export struct DiscoverPage {
     // 三类检索并行且各自落 UI；不再先等节目、再等单集，任一完成都能立即显示。
     // 直播探针与它们同时出发:粘电台地址时 RSS 直连要白等到超时,串行等于让用户干等十几秒。
     const podcastsWork = this.loadSearchPodcasts(q, region, generation);
-    const episodesWork = this.loadSearchEpisodes(q, region, generation);
+    // 华为应用商店档不做关键词检索:单集搜索整路不发(节目搜索只解析粘贴的 RSS / B 站链接)。
+    const episodesWork = Features.CATALOG ? this.loadSearchEpisodes(q, region, generation) : Promise.resolve();
     const liveWork = LiveStream.looksLikeStream(q)
       ? this.loadLiveStream(q, generation) : Promise.resolve();
     await Promise.all([podcastsWork, episodesWork, liveWork]);
@@ -688,6 +674,7 @@ export struct DiscoverPage {
     this.searchLabel = '';
     this.searchRssFailed = false;
     this.liveEpisode = null;
+    this.searchNotice = '';
   }
 
   /**
@@ -1122,28 +1109,11 @@ export struct DiscoverPage {
             .fontWeight(FontWeight.Medium)
             .fontColor(this.scheme.onBackground)
             .width('100%')
-          Text(L.s(this.thirdPartyContentEnabled ? 'starter_desc' : 'starter_desc_local'))
+          Text(L.s('starter_desc'))
             .fontSize(TypeScale.caption * this.fontScale)
             .fontColor(this.scheme.onSurfaceVariant)
             .lineHeight(TypeScale.caption * this.fontScale * 1.6)
             .width('100%')
-          if (this.thirdPartyContentEnabled) {
-            Button(this.importing ? L.s('importing') : L.s('import_recommended'))
-              .fontSize(TypeScale.label * this.fontScale)
-              .fontColor(this.scheme.onPrimary)
-              .backgroundColor(this.scheme.primary)
-              .width('100%')
-              .enabled(!this.importing)
-              .margin({ top: 8 })
-              .onClick(() => this.doImportRecommended())
-          }
-          if (this.importHint.length > 0) {
-            Text(this.importHint)
-              .fontSize(TypeScale.caption * this.fontScale)
-              .fontColor(this.scheme.primary)
-              .width('100%')
-              .margin({ top: 8 })
-          }
         }
         .alignItems(HorizontalAlign.Start)
         .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 8, bottom: 8 })
@@ -1223,11 +1193,6 @@ export struct DiscoverPage {
             }
           }
         }
-        if (this.thirdPartyContentEnabled) {
-          ListItem() {
-            this.addMoreFooter()
-          }
-        }
       }
       .scrollBar(BarState.Off)
       .contentEndOffset(this.bottomPad)
@@ -1237,53 +1202,6 @@ export struct DiscoverPage {
     .onRefreshing(() => { this.refreshInbox(true); })
     .width('100%')
     .layoutWeight(1)
-  }
-
-  /// 列表底部那行不显眼的导入入口。刻意做成文字按钮而不是通栏大按钮 ——
-  /// 对已有订阅的人,这是个偶尔才用一次的东西。
-  @Builder
-  addMoreFooter() {
-    Column({ space: 6 }) {
-      Divider()
-        .strokeWidth(0.5)
-        .color(withAlpha(this.scheme.outline, 0.6))
-        .margin({ bottom: 10 })
-      Text(this.importing ? L.s('importing') : L.s('import_recommended'))
-        .fontSize(TypeScale.label * this.fontScale)
-        .fontColor(this.importing ? this.scheme.onSurfaceVariant : this.scheme.primary)
-        .onClick(() => this.doImportRecommended())
-      if (this.importHint.length > 0) {
-        Text(this.importHint)
-          .fontSize(TypeScale.caption * this.fontScale)
-          .fontColor(this.scheme.primary)
-      }
-      Text(L.f('starter_have_subs', this.subscriptions.subscriptions.length))
-        .fontSize(TypeScale.caption * this.fontScale)
-        .fontColor(this.scheme.onSurfaceVariant)
-    }
-    .width('100%')
-    .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 6, bottom: 20 })
-    .alignItems(HorizontalAlign.Center)
-  }
-
-  private async doImportRecommended(): Promise<void> {
-    if (this.importing || !Features.CATALOG || !this.thirdPartyContentEnabled) return;
-    const token = this.app.repository.directoryToken();
-    if (token === null) return;
-    this.importHint = '';
-    this.importing = true;
-    const n = await Recommended.importAll(this.app, token);
-    this.importing = false;
-    if (n > 0) {
-      this.importHint = L.f('import_done', n);
-      // 订阅集变了,「最新」要跟着重聚合 —— 否则刚导入完首屏还是空的,
-      // 得等用户去一趟音阁才刷。不 await:提示先上屏,聚合在后台跑。
-      this.refreshInbox(false);
-    } else if (n === 0) {
-      this.importHint = L.s('import_none');
-    } else {
-      this.importHint = L.s('import_failed');
-    }
   }
 
   /// 1.1.8:首页搜索入口(不可编辑,点击进独立搜索页)。
@@ -1352,6 +1270,7 @@ export struct DiscoverPage {
             .layoutWeight(1)
             .onChange((v: string) => {
               if (v !== this.query && this.searched) this.clearSearchResults();
+              if (this.searchNotice.length > 0) this.searchNotice = '';
               this.query = v;
               // 手动删空输入框 → 回到历史面板(与清空按钮同一落点)
               if (v.trim().length === 0) this.historyVisible = true;
@@ -1362,7 +1281,8 @@ export struct DiscoverPage {
               this.runSearch();
             })
           // 语音搜索:点一下开录、再点一下结束并识别。引擎缺席时整颗不出现(与 Android 同判据)。
-          if (this.voiceSupported()) {
+          // 华为应用商店档只收粘贴的 RSS / B 站链接,语音转出来的文字没有可用路径,整颗隐藏。
+          if (Features.CATALOG && this.voiceSupported()) {
             Row() {
               if (this.voiceTranscribing) {
                 LoadingProgress().width(18).height(18).color(this.scheme.primary)
@@ -1402,6 +1322,12 @@ export struct DiscoverPage {
 
       if (this.searched) {
         this.searchResults()
+      } else if (this.searchNotice.length > 0) {
+        Text(this.searchNotice)
+          .fontSize(TypeScale.label * this.fontScale)
+          .fontColor(this.scheme.primary)
+          .width('100%')
+          .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 12 })
       } else if (this.historyVisible && this.query.trim().length === 0
         && this.searchHistory.items.length > 0) {
         // 搜索历史:查询为空时铺开(规则见 historyVisible 注释)
@@ -1700,10 +1626,12 @@ export struct DiscoverPage {
       // 分段:节目 / 单集
       Row({ space: 8 }) {
         this.searchTabChip(L.s('tab_shows'), this.searchPodcasts.length, 0)
-        this.searchTabChip(L.s('tab_episodes'), this.searchEpisodes.length, 1)
+        if (Features.CATALOG) {
+          this.searchTabChip(L.s('tab_episodes'), this.searchEpisodes.length, 1)
+        }
         Blank()
         // 表头只在「节目」这一格有意义:单集的来源逐行标(两路拼起来的,表头装不下)
-        if (this.searchTab === 0 && this.searchLabel.length > 0) {
+        if ((this.searchTab === 0 || !Features.CATALOG) && this.searchLabel.length > 0) {
           Text(L.f('search_from', this.searchSourceLabel()))
             .fontSize(TypeScale.caption * this.fontScale)
             .fontColor(this.scheme.onSurfaceVariant)
@@ -1713,7 +1641,7 @@ export struct DiscoverPage {
       .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, bottom: 6 })
       .alignItems(VerticalAlign.Center)
 
-      if (this.searchTab === 0) {
+      if (this.searchTab === 0 || !Features.CATALOG) {
         if (this.searchingPodcasts && this.searchPodcasts.length === 0) {
           LoadingBox({ scheme: this.scheme, fontScale: this.fontScale }).layoutWeight(1)
         } else if (this.searchPodcasts.length === 0) {

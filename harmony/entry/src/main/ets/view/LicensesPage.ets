@@ -1,6 +1,7 @@
 import { Scheme, TypeScale, Metrics } from '../theme/Theme';
 import { L } from '../util/L';
 import { TopBar } from './Widgets';
+import { Features } from '../Features';
 
 /// 一项依赖及其许可。
 class Lib {
@@ -47,7 +48,9 @@ function buildLibs(): Lib[] {
 }
 
 // 数据来源列**实际用到的那些**。目录接口只负责发现节目,播放仍走发布方 RSS。
+// 华为应用商店档(CATALOG=false)不做目录检索,只列发布方 RSS。
 function buildSources(): string[] {
+  if (!Features.CATALOG) return [L.s('src_publisher_rss')];
   return [
     'Apple iTunes Search / Marketing RSS',
     'fyyd.de',
@@ -104,7 +107,7 @@ export struct LicensesPage {
           }, (lib: Lib) => lib.name)
 
           this.header(L.s('licenses_h_sources'))
-          Text(L.s('licenses_sources_note_catalog'))
+          Text(L.s(Features.CATALOG ? 'licenses_sources_note_catalog' : 'licenses_sources_note'))
             .fontSize(TypeScale.caption * this.fontScale)
             .fontColor(this.scheme.onSurfaceVariant)
           ForEach(this.sources, (s: string) => {

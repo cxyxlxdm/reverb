@@ -14,6 +14,7 @@ macOS / iOS 本来就没有模型,不受影响。识别**引擎**(jar / `.so` / 
 ⚠️ **分发口径变更（2026-12-04）**：只通过 GitHub Releases 分发,**不再向任何应用商店提交包、不再走 TestFlight**。
 > 下文表格 / 段落里出现的「大陆应用市场」「应用市场」「TestFlight」均为当时记录,`store` flavor
 > 与两份 submission kit 已停止维护,不要按它们规划新的出包动作。
+> **例外（2026-12-19 起）**：HarmonyOS 端重新瞄准华为应用商店上架，走 `Features.CATALOG=false` 商店上架档（见下表）；其余三端不变。
 
 ---
 
@@ -43,11 +44,12 @@ iOS 与 macOS **共用同一份 `Data/` + `Playback/` 源码**(路径仍是 `mac
 **2026-12-04 起四端无渠道差异**(H314):只通过 GitHub Releases 分发,不再向任何应用商店提交
 包、不再走 TestFlight。12-02 为审核拆出的 `full` / `store` flavor 与鸿蒙的
 `Features.CATALOG=false` 均已回滚(历史见 `docs/TROUBLESHOOTING.md` H312)。
+**2026-12-19 更新**:HarmonyOS 端因瞄准华为应用商店上架,重新启用 `Features.CATALOG=false`(见下表),其余三端维持无渠道差异。
 
 | 端 | 唯一产物 | 包里有什么 |
 |---|---|---|
 | Android | `android/dist/reverb.apk` | 全功能,内置精选清单与随包电台清单在 `src/main/assets/`,`CATALOG` / `SELF_UPDATE` / `CAST` / `HAS_ENGINE` 均 true |
-| HarmonyOS | `harmony/dist/reverb.app` | 与 Android 同口径:`Features.CATALOG=true`,`rawfile/radio_stations.json` 随包 |
+| HarmonyOS | `harmony/dist/reverb.app` | **2026-12-19 起华为应用商店上架档:`Features.CATALOG=false`**——发现页无分类榜/推荐订阅/电台、不能按关键词搜索节目,只支持手动粘贴 RSS 或 B 站链接;音阁无电台入口;功能开关无电台/三方内容。`rawfile/radio_stations.json` 仍随包但界面不提供入口 |
 | macOS | dmg | 自分发,无渠道拆分 |
 | iOS | 开发签名 ipa | GitHub Releases 自分发,无渠道拆分 |
 
