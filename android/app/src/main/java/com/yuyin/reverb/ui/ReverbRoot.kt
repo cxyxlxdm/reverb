@@ -71,6 +71,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.boundsInRoot
@@ -463,41 +467,64 @@ private fun MainShell(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            // 主界面横向任意位置按下并右滑 → 拉出抽屉;二级页 / 抽屉已打开时不走这里。
+            // 主界面横向按下并右滑 → 拉出抽屉;二级页 / 抽屉已打开时不走这里。
             .pointerInput(drawerWidthPx, screenWidthPx, gestureInsetLeftPx) {
-                awaitEachGesture {
+                awaitHorizontalDrawerGestures {
                     // 走 Initial 阶段:在横向 Pager / 分类条之前截到起手,
                     // 否则子组件会先把这次右滑吃掉,抽屉永远拉不出来。
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     // 二级页打开时不响应抽屉手势(它在最上层,左滑属于它自己)。
-                    if (drawerMounted || openSection != null) return@awaitEachGesture
+                    if (drawerMounted || openSection != null) return@awaitHorizontalDrawerGestures
                     // 只让出最左侧系统返回手势边距,其余横向区域都能起手(与 Harmony 对齐)。
-                    if (down.position.x < gestureInsetLeftPx) return@awaitEachGesture
+                    if (down.position.x < gestureInsetLeftPx) return@awaitHorizontalDrawerGestures
                     // 底栏横滑是切 tab:按下点落在胶囊栏(含导航避让区)里就整段放弃,
                     // 绝不进入抽屉手势。
-                    if (down.position.y > size.height - bottomBarTopFromBottomPx) return@awaitEachGesture
-                    var dragging = false
-                    var dx = 0f
+                    if (down.position.y > size.height - bottomBarTopFromBottomPx) return@awaitHorizontalDrawerGestures
+                    // 先等横向位移越过阈值,再看它是否确实是主导轴。旧判定只量 dx,
+                    // 上滑列表时带一点右偏就到 8dp,会把纵滑抢成抽屉。
+                    // 判轴走 Main 并尊重子项已消费:上滑、左滑翻页归列表 / Pager,
+                    // 横向判定越过 slop 后,还需有未被消费的一帧才真正挂载抽屉。
+                    val touchSlop = viewConfiguration.touchSlop
+                    DrawerDragDetector.start(down.position.x, down.position.y, touchSlop)
+                    var position = down.position
+                    while (!DrawerDragDetector.isRejected()) {
+                        val change = awaitNextDrawerChangeOrCancellation(down.id, touchSlop)
+                        if (change == null) {
+                            DrawerDragDetector.finish()
+                            return@awaitHorizontalDrawerGestures
+                        }
+                        position = change.position
+                        if (change.pressed) DrawerDragDetector.observe(change.position.x, change.position.y, consumed = change.isConsumed)
+                    }
+                    if (DrawerDragDetector.isRejected() || !position.x.isFinite() || !position.y.isFinite()) {
+                        return@awaitHorizontalDrawerGestures
+                    }
+                    // 用第一帧未消费位移挂载并拖动,避免 slop 之前的已消费事件先把抽屉弹起。
+                    var motionClaimed = false
                     while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val change = awaitNextDrawerChangeOrCancellation(down.id, touchSlop) ?: break
                         if (!change.pressed) break
-                        dx = change.position.x - down.position.x
-                        if (!dragging && dx > viewConfiguration.touchSlop) {
-                            dragging = true
+                        if (change.isConsumed) continue
+                        if (motionClaimed && !drawerAxisActive(
+                            previousX = position.x,
+                            x = change.position.x,
+                            y = change.position.y,
+                            touchSlop = touchSlop,
+                        )) break
+                        if (!motionClaimed) {
+                            motionClaimed = true
                             drawerMounted = true
                         }
-                        if (dragging) {
-                            change.consume()
-                            drawerFraction = (dx / drawerWidthPx).coerceIn(0f, 1f)
-                        }
+                        position = change.position
+                        change.consume()
+                        drawerFraction = ((position.x - down.position.x) / drawerWidthPx).coerceIn(0f, 1f)
                     }
-                    if (dragging) {
-                        if (drawerFraction > 0.35f) {
-                            slideDrawer(1f)
-                        } else {
-                            slideDrawer(0f) { drawerMounted = false }
-                        }
+                    // 没有留下未被消费的拖动帧,动画归零即可;无需短暂挂起一个空抽屉。
+                    if (!motionClaimed) return@awaitHorizontalDrawerGestures
+                    if (drawerFraction > 0.35f) {
+                        slideDrawer(1f)
+                    } else {
+                        slideDrawer(0f) { drawerMounted = false }
                     }
                 }
             }
@@ -830,6 +857,44 @@ private fun MainShell(
                             }
                         }
                 )
+            }
+        }
+    }
+}
+
+/** 和 Compose 的拖动一致:活动手指/鼠标抬起后,若仍有另一指按着就接着跟踪,而非把整次手势当成松手。 */
+private suspend fun AwaitPointerEventScope.awaitNextDrawerChangeOrCancellation(
+    pointerId: PointerId,
+    touchSlop: Float,
+): PointerInputChange? {
+    if (!currentEvent.changes.any { it.id == pointerId && it.pressed }) return null
+    var trackedId = pointerId
+    while (true) {
+        val event = awaitPointerEvent(pass = PointerEventPass.Main)
+        val change = event.changes.firstOrNull { it.id == trackedId }
+        if (change == null || !change.pressed) {
+            val next = event.changes.firstOrNull { it.pressed } ?: return null
+            trackedId = next.id
+            DrawerDragDetector.start(next.position.x, next.position.y, touchSlop)
+            continue
+        }
+        // 触摸的其它手指只负责接替;接替时从新手指位置重新判轴。鼠标沿用原来的触摸 slop。
+        return change.takeIf { it.position.x.isFinite() && it.position.y.isFinite() }
+    }
+}
+
+/// 跟踪一次按下到全部手指离开,即使退出分支也重置手势状态。
+private suspend fun PointerInputScope.awaitHorizontalDrawerGestures(onGesture: suspend AwaitPointerEventScope.() -> Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            if (!currentEvent.changes.any { it.pressed }) {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            }
+            // 手势结束时，从 finally 回滚到初始坐标，与 Compose 的 awaitEachGesture 一致。
+            try {
+                onGesture()
+            } finally {
+                DrawerDragDetector.finish()
             }
         }
     }
