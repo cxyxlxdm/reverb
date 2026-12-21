@@ -718,7 +718,7 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 
 | 端 | 文件 | 字段 | 当前值(2026-12-20,1.1.8 批次) |
 |---|---|---|---|
-| Android | `android/app/build.gradle:41-42` | `versionCode` / `versionName` | `23` / `1.1.8.1` |
+| Android | `android/app/build.gradle:41-42` | `versionCode` / `versionName` | `24` / `1.1.8.2` |
 | 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000021` / `1.1.8` |
 | macOS | `macos/Info.plist:29-32` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.1.8` / `20` |
 | iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.1.8` / `18` |
