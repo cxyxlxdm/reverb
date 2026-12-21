@@ -7,6 +7,10 @@ import org.junit.Test
 /**
  * 抽屉手势与上滑列表的回归:起手时只看 dx 会把带偏移的上滑当右滑。
  * 回归不仅验证防误触,也验证正常右滑仍在原来的触摸阈值生效。
+ *
+ * 1.1.8.1 另外踩过两个坑,这里都留了回归:
+ * - 越过 slop 之前就按角度逐帧拒绝,手指起手几像素的抖动会把整次手势判死;
+ * - 状态只有「未拒绝 / 已拒绝」,调用方等不到「已确认」的出口,拖动分支成了死代码。
  */
 class DrawerDragDetectorTest {
     private val slop = 24f
@@ -16,9 +20,9 @@ class DrawerDragDetectorTest {
     private fun path(vararg points: Float): Boolean {
         DrawerDragDetector.start(originX, originY, slop)
         points.toList().chunked(2).forEach { (x, y) ->
-            DrawerDragDetector.observe(originX + x, originY + y, consumed = false)
+            DrawerDragDetector.observe(originX + x, originY + y)
         }
-        val accepted = !DrawerDragDetector.isRejected()
+        val accepted = DrawerDragDetector.isAccepted()
         DrawerDragDetector.finish()
         return accepted
     }
@@ -41,14 +45,55 @@ class DrawerDragDetectorTest {
     @Test
     fun plainRightSwipeOpensAtTheSameSlop() {
         DrawerDragDetector.start(originX, originY, slop)
-        DrawerDragDetector.observe(originX + 23f, originY + 1f, consumed = false)
+        DrawerDragDetector.observe(originX + 23f, originY + 1f)
         assertFalse(DrawerDragDetector.isRejected())
-        assertTrue(path(24f, 1f))
+        assertFalse(DrawerDragDetector.isAccepted())
+        DrawerDragDetector.observe(originX + 25f, originY + 1f)
+        assertTrue(DrawerDragDetector.isAccepted())
+        assertFalse(DrawerDragDetector.isRejected())
     }
 
     @Test
     fun slightDiagonalRightSwipeOpens() {
         assertTrue(path(32f, 8f))
+    }
+
+    @Test
+    fun tinyJitterBeforeSlopDoesNotKillTheGesture() {
+        DrawerDragDetector.start(originX, originY, slop)
+        DrawerDragDetector.observe(originX + 3f, originY + 2f)
+        assertFalse(DrawerDragDetector.isRejected())
+        DrawerDragDetector.observe(originX + 12f, originY + 5f)
+        assertFalse(DrawerDragDetector.isRejected())
+        assertFalse(DrawerDragDetector.isAccepted())
+        DrawerDragDetector.observe(originX + 30f, originY + 6f)
+        assertTrue(DrawerDragDetector.isAccepted())
+        assertFalse(DrawerDragDetector.isRejected())
+    }
+
+    @Test
+    fun leftwardJitterBeforeSlopDoesNotKillTheGesture() {
+        DrawerDragDetector.start(originX, originY, slop)
+        DrawerDragDetector.observe(originX - 5f, originY)
+        assertFalse(DrawerDragDetector.isRejected())
+        DrawerDragDetector.observe(originX + 26f, originY)
+        assertTrue(DrawerDragDetector.isAccepted())
+    }
+
+    @Test
+    fun verticalSwipeIsRejectedAsSoonAsItCrossesSlop() {
+        DrawerDragDetector.start(originX, originY, slop)
+        DrawerDragDetector.observe(originX + 5f, originY - 30f)
+        assertTrue(DrawerDragDetector.isRejected())
+    }
+
+    @Test
+    fun acceptedDrawerReleasesWhenTheGestureTurnsVertical() {
+        DrawerDragDetector.start(originX, originY, slop)
+        DrawerDragDetector.observe(originX + 30f, originY + 2f)
+        assertTrue(DrawerDragDetector.isAccepted())
+        DrawerDragDetector.observe(originX + 32f, originY + 40f)
+        assertTrue(DrawerDragDetector.isRejected())
     }
 
     @Test
@@ -59,33 +104,25 @@ class DrawerDragDetectorTest {
     @Test
     fun reversingDirectionReleasesAnAlreadyOpeningDrawer() {
         DrawerDragDetector.start(originX, originY, slop)
-        DrawerDragDetector.observe(originX + 30f, originY, consumed = false)
-        assertFalse(DrawerDragDetector.isRejected())
-        DrawerDragDetector.observe(originX + 10f, originY, consumed = false)
+        DrawerDragDetector.observe(originX + 30f, originY)
+        assertTrue(DrawerDragDetector.isAccepted())
+        DrawerDragDetector.observe(originX + 10f, originY)
         assertTrue(DrawerDragDetector.isRejected())
     }
 
     @Test
     fun finishedGestureCannotBeRestartedByAdditionalEvents() {
         DrawerDragDetector.start(originX, originY, slop)
-        DrawerDragDetector.observe(originX + 40f, originY, consumed = false)
+        DrawerDragDetector.observe(originX + 40f, originY)
         DrawerDragDetector.finish()
         assertTrue(DrawerDragDetector.isRejected())
+        assertFalse(DrawerDragDetector.isAccepted())
     }
 
     @Test
     fun anotherGestureCanStartAfterThePreviousOneFinishes() {
         assertFalse(path(26f, -2f, 35f, -100f))
         assertTrue(path(30f, 0f))
-    }
-
-    @Test
-    fun childConsumptionOnceOverSlopPreventsTheDrawerFromTakingTheGesture() {
-        DrawerDragDetector.start(originX, originY, slop)
-        DrawerDragDetector.observe(originX + 15f, originY, consumed = true)
-        assertFalse(DrawerDragDetector.isRejected())
-        DrawerDragDetector.observe(originX + 30f, originY, consumed = true)
-        assertTrue(DrawerDragDetector.isRejected())
     }
 
     @Test
@@ -98,24 +135,16 @@ class DrawerDragDetectorTest {
         val badSlops = floatArrayOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)
         badSlops.forEach { badSlop ->
             DrawerDragDetector.start(originX, originY, badSlop)
-            DrawerDragDetector.observe(originX + 100f, originY, consumed = false)
+            DrawerDragDetector.observe(originX + 100f, originY)
             assertTrue(DrawerDragDetector.isRejected())
+            assertFalse(DrawerDragDetector.isAccepted())
         }
         DrawerDragDetector.finish()
         assertTrue(DrawerDragDetector.isRejected())
         assertTrue(DrawerDragDetector.isRejected())
 
         DrawerDragDetector.start(originX, originY, slop)
-        DrawerDragDetector.observe(originX + Float.NaN, originY, consumed = false)
+        DrawerDragDetector.observe(originX + Float.NaN, originY)
         assertTrue(DrawerDragDetector.isRejected())
-    }
-
-    @Test
-    fun continuedDragKeepsGoingOnAnUpwardTurnButStopsWhenDraggingBackLeft() {
-        assertTrue(drawerAxisActive(140f, 152f, 300f, slop))
-        assertTrue(drawerAxisActive(140f, 152f, 180f, slop))
-        assertFalse(drawerAxisActive(140f, 140f, 260f, slop))
-        assertFalse(drawerAxisActive(140f, 115f, 300f, slop))
-        assertFalse(drawerAxisActive(140f, 132f, 200f, slop))
     }
 }

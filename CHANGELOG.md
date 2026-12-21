@@ -8,6 +8,23 @@
 
 ---
 
+## 1.1.8.2（2026-12-22 发布 · Android 抽屉手势修复）
+
+### 变更
+
+- **修复 Android 1.1.8.1 侧边抽屉划不出来的问题**：主界面横向右滑恢复拉出抽屉，短距离回弹与左滑收起正常；向上滑动列表（含带右偏的上滑）仍然只滚动列表，不会误拉抽屉。
+- 本版仅更新 Android；HarmonyOS、macOS 与 iOS 保留 1.1.8 的安装包与版本号。
+
+### 工程要点
+
+- Android `versionCode` 从 23 升至 24，`versionName` 为 1.1.8.2。
+- 1.1.8.1 的回归有三处：`awaitHorizontalDrawerGestures` 外层与块内各调用一次 `awaitFirstDown`，每次起手被吞掉一次按下；判轴循环只以 `isRejected()` 为退出条件，没有任何路径走到拖动分支（挂载抽屉的代码成了死代码）；`DrawerDragDetector.observe` 在越过 touchSlop 之前就按 0.25 角度逐帧拒绝，起手几像素的纵向抖动就会判死整次手势。
+- 本次将 `DrawerDragDetector` 改为 Pending → Accepted / Rejected 状态机：越过 slop 前只累积位移，横向越 slop 且纵向在容差内才 Accepted；纵向先越 slop、左滑、回撤半条 slop 或 Accepted 后明显转纵向则 Rejected。`ReverbRoot.kt` 改由包装器直接传入起手事件，判轴回到 Initial 阶段并在确认后 consume，不再由子组件消费状态否决抽屉手势。
+- 更新 `DrawerDragDetectorTest` 覆盖状态机与上述回归；Pixel 3 真机验证 release 包：右滑可拉出、分类条上起手可拉出、斜向右滑可拉出、短距离右滑回弹、上滑带右偏只滚动列表、左滑可收起。
+- 发布产物经签名校验与解包审计；语音识别及翻译模型仍按需下载。APK SHA-256：`431b0a37fe01a38a5699c8e38c09982b5cf505cd4ed1441028d91958f915dd70`。
+
+---
+
 ## 1.1.8.1（2026-12-21 发布 · Android 抽屉手势防误触）
 
 ### 变更

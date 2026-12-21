@@ -90,8 +90,8 @@ footer a{margin:0 8px}
     <h1>下载 余音 Reverb</h1>
     <p class="slogan">听见余音绕梁,纯粹只为听</p>
     <p class="lead">四个平台都从这里取安装包。本站镜像优先,GitHub Releases 兜底;不再通过应用市场分发。</p>
-    <p class="lead">v1.1.8.1 于 2026-12-21 发布:Android 修复向上滑动时容易误拉侧边抽屉的问题。结合起手方向与位移判断手势,向上滚动列表不误触,正常右滑仍可打开抽屉。本次仅更新 Android 安装包。</p>
-    <span class="version" data-role="version">v1.1.8.1 · 2026-12-21</span>
+    <p class="lead">v1.1.8.2 于 2026-12-22 发布:Android 修复 1.1.8.1 侧边抽屉划不出来的问题,右滑可正常拉出抽屉,上滑列表仍不会误触。本次仅更新 Android 安装包。</p>
+    <span class="version" data-role="version">v1.1.8.2 · 2026-12-22</span>
   </div>
 </header>
 
@@ -104,11 +104,11 @@ footer a{margin:0 8px}
       <p class="desc">Android 8.0 及以上。安装时需允许「未知来源」;应用内更新也指向同一份镜像。</p>
       <div class="meta"><span data-role="filename">reverb.apk</span> · <span data-role="size">30.6 MB</span></div>
       <div class="actions">
-        <a class="btn" data-role="link" href="downloads/1.1.8.1/reverb.apk" download>下载 APK</a>
-        <a class="btn ghost" data-role="github" href="https://github.com/cxyxlxdm/reverb/releases/tag/1.1.8.1" target="_blank" rel="noopener">GitHub 备用</a>
+        <a class="btn" data-role="link" href="downloads/1.1.8.2/reverb.apk" download>下载 APK</a>
+        <a class="btn ghost" data-role="github" href="https://github.com/cxyxlxdm/reverb/releases/tag/1.1.8.2" target="_blank" rel="noopener">GitHub 备用</a>
       </div>
       <details><summary>校验值与说明</summary>
-        <code data-role="sha">sha256:0f6188621d183e6fbc878365797c5d615380e507463a27a48e24ca4bc0320a2a</code>
+        <code data-role="sha">sha256:431b0a37fe01a38a5699c8e38c09982b5cf505cd4ed1441028d91958f915dd70</code>
         <p>下载完成后可在电脑上用 <code>shasum -a 256 reverb.apk</code> 校验。</p>
       </details>
     </article>
@@ -257,7 +257,7 @@ footer a{margin:0 8px}
 </footer>
 
 <script>
-// 静态链接是 1.1.8.1;能读到镜像清单时自动升级到最新版本,读不到就保持静态值。
+// 静态链接是 1.1.8.2;能读到镜像清单时自动升级到最新版本,读不到就保持静态值。
 (function () {
   var matchers = {
     android: function (n) { return n === 'reverb.apk'; },
