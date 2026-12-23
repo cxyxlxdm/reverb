@@ -31,6 +31,21 @@ struct BilibiliFollowSheet: View {
     @State private var upVideos: [Episode] = []
     @State private var tab = 0
     @State private var busy = false
+    // 1.1.9:动态流与关注列表按页续拉,直到接口说没有更多(或关注列表拉满 total)。
+    @State private var feedOffset = ""
+    @State private var feedHasMore = false
+    @State private var feedLoadingMore = false
+    @State private var feedMoreFailed = false
+    @State private var followingPage = 1
+    @State private var followingTotal = 0
+    @State private var followingHasMore = false
+    @State private var followingLoadingMore = false
+    @State private var followingMoreFailed = false
+    @State private var upPage = 1
+    @State private var upHasMore = false
+    @State private var upLoadingMore = false
+    @State private var upLoadFailed = false
+    @State private var upMoreFailed = false
     /// 未关联账号也能看:匿名公开热门 + 站内搜索,不需要 Cookie。
     @State private var hot: [Episode] = []
     @State private var query = ""
@@ -80,6 +95,10 @@ struct BilibiliFollowSheet: View {
                         env.repository.biliAuthStore.clear()
                         feed = []
                         following = []
+                        feedOffset = ""
+                        feedHasMore = false
+                        followingPage = 1
+                        followingHasMore = false
                         selectedUp = nil
                         qr = nil
                     }
@@ -102,7 +121,12 @@ struct BilibiliFollowSheet: View {
                         Text(NSLocalizedString("搜索节目", comment: "")).tag(2)
                     }
                     .pickerStyle(.segmented)
-                    if tab == 0 { episodeList(feed, empty: NSLocalizedString("没有动态", comment: "")) }
+                    if tab == 0 {
+                        episodeList(feed, empty: NSLocalizedString("没有动态", comment: ""),
+                                    hasMore: feedHasMore, loadingMore: feedLoadingMore,
+                                    moreFailed: feedMoreFailed,
+                                    onMore: { Task { await loadMoreFeed(force: true) } })
+                    }
                     else if tab == 1 { followingList }
                     else { searchPane }
                 }
@@ -295,26 +319,105 @@ struct BilibiliFollowSheet: View {
     private func reload() async {
         guard env.repository.biliAuthStore.cookieHeader() != nil else { return }
         busy = true
-        async let f = source.fetchFollowingFeed()
+        feedOffset = ""
+        feedHasMore = false
+        feedMoreFailed = false
+        followingPage = 1
+        followingTotal = 0
+        followingHasMore = false
+        followingMoreFailed = false
+        upPage = 1
+        upHasMore = false
+        upMoreFailed = false
+        async let f = source.fetchFollowingFeedPage()
         async let u = source.fetchFollowings()
         let a = await f
         let b = await u
-        feed = a
+        feed = a?.items ?? []
+        feedOffset = a?.offset ?? ""
+        feedHasMore = a?.hasMore ?? false
         following = b?.users ?? []
+        followingTotal = b?.total ?? 0
+        followingHasMore = b != nil &&
+            (followingTotal > following.count || (followingTotal <= 0 && following.count >= 50))
         busy = false
+    }
+
+    private func loadMoreFeed(force: Bool = false) async {
+        guard !feedLoadingMore, feedHasMore else { return }
+        if feedMoreFailed && !force { return }
+        feedLoadingMore = true
+        if let page = await source.fetchFollowingFeedPage(offset: feedOffset) {
+            feed = BilibiliSource.appendUniqueEpisodes(feed, page.items)
+            feedOffset = page.offset
+            feedHasMore = page.hasMore && !page.items.isEmpty
+            feedMoreFailed = false
+        } else {
+            feedMoreFailed = true
+        }
+        feedLoadingMore = false
+    }
+
+    private func loadMoreFollowing(force: Bool = false) async {
+        guard !followingLoadingMore, followingHasMore else { return }
+        if followingMoreFailed && !force { return }
+        followingLoadingMore = true
+        let next = followingPage + 1
+        if let p = await source.fetchFollowings(pn: next, ps: 50) {
+            following = BilibiliSource.appendUniqueUsers(following, p.users)
+            followingPage = next
+            if p.total > 0 { followingTotal = p.total }
+            followingHasMore = !p.users.isEmpty &&
+                (followingTotal > following.count || (followingTotal <= 0 && p.users.count >= 50))
+            followingMoreFailed = false
+        } else {
+            followingMoreFailed = true
+        }
+        followingLoadingMore = false
+    }
+
+    private func loadMoreUp(force: Bool = false) async {
+        guard let up = selectedUp, !upLoadingMore, upHasMore else { return }
+        if upMoreFailed && !force { return }
+        upLoadingMore = true
+        let next = upPage + 1
+        let got = await source.fetchUpVideos(mid: up.mid, pn: next)
+        if let got {
+            if !got.isEmpty {
+                upVideos = BilibiliSource.appendUniqueEpisodes(upVideos, got)
+                upPage = next
+                upHasMore = got.count >= 30
+            } else {
+                upHasMore = false
+            }
+            upMoreFailed = false
+        } else {
+            upMoreFailed = true
+        }
+        upLoadingMore = false
     }
 
     private func openUp(_ up: BiliUser) async {
         selectedUp = up
         busy = true
-        upVideos = await source.fetchUpVideos(mid: up.mid)
+        upPage = 1
+        upHasMore = false
+        upMoreFailed = false
+        upLoadFailed = false
+        let first = await source.fetchUpVideos(mid: up.mid)
+        upVideos = first ?? []
+        upLoadFailed = first == nil
+        upHasMore = upVideos.count >= 30
         busy = false
     }
 
     // MARK: - 列表
 
     @ViewBuilder
-    private func episodeList(_ list: [Episode], empty: String) -> some View {
+    private func episodeList(_ list: [Episode], empty: String,
+                             hasMore: Bool = false, loadingMore: Bool = false,
+                             moreFailed: Bool = false,
+                             onMore: (() -> Void)? = nil) -> some View {
         if busy && list.isEmpty {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if list.isEmpty {
@@ -336,8 +439,35 @@ struct BilibiliFollowSheet: View {
                         .buttonStyle(.plain)
                         Divider()
                     }
+                    if let onMore, hasMore || loadingMore || moreFailed {
+                        moreFooter(hasMore: hasMore, loading: loadingMore,
+                                   failed: moreFailed, token: list.count, onMore: onMore)
+                    }
                 }
             }
+        }
+    }
+
+    /// 列表底部的续页脚。`.id(token)` 让每次追加后重新出现并触发 `onAppear`,
+    /// 滚到脚附近就自动拉下一页;失败停在这里给「重试」,避免网络抖动时反复空转。
+    @ViewBuilder
+    private func moreFooter(hasMore: Bool, loading: Bool, failed: Bool,
+                            token: Int, onMore: @escaping () -> Void) -> some View {
+        if loading {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .id("loading-\(token)")
+        } else if failed {
+            Button(NSLocalizedString("重试", comment: "")) { onMore() }
+                .buttonStyle(.borderless)
+                .padding(.vertical, 10)
+        } else if hasMore {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .id("more-\(token)")
+                .onAppear { onMore() }
         }
     }
 
@@ -364,6 +494,12 @@ struct BilibiliFollowSheet: View {
                             .buttonStyle(.plain)
                             Divider()
                         }
+                        if followingHasMore || followingLoadingMore || followingMoreFailed {
+                            moreFooter(hasMore: followingHasMore, loading: followingLoadingMore,
+                                       failed: followingMoreFailed, token: following.count) {
+                                Task { await loadMoreFollowing(force: true) }
+                            }
+                        }
                     }
                 }
             }
@@ -372,7 +508,16 @@ struct BilibiliFollowSheet: View {
 
     @ViewBuilder
     private func upPage(_ up: BiliUser) -> some View {
-        episodeList(upVideos, empty: NSLocalizedString("没有动态", comment: ""))
+        if upLoadFailed && upVideos.isEmpty && !busy {
+            Button(NSLocalizedString("重试", comment: "")) {
+                Task { await openUp(up) }
+            }
+            .buttonStyle(.borderless)
+        } else {
+            episodeList(upVideos, empty: NSLocalizedString("没有动态", comment: ""),
+                        hasMore: upHasMore, loadingMore: upLoadingMore, moreFailed: upMoreFailed,
+                        onMore: { Task { await loadMoreUp(force: true) } })
+        }
     }
 
     // MARK: - 二维码

@@ -12,6 +12,7 @@ import { FeedCredential } from '../model/FeedCredential';
 import { Log } from '../util/Logger';
 import { CatalogFeedFilter } from './CatalogFeedFilter';
 import { BilibiliSource } from './BilibiliSource';
+import { SpotifySource } from './SpotifySource';
 import { FeedAliasResolver } from './FeedAliasResolver';
 import { Features } from '../Features';
 import { SettingsStore } from '../store/SettingsStore';
@@ -85,6 +86,8 @@ export class PodcastRepository {
    * 播放层与检索**共用这一个实例**,候选流缓存与探活游标才有意义。
    */
   readonly bilibili: BilibiliSource = new BilibiliSource();
+  /** Spotify 账号关联(1.1.9)。token 只存本机,只发给 Spotify 自己的接口域。 */
+  readonly spotify: SpotifySource = new SpotifySource();
   /// 预检并发在 Repository 全局封顶为 2；新搜索不会绕过旧搜索仍在执行的两个请求。
   private probeActive = 0;
   private probeWaiters: Array<() => void> = [];

@@ -261,6 +261,31 @@ class BilibiliSource(
             val cid = parts[1].toLongOrNull() ?: return null
             return parts[0] to cid
         }
+
+        /**
+         * 翻页追加时按 id 去重(保留先到的顺序)。动态流里同一条视频可能被不同 UP 转发,
+         * 跨页也可能重复;不去重的话列表里会出现两条一模一样的行。
+         */
+        internal fun appendUniqueEpisodes(existing: List<Episode>, incoming: List<Episode>): List<Episode> {
+            if (incoming.isEmpty()) return existing
+            val seen = HashSet<String>(existing.size + incoming.size)
+            for (e in existing) seen.add(e.id)
+            val out = ArrayList<Episode>(existing.size + incoming.size)
+            out.addAll(existing)
+            for (e in incoming) if (seen.add(e.id)) out.add(e)
+            return out
+        }
+
+        /** 关注列表翻页追加:按 mid 去重。 */
+        internal fun appendUniqueUsers(existing: List<BiliUser>, incoming: List<BiliUser>): List<BiliUser> {
+            if (incoming.isEmpty()) return existing
+            val seen = HashSet<String>(existing.size + incoming.size)
+            for (u in existing) seen.add(u.mid)
+            val out = ArrayList<BiliUser>(existing.size + incoming.size)
+            out.addAll(existing)
+            for (u in incoming) if (seen.add(u.mid)) out.add(u)
+            return out
+        }
     }
 
     // ---------------------------------------------------------------- 粘链接
@@ -560,6 +585,18 @@ class BilibiliSource(
     /** 关注列表一页。 */
     data class FollowingsPage(val users: List<BiliUser>, val total: Int)
 
+    /**
+     * 关注动态流一页。
+     *
+     * 1.1.9 起不再只读第一页:动态流接口用不透明的 `offset` 翻页,`has_more` 表示还有下一页。
+     * `offset` 必须原样带回下一次请求(不是页码),所以和条目一起交给 UI 保存。
+     */
+    data class FollowingFeedPage(
+        val items: List<Episode>,
+        val offset: String,
+        val hasMore: Boolean
+    )
+
     /** 扫码登录二维码:`url` 画成二维码,`qrcodeKey` 用来轮询。 */
     data class QrLogin(val url: String, val qrcodeKey: String)
 
@@ -754,8 +791,8 @@ class BilibiliSource(
      * 点开充电视频时由 [resolvePlayback] / 播放层按原路径提示「播不了」,不在这里
      * 多打 30 个 view 请求。
      */
-    suspend fun fetchUpVideos(mid: String, pn: Int = 1): List<Episode> = withContext(Dispatchers.IO) {
-        if (mid.isBlank()) return@withContext emptyList()
+    suspend fun fetchUpVideos(mid: String, pn: Int = 1): List<Episode>? = withContext(Dispatchers.IO) {
+        if (mid.isBlank()) return@withContext null
         var root: JSONObject? = null
         for (attempt in 0 until 3) {
             val key = ensureMixinKey() ?: break
@@ -771,7 +808,7 @@ class BilibiliSource(
             delay(700L * (attempt + 1))
         }
         val vlist = root?.optJSONObject("data")?.optJSONObject("list")?.optJSONArray("vlist")
-            ?: return@withContext emptyList()
+            ?: return@withContext null
         val out = ArrayList<Episode>(vlist.length())
         for (i in 0 until vlist.length()) {
             val o = vlist.optJSONObject(i) ?: continue
@@ -798,13 +835,15 @@ class BilibiliSource(
     }
 
     /**
-     * 关注动态流(所有关注 UP 的最新投稿,按时间倒序,一次请求)。
+     * 关注动态流一页(所有关注 UP 的最新投稿,按时间倒序)。
      *
      * 比「遍历关注列表逐个拉投稿」省一个量级的请求:关注几百人时逐个拉会直接撞风控。
-     * 同样要 WBI 签名 + 登录 Cookie。结构不稳时返回空列表,由 UI 降级到关注列表。
+     * 同样要 WBI 签名 + 登录 Cookie。1.1.9 起带 `offset` 翻页:响应里的 `data.offset`
+     * 是下一页游标、`data.has_more` 表示是否还有;以前只拉第一页,用户只能看到最新十几条。
+     * 失败返回 null,由 UI 保留已有列表并给重试,不要把失败当成「没有更多」。
      */
-    suspend fun fetchFollowingFeed(offset: String = ""): List<Episode> = withContext(Dispatchers.IO) {
-        if (authStore?.cookieHeader() == null) return@withContext emptyList()
+    suspend fun fetchFollowingFeedPage(offset: String = ""): FollowingFeedPage? = withContext(Dispatchers.IO) {
+        if (authStore?.cookieHeader() == null) return@withContext null
         var root: JSONObject? = null
         for (attempt in 0 until 3) {
             val key = ensureMixinKey() ?: break
@@ -818,7 +857,17 @@ class BilibiliSource(
             if (attempt == 0) mixinKey = null
             delay(700L * (attempt + 1))
         }
-        val items = root?.optJSONObject("data")?.optJSONArray("items") ?: return@withContext emptyList()
+        val data = root?.optJSONObject("data") ?: return@withContext null
+        val items = data.optJSONArray("items") ?: return@withContext null
+        val out = parseFeedItems(items)
+        val nextOffset = data.optString("offset", "")
+        val hasMore = data.optInt("has_more", 0) != 0 || data.optBoolean("has_more", false)
+        Logger.i(TAG, "following feed count=${out.size} hasMore=$hasMore offset=${nextOffset.take(12)}")
+        FollowingFeedPage(out, nextOffset, hasMore && nextOffset.isNotBlank() && nextOffset != offset)
+    }
+
+    /** 关注动态单页解析。抽成 internal 是为了单测钉住 `modules.module_dynamic.major.archive` 这层。 */
+    internal fun parseFeedItems(items: org.json.JSONArray): List<Episode> {
         val out = ArrayList<Episode>(items.length())
         for (i in 0 until items.length()) {
             val item = items.optJSONObject(i) ?: continue
@@ -842,9 +891,12 @@ class BilibiliSource(
                 )
             )
         }
-        Logger.i(TAG, "following feed count=${out.size}")
-        out
+        return out
     }
+
+    /** 兼容旧调用:只取第一页的条目。新 UI 走 [fetchFollowingFeedPage]。 */
+    suspend fun fetchFollowingFeed(offset: String = ""): List<Episode> =
+        fetchFollowingFeedPage(offset)?.items ?: emptyList()
 
     /** 取并缓存 WBI 的 mixinKey(见 [BilibiliWbi])。nav 未登录回 code=-101 但 `wbi_img` 照发。 */
     private suspend fun ensureMixinKey(): String? {

@@ -761,6 +761,13 @@ struct FollowingsPage {
     let total: Int
 }
 
+/// 关注动态流一页:条目 + 下一页游标 + 是否还有下一页。
+struct FollowingFeedPage {
+    let items: [Episode]
+    let offset: String
+    let hasMore: Bool
+}
+
 struct QrLogin {
     let url: String
     let qrcodeKey: String
@@ -945,8 +952,8 @@ extension BilibiliSource {
     /// 某位 UP 的一页投稿(按发布时间倒序,每页 30)。**必须带 WBI 签名**;
     /// 偶发 412,最多重试 3 次、每次重新签名(换 wts),失败一次清 mixin key 缓存。
     /// 投稿列表没有充电标记,这里不逐条补 view(那会是 30 次请求)。
-    func fetchUpVideos(mid: String, pn: Int = 1) async -> [Episode] {
-        guard !mid.isEmpty else { return [] }
+    func fetchUpVideos(mid: String, pn: Int = 1) async -> [Episode]? {
+        guard !mid.isEmpty else { return nil }
         var root: [String: Any]?
         for attempt in 0..<3 {
             guard let key = await ensureMixinKey() else { break }
@@ -960,7 +967,7 @@ extension BilibiliSource {
             try? await Task.sleep(nanoseconds: UInt64(700_000_000 * (attempt + 1)))
         }
         guard let list = Self.obj(Self.obj(root, "data"), "list"),
-              let vlist = list["vlist"] as? [Any] else { return [] }
+              let vlist = list["vlist"] as? [Any] else { return nil }
         var out: [Episode] = []
         for raw in vlist {
             guard let o = raw as? [String: Any] else { continue }
@@ -982,11 +989,13 @@ extension BilibiliSource {
         return out
     }
 
-    /// 关注动态:所有关注 UP 的最新投稿,按时间倒序,一次请求。
+    /// 关注动态流一页:所有关注 UP 的最新投稿,按时间倒序。
     /// 比逐个拉 UP 投稿省一个量级 —— 关注几百人时逐个拉必撞风控。
-    /// 结构不稳时回空列表,UI 会降级到关注列表。
-    func fetchFollowingFeed(offset: String = "") async -> [Episode] {
-        guard authStore.cookieHeader() != nil else { return [] }
+    ///
+    /// 1.1.9 起带 `offset` 翻页:响应里的 `data.offset` 是下一页游标、`data.has_more`
+    /// 表示是否还有下一页。失败回 nil(不是空页),由 UI 保留已有条目并给重试。
+    func fetchFollowingFeedPage(offset: String = "") async -> FollowingFeedPage? {
+        guard authStore.cookieHeader() != nil else { return nil }
         var root: [String: Any]?
         for attempt in 0..<3 {
             guard let key = await ensureMixinKey() else { break }
@@ -998,9 +1007,35 @@ extension BilibiliSource {
             if attempt == 0 { mixinKey = nil }
             try? await Task.sleep(nanoseconds: UInt64(700_000_000 * (attempt + 1)))
         }
-        guard let d = Self.obj(root, "data"), let items = d["items"] as? [Any] else { return [] }
+        guard let d = Self.obj(root, "data"), let items = d["items"] as? [Any] else { return nil }
         let out = Self.parseFeedItems(items)
-        Log.i("Bilibili", "following feed count=\(out.count)")
+        let next = Self.str(d, "offset")
+        let hasMoreRaw = (d["has_more"] as? Bool) == true || Self.num(d, "has_more") != 0
+        let hasMore = hasMoreRaw && !next.isEmpty && next != offset
+        Log.i("Bilibili", "following feed count=\(out.count) hasMore=\(hasMore)")
+        return FollowingFeedPage(items: out, offset: next, hasMore: hasMore)
+    }
+
+    /// 兼容旧调用:只取第一页条目。
+    func fetchFollowingFeed(offset: String = "") async -> [Episode] {
+        await fetchFollowingFeedPage(offset: offset)?.items ?? []
+    }
+
+    /// 翻页追加去重(按 id)。动态流里同一视频可能被不同 UP 转发,跨页也可能重复。
+    static func appendUniqueEpisodes(_ existing: [Episode], _ incoming: [Episode]) -> [Episode] {
+        if incoming.isEmpty { return existing }
+        var seen = Set(existing.map(\.id))
+        var out = existing
+        for e in incoming where seen.insert(e.id).inserted { out.append(e) }
+        return out
+    }
+
+    /// 关注列表翻页追加去重(按 mid)。
+    static func appendUniqueUsers(_ existing: [BiliUser], _ incoming: [BiliUser]) -> [BiliUser] {
+        if incoming.isEmpty { return existing }
+        var seen = Set(existing.map(\.mid))
+        var out = existing
+        for u in incoming where seen.insert(u.mid).inserted { out.append(u) }
         return out
     }
 

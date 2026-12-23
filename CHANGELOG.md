@@ -8,6 +8,36 @@
 
 ---
 
+## 1.1.9（2026-12-23 发布 · B 站内容分页与 Spotify 账号关联）
+
+### 变更
+
+- **B 站账号关联内容扩充**（四端）：
+  - 「最新动态」不再只拉第一页：按 `offset` 游标继续翻页直到没有更多，追加时按单集 id 去重，遇到空页停止续页；失败时保留已有列表并显示「重试」，不把失败当成没有更多。
+  - 「我的关注」按 `pn` 每页 50 人继续翻页，直到拿满账号的 `total`；UP 主投稿页按 `pn` 每页 30 条续页。
+  - 列表底部进入视野自动加载下一页，底部显示加载中 / 没有更多 / 重试；UP 主投稿首次加载失败也显示「重试」，不再误显示为「暂时没有投稿」。
+- **新增 Spotify 账号关联**（四端，可选）：
+  - 音阁在电台与哔哩哔哩之后新增「Spotify」段；设置 → 账号关联新增「关联 Spotify 账号」。鸿蒙端「Spotify」入口受功能开关 `spotify_enabled` 控制，**默认不勾选**（与哔哩哔哩一致），手动勾选后音阁才显示；其余三端直接显示。
+  - 授权走 OAuth 2.0 授权码 + PKCE（公开客户端，无 secret，回调 `reverb-spotify://callback`，scope `user-library-read user-read-private`），在系统浏览器完成授权后回到应用。
+  - 不内置 Client ID：需在面板填写自己在 Spotify 开发者后台创建的应用 Client ID（只存本机 `spotify_client_id`，退出登录不丢），或构建期内置。
+  - 登录后提供「最新动态 / 收藏节目 / 搜索」三个标签：最新动态并发取收藏节目各最近 2 集，按发行日期倒序合并；收藏节目与搜索支持翻页；点节目进入单集列表，点单集交给系统打开 Spotify（Spotify Web API 不提供完整音频流，应用内不播放）。
+  - 授权令牌只存本机 `spotify_auth.json`，不进入备份、导出或日志，退出登录即删除，只发给 `accounts.spotify.com` / `api.spotify.com`；日志只记账号昵称与数字标识。
+  - 隐私同意页新增 Spotify 账号关联段，四端同意版本 +1（Android / HarmonyOS 14 → 15，macOS / iOS 15 → 16）。
+
+### 工程要点
+
+- 四端版本号升到 1.1.9，构建号 Android 25 / HarmonyOS 1000022 / macOS 21 / iOS 19。
+- 改动文件：Android `data/remote/BilibiliSource.kt`、`ui/screens/BilibiliFollowScreen.kt`、`data/local/SpotifyAuthStore.kt`（新）、`data/remote/SpotifySource.kt`（新）、`ui/screens/SpotifyScreen.kt`（新）、`ui/screens/LibraryScreen.kt`、`ui/screens/PrivacyConsentScreen.kt`、`MainActivity.kt`、`ReverbApp.kt`、`ReverbRoot.kt`、`AndroidManifest.xml`（`reverb-spotify` 深链）、`data/remote/PodcastRepository.kt`、`data/local/SettingsStore.kt`、五语种 `strings.xml`；HarmonyOS `net/BilibiliSource.ets`、`view/BilibiliPanel.ets`、`store/SpotifyAuthStore.ets`（新）、`net/SpotifySource.ets`（新）、`view/SpotifyPanel.ets`（新）、`view/LibraryPage.ets`、`view/SettingsPage.ets`、`view/PrivacyConsentPage.ets`、`store/SettingsStore.ets`（`spotifyEnabled` 默认 false）、`entryability/EntryAbility.ets`、`pages/Index.ets`、`module.json5`（深链）、`net/PodcastRepository.ets`、五语种 `string.json`；macOS / iOS `Data/BilibiliSource.swift`、`UI/BilibiliFollowSheet.swift`、`Data/SpotifyAuthStore.swift`（新）、`Data/SpotifySource.swift`（新）、`UI/SpotifyFollowSheet.swift`（新）、`UI/LibraryView.swift`、`UI/SettingsView.swift`、`UI/PrivacyConsentView.swift`、`Data/PodcastRepository.swift`、`Data/Stores.swift`、两端四语种 `Localizable.strings`、iOS `project.pbxproj`。
+- 新增单测：Android `SpotifySourceTest`（RFC 7636 向量、授权 URL、回调解析）、`BilibiliSourceTest` 分页用例；HarmonyOS `SpotifySource.test.ets`（SHA-256 向量、PKCE、授权 URL、回调解析）。
+- 验证：Android `:app:testDebugUnitTest` 全过（Spotify 3 项 / B 站 12 项）且 `:app:assembleRelease` 出包；HarmonyOS `hvigorw test` 编译通过且新单测 4 项全过（既有 `ContentGate.test.ets:33` 失败与本次改动无关）、`assembleHap` release 成功；macOS `swift build` 与 `swift test` 152 项全过；iOS `ios/build-ios.sh` 编译门全过（版本 1.1.9(19)）；`tools/check-l10n.py` PASS。
+- 真机验收（2026-12-23，Pixel 3 `8CBX1LP64` 与鸿蒙 `9CN0224A08003297`）：
+  - Android：release 包覆盖安装到 1.1.8.2（数据保留），升级后弹出隐私同意页并含 Spotify 段落；音阁菜单出现「Spotify」（在电台下方）；空 Client ID 点授权提示失败，填测试 Client ID 后拉起 Chrome 到 `accounts.spotify.com/authorize`（URL 含 scope / response_type=code / redirect_uri）；`reverb-spotify://callback?error=access_denied&state=fake` 深链回到应用并停在 Spotify 面板报授权失败；B 站「最新动态」滚动触发 `following feed count=20 hasMore=true offset=…` 多页，「我的关注」`pn=1..9`（最后一页 38 条）拿满 438 人，UP 投稿 `pn=1/2` 各 30 条后遇 412 风控保留列表并在底部显示「重试」，断网打开 UP 页显示居中「重试」，恢复网络点击后加载成功。
+  - HarmonyOS：debug hap 覆盖安装，隐私同意页含 Spotify 段落；音阁默认 6 项无 Spotify，功能开关 5 项中 Spotify 默认未勾选，手动勾选后音阁出现「Spotify」；面板含 Client ID 输入与授权按钮，空 ID 报失败，填测试 ID 后拉起浏览器到 `accounts.spotify.com`；`aa start -U reverb-spotify://callback?…` 深链回到 Spotify 面板并报失败。
+  - 真机验收发现并修复一处缺陷：三端 `fetchUpVideos` 把失败吞成空列表，导致 UP 投稿续页失败被当成「没有更多」且无重试；改为失败返回 null、区分空页与失败，首次与续页失败都保留已有内容并给重试。
+- 未验：Spotify 真实 Client ID 的完整授权回调换 token 与已登录三标签数据（需真实账号）；macOS / iOS 仅过编译与单测，未跑界面。
+
+---
+
 ## 1.1.8.2（2026-12-22 发布 · Android 抽屉手势修复）
 
 ### 变更

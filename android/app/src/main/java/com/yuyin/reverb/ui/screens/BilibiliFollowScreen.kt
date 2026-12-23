@@ -132,6 +132,16 @@ private fun BilibiliFollowBody(
     var feed by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var following by remember { mutableStateOf<List<BilibiliSource.BiliUser>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    // 1.1.9:动态流与关注列表都按页续拉。动态流用不透明 offset,关注列表用 pn(每页 50)。
+    var feedOffset by remember { mutableStateOf("") }
+    var feedHasMore by remember { mutableStateOf(false) }
+    var feedLoadingMore by remember { mutableStateOf(false) }
+    var feedMoreFailed by remember { mutableStateOf(false) }
+    var followingPage by remember { mutableIntStateOf(1) }
+    var followingTotal by remember { mutableIntStateOf(0) }
+    var followingHasMore by remember { mutableStateOf(false) }
+    var followingLoadingMore by remember { mutableStateOf(false) }
+    var followingMoreFailed by remember { mutableStateOf(false) }
     // 0=动态/热门,1=关注/搜索,2=登录/搜索(按登录态解释为三组标签)。
     var pane by remember { mutableIntStateOf(0) }
     // 标题栏那颗「关联 B 站账号」点一下就弹登录对话框(扫码 / 短信两个 tab),
@@ -143,6 +153,12 @@ private fun BilibiliFollowBody(
     var selectedUp by remember { mutableStateOf<BilibiliSource.BiliUser?>(null) }
     var upVideos by remember { mutableStateOf<List<Episode>>(emptyList()) }
     var upLoading by remember { mutableStateOf(false) }
+    var upPage by remember { mutableIntStateOf(1) }
+    var upHasMore by remember { mutableStateOf(false) }
+    var upLoadingMore by remember { mutableStateOf(false) }
+    var upMoreFailed by remember { mutableStateOf(false) }
+    var upLoadFailed by remember { mutableStateOf(false) }
+    var upReload by remember { mutableIntStateOf(0) }
     // 登录方式 0=扫码 1=短信。Android 是手机端,默认短信(扫码需要第二台设备)。
     var loginTab by remember { mutableIntStateOf(1) }
 
@@ -164,16 +180,106 @@ private fun BilibiliFollowBody(
         pane = 0
         selectedUp = null
         upVideos = emptyList()
+        upPage = 1
+        upHasMore = false
+        upMoreFailed = false
+        upLoadFailed = false
         searchOpen = false
+        feedOffset = ""
+        feedHasMore = false
+        feedMoreFailed = false
+        followingPage = 1
+        followingTotal = 0
+        followingHasMore = false
+        followingMoreFailed = false
         if (a == null) {
             feed = emptyList()
             following = emptyList()
         } else {
             loading = true
-            feed = runCatching { container.repository.bilibili.fetchFollowingFeed() }.getOrDefault(emptyList())
-            following = runCatching { container.repository.bilibili.fetchFollowings(1)?.users }
-                .getOrNull() ?: emptyList()
+            val firstFeed = runCatching { container.repository.bilibili.fetchFollowingFeedPage() }.getOrNull()
+            feed = firstFeed?.items ?: emptyList()
+            feedOffset = firstFeed?.offset ?: ""
+            feedHasMore = firstFeed?.hasMore ?: false
+            val firstFollowing = runCatching { container.repository.bilibili.fetchFollowings(1, 50) }.getOrNull()
+            following = firstFollowing?.users ?: emptyList()
+            followingTotal = firstFollowing?.total ?: 0
+            followingHasMore = firstFollowing != null &&
+                (followingTotal > following.size || (followingTotal <= 0 && following.size >= 50))
             loading = false
+        }
+    }
+
+    // 1.1.9:翻页。列表底部滚到「加载更多」时自动续一页;失败保留已有条目,由底部重试。
+    fun loadMoreFeed(force: Boolean = false) {
+        if (feedLoadingMore || !feedHasMore) return
+        if (feedMoreFailed && !force) return
+        scope.launch {
+            feedLoadingMore = true
+            val page = runCatching {
+                container.repository.bilibili.fetchFollowingFeedPage(feedOffset)
+            }.getOrNull()
+            if (page != null) {
+                feed = BilibiliSource.appendUniqueEpisodes(feed, page.items)
+                feedOffset = page.offset
+                // 空页说明到底了(或接口只回了游标):停在原地,别让底部脚反复空转。
+                feedHasMore = page.hasMore && page.items.isNotEmpty()
+                feedMoreFailed = false
+            } else {
+                feedMoreFailed = true
+            }
+            feedLoadingMore = false
+        }
+    }
+
+    fun loadMoreFollowing(force: Boolean = false) {
+        if (followingLoadingMore || !followingHasMore) return
+        if (followingMoreFailed && !force) return
+        scope.launch {
+            followingLoadingMore = true
+            val next = followingPage + 1
+            val p = runCatching {
+                container.repository.bilibili.fetchFollowings(next, 50)
+            }.getOrNull()
+            if (p != null) {
+                following = BilibiliSource.appendUniqueUsers(following, p.users)
+                followingPage = next
+                if (p.total > 0) followingTotal = p.total
+                followingHasMore = p.users.isNotEmpty() &&
+                    (followingTotal > following.size || (followingTotal <= 0 && p.users.size >= 50))
+                followingMoreFailed = false
+            } else {
+                followingMoreFailed = true
+            }
+            followingLoadingMore = false
+        }
+    }
+
+    fun loadMoreUp(force: Boolean = false) {
+        val up = selectedUp ?: return
+        if (upLoadingMore || !upHasMore) return
+        if (upMoreFailed && !force) return
+        scope.launch {
+            upLoadingMore = true
+            val next = upPage + 1
+            val got = runCatching {
+                container.repository.bilibili.fetchUpVideos(up.mid, next)
+            }.getOrNull()
+            if (got != null) {
+                if (got.isNotEmpty()) {
+                    upVideos = BilibiliSource.appendUniqueEpisodes(upVideos, got)
+                    upPage = next
+                    upHasMore = got.size >= 30
+                } else {
+                    // 接口正常返回空页 = 真的没有更多。
+                    upHasMore = false
+                }
+                upMoreFailed = false
+            } else {
+                // 失败(如 412 风控)保留已有列表并留重试,不把失败说成没有更多。
+                upMoreFailed = true
+            }
+            upLoadingMore = false
         }
     }
 
@@ -204,12 +310,18 @@ private fun BilibiliFollowBody(
         }
     }
 
-    // 选中 UP 后拉他的一页投稿(匿名 + WBI 签名)。
-    LaunchedEffect(selectedUp) {
+    // 选中 UP 后拉第一页投稿(匿名 + WBI 签名);后续页由底部「加载更多」续。
+    LaunchedEffect(selectedUp, upReload) {
         val up = selectedUp ?: return@LaunchedEffect
         upLoading = true
-        upVideos = runCatching { container.repository.bilibili.fetchUpVideos(up.mid, 1) }
-            .getOrDefault(emptyList())
+        upPage = 1
+        upHasMore = false
+        upMoreFailed = false
+        upLoadFailed = false
+        val first = runCatching { container.repository.bilibili.fetchUpVideos(up.mid, 1) }.getOrNull()
+        upVideos = first ?: emptyList()
+        upLoadFailed = first == null
+        upHasMore = upVideos.size >= 30
         upLoading = false
     }
 
@@ -352,8 +464,21 @@ private fun BilibiliFollowBody(
                 when {
                     selectedUp != null -> {
                         if (upLoading) CenterSpinner()
-                        else if (upVideos.isEmpty()) EmptyText(stringResource(R.string.bili_up_empty))
-                        else EpisodeList(upVideos)
+                        else if (upLoadFailed && upVideos.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                TextButton(onClick = { upReload++ }) {
+                                    Text(stringResource(R.string.action_retry))
+                                }
+                            }
+                        } else if (upVideos.isEmpty()) EmptyText(stringResource(R.string.bili_up_empty))
+                        else EpisodeList(
+                            upVideos,
+                            hasMore = upHasMore,
+                            loadingMore = upLoadingMore,
+                            moreFailed = upMoreFailed,
+                            onLoadMore = { loadMoreUp() },
+                            onRetry = { loadMoreUp(force = true) }
+                        )
                     }
 
                     embedded && searchOpen -> SearchResultsPane(
@@ -424,7 +549,14 @@ private fun BilibiliFollowBody(
 
                                     pagerPage == 0 -> {
                                         if (feed.isEmpty()) EmptyText(stringResource(R.string.bili_feed_empty))
-                                        else EpisodeList(feed)
+                                        else EpisodeList(
+                                            feed,
+                                            hasMore = feedHasMore,
+                                            loadingMore = feedLoadingMore,
+                                            moreFailed = feedMoreFailed,
+                                            onLoadMore = { loadMoreFeed() },
+                                            onRetry = { loadMoreFeed(force = true) }
+                                        )
                                     }
 
                                     else -> {
@@ -450,6 +582,17 @@ private fun BilibiliFollowBody(
                                                             overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
+                                                }
+                                            }
+                                            if (followingHasMore || followingLoadingMore || followingMoreFailed) {
+                                                item(key = "following-footer") {
+                                                    LoadMoreFooter(
+                                                        hasMore = followingHasMore,
+                                                        loading = followingLoadingMore,
+                                                        failed = followingMoreFailed,
+                                                        onLoadMore = { loadMoreFollowing() },
+                                                        onRetry = { loadMoreFollowing(force = true) }
+                                                    )
                                                 }
                                             }
                                         }
@@ -726,7 +869,15 @@ private fun LoginPane(
 }
 
 @Composable
-private fun EpisodeList(list: List<Episode>, modifier: Modifier = Modifier) {
+private fun EpisodeList(
+    list: List<Episode>,
+    modifier: Modifier = Modifier,
+    hasMore: Boolean = false,
+    loadingMore: Boolean = false,
+    moreFailed: Boolean = false,
+    onLoadMore: (() -> Unit)? = null,
+    onRetry: (() -> Unit)? = null
+) {
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp + LocalGlassBottomPad.current)
@@ -761,6 +912,48 @@ private fun EpisodeList(list: List<Episode>, modifier: Modifier = Modifier) {
                 }
             }
         }
+        if (onLoadMore != null && (hasMore || loadingMore || moreFailed)) {
+            item(key = "episode-footer") {
+                LoadMoreFooter(
+                    hasMore = hasMore,
+                    loading = loadingMore,
+                    failed = moreFailed,
+                    onLoadMore = onLoadMore,
+                    onRetry = onRetry ?: onLoadMore
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 列表底部的续页脚。`hasMore` 且未失败时,这一项只有滚到接近视口才会被 LazyColumn 组合,
+ * 于是「出现即触发下一页」就是无限滚动,不需要手算可见下标。失败时停在这里给重试,
+ * 否则一次网络抖动会让列表在底部反复自动重试。
+ */
+@Composable
+private fun LoadMoreFooter(
+    hasMore: Boolean,
+    loading: Boolean,
+    failed: Boolean,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit
+) {
+    if (loading) {
+        Box(
+            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) { CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp)) }
+    } else if (failed) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+        }
+    } else if (hasMore) {
+        LaunchedEffect(Unit) { onLoadMore() }
+        Box(
+            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) { CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp)) }
     }
 }
 

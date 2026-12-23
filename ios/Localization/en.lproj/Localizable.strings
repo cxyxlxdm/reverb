@@ -585,3 +585,22 @@
 
 /* 1.1.4 Bilibili account consent */
 "B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Bilibili account link (optional). Open Settings → Linked accounts and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous.";
+
+/* 1.1.9 Spotify account */
+"关联 Spotify 账号" = "Link Spotify account";
+"收藏节目" = "Saved shows";
+"搜索" = "Search";
+"加载更多" = "Load more";
+"Spotify 不提供应用内完整播放，点击条目会在 Spotify 中打开" = "Spotify does not allow full in-app playback; tapping an item opens it in Spotify.";
+"Spotify Client ID" = "Spotify Client ID";
+"关联 Spotify 账号后可以查看收藏节目的最新单集、收藏列表与搜索。授权在系统浏览器里完成，登录凭证只保存在本机，不会上传。" = "Link your Spotify account to see the latest episodes from your saved shows, your saved shows, and search. Authorization happens in your system browser; credentials stay on this device.";
+"在 Spotify 开发者后台创建应用，把重定向地址设为 reverb-spotify://callback，再把 Client ID 填在上面的输入框里。" = "Create an app in the Spotify developer dashboard, set the redirect URI to reverb-spotify://callback, then enter its Client ID above.";
+"正在等待 Spotify 授权…" = "Waiting for Spotify authorization…";
+"去 Spotify 授权" = "Authorize with Spotify";
+"授权失败，请检查 Client ID 与网络后重试" = "Authorization failed. Check the Client ID and network, then retry.";
+"收藏的节目暂时没有更新" = "No updates from your saved shows yet";
+"还没有收藏任何节目" = "You have not saved any shows yet";
+"搜索 Spotify 节目或单集" = "Search Spotify shows or episodes";
+"没有找到内容，换个关键词试试" = "Nothing found. Try another keyword.";
+"这个节目暂时没有单集" = "This show has no episodes yet";
+"Spotify 账号关联（可选）。你可以在音阁的 Spotify 段用 OAuth 授权登录，读取你的收藏节目、最新单集并搜索节目；该功能默认不启用，需要你先填写自己的 Spotify Client ID。授权令牌只保存在本机 spotify_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给 Spotify 自己的接口域（accounts.spotify.com、api.spotify.com）。单集点击后在 Spotify 中打开，本应用不代理或转存音频。" = "Spotify account link (optional). In the Spotify section of Library you can sign in via OAuth to read your saved shows, latest episodes and search shows; the feature is off by default and requires your own Spotify Client ID. The authorization token is stored only on this device in spotify_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Spotify's own API domains (accounts.spotify.com, api.spotify.com). Episodes open in Spotify; the app does not proxy or store audio.";

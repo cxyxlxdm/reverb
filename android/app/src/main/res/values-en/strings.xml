@@ -667,4 +667,24 @@
     <string name="sec_accounts">Linked accounts</string>
     <string name="bili_account_entry">Link Bilibili account</string>
     <string name="bili_account_sub">Sign in with QR code or SMS to listen to UP creators you follow</string>
+    <string name="lib_spotify">Spotify</string>
+    <string name="spotify_login_desc">Link your Spotify account to see the latest episodes from your saved shows, your saved shows, and search. Authorization happens in your system browser; credentials stay on this device.</string>
+    <string name="spotify_client_id_label">Spotify Client ID</string>
+    <string name="spotify_redirect_hint">Create an app in the Spotify developer dashboard, set the redirect URI to reverb-spotify://callback, then enter its Client ID above.</string>
+    <string name="spotify_login_button">Authorize with Spotify</string>
+    <string name="spotify_login_waiting">Waiting for Spotify authorization…</string>
+    <string name="spotify_login_failed">Authorization failed. Check the Client ID and network, then retry.</string>
+    <string name="spotify_logout">Sign out</string>
+    <string name="spotify_tab_feed">Latest</string>
+    <string name="spotify_tab_saved">Saved shows</string>
+    <string name="spotify_tab_search">Search</string>
+    <string name="spotify_episodes">Episodes</string>
+    <string name="spotify_feed_empty">No updates from your saved shows yet</string>
+    <string name="spotify_saved_empty">You have not saved any shows yet</string>
+    <string name="spotify_episodes_empty">This show has no episodes yet</string>
+    <string name="spotify_search_hint">Search Spotify shows or episodes</string>
+    <string name="spotify_search_empty">Nothing found. Try another keyword.</string>
+    <string name="spotify_open_hint">Spotify does not allow full in-app playback; tapping an item opens it in Spotify.</string>
+    <string name="spotify_refresh">Refresh</string>
+    <string name="privacy_consent_spotify">Spotify account link (optional). In the Spotify section of Library you can sign in via OAuth to read your saved shows, latest episodes and search shows; the feature is off by default and requires your own Spotify Client ID. The authorization token is stored only on this device in spotify_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Spotify\'s own API domains (accounts.spotify.com, api.spotify.com). Episodes open in Spotify; the app does not proxy or store audio.</string>
 </resources>

@@ -583,3 +583,22 @@
 
 /* 1.1.4 Bilibili account consent */
 "B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Liaison avec Bilibili (facultative). Ouvrez Réglages → Comptes liés et connectez-vous par QR code ou SMS pour lire les comptes suivis et leurs dernières publications, et écouter les vidéos comme des épisodes. Sans connexion, vous pouvez tout de même voir les vidéos populaires et rechercher des émissions dans la section Bilibili de la Médiathèque. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n'est envoyé qu'aux endpoints de Bilibili ; la recherche par mot-clé et la lecture restent anonymes.";
+
+/* 1.1.9 Spotify account */
+"关联 Spotify 账号" = "Associer le compte Spotify";
+"收藏节目" = "Émissions enregistrées";
+"搜索" = "Rechercher";
+"加载更多" = "Charger plus";
+"Spotify 不提供应用内完整播放，点击条目会在 Spotify 中打开" = "Spotify n’autorise pas la lecture complète dans l’application ; toucher un élément l’ouvre dans Spotify.";
+"Spotify Client ID" = "Spotify Client ID";
+"关联 Spotify 账号后可以查看收藏节目的最新单集、收藏列表与搜索。授权在系统浏览器里完成，登录凭证只保存在本机，不会上传。" = "Associez votre compte Spotify pour voir les derniers épisodes de vos émissions enregistrées, vos émissions enregistrées et effectuer des recherches. L’autorisation se fait dans le navigateur du système ; les identifiants restent sur cet appareil.";
+"在 Spotify 开发者后台创建应用，把重定向地址设为 reverb-spotify://callback，再把 Client ID 填在上面的输入框里。" = "Créez une application dans le tableau de bord développeur de Spotify, définissez l’URI de redirection sur reverb-spotify://callback, puis saisissez son Client ID ci-dessus.";
+"正在等待 Spotify 授权…" = "En attente de l’autorisation Spotify…";
+"去 Spotify 授权" = "Autoriser avec Spotify";
+"授权失败，请检查 Client ID 与网络后重试" = "L’autorisation a échoué. Vérifiez le Client ID et le réseau, puis réessayez.";
+"收藏的节目暂时没有更新" = "Aucune nouveauté pour l’instant parmi vos émissions enregistrées";
+"还没有收藏任何节目" = "Vous n’avez encore enregistré aucune émission";
+"搜索 Spotify 节目或单集" = "Rechercher des émissions ou des épisodes Spotify";
+"没有找到内容，换个关键词试试" = "Aucun résultat. Essayez un autre mot-clé.";
+"这个节目暂时没有单集" = "Cette émission n’a pas encore d’épisode";
+"Spotify 账号关联（可选）。你可以在音阁的 Spotify 段用 OAuth 授权登录，读取你的收藏节目、最新单集并搜索节目；该功能默认不启用，需要你先填写自己的 Spotify Client ID。授权令牌只保存在本机 spotify_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给 Spotify 自己的接口域（accounts.spotify.com、api.spotify.com）。单集点击后在 Spotify 中打开，本应用不代理或转存音频。" = "Association de compte Spotify (facultative). Dans la section Spotify de la Bibliothèque, vous pouvez vous connecter via OAuth pour lire vos émissions enregistrées, les derniers épisodes et rechercher des émissions ; la fonction est désactivée par défaut et nécessite votre propre Client ID Spotify. Le jeton d’autorisation est stocké uniquement sur cet appareil dans spotify_auth.json, jamais dans les sauvegardes, exportations ou journaux, et il est supprimé à la déconnexion. Il n’est envoyé qu’aux domaines propres à Spotify (accounts.spotify.com, api.spotify.com). Les épisodes s’ouvrent dans Spotify ; l’application ne relaie ni ne stocke l’audio.";
