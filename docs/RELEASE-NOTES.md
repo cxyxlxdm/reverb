@@ -8,9 +8,9 @@
 > 文中提到的「商店包」是 2026-12-02 为审核临时拆出的历史渠道，已不再提交，也不代表当前下载到的是哪一版。
 > **例外（2026-12-19 起）**：HarmonyOS 端按华为应用商店上架要求做减法（发现页无推荐/关键词搜索、音阁无电台、功能开关去电台与三方内容），目标重新上架华为应用商店；其余三端分发方式不变。
 
-## 1.1.9 — 2026-12-23（Android / HarmonyOS / macOS / iOS，待发布）
+## 1.1.9 — 2026-12-23（Android / HarmonyOS / macOS / iOS）
 
-> 下载：发布后补充到 https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）
+> 下载：https://cxyxl.cn/reverb/download.html （安装包与 SHA-256 都在这里）
 
 ### 新增与改进
 
@@ -21,6 +21,20 @@
   - 登录后可以看收藏节目的最新单集、收藏节目列表与搜索，点进节目能看单集列表，点单集交给系统在 Spotify 中打开（Spotify 不提供应用内完整播放）。
   - 鸿蒙端「Spotify」入口由功能开关控制，默认不勾选，勾选后才显示；其余三端直接显示。
   - 授权令牌只存在本机，退出登录即删除。
+
+### 下载与安装
+
+| 平台 | 文件名 | 大小 | SHA-256 |
+|---|---|---:|---|
+| Android | `reverb.apk` | 32,144,589 B | `70b53c6fe531863aa6e3a541b279494add6492bd633afacd854279287707f410` |
+| macOS | `Reverb.dmg` | 7,827,707 B | `6f33cb4bcd541acb9c11963829f2921c03484a55be880677df068768bac116ec` |
+| HarmonyOS NEXT | `reverb-harmony-1.1.9.app.zip` | 16,613,308 B | `e99eafbda788c820a044d5f65279a8e2b30e751bba86f01bde265e26ca6e0eb6` |
+| iOS | `reverb-ios-1.1.9-19-development-signed.ipa` | 2,771,106 B | `8a4cd5953eba435f25c97c9377e1f023d00990e4a1a086617390770674d5a861` |
+
+- Android：Android 8.0 及以上，安装时允许「未知来源」；应用内更新指向本站镜像上的同一份 `reverb.apk`。
+- macOS：通用二进制，Apple Silicon 与 Intel 都可用。
+- HarmonyOS NEXT：zip 解压后用 hdc 在开发者模式下安装；步骤见 `docs/HARMONYOS-SIDELoad.md`。
+- iOS：个人团队 7 天开发签名，需侧载安装，到期后请重新下载安装。
 
 ## 1.1.8 — 2026-12-20（Android / HarmonyOS / macOS / iOS）
 
