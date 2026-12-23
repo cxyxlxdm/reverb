@@ -134,7 +134,10 @@ fun PrivacyConsentScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
                             stringResource(R.string.privacy_consent_radio),
                             // 1.1.4:账号凭证是一类新的本机数据,按口径进同意页并让
                             // PRIVACY_VERSION +1,老用户重看一次(见 SettingsStore 历史表)。
-                            stringResource(R.string.privacy_consent_bili)
+                            stringResource(R.string.privacy_consent_bili),
+                            // 1.1.9:Spotify 账号关联(OAuth token 落盘 + 发给 Spotify 接口域),
+                            // 同一口径再 +1。
+                            stringResource(R.string.privacy_consent_spotify)
                         ).filter { it.isNotBlank() }.joinToString("\n\n"),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

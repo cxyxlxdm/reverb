@@ -28,7 +28,9 @@ class PodcastRepository(
     private val authStore: com.yuyin.reverb.data.local.FeedAuthStore,
     private val thirdPartyContentEnabled: () -> Boolean = { false },
     /** B 站账号登录态(扫码登录后落盘)。不传则「B 站关注」不可用,其余功能不受影响。 */
-    private val bilibiliAuth: com.yuyin.reverb.data.local.BilibiliAuthStore? = null
+    private val bilibiliAuth: com.yuyin.reverb.data.local.BilibiliAuthStore? = null,
+    /** Spotify 账号登录态(1.1.9,OAuth PKCE)。不传则「Spotify 关联」不可用,其余功能不受影响。 */
+    private val spotifyAuth: com.yuyin.reverb.data.local.SpotifyAuthStore? = null
 ) {
     private val itunes = ITunesSource(client)
     private val fyyd = FyydSource(client)
@@ -39,6 +41,8 @@ class PodcastRepository(
     private val aliasResolver = FeedAliasResolver(client)
     /** 视频当播客听。播放前解析也走它(见 [com.yuyin.reverb.playback.PlayerController])。 */
     val bilibili = BilibiliSource(client, bilibiliAuth)
+    /** Spotify 账号关联(1.1.9)。只在本机存 token,只发给 Spotify 自己的接口域。 */
+    val spotify = spotifyAuth?.let { SpotifySource(client, it) }
     /** 直播流(A 档):粘一个音频流地址,直接当一路直播放。只在检索全部落空之后才探测。 */
     val live = LiveStreamSource(client)
 

@@ -3,7 +3,7 @@ import { L } from '../util/L';
 import { Log } from '../util/Logger';
 import { AppContainer } from '../AppContainer';
 import {
-  BilibiliSource, BiliUser, QrLogin, QrPoll, QrPollState,
+  BilibiliSource, BiliUser, FollowingFeedPage, QrLogin, QrPoll, QrPollState,
   SmsCaptcha, SmsSendState, SmsLoginState
 } from '../net/BilibiliSource';
 import { BilibiliAuthStore, BiliAuth } from '../store/BilibiliAuthStore';
@@ -70,6 +70,21 @@ export struct BilibiliPanel {
   @State upVideos: Episode[] = [];
   @State selectedUp: BiliUser | null = null;
   @State loading: boolean = false;
+  // 1.1.9:动态流与关注列表按页续拉,直到接口说没有更多(或关注列表拉满 total)。
+  @State feedOffset: string = '';
+  @State feedHasMore: boolean = false;
+  @State feedLoadingMore: boolean = false;
+  @State feedMoreFailed: boolean = false;
+  @State followingPage: number = 1;
+  @State followingTotal: number = 0;
+  @State followingHasMore: boolean = false;
+  @State followingLoadingMore: boolean = false;
+  @State followingMoreFailed: boolean = false;
+  @State upPage: number = 1;
+  @State upHasMore: boolean = false;
+  @State upLoadingMore: boolean = false;
+  @State upMoreFailed: boolean = false;
+  @State upLoadFailed: boolean = false;
 
   @State hot: Episode[] = [];
   @State hotLoading: boolean = false;
@@ -121,6 +136,16 @@ export struct BilibiliPanel {
 
   private async reload(): Promise<void> {
     this.loading = true;
+    this.feedOffset = '';
+    this.feedHasMore = false;
+    this.feedMoreFailed = false;
+    this.followingPage = 1;
+    this.followingTotal = 0;
+    this.followingHasMore = false;
+    this.followingMoreFailed = false;
+    this.upPage = 1;
+    this.upHasMore = false;
+    this.upMoreFailed = false;
     if (this.auth === null) {
       this.feed = [];
       this.following = [];
@@ -128,13 +153,90 @@ export struct BilibiliPanel {
       return;
     }
     try {
-      this.feed = await this.source().fetchFollowingFeed();
+      const first: FollowingFeedPage | null = await this.source().fetchFollowingFeedPage();
+      this.feed = first === null ? [] : first.items;
+      this.feedOffset = first === null ? '' : first.offset;
+      this.feedHasMore = first === null ? false : first.hasMore;
       const p = await this.source().fetchFollowings(1, 50);
       this.following = p === null ? [] : p.users;
+      this.followingTotal = p === null ? 0 : p.total;
+      this.followingHasMore = p !== null &&
+        (this.followingTotal > this.following.length ||
+          (this.followingTotal <= 0 && this.following.length >= 50));
     } catch (e) {
       Log.w('Bilibili', `reload failed ${(e as Error).message}`);
     }
     this.loading = false;
+  }
+
+  private async loadMoreFeed(force: boolean = false): Promise<void> {
+    if (this.feedLoadingMore || !this.feedHasMore) return;
+    if (this.feedMoreFailed && !force) return;
+    this.feedLoadingMore = true;
+    try {
+      const page: FollowingFeedPage | null = await this.source().fetchFollowingFeedPage(this.feedOffset);
+      if (page !== null) {
+        this.feed = BilibiliSource.appendUniqueEpisodes(this.feed, page.items);
+        this.feedOffset = page.offset;
+        this.feedHasMore = page.hasMore && page.items.length > 0;
+        this.feedMoreFailed = false;
+      } else {
+        this.feedMoreFailed = true;
+      }
+    } catch (e) {
+      this.feedMoreFailed = true;
+    }
+    this.feedLoadingMore = false;
+  }
+
+  private async loadMoreFollowing(force: boolean = false): Promise<void> {
+    if (this.followingLoadingMore || !this.followingHasMore) return;
+    if (this.followingMoreFailed && !force) return;
+    this.followingLoadingMore = true;
+    try {
+      const next = this.followingPage + 1;
+      const p = await this.source().fetchFollowings(next, 50);
+      if (p !== null) {
+        this.following = BilibiliSource.appendUniqueUsers(this.following, p.users);
+        this.followingPage = next;
+        if (p.total > 0) this.followingTotal = p.total;
+        this.followingHasMore = p.users.length > 0 &&
+          (this.followingTotal > this.following.length ||
+            (this.followingTotal <= 0 && p.users.length >= 50));
+        this.followingMoreFailed = false;
+      } else {
+        this.followingMoreFailed = true;
+      }
+    } catch (e) {
+      this.followingMoreFailed = true;
+    }
+    this.followingLoadingMore = false;
+  }
+
+  private async loadMoreUp(force: boolean = false): Promise<void> {
+    const up = this.selectedUp;
+    if (up === null || this.upLoadingMore || !this.upHasMore) return;
+    if (this.upMoreFailed && !force) return;
+    this.upLoadingMore = true;
+    try {
+      const next = this.upPage + 1;
+      const got = await this.source().fetchUpVideos(up.mid, next);
+      if (got !== null) {
+        if (got.length > 0) {
+          this.upVideos = BilibiliSource.appendUniqueEpisodes(this.upVideos, got);
+          this.upPage = next;
+          this.upHasMore = got.length >= 30;
+        } else {
+          this.upHasMore = false;
+        }
+        this.upMoreFailed = false;
+      } else {
+        this.upMoreFailed = true;
+      }
+    } catch (e) {
+      this.upMoreFailed = true;
+    }
+    this.upLoadingMore = false;
   }
 
   private async loadHot(): Promise<void> {
@@ -190,10 +292,18 @@ export struct BilibiliPanel {
 
   private async openUp(up: BiliUser): Promise<void> {
     this.selectedUp = up;
+    this.upPage = 1;
+    this.upHasMore = false;
+    this.upMoreFailed = false;
+    this.upLoadFailed = false;
     try {
-      this.upVideos = await this.source().fetchUpVideos(up.mid, 1);
+      const first = await this.source().fetchUpVideos(up.mid, 1);
+      this.upVideos = first ?? [];
+      this.upLoadFailed = first === null;
+      this.upHasMore = this.upVideos.length >= 30;
     } catch (e) {
       this.upVideos = [];
+      this.upLoadFailed = true;
     }
   }
 
@@ -302,8 +412,9 @@ export struct BilibiliPanel {
     }
   }
 
+  /// `footer`: 0 无翻页 / 1 动态流 / 2 UP 投稿。滚到底自动续页,底部也给一颗「加载更多」与失败重试。
   @Builder
-  episodeList(list: Episode[]) {
+  episodeList(list: Episode[], footer: number) {
     List({ space: 0 }) {
       ForEach(list, (ep: Episode) => {
         ListItem() {
@@ -335,10 +446,56 @@ export struct BilibiliPanel {
           .onClick(() => this.play(ep, list))
         }
       }, (ep: Episode) => ep.id)
+      if (footer === 1 && (this.feedLoadingMore || this.feedMoreFailed || this.feedHasMore)) {
+        ListItem() {
+          Column() {
+            if (this.feedLoadingMore) {
+              LoadingProgress().width(22).height(22).color(this.scheme.primary)
+            } else if (this.feedMoreFailed) {
+              Text(L.s('action_retry'))
+                .fontSize(TypeScale.label * this.fontScale)
+                .fontColor(this.scheme.primary)
+                .onClick(() => this.loadMoreFeed(true))
+            } else {
+              Text(L.s('bili_more'))
+                .fontSize(TypeScale.label * this.fontScale)
+                .fontColor(this.scheme.primary)
+                .onClick(() => this.loadMoreFeed(true))
+            }
+          }
+          .width('100%')
+          .padding({ top: 12, bottom: 12 })
+        }
+      }
+      if (footer === 2 && (this.upLoadingMore || this.upMoreFailed || this.upHasMore)) {
+        ListItem() {
+          Column() {
+            if (this.upLoadingMore) {
+              LoadingProgress().width(22).height(22).color(this.scheme.primary)
+            } else if (this.upMoreFailed) {
+              Text(L.s('action_retry'))
+                .fontSize(TypeScale.label * this.fontScale)
+                .fontColor(this.scheme.primary)
+                .onClick(() => this.loadMoreUp(true))
+            } else {
+              Text(L.s('bili_more'))
+                .fontSize(TypeScale.label * this.fontScale)
+                .fontColor(this.scheme.primary)
+                .onClick(() => this.loadMoreUp(true))
+            }
+          }
+          .width('100%')
+          .padding({ top: 12, bottom: 12 })
+        }
+      }
     }
     .scrollBar(BarState.Off)
     // 末几行要让出底部迷你播放条那一条带;不写的话滚到底正好被它盖住。
     .contentEndOffset(this.bottomPad)
+    .onReachEnd(() => {
+      if (footer === 1) this.loadMoreFeed();
+      else if (footer === 2) this.loadMoreUp();
+    })
     .layoutWeight(1)
     .width('100%')
   }
@@ -370,7 +527,7 @@ export struct BilibiliPanel {
           .fontSize(TypeScale.caption * this.fontScale)
           .fontColor(this.scheme.onSurfaceVariant)
       } else if (this.results.length > 0) {
-        this.episodeList(this.results)
+        this.episodeList(this.results, 0)
         Text(L.s('bili_more'))
           .fontSize(TypeScale.label * this.fontScale)
           .fontColor(this.scheme.primary)
@@ -644,8 +801,31 @@ export struct BilibiliPanel {
             .onClick(() => this.openUp(u))
           }
         }, (u: BiliUser) => u.mid)
+        if (this.followingLoadingMore || this.followingMoreFailed || this.followingHasMore) {
+          ListItem() {
+            Column() {
+              if (this.followingLoadingMore) {
+                LoadingProgress().width(22).height(22).color(this.scheme.primary)
+              } else if (this.followingMoreFailed) {
+                Text(L.s('action_retry'))
+                  .fontSize(TypeScale.label * this.fontScale)
+                  .fontColor(this.scheme.primary)
+                  .onClick(() => this.loadMoreFollowing(true))
+              } else {
+                Text(L.s('bili_more'))
+                  .fontSize(TypeScale.label * this.fontScale)
+                  .fontColor(this.scheme.primary)
+                  .onClick(() => this.loadMoreFollowing(true))
+              }
+            }
+            .width('100%')
+            .padding({ top: 12, bottom: 12 })
+          }
+        }
       }
       .scrollBar(BarState.Off)
+      .contentEndOffset(this.bottomPad)
+      .onReachEnd(() => { this.loadMoreFollowing(); })
       .layoutWeight(1)
       .width('100%')
     }
@@ -714,7 +894,7 @@ export struct BilibiliPanel {
                   .fontSize(TypeScale.caption * this.fontScale)
                   .fontColor(this.scheme.onSurfaceVariant)
               } else {
-                this.episodeList(this.hot)
+                this.episodeList(this.hot, 0)
               }
             } else {
               if (this.embedded) this.searchEntry()
@@ -733,7 +913,7 @@ export struct BilibiliPanel {
                 .fontSize(TypeScale.caption * this.fontScale)
                 .fontColor(this.scheme.onSurfaceVariant)
             } else {
-              this.episodeList(this.feed)
+              this.episodeList(this.feed, 1)
             }
           }
         }
@@ -817,11 +997,21 @@ export struct BilibiliPanel {
 
         if (this.selectedUp !== null) {
           if (this.upVideos.length === 0) {
-            Text(L.s('bili_up_empty'))
-              .fontSize(TypeScale.caption * this.fontScale)
-              .fontColor(this.scheme.onSurfaceVariant)
+            if (this.upLoadFailed) {
+              Text(L.s('action_retry'))
+                .fontSize(TypeScale.label * this.fontScale)
+                .fontColor(this.scheme.primary)
+                .onClick(() => {
+                  const up = this.selectedUp;
+                  if (up !== null) this.openUp(up);
+                })
+            } else {
+              Text(L.s('bili_up_empty'))
+                .fontSize(TypeScale.caption * this.fontScale)
+                .fontColor(this.scheme.onSurfaceVariant)
+            }
           } else {
-            this.episodeList(this.upVideos)
+            this.episodeList(this.upVideos, 2)
           }
         } else if (this.embedded && this.searchOpen) {
           this.searchResults()

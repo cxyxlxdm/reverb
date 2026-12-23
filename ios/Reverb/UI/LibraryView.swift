@@ -10,6 +10,7 @@ struct LibraryView: View {
         case history = "历史"
         case notes = "批注"
         case bilibili = "哔哩哔哩"
+        case spotify = "Spotify"
         var id: String { rawValue }
     }
 
@@ -81,6 +82,7 @@ struct LibraryView: View {
                 case .history: historyList
                 case .notes: notesList
                 case .bilibili: BilibiliFollowSheet(embedded: true)
+                case .spotify: SpotifyFollowSheet(embedded: true)
                 }
             }
         }

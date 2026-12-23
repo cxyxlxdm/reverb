@@ -105,7 +105,7 @@ export struct BilibiliFollowDialog {
 
   private async openUp(up: BiliUser): Promise<void> {
     this.selectedUp = up;
-    this.upVideos = await AppContainer.get().repository.bilibili.fetchUpVideos(up.mid, 1);
+    this.upVideos = (await AppContainer.get().repository.bilibili.fetchUpVideos(up.mid, 1)) ?? [];
   }
 
   private logout(): void {

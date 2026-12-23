@@ -821,8 +821,8 @@ export class BilibiliSource {
    * 某位 UP 主的一页投稿(按发布时间倒序,每页 30 条)。
    * 必须带 WBI 签名;412 / -352 是间歇性的,最多重试 3 次、每次重新签名。
    */
-  async fetchUpVideos(mid: string, pn: number = 1): Promise<Episode[]> {
-    if (mid.length === 0) return [];
+  async fetchUpVideos(mid: string, pn: number = 1): Promise<Episode[] | null> {
+    if (mid.length === 0) return null;
     let root: Record<string, Object> | null = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       const key = await this.ensureMixinKey();
@@ -839,6 +839,7 @@ export class BilibiliSource {
     }
     const data = J.obj(root, 'data');
     const list = J.obj(data, 'list');
+    if (list === null) return null;
     const vlist = J.arr(list, 'vlist');
     const out: Episode[] = [];
     for (let i = 0; i < vlist.length; i++) {
@@ -866,9 +867,14 @@ export class BilibiliSource {
     return out;
   }
 
-  /** 关注动态流(所有关注 UP 的最新投稿,按时间倒序,一次请求)。需签名 + 登录 Cookie。 */
-  async fetchFollowingFeed(offset: string = ''): Promise<Episode[]> {
-    if (BilibiliAuthStore.get().cookieHeader().length === 0) return [];
+  /**
+   * 关注动态流一页(所有关注 UP 的最新投稿,按时间倒序)。需签名 + 登录 Cookie。
+   *
+   * 1.1.9 起带 `offset` 翻页:响应里的 `data.offset` 是下一页游标、`data.has_more`
+   * 表示还有没有下一页。失败回 null(不是空页),由 UI 保留已有条目并给重试。
+   */
+  async fetchFollowingFeedPage(offset: string = ''): Promise<FollowingFeedPage | null> {
+    if (BilibiliAuthStore.get().cookieHeader().length === 0) return null;
     let root: Record<string, Object> | null = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       const key = await this.ensureMixinKey();
@@ -882,6 +888,7 @@ export class BilibiliSource {
       await sleep(700 * (attempt + 1));
     }
     const data = J.obj(root, 'data');
+    if (data === null) return null;
     const items = J.arr(data, 'items');
     const out: Episode[] = [];
     for (let i = 0; i < items.length; i++) {
@@ -911,7 +918,47 @@ export class BilibiliSource {
         chaptersType: ''
       });
     }
-    Log.i('Bilibili', `following feed count=${out.length}`);
+    const nextOffset = J.str(data, 'offset');
+    const rawMore = data['has_more'];
+    const hasMoreFlag = rawMore === true || J.num(data, 'has_more') !== 0;
+    Log.i('Bilibili', `following feed count=${out.length} hasMore=${hasMoreFlag}`);
+    return new FollowingFeedPage(out, nextOffset,
+      hasMoreFlag && nextOffset.length > 0 && nextOffset !== offset);
+  }
+
+  /** 兼容旧调用:只取第一页条目。 */
+  async fetchFollowingFeed(offset: string = ''): Promise<Episode[]> {
+    const page = await this.fetchFollowingFeedPage(offset);
+    return page === null ? [] : page.items;
+  }
+
+  /** 翻页追加去重(按 id)。动态流里同一视频可能被不同 UP 转发,跨页也可能重复。 */
+  static appendUniqueEpisodes(existing: Episode[], incoming: Episode[]): Episode[] {
+    if (incoming.length === 0) return existing;
+    const seen: Set<string> = new Set();
+    for (let i = 0; i < existing.length; i++) seen.add(existing[i].id);
+    const out: Episode[] = existing.slice();
+    for (let i = 0; i < incoming.length; i++) {
+      if (!seen.has(incoming[i].id)) {
+        seen.add(incoming[i].id);
+        out.push(incoming[i]);
+      }
+    }
+    return out;
+  }
+
+  /** 关注列表翻页追加去重(按 mid)。 */
+  static appendUniqueUsers(existing: BiliUser[], incoming: BiliUser[]): BiliUser[] {
+    if (incoming.length === 0) return existing;
+    const seen: Set<string> = new Set();
+    for (let i = 0; i < existing.length; i++) seen.add(existing[i].mid);
+    const out: BiliUser[] = existing.slice();
+    for (let i = 0; i < incoming.length; i++) {
+      if (!seen.has(incoming[i].mid)) {
+        seen.add(incoming[i].mid);
+        out.push(incoming[i]);
+      }
+    }
     return out;
   }
 
@@ -1133,6 +1180,19 @@ export class BiliUser {
     this.uname = uname;
     this.face = face;
     this.sign = sign;
+  }
+}
+
+/** 关注动态流一页:条目 + 下一页游标 + 是否还有下一页。 */
+export class FollowingFeedPage {
+  readonly items: Episode[];
+  readonly offset: string;
+  readonly hasMore: boolean;
+
+  constructor(items: Episode[], offset: string, hasMore: boolean) {
+    this.items = items;
+    this.offset = offset;
+    this.hasMore = hasMore;
   }
 }
 

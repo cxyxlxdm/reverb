@@ -308,9 +308,13 @@ class SettingsStore(context: Context) {
          *        逐字稿原文与译文都不离开设备。这是**既有域名的新用途**(下载另一类模型二进制),
          *        按口径 +1;同意页新增「端侧离线翻译」一段。
          *        同轮鸿蒙 13 → 14、macOS / iOS 14 → 15 —— 政策文本四端共用一份。
+         *   14 = 1.1.9。**Spotify 账号关联**:OAuth 授权令牌存进本机 `spotify_auth.json`
+         *        (不进备份 / 导出 / 日志),请求新增 Spotify 自己的接口域
+         *        `accounts.spotify.com` 与 `api.spotify.com`;同意页新增「Spotify 账号关联」一段。
+         *        同轮鸿蒙 14 → 15、macOS / iOS 15 → 16 —— 政策文本四端共用一份。
          *
          * 改这个数之后**必须重新打包**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
          */
-        const val PRIVACY_VERSION = 14
+        const val PRIVACY_VERSION = 15
     }
 }

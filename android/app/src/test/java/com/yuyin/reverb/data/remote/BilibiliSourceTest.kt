@@ -1,5 +1,8 @@
 package com.yuyin.reverb.data.remote
 
+import com.yuyin.reverb.data.model.Episode
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -76,4 +79,59 @@ class BilibiliSourceTest {
         assertFalse(BilibiliSource.needsStreamHeaders("https://cdn.example.com/a.mp3"))
         assertFalse(BilibiliSource.needsStreamHeaders("file:///tmp/a.mp3"))
     }
+
+    @Test
+    fun `动态流解析读 major archive 一层`() {
+        val source = BilibiliSource(okhttp3.OkHttpClient())
+        val archive = JSONObject()
+            .put("bvid", "BV1oMCozLEPz").put("title", "测试投稿").put("desc", "简介")
+            .put("cover", "http://i0.hdslb.com/cover.jpg").put("duration_text", "13:18")
+        val author = JSONObject().put("name", "老番茄").put("pub_ts", 1797045901L)
+        val modules = JSONObject()
+            .put("module_author", author)
+            .put("module_dynamic", JSONObject().put("major", JSONObject().put("archive", archive)))
+        val items = JSONArray().put(JSONObject().put("modules", modules))
+        val out = source.parseFeedItems(items)
+        assertEquals(1, out.size)
+        assertEquals("bilibili:search:BV1oMCozLEPz", out[0].id)
+        assertEquals("bilibili://video/BV1oMCozLEPz", out[0].audioUrl)
+        assertEquals("老番茄", out[0].podcastTitle)
+        assertEquals(13 * 60 + 18L, out[0].durationSec)
+        assertEquals("https://i0.hdslb.com/cover.jpg", out[0].artworkUrl)
+    }
+
+    @Test
+    fun `动态流翻页解析跳过非视频与缺 bvid`() {
+        val source = BilibiliSource(okhttp3.OkHttpClient())
+        val flat = JSONObject().put("modules", JSONObject()
+            .put("module_author", JSONObject().put("name", "某UP"))
+            .put("module_dynamic", JSONObject().put("archive", JSONObject()
+                .put("bvid", "BV1flat00000").put("title", "缺 major 层"))))
+        val draw = JSONObject().put("modules", JSONObject()
+            .put("module_dynamic", JSONObject().put("major", JSONObject().put("draw", JSONObject()))))
+        val noBvid = JSONObject().put("modules", JSONObject()
+            .put("module_dynamic", JSONObject().put("major", JSONObject().put("archive", JSONObject()
+                .put("title", "没有编号")))))
+        assertTrue(source.parseFeedItems(JSONArray().put(flat).put(draw).put(noBvid)).isEmpty())
+    }
+
+    @Test
+    fun `翻页追加按 id 去重并保留顺序`() {
+        val a = episode("bilibili:search:A", "A")
+        val b = episode("bilibili:search:B", "B")
+        val c = episode("bilibili:search:C", "C")
+        val merged = BilibiliSource.appendUniqueEpisodes(listOf(a, b), listOf(b, c, a))
+        assertEquals(listOf("A", "B", "C"), merged.map { it.title })
+        val users1 = listOf(BilibiliSource.BiliUser("1", "u1", "", ""))
+        val users2 = listOf(
+            BilibiliSource.BiliUser("1", "u1", "", ""),
+            BilibiliSource.BiliUser("2", "u2", "", "")
+        )
+        assertEquals(listOf("1", "2"), BilibiliSource.appendUniqueUsers(users1, users2).map { it.mid })
+    }
+
+    private fun episode(id: String, title: String) = Episode(
+        id = id, title = title, description = "", audioUrl = "bilibili://video/$id",
+        artworkUrl = "", podcastTitle = "", feedUrl = "bilibili://video/$id"
+    )
 }

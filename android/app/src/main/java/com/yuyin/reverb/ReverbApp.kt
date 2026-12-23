@@ -70,11 +70,18 @@ class AppContainer(app: Application) {
      */
     val bilibiliAuthStore = com.yuyin.reverb.data.local.BilibiliAuthStore(app)
 
+    /**
+     * Spotify 账号登录态(1.1.9,OAuth PKCE)。口径与 B 站那份相同:只存本机、
+     * 不进任何备份;只发给 Spotify 自己的接口域(`accounts.spotify.com` / `api.spotify.com`)。
+     */
+    val spotifyAuthStore = com.yuyin.reverb.data.local.SpotifyAuthStore(app)
+
     // (私有源是用户自己带凭据的那一类,不改变"公共目录零配置"这条。)
     val repository = PodcastRepository(
         httpClient, popularCache, seedCatalog, feedCache, feedAuthStore,
         thirdPartyContentEnabled = { settingsStore.thirdPartyContentEnabled.value },
-        bilibiliAuth = bilibiliAuthStore
+        bilibiliAuth = bilibiliAuthStore,
+        spotifyAuth = spotifyAuthStore
     )
 
     init {

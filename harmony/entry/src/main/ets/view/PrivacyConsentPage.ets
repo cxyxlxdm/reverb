@@ -72,7 +72,7 @@ export struct PrivacyConsentPage {
           // 首次告知;录音只进内存(不落盘),与 Android 的措辞一致。
           // 1.1.4 账号凭证是新的本机数据,单独一段;与 Android 同批进同意页,
           // 两端 PRIVACY_VERSION 一起 +1 让老用户重看一次。
-          Text(`${L.s('privacy_consent_body')}\n\n${L.s('privacy_consent_auth')}\n\n${L.s('privacy_consent_video')}\n\n${L.s('privacy_consent_asr')}\n\n${L.s('privacy_consent_translate')}\n\n${L.s('privacy_consent_voice')}\n\n${L.s('privacy_consent_lan')}\n\n${L.s('privacy_consent_radio')}\n\n${L.s('privacy_consent_bili')}`)
+          Text(`${L.s('privacy_consent_body')}\n\n${L.s('privacy_consent_auth')}\n\n${L.s('privacy_consent_video')}\n\n${L.s('privacy_consent_asr')}\n\n${L.s('privacy_consent_translate')}\n\n${L.s('privacy_consent_voice')}\n\n${L.s('privacy_consent_lan')}\n\n${L.s('privacy_consent_radio')}\n\n${L.s('privacy_consent_bili')}\n\n${L.s('privacy_consent_spotify')}`)
             .fontSize(TypeScale.bodyLarge * this.fontScale)
             .fontColor(this.scheme.onSurfaceVariant)
             .lineHeight(TypeScale.bodyLarge * this.fontScale * 1.7)

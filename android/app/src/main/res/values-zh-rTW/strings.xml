@@ -667,4 +667,24 @@
     <string name="sec_accounts">帳號關聯</string>
     <string name="bili_account_entry">關聯 B 站帳號</string>
     <string name="bili_account_sub">掃碼或簡訊登入，收聽關注 UP 主的節目</string>
+    <string name="lib_spotify">Spotify</string>
+    <string name="spotify_login_desc">關聯 Spotify 帳號後可以查看收藏節目的最新單集、收藏列表與搜尋。授權在系統瀏覽器裡完成，登入憑證只保存在本機，不會上傳。</string>
+    <string name="spotify_client_id_label">Spotify Client ID</string>
+    <string name="spotify_redirect_hint">在 Spotify 開發者後台建立應用程式，把重定向位址設為 reverb-spotify://callback，再把 Client ID 填在上面的輸入框裡。</string>
+    <string name="spotify_login_button">去 Spotify 授權</string>
+    <string name="spotify_login_waiting">正在等待 Spotify 授權…</string>
+    <string name="spotify_login_failed">授權失敗，請檢查 Client ID 與網路後重試</string>
+    <string name="spotify_logout">登出</string>
+    <string name="spotify_tab_feed">最新動態</string>
+    <string name="spotify_tab_saved">收藏節目</string>
+    <string name="spotify_tab_search">搜尋</string>
+    <string name="spotify_episodes">單集</string>
+    <string name="spotify_feed_empty">收藏的節目暫時沒有更新</string>
+    <string name="spotify_saved_empty">還沒有收藏任何節目</string>
+    <string name="spotify_episodes_empty">這個節目暫時沒有單集</string>
+    <string name="spotify_search_hint">搜尋 Spotify 節目或單集</string>
+    <string name="spotify_search_empty">沒有找到內容，換個關鍵字試試</string>
+    <string name="spotify_open_hint">Spotify 不提供應用程式內完整播放，點擊條目會在 Spotify 中開啟</string>
+    <string name="spotify_refresh">重新整理</string>
+    <string name="privacy_consent_spotify">Spotify 帳號關聯（選填）。你可以在音閣的 Spotify 段用 OAuth 授權登入，讀取你的收藏節目、最新單集並搜尋節目；該功能預設不啟用，需要你先填寫自己的 Spotify Client ID。授權令牌只保存在本機 spotify_auth.json，不進入備份、匯出或日誌，登出即刪除；它只發給 Spotify 自己的介面網域（accounts.spotify.com、api.spotify.com）。單集點擊後在 Spotify 中開啟，本應用程式不代理或轉存音訊。</string>
 </resources>

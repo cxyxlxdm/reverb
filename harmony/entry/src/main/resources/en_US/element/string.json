@@ -526,7 +526,7 @@
     },
     {
       "name": "set_features_sub",
-      "value": "Turn modules on as needed: transcription, casting, local sync and Bilibili"
+      "value": "Turn modules on as needed: transcription, casting, local sync, Bilibili and Spotify"
     },
     {
       "name": "dlg_features_title",
@@ -2283,6 +2283,90 @@
     {
       "name": "confirm_delete_translate_model",
       "value": "Deleting means the next translation downloads it again (about 246 MB). Existing translations are kept."
+    },
+    {
+      "name": "lib_spotify",
+      "value": "Spotify"
+    },
+    {
+      "name": "set_spotify",
+      "value": "Spotify"
+    },
+    {
+      "name": "spotify_login_desc",
+      "value": "Link your Spotify account to see the latest episodes from your saved shows, your saved shows, and search. Authorization happens in your system browser; credentials stay on this device."
+    },
+    {
+      "name": "spotify_client_id_label",
+      "value": "Spotify Client ID"
+    },
+    {
+      "name": "spotify_redirect_hint",
+      "value": "Create an app in the Spotify developer dashboard, set the redirect URI to reverb-spotify://callback, then enter its Client ID above."
+    },
+    {
+      "name": "spotify_login_button",
+      "value": "Authorize with Spotify"
+    },
+    {
+      "name": "spotify_login_waiting",
+      "value": "Waiting for Spotify authorization…"
+    },
+    {
+      "name": "spotify_login_failed",
+      "value": "Authorization failed. Check the Client ID and network, then retry."
+    },
+    {
+      "name": "spotify_logout",
+      "value": "Sign out"
+    },
+    {
+      "name": "spotify_tab_feed",
+      "value": "Latest"
+    },
+    {
+      "name": "spotify_tab_saved",
+      "value": "Saved shows"
+    },
+    {
+      "name": "spotify_tab_search",
+      "value": "Search"
+    },
+    {
+      "name": "spotify_episodes",
+      "value": "Episodes"
+    },
+    {
+      "name": "spotify_feed_empty",
+      "value": "No updates from your saved shows yet"
+    },
+    {
+      "name": "spotify_saved_empty",
+      "value": "You have not saved any shows yet"
+    },
+    {
+      "name": "spotify_episodes_empty",
+      "value": "This show has no episodes yet"
+    },
+    {
+      "name": "spotify_search_hint",
+      "value": "Search Spotify shows or episodes"
+    },
+    {
+      "name": "spotify_search_empty",
+      "value": "Nothing found. Try another keyword."
+    },
+    {
+      "name": "spotify_open_hint",
+      "value": "Spotify does not allow full in-app playback; tapping an item opens it in Spotify."
+    },
+    {
+      "name": "spotify_refresh",
+      "value": "Refresh"
+    },
+    {
+      "name": "privacy_consent_spotify",
+      "value": "Spotify account link (optional). In the Spotify section of Library you can sign in via OAuth to read your saved shows, latest episodes and search shows; the feature is off by default and requires your own Spotify Client ID. The authorization token is stored only on this device in spotify_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Spotify's own API domains (accounts.spotify.com, api.spotify.com). Episodes open in Spotify; the app does not proxy or store audio."
     }
   ]
 }

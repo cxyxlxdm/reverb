@@ -24,6 +24,14 @@
           {
             "entities": ["entity.system.home"],
             "actions": ["action.system.home"]
+          },
+          // Spotify OAuth 回调(1.1.9):只接自定义 scheme。
+          {
+            "actions": ["ohos.want.action.viewData"],
+            "entities": ["entity.system.browsable"],
+            "uris": [
+              { "scheme": "reverb-spotify", "host": "callback" }
+            ]
           }
         ]
       }

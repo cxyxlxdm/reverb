@@ -667,4 +667,24 @@
     <string name="sec_accounts">Comptes liés</string>
     <string name="bili_account_entry">Lier un compte Bilibili</string>
     <string name="bili_account_sub">Connectez-vous par QR code ou SMS pour écouter les UP suivis</string>
+    <string name="lib_spotify">Spotify</string>
+    <string name="spotify_login_desc">Associez votre compte Spotify pour voir les derniers épisodes de vos émissions enregistrées, vos émissions enregistrées et effectuer des recherches. L’autorisation se fait dans le navigateur du système ; les identifiants restent sur cet appareil.</string>
+    <string name="spotify_client_id_label">Spotify Client ID</string>
+    <string name="spotify_redirect_hint">Créez une application dans le tableau de bord développeur de Spotify, définissez l’URI de redirection sur reverb-spotify://callback, puis saisissez son Client ID ci-dessus.</string>
+    <string name="spotify_login_button">Autoriser avec Spotify</string>
+    <string name="spotify_login_waiting">En attente de l’autorisation Spotify…</string>
+    <string name="spotify_login_failed">L’autorisation a échoué. Vérifiez le Client ID et le réseau, puis réessayez.</string>
+    <string name="spotify_logout">Se déconnecter</string>
+    <string name="spotify_tab_feed">Nouveautés</string>
+    <string name="spotify_tab_saved">Émissions enregistrées</string>
+    <string name="spotify_tab_search">Rechercher</string>
+    <string name="spotify_episodes">Épisodes</string>
+    <string name="spotify_feed_empty">Aucune nouveauté pour l’instant parmi vos émissions enregistrées</string>
+    <string name="spotify_saved_empty">Vous n’avez encore enregistré aucune émission</string>
+    <string name="spotify_episodes_empty">Cette émission n’a pas encore d’épisode</string>
+    <string name="spotify_search_hint">Rechercher des émissions ou des épisodes Spotify</string>
+    <string name="spotify_search_empty">Aucun résultat. Essayez un autre mot-clé.</string>
+    <string name="spotify_open_hint">Spotify n’autorise pas la lecture complète dans l’application ; toucher un élément l’ouvre dans Spotify.</string>
+    <string name="spotify_refresh">Actualiser</string>
+    <string name="privacy_consent_spotify">Association de compte Spotify (facultative). Dans la section Spotify de la Bibliothèque, vous pouvez vous connecter via OAuth pour lire vos émissions enregistrées, les derniers épisodes et rechercher des émissions ; la fonction est désactivée par défaut et nécessite votre propre Client ID Spotify. Le jeton d’autorisation est stocké uniquement sur cet appareil dans spotify_auth.json, jamais dans les sauvegardes, exportations ou journaux, et il est supprimé à la déconnexion. Il n’est envoyé qu’aux domaines propres à Spotify (accounts.spotify.com, api.spotify.com). Les épisodes s’ouvrent dans Spotify ; l’application ne relaie ni ne stocke l’audio.</string>
 </resources>

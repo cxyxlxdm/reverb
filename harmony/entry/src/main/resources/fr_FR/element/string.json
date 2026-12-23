@@ -526,7 +526,7 @@
     },
     {
       "name": "set_features_sub",
-      "value": "Activez les modules selon vos besoins : transcription, diffusion, synchronisation locale et Bilibili"
+      "value": "Activez les modules selon vos besoins : transcription, diffusion, synchronisation locale, Bilibili et Spotify"
     },
     {
       "name": "dlg_features_title",
@@ -2283,6 +2283,90 @@
     {
       "name": "confirm_delete_translate_model",
       "value": "En le supprimant, la prochaine traduction devra le retélécharger (environ 246 Mo). Les traductions déjà générées ne sont pas affectées."
+    },
+    {
+      "name": "lib_spotify",
+      "value": "Spotify"
+    },
+    {
+      "name": "set_spotify",
+      "value": "Spotify"
+    },
+    {
+      "name": "spotify_login_desc",
+      "value": "Associez votre compte Spotify pour voir les derniers épisodes de vos émissions enregistrées, vos émissions enregistrées et effectuer des recherches. L’autorisation se fait dans le navigateur du système ; les identifiants restent sur cet appareil."
+    },
+    {
+      "name": "spotify_client_id_label",
+      "value": "Spotify Client ID"
+    },
+    {
+      "name": "spotify_redirect_hint",
+      "value": "Créez une application dans le tableau de bord développeur de Spotify, définissez l’URI de redirection sur reverb-spotify://callback, puis saisissez son Client ID ci-dessus."
+    },
+    {
+      "name": "spotify_login_button",
+      "value": "Autoriser avec Spotify"
+    },
+    {
+      "name": "spotify_login_waiting",
+      "value": "En attente de l’autorisation Spotify…"
+    },
+    {
+      "name": "spotify_login_failed",
+      "value": "L’autorisation a échoué. Vérifiez le Client ID et le réseau, puis réessayez."
+    },
+    {
+      "name": "spotify_logout",
+      "value": "Se déconnecter"
+    },
+    {
+      "name": "spotify_tab_feed",
+      "value": "Nouveautés"
+    },
+    {
+      "name": "spotify_tab_saved",
+      "value": "Émissions enregistrées"
+    },
+    {
+      "name": "spotify_tab_search",
+      "value": "Rechercher"
+    },
+    {
+      "name": "spotify_episodes",
+      "value": "Épisodes"
+    },
+    {
+      "name": "spotify_feed_empty",
+      "value": "Aucune nouveauté pour l’instant parmi vos émissions enregistrées"
+    },
+    {
+      "name": "spotify_saved_empty",
+      "value": "Vous n’avez encore enregistré aucune émission"
+    },
+    {
+      "name": "spotify_episodes_empty",
+      "value": "Cette émission n’a pas encore d’épisode"
+    },
+    {
+      "name": "spotify_search_hint",
+      "value": "Rechercher des émissions ou des épisodes Spotify"
+    },
+    {
+      "name": "spotify_search_empty",
+      "value": "Aucun résultat. Essayez un autre mot-clé."
+    },
+    {
+      "name": "spotify_open_hint",
+      "value": "Spotify n’autorise pas la lecture complète dans l’application ; toucher un élément l’ouvre dans Spotify."
+    },
+    {
+      "name": "spotify_refresh",
+      "value": "Actualiser"
+    },
+    {
+      "name": "privacy_consent_spotify",
+      "value": "Association de compte Spotify (facultative). Dans la section Spotify de la Bibliothèque, vous pouvez vous connecter via OAuth pour lire vos émissions enregistrées, les derniers épisodes et rechercher des émissions ; la fonction est désactivée par défaut et nécessite votre propre Client ID Spotify. Le jeton d’autorisation est stocké uniquement sur cet appareil dans spotify_auth.json, jamais dans les sauvegardes, exportations ou journaux, et il est supprimé à la déconnexion. Il n’est envoyé qu’aux domaines propres à Spotify (accounts.spotify.com, api.spotify.com). Les épisodes s’ouvrent dans Spotify ; l’application ne relaie ni ne stocke l’audio."
     }
   ]
 }
