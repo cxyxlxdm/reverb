@@ -7,35 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0A5EB0780C02DED29B3B4FAC /* BackupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6E6B67BB8B9865D33062F99 /* BackupManager.swift */; };
-		0C02E34BAED1D7F578485DFF /* GpodderSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2BF825992D7B366E4081316 /* GpodderSource.swift */; };
-		0D444DAC871EC8F496AEB52A /* FyydSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C52FE37921F1891D489B66E3 /* FyydSource.swift */; };
-		19FB9CC8D5802A03A31D6E4B /* FeedCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */; };
-		1F5D398D5F8FABAAB7319584 /* guide_intro.m4a in Resources */ = {isa = PBXBuildFile; fileRef = D8312527917CCF29180C9DD6 /* guide_intro.m4a */; };
-		28419EB933F7F4B3D3843D68 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00373261B979F08F6E89A04E /* DownloadManager.swift */; };
-		2AF26E069F967DCDE70F71F9 /* InboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E6289C89504A19DBE8FDB9A /* InboxStore.swift */; };
-		2B206ABA5C9AD4EC8352BEFF /* BilibiliSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */; };
-		3270ED5CF294D6C0D5679CF8 /* TranscriptLines.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBC13DFF3D51FD74D2C2F24B /* TranscriptLines.swift */; };
-		342A68C03DB1E7E9FDB25918 /* PopularCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86A891F370767460838933D7 /* PopularCacheStore.swift */; };
-		3D7F606C8F32153A25EA151B /* TranscriptFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E8B85C61A8BB6469BADA08 /* TranscriptFetcher.swift */; };
-		3F587BCD6FFD9135DED0744D /* HTTPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35DC536C6BF39ABCBED7EC15 /* HTTPClient.swift */; };
 		446865095B904330D4CE06A3 /* AppleChartsSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A6685E36A1375860DBC9F6A /* AppleChartsSource.swift */; };
 		457BBF1FFFF2701BAC87D155 /* ArtworkCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83EA93B7B97B627C48899FCA /* ArtworkCache.swift */; };
-		463BB019A20E1506225ECA0E /* PodcastRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BE5D3065694828DE40F7963 /* PodcastRepository.swift */; };
-		537C4A33B73F25BEE73E8785 /* ListenStatsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3322C9EA81392EF74989766 /* ListenStatsStore.swift */; };
-		595913D4AFC5B0A7682BC85B /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3037D8516ABDD0937BBC044 /* Transcriber.swift */; };
-		5AAD23D5C248A0ECCBD91B09 /* ITunesSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 929F91577B4E74D08549833E /* ITunesSource.swift */; };
-		5BE1CBADD4872514EC406A7E /* PlaybackStateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE616F17EC5E99D2F6B278F /* PlaybackStateStore.swift */; };
-		6C900B5571CE149E07D8B6AD /* GuideEpisode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A347A2C9BF06B6C8C45FC137 /* GuideEpisode.swift */; };
-		79C4FF1BA9454EDAD1C665C7 /* TranscriptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E530EE8E76DEBDB4AA85692C /* TranscriptStore.swift */; };
-		7B70E0CD36BC33FA1FF41D04 /* DownloadStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075EF5AA2609890B8490377F /* DownloadStore.swift */; };
-		8A276D2CD87C7E55354F1142 /* RssParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2A5EC6CD5EBC9A5110506DB /* RssParser.swift */; };
-		90BE4CC3EFCD1BCE2CF96BDC /* LiveStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62F89BEA34BBA554CEA4ECA2 /* LiveStream.swift */; };
-		9402068902C81CA39A9EF03A /* PlayerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 668F86C4E1DEBD5B4728A90D /* PlayerController.swift */; };
-		96A0C0AE5C6EB28781A10675 /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D350F260D33273ECD2D928E /* Log.swift */; };
-		A1B2C3D4E5F60718293A0001 /* FeedAuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A0011 /* FeedAuthStore.swift */; };
-		A1B2C3D4E5F60718293A0002 /* FeedCredential.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A0012 /* FeedCredential.swift */; };
-		A1B2C3D4E5F60718293A00E2 /* TranscriptTranslation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00E1 /* TranscriptTranslation.swift */; };
+		F219F848495CE5E7B9F65E19 /* AudioCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D645F0A8520F9F84C7EEA645 /* AudioCacheStore.swift */; };
+		0A5EB0780C02DED29B3B4FAC /* BackupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6E6B67BB8B9865D33062F99 /* BackupManager.swift */; };
+		2B206ABA5C9AD4EC8352BEFF /* BilibiliSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */; };
 		A1B2C3D4E5F60718293B0011 /* BilibiliWbi.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */; };
 		A1B2C3D4E5F60718293B0012 /* BilibiliAuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */; };
 		A1B2C3D4E5F60718293B0013 /* BilibiliFollowSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0003 /* BilibiliFollowSheet.swift */; };
@@ -46,46 +22,70 @@
 		A1B2C3D4E5F60718293B0018 /* SpotifyAuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0008 /* SpotifyAuthStore.swift */; };
 		A1B2C3D4E5F60718293B0019 /* SpotifySource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0009 /* SpotifySource.swift */; };
 		A1B2C3D4E5F60718293B001A /* SpotifyFollowSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B000A /* SpotifyFollowSheet.swift */; };
+		28419EB933F7F4B3D3843D68 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00373261B979F08F6E89A04E /* DownloadManager.swift */; };
+		7B70E0CD36BC33FA1FF41D04 /* DownloadStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075EF5AA2609890B8490377F /* DownloadStore.swift */; };
+		19FB9CC8D5802A03A31D6E4B /* FeedCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */; };
+		A1B2C3D4E5F60718293A0001 /* FeedAuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A0011 /* FeedAuthStore.swift */; };
+		F1A2B3C4D5E60718293A0F01 /* FeedAliasResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E60718293A0F02 /* FeedAliasResolver.swift */; };
+		A1B2C3D4E5F60718293A0002 /* FeedCredential.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A0012 /* FeedCredential.swift */; };
+		0D444DAC871EC8F496AEB52A /* FyydSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C52FE37921F1891D489B66E3 /* FyydSource.swift */; };
+		0C02E34BAED1D7F578485DFF /* GpodderSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2BF825992D7B366E4081316 /* GpodderSource.swift */; };
+		6C900B5571CE149E07D8B6AD /* GuideEpisode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A347A2C9BF06B6C8C45FC137 /* GuideEpisode.swift */; };
+		3F587BCD6FFD9135DED0744D /* HTTPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35DC536C6BF39ABCBED7EC15 /* HTTPClient.swift */; };
+		5AAD23D5C248A0ECCBD91B09 /* ITunesSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 929F91577B4E74D08549833E /* ITunesSource.swift */; };
+		2AF26E069F967DCDE70F71F9 /* InboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E6289C89504A19DBE8FDB9A /* InboxStore.swift */; };
+		537C4A33B73F25BEE73E8785 /* ListenStatsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3322C9EA81392EF74989766 /* ListenStatsStore.swift */; };
+		90BE4CC3EFCD1BCE2CF96BDC /* LiveStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62F89BEA34BBA554CEA4ECA2 /* LiveStream.swift */; };
+		96A0C0AE5C6EB28781A10675 /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D350F260D33273ECD2D928E /* Log.swift */; };
 		A761FDFCB76975C51717CFD8 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94EC7FF3491865E03D8C7903 /* Models.swift */; };
-		B1A0C7D3E5F2468A9B0C1D2E /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D1A0C7D3E5F2468A9B0C1D2E /* InfoPlist.strings */; };
-		B1B2C3D4E5F60718293A00C1 /* LanSyncCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C1 /* LanSyncCrypto.swift */; };
-		B1B2C3D4E5F60718293A00C2 /* LanSyncDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C2 /* LanSyncDiscovery.swift */; };
-		B1B2C3D4E5F60718293A00C3 /* LanSyncIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C3 /* LanSyncIdentity.swift */; };
-		B1B2C3D4E5F60718293A00C4 /* LanSyncMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C4 /* LanSyncMerge.swift */; };
-		B1B2C3D4E5F60718293A00C5 /* LanSyncSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C5 /* LanSyncSession.swift */; };
-		B1B2C3D4E5F60718293A00C6 /* LanSyncWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C6 /* LanSyncWire.swift */; };
-		B1B2C3D4E5F60718293A00C7 /* LanSyncController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C7 /* LanSyncController.swift */; };
-		B1B2C3D4E5F60718293A00C8 /* LanSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C8 /* LanSyncView.swift */; };
-		B1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift */; };
-		B1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift */; };
-		B1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift */; };
+		5BE1CBADD4872514EC406A7E /* PlaybackStateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE616F17EC5E99D2F6B278F /* PlaybackStateStore.swift */; };
+		463BB019A20E1506225ECA0E /* PodcastRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BE5D3065694828DE40F7963 /* PodcastRepository.swift */; };
+		342A68C03DB1E7E9FDB25918 /* PopularCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86A891F370767460838933D7 /* PopularCacheStore.swift */; };
+		8A276D2CD87C7E55354F1142 /* RssParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2A5EC6CD5EBC9A5110506DB /* RssParser.swift */; };
+		DD2807C53AA6EACA38B80F5C /* SeedCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BC876B7A662616B3EC7486 /* SeedCatalog.swift */; };
+		E4B424E7FCD3F5E779D79ED9 /* Stores.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E7222B31E0A0E9523FBEE0 /* Stores.swift */; };
+		C1D2E3F4A5B60718293A00B1 /* SearchHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B60718293A00A1 /* SearchHistoryStore.swift */; };
+		C1D2E3F4A5B60718293A00B2 /* VoiceSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B60718293A00A2 /* VoiceSearch.swift */; };
 		B1B2C3D4E5F60718293A00F1 /* Station.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00F1 /* Station.swift */; };
 		B1B2C3D4E5F60718293A00F2 /* StationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00F2 /* StationStore.swift */; };
 		B1B2C3D4E5F60718293A00F3 /* RadioBrowserSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00F3 /* RadioBrowserSource.swift */; };
 		B1B2C3D4E5F60718293A00F4 /* radio_stations.json in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00F4 /* radio_stations.json */; };
-		B1C2D3E4F5A6000000000003 /* ReverbWidget/ReverbWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000002 /* ReverbWidget/ReverbWidget.swift */; };
-		B1C2D3E4F5A6000000000005 /* ../macos/Sources/WidgetContract/WidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000004 /* ../macos/Sources/WidgetContract/WidgetState.swift */; };
-		B1C2D3E4F5A6000000000006 /* ../macos/Sources/WidgetContract/WidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000004 /* ../macos/Sources/WidgetContract/WidgetState.swift */; };
-		B1C2D3E4F5A600000000000F /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A600000000000E /* Localizable.strings */; };
-		B1C2D3E4F5A6000000000016 /* ReverbWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000010 /* ReverbWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		B1C2D3E4F5A6000000000022 /* ../macos/Sources/WidgetContract/WidgetControlIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000021 /* ../macos/Sources/WidgetContract/WidgetControlIntent.swift */; };
-		B1C2D3E4F5A6000000000023 /* ../macos/Sources/WidgetContract/WidgetControlIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000021 /* ../macos/Sources/WidgetContract/WidgetControlIntent.swift */; };
-		B1C2D3E4F5A6000000000025 /* LanSyncTombstones.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000024 /* LanSyncTombstones.swift */; };
-		B1C2D3E4F5A6000000000032 /* ../macos/Sources/WidgetContract/PlaybackActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000031 /* ../macos/Sources/WidgetContract/PlaybackActivity.swift */; };
-		B1C2D3E4F5A6000000000033 /* ../macos/Sources/WidgetContract/PlaybackActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000031 /* ../macos/Sources/WidgetContract/PlaybackActivity.swift */; };
-		B1C2D3E4F5A6000000000035 /* ReverbWidget/PlaybackLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000034 /* ReverbWidget/PlaybackLiveActivity.swift */; };
-		B1C2D3E4F5A6000000000037 /* LanSyncLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000036 /* LanSyncLive.swift */; };
+		595913D4AFC5B0A7682BC85B /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3037D8516ABDD0937BBC044 /* Transcriber.swift */; };
+		3D7F606C8F32153A25EA151B /* TranscriptFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E8B85C61A8BB6469BADA08 /* TranscriptFetcher.swift */; };
 		B7C1D2E3F4012345678ABC01 /* ChapterStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C1D2E3F4012345678ABCD1 /* ChapterStore.swift */; };
 		B7C1D2E3F4012345678ABC02 /* ChaptersFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C1D2E3F4012345678ABCD2 /* ChaptersFetcher.swift */; };
+		3270ED5CF294D6C0D5679CF8 /* TranscriptLines.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBC13DFF3D51FD74D2C2F24B /* TranscriptLines.swift */; };
+		79C4FF1BA9454EDAD1C665C7 /* TranscriptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E530EE8E76DEBDB4AA85692C /* TranscriptStore.swift */; };
+		A1B2C3D4E5F60718293A00E2 /* TranscriptTranslation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00E1 /* TranscriptTranslation.swift */; };
+		B1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift */; };
+		B1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift */; };
+		B1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift */; };
 		BD75885B1BC0DBBCCC89AD8A /* AudioCacheManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12E19B16B7ED77B3182CA5A4 /* AudioCacheManager.swift */; };
-		C1D2E3F4A5B60718293A00B1 /* SearchHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B60718293A00A1 /* SearchHistoryStore.swift */; };
-		C1D2E3F4A5B60718293A00B2 /* VoiceSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1D2E3F4A5B60718293A00A2 /* VoiceSearch.swift */; };
-		DD2807C53AA6EACA38B80F5C /* SeedCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BC876B7A662616B3EC7486 /* SeedCatalog.swift */; };
-		DE74722481C4638535DF4F53 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 45CCF702804816ED60659C81 /* Localizable.strings */; };
-		E4B424E7FCD3F5E779D79ED9 /* Stores.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E7222B31E0A0E9523FBEE0 /* Stores.swift */; };
+		9402068902C81CA39A9EF03A /* PlayerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 668F86C4E1DEBD5B4728A90D /* PlayerController.swift */; };
+		B1B2C3D4E5F60718293A00C1 /* LanSyncCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C1 /* LanSyncCrypto.swift */; };
+		B1B2C3D4E5F60718293A00C2 /* LanSyncDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C2 /* LanSyncDiscovery.swift */; };
+		B1B2C3D4E5F60718293A00C3 /* LanSyncIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C3 /* LanSyncIdentity.swift */; };
+		B1B2C3D4E5F60718293A00C4 /* LanSyncMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C4 /* LanSyncMerge.swift */; };
+		B1C2D3E4F5A6000000000025 /* LanSyncTombstones.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000024 /* LanSyncTombstones.swift */; };
+		B1B2C3D4E5F60718293A00C5 /* LanSyncSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C5 /* LanSyncSession.swift */; };
+		B1B2C3D4E5F60718293A00C6 /* LanSyncWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C6 /* LanSyncWire.swift */; };
+		B1B2C3D4E5F60718293A00C7 /* LanSyncController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C7 /* LanSyncController.swift */; };
+		B1C2D3E4F5A6000000000037 /* LanSyncLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000036 /* LanSyncLive.swift */; };
+		B1B2C3D4E5F60718293A00C8 /* LanSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00C8 /* LanSyncView.swift */; };
 		EF5E39333A8B9DF641D1AB92 /* seed_podcasts.json in Resources */ = {isa = PBXBuildFile; fileRef = 957E2E743CCAB95EFFF8AEFC /* seed_podcasts.json */; };
-		F1A2B3C4D5E60718293A0F01 /* FeedAliasResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E60718293A0F02 /* FeedAliasResolver.swift */; };
-		F219F848495CE5E7B9F65E19 /* AudioCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D645F0A8520F9F84C7EEA645 /* AudioCacheStore.swift */; };
+		1F5D398D5F8FABAAB7319584 /* guide_intro.m4a in Resources */ = {isa = PBXBuildFile; fileRef = D8312527917CCF29180C9DD6 /* guide_intro.m4a */; };
+		DE74722481C4638535DF4F53 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 45CCF702804816ED60659C81 /* Localizable.strings */; };
+		B1A0C7D3E5F2468A9B0C1D2E /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D1A0C7D3E5F2468A9B0C1D2E /* InfoPlist.strings */; };
+		B1C2D3E4F5A6000000000003 /* ReverbWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000002 /* ReverbWidget.swift */; };
+		B1C2D3E4F5A6000000000005 /* WidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000004 /* WidgetState.swift */; };
+		B1C2D3E4F5A6000000000006 /* WidgetState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000004 /* WidgetState.swift */; };
+		B1C2D3E4F5A6000000000022 /* WidgetControlIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000021 /* WidgetControlIntent.swift */; };
+		B1C2D3E4F5A6000000000023 /* WidgetControlIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000021 /* WidgetControlIntent.swift */; };
+		B1C2D3E4F5A600000000000F /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A600000000000E /* Localizable.strings */; };
+		B1C2D3E4F5A6000000000016 /* ReverbWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000010 /* ReverbWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B1C2D3E4F5A6000000000032 /* PlaybackActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000031 /* PlaybackActivity.swift */; };
+		B1C2D3E4F5A6000000000033 /* PlaybackActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000031 /* PlaybackActivity.swift */; };
+		B1C2D3E4F5A6000000000035 /* PlaybackLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C2D3E4F5A6000000000034 /* PlaybackLiveActivity.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -99,109 +99,120 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		B1C2D3E4F5A6000000000015 /* Embed Foundation Extensions */ = {
+		B1C2D3E4F5A6000000000015 /* Embed App Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				B1C2D3E4F5A6000000000016 /* ReverbWidget.appex in Embed Foundation Extensions */,
+				B1C2D3E4F5A6000000000016 /* ReverbWidget.appex in Embed App Extensions */,
 			);
-			name = "Embed Foundation Extensions";
+			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		00373261B979F08F6E89A04E /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DownloadManager.swift; path = ../macos/Sources/Reverb/Data/DownloadManager.swift; sourceTree = "<group>"; };
-		05290369027576BF77C37D65 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "Localization/zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		06D645AA12CA8E99941EEAEE /* Reverb.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Reverb.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		075EF5AA2609890B8490377F /* DownloadStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DownloadStore.swift; path = ../macos/Sources/Reverb/Data/DownloadStore.swift; sourceTree = "<group>"; };
-		0BE5D3065694828DE40F7963 /* PodcastRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PodcastRepository.swift; path = ../macos/Sources/Reverb/Data/PodcastRepository.swift; sourceTree = "<group>"; };
-		12E19B16B7ED77B3182CA5A4 /* AudioCacheManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AudioCacheManager.swift; path = ../macos/Sources/Reverb/Playback/AudioCacheManager.swift; sourceTree = "<group>"; };
-		35DC536C6BF39ABCBED7EC15 /* HTTPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HTTPClient.swift; path = ../macos/Sources/Reverb/Data/HTTPClient.swift; sourceTree = "<group>"; };
-		3A6685E36A1375860DBC9F6A /* AppleChartsSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleChartsSource.swift; path = ../macos/Sources/Reverb/Data/AppleChartsSource.swift; sourceTree = "<group>"; };
-		46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliSource.swift; path = ../macos/Sources/Reverb/Data/BilibiliSource.swift; sourceTree = "<group>"; };
-		4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedCacheStore.swift; path = ../macos/Sources/Reverb/Data/FeedCacheStore.swift; sourceTree = "<group>"; };
-		54B4E3F726DDF8FECA970CAE /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = Localization/fr.lproj/Localizable.strings; sourceTree = "<group>"; };
-		62F89BEA34BBA554CEA4ECA2 /* LiveStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveStream.swift; path = ../macos/Sources/Reverb/Data/LiveStream.swift; sourceTree = "<group>"; };
-		65E8B85C61A8BB6469BADA08 /* TranscriptFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptFetcher.swift; path = ../macos/Sources/Reverb/Data/TranscriptFetcher.swift; sourceTree = "<group>"; };
-		668F86C4E1DEBD5B4728A90D /* PlayerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlayerController.swift; path = ../macos/Sources/Reverb/Playback/PlayerController.swift; sourceTree = "<group>"; };
-		7112CC536AB252A3B15B87B0 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Localization/en.lproj/Localizable.strings; sourceTree = "<group>"; };
-		7E6289C89504A19DBE8FDB9A /* InboxStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InboxStore.swift; path = ../macos/Sources/Reverb/Data/InboxStore.swift; sourceTree = "<group>"; };
-		83EA93B7B97B627C48899FCA /* ArtworkCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArtworkCache.swift; path = ../macos/Sources/Reverb/Data/ArtworkCache.swift; sourceTree = "<group>"; };
-		86A891F370767460838933D7 /* PopularCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PopularCacheStore.swift; path = ../macos/Sources/Reverb/Data/PopularCacheStore.swift; sourceTree = "<group>"; };
-		8D350F260D33273ECD2D928E /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Log.swift; path = ../macos/Sources/Reverb/Data/Log.swift; sourceTree = "<group>"; };
-		929F91577B4E74D08549833E /* ITunesSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ITunesSource.swift; path = ../macos/Sources/Reverb/Data/ITunesSource.swift; sourceTree = "<group>"; };
-		94EC7FF3491865E03D8C7903 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Models.swift; path = ../macos/Sources/Reverb/Data/Models.swift; sourceTree = "<group>"; };
-		957E2E743CCAB95EFFF8AEFC /* seed_podcasts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = seed_podcasts.json; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A0011 /* FeedAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedAuthStore.swift; path = ../macos/Sources/Reverb/Data/FeedAuthStore.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A0012 /* FeedCredential.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedCredential.swift; path = ../macos/Sources/Reverb/Data/FeedCredential.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00C1 /* LanSyncCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncCrypto.swift; path = ../macos/Sources/Reverb/Sync/LanSyncCrypto.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00C2 /* LanSyncDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncDiscovery.swift; path = ../macos/Sources/Reverb/Sync/LanSyncDiscovery.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00C3 /* LanSyncIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncIdentity.swift; path = ../macos/Sources/Reverb/Sync/LanSyncIdentity.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00C4 /* LanSyncMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncMerge.swift; path = ../macos/Sources/Reverb/Sync/LanSyncMerge.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00C5 /* LanSyncSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncSession.swift; path = ../macos/Sources/Reverb/Sync/LanSyncSession.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00C6 /* LanSyncWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncWire.swift; path = ../macos/Sources/Reverb/Sync/LanSyncWire.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00C7 /* LanSyncController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncController.swift; path = ../macos/Sources/Reverb/Sync/LanSyncController.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00C8 /* LanSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncView.swift; path = ../macos/Sources/Reverb/UI/LanSyncView.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptSearch.swift; path = ../macos/Sources/Reverb/Data/TranscriptSearch.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptExport.swift; path = ../macos/Sources/Reverb/Data/TranscriptExport.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptTools.swift; path = ../macos/Sources/Reverb/UI/TranscriptTools.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00E1 /* TranscriptTranslation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptTranslation.swift; path = ../macos/Sources/Reverb/Data/TranscriptTranslation.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00F1 /* Station.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Station.swift; path = ../macos/Sources/Reverb/Data/Station.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00F2 /* StationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StationStore.swift; path = ../macos/Sources/Reverb/Data/StationStore.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293A00F3 /* RadioBrowserSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RadioBrowserSource.swift; path = ../macos/Sources/Reverb/Data/RadioBrowserSource.swift; sourceTree = "<group>"; };
+		06D645AA12CA8E99941EEAEE /* 余音.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "余音.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		3A6685E36A1375860DBC9F6A /* AppleChartsSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleChartsSource.swift; path = "../macos/Sources/Reverb/Data/AppleChartsSource.swift"; sourceTree = "<group>"; };
+		83EA93B7B97B627C48899FCA /* ArtworkCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ArtworkCache.swift; path = "../macos/Sources/Reverb/Data/ArtworkCache.swift"; sourceTree = "<group>"; };
+		D645F0A8520F9F84C7EEA645 /* AudioCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AudioCacheStore.swift; path = "../macos/Sources/Reverb/Data/AudioCacheStore.swift"; sourceTree = "<group>"; };
+		D6E6B67BB8B9865D33062F99 /* BackupManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupManager.swift; path = "../macos/Sources/Reverb/Data/BackupManager.swift"; sourceTree = "<group>"; };
+		46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliSource.swift; path = "../macos/Sources/Reverb/Data/BilibiliSource.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliWbi.swift; path = "../macos/Sources/Reverb/Data/BilibiliWbi.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliAuthStore.swift; path = "../macos/Sources/Reverb/Data/BilibiliAuthStore.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0003 /* BilibiliFollowSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliFollowSheet.swift; path = "../macos/Sources/Reverb/UI/BilibiliFollowSheet.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0004 /* GeetestPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeetestPage.swift; path = "../macos/Sources/Reverb/Data/GeetestPage.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0005 /* GeetestView_macOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeetestView_macOS.swift; path = "../macos/Sources/Reverb/UI/GeetestView_macOS.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0006 /* GeetestView_iOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeetestView_iOS.swift; path = "../macos/Sources/Reverb/UI/GeetestView_iOS.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0007 /* SmsLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SmsLoginView.swift; path = "../macos/Sources/Reverb/UI/SmsLoginView.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0008 /* SpotifyAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpotifyAuthStore.swift; path = "../macos/Sources/Reverb/Data/SpotifyAuthStore.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B0009 /* SpotifySource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpotifySource.swift; path = "../macos/Sources/Reverb/Data/SpotifySource.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293B000A /* SpotifyFollowSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpotifyFollowSheet.swift; path = "../macos/Sources/Reverb/UI/SpotifyFollowSheet.swift"; sourceTree = "<group>"; };
+		00373261B979F08F6E89A04E /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DownloadManager.swift; path = "../macos/Sources/Reverb/Data/DownloadManager.swift"; sourceTree = "<group>"; };
+		075EF5AA2609890B8490377F /* DownloadStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DownloadStore.swift; path = "../macos/Sources/Reverb/Data/DownloadStore.swift"; sourceTree = "<group>"; };
+		4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedCacheStore.swift; path = "../macos/Sources/Reverb/Data/FeedCacheStore.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A0011 /* FeedAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedAuthStore.swift; path = "../macos/Sources/Reverb/Data/FeedAuthStore.swift"; sourceTree = "<group>"; };
+		F1A2B3C4D5E60718293A0F02 /* FeedAliasResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedAliasResolver.swift; path = "../macos/Sources/Reverb/Data/FeedAliasResolver.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A0012 /* FeedCredential.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedCredential.swift; path = "../macos/Sources/Reverb/Data/FeedCredential.swift"; sourceTree = "<group>"; };
+		C52FE37921F1891D489B66E3 /* FyydSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FyydSource.swift; path = "../macos/Sources/Reverb/Data/FyydSource.swift"; sourceTree = "<group>"; };
+		A2BF825992D7B366E4081316 /* GpodderSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GpodderSource.swift; path = "../macos/Sources/Reverb/Data/GpodderSource.swift"; sourceTree = "<group>"; };
+		A347A2C9BF06B6C8C45FC137 /* GuideEpisode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GuideEpisode.swift; path = "../macos/Sources/Reverb/Data/GuideEpisode.swift"; sourceTree = "<group>"; };
+		35DC536C6BF39ABCBED7EC15 /* HTTPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HTTPClient.swift; path = "../macos/Sources/Reverb/Data/HTTPClient.swift"; sourceTree = "<group>"; };
+		929F91577B4E74D08549833E /* ITunesSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ITunesSource.swift; path = "../macos/Sources/Reverb/Data/ITunesSource.swift"; sourceTree = "<group>"; };
+		7E6289C89504A19DBE8FDB9A /* InboxStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InboxStore.swift; path = "../macos/Sources/Reverb/Data/InboxStore.swift"; sourceTree = "<group>"; };
+		E3322C9EA81392EF74989766 /* ListenStatsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ListenStatsStore.swift; path = "../macos/Sources/Reverb/Data/ListenStatsStore.swift"; sourceTree = "<group>"; };
+		62F89BEA34BBA554CEA4ECA2 /* LiveStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveStream.swift; path = "../macos/Sources/Reverb/Data/LiveStream.swift"; sourceTree = "<group>"; };
+		8D350F260D33273ECD2D928E /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Log.swift; path = "../macos/Sources/Reverb/Data/Log.swift"; sourceTree = "<group>"; };
+		94EC7FF3491865E03D8C7903 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Models.swift; path = "../macos/Sources/Reverb/Data/Models.swift"; sourceTree = "<group>"; };
+		BEE616F17EC5E99D2F6B278F /* PlaybackStateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlaybackStateStore.swift; path = "../macos/Sources/Reverb/Data/PlaybackStateStore.swift"; sourceTree = "<group>"; };
+		0BE5D3065694828DE40F7963 /* PodcastRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PodcastRepository.swift; path = "../macos/Sources/Reverb/Data/PodcastRepository.swift"; sourceTree = "<group>"; };
+		86A891F370767460838933D7 /* PopularCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PopularCacheStore.swift; path = "../macos/Sources/Reverb/Data/PopularCacheStore.swift"; sourceTree = "<group>"; };
+		E2A5EC6CD5EBC9A5110506DB /* RssParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RssParser.swift; path = "../macos/Sources/Reverb/Data/RssParser.swift"; sourceTree = "<group>"; };
+		B6BC876B7A662616B3EC7486 /* SeedCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SeedCatalog.swift; path = "../macos/Sources/Reverb/Data/SeedCatalog.swift"; sourceTree = "<group>"; };
+		F6E7222B31E0A0E9523FBEE0 /* Stores.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Stores.swift; path = "../macos/Sources/Reverb/Data/Stores.swift"; sourceTree = "<group>"; };
+		C1D2E3F4A5B60718293A00A1 /* SearchHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SearchHistoryStore.swift; path = "../macos/Sources/Reverb/Data/SearchHistoryStore.swift"; sourceTree = "<group>"; };
+		C1D2E3F4A5B60718293A00A2 /* VoiceSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VoiceSearch.swift; path = "../macos/Sources/Reverb/Data/VoiceSearch.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00F1 /* Station.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Station.swift; path = "../macos/Sources/Reverb/Data/Station.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00F2 /* StationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StationStore.swift; path = "../macos/Sources/Reverb/Data/StationStore.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00F3 /* RadioBrowserSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RadioBrowserSource.swift; path = "../macos/Sources/Reverb/Data/RadioBrowserSource.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A00F4 /* radio_stations.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = radio_stations.json; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliWbi.swift; path = ../macos/Sources/Reverb/Data/BilibiliWbi.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliAuthStore.swift; path = ../macos/Sources/Reverb/Data/BilibiliAuthStore.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0003 /* BilibiliFollowSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliFollowSheet.swift; path = ../macos/Sources/Reverb/UI/BilibiliFollowSheet.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0004 /* GeetestPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeetestPage.swift; path = ../macos/Sources/Reverb/Data/GeetestPage.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0005 /* GeetestView_macOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeetestView_macOS.swift; path = ../macos/Sources/Reverb/UI/GeetestView_macOS.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0006 /* GeetestView_iOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeetestView_iOS.swift; path = ../macos/Sources/Reverb/UI/GeetestView_iOS.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0007 /* SmsLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SmsLoginView.swift; path = ../macos/Sources/Reverb/UI/SmsLoginView.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0008 /* SpotifyAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpotifyAuthStore.swift; path = ../macos/Sources/Reverb/Data/SpotifyAuthStore.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0009 /* SpotifySource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpotifySource.swift; path = ../macos/Sources/Reverb/Data/SpotifySource.swift; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B000A /* SpotifyFollowSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpotifyFollowSheet.swift; path = ../macos/Sources/Reverb/UI/SpotifyFollowSheet.swift; sourceTree = "<group>"; };
-		A2BF825992D7B366E4081316 /* GpodderSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GpodderSource.swift; path = ../macos/Sources/Reverb/Data/GpodderSource.swift; sourceTree = "<group>"; };
-		A3037D8516ABDD0937BBC044 /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Transcriber.swift; path = ../macos/Sources/Reverb/Data/Transcriber.swift; sourceTree = "<group>"; };
-		A347A2C9BF06B6C8C45FC137 /* GuideEpisode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GuideEpisode.swift; path = ../macos/Sources/Reverb/Data/GuideEpisode.swift; sourceTree = "<group>"; };
-		B1C2D3E4F5A6000000000002 /* ReverbWidget/ReverbWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReverbWidget/ReverbWidget.swift; sourceTree = "<group>"; };
-		B1C2D3E4F5A6000000000004 /* ../macos/Sources/WidgetContract/WidgetState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../macos/Sources/WidgetContract/WidgetState.swift; sourceTree = "<group>"; };
-		B1C2D3E4F5A6000000000007 /* ReverbWidget/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = ReverbWidget/Info.plist; sourceTree = "<group>"; };
-		B1C2D3E4F5A6000000000008 /* ReverbWidget/ReverbWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ReverbWidget/ReverbWidget.entitlements; sourceTree = "<group>"; };
+		A3037D8516ABDD0937BBC044 /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Transcriber.swift; path = "../macos/Sources/Reverb/Data/Transcriber.swift"; sourceTree = "<group>"; };
+		65E8B85C61A8BB6469BADA08 /* TranscriptFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptFetcher.swift; path = "../macos/Sources/Reverb/Data/TranscriptFetcher.swift"; sourceTree = "<group>"; };
+		B7C1D2E3F4012345678ABCD1 /* ChapterStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChapterStore.swift; path = "../macos/Sources/Reverb/Data/ChapterStore.swift"; sourceTree = "<group>"; };
+		B7C1D2E3F4012345678ABCD2 /* ChaptersFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChaptersFetcher.swift; path = "../macos/Sources/Reverb/Data/ChaptersFetcher.swift"; sourceTree = "<group>"; };
+		CBC13DFF3D51FD74D2C2F24B /* TranscriptLines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptLines.swift; path = "../macos/Sources/Reverb/Data/TranscriptLines.swift"; sourceTree = "<group>"; };
+		E530EE8E76DEBDB4AA85692C /* TranscriptStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptStore.swift; path = "../macos/Sources/Reverb/Data/TranscriptStore.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00E1 /* TranscriptTranslation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptTranslation.swift; path = "../macos/Sources/Reverb/Data/TranscriptTranslation.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00D1 /* TranscriptSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptSearch.swift; path = "../macos/Sources/Reverb/Data/TranscriptSearch.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00D2 /* TranscriptExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptExport.swift; path = "../macos/Sources/Reverb/Data/TranscriptExport.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00D3 /* TranscriptTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptTools.swift; path = "../macos/Sources/Reverb/UI/TranscriptTools.swift"; sourceTree = "<group>"; };
+		12E19B16B7ED77B3182CA5A4 /* AudioCacheManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AudioCacheManager.swift; path = "../macos/Sources/Reverb/Playback/AudioCacheManager.swift"; sourceTree = "<group>"; };
+		668F86C4E1DEBD5B4728A90D /* PlayerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlayerController.swift; path = "../macos/Sources/Reverb/Playback/PlayerController.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00C1 /* LanSyncCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncCrypto.swift; path = "../macos/Sources/Reverb/Sync/LanSyncCrypto.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00C2 /* LanSyncDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncDiscovery.swift; path = "../macos/Sources/Reverb/Sync/LanSyncDiscovery.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00C3 /* LanSyncIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncIdentity.swift; path = "../macos/Sources/Reverb/Sync/LanSyncIdentity.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00C4 /* LanSyncMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncMerge.swift; path = "../macos/Sources/Reverb/Sync/LanSyncMerge.swift"; sourceTree = "<group>"; };
+		B1C2D3E4F5A6000000000024 /* LanSyncTombstones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncTombstones.swift; path = "../macos/Sources/Reverb/Sync/LanSyncTombstones.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00C5 /* LanSyncSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncSession.swift; path = "../macos/Sources/Reverb/Sync/LanSyncSession.swift"; sourceTree = "<group>"; };
+		B1C2D3E4F5A6000000000036 /* LanSyncLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncLive.swift; path = "../macos/Sources/Reverb/Sync/LanSyncLive.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00C6 /* LanSyncWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncWire.swift; path = "../macos/Sources/Reverb/Sync/LanSyncWire.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00C7 /* LanSyncController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncController.swift; path = "../macos/Sources/Reverb/Sync/LanSyncController.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00C8 /* LanSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncView.swift; path = "../macos/Sources/Reverb/UI/LanSyncView.swift"; sourceTree = "<group>"; };
+		957E2E743CCAB95EFFF8AEFC /* seed_podcasts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = seed_podcasts.json; sourceTree = "<group>"; };
+		D8312527917CCF29180C9DD6 /* guide_intro.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = guide_intro.m4a; sourceTree = "<group>"; };
+		7112CC536AB252A3B15B87B0 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = "Localization/en.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		E61C09ED0FB26960F64DCD26 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = "Localization/es.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		54B4E3F726DDF8FECA970CAE /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = "Localization/fr.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		05290369027576BF77C37D65 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh-Hant; path = "Localization/zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		B1C2D3E4F5A600000000000E /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B1C2D3E4F5A600000000000A /* en */,
+				B1C2D3E4F5A600000000000B /* es */,
+				B1C2D3E4F5A600000000000C /* fr */,
+				B1C2D3E4F5A600000000000D /* zh-Hant */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		C1A0C7D3E5F2468A9B0C1D2E /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = "Localization/en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		C2A0C7D3E5F2468A9B0C1D2E /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = "Localization/es.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		C3A0C7D3E5F2468A9B0C1D2E /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = "Localization/fr.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		C4A0C7D3E5F2468A9B0C1D2E /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh-Hant; path = "Localization/zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		B1C2D3E4F5A6000000000002 /* ReverbWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReverbWidget/ReverbWidget.swift; sourceTree = "<group>"; };
+		B1C2D3E4F5A6000000000004 /* WidgetState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../macos/Sources/WidgetContract/WidgetState.swift"; sourceTree = "<group>"; };
+		B1C2D3E4F5A6000000000021 /* WidgetControlIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../macos/Sources/WidgetContract/WidgetControlIntent.swift"; sourceTree = "<group>"; };
+		B1C2D3E4F5A6000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = ReverbWidget/Info.plist; sourceTree = "<group>"; };
+		B1C2D3E4F5A6000000000008 /* ReverbWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ReverbWidget/ReverbWidget.entitlements; sourceTree = "<group>"; };
 		B1C2D3E4F5A6000000000009 /* Reverb.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Reverb.entitlements; sourceTree = "<group>"; };
 		B1C2D3E4F5A600000000000A /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = ReverbWidget/en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B1C2D3E4F5A600000000000B /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = ReverbWidget/es.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B1C2D3E4F5A600000000000C /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = ReverbWidget/fr.lproj/Localizable.strings; sourceTree = "<group>"; };
-		B1C2D3E4F5A600000000000D /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "ReverbWidget/zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		B1C2D3E4F5A600000000000D /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh-Hant; path = ReverbWidget/zh-Hant.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B1C2D3E4F5A6000000000010 /* ReverbWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ReverbWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		B1C2D3E4F5A6000000000021 /* ../macos/Sources/WidgetContract/WidgetControlIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../macos/Sources/WidgetContract/WidgetControlIntent.swift; sourceTree = "<group>"; };
-		B1C2D3E4F5A6000000000024 /* LanSyncTombstones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncTombstones.swift; path = ../macos/Sources/Reverb/Sync/LanSyncTombstones.swift; sourceTree = "<group>"; };
-		B1C2D3E4F5A6000000000031 /* ../macos/Sources/WidgetContract/PlaybackActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../macos/Sources/WidgetContract/PlaybackActivity.swift; sourceTree = "<group>"; };
-		B1C2D3E4F5A6000000000034 /* ReverbWidget/PlaybackLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReverbWidget/PlaybackLiveActivity.swift; sourceTree = "<group>"; };
-		B1C2D3E4F5A6000000000036 /* LanSyncLive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LanSyncLive.swift; path = ../macos/Sources/Reverb/Sync/LanSyncLive.swift; sourceTree = "<group>"; };
-		B6BC876B7A662616B3EC7486 /* SeedCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SeedCatalog.swift; path = ../macos/Sources/Reverb/Data/SeedCatalog.swift; sourceTree = "<group>"; };
-		B7C1D2E3F4012345678ABCD1 /* ChapterStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChapterStore.swift; path = ../macos/Sources/Reverb/Data/ChapterStore.swift; sourceTree = "<group>"; };
-		B7C1D2E3F4012345678ABCD2 /* ChaptersFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChaptersFetcher.swift; path = ../macos/Sources/Reverb/Data/ChaptersFetcher.swift; sourceTree = "<group>"; };
-		BEE616F17EC5E99D2F6B278F /* PlaybackStateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PlaybackStateStore.swift; path = ../macos/Sources/Reverb/Data/PlaybackStateStore.swift; sourceTree = "<group>"; };
-		C1A0C7D3E5F2468A9B0C1D2E /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Localization/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		C1D2E3F4A5B60718293A00A1 /* SearchHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SearchHistoryStore.swift; path = ../macos/Sources/Reverb/Data/SearchHistoryStore.swift; sourceTree = "<group>"; };
-		C1D2E3F4A5B60718293A00A2 /* VoiceSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VoiceSearch.swift; path = ../macos/Sources/Reverb/Data/VoiceSearch.swift; sourceTree = "<group>"; };
-		C2A0C7D3E5F2468A9B0C1D2E /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = Localization/es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		C3A0C7D3E5F2468A9B0C1D2E /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = Localization/fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		C4A0C7D3E5F2468A9B0C1D2E /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "Localization/zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
-		C52FE37921F1891D489B66E3 /* FyydSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FyydSource.swift; path = ../macos/Sources/Reverb/Data/FyydSource.swift; sourceTree = "<group>"; };
-		CBC13DFF3D51FD74D2C2F24B /* TranscriptLines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptLines.swift; path = ../macos/Sources/Reverb/Data/TranscriptLines.swift; sourceTree = "<group>"; };
-		D645F0A8520F9F84C7EEA645 /* AudioCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AudioCacheStore.swift; path = ../macos/Sources/Reverb/Data/AudioCacheStore.swift; sourceTree = "<group>"; };
-		D6E6B67BB8B9865D33062F99 /* BackupManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BackupManager.swift; path = ../macos/Sources/Reverb/Data/BackupManager.swift; sourceTree = "<group>"; };
-		D8312527917CCF29180C9DD6 /* guide_intro.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = guide_intro.m4a; sourceTree = "<group>"; };
-		E2A5EC6CD5EBC9A5110506DB /* RssParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RssParser.swift; path = ../macos/Sources/Reverb/Data/RssParser.swift; sourceTree = "<group>"; };
-		E3322C9EA81392EF74989766 /* ListenStatsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ListenStatsStore.swift; path = ../macos/Sources/Reverb/Data/ListenStatsStore.swift; sourceTree = "<group>"; };
-		E530EE8E76DEBDB4AA85692C /* TranscriptStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptStore.swift; path = ../macos/Sources/Reverb/Data/TranscriptStore.swift; sourceTree = "<group>"; };
-		E61C09ED0FB26960F64DCD26 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = Localization/es.lproj/Localizable.strings; sourceTree = "<group>"; };
-		F1A2B3C4D5E60718293A0F02 /* FeedAliasResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedAliasResolver.swift; path = ../macos/Sources/Reverb/Data/FeedAliasResolver.swift; sourceTree = "<group>"; };
-		F6E7222B31E0A0E9523FBEE0 /* Stores.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Stores.swift; path = ../macos/Sources/Reverb/Data/Stores.swift; sourceTree = "<group>"; };
+		B1C2D3E4F5A6000000000031 /* PlaybackActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../macos/Sources/WidgetContract/PlaybackActivity.swift"; sourceTree = "<group>"; };
+		B1C2D3E4F5A6000000000034 /* PlaybackLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReverbWidget/PlaybackLiveActivity.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -230,14 +241,17 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		2D7A8F675B1A1ADF95AE930A /* Resources */ = {
+		A3DC1E5F69180DDCF8532C20 = {
 			isa = PBXGroup;
 			children = (
-				957E2E743CCAB95EFFF8AEFC /* seed_podcasts.json */,
-				D8312527917CCF29180C9DD6 /* guide_intro.m4a */,
-				A1B2C3D4E5F60718293A00F4 /* radio_stations.json */,
+				87EA06BF6F608DB1D0DB4551 /* Reverb */,
+				B1C2D3E4F5A6000000000001 /* Widget */,
+				65699DD94EE4229D5CED4923 /* SharedSources */,
+				45CCF702804816ED60659C81 /* Localizable.strings */,
+				D1A0C7D3E5F2468A9B0C1D2E /* InfoPlist.strings */,
+				2D7A8F675B1A1ADF95AE930A /* Resources */,
+				6D0EC8E518C082832D2DF4DB /* Products */,
 			);
-			path = Resources;
 			sourceTree = "<group>";
 		};
 		65699DD94EE4229D5CED4923 /* SharedSources */ = {
@@ -311,40 +325,37 @@
 			name = SharedSources;
 			sourceTree = "<group>";
 		};
+		2D7A8F675B1A1ADF95AE930A /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				957E2E743CCAB95EFFF8AEFC /* seed_podcasts.json */,
+				D8312527917CCF29180C9DD6 /* guide_intro.m4a */,
+				A1B2C3D4E5F60718293A00F4 /* radio_stations.json */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		6D0EC8E518C082832D2DF4DB /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				06D645AA12CA8E99941EEAEE /* Reverb.app */,
+				06D645AA12CA8E99941EEAEE /* 余音.app */,
 				B1C2D3E4F5A6000000000010 /* ReverbWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		A3DC1E5F69180DDCF8532C20 = {
-			isa = PBXGroup;
-			children = (
-				87EA06BF6F608DB1D0DB4551 /* Reverb */,
-				B1C2D3E4F5A6000000000001 /* Widget */,
-				65699DD94EE4229D5CED4923 /* SharedSources */,
-				45CCF702804816ED60659C81 /* Localizable.strings */,
-				D1A0C7D3E5F2468A9B0C1D2E /* InfoPlist.strings */,
-				2D7A8F675B1A1ADF95AE930A /* Resources */,
-				6D0EC8E518C082832D2DF4DB /* Products */,
-			);
-			sourceTree = "<group>";
-		};
 		B1C2D3E4F5A6000000000001 /* Widget */ = {
 			isa = PBXGroup;
 			children = (
-				B1C2D3E4F5A6000000000002 /* ReverbWidget/ReverbWidget.swift */,
-				B1C2D3E4F5A6000000000004 /* ../macos/Sources/WidgetContract/WidgetState.swift */,
-				B1C2D3E4F5A6000000000021 /* ../macos/Sources/WidgetContract/WidgetControlIntent.swift */,
-				B1C2D3E4F5A6000000000031 /* ../macos/Sources/WidgetContract/PlaybackActivity.swift */,
-				B1C2D3E4F5A6000000000034 /* ReverbWidget/PlaybackLiveActivity.swift */,
-				B1C2D3E4F5A6000000000007 /* ReverbWidget/Info.plist */,
+				B1C2D3E4F5A6000000000002 /* ReverbWidget.swift */,
+				B1C2D3E4F5A6000000000004 /* WidgetState.swift */,
+				B1C2D3E4F5A6000000000021 /* WidgetControlIntent.swift */,
+				B1C2D3E4F5A6000000000031 /* PlaybackActivity.swift */,
+				B1C2D3E4F5A6000000000034 /* PlaybackLiveActivity.swift */,
+				B1C2D3E4F5A6000000000007 /* Info.plist */,
 				B1C2D3E4F5A600000000000E /* Localizable.strings */,
 				B1C2D3E4F5A6000000000009 /* Reverb.entitlements */,
-				B1C2D3E4F5A6000000000008 /* ReverbWidget/ReverbWidget.entitlements */,
+				B1C2D3E4F5A6000000000008 /* ReverbWidget.entitlements */,
 			);
 			name = Widget;
 			sourceTree = "<group>";
@@ -359,7 +370,7 @@
 				188D744C946098A1993B6011 /* Sources */,
 				A11016BB193FC2B8B9B738A8 /* Frameworks */,
 				04F7EEC86290D3C1ECD0EF12 /* Resources */,
-				B1C2D3E4F5A6000000000015 /* Embed Foundation Extensions */,
+				B1C2D3E4F5A6000000000015 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
@@ -371,7 +382,7 @@
 			);
 			name = Reverb;
 			productName = Reverb;
-			productReference = 06D645AA12CA8E99941EEAEE /* Reverb.app */;
+			productReference = 06D645AA12CA8E99941EEAEE /* 余音.app */;
 			productType = "com.apple.product-type.application";
 		};
 		B1C2D3E4F5A6000000000011 /* ReverbWidget */ = {
@@ -399,7 +410,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2700;
-				LastUpgradeCheck = 2730;
+				LastUpgradeCheck = 2700;
 				TargetAttributes = {
 					337E66148933C784BCB35139 = {
 						CreatedOnToolsVersion = 27.0;
@@ -525,9 +536,9 @@
 				B1B2C3D4E5F60718293A00C6 /* LanSyncWire.swift in Sources */,
 				B1B2C3D4E5F60718293A00C7 /* LanSyncController.swift in Sources */,
 				B1B2C3D4E5F60718293A00C8 /* LanSyncView.swift in Sources */,
-				B1C2D3E4F5A6000000000005 /* ../macos/Sources/WidgetContract/WidgetState.swift in Sources */,
-				B1C2D3E4F5A6000000000022 /* ../macos/Sources/WidgetContract/WidgetControlIntent.swift in Sources */,
-				B1C2D3E4F5A6000000000032 /* ../macos/Sources/WidgetContract/PlaybackActivity.swift in Sources */,
+				B1C2D3E4F5A6000000000005 /* WidgetState.swift in Sources */,
+				B1C2D3E4F5A6000000000022 /* WidgetControlIntent.swift in Sources */,
+				B1C2D3E4F5A6000000000032 /* PlaybackActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -535,11 +546,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B1C2D3E4F5A6000000000003 /* ReverbWidget/ReverbWidget.swift in Sources */,
-				B1C2D3E4F5A6000000000035 /* ReverbWidget/PlaybackLiveActivity.swift in Sources */,
-				B1C2D3E4F5A6000000000006 /* ../macos/Sources/WidgetContract/WidgetState.swift in Sources */,
-				B1C2D3E4F5A6000000000023 /* ../macos/Sources/WidgetContract/WidgetControlIntent.swift in Sources */,
-				B1C2D3E4F5A6000000000033 /* ../macos/Sources/WidgetContract/PlaybackActivity.swift in Sources */,
+				B1C2D3E4F5A6000000000003 /* ReverbWidget.swift in Sources */,
+				B1C2D3E4F5A6000000000035 /* PlaybackLiveActivity.swift in Sources */,
+				B1C2D3E4F5A6000000000006 /* WidgetState.swift in Sources */,
+				B1C2D3E4F5A6000000000023 /* WidgetControlIntent.swift in Sources */,
+				B1C2D3E4F5A6000000000033 /* PlaybackActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -565,17 +576,6 @@
 			name = Localizable.strings;
 			sourceTree = "<group>";
 		};
-		B1C2D3E4F5A600000000000E /* Localizable.strings */ = {
-			isa = PBXVariantGroup;
-			children = (
-				B1C2D3E4F5A600000000000A /* en */,
-				B1C2D3E4F5A600000000000B /* es */,
-				B1C2D3E4F5A600000000000C /* fr */,
-				B1C2D3E4F5A600000000000D /* zh-Hant */,
-			);
-			name = Localizable.strings;
-			sourceTree = "<group>";
-		};
 		D1A0C7D3E5F2468A9B0C1D2E /* InfoPlist.strings */ = {
 			isa = PBXVariantGroup;
 			children = (
@@ -590,130 +590,29 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
-		5C31EBB70C3FF69EC92B7CE1 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Reverb.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.1.9;
-				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		8C28D1EA11498638FED86504 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
-				CLANG_ANALYZER_NONNULL = YES;
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
-				CLANG_WARN_BOOL_CONVERSION = YES;
-				CLANG_WARN_COMMA = YES;
-				CLANG_WARN_CONSTANT_CONVERSION = YES;
-				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
-				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
-				CLANG_WARN_EMPTY_BODY = YES;
-				CLANG_WARN_ENUM_CONVERSION = YES;
-				CLANG_WARN_INFINITE_RECURSION = YES;
-				CLANG_WARN_INT_CONVERSION = YES;
-				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
-				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
-				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
-				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
-				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
-				CLANG_WARN_STRICT_PROTOTYPES = YES;
-				CLANG_WARN_SUSPICIOUS_MOVE = YES;
-				CLANG_WARN_UNREACHABLE_CODE = YES;
-				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = J4YCBW8ZG7;
-				ENABLE_NS_ASSERTIONS = NO;
-				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu17;
-				GCC_NO_COMMON_BLOCKS = YES;
-				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
-				GCC_WARN_ABOUT_RETURN_TYPE = YES;
-				GCC_WARN_UNDECLARED_SELECTOR = YES;
-				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
-				GCC_WARN_UNUSED_FUNCTION = YES;
-				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
-				MTL_ENABLE_DEBUG_INFO = NO;
-				MTL_FAST_MATH = YES;
-				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SUPPORTS_MACCATALYST = NO;
-				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
-				VALIDATE_PRODUCT = YES;
-			};
-			name = Release;
-		};
 		9B9211AD79482EDE3072D3B3 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
-				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
-				CLANG_WARN_COMMA = YES;
-				CLANG_WARN_CONSTANT_CONVERSION = YES;
-				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
 				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_EMPTY_BODY = YES;
 				CLANG_WARN_ENUM_CONVERSION = YES;
-				CLANG_WARN_INFINITE_RECURSION = YES;
 				CLANG_WARN_INT_CONVERSION = YES;
-				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
-				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
-				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
-				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
-				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
-				CLANG_WARN_STRICT_PROTOTYPES = YES;
-				CLANG_WARN_SUSPICIOUS_MOVE = YES;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
-				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = J4YCBW8ZG7;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
-				GCC_PREPROCESSOR_DEFINITIONS = (
-					"DEBUG=1",
-					"$(inherited)",
-				);
+				GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)");
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
-				GCC_WARN_ABOUT_RETURN_TYPE = YES;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
@@ -724,7 +623,6 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
@@ -734,6 +632,92 @@
 			};
 			name = Debug;
 		};
+		8C28D1EA11498638FED86504 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = NO;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		CF890261629D19CBDC0F5EB5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Reverb.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 19;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.1.9;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5C31EBB70C3FF69EC92B7CE1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Reverb.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 19;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.1.9;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		B1C2D3E4F5A6000000000019 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -741,14 +725,11 @@
 				CODE_SIGN_ENTITLEMENTS = ReverbWidget/ReverbWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 19;
+				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ReverbWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				MARKETING_VERSION = 1.1.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -766,14 +747,11 @@
 				CODE_SIGN_ENTITLEMENTS = ReverbWidget/ReverbWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 19;
+				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ReverbWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
 				MARKETING_VERSION = 1.1.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -784,48 +762,23 @@
 			};
 			name = Release;
 		};
-		CF890261629D19CBDC0F5EB5 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = Reverb.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.1.9;
-				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Debug;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		6A3C1FEEACC3AECE724E7033 /* Build configuration list for PBXNativeTarget "Reverb" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				CF890261629D19CBDC0F5EB5 /* Debug */,
-				5C31EBB70C3FF69EC92B7CE1 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		A7E6C67BD2C94CB3D5D8F728 /* Build configuration list for PBXProject "Reverb" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				9B9211AD79482EDE3072D3B3 /* Debug */,
 				8C28D1EA11498638FED86504 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6A3C1FEEACC3AECE724E7033 /* Build configuration list for PBXNativeTarget "Reverb" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CF890261629D19CBDC0F5EB5 /* Debug */,
+				5C31EBB70C3FF69EC92B7CE1 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
