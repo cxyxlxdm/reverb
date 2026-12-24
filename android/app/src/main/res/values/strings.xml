@@ -720,9 +720,9 @@
     <string name="spotify_login_error_exchange">换取登录凭证失败：请确认第 2 步在开发者后台填的回调地址与第 3 步的 Client ID 属于同一个应用，并检查网络。</string>
     <string name="spotify_login_error_browser">没有找到可用的浏览器，请先安装浏览器后再试。</string>
     <string name="spotify_login_error_invalid_id">Client ID 格式不对：应该是 32 位字母和数字（0-9、a-f）。请检查是否少复制了字符，或者把回调地址、Client secret 填了进来。</string>
-    <string name="spotify_login_error_stayed">如果浏览器里显示了报错、没有自动跳回：出现 INVALID_CLIENT: Invalid redirect URI 说明第 2 步登记的回调地址与上面不一致或没点保存；出现 invalid client id / invalid_client 说明这个 Client ID 不属于该应用（要用应用概览页上的 Client ID，别复制成 Client secret）。改完后回到第 2、3 步核对，再点一次授权。</string>
+    <string name="spotify_login_error_stayed">如果浏览器里显示了报错、没有自动跳回：出现 client_id: invalid 说明这个 Client ID 不对或不属于该应用（要用应用概览页上的 Client ID，别复制成 Client secret）；出现 INVALID_CLIENT: Invalid redirect URI 说明第 2 步登记的回调地址与上面不一致或没点保存。改完后回到第 2、3 步核对，再点一次授权。</string>
     <string name="spotify_login_error_other">授权失败（%1$s）。请检查第 2、3 步后重试。</string>
-    <string name="spotify_guide_troubleshoot">常见问题：授权页提示 not allowlisted 或未获授权，请到开发者后台 → 你的应用 → User Management，把自己的 Spotify 账号加进白名单；提示 INVALID_CLIENT 或 Invalid redirect URI，请核对第 2 步的回调地址是否和上面一字不差。</string>
+    <string name="spotify_guide_troubleshoot">常见问题：授权页显示 client_id: invalid，请确认第 3 步粘的是应用概览页上的 Client ID（32 位字母和数字，不是 Client secret）；提示 not allowlisted 或未获授权，请到开发者后台 → 你的应用 → User Management，把自己的 Spotify 账号加进白名单；提示 INVALID_CLIENT 或 Invalid redirect URI，请核对第 2 步的回调地址是否和上面一字不差。</string>
     <string name="spotify_logout">退出登录</string>
     <string name="spotify_tab_feed">最新动态</string>
     <string name="spotify_tab_saved">收藏节目</string>

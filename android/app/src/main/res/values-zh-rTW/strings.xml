@@ -696,9 +696,9 @@
     <string name="spotify_login_error_exchange">換取登入憑證失敗：請確認第 2 步在開發者後台填的回呼位址與第 3 步的 Client ID 屬於同一個應用程式，並檢查網路。</string>
     <string name="spotify_login_error_browser">沒有找到可用的瀏覽器，請先安裝瀏覽器後再試。</string>
     <string name="spotify_login_error_invalid_id">Client ID 格式不對：應該是 32 位字母和數字（0-9、a-f）。請檢查是否少複製了字元，或把回呼位址、Client secret 填了進來。</string>
-    <string name="spotify_login_error_stayed">如果瀏覽器顯示了錯誤、沒有自動跳回：出現 INVALID_CLIENT: Invalid redirect URI 表示第 2 步登記的回呼位址與上面不一致或沒按儲存；出現 invalid client id / invalid_client 表示這個 Client ID 不屬於該應用程式（要用應用程式總覽頁上的 Client ID，別複製成 Client secret）。改完後回到第 2、3 步核對，再按一次授權。</string>
+    <string name="spotify_login_error_stayed">如果瀏覽器顯示了錯誤、沒有自動跳回：出現 client_id: invalid 表示這個 Client ID 不對或不屬於該應用程式（要用應用程式總覽頁上的 Client ID，別複製成 Client secret）；出現 INVALID_CLIENT: Invalid redirect URI 表示第 2 步登記的回呼位址與上面不一致或沒按儲存。改完後回到第 2、3 步核對，再按一次授權。</string>
     <string name="spotify_login_error_other">授權失敗（%1$s）。請檢查第 2、3 步後重試。</string>
-    <string name="spotify_guide_troubleshoot">常見問題：授權頁提示 not allowlisted 或未獲授權，請到開發者後台 → 你的應用程式 → User Management，把自己的 Spotify 帳號加進白名單；提示 INVALID_CLIENT 或 Invalid redirect URI，請核對第 2 步的回呼位址是否和上面一字不差。</string>
+    <string name="spotify_guide_troubleshoot">常見問題：授權頁顯示 client_id: invalid，請確認第 3 步貼的是應用程式總覽頁上的 Client ID（32 位字母和數字，不是 Client secret）；提示 not allowlisted 或未獲授權，請到開發者後台 → 你的應用程式 → User Management，把自己的 Spotify 帳號加進白名單；提示 INVALID_CLIENT 或 Invalid redirect URI，請核對第 2 步的回呼位址是否和上面一字不差。</string>
     <string name="spotify_logout">登出</string>
     <string name="spotify_tab_feed">最新動態</string>
     <string name="spotify_tab_saved">收藏節目</string>
