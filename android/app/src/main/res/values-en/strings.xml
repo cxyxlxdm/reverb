@@ -671,7 +671,7 @@
     <string name="spotify_login_desc">Sign in with Spotify\'s official authorization. Spotify requires each app to have its own Client ID, so the first time you\'ll create an app in the developer dashboard (about 2 minutes, only once); after that you can just authorize. Authorization happens in your system browser; credentials stay on this device.</string>
     <string name="spotify_client_id_label">Spotify Client ID</string>
     <string name="spotify_guide_step1_title">Open the developer dashboard and sign in</string>
-    <string name="spotify_guide_step1_body">Tap the button below to open the Spotify developer dashboard and sign in with your Spotify account (Spotify currently requires a Premium account to use the Web API).</string>
+    <string name="spotify_guide_step1_body">Tap the button below to open the Spotify developer dashboard and sign in with your Spotify account. Note: since February 2026 Spotify requires the main developer account itself to be Premium — on a free account the Create app button is greyed out. Authorized test users (up to 5) don\'t need Premium.</string>
     <string name="spotify_guide_step1_action">Open Spotify developer dashboard</string>
     <string name="spotify_guide_step2_title">Create an app and set the redirect URI</string>
     <string name="spotify_guide_step2_body">In the dashboard tap “Create app”: App name and App description can be anything (e.g. Reverb); under Redirect URIs enter the address below exactly; tick Web API under “Which API/SDKs are you planning to use?”; then tap Save.</string>

@@ -20,6 +20,7 @@
 - 失败提示按原因分开：用户取消（`access_denied`）、回调校验失败（state 不匹配）、换取凭证失败（提示核对第 2 步回调地址与第 3 步 Client ID 属于同一应用）、没有可用浏览器、Client ID 格式不对、其他错误（附错误码）。底部补充常见问题（not allowlisted → User Management 加白名单；INVALID_CLIENT / Invalid redirect URI → 核对回调地址）。
 - 提交前校验 Client ID 必须是 32 位十六进制，格式不对直接拦下并说明（避免到 Spotify 授权页只看到一句 invalid client id）；粘贴清洗时一并去掉零宽空格、BOM 等不可见字符。
 - 用户在浏览器里遇到报错页（没有深链回调）直接切回应用时，ON_RESUME 复位等待态并提示怎么排查：真机实测 Spotify 授权页对无效 Client ID 的原文就是 `client_id: invalid`（用假 ID 复现），提示里按原文写明它对应 Client ID 不属于该应用（注意别复制成 Client secret）；`INVALID_CLIENT: Invalid redirect URI` 对应第 2 步回调地址不一致或没保存。授权按钮不再一直不可点。
+- 第 1 步说明补上 Spotify 2026-02 起的规则：开发者主账号本身必须是 Premium，免费账号在后台的「Create app」按钮是灰的；被授权的测试用户（最多 5 个）不需要 Premium。
 - 五语种文案同步（新增 28 键，删除 `spotify_redirect_hint` / `spotify_login_failed`）。
 - HarmonyOS / macOS / iOS 尚未同步这次引导，仍是旧版未登录面板。
 

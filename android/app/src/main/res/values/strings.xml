@@ -695,7 +695,7 @@
     <string name="spotify_login_desc">用 Spotify 官方授权登录。Spotify 要求每个应用有自己的 Client ID，所以第一次使用需要你先在开发者后台创建一次应用（约 2 分钟，只需做一次），之后直接授权即可。授权在系统浏览器里完成，登录凭证只保存在本机，不会上传。</string>
     <string name="spotify_client_id_label">Spotify Client ID</string>
     <string name="spotify_guide_step1_title">打开开发者后台并登录</string>
-    <string name="spotify_guide_step1_body">点下面的按钮打开 Spotify 开发者后台，用你的 Spotify 账号登录（Spotify 现行规则要求使用 Web API 的账号为 Premium）。</string>
+    <string name="spotify_guide_step1_body">点下面的按钮打开 Spotify 开发者后台，用你的 Spotify 账号登录。注意：Spotify 自 2026 年 2 月起要求开发者主账号本身是 Premium，免费账号的「Create app」按钮是灰的；被授权的测试用户（最多 5 个）不需要 Premium。</string>
     <string name="spotify_guide_step1_action">打开 Spotify 开发者后台</string>
     <string name="spotify_guide_step2_title">创建应用，填好回调地址</string>
     <string name="spotify_guide_step2_body">在后台点「Create app」：App name 和 App description 随便填（例如 Reverb）；在 Redirect URIs 里填入下面这串地址，一字不差；「Which API/SDKs are you planning to use?」勾选 Web API；然后点 Save。</string>
