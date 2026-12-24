@@ -8,6 +8,22 @@
 
 ---
 
+## 未发布 — 2026-12-24（Android Spotify 授权改为 4 步引导）
+
+### 变更（仅 Android）
+
+- 未登录面板从「一个 Client ID 输入框 + 一行回调地址提示」改成 4 步引导卡片：
+  1. 打开开发者后台并登录（按钮直达 `developer.spotify.com/dashboard`）；
+  2. 创建应用并填回调地址（`reverb-spotify://callback` 以等宽字体展示，带「复制」按钮）；
+  3. 复制 Client ID 填到这里（输入框带 32 位十六进制格式的即时提示、「粘贴」按钮自动去空白）；
+  4. 去 Spotify 授权（等待时显示等待提示；授权成功后显示昵称）。
+- 失败提示按原因分开：用户取消（`access_denied`）、回调校验失败（state 不匹配）、换取凭证失败（提示核对第 2 步回调地址与第 3 步 Client ID 属于同一应用）、没有可用浏览器、其他错误（附错误码）。底部补充常见问题（not allowlisted → User Management 加白名单；INVALID_CLIENT / Invalid redirect URI → 核对回调地址）。
+- 用户在浏览器取消授权后直接切回应用时，ON_RESUME 复位等待态，授权按钮不再一直不可点。
+- 五语种文案同步（新增 26 键，删除 `spotify_redirect_hint` / `spotify_login_failed`）。
+- HarmonyOS / macOS / iOS 尚未同步这次引导，仍是旧版未登录面板。
+
+---
+
 ## 1.1.9（2026-12-23 发布 · B 站内容分页与 Spotify 账号关联）
 
 ### 变更

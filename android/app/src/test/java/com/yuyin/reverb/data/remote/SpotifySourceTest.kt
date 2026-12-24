@@ -32,6 +32,18 @@ class SpotifySourceTest {
     }
 
     @Test
+    fun sanitizeClientIdStripsWhitespace() {
+        assertEquals("0123456789abcdef0123456789abcdef", SpotifySource.sanitizeClientId("  0123456789abcdef\n0123456789abcdef \t"))
+    }
+
+    @Test
+    fun looksLikeClientIdChecksThirtyTwoHex() {
+        assertTrue(SpotifySource.looksLikeClientId("0123456789abcdef0123456789ABCDEF"))
+        assertTrue(!SpotifySource.looksLikeClientId("0123456789abcdef"))
+        assertTrue(!SpotifySource.looksLikeClientId("0123456789abcdef0123456789abcdeg"))
+    }
+
+    @Test
     fun parseCallbackReadsCodeStateError() {
         val (code, state, error) = SpotifySource.parseCallback(
             "reverb-spotify://callback?code=abc123&state=xyz"

@@ -28,7 +28,7 @@ import java.util.Base64
  *
  * ⚠️ 两件必须说清的限制:
  *  1. Spotify 要求每个应用有自己的 Client ID(公开标识)。仓库里不能凭空变出一个,
- *     所以 [SpotifyAuthStore.DEFAULT_CLIENT_ID] 留空,由用户在面板里填自己的 Client ID;
+ *     所以 [SpotifyAuthStore.DEFAULT_CLIENT_ID] 留空,由用户在面板里按引导填写自己的 Client ID;
  *     构建时也可以把默认值改成正式值。
  *  2. Spotify Web API **不提供完整单集的音频流**(只有 30 秒预览),本项目也不接它的
  *     播放 SDK。所以面板里的单集/节目点击后交给系统在 Spotify 里打开,不在本应用内播放。
@@ -117,6 +117,18 @@ class SpotifySource(
                 "&code_challenge=${enc(challenge(verifier))}"
             return AuthRequest(url, verifier, state)
         }
+
+        /**
+         * 粘贴进来的 Client ID 常带换行或空格(从网页复制容易带上),存之前统一去掉空白。
+         */
+        fun sanitizeClientId(raw: String): String = raw.filterNot { it.isWhitespace() }
+
+        /**
+         * Spotify 的 Client ID 是 32 位十六进制。只用于输入框的即时提示,
+         * 不阻止提交 —— 平台格式以后若变化,用户仍能继续授权。
+         */
+        fun looksLikeClientId(v: String): Boolean =
+            v.length == 32 && v.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
 
         /** 回调地址里取 `code` / `state` / `error`。 */
         fun parseCallback(url: String): Triple<String, String, String> {
