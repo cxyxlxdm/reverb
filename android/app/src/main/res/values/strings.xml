@@ -735,5 +735,17 @@
     <string name="spotify_search_empty">没有找到内容，换个关键词试试</string>
     <string name="spotify_open_hint">Spotify 不提供应用内完整播放，点击条目会在 Spotify 中打开</string>
     <string name="spotify_refresh">刷新</string>
-    <string name="privacy_consent_spotify">Spotify 账号关联（可选）。你可以在音阁的 Spotify 段用 OAuth 授权登录，读取你的收藏节目、最新单集并搜索节目；该功能默认不启用，需要你先填写自己的 Spotify Client ID。授权令牌只保存在本机 spotify_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给 Spotify 自己的接口域（accounts.spotify.com、api.spotify.com）。单集点击后在 Spotify 中打开，本应用不代理或转存音频。</string>
+    <string name="spotify_mode_cookie">网页登录</string>
+    <string name="spotify_mode_official">官方 API</string>
+    <string name="spotify_cookie_desc">在应用内打开 Spotify 自己的登录页，用你的账号登录即可，不需要 Premium，也不用去开发者后台创建应用。登录成功后由本机读取会话 Cookie 换取访问令牌，凭证只留在本机。</string>
+    <string name="spotify_cookie_button">打开 Spotify 登录页</string>
+    <string name="spotify_cookie_failed">已拿到登录信息，但换取访问令牌失败。请重试一次；如果仍然失败，可能是 Spotify 调整了网页版接口，请改用「官方 API」方式。</string>
+    <string name="spotify_cookie_risk">说明：网页登录走 Spotify 网页版的内部接口，不是官方开放 API，不符合 Spotify 的使用条款，也可能随时失效；会话 Cookie 只保存在本机，退出登录即删除。</string>
+    <string name="spotify_official_premium_note">注意：Spotify 自 2026 年 2 月起要求开发者主账号为 Premium 才能创建应用。如果你没有 Premium，请切到「网页登录」。</string>
+    <string name="spotify_cookie_login_title">Spotify 网页登录</string>
+    <string name="spotify_cookie_login_hint">请在下方页面用你的 Spotify 账号登录；登录成功后会自动返回，不用手动关闭。</string>
+    <string name="spotify_cookie_waiting">正在登录，成功后自动完成…</string>
+    <string name="spotify_cookie_retry">重试</string>
+    <string name="spotify_cookie_back">返回</string>
+    <string name="privacy_consent_spotify">Spotify 账号关联（可选）。你可以在音阁的 Spotify 段选两种方式登录：官方 API（OAuth 授权，需要你自己在 Spotify 开发者后台创建应用并填写 Client ID）或网页登录（在应用内打开 Spotify 网页版登录页，用账号登录后由本机读取会话 Cookie sp_dc，再结合公开的 TOTP 密钥向 open.spotify.com 换取访问令牌）。授权令牌与网页会话 Cookie 只保存在本机 spotify_auth.json 与 spotify_cookie.json，不进入备份、导出或日志，退出登录即删除；请求只发给 Spotify 自己的接口域（accounts.spotify.com、api.spotify.com、open.spotify.com），以及读取 TOTP 密钥的公开 Gist（gist.githubusercontent.com，不携带任何账号信息）。网页登录走的是 Spotify 网页版内部接口，不是官方开放 API。单集点击后在 Spotify 中打开，本应用不代理或转存音频。</string>
 </resources>

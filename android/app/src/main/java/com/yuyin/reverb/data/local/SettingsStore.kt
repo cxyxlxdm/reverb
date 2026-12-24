@@ -312,9 +312,15 @@ class SettingsStore(context: Context) {
          *        (不进备份 / 导出 / 日志),请求新增 Spotify 自己的接口域
          *        `accounts.spotify.com` 与 `api.spotify.com`;同意页新增「Spotify 账号关联」一段。
          *        同轮鸿蒙 14 → 15、macOS / iOS 15 → 16 —— 政策文本四端共用一份。
+         *   15 = 未发版。**Spotify 网页登录方式(Android 双模式)**:用户可选官方 API(同 14)
+         *        或在应用内 WebView 登录 Spotify 网页版,会话 Cookie `sp_dc` 存本机
+         *        `spotify_cookie.json`(不进备份 / 导出 / 日志);请求新增 `open.spotify.com`
+         *        (换网页版访问令牌)与公开 Gist `gist.githubusercontent.com`(取 TOTP 密钥,
+         *        不携带账号信息)。同意页「Spotify 账号关联」一段改写为双模式说明。
+         *        其余三端本轮未同步网页登录,版本号暂不动。
          *
          * 改这个数之后**必须重新打包**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
          */
-        const val PRIVACY_VERSION = 15
+        const val PRIVACY_VERSION = 16
     }
 }

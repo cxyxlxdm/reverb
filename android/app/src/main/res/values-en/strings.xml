@@ -711,5 +711,17 @@
     <string name="spotify_search_empty">Nothing found. Try another keyword.</string>
     <string name="spotify_open_hint">Spotify does not allow full in-app playback; tapping an item opens it in Spotify.</string>
     <string name="spotify_refresh">Refresh</string>
-    <string name="privacy_consent_spotify">Spotify account link (optional). In the Spotify section of Library you can sign in via OAuth to read your saved shows, latest episodes and search shows; the feature is off by default and requires your own Spotify Client ID. The authorization token is stored only on this device in spotify_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Spotify\'s own API domains (accounts.spotify.com, api.spotify.com). Episodes open in Spotify; the app does not proxy or store audio.</string>
+    <string name="spotify_mode_cookie">Web login</string>
+    <string name="spotify_mode_official">Official API</string>
+    <string name="spotify_cookie_desc">Opens Spotify\'s own login page inside the app. Just sign in with your account — no Premium needed, and no developer dashboard or app creation. After sign-in the app reads the session cookie on this device and exchanges it for an access token; credentials stay on this device.</string>
+    <string name="spotify_cookie_button">Open Spotify login page</string>
+    <string name="spotify_cookie_failed">Signed in, but exchanging the session for an access token failed. Try once more; if it still fails, Spotify may have changed its web endpoints — switch to \"Official API\".</string>
+    <string name="spotify_cookie_risk">Note: web login uses Spotify\'s internal web-player endpoints, not the official public API, goes against Spotify\'s terms of use, and may stop working at any time. The session cookie is stored only on this device and is deleted when you sign out.</string>
+    <string name="spotify_official_premium_note">Note: since February 2026 Spotify requires the developer account to be on Premium to create an app. If you are not on Premium, switch to \"Web login\".</string>
+    <string name="spotify_cookie_login_title">Spotify web login</string>
+    <string name="spotify_cookie_login_hint">Sign in with your Spotify account in the page below; the app returns automatically once you are signed in, no need to close it manually.</string>
+    <string name="spotify_cookie_waiting">Signing in — finishing automatically once you are logged in…</string>
+    <string name="spotify_cookie_retry">Retry</string>
+    <string name="spotify_cookie_back">Back</string>
+    <string name="privacy_consent_spotify">Spotify account link (optional). In the Spotify section of Library you can sign in either way: Official API (OAuth authorization; you create your own app in the Spotify developer dashboard and enter its Client ID) or Web login (the app opens Spotify\'s web login page; after you sign in, the app reads the session cookie sp_dc on this device and, together with a public TOTP secret, exchanges it for an access token at open.spotify.com). The authorization token and web session cookie are stored only on this device in spotify_auth.json and spotify_cookie.json, never in backups, exports or logs, and are deleted when you sign out. Requests go only to Spotify\'s own domains (accounts.spotify.com, api.spotify.com, open.spotify.com) and to a public Gist (gist.githubusercontent.com) that serves the TOTP secret and receives no account information. Web login uses Spotify\'s internal web-player endpoints, not the official public API. Episodes open in Spotify; the app does not proxy or store audio.</string>
 </resources>

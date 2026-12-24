@@ -19,6 +19,13 @@ import java.io.File
  * 另外存一份 Spotify Client ID(公开的 OAuth 应用标识,不是机密):仓库里没有内置一个
  * 开发者应用,所以既允许构建时写死默认值,也允许用户在面板里填自己的 Client ID;
  * 它放在 SharedPreferences 里,退出登录不会丢。
+ *
+ * 两种登录方式(用户在面板里自己选,选择记在 `spotify_auth_mode`):
+ *  - [MODE_OFFICIAL]:Spotify 官方 OAuth 2.0 授权码 + PKCE,需要用户自备 Client ID;
+ *    Spotify 自 2026 年 2 月起要求开发者主账号为 Premium,所以不是所有人都能用。
+ *  - [MODE_COOKIE]:网页登录,从应用内 WebView 的 Spotify 登录会话里取 `sp_dc` Cookie,
+ *    换网页版访问令牌。不需要 Premium,但走的是网页版内部接口(非官方)。
+ *    `sp_dc` 是登录凭证,和令牌一样只存本机私有文件 `spotify_cookie.json`,不进备份/日志。
  */
 class SpotifyAuthStore(context: Context) {
 
@@ -34,6 +41,7 @@ class SpotifyAuthStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("reverb_settings", Context.MODE_PRIVATE)
     private val file = File(context.filesDir, "spotify_auth.json")
+    private val cookieFile = File(context.filesDir, "spotify_cookie.json")
     private val lock = Any()
 
     private val _auth = MutableStateFlow<Auth?>(load())
@@ -41,6 +49,9 @@ class SpotifyAuthStore(context: Context) {
 
     private val _clientId = MutableStateFlow(prefs.getString(KEY_CLIENT_ID, "") ?: "")
     val clientId: StateFlow<String> = _clientId
+
+    private val _mode = MutableStateFlow(loadMode())
+    val mode: StateFlow<String> = _mode
 
     /**
      * 最近一次授权回调地址(`reverb-spotify://callback?code=…`)。用 StateFlow 而不是
@@ -83,13 +94,57 @@ class SpotifyAuthStore(context: Context) {
         _clientId.value = v
     }
 
+    /**
+     * 没存过选择时:填过 Client ID 的老用户默认官方方式(沿用原配置),
+     * 其他人默认网页登录(不需要 Premium,不会一上来就撞到灰掉的 Create app)。
+     */
+    private fun loadMode(): String {
+        val saved = prefs.getString(KEY_AUTH_MODE, null)
+        if (saved == MODE_OFFICIAL || saved == MODE_COOKIE) return saved
+        return if (_clientId.value.isNotBlank()) MODE_OFFICIAL else MODE_COOKIE
+    }
+
+    fun currentMode(): String = _mode.value
+
+    fun saveMode(mode: String) {
+        val m = if (mode == MODE_OFFICIAL) MODE_OFFICIAL else MODE_COOKIE
+        prefs.edit().putString(KEY_AUTH_MODE, m).apply()
+        _mode.value = m
+    }
+
+    /** 网页登录拿到的会话 Cookie(登录凭证);只存本机私有文件,不进备份。 */
+    fun spDc(): String? {
+        if (!cookieFile.exists()) return null
+        return runCatching {
+            JSONObject(cookieFile.readText()).optString("spDc").takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
+
+    fun saveSpDc(value: String) {
+        val v = value.trim()
+        if (v.isBlank()) return
+        synchronized(lock) {
+            runCatching {
+                val tmp = File(cookieFile.parentFile, cookieFile.name + ".tmp")
+                tmp.writeText(JSONObject().put("spDc", v).put("savedAt", System.currentTimeMillis()).toString())
+                if (cookieFile.exists()) cookieFile.delete()
+                tmp.renameTo(cookieFile)
+            }.onFailure { Logger.w(TAG, "save sp_dc failed") }
+        }
+    }
+
+    fun clearSpDc() {
+        synchronized(lock) { if (cookieFile.exists()) cookieFile.delete() }
+    }
+
     fun accessToken(): String? = _auth.value?.accessToken?.takeIf { it.isNotBlank() }
 
     fun refreshToken(): String? = _auth.value?.refreshToken?.takeIf { it.isNotBlank() }
 
     fun saveTokens(access: String, refresh: String, expiresInSec: Long,
                    userId: String, displayName: String, imageUrl: String) {
-        if (access.isBlank() || refresh.isBlank()) return
+        // 网页登录没有 refresh token(过期用 sp_dc 重新换),所以只要求 access 非空。
+        if (access.isBlank()) return
         synchronized(lock) {
             val auth = Auth(
                 accessToken = access.trim(),
@@ -124,9 +179,11 @@ class SpotifyAuthStore(context: Context) {
 
     fun clear() {
         synchronized(lock) {
-            if (_auth.value == null) return
+            val had = _auth.value != null || cookieFile.exists()
+            if (!had) return
             _auth.value = null
             if (file.exists()) file.delete()
+            if (cookieFile.exists()) cookieFile.delete()
         }
         Logger.i(TAG, "clear")
     }
@@ -154,7 +211,7 @@ class SpotifyAuthStore(context: Context) {
             val root = JSONObject(file.readText())
             val access = root.optString("accessToken")
             val refresh = root.optString("refreshToken")
-            if (access.isBlank() || refresh.isBlank()) return null
+            if (access.isBlank()) return null
             Auth(
                 accessToken = access,
                 refreshToken = refresh,
@@ -170,8 +227,15 @@ class SpotifyAuthStore(context: Context) {
     companion object {
         private const val TAG = "SpotifyAuth"
         private const val KEY_CLIENT_ID = "spotify_client_id"
+        private const val KEY_AUTH_MODE = "spotify_auth_mode"
         private const val KEY_PENDING_VERIFIER = "spotify_pending_verifier"
         private const val KEY_PENDING_STATE = "spotify_pending_state"
+
+        /** 官方 OAuth 2.0 + PKCE(需要用户自己的 Client ID;Spotify 要求主账号 Premium)。 */
+        const val MODE_OFFICIAL = "official"
+
+        /** 网页登录(WebView 取 sp_dc Cookie 换网页版令牌;非官方接口,不需要 Premium)。 */
+        const val MODE_COOKIE = "cookie"
 
         /**
          * 可选的构建期内置 Client ID(公开标识,不是 secret)。

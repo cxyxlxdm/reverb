@@ -711,5 +711,17 @@
     <string name="spotify_search_empty">沒有找到內容，換個關鍵字試試</string>
     <string name="spotify_open_hint">Spotify 不提供應用程式內完整播放，點擊條目會在 Spotify 中開啟</string>
     <string name="spotify_refresh">重新整理</string>
-    <string name="privacy_consent_spotify">Spotify 帳號關聯（選填）。你可以在音閣的 Spotify 段用 OAuth 授權登入，讀取你的收藏節目、最新單集並搜尋節目；該功能預設不啟用，需要你先填寫自己的 Spotify Client ID。授權令牌只保存在本機 spotify_auth.json，不進入備份、匯出或日誌，登出即刪除；它只發給 Spotify 自己的介面網域（accounts.spotify.com、api.spotify.com）。單集點擊後在 Spotify 中開啟，本應用程式不代理或轉存音訊。</string>
+    <string name="spotify_mode_cookie">網頁登入</string>
+    <string name="spotify_mode_official">官方 API</string>
+    <string name="spotify_cookie_desc">在應用程式內開啟 Spotify 自己的登入頁，用你的帳號登入即可，不需要 Premium，也不用去開發者後台建立應用程式。登入成功後由本機讀取工作階段 Cookie 換取存取權杖，憑證只留在本機。</string>
+    <string name="spotify_cookie_button">開啟 Spotify 登入頁</string>
+    <string name="spotify_cookie_failed">已取得登入資訊，但換取存取權杖失敗。請重試一次；如果仍然失敗，可能是 Spotify 調整了網頁版介面，請改用「官方 API」方式。</string>
+    <string name="spotify_cookie_risk">說明：網頁登入走 Spotify 網頁版的內部介面，不是官方開放 API，不符合 Spotify 的使用條款，也可能隨時失效；工作階段 Cookie 只保存在本機，登出即刪除。</string>
+    <string name="spotify_official_premium_note">注意：Spotify 自 2026 年 2 月起要求開發者主帳號為 Premium 才能建立應用程式。如果你沒有 Premium，請切到「網頁登入」。</string>
+    <string name="spotify_cookie_login_title">Spotify 網頁登入</string>
+    <string name="spotify_cookie_login_hint">請在下方頁面用你的 Spotify 帳號登入；登入成功後會自動返回，不用手動關閉。</string>
+    <string name="spotify_cookie_waiting">正在登入，成功後自動完成…</string>
+    <string name="spotify_cookie_retry">重試</string>
+    <string name="spotify_cookie_back">返回</string>
+    <string name="privacy_consent_spotify">Spotify 帳號關聯（選填）。你可以在音閣的 Spotify 段選兩種方式登入：官方 API（OAuth 授權，需要你自己在 Spotify 開發者後台建立應用程式並填寫 Client ID）或網頁登入（在應用程式內開啟 Spotify 網頁版登入頁，用帳號登入後由本機讀取工作階段 Cookie sp_dc，再結合公開的 TOTP 金鑰向 open.spotify.com 換取存取權杖）。授權權杖與網頁工作階段 Cookie 只保存在本機 spotify_auth.json 與 spotify_cookie.json，不進入備份、匯出或日誌，登出即刪除；請求只發給 Spotify 自己的介面網域（accounts.spotify.com、api.spotify.com、open.spotify.com），以及讀取 TOTP 金鑰的公開 Gist（gist.githubusercontent.com，不攜帶任何帳號資訊）。網頁登入走的是 Spotify 網頁版內部介面，不是官方開放 API。單集點擊後在 Spotify 中開啟，本應用程式不代理或轉存音訊。</string>
 </resources>

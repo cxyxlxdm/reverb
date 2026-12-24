@@ -21,15 +21,21 @@ import java.util.Base64
 /**
  * Spotify Web API 客户端(1.1.9)。
  *
- * 与 B 站那条路同一条底线:**零后端、设备直连**。授权走官方 OAuth 2.0 授权码 + PKCE
- * (公开客户端,不需要 client secret),登录页由系统组件/内嵌 WebView 打开,回调走
- * `reverb-spotify://callback`。token 只存在本机 `spotify_auth.json`,只发给
- * `accounts.spotify.com` 与 `api.spotify.com`。
+ * 与 B 站那条路同一条底线:**零后端、设备直连**。登录方式由用户在面板里选
+ * ([SpotifyAuthStore.MODE_OFFICIAL] / [SpotifyAuthStore.MODE_COOKIE]):
+ *  - 官方:OAuth 2.0 授权码 + PKCE(公开客户端,不需要 client secret),用户在面板里
+ *    按引导填自己的 Client ID,回调走 `reverb-spotify://callback`。Spotify 自 2026 年
+ *    2 月起要求开发者主账号为 Premium,所以不是所有人都能走通。
+ *  - 网页登录:应用内 WebView 登录 Spotify 网页版,取本机会话 Cookie `sp_dc`,经
+ *    [SpotifyWebAuth] 换网页版访问令牌(非官方内部接口,不需要 Premium)。
+ * token 只存在本机 `spotify_auth.json`(网页登录的 `sp_dc` 存在 `spotify_cookie.json`),
+ * 只发给 Spotify 自己的接口域(`open.spotify.com` / `api.spotify.com`;官方方式另含
+ * `accounts.spotify.com`),以及网页登录换令牌时读一次公开的 TOTP 密钥 Gist。
  *
  * ⚠️ 两件必须说清的限制:
- *  1. Spotify 要求每个应用有自己的 Client ID(公开标识)。仓库里不能凭空变出一个,
- *     所以 [SpotifyAuthStore.DEFAULT_CLIENT_ID] 留空,由用户在面板里按引导填写自己的 Client ID;
- *     构建时也可以把默认值改成正式值。
+ *  1. 官方方式要求每个应用有自己的 Client ID(公开标识),仓库里不能凭空变出一个,
+ *     所以 [SpotifyAuthStore.DEFAULT_CLIENT_ID] 留空,由用户在面板里按引导填写自己的
+ *     Client ID;构建时也可以把默认值改成正式值。网页登录不需要它。
  *  2. Spotify Web API **不提供完整单集的音频流**(只有 30 秒预览),本项目也不接它的
  *     播放 SDK。所以面板里的单集/节目点击后交给系统在 Spotify 里打开,不在本应用内播放。
  *     这是平台边界,不是没做完。
@@ -163,6 +169,29 @@ class SpotifySource(
     }
 
     /**
+     * 网页登录:用 WebView 拿到的 `sp_dc` 换网页版令牌并写入本机登录态。
+     * 成功返回 true;Cookie 无效或接口失败返回 false(不写登录态)。
+     */
+    suspend fun cookieLogin(spDc: String): Boolean = withContext(Dispatchers.IO) {
+        val tok = SpotifyWebAuth.fetchAccessToken(client, spDc).getOrNull() ?: return@withContext false
+        // 先记下 Cookie 与方式,下面取昵称的请求才会带网页版请求头。
+        authStore.saveSpDc(spDc)
+        authStore.saveMode(SpotifyAuthStore.MODE_COOKIE)
+        val profile = fetchProfileWithToken(tok.accessToken)
+        val expiresSec = ((tok.expiresAtMs - System.currentTimeMillis()) / 1000L).coerceAtLeast(60L)
+        authStore.saveTokens(
+            access = tok.accessToken,
+            refresh = "",
+            expiresInSec = expiresSec,
+            userId = profile?.first ?: "",
+            displayName = profile?.second ?: "",
+            imageUrl = profile?.third ?: ""
+        )
+        Logger.i(TAG, "cookie login ok userId=${profile?.first ?: ""}")
+        true
+    }
+
+    /**
      * 用回调里的授权码换 token。成功返回 true 并写入 [authStore]。
      * 失败只打日志(不打印 code / token)。
      */
@@ -218,12 +247,34 @@ class SpotifySource(
         Triple(data.optString("id"), data.optString("display_name").ifBlank { data.optString("id") }, img)
     }
 
-    /** 返回可用 access token;过期/强制刷新时用 refresh_token 换一份。失败清空登录态。 */
+    /** 返回可用 access token;过期/强制刷新时按当前登录方式续期。失败按原因处理登录态。 */
     private suspend fun ensureAccessToken(force: Boolean = false): String? = withContext(Dispatchers.IO) {
         val auth = authStore.auth.value ?: return@withContext null
         val now = System.currentTimeMillis()
         if (!force && auth.accessToken.isNotBlank() && auth.expiresAt - now > 60_000L) {
             return@withContext auth.accessToken
+        }
+        if (authStore.currentMode() == SpotifyAuthStore.MODE_COOKIE) {
+            // 网页登录没有 refresh token:用存下来的 sp_dc 重新换一个网页版令牌。
+            val spDc = authStore.spDc()
+            if (spDc == null) {
+                authStore.clear()
+                return@withContext null
+            }
+            val result = SpotifyWebAuth.fetchAccessToken(client, spDc)
+            val tok = result.getOrNull()
+            if (tok == null) {
+                if (result.exceptionOrNull() is SpotifyWebAuth.Unauthorized) {
+                    Logger.w(TAG, "web token unauthorized, clearing session")
+                    authStore.clear()
+                } else {
+                    Logger.w(TAG, "web token failed ${result.exceptionOrNull()?.javaClass?.simpleName}")
+                }
+                return@withContext null
+            }
+            val expiresSec = ((tok.expiresAtMs - now) / 1000L).coerceAtLeast(60L)
+            authStore.updateTokens(access = tok.accessToken, refresh = null, expiresInSec = expiresSec)
+            return@withContext tok.accessToken
         }
         val clientId = authStore.currentClientId()
         val refresh = authStore.refreshToken()
@@ -410,12 +461,20 @@ class SpotifySource(
     }
 
     private fun getJsonRaw(url: String, token: String): Pair<Int, JSONObject?>? = try {
-        val req = Request.Builder()
+        val builder = Request.Builder()
             .url(url)
-            .header("User-Agent", UA)
             .header("Authorization", "Bearer $token")
-            .build()
-        client.newCall(req).execute().use { resp ->
+        if (authStore.currentMode() == SpotifyAuthStore.MODE_COOKIE) {
+            // 网页版令牌配浏览器身份与 WebPlayer 头才被接口接受(与 Spotui 等实现一致)。
+            builder.header("User-Agent", SpotifyWebAuth.BROWSER_UA)
+                .header("app-platform", "WebPlayer")
+                .header("Origin", "https://open.spotify.com")
+                .header("Referer", "https://open.spotify.com/")
+                .header("Accept", "application/json")
+        } else {
+            builder.header("User-Agent", UA)
+        }
+        client.newCall(builder.build()).execute().use { resp ->
             val body = resp.body?.string()
             val json = if (!body.isNullOrBlank()) runCatching { JSONObject(body) }.getOrNull() else null
             resp.code to json

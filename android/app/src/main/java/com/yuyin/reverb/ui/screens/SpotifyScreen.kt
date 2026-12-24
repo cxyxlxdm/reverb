@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +67,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
+import com.yuyin.reverb.data.local.SpotifyAuthStore
 import com.yuyin.reverb.data.remote.SpotifySource
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 import kotlinx.coroutines.launch
@@ -83,7 +85,7 @@ import kotlinx.coroutines.launch
  */
 
 /** 未登录页的授权失败原因:分开提示,用户才知道下一步该改哪一步。 */
-private enum class LoginError { Cancelled, Mismatch, Exchange, Browser, InvalidId, StayedInBrowser, Other }
+private enum class LoginError { Cancelled, Mismatch, Exchange, Browser, InvalidId, StayedInBrowser, CookieExchange, Other }
 
 /** Spotify 开发者后台(Dashboard);第 1 步按钮打开它。 */
 private const val SPOTIFY_DASHBOARD_URL = "https://developer.spotify.com/dashboard"
@@ -96,6 +98,7 @@ fun SpotifyFollowScreen(onBack: () -> Unit) {
     val authState by store.auth.collectAsStateWithLifecycle()
     val a = authState
     val callbackUrl by store.callback.collectAsStateWithLifecycle()
+    val authMode by store.mode.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     var clientIdInput by remember { mutableStateOf(store.currentClientId()) }
@@ -103,6 +106,8 @@ fun SpotifyFollowScreen(onBack: () -> Unit) {
     var loginError by remember { mutableStateOf<LoginError?>(null) }
     var loginErrorCode by remember { mutableStateOf("") }
     var loginWaiting by remember { mutableStateOf(false) }
+    var showWebLogin by remember { mutableStateOf(false) }
+    var webLoginBusy by remember { mutableStateOf(false) }
 
     var feed by remember { mutableStateOf<List<SpotifySource.SpotifyEpisode>>(emptyList()) }
     var feedLoading by remember { mutableStateOf(false) }
@@ -338,6 +343,36 @@ fun SpotifyFollowScreen(onBack: () -> Unit) {
         showLoading = false
     }
 
+    // 网页登录:全屏 WebView 登录页,拿到 sp_dc 后换取令牌,成功后回到面板。
+    if (showWebLogin && a == null) {
+        SpotifyWebLoginScreen(
+            busy = webLoginBusy,
+            error = loginError == LoginError.CookieExchange,
+            onBack = { if (!webLoginBusy) showWebLogin = false },
+            onRetry = {
+                loginError = null
+                loginErrorCode = ""
+            },
+            onSpDc = { spDc ->
+                if (!webLoginBusy) {
+                    webLoginBusy = true
+                    loginError = null
+                    loginErrorCode = ""
+                    scope.launch {
+                        val ok = runCatching { source?.cookieLogin(spDc) }.getOrNull() ?: false
+                        webLoginBusy = false
+                        if (ok) {
+                            showWebLogin = false
+                        } else {
+                            loginError = LoginError.CookieExchange
+                        }
+                    }
+                }
+            }
+        )
+        return
+    }
+
     Column(Modifier.fillMaxSize()) {
         TopBar(
             title = selectedShow?.name ?: stringResource(R.string.lib_spotify),
@@ -362,9 +397,20 @@ fun SpotifyFollowScreen(onBack: () -> Unit) {
                     loggingIn = loggingIn || loginWaiting,
                     error = loginError,
                     errorCode = loginErrorCode,
+                    mode = authMode,
+                    onSelectMode = { m ->
+                        store.saveMode(m)
+                        loginError = null
+                        loginErrorCode = ""
+                    },
                     onOpenDashboard = { openExternal(SPOTIFY_DASHBOARD_URL) },
                     onCopyRedirect = { copyRedirectUri() },
                     onPasteClientId = { pasteClientId() },
+                    onStartWebLogin = {
+                        loginError = null
+                        loginErrorCode = ""
+                        showWebLogin = true
+                    },
                     onAuthorize = {
                         val id = SpotifySource.sanitizeClientId(clientIdInput)
                         clientIdInput = id
@@ -557,9 +603,11 @@ fun SpotifyFollowScreen(onBack: () -> Unit) {
 }
 
 /**
- * 未登录页:Spotify 官方授权要用户先建一次自己的应用,所以这里按 4 步把路径写死:
- * 打开开发者后台 → 建应用并复制回调地址 → 粘贴 Client ID → 授权。每一步都有按钮
- * 或输入提示,失败时告诉用户回到哪一步。
+ * 未登录页:两种登录方式由用户自己选(顶部切换,选择记在本机)。
+ *  - 网页登录:应用内 WebView 登录 Spotify 网页版,读会话 Cookie 换令牌,不需要 Premium。
+ *  - 官方 API:Spotify 官方 OAuth,要用户先建一次自己的应用填 Client ID(要求主账号
+ *    Premium),按 4 步把路径写死:打开开发者后台 → 建应用并复制回调地址 → 粘贴
+ *    Client ID → 授权;每一步都有按钮或输入提示,失败时告诉用户回到哪一步。
  */
 @Composable
 private fun LoginBody(
@@ -568,9 +616,12 @@ private fun LoginBody(
     loggingIn: Boolean,
     error: LoginError?,
     errorCode: String,
+    mode: String,
+    onSelectMode: (String) -> Unit,
     onOpenDashboard: () -> Unit,
     onCopyRedirect: () -> Unit,
     onPasteClientId: () -> Unit,
+    onStartWebLogin: () -> Unit,
     onAuthorize: () -> Unit
 ) {
     val trimmed = clientId.trim()
@@ -580,134 +631,188 @@ private fun LoginBody(
             .verticalScroll(rememberScrollState())
             .padding(top = 8.dp, bottom = 24.dp + LocalGlassBottomPad.current)
     ) {
-        Text(
-            stringResource(R.string.spotify_login_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        GuideStep(
-            number = 1,
-            title = stringResource(R.string.spotify_guide_step1_title),
-            body = stringResource(R.string.spotify_guide_step1_body)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(onClick = onOpenDashboard, shape = RoundedCornerShape(12.dp)) {
-                Text(stringResource(R.string.spotify_guide_step1_action))
-            }
+            FilterChip(
+                selected = mode == SpotifyAuthStore.MODE_COOKIE,
+                onClick = { onSelectMode(SpotifyAuthStore.MODE_COOKIE) },
+                label = { Text(stringResource(R.string.spotify_mode_cookie)) }
+            )
+            FilterChip(
+                selected = mode == SpotifyAuthStore.MODE_OFFICIAL,
+                onClick = { onSelectMode(SpotifyAuthStore.MODE_OFFICIAL) },
+                label = { Text(stringResource(R.string.spotify_mode_official)) }
+            )
         }
-        GuideStep(
-            number = 2,
-            title = stringResource(R.string.spotify_guide_step2_title),
-            body = stringResource(R.string.spotify_guide_step2_body)
-        ) {
+        Spacer(Modifier.height(10.dp))
+        if (mode == SpotifyAuthStore.MODE_COOKIE) {
             Text(
-                stringResource(R.string.spotify_guide_redirect_label),
-                style = MaterialTheme.typography.labelMedium,
+                stringResource(R.string.spotify_cookie_desc),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        SpotifySource.REDIRECT_URI,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = onCopyRedirect, shape = RoundedCornerShape(12.dp)) {
-                    Text(stringResource(R.string.spotify_guide_copy))
-                }
-            }
-        }
-        GuideStep(
-            number = 3,
-            title = stringResource(R.string.spotify_guide_step3_title),
-            body = stringResource(R.string.spotify_guide_step3_body)
-        ) {
-            OutlinedTextField(
-                value = clientId,
-                onValueChange = onClientId,
-                label = { Text(stringResource(R.string.spotify_client_id_label)) },
-                placeholder = { Text(stringResource(R.string.spotify_guide_client_id_placeholder)) },
-                singleLine = true,
-                isError = invalid,
-                shape = RoundedCornerShape(12.dp),
-                supportingText = {
-                    Text(
-                        stringResource(
-                            if (invalid) R.string.spotify_guide_client_id_invalid
-                            else R.string.spotify_guide_client_id_hint
-                        )
-                    )
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onPasteClientId, shape = RoundedCornerShape(12.dp)) {
-                Text(stringResource(R.string.spotify_guide_paste))
-            }
-        }
-        GuideStep(
-            number = 4,
-            title = stringResource(R.string.spotify_guide_step4_title),
-            body = stringResource(R.string.spotify_guide_step4_body)
-        ) {
+            Spacer(Modifier.height(14.dp))
             Button(
-                onClick = onAuthorize,
-                enabled = !loggingIn && trimmed.isNotEmpty(),
+                onClick = onStartWebLogin,
+                enabled = !loggingIn,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (loggingIn) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(18.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(
-                    stringResource(
-                        if (loggingIn) R.string.spotify_login_waiting else R.string.spotify_login_button
-                    )
-                )
+                Text(stringResource(R.string.spotify_cookie_button))
             }
-            if (loggingIn) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.spotify_login_waiting_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (error != null) {
+            if (error == LoginError.CookieExchange) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = when (error) {
-                        LoginError.Cancelled -> stringResource(R.string.spotify_login_error_cancelled)
-                        LoginError.Mismatch -> stringResource(R.string.spotify_login_error_mismatch)
-                        LoginError.Exchange -> stringResource(R.string.spotify_login_error_exchange)
-                        LoginError.Browser -> stringResource(R.string.spotify_login_error_browser)
-                        LoginError.InvalidId -> stringResource(R.string.spotify_login_error_invalid_id)
-                        LoginError.StayedInBrowser -> stringResource(R.string.spotify_login_error_stayed)
-                        LoginError.Other -> stringResource(R.string.spotify_login_error_other, errorCode)
-                    },
+                    stringResource(R.string.spotify_cookie_failed),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
             }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(R.string.spotify_cookie_risk),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Text(
+                stringResource(R.string.spotify_login_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.spotify_official_premium_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            GuideStep(
+                number = 1,
+                title = stringResource(R.string.spotify_guide_step1_title),
+                body = stringResource(R.string.spotify_guide_step1_body)
+            ) {
+                OutlinedButton(onClick = onOpenDashboard, shape = RoundedCornerShape(12.dp)) {
+                    Text(stringResource(R.string.spotify_guide_step1_action))
+                }
+            }
+            GuideStep(
+                number = 2,
+                title = stringResource(R.string.spotify_guide_step2_title),
+                body = stringResource(R.string.spotify_guide_step2_body)
+            ) {
+                Text(
+                    stringResource(R.string.spotify_guide_redirect_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            SpotifySource.REDIRECT_URI,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = onCopyRedirect, shape = RoundedCornerShape(12.dp)) {
+                        Text(stringResource(R.string.spotify_guide_copy))
+                    }
+                }
+            }
+            GuideStep(
+                number = 3,
+                title = stringResource(R.string.spotify_guide_step3_title),
+                body = stringResource(R.string.spotify_guide_step3_body)
+            ) {
+                OutlinedTextField(
+                    value = clientId,
+                    onValueChange = onClientId,
+                    label = { Text(stringResource(R.string.spotify_client_id_label)) },
+                    placeholder = { Text(stringResource(R.string.spotify_guide_client_id_placeholder)) },
+                    singleLine = true,
+                    isError = invalid,
+                    shape = RoundedCornerShape(12.dp),
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                if (invalid) R.string.spotify_guide_client_id_invalid
+                                else R.string.spotify_guide_client_id_hint
+                            )
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onPasteClientId, shape = RoundedCornerShape(12.dp)) {
+                    Text(stringResource(R.string.spotify_guide_paste))
+                }
+            }
+            GuideStep(
+                number = 4,
+                title = stringResource(R.string.spotify_guide_step4_title),
+                body = stringResource(R.string.spotify_guide_step4_body)
+            ) {
+                Button(
+                    onClick = onAuthorize,
+                    enabled = !loggingIn && trimmed.isNotEmpty(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (loggingIn) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        stringResource(
+                            if (loggingIn) R.string.spotify_login_waiting else R.string.spotify_login_button
+                        )
+                    )
+                }
+                if (loggingIn) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.spotify_login_waiting_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (error != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = when (error) {
+                            LoginError.Cancelled -> stringResource(R.string.spotify_login_error_cancelled)
+                            LoginError.Mismatch -> stringResource(R.string.spotify_login_error_mismatch)
+                            LoginError.Exchange -> stringResource(R.string.spotify_login_error_exchange)
+                            LoginError.Browser -> stringResource(R.string.spotify_login_error_browser)
+                            LoginError.InvalidId -> stringResource(R.string.spotify_login_error_invalid_id)
+                            LoginError.StayedInBrowser -> stringResource(R.string.spotify_login_error_stayed)
+                            LoginError.CookieExchange -> stringResource(R.string.spotify_cookie_failed)
+                            LoginError.Other -> stringResource(R.string.spotify_login_error_other, errorCode)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                stringResource(R.string.spotify_guide_troubleshoot),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Spacer(Modifier.height(20.dp))
-        Text(
-            stringResource(R.string.spotify_guide_troubleshoot),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
