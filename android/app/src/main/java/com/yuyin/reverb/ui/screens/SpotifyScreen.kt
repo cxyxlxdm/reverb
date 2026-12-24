@@ -83,7 +83,7 @@ import kotlinx.coroutines.launch
  */
 
 /** 未登录页的授权失败原因:分开提示,用户才知道下一步该改哪一步。 */
-private enum class LoginError { Cancelled, Mismatch, Exchange, Browser, Other }
+private enum class LoginError { Cancelled, Mismatch, Exchange, Browser, InvalidId, StayedInBrowser, Other }
 
 /** Spotify 开发者后台(Dashboard);第 1 步按钮打开它。 */
 private const val SPOTIFY_DASHBOARD_URL = "https://developer.spotify.com/dashboard"
@@ -137,13 +137,15 @@ fun SpotifyFollowScreen(onBack: () -> Unit) {
     var searchHasMore by remember { mutableStateOf(false) }
     var searchOffset by remember { mutableIntStateOf(0) }
 
-    // 用户在浏览器里取消授权后直接切回应用时不会有深链回调;回到前台且不在换 token
-    // 就把等待态复位,否则「去 Spotify 授权」会一直不可点。
+    // 用户在浏览器里取消授权、或 Spotify 授权页直接报错(没有深链回调)后切回应用时,
+    // 回到前台且不在换 token 就把等待态复位,否则「去 Spotify 授权」会一直不可点;
+    // 同时给出「浏览器里报错没跳回」的排查提示,不然用户不知道是哪一步错了。
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME && loginWaiting && !loggingIn) {
                 loginWaiting = false
+                loginError = LoginError.StayedInBrowser
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -366,21 +368,27 @@ fun SpotifyFollowScreen(onBack: () -> Unit) {
                     onAuthorize = {
                         val id = SpotifySource.sanitizeClientId(clientIdInput)
                         clientIdInput = id
-                        store.saveClientId(id)
-                        val req = source?.beginAuth()
-                        if (req == null) {
-                            loginError = LoginError.Exchange
+                        loginErrorCode = ""
+                        if (!SpotifySource.looksLikeClientId(id)) {
+                            // 格式不对时去授权页只会看到一句 invalid client id,没有下一步;
+                            // 在这里拦住并说清该填什么。
+                            loginError = LoginError.InvalidId
                         } else {
-                            store.savePending(req.verifier, req.state)
-                            loginError = null
-                            loginErrorCode = ""
-                            loginWaiting = true
-                            val opened = runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(req.url)))
-                            }.isSuccess
-                            if (!opened) {
-                                loginWaiting = false
-                                loginError = LoginError.Browser
+                            store.saveClientId(id)
+                            val req = source?.beginAuth()
+                            if (req == null) {
+                                loginError = LoginError.Exchange
+                            } else {
+                                store.savePending(req.verifier, req.state)
+                                loginError = null
+                                loginWaiting = true
+                                val opened = runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(req.url)))
+                                }.isSuccess
+                                if (!opened) {
+                                    loginWaiting = false
+                                    loginError = LoginError.Browser
+                                }
                             }
                         }
                     }
@@ -685,6 +693,8 @@ private fun LoginBody(
                         LoginError.Mismatch -> stringResource(R.string.spotify_login_error_mismatch)
                         LoginError.Exchange -> stringResource(R.string.spotify_login_error_exchange)
                         LoginError.Browser -> stringResource(R.string.spotify_login_error_browser)
+                        LoginError.InvalidId -> stringResource(R.string.spotify_login_error_invalid_id)
+                        LoginError.StayedInBrowser -> stringResource(R.string.spotify_login_error_stayed)
                         LoginError.Other -> stringResource(R.string.spotify_login_error_other, errorCode)
                     },
                     style = MaterialTheme.typography.bodySmall,

@@ -37,6 +37,15 @@ class SpotifySourceTest {
     }
 
     @Test
+    fun sanitizeClientIdStripsInvisibleCharacters() {
+        // 零宽空格、BOM、不换行空格混进 client_id 会被 Spotify 判成 invalid client id
+        assertEquals(
+            "0123456789abcdef0123456789abcdef",
+            SpotifySource.sanitizeClientId("\uFEFF0123456789\u200Babcd\u00A0ef0123456789abcdef")
+        )
+    }
+
+    @Test
     fun looksLikeClientIdChecksThirtyTwoHex() {
         assertTrue(SpotifySource.looksLikeClientId("0123456789abcdef0123456789ABCDEF"))
         assertTrue(!SpotifySource.looksLikeClientId("0123456789abcdef"))

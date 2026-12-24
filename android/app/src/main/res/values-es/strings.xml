@@ -684,7 +684,7 @@
     <string name="spotify_guide_pasted">Client ID pegado</string>
     <string name="spotify_guide_paste_empty">No hay texto en el portapapeles</string>
     <string name="spotify_guide_client_id_placeholder">32 letras y números</string>
-    <string name="spotify_guide_client_id_hint">Solo se necesita el Client ID, no el Client Secret. Se guarda únicamente en este dispositivo.</string>
+    <string name="spotify_guide_client_id_hint">Solo se necesita el Client ID de la vista general de la aplicación (32 letras y números), no el Client secret. Se guarda únicamente en este dispositivo.</string>
     <string name="spotify_guide_client_id_invalid">No parece un Client ID completo: suele tener 32 letras y números. Comprueba que lo copiaste entero.</string>
     <string name="spotify_guide_step4_title">Autoriza con Spotify</string>
     <string name="spotify_guide_step4_body">Al pulsar el botón de abajo se abre la página de autorización de Spotify en el navegador del sistema. Tras iniciar sesión pulsa «Agree»; el navegador volverá automáticamente a Reverb y aquí aparecerá tu apodo de Spotify.</string>
@@ -695,6 +695,8 @@
     <string name="spotify_login_error_mismatch">Falló la comprobación de la respuesta de autorización. Pulsa Autorizar con Spotify para intentarlo de nuevo.</string>
     <string name="spotify_login_error_exchange">No se pudieron obtener las credenciales: comprueba que la URI de redirección del paso 2 y el Client ID del paso 3 pertenecen a la misma aplicación y revisa la red.</string>
     <string name="spotify_login_error_browser">No hay ningún navegador disponible. Instala uno e inténtalo de nuevo.</string>
+    <string name="spotify_login_error_invalid_id">Eso no parece un Client ID: debe tener 32 letras y números (0-9, a-f). Comprueba si falta algún carácter o si pegaste la URI de redirección o el Client secret.</string>
+    <string name="spotify_login_error_stayed">Si el navegador muestra un error en lugar de volver a Reverb: INVALID_CLIENT: Invalid redirect URI significa que la URI de redirección guardada en el paso 2 no coincide con la de arriba (o no se guardó); invalid client id / invalid_client significa que este Client ID no pertenece a esa aplicación (usa el Client ID de la vista general, no el Client secret). Corrígelo, revisa los pasos 2 y 3 y vuelve a autorizar.</string>
     <string name="spotify_login_error_other">La autorización falló (%1$s). Revisa los pasos 2 y 3 e inténtalo de nuevo.</string>
     <string name="spotify_guide_troubleshoot">Problemas frecuentes: si la página de autorización dice not allowlisted o no autorizado, ve al panel de desarrolladores → tu aplicación → User Management y añade tu cuenta de Spotify; si dice INVALID_CLIENT o Invalid redirect URI, comprueba que la URI de redirección del paso 2 coincide exactamente con la de arriba.</string>
     <string name="spotify_logout">Cerrar sesión</string>

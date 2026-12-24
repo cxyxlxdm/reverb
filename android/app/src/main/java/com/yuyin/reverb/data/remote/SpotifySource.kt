@@ -119,13 +119,17 @@ class SpotifySource(
         }
 
         /**
-         * 粘贴进来的 Client ID 常带换行或空格(从网页复制容易带上),存之前统一去掉空白。
+         * 粘贴进来的 Client ID 常带换行、空格或不可见字符(从网页复制容易带上):
+         * 空白、控制字符、Unicode 格式字符(零宽空格、BOM 等)一律去掉。
+         * 这些字符混进 `client_id` 会被 Spotify 当成另一个值,授权页只回一句 invalid client id。
          */
-        fun sanitizeClientId(raw: String): String = raw.filterNot { it.isWhitespace() }
+        fun sanitizeClientId(raw: String): String = raw.filterNot { c ->
+            c.isWhitespace() || c.isISOControl() || Character.getType(c) == Character.FORMAT.toInt()
+        }
 
         /**
-         * Spotify 的 Client ID 是 32 位十六进制。只用于输入框的即时提示,
-         * 不阻止提交 —— 平台格式以后若变化,用户仍能继续授权。
+         * Spotify 的 Client ID 是 32 位十六进制。格式不对时授权页必然报 invalid client id,
+         * 所以面板在提交前会拦下来,直接告诉用户哪里填错了。
          */
         fun looksLikeClientId(v: String): Boolean =
             v.length == 32 && v.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }

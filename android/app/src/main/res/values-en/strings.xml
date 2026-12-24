@@ -684,7 +684,7 @@
     <string name="spotify_guide_pasted">Client ID pasted</string>
     <string name="spotify_guide_paste_empty">Nothing to paste from the clipboard</string>
     <string name="spotify_guide_client_id_placeholder">32 letters and digits</string>
-    <string name="spotify_guide_client_id_hint">Only the Client ID is needed, not the Client Secret. It is stored only on this device.</string>
+    <string name="spotify_guide_client_id_hint">Only the Client ID from the app overview (32 letters and digits) is needed, not the Client secret. It is stored only on this device.</string>
     <string name="spotify_guide_client_id_invalid">This doesn\'t look like a complete Client ID: it is usually 32 letters and digits. Check that you copied it fully.</string>
     <string name="spotify_guide_step4_title">Authorize with Spotify</string>
     <string name="spotify_guide_step4_body">Tapping the button below opens Spotify\'s authorization page in your system browser. After signing in tap Agree; the browser will jump back to Reverb automatically, and your Spotify nickname will appear here.</string>
@@ -695,6 +695,8 @@
     <string name="spotify_login_error_mismatch">Authorization callback check failed. Tap Authorize with Spotify to try again.</string>
     <string name="spotify_login_error_exchange">Couldn\'t exchange for credentials: make sure the redirect URI from step 2 and the Client ID from step 3 belong to the same app, and check your network.</string>
     <string name="spotify_login_error_browser">No browser available. Install a browser and try again.</string>
+    <string name="spotify_login_error_invalid_id">That doesn\'t look like a Client ID: it should be 32 letters and digits (0-9, a-f). Check for missing characters, or whether you pasted the redirect URI or the Client secret instead.</string>
+    <string name="spotify_login_error_stayed">If the browser shows an error instead of returning to Reverb: INVALID_CLIENT: Invalid redirect URI means the redirect URI saved in step 2 doesn\'t match the one above (or wasn\'t saved); invalid client id / invalid_client means this Client ID doesn\'t belong to that app (use the Client ID on the app overview, not the Client secret). Fix it, recheck steps 2 and 3, then authorize again.</string>
     <string name="spotify_login_error_other">Authorization failed (%1$s). Check steps 2 and 3 and try again.</string>
     <string name="spotify_guide_troubleshoot">Common issues: if the authorization page says not allowlisted or unauthorized, open the developer dashboard → your app → User Management and add your Spotify account; if it says INVALID_CLIENT or Invalid redirect URI, check that the redirect URI in step 2 matches the one above exactly.</string>
     <string name="spotify_logout">Sign out</string>

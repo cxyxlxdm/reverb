@@ -708,7 +708,7 @@
     <string name="spotify_guide_pasted">已粘贴 Client ID</string>
     <string name="spotify_guide_paste_empty">剪贴板里没有可粘贴的文字</string>
     <string name="spotify_guide_client_id_placeholder">32 位字母和数字</string>
-    <string name="spotify_guide_client_id_hint">只需要 Client ID，不需要 Client Secret。它只保存在本机。</string>
+    <string name="spotify_guide_client_id_hint">只需要应用概览页上的 Client ID（32 位字母和数字），不是 Client secret；它只保存在本机。</string>
     <string name="spotify_guide_client_id_invalid">看起来不是完整的 Client ID：通常是 32 位字母和数字，请检查是否复制完整。</string>
     <string name="spotify_guide_step4_title">去 Spotify 授权</string>
     <string name="spotify_guide_step4_body">点下面的按钮会在系统浏览器里打开 Spotify 授权页。登录后点「同意」，浏览器会自动跳回余音，成功后这里会显示你的 Spotify 昵称。</string>
@@ -719,6 +719,8 @@
     <string name="spotify_login_error_mismatch">授权回调校验失败，请再点一次「去 Spotify 授权」重试。</string>
     <string name="spotify_login_error_exchange">换取登录凭证失败：请确认第 2 步在开发者后台填的回调地址与第 3 步的 Client ID 属于同一个应用，并检查网络。</string>
     <string name="spotify_login_error_browser">没有找到可用的浏览器，请先安装浏览器后再试。</string>
+    <string name="spotify_login_error_invalid_id">Client ID 格式不对：应该是 32 位字母和数字（0-9、a-f）。请检查是否少复制了字符，或者把回调地址、Client secret 填了进来。</string>
+    <string name="spotify_login_error_stayed">如果浏览器里显示了报错、没有自动跳回：出现 INVALID_CLIENT: Invalid redirect URI 说明第 2 步登记的回调地址与上面不一致或没点保存；出现 invalid client id / invalid_client 说明这个 Client ID 不属于该应用（要用应用概览页上的 Client ID，别复制成 Client secret）。改完后回到第 2、3 步核对，再点一次授权。</string>
     <string name="spotify_login_error_other">授权失败（%1$s）。请检查第 2、3 步后重试。</string>
     <string name="spotify_guide_troubleshoot">常见问题：授权页提示 not allowlisted 或未获授权，请到开发者后台 → 你的应用 → User Management，把自己的 Spotify 账号加进白名单；提示 INVALID_CLIENT 或 Invalid redirect URI，请核对第 2 步的回调地址是否和上面一字不差。</string>
     <string name="spotify_logout">退出登录</string>
