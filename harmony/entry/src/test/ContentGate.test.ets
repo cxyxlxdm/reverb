@@ -1,4 +1,5 @@
 import { describe, it, expect } from '@ohos/hypium';
+import { Features } from '../main/ets/Features';
 import { PodcastRepository } from '../main/ets/net/PodcastRepository';
 import { PopularCacheStore } from '../main/ets/store/Stores';
 import { SeedCatalog } from '../main/ets/store/SeedCatalog';
@@ -30,6 +31,16 @@ export default function contentGateTest(): void {
       expect(repo.directoryToken()).assertNull();
       enabled = true;
       const first = repo.directoryToken();
+      if (!Features.CATALOG) {
+        // 商店档：运行时偏好无法重新打开构建时已关闭的目录。
+        expect(first).assertNull();
+        expect(repo.directoryCurrent(0)).assertFalse();
+        enabled = false;
+        expect(repo.directoryToken()).assertNull();
+        enabled = true;
+        expect(repo.directoryToken()).assertNull();
+        return;
+      }
       expect(first !== null).assertTrue();
       enabled = false;
       expect(repo.directoryToken()).assertNull();

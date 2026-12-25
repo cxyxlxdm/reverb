@@ -52,10 +52,6 @@ final class PodcastRepository {
     /// 视频当播客听。播放前解析也走它(见 `PlayerController.resolvePseudoUrl`)——
     /// 播放层与检索共用这一个实例,候选流缓存与探活游标才有意义。
     let bilibili: BilibiliSource
-    /// Spotify 账号登录态(1.1.9)。口径同 B 站:只存本机、不进备份、只发给 Spotify 接口域。
-    let spotifyAuthStore = SpotifyAuthStore()
-    /// Spotify 账号关联客户端(1.1.9)。
-    let spotify: SpotifySource
 
     /// 每个 feed 最近一次的抓取结局。只给详情页选文案用,不落盘 ——
     /// 进程重启后按「没有记录」走通用文案即可,不该把一次网络失败带过重启。
@@ -73,7 +69,6 @@ final class PodcastRepository {
         // 必须显式注入同一个 authStore:用默认参数会各造一份,用户退出登录后数据层
         // 还拿着旧 Cookie。
         bilibili = BilibiliSource(authStore: biliAuthStore)
-        spotify = SpotifySource(store: spotifyAuthStore)
         charts = AppleChartsSource(itunes: itunes)
     }
 

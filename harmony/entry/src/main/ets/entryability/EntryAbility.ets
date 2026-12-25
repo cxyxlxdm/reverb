@@ -11,7 +11,6 @@ import { AppContainer } from '../AppContainer';
 import { Theme } from '../theme/Theme';
 import { WidgetRoute } from '../widget/WidgetRoute';
 import { WidgetFormData } from '../widget/WidgetFormData';
-import { SpotifyAuthStore } from '../store/SpotifyAuthStore';
 import { Log } from '../util/Logger';
 
 /**
@@ -33,7 +32,6 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, _launchParam: AbilityConstant.LaunchParam): void {
     Log.i('App', '启动 余音 Reverb(鸿蒙端)');
     this.handleWidgetWant(want);
-    this.handleSpotifyWant(want);
     this.registerWidgetActions();
   }
 
@@ -43,20 +41,6 @@ export default class EntryAbility extends UIAbility {
    */
   onNewWant(want: Want, _launchParam: AbilityConstant.LaunchParam): void {
     this.handleWidgetWant(want);
-    this.handleSpotifyWant(want);
-  }
-
-  /**
-   * Spotify OAuth 回调:`reverb-spotify://callback?code=…&state=…`(1.1.9)。
-   * 回调地址交给 `SpotifyAuthStore`,并往 AppStorage 写一个递增计数让外壳推到 Spotify 子页。
-   */
-  private handleSpotifyWant(want: Want): void {
-    const uri = want.uri;
-    if (uri === undefined || uri === null || uri.indexOf('reverb-spotify://') !== 0) return;
-    SpotifyAuthStore.get().onCallbackUrl(uri);
-    const cur = AppStorage.get<number>('spotify_callback');
-    AppStorage.setOrCreate('spotify_callback', (cur === undefined ? 0 : cur) + 1);
-    Log.i('App', 'Spotify 授权回调');
   }
 
   /**

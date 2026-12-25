@@ -13,6 +13,15 @@ export class Prefs {
     if (Prefs.store !== null) return;
     try {
       Prefs.store = preferences.getPreferencesSync(ctx, { name: 'reverb_settings' });
+      const obsolete = ['spotify_client_id', 'spotify_pending_verifier', 'spotify_pending_state', 'spotify_enabled'];
+      let changed = false;
+      for (const key of obsolete) {
+        if (Prefs.store.hasSync(key)) {
+          Prefs.store.deleteSync(key);
+          changed = true;
+        }
+      }
+      if (changed) Prefs.store.flush();
     } catch (e) {
       Log.e('Prefs', `初始化失败 ${(e as Error).message}`);
     }

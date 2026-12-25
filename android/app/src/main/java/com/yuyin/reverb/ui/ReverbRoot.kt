@@ -134,12 +134,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * 跳转这些页面时整个 tab 外壳作为一个整体转场，不存在底部栏占位变化 → 无上下闪动。
  */
 @Composable
-fun ReverbRoot(
-    openPlayerSignal: Int = 0,
-    openEpisodeId: String? = null,
-    openSectionSignal: Int = 0,
-    openSectionId: String? = null
-) {
+fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
     val rootNav = rememberNavController()
     val context = LocalContext.current
     val thirdPartyContentEnabled by
@@ -163,14 +158,6 @@ fun ReverbRoot(
     var bootCover by remember { mutableStateOf(openPlayerSignal > 0) }
     /** 深链 `library/{section}` 的段 id:只交给常驻 main 外壳,不在路由里直接画二级页。 */
     var libSectionRequest by remember { mutableStateOf<String?>(null) }
-
-    // Spotify 授权回调(reverb-spotify://callback)回到应用时:把音阁拨到 Spotify 段。
-    LaunchedEffect(openSectionSignal) {
-        if (openSectionSignal > 0 && openSectionId != null) {
-            libSectionRequest = openSectionId
-            rootNav.navigate("main") { launchSingleTop = true }
-        }
-    }
 
     fun exitFromWidgetCard() {
         (context as? Activity)?.finishAndRemoveTask()

@@ -526,7 +526,7 @@
     },
     {
       "name": "set_features_sub",
-      "value": "按需开启模块：逐字稿、投播、局域网同步、哔哩哔哩、Spotify"
+      "value": "按需开启模块：逐字稿、投播、局域网同步、哔哩哔哩"
     },
     {
       "name": "dlg_features_title",
@@ -2283,90 +2283,6 @@
     {
       "name": "confirm_delete_translate_model",
       "value": "删除后下次翻译要重新下载（约 246 MB）。已经生成的译文不受影响。"
-    },
-    {
-      "name": "lib_spotify",
-      "value": "Spotify"
-    },
-    {
-      "name": "set_spotify",
-      "value": "Spotify"
-    },
-    {
-      "name": "spotify_login_desc",
-      "value": "关联 Spotify 账号后可以查看收藏节目的最新单集、收藏列表与搜索。授权在系统浏览器里完成，登录凭证只保存在本机，不会上传。"
-    },
-    {
-      "name": "spotify_client_id_label",
-      "value": "Spotify Client ID"
-    },
-    {
-      "name": "spotify_redirect_hint",
-      "value": "在 Spotify 开发者后台创建应用，把重定向地址设为 reverb-spotify://callback，再把 Client ID 填在上面的输入框里。"
-    },
-    {
-      "name": "spotify_login_button",
-      "value": "去 Spotify 授权"
-    },
-    {
-      "name": "spotify_login_waiting",
-      "value": "正在等待 Spotify 授权…"
-    },
-    {
-      "name": "spotify_login_failed",
-      "value": "授权失败，请检查 Client ID 与网络后重试"
-    },
-    {
-      "name": "spotify_logout",
-      "value": "退出登录"
-    },
-    {
-      "name": "spotify_tab_feed",
-      "value": "最新动态"
-    },
-    {
-      "name": "spotify_tab_saved",
-      "value": "收藏节目"
-    },
-    {
-      "name": "spotify_tab_search",
-      "value": "搜索"
-    },
-    {
-      "name": "spotify_episodes",
-      "value": "单集"
-    },
-    {
-      "name": "spotify_feed_empty",
-      "value": "收藏的节目暂时没有更新"
-    },
-    {
-      "name": "spotify_saved_empty",
-      "value": "还没有收藏任何节目"
-    },
-    {
-      "name": "spotify_episodes_empty",
-      "value": "这个节目暂时没有单集"
-    },
-    {
-      "name": "spotify_search_hint",
-      "value": "搜索 Spotify 节目或单集"
-    },
-    {
-      "name": "spotify_search_empty",
-      "value": "没有找到内容，换个关键词试试"
-    },
-    {
-      "name": "spotify_open_hint",
-      "value": "Spotify 不提供应用内完整播放，点击条目会在 Spotify 中打开"
-    },
-    {
-      "name": "spotify_refresh",
-      "value": "刷新"
-    },
-    {
-      "name": "privacy_consent_spotify",
-      "value": "Spotify 账号关联（可选）。你可以在音阁的 Spotify 段用 OAuth 授权登录，读取你的收藏节目、最新单集并搜索节目；该功能默认不启用，需要你先填写自己的 Spotify Client ID。授权令牌只保存在本机 spotify_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给 Spotify 自己的接口域（accounts.spotify.com、api.spotify.com）。单集点击后在 Spotify 中打开，本应用不代理或转存音频。"
     }
   ]
 }

@@ -8,28 +8,10 @@
 
 ---
 
-## 未发布 — 2026-12-24（Android Spotify 授权改为 4 步引导）
+## 1.1.10（未发布）
 
-### 变更（仅 Android）
-
-- 未登录面板从「一个 Client ID 输入框 + 一行回调地址提示」改成 4 步引导卡片：
-  1. 打开开发者后台并登录（按钮直达 `developer.spotify.com/dashboard`）；
-  2. 创建应用并填回调地址（`reverb-spotify://callback` 以等宽字体展示，带「复制」按钮）；
-  3. 复制 Client ID 填到这里（输入框带 32 位十六进制格式的即时提示、「粘贴」按钮自动去空白）；
-  4. 去 Spotify 授权（等待时显示等待提示；授权成功后显示昵称）。
-- 失败提示按原因分开：用户取消（`access_denied`）、回调校验失败（state 不匹配）、换取凭证失败（提示核对第 2 步回调地址与第 3 步 Client ID 属于同一应用）、没有可用浏览器、Client ID 格式不对、其他错误（附错误码）。底部补充常见问题（not allowlisted → User Management 加白名单；INVALID_CLIENT / Invalid redirect URI → 核对回调地址）。
-- 提交前校验 Client ID 必须是 32 位十六进制，格式不对直接拦下并说明（避免到 Spotify 授权页只看到一句 invalid client id）；粘贴清洗时一并去掉零宽空格、BOM 等不可见字符。
-- 用户在浏览器里遇到报错页（没有深链回调）直接切回应用时，ON_RESUME 复位等待态并提示怎么排查：真机实测 Spotify 授权页对无效 Client ID 的原文就是 `client_id: invalid`（用假 ID 复现），提示里按原文写明它对应 Client ID 不属于该应用（注意别复制成 Client secret）；`INVALID_CLIENT: Invalid redirect URI` 对应第 2 步回调地址不一致或没保存。授权按钮不再一直不可点。
-- 第 1 步说明补上 Spotify 2026-02 起的规则：开发者主账号本身必须是 Premium，免费账号在后台的「Create app」按钮是灰的；被授权的测试用户（最多 5 个）不需要 Premium。
-- 五语种文案同步（新增 28 键，删除 `spotify_redirect_hint` / `spotify_login_failed`）。
-- **双模式登录**：未登录面板顶部新增「网页登录 / 官方 API」两个可切换标签，选择记在本机 `spotify_auth_mode`（没选过时填过 Client ID 默认官方 API，否则默认网页登录）。
-  - **网页登录**（非官方方式，不要求 Premium，也不用建应用）：点「打开 Spotify 登录页」在应用内 WebView 打开 Spotify 自己的登录页（去掉了 WebView 默认 UA 的 `; wv`，并把同源请求的 `X-Requested-With` 改成 `XMLHttpRequest`，撑满登录页视口）；登录成功后轮询本机 Cookie 取 `sp_dc`，结合公开 Gist 的 TOTP 密钥与 Spotify 服务器时间向 `open.spotify.com/api/token` 换取网页版访问令牌，`sp_dc` 存本机 `spotify_cookie.json`（不进备份/导出/日志），令牌过期时用同一份 `sp_dc` 自动续期。换令牌失败时在页底给出重试 / 返回。面板底部写明这是 Spotify 网页版内部接口、非官方 API、可能随时失效。
-  - **官方 API**：即此前的 4 步引导，顶部加一行提示：Spotify 自 2026-02 起要求开发者主账号为 Premium，非 Premium 请切到「网页登录」。
-  - 数据层：`SpotifyAuthStore` 增加模式与 `sp_dc` 读写、退出登录同时删 `spotify_auth.json` 与 `spotify_cookie.json`；`SpotifySource` 增加 `cookieLogin`，网页登录模式下请求带浏览器 UA 与 `app-platform: WebPlayer`、`Origin/Referer: https://open.spotify.com`。新增 `SpotifyWebAuth`（Base32 / RFC 6238 TOTP / nuance 解析 / 换令牌）与单测（RFC 6238 向量等 5 项，单测总数 190）。
-  - 网页登录的数据接口修正（真机登录后列表全空、昵称空白）：实测网页版令牌调公开 `api.spotify.com/v1` 一律回 429 `API rate limit exceeded`，所以网页登录后的账号资料、收藏节目、节目单集与搜索改走网页播放器自己的 GraphQL 接口 `api-partner.spotify.com/pathfinder/v2/query`：`profileAttributes` 取昵称/头像、`libraryV3`（过滤器 `Podcasts & Shows`，只取 Podcast 条目，跳过混入的播放列表）取收藏节目、`queryPodcastEpisodes` 取单集（跳过地区受限的 `RestrictedContent`）、`searchDesktop` 取搜索节目与单集；操作哈希取自 open.spotify.com 当前网页播放器脚本。老登录态缺昵称时进入面板自动补拉资料回填（不再因回填导致动态流重载）。隐私同意页五语种说明、`docs/PRIVACY.md` 与 `site/reverb/privacy.html` 同步补上 `api-partner.spotify.com`（官网页面本轮未部署）。
-  - 隐私同意页「Spotify 账号关联」一段改写为双模式说明，`SettingsStore.PRIVACY_VERSION` 15 → 16（已同意旧版的用户会再看一次同意页）；`docs/PRIVACY.md` 与 `site/reverb/privacy.html` 同步新增 `open.spotify.com`、`gist.githubusercontent.com` 两条请求与 `spotify_cookie.json` 存储说明（官网页面本轮未部署）。
-- HarmonyOS / macOS / iOS 尚未同步这次引导与双模式登录，仍是旧版未登录面板（仅 OAuth + Client ID）。
-- 迭代范围、两条登录路线的调研细节（含网页播放器 GraphQL 操作哈希）以及应用内播放可行性结论（DRM / WebView 无 Widevine / 播客 RSS 匹配未开工）见 `docs/SPOTIFY-LOGIN.md`。
+- 四端移除 Spotify 账号关联、收藏节目、动态和搜索，取消登录回调。升级后清理旧版应用保存的相关授权文件和偏好。
+- B 站分页、普通 RSS 订阅与收听记录保留。隐私说明与五语同意页同步更新。
 
 ---
 

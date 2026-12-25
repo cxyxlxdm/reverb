@@ -13,7 +13,6 @@ import catalogRegionTest from './CatalogRegion.test';
 import contentGateTest from './ContentGate.test';
 import bilibiliWbiTest from './BilibiliWbi.test';
 import translationTest from './Translation.test';
-import spotifySourceTest from './SpotifySource.test';
 
 /**
  * 本地单测入口。`hvigorw test` 会生成 `.test/testability/pages/Index.ets`,
@@ -38,5 +37,4 @@ export default function testsuite(): void {
   contentGateTest();
   bilibiliWbiTest();
   translationTest();
-  spotifySourceTest();
 }

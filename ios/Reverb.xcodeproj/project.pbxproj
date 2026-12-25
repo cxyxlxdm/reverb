@@ -19,9 +19,6 @@
 		A1B2C3D4E5F60718293B0015 /* GeetestView_macOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0005 /* GeetestView_macOS.swift */; };
 		A1B2C3D4E5F60718293B0016 /* GeetestView_iOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0006 /* GeetestView_iOS.swift */; };
 		A1B2C3D4E5F60718293B0017 /* SmsLoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0007 /* SmsLoginView.swift */; };
-		A1B2C3D4E5F60718293B0018 /* SpotifyAuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0008 /* SpotifyAuthStore.swift */; };
-		A1B2C3D4E5F60718293B0019 /* SpotifySource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0009 /* SpotifySource.swift */; };
-		A1B2C3D4E5F60718293B001A /* SpotifyFollowSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B000A /* SpotifyFollowSheet.swift */; };
 		28419EB933F7F4B3D3843D68 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00373261B979F08F6E89A04E /* DownloadManager.swift */; };
 		7B70E0CD36BC33FA1FF41D04 /* DownloadStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075EF5AA2609890B8490377F /* DownloadStore.swift */; };
 		19FB9CC8D5802A03A31D6E4B /* FeedCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */; };
@@ -126,9 +123,6 @@
 		A1B2C3D4E5F60718293B0005 /* GeetestView_macOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeetestView_macOS.swift; path = "../macos/Sources/Reverb/UI/GeetestView_macOS.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293B0006 /* GeetestView_iOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeetestView_iOS.swift; path = "../macos/Sources/Reverb/UI/GeetestView_iOS.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293B0007 /* SmsLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SmsLoginView.swift; path = "../macos/Sources/Reverb/UI/SmsLoginView.swift"; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0008 /* SpotifyAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpotifyAuthStore.swift; path = "../macos/Sources/Reverb/Data/SpotifyAuthStore.swift"; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B0009 /* SpotifySource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpotifySource.swift; path = "../macos/Sources/Reverb/Data/SpotifySource.swift"; sourceTree = "<group>"; };
-		A1B2C3D4E5F60718293B000A /* SpotifyFollowSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SpotifyFollowSheet.swift; path = "../macos/Sources/Reverb/UI/SpotifyFollowSheet.swift"; sourceTree = "<group>"; };
 		00373261B979F08F6E89A04E /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DownloadManager.swift; path = "../macos/Sources/Reverb/Data/DownloadManager.swift"; sourceTree = "<group>"; };
 		075EF5AA2609890B8490377F /* DownloadStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DownloadStore.swift; path = "../macos/Sources/Reverb/Data/DownloadStore.swift"; sourceTree = "<group>"; };
 		4BC8D7B58693047070E3B935 /* FeedCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FeedCacheStore.swift; path = "../macos/Sources/Reverb/Data/FeedCacheStore.swift"; sourceTree = "<group>"; };
@@ -269,9 +263,6 @@
 				A1B2C3D4E5F60718293B0005 /* GeetestView_macOS.swift */,
 				A1B2C3D4E5F60718293B0006 /* GeetestView_iOS.swift */,
 				A1B2C3D4E5F60718293B0007 /* SmsLoginView.swift */,
-				A1B2C3D4E5F60718293B0008 /* SpotifyAuthStore.swift */,
-				A1B2C3D4E5F60718293B0009 /* SpotifySource.swift */,
-				A1B2C3D4E5F60718293B000A /* SpotifyFollowSheet.swift */,
 				B7C1D2E3F4012345678ABCD1 /* ChapterStore.swift */,
 				B7C1D2E3F4012345678ABCD2 /* ChaptersFetcher.swift */,
 				00373261B979F08F6E89A04E /* DownloadManager.swift */,
@@ -484,9 +475,6 @@
 				A1B2C3D4E5F60718293B0015 /* GeetestView_macOS.swift in Sources */,
 				A1B2C3D4E5F60718293B0016 /* GeetestView_iOS.swift in Sources */,
 				A1B2C3D4E5F60718293B0017 /* SmsLoginView.swift in Sources */,
-				A1B2C3D4E5F60718293B0018 /* SpotifyAuthStore.swift in Sources */,
-				A1B2C3D4E5F60718293B0019 /* SpotifySource.swift in Sources */,
-				A1B2C3D4E5F60718293B001A /* SpotifyFollowSheet.swift in Sources */,
 				28419EB933F7F4B3D3843D68 /* DownloadManager.swift in Sources */,
 				7B70E0CD36BC33FA1FF41D04 /* DownloadStore.swift in Sources */,
 				19FB9CC8D5802A03A31D6E4B /* FeedCacheStore.swift in Sources */,
@@ -679,14 +667,14 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reverb.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 20;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -702,14 +690,14 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Reverb.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 20;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -724,13 +712,13 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ReverbWidget/ReverbWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 20;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ReverbWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -746,13 +734,13 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ReverbWidget/ReverbWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 19;
+				CURRENT_PROJECT_VERSION = 20;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = ReverbWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.1.9;
+				MARKETING_VERSION = 1.1.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yuyin.reverb.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

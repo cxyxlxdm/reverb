@@ -81,7 +81,7 @@ export class SettingsStore {
    *
    * 改这个数之后**必须重新打包两端**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
    */
-  static readonly PRIVACY_VERSION: number = 15;
+  static readonly PRIVACY_VERSION: number = 16;
   /// 跨 ArkUI 组件同步三方内容开关;持久化键与 Android 保持一致。
   static readonly THIRD_PARTY_KEY: string = 'third_party_content_enabled';
   /// 地区选择要通知已经留在页面栈里的发现页重拉榜单,不能只依赖 preferences。
@@ -205,12 +205,6 @@ export class SettingsStore {
    */
   bilibiliEnabled: boolean = false;
   /**
-   * Spotify 账号关联(默认**关**,1.1.9):音阁菜单里的「Spotify」入口与面板。
-   * 与哔哩哔哩同一口径 —— 鸿蒙端默认不勾选,用户在设置 → 功能开关里手动勾选后才显示;
-   * 其他三端正常显示。
-   */
-  spotifyEnabled: boolean = false;
-  /**
    * 三方内容目录与封面(默认**开**):同时控制播客榜单、随包种子与三方封面。
    * 2026-12-04 起不再向应用商店提交包,当初为合规默认关掉内置目录的理由已不存在,
    * 默认值翻成 true、与其它三端一致;开关保留,老用户已存的值仍沿用。
@@ -263,7 +257,6 @@ export class SettingsStore {
     this.castEnabled = Prefs.getBool('cast_enabled', true);
     this.lanSyncEnabled = Prefs.getBool('lan_sync_enabled', true);
     this.bilibiliEnabled = Prefs.getBool('bilibili_enabled', false);
-    this.spotifyEnabled = Prefs.getBool('spotify_enabled', false);
     this.thirdPartyContentEnabled = Prefs.getBool(SettingsStore.THIRD_PARTY_KEY, true);
     SettingsStore.writeThirdPartyContentForWidget(this.thirdPartyContentEnabled);
     AppStorage.setOrCreate(SettingsStore.THIRD_PARTY_KEY, this.thirdPartyContentEnabled);
@@ -433,10 +426,6 @@ export class SettingsStore {
   setBilibiliEnabled(v: boolean): void {
     this.bilibiliEnabled = v;
     Prefs.put('bilibili_enabled', v);
-  }
-  setSpotifyEnabled(v: boolean): void {
-    this.spotifyEnabled = v;
-    Prefs.put('spotify_enabled', v);
   }
   setThirdPartyContentEnabled(v: boolean): void {
     this.thirdPartyContentEnabled = v;

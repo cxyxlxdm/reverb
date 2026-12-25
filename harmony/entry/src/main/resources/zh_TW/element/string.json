@@ -526,7 +526,7 @@
     },
     {
       "name": "set_features_sub",
-      "value": "按需開啟模組：逐字稿、投放、區域網路同步、嗶哩嗶哩、Spotify"
+      "value": "按需開啟模組：逐字稿、投放、區域網路同步、嗶哩嗶哩"
     },
     {
       "name": "dlg_features_title",
@@ -2283,90 +2283,6 @@
     {
       "name": "confirm_delete_translate_model",
       "value": "刪除後下次翻譯要重新下載（約 246 MB）。已經產生的譯文不受影響。"
-    },
-    {
-      "name": "lib_spotify",
-      "value": "Spotify"
-    },
-    {
-      "name": "set_spotify",
-      "value": "Spotify"
-    },
-    {
-      "name": "spotify_login_desc",
-      "value": "關聯 Spotify 帳號後可以查看收藏節目的最新單集、收藏列表與搜尋。授權在系統瀏覽器裡完成，登入憑證只保存在本機，不會上傳。"
-    },
-    {
-      "name": "spotify_client_id_label",
-      "value": "Spotify Client ID"
-    },
-    {
-      "name": "spotify_redirect_hint",
-      "value": "在 Spotify 開發者後台建立應用程式，把重定向位址設為 reverb-spotify://callback，再把 Client ID 填在上面的輸入框裡。"
-    },
-    {
-      "name": "spotify_login_button",
-      "value": "去 Spotify 授權"
-    },
-    {
-      "name": "spotify_login_waiting",
-      "value": "正在等待 Spotify 授權…"
-    },
-    {
-      "name": "spotify_login_failed",
-      "value": "授權失敗，請檢查 Client ID 與網路後重試"
-    },
-    {
-      "name": "spotify_logout",
-      "value": "登出"
-    },
-    {
-      "name": "spotify_tab_feed",
-      "value": "最新動態"
-    },
-    {
-      "name": "spotify_tab_saved",
-      "value": "收藏節目"
-    },
-    {
-      "name": "spotify_tab_search",
-      "value": "搜尋"
-    },
-    {
-      "name": "spotify_episodes",
-      "value": "單集"
-    },
-    {
-      "name": "spotify_feed_empty",
-      "value": "收藏的節目暫時沒有更新"
-    },
-    {
-      "name": "spotify_saved_empty",
-      "value": "還沒有收藏任何節目"
-    },
-    {
-      "name": "spotify_episodes_empty",
-      "value": "這個節目暫時沒有單集"
-    },
-    {
-      "name": "spotify_search_hint",
-      "value": "搜尋 Spotify 節目或單集"
-    },
-    {
-      "name": "spotify_search_empty",
-      "value": "沒有找到內容，換個關鍵字試試"
-    },
-    {
-      "name": "spotify_open_hint",
-      "value": "Spotify 不提供應用程式內完整播放，點擊條目會在 Spotify 中開啟"
-    },
-    {
-      "name": "spotify_refresh",
-      "value": "重新整理"
-    },
-    {
-      "name": "privacy_consent_spotify",
-      "value": "Spotify 帳號關聯（選填）。你可以在音閣的 Spotify 段用 OAuth 授權登入，讀取你的收藏節目、最新單集並搜尋節目；該功能預設不啟用，需要你先填寫自己的 Spotify Client ID。授權令牌只保存在本機 spotify_auth.json，不進入備份、匯出或日誌，登出即刪除；它只發給 Spotify 自己的介面網域（accounts.spotify.com、api.spotify.com）。單集點擊後在 Spotify 中開啟，本應用程式不代理或轉存音訊。"
     }
   ]
 }

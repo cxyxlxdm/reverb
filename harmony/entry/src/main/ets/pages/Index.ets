@@ -146,8 +146,6 @@ struct Index {
    * 冷启动时 onCreate 早于本页构建,@StorageLink 的初值就是那一格;热启动则靠 @Watch。
    */
   @StorageLink(WidgetRoute.OPEN_PLAYER) @Watch('onWidgetOpenPlayer') widgetOpen: number = 0;
-  /// Spotify 授权回调进来时 EntryAbility 把计数 +1,外壳推到音阁 Spotify 子页(1.1.9)。
-  @StorageLink('spotify_callback') @Watch('onSpotifyCallback') spotifyCallback: number = 0;
   /**
    * 从卡片进播放页的途中**盖住首页**。
    *
@@ -254,7 +252,6 @@ struct Index {
     // 上次停机前可能停在「电台」,而这一版用户把它关了 —— 冷启动第一帧就要把两个键对齐。
     this.syncTabToVisible();
     this.openPlayerIfRequested();
-    this.onSpotifyCallback();
     Log.i('UI', `外壳就绪 systemDark=${this.systemDark}`);
   }
 
@@ -294,17 +291,6 @@ struct Index {
   /// 热启动:卡片被点击时 EntryAbility 会把计数 +1,@Watch 收到就走同一条路。
   private onWidgetOpenPlayer(): void {
     this.openPlayerIfRequested();
-  }
-
-  /**
-   * Spotify 授权回调(reverb-spotify://callback)回到应用:把音阁推到 Spotify 子页。
-   * 与卡片那条同样先把计数复位,延迟 100ms 等 Navigation 挂好(见 openPlayerIfRequested)。
-   */
-  private onSpotifyCallback(): void {
-    if (this.spotifyCallback <= 0) return;
-    this.spotifyCallback = 0;
-    this.libSection = 'spotify';
-    setTimeout(() => { this.stack.pushPathByName('library_section', null); }, 100);
   }
 
   /**

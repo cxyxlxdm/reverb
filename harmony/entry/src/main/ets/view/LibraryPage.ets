@@ -12,7 +12,6 @@ import { ScreenHeader, TopBar, EmptyHint, Glyph, Sym, Artwork } from './Widgets'
 import { PodcastListItem, PodcastGridItem, EpisodeListItem, PlayModeButton, ConfirmDialog, ConfirmSpec, formatTime, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { QueueBody } from './QueuePage';
 import { BilibiliPanel } from './BilibiliPanel';
-import { SpotifyPanel } from './SpotifyPanel';
 import { StationStore } from '../store/StationStore';
 
 /**
@@ -49,7 +48,6 @@ const LIB_SEC_QUEUE: string = 'queue';
 const LIB_SEC_HISTORY: string = 'history';
 const LIB_SEC_NOTES: string = 'notes';
 const LIB_SEC_BILIBILI: string = 'bilibili';
-const LIB_SEC_SPOTIFY: string = 'spotify';
 
 /// 音阁:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 六分段。
 /// 对应 Android `LibraryScreen.kt`。分段用 chips + Swiper 双向联动。
@@ -148,8 +146,7 @@ export struct LibraryPage {
     // 华为应用商店档:音阁里没有电台入口;历史深链送进来的 radio 段一律回菜单。
     // 哔哩哔哩默认关闭,只有设置 → 功能开关里手动勾选后才有入口。
     const invalid = this.initialSection === 'radio' ||
-      (this.initialSection === LIB_SEC_BILIBILI && !this.settings.bilibiliEnabled) ||
-      (this.initialSection === LIB_SEC_SPOTIFY && !this.settings.spotifyEnabled);
+      (this.initialSection === LIB_SEC_BILIBILI && !this.settings.bilibiliEnabled);
     this.section = invalid ? '' : this.initialSection;
   }
 
@@ -169,9 +166,6 @@ export struct LibraryPage {
     if (this.settings.bilibiliEnabled) {
       items.push({ id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo });
     }
-    if (this.settings.spotifyEnabled) {
-      items.push({ id: LIB_SEC_SPOTIFY, label: L.s('lib_spotify'), icon: Sym.library });
-    }
     return items;
   }
 
@@ -183,7 +177,6 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_HISTORY) return L.s('lib_history');
     if (this.section === LIB_SEC_NOTES) return L.s('lib_notes');
     if (this.section === LIB_SEC_BILIBILI) return L.s('lib_bilibili');
-    if (this.section === LIB_SEC_SPOTIFY) return L.s('lib_spotify');
     return '';
   }
 
@@ -192,10 +185,9 @@ export struct LibraryPage {
     // 整页的 Stack 上。
     Stack() {
       if (this.section.length === 0 ||
-        (this.section === LIB_SEC_BILIBILI && !this.settings.bilibiliEnabled) ||
-        (this.section === LIB_SEC_SPOTIFY && !this.settings.spotifyEnabled)) {
+        (this.section === LIB_SEC_BILIBILI && !this.settings.bilibiliEnabled)) {
         this.libraryMenu()
-      } else if (this.section === LIB_SEC_BILIBILI || this.section === LIB_SEC_SPOTIFY) {
+      } else if (this.section === LIB_SEC_BILIBILI) {
         // 哔哩哔哩子页的顶栏由 BilibiliPanel 自己画(普通页 / UP 主页 / 搜索页共用
         // 同一只 TopBar),不能再套通用顶栏。
         this.sectionBody()
@@ -322,8 +314,6 @@ export struct LibraryPage {
       this.notesSection()
     } else if (this.section === LIB_SEC_BILIBILI) {
       this.bilibiliSection()
-    } else if (this.section === LIB_SEC_SPOTIFY) {
-      this.spotifySection()
     }
   }
 
@@ -796,21 +786,6 @@ export struct LibraryPage {
         fontScale: this.fontScale,
         embedded: true,
         // 与音阁其它分段同一份让位量:末几行不被悬浮迷你播放条盖住。
-        bottomPad: this.bottomPad,
-        onBack: () => this.onBack()
-      })
-    }
-    .width('100%')
-    .height('100%')
-  }
-
-  @Builder
-  spotifySection() {
-    Column() {
-      SpotifyPanel({
-        scheme: this.scheme,
-        fontScale: this.fontScale,
-        embedded: true,
         bottomPad: this.bottomPad,
         onBack: () => this.onBack()
       })

@@ -526,7 +526,7 @@
     },
     {
       "name": "set_features_sub",
-      "value": "Activa los módulos que necesites: transcripción, emisión, sincronización local, Bilibili y Spotify"
+      "value": "Activa los módulos que necesites: transcripción, emisión, sincronización local y Bilibili"
     },
     {
       "name": "dlg_features_title",
@@ -2283,90 +2283,6 @@
     {
       "name": "confirm_delete_translate_model",
       "value": "Si lo borras, la próxima traducción lo volverá a descargar (unos 246 MB). Las traducciones ya generadas no se ven afectadas."
-    },
-    {
-      "name": "lib_spotify",
-      "value": "Spotify"
-    },
-    {
-      "name": "set_spotify",
-      "value": "Spotify"
-    },
-    {
-      "name": "spotify_login_desc",
-      "value": "Vincula tu cuenta de Spotify para ver los últimos episodios de tus programas guardados, tus programas guardados y buscar. La autorización se realiza en el navegador del sistema; las credenciales se quedan en este dispositivo."
-    },
-    {
-      "name": "spotify_client_id_label",
-      "value": "Spotify Client ID"
-    },
-    {
-      "name": "spotify_redirect_hint",
-      "value": "Crea una aplicación en el panel de desarrolladores de Spotify, configura la URI de redirección como reverb-spotify://callback y escribe su Client ID arriba."
-    },
-    {
-      "name": "spotify_login_button",
-      "value": "Autorizar con Spotify"
-    },
-    {
-      "name": "spotify_login_waiting",
-      "value": "Esperando la autorización de Spotify…"
-    },
-    {
-      "name": "spotify_login_failed",
-      "value": "La autorización falló. Revisa el Client ID y la red e inténtalo de nuevo."
-    },
-    {
-      "name": "spotify_logout",
-      "value": "Cerrar sesión"
-    },
-    {
-      "name": "spotify_tab_feed",
-      "value": "Novedades"
-    },
-    {
-      "name": "spotify_tab_saved",
-      "value": "Programas guardados"
-    },
-    {
-      "name": "spotify_tab_search",
-      "value": "Buscar"
-    },
-    {
-      "name": "spotify_episodes",
-      "value": "Episodios"
-    },
-    {
-      "name": "spotify_feed_empty",
-      "value": "Todavía no hay novedades de tus programas guardados"
-    },
-    {
-      "name": "spotify_saved_empty",
-      "value": "Aún no has guardado ningún programa"
-    },
-    {
-      "name": "spotify_episodes_empty",
-      "value": "Este programa aún no tiene episodios"
-    },
-    {
-      "name": "spotify_search_hint",
-      "value": "Buscar programas o episodios de Spotify"
-    },
-    {
-      "name": "spotify_search_empty",
-      "value": "No se encontró nada. Prueba con otra palabra."
-    },
-    {
-      "name": "spotify_open_hint",
-      "value": "Spotify no permite la reproducción completa dentro de la app; al tocar un elemento se abre en Spotify."
-    },
-    {
-      "name": "spotify_refresh",
-      "value": "Actualizar"
-    },
-    {
-      "name": "privacy_consent_spotify",
-      "value": "Vinculación de cuenta de Spotify (opcional). En la sección Spotify de Biblioteca puedes iniciar sesión mediante OAuth para leer tus programas guardados, los últimos episodios y buscar programas; la función está desactivada de forma predeterminada y requiere tu propio Client ID de Spotify. El token de autorización se guarda solo en este dispositivo, en spotify_auth.json, nunca en copias de seguridad, exportaciones ni registros, y se elimina al cerrar sesión. Solo se envía a los dominios propios de Spotify (accounts.spotify.com, api.spotify.com). Los episodios se abren en Spotify; la app no hace de proxy ni almacena audio."
     }
   ]
 }

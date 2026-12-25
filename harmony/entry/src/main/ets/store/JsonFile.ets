@@ -12,6 +12,16 @@ export class JsonFile {
 
   static init(filesDir: string): void {
     JsonFile.dir = filesDir;
+    // 旧授权文件及原子写入中断留下的临时文件。
+    try {
+      for (const name of fs.listFileSync(filesDir)) {
+        if (/^spotify_auth\.json(\.tmp(\.\d+)?)?$/.test(name)) {
+          JsonFile.unlinkQuiet(`${filesDir}/${name}`);
+        }
+      }
+    } catch (_) {
+      Log.w('Store', '旧授权文件清理失败');
+    }
   }
 
   /** 应用私有目录。服务卡片的 UI 侧刷新(WidgetUpdater)要它来回算封面缓存路径。 */
