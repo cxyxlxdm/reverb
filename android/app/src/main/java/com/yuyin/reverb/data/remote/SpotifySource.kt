@@ -10,8 +10,11 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.security.MessageDigest
@@ -27,10 +30,13 @@ import java.util.Base64
  *    按引导填自己的 Client ID,回调走 `reverb-spotify://callback`。Spotify 自 2026 年
  *    2 月起要求开发者主账号为 Premium,所以不是所有人都能走通。
  *  - 网页登录:应用内 WebView 登录 Spotify 网页版,取本机会话 Cookie `sp_dc`,经
- *    [SpotifyWebAuth] 换网页版访问令牌(非官方内部接口,不需要 Premium)。
+ *    [SpotifyWebAuth] 换网页版访问令牌(非官方内部接口,不需要 Premium)。网页版令牌
+ *    调公开 Web API 会被限流(429),所以网页登录这条路的资料 / 收藏 / 单集 / 搜索都走
+ *    网页播放器的 GraphQL 接口 `api-partner.spotify.com/pathfinder/v2/query`。
  * token 只存在本机 `spotify_auth.json`(网页登录的 `sp_dc` 存在 `spotify_cookie.json`),
- * 只发给 Spotify 自己的接口域(`open.spotify.com` / `api.spotify.com`;官方方式另含
- * `accounts.spotify.com`),以及网页登录换令牌时读一次公开的 TOTP 密钥 Gist。
+ * 只发给 Spotify 自己的接口域(`open.spotify.com` / `api.spotify.com` /
+ * `api-partner.spotify.com`;官方方式另含 `accounts.spotify.com`),以及网页登录换令牌时
+ * 读一次公开的 TOTP 密钥 Gist。
  *
  * ⚠️ 两件必须说清的限制:
  *  1. 官方方式要求每个应用有自己的 Client ID(公开标识),仓库里不能凭空变出一个,
@@ -242,9 +248,23 @@ class SpotifySource(
     }
 
     private suspend fun fetchProfileWithToken(access: String): Triple<String, String, String>? = withContext(Dispatchers.IO) {
+        if (authStore.currentMode() == SpotifyAuthStore.MODE_COOKIE) return@withContext fetchProfileGql(access)
         val data = getJsonWithToken("$API/me", access) ?: return@withContext null
         val img = data.optJSONArray("images")?.optJSONObject(0)?.optString("url").orEmpty()
         Triple(data.optString("id"), data.optString("display_name").ifBlank { data.optString("id") }, img)
+    }
+
+    /** 网页登录取昵称:网页版令牌调 `api.spotify.com/v1/me` 会被 429,改走 profileAttributes。 */
+    private suspend fun fetchProfileGql(access: String): Triple<String, String, String>? = withContext(Dispatchers.IO) {
+        val data = gqlRaw(SpotifyWebAuth.GQL_PROFILE, JSONObject(), access)?.second ?: return@withContext null
+        val p = data.optJSONObject("me")?.optJSONObject("profile") ?: return@withContext null
+        val uri = p.optString("uri")
+        val id = p.optString("username").ifBlank {
+            if (uri.startsWith("spotify:user:")) uri.removePrefix("spotify:user:") else ""
+        }
+        val name = p.optString("name").ifBlank { id }
+        val img = pickImage(p.optJSONObject("avatar")?.optJSONArray("sources"))
+        Triple(id, name, img)
     }
 
     /** 返回可用 access token;过期/强制刷新时按当前登录方式续期。失败按原因处理登录态。 */
@@ -302,6 +322,10 @@ class SpotifySource(
     // ---------------------------------------------------------------- 接口
 
     suspend fun fetchProfile(): Triple<String, String, String>? {
+        if (authStore.currentMode() == SpotifyAuthStore.MODE_COOKIE) {
+            val token = ensureAccessToken() ?: return null
+            return fetchProfileGql(token)
+        }
         val data = getJson("$API/me") ?: return null
         val img = data.optJSONArray("images")?.optJSONObject(0)?.optString("url").orEmpty()
         return Triple(data.optString("id"), data.optString("display_name").ifBlank { data.optString("id") }, img)
@@ -309,6 +333,7 @@ class SpotifySource(
 
     /** 收藏的节目(我的关注)。`limit` 上限 50,`offset` 翻页。 */
     suspend fun fetchSavedShows(offset: Int = 0, limit: Int = 50): ShowPage? {
+        if (authStore.currentMode() == SpotifyAuthStore.MODE_COOKIE) return fetchSavedShowsGql(offset, limit)
         val root = getJson("$API/me/shows?limit=$limit&offset=$offset") ?: return null
         val arr = root.optJSONArray("items") ?: return ShowPage(emptyList(), 0, false, -1)
         val shows = ArrayList<SpotifyShow>(arr.length())
@@ -326,6 +351,9 @@ class SpotifySource(
     /** 某档节目的一页单集(按发布时间倒序)。 */
     suspend fun fetchShowEpisodes(showId: String, showName: String = "", offset: Int = 0, limit: Int = 20): EpisodePage? {
         if (showId.isBlank()) return null
+        if (authStore.currentMode() == SpotifyAuthStore.MODE_COOKIE) {
+            return fetchShowEpisodesGql(showId, showName, offset, limit)
+        }
         val root = getJson("$API/shows/$showId/episodes?limit=$limit&offset=$offset&market=from_token")
             ?: return null
         val arr = root.optJSONArray("items") ?: return EpisodePage(emptyList(), 0, false, -1)
@@ -380,6 +408,7 @@ class SpotifySource(
     suspend fun search(query: String, offset: Int = 0): SearchResult? {
         val q = query.trim()
         if (q.isEmpty()) return SearchResult(emptyList(), emptyList(), false, -1)
+        if (authStore.currentMode() == SpotifyAuthStore.MODE_COOKIE) return searchGql(q, offset)
         val root = getJson("$API/search?q=${enc(q)}&type=show,episode&limit=20&offset=$offset") ?: return null
         val showsObj = root.optJSONObject("shows")
         val epsObj = root.optJSONObject("episodes")
@@ -395,6 +424,185 @@ class SpotifySource(
         Logger.i(TAG, "search shows=${shows.size} episodes=${episodes.size} hasMore=$hasMore")
         return SearchResult(shows, episodes, hasMore && (shows.isNotEmpty() || episodes.isNotEmpty()),
             if (hasMore) offset + 20 else -1)
+    }
+
+    // ---------------------------------------------------------------- 网页登录(GraphQL)
+
+    /**
+     * 网页版令牌调公开 Web API 一律 429,所以收藏节目、单集、搜索都走网页播放器的
+     * GraphQL 接口(api-partner.spotify.com/pathfinder/v2/query)。下面的字段路径都按
+     * 网页播放器当前返回的结构解析,Spotify 改结构时需要跟着调。
+     */
+
+    private suspend fun fetchSavedShowsGql(offset: Int, limit: Int): ShowPage? {
+        val lim = limit.coerceIn(1, 50)
+        val vars = JSONObject()
+            .put("filters", JSONArray().put("Podcasts & Shows"))
+            .put("order", JSONObject.NULL)
+            .put("textFilter", "")
+            .put(
+                "features",
+                JSONArray().put("LIKED_SONGS").put("YOUR_EPISODES_V2").put("PRERELEASES").put("EVENTS")
+            )
+            .put("limit", lim)
+            .put("offset", offset)
+            .put("flatten", true)
+            .put("expandedFolders", JSONArray())
+            .put("folderUri", JSONObject.NULL)
+            .put("includeFoldersWhenFlattening", false)
+        val data = gql(SpotifyWebAuth.GQL_LIBRARY, vars) ?: return null
+        val lv = data.optJSONObject("me")?.optJSONObject("libraryV3") ?: return null
+        val arr = lv.optJSONArray("items") ?: return ShowPage(emptyList(), 0, false, -1)
+        val shows = ArrayList<SpotifyShow>()
+        for (i in 0 until arr.length()) {
+            // 「Podcasts & Shows」筛选下会混进「Your Episodes」等播放列表,只取 Podcast。
+            val item = arr.optJSONObject(i)?.optJSONObject("item") ?: continue
+            val d = item.optJSONObject("data") ?: continue
+            if (d.optString("__typename") != "Podcast") continue
+            parseGqlShow(d)?.let(shows::add)
+        }
+        val raw = arr.length()
+        val total = lv.optInt("totalCount", raw)
+        val hasMore = raw > 0 && offset + raw < total
+        Logger.i(TAG, "saved shows offset=$offset count=${shows.size} total=$total")
+        return ShowPage(shows, total, hasMore, if (hasMore) offset + raw else -1)
+    }
+
+    private suspend fun fetchShowEpisodesGql(
+        showId: String,
+        showName: String,
+        offset: Int,
+        limit: Int
+    ): EpisodePage? {
+        val vars = JSONObject()
+            .put("uri", "spotify:show:$showId")
+            .put("offset", offset)
+            .put("limit", limit.coerceIn(1, 50))
+            .put("includeEpisodeContentRatingsV2", false)
+        val data = gql(SpotifyWebAuth.GQL_SHOW_EPISODES, vars) ?: return null
+        val ev = data.optJSONObject("podcastUnionV2")?.optJSONObject("episodesV2")
+            ?: return EpisodePage(emptyList(), 0, false, -1)
+        val arr = ev.optJSONArray("items") ?: return EpisodePage(emptyList(), 0, false, -1)
+        val out = ArrayList<SpotifyEpisode>(arr.length())
+        val fallbackShow = SpotifyShow(showId, showName, "", "", "", "https://open.spotify.com/show/$showId")
+        for (i in 0 until arr.length()) {
+            val d = arr.optJSONObject(i)?.optJSONObject("entity")?.optJSONObject("data") ?: continue
+            // 地区受限的单集只回 RestrictedContent,没有可展示字段,跳过。
+            if (d.optString("__typename") != "Episode") continue
+            parseGqlEpisode(d, fallbackShow)?.let(out::add)
+        }
+        val paging = ev.optJSONObject("pagingInfo")
+        val next = if (paging != null && paging.has("nextOffset") && !paging.isNull("nextOffset")) {
+            paging.optInt("nextOffset", -1)
+        } else -1
+        val hasMore = next > 0 && arr.length() > 0
+        return EpisodePage(
+            out,
+            ev.optInt("totalCount", out.size),
+            hasMore,
+            if (hasMore) next else -1
+        )
+    }
+
+    private suspend fun searchGql(q: String, offset: Int): SearchResult? {
+        val vars = JSONObject()
+            .put("searchTerm", q)
+            .put("offset", offset)
+            .put("limit", 20)
+            .put("numberOfTopResults", 5)
+            .put("includeAudiobooks", true)
+            .put("includeArtistHasConcertsField", false)
+            .put("includePreReleases", false)
+            .put("includeLocalConcertsField", false)
+            .put("includeAuthors", false)
+        val data = gql(SpotifyWebAuth.GQL_SEARCH, vars) ?: return null
+        val sv = data.optJSONObject("searchV2") ?: return SearchResult(emptyList(), emptyList(), false, -1)
+        val shows = ArrayList<SpotifyShow>()
+        val podcasts = sv.optJSONObject("podcasts")
+        podcasts?.optJSONArray("items")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val d = arr.optJSONObject(i)?.optJSONObject("data") ?: continue
+                if (d.optString("__typename") != "Podcast") continue
+                parseGqlShow(d)?.let(shows::add)
+            }
+        }
+        val episodes = ArrayList<SpotifyEpisode>()
+        val eps = sv.optJSONObject("episodes")
+        eps?.optJSONArray("items")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val d = arr.optJSONObject(i)?.optJSONObject("data") ?: continue
+                if (d.optString("__typename") != "Episode") continue
+                parseGqlEpisode(d, null)?.let(episodes::add)
+            }
+        }
+        val total = maxOf(podcasts?.optInt("totalCount", 0) ?: 0, eps?.optInt("totalCount", 0) ?: 0)
+        val hasMore = offset + 20 < total && (shows.isNotEmpty() || episodes.isNotEmpty())
+        Logger.i(TAG, "search shows=${shows.size} episodes=${episodes.size} hasMore=$hasMore")
+        return SearchResult(shows, episodes, hasMore, if (hasMore) offset + 20 else -1)
+    }
+
+    private fun parseGqlShow(d: JSONObject): SpotifyShow? {
+        val uri = d.optString("uri")
+        val id = if (uri.startsWith("spotify:show:")) uri.removePrefix("spotify:show:") else d.optString("id")
+        if (id.isBlank()) return null
+        val img = pickImage(d.optJSONObject("coverArt")?.optJSONArray("sources"))
+        val publisher = d.optJSONObject("publisher")?.optString("name").orEmpty()
+        return SpotifyShow(
+            id = id,
+            name = d.optString("name"),
+            publisher = publisher,
+            description = d.optString("description"),
+            imageUrl = img,
+            externalUrl = "https://open.spotify.com/show/$id"
+        )
+    }
+
+    private fun parseGqlEpisode(d: JSONObject, fallbackShow: SpotifyShow?): SpotifyEpisode? {
+        val uri = d.optString("uri")
+        val id = if (uri.startsWith("spotify:episode:")) uri.removePrefix("spotify:episode:") else d.optString("id")
+        if (id.isBlank()) return null
+        val podcast = d.optJSONObject("podcastV2")?.optJSONObject("data")
+        val showUri = podcast?.optString("uri").orEmpty()
+        val showId = if (showUri.startsWith("spotify:show:")) {
+            showUri.removePrefix("spotify:show:")
+        } else fallbackShow?.id.orEmpty()
+        val showName = podcast?.optString("name")?.takeIf { it.isNotBlank() } ?: fallbackShow?.name.orEmpty()
+        val img = pickImage(d.optJSONObject("coverArt")?.optJSONArray("sources"))
+            .ifBlank { pickImage(podcast?.optJSONObject("coverArt")?.optJSONArray("sources")) }
+            .ifBlank { fallbackShow?.imageUrl.orEmpty() }
+        val release = d.optJSONObject("releaseDate")?.optString("isoString").orEmpty()
+            .substringBefore('T')
+            .ifBlank { d.optString("releaseDate") }
+        val durationMs = d.optJSONObject("duration")?.optLong("totalMilliseconds", 0L) ?: 0L
+        return SpotifyEpisode(
+            id = id,
+            showId = showId,
+            showName = showName,
+            title = d.optString("name"),
+            description = d.optString("description"),
+            releaseDate = release,
+            durationSec = durationMs / 1000L,
+            imageUrl = img,
+            externalUrl = "https://open.spotify.com/episode/$id"
+        )
+    }
+
+    /** 封面 sources 里挑分辨率最大的一张。 */
+    private fun pickImage(sources: JSONArray?): String {
+        if (sources == null) return ""
+        var best = ""
+        var bestH = -1
+        for (i in 0 until sources.length()) {
+            val o = sources.optJSONObject(i) ?: continue
+            val u = o.optString("url")
+            if (u.isBlank()) continue
+            val h = o.optInt("height", 0)
+            if (h > bestH) {
+                bestH = h
+                best = u
+            }
+        }
+        return best
     }
 
     // ---------------------------------------------------------------- 解析
@@ -440,6 +648,63 @@ class SpotifySource(
     }
 
     // ---------------------------------------------------------------- 底层
+
+    /** 调网页播放器 GraphQL;401 时强制换一次令牌再试。返回 `data` 对象。 */
+    private suspend fun gql(op: SpotifyWebAuth.GqlOp, variables: JSONObject): JSONObject? =
+        withContext(Dispatchers.IO) {
+            for (attempt in 0 until 2) {
+                val token = ensureAccessToken(force = attempt > 0) ?: return@withContext null
+                val (code, data) = gqlRaw(op, variables, token) ?: return@withContext null
+                if (code == 401 && attempt == 0) continue
+                if (code !in 200..299 || data == null) {
+                    Logger.w(TAG, "gql http $code op=${op.name}")
+                    return@withContext null
+                }
+                return@withContext data
+            }
+            null
+        }
+
+    private fun gqlRaw(
+        op: SpotifyWebAuth.GqlOp,
+        variables: JSONObject,
+        token: String
+    ): Pair<Int, JSONObject?>? = try {
+        val body = JSONObject()
+            .put("variables", variables)
+            .put("operationName", op.name)
+            .put(
+                "extensions",
+                JSONObject().put(
+                    "persistedQuery",
+                    JSONObject().put("version", 1).put("sha256Hash", op.hash)
+                )
+            )
+            .toString()
+        val req = Request.Builder()
+            .url(SpotifyWebAuth.GQL_URL)
+            .header("Authorization", "Bearer $token")
+            .header("User-Agent", SpotifyWebAuth.BROWSER_UA)
+            .header("app-platform", "WebPlayer")
+            .header("Origin", "https://open.spotify.com")
+            .header("Referer", "https://open.spotify.com/")
+            .header("Accept", "application/json")
+            .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        client.newCall(req).execute().use { resp ->
+            val text = resp.body?.string()
+            val json = if (!text.isNullOrBlank()) runCatching { JSONObject(text) }.getOrNull() else null
+            val data = json?.optJSONObject("data")
+            if (json != null && data == null) {
+                val msg = json.optJSONArray("errors")?.optJSONObject(0)?.optString("message").orEmpty()
+                Logger.w(TAG, "gql error op=${op.name} ${msg.take(80)}")
+            }
+            resp.code to data
+        }
+    } catch (e: Exception) {
+        Logger.w(TAG, "gql error op=${op.name} ${e.javaClass.simpleName}")
+        null
+    }
 
     private suspend fun getJson(url: String): JSONObject? = withContext(Dispatchers.IO) {
         for (attempt in 0 until 2) {

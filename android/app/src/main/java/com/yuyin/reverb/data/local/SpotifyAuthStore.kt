@@ -177,6 +177,22 @@ class SpotifyAuthStore(context: Context) {
         }
     }
 
+    /** 补全/刷新账号资料(昵称、头像);不改令牌。老登录态缺资料时用它回填。 */
+    fun updateProfile(userId: String, displayName: String, imageUrl: String) {
+        val cur = _auth.value ?: return
+        if (userId.isBlank() && displayName.isBlank() && imageUrl.isBlank()) return
+        val next = cur.copy(
+            userId = userId.ifBlank { cur.userId },
+            displayName = displayName.ifBlank { cur.displayName },
+            imageUrl = imageUrl.ifBlank { cur.imageUrl }
+        )
+        if (next == cur) return
+        synchronized(lock) {
+            _auth.value = next
+            persistLocked(next)
+        }
+    }
+
     fun clear() {
         synchronized(lock) {
             val had = _auth.value != null || cookieFile.exists()

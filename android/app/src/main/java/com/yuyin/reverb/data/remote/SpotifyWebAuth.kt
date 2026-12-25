@@ -11,7 +11,7 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.math.floor
 
 /**
- * Spotify 网页版会话(非官方接口)的令牌换取。
+ * Spotify 网页版会话(非官方接口)的令牌换取与 GraphQL 操作常量。
  *
  * 网页登录后应用内 WebView 里会有 Spotify 的 `sp_dc` Cookie,拿它向
  * `open.spotify.com/api/token` 换一个网页版 access token。该接口 2026 起要求带
@@ -19,18 +19,32 @@ import kotlin.math.floor
  * (Spotify 偶尔轮换,所以不写死在包里),时间用 Spotify 自己的 `/api/server-time`
  * 校准。流程与 Spotube / Spotui 等开源客户端的实现一致。
  *
+ * 网页版令牌**不能**调公开的 `api.spotify.com/v1`(一律回 429 API rate limit exceeded),
+ * 只能调网页播放器自己的 GraphQL 接口 `api-partner.spotify.com/pathfinder/v2/query`。
+ * 下面这些操作名与持久化查询哈希取自 open.spotify.com 的网页播放器脚本,Spotify
+ * 更新网页版时哈希会轮换,届时需要重新从脚本里取。
+ *
  * ⚠️ 这是 Spotify 网页版的内部接口,不是公开 API:没有文档、随时可能变,也违反
  * Spotify 的服务条款。面板里把它作为「网页登录」单独一档,由用户自己选。
  */
 object SpotifyWebAuth {
     const val TOKEN_URL = "https://open.spotify.com/api/token"
     const val SERVER_TIME_URL = "https://open.spotify.com/api/server-time"
+    const val GQL_URL = "https://api-partner.spotify.com/pathfinder/v2/query"
     const val NUANCE_URL =
         "https://gist.githubusercontent.com/raw/22ed9c6ba463899e933427f7de1f0eef/nuances.json"
     const val LOGIN_URL =
         "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
     const val BROWSER_UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+    /** 一个网页播放器的 GraphQL 持久化查询:操作名 + sha256 哈希。 */
+    data class GqlOp(val name: String, val hash: String)
+
+    val GQL_PROFILE = GqlOp("profileAttributes", "08ffb4730af3746e04a8301396f20875dbbce10c75243803091a9274eacc8ac0")
+    val GQL_LIBRARY = GqlOp("libraryV3", "83c39c86ce0bd2f045ba068154ef1bf7a75483951fa1c7f1bf28a77b9540f38c")
+    val GQL_SHOW_EPISODES = GqlOp("queryPodcastEpisodes", "3539d746cf882f3909660de40b4ef472b3f5893a0761d617c282541de5d412c5")
+    val GQL_SEARCH = GqlOp("searchDesktop", "4801118d4a100f756e833d33984436a3899cff359c532f8fd3aaf174b60b3b49")
 
     data class WebToken(val accessToken: String, val expiresAtMs: Long)
 

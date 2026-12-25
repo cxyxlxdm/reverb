@@ -747,5 +747,5 @@
     <string name="spotify_cookie_waiting">正在登录，成功后自动完成…</string>
     <string name="spotify_cookie_retry">重试</string>
     <string name="spotify_cookie_back">返回</string>
-    <string name="privacy_consent_spotify">Spotify 账号关联（可选）。你可以在音阁的 Spotify 段选两种方式登录：官方 API（OAuth 授权，需要你自己在 Spotify 开发者后台创建应用并填写 Client ID）或网页登录（在应用内打开 Spotify 网页版登录页，用账号登录后由本机读取会话 Cookie sp_dc，再结合公开的 TOTP 密钥向 open.spotify.com 换取访问令牌）。授权令牌与网页会话 Cookie 只保存在本机 spotify_auth.json 与 spotify_cookie.json，不进入备份、导出或日志，退出登录即删除；请求只发给 Spotify 自己的接口域（accounts.spotify.com、api.spotify.com、open.spotify.com），以及读取 TOTP 密钥的公开 Gist（gist.githubusercontent.com，不携带任何账号信息）。网页登录走的是 Spotify 网页版内部接口，不是官方开放 API。单集点击后在 Spotify 中打开，本应用不代理或转存音频。</string>
+    <string name="privacy_consent_spotify">Spotify 账号关联（可选）。你可以在音阁的 Spotify 段选两种方式登录：官方 API（OAuth 授权，需要你自己在 Spotify 开发者后台创建应用并填写 Client ID）或网页登录（在应用内打开 Spotify 网页版登录页，用账号登录后由本机读取会话 Cookie sp_dc，再结合公开的 TOTP 密钥向 open.spotify.com 换取访问令牌）。授权令牌与网页会话 Cookie 只保存在本机 spotify_auth.json 与 spotify_cookie.json，不进入备份、导出或日志，退出登录即删除；请求只发给 Spotify 自己的接口域（accounts.spotify.com、api.spotify.com、api-partner.spotify.com、open.spotify.com），以及读取 TOTP 密钥的公开 Gist（gist.githubusercontent.com，不携带任何账号信息）。网页登录走的是 Spotify 网页版内部接口，不是官方开放 API。单集点击后在 Spotify 中打开，本应用不代理或转存音频。</string>
 </resources>

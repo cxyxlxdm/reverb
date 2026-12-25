@@ -254,7 +254,7 @@ fun SpotifyFollowScreen(onBack: () -> Unit) {
     }
 
     // 登录态一变:清空并重拉两块数据(退出登录时清空),拨回第一格。
-    LaunchedEffect(a?.userId, feedReload) {
+    LaunchedEffect(a != null, feedReload) {
         if (a == null) {
             selectedShow = null
             showEpisodes = emptyList()
@@ -277,8 +277,16 @@ fun SpotifyFollowScreen(onBack: () -> Unit) {
         feedLoading = false
     }
 
+    // 老登录态缺昵称(例如网页登录时资料接口失败):补拉一次资料回填,不重复拉动态。
+    LaunchedEffect(a?.userId) {
+        val cur = a ?: return@LaunchedEffect
+        if (cur.userId.isNotBlank() || cur.displayName.isNotBlank()) return@LaunchedEffect
+        val p = runCatching { source?.fetchProfile() }.getOrNull() ?: return@LaunchedEffect
+        store.updateProfile(p.first, p.second, p.third)
+    }
+
     // 收藏节目:登录后拉第一页;重试也走这里。动态流刷新不碰它。
-    LaunchedEffect(a?.userId, savedReload) {
+    LaunchedEffect(a != null, savedReload) {
         if (a == null) return@LaunchedEffect
         if (savedReload == 0 && saved.isNotEmpty()) return@LaunchedEffect
         savedLoading = true
