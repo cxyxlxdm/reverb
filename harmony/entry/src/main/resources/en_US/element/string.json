@@ -1418,7 +1418,7 @@
     },
     {
       "name": "about_p_features",
-      "value": "· Discover: paste an RSS feed URL above to subscribe\n· Search: the search box is for pasting RSS feed URLs; recent links stay in a local history (delete one or clear all)\n· Share shows: create an image with the show artwork, title, description and Reverb branding\n· Updates: every episode from the shows you follow, newest first, on its own tab\n· Library: subscriptions, favorites, downloads, up next, history and notes\n· Batch and shortcuts: tap an episode cover to open its channel; in Updates, Favorites, Downloads, History or a channel page, long-press a row and pick \"Select multiple\" to add the whole batch to Up next\n· Offline: download episodes to this device, optionally Wi-Fi only\n· Playback cache: episodes you play stay on this device and replay offline; loaded lists and artwork stay browsable without a connection, clearable in Settings\n· Playback: speed, skip, sleep timer, play modes (sequential / repeat one / shuffle), resume, background and lock screen controls; cast from the player to a TV or speaker on the same Wi-Fi\n· Transcript: on-device transcription (Chinese, English, Japanese, Korean and Cantonese), or read the publisher’s transcript when provided; full-text search and export as text or Markdown to share\n· Notes: mark the second a line lands on you and write a word about it; the Notes shelf turns them into a timeline you can tap back into\n· Show notes: swipe on the player page\n· Chapters: for episodes whose publisher ships a chapter list, the current chapter appears above the seek bar; tap to jump. The list is cached once fetched, so it works offline\n· Update reminders: get notified when a new episode lands\n· System backup: subscriptions, favorites, history, download records (links only), stamps, notes, listening stats and settings are backed up by the OS and migrate with device changes; audio and transcripts are not included\n· Appearance: dark/light/system, text size, accent colour, multiple languages"
+      "value": "· Discover: paste an RSS feed URL above to subscribe\n· Search: the search box is for pasting RSS feed URLs; recent links stay in a local history (delete one or clear all)\n· Share shows: create an image with the show artwork, title, description and Reverb branding\n· Updates: every episode from the shows you follow, newest first, on its own tab\n· Library: subscriptions, favorites, downloads, up next, history, notes and music. Import audio and matching LRC lyrics, like songs and create playlists.\n· Batch and shortcuts: tap an episode cover to open its channel; in Updates, Favorites, Downloads, History or a channel page, long-press a row and pick \"Select multiple\" to add the whole batch to Up next\n· Offline: download episodes to this device, optionally Wi-Fi only\n· Playback cache: episodes you play stay on this device and replay offline; loaded lists and artwork stay browsable without a connection, clearable in Settings\n· Playback: speed, skip, sleep timer, play modes (sequential / repeat one / shuffle), resume, background and lock screen controls; cast from the player to a TV or speaker on the same Wi-Fi\n· Transcript: on-device transcription (Chinese, English, Japanese, Korean and Cantonese), or read the publisher’s transcript when provided; full-text search and export as text or Markdown to share\n· Notes: mark the second a line lands on you and write a word about it; the Notes shelf turns them into a timeline you can tap back into\n· Show notes: swipe on the player page\n· Chapters: for episodes whose publisher ships a chapter list, the current chapter appears above the seek bar; tap to jump. The list is cached once fetched, so it works offline\n· Update reminders: get notified when a new episode lands\n· System backup: subscriptions, favorites, history, download records (links only), stamps, notes, listening stats and settings are backed up by the OS and migrate with device changes; audio and transcripts are not included\n· Appearance: dark/light/system, text size, accent colour, multiple languages"
     },
     {
       "name": "about_h_philosophy",
@@ -2283,6 +2283,78 @@
     {
       "name": "confirm_delete_translate_model",
       "value": "Deleting means the next translation downloads it again (about 246 MB). Existing translations are kept."
+    },
+    {
+      "name": "lib_music",
+      "value": "Music"
+    },
+    {
+      "name": "lib_music_add",
+      "value": "Import music"
+    },
+    {
+      "name": "lib_music_find",
+      "value": "Song or artist"
+    },
+    {
+      "name": "lib_music_all",
+      "value": "All songs"
+    },
+    {
+      "name": "lib_music_liked",
+      "value": "Liked songs"
+    },
+    {
+      "name": "lib_music_list",
+      "value": "Playlist"
+    },
+    {
+      "name": "lib_music_new",
+      "value": "New playlist"
+    },
+    {
+      "name": "lib_music_remove",
+      "value": "Remove song"
+    },
+    {
+      "name": "lib_music_confirm",
+      "value": "Remove the library copy and lyrics? Originals are kept."
+    },
+    {
+      "name": "lib_music_hint",
+      "value": "Choose audio and optional matching LRC files. Use Artist - Title filenames."
+    },
+    {
+      "name": "lib_music_failed",
+      "value": "Some files already exist, are unsupported or unreadable"
+    },
+    {
+      "name": "lib_music_privacy",
+      "value": "Your private library stores copies of selected audio, lyrics, playlists and likes locally. Removing a copy keeps the original."
+    },
+    {
+      "name": "lib_music_done",
+      "value": "Done"
+    },
+    {
+      "name": "lib_music_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "lib_music_empty",
+      "value": "No matching songs"
+    },
+    {
+      "name": "lib_music_seq",
+      "value": "In order"
+    },
+    {
+      "name": "lib_music_repeat",
+      "value": "Repeat one"
+    },
+    {
+      "name": "lib_music_shuffle",
+      "value": "Shuffle"
     }
   ]
 }

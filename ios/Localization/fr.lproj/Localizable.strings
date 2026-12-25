@@ -338,7 +338,7 @@
 "· 电台：随机漫游，或按时段与情境推荐" = "· Radio : balade aléatoire, ou suggestions selon l’heure et le contexte";
 "· 直播电台：手动收下常听的网络电台，或搜索在线电台目录（radio-browser.info）、从随包精选加入；点一下直接听。播放页可把声音投到同一 Wi-Fi 下的电视或音箱（使用系统自带的 AirPlay 接收端选择器）" = "· Radio en direct : gardez vos webradios, cherchez dans l’annuaire en ligne (radio-browser.info) ou ajoutez depuis la sélection incluse ; touchez pour écouter. Sur la page de lecture, vous pouvez diffuser le son vers un téléviseur ou une enceinte du même Wi-Fi (via le sélecteur AirPlay du système)";
 "· 追更：订阅频道播过的单集全在这一栏，按时间倒序翻看，可在页头手动刷新，可单独设这一栏的播放模式" = "· Nouveautés : tous les épisodes de vos abonnements dans une seule colonne, du plus récent au plus ancien ; actualisez depuis l’en-tête et donnez à cette colonne son propre mode de lecture";
-"· 音阁：订阅、收藏、下载、待播、历史、批注六栏管理" = "· Bibliothèque : abonnements, favoris, téléchargements, à écouter, historique et notes en six sections";
+"· 音阁：订阅、收藏、下载、待播、历史、批注和音乐。可导入本地音乐与同名 LRC 歌词，标记喜欢并创建歌单" = "· Bibliothèque : abonnements, favoris, téléchargements, à suivre, historique, notes et musique. Importez vos morceaux et paroles LRC, ajoutez des favoris et créez des listes.";
 "· 批量与直达：点任意单集封面直达它所属的频道；多个列表可切换「选择」把一批一次加入待播" = "· Lot et accès direct : cliquez sur la pochette d’un épisode pour ouvrir son émission ; plusieurs listes ont un mode Sélectionner pour ajouter un lot à À écouter d’un coup";
 "· 离线下载：下载的单集长期留在本机" = "· Hors ligne : les épisodes téléchargés restent sur ce Mac";
 "· 播放缓存：播过的单集自动留在本机，下次直接本地起播；断网时已加载的列表与封面仍可浏览，可在设置一键清除" = "· Cache de lecture : les épisodes écoutés restent sur ce Mac et démarrent en local la fois suivante ; les listes et pochettes déjà chargées restent consultables hors ligne, à vider depuis Réglages";
@@ -583,3 +583,16 @@
 
 /* 1.1.4 Bilibili account consent */
 "B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Liaison avec Bilibili (facultative). Ouvrez Réglages → Comptes liés et connectez-vous par QR code ou SMS pour lire les comptes suivis et leurs dernières publications, et écouter les vidéos comme des épisodes. Sans connexion, vous pouvez tout de même voir les vidéos populaires et rechercher des émissions dans la section Bilibili de la Médiathèque. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n'est envoyé qu'aux endpoints de Bilibili ; la recherche par mot-clé et la lecture restent anonymes.";
+
+"导入音乐" = "Importer";
+"搜索曲名或歌手" = "Titre ou artiste";
+"全部歌曲" = "Tous les titres";
+"我喜欢的音乐" = "Titres aimés";
+"歌单" = "Liste de lecture";
+"新建歌单" = "Nouvelle liste";
+"移除歌曲" = "Retirer le titre";
+"移除曲库副本和关联歌词？原文件不受影响。" = "Retirer la copie et les paroles ? Les originaux sont conservés.";
+"选择本地音频，可同时导入同名 LRC 歌词。支持「歌手 - 曲名」文件名。" = "Sélectionnez des fichiers audio et LRC de même nom. Format conseillé « Artiste - Titre ».";
+"部分文件重名、不支持或无法读取" = "Certains fichiers existent déjà ou sont incompatibles ou illisibles";
+"私人曲库仅在本机保存所选音频和歌词的副本、歌单和喜欢的歌曲。移除副本不影响原文件。" = "La bibliothèque privée conserve sur cet appareil les copies audio, les paroles, les listes et les favoris. Les originaux restent intacts.";
+"没有匹配的歌曲" = "Aucun titre trouvé";

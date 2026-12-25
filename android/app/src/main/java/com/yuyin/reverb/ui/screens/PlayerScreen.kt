@@ -152,6 +152,10 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
         return
     }
 
+    if (episode.id.startsWith("local-music:")) {
+        MusicNowPlaying(episode, onBack)
+        return
+    }
     val isFavorite = favorites.any { it.id == episode.id }
 
     val stamps by container.stampStore.stamps.collectAsStateWithLifecycle()

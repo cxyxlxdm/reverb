@@ -340,7 +340,7 @@
 "· 电台：随机漫游，或按时段与情境推荐" = "· Radio: roam at random, or get picks by time of day and context";
 "· 直播电台：手动收下常听的网络电台，或搜索在线电台目录（radio-browser.info）、从随包精选加入；点一下直接听。播放页可把声音投到同一 Wi-Fi 下的电视或音箱（使用系统自带的 AirPlay 接收端选择器）" = "· Live radio: keep your favourite internet radio streams, search an online directory (radio-browser.info), or add from the built-in selection; tap to listen. On the player page you can cast the sound to a TV or speaker on the same Wi-Fi (using the system AirPlay picker)";
 "· 追更：订阅频道播过的单集全在这一栏，按时间倒序翻看，可在页头手动刷新，可单独设这一栏的播放模式" = "· Updates: every episode of your subscribed shows in one column, newest first; refresh from the header and give this column its own play mode";
-"· 音阁：订阅、收藏、下载、待播、历史、批注六栏管理" = "· Library: subscriptions, favorites, downloads, up next, history and notes in six sections";
+"· 音阁：订阅、收藏、下载、待播、历史、批注和音乐。可导入本地音乐与同名 LRC 歌词，标记喜欢并创建歌单" = "· Library: subscriptions, favorites, downloads, up next, history, notes and music. Import audio and matching LRC lyrics, like songs and create playlists.";
 "· 批量与直达：点任意单集封面直达它所属的频道；多个列表可切换「选择」把一批一次加入待播" = "· Batch and jump: click any episode cover to open its show; several lists have a Select mode to add a batch to Up Next at once";
 "· 离线下载：下载的单集长期留在本机" = "· Offline: downloaded episodes stay on this Mac";
 "· 播放缓存：播过的单集自动留在本机，下次直接本地起播；断网时已加载的列表与封面仍可浏览，可在设置一键清除" = "· Playback cache: episodes you play stay on this Mac and start locally next time; loaded lists and artwork remain browsable offline, clearable in Settings";
@@ -585,3 +585,16 @@
 
 /* 1.1.4 Bilibili account consent */
 "B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Bilibili account link (optional). Open Settings → Linked accounts and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous.";
+
+"导入音乐" = "Import music";
+"搜索曲名或歌手" = "Song or artist";
+"全部歌曲" = "All songs";
+"我喜欢的音乐" = "Liked songs";
+"歌单" = "Playlist";
+"新建歌单" = "New playlist";
+"移除歌曲" = "Remove song";
+"移除曲库副本和关联歌词？原文件不受影响。" = "Remove the library copy and lyrics? Originals are kept.";
+"选择本地音频，可同时导入同名 LRC 歌词。支持「歌手 - 曲名」文件名。" = "Choose audio and optional matching LRC files. Use Artist - Title filenames.";
+"部分文件重名、不支持或无法读取" = "Some files already exist, are unsupported or unreadable";
+"私人曲库仅在本机保存所选音频和歌词的副本、歌单和喜欢的歌曲。移除副本不影响原文件。" = "Your private library stores copies of selected audio, lyrics, playlists and likes locally. Removing a copy keeps the original.";
+"没有匹配的歌曲" = "No matching songs";

@@ -207,7 +207,7 @@ object PlayerController {
             // 这里必须走 nextQueueIndex() 而不是自己算 +1:随机模式看的是表指针而不是列表下标,
             // 而单曲循环**不影响这个判据**(它只改自动续播那条路,见 advanceQueue)——
             // 手动「下一集」播到列表末尾就是没有下一集,按钮该灰。
-            _hasNext.value = _userQueue.value.isNotEmpty() || nextQueueIndex() != null
+            _hasNext.value = (_current.value?.id?.startsWith("local-music:") != true && _userQueue.value.isNotEmpty()) || nextQueueIndex() != null
             _hasPrev.value = prevQueueIndex() != null
         }
     }
@@ -468,7 +468,7 @@ object PlayerController {
     private fun isLiveNow(): Boolean =
         _liveStream.value || _current.value?.isLive == true || controller?.isCurrentMediaItemLive == true
 
-    private fun effectiveSpeed(live: Boolean = isLiveNow()): Float = if (live) 1.0f else _speed.value
+    private fun effectiveSpeed(live: Boolean = isLiveNow()): Float = if (live || _current.value?.id?.startsWith("local-music:") == true) 1.0f else _speed.value
 
     /**
      * 统一刷新直播判词。播放器晚一步才把当前项判成直播(HLS 清单要到 READY 才给 isLive)时,
@@ -595,7 +595,7 @@ object PlayerController {
         val st = stateStore ?: return
         // 直播流与电台同属「没有可恢复的身份」:流地址隔天多半已经失效,恢复出来只会是
         // 一个点了没反应的迷你条。up next 是用户自己排的,照旧保留。
-        if (_radioMode.value || _current.value?.isLive == true) {
+        if (_radioMode.value || _current.value?.isLive == true || _current.value?.id?.startsWith("local-music:") == true) {
             st.save(null, "", emptyList(), 0, _userQueue.value)
         } else {
             st.save(_current.value, _activeListTag.value, queue, queueIndex, _userQueue.value)
@@ -726,7 +726,7 @@ object PlayerController {
         }
         // 引导音频不是一集真正的节目,不该在重启后又冒出来占住播放条
         val saved = snap.current
-        val cur = saved?.takeUnless { com.yuyin.reverb.data.model.GuideEpisode.isGuide(it.id) }
+        val cur = saved?.takeUnless { (com.yuyin.reverb.data.model.GuideEpisode.isGuide(it.id) || it.id.startsWith("local-music:")) }
         if (cur == null) {
             // 读侧跳过之外还要**重写一次**:否则引导音频会一直留在文件里,
             // 每次冷启动都白跳一遍,而它占着的那格本可以放真正在播的那一集。
@@ -828,7 +828,7 @@ object PlayerController {
                 _sleepEndOfEpisode.value = false
                 // 自然听完:进度归零并标记已播完(引导音频除外 —— 它不进历史)
                 _current.value?.let {
-                    if (!com.yuyin.reverb.data.model.GuideEpisode.isGuide(it.id)) {
+                    if (!(com.yuyin.reverb.data.model.GuideEpisode.isGuide(it.id) || it.id.startsWith("local-music:"))) {
                         history?.updatePosition(it.id, 0, c?.duration ?: 0)
                         history?.markPlayed(it.id, true)
                     }
@@ -840,7 +840,7 @@ object PlayerController {
                     // 电台模式:本集播完自动抓下一首随机节目续播
                     _radioMode.value -> advanceRadio()
                     // 用户队列非空:自动接上队首,连续收听
-                    _userQueue.value.isNotEmpty() -> playQueueAt(0)
+                    (_current.value?.id?.startsWith("local-music:") != true && _userQueue.value.isNotEmpty()) -> playQueueAt(0)
                     // 上下文队列(点某一集起播的):按播放模式接下一集。
                     // 这条分支是加播放按钮那轮补上的 —— 之前列表播完一集就停在这里,
                     // 只有手动按下一集会走。现在**随机与单曲循环两档全靠它成立**
@@ -959,7 +959,7 @@ object PlayerController {
      */
     fun pauseForHandoff(): Pair<Episode, Long>? {
         val ep = _current.value ?: return null
-        if (ep.isLive) return null
+        if (ep.isLive || ep.id.startsWith("local-music:")) return null
         val c = controller
         if (c?.isPlaying == true) c.pause()
         val ms = currentPositionMs()
@@ -1042,7 +1042,7 @@ object PlayerController {
         } else {
             // 卡片起播的单集上下文先补成整列,否则这个键会被点、被处理,但什么都不会发生。
             _current.value?.let { expandContextFromFeed(it) }
-            if (_userQueue.value.isNotEmpty()) {
+            if ((_current.value?.id?.startsWith("local-music:") != true && _userQueue.value.isNotEmpty())) {
                 playQueueAt(0) // 用户队列优先:取队首播放
             } else advanceQueue()
         }
@@ -1102,7 +1102,12 @@ object PlayerController {
         val seq = ++playSeq
         // 选源三级:**下载 > 缓存 > 流式**。这里先查一次只是为了判断"要不要先解析直链",
         // 三件都是纯查询;真正的取用与记账都在 [commitAndPlay] 里。
-        val downloaded = DownloadManager.localPath(episode.id)?.takeIf { File(it).exists() }
+        val downloaded = if (episode.id.startsWith("local-music:")) {
+            val name = episode.id.removePrefix("local-music:")
+            val store = com.yuyin.reverb.data.local.LocalMusic
+            if (episode.audioUrl != episode.id || !store.audio(name)) return
+            File(store.folder(appContext ?: return), name).takeIf { it.isFile }?.absolutePath ?: return
+        } else DownloadManager.localPath(episode.id)?.takeIf { File(it).exists() }
         val cached = if (downloaded == null) AudioCacheManager.localPath(episode.id) else null
         if (controller != null && downloaded == null && cached == null &&
             BilibiliSource.isPseudo(episode.audioUrl)
@@ -1181,7 +1186,7 @@ object PlayerController {
         _duration.value = 0
         // 内置引导音频不是一集真正的播客：不进历史、不计收听时长，
         // 否则"收听时长"榜首会是引导音频，「继续收听」里也会挂着它。
-        val isGuide = com.yuyin.reverb.data.model.GuideEpisode.isGuide(episode.id)
+        val isGuide = (com.yuyin.reverb.data.model.GuideEpisode.isGuide(episode.id) || episode.id.startsWith("local-music:"))
         // 直播流不是"一集节目":没有起止,也就没有"听到哪了"可记。进度、历史、统计三样全关
         // (见 [saveProgress] / [countListening] / STATE_ENDED 三处同一条闸)。
         if (!isGuide && !episode.isLive) history?.record(episode, System.currentTimeMillis())
@@ -1408,6 +1413,17 @@ object PlayerController {
      * 播放器回 IDLE 用 [Player.stop] —— 之后 `playEpisode` 本来就重新 setMediaItem+prepare,
      * 不会有残留状态的路径。
      */
+    fun forgetMusic(name: String) {
+        val id = "local-music:" + name
+        if (_current.value?.id == id) return close()
+        val index = queue.indexOfFirst { it.id == id }
+        if (index < 0) return
+        queue = queue.filterNot { it.id == id }
+        if (index < queueIndex) queueIndex--
+        if (_playMode.value == PlayMode.SHUFFLE) rebuildShuffleOrder()
+        updateNavFlags()
+    }
+
     fun close() {
         log.i(TAG, "close id=${_current.value?.id}")
         // 作废在途的直链解析:关掉播放条之后它回来,不该把声音重新拉起来
@@ -1623,7 +1639,7 @@ object PlayerController {
         val c = controller ?: return
         val ep = _current.value ?: return
         // 引导音频不写历史：playEpisode 已跳过 record，这里若还写就会又建出一条
-        if (com.yuyin.reverb.data.model.GuideEpisode.isGuide(ep.id)) return
+        if ((com.yuyin.reverb.data.model.GuideEpisode.isGuide(ep.id) || ep.id.startsWith("local-music:"))) return
         // 直播流不写进度:它的"位置"是这一路流自己的时间刻度,与用户听没听过无关,
         // 写进历史还会让「继续收听」横条凭空多出一条永远"听到一半"的电台。
         if (ep.isLive) return
@@ -1642,7 +1658,7 @@ object PlayerController {
      */
     private fun countListening() {
         val ep = _current.value ?: run { lastCountedEpId = ""; return }
-        if (com.yuyin.reverb.data.model.GuideEpisode.isGuide(ep.id)) return   // 引导音频不计时长
+        if ((com.yuyin.reverb.data.model.GuideEpisode.isGuide(ep.id) || ep.id.startsWith("local-music:"))) return   // 引导音频不计时长
         if (ep.isLive) return   // 直播流同样不计:没有"内容长度"这个概念,累计只会是挂机时长
         val pos = _position.value
         if (ep.id == lastCountedEpId) {

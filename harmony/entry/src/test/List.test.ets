@@ -12,6 +12,7 @@ import radioStationsTest from './RadioStations.test';
 import catalogRegionTest from './CatalogRegion.test';
 import contentGateTest from './ContentGate.test';
 import bilibiliWbiTest from './BilibiliWbi.test';
+import localMusicTest from './LocalMusic.test';
 import translationTest from './Translation.test';
 
 /**
@@ -36,5 +37,6 @@ export default function testsuite(): void {
   catalogRegionTest();
   contentGateTest();
   bilibiliWbiTest();
+  localMusicTest();
   translationTest();
 }

@@ -11,6 +11,7 @@ import { PlayerController } from '../playback/PlayerController';
 import { ScreenHeader, TopBar, EmptyHint, Glyph, Sym, Artwork } from './Widgets';
 import { PodcastListItem, PodcastGridItem, EpisodeListItem, PlayModeButton, ConfirmDialog, ConfirmSpec, formatTime, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { QueueBody } from './QueuePage';
+import { MusicLibrary } from './MusicLibrary';
 import { BilibiliPanel } from './BilibiliPanel';
 import { StationStore } from '../store/StationStore';
 
@@ -163,6 +164,7 @@ export struct LibraryPage {
       { id: LIB_SEC_HISTORY, label: L.s('lib_history'), icon: Sym.historyClock },
       { id: LIB_SEC_NOTES, label: L.s('lib_notes'), icon: Sym.note }
     ];
+    items.push({ id: 'music', label: L.s('lib_music'), icon: Sym.library });
     if (this.settings.bilibiliEnabled) {
       items.push({ id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo });
     }
@@ -176,6 +178,7 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_QUEUE) return L.s('lib_queue');
     if (this.section === LIB_SEC_HISTORY) return L.s('lib_history');
     if (this.section === LIB_SEC_NOTES) return L.s('lib_notes');
+    if (this.section === 'music') return L.s('lib_music');
     if (this.section === LIB_SEC_BILIBILI) return L.s('lib_bilibili');
     return '';
   }
@@ -302,6 +305,8 @@ export struct LibraryPage {
   sectionBody() {
     if (this.section === LIB_SEC_SUBS) {
       this.subscriptionsSection()
+    } else if (this.section === 'music') {
+      MusicLibrary({ player: this.player, scheme: this.scheme, bottomPad: this.bottomPad })
     } else if (this.section === LIB_SEC_FAV) {
       this.favoritesSection()
     } else if (this.section === LIB_SEC_DL) {
@@ -637,6 +642,8 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_SUBS) {
       if (this.settings.subsGrid) this.subsGridScroller.scrollEdge(Edge.Top);
       else this.subsListScroller.scrollEdge(Edge.Top);
+    } else if (this.section === 'music') {
+      MusicLibrary({ player: this.player, scheme: this.scheme, bottomPad: this.bottomPad })
     } else if (this.section === LIB_SEC_FAV) {
       this.favScroller.scrollEdge(Edge.Top);
     } else if (this.section === LIB_SEC_DL) {
