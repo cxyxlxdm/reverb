@@ -29,6 +29,7 @@
   - 网页登录的数据接口修正（真机登录后列表全空、昵称空白）：实测网页版令牌调公开 `api.spotify.com/v1` 一律回 429 `API rate limit exceeded`，所以网页登录后的账号资料、收藏节目、节目单集与搜索改走网页播放器自己的 GraphQL 接口 `api-partner.spotify.com/pathfinder/v2/query`：`profileAttributes` 取昵称/头像、`libraryV3`（过滤器 `Podcasts & Shows`，只取 Podcast 条目，跳过混入的播放列表）取收藏节目、`queryPodcastEpisodes` 取单集（跳过地区受限的 `RestrictedContent`）、`searchDesktop` 取搜索节目与单集；操作哈希取自 open.spotify.com 当前网页播放器脚本。老登录态缺昵称时进入面板自动补拉资料回填（不再因回填导致动态流重载）。隐私同意页五语种说明、`docs/PRIVACY.md` 与 `site/reverb/privacy.html` 同步补上 `api-partner.spotify.com`（官网页面本轮未部署）。
   - 隐私同意页「Spotify 账号关联」一段改写为双模式说明，`SettingsStore.PRIVACY_VERSION` 15 → 16（已同意旧版的用户会再看一次同意页）；`docs/PRIVACY.md` 与 `site/reverb/privacy.html` 同步新增 `open.spotify.com`、`gist.githubusercontent.com` 两条请求与 `spotify_cookie.json` 存储说明（官网页面本轮未部署）。
 - HarmonyOS / macOS / iOS 尚未同步这次引导与双模式登录，仍是旧版未登录面板（仅 OAuth + Client ID）。
+- 迭代范围、两条登录路线的调研细节（含网页播放器 GraphQL 操作哈希）以及应用内播放可行性结论（DRM / WebView 无 Widevine / 播客 RSS 匹配未开工）见 `docs/SPOTIFY-LOGIN.md`。
 
 ---
 
