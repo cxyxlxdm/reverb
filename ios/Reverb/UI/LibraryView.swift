@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 音阁:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注。段序与另三端一致。
+/// 音阁:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 音乐。段序与另三端一致。
 struct LibraryView: View {
     enum Segment: String, CaseIterable, Identifiable {
         case subscriptions = "订阅"
@@ -9,8 +9,8 @@ struct LibraryView: View {
         case queue = "待播"
         case history = "历史"
         case notes = "批注"
-        case music = "音乐"
         case bilibili = "哔哩哔哩"
+        case music = "音乐"
         var id: String { rawValue }
     }
 

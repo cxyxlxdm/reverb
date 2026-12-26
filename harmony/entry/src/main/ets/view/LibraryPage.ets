@@ -152,7 +152,7 @@ export struct LibraryPage {
   }
 
   /// 音阁菜单(与 Android `LibraryScreen` 同序):订阅 / 收藏 / 下载 / 待播 /
-  /// 历史 / 批注 / 哔哩哔哩,一行一个功能并带图标。
+  /// 历史 / 批注 / 哔哩哔哩 / 音乐,一行一个功能并带图标。
   /// 华为应用商店档没有电台(连入口一起删掉,不受任何设置开关影响);
   /// 哔哩哔哩入口受功能开关控制,默认不显示。
   private menuItems(): LibMenuItem[] {
@@ -164,10 +164,10 @@ export struct LibraryPage {
       { id: LIB_SEC_HISTORY, label: L.s('lib_history'), icon: Sym.historyClock },
       { id: LIB_SEC_NOTES, label: L.s('lib_notes'), icon: Sym.note }
     ];
-    items.push({ id: 'music', label: L.s('lib_music'), icon: Sym.library });
     if (this.settings.bilibiliEnabled) {
       items.push({ id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo });
     }
+    items.push({ id: 'music', label: L.s('lib_music'), icon: Sym.library });
     return items;
   }
 

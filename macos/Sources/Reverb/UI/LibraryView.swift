@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 音阁(1.1.8):桌面端用**横向 tab** 切换订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台,
+/// 音阁(1.1.8):桌面端用**横向 tab** 切换订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 音乐 / 电台,
 /// 不再像手机那样一行一个入口再推子页 —— 八行菜单在桌面既占地方又不好看。
 /// tab 内容直接铺在下方;电台关掉时那格不出现。
 struct LibraryView: View {
@@ -11,8 +11,8 @@ struct LibraryView: View {
         case queue = "待播"
         case history = "历史"
         case notes = "批注"
-        case music = "音乐"
         case bilibili = "哔哩哔哩"
+        case music = "音乐"
         case radio = "电台"
         var id: String { rawValue }
 
