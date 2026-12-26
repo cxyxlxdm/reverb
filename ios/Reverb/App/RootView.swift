@@ -18,7 +18,7 @@ struct RootView: View {
     @State private var libraryPath = NavigationPath()
     @State private var settingsPath = NavigationPath()
     /// 双击底部 tab 回顶:每一格自己一个计数器,改哪个就只让哪一页滚。
-    /// 为什么不用"滚到第 0 项"的共享状态:三页各有一批滚动容器(音阁一段一个),
+    /// 为什么不用"滚到第 0 项"的共享状态:三页各有一批滚动容器(音阁各子页独立),
     /// 由各页按自己当前那一段去解释这个数,外壳不掺和(与 Android 三个 token 同形)。
     @State private var discoverTopToken = 0
     @State private var inboxTopToken = 0
@@ -73,6 +73,10 @@ struct RootView: View {
 
             TabRoot(path: $libraryPath, showPlayer: $showPlayer) {
                 LibraryView(scrollTopToken: libraryTopToken)
+                    .navigationDestination(for: LibrarySection.self) { section in
+                        LibrarySectionView(section: section, scrollTopToken: libraryTopToken)
+                            .miniPlayerInset(player: player, showPlayer: $showPlayer)
+                    }
             }
                 .tabItem { Label("音阁", systemImage: "books.vertical") }
                 .tag(Tab.library)
@@ -167,6 +171,18 @@ enum FontScale {
     }
 }
 
+// 推入音阁子页后，根页面的 safeAreaInset 不会随导航栈显示。
+private extension View {
+    func miniPlayerInset(player: PlayerController, showPlayer: Binding<Bool>) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            if player.current != nil {
+                MiniPlayer { showPlayer.wrappedValue = true }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+    }
+}
+
 /// 每格 Tab 的外壳:导航栈 + 频道页目的地 + 底部迷你播放条。
 private struct TabRoot<Content: View>: View {
     @Binding var path: NavigationPath
@@ -179,12 +195,7 @@ private struct TabRoot<Content: View>: View {
         NavigationStack(path: $path) {
             content()
                 .navigationDestination(for: Podcast.self) { PodcastDetailView(podcast: $0) }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if player.current != nil {
-                        MiniPlayer { showPlayer = true }
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                }
+                .miniPlayerInset(player: player, showPlayer: $showPlayer)
         }
         .animation(.spring(response: 0.32, dampingFraction: 0.86), value: player.current != nil)
         .tint(Theme.accent(settings.accentIndex))

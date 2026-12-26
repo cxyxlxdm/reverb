@@ -1,37 +1,109 @@
 import SwiftUI
 
-/// 音阁:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 音乐。段序与另三端一致。
-struct LibraryView: View {
-    enum Segment: String, CaseIterable, Identifiable {
-        case subscriptions = "订阅"
-        case favorites = "收藏"
-        case downloads = "下载"
-        case queue = "待播"
-        case history = "历史"
-        case notes = "批注"
-        case bilibili = "哔哩哔哩"
-        case music = "音乐"
-        var id: String { rawValue }
-    }
+/// 音阁入口顺序与 Android、鸿蒙一致。iOS 的电台保留在底部导航。
+enum LibrarySection: String, CaseIterable, Identifiable {
+    case subscriptions = "订阅"
+    case favorites = "收藏"
+    case downloads = "下载"
+    case queue = "待播"
+    case history = "历史"
+    case notes = "批注"
+    case bilibili = "哔哩哔哩"
+    case music = "音乐"
+    var id: String { rawValue }
 
+    var symbol: String {
+        switch self {
+        case .subscriptions: "play.rectangle.on.rectangle"
+        case .favorites: "heart"
+        case .downloads: "arrow.down.to.line"
+        case .queue: "list.bullet"
+        case .history: "clock.arrow.circlepath"
+        case .notes: "square.and.pencil"
+        case .bilibili: "play.rectangle.fill"
+        case .music: "music.note.list"
+        }
+    }
+}
+
+struct LibraryView: View {
+    @EnvironmentObject var env: AppEnvironment
+    @EnvironmentObject var settings: SettingsStore
+    @State private var showListenStats = false
+    let scrollTopToken: Int
+
+    var body: some View {
+        let accent = Theme.accent(settings.accentIndex)
+        ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 0) {
+                    ForEach(LibrarySection.allCases) { section in
+                        if section != .subscriptions {
+                            Divider()
+                                .padding(.horizontal, Metrics.pagePadding)
+                                .padding(.leading, 52)
+                        }
+                        NavigationLink(value: section) {
+                            HStack(spacing: 14) {
+                                Image(systemName: section.symbol)
+                                    .font(.system(size: 20, weight: .medium))
+                                    .foregroundStyle(accent)
+                                    .frame(width: 38, height: 38)
+                                    .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                                    .accessibilityHidden(true)
+                                Text(LocalizedStringKey(section.rawValue))
+                                    .font(.body)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 13)
+                            .padding(.horizontal, Metrics.pagePadding)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .id(section)
+                    }
+                }
+                .frame(maxWidth: Metrics.contentMaxWidth)
+                .frame(maxWidth: .infinity)
+            }
+            .onChange(of: scrollTopToken) { _, _ in
+                proxy.scrollTo(LibrarySection.subscriptions, anchor: .top)
+            }
+        }
+        .navigationTitle("音阁")
+        .toolbarTitleDisplayMode(.inlineLarge)
+        .sheet(isPresented: $showListenStats) {
+            ListenStatsView()
+                .environmentObject(env.listenStats)
+                .environmentObject(settings)
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showListenStats = true } label: {
+                    Image(systemName: "chart.bar.xaxis")
+                }
+                .accessibilityLabel(Text("收听时长"))
+            }
+        }
+    }
+}
+
+struct LibrarySectionView: View {
+    let section: LibrarySection
+    let scrollTopToken: Int
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var downloads: DownloadStore
     @EnvironmentObject var downloadManager: DownloadManager
 
-    /// 双击底部「音阁」时外壳递增这个数(见 RootView)。默认 0,除根视图外没有别的调用点。
-    var scrollTopToken: Int = 0
-    /// 六个分段共用一个锚点 id:同一时刻只渲染一段,屏上只有一个滚动容器。
     private static let topAnchor = "library-top"
 
-    @State private var segment: Segment = .subscriptions
     @State private var pendingDelete: Episode?
     @State private var pendingNoteDelete: EpisodeNote?
     @State private var confirmClearHistory = false
     @State private var confirmClearQueue = false
-    @State private var showListenStats = false
-    /// 每一段各自一份多选状态(集合里存 id,跨段共用会「在这段选、在那段入队」)。
+    /// 每次推入子页时独立持有多选状态。
     @StateObject private var selection = EpisodeSelection()
 
     private var accent: Color { Theme.accent(settings.accentIndex) }
@@ -43,9 +115,9 @@ struct LibraryView: View {
     private let columns = [GridItem(.adaptive(minimum: Metrics.cardMin),
                                     spacing: Metrics.gridSpacing)]
 
-    /// 当前分段可多选的那些集(全选与入队都以它为准 —— 被 Lazy 容器回收的行不参与)。
+    /// 当前子页可多选的那些集(全选与入队都以它为准 —— 被 Lazy 容器回收的行不参与)。
     private var selectableItems: [Episode] {
-        switch segment {
+        switch section {
         case .favorites: return env.favorites.favorites
         case .downloads: return downloads.downloads.map(\.episode)
         case .history: return env.history.history.map(\.episode)
@@ -60,10 +132,10 @@ struct LibraryView: View {
         }
     }
 
-    /// 回顶。待播那段是 SwiftUI `List`,零高锚点插进去会变成一行空行,
-    /// 所以它直接定位到队列第一条;其余五段都是 `ScrollView` + 共同锚点。
+    /// 回顶。待播页是 SwiftUI `List`,零高锚点插进去会变成一行空行,
+    /// 所以它直接定位到队列第一条;其余五个播客子页都是 `ScrollView` + 共同锚点。
     private func scrollToTop(_ proxy: ScrollViewProxy) {
-        if segment == .queue {
+        if section == .queue {
             if let first = player.userQueue.first { proxy.scrollTo(first.id, anchor: .top) }
         } else {
             proxy.scrollTo(Self.topAnchor, anchor: .top)
@@ -71,19 +143,16 @@ struct LibraryView: View {
     }
 
     private var page: some View {
-        VStack(spacing: 0) {
-            segmentBar
-            Group {
-                switch segment {
-                case .subscriptions: subscriptionsGrid
-                case .favorites: favoritesList
-                case .downloads: downloadsList
-                case .queue: queueList
-                case .history: historyList
-                case .notes: notesList
-                case .music: MusicLibraryView()
-                case .bilibili: BilibiliFollowSheet(embedded: true)
-                }
+        Group {
+            switch section {
+            case .subscriptions: subscriptionsGrid
+            case .favorites: favoritesList
+            case .downloads: downloadsList
+            case .queue: queueList
+            case .history: historyList
+            case .notes: notesList
+            case .music: MusicLibraryView()
+            case .bilibili: BilibiliFollowSheet(embedded: true)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -95,16 +164,15 @@ struct LibraryView: View {
                     onAll: { selection.picked = Set(shown.map(\.id)) },
                     onEnqueue: {
                         selection.enqueue(from: shown, using: player,
-                                          log: "列=\(segment.rawValue)")
+                                          log: "列=\(section.rawValue)")
                     },
                     onExit: { selection.reset() },
                     accent: accent)
             }
         }
         .selectionToast(selection)
-        .onChange(of: segment) { _, _ in selection.reset() }
-        .navigationTitle("音阁")
-        .toolbarTitleDisplayMode(.inlineLarge)
+        .navigationTitle(Text(LocalizedStringKey(section.rawValue)))
+        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("删除此单集的离线文件?", isPresented: Binding(
             get: { pendingDelete != nil },
             set: { if !$0 { pendingDelete = nil } }
@@ -139,19 +207,8 @@ struct LibraryView: View {
         } message: {
             Text("将清空待播队列中的全部单集，无法恢复。")
         }
-        .sheet(isPresented: $showListenStats) {
-            ListenStatsView()
-                .environmentObject(env.listenStats)
-                .environmentObject(settings)
-        }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showListenStats = true } label: {
-                    Image(systemName: "chart.bar.xaxis")
-                }
-                .accessibilityLabel(Text("收听时长"))
-            }
-            if segment == .subscriptions {
+            if section == .subscriptions {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         settings.subsGrid.toggle()
@@ -162,17 +219,17 @@ struct LibraryView: View {
                     .accessibilityLabel(Text("切换订阅排列"))
                 }
             }
-            if segment == .favorites || segment == .downloads {
+            if section == .favorites || section == .downloads {
                 ToolbarItem(placement: .topBarTrailing) {
-                    PlayModeButton(tag: segment == .favorites ? ListTag.fav : ListTag.dl)
+                    PlayModeButton(tag: section == .favorites ? ListTag.fav : ListTag.dl)
                 }
             }
-            if segment == .queue && !player.userQueue.isEmpty {
+            if section == .queue && !player.userQueue.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     EditButton()
                 }
             }
-            if segment == .queue && !player.userQueue.isEmpty {
+            if section == .queue && !player.userQueue.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(role: .destructive) { confirmClearQueue = true } label: {
                         Image(systemName: "trash")
@@ -180,7 +237,7 @@ struct LibraryView: View {
                     .accessibilityLabel(Text("清空待播"))
                 }
             }
-            if segment == .history && !env.history.history.isEmpty {
+            if section == .history && !env.history.history.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(role: .destructive) { confirmClearHistory = true } label: {
                         Image(systemName: "trash")
@@ -189,30 +246,6 @@ struct LibraryView: View {
                 }
             }
         }
-    }
-
-    private var segmentBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Segment.allCases) { s in
-                    Button {
-                        segment = s
-                    } label: {
-                        Text(LocalizedStringKey(s.rawValue))
-                            .font(.subheadline.weight(segment == s ? .semibold : .regular))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(segment == s ? accent.opacity(0.16) : Color.secondary.opacity(0.09),
-                                        in: Capsule())
-                            .foregroundStyle(segment == s ? accent : .primary)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, Metrics.pagePadding)
-        }
-        .padding(.top, 6)
-        .padding(.bottom, 10)
     }
 
     // MARK: - 订阅

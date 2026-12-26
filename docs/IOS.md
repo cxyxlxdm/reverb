@@ -540,7 +540,7 @@ iOS 没有点击注入通道(`devicectl` 不能点屏幕,WDA runner 装不上),�
 | 编译门 | ✅ `./build-ios.sh` / `xcodebuild` 加 `OTHER_SWIFT_FLAGS=-disable-sandbox` 后 `BUILD SUCCEEDED`(本机 Swift 宏插件沙箱拒绝) |
 | 签名 | ✅ 免费 Personal Team `J4YCBW8ZG7`;`Apple Development: ailurus@foxmail.com (ACYBTV5UFW)`;两个 target 的 7 天开发描述文件已生成在 `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`(Xcode 27 新位置,**不是** `~/Library/MobileDevice/Provisioning Profiles/`),2026-12-23 重新生成、2026-12-30 15:19 UTC 到期 |
 | archive / export | ✅ 2026-12-26 再次跑通:`DEVELOPMENT_TEAM=J4YCBW8ZG7 EXPORT_METHOD=development OTHER_SWIFT_FLAGS=-disable-sandbox ./build-ios.sh --export`,脚本验收 + `codesign --verify --deep --strict` 全过(脚本导出名为 `reverb-ios-<ver>-<build>.ipa`,发布时改名加 `-development-signed` 后缀) |
-| 1.1.10 ipa | ✅ `ios/dist/reverb-ios-1.1.10-20-development-signed.ipa`，2,911,356 B / `07a8f8a3c68919553040f4a59585aa6014327b55b6b57727e5fca5204d36ed26`。已在 iPhone 16 Pro 安装并重新启动 1.1.10（20），描述文件 2026-12-30 15:19 UTC 到期。 |
+| 1.1.10 ipa | ✅ `ios/dist/reverb-ios-1.1.10-21-development-signed.ipa`，2,918,506 B / `5ce42ef27dce14e1e6bd1103cf8af99f35dfe2edad4355a3ca5b138b5d9f5307`。已在 iPhone 16 Pro 安装并重新启动 1.1.10（21）。音阁改为竖排入口列表，点按整行进入子页。描述文件 2026-12-30 15:19 UTC 到期。 |
 | 1.1.9 ipa | ✅ `ios/dist/reverb-ios-1.1.9-19-development-signed.ipa`,2,771,106 B / `8a4cd5953eba435f25c97c9377e1f023d00990e4a1a086617390770674d5a861`,1.1.9(19),描述文件 2026-12-30 15:19 UTC 到期 |
 | 1.1.0 ipa | ✅ `ios/dist/reverb-ios-1.1.0-4.ipa`,2,517,022 B / `0663522c4eb4d6f962a84b32cf993f4fb69bba302c6d65ed64d1307fc4f9244e`,1.1.0(4),描述文件 2026-12-11 09:23(北京时间)到期,2 台设备;已替换公开仓资产 |
 | 注意 | ⚠️ 7 天描述文件到期后装的 App 会打不开,需重新签名出包并重装;`--upload` / TestFlight 仍不可用(免费账号),也不再需要 |
