@@ -328,6 +328,16 @@ struct MusicCollection: Codable {
         prune(ep)
     }
 
+    mutating func assign(_ ep: Episode, to selected: Set<String>) {
+        for name in Set(lists.keys).union(selected) where name != "*" && !name.isEmpty {
+            var ids = lists[name] ?? []
+            guard ids.contains(ep.id) != selected.contains(name) else { continue }
+            if selected.contains(name) { ids.append(ep.id) } else { ids.removeAll { $0 == ep.id } }
+            lists[name] = ids.isEmpty ? nil : ids
+        }
+        prune(ep)
+    }
+
     mutating func record(_ ep: Episode) {
         guard ep.isMusic, recent.first != ep.id else { return }
         recent.removeAll { $0 == ep.id }
@@ -368,6 +378,7 @@ final class MusicShelf: ObservableObject {
         data = AppSupport.load(Self.file, as: MusicCollection.self) ?? MusicCollection(legacy: legacy)
     }
     func toggle(_ ep: Episode, _ list: String = "*") { data.toggle(ep, list) }
+    func assign(_ ep: Episode, to selected: Set<String>) { data.assign(ep, to: selected) }
     func record(_ ep: Episode) {
         if ep.isMusic && data.recent.first != ep.id { data.record(ep) }
     }
@@ -388,15 +399,116 @@ struct MusicHeart: View {
     }
 }
 
+private struct PlaylistSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var shelf = MusicShelf.shared
+    let ep: Episode
+    let remove: (() -> Void)?
+    private let names: [String]
+    private let original: Set<String>
+    @State private var chosen: Set<String>
+    @State private var creating: Bool
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    init(ep: Episode, remove: (() -> Void)?) {
+        self.ep = ep
+        self.remove = remove
+        let lists = MusicShelf.shared.data.lists
+        let keys = lists.keys.filter { $0 != "*" }.sorted()
+        names = keys
+        let selected = Set(keys.filter { lists[$0]?.contains(ep.id) == true })
+        original = selected
+        _chosen = State(initialValue: selected)
+        _creating = State(initialValue: keys.isEmpty)
+    }
+
+    private var name: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var duplicate: Bool { names.contains(name) }
+
+    private var newPlaylist: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if creating {
+                HStack {
+                    TextField("新建歌单", text: $draft).focused($focused)
+                        .textFieldStyle(.roundedBorder)
+                        .onChange(of: draft) { value in
+                            if value.count > 80 { draft = String(value.prefix(80)) }
+                        }
+                    if !names.isEmpty {
+                        Button { draft = ""; creating = false } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }.buttonStyle(.plain).accessibilityLabel(Text("取消"))
+                    }
+                }.frame(minHeight: 44)
+                if duplicate { Text("歌单已存在，请直接勾选").font(.caption).foregroundStyle(.red) }
+            } else {
+                Button { creating = true; focused = true } label: {
+                    Label("新建歌单", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("添加到歌单").font(.title2.bold())
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary)
+                }.buttonStyle(.plain).accessibilityLabel(Text("取消")).keyboardShortcut(.cancelAction)
+            }
+            Text(verbatim: ep.title).lineLimit(1).foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    newPlaylist
+                    ForEach(names, id: \.self) { key in
+                        Button {
+                            if !chosen.insert(key).inserted { chosen.remove(key) }
+                            if name == key { draft = ""; creating = false }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "music.note.list").foregroundStyle(.secondary)
+                                Text(verbatim: key).lineLimit(2).multilineTextAlignment(.leading)
+                                Spacer()
+                                Text(verbatim: String(shelf.data.lists[key]?.count ?? 0)).foregroundStyle(.secondary)
+                                Image(systemName: chosen.contains(key) ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3).foregroundStyle(chosen.contains(key) ? Color.accentColor : Color.secondary)
+                            }.frame(minHeight: 50).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityAddTraits(chosen.contains(key) ? .isSelected : [])
+                    }
+                    if let remove {
+                        Button("移除歌曲", role: .destructive) { dismiss(); remove() }
+                            .buttonStyle(.borderless).padding(.vertical, 12)
+                    }
+                }
+            }
+            Button {
+                shelf.assign(ep, to: name.isEmpty ? chosen : chosen.union([name]))
+                dismiss()
+            } label: {
+                Text("完成").frame(maxWidth: .infinity, minHeight: 30)
+            }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                .disabled(duplicate || name == "*" || (name.isEmpty && original == chosen))
+        }.padding(20)
+        #if os(macOS)
+        .frame(width: 410, height: 420)
+        #else
+        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        #endif
+    }
+}
+
 struct MusicTrackRow: View {
     @EnvironmentObject var player: PlayerController
-    @ObservedObject private var shelf = MusicShelf.shared
     let index: Int
     let items: [Episode]
     var showSource = false
     var remove: (() -> Void)?
     @State private var adding = false
-    @State private var draft = ""
+    @State private var pendingRemoval = false
 
     var body: some View {
         let ep = items[index]
@@ -405,23 +517,15 @@ struct MusicTrackRow: View {
                 MusicRow(index: index, ep: ep, showSource: showSource)
             }.buttonStyle(.plain)
             MusicHeart(ep: ep)
-            Menu {
-                Button("新建歌单") { draft = ""; adding = true }
-                ForEach(shelf.data.lists.keys.sorted().filter { $0 != "*" }, id: \.self) { key in
-                    Button((shelf.data.lists[key]?.contains(ep.id) == true ? "✓ " : "") + key) {
-                        shelf.toggle(ep, key)
-                    }
-                }
-                if let remove { Button("移除歌曲", role: .destructive, action: remove) }
-            } label: { Image(systemName: "ellipsis").frame(width: 32, height: 44) }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(Text("歌单"))
+            Button { adding = true } label: {
+                Image(systemName: "ellipsis").rotationEffect(.degrees(90)).frame(width: 40, height: 44)
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel(Text("添加到歌单"))
         }
-        .alert("新建歌单", isPresented: $adding) {
-            TextField("歌单", text: $draft)
-            let key = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-            Button("完成") { shelf.toggle(ep, key) }
-                .disabled(key.isEmpty || key == "*" || shelf.data.lists[key] != nil)
-            Button("取消", role: .cancel) {}
+        .sheet(isPresented: $adding, onDismiss: {
+            if pendingRemoval { pendingRemoval = false; remove?() }
+        }) {
+            PlaylistSheet(ep: ep, remove: remove == nil ? nil : { pendingRemoval = true })
         }
     }
 }

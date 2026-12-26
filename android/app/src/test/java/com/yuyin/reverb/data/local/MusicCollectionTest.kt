@@ -6,6 +6,23 @@ import org.junit.Test
 
 class MusicCollectionTest {
     private fun track(i: Int) = Episode("netease-track:$i", "title", "", "private-url", "private-art", "artist")
+    @Test fun assignSeveralListsWithoutTouchingHeartHistoryOrOrder() {
+        val song = track(1)
+        val before = MusicCollection().toggle(song, "*").record(song)
+            .toggle(song, "A").toggle(track(2), "A").toggle(song, "B")
+        val after = before.assign(song, setOf("A", "C", "D"))
+        assertEquals(listOf("A", "C", "D"), after.names)
+        assertEquals(before.lists["A"], after.lists["A"])
+        assertEquals(before.favorites, after.favorites)
+        assertEquals(before.recent, after.recent)
+        val restored = MusicCollection.decode(after.encode())
+        assertEquals(after.lists, restored.lists)
+        assertEquals(after.online.keys, restored.online.keys)
+        assertFalse(after.encode().contains("private-"))
+        assertEquals(listOf(track(2).id), after.assign(song, emptySet()).lists["A"])
+        assertEquals(listOf("A", "B"), before.names)
+    }
+
     @Test fun migrateAndMixSources() {
         val local = LocalMusic.episode("A.mp3", "music")
         val music = MusicCollection.migrate(mapOf("A.mp3" to setOf("*", "Walk")))

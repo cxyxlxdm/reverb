@@ -24,6 +24,20 @@ internal data class MusicCollection(
         return copy(lists = if (updated.isEmpty()) lists - name else lists + (name to updated)).keep(ep)
     }
 
+    // 只变更这首歌的歌单归属，已在歌单里的曲目不重新排序。
+    fun assign(ep: Episode, selected: Set<String>): MusicCollection {
+        val next = lists.toMutableMap()
+        for (name in names.toSet() + selected) {
+            if (name == "*" || name.isBlank()) continue
+            val ids = lists[name].orEmpty()
+            if ((ep.id in ids) == (name in selected)) continue
+            if (name in selected) next[name] = ids + ep.id
+            else if (ids.size == 1) next.remove(name)
+            else next[name] = ids - ep.id
+        }
+        return copy(lists = next).keep(ep)
+    }
+
     fun record(ep: Episode) = if (recent.firstOrNull() == ep.id || !ep.isMusic) this
         else copy(recent = (listOf(ep.id) + recent).distinct().take(200)).keep(ep)
 
@@ -101,6 +115,7 @@ internal class MusicShelf private constructor(context: Context) {
     }
 
     fun toggle(ep: Episode, name: String = "*") = save(state.value.toggle(ep, name))
+    fun assign(ep: Episode, selected: Set<String>) = save(state.value.assign(ep, selected))
     fun record(ep: Episode) = save(state.value.record(ep))
     fun remove(id: String) = save(state.value.remove(id))
     fun clearHistory() = save(state.value.clearHistory())

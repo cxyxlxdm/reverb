@@ -2423,6 +2423,14 @@
     {
       "name": "set_audius",
       "value": "在线音乐 · Audius"
+    },
+    {
+      "name": "music_add_playlist",
+      "value": "添加到歌单"
+    },
+    {
+      "name": "music_existing_playlist",
+      "value": "歌单已存在，请直接勾选"
     }
   ]
 }

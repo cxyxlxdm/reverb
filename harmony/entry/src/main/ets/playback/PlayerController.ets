@@ -1,3 +1,4 @@
+import { assignPlaylists } from '../store/MusicPlaylists';
 import { Audius, musicKey, isMusic } from '../net/Audius';
 import { LocalMusic } from '../store/LocalMusic';
 import { JsonFile } from '../store/JsonFile';
@@ -270,6 +271,11 @@ export class PlayerController {
     this.musicTags = tags;
     JsonFile.writeJson('music_lists.json', tags);
     this.saveSongs(song);
+  }
+
+  assignMusicLists(song: Episode, selected: string[]): void {
+    if (!Audius.allowed(song, this.settings?.audiusEnabled === true)) return;
+    this.updateMusicTags(assignPlaylists(this.musicTags, musicKey(song), selected), song);
   }
 
   toggleMusicTag(song: Episode, key: string): void {

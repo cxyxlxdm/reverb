@@ -725,4 +725,6 @@
     <string name="lib_music_seq">En orden</string>
     <string name="lib_music_repeat">Repetir una</string>
     <string name="lib_music_shuffle">Aleatorio</string>
+    <string name="music_add_playlist">Añadir a una lista</string>
+    <string name="music_existing_playlist">Esta lista ya existe. Selecciónala abajo.</string>
 </resources>

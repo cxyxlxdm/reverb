@@ -170,6 +170,8 @@ UA 与接口的矩阵(H218)、「不带头也能播」的假绿(H219)、Media3 �
 
 音乐页共用当前音乐队列，播客待播仍独立。Android 和 Apple 用带来源前缀的歌曲 ID 关联收藏、歌单和历史。Android 的 MusicShelf 从旧 music_lists 文件名集合迁移到同一偏好文件的 shelf/v1。Apple 的 MusicShelf 首次读取旧偏好，变更后写入 music_shelf_v1.json。鸿蒙保留本地文件名，用 `audius-track:<id>` 标识在线歌曲。歌单和历史沿用 music_lists.json 和 music_recent.json，在线元数据单独写入 music_audius.json。
 
+弹窗以当前歌曲的歌单归属为初值，本地暂存勾选和新名称。确认时 Android 与 Apple 的 MusicCollection.assign 更新歌曲的歌单集合，鸿蒙由 assignPlaylists 更新歌曲标签。保留独立收藏标记、播放历史和未改动的顺序，沿用原存储格式。
+
 播放器回报实际起播时才更新音乐历史，同曲去重、最近在前，最多 200 首。在线歌曲的持久化信息只含来源编号、标题、歌手与时长，播放时重新构建列表项。已从所有收藏、歌单和历史中移除的曲目不会继续保留在线元数据。清空历史不清当前队列。
 
 ### 在线音乐与网易云取流(1.1.10)

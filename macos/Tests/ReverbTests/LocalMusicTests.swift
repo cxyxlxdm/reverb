@@ -50,6 +50,22 @@ final class LocalMusicTests: XCTestCase {
 }
 
 final class MusicCollectionTests: XCTestCase {
+    func testBatchPlaylistMembership() throws {
+        let ep = LocalMusic.episode("a.mp3")
+        var data = MusicCollection(legacy: ["*": ["a.mp3"], "A": ["a.mp3", "b.mp3"], "B": ["a.mp3"]])
+        data.record(ep)
+        let before = data
+        data.assign(ep, to: ["A", "C", "D"])
+        XCTAssertEqual(data.lists["A"], before.lists["A"])
+        XCTAssertNil(data.lists["B"])
+        XCTAssertEqual(data.lists["C"], [ep.id])
+        XCTAssertEqual(data.lists["D"], [ep.id])
+        data.assign(ep, to: [])
+        XCTAssertEqual(data.lists["*"], [ep.id])
+        XCTAssertEqual(data.recent, [ep.id])
+        XCTAssertEqual(data.lists["A"], ["local-music:b.mp3"])
+    }
+
     func testLegacyPlaylistsAndRecentTracks() throws {
         var data = MusicCollection(legacy: ["*": ["test.mp3"], "Walk": ["test.mp3"]])
         let local = LocalMusic.episode("test.mp3")

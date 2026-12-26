@@ -13,6 +13,11 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -296,21 +301,30 @@ internal fun MusicIndex(index: Int, active: Boolean, playing: Boolean) {
 }
 
 @Composable
-internal fun MusicTabs(tabs: List<Int>, selected: Int, select: (Int) -> Unit, action: @Composable () -> Unit) {
+internal fun MusicTabs(tabs: List<Int>, selected: Int, progress: () -> Float, select: (Int) -> Unit, action: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).selectableGroup().horizontalScroll(rememberScrollState()),
+        val centers = remember(tabs) { mutableStateMapOf<Int, Float>() }
+        Row(Modifier.weight(1f).selectableGroup().horizontalScroll(rememberScrollState()).drawBehind {
+            val page = progress().coerceIn(0f, tabs.lastIndex.toFloat())
+            val index = page.toInt()
+            val start = centers[index] ?: return@drawBehind
+            val center = start + ((centers[index + 1] ?: start) - start) * (page - index)
+            val y = size.height - 7.dp.toPx()
+            drawLine(colors.primary, Offset(center - 11.dp.toPx(), y), Offset(center + 11.dp.toPx(), y),
+                3.dp.toPx(), StrokeCap.Round)
+        },
             horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             for (tab in tabs.indices) {
                 val active = selected == tab
-                Column(Modifier.selectable(active, role = Role.Tab) { select(tab) }.heightIn(min = 48.dp),
+                Column(Modifier.onPlaced { centers[tab] = it.positionInParent().x + it.size.width / 2f }
+                    .selectable(active, role = Role.Tab) { select(tab) }.heightIn(min = 48.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text(stringResource(tabs[tab]),
                         style = MaterialTheme.typography.titleMedium, maxLines = 1,
                         color = if (active) colors.primary else colors.onSurfaceVariant)
-                    Spacer(Modifier.padding(top = 7.dp).size(26.dp, 3.dp)
-                        .background(if (active) colors.primary else androidx.compose.ui.graphics.Color.Transparent, CircleShape))
+                    Spacer(Modifier.height(10.dp).width(26.dp))
                 }
             }
         }

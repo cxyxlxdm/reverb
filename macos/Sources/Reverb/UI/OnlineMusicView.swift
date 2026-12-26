@@ -128,12 +128,43 @@ private struct MusicSearchState {
     }
 }
 
+private struct MusicTabBounds: PreferenceKey {
+    static let defaultValue: [Int: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [Int: Anchor<CGRect>], nextValue: () -> [Int: Anchor<CGRect>]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, next in next })
+    }
+}
+
+// 只有下划线订阅逐帧位移，歌曲列表不随手势重建。
+private final class MusicScroll: ObservableObject {
+    @Published var page: CGFloat = 0
+}
+
+private struct MusicUnderline: View {
+    @ObservedObject var scroll: MusicScroll
+    let bounds: [Int: Anchor<CGRect>]
+    var body: some View {
+        GeometryReader { proxy in
+            let page = min(2, max(0, scroll.page))
+            let index = min(1, Int(page))
+            if let left = bounds[index], let right = bounds[index + 1] {
+                let a = proxy[left].midX
+                let b = proxy[right].midX
+                Capsule().fill(Color.accentColor).frame(width: 28, height: 3)
+                    .position(x: a + (b - a) * (page - CGFloat(index)), y: proxy.size.height - 2)
+            }
+        }.allowsHitTesting(false)
+    }
+}
+
 struct MusicPages<Local: View, Mine: View>: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @ViewBuilder let local: () -> Local
     @ViewBuilder let mine: () -> Mine
     @State private var selected = 0
+    @StateObject private var scroll = MusicScroll()
+    @GestureState private var translation: CGFloat = 0
     @State private var netEase = false
     @State private var audius = MusicSearchState()
     @State private var cloud = MusicSearchState()
@@ -199,9 +230,8 @@ struct MusicPages<Local: View, Mine: View>: View {
             withAnimation(abs(selected - value) == 1 ? .easeOut(duration: 0.16) : nil) { selected = value }
         } label: {
             Text(title).font(.headline).foregroundStyle(selected == value ? Color.accentColor : Color.secondary)
-                .frame(minHeight: 44).overlay(alignment: .bottom) {
-                    if selected == value { Capsule().fill(Color.accentColor).frame(width: 28, height: 3) }
-                }
+                .frame(minHeight: 44)
+                .anchorPreference(key: MusicTabBounds.self, value: .bounds) { [value: $0] }
         }.buttonStyle(.plain).accessibilityAddTraits(selected == value ? .isSelected : [])
     }
 
@@ -226,6 +256,7 @@ struct MusicPages<Local: View, Mine: View>: View {
                     .accessibilityLabel(Text("音乐来源")).accessibilityValue(Text(verbatim: source))
             }
         }.lineLimit(1).minimumScaleFactor(0.75)
+            .overlayPreferenceValue(MusicTabBounds.self) { MusicUnderline(scroll: scroll, bounds: $0) }
     }
 
     private var explore: some View {
@@ -310,35 +341,50 @@ struct MusicPages<Local: View, Mine: View>: View {
         }
     }
 
+    @ViewBuilder
+    private var pages: some View {
+        if #available(macOS 14, iOS 17, *) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    onlinePage.containerRelativeFrame(.horizontal).id(0)
+                    local().containerRelativeFrame(.horizontal).id(1)
+                    mine().containerRelativeFrame(.horizontal).id(2)
+                }.scrollTargetLayout()
+                    .onGeometryChange(for: CGFloat.self) { geo in
+                        -geo.frame(in: .named("musicPages")).minX * 3 / max(1, geo.size.width)
+                    } action: { scroll.page = $0 }
+            }.coordinateSpace(name: "musicPages")
+                .scrollIndicators(.hidden).scrollTargetBehavior(.paging)
+                .scrollPosition(id: Binding<Int?>(get: { selected }, set: { if let id = $0 { selected = id } }))
+        } else {
+            GeometryReader { proxy in
+                let width = max(1, proxy.size.width)
+                let page = min(2, max(0, CGFloat(selected) - translation / width))
+                HStack(spacing: 0) {
+                    onlinePage.frame(width: width)
+                    local().frame(width: width)
+                    mine().frame(width: width)
+                }.offset(x: -width * page)
+                    .frame(width: width, alignment: .leading).clipped().contentShape(Rectangle())
+                    .onChange(of: page) { scroll.page = $0 }
+                    .simultaneousGesture(DragGesture(minimumDistance: 18)
+                        .updating($translation) { gesture, delta, _ in
+                            let t = gesture.translation
+                            if abs(t.width) > abs(t.height) { delta = t.width }
+                        }.onEnded { gesture in
+                            let t = gesture.predictedEndTranslation
+                            if abs(t.width) > max(width * 0.2, abs(t.height)) {
+                                selected = max(0, min(2, selected + (t.width < 0 ? 1 : -1)))
+                            }
+                        })
+            }
+        }
+    }
+
     var body: some View {
         VStack(spacing: 12) {
             tabs
-            #if os(iOS)
-            TabView(selection: $selected) {
-                onlinePage.tag(0)
-                local().tag(1)
-                mine().tag(2)
-            }.tabViewStyle(.page(indexDisplayMode: .never))
-            #else
-            if #available(macOS 14, *) {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 0) {
-                        onlinePage.containerRelativeFrame(.horizontal).id(0)
-                        local().containerRelativeFrame(.horizontal).id(1)
-                        mine().containerRelativeFrame(.horizontal).id(2)
-                    }.scrollTargetLayout()
-                }.scrollIndicators(.hidden).scrollTargetBehavior(.paging)
-                    .scrollPosition(id: Binding<Int?>(get: { selected }, set: { if let id = $0 { selected = id } }))
-            } else {
-                ZStack {
-                    if selected == 0 { onlinePage } else if selected == 1 { local() } else { mine() }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .contentShape(Rectangle()).simultaneousGesture(DragGesture(minimumDistance: 32).onEnded { gesture in
-                        let t = gesture.translation
-                        if abs(t.width) > abs(t.height) * 1.5 { selected = max(0, min(2, selected + (t.width < 0 ? 1 : -1))) }
-                    })
-            }
-            #endif
+            pages
         }
         .task(id: selected) { editing = false }
         .sheet(isPresented: $login) { NeteaseLoginView().environmentObject(env) }

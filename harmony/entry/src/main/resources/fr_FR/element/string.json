@@ -2423,6 +2423,14 @@
     {
       "name": "set_audius",
       "value": "Musique en ligne · Audius"
+    },
+    {
+      "name": "music_add_playlist",
+      "value": "Ajouter à une playlist"
+    },
+    {
+      "name": "music_existing_playlist",
+      "value": "Cette playlist existe déjà. Sélectionnez-la ci-dessous."
     }
   ]
 }

@@ -147,7 +147,7 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
         }
     }
     val cloudName = stringResource(R.string.online_music_net)
-    MusicTabs(tabs, selected, select) {
+    MusicTabs(tabs, selected, { pager.currentPage + pager.currentPageOffsetFraction }, select) {
         if (online) Box {
             TextButton({ sourceMenu = true }) {
                 Text(if (netEase) cloudName else "Audius")

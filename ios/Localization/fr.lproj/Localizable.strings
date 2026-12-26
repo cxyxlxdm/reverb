@@ -641,3 +641,5 @@
 "已登录网易云。可播放当前账号有权收听的歌曲，实际可播范围由网易云决定。" = "Connexion à NetEase établie. Les titres accessibles dépendent des droits du compte et des restrictions de NetEase.";
 "未登录网易云。可播放免费整曲，扫码登录后可使用账号已有权益。" = "Compte NetEase déconnecté. Écoutez les titres gratuits en entier ou scannez le code pour bénéficier de vos droits.";
 "音频和歌词副本、收藏、歌单及最近播放的 200 首歌曲记录仅保存在本机。可在「我的音乐」清空历史。移除副本不影响原文件。" = "Les copies audio et les paroles, les favoris, les playlists et les 200 derniers titres écoutés restent sur cet appareil. Effacez l’historique dans Ma musique. Retirer une copie conserve l’original.";
+"添加到歌单" = "Ajouter à une playlist";
+"歌单已存在，请直接勾选" = "Cette playlist existe déjà. Sélectionnez-la ci-dessous.";

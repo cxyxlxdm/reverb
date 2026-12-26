@@ -10,7 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,10 +100,7 @@ internal fun MusicHeart(ep: Episode) {
 internal fun MusicRows(songs: List<Episode>, scroll: LazyListState, source: Boolean = false, remove: ((Episode) -> Unit)? = null) {
     val current by PlayerController.current.collectAsState()
     val playing by PlayerController.isPlaying.collectAsState()
-    val shelf = MusicShelf.get(LocalContext.current)
-    val data by shelf.items.collectAsState()
     var adding by remember { mutableStateOf<Episode?>(null) }
-    var draft by remember { mutableStateOf("") }
     val colors = MaterialTheme.colorScheme
     LazyColumn(Modifier.fillMaxWidth(), state = scroll,
         contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 24.dp)) {
@@ -125,30 +126,82 @@ internal fun MusicRows(songs: List<Episode>, scroll: LazyListState, source: Bool
                     }
                 }
                 MusicHeart(ep)
-                Box {
-                    var menu by remember { mutableStateOf(false) }
-                    IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.lib_music_list)) }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem({ Text(stringResource(R.string.lib_music_new)) }, { adding = ep; draft = ""; menu = false })
-                        data.names.forEach { key ->
-                            DropdownMenuItem({ Text((if (ep.id in data.lists[key].orEmpty()) "✓ " else "") + key) },
-                                { shelf.toggle(ep, key); menu = false })
-                        }
-                        if (remove != null) DropdownMenuItem({ Text(stringResource(R.string.lib_music_remove)) },
-                            { remove(ep); menu = false })
-                    }
+                IconButton({ adding = ep }) {
+                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.music_add_playlist))
                 }
             }
         }
     }
-    adding?.let { ep ->
-        val name = draft.trim()
-        AlertDialog(onDismissRequest = { adding = null }, title = { Text(stringResource(R.string.lib_music_new)) },
-            text = { OutlinedTextField(draft, { draft = it.take(80) }, singleLine = true) },
-            confirmButton = {
-                TextButton({ shelf.toggle(ep, name); adding = null }, enabled = name.isNotEmpty() && name != "*" && name !in data.lists) {
-                    Text(stringResource(R.string.lib_music_done))
+    adding?.let { ep -> PlaylistSheet(ep, { adding = null }, remove) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlaylistSheet(ep: Episode, close: () -> Unit, remove: ((Episode) -> Unit)?) {
+    val shelf = MusicShelf.get(LocalContext.current)
+    val data = remember(ep.id) { shelf.items.value }
+    val names = remember(data) { data.names }
+    val original = remember(data) { names.filter { ep.id in data.lists[it].orEmpty() }.toSet() }
+    var chosen by remember { mutableStateOf(original) }
+    var creating by remember { mutableStateOf(names.isEmpty()) }
+    var draft by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val name = draft.trim()
+    val duplicate = name in names
+    val colors = MaterialTheme.colorScheme
+    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.music_add_playlist), Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge)
+                IconButton(close) { Icon(Icons.Rounded.Close, stringResource(R.string.lib_music_cancel)) }
+            }
+            Text(ep.title, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                item {
+                    if (creating) {
+                        OutlinedTextField(draft, { draft = it.take(80) },
+                            Modifier.padding(vertical = 10.dp).fillMaxWidth().focusRequester(focus),
+                            label = { Text(stringResource(R.string.lib_music_new)) }, singleLine = true,
+                            isError = duplicate || name == "*",
+                            trailingIcon = {
+                                if (names.isNotEmpty()) IconButton({ creating = false; draft = "" }) {
+                                    Icon(Icons.Rounded.Close, stringResource(R.string.lib_music_cancel))
+                                }
+                            })
+                        if (duplicate) Text(stringResource(R.string.music_existing_playlist), color = colors.error)
+                        LaunchedEffect(Unit) { if (names.isNotEmpty()) focus.requestFocus() }
+                    } else TextButton({ creating = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Icon(Icons.Rounded.Add, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.lib_music_new), Modifier.weight(1f))
+                    }
                 }
-            }, dismissButton = { TextButton({ adding = null }) { Text(stringResource(R.string.lib_music_cancel)) } })
+                items(names, key = { it }) { key ->
+                    val checked = key in chosen
+                    Row(Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) {
+                        chosen = if (it) chosen + key else chosen - key
+                        if (name == key) { draft = ""; creating = false }
+                    }.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.LibraryMusic, null, tint = colors.onSurfaceVariant)
+                        Text(key, Modifier.padding(horizontal = 12.dp).weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(data.lists[key].orEmpty().size.toString(), color = colors.onSurfaceVariant)
+                        Checkbox(checked, null, Modifier.padding(start = 14.dp, end = 8.dp))
+                    }
+                }
+                if (remove != null) item {
+                    TextButton({ close(); remove(ep) }) {
+                        Text(stringResource(R.string.lib_music_remove), color = colors.error)
+                    }
+                }
+            }
+            Button({
+                shelf.assign(ep, if (name.isEmpty()) chosen else chosen + name)
+                close()
+            }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                enabled = !duplicate && name != "*" && (name.isNotEmpty() || chosen != original)) {
+                Text(stringResource(R.string.lib_music_done))
+            }
+        }
     }
 }

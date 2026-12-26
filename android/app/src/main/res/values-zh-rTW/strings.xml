@@ -725,4 +725,6 @@
     <string name="lib_music_seq">循序播放</string>
     <string name="lib_music_repeat">單曲循環</string>
     <string name="lib_music_shuffle">隨機播放</string>
+    <string name="music_add_playlist">加入歌單</string>
+    <string name="music_existing_playlist">歌單已存在，請直接勾選</string>
 </resources>

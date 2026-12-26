@@ -597,3 +597,5 @@
 "已登录网易云。可播放当前账号有权收听的歌曲，实际可播范围由网易云决定。" = "Signed in to NetEase. You can play songs available to your account, subject to NetEase restrictions.";
 "未登录网易云。可播放免费整曲，扫码登录后可使用账号已有权益。" = "Signed out of NetEase. Play free full tracks or scan to sign in for your account benefits.";
 "音频和歌词副本、收藏、歌单及最近播放的 200 首歌曲记录仅保存在本机。可在「我的音乐」清空历史。移除副本不影响原文件。" = "Audio and lyric copies, favorites, playlists and the last 200 songs played stay on this device. Clear history in My music. Removing copies keeps the originals.";
+"添加到歌单" = "Add to playlist";
+"歌单已存在，请直接勾选" = "This playlist already exists. Select it below.";
