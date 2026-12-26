@@ -1,30 +1,30 @@
 package com.yuyin.reverb.util
 
 /**
- * 极简 QR 码编码器(Byte 模式 / 纠错等级 L / 版本 1–9)。
+ * 极简 QR 码编码器(Byte 模式 / 纠错等级 L / 版本 1–15)。
  *
  * 为什么手写而不是引库:上游约束是「不接任何第三方 SDK」,而扫码登录需要在
  * Android / 鸿蒙两端都把 B 站下发的登录地址画成二维码 —— 两端都没有系统级的
  * 「生成二维码」API(iOS / macOS 有 CoreImage,所以那两端走系统能力)。
  * 这里只做编码,不碰任何平台类,方便直接用 JUnit 钉住矩阵。
  *
- * 覆盖范围:版本 1–9(L 级字节容量 17–230 字节),足够装下扫码登录那条约
- * 150 字节的 URL;超出抛 [IllegalArgumentException],不静默截断。
+ * 覆盖范围:版本 1–15，可容纳网易云登录的 512 字节长链接。超出抛 [IllegalArgumentException],不静默截断。
  *
  * 正确性判据:与 Python `qrcode` 库在 8 种掩码下逐格比对,版本 1–9 全部 diff=0
  * (自动选掩码只影响选哪个合法掩码,不改变可扫描性,所以不比惩罚分实现)。
  */
 object QrCode {
 
-    // 版本 v 的总码字数 / 每块数据码字数 / 块数 / 每块纠错码字数(纠错等级 L)。
-    private val TOTAL = intArrayOf(0, 26, 44, 70, 100, 134, 172, 196, 242, 292)
-    private val DATA_PER_BLOCK = intArrayOf(0, 19, 34, 55, 80, 108, 68, 78, 97, 116)
-    private val BLOCKS = intArrayOf(0, 1, 1, 1, 1, 1, 2, 2, 2, 2)
-    private val EC_PER_BLOCK = intArrayOf(0, 7, 10, 15, 20, 26, 18, 20, 24, 30)
+    // 版本 v 的总码字数 / 块数 / 每块纠错码字数(纠错等级 L)。
+    private val TOTAL = intArrayOf(0, 26, 44, 70, 100, 134, 172, 196, 242, 292, 346, 404, 466, 532, 581, 655)
+    private val BLOCKS = intArrayOf(0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6)
+    private val EC_PER_BLOCK = intArrayOf(0, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22)
     private val ALIGN = arrayOf(
         intArrayOf(), intArrayOf(), intArrayOf(6, 18), intArrayOf(6, 22), intArrayOf(6, 26),
         intArrayOf(6, 30), intArrayOf(6, 34), intArrayOf(6, 22, 38), intArrayOf(6, 24, 42),
-        intArrayOf(6, 26, 46)
+        intArrayOf(6, 26, 46),
+        intArrayOf(6, 28, 50), intArrayOf(6, 30, 54), intArrayOf(6, 32, 58),
+        intArrayOf(6, 34, 62), intArrayOf(6, 26, 46, 66), intArrayOf(6, 26, 48, 70)
     )
 
     /** 编码结果:边长 [size] 的方阵,[modules] 里 true 表示黑点。不含静区。 */
@@ -36,22 +36,22 @@ object QrCode {
         val data = text.toByteArray(Charsets.UTF_8)
         val v = pickVersion(data.size)
         val total = TOTAL[v]
-        val dbpb = DATA_PER_BLOCK[v]
+        val capacity = dataCapacity(v)
         val blocks = BLOCKS[v]
         val ecpb = EC_PER_BLOCK[v]
 
-        // ---- 1. 比特流:模式 0100 + 长度(8 位) + 字节 ----
+        // ---- 1. 比特流:模式 0100 + 长度(版本 10 起为 16 位) + 字节 ----
         val bits = ArrayList<Int>(total * 8)
         fun push(value: Int, n: Int) {
             for (i in n - 1 downTo 0) bits.add((value shr i) and 1)
         }
         push(0b0100, 4)
-        push(data.size, 8)
+        push(data.size, lengthBits(v))
         for (b in data) push(b.toInt() and 0xFF, 8)
-        val cap = dbpb * blocks * 8
+        val cap = capacity * 8
         repeat(minOf(4, cap - bits.size)) { bits.add(0) }
         while (bits.size % 8 != 0) bits.add(0)
-        val codewords = ArrayList<Int>(dbpb * blocks)
+        val codewords = ArrayList<Int>(capacity)
         var bi = 0
         while (bi < bits.size) {
             var value = 0
@@ -61,19 +61,24 @@ object QrCode {
         }
         val pad = intArrayOf(0xEC, 0x11)
         var pi = 0
-        while (codewords.size < dbpb * blocks) {
+        while (codewords.size < capacity) {
             codewords.add(pad[pi % 2])
             pi++
         }
 
         // ---- 2. RS 纠错 + 交错 ----
+        // 混合块先短后长，长块在交错时多输出一个字节。
+        var offset = 0
         val blockData = Array(blocks) { b ->
-            IntArray(dbpb) { i -> codewords[b * dbpb + i] }
+            val count = capacity / blocks + if (b >= blocks - capacity % blocks) 1 else 0
+            IntArray(count) { codewords[offset++] }
         }
         val blockEc = Array(blocks) { b -> rsEncode(blockData[b], ecpb) }
         val final = IntArray(total)
         var fi = 0
-        for (i in 0 until dbpb) for (b in 0 until blocks) final[fi++] = blockData[b][i]
+        for (i in blockData.last().indices) for (block in blockData) {
+            if (i < block.size) final[fi++] = block[i]
+        }
         for (i in 0 until ecpb) for (b in 0 until blocks) final[fi++] = blockEc[b][i]
 
         // ---- 3. 矩阵骨架 ----
@@ -172,10 +177,12 @@ object QrCode {
         return Matrix(size, best!!)
     }
 
+    private fun dataCapacity(v: Int) = TOTAL[v] - BLOCKS[v] * EC_PER_BLOCK[v]
+    private fun lengthBits(v: Int) = if (v < 10) 8 else 16
+
     private fun pickVersion(nbytes: Int): Int {
-        for (v in 1..9) {
-            val cap = DATA_PER_BLOCK[v] * BLOCKS[v] * 8
-            if (4 + 8 + 8 * nbytes <= cap) return v
+        for (v in 1..TOTAL.lastIndex) {
+            if (nbytes <= dataCapacity(v) - (4 + lengthBits(v) + 7) / 8) return v
         }
         throw IllegalArgumentException("QR payload too long: $nbytes bytes")
     }
