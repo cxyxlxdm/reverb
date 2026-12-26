@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import WebKit
+import MediaPlayer
 
 struct OnlineSong: Identifiable {
     let id: String
@@ -134,7 +135,131 @@ enum OnlineMusic {
     }
 }
 
+/// The page owns playback. Swift only sees a title, transport state and timing.
+@MainActor
+private final class WebMusicSession: ObservableObject {
+    struct Status: Decodable {
+        let ready, playing, done, playlist: Bool
+        let duration, position: Double
+        let title: String
+    }
+    @Published var status: Status?
+    @Published var showWidget = false
+    private weak var web: WKWebView?
+    private weak var player: PlayerController?
+    private var poll: Task<Void, Never>?
+    private var links: [URL] = []
+    private var move: ((URL) -> Void)?
+    private var pending: URL?
+    var previous: Bool { status?.playlist == true || neighbor(-1) != nil }
+    var next: Bool { status?.playlist == true || neighbor(1) != nil }
+
+    private func neighbor(_ offset: Int) -> URL? {
+        guard let url = web?.url, let index = links.firstIndex(of: url),
+              links.indices.contains(index + offset) else { return nil }
+        return links[index + offset]
+    }
+
+    func start(_ view: WKWebView, player: PlayerController, links: [URL], move: @escaping (URL) -> Void) {
+        poll?.cancel()
+        self.player = player
+        self.links = links
+        self.move = move
+        web = view
+        status = nil
+        showWidget = false
+        let resume = pending == view.url
+        pending = nil
+        poll = Task { @MainActor [weak self, weak view] in
+            var shouldPlay = resume
+            while !Task.isCancelled {
+                guard let view, self?.web === view else { break }
+                let result = try? await view.evaluateJavaScript("JSON.stringify(window.reverbPlayer?.())")
+                guard !Task.isCancelled, self?.web === view else { break }
+                if let str = result as? String, let value = try? JSONDecoder().decode(Status.self, from: Data(str.utf8)),
+                   value.ready, value.position.isFinite, value.duration.isFinite {
+                    self?.status = value
+                    if shouldPlay {
+                        shouldPlay = false
+                        self?.send(.play)
+                    } else if value.done && !value.playlist && self?.next == true {
+                        self?.send(.next)
+                        break
+                    }
+                    self?.updateRemote(value)
+                }
+                try? await Task.sleep(nanoseconds: 450_000_000)
+            }
+        }
+    }
+
+    func setQueue(_ links: [URL]) { self.links = links }
+
+    func stop() {
+        poll?.cancel()
+        poll = nil
+        pending = nil
+        move = nil
+        web?.pauseAllMediaPlayback()
+        web = nil
+        player?.webCommand = nil
+        player = nil
+        status = nil
+    }
+
+    func send(_ action: PlayerController.WebAction) {
+        guard let web, let status else { return }
+        let code: String
+        switch action {
+        case .play: code = "'play'"
+        case .pause: code = "'pause'"
+        case .toggle: code = status.playing ? "'pause'" : "'play'"
+        case .next, .previous:
+            let forward: Bool
+            if case .next = action { forward = true } else { forward = false }
+            if !status.playlist {
+                guard let url = neighbor(forward ? 1 : -1) else { return }
+                pending = url
+                poll?.cancel()
+                self.status = nil
+                move?(url)
+                return
+            }
+            code = forward ? "'next'" : "'prev'"
+        case .seek(let seconds):
+            guard seconds.isFinite else { return }
+            code = "'seek',\(seconds)"
+        }
+        web.evaluateJavaScript("window.reverbPlayer?.(\(code))", completionHandler: nil)
+    }
+
+    private func updateRemote(_ value: Status) {
+        guard let player, value.playing || player.webCommand != nil else { return }
+        if player.webCommand == nil {
+            player.webCommand = { [weak self] action in self?.send(action) }
+        }
+        let commands = MPRemoteCommandCenter.shared()
+        commands.nextTrackCommand.isEnabled = next
+        commands.previousTrackCommand.isEnabled = previous
+        commands.changePlaybackPositionCommand.isEnabled = value.duration > 0
+        let center = MPNowPlayingInfoCenter.default()
+        center.nowPlayingInfo = [
+            MPMediaItemPropertyTitle: String(value.title.prefix(180)),
+            MPMediaItemPropertyArtist: NSLocalizedString("网易云 · 网页", comment: ""),
+            MPMediaItemPropertyPlaybackDuration: value.duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: value.position,
+            MPNowPlayingInfoPropertyPlaybackRate: value.playing ? 1.0 : 0.0
+        ]
+        #if os(macOS)
+        center.playbackState = value.playing ? .playing : .paused
+        #endif
+    }
+}
+
 struct OnlineMusicView: View {
+    @StateObject private var webSession = WebMusicSession()
+    @State private var dragging: Double?
+    private var songURLs: [URL] { shared.filter(\.song).map(\.playerURL) }
     @EnvironmentObject var player: PlayerController
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
@@ -267,6 +392,43 @@ struct OnlineMusicView: View {
         }.buttonStyle(.plain).padding(.vertical, 10)
     }
 
+    @ViewBuilder private func controls(_ status: WebMusicSession.Status) -> some View {
+        HStack {
+            Text(verbatim: status.title).lineLimit(1).font(.headline)
+            Spacer()
+            if !status.playlist {
+                Button { webSession.showWidget.toggle() } label: {
+                    Image(systemName: webSession.showWidget ? "chevron.up" : "chevron.down")
+                }.accessibilityLabel(Text("网易云 · 网页"))
+            }
+            Button { active = nil } label: { Image(systemName: "xmark") }
+                .accessibilityLabel(Text("收起在线播放器"))
+        }
+        if status.duration > 0 {
+            Slider(value: Binding(
+                get: { min(status.duration, max(0, dragging ?? status.position)) },
+                set: { dragging = $0 }
+            ), in: 0...status.duration, onEditingChanged: { editing in
+                if !editing, let value = dragging {
+                    webSession.send(.seek(value))
+                    dragging = nil
+                }
+            })
+        }
+        HStack(spacing: 36) {
+            Button { webSession.send(.previous) } label: {
+                Image(systemName: "backward.end.fill").frame(width: 40, height: 40)
+            }.disabled(!webSession.previous)
+            Button { webSession.send(.toggle) } label: {
+                Image(systemName: status.playing ? "pause.circle.fill" : "play.circle.fill")
+                    .font(.system(size: 38)).foregroundStyle(Color.accentColor)
+            }
+            Button { webSession.send(.next) } label: {
+                Image(systemName: "forward.end.fill").frame(width: 40, height: 40)
+            }.disabled(!webSession.next)
+        }.buttonStyle(.plain)
+    }
+
     @ViewBuilder private var browse: some View {
         HStack {
             Text(verbatim: "Audius").font(.headline)
@@ -281,7 +443,7 @@ struct OnlineMusicView: View {
             }.disabled(pending != nil)
         }
         if netEase {
-            Text("网易云仅支持前台网页播放，部分曲目受地区或版权限制。")
+            Text("网易云网页提供播放，部分曲目仅可试听。关闭在线音乐页将停止播放。")
                 .font(.caption).foregroundStyle(.secondary)
         }
         if netEase && active == nil {
@@ -294,19 +456,27 @@ struct OnlineMusicView: View {
             if failed {
                 Text("连接失败，请稍后重试")
             } else {
-                MusicWebPlayer(url: url, loading: $loading, failed: $failed)
-                    .id(url)
-                    .frame(height: url.absoluteString.contains("type=2") ? 96 : 240)
-                    .overlay { if loading { ProgressView() } }
+                let single = url.absoluteString.contains("type=2")
+                let compact = single && webSession.status != nil && !webSession.showWidget && !loading
+                MusicWebPlayer(url: url, loading: $loading, failed: $failed, ready: { view in
+                    guard active == view.url else { return }
+                    webSession.start(view, player: player, links: songURLs, move: open)
+                })
+                .frame(height: compact ? 1 : (single ? 96 : 176))
+                .clipped()
+                .accessibilityHidden(compact)
+                .overlay { if loading { ProgressView() } }
             }
-            Button("收起在线播放器") { active = nil }
+            if let status = webSession.status, !failed && !loading {
+                controls(status)
+            } else { Button("收起在线播放器") { active = nil } }
         } else {
             searchBar
         }
         if !netEase { categories }
         if pending != nil { ProgressView() }
         if let message { Text(message).foregroundStyle(.secondary) }
-        if let ep = player.current, ep.isOnlineMusic {
+        if active == nil, let ep = player.current, ep.isOnlineMusic {
             HStack {
                 Button { expanded = true } label: {
                     Text(ep.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
@@ -361,7 +531,14 @@ struct OnlineMusicView: View {
         .frame(width: 520, height: 600)
         #endif
         .onChange(of: player.isPlaying) { if $0 { active = nil } }
-        .onChange(of: scenePhase) { if $0 == .background { active = nil } }
+        .onChange(of: scenePhase) { if $0 == .background && active == OnlineMusic.accountURL { active = nil } }
+        .onChange(of: active) { target in
+            dragging = nil
+            if target == nil || target == OnlineMusic.accountURL { webSession.stop() }
+        }
+        .onChange(of: songURLs) { webSession.setQueue($0) }
+        .onChange(of: failed) { if $0 { webSession.stop() } }
+        .onDisappear { webSession.stop() }
         .task(id: pending) {
             guard let term = pending else { return }
             do {
@@ -385,9 +562,10 @@ private struct MusicWebPlayer: MusicWebRepresentable {
     let url: URL
     @Binding var loading: Bool
     @Binding var failed: Bool
+    var ready: ((WKWebView) -> Void)? = nil
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        let parent: MusicWebPlayer
+        var parent: MusicWebPlayer
         init(_ parent: MusicWebPlayer) { self.parent = parent }
         func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -411,16 +589,29 @@ private struct MusicWebPlayer: MusicWebRepresentable {
             completionHandler()
             parent.failed = true
         }
-        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) { parent.loading = false }
-        func webView(_ web: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { parent.failed = true }
-        func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { parent.failed = true }
+        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
+            guard web.url == parent.url || parent.url == OnlineMusic.accountURL else { return }
+            parent.loading = false
+            parent.ready?(web)
+        }
+        func webView(_ web: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            if (error as NSError).code != NSURLErrorCancelled { parent.failed = true }
+        }
+        func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            if (error as NSError).code != NSURLErrorCancelled { parent.failed = true }
+        }
         func webViewWebContentProcessDidTerminate(_ web: WKWebView) { parent.failed = true }
     }
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeWeb(_ context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        config.mediaTypesRequiringUserActionForPlayback = .all
+        config.mediaTypesRequiringUserActionForPlayback = url == OnlineMusic.accountURL ? .all : []
+        if url != OnlineMusic.accountURL,
+           let path = Bundle.main.url(forResource: "reverb-player", withExtension: "js"),
+           let script = try? String(contentsOf: path, encoding: .utf8) {
+            config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         if url == OnlineMusic.accountURL {
             // 展开官网自己的登录弹层。网页会话只在本次浏览中有效。
             let script = """
@@ -460,8 +651,18 @@ private struct MusicWebPlayer: MusicWebRepresentable {
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
-        web.load(URLRequest(url: url, timeoutInterval: 20))
+        loadPage(web)
         return web
+    }
+
+    private func loadPage(_ web: WKWebView) {
+        web.load(URLRequest(url: url, timeoutInterval: 20))
+    }
+
+    private func updatePage(_ web: WKWebView, _ context: Context) {
+        let old = context.coordinator.parent.url
+        context.coordinator.parent = self
+        if url != old { loadPage(web) }
     }
     static func stop(_ web: WKWebView) {
         web.navigationDelegate = nil
@@ -471,11 +672,11 @@ private struct MusicWebPlayer: MusicWebRepresentable {
     }
     #if os(iOS)
     func makeUIView(context: Context) -> WKWebView { makeWeb(context) }
-    func updateUIView(_ web: WKWebView, context: Context) {}
+    func updateUIView(_ web: WKWebView, context: Context) { updatePage(web, context) }
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) { stop(web) }
     #else
     func makeNSView(context: Context) -> WKWebView { makeWeb(context) }
-    func updateNSView(_ web: WKWebView, context: Context) {}
+    func updateNSView(_ web: WKWebView, context: Context) { updatePage(web, context) }
     static func dismantleNSView(_ web: WKWebView, coordinator: Coordinator) { stop(web) }
     #endif
 }

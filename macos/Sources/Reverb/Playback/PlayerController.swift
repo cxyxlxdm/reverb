@@ -230,19 +230,53 @@ final class PlayerController: ObservableObject {
     private var artworkCacheURL = ""
     private var artworkCache: MPMediaItemArtwork?
 
+    enum WebAction { case play, pause, toggle, next, previous, seek(Double) }
+    var webCommand: ((WebAction) -> Void)? {
+        didSet {
+            let c = MPRemoteCommandCenter.shared()
+            if webCommand != nil {
+                c.skipForwardCommand.isEnabled = false
+                c.skipBackwardCommand.isEnabled = false
+            } else {
+                c.nextTrackCommand.isEnabled = true
+                c.previousTrackCommand.isEnabled = true
+                c.changePlaybackPositionCommand.isEnabled = true
+                updateNavFlags()
+                updateNowPlaying()
+            }
+        }
+    }
+
+    private func dispatchRemote(_ action: WebAction) {
+        if let webCommand { webCommand(action); return }
+        switch action {
+        case .play, .pause, .toggle: togglePlayPause()
+        case .next: next()
+        case .previous: previous()
+        case .seek(let seconds): seek(toMs: Int(seconds * 1000))
+        }
+    }
+
     private func setupRemoteCommands() {
         let c = MPRemoteCommandCenter.shared()
-        c.playCommand.addTarget { [weak self] _ in self?.togglePlayPause(); return .success }
-        c.pauseCommand.addTarget { [weak self] _ in self?.togglePlayPause(); return .success }
-        c.togglePlayPauseCommand.addTarget { [weak self] _ in self?.togglePlayPause(); return .success }
-        c.nextTrackCommand.addTarget { [weak self] _ in self?.next(); return .success }
-        c.previousTrackCommand.addTarget { [weak self] _ in self?.previous(); return .success }
+        let routes: [(MPRemoteCommand, WebAction)] = [
+            (c.playCommand, .play), (c.pauseCommand, .pause), (c.togglePlayPauseCommand, .toggle),
+            (c.nextTrackCommand, .next), (c.previousTrackCommand, .previous)
+        ]
+        for (command, action) in routes {
+            command.addTarget { [weak self] _ in
+                Task { @MainActor in self?.dispatchRemote(action) }
+                return .success
+            }
+        }
         refreshRemoteCommandIntervals()
         c.skipForwardCommand.addTarget { [weak self] _ in self?.skipForward(); return .success }
         c.skipBackwardCommand.addTarget { [weak self] _ in self?.skipBackward(); return .success }
         c.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let e = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
-            self?.seek(toMs: Int(e.positionTime * 1000)); return .success
+            let seconds = e.positionTime
+            Task { @MainActor in self?.dispatchRemote(.seek(seconds)) }
+            return .success
         }
     }
 
@@ -265,6 +299,7 @@ final class PlayerController: ObservableObject {
     }
 
     private func updateNowPlaying() {
+        guard webCommand == nil else { return }
         guard let ep = current else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return

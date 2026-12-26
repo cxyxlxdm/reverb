@@ -80,6 +80,9 @@
             </intent-filter>
         </activity>
 
+        <service android:name=".playback.WebMusicService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <service
             android:name=".playback.PlaybackService"
             android:exported="true"

@@ -679,7 +679,7 @@
     <string name="online_music_track">Canción</string>
     <string name="online_music_share">Compartir</string>
     <string name="online_music_paste">Pega texto compartido o enlaces completos</string>
-    <string name="online_music_limit">NetEase usa un reproductor web en primer plano. Algunas canciones están restringidas por región o derechos.</string>
+    <string name="online_music_limit">NetEase reproduce en su web. Algunas canciones solo tienen vista previa. Cerrar la página de música en línea detiene la reproducción.</string>
     <string name="online_music_error">Error de conexión. Inténtalo más tarde.</string>
     <string name="online_music_privacy">Al abrir música en línea se pide a Audius el género elegido o música china por defecto. La búsqueda envía palabras clave. Audius, NetEase y sus proveedores reciben los identificadores de canciones o listas, IP y datos del cliente y pueden registrar reproducciones. NetEase puede usar cookies.</string>
     <string name="online_music_close">Cerrar reproductor</string>

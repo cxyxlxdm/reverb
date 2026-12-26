@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
 import android.webkit.*
+import com.yuyin.reverb.playback.WebMusicService
+import org.json.JSONObject
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -48,7 +50,7 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
     val focus = LocalFocusManager.current
     val nativePlaying by PlayerController.isPlaying.collectAsState()
     LaunchedEffect(nativePlaying) { if (nativePlaying) url = null }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { url = null }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { if (url == ACCOUNT_PAGE) url = null }
     var nowPlaying by remember { mutableStateOf(false) }
     val current by PlayerController.current.collectAsState()
     val back: () -> Unit = {
@@ -66,7 +68,7 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
     }
     fun submit() {
         if (busy) return
-        focus.clearFocus()
+        focus.clearFocus(force = true)
         if (netEase) {
             val links = OnlineMusic.netEaseLinks(link)
             if (links.isEmpty()) {
@@ -135,10 +137,7 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
                         }
                         val target = url
                         if (target != null) {
-                            key(target) {
-                                OnlinePlayer(target, Modifier.fillMaxWidth().heightIn(max = if ("type=2" in target) 100.dp else 240.dp))
-                            }
-                            TextButton({ url = null }) { Text(stringResource(R.string.online_music_close)) }
+                            WebMusicPanel(target, shared, { url = it }, { url = null })
                         }
                     }
                     if (url == null) {
@@ -165,7 +164,7 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
                     }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (message != 0) Text(stringResource(message), Modifier.padding(vertical = 10.dp))
-                    if (episode?.isOnlineMusic == true) {
+                    if (url == null && episode?.isOnlineMusic == true) {
                         Surface(Modifier.fillMaxWidth().padding(vertical = 6.dp), shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.secondaryContainer) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,6 +235,115 @@ private fun NetEaseRow(entry: OnlineMusic.NetEaseLink, selected: Boolean, play: 
     }
 }
 
+@Composable
+private fun WebMusicPanel(
+    target: String, queue: List<OnlineMusic.NetEaseLink>, select: (String) -> Unit, close: () -> Unit
+) {
+    var expanded by remember(target) { mutableStateOf(false) }
+    val context = LocalContext.current.applicationContext
+    val service = remember { Intent(context, WebMusicService::class.java) }
+    var started by remember { mutableStateOf(false) }
+    var autoStart by remember { mutableStateOf(false) }
+    val songs = queue.filter { it.song }
+    val index = songs.indexOfFirst { it.playerURL == target }
+    val playlist = index < 0
+    val previous = playlist || index > 0
+    val next = playlist || index < songs.lastIndex
+    var page by remember(target) { mutableStateOf<WebView?>(null) }
+    var state by remember(target) { mutableStateOf<WebMusicService.Snapshot?>(null) }
+    var dragging by remember(target) { mutableStateOf<Float?>(null) }
+    fun send(action: String, ms: Long = 0) {
+        if (!playlist && (action == "prev" || action == "next")) {
+            val item = songs.getOrNull(index + if (action == "prev") -1 else 1) ?: return
+            autoStart = true
+            select(item.playerURL)
+        } else {
+            val js = when (action) {
+                "play", "pause", "next", "prev", "seek" -> "window.reverbPlayer?.('$action', ${ms / 1000.0})"
+                else -> return
+            }
+            page?.evaluateJavascript(js, null)
+        }
+    }
+    // 切换 WebView 后重新绑定。局部函数引用相等时 rememberUpdatedState 会保留上一页的闭包。
+    val command by rememberUpdatedState<(String, Long) -> Unit> { action, ms -> send(action, ms) }
+    DisposableEffect(Unit) {
+        WebMusicService.command = { action, ms -> command(action, ms) }
+        onDispose {
+            WebMusicService.command = null
+            WebMusicService.state.value = null
+            context.stopService(service)
+        }
+    }
+    val currentPage by rememberUpdatedState(page)
+    LaunchedEffect(page, previous, next) {
+        val view = page ?: return@LaunchedEffect
+        while (isActive) {
+            val response = suspendCancellableCoroutine<String> { continuation ->
+                view.evaluateJavascript("window.reverbPlayer?.()") { continuation.resumeWith(Result.success(it ?: "")) }
+            }
+            if (view !== currentPage) return@LaunchedEffect
+            val data = runCatching { JSONObject(response) }.getOrNull()
+            if (data?.optBoolean("ready") == true) {
+                val snapshot = WebMusicService.Snapshot(data.optString("title").take(180),
+                    (data.optDouble("position", 0.0) * 1000).toLong(),
+                    (data.optDouble("duration", 0.0) * 1000).toLong(),
+                    data.optBoolean("playing"), previous, next)
+                state = snapshot
+                if (autoStart) {
+                    autoStart = false
+                    send("play")
+                } else if (data.optBoolean("done") && !playlist && next) {
+                    send("next")
+                    return@LaunchedEffect
+                }
+                if (snapshot.playing || started) {
+                    WebMusicService.state.value = snapshot
+                    if (!started) {
+                        started = runCatching { context.startForegroundService(service) != null }.getOrDefault(false)
+                    }
+                }
+            }
+            delay(450)
+        }
+    }
+    val snapshot = state
+    val showPage = playlist || expanded || snapshot == null
+    key(target) {
+        OnlinePlayer(target, Modifier.fillMaxWidth().height(when {
+            playlist -> 176.dp
+            showPage -> 86.dp
+            else -> 1.dp
+        })) { page = it }
+    }
+    if (snapshot != null) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(snapshot.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!playlist) IconButton({ expanded = !expanded }) {
+                Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, stringResource(R.string.online_music_net))
+            }
+            IconButton(close) { Icon(Icons.Rounded.Close, stringResource(R.string.online_music_close)) }
+        }
+        if (snapshot.duration > 0) {
+            Slider(value = dragging ?: snapshot.position.toFloat().coerceIn(0f, snapshot.duration.toFloat()),
+                onValueChange = { dragging = it }, valueRange = 0f..snapshot.duration.toFloat(),
+                onValueChangeFinished = { dragging?.let { send("seek", it.toLong()) }; dragging = null })
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically) {
+            IconButton({ send("prev") }, enabled = previous) { Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.a11y_prev)) }
+            FilledIconButton({ send(if (snapshot.playing) "pause" else "play") }) {
+                Icon(if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    stringResource(if (snapshot.playing) R.string.a11y_pause else R.string.a11y_play))
+            }
+            IconButton({ send("next") }, enabled = next) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.a11y_next)) }
+        }
+    } else {
+        TextButton(close) { Text(stringResource(R.string.online_music_close)) }
+    }
+}
+
 private const val ACCOUNT_PAGE = "https://music.163.com/#/discover"
 
 // 只展开站点自己的登录弹层，不读取二维码、表单或 Cookie。
@@ -258,7 +366,7 @@ private const val LOGIN_SCRIPT = """
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun OnlinePlayer(url: String, modifier: Modifier) {
+private fun OnlinePlayer(url: String, modifier: Modifier, ready: (WebView?) -> Unit = {}) {
     var failed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     val account = url == ACCOUNT_PAGE
@@ -274,7 +382,7 @@ private fun OnlinePlayer(url: String, modifier: Modifier) {
             AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
                 WebView(ctx).apply {
                     // 部分旧设备在 Compose 弹窗里硬件合成 WebView 时会整页黑屏。
-                    if (android.os.Build.VERSION.SDK_INT <= 32) setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
+                    if (account && android.os.Build.VERSION.SDK_INT <= 32) setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
                     setBackgroundColor(android.graphics.Color.WHITE)
                     webChromeClient = object : WebChromeClient() {
                         override fun onJsAlert(view: WebView, target: String, message: String, result: JsResult): Boolean {
@@ -296,7 +404,7 @@ private fun OnlinePlayer(url: String, modifier: Modifier) {
                         allowFileAccess = false
                         allowContentAccess = false
                         mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                        mediaPlaybackRequiresUserGesture = true
+                        mediaPlaybackRequiresUserGesture = account
                         cacheMode = WebSettings.LOAD_NO_CACHE
                     }
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
@@ -307,6 +415,10 @@ private fun OnlinePlayer(url: String, modifier: Modifier) {
                             loading = false
                             if (!allowed(target)) failed = true
                             else if (account) view.evaluateJavascript(LOGIN_SCRIPT, null)
+                            else {
+                                val bridge = ctx.assets.open("reverb-player.js").bufferedReader().use { it.readText() }
+                                view.evaluateJavascript(bridge) { if (!failed) ready(view) }
+                            }
                         }
                         override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                             if (req.isForMainFrame) failed = true
@@ -317,7 +429,7 @@ private fun OnlinePlayer(url: String, modifier: Modifier) {
                     }
                     loadUrl(url)
                 }
-            }, onRelease = { it.stopLoading(); it.onPause(); it.destroy() })
+            }, onRelease = { ready(null); it.stopLoading(); it.onPause(); it.destroy() })
         }
     }
 }

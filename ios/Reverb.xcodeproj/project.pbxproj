@@ -49,6 +49,7 @@
 		B1B2C3D4E5F60718293A00F2 /* StationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00F2 /* StationStore.swift */; };
 		B1B2C3D4E5F60718293A00F3 /* RadioBrowserSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00F3 /* RadioBrowserSource.swift */; };
 		B1B2C3D4E5F60718293A00F4 /* radio_stations.json in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00F4 /* radio_stations.json */; };
+		B1B2C3D4E5F60718293A00F8 /* reverb-player.js in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A00F8 /* reverb-player.js */; };
 		595913D4AFC5B0A7682BC85B /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3037D8516ABDD0937BBC044 /* Transcriber.swift */; };
 		3D7F606C8F32153A25EA151B /* TranscriptFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E8B85C61A8BB6469BADA08 /* TranscriptFetcher.swift */; };
 		B7C1D2E3F4012345678ABC01 /* ChapterStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C1D2E3F4012345678ABCD1 /* ChapterStore.swift */; };
@@ -155,6 +156,7 @@
 		A1B2C3D4E5F60718293A00F2 /* StationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StationStore.swift; path = "../macos/Sources/Reverb/Data/StationStore.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A00F3 /* RadioBrowserSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RadioBrowserSource.swift; path = "../macos/Sources/Reverb/Data/RadioBrowserSource.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A00F4 /* radio_stations.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = radio_stations.json; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A00F8 /* reverb-player.js */ = {isa = PBXFileReference; lastKnownFileType = text.javascript; path = "../shared/webplayer/reverb-player.js"; sourceTree = SOURCE_ROOT; };
 		A3037D8516ABDD0937BBC044 /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Transcriber.swift; path = "../macos/Sources/Reverb/Data/Transcriber.swift"; sourceTree = "<group>"; };
 		65E8B85C61A8BB6469BADA08 /* TranscriptFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranscriptFetcher.swift; path = "../macos/Sources/Reverb/Data/TranscriptFetcher.swift"; sourceTree = "<group>"; };
 		B7C1D2E3F4012345678ABCD1 /* ChapterStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ChapterStore.swift; path = "../macos/Sources/Reverb/Data/ChapterStore.swift"; sourceTree = "<group>"; };
@@ -328,6 +330,7 @@
 				957E2E743CCAB95EFFF8AEFC /* seed_podcasts.json */,
 				D8312527917CCF29180C9DD6 /* guide_intro.m4a */,
 				A1B2C3D4E5F60718293A00F4 /* radio_stations.json */,
+				A1B2C3D4E5F60718293A00F8 /* reverb-player.js */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -449,6 +452,7 @@
 				EF5E39333A8B9DF641D1AB92 /* seed_podcasts.json in Resources */,
 				1F5D398D5F8FABAAB7319584 /* guide_intro.m4a in Resources */,
 				B1B2C3D4E5F60718293A00F4 /* radio_stations.json in Resources */,
+				B1B2C3D4E5F60718293A00F8 /* reverb-player.js in Resources */,
 				DE74722481C4638535DF4F53 /* Localizable.strings in Resources */,
 				B1A0C7D3E5F2468A9B0C1D2E /* InfoPlist.strings in Resources */,
 			);
