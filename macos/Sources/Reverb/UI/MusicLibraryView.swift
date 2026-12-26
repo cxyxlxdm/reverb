@@ -65,6 +65,7 @@ struct MusicLibraryView: View {
     @State private var query = ""
     @State private var filter = ""
     @State private var lists = UserDefaults.standard.dictionary(forKey: "music_lists") as? [String: [String]] ?? [:]
+    @State private var online = false
     @State private var picking = false
     @State private var busy = false
     @State private var failed = false
@@ -113,6 +114,9 @@ struct MusicLibraryView: View {
                 if busy { ProgressView() }
                 Button("导入音乐") { picking = true }.disabled(busy).buttonStyle(.borderedProminent)
             }
+            Button { online = true } label: {
+                Label("在线音乐", systemImage: "globe").frame(maxWidth: .infinity)
+            }.buttonStyle(.bordered)
             TextField("搜索曲名或歌手", text: $query).textFieldStyle(.roundedBorder)
             if failed { Text("部分文件重名、不支持或无法读取").foregroundStyle(.secondary) }
             let items = visible
@@ -135,6 +139,7 @@ struct MusicLibraryView: View {
         }
         .padding(.horizontal).padding(.top, 8)
         .task { names = LocalMusic.scan() }
+        .sheet(isPresented: $online) { OnlineMusicView().environmentObject(player) }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .data], allowsMultipleSelection: true) { result in
             guard let urls = try? result.get() else { failed = true; return }
             busy = true

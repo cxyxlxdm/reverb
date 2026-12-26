@@ -311,6 +311,6 @@ class SettingsStore(context: Context) {
          *
          * 改这个数之后**必须重新打包**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
          */
-        const val PRIVACY_VERSION = 17
+        const val PRIVACY_VERSION = 18
     }
 }

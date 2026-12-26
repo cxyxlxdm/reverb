@@ -31,6 +31,10 @@ import java.io.File
 fun MusicLibrary(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val settings = (context.applicationContext as com.yuyin.reverb.ReverbApp).container.settingsStore
+    val thirdParty by settings.thirdPartyContentEnabled.collectAsState()
+    var online by remember { mutableStateOf(false) }
+    if (online && thirdParty) OnlineMusicDialog { online = false }
     val prefs = remember { context.getSharedPreferences("music_lists", Context.MODE_PRIVATE) }
     var tags by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
     var filter by remember { mutableStateOf("") }
@@ -72,6 +76,11 @@ fun MusicLibrary(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         TopBar(title, onBack) {
             TextButton({ picker.launch(arrayOf("*/*")) }, enabled = !busy) { Text(stringResource(R.string.lib_music_add)) }
+        }
+        if (thirdParty) OutlinedButton({ online = true }, Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Public, null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.online_music_title))
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failed) Text(stringResource(R.string.lib_music_failed), color = MaterialTheme.colorScheme.error)

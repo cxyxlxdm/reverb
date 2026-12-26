@@ -24,6 +24,17 @@
 "情感" = "Relaciones";
 "艺术" = "Arte";
 "音乐" = "Música";
+"在线音乐" = "Música en línea";
+"网易云音乐" = "NetEase Music";
+"搜索音乐" = "Buscar música";
+"打开播放器" = "Abrir reproductor";
+"单曲或歌单的完整链接" = "URL completa de canción o lista";
+"请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。" = "Pega la URL completa de una canción o lista de music.163.com, sin acortar.";
+"免登录搜索中外独立音乐。点选曲目后，在 Audius 播放器中按播放。" = "Busca música independiente sin iniciar sesión. Elige una canción y pulsa reproducir en Audius.";
+"仅支持平台允许外链播放的内容。部分歌曲可能限地区、只能试听或无法播放。" = "Solo se admite contenido insertable. Algunas canciones pueden estar restringidas por región, limitadas a un fragmento o no disponibles.";
+"连接失败，请稍后重试" = "Error de conexión. Inténtalo más tarde.";
+"在线音乐仅在你提交搜索时向 Audius 发送关键词。打开播放器后，Audius 或网易云音乐及其服务提供方会收到曲目或歌单编号、IP 地址和设备浏览器信息，可能使用 Cookie 并记录播放。" = "Las palabras clave se envían a Audius solo al buscar. Al abrir el reproductor, Audius o NetEase Music y sus proveedores reciben el identificador de canción o lista, la IP y datos del navegador. Pueden usar cookies y registrar reproducciones.";
+"收起在线播放器" = "Cerrar reproductor";
 "亲子" = "Infantil";
 "影视" = "Cine y TV";
 
@@ -334,6 +345,7 @@
 "· 直播电台：手动收下常听的网络电台，或搜索在线电台目录（radio-browser.info）、从随包精选加入；点一下直接听。播放页可把声音投到同一 Wi-Fi 下的电视或音箱（使用系统自带的 AirPlay 接收端选择器）" = "· Radio en directo: guarda tus emisoras de internet, busca en el directorio en línea (radio-browser.info) o añade desde la selección incluida; toca para escuchar. En la página de reproducción puedes enviar el sonido a un televisor o altavoz de la misma Wi-Fi (con el selector AirPlay del sistema)";
 "· 追更：订阅频道播过的单集全在这一栏，按时间倒序翻看，可在页头手动刷新，可单独设这一栏的播放模式" = "· Novedades: todos los episodios de tus suscripciones en una columna, del más reciente al más antiguo; actualiza desde la cabecera y dale a esta columna su propio modo de reproducción";
 "· 音阁：订阅、收藏、下载、待播、历史、批注和音乐。可导入本地音乐与同名 LRC 歌词，标记喜欢并创建歌单" = "· Biblioteca: suscripciones, favoritos, descargas, a continuación, historial, notas y música. Importa audio y letras LRC, marca favoritos y crea listas.";
+"· 在线音乐：搜索 Audius 或粘贴网易云音乐完整链接，在平台播放器内收听开放曲目" = "· Música en línea: busca en Audius o pega un enlace completo de NetEase Music para escuchar las canciones disponibles en su reproductor.";
 "· 批量与直达：点任意单集封面直达它所属的频道；多个列表可切换「选择」把一批一次加入待播" = "· Lote y salto: haz clic en la portada de cualquier episodio para abrir su programa; varias listas tienen un modo Seleccionar para añadir un lote a En espera de una vez";
 "· 离线下载：下载的单集长期留在本机" = "· Sin conexión: los episodios descargados se quedan en este Mac";
 "· 播放缓存：播过的单集自动留在本机，下次直接本地起播；断网时已加载的列表与封面仍可浏览，可在设置一键清除" = "· Caché de reproducción: los episodios que escuchas se quedan en este Mac y la próxima vez empiezan en local; las listas y portadas ya cargadas siguen visibles sin conexión y se borran desde Ajustes";

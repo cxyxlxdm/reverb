@@ -1,0 +1,27 @@
+import XCTest
+@testable import Reverb
+
+final class OnlineMusicTests: XCTestCase {
+    func testShareLinks() {
+        XCTAssertEqual(OnlineMusic.netEaseURL("https://music.163.com/#/song?id=123&userid=9")?.absoluteString,
+                       "https://music.163.com/outchain/player?type=2&id=123&auto=0&height=66")
+        XCTAssertEqual(OnlineMusic.netEaseURL("https://y.music.163.com/m/playlist?x=1&id=123")?.absoluteString,
+                       "https://music.163.com/outchain/player?type=0&id=123&auto=0&height=380")
+        for link in ["https://music.163.com.example/song?id=123", "https://music.163.com/song?id=1&id=2",
+                     "https://music.163.com/song?id=1%26auto=1", "https://music.163.com/artist?id=123", "file:///song?id=1"] {
+            XCTAssertNil(OnlineMusic.netEaseURL(link))
+        }
+        XCTAssertNil(OnlineMusic.playerURL("../other"))
+    }
+
+    func testAccess() throws {
+        let row = #"{"id":"a123","title":"测试","duration":12,"is_available":true,"is_unlisted":false,"is_streamable":true,"is_stream_gated":false,"access":{"stream":true}}"#
+        let rows = [row, row, row.replacingOccurrences(of: "a123", with: "x/y"),
+                    row.replacingOccurrences(of: "a123", with: "b").replacingOccurrences(of: "false", with: "true"),
+                    row.replacingOccurrences(of: "a123", with: "c").replacingOccurrences(of: "stream\":true", with: "stream\":false"),
+                    row.replacingOccurrences(of: "a123", with: "d").replacingOccurrences(of: "is_stream_gated", with: "unknown")]
+        let data = Data(("{\"data\":[" + rows.joined(separator: ",") + "]}").utf8)
+        XCTAssertEqual(try OnlineMusic.parse(data).map(\.id), ["a123"])
+        XCTAssertThrowsError(try OnlineMusic.parse(Data("{".utf8)))
+    }
+}
