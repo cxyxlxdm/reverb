@@ -14,6 +14,7 @@
 
 ### 在音阁听音乐
 
+- **iPhone 音阁改为竖排菜单**（构建 21）。八个入口各占一行，音乐就在哔哩哔哩下方。点整行进入，从屏幕左缘右滑返回。音乐页内仍可横滑切换「在线」「本地」「我的音乐」。
 - **把自己的音乐带进余音**。从「音阁 → 音乐 → 本地」导入音频和同名 LRC 歌词。无需账号，离线也能按曲名或歌手搜索，支持顺序播放、单曲循环和随机播放。
 - **在线听歌**。四端都能免登录搜索 Audius 公开曲目。鸿蒙需先在「设置 → 功能开关」开启「在线音乐 · Audius」，默认关闭。Android 需开启「三方内容」。
 - **网易云音乐**。Android、macOS 和 iOS 可搜索歌曲或粘贴单曲、歌单完整链接，使用余音播放器后台播放和系统切歌。支持扫码登录，可播放范围由平台、地区和账号权益决定。
@@ -32,7 +33,7 @@
 | Android | `reverb.apk` | 32,214,290 | `550799f8c33b0b7bd7e211701205142b52bc0aaa4fd98903838739e9e82b239b` |
 | HarmonyOS | `reverb-harmony-1.1.10.app.zip` | 16,761,999 | `354ce1dbdcd6c2963b2ae0a52aa9af3ae69ed5c472136879685e1fc87081e50d` |
 | macOS | `Reverb.dmg` | 8,321,628 | `d17a1fe764e68b678bec7bfa601208741d26443e5b37aaf069ef447ce3f5d7da` |
-| iOS | `reverb-ios-1.1.10-20-development-signed.ipa` | 2,911,356 | `07a8f8a3c68919553040f4a59585aa6014327b55b6b57727e5fca5204d36ed26` |
+| iOS | `reverb-ios-1.1.10-21-development-signed.ipa` | 2,918,506 | `5ce42ef27dce14e1e6bd1103cf8af99f35dfe2edad4355a3ca5b138b5d9f5307` |
 
 - macOS 提供 Apple Silicon 和 Intel 通用包。
 - HarmonyOS 压缩包内为正式签名的 APP，真机调试另用匹配设备的调试 HAP。

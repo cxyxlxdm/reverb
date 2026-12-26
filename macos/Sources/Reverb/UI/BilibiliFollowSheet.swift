@@ -67,49 +67,62 @@ struct BilibiliFollowSheet: View {
 
     private var source: BilibiliSource { env.repository.bilibili }
 
+    @ViewBuilder private var accountButton: some View {
+        if auth == nil && selectedUp == nil {
+            Button(NSLocalizedString("关联 B 站账号", comment: "")) {
+                showLoginDialog = true
+            }
+        }
+        if auth != nil && selectedUp == nil {
+            Button(NSLocalizedString("退出登录", comment: "")) {
+                env.repository.biliAuthStore.clear()
+                feed = []
+                following = []
+                feedOffset = ""
+                feedHasMore = false
+                followingPage = 1
+                followingHasMore = false
+                selectedUp = nil
+                qr = nil
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            // 1.1.7:UP 主页只保留一条标题栏 —— 返回键和 UP 名同一行,高度与「哔哩哔哩」
+            // 那一条一致;不再先画一条返回栏、下面再写一遍 UP 名。
+            if let up = selectedUp {
+                Button { selectedUp = nil } label: {
+                    Label(NSLocalizedString("返回", comment: "返回关注列表"),
+                          systemImage: "chevron.left")
+                }
+                Text(up.uname)
+                    .font(.headline)
+                    .lineLimit(1)
+            } else {
+                Text(NSLocalizedString("哔哩哔哩", comment: "B 站子页标题"))
+                    .font(.headline)
+            }
+            Spacer()
+            accountButton
+            if !embedded {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .accessibilityLabel(Text("关闭"))
+            }
+        }
+    }
+
     var body: some View {
         VStack(spacing: 12) {
-            HStack {
-                // 1.1.7:UP 主页只保留一条标题栏 —— 返回键和 UP 名同一行,高度与「哔哩哔哩」
-                // 那一条一致;不再先画一条返回栏、下面再写一遍 UP 名。
-                if let up = selectedUp {
-                    Button { selectedUp = nil } label: {
-                        Label(NSLocalizedString("返回", comment: "返回关注列表"),
-                              systemImage: "chevron.left")
-                    }
-                    Text(up.uname)
-                        .font(.headline)
-                        .lineLimit(1)
-                } else {
-                    Text(NSLocalizedString("哔哩哔哩", comment: "B 站子页标题"))
-                        .font(.headline)
-                }
-                Spacer()
-                if auth == nil && selectedUp == nil {
-                    Button(NSLocalizedString("关联 B 站账号", comment: "")) {
-                        showLoginDialog = true
-                    }
-                }
-                if auth != nil && selectedUp == nil {
-                    Button(NSLocalizedString("退出登录", comment: "")) {
-                        env.repository.biliAuthStore.clear()
-                        feed = []
-                        following = []
-                        feedOffset = ""
-                        feedHasMore = false
-                        followingPage = 1
-                        followingHasMore = false
-                        selectedUp = nil
-                        qr = nil
-                    }
-                }
-                if !embedded {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                    }
-                    .accessibilityLabel(Text("关闭"))
-                }
-            }
+            #if os(iOS)
+            // 音阁子页已有系统导航栏，弹窗和 UP 主页仍需自己的标题与返回操作。
+            if !embedded || selectedUp != nil { header }
+            #else
+            header
+            #endif
 
             if let auth {
                 if let up = selectedUp {
@@ -165,6 +178,13 @@ struct BilibiliFollowSheet: View {
             }
         }
         .task(id: qr?.qrcodeKey) { await pollLoop() }
+        #if os(iOS)
+        .toolbar {
+            if embedded && selectedUp == nil {
+                ToolbarItem(placement: .topBarTrailing) { accountButton }
+            }
+        }
+        #endif
         .sheet(isPresented: $showLoginDialog) { loginDialog }
     }
 
