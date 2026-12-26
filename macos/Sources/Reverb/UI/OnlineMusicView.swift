@@ -139,7 +139,7 @@ enum OnlineMusic {
 @MainActor
 private final class WebMusicSession: ObservableObject {
     struct Status: Decodable {
-        let ready, playing, done, playlist: Bool
+        let ready, playing, done, playlist, stalled: Bool
         let duration, position: Double
         let title: String
     }
@@ -468,6 +468,7 @@ struct OnlineMusicView: View {
                 .overlay { if loading { ProgressView() } }
             }
             if let status = webSession.status, !failed && !loading {
+                if status.stalled { Text("网页未开始播放，请重试或选择其他曲目。").font(.caption).foregroundStyle(.secondary) }
                 controls(status)
             } else { Button("收起在线播放器") { active = nil } }
         } else {

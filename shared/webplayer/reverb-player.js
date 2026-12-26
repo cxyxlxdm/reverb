@@ -7,7 +7,7 @@
   const playlist = new URLSearchParams(location.search).get('type') === '0';
   const root = () => document.querySelector('#player');
   const button = name => root()?.querySelector('[data-action="' + name + '"]');
-  let active = null, ended = false;
+  let active = null, ended = false, deadline = 0;
   const observed = new WeakSet();
   // The widget creates new Audio() off-DOM. Forward play() unchanged, observing only media events.
   const original = HTMLMediaElement.prototype.play;
@@ -16,8 +16,12 @@
       active = this;
       if (!observed.has(this)) {
         observed.add(this);
-        this.addEventListener('ended', () => {
-          if (this === active && !playlist) ended = true;
+        this.addEventListener('ended', event => {
+          if (this !== active || playlist) return;
+          // The widget wraps to track zero even on a single. Only the native queue should advance.
+          event.stopImmediatePropagation();
+          deadline = 0;
+          ended = true;
         }, true);
       }
     }
@@ -29,9 +33,11 @@
       case 'play':
         if (!button('play')) return false;
         ended = false;
+        deadline = Date.now() + 10000;
         button('play').click();
         break;
       case 'pause':
+        deadline = 0;
         button('pause')?.click();
         break;
       case 'prev':
@@ -52,11 +58,12 @@
     const player = root();
     const title = (player?.querySelector('.z-sel .name') || player?.querySelector('#title'))?.textContent.trim().slice(0, 180) || '';
     const playing = !!active && active.readyState >= 2 && !active.paused && !active.ended;
+    if (playing) deadline = 0;
     const done = ended;
     ended = false;
     return {
       ready: !!button('play') && !!title,
-      title, playing, done, playlist,
+      title, playing, done, playlist, stalled: deadline > 0 && Date.now() >= deadline,
       duration: Number.isFinite(active?.duration) ? active.duration : 0,
       position: active?.currentTime || 0
     };

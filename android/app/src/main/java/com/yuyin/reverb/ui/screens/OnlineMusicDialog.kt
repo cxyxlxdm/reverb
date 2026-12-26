@@ -239,6 +239,7 @@ private fun NetEaseRow(entry: OnlineMusic.NetEaseLink, selected: Boolean, play: 
 private fun WebMusicPanel(
     target: String, queue: List<OnlineMusic.NetEaseLink>, select: (String) -> Unit, close: () -> Unit
 ) {
+    var stalled by remember(target) { mutableStateOf(false) }
     var expanded by remember(target) { mutableStateOf(false) }
     val context = LocalContext.current.applicationContext
     val service = remember { Intent(context, WebMusicService::class.java) }
@@ -289,6 +290,7 @@ private fun WebMusicPanel(
                     (data.optDouble("position", 0.0) * 1000).toLong(),
                     (data.optDouble("duration", 0.0) * 1000).toLong(),
                     data.optBoolean("playing"), previous, next)
+                stalled = data.optBoolean("stalled")
                 state = snapshot
                 if (autoStart) {
                     autoStart = false
@@ -316,6 +318,7 @@ private fun WebMusicPanel(
             else -> 1.dp
         })) { page = it }
     }
+    if (stalled) Text(stringResource(R.string.online_music_stalled), style = MaterialTheme.typography.bodySmall)
     if (snapshot != null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(snapshot.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,

@@ -703,6 +703,7 @@
     <string name="online_music_track">单曲</string>
     <string name="online_music_share">分享</string>
     <string name="online_music_paste">粘贴分享文案或多个完整链接</string>
+    <string name="online_music_stalled">网页未开始播放，请重试或选择其他曲目。</string>
     <string name="online_music_limit">网易云网页提供播放，部分曲目仅可试听。关闭在线音乐页将停止播放。</string>
     <string name="online_music_error">连接失败，请稍后重试</string>
     <string name="online_music_privacy">进入在线音乐时会向 Audius 请求所选分类或默认的华语曲目，搜索时发送关键词。点播后，Audius 或网易云音乐及其服务方会收到曲目或歌单编号、IP 地址和客户端信息，可能记录播放。网易云网页可能使用 Cookie。</string>

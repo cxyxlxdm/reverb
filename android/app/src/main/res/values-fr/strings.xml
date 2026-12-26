@@ -679,6 +679,7 @@
     <string name="online_music_track">Titre</string>
     <string name="online_music_share">Partager</string>
     <string name="online_music_paste">Collez le texte partagé ou des liens complets</string>
+    <string name="online_music_stalled">La lecture sur le site n’a pas démarré. Réessayez ou choisissez un autre titre.</string>
     <string name="online_music_limit">Le site NetEase lit les titres, parfois en extrait. Fermer la page de musique en ligne arrête la lecture.</string>
     <string name="online_music_error">Connexion impossible. Réessayez plus tard.</string>
     <string name="online_music_privacy">La musique en ligne demande à Audius le genre choisi ou la musique chinoise par défaut. La recherche transmet les mots-clés. Audius, NetEase et leurs prestataires reçoivent les identifiants des titres ou listes, IP et informations du client et peuvent enregistrer les écoutes. NetEase peut utiliser des cookies.</string>

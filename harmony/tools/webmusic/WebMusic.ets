@@ -13,6 +13,7 @@ interface WidgetState {
   duration: number;
   playing: boolean;
   done: boolean;
+  stalled: boolean;
 }
 
 @Component
@@ -25,6 +26,7 @@ export struct WebMusic {
   @State entries: string[] = [];
   @State current: number = -1;
   @State failed: boolean = false;
+  @State stalled: boolean = false;
   @State playing: boolean = false;
   @State duration: number = 0;
   @State pos: number = 0;
@@ -70,6 +72,7 @@ export struct WebMusic {
     this.duration = 0;
     this.pos = 0;
     this.playing = false;
+    this.stalled = false;
     this.busy = false;
     this.expand = false;
   }
@@ -153,6 +156,7 @@ export struct WebMusic {
       this.duration = Math.floor(value.duration * 1000);
       this.pos = Math.floor(value.position * 1000);
       this.playing = value.playing;
+      this.stalled = value.stalled;
       if (this.autoplay) {
         this.autoplay = false;
         this.command('play');
@@ -225,7 +229,8 @@ export struct WebMusic {
           }, (url: string) => url)
         }.layoutWeight(1).width('100%')
       }
-      if (this.failed) { Text(L.s('load_failed')).fontColor(this.scheme.onSurfaceVariant) }
+      if (this.stalled) { Text('网页未开始播放，请重试或选择其他曲目。').fontColor(this.scheme.onSurfaceVariant) }
+      else if (this.failed) { Text(L.s('load_failed')).fontColor(this.scheme.onSurfaceVariant) }
     }.width('100%').layoutWeight(1)
   }
 }
