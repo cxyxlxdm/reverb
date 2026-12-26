@@ -1,0 +1,61 @@
+import { Episode } from '../model/Models';
+import { Http, J } from './Http';
+
+const PREFIX = 'audius-track:';
+const TRACKS = 'https://api.audius.co/v1/tracks/';
+
+export function isMusic(e: Episode | null): boolean {
+  return e !== null && (e.id.startsWith('local-music:') || e.id.startsWith(PREFIX));
+}
+
+// 历史/歌单沿用本地文件名。在线键没有文件后缀，和本地曲目互不冲突。
+export function musicKey(e: Episode | null): string {
+  return e === null ? '' : e.id.startsWith('local-music:') ? e.id.substring(12) : e.id;
+}
+
+export class Audius {
+  static valid(key: string): boolean { return /^audius-track:[A-Za-z0-9]{1,32}$/.test(key); }
+
+  static allowed(e: Episode, enabled: boolean): boolean {
+    if (!e.id.startsWith(PREFIX)) return true;
+    return enabled && Audius.valid(e.id) && e.audioUrl === e.id;
+  }
+
+  static stream(key: string): string {
+    return Audius.valid(key) ? TRACKS + key.substring(PREFIX.length) + '/stream' : '';
+  }
+
+  // 只存歌曲坐标，始终从固定来源构造播放地址。
+  static episode(key: string, title: string, artist: string, duration: number): Episode {
+    return { id: key, audioUrl: key, title: title.trim().slice(0, 256), podcastTitle: artist.trim().slice(0, 128) || 'Audius',
+      description: '', artworkUrl: '', feedUrl: '', durationSec: Number.isFinite(duration) ? Math.max(0, Math.floor(duration)) : 0,
+      pubDate: '', transcriptUrl: '', transcriptType: '', chaptersUrl: '', chaptersType: '' };
+  }
+
+  private static unrestricted(value: Object | null | undefined): boolean {
+    return value === null || value === undefined || (Array.isArray(value) && value.length === 0);
+  }
+
+  static parse(body: Record<string, Object>): Episode[] {
+    if (!Array.isArray(body['data'])) throw new Error('Invalid Audius response');
+    const tracks = new Map<string, Episode>();
+    for (const raw of J.arr(body, 'data')) {
+      if (!raw || typeof raw !== 'object') continue;
+      const row = raw as Record<string, Object>;
+      const key = PREFIX + J.asStr(row['id']);
+      const title = J.asStr(row['title']).trim();
+      const access = J.obj(row, 'access');
+      if (!Audius.valid(key) || !title || row['is_available'] !== true || row['is_unlisted'] !== false ||
+        row['is_streamable'] !== true || row['is_stream_gated'] !== false || access === null || access['stream'] !== true ||
+        !Audius.unrestricted(row['access_authorities']) || !Audius.unrestricted(row['allowed_api_keys'])) continue;
+      tracks.set(key, Audius.episode(key, title, J.str(J.obj(row, 'user'), 'name'), J.num(row, 'duration')));
+    }
+    return Array.from(tracks.values());
+  }
+
+  static async search(query: string): Promise<Episode[]> {
+    const text = await Http.text(TRACKS + 'search?query=' + encodeURIComponent(query.trim()) + '&limit=20', 15000);
+    if (!text || text.length > 4 * 1024 * 1024) throw new Error('Audius search failed');
+    return Audius.parse(JSON.parse(text) as Record<string, Object>);
+  }
+}

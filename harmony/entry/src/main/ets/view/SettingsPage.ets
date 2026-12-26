@@ -498,6 +498,9 @@ export struct SettingsPage {
       if (!on) this.lanSync = false;
     } else if (idx === 3) {
       this.settings.setBilibiliEnabled(on);
+    } else if (idx === 4) {
+      this.settings.setAudiusEnabled(on);
+      if (!on) this.app.player.disableAudius();
     }
     this.onChanged();
   }
@@ -1245,14 +1248,15 @@ struct FeatureSwitchDialog {
   onDismiss: () => void = () => {};
 
   /// 顺序即 idx,与页面的 applyFeature 一一对应。
-  /// 华为应用商店档只留四项:电台、完整直播电台、三方内容已从功能开关里去掉;
-  /// 哔哩哔哩默认不勾选,勾选后才在音阁显示。
+  /// 华为应用商店档只留五项:电台、完整直播电台、三方内容已从功能开关里去掉;
+  /// 哔哩哔哩和 Audius 默认不勾选,勾选后才在音阁显示。
   private rows(): FeatureRow[] {
     return [
       new FeatureRow(L.s('set_transcription'), this.settings.transcriptionEnabled),
       new FeatureRow(L.s('a11y_cast'), this.settings.castEnabled),
       new FeatureRow(L.s('set_lan_sync'), this.settings.lanSyncEnabled),
-      new FeatureRow(L.s('set_bilibili'), this.settings.bilibiliEnabled)
+      new FeatureRow(L.s('set_bilibili'), this.settings.bilibiliEnabled),
+      new FeatureRow(L.s('set_audius'), this.settings.audiusEnabled)
     ];
   }
 

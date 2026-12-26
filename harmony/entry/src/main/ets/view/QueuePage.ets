@@ -1,3 +1,4 @@
+import { isMusic } from '../net/Audius';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { Episode } from '../model/Models';
@@ -29,10 +30,10 @@ export struct QueuePage {
         Row() {
           TopBar({
             scheme: this.scheme, fontScale: this.fontScale,
-            title: L.s(this.player.current?.id.startsWith('local-music:') ? 'music_queue' : 'queue_title'), onBack: () => this.onBack()
+            title: L.s(isMusic(this.player.current) ? 'music_queue' : 'queue_title'), onBack: () => this.onBack()
           })
             .layoutWeight(1)
-          if (this.player.current?.id.startsWith('local-music:') !== true && this.player.userQueue.length > 0) {
+          if (!isMusic(this.player.current) && this.player.userQueue.length > 0) {
             Text(L.s('action_clear'))
               .fontSize(TypeScale.label * this.fontScale)
               .fontColor(this.scheme.primary)
@@ -48,7 +49,7 @@ export struct QueuePage {
 
         // 列表本体与音阁那个分段**共用一个组件**(下面是空态,也是一个组件里的两分支),
         // 免得两处各写一遍行的操作与 key 规则 —— 那两条坑(H145 的 idx-in-key)会各修一半。
-        if (this.player.current?.id.startsWith('local-music:')) {
+        if (isMusic(this.player.current)) {
           List() {
             ForEach(this.player.musicQueue(), (song: Episode) => {
               ListItem() {

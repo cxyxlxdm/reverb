@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import com.yuyin.reverb.data.local.MusicShelf
@@ -51,7 +52,7 @@ fun MusicLibrary(onBack: () -> Unit) {
     val settings = (context.applicationContext as com.yuyin.reverb.ReverbApp).container.settingsStore
     val thirdParty by settings.thirdPartyContentEnabled.collectAsState()
     val browse = viewModel<MusicBrowseModel>()
-    val tabs = if (thirdParty) listOf(R.string.music_tab_local, R.string.music_tab_online, R.string.music_mine)
+    val tabs = if (thirdParty) listOf(R.string.music_tab_online, R.string.music_tab_local, R.string.music_mine)
         else listOf(R.string.music_tab_local, R.string.music_mine)
     val pager = rememberPagerState { tabs.size }
     var login by remember { mutableStateOf(false) }
@@ -83,8 +84,14 @@ fun MusicLibrary(onBack: () -> Unit) {
     val title = stringResource(R.string.lib_music)
     val local = remember(files, title) { files.map { LocalMusic.episode(it, title) } }
     val importMusic = { picker.launch(arrayOf("*/*")) }
-    val select: (Int) -> Unit = { index -> scope.launch { pager.animateScrollToPage(index) } }
-    LaunchedEffect(pager.currentPage) { focus.clearFocus() }
+    val select: (Int) -> Unit = { index ->
+        scope.launch {
+            if (kotlin.math.abs(index - pager.currentPage) == 1) {
+                pager.animateScrollToPage(index, animationSpec = tween(160))
+            } else pager.scrollToPage(index)
+        }
+    }
+    LaunchedEffect(pager) { androidx.compose.runtime.snapshotFlow { pager.currentPage }.collect { focus.clearFocus() } }
     LaunchedEffect(thirdParty) {
         if (!thirdParty) {
             login = false
@@ -92,24 +99,19 @@ fun MusicLibrary(onBack: () -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        val selected = tabs.getOrNull(pager.currentPage)
         if (login && thirdParty) {
             BackHandler { login = false }
             NeteaseLogin((context.applicationContext as com.yuyin.reverb.ReverbApp).container.neteaseSource) { login = false }
             return@Column
         }
-        if (selected == R.string.music_tab_online) {
-            OnlineMusicHeader(browse, ::close, tabs, select) { login = true }
-        } else {
-            TopBar(title, ::close) {
-                if (selected == R.string.music_tab_local && files.isNotEmpty()) TextButton(importMusic, enabled = !busy) {
-                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                    Text(stringResource(R.string.lib_music_add))
-                }
+        MusicHeader(browse, ::close, tabs, pager, select, { login = true }) {
+            if (files.isNotEmpty()) TextButton(importMusic, enabled = !busy) {
+                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                Text(stringResource(R.string.lib_music_add))
             }
-            MusicTabs(tabs, pager.currentPage, select) {}
         }
-        HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top, key = { tabs[it] }) { index ->
+        HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top,
+            beyondBoundsPageCount = tabs.lastIndex, key = { tabs[it] }) { index ->
             when (tabs[index]) {
                 R.string.music_tab_online -> OnlineMusicPanel(browse)
                 R.string.music_mine -> MyMusic(local, thirdParty)

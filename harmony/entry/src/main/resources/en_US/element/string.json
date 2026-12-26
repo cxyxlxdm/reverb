@@ -526,7 +526,7 @@
     },
     {
       "name": "set_features_sub",
-      "value": "Turn modules on as needed: transcription, casting, local sync and Bilibili"
+      "value": "Turn modules on as needed: transcription, casting, local sync, Bilibili and Audius"
     },
     {
       "name": "dlg_features_title",
@@ -1418,7 +1418,7 @@
     },
     {
       "name": "about_p_features",
-      "value": "· Discover: paste an RSS feed URL above to subscribe\n· Search: the search box is for pasting RSS feed URLs; recent links stay in a local history (delete one or clear all)\n· Share shows: create an image with the show artwork, title, description and Reverb branding\n· Updates: every episode from the shows you follow, newest first, on its own tab\n· Library: subscriptions, favorites, downloads, up next, history, notes and music. Import audio and matching LRC lyrics. Swipe to My music for favorites, the play queue, listening history and playlists.\n· Batch and shortcuts: tap an episode cover to open its channel; in Updates, Favorites, Downloads, History or a channel page, long-press a row and pick \"Select multiple\" to add the whole batch to Up next\n· Offline: download episodes to this device, optionally Wi-Fi only\n· Playback cache: episodes you play stay on this device and replay offline; loaded lists and artwork stay browsable without a connection, clearable in Settings\n· Playback: speed, skip, sleep timer, play modes (sequential / repeat one / shuffle), resume, background and lock screen controls; cast from the player to a TV or speaker on the same Wi-Fi\n· Transcript: on-device transcription (Chinese, English, Japanese, Korean and Cantonese), or read the publisher’s transcript when provided; full-text search and export as text or Markdown to share\n· Notes: mark the second a line lands on you and write a word about it; the Notes shelf turns them into a timeline you can tap back into\n· Show notes: swipe on the player page\n· Chapters: for episodes whose publisher ships a chapter list, the current chapter appears above the seek bar; tap to jump. The list is cached once fetched, so it works offline\n· Update reminders: get notified when a new episode lands\n· System backup: subscriptions, favorites, history, download records (links only), stamps, notes, listening stats and settings are backed up by the OS and migrate with device changes; audio and transcripts are not included\n· Appearance: dark/light/system, text size, accent colour, multiple languages"
+      "value": "· Discover: paste an RSS feed URL above to subscribe\n· Search: the search box is for pasting RSS feed URLs; recent links stay in a local history (delete one or clear all)\n· Share shows: create an image with the show artwork, title, description and Reverb branding\n· Updates: every episode from the shows you follow, newest first, on its own tab\n· Library: subscriptions, favorites, downloads, up next, history, notes and music. Import audio and matching LRC lyrics. Swipe to My music for favorites, the play queue, listening history and playlists.\n· Batch and shortcuts: tap an episode cover to open its channel; in Updates, Favorites, Downloads, History or a channel page, long-press a row and pick \"Select multiple\" to add the whole batch to Up next\n· Offline: download episodes to this device, optionally Wi-Fi only\n· Playback cache: episodes you play stay on this device and replay offline; loaded lists and artwork stay browsable without a connection, clearable in Settings\n· Playback: speed, skip, sleep timer, play modes (sequential / repeat one / shuffle), resume, background and lock screen controls; cast from the player to a TV or speaker on the same Wi-Fi\n· Transcript: on-device transcription (Chinese, English, Japanese, Korean and Cantonese), or read the publisher’s transcript when provided; full-text search and export as text or Markdown to share\n· Notes: mark the second a line lands on you and write a word about it; the Notes shelf turns them into a timeline you can tap back into\n· Show notes: swipe on the player page\n· Chapters: for episodes whose publisher ships a chapter list, the current chapter appears above the seek bar; tap to jump. The list is cached once fetched, so it works offline\n· Update reminders: get notified when a new episode lands\n· System backup: subscriptions, favorites, history, download records (links only), stamps, notes, listening stats and settings are backed up by the OS and migrate with device changes; audio and transcripts are not included\n· Appearance: dark/light/system, text size, accent colour, multiple languages\n· Enable Audius in Feature switches for online music."
     },
     {
       "name": "about_h_philosophy",
@@ -2378,7 +2378,7 @@
     },
     {
       "name": "lib_music_privacy",
-      "value": "Audio and lyric copies, favorites, playlists and the last 200 songs played stay on this device. Clear history in My music. Removing copies keeps the originals."
+      "value": "Audio and lyric copies, favorites, playlists and the last 200 songs played stay on this device. Clear history in My music. Removing copies keeps the originals.\n\nAudius is off by default. When enabled, selecting a genre or submitting a search sends the genre or keywords to api.audius.co. During playback, Audius and its delivery services receive the track ID, IP address and client information and may log playback."
     },
     {
       "name": "lib_music_done",
@@ -2403,6 +2403,26 @@
     {
       "name": "lib_music_shuffle",
       "value": "Shuffle"
+    },
+    {
+      "name": "music_tab_online",
+      "value": "Online"
+    },
+    {
+      "name": "music_genres",
+      "value": "Explore genres"
+    },
+    {
+      "name": "online_music_error",
+      "value": "Unable to connect. Try again later."
+    },
+    {
+      "name": "online_music_search",
+      "value": "Search music"
+    },
+    {
+      "name": "set_audius",
+      "value": "Online music · Audius"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { Audius, musicKey, isMusic } from '../net/Audius';
 import { LocalMusic } from '../store/LocalMusic';
 import { JsonFile } from '../store/JsonFile';
 import media from '@ohos.multimedia.media';
@@ -237,25 +238,54 @@ export class PlayerController {
   musicRecent: string[] = [];
   musicTags: Record<string, string[]> = {};
 
-  musicQueue(): Episode[] {
-    return this.queue.filter((e: Episode) => e.id.startsWith('local-music:'));
+  onlineSongs: Record<string, Episode> = {};
+
+  disableAudius(): void {
+    if (this.current !== null && Audius.valid(this.current.id)) { this.close(); return; }
+    if (!this.queue.some((e: Episode) => Audius.valid(e.id))) return;
+    this.queue = this.queue.filter((e: Episode) => !Audius.valid(e.id));
+    this.queueIndex = Math.max(0, this.queue.findIndex((e: Episode) => e.id === this.current?.id));
+    if (this.playMode === PlayMode.SHUFFLE) this.rebuildShuffleOrder();
+    this.updateNavFlags();
   }
 
-  updateMusicTags(tags: Record<string, string[]>): void {
+  // 只保留被引用的曲目元数据。清空历史时同步清理没有收藏、没有加入歌单的项。
+  private saveSongs(song: Episode | null = null): void {
+    const next: Record<string, Episode> = {};
+    const recent = new Set<string>(this.musicRecent);
+    const keep = (e: Episode): void => {
+      if (Audius.valid(e.id) && (recent.has(e.id) || (this.musicTags[e.id]?.length ?? 0) > 0)) next[e.id] = e;
+    };
+    Object.keys(this.onlineSongs).forEach((key: string) => { keep(this.onlineSongs[key]); });
+    if (song !== null) keep(song);
+    this.onlineSongs = next;
+    JsonFile.writeJson('music_audius.json', Object.keys(next).map((key: string) => next[key]));
+  }
+
+  musicQueue(): Episode[] {
+    return this.queue.filter((e: Episode) => isMusic(e));
+  }
+
+  updateMusicTags(tags: Record<string, string[]>, song: Episode | null = null): void {
     this.musicTags = tags;
     JsonFile.writeJson('music_lists.json', tags);
+    this.saveSongs(song);
   }
 
-  toggleMusicTag(name: string, key: string): void {
+  toggleMusicTag(song: Episode, key: string): void {
+    if (!Audius.allowed(song, this.settings?.audiusEnabled === true)) return;
+    const name = musicKey(song);
     const tags: Record<string, string[]> = {};
-    Object.keys(this.musicTags).forEach((k: string) => { tags[k] = this.musicTags[k]; });
-    const old = tags[name] ?? [];
-    tags[name] = old.includes(key) ? old.filter((k: string) => k !== key) : old.concat([key]);
-    this.updateMusicTags(tags);
+    Object.keys(this.musicTags).forEach((k: string) => { if (k !== name) tags[k] = this.musicTags[k]; });
+    const old = this.musicTags[name] ?? [];
+    const updated = old.includes(key) ? old.filter((k: string) => k !== key) : old.concat([key]);
+    if (updated.length) tags[name] = updated;
+    this.updateMusicTags(tags, song);
   }
 
   clearMusicHistory(): void {
     this.musicRecent = [];
+    this.saveSongs();
     JsonFile.writeJson('music_recent.json', this.musicRecent);
   }
   private queueIndex = 0;
@@ -353,8 +383,17 @@ export class PlayerController {
   bind(history: HistoryStore, settings: SettingsStore): void {
     this.history = history;
     this.musicTags = (JsonFile.readObject('music_lists.json') ?? {}) as Record<string, string[]>;
+    const songs: Record<string, Episode> = {};
+    for (const raw of JsonFile.readArray('music_audius.json')) {
+      if (!raw) continue;
+      const e = raw as Episode;
+      if (typeof e.id === 'string' && Audius.valid(e.id) && typeof e.title === 'string' && typeof e.podcastTitle === 'string') {
+        songs[e.id] = Audius.episode(e.id, e.title, e.podcastTitle, e.durationSec);
+      }
+    }
+    this.onlineSongs = songs;
     this.musicRecent = (JsonFile.readArray('music_recent.json') as string[])
-      .filter((name: string) => typeof name === 'string' && LocalMusic.audio(name)).slice(0, 200);
+      .filter((name: string) => typeof name === 'string' && (LocalMusic.audio(name) || Audius.valid(name))).slice(0, 200);
     this.settings = settings;
     this.speed = settings.defaultSpeed;
     // 播放模式是老用户存过的偏好,起来就恢复:按列的表和回落值一起拉起(越界值在
@@ -391,7 +430,7 @@ export class PlayerController {
   private persistState(): void {
     const st = this.stateStore;
     if (st === null) return;
-    if (this.radioMode || this.current?.isLive === true || this.current?.id.startsWith('local-music:')) st.save(null, '', [], 0, this.userQueue);
+    if (this.radioMode || this.current?.isLive === true || isMusic(this.current)) st.save(null, '', [], 0, this.userQueue);
     else st.save(this.current, this.activeListTag, this.queue, this.queueIndex, this.userQueue);
   }
 
@@ -416,7 +455,7 @@ export class PlayerController {
     }
     // 引导音频不是一集真正的节目,不该在重启后又冒出来占住播放条
     const saved = snap.current;
-    const cur = saved !== null && !(GuideEpisode.isGuide(saved.id) || saved.id.startsWith('local-music:')) ? saved : null;
+    const cur = saved !== null && !(GuideEpisode.isGuide(saved.id) || isMusic(saved)) ? saved : null;
     if (cur === null) {
       // 读侧跳过之外还要**重写一次**:否则引导音频会一直留在文件里,
       // 每次冷启动都白跳一遍,而它占着的那格本可以放真正在播的那一集。
@@ -514,7 +553,7 @@ export class PlayerController {
    *   不属于任何可见列表的入口(「下一个播放」摘出来单播、迷你条)传空串 ⇒ 走回落值。
    */
   playQueue(list: Episode[], startIndex: number, tag: string = ''): void {
-    if (list.length === 0) return;
+    if (!list.length || list.some((e: Episode) => !Audius.allowed(e, this.settings?.audiusEnabled === true))) return;
     if (this.radioMode) this.stopRadio();   // 手动播放即退出电台
     this.queue = list;
     this.queueIndex = Math.max(0, Math.min(startIndex, list.length - 1));
@@ -611,9 +650,12 @@ export class PlayerController {
    */
   private async playEpisode(e: Episode, generation: number): Promise<void> {
     if (generation !== this.loadGeneration) return;
-    const music = e.id.startsWith('local-music:');
-    const local = music ? LocalMusic.path(e) : (this.localFileProvider === null ? null : this.localFileProvider(e));
-    if (music && local === null) return;
+    if (!Audius.allowed(e, this.settings?.audiusEnabled === true)) return;
+    const localSong = e.id.startsWith('local-music:');
+    const online = Audius.valid(e.id);
+    const local = localSong ? LocalMusic.path(e) :
+      (online || !this.localFileProvider ? null : this.localFileProvider(e));
+    if (localSong && local === null) return;
     const useLocal = local !== null && local.length > 0;
     /**
      * 视频源(伪地址)的最后一跳是**现取直链**:模型里存的是 `bilibili://audio/<bvid>/<cid>`
@@ -622,7 +664,7 @@ export class PlayerController {
      *
      * 本地有下载件或缓存件时(useLocal),视频集与普通单集没有任何区别,所以只在流式这一路解析。
      */
-    let streamUrl = e.audioUrl;
+    let streamUrl = online ? Audius.stream(e.id) : e.audioUrl;
     let resolvedDuration = 0;
     if (!useLocal && BilibiliSource.isPseudo(e.audioUrl)) {
       const resolved = await this.resolvePseudoAudio(e.audioUrl);
@@ -667,7 +709,7 @@ export class PlayerController {
 
     // 内置引导音频不是一集真正的播客:不进历史、不计收听时长,
     // 否则"收听时长"榜首会是引导音频,「继续收听」里也会挂着它。
-    const isGuide = (GuideEpisode.isGuide(e.id) || e.id.startsWith('local-music:'));
+    const isGuide = (GuideEpisode.isGuide(e.id) || isMusic(e));
     // 直播流不进历史:它没有"上次听到哪儿"这个概念,留下一条也只会是永远 0 的僵尸记录。
     const isLive = e.isLive === true;
     if (isLive) {
@@ -753,8 +795,8 @@ export class PlayerController {
     const isPseudo = BilibiliSource.isPseudo(e.audioUrl);
     const streamHeaders = isPseudo
       ? BilibiliSource.streamHeaders()
-      : this.authStreamHeaders(e.audioUrl);
-    if (!useLocal && !this.radioMode && !isLive && this.networkPlayNotice !== null) {
+      : isMusic(e) ? null : this.authStreamHeaders(e.audioUrl);
+    if (!useLocal && !this.radioMode && !isLive && !isMusic(e) && this.networkPlayNotice !== null) {
       this.networkPlayNotice(isPseudo ? withAudioUrl(e, streamUrl) : e, streamHeaders);
     }
 
@@ -1078,10 +1120,11 @@ export class PlayerController {
         this.liveInterrupted = false;
       }
       this.isPlaying = true;
-      if (!this.playbackStarted && cur !== null && cur.id.startsWith('local-music:')) {
-        const name = cur.id.substring(12);
+      if (!this.playbackStarted && cur !== null && isMusic(cur)) {
+        const name = musicKey(cur);
         if (this.musicRecent[0] !== name) {
           this.musicRecent = [name].concat(this.musicRecent.filter((n: string) => n !== name)).slice(0, 200);
+          this.saveSongs(cur);
           JsonFile.writeJson('music_recent.json', this.musicRecent);
         }
       }
@@ -1118,7 +1161,7 @@ export class PlayerController {
       // 点播的「结束」与直播的「中断」分开记,日志里能一眼分辨(见 handleLiveInterrupt)。
       Log.i('Player', `播放结束 kind=结束 源=completed id=${cur === null ? '' : cur.id} `
         + `rate=${this.playbackRate} currentTime=${p.currentTime} dur=${this.durationMs}`);
-      if (cur !== null && this.history !== null && !(GuideEpisode.isGuide(cur.id) || cur.id.startsWith('local-music:'))) {
+      if (cur !== null && this.history !== null && !(GuideEpisode.isGuide(cur.id) || isMusic(cur))) {
         this.history.updatePosition(cur.id, 0, this.durationMs);
         this.history.markPlayed(cur.id, true);
       }
@@ -1130,7 +1173,7 @@ export class PlayerController {
         if (this.radioMode) {
           continues = true;
           this.advanceRadio();
-        } else if ((this.current?.id.startsWith('local-music:') !== true && this.userQueue.length > 0)) {
+        } else if (!isMusic(this.current) && this.userQueue.length > 0) {
           continues = true;
           this.consumeQueueAt(0);
         } else {
@@ -1454,7 +1497,7 @@ export class PlayerController {
     const cur = this.current;
     // 直播入口也要拦:即使从系统控制调进来,也只忽略请求、不改写用户倍速偏好。
     // 实际生效值仍是 playbackRate=1.0(起播时已锁),点播切回来继续用原来的偏好。
-    if (cur !== null && (cur.isLive === true || cur.id.startsWith('local-music:'))) {
+    if (cur !== null && (cur.isLive === true || isMusic(cur))) {
       Log.i('Player', `直播忽略倍速请求 id=${cur.id} 请求=${s} 实际=1.0`);
       return;
     }
@@ -1478,8 +1521,9 @@ export class PlayerController {
     }
     if (p.state !== 'playing') return;
     try {
-      p.setPlaybackRate(rate);
-      this.playbackRate = rate;
+      const effective = isMusic(cur) ? 1.0 : rate;
+      p.setPlaybackRate(effective);
+      this.playbackRate = effective;
     } catch (e) {
       Log.w('Player', `设置倍速失败 ${(e as Error).message}`);
     }
@@ -1604,7 +1648,7 @@ export class PlayerController {
       }
       return;
     }
-    if ((this.current?.id.startsWith('local-music:') !== true && this.userQueue.length > 0)) {
+    if (!isMusic(this.current) && this.userQueue.length > 0) {
       this.consumeQueueAt(0);
       return;
     }
@@ -1889,7 +1933,7 @@ export class PlayerController {
       // 而**单曲循环不影响这个判据** —— 它只改自动续播那条路(见 advanceQueue 的 auto):
       // 手动按「下一集」播到列表末尾就是没有下一集,按钮该灰,原地重播不算"还有下一集"。
       this.hasPrev = this.prevQueueIndex() >= 0;
-      this.hasNext = (this.current?.id.startsWith('local-music:') !== true && this.userQueue.length > 0) || this.nextQueueIndex() >= 0;
+      this.hasNext = (!isMusic(this.current) && this.userQueue.length > 0) || this.nextQueueIndex() >= 0;
     }
     this.notify();
   }
@@ -2028,7 +2072,7 @@ export class PlayerController {
     const e = this.current;
     if (e === null || this.history === null) return;
     // 引导音频不写历史:playEpisode 已跳过 record,这里若还写就会又建出一条
-    if ((GuideEpisode.isGuide(e.id) || e.id.startsWith('local-music:'))) return;
+    if (GuideEpisode.isGuide(e.id) || isMusic(e)) return;
     // 直播流同样不写(理由见 commitAndPlay 里那次 record 的注释)
     if (e.isLive === true) return;
     // **这一集在本会话里真的播出过声音,才允许回写进度**(H129)。
@@ -2047,7 +2091,7 @@ export class PlayerController {
       this.clock.countedEpId = '';
       return;
     }
-    if ((GuideEpisode.isGuide(e.id) || e.id.startsWith('local-music:'))) return;   // 引导音频不计时长
+    if (GuideEpisode.isGuide(e.id) || isMusic(e)) return;   // 引导音频不计时长
     if (e.isLive === true) return;            // 直播流也不计:它的"内容时长"是无限的
     if (e.id === this.clock.countedEpId) {
       const delta = this.positionMs - this.clock.countedPosMs;

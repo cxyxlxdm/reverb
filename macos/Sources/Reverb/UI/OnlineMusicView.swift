@@ -196,7 +196,7 @@ struct MusicPages<Local: View, Mine: View>: View {
     private func tab(_ title: LocalizedStringKey, _ value: Int) -> some View {
         Button {
             editing = false
-            withAnimation(.easeInOut(duration: 0.22)) { selected = value }
+            withAnimation(abs(selected - value) == 1 ? .easeOut(duration: 0.16) : nil) { selected = value }
         } label: {
             Text(title).font(.headline).foregroundStyle(selected == value ? Color.accentColor : Color.secondary)
                 .frame(minHeight: 44).overlay(alignment: .bottom) {
@@ -207,11 +207,11 @@ struct MusicPages<Local: View, Mine: View>: View {
 
     private var tabs: some View {
         HStack(spacing: 12) {
-            tab("本地", 0)
-            tab("在线", 1)
+            tab("在线", 0)
+            tab("本地", 1)
             tab("我的音乐", 2)
             Spacer(minLength: 0)
-            if selected == 1 {
+            if selected == 0 {
                 Menu {
                     Picker("音乐来源", selection: $netEase) {
                         Text(verbatim: "Audius").tag(false)
@@ -315,23 +315,23 @@ struct MusicPages<Local: View, Mine: View>: View {
             tabs
             #if os(iOS)
             TabView(selection: $selected) {
-                local().tag(0)
-                onlinePage.tag(1)
+                onlinePage.tag(0)
+                local().tag(1)
                 mine().tag(2)
             }.tabViewStyle(.page(indexDisplayMode: .never))
             #else
             if #available(macOS 14, *) {
                 ScrollView(.horizontal) {
                     HStack(spacing: 0) {
-                        local().containerRelativeFrame(.horizontal).id(0)
-                        onlinePage.containerRelativeFrame(.horizontal).id(1)
+                        onlinePage.containerRelativeFrame(.horizontal).id(0)
+                        local().containerRelativeFrame(.horizontal).id(1)
                         mine().containerRelativeFrame(.horizontal).id(2)
                     }.scrollTargetLayout()
                 }.scrollIndicators(.hidden).scrollTargetBehavior(.paging)
                     .scrollPosition(id: Binding<Int?>(get: { selected }, set: { if let id = $0 { selected = id } }))
             } else {
                 ZStack {
-                    if selected == 0 { local() } else if selected == 1 { onlinePage } else { mine() }
+                    if selected == 0 { onlinePage } else if selected == 1 { local() } else { mine() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .contentShape(Rectangle()).simultaneousGesture(DragGesture(minimumDistance: 32).onEnded { gesture in
                         let t = gesture.translation

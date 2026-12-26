@@ -108,9 +108,13 @@ internal class MusicBrowseModel : ViewModel() {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun OnlineMusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List<Int>,
-                               select: (Int) -> Unit, signIn: () -> Unit) {
+internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List<Int>,
+                         pager: androidx.compose.foundation.pager.PagerState, select: (Int) -> Unit,
+                         signIn: () -> Unit, localAction: @Composable () -> Unit) {
+    val selected = pager.currentPage
+    val online = tabs.getOrNull(selected) == R.string.music_tab_online
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val auth by container.neteaseAuthStore.auth.collectAsState()
     val focus = LocalFocusManager.current
@@ -118,7 +122,8 @@ internal fun OnlineMusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs
     var accountMenu by remember { mutableStateOf(false) }
     var sourceMenu by remember { mutableStateOf(false) }
     TopBar(stringResource(R.string.lib_music), onBack) {
-        if (netEase) {
+        if (tabs.getOrNull(selected) == R.string.music_tab_local) localAction()
+        if (online && netEase) {
             val account = auth
             if (account == null) {
                 TextButton({ focus.clearFocus(); signIn() }) {
@@ -142,8 +147,8 @@ internal fun OnlineMusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs
         }
     }
     val cloudName = stringResource(R.string.online_music_net)
-    MusicTabs(tabs, 1, select) {
-        Box {
+    MusicTabs(tabs, selected, select) {
+        if (online) Box {
             TextButton({ sourceMenu = true }) {
                 Text(if (netEase) cloudName else "Audius")
                 Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.music_source))

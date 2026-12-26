@@ -1,3 +1,4 @@
+import audiusTest from './Audius.test';
 import dateParseTest from './DateParse.test';
 import htmlTextTest from './HtmlText.test';
 import feedGuardTest from './FeedGuard.test';
@@ -38,5 +39,6 @@ export default function testsuite(): void {
   contentGateTest();
   bilibiliWbiTest();
   localMusicTest();
+  audiusTest();
   translationTest();
 }

@@ -25,8 +25,8 @@ export class LocalMusic {
 
   static lyrics(name: string): string { return name.substring(0, name.lastIndexOf('.')) + '.lrc'; }
 
-  static scan(): string[] {
-    try { return fs.listFileSync(LocalMusic.dir()).filter((n: string) => LocalMusic.audio(n)).sort(); }
+  static async scan(): Promise<string[]> {
+    try { return (await fs.listFile(LocalMusic.dir())).filter((n: string) => LocalMusic.audio(n)).sort(); }
     catch (_) { return []; }
   }
 

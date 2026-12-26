@@ -62,7 +62,8 @@ enum LocalMusic {
 struct MusicLibraryView: View {
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
-    @State private var names: [String] = []
+    @State private var tracks: [Episode] = []
+    @State private var revision = 0
     @State private var query = ""
     @FocusState private var editing: Bool
     @State private var picking = false
@@ -86,14 +87,22 @@ struct MusicLibraryView: View {
         }
     }
 
+    private func reload() async {
+        revision += 1
+        let request = revision
+        let result = await Task.detached(priority: .userInitiated) { LocalMusic.scan().map(LocalMusic.episode) }.value
+        if !Task.isCancelled, request == revision { tracks = result }
+    }
+
     private func remove(_ name: String) {
         guard let url = LocalMusic.file(name) else { return }
         do {
             try FileManager.default.removeItem(at: url)
             player.forgetMusic(name)
-            names.removeAll { $0 == name }
+            revision += 1
+            tracks.removeAll { $0.id == "local-music:" + name }
             MusicShelf.shared.forget("local-music:" + name)
-            if !names.contains(where: { ($0 as NSString).deletingPathExtension == url.deletingPathExtension().lastPathComponent }) {
+            if !tracks.contains(where: { (String($0.id.dropFirst("local-music:".count)) as NSString).deletingPathExtension == url.deletingPathExtension().lastPathComponent }) {
                 try? FileManager.default.removeItem(at: url.deletingPathExtension().appendingPathExtension("lrc"))
             }
         } catch { failed = true }
@@ -103,21 +112,21 @@ struct MusicLibraryView: View {
             VStack(spacing: 12) {
                 if busy { ProgressView() }
                 if failed { Text("部分文件重名、不支持或无法读取").foregroundStyle(.secondary) }
-                if names.isEmpty { emptyLibrary } else { library }
+                if tracks.isEmpty { emptyLibrary } else { library }
             }
         } mine: {
-            MyMusic(local: names.map(LocalMusic.episode))
+            MyMusic(local: tracks)
         }
         .frame(maxWidth: 800, maxHeight: .infinity, alignment: .top)
         .padding(.horizontal, Metrics.pagePadding)
         .accentColor(Theme.accent(settings.accentIndex))
-        .task { names = LocalMusic.scan() }
+        .task { await reload() }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .data], allowsMultipleSelection: true) { result in
             guard let urls = try? result.get(), !urls.isEmpty else { return }
             busy = true
             Task {
                 let ok = await Task.detached(priority: .utility) { LocalMusic.copy(urls) }.value
-                names = LocalMusic.scan()
+                await reload()
                 failed = !ok
                 busy = false
             }
@@ -138,7 +147,7 @@ struct MusicLibraryView: View {
                     Label("导入音乐", systemImage: "plus")
                 }.buttonStyle(.borderless).disabled(busy).fixedSize()
             }
-            let songs = names.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }.map(LocalMusic.episode)
+            let songs = query.isEmpty ? tracks : tracks.filter { $0.id.dropFirst("local-music:".count).localizedCaseInsensitiveContains(query) }
             if songs.isEmpty { Text("没有匹配的歌曲").foregroundStyle(.secondary) }
             MusicTrackList(items: songs) { removing = String($0.id.dropFirst("local-music:".count)) }
         }

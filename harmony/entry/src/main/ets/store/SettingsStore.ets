@@ -82,7 +82,8 @@ export class SettingsStore {
    * 改这个数之后**必须重新打包两端**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
    */
   // 17 增加本机音乐播放历史，最近 200 首，可单独清空。
-  static readonly PRIVACY_VERSION: number = 17;
+  // 18 新增可选的 Audius 搜索和在线播放。
+  static readonly PRIVACY_VERSION: number = 18;
   /// 跨 ArkUI 组件同步三方内容开关;持久化键与 Android 保持一致。
   static readonly THIRD_PARTY_KEY: string = 'third_party_content_enabled';
   /// 地区选择要通知已经留在页面栈里的发现页重拉榜单,不能只依赖 preferences。
@@ -205,6 +206,7 @@ export class SettingsStore {
    * 关闭只影响音阁入口,不影响粘贴 B 站链接当单集播放的既有功能。
    */
   bilibiliEnabled: boolean = false;
+  audiusEnabled: boolean = false;
   /**
    * 三方内容目录与封面(默认**开**):同时控制播客榜单、随包种子与三方封面。
    * 2026-12-04 起不再向应用商店提交包,当初为合规默认关掉内置目录的理由已不存在,
@@ -257,6 +259,7 @@ export class SettingsStore {
     this.radioFullEnabled = Prefs.getBool('radio_full_enabled', true);
     this.castEnabled = Prefs.getBool('cast_enabled', true);
     this.lanSyncEnabled = Prefs.getBool('lan_sync_enabled', true);
+    this.audiusEnabled = Prefs.getBool('audius_enabled', false);
     this.bilibiliEnabled = Prefs.getBool('bilibili_enabled', false);
     this.thirdPartyContentEnabled = Prefs.getBool(SettingsStore.THIRD_PARTY_KEY, true);
     SettingsStore.writeThirdPartyContentForWidget(this.thirdPartyContentEnabled);
@@ -423,6 +426,10 @@ export class SettingsStore {
   setLanSyncEnabled(v: boolean): void {
     this.lanSyncEnabled = v;
     Prefs.put('lan_sync_enabled', v);
+  }
+  setAudiusEnabled(v: boolean): void {
+    this.audiusEnabled = v;
+    Prefs.put('audius_enabled', v);
   }
   setBilibiliEnabled(v: boolean): void {
     this.bilibiliEnabled = v;

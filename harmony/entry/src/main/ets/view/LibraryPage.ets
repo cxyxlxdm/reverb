@@ -306,7 +306,7 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_SUBS) {
       this.subscriptionsSection()
     } else if (this.section === 'music') {
-      MusicLibrary({ player: this.player, scheme: this.scheme, bottomPad: this.bottomPad })
+      MusicLibrary({ online: this.settings.audiusEnabled, player: this.player, scheme: this.scheme, bottomPad: this.bottomPad })
     } else if (this.section === LIB_SEC_FAV) {
       this.favoritesSection()
     } else if (this.section === LIB_SEC_DL) {
@@ -643,7 +643,7 @@ export struct LibraryPage {
       if (this.settings.subsGrid) this.subsGridScroller.scrollEdge(Edge.Top);
       else this.subsListScroller.scrollEdge(Edge.Top);
     } else if (this.section === 'music') {
-      MusicLibrary({ player: this.player, scheme: this.scheme, bottomPad: this.bottomPad })
+      MusicLibrary({ online: this.settings.audiusEnabled, player: this.player, scheme: this.scheme, bottomPad: this.bottomPad })
     } else if (this.section === LIB_SEC_FAV) {
       this.favScroller.scrollEdge(Edge.Top);
     } else if (this.section === LIB_SEC_DL) {
