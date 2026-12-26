@@ -228,7 +228,10 @@ fun MusicNowPlaying(ep: Episode, onBack: () -> Unit) {
             val error by player.playbackError.collectAsState()
             if (error?.episodeId == ep.id) {
                 TextButton({ player.retryNow() }) { Text(stringResource(R.string.online_music_error)) }
-            } else Text("Audius", color = MaterialTheme.colorScheme.primary)
+            } else {
+                Text(if (ep.isNeteaseMusic) stringResource(R.string.online_music_net) else "Audius",
+                    color = MaterialTheme.colorScheme.primary)
+            }
         }
         Text(lines.lastOrNull { it.first <= position }?.second.orEmpty(), Modifier.padding(vertical = 24.dp), maxLines = 3)
         Slider(position.toFloat(), { player.seekTo(it.toLong()) }, valueRange = 0f..duration.coerceAtLeast(1).toFloat())

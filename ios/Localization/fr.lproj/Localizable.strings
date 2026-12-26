@@ -612,3 +612,15 @@
 "部分文件重名、不支持或无法读取" = "Certains fichiers existent déjà ou sont incompatibles ou illisibles";
 "私人曲库仅在本机保存所选音频和歌词的副本、歌单和喜欢的歌曲。移除副本不影响原文件。" = "La bibliothèque privée conserve sur cet appareil les copies audio, les paroles, les listes et les favoris. Les originaux restent intacts.";
 "没有匹配的歌曲" = "Aucun titre trouvé";
+"在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Écoutez les titres gratuits d’Audius et de NetEase dans Reverb. La connexion permet de lire les titres auxquels votre compte a déjà accès. La lecture en arrière-plan et les commandes d’écran verrouillé sont prises en charge.";
+"· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Musique en ligne : écoutez les titres gratuits d’Audius et de NetEase dans Reverb ; la connexion permet de lire les titres auxquels votre compte a déjà accès, avec lecture en arrière-plan et commandes d’écran verrouillé";
+"进入在线音乐时会向 Audius 或网易云发送所选分类、搜索关键词或曲目编号；点播后它们及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "L’ouverture de la musique en ligne envoie la catégorie choisie, le mot-clé ou l’identifiant du titre à Audius ou NetEase. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour obtenir la lecture.";
+"网易云" = "NetEase";
+"登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。" = "La connexion permet de lire les titres auxquels votre compte a déjà accès ; sans connexion, seuls les titres gratuits complets sont lus. L’abonnement, les achats et les limites régionales restent décidés par NetEase.";
+"退出网易云" = "Se déconnecter de NetEase";
+"扫码登录网易云" = "Scanner pour se connecter à NetEase";
+"搜索歌曲，或粘贴网易云单曲 / 歌单链接" = "Rechercher ou coller un lien de titre / liste NetEase";
+"用网易云音乐 App 扫码" = "Scannez avec l’app NetEase Cloud Music";
+"二维码已过期，请刷新" = "Le code QR a expiré. Actualisez-le.";
+"已扫码，请在手机上确认" = "Scanné. Confirmez sur le téléphone.";
+"登录只用于获取账号已有权益的曲目；余音不保存密码。" = "La connexion sert uniquement à obtenir les titres auxquels votre compte a déjà accès. Reverb ne conserve jamais votre mot de passe.";

@@ -139,6 +139,9 @@ final class PlayerController: ObservableObject {
     /// 视频源(伪地址)的最后一跳是**现取直链**。注入的是仓库里那**同一个** `BilibiliSource` ——
     /// 候选流缓存与探活游标都在它身上,换实例等于每次起播重新摸一遍 PCDN。
     var resolvePseudoUrl: ((String) async -> BilibiliSource.ResolvedStream?)?
+    /// 网易云的取流用同一套「先解析、后提交」流程，但结果需要带自己的头/容器信息，
+    /// 所以与视频源分开注入，交给 [StreamResolution] 统一承载。
+    var resolveNeteaseUrl: ((String) async -> StreamResolution?)?
     /// 起播代号:伪地址解析要一次网络往返,等待期间用户可能换了集 —— 旧结果回来必须自弃。
     private var playGeneration = 0
 
@@ -619,15 +622,32 @@ final class PlayerController: ObservableObject {
         // **+2 小时**(实测),而 Episode 会进历史、进待播、进播放态快照,甚至进备份 ——
         // 存直链等于第二天点开必然「这一集播不了」,且用户没有任何线索知道要重新搜一次。
         // 所以模型里存的是 `bilibili://audio/<bvid>/<cid>` 这个坐标,见 `BilibiliSource`。
-        if local == nil && BilibiliSource.isPseudo(episode.audioUrl) {
-            guard let resolve = resolvePseudoUrl else {
+        let isBilibili = BilibiliSource.isPseudo(episode.audioUrl)
+        let isNetease = NeteaseSource.isPseudo(episode.audioUrl)
+        if local == nil && (isBilibili || isNetease) {
+            if isBilibili && resolvePseudoUrl == nil {
                 Log.e("Player", "bilibili 解析器未绑定 id=\(episode.id)")
+                notifyUnplayable(episode, userInitiated: autoplay)
+                return
+            }
+            if isNetease && resolveNeteaseUrl == nil {
+                Log.e("Player", "netease 解析器未绑定 id=\(episode.id)")
                 notifyUnplayable(episode, userInitiated: autoplay)
                 return
             }
             Log.i("Player", "解析直链开始 id=\(episode.id)")
             Task { @MainActor [weak self] in
-                let resolved = await resolve(episode.audioUrl)
+                let resolved: StreamResolution?
+                if isBilibili, let resolve = self?.resolvePseudoUrl,
+                   let value = await resolve(episode.audioUrl) {
+                    resolved = StreamResolution(url: value.url, durationSec: value.durationSec,
+                                                headers: BilibiliSource.streamHeaders,
+                                                mime: BilibiliSource.streamMime)
+                } else if isNetease, let resolve = self?.resolveNeteaseUrl {
+                    resolved = await resolve(episode.audioUrl)
+                } else {
+                    resolved = nil
+                }
                 guard let self else { return }
                 // 解析期间用户点了别的集:这次作废。不能省 —— 起播只差一次网络往返,
                 // 而「点一下看看、随即划走」正好落在这个时长里,不拦就会把前一集的声音抢回来。
@@ -667,7 +687,7 @@ final class PlayerController: ObservableObject {
     private func commitAndPlay(_ episode: Episode, url: URL, source: String,
                                isRadio: Bool, autoplay: Bool,
                                downloaded: URL?, cached: URL?,
-                               resolved: BilibiliSource.ResolvedStream?) {
+                               resolved: StreamResolution?) {
         // 电台的退出放在**提交之后**:解析失败时用户听着的那一台不该被顺手停掉
         if !isRadio && radioMode { stopRadio() }
         lastIsRadio = isRadio
@@ -746,10 +766,12 @@ final class PlayerController: ObservableObject {
             }
             // 缓存必须在解析之后:缓存模块拿的是 `audioUrl`,伪地址它拉不下来
             // (会当成畸形 URL 立刻失败,而账本里留一条永远下不完的条目)。
-            // 头也要一起给:CDN 认 UA + `Referer`,缺一个 403(见 `BilibiliSource.uaBrowser`)。
-            var streamHeaders = BilibiliSource.streamHeaders
+            // 头也要一起给:视频 CDN 认 UA + `Referer`,缺一个 403(见 `BilibiliSource.uaBrowser`)。
+            var streamHeaders = resolved.headers
             for (k, v) in streamAuth { streamHeaders[k] = v }
-            if !isRadio {
+            // 视频源保留整集缓存；在线音乐与本地曲库同口径，不把流媒体切下来的文件
+            // 塞进播客缓存。解析结果里可能带封面/时长，但缓存账本只给非音乐用。
+            if !isRadio && !episode.isMusic {
                 var cachedCopy = ep
                 cachedCopy.audioUrl = resolved.url
                 audioCache?.cache(cachedCopy, headers: streamHeaders)
@@ -757,7 +779,7 @@ final class PlayerController: ObservableObject {
             attach(ep, url: url, source: source, resumeMs: resumeMs,
                    autoplay: autoplay, isRadio: isRadio,
                    assetHeaders: streamHeaders,
-                   assetMime: BilibiliSource.streamMime)
+                   assetMime: resolved.mime)
             return
         }
 

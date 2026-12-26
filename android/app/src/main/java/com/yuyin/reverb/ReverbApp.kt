@@ -70,6 +70,14 @@ class AppContainer(app: Application) {
      */
     val bilibiliAuthStore = com.yuyin.reverb.data.local.BilibiliAuthStore(app)
 
+    /**
+     * 网易云账号登录态（1.1.10）。与 B 站一样只存本机、只发给平台自己的接口域。
+     * 未登录时在线音乐仍可搜索和播放免费曲目，登录只用于账号已有权益的曲目。
+     */
+    val neteaseAuthStore = com.yuyin.reverb.data.local.NeteaseAuthStore(app)
+    /** 网易云只读取流：搜索/详情/歌单走明文接口，播放地址走 EAPI。 */
+    val neteaseSource = com.yuyin.reverb.data.remote.NeteaseSource(httpClient, neteaseAuthStore)
+
     // (私有源是用户自己带凭据的那一类,不改变"公共目录零配置"这条。)
     val repository = PodcastRepository(
         httpClient, popularCache, seedCatalog, feedCache, feedAuthStore,
@@ -204,6 +212,7 @@ class ReverbApp : Application(), Configuration.Provider {
         // 视频源的直链要现取(2 小时失效),所以播放层要握着一个能联网的对象;
         // 与 repo 共用同一个 client,不另建连接池。
         PlayerController.bindBilibili(container.repository.bilibili)
+        PlayerController.bindNetease(container.neteaseSource)
         PlayerController.bindSettings(container.settingsStore)
         PlayerController.bindListenStats(container.listenStatsStore)
         PlayerController.bindState(container.playbackStateStore)

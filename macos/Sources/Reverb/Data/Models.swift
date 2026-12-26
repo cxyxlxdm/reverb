@@ -80,7 +80,8 @@ struct Episode: Codable, Identifiable, Hashable {
 
 // 自定义解码必须放在 extension:写在类型体内会吞掉成员初始化器(H86 同一个坑)。
 extension Episode {
-    var isOnlineMusic: Bool { id.hasPrefix("audius-track:") }
+    var isOnlineMusic: Bool { id.hasPrefix("audius-track:") || id.hasPrefix("netease-track:") }
+    var isNeteaseMusic: Bool { id.hasPrefix("netease-track:") }
     var isMusic: Bool { isOnlineMusic || id.hasPrefix("local-music:") }
 
     /// 逐键 `decodeIfPresent`:Episode 会被写进历史 / 下载 / 批注 / 播放态 / 备份,

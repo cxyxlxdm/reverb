@@ -3,24 +3,15 @@ import XCTest
 
 final class OnlineMusicTests: XCTestCase {
     func testShareLinks() {
-        XCTAssertEqual(OnlineMusic.netEaseURL("https://music.163.com/#/song?id=123&userid=9")?.absoluteString,
-                       "https://music.163.com/outchain/player?type=2&id=123&auto=0&height=66")
-        XCTAssertEqual(OnlineMusic.netEaseURL("https://y.music.163.com/m/playlist?x=1&id=123")?.absoluteString,
-                       "https://music.163.com/outchain/player?type=0&id=123&auto=0&height=380")
+        let links = OnlineMusic.netEaseLinks("https://music.163.com/#/song?id=123&userid=9 " +
+                                             "https://y.music.163.com/m/playlist?x=1&id=123")
+        XCTAssertEqual(links.map(\.id), ["https://music.163.com/song?id=123",
+                                         "https://music.163.com/playlist?id=123"])
         for link in ["https://music.163.com.example/song?id=123", "https://music.163.com/song?id=1&id=2",
                      "https://music.163.com/song?id=1%26auto=1", "https://music.163.com/artist?id=123", "file:///song?id=1"] {
-            XCTAssertNil(OnlineMusic.netEaseURL(link))
+            XCTAssertTrue(OnlineMusic.netEaseLinks(link).isEmpty)
         }
         XCTAssertNil(OnlineMusic.playerURL("../other"))
-    }
-
-    func testWebLoginOrigin() {
-        XCTAssertTrue(OnlineMusic.allowsAccountNavigation(OnlineMusic.accountURL))
-        for url in ["http://music.163.com/", "https://music.163.com.evil.test/",
-                    "https://music.163.com:8443/", "https://example.org@music.163.com/",
-                    "https://music.163.com@evil.test/", "file:///test"] {
-            XCTAssertFalse(OnlineMusic.allowsAccountNavigation(URL(string: url)!))
-        }
     }
 
     func testSharedCollection() {
@@ -30,7 +21,6 @@ final class OnlineMusicTests: XCTestCase {
                        ["https://music.163.com/song?id=123", "https://music.163.com/playlist?id=123"])
         XCTAssertEqual(entries.first?.title, "春")
         XCTAssertNil(entries.last?.title)
-        XCTAssertNil(OnlineMusic.netEaseURL(input))
         XCTAssertTrue(OnlineMusic.netEaseLinks("https://evil.test/?to=https://music.163.com/song?id=123").isEmpty)
         XCTAssertTrue(OnlineMusic.netEaseLinks(String(repeating: "x", count: 8192) + input).isEmpty)
     }

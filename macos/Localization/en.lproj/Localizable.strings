@@ -568,3 +568,15 @@
 "部分文件重名、不支持或无法读取" = "Some files already exist, are unsupported or unreadable";
 "私人曲库仅在本机保存所选音频和歌词的副本、歌单和喜欢的歌曲。移除副本不影响原文件。" = "Your private library stores copies of selected audio, lyrics, playlists and likes locally. Removing a copy keeps the original.";
 "没有匹配的歌曲" = "No matching songs";
+"在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Play free Audius and NetEase tracks in Reverb. Signing in lets you play songs your account already has access to. Background playback and lock screen controls are supported.";
+"· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Online music: play free Audius and NetEase tracks in Reverb; signing in lets you play songs your account already has access to, with background and lock screen controls";
+"进入在线音乐时会向 Audius 或网易云发送所选分类、搜索关键词或曲目编号；点播后它们及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "Opening online music sends the selected category, search keyword or track ID to Audius or NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams.";
+"网易云" = "NetEase";
+"登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。" = "Signing in lets you play songs your account already has access to; without signing in, only free full tracks play. Membership, purchases and regional limits remain up to NetEase.";
+"退出网易云" = "Sign out of NetEase";
+"扫码登录网易云" = "Scan to sign in to NetEase";
+"搜索歌曲，或粘贴网易云单曲 / 歌单链接" = "Search, or paste a NetEase song / playlist link";
+"用网易云音乐 App 扫码" = "Scan with the NetEase Cloud Music app";
+"二维码已过期，请刷新" = "QR code expired. Refresh it.";
+"已扫码，请在手机上确认" = "Scanned. Confirm on your phone.";
+"登录只用于获取账号已有权益的曲目；余音不保存密码。" = "Signing in is only used to fetch tracks your account already has access to. Reverb never stores your password.";

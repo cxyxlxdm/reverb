@@ -19,6 +19,9 @@ final class AppEnvironment: ObservableObject {
     let inbox = InboxStore()
     let settings = SettingsStore()
     let player = PlayerController()
+    /// 网易云账号登录态与只读取流（与 macOS 版同一份本地文件格式）。
+    let neteaseAuth = NeteaseAuthStore()
+    lazy var netease = NeteaseSource(auth: neteaseAuth)
     let downloads = DownloadStore()
     let downloadManager: DownloadManager
     let audioCache = AudioCacheManager()
@@ -68,6 +71,8 @@ final class AppEnvironment: ObservableObject {
         subscriptions.onRemoved = { [repository] p in repository.forgetAuth(p.feedUrl) }
         let repo = repository
         player.resolvePseudoUrl = { url in await repo.bilibili.resolvePlayback(url) }
+        let music = netease
+        player.resolveNeteaseUrl = { url in await music.resolvePlayback(url) }
         player.bindState(playbackState)
         // 依赖都绑好之后再恢复:预载要能命中本地下载文件,续播起点要读历史。
         player.restoreState()
@@ -121,6 +126,7 @@ final class AppEnvironment: ObservableObject {
         #endif
 
         for pub in [subscriptions.objectWillChange, stations.objectWillChange, searchHistory.objectWillChange,
+                    neteaseAuth.objectWillChange,
                     favorites.objectWillChange,
                     history.objectWillChange, stamps.objectWillChange, notes.objectWillChange,
                     inbox.objectWillChange,

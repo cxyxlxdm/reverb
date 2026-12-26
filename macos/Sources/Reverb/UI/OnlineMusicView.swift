@@ -1,7 +1,6 @@
+import CoreImage
 import Foundation
 import SwiftUI
-import WebKit
-import MediaPlayer
 
 struct OnlineSong: Identifiable {
     let id: String
@@ -11,27 +10,12 @@ struct OnlineSong: Identifiable {
 }
 
 enum OnlineMusic {
-    static let accountURL = URL(string: "https://music.163.com/#/discover")!
-
-    static func allowsAccountNavigation(_ target: URL) -> Bool {
-        target.scheme == "https" && target.host == "music.163.com" &&
-            target.port == nil && target.user == nil && target.password == nil
-    }
-
     struct NetEaseLink: Identifiable {
         let song: Bool
         let number: String
         let title: String?
         var id: String { "https://music.163.com/\(song ? "song" : "playlist")?id=\(number)" }
         var publicURL: URL { URL(string: id)! }
-        var playerURL: URL {
-            #if os(iOS)
-            let path = "/m/outchain/player"
-            #else
-            let path = "/outchain/player"
-            #endif
-            return URL(string: "https://music.163.com\(path)?type=\(song ? 2 : 0)&id=\(number)&auto=0&height=\(song ? 66 : 380)")!
-        }
     }
 
     static func netEaseLinks(_ input: String) -> [NetEaseLink] {
@@ -51,11 +35,6 @@ enum OnlineMusic {
             if seen.insert(link.id).inserted { links.append(link) }
         }
         return links
-    }
-
-    static func netEaseURL(_ input: String) -> URL? {
-        let links = netEaseLinks(input)
-        return links.count == 1 ? links.first?.playerURL : nil
     }
 
     static func playerURL(_ id: String) -> URL? {
@@ -135,199 +114,122 @@ enum OnlineMusic {
     }
 }
 
-/// The page owns playback. Swift only sees a title, transport state and timing.
-@MainActor
-private final class WebMusicSession: ObservableObject {
-    struct Status: Decodable {
-        let ready, playing, done, playlist, stalled: Bool
-        let duration, position: Double
-        let title: String
-    }
-    @Published var status: Status?
-    @Published var showWidget = false
-    private weak var web: WKWebView?
-    private weak var player: PlayerController?
-    private var poll: Task<Void, Never>?
-    private var links: [URL] = []
-    private var move: ((URL) -> Void)?
-    private var pending: URL?
-    var previous: Bool { status?.playlist == true || neighbor(-1) != nil }
-    var next: Bool { status?.playlist == true || neighbor(1) != nil }
-
-    private func neighbor(_ offset: Int) -> URL? {
-        guard let url = web?.url, let index = links.firstIndex(of: url),
-              links.indices.contains(index + offset) else { return nil }
-        return links[index + offset]
-    }
-
-    func start(_ view: WKWebView, player: PlayerController, links: [URL], move: @escaping (URL) -> Void) {
-        poll?.cancel()
-        self.player = player
-        self.links = links
-        self.move = move
-        web = view
-        status = nil
-        showWidget = false
-        let resume = pending == view.url
-        pending = nil
-        poll = Task { @MainActor [weak self, weak view] in
-            var shouldPlay = resume
-            while !Task.isCancelled {
-                guard let view, self?.web === view else { break }
-                let result = try? await view.evaluateJavaScript("JSON.stringify(window.reverbPlayer?.())")
-                guard !Task.isCancelled, self?.web === view else { break }
-                if let str = result as? String, let value = try? JSONDecoder().decode(Status.self, from: Data(str.utf8)),
-                   value.ready, value.position.isFinite, value.duration.isFinite {
-                    self?.status = value
-                    if shouldPlay {
-                        shouldPlay = false
-                        self?.send(.play)
-                    } else if value.done && !value.playlist && self?.next == true {
-                        self?.send(.next)
-                        break
-                    }
-                    self?.updateRemote(value)
-                }
-                try? await Task.sleep(nanoseconds: 450_000_000)
-            }
-        }
-    }
-
-    func setQueue(_ links: [URL]) { self.links = links }
-
-    func stop() {
-        poll?.cancel()
-        poll = nil
-        pending = nil
-        move = nil
-        web?.pauseAllMediaPlayback()
-        web = nil
-        player?.webCommand = nil
-        player = nil
-        status = nil
-    }
-
-    func send(_ action: PlayerController.WebAction) {
-        guard let web, let status else { return }
-        let code: String
-        switch action {
-        case .play: code = "'play'"
-        case .pause: code = "'pause'"
-        case .toggle: code = status.playing ? "'pause'" : "'play'"
-        case .next, .previous:
-            let forward: Bool
-            if case .next = action { forward = true } else { forward = false }
-            if !status.playlist {
-                guard let url = neighbor(forward ? 1 : -1) else { return }
-                pending = url
-                poll?.cancel()
-                self.status = nil
-                move?(url)
-                return
-            }
-            code = forward ? "'next'" : "'prev'"
-        case .seek(let seconds):
-            guard seconds.isFinite else { return }
-            code = "'seek',\(seconds)"
-        }
-        web.evaluateJavaScript("window.reverbPlayer?.(\(code))", completionHandler: nil)
-    }
-
-    private func updateRemote(_ value: Status) {
-        guard let player, value.playing || player.webCommand != nil else { return }
-        if player.webCommand == nil {
-            player.webCommand = { [weak self] action in self?.send(action) }
-        }
-        let commands = MPRemoteCommandCenter.shared()
-        commands.nextTrackCommand.isEnabled = next
-        commands.previousTrackCommand.isEnabled = previous
-        commands.changePlaybackPositionCommand.isEnabled = value.duration > 0
-        let center = MPNowPlayingInfoCenter.default()
-        center.nowPlayingInfo = [
-            MPMediaItemPropertyTitle: String(value.title.prefix(180)),
-            MPMediaItemPropertyArtist: NSLocalizedString("网易云 · 网页", comment: ""),
-            MPMediaItemPropertyPlaybackDuration: value.duration,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: value.position,
-            MPNowPlayingInfoPropertyPlaybackRate: value.playing ? 1.0 : 0.0
-        ]
-        #if os(macOS)
-        center.playbackState = value.playing ? .playing : .paused
-        #endif
-    }
-}
-
 struct OnlineMusicView: View {
-    @StateObject private var webSession = WebMusicSession()
-    @State private var dragging: Double?
-    private var songURLs: [URL] { shared.filter(\.song).map(\.playerURL) }
+    @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @State private var netEase = false
-    init(initial: String) {
-        _query = State(initialValue: initial)
-        _pending = State(initialValue: initial)
-    }
-
     @State private var expanded = false
     @State private var query: String
-    @State private var link = ""
-    @State private var shared: [OnlineMusic.NetEaseLink] = []
     @State private var songs: [OnlineSong] = []
-    @State private var active: URL?
-    @State private var pending: String?
-    @State private var message: LocalizedStringKey?
-    @State private var failed = false
-    @State private var loading = false
+    @State private var netSongs: [NeteaseSong] = []
+    @State private var busy = false
+    @State private var message: String?
+    @State private var task: Task<Void, Never>?
+    @State private var login = false
     @FocusState private var editing: Bool
 
-    private func open(_ url: URL) {
-        player.avPlayer.pause()
-        failed = false
-        loading = true
-        active = url
-    }
+    init(initial: String) { _query = State(initialValue: initial) }
 
     private func submit() {
         editing = false
-        guard pending == nil else { return }
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty, !busy else { return }
+        // 从 Audius 页直接粘贴网易云链接时自动切到网易云，保持上一版入口的路径。
+        if !netEase && term.contains("://") { netEase = true }
         message = nil
-        if netEase {
-            let links = OnlineMusic.netEaseLinks(link)
-            guard !links.isEmpty else {
-                message = "请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。"
-                return
+        busy = true
+        task?.cancel()
+        task = Task { @MainActor in
+            do {
+                if netEase {
+                    let found: [NeteaseSong]
+                    if term.contains("://") {
+                        let links = OnlineMusic.netEaseLinks(term)
+                        guard !links.isEmpty else {
+                            message = NSLocalizedString("请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。", comment: "")
+                            busy = false
+                            return
+                        }
+                        var all: [NeteaseSong] = []
+                        for link in links {
+                            if link.song {
+                                if let song = try await env.netease.song(link.number) { all.append(song) }
+                            } else { all += try await env.netease.playlist(link.number) }
+                        }
+                        found = all
+                    } else { found = try await env.netease.search(term) }
+                    if !Task.isCancelled { netSongs = found; query = term.contains("://") ? "" : query }
+                    if found.isEmpty, message == nil { message = NSLocalizedString("没有匹配的歌曲", comment: "") }
+                } else {
+                    let found = try await OnlineMusic.search(term)
+                    if !Task.isCancelled { songs = found }
+                    if found.isEmpty, message == nil { message = NSLocalizedString("没有匹配的歌曲", comment: "") }
+                }
+            } catch is CancellationError {
+            } catch {
+                if !Task.isCancelled { message = NSLocalizedString("连接失败，请稍后重试", comment: "") }
             }
-            let ids = Set(links.map(\.id))
-            shared = links + shared.filter { !ids.contains($0.id) }
-            link = ""
-            if links.count == 1 { open(links[0].playerURL) }
-        } else {
-            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !term.isEmpty else { return }
-            if term.contains("://") {
-                netEase = true
-                link = term
-                query = ""
-                return
-            }
-            songs = []
-            pending = term
+            if !Task.isCancelled { busy = false }
         }
+    }
+
+    private func switchSource() {
+        guard !busy else { return }
+        netEase.toggle()
+        message = nil
+        songs = []
+        netSongs = []
+        // 切回 Audius 时不要把网易云链接再自动切回来；让用户自己改搜索词。
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !term.isEmpty, netEase || !term.contains("://") { submit() }
+    }
+
+    private func songRow(_ song: OnlineSong) -> some View {
+        let selected = player.current?.id == "audius-track:" + song.id
+        return Button {
+            guard let ep = OnlineMusic.episode(song) else { return }
+            player.playOrToggle(ep, queue: songs.compactMap(OnlineMusic.episode), tag: "music")
+        } label: {
+            row(icon: "play.fill", title: song.title, artist: song.artist,
+                seconds: song.seconds, selected: selected)
+        }.buttonStyle(.plain)
+    }
+
+    private func neteaseRow(_ song: NeteaseSong) -> some View {
+        let selected = player.current?.id == "netease-track:" + song.id
+        return Button {
+            player.playOrToggle(env.netease.episode(song),
+                                queue: netSongs.map(env.netease.episode), tag: "music")
+        } label: {
+            row(icon: "play.fill", title: song.title, artist: song.artist,
+                seconds: song.seconds, selected: selected)
+        }.buttonStyle(.plain)
+    }
+
+    private func row(icon: String, title: String, artist: String, seconds: Int, selected: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: selected && player.isPlaying ? "waveform" : icon)
+                .foregroundStyle(Color.accentColor).frame(width: 40, height: 40)
+                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).lineLimit(1).foregroundStyle(selected ? Color.accentColor : Color.primary)
+                Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
+                .monospacedDigit().foregroundStyle(.secondary)
+        }.contentShape(Rectangle()).padding(.vertical, 7)
     }
 
     private var searchBar: some View {
         HStack {
-            if netEase {
-                TextField("粘贴分享文案或多个完整链接", text: $link)
-            } else {
-                TextField("搜索曲名或歌手", text: $query)
-            }
-            Button(action: submit) {
-                Image(systemName: netEase ? "play.fill" : "magnifyingglass")
-                    .frame(width: 26, height: 26)
-            }.buttonStyle(.borderedProminent)
-        }.focused($editing).onSubmit(submit).disabled(pending != nil)
+            TextField(netEase
+                      ? NSLocalizedString("搜索歌曲，或粘贴网易云单曲 / 歌单链接", comment: "")
+                      : NSLocalizedString("搜索曲名或歌手", comment: ""), text: $query)
+            Button(action: submit) { Image(systemName: "magnifyingglass").frame(width: 26, height: 26) }
+                .buttonStyle(.borderedProminent).disabled(busy || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }.focused($editing).onSubmit(submit).disabled(busy)
             .textFieldStyle(.roundedBorder)
     }
 
@@ -339,145 +241,43 @@ struct OnlineMusicView: View {
                         Text(verbatim: term).padding(.horizontal, 14).padding(.vertical, 8)
                             .foregroundStyle(query == term ? Color.accentColor : Color.primary)
                             .background((query == term ? Color.accentColor : Color.secondary).opacity(0.12), in: Capsule())
-                    }.buttonStyle(.plain).disabled(pending != nil)
+                    }.buttonStyle(.plain).disabled(busy)
                 }
             }
         }.fixedSize(horizontal: false, vertical: true)
     }
 
-    private func songRow(_ song: OnlineSong) -> some View {
-        let selected = player.current?.id == "audius-track:" + song.id
-        return Button {
-            active = nil
-            netEase = false
-            guard let ep = OnlineMusic.episode(song) else { return }
-            player.playOrToggle(ep, queue: songs.compactMap(OnlineMusic.episode), tag: "music")
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: selected && player.isPlaying ? "waveform" : "play.fill")
-                    .foregroundStyle(Color.accentColor).frame(width: 40, height: 40)
-                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(song.title).lineLimit(1).foregroundStyle(selected ? Color.accentColor : Color.primary)
-                    Text(song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer()
-                Text(String(format: "%d:%02d", song.seconds / 60, song.seconds % 60))
-                    .monospacedDigit().foregroundStyle(.secondary)
-            }.contentShape(Rectangle()).padding(.vertical, 7)
-        }.buttonStyle(.plain)
-    }
-
-    private func sharedRow(_ entry: OnlineMusic.NetEaseLink) -> some View {
-        HStack(spacing: 16) {
-            Button { open(entry.playerURL) } label: {
-                HStack {
-                    Image(systemName: entry.song ? "music.note" : "music.note.list")
-                        .foregroundStyle(active == entry.playerURL ? Color.accentColor : Color.secondary)
-                    VStack(alignment: .leading) {
-                        if let title = entry.title { Text(verbatim: title).lineLimit(1) }
-                        else if entry.song { Text("单曲") }
-                        else { Text("歌单") }
-                        Text(verbatim: entry.number).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }.contentShape(Rectangle())
-            }
-            ShareLink(item: entry.publicURL) { Image(systemName: "square.and.arrow.up") }
-                .accessibilityLabel(Text("分享"))
-            Button {
-                if active == entry.playerURL { active = nil }
-                shared.removeAll { $0.id == entry.id }
-            } label: { Image(systemName: "xmark") }.accessibilityLabel(Text("删除"))
-        }.buttonStyle(.plain).padding(.vertical, 10)
-    }
-
-    @ViewBuilder private func controls(_ status: WebMusicSession.Status) -> some View {
-        HStack {
-            Text(verbatim: status.title).lineLimit(1).font(.headline)
-            Spacer()
-            if !status.playlist {
-                Button { webSession.showWidget.toggle() } label: {
-                    Image(systemName: webSession.showWidget ? "chevron.up" : "chevron.down")
-                }.accessibilityLabel(Text("网易云 · 网页"))
-            }
-            Button { active = nil } label: { Image(systemName: "xmark") }
-                .accessibilityLabel(Text("收起在线播放器"))
-        }
-        if status.duration > 0 {
-            Slider(value: Binding(
-                get: { min(status.duration, max(0, dragging ?? status.position)) },
-                set: { dragging = $0 }
-            ), in: 0...status.duration, onEditingChanged: { editing in
-                if !editing, let value = dragging {
-                    webSession.send(.seek(value))
-                    dragging = nil
-                }
-            })
-        }
-        HStack(spacing: 36) {
-            Button { webSession.send(.previous) } label: {
-                Image(systemName: "backward.end.fill").frame(width: 40, height: 40)
-            }.disabled(!webSession.previous)
-            Button { webSession.send(.toggle) } label: {
-                Image(systemName: status.playing ? "pause.circle.fill" : "play.circle.fill")
-                    .font(.system(size: 38)).foregroundStyle(Color.accentColor)
-            }
-            Button { webSession.send(.next) } label: {
-                Image(systemName: "forward.end.fill").frame(width: 40, height: 40)
-            }.disabled(!webSession.next)
-        }.buttonStyle(.plain)
-    }
-
     @ViewBuilder private var browse: some View {
         HStack {
-            Text(verbatim: "Audius").font(.headline)
+            Text(verbatim: netEase ? NSLocalizedString("网易云", comment: "") : "Audius").font(.headline)
             Spacer()
-            Button {
-                netEase.toggle()
-                active = nil
-                message = nil
-            } label: {
-                Label("网易云 · 网页", systemImage: "link")
-                Image(systemName: netEase ? "chevron.up" : "chevron.down")
-            }.disabled(pending != nil)
+            Button(action: switchSource) {
+                Label(netEase ? "Audius" : NSLocalizedString("网易云", comment: ""),
+                      systemImage: "arrow.left.arrow.right")
+            }.disabled(busy)
         }
         if netEase {
-            Text("网易云网页提供播放，部分曲目仅可试听。关闭在线音乐页将停止播放。")
+            Text(NSLocalizedString("登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。", comment: ""))
                 .font(.caption).foregroundStyle(.secondary)
-        }
-        if netEase && active == nil {
-            Button("网易云网页扫码登录") {
-                editing = false
-                open(OnlineMusic.accountURL)
-            }
-        }
-        if let url = active {
-            if failed {
-                Text("连接失败，请稍后重试")
+            if let account = env.neteaseAuth.auth {
+                HStack {
+                    Text(account.nickname.isEmpty ? NSLocalizedString("网易云", comment: "") : account.nickname).font(.caption)
+                    Spacer()
+                    Button(NSLocalizedString("退出网易云", comment: "")) { env.neteaseAuth.clear() }
+                        .buttonStyle(.borderless)
+                }
             } else {
-                let single = url.absoluteString.contains("type=2")
-                let compact = single && webSession.status != nil && !webSession.showWidget && !loading
-                MusicWebPlayer(url: url, loading: $loading, failed: $failed, ready: { view in
-                    guard active == view.url else { return }
-                    webSession.start(view, player: player, links: songURLs, move: open)
-                })
-                .frame(height: compact ? 1 : (single ? 96 : 176))
-                .clipped()
-                .accessibilityHidden(compact)
-                .overlay { if loading { ProgressView() } }
+                Button(NSLocalizedString("扫码登录网易云", comment: "")) {
+                    editing = false
+                    login = true
+                }
             }
-            if let status = webSession.status, !failed && !loading {
-                if status.stalled { Text("网页未开始播放，请重试或选择其他曲目。").font(.caption).foregroundStyle(.secondary) }
-                controls(status)
-            } else { Button("收起在线播放器") { active = nil } }
-        } else {
-            searchBar
         }
+        searchBar
         if !netEase { categories }
-        if pending != nil { ProgressView() }
+        if busy { ProgressView() }
         if let message { Text(message).foregroundStyle(.secondary) }
-        if active == nil, let ep = player.current, ep.isOnlineMusic {
+        if let ep = player.current, ep.isOnlineMusic {
             HStack {
                 Button { expanded = true } label: {
                     Text(ep.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
@@ -493,8 +293,8 @@ struct OnlineMusicView: View {
         }
         ScrollView {
             LazyVStack {
-                if netEase && !shared.isEmpty {
-                    ForEach(shared) { entry in sharedRow(entry) }
+                if netEase {
+                    ForEach(netSongs) { song in neteaseRow(song) }
                 } else {
                     ForEach(songs) { song in songRow(song) }
                 }
@@ -505,179 +305,94 @@ struct OnlineMusicView: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                if active == OnlineMusic.accountURL {
-                    Button { active = nil } label: { Label("返回", systemImage: "chevron.left") }
-                } else if expanded {
+                if expanded {
                     Button { expanded = false } label: { Label("返回", systemImage: "chevron.left") }
                 }
                 Spacer()
-                if active == OnlineMusic.accountURL {
-                    Text(verbatim: "music.163.com").font(.headline)
-                } else { Text("在线音乐").font(.headline) }
+                Text(verbatim: expanded ? "" : NSLocalizedString("在线音乐", comment: "")).font(.headline)
                 Spacer()
-                Button("完成") { dismiss() }
+                Button(NSLocalizedString("完成", comment: "")) { dismiss() }
             }
-            if active == OnlineMusic.accountURL {
-                if failed {
-                    Text("连接失败，请稍后重试")
-                } else {
-                    MusicWebPlayer(url: OnlineMusic.accountURL, loading: $loading, failed: $failed)
-                        .overlay { if loading { ProgressView() } }
-                }
-            } else if expanded, let ep = player.current, ep.isOnlineMusic {
+            if expanded, let ep = player.current, ep.isOnlineMusic {
                 MusicNowPlaying(ep: ep)
             } else { browse }
         }.padding(20)
         #if os(macOS)
         .frame(width: 520, height: 600)
         #endif
-        .onChange(of: player.isPlaying) { if $0 { active = nil } }
-        .onChange(of: scenePhase) { if $0 == .background && active == OnlineMusic.accountURL { active = nil } }
-        .onChange(of: active) { target in
-            dragging = nil
-            if target == nil || target == OnlineMusic.accountURL { webSession.stop() }
+        .sheet(isPresented: $login) {
+            NeteaseLoginView().environmentObject(env)
         }
-        .onChange(of: songURLs) { webSession.setQueue($0) }
-        .onChange(of: failed) { if $0 { webSession.stop() } }
-        .onDisappear { webSession.stop() }
-        .task(id: pending) {
-            guard let term = pending else { return }
-            do {
-                songs = try await OnlineMusic.search(term)
-                if songs.isEmpty { message = "没有匹配的歌曲" }
-            } catch {
-                if !Task.isCancelled { message = "连接失败，请稍后重试" }
-            }
-            if !Task.isCancelled { pending = nil }
+        .onDisappear {
+            task?.cancel()
         }
     }
 }
 
-#if os(iOS)
-private typealias MusicWebRepresentable = UIViewRepresentable
-#else
-private typealias MusicWebRepresentable = NSViewRepresentable
-#endif
+/// 网易云扫码登录。二维码内容只有官方登录链接和一次性的 key，不打开网页、不读取 Cookie 页面。
+/// 登录成功后再由 `NeteaseAuthStore` 保存服务端下发的 Cookie，取流时才带会员态。
+private struct NeteaseLoginView: View {
+    @EnvironmentObject var env: AppEnvironment
+    @Environment(\.dismiss) private var dismiss
+    @State private var key: String?
+    @State private var status = 0
+    @State private var failed = false
+    @State private var nonce = 0
 
-private struct MusicWebPlayer: MusicWebRepresentable {
-    let url: URL
-    @Binding var loading: Bool
-    @Binding var failed: Bool
-    var ready: ((WKWebView) -> Void)? = nil
-
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        var parent: MusicWebPlayer
-        init(_ parent: MusicWebPlayer) { self.parent = parent }
-        func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction,
-                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            guard let frame = action.targetFrame, let target = action.request.url,
-                  target.scheme == "https", !frame.isMainFrame || (parent.url == OnlineMusic.accountURL
-                    ? OnlineMusic.allowsAccountNavigation(target) : target == parent.url) else {
-                decisionHandler(.cancel)
-                return
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(NSLocalizedString("扫码登录网易云", comment: "")).font(.headline)
+            if failed {
+                Text(NSLocalizedString("连接失败，请稍后重试", comment: ""))
+            } else if let key, let image = Self.qrImage("https://music.163.com/login?codekey=\(key)") {
+                image.interpolation(.none).resizable().frame(width: 240, height: 240)
+            } else {
+                ProgressView()
             }
-            decisionHandler(.allow)
-        }
-        func webView(_ web: WKWebView, decidePolicyFor response: WKNavigationResponse,
-                     decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-            if response.isForMainFrame, let http = response.response as? HTTPURLResponse, http.statusCode >= 400 {
-                parent.failed = true
-                decisionHandler(.cancel)
-            } else { decisionHandler(.allow) }
-        }
-        func webView(_ web: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
-                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-            completionHandler()
-            parent.failed = true
-        }
-        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
-            guard web.url == parent.url || parent.url == OnlineMusic.accountURL else { return }
-            parent.loading = false
-            parent.ready?(web)
-        }
-        func webView(_ web: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            if (error as NSError).code != NSURLErrorCancelled { parent.failed = true }
-        }
-        func webView(_ web: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            if (error as NSError).code != NSURLErrorCancelled { parent.failed = true }
-        }
-        func webViewWebContentProcessDidTerminate(_ web: WKWebView) { parent.failed = true }
-    }
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-    func makeWeb(_ context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        config.mediaTypesRequiringUserActionForPlayback = url == OnlineMusic.accountURL ? .all : []
-        if url != OnlineMusic.accountURL,
-           let path = Bundle.main.url(forResource: "reverb-player", withExtension: "js"),
-           let script = try? String(contentsOf: path, encoding: .utf8) {
-            config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        }
-        if url == OnlineMusic.accountURL {
-            // 展开官网自己的登录弹层。网页会话只在本次浏览中有效。
-            let script = """
-            (() => {
-                if (location.origin !== 'https://music.163.com' || window.reverbOpenedLogin) return;
-                window.reverbOpenedLogin = true;
-                const style = document.createElement('style');
-                style.textContent = '@media (min-width: 950px) { .m-layer.z-show { transform: scale(1.65); transform-origin: center; } .m-layer canvas { height:auto !important; } }';
-                document.head.appendChild(style);
-                let attempts = 0;
-                const timer = setInterval(() => {
-                    const login = Array.from(document.querySelectorAll('#g-topbar .m-tophead a'))
-                        .find(a => a.textContent.trim() === '登录' && a.offsetWidth);
-                    if (++attempts >= 30 || login) clearInterval(timer);
-                    if (login) login.click();
-                }, 250);
-            })();
-            """
-            config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        }
-        #if os(iOS)
-        config.allowsInlineMediaPlayback = true
-        config.defaultWebpagePreferences.preferredContentMode = url == OnlineMusic.accountURL ? .desktop : .mobile
-        if url.host == "music.163.com" && url != OnlineMusic.accountURL {
-            // 外链页缺少 viewport，窄屏按桌面宽度缩放会导致播放按钮难以点按。
-            let script = """
-            if (!document.querySelector('meta[name=viewport]')) {
-                const meta = document.createElement('meta');
-                meta.name = 'viewport';
-                meta.content = 'width=device-width, initial-scale=1';
-                document.head.appendChild(meta);
+            Text(NSLocalizedString("用网易云音乐 App 扫码", comment: ""))
+            Text(statusText).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if status == 800 || failed {
+                Button(NSLocalizedString("刷新二维码", comment: "")) { nonce += 1 }
             }
-            """
-            config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+            Button(NSLocalizedString("取消", comment: "")) { dismiss() }
+        }.padding(24)
+        .task(id: nonce) {
+            failed = false
+            status = 0
+            key = nil
+            guard let newKey = await env.netease.qrKey() else { failed = true; return }
+            key = newKey
+            while !Task.isCancelled {
+                guard let state = await env.netease.qrCheck(newKey) else { failed = true; break }
+                status = state.code
+                if state.code == 800 { break }
+                if state.code == 803 { dismiss(); break }
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+            }
         }
+        #if os(macOS)
+        .frame(width: 360)
         #endif
-        let web = WKWebView(frame: .zero, configuration: config)
-        web.navigationDelegate = context.coordinator
-        web.uiDelegate = context.coordinator
-        loadPage(web)
-        return web
     }
 
-    private func loadPage(_ web: WKWebView) {
-        web.load(URLRequest(url: url, timeoutInterval: 20))
+    private var statusText: String {
+        switch status {
+        case 800: return NSLocalizedString("二维码已过期，请刷新", comment: "")
+        case 802: return NSLocalizedString("已扫码，请在手机上确认", comment: "")
+        default: return NSLocalizedString("登录只用于获取账号已有权益的曲目；余音不保存密码。", comment: "")
+        }
     }
 
-    private func updatePage(_ web: WKWebView, _ context: Context) {
-        let old = context.coordinator.parent.url
-        context.coordinator.parent = self
-        if url != old { loadPage(web) }
+    private static func qrImage(_ text: String) -> Image? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        filter.setValue("L", forKey: "inputCorrectionLevel")
+        guard let out = filter.outputImage,
+              let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
+        #if os(macOS)
+        return Image(nsImage: NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height)))
+        #else
+        return Image(uiImage: UIImage(cgImage: cg))
+        #endif
     }
-    static func stop(_ web: WKWebView) {
-        web.navigationDelegate = nil
-        web.uiDelegate = nil
-        web.stopLoading()
-        web.pauseAllMediaPlayback()
-    }
-    #if os(iOS)
-    func makeUIView(context: Context) -> WKWebView { makeWeb(context) }
-    func updateUIView(_ web: WKWebView, context: Context) { updatePage(web, context) }
-    static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) { stop(web) }
-    #else
-    func makeNSView(context: Context) -> WKWebView { makeWeb(context) }
-    func updateNSView(_ web: WKWebView, context: Context) { updatePage(web, context) }
-    static func dismantleNSView(_ web: WKWebView, coordinator: Coordinator) { stop(web) }
-    #endif
 }

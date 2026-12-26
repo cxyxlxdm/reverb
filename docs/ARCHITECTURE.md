@@ -166,6 +166,25 @@ UA 与接口的矩阵(H218)、「不带头也能播」的假绿(H219)、Media3 �
 
 鸿蒙与 macOS 这两份实现只过了编译门,运行验收未做(见 `ROADMAP.md`)。
 
+### 在线音乐与网易云取流(1.1.10)
+
+在线音乐只在 Android、macOS、iOS 编译;鸿蒙仍只有离线私人曲库。Audius 走公开
+`api.audius.co` 搜索与串流。网易云分成**读接口**与**取流接口**:
+
+| 环节 | 实现 | 为什么 |
+|---|---|---|
+| 搜索 / 详情 / 歌单 | `music.163.com/api/cloudsearch/pc`、`/api/v3/song/detail`、`/api/v6/playlist/detail`，表单 POST | 只读公开网页接口,不碰账号写操作 |
+| 播放地址 | `interface.music.163.com/eapi/song/enhance/player/url/v1`，EAPI 请求签名,先试 `exhigh` 再退 `standard` | 明文 `/api` 请求会被静默降级;客户端身份字段(OS / appver / deviceId / requestId)与 Smart Netease / X-Music 同形 |
+| 登录 | 官方二维码链接 + `client/login` 轮询 `800/801/802/803`;成功只留 `MUSIC_U` / `__csrf` / `NMTID` | 不打开网页、不读网页 Cookie;凭证只存本机 `netease_auth.json`,不进备份与日志 |
+| 结果类型 | `netease://track/<编号>` 伪地址,起播前解析为带时效直链 | 直链会失效;历史、待播、播放态快照与备份都只存坐标,与视频源同一条口径 |
+| 试听 | 服务端回 `freeTrialInfo` 即按不可播放处理,不把 30 秒片段当整曲 | 用户看到的时长与自然结束必须对得上;会员 / 地区限制仍由平台决定 |
+| 队列与缓存 | 与播客共用播放器、媒体会话与后台通知;音乐按 `Episode.isMusic` 不进历史、统计、局域网接力、整集缓存或私人曲库 | 在线曲目不是"一集节目";会话与系统控制完全复用 |
+
+Android 的 `NeteaseSource` 把解析放在 IO 调度器,Apple 的 `NeteaseSource` 在
+`@MainActor` 上只做轻量状态与网络等待;播放层统一用 `StreamResolution` 承载
+「直链 + 时长 + 请求头 + MIME」,视频源与音乐源各给自己的头。失败时保持上一首
+并提示「播不了」,不提交半成品。协议依据与边界见 `FEATURES.md` 在线音乐一节。
+
 ### 直播流:只认响应头(1.0.7)
 
 「把一路网络电台的地址粘进搜索框直接听」没有目录层、不收录、不需要后端 —— 用户点名的那一条,

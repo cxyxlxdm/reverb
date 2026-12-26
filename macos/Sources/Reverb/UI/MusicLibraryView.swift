@@ -101,7 +101,7 @@ struct MusicLibraryView: View {
                 Button { online = true } label: {
                     Label("在线音乐", systemImage: "globe").font(.title2.bold())
                 }.buttonStyle(.plain)
-                Text("选一个分类，在余音里直接听 Audius。支持后台播放和锁屏控制。")
+                Text("在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。")
                     .font(.callout).foregroundStyle(.secondary)
                 let symbols = ["mic.fill", "leaf.fill", "pianokeys", "headphones", "waveform", "music.note"]
                 let genres = ["华语", "国风", "Jazz", "Indie", "R&B", "Rock"]
@@ -252,7 +252,10 @@ struct MusicNowPlaying: View {
             if ep.isOnlineMusic {
                 if let error = player.playbackError {
                     Button(error) { player.retry() }
-                } else { Text(verbatim: "Audius").foregroundStyle(Color.accentColor) }
+                } else {
+                    Text(verbatim: ep.isNeteaseMusic ? NSLocalizedString("网易云", comment: "") : "Audius")
+                        .foregroundStyle(Color.accentColor)
+                }
             }
             Text(lines.last(where: { $0.0 <= player.positionMs })?.1 ?? "")
                 .multilineTextAlignment(.center).frame(minHeight: 60)

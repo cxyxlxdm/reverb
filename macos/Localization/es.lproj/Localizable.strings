@@ -561,3 +561,15 @@
 "部分文件重名、不支持或无法读取" = "Hay archivos duplicados, incompatibles o ilegibles";
 "私人曲库仅在本机保存所选音频和歌词的副本、歌单和喜欢的歌曲。移除副本不影响原文件。" = "La biblioteca privada guarda copias del audio, letras, listas y favoritos en el dispositivo. Los originales se conservan.";
 "没有匹配的歌曲" = "No hay coincidencias";
+"在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Escucha canciones gratuitas de Audius y NetEase en Reverb. Al iniciar sesión puedes reproducir las canciones que tu cuenta ya permite. Admite reproducción en segundo plano y controles en la pantalla bloqueada.";
+"· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Música en línea: escucha canciones gratuitas de Audius y NetEase en Reverb; al iniciar sesión puedes reproducir las canciones que tu cuenta ya permite, con reproducción en segundo plano y controles en la pantalla bloqueada";
+"进入在线音乐时会向 Audius 或网易云发送所选分类、搜索关键词或曲目编号；点播后它们及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "Al abrir música en línea se envía la categoría elegida, la palabra clave o el identificador de la canción a Audius o NetEase. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Iniciar sesión guarda la cookie solo en este dispositivo y la envía a NetEase para obtener la reproducción.";
+"网易云" = "NetEase";
+"登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。" = "Al iniciar sesión puedes reproducir las canciones que tu cuenta ya permite; sin sesión solo se reproducen canciones completas gratuitas. La membresía, las compras y las restricciones regionales siguen dependiendo de NetEase.";
+"退出网易云" = "Cerrar sesión de NetEase";
+"扫码登录网易云" = "Escanear para acceder a NetEase";
+"搜索歌曲，或粘贴网易云单曲 / 歌单链接" = "Buscar, o pegar un enlace de canción / lista de NetEase";
+"用网易云音乐 App 扫码" = "Escanea con la app de NetEase Cloud Music";
+"二维码已过期，请刷新" = "El código QR caducó. Actualízalo.";
+"已扫码，请在手机上确认" = "Escaneado. Confirma en el teléfono.";
+"登录只用于获取账号已有权益的曲目；余音不保存密码。" = "La sesión solo se usa para obtener canciones que tu cuenta ya permite. Reverb nunca guarda tu contraseña.";

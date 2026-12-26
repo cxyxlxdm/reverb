@@ -1,0 +1,62 @@
+import XCTest
+@testable import Reverb
+
+final class NeteaseMusicTests: XCTestCase {
+    func testEapiVector() {
+        XCTAssertEqual(
+            NeteaseCrypto.encryptParams(
+                apiPath: "/api/song/enhance/player/url/v1",
+                payloadJson: "{\"ids\":[123],\"level\":\"standard\"}"
+            ),
+            "fa90b329e9614f79e79598f37dc2edb487f00d1bc4c9b24cd57e6c318b907356"
+                + "9338432cd7d98d1a3626e997a2c5312198710b14da6f387c905e9dd9ea9480603"
+                + "17f2b9e9ed1864f44d1d6a14668c07838ee098e8bb4f101108c01343010965ec"
+                + "2dec2a02b1a11c17d831729f0d7e9e13c350e268b2c9418b62a6aa03b6deca8"
+        )
+    }
+
+    func testPseudoCoordinates() {
+        XCTAssertEqual(NeteaseSource.pseudo("123"), "netease://track/123")
+        XCTAssertEqual(NeteaseSource.trackId("netease://track/123"), "123")
+        XCTAssertTrue(NeteaseSource.isPseudo("netease://track/123"))
+        XCTAssertNil(NeteaseSource.trackId("https://music.163.com/song?id=123"))
+        XCTAssertNil(NeteaseSource.trackId("netease://track/0"))
+        XCTAssertFalse(NeteaseSource.isPseudo("netease://album/123"))
+    }
+
+    func testParseSongs() {
+        let rows: [[String: Any]] = [
+            ["id": 123, "name": "测试", "ar": [["name": "甲"], ["name": "乙"]],
+             "al": ["picUrl": "https://example.test/a.jpg"], "dt": 253_090, "fee": 1],
+            ["id": 124, "name": "老格式", "artists": [["name": "丙"]],
+             "album": ["picUrl": "https://example.test/b.jpg"], "duration": 12_000],
+            ["id": "bad", "name": "忽略"]
+        ]
+        let songs = NeteaseSource.parseSongs(rows)
+        XCTAssertEqual(songs.count, 2)
+        let first = songs.first { $0.id == "123" }
+        XCTAssertEqual(first?.artist, "甲 / 乙")
+        XCTAssertEqual(first?.seconds, 253)
+        XCTAssertEqual(first?.artwork, "https://example.test/a.jpg")
+        XCTAssertEqual(first?.fee, 1)
+        XCTAssertEqual(songs.first { $0.id == "124" }?.artist, "丙")
+    }
+
+    @MainActor
+    func testIdentityCookie() {
+        let cookie = NeteaseAuthStore.withIdentity("MUSIC_U=token; __csrf=csrf", deviceId: "ABC")
+        XCTAssertTrue(cookie.contains("MUSIC_U=token"))
+        XCTAssertTrue(cookie.contains("__csrf=csrf"))
+        XCTAssertTrue(cookie.contains("deviceId=ABC"))
+        XCTAssertTrue(cookie.contains("os=pc"))
+        XCTAssertFalse(cookie.contains("deviceId=ABC; deviceId="))
+    }
+
+    func testOnlineFlags() {
+        let ep = Episode(id: "netease-track:123", title: "t", description: "",
+                         audioUrl: "netease://track/123", artworkUrl: "", podcastTitle: "a")
+        XCTAssertTrue(ep.isOnlineMusic)
+        XCTAssertTrue(ep.isNeteaseMusic)
+        XCTAssertTrue(ep.isMusic)
+    }
+}

@@ -56,7 +56,8 @@ data class Episode(
     /// 章节表的 MIME,目前只认 JSON(`application/json+chapters` / `application/json`)
     val chaptersType: String = ""
 ) {
-    val isOnlineMusic: Boolean get() = id.startsWith("audius-track:")
+    val isOnlineMusic: Boolean get() = id.startsWith("audius-track:") || id.startsWith("netease-track:")
+    val isNeteaseMusic: Boolean get() = id.startsWith("netease-track:")
     val isMusic: Boolean get() = isOnlineMusic || id.startsWith("local-music:")
 }
 

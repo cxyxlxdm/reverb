@@ -17,6 +17,8 @@ import com.yuyin.reverb.data.local.HistoryStore
 import com.yuyin.reverb.data.local.SettingsStore
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.remote.BilibiliSource
+import com.yuyin.reverb.data.remote.NeteaseSource
+import com.yuyin.reverb.data.remote.StreamResolution
 import com.yuyin.reverb.widget.WidgetRefresh
 import com.yuyin.reverb.widget.WidgetRuntime
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -91,6 +94,7 @@ object PlayerController {
     private var history: HistoryStore? = null
     private var settings: SettingsStore? = null
     private var bilibiliSource: BilibiliSource? = null
+    private var neteaseSource: NeteaseSource? = null
     private var listenStats: com.yuyin.reverb.data.local.ListenStatsStore? = null
     private var stateStore: com.yuyin.reverb.data.local.PlaybackStateStore? = null
     /**
@@ -570,6 +574,12 @@ object PlayerController {
      * 普通播客完全不受影响 —— 所以启动期少绑一行不会把整个播放页搞挂。
      */
     fun bindBilibili(source: BilibiliSource) { bilibiliSource = source }
+
+    /**
+     * 网易云的播放地址有效期短，和视频源一样只在起播前现取。
+     * 与 [bindBilibili] 分开注入：两者解析失败时的原因与提示不同。
+     */
+    fun bindNetease(source: NeteaseSource) { neteaseSource = source }
 
     fun bindListenStats(s: com.yuyin.reverb.data.local.ListenStatsStore) { listenStats = s }
 
@@ -1113,17 +1123,29 @@ object PlayerController {
             File(store.folder(appContext ?: return), name).takeIf { it.isFile }?.absolutePath ?: return
         } else DownloadManager.localPath(episode.id)?.takeIf { File(it).exists() }
         val cached = if (downloaded == null) AudioCacheManager.localPath(episode.id) else null
-        if (controller != null && downloaded == null && cached == null &&
-            BilibiliSource.isPseudo(episode.audioUrl)
-        ) {
-            val src = bilibiliSource
-            if (src == null) {
+        val isBilibili = BilibiliSource.isPseudo(episode.audioUrl)
+        val isNetease = NeteaseSource.isPseudo(episode.audioUrl)
+        if (controller != null && downloaded == null && cached == null && (isBilibili || isNetease)) {
+            if (isBilibili && bilibiliSource == null) {
                 log.e(TAG, "bilibili source not bound id=${episode.id}")
                 notifyUnplayable(episode, autoplay)
                 return
             }
+            if (isNetease && neteaseSource == null) {
+                log.e(TAG, "netease source not bound id=${episode.id}")
+                notifyUnplayable(episode, autoplay)
+                return
+            }
             scope.launch {
-                val resolved = src.resolvePlayback(episode.audioUrl)
+                val resolved = withContext(Dispatchers.IO) {
+                    if (isBilibili) {
+                        bilibiliSource?.resolvePlayback(episode.audioUrl)?.let {
+                            StreamResolution(it.url, it.durationSec, BilibiliSource.streamHeaders())
+                        }
+                    } else {
+                        neteaseSource?.resolvePlayback(episode.audioUrl)
+                    }
+                }
                 // 解析期间用户点了别的集:这次作废。不能省 —— 起播只差一次网络往返,
                 // 而"点一下看看、随即划走"正好落在这个时长里,不拦就会把前一集的声音抢回来。
                 if (seq != playSeq) {
@@ -1157,7 +1179,7 @@ object PlayerController {
         autoplay: Boolean,
         downloaded: String?,
         cached: String?,
-        resolved: BilibiliSource.ResolvedStream?
+        resolved: StreamResolution?
     ) {
         // 手动播放任意单集即退出电台;电台内部续播/换台传 isRadio=true 保持在台。
         // 放在提交这一侧(而不是 [playEpisode] 开头)是为了「解析失败、其实什么都没发生」时
@@ -1237,12 +1259,14 @@ object PlayerController {
             // 头也要一起给:CDN 缺 UA/Referer 一律 403,而本类默认那个 UA 里就含 `Android`。
             //
             // 解析结果里还带着**这一 P 的真实时长**:搜索给多 P 视频的是整条总和
-            // (见 `BilibiliSource.ResolvedStream`)。它得在起播前落进这一集的元数据,
+            // (见 `StreamResolution`)。它得在起播前落进这一集的元数据,
             // 否则历史行与播放态快照里存的是那个大了几十倍的数。
             val ep = if (resolved.durationSec > 0 && resolved.durationSec != episode.durationSec) {
                 episode.copy(durationSec = resolved.durationSec)
             } else episode
-            if (!isRadio) AudioCacheManager.cache(ep.copy(audioUrl = resolved.url), BilibiliSource.streamHeaders())
+            // 视频源保留整集缓存；在线音乐与本地曲库同口径，不把流媒体切下来的文件
+            // 塞进“播客缓存”，否则私人曲库与缓存预算会互相污染。
+            if (!isRadio && !episode.isMusic) AudioCacheManager.cache(ep.copy(audioUrl = resolved.url), resolved.headers)
             if (ep !== episode) {
                 // 上面那次 record 写的是旧元数据(h.durationMs 那半本来就来自播放器,是对的;
                 // 错的只有 episode.durationSec)。同 id 再记一次 = 原地换掉那份载荷、进度不动。

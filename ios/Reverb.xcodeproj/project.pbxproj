@@ -16,6 +16,10 @@
 		C0DE00110101010101000001 /* OnlineMusicView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00110101010101000002 /* OnlineMusicView.swift */; };
 		A1B2C3D4E5F60718293B0011 /* BilibiliWbi.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */; };
 		A1B2C3D4E5F60718293B0012 /* BilibiliAuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */; };
+		C0DE00200301010101000001 /* StreamResolution.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00200301010101000002 /* StreamResolution.swift */; };
+		C0DE00200201010101000001 /* NeteaseSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00200201010101000002 /* NeteaseSource.swift */; };
+		C0DE00200101010101000001 /* NeteaseCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00200101010101000002 /* NeteaseCrypto.swift */; };
+		C0DE00200001010101000001 /* NeteaseAuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00200001010101000002 /* NeteaseAuthStore.swift */; };
 		A1B2C3D4E5F60718293B0013 /* BilibiliFollowSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0003 /* BilibiliFollowSheet.swift */; };
 		A1B2C3D4E5F60718293B0014 /* GeetestPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0004 /* GeetestPage.swift */; };
 		A1B2C3D4E5F60718293B0015 /* GeetestView_macOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0005 /* GeetestView_macOS.swift */; };
@@ -123,6 +127,10 @@
 		C0DE00110101010101000002 /* OnlineMusicView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnlineMusicView.swift; path = "../macos/Sources/Reverb/UI/OnlineMusicView.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliWbi.swift; path = "../macos/Sources/Reverb/Data/BilibiliWbi.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliAuthStore.swift; path = "../macos/Sources/Reverb/Data/BilibiliAuthStore.swift"; sourceTree = "<group>"; };
+		C0DE00200301010101000002 /* StreamResolution.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StreamResolution.swift; path = "../macos/Sources/Reverb/Data/StreamResolution.swift"; sourceTree = "<group>"; };
+		C0DE00200201010101000002 /* NeteaseSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NeteaseSource.swift; path = "../macos/Sources/Reverb/Data/NeteaseSource.swift"; sourceTree = "<group>"; };
+		C0DE00200101010101000002 /* NeteaseCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NeteaseCrypto.swift; path = "../macos/Sources/Reverb/Data/NeteaseCrypto.swift"; sourceTree = "<group>"; };
+		C0DE00200001010101000002 /* NeteaseAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NeteaseAuthStore.swift; path = "../macos/Sources/Reverb/Data/NeteaseAuthStore.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293B0003 /* BilibiliFollowSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliFollowSheet.swift; path = "../macos/Sources/Reverb/UI/BilibiliFollowSheet.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293B0004 /* GeetestPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeetestPage.swift; path = "../macos/Sources/Reverb/Data/GeetestPage.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293B0005 /* GeetestView_macOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GeetestView_macOS.swift; path = "../macos/Sources/Reverb/UI/GeetestView_macOS.swift"; sourceTree = "<group>"; };
@@ -266,6 +274,10 @@
 				C0DE00110101010101000002 /* OnlineMusicView.swift */,
 				A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */,
 				A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */,
+				C0DE00200301010101000002 /* StreamResolution.swift */,
+				C0DE00200201010101000002 /* NeteaseSource.swift */,
+				C0DE00200101010101000002 /* NeteaseCrypto.swift */,
+				C0DE00200001010101000002 /* NeteaseAuthStore.swift */,
 				A1B2C3D4E5F60718293B0003 /* BilibiliFollowSheet.swift */,
 				A1B2C3D4E5F60718293B0004 /* GeetestPage.swift */,
 				A1B2C3D4E5F60718293B0005 /* GeetestView_macOS.swift */,
@@ -482,6 +494,10 @@
 				C0DE00110101010101000001 /* OnlineMusicView.swift in Sources */,
 				A1B2C3D4E5F60718293B0011 /* BilibiliWbi.swift in Sources */,
 				A1B2C3D4E5F60718293B0012 /* BilibiliAuthStore.swift in Sources */,
+				C0DE00200301010101000001 /* StreamResolution.swift in Sources */,
+				C0DE00200201010101000001 /* NeteaseSource.swift in Sources */,
+				C0DE00200101010101000001 /* NeteaseCrypto.swift in Sources */,
+				C0DE00200001010101000001 /* NeteaseAuthStore.swift in Sources */,
 				A1B2C3D4E5F60718293B0013 /* BilibiliFollowSheet.swift in Sources */,
 				A1B2C3D4E5F60718293B0014 /* GeetestPage.swift in Sources */,
 				A1B2C3D4E5F60718293B0015 /* GeetestView_macOS.swift in Sources */,
