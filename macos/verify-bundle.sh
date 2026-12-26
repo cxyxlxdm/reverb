@@ -131,15 +131,15 @@ for spec in "${WORDS[@]}"; do
   L=$(printf '%s' "$w" | LC_ALL=C wc -c | tr -d ' ')
   case "$cls" in
     lit8)
-      [ "$L" -le 8 ] || { fail "配置错:lit8 词「$w」有 ${L} 字节(>8)—— 9~15 字节的字面量在 release 里被拆成两条立即数,整词 grep 必然 0,它不能当判据"; continue; } ;;
+      [ "$L" -le 8 ] || { fail "配置错:lit8 词「${w}」有 ${L} 字节(>8)—— 9~15 字节的字面量在 release 里被拆成两条立即数,整词 grep 必然 0,它不能当判据"; continue; } ;;
     lit16)
-      [ "$L" -ge 16 ] || { fail "配置错:lit16 词「$w」只有 ${L} 字节(<16)—— 落在小字符串的拆分档里,整词 grep 必然 0"; continue; } ;;
+      [ "$L" -ge 16 ] || { fail "配置错:lit16 词「${w}」只有 ${L} 字节(<16)—— 落在小字符串的拆分档里,整词 grep 必然 0"; continue; } ;;
     sym) : ;;   # 标识符不看字节数:它在符号表里连续,9 个字符也没被拆(被拆的是**字面量**)
-    *) fail "配置错:判据词「$w」的类别「$cls」不认识(只有 lit8 / lit16 / sym)" ; continue ;;
+    *) fail "配置错:判据词「${w}」的类别「${cls}」不认识(只有 lit8 / lit16 / sym)" ; continue ;;
   esac
   c=$(LC_ALL=C grep -a -o -F -- "$w" "$BIN" 2>/dev/null | wc -l | tr -d ' ')
   printf '      %-5s %-18s %-4s %sB\n' "$cls" "$w" "$c" "$L"
-  [ "$c" -gt 0 ] || fail "判据词「$w」在二进制里 0 命中 —— 这批改动没进包(类别 $cls)"
+  [ "$c" -gt 0 ] || fail "判据词「${w}」在二进制里 0 命中 —— 这批改动没进包(类别 $cls)"
 done
 
 # ---- 3. 本地化:语言集合相等 + 每套都要有能 lint 过的 .strings -------------

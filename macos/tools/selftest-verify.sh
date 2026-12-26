@@ -145,11 +145,11 @@ expect() {
   else concl="结论:$want_fails 条断言不通过"; fi
   if [ "$rc" -ne "$want" ] || ! printf '%s' "$out" | grep -q -- "$needle" \
      || ! printf '%s' "$out" | grep -q -- "$concl"; then
-    echo "   FAIL $name —— 期望 exit=$want + 含「$needle」+ 含「$concl」;实际 exit=$rc"
+    echo "   FAIL $name —— 期望 exit=$want + 含「${needle}」+ 含「${concl}」;实际 exit=$rc"
     printf '%s\n' "$out" | sed 's/^/        /'
     FAIL=$((FAIL + 1))
   else
-    echo "   ok   $name(命中「$needle」,且只有这 $want_fails 条失败)"
+    echo "   ok   $name(命中「${needle}」,且只有这 $want_fails 条失败)"
     PASS=$((PASS + 1))
   fi
 }
