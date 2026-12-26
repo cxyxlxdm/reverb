@@ -43,7 +43,7 @@ struct PlayerView: View {
         VStack(spacing: 0) {
             header
             if let ep = player.current {
-                if ep.id.hasPrefix("local-music:") { MusicNowPlaying(ep: ep) }
+                if ep.isMusic { MusicNowPlaying(ep: ep) }
                 else if #available(macOS 14, *) {
                     carousel(ep)
                 } else {

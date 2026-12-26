@@ -33,8 +33,8 @@ fun MusicLibrary(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val settings = (context.applicationContext as com.yuyin.reverb.ReverbApp).container.settingsStore
     val thirdParty by settings.thirdPartyContentEnabled.collectAsState()
-    var online by remember { mutableStateOf(false) }
-    if (online && thirdParty) OnlineMusicDialog { online = false }
+    var online by remember { mutableStateOf<String?>(null) }
+    if (thirdParty) online?.let { OnlineMusicDialog(it) { online = null } }
     val prefs = remember { context.getSharedPreferences("music_lists", Context.MODE_PRIVATE) }
     var tags by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
     var filter by remember { mutableStateOf("") }
@@ -77,14 +77,56 @@ fun MusicLibrary(onBack: () -> Unit) {
         TopBar(title, onBack) {
             TextButton({ picker.launch(arrayOf("*/*")) }, enabled = !busy) { Text(stringResource(R.string.lib_music_add)) }
         }
-        if (thirdParty) OutlinedButton({ online = true }, Modifier.fillMaxWidth()) {
+        if (thirdParty && tags.isNotEmpty()) OutlinedButton({ online = "华语" }, Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.Public, null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.online_music_title))
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failed) Text(stringResource(R.string.lib_music_failed), color = MaterialTheme.colorScheme.error)
-        if (tags.isEmpty()) Text(stringResource(R.string.lib_music_hint), Modifier.padding(16.dp))
+        if (tags.isEmpty()) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = LocalGlassBottomPad.current + 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Rounded.LibraryMusic, null, Modifier.size(36.dp))
+                        Text(stringResource(R.string.lib_music_add), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.lib_music_hint), style = MaterialTheme.typography.bodyMedium)
+                        Text("MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (thirdParty) {
+                    Row(Modifier.fillMaxWidth().clickable { online = "华语" }, verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.online_music_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        Icon(Icons.Rounded.Public, null)
+                    }
+                    Text(stringResource(R.string.online_music_info), style = MaterialTheme.typography.bodyMedium)
+                    val icons = listOf(Icons.Rounded.Mic, Icons.Rounded.Spa, Icons.Rounded.Piano,
+                        Icons.Rounded.Headphones, Icons.Rounded.GraphicEq, Icons.Rounded.MusicNote)
+                    val colors = MaterialTheme.colorScheme
+                    val backgrounds = listOf(colors.secondaryContainer, colors.tertiaryContainer, colors.surfaceVariant)
+                    val foregrounds = listOf(colors.onSecondaryContainer, colors.onTertiaryContainer, colors.onSurfaceVariant)
+                    val genres = listOf("华语", "国风", "Jazz", "Indie", "R&B", "Rock")
+                    for (row in 0..2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (index in row*2..row*2+1) {
+                                Surface(onClick = { online = genres[index] }, shape = MaterialTheme.shapes.large,
+                                    color = backgrounds[index % 3], contentColor = foregrounds[index % 3],
+                                    modifier = Modifier.weight(1f)) {
+                                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Icon(icons[index], null)
+                                        Text(genres[index], style = MaterialTheme.typography.titleMedium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         else {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                 placeholder = { Text(stringResource(R.string.lib_music_find)) })
@@ -171,6 +213,7 @@ fun MusicNowPlaying(ep: Episode, onBack: () -> Unit) {
     var lines by remember(ep.id) { mutableStateOf(emptyList<Pair<Long,String>>()) }
     LaunchedEffect(ep.id) {
         lines = withContext(Dispatchers.IO) {
+            if (ep.isOnlineMusic) return@withContext emptyList<Pair<Long, String>>()
             val file = File(LocalMusic.folder(context), LocalMusic.lyrics(ep.id.removePrefix("local-music:")))
             runCatching { LocalMusic.parse(file.readText()) }.getOrDefault(emptyList())
         }
@@ -181,6 +224,12 @@ fun MusicNowPlaying(ep: Episode, onBack: () -> Unit) {
         Icon(Icons.Rounded.MusicNote, null, Modifier.size(76.dp), tint = MaterialTheme.colorScheme.primary)
         Text(ep.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
         Text(ep.podcastTitle)
+        if (ep.isOnlineMusic) {
+            val error by player.playbackError.collectAsState()
+            if (error?.episodeId == ep.id) {
+                TextButton({ player.retryNow() }) { Text(stringResource(R.string.online_music_error)) }
+            } else Text("Audius", color = MaterialTheme.colorScheme.primary)
+        }
         Text(lines.lastOrNull { it.first <= position }?.second.orEmpty(), Modifier.padding(vertical = 24.dp), maxLines = 3)
         Slider(position.toFloat(), { player.seekTo(it.toLong()) }, valueRange = 0f..duration.coerceAtLeast(1).toFloat())
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {

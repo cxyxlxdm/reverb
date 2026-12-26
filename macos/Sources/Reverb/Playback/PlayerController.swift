@@ -94,7 +94,7 @@ final class PlayerController: ObservableObject {
     /// 直播永远是 1×:1.25× 下 CoreMedia 会提前把直播 HLS 判成播完并发出
     /// DidPlayToTheEnd,应用再按「直播结束」停掉 —— 用户看到的是「起播几秒就停」
     /// (见 H309)。用户的默认倍速设置本身不改写,点播继续按它走。
-    private var effectiveRate: Float { current?.isLive == true || current?.id.hasPrefix("local-music:") == true ? 1.0 : Float(speed) }
+    private var effectiveRate: Float { current?.isLive == true || current?.isMusic == true ? 1.0 : Float(speed) }
 
     private let player = AVPlayer()
     /// AirPlay 选路控件必须拿到实际出声的 player,否则按钮能点、路由却不跟它走。
@@ -273,7 +273,7 @@ final class PlayerController: ObservableObject {
             MPMediaItemPropertyTitle: ep.title,
             MPMediaItemPropertyArtist: ep.podcastTitle,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(positionMs) / 1000.0,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(speed) : 0.0
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(effectiveRate) : 0.0
         ]
         if durationMs > 0 { info[MPMediaItemPropertyPlaybackDuration] = Double(durationMs) / 1000.0 }
         if let art = artworkCache, artworkCacheURL == ep.artworkUrl { info[MPMediaItemPropertyArtwork] = art }
@@ -350,7 +350,7 @@ final class PlayerController: ObservableObject {
         guard let st = stateStore else { return }
         // 直播流与电台同属「没有可恢复的身份」:流地址隔天多半已经失效,恢复出来只会是
         // 一个点了没反应的迷你条。up next 是用户自己排的,照旧保留。
-        if radioMode || current?.isLive == true || current?.id.hasPrefix("local-music:") == true {
+        if radioMode || current?.isLive == true || current?.isMusic == true {
             st.save(current: nil, listTag: "", context: [], contextIndex: 0, upNext: userQueue)
         } else {
             st.save(current: current, listTag: activeListTag, context: queue,
@@ -373,7 +373,7 @@ final class PlayerController: ObservableObject {
         }
         let saved = snap.current
         // 引导音频不进历史也不该跨启动恢复:两端都在这里过滤掉
-        let cur = saved.flatMap { (GuideEpisode.isGuide($0.id) || $0.id.hasPrefix("local-music:")) ? nil : $0 }
+        let cur = saved.flatMap { (GuideEpisode.isGuide($0.id) || $0.isMusic) ? nil : $0 }
         guard let cur else {
             if saved != nil { Log.i("Player", "restore 忽略引导音频,重写播放态"); persistState() }
             updateNavFlags()
@@ -640,6 +640,7 @@ final class PlayerController: ObservableObject {
         playbackError = nil
         notice = nil   // 新一集真的起播了,上一条「播不了」就该收掉
         current = episode
+        updateNavFlags()
         // 与 Android 同位置:**换集就落一次盘**,不等播放器就绪 —— 冷启动要恢复的是
         // 「上次在播哪一集」,而那一集恰恰可能是这次没加载成功的那一集。
         persistState()
@@ -648,7 +649,7 @@ final class PlayerController: ObservableObject {
         listenStats?.flush()   // 结算上一集残余
         // 内置引导音频不是一集真正的播客:不进历史、不计收听时长,
         // 否则"收听时长"榜首会是引导音频,「继续收听」里也会挂着它。
-        let isGuide = (GuideEpisode.isGuide(episode.id) || episode.id.hasPrefix("local-music:"))
+        let isGuide = (GuideEpisode.isGuide(episode.id) || episode.isMusic)
         // 直播流不是"一集节目":没有起止,也就没有"听到哪了"可记。进度、历史、统计三样全关
         // (见 `saveProgress` / `countListening` / `observeEnd` 三处同一条闸)。
         if !isGuide && !episode.isLive { history?.record(episode, at: Date().timeIntervalSince1970) }
@@ -678,7 +679,7 @@ final class PlayerController: ObservableObject {
         // **只在流式这一路算** —— 本地下载件 / 缓存件不再联网,带不带头都一样;
         // 而跨主机的音频(第三方 CDN)**刻意不带**:口令只发给源自己。
         var streamAuth: [String: String] = [:]
-        if local == nil, let a = feedAuth?.headerForUrl(url.absoluteString) {
+        if local == nil, !episode.isMusic, let a = feedAuth?.headerForUrl(url.absoluteString) {
             streamAuth["Authorization"] = a
         }
 
@@ -702,7 +703,7 @@ final class PlayerController: ObservableObject {
                 }
                 // 上面那次 record 写的是旧元数据。同 id 再记一次 = 原地换掉那份载荷、
                 // 进度与顺序都不动(HistoryStore.record 保留既有 position)。
-                if !(GuideEpisode.isGuide(ep.id) || ep.id.hasPrefix("local-music:")) {
+                if !(GuideEpisode.isGuide(ep.id) || ep.isMusic) {
                     history?.record(ep, at: Date().timeIntervalSince1970)
                 }
                 persistState()
@@ -727,7 +728,7 @@ final class PlayerController: ObservableObject {
 
         // 只有真正在走流式时才排一次整集落缓存。电台那一路不缓存 —— 它是漫游,
         // 下一集由随机推荐决定;把每一集都留在盘上等于用 300 MB 换一份听不回去的清单。
-        if local == nil && !isRadio && !episode.isLive { audioCache?.cache(episode, headers: streamAuth) }
+        if local == nil && !isRadio && !episode.isLive && !episode.isMusic { audioCache?.cache(episode, headers: streamAuth) }
         attach(episode, url: url, source: source, resumeMs: resumeMs, autoplay: autoplay,
                isRadio: isRadio, assetHeaders: streamAuth)
     }
@@ -1002,7 +1003,7 @@ final class PlayerController: ObservableObject {
         loadRetries = 0
         Log.i("Player", "next radio=\(radioMode) index=\(queueIndex) radioPos=\(radioPos) userQueue=\(userQueue.count) mode=\(playMode.logName)")
         // 用户队列优先
-        if current?.id.hasPrefix("local-music:") != true && !userQueue.isEmpty { consumeUserQueue(at: 0, reason: "next"); return }
+        if current?.isMusic != true && !userQueue.isEmpty { consumeUserQueue(at: 0, reason: "next"); return }
         if radioMode {
             if radioPos >= 0 && radioPos < radioHistory.count - 1 {
                 radioPos += 1; updateNavFlags(); playEpisode(radioHistory[radioPos], isRadio: true)
@@ -1026,6 +1027,10 @@ final class PlayerController: ObservableObject {
     }
 
     private func updateNavFlags() {
+        // 音乐在锁屏显示切歌键，避免播客跳秒键占用同一位置。
+        let remote = MPRemoteCommandCenter.shared()
+        remote.skipForwardCommand.isEnabled = current?.isMusic != true
+        remote.skipBackwardCommand.isEnabled = current?.isMusic != true
         if radioMode { hasPrev = radioPos > 0; hasNext = true }
         else {
             // 用户队列非空,或上下文队列在**当前播放模式**下还有后续,都算「有下一集」。
@@ -1033,7 +1038,7 @@ final class PlayerController: ObservableObject {
             // 而单曲循环**不影响这个判据**(它只改自动续播那条路)——
             // 手动「下一集」播到列表末尾就是没有下一集,按钮该灰。
             hasPrev = prevQueueIndex() != nil
-            hasNext = (current?.id.hasPrefix("local-music:") != true && !userQueue.isEmpty) || nextQueueIndex() != nil
+            hasNext = (current?.isMusic != true && !userQueue.isEmpty) || nextQueueIndex() != nil
         }
     }
 
@@ -1141,7 +1146,7 @@ final class PlayerController: ObservableObject {
     /// 交接的语义是「对方停下时到哪,我这就从哪开始」,半秒误差会在两台设备上各出现一次。
     /// 直播流没有时间轴,直接返回 nil(不进交接)。
     func pauseForHandoff() -> (Episode, Int)? {
-        guard let ep = current, !ep.isLive, !ep.id.hasPrefix("local-music:") else { return nil }
+        guard let ep = current, !ep.isLive, !ep.isMusic else { return nil }
         if isPlaying { player.pause() }
         let seconds = player.currentTime().seconds
         let ms = seconds.isFinite ? max(0, Int(seconds * 1000)) : positionMs
@@ -1276,7 +1281,7 @@ final class PlayerController: ObservableObject {
                     self.reconnectLive()
                     return
                 }
-                if let ep = self.current, !(GuideEpisode.isGuide(ep.id) || ep.id.hasPrefix("local-music:")) {
+                if let ep = self.current, !(GuideEpisode.isGuide(ep.id) || ep.isMusic) {
                     self.history?.updatePosition(ep.id, positionMs: 0, durationMs: self.durationMs)
                     self.history?.markPlayed(ep.id, true)   // 自然播完:标记已播完
                 }
@@ -1285,7 +1290,7 @@ final class PlayerController: ObservableObject {
                     // 睡眠「本集结束」:到此为止,不续播
                 } else if self.radioMode {
                     self.advanceRadio()
-                } else if self.current?.id.hasPrefix("local-music:") != true && !self.userQueue.isEmpty {
+                } else if self.current?.isMusic != true && !self.userQueue.isEmpty {
                     // 队列续播:取出队首继续
                     self.consumeUserQueue(at: 0, reason: "end")
                 } else {
@@ -1302,7 +1307,7 @@ final class PlayerController: ObservableObject {
     private func saveProgress() {
         guard let ep = current else { return }
         // 引导音频不写历史:playEpisode 已跳过 record,这里若还写就会又建出一条
-        if (GuideEpisode.isGuide(ep.id) || ep.id.hasPrefix("local-music:")) { return }
+        if (GuideEpisode.isGuide(ep.id) || ep.isMusic) { return }
         // 直播流不写进度:它的"位置"是这一路流自己的时间刻度,与用户听没听过无关,
         // 写进历史还会让「继续收听」横条凭空多出一条永远"听到一半"的电台。
         if ep.isLive { return }
@@ -1333,7 +1338,7 @@ final class PlayerController: ObservableObject {
     /// 快进/快退的大跳变(越界)与暂停(增量≈0)自然被剔除;倍速下按内容时长计。
     private func countListening() {
         guard let ep = current else { lastCountedEpId = ""; return }
-        if (GuideEpisode.isGuide(ep.id) || ep.id.hasPrefix("local-music:")) { return }   // 引导音频不计时长
+        if (GuideEpisode.isGuide(ep.id) || ep.isMusic) { return }   // 引导音频不计时长
         if ep.isLive { return }   // 直播流同样不计:没有"内容长度"这个概念,累计只会是挂机时长
         if ep.id == lastCountedEpId {
             let delta = positionMs - lastCountedPosMs

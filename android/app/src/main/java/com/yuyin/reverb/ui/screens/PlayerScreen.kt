@@ -152,7 +152,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
         return
     }
 
-    if (episode.id.startsWith("local-music:")) {
+    if (episode.isMusic) {
         MusicNowPlaying(episode, onBack)
         return
     }

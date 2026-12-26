@@ -66,6 +66,7 @@ struct MusicLibraryView: View {
     @State private var filter = ""
     @State private var lists = UserDefaults.standard.dictionary(forKey: "music_lists") as? [String: [String]] ?? [:]
     @State private var online = false
+    @State private var genre = "华语"
     @State private var picking = false
     @State private var busy = false
     @State private var failed = false
@@ -84,6 +85,45 @@ struct MusicLibraryView: View {
         if lists[filter] == nil { filter = "" }
         UserDefaults.standard.set(lists, forKey: "music_lists")
     }
+    private var emptyLibrary: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Button { picking = true } label: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Image(systemName: "music.note.list").font(.largeTitle).foregroundStyle(Color.accentColor)
+                        Text("导入音乐").font(.title2.bold())
+                        Text("选择本地音频，可同时导入同名 LRC 歌词。支持「歌手 - 曲名」文件名。")
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: "MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV").font(.caption)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                        .background(Color.accentColor.opacity(0.13), in: RoundedRectangle(cornerRadius: 20))
+                }.buttonStyle(.plain).disabled(busy)
+                Button { online = true } label: {
+                    Label("在线音乐", systemImage: "globe").font(.title2.bold())
+                }.buttonStyle(.plain)
+                Text("选一个分类，在余音里直接听 Audius。支持后台播放和锁屏控制。")
+                    .font(.callout).foregroundStyle(.secondary)
+                let symbols = ["mic.fill", "leaf.fill", "pianokeys", "headphones", "waveform", "music.note"]
+                let genres = ["华语", "国风", "Jazz", "Indie", "R&B", "Rock"]
+                let colors: [Color] = [.teal, .orange, .purple]
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: 12)], spacing: 12) {
+                    ForEach(genres.indices, id: \.self) { i in
+                        Button {
+                            genre = genres[i]
+                            online = true
+                        } label: {
+                            HStack {
+                                Image(systemName: symbols[i]).foregroundStyle(colors[i % 3])
+                                Text(verbatim: genres[i]).font(.headline)
+                                Spacer()
+                            }.padding(16).background(colors[i % 3].opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }.padding(.bottom, 90)
+        }
+    }
+
     private func remove(_ name: String) {
         guard let url = LocalMusic.file(name) else { return }
         do {
@@ -114,17 +154,21 @@ struct MusicLibraryView: View {
                 if busy { ProgressView() }
                 Button("导入音乐") { picking = true }.disabled(busy).buttonStyle(.borderedProminent)
             }
-            Button { online = true } label: {
+            if !names.isEmpty {
+                Button { online = true } label: {
                 Label("在线音乐", systemImage: "globe").frame(maxWidth: .infinity)
             }.buttonStyle(.bordered)
-            TextField("搜索曲名或歌手", text: $query).textFieldStyle(.roundedBorder)
+                TextField("搜索曲名或歌手", text: $query).textFieldStyle(.roundedBorder)
+            }
             if failed { Text("部分文件重名、不支持或无法读取").foregroundStyle(.secondary) }
             let items = visible
-            if items.isEmpty {
+            if names.isEmpty {
+                emptyLibrary
+            } else if items.isEmpty {
                 Spacer()
                 Image(systemName: "music.note.list").font(.largeTitle).foregroundStyle(.secondary)
-                if names.isEmpty { Text("选择本地音频，可同时导入同名 LRC 歌词。支持「歌手 - 曲名」文件名。") }
-                else { Text("没有匹配的歌曲") }
+                Text("没有匹配的歌曲")
+
                 Spacer()
             } else {
                 ScrollView {
@@ -139,7 +183,7 @@ struct MusicLibraryView: View {
         }
         .padding(.horizontal).padding(.top, 8)
         .task { names = LocalMusic.scan() }
-        .sheet(isPresented: $online) { OnlineMusicView().environmentObject(player) }
+        .sheet(isPresented: $online) { OnlineMusicView(initial: genre).environmentObject(player) }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .data], allowsMultipleSelection: true) { result in
             guard let urls = try? result.get() else { failed = true; return }
             busy = true
@@ -205,6 +249,11 @@ struct MusicNowPlaying: View {
             Image(systemName: "music.note").font(.system(size: 68)).foregroundStyle(Color.accentColor)
             Text(ep.title).font(.title2.bold()).lineLimit(2)
             Text(ep.podcastTitle).foregroundStyle(.secondary)
+            if ep.isOnlineMusic {
+                if let error = player.playbackError {
+                    Button(error) { player.retry() }
+                } else { Text(verbatim: "Audius").foregroundStyle(Color.accentColor) }
+            }
             Text(lines.last(where: { $0.0 <= player.positionMs })?.1 ?? "")
                 .multilineTextAlignment(.center).frame(minHeight: 60)
             Slider(value: Binding(get: { Double(player.positionMs) }, set: { player.seek(toMs: Int($0)) }),
@@ -225,7 +274,7 @@ struct MusicNowPlaying: View {
         }.padding(24)
         .task(id: ep.id) {
             lines = []
-            guard let url = LocalMusic.file(String(ep.id.dropFirst(12))) else { return }
+            guard !ep.isOnlineMusic, let url = LocalMusic.file(String(ep.id.dropFirst(12))) else { return }
             let result = await Task.detached {
                 LocalMusic.lyrics((try? String(contentsOf: url.deletingPathExtension().appendingPathExtension("lrc"), encoding: .utf8)) ?? "")
             }.value

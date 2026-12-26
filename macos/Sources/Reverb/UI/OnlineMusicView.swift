@@ -30,7 +30,14 @@ enum OnlineMusic {
 
     static func playerURL(_ id: String) -> URL? {
         guard id.wholeMatch(of: #/[a-zA-Z0-9]{1,32}/#) != nil else { return nil }
-        return URL(string: "https://audius.co/embed/track/\(id)?flavor=card")
+        return URL(string: "https://api.audius.co/v1/tracks/\(id)/stream")
+    }
+
+    static func episode(_ song: OnlineSong) -> Episode? {
+        guard let url = playerURL(song.id) else { return nil }
+        return Episode(id: "audius-track:" + song.id, title: song.title, description: "",
+                       audioUrl: url.absoluteString, artworkUrl: "", podcastTitle: song.artist,
+                       durationSec: song.seconds)
     }
 
     private struct Response: Decodable {
@@ -42,6 +49,7 @@ enum OnlineMusic {
             let duration: Int?
             let is_available, is_unlisted, is_streamable, is_stream_gated: Bool?
             let access: Access?
+            let access_authorities, allowed_api_keys: [String]?
         }
         let data: [Track]
     }
@@ -51,6 +59,7 @@ enum OnlineMusic {
         var seen = Set<String>()
         return rows.compactMap { row in
             guard row.is_available == true, row.is_unlisted == false, row.is_streamable == true,
+                  row.access_authorities?.isEmpty != false, row.allowed_api_keys?.isEmpty != false,
                   row.is_stream_gated == false, row.access?.stream == true,
                   let id = row.id, playerURL(id) != nil,
                   let title = row.title?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -101,7 +110,13 @@ struct OnlineMusicView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @State private var netEase = false
-    @State private var query = ""
+    init(initial: String) {
+        _query = State(initialValue: initial)
+        _pending = State(initialValue: initial)
+    }
+
+    @State private var expanded = false
+    @State private var query: String
     @State private var link = ""
     @State private var songs: [OnlineSong] = []
     @State private var active: URL?
@@ -139,80 +154,125 @@ struct OnlineMusicView: View {
         }
     }
 
-    var body: some View {
-        VStack(spacing: 14) {
+    private var searchBar: some View {
+        HStack {
+            if netEase {
+                TextField("单曲或歌单的完整链接", text: $link)
+            } else {
+                TextField("搜索曲名或歌手", text: $query)
+            }
+            Button(action: submit) {
+                Image(systemName: netEase ? "play.fill" : "magnifyingglass")
+                    .frame(width: 26, height: 26)
+            }.buttonStyle(.borderedProminent)
+        }.focused($editing).onSubmit(submit).disabled(pending != nil)
+            .textFieldStyle(.roundedBorder)
+    }
+
+    private var categories: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
             HStack {
-                if active != nil {
-                    Button { active = nil } label: { Label("返回", systemImage: "chevron.left") }
+                ForEach(["华语", "国风", "Jazz", "Indie", "R&B", "Rock", "Piano"], id: \.self) { term in
+                    Button { query = term; submit() } label: {
+                        Text(verbatim: term).padding(.horizontal, 14).padding(.vertical, 8)
+                            .foregroundStyle(query == term ? Color.accentColor : Color.primary)
+                            .background((query == term ? Color.accentColor : Color.secondary).opacity(0.12), in: Capsule())
+                    }.buttonStyle(.plain).disabled(pending != nil)
+                }
+            }
+        }.fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func songRow(_ song: OnlineSong) -> some View {
+        let selected = player.current?.id == "audius-track:" + song.id
+        return Button {
+            active = nil
+            netEase = false
+            guard let ep = OnlineMusic.episode(song) else { return }
+            player.playOrToggle(ep, queue: songs.compactMap(OnlineMusic.episode), tag: "music")
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: selected && player.isPlaying ? "waveform" : "play.fill")
+                    .foregroundStyle(Color.accentColor).frame(width: 40, height: 40)
+                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(song.title).lineLimit(1).foregroundStyle(selected ? Color.accentColor : Color.primary)
+                    Text(song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                Text(String(format: "%d:%02d", song.seconds / 60, song.seconds % 60))
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }.contentShape(Rectangle()).padding(.vertical, 7)
+        }.buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var browse: some View {
+        HStack {
+            Text(verbatim: "Audius").font(.headline)
+            Spacer()
+            Button {
+                netEase.toggle()
+                active = nil
+                message = nil
+            } label: {
+                Label("网易云 · 网页", systemImage: "link")
+                Image(systemName: netEase ? "chevron.up" : "chevron.down")
+            }.disabled(pending != nil)
+        }
+        if netEase {
+            Text("网易云仅支持前台网页播放，部分曲目受地区或版权限制。")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        if let url = active {
+            if failed {
+                Text("连接失败，请稍后重试")
+            } else {
+                MusicWebPlayer(url: url, loading: $loading, failed: $failed)
+                    .frame(height: url.absoluteString.contains("type=2") ? 96 : 300)
+                    .overlay { if loading { ProgressView() } }
+            }
+            Button("收起在线播放器") { active = nil }
+        } else {
+            searchBar
+        }
+        if !netEase { categories }
+        if pending != nil { ProgressView() }
+        if let message { Text(message).foregroundStyle(.secondary) }
+        if let ep = player.current, ep.isOnlineMusic {
+            HStack {
+                Button { expanded = true } label: {
+                    Text(ep.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Button { player.togglePlayPause() } label: {
+                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").frame(width: 36, height: 36)
+                }
+                Button { player.next() } label: {
+                    Image(systemName: "forward.end.fill").frame(width: 36, height: 36)
+                }.disabled(!player.hasNext)
+            }.buttonStyle(.plain).padding(10)
+                .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+        }
+        ScrollView {
+            LazyVStack {
+                ForEach(songs) { song in songRow(song) }
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                if expanded {
+                    Button { expanded = false } label: { Label("返回", systemImage: "chevron.left") }
                 }
                 Spacer()
                 Text("在线音乐").font(.headline)
                 Spacer()
                 Button("完成") { dismiss() }
             }
-            if let url = active {
-                Text("仅支持平台允许外链播放的内容。部分歌曲可能限地区、只能试听或无法播放。")
-                    .font(.callout).foregroundStyle(.secondary)
-                if failed {
-                    Text("连接失败，请稍后重试")
-                    Spacer()
-                } else {
-                    if loading { ProgressView() }
-                    MusicWebPlayer(url: url, loading: $loading, failed: $failed)
-                }
-            } else {
-                Picker("在线音乐", selection: $netEase) {
-                    Text(verbatim: "Audius").tag(false)
-                    Text("网易云音乐").tag(true)
-                }.pickerStyle(.segmented).disabled(pending != nil)
-                    .onChange(of: netEase) { _ in message = nil }
-                Group {
-                    if netEase {
-                        Text("仅支持平台允许外链播放的内容。部分歌曲可能限地区、只能试听或无法播放。")
-                        TextField("单曲或歌单的完整链接", text: $link)
-                    } else {
-                        Text("免登录搜索中外独立音乐。点选曲目后，在 Audius 播放器中按播放。")
-                        TextField("搜索曲名或歌手", text: $query)
-                    }
-                }.textFieldStyle(.roundedBorder).focused($editing).onSubmit(submit)
-                    .disabled(pending != nil)
-                Button(action: submit) {
-                    if netEase { Text("打开播放器") } else { Text("搜索音乐") }
-                }.buttonStyle(.borderedProminent)
-                    .disabled(pending != nil || (netEase ? link : query).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if !netEase && pending == nil && songs.isEmpty && query.isEmpty {
-                    HStack(spacing: 12) {
-                        ForEach(["华语", "Jazz", "Indie"], id: \.self) { term in
-                            Button { query = term; submit() } label: { Text(verbatim: term) }
-                        }
-                    }.buttonStyle(.bordered)
-                }
-                if pending != nil { ProgressView() }
-                if let message { Text(message).foregroundStyle(.secondary) }
-                if !netEase {
-                    ScrollView {
-                        LazyVStack {
-                            ForEach(songs) { song in
-                                Button {
-                                    if let url = OnlineMusic.playerURL(song.id) { open(url) }
-                                } label: {
-                                    HStack {
-                                        Image(systemName: "play.circle").foregroundStyle(Color.accentColor)
-                                        VStack(alignment: .leading) {
-                                            Text(song.title).lineLimit(2)
-                                            Text(song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                        }
-                                        Spacer()
-                                        Text(String(format: "%d:%02d", song.seconds / 60, song.seconds % 60))
-                                            .monospacedDigit().foregroundStyle(.secondary)
-                                    }.contentShape(Rectangle()).padding(.vertical, 8)
-                                }.buttonStyle(.plain)
-                                Divider()
-                            }
-                        }
-                    }
-                } else { Spacer() }
-            }
+            if expanded, let ep = player.current, ep.isOnlineMusic {
+                MusicNowPlaying(ep: ep)
+            } else { browse }
         }.padding(20)
         #if os(macOS)
         .frame(width: 520, height: 600)
@@ -227,7 +287,7 @@ struct OnlineMusicView: View {
             } catch {
                 if !Task.isCancelled { message = "连接失败，请稍后重试" }
             }
-            pending = nil
+            if !Task.isCancelled { pending = nil }
         }
     }
 }

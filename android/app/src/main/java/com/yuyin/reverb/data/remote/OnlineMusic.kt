@@ -1,5 +1,6 @@
 package com.yuyin.reverb.data.remote
 
+import com.yuyin.reverb.data.model.Episode
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -28,8 +29,14 @@ object OnlineMusic {
 
     fun playerURL(id: String): String {
         require(track.matches(id))
-        return "https://audius.co/embed/track/$id?flavor=card"
+        return "https://api.audius.co/v1/tracks/$id/stream"
     }
+
+    fun episode(song: OnlineSong) = Episode(
+        id = "audius-track:" + song.id, title = song.title, description = "",
+        audioUrl = playerURL(song.id), artworkUrl = "", podcastTitle = song.artist,
+        durationSec = song.seconds.toLong()
+    )
 
     fun parse(body: String): List<OnlineSong> {
         val data = JSONObject(body).getJSONArray("data")
@@ -40,7 +47,9 @@ object OnlineMusic {
             val title = (row.opt("title") as? String)?.trim() ?: continue
             if (!track.matches(id) || title.isEmpty() || row.opt("is_available") != true ||
                 row.opt("is_unlisted") != false || row.opt("is_streamable") != true ||
-                row.opt("is_stream_gated") != false || row.optJSONObject("access")?.opt("stream") != true) continue
+                row.opt("is_stream_gated") != false ||
+                (row.optJSONArray("access_authorities")?.length() ?: 0) > 0 ||
+                (row.optJSONArray("allowed_api_keys")?.length() ?: 0) > 0 || row.optJSONObject("access")?.opt("stream") != true) continue
             songs[id] = OnlineSong(id, title, row.optJSONObject("user")?.optString("name").orEmpty(),
                 row.optInt("duration").coerceAtLeast(0))
         }

@@ -252,7 +252,7 @@ class LanSyncController(
     /** 本机此刻的播放状态。直播流没有时间轴,不参与交接(返回 null)。 */
     private suspend fun localPlaybackStatus(): LanPlaybackStatus? = withContext(Dispatchers.Main) {
         val ep = PlayerController.current.value
-        if (ep == null || ep.isLive || ep.id.startsWith("local-music:")) {
+        if (ep == null || ep.isLive || ep.isMusic) {
             null
         } else {
             LanPlaybackStatus(

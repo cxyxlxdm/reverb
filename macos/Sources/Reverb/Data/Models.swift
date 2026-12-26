@@ -80,6 +80,9 @@ struct Episode: Codable, Identifiable, Hashable {
 
 // 自定义解码必须放在 extension:写在类型体内会吞掉成员初始化器(H86 同一个坑)。
 extension Episode {
+    var isOnlineMusic: Bool { id.hasPrefix("audius-track:") }
+    var isMusic: Bool { isOnlineMusic || id.hasPrefix("local-music:") }
+
     /// 逐键 `decodeIfPresent`:Episode 会被写进历史 / 下载 / 批注 / 播放态 / 备份,
     /// 而旧文件(以及鸿蒙早期版本)没有 `transcriptUrl` / `transcriptType`。
     /// Swift 合成解码里「字段有默认值」**不等于「键可缺省」**,一个缺键就会让整份

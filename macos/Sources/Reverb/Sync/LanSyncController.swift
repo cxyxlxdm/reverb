@@ -367,7 +367,7 @@ final class LanSyncController: ObservableObject {
     }
 
     private func localPlaybackStatus() -> LanPlaybackStatus? {
-        guard let ep = env.player.current, !ep.isLive, !ep.id.hasPrefix("local-music:") else { return nil }
+        guard let ep = env.player.current, !ep.isLive, !ep.isMusic else { return nil }
         return LanPlaybackStatus(
             episode: ep,
             positionMs: env.player.positionMs,

@@ -15,11 +15,21 @@ class OnlineMusicTest {
         assertThrows(IllegalArgumentException::class.java) { OnlineMusic.playerURL("../other") }
     }
 
+    @Test fun nativeTrack() {
+        val ep = OnlineMusic.episode(OnlineSong("Xy123", "江上", "测试", 23))
+        assertTrue(ep.isMusic && ep.isOnlineMusic)
+        assertFalse(ep.isLive)
+        assertEquals("https://api.audius.co/v1/tracks/Xy123/stream", ep.audioUrl)
+        assertEquals(23L, ep.durationSec)
+    }
+
     @Test fun filterAccess() {
         val song = """{"id":"a123","title":"测试","duration":12,"is_available":true,"is_unlisted":false,"is_streamable":true,"is_stream_gated":false,"access":{"stream":true}}"""
         val rows = listOf(song, song, song.replace("a123", "x/y"),
             song.replace("a123", "b").replace("false", "true"),
             song.replace("a123", "c").replace("stream\":true", "stream\":false"),
+            song.replace("a123", "e").replace("{\"id\"", "{\"allowed_api_keys\":[\"private\"],\"id\""),
+            song.replace("a123", "f").replace("{\"id\"", "{\"access_authorities\":[\"private\"],\"id\""),
             song.replace("a123", "d").replace("is_stream_gated", "unknown"))
         assertEquals(listOf("a123"), OnlineMusic.parse("""{"data":[""" + rows.joinToString() + "]}").map { it.id })
         assertThrows(org.json.JSONException::class.java) { OnlineMusic.parse("{") }

@@ -14,11 +14,21 @@ final class OnlineMusicTests: XCTestCase {
         XCTAssertNil(OnlineMusic.playerURL("../other"))
     }
 
+    func testNativeTrack() throws {
+        let ep = try XCTUnwrap(OnlineMusic.episode(OnlineSong(id: "Xy123", title: "江上", artist: "测试", seconds: 23)))
+        XCTAssertTrue(ep.isOnlineMusic && ep.isMusic)
+        XCTAssertFalse(ep.isLive)
+        XCTAssertEqual(ep.audioUrl, "https://api.audius.co/v1/tracks/Xy123/stream")
+        XCTAssertEqual(ep.durationSec, 23)
+    }
+
     func testAccess() throws {
         let row = #"{"id":"a123","title":"测试","duration":12,"is_available":true,"is_unlisted":false,"is_streamable":true,"is_stream_gated":false,"access":{"stream":true}}"#
         let rows = [row, row, row.replacingOccurrences(of: "a123", with: "x/y"),
                     row.replacingOccurrences(of: "a123", with: "b").replacingOccurrences(of: "false", with: "true"),
                     row.replacingOccurrences(of: "a123", with: "c").replacingOccurrences(of: "stream\":true", with: "stream\":false"),
+                    row.replacingOccurrences(of: "a123", with: "e").replacingOccurrences(of: "{\"id\"", with: "{\"allowed_api_keys\":[\"private\"],\"id\""),
+                    row.replacingOccurrences(of: "a123", with: "f").replacingOccurrences(of: "{\"id\"", with: "{\"access_authorities\":[\"private\"],\"id\""),
                     row.replacingOccurrences(of: "a123", with: "d").replacingOccurrences(of: "is_stream_gated", with: "unknown")]
         let data = Data(("{\"data\":[" + rows.joined(separator: ",") + "]}").utf8)
         XCTAssertEqual(try OnlineMusic.parse(data).map(\.id), ["a123"])

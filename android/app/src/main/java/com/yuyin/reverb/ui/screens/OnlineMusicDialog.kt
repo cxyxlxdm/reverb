@@ -3,6 +3,13 @@ package com.yuyin.reverb.ui.screens
 import android.annotation.SuppressLint
 import android.webkit.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,9 +33,9 @@ import com.yuyin.reverb.playback.PlayerController
 import kotlinx.coroutines.*
 
 @Composable
-fun OnlineMusicDialog(close: () -> Unit) {
+fun OnlineMusicDialog(initial: String, close: () -> Unit) {
     var netEase by remember { mutableStateOf(false) }
-    var keyword by remember { mutableStateOf("") }
+    var keyword by remember { mutableStateOf(initial) }
     var link by remember { mutableStateOf("") }
     var songs by remember { mutableStateOf(emptyList<OnlineSong>()) }
     var busy by remember { mutableStateOf(false) }
@@ -39,7 +46,16 @@ fun OnlineMusicDialog(close: () -> Unit) {
     val nativePlaying by PlayerController.isPlaying.collectAsState()
     LaunchedEffect(nativePlaying) { if (nativePlaying) url = null }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { url = null }
-    val back: () -> Unit = { if (url != null) url = null else close() }
+    var nowPlaying by remember { mutableStateOf(false) }
+    val current by PlayerController.current.collectAsState()
+    val back: () -> Unit = {
+        when {
+            nowPlaying -> nowPlaying = false
+            url != null -> url = null
+            netEase -> netEase = false
+            else -> close()
+        }
+    }
     fun open(player: String) {
         PlayerController.pauseIfPlaying()
         message = 0
@@ -75,52 +91,90 @@ fun OnlineMusicDialog(close: () -> Unit) {
         }
     }
 
+    LaunchedEffect(Unit) { submit() }
+
     Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
-                val player = url
-                val source = if (netEase) stringResource(R.string.online_music_net) else "Audius"
-                TopBar(if (player == null) stringResource(R.string.online_music_title) else source, back)
-                if (player != null) {
-                    Text(stringResource(R.string.online_music_limit), style = MaterialTheme.typography.bodySmall)
-                    OnlinePlayer(player, Modifier.weight(1f).fillMaxWidth())
-                    TextButton(back) { Text(stringResource(R.string.online_music_close)) }
+                val episode = current
+                if (nowPlaying && episode != null && episode.isOnlineMusic) {
+                    MusicNowPlaying(episode) { nowPlaying = false }
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FilterChip(!netEase, { netEase = false; message = 0 }, { Text("Audius") }, enabled = !busy)
-                        FilterChip(netEase, { netEase = true; message = 0 }, { Text(stringResource(R.string.online_music_net)) }, enabled = !busy)
+                    TopBar(stringResource(R.string.online_music_title), back) {
+                        TextButton(close) { Text(stringResource(R.string.lib_music_done)) }
                     }
-                    Text(stringResource(if (netEase) R.string.online_music_limit else R.string.online_music_info),
-                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 10.dp))
-                    OutlinedTextField(if (netEase) link else keyword, {
-                        if (netEase) link = it.take(2048) else keyword = it.take(if (it.contains("://")) 2048 else 120)
-                        message = 0
-                    }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
-                        placeholder = { Text(stringResource(if (netEase) R.string.online_music_link else R.string.lib_music_find)) },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { submit() }))
-                    Button({ submit() }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        enabled = !busy && (if (netEase) link else keyword).isNotBlank()) {
-                        Text(stringResource(if (netEase) R.string.online_music_open else R.string.online_music_search))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Audius", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        TextButton({ netEase = !netEase; message = 0; url = null }, enabled = !busy) {
+                            Icon(Icons.Rounded.Link, null)
+                            Text(stringResource(R.string.online_music_net))
+                            Icon(if (netEase) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                        }
                     }
-                    if (!netEase && !busy && songs.isEmpty() && keyword.isBlank()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            for (term in listOf("华语", "Jazz", "Indie")) {
-                                SuggestionChip(onClick = { keyword = term; submit() }, label = { Text(term) })
+                    if (netEase) {
+                        Text(stringResource(R.string.online_music_limit), style = MaterialTheme.typography.bodySmall)
+                        val target = url
+                        if (target != null) {
+                            OnlinePlayer(target, Modifier.fillMaxWidth().heightIn(max = if ("type=2" in target) 100.dp else 280.dp))
+                            TextButton({ url = null }) { Text(stringResource(R.string.online_music_close)) }
+                        }
+                    }
+                    if (url == null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(if (netEase) link else keyword, {
+                                if (netEase) link = it.take(2048) else keyword = it.take(if (it.contains("://")) 2048 else 120)
+                                message = 0
+                            }, Modifier.weight(1f), enabled = !busy, singleLine = true, shape = RoundedCornerShape(16.dp),
+                                placeholder = { Text(stringResource(if (netEase) R.string.online_music_link else R.string.lib_music_find), maxLines = 1) },
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { submit() }))
+                            FilledIconButton({ submit() }, enabled = !busy && (if (netEase) link else keyword).isNotBlank()) {
+                                Icon(if (netEase) Icons.Rounded.PlayArrow else Icons.Rounded.Search,
+                                    stringResource(if (netEase) R.string.online_music_open else R.string.online_music_search))
+                            }
+                        }
+                    }
+                    if (!netEase) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (term in listOf("华语", "国风", "Jazz", "Indie", "R&B", "Rock", "Piano")) {
+                                FilterChip(keyword == term, { keyword = term; submit() }, { Text(term) }, enabled = !busy)
                             }
                         }
                     }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (message != 0) Text(stringResource(message))
-                    if (!netEase) LazyColumn {
-                        items(songs, key = { it.id }) { song ->
-                            Row(Modifier.fillMaxWidth().clickable { open(OnlineMusic.playerURL(song.id)) }
-                                .padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(song.title, maxLines = 2)
-                                    Text(song.artist, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    if (message != 0) Text(stringResource(message), Modifier.padding(vertical = 10.dp))
+                    if (episode?.isOnlineMusic == true) {
+                        Surface(Modifier.fillMaxWidth().padding(vertical = 6.dp), shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(episode.title, Modifier.weight(1f).clickable { nowPlaying = true }.padding(14.dp),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                IconButton({ PlayerController.togglePlayPause() }) {
+                                    Icon(if (nativePlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        stringResource(if (nativePlaying) R.string.a11y_pause else R.string.a11y_play))
                                 }
-                                Text("%d:%02d".format(song.seconds / 60, song.seconds % 60))
+                                IconButton({ PlayerController.next() }) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.a11y_next)) }
+                            }
+                        }
+                    }
+                    LazyColumn(Modifier.weight(1f)) {
+                        items(songs, key = { it.id }) { song ->
+                            val active = episode?.id == "audius-track:" + song.id
+                            Row(Modifier.fillMaxWidth().clickable {
+                                url = null
+                                netEase = false
+                                if (active) PlayerController.togglePlayPause()
+                                else PlayerController.playQueue(songs.map(OnlineMusic::episode), songs.indexOf(song), "music")
+                            }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (active && nativePlaying) Icons.Rounded.Equalizer else Icons.Rounded.PlayArrow, null,
+                                    Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)).padding(9.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                    Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(song.artist, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                }
+                                Text("%d:%02d".format(song.seconds / 60, song.seconds % 60), style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
