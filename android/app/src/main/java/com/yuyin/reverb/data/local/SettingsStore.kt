@@ -320,6 +320,7 @@ class SettingsStore(context: Context) {
          *
          * 改这个数之后**必须重新打包**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
          */
-        const val PRIVACY_VERSION = 19
+        // 20 增加本机音乐播放历史，最近 200 首，可单独清空。
+        const val PRIVACY_VERSION = 20
     }
 }

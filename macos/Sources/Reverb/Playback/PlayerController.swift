@@ -146,7 +146,14 @@ final class PlayerController: ObservableObject {
     private var playGeneration = 0
 
     // 队列上下文
-    private var queue: [Episode] = []
+    @Published private(set) var musicQueue: [Episode] = []
+    private var queue: [Episode] = [] {
+        didSet {
+            if queue.first?.isMusic == true { musicQueue = queue.filter(\.isMusic) }
+            else if !musicQueue.isEmpty { musicQueue = [] }
+        }
+    }
+    private var pendingMusicHistory: Episode?
     private var queueIndex = 0
     /// **当前生效的**播放模式:自动续播与手动切集都按它走。它是「正在播的这一列」那一格
     /// (没有列身份时是回落值),不直接落盘 —— 落盘的是按列的那张表。
@@ -221,6 +228,11 @@ final class PlayerController: ObservableObject {
                 guard let self else { return }
                 self.buffering = (status == .waitingToPlayAtSpecifiedRate)
                 self.isPlaying = (status == .playing)
+                if status == .playing, self.player.timeControlStatus == .playing,
+                   let song = self.pendingMusicHistory, self.current?.id == song.id {
+                    self.pendingMusicHistory = nil
+                    MusicShelf.shared.record(song)
+                }
                 if self.tickCount % 10 == 0 { self.saveProgress() }
                 if !self.isPlaying { self.listenStats?.flush() }   // 暂停即落盘累计时长
                 self.updateNowPlaying()
@@ -868,6 +880,7 @@ final class PlayerController: ObservableObject {
                     break
                 }
             }
+        pendingMusicHistory = episode.isMusic ? episode : nil
         player.replaceCurrentItem(with: item)
         observeEnd(of: item)
         // **明确跳转与续播是两套容差,不能共用一个 `if`**:

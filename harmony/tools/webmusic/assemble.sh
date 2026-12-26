@@ -20,7 +20,8 @@ e=Path('entry/src/main/ets')
 p=e/'view/MusicLibrary.ets'
 s="import { WebMusic } from './WebMusic';\n"+p.read_text()
 s=s.replace('export struct MusicLibrary {','export struct MusicLibrary {\n  @State webOpen: boolean = false;')
-s=s.replace("    Column({ space: 10 }) {", """    Column({ space: 10 }) {
+s=s.replace("  build() {\n    Column({ space: 10 }) {", """  build() {
+    Column({ space: 10 }) {
       if (this.webOpen) {
         WebMusic({ scheme: this.scheme, player: this.player, close: () => { this.webOpen = false; } })
       } else {

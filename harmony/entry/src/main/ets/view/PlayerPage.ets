@@ -1,3 +1,4 @@
+import { isMusic } from '../net/Audius';
 import { MusicNowPlaying } from './MusicLibrary';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
@@ -180,8 +181,8 @@ export struct PlayerPage {
   }
 
   build() {
-    if (this.player.current?.id.startsWith('local-music:')) {
-      MusicNowPlaying({ player: this.player, scheme: this.scheme, clock: this.player.clock, onBack: this.onBack })
+    if (isMusic(this.player.current)) {
+      MusicNowPlaying({ player: this.player, scheme: this.scheme, clock: this.player.clock, onBack: this.onBack, onOpenQueue: this.onOpenQueue })
     } else {
       this.podcastPlayer()
     }

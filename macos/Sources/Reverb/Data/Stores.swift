@@ -461,7 +461,8 @@ enum AppSupport {
     /// `interface.music.163.com` 的播放地址请求；扫码登录成功后可把 `MUSIC_U` /
     /// `__csrf` 存进本机 `netease_auth.json`(不进备份 / 导出 / 日志),只发给网易云。
     /// 同轮 Android 18 → 19。
-    static let privacyVersion = 19
+    /// 20 增加本机音乐播放历史，最近 200 首，可单独清空。
+    static let privacyVersion = 20
     @Published private(set) var privacyAccepted: Bool
     /// 界面语言。"" = 跟随系统;否则为语言代码(zh-Hans/zh-Hant/en/fr/es)。写入 AppleLanguages,重启后生效。
     @Published var language: String {

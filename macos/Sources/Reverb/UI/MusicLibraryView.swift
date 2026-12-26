@@ -62,30 +62,14 @@ enum LocalMusic {
 struct MusicLibraryView: View {
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
-    @State private var names: [String] = []
+    @State private var tracks: [Episode] = []
+    @State private var revision = 0
     @State private var query = ""
     @FocusState private var editing: Bool
-    @State private var filter = ""
-    @State private var lists = UserDefaults.standard.dictionary(forKey: "music_lists") as? [String: [String]] ?? [:]
-    @State private var online = false
     @State private var picking = false
     @State private var busy = false
     @State private var failed = false
     @State private var removing: String?
-    @State private var adding: String?
-    @State private var draft = ""
-
-    private var visible: [String] {
-        names.filter { (filter.isEmpty || lists[filter]?.contains($0) == true) &&
-            (query.isEmpty || $0.localizedCaseInsensitiveContains(query)) }
-    }
-    private func toggle(_ name: String, _ key: String) {
-        var members = lists[key] ?? []
-        if members.contains(name) { members.removeAll { $0 == name } } else { members.append(name) }
-        lists[key] = members.isEmpty ? nil : members
-        if lists[filter] == nil { filter = "" }
-        UserDefaults.standard.set(lists, forKey: "music_lists")
-    }
     private var emptyLibrary: some View {
         GeometryReader { size in
             ScrollView {
@@ -103,37 +87,46 @@ struct MusicLibraryView: View {
         }
     }
 
+    private func reload() async {
+        revision += 1
+        let request = revision
+        let result = await Task.detached(priority: .userInitiated) { LocalMusic.scan().map(LocalMusic.episode) }.value
+        if !Task.isCancelled, request == revision { tracks = result }
+    }
+
     private func remove(_ name: String) {
         guard let url = LocalMusic.file(name) else { return }
         do {
             try FileManager.default.removeItem(at: url)
             player.forgetMusic(name)
-            names.removeAll { $0 == name }
-            for key in Array(lists.keys) where lists[key]?.contains(name) == true { toggle(name, key) }
-            if !names.contains(where: { ($0 as NSString).deletingPathExtension == url.deletingPathExtension().lastPathComponent }) {
+            revision += 1
+            tracks.removeAll { $0.id == "local-music:" + name }
+            MusicShelf.shared.forget("local-music:" + name)
+            if !tracks.contains(where: { (String($0.id.dropFirst("local-music:".count)) as NSString).deletingPathExtension == url.deletingPathExtension().lastPathComponent }) {
                 try? FileManager.default.removeItem(at: url.deletingPathExtension().appendingPathExtension("lrc"))
             }
         } catch { failed = true }
     }
     var body: some View {
-        VStack(spacing: 12) {
-            OnlineMusicView(online: $online)
-            if !online {
+        MusicPages {
+            VStack(spacing: 12) {
                 if busy { ProgressView() }
                 if failed { Text("部分文件重名、不支持或无法读取").foregroundStyle(.secondary) }
-                if names.isEmpty { emptyLibrary } else { library }
+                if tracks.isEmpty { emptyLibrary } else { library }
             }
+        } mine: {
+            MyMusic(local: tracks)
         }
         .frame(maxWidth: 800, maxHeight: .infinity, alignment: .top)
         .padding(.horizontal, Metrics.pagePadding)
         .accentColor(Theme.accent(settings.accentIndex))
-        .task { names = LocalMusic.scan() }
+        .task { await reload() }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .data], allowsMultipleSelection: true) { result in
             guard let urls = try? result.get(), !urls.isEmpty else { return }
             busy = true
             Task {
                 let ok = await Task.detached(priority: .utility) { LocalMusic.copy(urls) }.value
-                names = LocalMusic.scan()
+                await reload()
                 failed = !ok
                 busy = false
             }
@@ -144,67 +137,19 @@ struct MusicLibraryView: View {
         } message: { name in
             Text(name + "\n" + NSLocalizedString("移除曲库副本和关联歌词？原文件不受影响。", comment: ""))
         }
-        .alert("新建歌单", isPresented: Binding(get: { adding != nil }, set: { if !$0 { adding = nil } }), presenting: adding) { name in
-            TextField("歌单", text: $draft)
-            Button("完成") {
-                let key = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !key.isEmpty && key != "*" && lists[key]?.contains(name) != true { toggle(name, key) }
-            }
-            Button("取消", role: .cancel) {}
-        }
     }
+
     private var library: some View {
         VStack(spacing: 10) {
-            MusicSearchField(text: $query, hint: "搜索曲名或歌手", focus: $editing) { editing = false }
             HStack {
-                Menu {
-                    Picker("歌单", selection: $filter) {
-                        Text("全部歌曲").tag("")
-                        Text("我喜欢的音乐").tag("*")
-                        ForEach(lists.keys.sorted().filter { $0 != "*" }, id: \.self) { key in
-                            Text(verbatim: key).tag(key)
-                        }
-                    }.pickerStyle(.inline)
-                } label: {
-                    Label(filter == "" ? NSLocalizedString("全部歌曲", comment: "") :
-                          filter == "*" ? NSLocalizedString("我喜欢的音乐", comment: "") : filter,
-                          systemImage: "music.note.list").lineLimit(1)
-                }.menuStyle(.borderlessButton)
-                Spacer()
+                MusicSearchField(text: $query, hint: "搜索曲名或歌手", focus: $editing) { editing = false }
                 Button { picking = true } label: {
                     Label("导入音乐", systemImage: "plus")
                 }.buttonStyle(.borderless).disabled(busy).fixedSize()
-            }.frame(minHeight: 36)
-            let items = visible
-            if items.isEmpty { Text("没有匹配的歌曲").foregroundStyle(.secondary) }
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.element) { index, name in
-                        song(index, name, items)
-                    }
-                }.padding(.bottom, 90)
             }
-        }
-    }
-
-    private func song(_ index: Int, _ name: String, _ items: [String]) -> some View {
-        let ep = LocalMusic.episode(name)
-        return HStack {
-            Button {
-                player.playOrToggle(ep, queue: items.map(LocalMusic.episode), tag: "music")
-            } label: {
-                MusicRow(index: index, ep: ep, showDuration: false)
-            }.buttonStyle(.plain)
-            Button { toggle(name, "*") } label: {
-                Image(systemName: lists["*"]?.contains(name) == true ? "heart.fill" : "heart").frame(width: 40, height: 44)
-            }.accessibilityLabel(Text("我喜欢的音乐"))
-            Menu {
-                Button("新建歌单") { draft = ""; adding = name }
-                ForEach(lists.keys.sorted().filter { $0 != "*" }, id: \.self) { key in
-                    Button((lists[key]?.contains(name) == true ? "✓ " : "") + key) { toggle(name, key) }
-                }
-                Button("移除歌曲", role: .destructive) { removing = name }
-            } label: { Image(systemName: "ellipsis.circle").frame(width: 36, height: 44) }.fixedSize().accessibilityLabel(Text("歌单"))
+            let songs = query.isEmpty ? tracks : tracks.filter { $0.id.dropFirst("local-music:".count).localizedCaseInsensitiveContains(query) }
+            if songs.isEmpty { Text("没有匹配的歌曲").foregroundStyle(.secondary) }
+            MusicTrackList(items: songs) { removing = String($0.id.dropFirst("local-music:".count)) }
         }
     }
 }
@@ -212,6 +157,7 @@ struct MusicLibraryView: View {
 struct MusicNowPlaying: View {
     @EnvironmentObject var player: PlayerController
     let ep: Episode
+    @State private var showQueue = false
     @State private var lines: [(Int, String)] = []
     var body: some View {
         GeometryReader { proxy in
@@ -246,13 +192,19 @@ struct MusicNowPlaying: View {
                         Button { player.togglePlayPause() } label: { Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 58)).foregroundStyle(Color.accentColor) }
                         Button { player.next() } label: { Image(systemName: "forward.end.fill") }.disabled(!player.hasNext)
                     }.font(.title2).buttonStyle(.plain)
-                    Button { player.cyclePlayMode("music") } label: {
-                        switch player.mode(for: "music") {
-                        case .sequential: Text("顺序播放")
-                        case .repeatOne: Text("单曲循环")
-                        case .shuffle: Text("随机播放")
+                    HStack(spacing: 20) {
+                        MusicHeart(ep: ep)
+                        Button { player.cyclePlayMode("music") } label: {
+                            switch player.mode(for: "music") {
+                            case .sequential: Text("顺序播放")
+                            case .repeatOne: Text("单曲循环")
+                            case .shuffle: Text("随机播放")
+                            }
                         }
-                    }
+                        Button { showQueue = true } label: {
+                            Image(systemName: "music.note.list").frame(width: 40, height: 44)
+                        }.accessibilityLabel(Text("播放列表"))
+                    }.buttonStyle(.plain).sheet(isPresented: $showQueue) { MusicQueueSheet() }
                 }.multilineTextAlignment(.center).padding(24).frame(maxWidth: 520, minHeight: proxy.size.height)
             }.frame(maxWidth: .infinity)
         }
@@ -294,7 +246,14 @@ struct MusicRow: View {
     @EnvironmentObject var player: PlayerController
     let index: Int
     let ep: Episode
-    let showDuration: Bool
+    let showSource: Bool
+
+    private var subtitle: String {
+        guard showSource else { return ep.podcastTitle }
+        let source = ep.isNeteaseMusic ? NSLocalizedString("网易云", comment: "") :
+            ep.isOnlineMusic ? "Audius" : NSLocalizedString("本地", comment: "")
+        return ep.podcastTitle.isEmpty ? source : source + " · " + ep.podcastTitle
+    }
 
     var body: some View {
         let selected = player.current?.id == ep.id
@@ -306,10 +265,10 @@ struct MusicRow: View {
             }.frame(width: 28, alignment: .leading)
             VStack(alignment: .leading, spacing: 4) {
                 Text(ep.title).lineLimit(1).foregroundStyle(selected ? Color.accentColor : Color.primary)
-                Text(ep.podcastTitle).font(.caption).lineLimit(1).foregroundStyle(.secondary)
+                Text(subtitle).font(.caption).lineLimit(1).foregroundStyle(.secondary)
             }
             Spacer()
-            if showDuration && ep.durationSec > 0 {
+            if ep.durationSec > 0 {
                 Text(Fmt.clock(ep.durationSec * 1000)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
         }.padding(.vertical, 10).contentShape(Rectangle())
@@ -331,5 +290,336 @@ private struct MusicRecord: View {
             Circle().fill(Color.accentColor).padding(size * 0.325)
             Circle().fill(dark).padding(size * 0.4625)
         }.frame(width: size, height: size).accessibilityHidden(true)
+    }
+}
+
+/// 持久化只保存曲目编号与显示信息。音频地址由已有来源按编号重新构造。
+struct MusicCollection: Codable {
+    struct Track: Codable {
+        let title: String
+        let artist: String
+        let seconds: Int
+    }
+    var lists: [String: [String]] = [:]
+    var recent: [String] = []
+    var online: [String: Track] = [:]
+
+    init(legacy: [String: [String]] = [:]) {
+        lists = legacy.mapValues { $0.map { "local-music:" + $0 } }
+    }
+
+    func episode(_ id: String) -> Episode? {
+        guard let track = online[id] else { return nil }
+        if id.hasPrefix("audius-track:") {
+            return OnlineMusic.episode(OnlineSong(id: String(id.dropFirst("audius-track:".count)),
+                title: track.title, artist: track.artist, seconds: track.seconds))
+        }
+        guard id.hasPrefix("netease-track:") else { return nil }
+        let url = "netease://track/" + id.dropFirst("netease-track:".count)
+        guard NeteaseSource.trackId(url) != nil else { return nil }
+        return Episode(id: id, title: track.title, description: "", audioUrl: url, artworkUrl: "",
+                       podcastTitle: track.artist, durationSec: track.seconds)
+    }
+
+    mutating func toggle(_ ep: Episode, _ name: String) {
+        var members = lists[name] ?? []
+        if members.contains(ep.id) { members.removeAll { $0 == ep.id } } else { members.append(ep.id) }
+        lists[name] = members.isEmpty ? nil : members
+        prune(ep)
+    }
+
+    mutating func assign(_ ep: Episode, to selected: Set<String>) {
+        for name in Set(lists.keys).union(selected) where name != "*" && !name.isEmpty {
+            var ids = lists[name] ?? []
+            guard ids.contains(ep.id) != selected.contains(name) else { continue }
+            if selected.contains(name) { ids.append(ep.id) } else { ids.removeAll { $0 == ep.id } }
+            lists[name] = ids.isEmpty ? nil : ids
+        }
+        prune(ep)
+    }
+
+    mutating func record(_ ep: Episode) {
+        guard ep.isMusic, recent.first != ep.id else { return }
+        recent.removeAll { $0 == ep.id }
+        recent.insert(ep.id, at: 0)
+        recent = Array(recent.prefix(200))
+        prune(ep)
+    }
+
+    mutating func forget(_ id: String) {
+        recent.removeAll { $0 == id }
+        lists = lists.mapValues { $0.filter { $0 != id } }.filter { !$0.value.isEmpty }
+        online[id] = nil
+    }
+
+    mutating func clearHistory() {
+        recent.removeAll()
+        prune(nil)
+    }
+
+    private mutating func prune(_ ep: Episode?) {
+        if let ep, ep.isOnlineMusic {
+            online[ep.id] = Track(title: ep.title, artist: ep.podcastTitle, seconds: ep.durationSec)
+        }
+        let keep = Set(recent + lists.values.flatMap { $0 })
+        online = online.filter { keep.contains($0.key) }
+    }
+}
+
+@MainActor
+final class MusicShelf: ObservableObject {
+    static let shared = MusicShelf()
+    private static let file = "music_shelf_v1.json"
+    @Published private(set) var data: MusicCollection {
+        didSet { AppSupport.save(Self.file, data, excludeFromBackup: true) }
+    }
+    private init() {
+        let legacy = UserDefaults.standard.dictionary(forKey: "music_lists") as? [String: [String]] ?? [:]
+        data = AppSupport.load(Self.file, as: MusicCollection.self) ?? MusicCollection(legacy: legacy)
+    }
+    func toggle(_ ep: Episode, _ list: String = "*") { data.toggle(ep, list) }
+    func assign(_ ep: Episode, to selected: Set<String>) { data.assign(ep, to: selected) }
+    func record(_ ep: Episode) {
+        if ep.isMusic && data.recent.first != ep.id { data.record(ep) }
+    }
+    func forget(_ id: String) { data.forget(id) }
+    func clearHistory() { data.clearHistory() }
+}
+
+struct MusicHeart: View {
+    @ObservedObject private var shelf = MusicShelf.shared
+    let ep: Episode
+    var body: some View {
+        let liked = shelf.data.lists["*"]?.contains(ep.id) == true
+        Button { shelf.toggle(ep) } label: {
+            Image(systemName: liked ? "heart.fill" : "heart")
+                .foregroundStyle(liked ? Color.accentColor : Color.secondary)
+                .frame(width: 38, height: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(liked ? Text("取消收藏歌曲") : Text("收藏"))
+    }
+}
+
+private struct PlaylistSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var shelf = MusicShelf.shared
+    let ep: Episode
+    let remove: (() -> Void)?
+    private let names: [String]
+    private let original: Set<String>
+    @State private var chosen: Set<String>
+    @State private var creating: Bool
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    init(ep: Episode, remove: (() -> Void)?) {
+        self.ep = ep
+        self.remove = remove
+        let lists = MusicShelf.shared.data.lists
+        let keys = lists.keys.filter { $0 != "*" }.sorted()
+        names = keys
+        let selected = Set(keys.filter { lists[$0]?.contains(ep.id) == true })
+        original = selected
+        _chosen = State(initialValue: selected)
+        _creating = State(initialValue: keys.isEmpty)
+    }
+
+    private var name: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var duplicate: Bool { names.contains(name) }
+
+    private var newPlaylist: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if creating {
+                HStack {
+                    TextField("新建歌单", text: $draft).focused($focused)
+                        .textFieldStyle(.roundedBorder)
+                        .onChange(of: draft) { value in
+                            if value.count > 80 { draft = String(value.prefix(80)) }
+                        }
+                    if !names.isEmpty {
+                        Button { draft = ""; creating = false } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }.buttonStyle(.plain).accessibilityLabel(Text("取消"))
+                    }
+                }.frame(minHeight: 44)
+                if duplicate { Text("歌单已存在，请直接勾选").font(.caption).foregroundStyle(.red) }
+            } else {
+                Button { creating = true; focused = true } label: {
+                    Label("新建歌单", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("添加到歌单").font(.title2.bold())
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary)
+                }.buttonStyle(.plain).accessibilityLabel(Text("取消")).keyboardShortcut(.cancelAction)
+            }
+            Text(verbatim: ep.title).lineLimit(1).foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    newPlaylist
+                    ForEach(names, id: \.self) { key in
+                        Button {
+                            if !chosen.insert(key).inserted { chosen.remove(key) }
+                            if name == key { draft = ""; creating = false }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "music.note.list").foregroundStyle(.secondary)
+                                Text(verbatim: key).lineLimit(2).multilineTextAlignment(.leading)
+                                Spacer()
+                                Text(verbatim: String(shelf.data.lists[key]?.count ?? 0)).foregroundStyle(.secondary)
+                                Image(systemName: chosen.contains(key) ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3).foregroundStyle(chosen.contains(key) ? Color.accentColor : Color.secondary)
+                            }.frame(minHeight: 50).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityAddTraits(chosen.contains(key) ? .isSelected : [])
+                    }
+                    if let remove {
+                        Button("移除歌曲", role: .destructive) { dismiss(); remove() }
+                            .buttonStyle(.borderless).padding(.vertical, 12)
+                    }
+                }
+            }
+            Button {
+                shelf.assign(ep, to: name.isEmpty ? chosen : chosen.union([name]))
+                dismiss()
+            } label: {
+                Text("完成").frame(maxWidth: .infinity, minHeight: 30)
+            }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                .disabled(duplicate || name == "*" || (name.isEmpty && original == chosen))
+        }.padding(20)
+        #if os(macOS)
+        .frame(width: 410, height: 420)
+        #else
+        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        #endif
+    }
+}
+
+struct MusicTrackRow: View {
+    @EnvironmentObject var player: PlayerController
+    let index: Int
+    let items: [Episode]
+    var showSource = false
+    var remove: (() -> Void)?
+    @State private var adding = false
+    @State private var pendingRemoval = false
+
+    var body: some View {
+        let ep = items[index]
+        HStack(spacing: 0) {
+            Button { player.playOrToggle(ep, queue: items, tag: "music") } label: {
+                MusicRow(index: index, ep: ep, showSource: showSource)
+            }.buttonStyle(.plain)
+            MusicHeart(ep: ep)
+            Button { adding = true } label: {
+                Image(systemName: "ellipsis").rotationEffect(.degrees(90)).frame(width: 40, height: 44)
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel(Text("添加到歌单"))
+        }
+        .sheet(isPresented: $adding, onDismiss: {
+            if pendingRemoval { pendingRemoval = false; remove?() }
+        }) {
+            PlaylistSheet(ep: ep, remove: remove == nil ? nil : { pendingRemoval = true })
+        }
+    }
+}
+
+struct MusicTrackList: View {
+    let items: [Episode]
+    var remove: ((Episode) -> Void)?
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, ep in
+                    MusicTrackRow(index: index, items: items, showSource: remove == nil, remove: remove.map { action in { action(ep) } })
+                }
+            }.padding(.bottom, 90)
+        }
+    }
+}
+
+struct MusicQueueSheet: View {
+    @EnvironmentObject var player: PlayerController
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack {
+            HStack {
+                Text("播放列表").font(.headline)
+                Spacer()
+                Button("完成") { dismiss() }
+            }.padding(.vertical, 10)
+            MusicTrackList(items: player.musicQueue)
+        }.padding()
+        #if os(macOS)
+        .frame(width: 480, height: 540)
+        #endif
+    }
+}
+
+private struct MyMusic: View {
+    @EnvironmentObject var player: PlayerController
+    @ObservedObject private var shelf = MusicShelf.shared
+    let local: [Episode]
+    @State private var filter = "*"
+    @State private var clear = false
+
+    private var options: [String] { ["*", "queue", "history"] + shelf.data.lists.keys.sorted().filter { $0 != "*" }.map { "list/" + $0 } }
+    private var selected: String { options.contains(filter) ? filter : "*" }
+
+    private var songs: [Episode] {
+        if selected == "queue" { return player.musicQueue }
+        let ids = selected == "history" ? shelf.data.recent :
+            shelf.data.lists[selected == "*" ? "*" : String(selected.dropFirst(5))] ?? []
+        let files = Dictionary(uniqueKeysWithValues: local.map { ($0.id, $0) })
+        return ids.compactMap { files[$0] ?? shelf.data.episode($0) }
+    }
+
+    @ViewBuilder private func label(_ key: String) -> some View {
+        switch key {
+        case "*": Text("收藏")
+        case "queue": Text("播放列表")
+        case "history": Text("播放历史")
+        default: Text(verbatim: String(key.dropFirst(5))).lineLimit(1).frame(maxWidth: 180)
+        }
+    }
+
+    var body: some View {
+        let items = songs
+        VStack(spacing: 12) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(options, id: \.self) { key in
+                        Button { filter = key } label: {
+                            label(key).padding(.horizontal, 14).padding(.vertical, 8)
+                                .foregroundStyle(key == selected ? Color.accentColor : Color.primary)
+                                .background((key == selected ? Color.accentColor : Color.secondary).opacity(0.12), in: Capsule())
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }.fixedSize(horizontal: false, vertical: true)
+            if selected == "history" && !items.isEmpty {
+                Button("清空播放历史") { clear = true }.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            if items.isEmpty {
+                Group {
+                    switch selected {
+                    case "*": Text("点歌曲旁的爱心，在这里收藏歌曲。")
+                    case "queue": Text("播放歌曲后，这里会显示当前列表。")
+                    case "history": Text("还没有播放记录")
+                    default: Text("没有匹配的歌曲")
+                    }
+                }.foregroundStyle(.secondary).padding(.top, 24)
+                Spacer()
+            } else { MusicTrackList(items: items).id(selected) }
+        }.alert("清空音乐播放历史？", isPresented: $clear) {
+            Button("清空播放历史", role: .destructive) { shelf.clearHistory() }
+            Button("取消", role: .cancel) {}
+        }
     }
 }

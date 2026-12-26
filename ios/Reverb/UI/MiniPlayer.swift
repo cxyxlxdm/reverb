@@ -110,9 +110,13 @@ struct MiniPlayer: View {
         .background(.regularMaterial)
         .overlay(alignment: .top) { Divider() }
         .sheet(isPresented: $showQueue) {
-            QueueView()
-                .environmentObject(player)
-                .environmentObject(settings)
+            if player.current?.isMusic == true {
+                MusicQueueSheet().environmentObject(player)
+            } else {
+                QueueView()
+                    .environmentObject(player)
+                    .environmentObject(settings)
+            }
         }
     }
 }

@@ -58,6 +58,11 @@ import com.yuyin.reverb.ui.components.coverChannelJump
  */
 @Composable
 fun QueueScreen(onBack: () -> Unit) {
+    val current by PlayerController.current.collectAsStateWithLifecycle()
+    if (current?.isMusic == true) {
+        MusicQueuePage(onBack)
+        return
+    }
     val queue by PlayerController.userQueue.collectAsStateWithLifecycle()
     // 与音阁「待播」段那颗清空同一个走法:先确认再清(一刀切没有找回办法)。
     var askClear by remember { mutableStateOf(false) }

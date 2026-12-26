@@ -49,7 +49,7 @@ iOS 与 macOS **共用同一份 `Data/` + `Playback/` 源码**(路径仍是 `mac
 | 端 | 唯一产物 | 包里有什么 |
 |---|---|---|
 | Android | `android/dist/reverb.apk` | 全功能,内置精选清单与随包电台清单在 `src/main/assets/`,`CATALOG` / `SELF_UPDATE` / `CAST` / `HAS_ENGINE` 均 true |
-| HarmonyOS | `harmony/dist/reverb.app` | **2026-12-19 起华为应用商店上架档:`Features.CATALOG=false`**——发现页无分类榜/推荐订阅/电台、不能按关键词搜索节目,只支持手动粘贴 RSS 或 B 站链接(文案只写「粘贴 rss 地址」);音阁无电台入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认 false,勾选后才显示);功能开关无电台/三方内容,含逐字稿/投播/局域网同步/哔哩哔哩。`rawfile/radio_stations.json` 仍随包但界面不提供入口 |
+| HarmonyOS | `harmony/dist/reverb.app` | **2026-12-19 起华为应用商店上架档:`Features.CATALOG=false`**——发现页无分类榜/推荐订阅/电台、不能按关键词搜索节目,只支持手动粘贴 RSS 或 B 站链接(文案只写「粘贴 rss 地址」);音阁无电台入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认 false,勾选后才显示);功能开关含逐字稿/投播/局域网同步/哔哩哔哩/在线音乐 · Audius。在线音乐由独立开关 `audius_enabled` 控制，默认 false，开启后仅提供 Audius。`rawfile/radio_stations.json` 仍随包但界面不提供入口 |
 | macOS | dmg | 自分发,无渠道拆分 |
 | iOS | 开发签名 ipa | GitHub Releases 自分发,无渠道拆分 |
 

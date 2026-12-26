@@ -128,8 +128,8 @@ fun LibraryScreen(
         add(LibraryEntry(LIB_SEC_QUEUE, stringResource(R.string.lib_queue), Icons.AutoMirrored.Rounded.QueueMusic))
         add(LibraryEntry(LIB_SEC_HISTORY, stringResource(R.string.lib_history), Icons.Rounded.History))
         add(LibraryEntry(LIB_SEC_NOTES, stringResource(R.string.lib_notes), Icons.Rounded.EditNote))
-        add(LibraryEntry(LIB_SEC_MUSIC, stringResource(R.string.lib_music), Icons.AutoMirrored.Rounded.QueueMusic))
         add(LibraryEntry(LIB_SEC_BILIBILI, stringResource(R.string.lib_bilibili), Icons.Rounded.SmartDisplay))
+        add(LibraryEntry(LIB_SEC_MUSIC, stringResource(R.string.lib_music), Icons.AutoMirrored.Rounded.QueueMusic))
         // 电台从底栏搬进来后仍受「启用电台」设置控制:关掉时整行不出现(原来也是整格消失)。
         if (radioEnabled) {
             add(LibraryEntry(LIB_SEC_RADIO, stringResource(R.string.nav_radio), Icons.Rounded.Radio))

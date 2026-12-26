@@ -4,15 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.foundation.Image
-import androidx.activity.compose.BackHandler
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +33,6 @@ import com.yuyin.reverb.data.remote.NeteaseSong
 import com.yuyin.reverb.data.remote.NeteaseSource
 import com.yuyin.reverb.data.remote.OnlineMusic
 import com.yuyin.reverb.data.remote.OnlineSong
-import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.util.QrCode
 import kotlinx.coroutines.*
 
@@ -113,23 +108,74 @@ internal class MusicBrowseModel : ViewModel() {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean, onBack: () -> Unit, select: (Boolean) -> Unit) {
+internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List<Int>,
+                         pager: androidx.compose.foundation.pager.PagerState, select: (Int) -> Unit,
+                         signIn: () -> Unit, localAction: @Composable () -> Unit) {
+    val selected = pager.currentPage
+    val online = tabs.getOrNull(selected) == R.string.music_tab_online
+    val container = (LocalContext.current.applicationContext as ReverbApp).container
+    val auth by container.neteaseAuthStore.auth.collectAsState()
+    val focus = LocalFocusManager.current
+    var netEase by model::netEase
+    var accountMenu by remember { mutableStateOf(false) }
+    var sourceMenu by remember { mutableStateOf(false) }
+    TopBar(stringResource(R.string.lib_music), onBack) {
+        if (tabs.getOrNull(selected) == R.string.music_tab_local) localAction()
+        if (online && netEase) {
+            val account = auth
+            if (account == null) {
+                TextButton({ focus.clearFocus(); signIn() }) {
+                    Icon(Icons.Rounded.QrCode, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.music_login))
+                }
+            } else Box {
+                TextButton({ accountMenu = true }) {
+                    Icon(Icons.Rounded.AccountCircle, stringResource(R.string.online_music_net))
+                    if (account.nickname.isNotBlank()) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(account.nickname, Modifier.widthIn(max = 112.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                DropdownMenu(accountMenu, { accountMenu = false }) {
+                    DropdownMenuItem({ Text(stringResource(R.string.online_music_login_out)) },
+                        { accountMenu = false; container.neteaseAuthStore.clear() })
+                }
+            }
+        }
+    }
+    val cloudName = stringResource(R.string.online_music_net)
+    MusicTabs(tabs, selected, { pager.currentPage + pager.currentPageOffsetFraction }, select) {
+        if (online) Box {
+            TextButton({ sourceMenu = true }) {
+                Text(if (netEase) cloudName else "Audius")
+                Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.music_source))
+            }
+            DropdownMenu(sourceMenu, { sourceMenu = false }) {
+                Text(stringResource(R.string.music_source), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                for (source in listOf(false, true)) {
+                    DropdownMenuItem(text = { Text(if (source) cloudName else "Audius") },
+                        trailingIcon = { if (netEase == source) Icon(Icons.Rounded.Check, null) },
+                        onClick = { sourceMenu = false; focus.clearFocus(); netEase = source })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun OnlineMusicPanel(model: MusicBrowseModel) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val netease = container.neteaseSource
+    val auth by container.neteaseAuthStore.auth.collectAsState()
     val audius = model.audius
     val cloud = model.cloud
     var netEase by model::netEase
     val scope = model.viewModelScope
     val focus = LocalFocusManager.current
-    if (!visible) {
-        MusicTabs(false, select) {}
-        return
-    }
-    val auth by container.neteaseAuthStore.auth.collectAsState()
-    var login by remember { mutableStateOf(false) }
-    var accountMenu by remember { mutableStateOf(false) }
-    var sourceMenu by remember { mutableStateOf(false) }
     val page = if (netEase) cloud else audius
 
     fun submit(input: String) {
@@ -157,55 +203,6 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean, onBack:
         } else audius.search(scope) { OnlineMusic.search(term) }
     }
 
-    if (login) {
-        BackHandler { login = false }
-        NeteaseLogin(netease) { login = false }
-        return
-    }
-    TopBar(stringResource(R.string.lib_music), onBack) {
-        if (netEase) {
-            val account = auth
-            if (account == null) {
-                TextButton({ focus.clearFocus(); login = true }) {
-                    Icon(Icons.Rounded.QrCode, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.music_login))
-                }
-            } else Box {
-                TextButton({ accountMenu = true }) {
-                    Icon(Icons.Rounded.AccountCircle, stringResource(R.string.online_music_net))
-                    if (account.nickname.isNotBlank()) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(account.nickname, Modifier.widthIn(max = 112.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                DropdownMenu(accountMenu, { accountMenu = false }) {
-                    DropdownMenuItem({ Text(stringResource(R.string.online_music_login_out)) },
-                        { accountMenu = false; container.neteaseAuthStore.clear() })
-                }
-            }
-        }
-    }
-    val cloudName = stringResource(R.string.online_music_net)
-    MusicTabs(true, select) {
-        Box {
-            TextButton({ sourceMenu = true }) {
-                Text(if (netEase) cloudName else "Audius")
-                Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.music_source))
-            }
-            DropdownMenu(sourceMenu, { sourceMenu = false }) {
-                Text(stringResource(R.string.music_source), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                for (source in listOf(false, true)) {
-                    DropdownMenuItem(text = { Text(if (source) cloudName else "Audius") },
-                        trailingIcon = { if (netEase == source) Icon(Icons.Rounded.Check, null) },
-                        onClick = { sourceMenu = false; focus.clearFocus(); netEase = source })
-                }
-            }
-        }
-    }
-    val playing by PlayerController.isPlaying.collectAsState()
-    val episode by PlayerController.current.collectAsState()
     Column(Modifier.padding(horizontal = 20.dp).imePadding()) {
         MusicSearchField(page.query, { page.edit(it) },
             if (netEase) R.string.music_paste else R.string.lib_music_find) { submit(page.query) }
@@ -233,7 +230,7 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean, onBack:
                             }
                         }
                     }
-                    if (netEase) Text(stringResource(R.string.online_music_limit), style = MaterialTheme.typography.bodySmall,
+                    if (netEase) Text(stringResource(if (auth == null) R.string.music_guest else R.string.music_signed), style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }
                 return
@@ -247,40 +244,10 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean, onBack:
                 TextButton({ submit(page.query) }) { Text(stringResource(R.string.action_retry)) }
             }
         }
-        LazyColumn(Modifier.weight(1f), state = page.scroll,
-            contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 24.dp)) {
-            if (netEase) itemsIndexed(cloud.results, key = { _, song -> "n" + song.id }) { index, song ->
-                val active = episode?.id == "netease-track:" + song.id
-                SongRow(index, song.title, song.artist, song.seconds, active, playing) {
-                    if (active) PlayerController.togglePlayPause()
-                    else PlayerController.playQueue(cloud.results.map(netease::episode), index, "music")
-                }
-            } else itemsIndexed(audius.results, key = { _, song -> "a" + song.id }) { index, song ->
-                val active = episode?.id == "audius-track:" + song.id
-                SongRow(index, song.title, song.artist, song.seconds, active, playing) {
-                    if (active) PlayerController.togglePlayPause()
-                    else PlayerController.playQueue(audius.results.map(OnlineMusic::episode), index, "music")
-                }
-            }
+        val songs = remember(netEase, page.results) {
+            if (netEase) cloud.results.map(netease::episode) else audius.results.map(OnlineMusic::episode)
         }
-    }
-}
-
-@Composable
-private fun SongRow(index: Int, title: String, artist: String, seconds: Int,
-                    active: Boolean, playing: Boolean, play: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().clickable(onClick = play).padding(vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        MusicIndex(index, active, playing)
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (active) colors.primary else colors.onSurface)
-            Text(artist, style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        if (seconds > 0) Text("%d:%02d".format(seconds / 60, seconds % 60),
-            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        MusicRows(songs, page.scroll)
     }
 }
 
@@ -290,7 +257,7 @@ private fun SongRow(index: Int, title: String, artist: String, seconds: Int,
  * 这里只轮询状态，不保存密码，也不调用收藏等写接口。
  */
 @Composable
-private fun NeteaseLogin(netease: NeteaseSource, close: () -> Unit) {
+internal fun NeteaseLogin(netease: NeteaseSource, close: () -> Unit) {
     var key by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableIntStateOf(0) }
     var nonce by remember { mutableIntStateOf(0) }
