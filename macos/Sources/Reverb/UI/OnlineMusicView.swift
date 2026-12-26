@@ -1,3 +1,4 @@
+import Combine
 import CoreImage
 import Foundation
 import SwiftUI
@@ -233,6 +234,9 @@ struct MusicPages<Local: View, Mine: View>: View {
                 .frame(minHeight: 44)
                 .anchorPreference(key: MusicTabBounds.self, value: .bounds) { [value: $0] }
         }.buttonStyle(.plain).accessibilityAddTraits(selected == value ? .isSelected : [])
+        #if os(macOS)
+        .noFocusRing()
+        #endif
     }
 
     private var tabs: some View {
@@ -344,7 +348,7 @@ struct MusicPages<Local: View, Mine: View>: View {
     @ViewBuilder
     private var pages: some View {
         if #available(macOS 14, iOS 17, *) {
-            ScrollView(.horizontal) {
+            let pager = ScrollView(.horizontal) {
                 HStack(spacing: 0) {
                     onlinePage.containerRelativeFrame(.horizontal).id(0)
                     local().containerRelativeFrame(.horizontal).id(1)
@@ -354,8 +358,31 @@ struct MusicPages<Local: View, Mine: View>: View {
                         -geo.frame(in: .named("musicPages")).minX * 3 / max(1, geo.size.width)
                     } action: { scroll.page = $0 }
             }.coordinateSpace(name: "musicPages")
-                .scrollIndicators(.hidden).scrollTargetBehavior(.paging)
+                #if os(macOS)
+                // 鼠标模式下 .hidden 仍可能常驻横向滚动条，分页以标题下划线指示位置。
+                .scrollIndicators(.never, axes: .horizontal)
+                #else
+                .scrollIndicators(.hidden)
+                #endif
+                .scrollTargetBehavior(.paging)
                 .scrollPosition(id: Binding<Int?>(get: { selected }, set: { if let id = $0 { selected = id } }))
+            #if os(macOS)
+            // 某些鼠标/触控板横滚没有惯性结束事件，.paging 会停在半页。
+            // 等实际位移停止再校正，点击或系统已对齐时不再触发第二次动画。
+            ScrollViewReader { reader in
+                pager.onReceive(scroll.$page.debounce(for: .milliseconds(160), scheduler: RunLoop.main)) { page in
+                    let target = min(2, max(0, page.rounded()))
+                    // AppKit 偶尔仍把前一页报给 scrollPosition，标题和来源菜单都要以实际落点为准。
+                    guard abs(page - target) > 0.001 || selected != Int(target) else { return }
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        selected = Int(target)
+                        reader.scrollTo(Int(target), anchor: .center)
+                    }
+                }
+            }
+            #else
+            pager
+            #endif
         } else {
             GeometryReader { proxy in
                 let width = max(1, proxy.size.width)
