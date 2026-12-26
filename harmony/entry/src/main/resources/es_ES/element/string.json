@@ -2289,6 +2289,14 @@
       "value": "Música"
     },
     {
+      "name": "music_empty",
+      "value": "Aún no hay canciones locales"
+    },
+    {
+      "name": "music_hint",
+      "value": "Importa audio y letras LRC con el mismo nombre para escuchar sin conexión."
+    },
+    {
       "name": "lib_music_add",
       "value": "Importar música"
     },

@@ -687,8 +687,15 @@
     <string name="online_music_stalled">La reproducción en la web no ha comenzado. Inténtalo de nuevo o elige otra canción.</string>
     <string name="online_music_limit">Al iniciar sesión puedes reproducir las canciones que tu cuenta ya permite; sin sesión solo se reproducen canciones completas gratuitas. La membresía, las compras y las restricciones regionales siguen dependiendo de NetEase.</string>
     <string name="online_music_error">Error de conexión. Inténtalo más tarde.</string>
-    <string name="online_music_privacy">Al abrir música en línea se envía la categoría elegida, la palabra clave o el identificador de la canción a Audius o NetEase. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Iniciar sesión guarda la cookie solo en este dispositivo y la envía a NetEase para obtener la reproducción.</string>
+    <string name="online_music_privacy">La fuente seleccionada recibe el género elegido o las palabras de búsqueda al enviarlas. Al enviar un enlace de NetEase, NetEase recibe el identificador de la canción o de la lista. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Iniciar sesión guarda la cookie solo en este dispositivo y la envía a NetEase para obtener la reproducción.</string>
     <string name="online_music_close">Cerrar reproductor</string>
+    <string name="music_local">Música local</string>
+    <string name="music_source">Fuente de música</string>
+    <string name="music_empty">Aún no hay canciones locales</string>
+    <string name="music_paste">Canción, artista o enlace</string>
+    <string name="music_hint">Importa audio y letras LRC con el mismo nombre para escuchar sin conexión.</string>
+    <string name="music_login">Iniciar sesión</string>
+    <string name="music_genres">Explorar por género</string>
     <string name="lib_music_add">Importar música</string>
     <string name="lib_music_find">Canción o artista</string>
     <string name="lib_music_all">Todas las canciones</string>

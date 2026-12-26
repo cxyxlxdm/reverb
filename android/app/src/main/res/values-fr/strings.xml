@@ -687,8 +687,15 @@
     <string name="online_music_stalled">La lecture sur le site n’a pas démarré. Réessayez ou choisissez un autre titre.</string>
     <string name="online_music_limit">La connexion permet de lire les titres auxquels votre compte a déjà accès ; sans connexion, seuls les titres gratuits complets sont lus. L’abonnement, les achats et les limites régionales restent décidés par NetEase.</string>
     <string name="online_music_error">Connexion impossible. Réessayez plus tard.</string>
-    <string name="online_music_privacy">L’ouverture de la musique en ligne envoie la catégorie choisie, le mot-clé ou l’identifiant du titre à Audius ou NetEase. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour obtenir la lecture.</string>
+    <string name="online_music_privacy">La source choisie reçoit le genre sélectionné ou les mots-clés envoyés. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour obtenir la lecture.</string>
     <string name="online_music_close">Fermer le lecteur</string>
+    <string name="music_local">Musique locale</string>
+    <string name="music_source">Source musicale</string>
+    <string name="music_empty">Aucun morceau local</string>
+    <string name="music_paste">Titre, artiste ou lien</string>
+    <string name="music_hint">Importez vos morceaux et les paroles LRC du même nom pour une écoute hors ligne.</string>
+    <string name="music_login">Connexion</string>
+    <string name="music_genres">Explorer par genre</string>
     <string name="lib_music_add">Importer</string>
     <string name="lib_music_find">Titre ou artiste</string>
     <string name="lib_music_all">Tous les titres</string>

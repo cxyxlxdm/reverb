@@ -38,7 +38,6 @@
 "网页未开始播放，请重试或选择其他曲目。" = "La lecture sur le site n’a pas démarré. Réessayez ou choisissez un autre titre.";
 "网易云网页提供播放，部分曲目仅可试听。关闭在线音乐页将停止播放。" = "Le site NetEase lit les titres, parfois en extrait. Fermer la page de musique en ligne arrête la lecture.";
 "连接失败，请稍后重试" = "Connexion impossible. Réessayez plus tard.";
-"进入在线音乐时会向 Audius 请求所选分类或默认的华语曲目，搜索时发送关键词。点播后，Audius 或网易云音乐及其服务方会收到曲目或歌单编号、IP 地址和客户端信息，可能记录播放。网易云网页可能使用 Cookie。" = "La musique en ligne demande à Audius le genre choisi ou la musique chinoise par défaut. La recherche transmet les mots-clés. Audius, NetEase et leurs prestataires reçoivent les identifiants des titres ou listes, IP et informations du client et peuvent enregistrer les écoutes. NetEase peut utiliser des cookies.";
 "收起在线播放器" = "Fermer le lecteur";
 "亲子" = "Enfants";
 "影视" = "Cinéma & TV";
@@ -568,7 +567,7 @@
 "没有匹配的歌曲" = "Aucun titre trouvé";
 "在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Écoutez les titres gratuits d’Audius et de NetEase dans Reverb. La connexion permet de lire les titres auxquels votre compte a déjà accès. La lecture en arrière-plan et les commandes d’écran verrouillé sont prises en charge.";
 "· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Musique en ligne : écoutez les titres gratuits d’Audius et de NetEase dans Reverb ; la connexion permet de lire les titres auxquels votre compte a déjà accès, avec lecture en arrière-plan et commandes d’écran verrouillé";
-"进入在线音乐时会向 Audius 或网易云发送所选分类、搜索关键词或曲目编号；点播后它们及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "L’ouverture de la musique en ligne envoie la catégorie choisie, le mot-clé ou l’identifiant du titre à Audius ou NetEase. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour obtenir la lecture.";
+"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "La source choisie reçoit le genre sélectionné ou les mots-clés envoyés. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour obtenir la lecture.";
 "网易云" = "NetEase";
 "登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。" = "La connexion permet de lire les titres auxquels votre compte a déjà accès ; sans connexion, seuls les titres gratuits complets sont lus. L’abonnement, les achats et les limites régionales restent décidés par NetEase.";
 "退出网易云" = "Se déconnecter de NetEase";
@@ -578,3 +577,10 @@
 "二维码已过期，请刷新" = "Le code QR a expiré. Actualisez-le.";
 "已扫码，请在手机上确认" = "Scanné. Confirmez sur le téléphone.";
 "登录只用于获取账号已有权益的曲目；余音不保存密码。" = "La connexion sert uniquement à obtenir les titres auxquels votre compte a déjà accès. Reverb ne conserve jamais votre mot de passe.";
+"本地音乐" = "Musique locale";
+"音乐来源" = "Source musicale";
+"还没有本地歌曲" = "Aucun morceau local";
+"搜索曲名、歌手或粘贴链接" = "Titre, artiste ou lien";
+"导入音频和同名 LRC 歌词，离线也能听。" = "Importez vos morceaux et les paroles LRC du même nom pour une écoute hors ligne.";
+"扫码登录" = "Connexion";
+"按风格探索" = "Explorer par genre";

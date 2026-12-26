@@ -20,11 +20,12 @@ e=Path('entry/src/main/ets')
 p=e/'view/MusicLibrary.ets'
 s="import { WebMusic } from './WebMusic';\n"+p.read_text()
 s=s.replace('export struct MusicLibrary {','export struct MusicLibrary {\n  @State webOpen: boolean = false;')
-s=s.replace("      Button(L.s('lib_music_add'))", """      if (this.webOpen) {
+s=s.replace("    Column({ space: 10 }) {", """    Column({ space: 10 }) {
+      if (this.webOpen) {
         WebMusic({ scheme: this.scheme, player: this.player, close: () => { this.webOpen = false; } })
       } else {
       Button('网易云音乐 · 网页').onClick(() => { this.webOpen = true; })
-      Button(L.s('lib_music_add'))""",1)
+""",1)
 s=s.replace('    }.padding({ left: 16, right: 16 }).width(\'100%\').layoutWeight(1)',"      }\n    }.padding({ left: 16, right: 16 }).width('100%').layoutWeight(1)",1)
 p.write_text(s)
 p=e/'playback/AvSessionBridge.ets'
