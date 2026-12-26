@@ -61,12 +61,13 @@ enum LocalMusic {
 
 struct MusicLibraryView: View {
     @EnvironmentObject var player: PlayerController
+    @EnvironmentObject var settings: SettingsStore
     @State private var names: [String] = []
     @State private var query = ""
+    @FocusState private var editing: Bool
     @State private var filter = ""
     @State private var lists = UserDefaults.standard.dictionary(forKey: "music_lists") as? [String: [String]] ?? [:]
     @State private var online = false
-    @State private var genre = "华语"
     @State private var picking = false
     @State private var busy = false
     @State private var failed = false
@@ -86,41 +87,19 @@ struct MusicLibraryView: View {
         UserDefaults.standard.set(lists, forKey: "music_lists")
     }
     private var emptyLibrary: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Button { picking = true } label: {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Image(systemName: "music.note.list").font(.largeTitle).foregroundStyle(Color.accentColor)
-                        Text("导入音乐").font(.title2.bold())
-                        Text("选择本地音频，可同时导入同名 LRC 歌词。支持「歌手 - 曲名」文件名。")
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(verbatim: "MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV").font(.caption)
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
-                        .background(Color.accentColor.opacity(0.13), in: RoundedRectangle(cornerRadius: 20))
-                }.buttonStyle(.plain).disabled(busy)
-                Button { online = true } label: {
-                    Label("在线音乐", systemImage: "globe").font(.title2.bold())
-                }.buttonStyle(.plain)
-                Text("在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。")
-                    .font(.callout).foregroundStyle(.secondary)
-                let symbols = ["mic.fill", "leaf.fill", "pianokeys", "headphones", "waveform", "music.note"]
-                let genres = ["华语", "国风", "Jazz", "Indie", "R&B", "Rock"]
-                let colors: [Color] = [.teal, .orange, .purple]
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: 12)], spacing: 12) {
-                    ForEach(genres.indices, id: \.self) { i in
-                        Button {
-                            genre = genres[i]
-                            online = true
-                        } label: {
-                            HStack {
-                                Image(systemName: symbols[i]).foregroundStyle(colors[i % 3])
-                                Text(verbatim: genres[i]).font(.headline)
-                                Spacer()
-                            }.padding(16).background(colors[i % 3].opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
-                        }.buttonStyle(.plain)
-                    }
-                }
-            }.padding(.bottom, 90)
+        GeometryReader { size in
+            ScrollView {
+                VStack(spacing: 12) {
+                    MusicRecord(size: 150).padding(.bottom, 12)
+                    Text("还没有本地歌曲").font(.title2.bold())
+                    Text("导入音频和同名 LRC 歌词，离线也能听。").font(.callout).foregroundStyle(.secondary)
+                    Button { picking = true } label: {
+                        Label("导入音乐", systemImage: "plus").padding(.horizontal, 12).padding(.vertical, 6)
+                    }.buttonStyle(.borderedProminent).disabled(busy).padding(.top, 12)
+                    Text(verbatim: "MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV").font(.caption).foregroundStyle(.secondary)
+                }.multilineTextAlignment(.center).padding(.vertical, 16)
+                    .frame(maxWidth: .infinity, minHeight: max(0, size.size.height - 60)).padding(.bottom, 60)
+            }
         }
     }
 
@@ -138,54 +117,19 @@ struct MusicLibraryView: View {
     }
     var body: some View {
         VStack(spacing: 12) {
-            HStack {
-                Menu {
-                    Button("全部歌曲") { filter = "" }
-                    Button("我喜欢的音乐") { filter = "*" }
-                    ForEach(lists.keys.sorted().filter { $0 != "*" }, id: \.self) { key in
-                        Button(key) { filter = key }
-                    }
-                } label: {
-                    Label(filter == "" ? NSLocalizedString("全部歌曲", comment: "") :
-                          filter == "*" ? NSLocalizedString("我喜欢的音乐", comment: "") : filter,
-                          systemImage: "music.note.list").lineLimit(1)
-                }
-                Spacer()
+            OnlineMusicView(online: $online)
+            if !online {
                 if busy { ProgressView() }
-                Button("导入音乐") { picking = true }.disabled(busy).buttonStyle(.borderedProminent)
-            }
-            if !names.isEmpty {
-                Button { online = true } label: {
-                Label("在线音乐", systemImage: "globe").frame(maxWidth: .infinity)
-            }.buttonStyle(.bordered)
-                TextField("搜索曲名或歌手", text: $query).textFieldStyle(.roundedBorder)
-            }
-            if failed { Text("部分文件重名、不支持或无法读取").foregroundStyle(.secondary) }
-            let items = visible
-            if names.isEmpty {
-                emptyLibrary
-            } else if items.isEmpty {
-                Spacer()
-                Image(systemName: "music.note.list").font(.largeTitle).foregroundStyle(.secondary)
-                Text("没有匹配的歌曲")
-
-                Spacer()
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(items, id: \.self) { name in
-                            song(name, items)
-                            Divider()
-                        }
-                    }.padding(.bottom, 90)
-                }
+                if failed { Text("部分文件重名、不支持或无法读取").foregroundStyle(.secondary) }
+                if names.isEmpty { emptyLibrary } else { library }
             }
         }
-        .padding(.horizontal).padding(.top, 8)
+        .frame(maxWidth: 800, maxHeight: .infinity, alignment: .top)
+        .padding(.horizontal, Metrics.pagePadding)
+        .accentColor(Theme.accent(settings.accentIndex))
         .task { names = LocalMusic.scan() }
-        .sheet(isPresented: $online) { OnlineMusicView(initial: genre).environmentObject(player) }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .data], allowsMultipleSelection: true) { result in
-            guard let urls = try? result.get() else { failed = true; return }
+            guard let urls = try? result.get(), !urls.isEmpty else { return }
             busy = true
             Task {
                 let ok = await Task.detached(priority: .utility) { LocalMusic.copy(urls) }.value
@@ -209,24 +153,50 @@ struct MusicLibraryView: View {
             Button("取消", role: .cancel) {}
         }
     }
-    private func song(_ name: String, _ items: [String]) -> some View {
+    private var library: some View {
+        VStack(spacing: 10) {
+            MusicSearchField(text: $query, hint: "搜索曲名或歌手", focus: $editing) { editing = false }
+            HStack {
+                Menu {
+                    Picker("歌单", selection: $filter) {
+                        Text("全部歌曲").tag("")
+                        Text("我喜欢的音乐").tag("*")
+                        ForEach(lists.keys.sorted().filter { $0 != "*" }, id: \.self) { key in
+                            Text(verbatim: key).tag(key)
+                        }
+                    }.pickerStyle(.inline)
+                } label: {
+                    Label(filter == "" ? NSLocalizedString("全部歌曲", comment: "") :
+                          filter == "*" ? NSLocalizedString("我喜欢的音乐", comment: "") : filter,
+                          systemImage: "music.note.list").lineLimit(1)
+                }.menuStyle(.borderlessButton)
+                Spacer()
+                Button { picking = true } label: {
+                    Label("导入音乐", systemImage: "plus")
+                }.buttonStyle(.borderless).disabled(busy).fixedSize()
+            }.frame(minHeight: 36)
+            let items = visible
+            if items.isEmpty { Text("没有匹配的歌曲").foregroundStyle(.secondary) }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element) { index, name in
+                        song(index, name, items)
+                    }
+                }.padding(.bottom, 90)
+            }
+        }
+    }
+
+    private func song(_ index: Int, _ name: String, _ items: [String]) -> some View {
         let ep = LocalMusic.episode(name)
         return HStack {
             Button {
                 player.playOrToggle(ep, queue: items.map(LocalMusic.episode), tag: "music")
             } label: {
-                HStack {
-                    Image(systemName: player.current?.id == ep.id && player.isPlaying ? "pause.fill" : "play.fill")
-                        .foregroundStyle(Color.accentColor).frame(width: 32)
-                    VStack(alignment: .leading) {
-                        Text(ep.title).lineLimit(1)
-                        Text(ep.podcastTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer()
-                }.contentShape(Rectangle())
+                MusicRow(index: index, ep: ep, showDuration: false)
             }.buttonStyle(.plain)
             Button { toggle(name, "*") } label: {
-                Image(systemName: lists["*"]?.contains(name) == true ? "heart.fill" : "heart")
+                Image(systemName: lists["*"]?.contains(name) == true ? "heart.fill" : "heart").frame(width: 40, height: 44)
             }.accessibilityLabel(Text("我喜欢的音乐"))
             Menu {
                 Button("新建歌单") { draft = ""; adding = name }
@@ -234,8 +204,8 @@ struct MusicLibraryView: View {
                     Button((lists[key]?.contains(name) == true ? "✓ " : "") + key) { toggle(name, key) }
                 }
                 Button("移除歌曲", role: .destructive) { removing = name }
-            } label: { Image(systemName: "ellipsis.circle") }.fixedSize()
-        }.padding(.vertical, 10)
+            } label: { Image(systemName: "ellipsis.circle").frame(width: 36, height: 44) }.fixedSize().accessibilityLabel(Text("歌单"))
+        }
     }
 }
 
@@ -244,37 +214,48 @@ struct MusicNowPlaying: View {
     let ep: Episode
     @State private var lines: [(Int, String)] = []
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            Image(systemName: "music.note").font(.system(size: 68)).foregroundStyle(Color.accentColor)
-            Text(ep.title).font(.title2.bold()).lineLimit(2)
-            Text(ep.podcastTitle).foregroundStyle(.secondary)
-            if ep.isOnlineMusic {
-                if let error = player.playbackError {
-                    Button(error) { player.retry() }
-                } else {
-                    Text(verbatim: ep.isNeteaseMusic ? NSLocalizedString("网易云", comment: "") : "Audius")
-                        .foregroundStyle(Color.accentColor)
-                }
-            }
-            Text(lines.last(where: { $0.0 <= player.positionMs })?.1 ?? "")
-                .multilineTextAlignment(.center).frame(minHeight: 60)
-            Slider(value: Binding(get: { Double(player.positionMs) }, set: { player.seek(toMs: Int($0)) }),
-                   in: 0...Double(max(1,player.durationMs)))
-            HStack(spacing: 36) {
-                Button { player.previous() } label: { Image(systemName: "backward.end.fill") }.disabled(!player.hasPrev)
-                Button { player.togglePlayPause() } label: { Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill").font(.largeTitle) }
-                Button { player.next() } label: { Image(systemName: "forward.end.fill") }.disabled(!player.hasNext)
-            }.font(.title2).buttonStyle(.plain)
-            Button { player.cyclePlayMode("music") } label: {
-                switch player.mode(for: "music") {
-                case .sequential: Text("顺序播放")
-                case .repeatOne: Text("单曲循环")
-                case .shuffle: Text("随机播放")
-                }
-            }
-            Spacer()
-        }.padding(24)
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 14) {
+                    let size = min(212, max(112, proxy.size.height * 0.31))
+                    if ep.artworkUrl.isEmpty { MusicRecord(size: size) }
+                    else { Artwork(url: ep.artworkUrl, size: size, corner: 20) }
+                    Text(ep.title).font(.title2.bold()).lineLimit(2)
+                    Text(ep.podcastTitle).foregroundStyle(.secondary)
+                    if ep.isOnlineMusic {
+                        if let error = player.playbackError {
+                            Button(error) { player.retry() }
+                        } else {
+                            Text(verbatim: ep.isNeteaseMusic ? NSLocalizedString("网易云", comment: "") : "Audius")
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    }
+                    if !lines.isEmpty {
+                        Text(lines.last(where: { $0.0 <= player.positionMs })?.1 ?? "")
+                            .foregroundStyle(Color.accentColor).lineLimit(3).frame(minHeight: 54)
+                    }
+                    Slider(value: Binding(get: { Double(player.positionMs) }, set: { player.seek(toMs: Int($0)) }),
+                           in: 0...Double(max(1,player.durationMs)))
+                    HStack {
+                        Text(Fmt.clock(player.positionMs))
+                        Spacer()
+                        Text(Fmt.clock(player.durationMs))
+                    }.monospacedDigit().font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 36) {
+                        Button { player.previous() } label: { Image(systemName: "backward.end.fill") }.disabled(!player.hasPrev)
+                        Button { player.togglePlayPause() } label: { Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 58)).foregroundStyle(Color.accentColor) }
+                        Button { player.next() } label: { Image(systemName: "forward.end.fill") }.disabled(!player.hasNext)
+                    }.font(.title2).buttonStyle(.plain)
+                    Button { player.cyclePlayMode("music") } label: {
+                        switch player.mode(for: "music") {
+                        case .sequential: Text("顺序播放")
+                        case .repeatOne: Text("单曲循环")
+                        case .shuffle: Text("随机播放")
+                        }
+                    }
+                }.multilineTextAlignment(.center).padding(24).frame(maxWidth: 520, minHeight: proxy.size.height)
+            }.frame(maxWidth: .infinity)
+        }
         .task(id: ep.id) {
             lines = []
             guard !ep.isOnlineMusic, let url = LocalMusic.file(String(ep.id.dropFirst(12))) else { return }
@@ -283,5 +264,72 @@ struct MusicNowPlaying: View {
             }.value
             if !Task.isCancelled { lines = result }
         }
+    }
+}
+
+struct MusicSearchField: View {
+    @Binding var text: String
+    let hint: LocalizedStringKey
+    let focus: FocusState<Bool>.Binding
+    let submit: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: submit) {
+                Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
+            }.accessibilityLabel(Text("搜索音乐")).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            TextField(hint, text: $text).textFieldStyle(.plain).focused(focus)
+                .submitLabel(.search).onSubmit(submit).foregroundStyle(.primary)
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                }.accessibilityLabel(Text("清除"))
+            }
+        }.buttonStyle(.plain).foregroundStyle(.secondary)
+            .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+struct MusicRow: View {
+    @EnvironmentObject var player: PlayerController
+    let index: Int
+    let ep: Episode
+    let showDuration: Bool
+
+    var body: some View {
+        let selected = player.current?.id == ep.id
+        HStack(spacing: 10) {
+            Group {
+                if selected {
+                    Image(systemName: player.isPlaying ? "waveform" : "pause.fill").foregroundStyle(Color.accentColor)
+                } else { Text(String(format: "%02d", index + 1)).monospacedDigit().font(.caption).foregroundStyle(.secondary) }
+            }.frame(width: 28, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(ep.title).lineLimit(1).foregroundStyle(selected ? Color.accentColor : Color.primary)
+                Text(ep.podcastTitle).font(.caption).lineLimit(1).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if showDuration && ep.durationSec > 0 {
+                Text(Fmt.clock(ep.durationSec * 1000)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+        }.padding(.vertical, 10).contentShape(Rectangle())
+    }
+}
+
+private struct MusicRecord: View {
+    let size: CGFloat
+    var body: some View {
+        let dark = Color(white: 0.09)
+        let sheen = Color(white: 0.27)
+        ZStack {
+            Circle().fill(Color.accentColor.opacity(0.08))
+            Circle().fill(AngularGradient(colors: [dark, sheen, dark, dark, sheen, dark, dark], center: .center))
+                .padding(size * 0.065)
+            ForEach(4...9, id: \.self) { i in
+                Circle().stroke(Color.white.opacity(0.12)).padding(size * (0.44 - 0.0375 * CGFloat(i)))
+            }
+            Circle().fill(Color.accentColor).padding(size * 0.325)
+            Circle().fill(dark).padding(size * 0.4625)
+        }.frame(width: size, height: size).accessibilityHidden(true)
     }
 }

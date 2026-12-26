@@ -1,4 +1,4 @@
-# 余音 · Reverb 踩坑记录 HH310–HH331(第 15 块)
+# 余音 · Reverb 踩坑记录 HH310–HH332(第 15 块)
 
 > 2026-12-14 自 [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) 拆出(文档写作规矩 2:单文件 ≤100 KB),
 > 原文照抄、未改一字。索引与其余块见 [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)。
@@ -756,3 +756,13 @@ channel 标题与 Apple 一致、各 15 条 item 带 `media.xyzcdn.net` enclosur
 **修法**：商店档验证偏好开关来回切换后仍拿不到目录令牌，完整档保留原来的新旧代次断言。未更改产品逻辑。
 
 **教训**：按实际构建档位设置断言，并核对 test_result.txt 的失败和错误数。
+
+### H332. 音乐页返回箭头偏移，在线弹窗重复导航与播放控件
+
+**现象**　Android 音乐页的返回箭头比其他音阁二级页靠右。空曲库同时出现导入、在线入口和风格列表。打开在线音乐又出现一套导航、搜索按钮和播放控件，难以判断当前来源与返回位置。
+
+**根因**　音乐页把正文边距施加到了公共顶栏。在线弹窗自行维护浏览和播放两套视图，来源切换按钮显示另一家的名称，两个来源共用查询状态。全屏播放器还会让 Android 主页面离开组合树，单靠页面内的 remember 无法保留结果。
+
+**修法**　Android 的 `MusicLibrary.kt` 把边距移入正文，`OnlineMusicPanel.kt` 与 Apple 的 `MusicLibraryView.swift`、`OnlineMusicView.swift` 将本地、在线放在同一页的不同页签。来源菜单显示当前选择，每个来源独立保留查询和结果。搜索框内提交，清空回到风格选择。Android 用导航栈中的 ViewModel 暂存列表，离开音乐时清空。鸿蒙 `MusicLibrary.ets` 沿用音阁顶栏和离线入口。
+
+**教训**　统一顶栏要对照实际触控位置。验收搜索时还要滚动结果、打开完整播放器再返回、往返切换来源。Pixel 3 实测从网易云 Jazz 列表第 6 行进入本地静音样本的播放页，返回、切到 Audius 搜索 Piano 再切回，仍停在 Jazz 第 6 行。

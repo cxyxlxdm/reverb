@@ -37,7 +37,6 @@
 "网页未开始播放，请重试或选择其他曲目。" = "Playback did not start on the website. Try again or choose another track.";
 "网易云网页提供播放，部分曲目仅可试听。关闭在线音乐页将停止播放。" = "NetEase plays tracks on its website. Some are previews only. Closing Online Music stops playback.";
 "连接失败，请稍后重试" = "Unable to connect. Try again later.";
-"进入在线音乐时会向 Audius 请求所选分类或默认的华语曲目，搜索时发送关键词。点播后，Audius 或网易云音乐及其服务方会收到曲目或歌单编号、IP 地址和客户端信息，可能记录播放。网易云网页可能使用 Cookie。" = "Opening online music requests the selected category or Chinese music by default from Audius. Search sends keywords. Audius or NetEase Music and their providers receive track or playlist IDs, IP and client details and may log plays. NetEase pages may use cookies.";
 "收起在线播放器" = "Close online player";
 "亲子" = "Kids & Family";
 "影视" = "TV & Film";
@@ -616,7 +615,7 @@
 "没有匹配的歌曲" = "No matching songs";
 "在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Play free Audius and NetEase tracks in Reverb. Signing in lets you play songs your account already has access to. Background playback and lock screen controls are supported.";
 "· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Online music: play free Audius and NetEase tracks in Reverb; signing in lets you play songs your account already has access to, with background and lock screen controls";
-"进入在线音乐时会向 Audius 或网易云发送所选分类、搜索关键词或曲目编号；点播后它们及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "Opening online music sends the selected category, search keyword or track ID to Audius or NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams.";
+"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "Choosing a genre or submitting a search sends the term to the selected source. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams.";
 "网易云" = "NetEase";
 "登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。" = "Signing in lets you play songs your account already has access to; without signing in, only free full tracks play. Membership, purchases and regional limits remain up to NetEase.";
 "退出网易云" = "Sign out of NetEase";
@@ -626,3 +625,10 @@
 "二维码已过期，请刷新" = "QR code expired. Refresh it.";
 "已扫码，请在手机上确认" = "Scanned. Confirm on your phone.";
 "登录只用于获取账号已有权益的曲目；余音不保存密码。" = "Signing in is only used to fetch tracks your account already has access to. Reverb never stores your password.";
+"本地音乐" = "Local music";
+"音乐来源" = "Music source";
+"还没有本地歌曲" = "No local songs yet";
+"搜索曲名、歌手或粘贴链接" = "Song, artist or link";
+"导入音频和同名 LRC 歌词，离线也能听。" = "Import audio and matching LRC lyrics for offline listening.";
+"扫码登录" = "Sign in";
+"按风格探索" = "Explore genres";

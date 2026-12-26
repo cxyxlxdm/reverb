@@ -2289,6 +2289,14 @@
       "value": "音樂"
     },
     {
+      "name": "music_empty",
+      "value": "還沒有本機歌曲"
+    },
+    {
+      "name": "music_hint",
+      "value": "匯入音訊和同名 LRC 歌詞，離線也能聽。"
+    },
+    {
       "name": "lib_music_add",
       "value": "匯入音樂"
     },

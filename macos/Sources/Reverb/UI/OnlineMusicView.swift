@@ -114,217 +114,228 @@ enum OnlineMusic {
     }
 }
 
+private struct MusicSearchState {
+    var query = ""
+    var items: [Episode] = []
+    var anchor: String?
+    var busy = false
+    var message: String?
+    var task: Task<Void, Never>?
+
+    mutating func edit(_ text: String) {
+        task?.cancel()
+        self = MusicSearchState(query: text)
+    }
+}
+
 struct OnlineMusicView: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
-    @Environment(\.dismiss) private var dismiss
+    @Binding var online: Bool
     @State private var netEase = false
-    @State private var expanded = false
-    @State private var query: String
-    @State private var songs: [OnlineSong] = []
-    @State private var netSongs: [NeteaseSong] = []
-    @State private var busy = false
-    @State private var message: String?
-    @State private var task: Task<Void, Never>?
+    @State private var audius = MusicSearchState()
+    @State private var cloud = MusicSearchState()
     @State private var login = false
     @FocusState private var editing: Bool
 
-    init(initial: String) { _query = State(initialValue: initial) }
+    private let genres = ["华语", "国风", "Jazz", "Indie", "R&B", "Rock", "Piano", "Pop"]
+    private let symbols = ["mic.fill", "leaf.fill", "waveform", "headphones",
+                           "chart.bar.fill", "bolt.fill", "pianokeys", "music.note"]
+    private var page: Binding<MusicSearchState> { netEase ? $cloud : $audius }
+    private var source: String { netEase ? NSLocalizedString("网易云", comment: "") : "Audius" }
 
-    private func submit() {
+    private func submit(_ input: String) {
+        let term = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return }
         editing = false
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty, !busy else { return }
-        // 从 Audius 页直接粘贴网易云链接时自动切到网易云，保持上一版入口的路径。
-        if !netEase && term.contains("://") { netEase = true }
-        message = nil
-        busy = true
-        task?.cancel()
-        task = Task { @MainActor in
+        let link = term.contains("://")
+        if link && !netEase {
+            audius.edit("")
+            netEase = true
+        }
+        // 绑定提交时的来源。切换菜单后，旧请求只能写回原来的列表。
+        let target = page
+        let useCloud = netEase
+        target.wrappedValue.edit(term)
+        let links = link ? OnlineMusic.netEaseLinks(term) : []
+        if link && links.isEmpty {
+            target.wrappedValue.message = NSLocalizedString("请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。", comment: "")
+            return
+        }
+        target.wrappedValue.busy = true
+        target.wrappedValue.task = Task { @MainActor in
+            defer { if !Task.isCancelled { target.wrappedValue.busy = false } }
             do {
-                if netEase {
-                    let found: [NeteaseSong]
-                    if term.contains("://") {
-                        let links = OnlineMusic.netEaseLinks(term)
-                        guard !links.isEmpty else {
-                            message = NSLocalizedString("请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。", comment: "")
-                            busy = false
-                            return
+                let found: [Episode]
+                if useCloud {
+                    var songs: [NeteaseSong] = []
+                    if link {
+                        for item in links {
+                            try Task.checkCancellation()
+                            if item.song {
+                                if let song = try await env.netease.song(item.number) { songs.append(song) }
+                            } else { songs += try await env.netease.playlist(item.number) }
                         }
-                        var all: [NeteaseSong] = []
-                        for link in links {
-                            if link.song {
-                                if let song = try await env.netease.song(link.number) { all.append(song) }
-                            } else { all += try await env.netease.playlist(link.number) }
-                        }
-                        found = all
-                    } else { found = try await env.netease.search(term) }
-                    if !Task.isCancelled { netSongs = found; query = term.contains("://") ? "" : query }
-                    if found.isEmpty, message == nil { message = NSLocalizedString("没有匹配的歌曲", comment: "") }
+                    } else { songs = try await env.netease.search(term) }
+                    var seen = Set<String>()
+                    found = songs.filter { seen.insert($0.id).inserted }.map(env.netease.episode)
                 } else {
-                    let found = try await OnlineMusic.search(term)
-                    if !Task.isCancelled { songs = found }
-                    if found.isEmpty, message == nil { message = NSLocalizedString("没有匹配的歌曲", comment: "") }
+                    found = try await OnlineMusic.search(term).compactMap(OnlineMusic.episode)
                 }
-            } catch is CancellationError {
+                guard !Task.isCancelled else { return }
+                target.wrappedValue.items = found
+                if found.isEmpty { target.wrappedValue.message = NSLocalizedString("没有匹配的歌曲", comment: "") }
             } catch {
-                if !Task.isCancelled { message = NSLocalizedString("连接失败，请稍后重试", comment: "") }
+                if !Task.isCancelled { target.wrappedValue.message = NSLocalizedString("连接失败，请稍后重试", comment: "") }
             }
-            if !Task.isCancelled { busy = false }
         }
     }
 
-    private func switchSource() {
-        guard !busy else { return }
-        netEase.toggle()
-        message = nil
-        songs = []
-        netSongs = []
-        // 切回 Audius 时不要把网易云链接再自动切回来；让用户自己改搜索词。
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !term.isEmpty, netEase || !term.contains("://") { submit() }
-    }
-
-    private func songRow(_ song: OnlineSong) -> some View {
-        let selected = player.current?.id == "audius-track:" + song.id
-        return Button {
-            guard let ep = OnlineMusic.episode(song) else { return }
-            player.playOrToggle(ep, queue: songs.compactMap(OnlineMusic.episode), tag: "music")
+    private func tab(_ title: LocalizedStringKey, _ value: Bool) -> some View {
+        Button {
+            editing = false
+            online = value
         } label: {
-            row(icon: "play.fill", title: song.title, artist: song.artist,
-                seconds: song.seconds, selected: selected)
-        }.buttonStyle(.plain)
+            Text(title).font(.headline).foregroundStyle(online == value ? Color.accentColor : Color.secondary)
+                .frame(minHeight: 44).overlay(alignment: .bottom) {
+                    if online == value { Capsule().fill(Color.accentColor).frame(width: 28, height: 3) }
+                }
+        }.buttonStyle(.plain).accessibilityAddTraits(online == value ? .isSelected : [])
     }
 
-    private func neteaseRow(_ song: NeteaseSong) -> some View {
-        let selected = player.current?.id == "netease-track:" + song.id
-        return Button {
-            player.playOrToggle(env.netease.episode(song),
-                                queue: netSongs.map(env.netease.episode), tag: "music")
-        } label: {
-            row(icon: "play.fill", title: song.title, artist: song.artist,
-                seconds: song.seconds, selected: selected)
-        }.buttonStyle(.plain)
-    }
-
-    private func row(icon: String, title: String, artist: String, seconds: Int, selected: Bool) -> some View {
+    private var tabs: some View {
         HStack(spacing: 12) {
-            Image(systemName: selected && player.isPlaying ? "waveform" : icon)
-                .foregroundStyle(Color.accentColor).frame(width: 40, height: 40)
-                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).lineLimit(1).foregroundStyle(selected ? Color.accentColor : Color.primary)
-                Text(artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            tab("本地音乐", false)
+            tab("在线音乐", true)
+            Spacer(minLength: 0)
+            if online {
+                Menu {
+                    Picker("音乐来源", selection: $netEase) {
+                        Text(verbatim: "Audius").tag(false)
+                        Text("网易云").tag(true)
+                    }.pickerStyle(.inline)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(verbatim: source)
+                        Image(systemName: "chevron.down").font(.caption)
+                    }.frame(minHeight: 44)
+                }.menuIndicator(.hidden).menuStyle(.borderlessButton).fixedSize()
+                    .accessibilityLabel(Text("音乐来源")).accessibilityValue(Text(verbatim: source))
             }
-            Spacer()
-            Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
-                .monospacedDigit().foregroundStyle(.secondary)
-        }.contentShape(Rectangle()).padding(.vertical, 7)
+        }.lineLimit(1).minimumScaleFactor(0.75)
     }
 
-    private var searchBar: some View {
-        HStack {
-            TextField(netEase
-                      ? NSLocalizedString("搜索歌曲，或粘贴网易云单曲 / 歌单链接", comment: "")
-                      : NSLocalizedString("搜索曲名或歌手", comment: ""), text: $query)
-            Button(action: submit) { Image(systemName: "magnifyingglass").frame(width: 26, height: 26) }
-                .buttonStyle(.borderedProminent).disabled(busy || query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-        }.focused($editing).onSubmit(submit).disabled(busy)
-            .textFieldStyle(.roundedBorder)
-    }
-
-    private var categories: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack {
-                ForEach(["华语", "国风", "Jazz", "Indie", "R&B", "Rock", "Piano"], id: \.self) { term in
-                    Button { query = term; submit() } label: {
-                        Text(verbatim: term).padding(.horizontal, 14).padding(.vertical, 8)
-                            .foregroundStyle(query == term ? Color.accentColor : Color.primary)
-                            .background((query == term ? Color.accentColor : Color.secondary).opacity(0.12), in: Capsule())
-                    }.buttonStyle(.plain).disabled(busy)
-                }
-            }
-        }.fixedSize(horizontal: false, vertical: true)
-    }
-
-    @ViewBuilder private var browse: some View {
-        HStack {
-            Text(verbatim: netEase ? NSLocalizedString("网易云", comment: "") : "Audius").font(.headline)
-            Spacer()
-            Button(action: switchSource) {
-                Label(netEase ? "Audius" : NSLocalizedString("网易云", comment: ""),
-                      systemImage: "arrow.left.arrow.right")
-            }.disabled(busy)
-        }
-        if netEase {
-            Text(NSLocalizedString("登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。", comment: ""))
-                .font(.caption).foregroundStyle(.secondary)
-            if let account = env.neteaseAuth.auth {
-                HStack {
-                    Text(account.nickname.isEmpty ? NSLocalizedString("网易云", comment: "") : account.nickname).font(.caption)
-                    Spacer()
-                    Button(NSLocalizedString("退出网易云", comment: "")) { env.neteaseAuth.clear() }
-                        .buttonStyle(.borderless)
-                }
-            } else {
-                Button(NSLocalizedString("扫码登录网易云", comment: "")) {
-                    editing = false
-                    login = true
-                }
-            }
-        }
-        searchBar
-        if !netEase { categories }
-        if busy { ProgressView() }
-        if let message { Text(message).foregroundStyle(.secondary) }
-        if let ep = player.current, ep.isOnlineMusic {
-            HStack {
-                Button { expanded = true } label: {
-                    Text(ep.title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                Button { player.togglePlayPause() } label: {
-                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill").frame(width: 36, height: 36)
-                }
-                Button { player.next() } label: {
-                    Image(systemName: "forward.end.fill").frame(width: 36, height: 36)
-                }.disabled(!player.hasNext)
-            }.buttonStyle(.plain).padding(10)
-                .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
-        }
+    private var explore: some View {
         ScrollView {
-            LazyVStack {
-                if netEase {
-                    ForEach(netSongs) { song in neteaseRow(song) }
-                } else {
-                    ForEach(songs) { song in songRow(song) }
+            VStack(alignment: .leading, spacing: 14) {
+                Text("按风格探索").font(.headline)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 12)], spacing: 12) {
+                    ForEach(genres.indices, id: \.self) { index in
+                        Button { submit(genres[index]) } label: {
+                            HStack {
+                                Text(verbatim: genres[index]).font(.headline)
+                                Spacer()
+                                Image(systemName: symbols[index]).foregroundStyle(Color.accentColor)
+                            }.padding(.horizontal, 16).frame(minHeight: 62)
+                                .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
+                        }.buttonStyle(.plain)
+                    }
                 }
+                if netEase {
+                    Text("登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }.padding(.top, 8).padding(.bottom, 90)
+        }
+    }
+
+    private func results(_ state: MusicSearchState) -> some View {
+        VStack(spacing: 8) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(genres, id: \.self) { term in
+                            Button { submit(term) } label: {
+                                Text(verbatim: term).padding(.horizontal, 14).padding(.vertical, 8)
+                                    .foregroundStyle(state.query == term ? Color.accentColor : Color.primary)
+                                    .background((state.query == term ? Color.accentColor : Color.secondary).opacity(0.12), in: Capsule())
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }.fixedSize(horizontal: false, vertical: true)
+                .task(id: state.query) {
+                    if genres.contains(state.query) { proxy.scrollTo(state.query, anchor: .center) }
+                }
+            }
+            if state.busy { ProgressView() }
+            if let message = state.message {
+                Text(message).foregroundStyle(.secondary)
+                if message == NSLocalizedString("连接失败，请稍后重试", comment: "") {
+                    Button("重试") { submit(state.query) }
+                }
+            }
+            let rows = LazyVStack(spacing: 0) {
+                ForEach(Array(state.items.enumerated()), id: \.element.id) { index, ep in
+                    Button {
+                        player.playOrToggle(ep, queue: state.items, tag: "music")
+                    } label: {
+                        MusicRow(index: index, ep: ep, showDuration: true)
+                    }.buttonStyle(.plain)
+                }
+            }
+            if #available(macOS 14, iOS 17, *) {
+                ScrollView { rows.scrollTargetLayout().padding(.bottom, 90) }
+                    .scrollPosition(id: page.anchor, anchor: .top)
+            } else {
+                ScrollView { rows.padding(.bottom, 90) }
             }
         }
     }
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack {
-                if expanded {
-                    Button { expanded = false } label: { Label("返回", systemImage: "chevron.left") }
+            tabs
+            if online {
+                let target = page
+                let state = target.wrappedValue
+                HStack(spacing: 10) {
+                    MusicSearchField(text: Binding(get: { target.wrappedValue.query }, set: { target.wrappedValue.edit($0) }),
+                                     hint: netEase ? "搜索曲名、歌手或粘贴链接" : "搜索曲名或歌手", focus: $editing) {
+                        submit(target.wrappedValue.query)
+                    }
+                    if netEase { MusicAccount(auth: env.neteaseAuth, login: $login) }
                 }
-                Spacer()
-                Text(verbatim: expanded ? "" : NSLocalizedString("在线音乐", comment: "")).font(.headline)
-                Spacer()
-                Button(NSLocalizedString("完成", comment: "")) { dismiss() }
+                if state.items.isEmpty && !state.busy && state.message == nil {
+                    explore
+                } else {
+                    results(state).id(netEase)
+                }
             }
-            if expanded, let ep = player.current, ep.isOnlineMusic {
-                MusicNowPlaying(ep: ep)
-            } else { browse }
-        }.padding(20)
-        #if os(macOS)
-        .frame(width: 520, height: 600)
-        #endif
-        .sheet(isPresented: $login) {
-            NeteaseLoginView().environmentObject(env)
         }
+        .sheet(isPresented: $login) { NeteaseLoginView().environmentObject(env) }
         .onDisappear {
-            task?.cancel()
+            audius.task?.cancel()
+            cloud.task?.cancel()
+        }
+    }
+}
+
+private struct MusicAccount: View {
+    @ObservedObject var auth: NeteaseAuthStore
+    @Binding var login: Bool
+
+    var body: some View {
+        if let account = auth.auth {
+            Menu {
+                if !account.nickname.isEmpty { Text(account.nickname) }
+                Button("退出网易云", role: .destructive) { auth.clear() }
+            } label: {
+                Image(systemName: "person.crop.circle.fill").font(.title2).frame(width: 44, height: 44)
+            }.menuIndicator(.hidden).menuStyle(.borderlessButton).fixedSize().accessibilityLabel(Text("网易云"))
+        } else {
+            Button { login = true } label: {
+                Label("扫码登录", systemImage: "qrcode").font(.callout)
+            }.buttonStyle(.plain).foregroundStyle(Color.accentColor).fixedSize()
         }
     }
 }

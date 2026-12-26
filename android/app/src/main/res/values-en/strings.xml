@@ -687,8 +687,15 @@
     <string name="online_music_stalled">Playback did not start on the website. Try again or choose another track.</string>
     <string name="online_music_limit">Signing in lets you play songs your account already has access to; without signing in, only free full tracks play. Membership, purchases and regional limits remain up to NetEase.</string>
     <string name="online_music_error">Unable to connect. Try again later.</string>
-    <string name="online_music_privacy">Opening online music sends the selected category, search keyword or track ID to Audius or NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams.</string>
+    <string name="online_music_privacy">Choosing a genre or submitting a search sends the term to the selected source. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams.</string>
     <string name="online_music_close">Close online player</string>
+    <string name="music_local">Local music</string>
+    <string name="music_source">Music source</string>
+    <string name="music_empty">No local songs yet</string>
+    <string name="music_paste">Song, artist or link</string>
+    <string name="music_hint">Import audio and matching LRC lyrics for offline listening.</string>
+    <string name="music_login">Sign in</string>
+    <string name="music_genres">Explore genres</string>
     <string name="lib_music_add">Import music</string>
     <string name="lib_music_find">Song or artist</string>
     <string name="lib_music_all">All songs</string>
