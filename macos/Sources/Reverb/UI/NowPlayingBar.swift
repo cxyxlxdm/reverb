@@ -156,16 +156,20 @@ struct NowPlayingBar: View {
                 .themedSheet(settings)
         }
         .sheet(isPresented: $showQueue) {
-            QueueView(onOpenChannel: { pod in
-                // 先收 sheet 再压栈:根视图的 path 在 sheet 后面改了,用户会「关掉之后
-                // 才看见目的地」—— 中间那一帧看起来像点空了。
-                showQueue = false
-                onOpenChannel(pod)
-            })
-                .environmentObject(env)
-                .environmentObject(player)
-                .environmentObject(settings)
-                .themedSheet(settings)
+            if player.current?.isMusic == true {
+                MusicQueueSheet().environmentObject(player)
+            } else {
+                QueueView(onOpenChannel: { pod in
+                    // 先收 sheet 再压栈:根视图的 path 在 sheet 后面改了,用户会「关掉之后
+                    // 才看见目的地」—— 中间那一帧看起来像点空了。
+                    showQueue = false
+                    onOpenChannel(pod)
+                })
+                    .environmentObject(env)
+                    .environmentObject(player)
+                    .environmentObject(settings)
+                    .themedSheet(settings)
+            }
         }
     }
 

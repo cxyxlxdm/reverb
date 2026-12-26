@@ -600,4 +600,5 @@
 | H330 | [H-15](TROUBLESHOOTING-H-15.md) | 鼓腹而游不是孤例：榜单未登记的 xyzfm 源是共性缺口 |
 | H331 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙商店档目录开关测试的前提错误 |
 | H332 | [H-15](TROUBLESHOOTING-H-15.md) | 音乐页返回箭头偏移，在线弹窗重复导航与播放控件 |
+| H333 | [H-15](TROUBLESHOOTING-H-15.md) | 音乐播放条打开播客待播，登录提示不更新 |
 

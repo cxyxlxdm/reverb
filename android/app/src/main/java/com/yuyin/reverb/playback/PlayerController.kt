@@ -137,7 +137,13 @@ object PlayerController {
     val radioMode: StateFlow<Boolean> = _radioMode
 
     // 播放队列(上下文):从哪个列表点开播放,该列表即为队列,决定上/下一集。
+    private val _musicQueue = MutableStateFlow<List<Episode>>(emptyList())
+    val musicQueue: StateFlow<List<Episode>> = _musicQueue
     private var queue: List<Episode> = emptyList()
+        set(value) {
+            field = value
+            _musicQueue.value = if (value.firstOrNull()?.isMusic == true) value.filter { it.isMusic } else emptyList()
+        }
     private var queueIndex = 0
 
     // **当前生效的**播放模式(顺序 / 单曲循环 / 随机):自动续播与手动切集都按它走。
@@ -622,7 +628,14 @@ object PlayerController {
         scope.launch {
             s.thirdPartyContentEnabled.collect { enabled ->
                 if (!enabled && _current.value?.isOnlineMusic == true) close()
-                else refreshArtworkPolicy()
+                else {
+                    if (!enabled && queue.any { it.isOnlineMusic }) {
+                        queue = queue.filterNot { it.isOnlineMusic }
+                        queueIndex = queue.indexOfFirst { it.id == _current.value?.id }.coerceAtLeast(0)
+                        applyPlayMode(_playMode.value)
+                    }
+                    refreshArtworkPolicy()
+                }
             }
         }
     }
@@ -770,6 +783,12 @@ object PlayerController {
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _isPlaying.value = isPlaying
+            if (isPlaying && !playbackStarted) {
+                val ep = _current.value
+                if (ep?.isMusic == true && controller?.currentMediaItem?.mediaId == ep.id) {
+                    appContext?.let { com.yuyin.reverb.data.local.MusicShelf.get(it).record(ep) }
+                }
+            }
             if (isPlaying) { playbackStarted = true; startTicker() } else { stopTicker(); saveProgress(); listenStats?.flush() }
             // 播放/暂停直接改变小组件那条「继续收听」的状态与图标,不节流。
             // 先把这一位落盘:卡片进程只认 `widget_state.json`,读不到本进程的 StateFlow。

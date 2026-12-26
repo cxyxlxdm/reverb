@@ -1,6 +1,8 @@
 package com.yuyin.reverb.ui.screens
 
-import android.content.Context
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import com.yuyin.reverb.data.local.MusicShelf
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,7 +21,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -43,13 +44,17 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun MusicLibrary(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = (context.applicationContext as com.yuyin.reverb.ReverbApp).container.settingsStore
     val thirdParty by settings.thirdPartyContentEnabled.collectAsState()
     val browse = viewModel<MusicBrowseModel>()
-    var online by rememberSaveable { mutableStateOf(false) }
+    val tabs = if (thirdParty) listOf(R.string.music_tab_local, R.string.music_tab_online, R.string.music_mine)
+        else listOf(R.string.music_tab_local, R.string.music_mine)
+    val pager = rememberPagerState { tabs.size }
+    var login by remember { mutableStateOf(false) }
     fun close() {
         browse.reset()
         onBack()
@@ -57,29 +62,14 @@ fun MusicLibrary(onBack: () -> Unit) {
     BackHandler { close() }
     val focus = LocalFocusManager.current
     val localList = rememberLazyListState()
-    val prefs = remember { context.getSharedPreferences("music_lists", Context.MODE_PRIVATE) }
-    var tags by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
-    var filter by rememberSaveable { mutableStateOf("") }
+    val shelf = MusicShelf.get(context)
+    var files by remember { mutableStateOf(emptyList<String>()) }
     var query by rememberSaveable { mutableStateOf("") }
-    var menu by remember { mutableStateOf("") }
-    var adding by remember { mutableStateOf("") }
     var removing by remember { mutableStateOf("") }
-    var draft by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     suspend fun reload() {
-        tags = withContext(Dispatchers.IO) {
-            LocalMusic.scan(context).associateWith { prefs.getStringSet(it, null).orEmpty() }
-        }
-        if (filter != "*" && tags.values.none { filter in it }) filter = ""
-    }
-    fun toggle(name: String, key: String) {
-        val old = tags[name].orEmpty()
-        val updated = if (key in old) old - key else old + key
-        prefs.edit().putStringSet(name, updated).apply()
-        tags = tags + (name to updated)
-        if (filter != "*" && tags.values.none { filter in it }) filter = ""
-        menu = ""
+        files = withContext(Dispatchers.IO) { LocalMusic.scan(context) }
     }
     LaunchedEffect(Unit) { reload() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -91,143 +81,104 @@ fun MusicLibrary(onBack: () -> Unit) {
         }
     }
     val title = stringResource(R.string.lib_music)
-    val lists = remember(tags) { tags.values.flatten().distinct().sorted() - "*" }
-    val visible = remember(tags, query, filter) {
-        tags.keys.filter { (filter.isEmpty() || filter in tags.getValue(it)) && it.contains(query, true) }
-    }
-    val showOnline = online && thirdParty
+    val local = remember(files, title) { files.map { LocalMusic.episode(it, title) } }
     val importMusic = { picker.launch(arrayOf("*/*")) }
+    val select: (Int) -> Unit = { index -> scope.launch { pager.animateScrollToPage(index) } }
+    LaunchedEffect(pager.currentPage) { focus.clearFocus() }
     LaunchedEffect(thirdParty) {
         if (!thirdParty) {
-            online = false
+            login = false
             browse.reset()
         }
     }
     Column(Modifier.fillMaxSize()) {
-        if (!showOnline) {
+        val selected = tabs.getOrNull(pager.currentPage)
+        if (login && thirdParty) {
+            BackHandler { login = false }
+            NeteaseLogin((context.applicationContext as com.yuyin.reverb.ReverbApp).container.neteaseSource) { login = false }
+            return@Column
+        }
+        if (selected == R.string.music_tab_online) {
+            OnlineMusicHeader(browse, ::close, tabs, select) { login = true }
+        } else {
             TopBar(title, ::close) {
-                if (tags.isNotEmpty()) TextButton(importMusic, enabled = !busy) {
+                if (selected == R.string.music_tab_local && files.isNotEmpty()) TextButton(importMusic, enabled = !busy) {
                     Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
                     Text(stringResource(R.string.lib_music_add))
                 }
             }
+            MusicTabs(tabs, pager.currentPage, select) {}
         }
-        if (thirdParty) {
-            OnlineMusicPanel(browse, showOnline, ::close) {
-                focus.clearFocus()
-                online = it
-            }
-        }
-        if (!showOnline) Column(Modifier.padding(horizontal = 20.dp)) {
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (failed) Text(stringResource(R.string.lib_music_failed), color = MaterialTheme.colorScheme.error)
-            if (tags.isEmpty()) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(bottom = LocalGlassBottomPad.current + 28.dp, top = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    RecordArt(144)
-                    Spacer(Modifier.height(24.dp))
-                    Text(stringResource(R.string.music_empty), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.music_hint), Modifier.widthIn(max = 320.dp).padding(top = 8.dp),
-                        textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(importMusic, Modifier.padding(top = 24.dp).heightIn(min = 48.dp), enabled = !busy) {
-                        Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.lib_music_add))
-                    }
-                    Text("MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV", Modifier.padding(top = 16.dp),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            } else {
-                MusicSearchField(query, {
-                    query = it
-                    scope.launch { localList.scrollToItem(0) }
-                }, R.string.lib_music_find) { focus.clearFocus() }
-                MusicFilters(listOf("", "*") + lists, filter, label = { key ->
-                    when (key) {
-                        "" -> stringResource(R.string.lib_music_all)
-                        "*" -> stringResource(R.string.lib_music_liked)
-                        else -> key
-                    }
-                }) {
-                    filter = it
-                    scope.launch { localList.scrollToItem(0) }
-                }
-                if (visible.isEmpty()) Text(stringResource(R.string.lib_music_empty))
-                val current by PlayerController.current.collectAsState()
-                val playing by PlayerController.isPlaying.collectAsState()
-                LazyColumn(state = localList, contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 24.dp)) {
-                    itemsIndexed(visible, key = { _, name -> name }) { index, name ->
-                        val ep = LocalMusic.episode(name, title)
-                        val member = tags.getValue(name)
-                        val active = current?.id == ep.id
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f).clickable {
-                                if (active) PlayerController.togglePlayPause() else PlayerController.playQueue(visible.map { LocalMusic.episode(it, title) }, index, "music")
-                            }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                MusicIndex(index, active, playing)
-                                Column {
-                                    Text(ep.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                                    Text(ep.podcastTitle, style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+        HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top, key = { tabs[it] }) { index ->
+            when (tabs[index]) {
+                R.string.music_tab_online -> OnlineMusicPanel(browse)
+                R.string.music_mine -> MyMusic(local, thirdParty)
+                else -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (failed) Text(stringResource(R.string.lib_music_failed), color = MaterialTheme.colorScheme.error)
+                    if (files.isEmpty()) {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(bottom = LocalGlassBottomPad.current + 28.dp, top = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            RecordArt(144)
+                            Spacer(Modifier.height(24.dp))
+                            Text(stringResource(R.string.music_empty), style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(R.string.music_hint), Modifier.widthIn(max = 320.dp).padding(top = 8.dp),
+                                textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(importMusic, Modifier.padding(top = 24.dp).heightIn(min = 48.dp), enabled = !busy) {
+                                Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.lib_music_add))
                             }
-                            IconButton({ toggle(name, "*") }) {
-                                Icon(if ("*" in member) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                    stringResource(R.string.lib_music_liked))
-                            }
-                            Box {
-                                IconButton({ menu = name }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.lib_music_list)) }
-                                DropdownMenu(menu == name, { menu = "" }) {
-                                    DropdownMenuItem({ Text(stringResource(R.string.lib_music_new)) }, { adding = name; draft = ""; menu = "" })
-                                    lists.forEach { key ->
-                                        DropdownMenuItem({ Text(if (key in member) "✓ " + key else key) }, { toggle(name, key) })
-                                    }
-                                    DropdownMenuItem({ Text(stringResource(R.string.lib_music_remove)) }, { removing = name; menu = "" })
-                                }
-                            }
+                            Text("MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV", Modifier.padding(top = 16.dp),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    } else {
+                        MusicSearchField(query, {
+                            query = it
+                            scope.launch { localList.scrollToItem(0) }
+                        }, R.string.lib_music_find) { focus.clearFocus() }
+                        val visible = remember(local, query) {
+                            local.filter { it.id.removePrefix("local-music:").contains(query, true) }
+                        }
+                        if (visible.isEmpty()) Text(stringResource(R.string.lib_music_empty))
+                        MusicRows(visible, localList, remove = { removing = it.id.removePrefix("local-music:") })
                     }
                 }
             }
         }
     }
-    if (adding.isNotEmpty() || removing.isNotEmpty()) {
-        val create = adding.isNotEmpty()
-        val key = draft.trim()
-        fun dismiss() { adding = ""; removing = "" }
-        AlertDialog(onDismissRequest = { dismiss() }, title = {
-            Text(stringResource(if (create) R.string.lib_music_new else R.string.lib_music_remove))
-        }, text = {
-            if (create) OutlinedTextField(draft, { draft = it.take(80) }, singleLine = true)
-            else Text(removing + "\n" + stringResource(R.string.lib_music_confirm))
-        }, dismissButton = { TextButton({ dismiss() }) { Text(stringResource(R.string.lib_music_cancel)) } },
+    if (removing.isNotEmpty()) {
+        AlertDialog(onDismissRequest = { removing = "" },
+            title = { Text(stringResource(R.string.lib_music_remove)) },
+            text = { Text(removing + "\n" + stringResource(R.string.lib_music_confirm)) },
+            dismissButton = { TextButton({ removing = "" }) { Text(stringResource(R.string.lib_music_cancel)) } },
             confirmButton = {
                 TextButton({
-                    if (create) toggle(adding, key)
-                    else {
-                        val name = removing
-                        val dir = LocalMusic.folder(context)
-                        if (File(dir, name).delete()) {
-                            PlayerController.forgetMusic(name)
-                            prefs.edit().remove(name).apply()
-                            if (tags.keys.none { it != name && LocalMusic.lyrics(it) == LocalMusic.lyrics(name) })
-                                File(dir, LocalMusic.lyrics(name)).delete()
-                            scope.launch { reload() }
-                        } else failed = true
-                    }
-                    dismiss()
-                }, enabled = !create || (key.isNotEmpty() && key != "*" && key !in lists)) {
-                    Text(stringResource(if (create) R.string.lib_music_done else R.string.lib_music_remove))
-                }
+                    val name = removing
+                    val dir = LocalMusic.folder(context)
+                    if (File(dir, name).delete()) {
+                        PlayerController.forgetMusic(name)
+                        shelf.remove("local-music:" + name)
+                        if (files.none { it != name && LocalMusic.lyrics(it) == LocalMusic.lyrics(name) })
+                            File(dir, LocalMusic.lyrics(name)).delete()
+                        scope.launch { reload() }
+                    } else failed = true
+                    removing = ""
+                }) { Text(stringResource(R.string.lib_music_remove)) }
             })
     }
 }
 
 @Composable
 fun MusicNowPlaying(ep: Episode, onBack: () -> Unit) {
+    var showQueue by remember { mutableStateOf(false) }
+    if (showQueue) {
+        BackHandler { showQueue = false }
+        MusicQueuePage { showQueue = false }
+        return
+    }
     val player = PlayerController
     val playing by player.isPlaying.collectAsState()
     val position by player.position.collectAsState()
@@ -273,12 +224,18 @@ fun MusicNowPlaying(ep: Episode, onBack: () -> Unit) {
                 FilledIconButton({ player.togglePlayPause() }, Modifier.size(60.dp)) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (playing) R.string.a11y_pause else R.string.a11y_play)) }
                 IconButton({ player.next() }) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.a11y_next)) }
             }
-            TextButton({ player.cyclePlayMode("music") }) {
-                Text(stringResource(when (modes["music"] ?: modes[""]) {
-                    PlayMode.SHUFFLE -> R.string.lib_music_shuffle
-                    PlayMode.REPEAT_ONE -> R.string.lib_music_repeat
-                    else -> R.string.lib_music_seq
-                }))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                MusicHeart(ep)
+                TextButton({ player.cyclePlayMode("music") }) {
+                    Text(stringResource(when (modes["music"] ?: modes[""]) {
+                        PlayMode.SHUFFLE -> R.string.lib_music_shuffle
+                        PlayMode.REPEAT_ONE -> R.string.lib_music_repeat
+                        else -> R.string.lib_music_seq
+                    }))
+                }
+                IconButton({ showQueue = true }) {
+                    Icon(Icons.Rounded.PlaylistPlay, stringResource(R.string.music_queue))
+                }
             }
         }
     }
@@ -337,17 +294,17 @@ internal fun MusicIndex(index: Int, active: Boolean, playing: Boolean) {
 }
 
 @Composable
-internal fun MusicTabs(online: Boolean, select: (Boolean) -> Unit, action: @Composable () -> Unit) {
+internal fun MusicTabs(tabs: List<Int>, selected: Int, select: (Int) -> Unit, action: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).selectableGroup().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            for (tab in listOf(false, true)) {
-                val active = online == tab
+            horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            for (tab in tabs.indices) {
+                val active = selected == tab
                 Column(Modifier.selectable(active, role = Role.Tab) { select(tab) }.heightIn(min = 48.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(stringResource(if (tab) R.string.online_music_title else R.string.music_local),
+                    Text(stringResource(tabs[tab]),
                         style = MaterialTheme.typography.titleMedium, maxLines = 1,
                         color = if (active) colors.primary else colors.onSurfaceVariant)
                     Spacer(Modifier.padding(top = 7.dp).size(26.dp, 3.dp)

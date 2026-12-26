@@ -128,10 +128,12 @@ private struct MusicSearchState {
     }
 }
 
-struct OnlineMusicView: View {
+struct MusicPages<Local: View, Mine: View>: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
-    @Binding var online: Bool
+    @ViewBuilder let local: () -> Local
+    @ViewBuilder let mine: () -> Mine
+    @State private var selected = 0
     @State private var netEase = false
     @State private var audius = MusicSearchState()
     @State private var cloud = MusicSearchState()
@@ -191,24 +193,25 @@ struct OnlineMusicView: View {
         }
     }
 
-    private func tab(_ title: LocalizedStringKey, _ value: Bool) -> some View {
+    private func tab(_ title: LocalizedStringKey, _ value: Int) -> some View {
         Button {
             editing = false
-            online = value
+            withAnimation(.easeInOut(duration: 0.22)) { selected = value }
         } label: {
-            Text(title).font(.headline).foregroundStyle(online == value ? Color.accentColor : Color.secondary)
+            Text(title).font(.headline).foregroundStyle(selected == value ? Color.accentColor : Color.secondary)
                 .frame(minHeight: 44).overlay(alignment: .bottom) {
-                    if online == value { Capsule().fill(Color.accentColor).frame(width: 28, height: 3) }
+                    if selected == value { Capsule().fill(Color.accentColor).frame(width: 28, height: 3) }
                 }
-        }.buttonStyle(.plain).accessibilityAddTraits(online == value ? .isSelected : [])
+        }.buttonStyle(.plain).accessibilityAddTraits(selected == value ? .isSelected : [])
     }
 
     private var tabs: some View {
         HStack(spacing: 12) {
-            tab("本地音乐", false)
-            tab("在线音乐", true)
+            tab("本地", 0)
+            tab("在线", 1)
+            tab("我的音乐", 2)
             Spacer(minLength: 0)
-            if online {
+            if selected == 1 {
                 Menu {
                     Picker("音乐来源", selection: $netEase) {
                         Text(verbatim: "Audius").tag(false)
@@ -242,7 +245,7 @@ struct OnlineMusicView: View {
                     }
                 }
                 if netEase {
-                    Text("登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。")
+                    MusicAccountHint(auth: env.neteaseAuth)
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }.padding(.top, 8).padding(.bottom, 90)
@@ -275,12 +278,8 @@ struct OnlineMusicView: View {
                 }
             }
             let rows = LazyVStack(spacing: 0) {
-                ForEach(Array(state.items.enumerated()), id: \.element.id) { index, ep in
-                    Button {
-                        player.playOrToggle(ep, queue: state.items, tag: "music")
-                    } label: {
-                        MusicRow(index: index, ep: ep, showDuration: true)
-                    }.buttonStyle(.plain)
+                ForEach(Array(state.items.enumerated()), id: \.element.id) { index, _ in
+                    MusicTrackRow(index: index, items: state.items)
                 }
             }
             if #available(macOS 14, iOS 17, *) {
@@ -292,30 +291,72 @@ struct OnlineMusicView: View {
         }
     }
 
+    private var onlinePage: some View {
+        VStack(spacing: 12) {
+            let target = page
+            let state = target.wrappedValue
+            HStack(spacing: 10) {
+                MusicSearchField(text: Binding(get: { target.wrappedValue.query }, set: { target.wrappedValue.edit($0) }),
+                                 hint: netEase ? "搜索曲名、歌手或粘贴链接" : "搜索曲名或歌手", focus: $editing) {
+                    submit(target.wrappedValue.query)
+                }
+                if netEase { MusicAccount(auth: env.neteaseAuth, login: $login) }
+            }
+            if state.items.isEmpty && !state.busy && state.message == nil {
+                explore
+            } else {
+                results(state).id(netEase)
+            }
+        }
+    }
+
     var body: some View {
         VStack(spacing: 12) {
             tabs
-            if online {
-                let target = page
-                let state = target.wrappedValue
-                HStack(spacing: 10) {
-                    MusicSearchField(text: Binding(get: { target.wrappedValue.query }, set: { target.wrappedValue.edit($0) }),
-                                     hint: netEase ? "搜索曲名、歌手或粘贴链接" : "搜索曲名或歌手", focus: $editing) {
-                        submit(target.wrappedValue.query)
-                    }
-                    if netEase { MusicAccount(auth: env.neteaseAuth, login: $login) }
-                }
-                if state.items.isEmpty && !state.busy && state.message == nil {
-                    explore
-                } else {
-                    results(state).id(netEase)
-                }
+            #if os(iOS)
+            TabView(selection: $selected) {
+                local().tag(0)
+                onlinePage.tag(1)
+                mine().tag(2)
+            }.tabViewStyle(.page(indexDisplayMode: .never))
+            #else
+            if #available(macOS 14, *) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 0) {
+                        local().containerRelativeFrame(.horizontal).id(0)
+                        onlinePage.containerRelativeFrame(.horizontal).id(1)
+                        mine().containerRelativeFrame(.horizontal).id(2)
+                    }.scrollTargetLayout()
+                }.scrollIndicators(.hidden).scrollTargetBehavior(.paging)
+                    .scrollPosition(id: Binding<Int?>(get: { selected }, set: { if let id = $0 { selected = id } }))
+            } else {
+                ZStack {
+                    if selected == 0 { local() } else if selected == 1 { onlinePage } else { mine() }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .contentShape(Rectangle()).simultaneousGesture(DragGesture(minimumDistance: 32).onEnded { gesture in
+                        let t = gesture.translation
+                        if abs(t.width) > abs(t.height) * 1.5 { selected = max(0, min(2, selected + (t.width < 0 ? 1 : -1))) }
+                    })
             }
+            #endif
         }
+        .task(id: selected) { editing = false }
         .sheet(isPresented: $login) { NeteaseLoginView().environmentObject(env) }
         .onDisappear {
             audius.task?.cancel()
             cloud.task?.cancel()
+        }
+    }
+}
+
+private struct MusicAccountHint: View {
+    @ObservedObject var auth: NeteaseAuthStore
+
+    var body: some View {
+        if auth.auth == nil {
+            Text("未登录网易云。可播放免费整曲，扫码登录后可使用账号已有权益。")
+        } else {
+            Text("已登录网易云。可播放当前账号有权收听的歌曲，实际可播范围由网易云决定。")
         }
     }
 }

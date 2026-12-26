@@ -1418,7 +1418,7 @@
     },
     {
       "name": "about_p_features",
-      "value": "· Descubrir: pega una dirección RSS arriba para suscribirte\n· Buscar: el cuadro de búsqueda sirve para pegar direcciones RSS; los enlaces recientes quedan en un historial local (borra una entrada o vacíalo entero)\n· Compartir programas: crea una imagen con portada, título, descripción y marca Reverb\n· Novedades: todos los episodios de tus programas seguidos, del más reciente al más antiguo, en su propia pestaña\n· Biblioteca: suscripciones, favoritos, descargas, a continuación, historial, notas y música. Importa audio y letras LRC, marca favoritos y crea listas.\n· Lote y atajos: toca la portada de un episodio para abrir su canal; en Novedades, Favoritos, Descargas, Historial o la página de un canal, mantén pulsado un episodio y elige «Seleccionar varios» para añadirlos en bloque a la cola\n· Sin conexión: descarga episodios en el dispositivo, opcionalmente solo con Wi-Fi\n· Caché de reproducción: los episodios escuchados se quedan en el dispositivo y se vuelven a oír sin conexión; listas y portadas ya cargadas siguen navegables sin red, y se borra desde Ajustes\n· Reproducción: velocidad, saltos, temporizador, modos de reproducción (secuencial / repetir una / aleatoria), reanudar, controles en segundo plano y pantalla de bloqueo; emisión desde el reproductor a un televisor o altavoz de la misma Wi-Fi\n· Transcripción: transcripción en el dispositivo (chino, inglés, japonés, coreano y cantonés), o lee la del editor cuando la ofrece; búsqueda en todo el texto y exportación como texto o Markdown para compartir\n· Anotaciones: marca el segundo en que una frase te toca y escribe una línea; la sección Anotaciones las une en una línea de tiempo que puedes retomar\n· Notas del programa: desliza en la página del reproductor\n· Capítulos: en los episodios cuyo editor incluye una lista de capítulos, el capítulo actual aparece sobre la barra de progreso; toca para saltar. La lista se guarda en caché, así que funciona sin conexión\n· Avisos de novedades: notificación cuando llega un episodio nuevo\n· Copia de seguridad del sistema: suscripciones, favoritos, historial, descargas (solo enlaces), sellos, anotaciones, estadísticas de escucha y ajustes se respaldan con el sistema y migran al cambiar de dispositivo; el audio y las transcripciones no se incluyen\n· Apariencia: oscuro/claro/sistema, tamaño de texto, color de acento, varios idiomas"
+      "value": "· Descubrir: pega una dirección RSS arriba para suscribirte\n· Buscar: el cuadro de búsqueda sirve para pegar direcciones RSS; los enlaces recientes quedan en un historial local (borra una entrada o vacíalo entero)\n· Compartir programas: crea una imagen con portada, título, descripción y marca Reverb\n· Novedades: todos los episodios de tus programas seguidos, del más reciente al más antiguo, en su propia pestaña\n· Biblioteca: suscripciones, favoritos, descargas, a continuación, historial, notas y música. Importa audio y letras LRC. Desliza hasta Mi música para ver favoritos, cola, historial y listas.\n· Lote y atajos: toca la portada de un episodio para abrir su canal; en Novedades, Favoritos, Descargas, Historial o la página de un canal, mantén pulsado un episodio y elige «Seleccionar varios» para añadirlos en bloque a la cola\n· Sin conexión: descarga episodios en el dispositivo, opcionalmente solo con Wi-Fi\n· Caché de reproducción: los episodios escuchados se quedan en el dispositivo y se vuelven a oír sin conexión; listas y portadas ya cargadas siguen navegables sin red, y se borra desde Ajustes\n· Reproducción: velocidad, saltos, temporizador, modos de reproducción (secuencial / repetir una / aleatoria), reanudar, controles en segundo plano y pantalla de bloqueo; emisión desde el reproductor a un televisor o altavoz de la misma Wi-Fi\n· Transcripción: transcripción en el dispositivo (chino, inglés, japonés, coreano y cantonés), o lee la del editor cuando la ofrece; búsqueda en todo el texto y exportación como texto o Markdown para compartir\n· Anotaciones: marca el segundo en que una frase te toca y escribe una línea; la sección Anotaciones las une en una línea de tiempo que puedes retomar\n· Notas del programa: desliza en la página del reproductor\n· Capítulos: en los episodios cuyo editor incluye una lista de capítulos, el capítulo actual aparece sobre la barra de progreso; toca para saltar. La lista se guarda en caché, así que funciona sin conexión\n· Avisos de novedades: notificación cuando llega un episodio nuevo\n· Copia de seguridad del sistema: suscripciones, favoritos, historial, descargas (solo enlaces), sellos, anotaciones, estadísticas de escucha y ajustes se respaldan con el sistema y migran al cambiar de dispositivo; el audio y las transcripciones no se incluyen\n· Apariencia: oscuro/claro/sistema, tamaño de texto, color de acento, varios idiomas"
     },
     {
       "name": "about_h_philosophy",
@@ -2289,6 +2289,46 @@
       "value": "Música"
     },
     {
+      "name": "music_mine",
+      "value": "Mi música"
+    },
+    {
+      "name": "music_tab_local",
+      "value": "Local"
+    },
+    {
+      "name": "music_favorites",
+      "value": "Favoritos"
+    },
+    {
+      "name": "music_queue",
+      "value": "Cola de reproducción"
+    },
+    {
+      "name": "music_history",
+      "value": "Historial"
+    },
+    {
+      "name": "music_no_favorites",
+      "value": "Pulsa el corazón junto a una canción para guardarla aquí."
+    },
+    {
+      "name": "music_no_queue",
+      "value": "Reproduce una canción para ver aquí la cola."
+    },
+    {
+      "name": "music_no_history",
+      "value": "Aún no hay historial"
+    },
+    {
+      "name": "music_clear",
+      "value": "¿Borrar el historial de música?"
+    },
+    {
+      "name": "music_unlike",
+      "value": "Quitar de favoritos"
+    },
+    {
       "name": "music_empty",
       "value": "Aún no hay canciones locales"
     },
@@ -2338,7 +2378,7 @@
     },
     {
       "name": "lib_music_privacy",
-      "value": "La biblioteca privada guarda copias del audio, letras, listas y favoritos en el dispositivo. Los originales se conservan."
+      "value": "Las copias de audio y letras, los favoritos, las listas y las últimas 200 canciones se guardan solo en este dispositivo. Borra el historial en Mi música. Quitar una copia conserva el original."
     },
     {
       "name": "lib_music_done",

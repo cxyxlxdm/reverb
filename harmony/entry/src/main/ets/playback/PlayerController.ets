@@ -1,4 +1,5 @@
 import { LocalMusic } from '../store/LocalMusic';
+import { JsonFile } from '../store/JsonFile';
 import media from '@ohos.multimedia.media';
 import { L } from '../util/L';
 import { GuideEpisode } from '../store/GuideEpisode';
@@ -233,6 +234,30 @@ export class PlayerController {
   onStateChanged: (() => void) | null = null;
 
   private queue: Episode[] = [];
+  musicRecent: string[] = [];
+  musicTags: Record<string, string[]> = {};
+
+  musicQueue(): Episode[] {
+    return this.queue.filter((e: Episode) => e.id.startsWith('local-music:'));
+  }
+
+  updateMusicTags(tags: Record<string, string[]>): void {
+    this.musicTags = tags;
+    JsonFile.writeJson('music_lists.json', tags);
+  }
+
+  toggleMusicTag(name: string, key: string): void {
+    const tags: Record<string, string[]> = {};
+    Object.keys(this.musicTags).forEach((k: string) => { tags[k] = this.musicTags[k]; });
+    const old = tags[name] ?? [];
+    tags[name] = old.includes(key) ? old.filter((k: string) => k !== key) : old.concat([key]);
+    this.updateMusicTags(tags);
+  }
+
+  clearMusicHistory(): void {
+    this.musicRecent = [];
+    JsonFile.writeJson('music_recent.json', this.musicRecent);
+  }
   private queueIndex = 0;
   /**
    * **正在播的这一列**用哪个模式(不是"全局设置",也不落盘 —— 落盘的是下面那张表)。
@@ -327,6 +352,9 @@ export class PlayerController {
 
   bind(history: HistoryStore, settings: SettingsStore): void {
     this.history = history;
+    this.musicTags = (JsonFile.readObject('music_lists.json') ?? {}) as Record<string, string[]>;
+    this.musicRecent = (JsonFile.readArray('music_recent.json') as string[])
+      .filter((name: string) => typeof name === 'string' && LocalMusic.audio(name)).slice(0, 200);
     this.settings = settings;
     this.speed = settings.defaultSpeed;
     // 播放模式是老用户存过的偏好,起来就恢复:按列的表和回落值一起拉起(越界值在
@@ -1050,6 +1078,13 @@ export class PlayerController {
         this.liveInterrupted = false;
       }
       this.isPlaying = true;
+      if (!this.playbackStarted && cur !== null && cur.id.startsWith('local-music:')) {
+        const name = cur.id.substring(12);
+        if (this.musicRecent[0] !== name) {
+          this.musicRecent = [name].concat(this.musicRecent.filter((n: string) => n !== name)).slice(0, 200);
+          JsonFile.writeJson('music_recent.json', this.musicRecent);
+        }
+      }
       // **本端"真的出声过"的事件点**。历史进度的回写以它为闸(见 `playbackStarted`),
       // 所以冷启动预载那一集不会把用户上次听到的位置抹成 0。
       this.playbackStarted = true;
@@ -1716,6 +1751,8 @@ export class PlayerController {
    * 下次 startEpisode 本来就重新 setSource+prepare,release 会让重建路径多一条。
    */
   forgetMusic(name: string): void {
+    this.musicRecent = this.musicRecent.filter((n: string) => n !== name);
+    JsonFile.writeJson('music_recent.json', this.musicRecent);
     const id = 'local-music:' + name;
     if (this.current?.id === id) { this.close(); return; }
     const index = this.queue.findIndex((e: Episode) => e.id === id);

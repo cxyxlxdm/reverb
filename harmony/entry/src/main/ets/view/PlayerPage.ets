@@ -181,7 +181,7 @@ export struct PlayerPage {
 
   build() {
     if (this.player.current?.id.startsWith('local-music:')) {
-      MusicNowPlaying({ player: this.player, scheme: this.scheme, clock: this.player.clock, onBack: this.onBack })
+      MusicNowPlaying({ player: this.player, scheme: this.scheme, clock: this.player.clock, onBack: this.onBack, onOpenQueue: this.onOpenQueue })
     } else {
       this.podcastPlayer()
     }

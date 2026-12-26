@@ -81,7 +81,8 @@ export class SettingsStore {
    *
    * 改这个数之后**必须重新打包两端**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
    */
-  static readonly PRIVACY_VERSION: number = 16;
+  // 17 增加本机音乐播放历史，最近 200 首，可单独清空。
+  static readonly PRIVACY_VERSION: number = 17;
   /// 跨 ArkUI 组件同步三方内容开关;持久化键与 Android 保持一致。
   static readonly THIRD_PARTY_KEY: string = 'third_party_content_enabled';
   /// 地区选择要通知已经留在页面栈里的发现页重拉榜单,不能只依赖 preferences。

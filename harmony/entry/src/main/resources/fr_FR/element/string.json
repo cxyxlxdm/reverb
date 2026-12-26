@@ -1418,7 +1418,7 @@
     },
     {
       "name": "about_p_features",
-      "value": "· Découvrir : collez une adresse RSS ci-dessus pour vous abonner\n· Rechercher : le champ de recherche sert à coller des adresses RSS ; les liens récents restent dans un historique local (supprimez une entrée ou tout effacer)\n· Partager une émission : créez une image avec sa pochette, son titre, sa description et la marque Reverb\n· Nouveautés : tous les épisodes de vos émissions suivies, du plus récent au plus ancien, dans un onglet dédié\n· Bibliothèque : abonnements, favoris, téléchargements, à suivre, historique, notes et musique. Importez vos morceaux et paroles LRC, ajoutez des favoris et créez des listes.\n· Lot et raccourcis : touchez la pochette d'un épisode pour ouvrir sa chaîne ; dans Nouveautés, Favoris, Téléchargements, Historique ou la page d'une émission, appuyez longuement puis choisissez « Sélectionner plusieurs » pour les ajouter en bloc à la file\n· Hors ligne : téléchargez des épisodes sur l'appareil, au besoin uniquement en Wi-Fi\n· Cache de lecture : les épisodes écoutés restent sur l'appareil et se relisent hors connexion ; listes et pochettes déjà chargées restent consultables sans réseau, à effacer dans Réglages\n· Lecture : vitesse, saut, minuteur, modes de lecture (séquentiel / lecture en boucle / aléatoire), reprise, contrôles en arrière-plan et écran verrouillé ; diffusion depuis le lecteur vers un téléviseur ou une enceinte du même Wi-Fi\n· Transcription : transcription sur l’appareil (chinois, anglais, japonais, coréen et cantonais), ou lisez celle de l’éditeur lorsqu’elle existe ; recherche plein texte, export en texte ou Markdown à partager\n· Annotations : gardez la seconde où une phrase vous touche et écrivez un mot dessus ; la section Annotations en fait une frise que vous relancez d'un geste\n· Notes : glissez sur la page du lecteur\n· Chapitres : pour les épisodes dont l’éditeur fournit une liste de chapitres, le chapitre en cours s’affiche au-dessus de la barre de progression ; touchez pour y aller. La liste est mise en cache et reste consultable hors connexion\n· Rappels : notification à chaque nouvel épisode\n· Sauvegarde système : abonnements, favoris, historique, téléchargements (liens uniquement), sceaux, annotations, statistiques d'écoute et réglages sont sauvegardés par le système et migrent vers un nouvel appareil ; l'audio et les transcriptions ne sont pas inclus\n· Apparence : sombre/clair/système, taille du texte, couleur d'accent, plusieurs langues"
+      "value": "· Découvrir : collez une adresse RSS ci-dessus pour vous abonner\n· Rechercher : le champ de recherche sert à coller des adresses RSS ; les liens récents restent dans un historique local (supprimez une entrée ou tout effacer)\n· Partager une émission : créez une image avec sa pochette, son titre, sa description et la marque Reverb\n· Nouveautés : tous les épisodes de vos émissions suivies, du plus récent au plus ancien, dans un onglet dédié\n· Bibliothèque : abonnements, favoris, téléchargements, à suivre, historique, notes et musique. Importez vos morceaux et paroles LRC. Balayez vers Ma musique pour accéder aux favoris, à la file de lecture, à l’historique et aux playlists.\n· Lot et raccourcis : touchez la pochette d'un épisode pour ouvrir sa chaîne ; dans Nouveautés, Favoris, Téléchargements, Historique ou la page d'une émission, appuyez longuement puis choisissez « Sélectionner plusieurs » pour les ajouter en bloc à la file\n· Hors ligne : téléchargez des épisodes sur l'appareil, au besoin uniquement en Wi-Fi\n· Cache de lecture : les épisodes écoutés restent sur l'appareil et se relisent hors connexion ; listes et pochettes déjà chargées restent consultables sans réseau, à effacer dans Réglages\n· Lecture : vitesse, saut, minuteur, modes de lecture (séquentiel / lecture en boucle / aléatoire), reprise, contrôles en arrière-plan et écran verrouillé ; diffusion depuis le lecteur vers un téléviseur ou une enceinte du même Wi-Fi\n· Transcription : transcription sur l’appareil (chinois, anglais, japonais, coréen et cantonais), ou lisez celle de l’éditeur lorsqu’elle existe ; recherche plein texte, export en texte ou Markdown à partager\n· Annotations : gardez la seconde où une phrase vous touche et écrivez un mot dessus ; la section Annotations en fait une frise que vous relancez d'un geste\n· Notes : glissez sur la page du lecteur\n· Chapitres : pour les épisodes dont l’éditeur fournit une liste de chapitres, le chapitre en cours s’affiche au-dessus de la barre de progression ; touchez pour y aller. La liste est mise en cache et reste consultable hors connexion\n· Rappels : notification à chaque nouvel épisode\n· Sauvegarde système : abonnements, favoris, historique, téléchargements (liens uniquement), sceaux, annotations, statistiques d'écoute et réglages sont sauvegardés par le système et migrent vers un nouvel appareil ; l'audio et les transcriptions ne sont pas inclus\n· Apparence : sombre/clair/système, taille du texte, couleur d'accent, plusieurs langues"
     },
     {
       "name": "about_h_philosophy",
@@ -2289,6 +2289,46 @@
       "value": "Musique"
     },
     {
+      "name": "music_mine",
+      "value": "Ma musique"
+    },
+    {
+      "name": "music_tab_local",
+      "value": "Local"
+    },
+    {
+      "name": "music_favorites",
+      "value": "Favoris"
+    },
+    {
+      "name": "music_queue",
+      "value": "File de lecture"
+    },
+    {
+      "name": "music_history",
+      "value": "Historique"
+    },
+    {
+      "name": "music_no_favorites",
+      "value": "Touchez le cœur près du titre pour le retrouver ici."
+    },
+    {
+      "name": "music_no_queue",
+      "value": "Lancez un titre pour afficher la file de lecture."
+    },
+    {
+      "name": "music_no_history",
+      "value": "Aucun titre écouté"
+    },
+    {
+      "name": "music_clear",
+      "value": "Effacer l’historique musical ?"
+    },
+    {
+      "name": "music_unlike",
+      "value": "Retirer des favoris"
+    },
+    {
       "name": "music_empty",
       "value": "Aucun morceau local"
     },
@@ -2338,7 +2378,7 @@
     },
     {
       "name": "lib_music_privacy",
-      "value": "La bibliothèque privée conserve sur cet appareil les copies audio, les paroles, les listes et les favoris. Les originaux restent intacts."
+      "value": "Les copies audio et les paroles, les favoris, les playlists et les 200 derniers titres écoutés restent sur cet appareil. Effacez l’historique dans Ma musique. Retirer une copie conserve l’original."
     },
     {
       "name": "lib_music_done",

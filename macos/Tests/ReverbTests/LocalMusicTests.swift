@@ -48,3 +48,34 @@ final class LocalMusicTests: XCTestCase {
         XCTAssertNil(player.current)
     }
 }
+
+final class MusicCollectionTests: XCTestCase {
+    func testLegacyPlaylistsAndRecentTracks() throws {
+        var data = MusicCollection(legacy: ["*": ["test.mp3"], "Walk": ["test.mp3"]])
+        let local = LocalMusic.episode("test.mp3")
+        var song = Episode(id: "netease-track:5", title: "Test", description: "",
+                           audioUrl: "private-url", artworkUrl: "private-art", podcastTitle: "Tester")
+        data.toggle(song, "Walk")
+        data.record(song)
+        data.record(local)
+        XCTAssertEqual(data.lists["Walk"], [local.id, song.id])
+        XCTAssertEqual(data.recent, [local.id, song.id])
+        let encoded = try JSONEncoder().encode(data)
+        XCTAssertFalse(String(decoding: encoded, as: UTF8.self).contains("private-"))
+        let restored = try JSONDecoder().decode(MusicCollection.self, from: encoded)
+        XCTAssertEqual(restored.episode(song.id)?.audioUrl, "netease://track/5")
+        data.forget(local.id)
+        XCTAssertNil(data.lists["*"])
+        XCTAssertEqual(data.recent, [song.id])
+        for id in 1...210 {
+            song.id = "audius-track:\(id)"
+            data.record(song)
+        }
+        data.record(song)
+        XCTAssertEqual(data.recent.count, 200)
+        XCTAssertEqual(data.recent.first, song.id)
+        data.clearHistory()
+        XCTAssertTrue(data.recent.isEmpty)
+        XCTAssertEqual(Array(data.online.keys), ["netease-track:5"])
+    }
+}

@@ -1,4 +1,4 @@
-# 余音 · Reverb 踩坑记录 HH310–HH332(第 15 块)
+# 余音 · Reverb 踩坑记录 HH310–HH333(第 15 块)
 
 > 2026-12-14 自 [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) 拆出(文档写作规矩 2:单文件 ≤100 KB),
 > 原文照抄、未改一字。索引与其余块见 [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)。
@@ -766,3 +766,13 @@ channel 标题与 Apple 一致、各 15 条 item 带 `media.xyzcdn.net` enclosur
 **修法**　Android 的 `MusicLibrary.kt` 把边距移入正文，`OnlineMusicPanel.kt` 与 Apple 的 `MusicLibraryView.swift`、`OnlineMusicView.swift` 将本地、在线放在同一页的不同页签。来源菜单显示当前选择，每个来源独立保留查询和结果。搜索框内提交，清空回到风格选择。Android 用导航栈中的 ViewModel 暂存列表，离开音乐时清空。鸿蒙 `MusicLibrary.ets` 沿用音阁顶栏和离线入口。
 
 **教训**　统一顶栏要对照实际触控位置。验收搜索时还要滚动结果、打开完整播放器再返回、往返切换来源。Pixel 3 实测从网易云 Jazz 列表第 6 行进入本地静音样本的播放页，返回、切到 Audius 搜索 Piano 再切回，仍停在 Jazz 第 6 行。
+
+### H333. 音乐播放条打开播客待播，登录提示不更新
+
+**现象**　播放音乐时，迷你播放条的队列按钮仍指向播客待播。网易云分类下方无论是否登录都显示同一段说明。
+
+**根因**　迷你条默认绑定播客待播，音乐连播使用另一份上下文队列。账号按钮观察了登录状态，分类下的说明使用固定文案。
+
+**修法**　播放音乐时将播放条与完整播放页的列表入口指向音乐队列，其他内容保持原行为。Android 的 OnlineMusicPanel 和 Apple 的 MusicAccountHint 直接观察已有登录态。音乐收藏和历史单独保存，使用播放器实际起播事件，避免将点选失败的歌曲记进历史。
+
+**教训**　验证入口时要检查列表的具体内容。Pixel 3 用独立调试包播放本地静音样本，验证播放列表切歌、重启恢复历史及清空后保留收藏。分别在已登录实例和未登录测试包核对提示，无需退出用户账号。
