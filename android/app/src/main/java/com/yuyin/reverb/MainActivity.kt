@@ -24,9 +24,6 @@ class MainActivity : ComponentActivity() {
     private var openPlayerSignal by mutableIntStateOf(0)
     // 小组件带过来的那一集:冷启动时播放器还没恢复,播放页要靠它装载成暂停态再进
     private var openEpisodeId by mutableStateOf<String?>(null)
-    // Spotify 授权回调(reverb-spotify://callback)进来时把音阁拨到 Spotify 段
-    private var openSectionSignal by mutableIntStateOf(0)
-    private var openSectionId by mutableStateOf<String?>(null)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleUtil.wrap(newBase))
@@ -39,7 +36,6 @@ class MainActivity : ComponentActivity() {
             openPlayerSignal++
             openEpisodeId = intent?.getStringExtra(EXTRA_OPEN_EPISODE)
         }
-        handleSpotifyCallback(intent)
 
         val app = application as ReverbApp
         val settings = app.container.settingsStore
@@ -53,12 +49,7 @@ class MainActivity : ComponentActivity() {
             val accepted by settings.privacyAccepted.collectAsStateWithLifecycle()
             ReverbTheme(mode = mode, fontScale = fontScale, accentIndex = accent) {
                 if (accepted) {
-                    ReverbRoot(
-                        openPlayerSignal = openPlayerSignal,
-                        openEpisodeId = openEpisodeId,
-                        openSectionSignal = openSectionSignal,
-                        openSectionId = openSectionId
-                    )
+                    ReverbRoot(openPlayerSignal = openPlayerSignal, openEpisodeId = openEpisodeId)
                 } else {
                     PrivacyConsentScreen(
                         onAccept = {
@@ -116,19 +107,6 @@ class MainActivity : ComponentActivity() {
             openPlayerSignal++
             openEpisodeId = intent.getStringExtra(EXTRA_OPEN_EPISODE)
         }
-        handleSpotifyCallback(intent)
-    }
-
-    /**
-     * Spotify 授权回调:`reverb-spotify://callback?code=…&state=…`。
-     * 回调地址交给 [com.yuyin.reverb.data.local.SpotifyAuthStore],由面板拿 verifier 换 token。
-     */
-    private fun handleSpotifyCallback(intent: Intent?) {
-        val data = intent?.data ?: return
-        if (data.scheme != "reverb-spotify") return
-        (application as ReverbApp).container.spotifyAuthStore.onCallbackUrl(data.toString())
-        openSectionId = com.yuyin.reverb.ui.screens.LIB_SEC_SPOTIFY
-        openSectionSignal++
     }
 
     companion object {

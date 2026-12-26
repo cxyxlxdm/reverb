@@ -308,13 +308,18 @@ class SettingsStore(context: Context) {
          *        逐字稿原文与译文都不离开设备。这是**既有域名的新用途**(下载另一类模型二进制),
          *        按口径 +1;同意页新增「端侧离线翻译」一段。
          *        同轮鸿蒙 13 → 14、macOS / iOS 14 → 15 —— 政策文本四端共用一份。
-         *   14 = 1.1.9。**Spotify 账号关联**:OAuth 授权令牌存进本机 `spotify_auth.json`
-         *        (不进备份 / 导出 / 日志),请求新增 Spotify 自己的接口域
-         *        `accounts.spotify.com` 与 `api.spotify.com`;同意页新增「Spotify 账号关联」一段。
-         *        同轮鸿蒙 14 → 15、macOS / iOS 15 → 16 —— 政策文本四端共用一份。
+         *
+         *   18 = 未发版(1.1.10)。在线音乐:向 Audius 请求分类/关键词/曲目,
+         *        向 music.163.com 及其接口域请求网易云曲目；网页会话使用 Cookie。
+         *        同轮 macOS / iOS 17 → 18。
+         *   19 = 未发版(1.1.10)。**网易云改用余音原生播放器取流**:新增
+         *        `interface.music.163.com` 的播放地址请求；扫码登录成功后可把
+         *        `MUSIC_U` / `__csrf` 登录 Cookie 存进本机 `netease_auth.json`
+         *        (不进备份 / 导出 / 日志),仅发给网易云用于取流。未登录仍只播放免费整曲。
+         *        同意页与隐私政策同步改写。同轮 macOS / iOS 18 → 19。
          *
          * 改这个数之后**必须重新打包**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
          */
-        const val PRIVACY_VERSION = 15
+        const val PRIVACY_VERSION = 19
     }
 }

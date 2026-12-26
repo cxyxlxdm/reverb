@@ -19,6 +19,9 @@ final class AppEnvironment: ObservableObject {
     let inbox = InboxStore()
     let settings = SettingsStore()
     let player = PlayerController()
+    /// 网易云账号登录态与只读取流。与 B 站账号同一套本机边界。
+    let neteaseAuth = NeteaseAuthStore()
+    lazy var netease = NeteaseSource(auth: neteaseAuth)
     let downloads = DownloadStore()
     let downloadManager: DownloadManager
     /// 应用内更新。与 Android `SelfUpdate` 同一条口径(发布页列表 + 版本比较),落点改为
@@ -61,6 +64,8 @@ final class AppEnvironment: ObservableObject {
         // 候选流缓存与探活游标都在它身上 —— 换实例等于每次起播重新摸一遍 PCDN。
         let repo = repository
         player.resolvePseudoUrl = { url in await repo.bilibili.resolvePlayback(url) }
+        let music = netease
+        player.resolveNeteaseUrl = { url in await music.resolvePlayback(url) }
         player.bindState(playbackState)
         // 恢复排在**依赖都绑好之后**:预载要能命中本地下载文件(优先本地源),
         // 续播起点要从历史读。它内部只在「当前没有在播的」时执行,重复调用是安全的。
@@ -86,6 +91,7 @@ final class AppEnvironment: ObservableObject {
         // 把低频本地存储的变更转发到自身,使观察 env 的视图能即时刷新(订阅/收藏/印记/批注/历史/下载)。
         // 不转发高频的 player(每 0.5s 进度)/settings,以免整树无谓重渲。
         for pub in [subscriptions.objectWillChange, stations.objectWillChange, searchHistory.objectWillChange,
+                    neteaseAuth.objectWillChange,
                     favorites.objectWillChange,
                     history.objectWillChange, stamps.objectWillChange, notes.objectWillChange,
                     inbox.objectWillChange,

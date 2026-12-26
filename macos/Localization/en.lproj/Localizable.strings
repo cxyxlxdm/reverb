@@ -1,6 +1,7 @@
 /* 余音 Reverb — English (en) */
 
 /* App & navigation */
+"加载更多" = "Load more";
 "发现" = "Discover";
 "音阁" = "Library";
 "余音" = "Reverb";
@@ -24,6 +25,21 @@
 "情感" = "Relationships";
 "艺术" = "Arts";
 "音乐" = "Music";
+"在线音乐" = "Online music";
+"网易云 · 网页" = "NetEase · Web";
+"搜索音乐" = "Search music";
+"打开播放器" = "Open player";
+"单曲或歌单的完整链接" = "Full song or playlist URL";
+"请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。" = "Paste a full music.163.com song or playlist URL. Short links are not supported.";
+"选一个分类，在余音里直接听 Audius。支持后台播放和锁屏控制。" = "Pick a genre to play Audius in Reverb, with background playback and lock screen controls.";
+"网易云网页扫码登录" = "Scan to sign in on NetEase Music’s website";
+"单曲" = "Track";
+"粘贴分享文案或多个完整链接" = "Paste shared text or full links";
+"网页未开始播放，请重试或选择其他曲目。" = "Playback did not start on the website. Try again or choose another track.";
+"网易云网页提供播放，部分曲目仅可试听。关闭在线音乐页将停止播放。" = "NetEase plays tracks on its website. Some are previews only. Closing Online Music stops playback.";
+"连接失败，请稍后重试" = "Unable to connect. Try again later.";
+"进入在线音乐时会向 Audius 请求所选分类或默认的华语曲目，搜索时发送关键词。点播后，Audius 或网易云音乐及其服务方会收到曲目或歌单编号、IP 地址和客户端信息，可能记录播放。网易云网页可能使用 Cookie。" = "Opening online music requests the selected category or Chinese music by default from Audius. Search sends keywords. Audius or NetEase Music and their providers receive track or playlist IDs, IP and client details and may log plays. NetEase pages may use cookies.";
+"收起在线播放器" = "Close online player";
 "亲子" = "Kids & Family";
 "影视" = "TV & Film";
 
@@ -341,7 +357,8 @@
 "· 电台：随机漫游，或按时段与情境推荐" = "· Radio: roam at random, or get picks by time of day and context";
 "· 直播电台：手动收下常听的网络电台，或搜索在线电台目录（radio-browser.info）、从随包精选加入；点一下直接听。播放页可把声音投到同一 Wi-Fi 下的电视或音箱（使用系统自带的 AirPlay 接收端选择器）" = "· Live radio: keep your favourite internet radio streams, search an online directory (radio-browser.info), or add from the built-in selection; tap to listen. On the player page you can cast the sound to a TV or speaker on the same Wi-Fi (using the system AirPlay picker)";
 "· 追更：订阅频道播过的单集全在这一栏，按时间倒序翻看，可在页头手动刷新，可单独设这一栏的播放模式" = "· Updates: every episode of your subscribed shows in one column, newest first; refresh from the header and give this column its own play mode";
-"· 音阁：订阅、收藏、下载、待播、历史、批注六栏管理" = "· Library: subscriptions, favorites, downloads, up next, history and notes in six sections";
+"· 音阁：订阅、收藏、下载、待播、历史、批注和音乐。可导入本地音乐与同名 LRC 歌词，标记喜欢并创建歌单" = "· Library: subscriptions, favorites, downloads, up next, history, notes and music. Import audio and matching LRC lyrics, like songs and create playlists.";
+"· 在线音乐：在余音直接播放 Audius 开放曲目，支持后台和锁屏切歌。网易云仅限网页播放" = "· Online music: play public Audius tracks in Reverb with background and lock screen controls. NetEase uses a web player.";
 "· 批量与直达：点任意单集封面直达它所属的频道；多个列表可切换「选择」把一批一次加入待播" = "· Batch and jump: click any episode cover to open its show; several lists have a Select mode to add a batch to Up Next at once";
 "· 离线下载：下载的单集长期留在本机" = "· Offline: downloaded episodes stay on this Mac";
 "· 播放缓存：播过的单集自动留在本机，下次直接本地起播；断网时已加载的列表与封面仍可浏览，可在设置一键清除" = "· Playback cache: episodes you play stay on this Mac and start locally next time; loaded lists and artwork remain browsable offline, clearable in Settings";
@@ -539,21 +556,27 @@
 /* 1.1.4 Bilibili account consent */
 "B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Bilibili account link (optional). Open Settings → Linked accounts and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous.";
 
-/* 1.1.9 Spotify account */
-"关联 Spotify 账号" = "Link Spotify account";
-"收藏节目" = "Saved shows";
-"搜索" = "Search";
-"加载更多" = "Load more";
-"Spotify 不提供应用内完整播放，点击条目会在 Spotify 中打开" = "Spotify does not allow full in-app playback; tapping an item opens it in Spotify.";
-"Spotify Client ID" = "Spotify Client ID";
-"关联 Spotify 账号后可以查看收藏节目的最新单集、收藏列表与搜索。授权在系统浏览器里完成，登录凭证只保存在本机，不会上传。" = "Link your Spotify account to see the latest episodes from your saved shows, your saved shows, and search. Authorization happens in your system browser; credentials stay on this device.";
-"在 Spotify 开发者后台创建应用，把重定向地址设为 reverb-spotify://callback，再把 Client ID 填在上面的输入框里。" = "Create an app in the Spotify developer dashboard, set the redirect URI to reverb-spotify://callback, then enter its Client ID above.";
-"正在等待 Spotify 授权…" = "Waiting for Spotify authorization…";
-"去 Spotify 授权" = "Authorize with Spotify";
-"授权失败，请检查 Client ID 与网络后重试" = "Authorization failed. Check the Client ID and network, then retry.";
-"收藏的节目暂时没有更新" = "No updates from your saved shows yet";
-"还没有收藏任何节目" = "You have not saved any shows yet";
-"搜索 Spotify 节目或单集" = "Search Spotify shows or episodes";
-"没有找到内容，换个关键词试试" = "Nothing found. Try another keyword.";
-"这个节目暂时没有单集" = "This show has no episodes yet";
-"Spotify 账号关联（可选）。你可以在音阁的 Spotify 段用 OAuth 授权登录，读取你的收藏节目、最新单集并搜索节目；该功能默认不启用，需要你先填写自己的 Spotify Client ID。授权令牌只保存在本机 spotify_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给 Spotify 自己的接口域（accounts.spotify.com、api.spotify.com）。单集点击后在 Spotify 中打开，本应用不代理或转存音频。" = "Spotify account link (optional). In the Spotify section of Library you can sign in via OAuth to read your saved shows, latest episodes and search shows; the feature is off by default and requires your own Spotify Client ID. The authorization token is stored only on this device in spotify_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Spotify's own API domains (accounts.spotify.com, api.spotify.com). Episodes open in Spotify; the app does not proxy or store audio.";
+"导入音乐" = "Import music";
+"搜索曲名或歌手" = "Song or artist";
+"全部歌曲" = "All songs";
+"我喜欢的音乐" = "Liked songs";
+"歌单" = "Playlist";
+"新建歌单" = "New playlist";
+"移除歌曲" = "Remove song";
+"移除曲库副本和关联歌词？原文件不受影响。" = "Remove the library copy and lyrics? Originals are kept.";
+"选择本地音频，可同时导入同名 LRC 歌词。支持「歌手 - 曲名」文件名。" = "Choose audio and optional matching LRC files. Use Artist - Title filenames.";
+"部分文件重名、不支持或无法读取" = "Some files already exist, are unsupported or unreadable";
+"私人曲库仅在本机保存所选音频和歌词的副本、歌单和喜欢的歌曲。移除副本不影响原文件。" = "Your private library stores copies of selected audio, lyrics, playlists and likes locally. Removing a copy keeps the original.";
+"没有匹配的歌曲" = "No matching songs";
+"在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Play free Audius and NetEase tracks in Reverb. Signing in lets you play songs your account already has access to. Background playback and lock screen controls are supported.";
+"· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Online music: play free Audius and NetEase tracks in Reverb; signing in lets you play songs your account already has access to, with background and lock screen controls";
+"进入在线音乐时会向 Audius 或网易云发送所选分类、搜索关键词或曲目编号；点播后它们及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "Opening online music sends the selected category, search keyword or track ID to Audius or NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams.";
+"网易云" = "NetEase";
+"登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。" = "Signing in lets you play songs your account already has access to; without signing in, only free full tracks play. Membership, purchases and regional limits remain up to NetEase.";
+"退出网易云" = "Sign out of NetEase";
+"扫码登录网易云" = "Scan to sign in to NetEase";
+"搜索歌曲，或粘贴网易云单曲 / 歌单链接" = "Search, or paste a NetEase song / playlist link";
+"用网易云音乐 App 扫码" = "Scan with the NetEase Cloud Music app";
+"二维码已过期，请刷新" = "QR code expired. Refresh it.";
+"已扫码，请在手机上确认" = "Scanned. Confirm on your phone.";
+"登录只用于获取账号已有权益的曲目；余音不保存密码。" = "Signing in is only used to fetch tracks your account already has access to. Reverb never stores your password.";

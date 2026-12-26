@@ -46,7 +46,7 @@ class PlaybackService : MediaSessionService() {
         val dataSourceFactory = ResolvingDataSource.Factory(DefaultDataSource.Factory(this)) { spec ->
             val url = spec.uri.toString()
             val bili = BilibiliSource.needsStreamHeaders(url)
-            val auth = feedAuth.headerForUrl(url)
+            val auth = if (spec.uri.host == "api.audius.co") null else feedAuth.headerForUrl(url)
             if (!bili && auth == null) {
                 spec
             } else {

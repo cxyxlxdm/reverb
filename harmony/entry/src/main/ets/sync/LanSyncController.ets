@@ -605,7 +605,7 @@ export class LanSyncController {
     const p = PlayerController.get();
     const ep = p.current;
     // 直播流不参与交接:它没有时间轴,交接过去只会从头开始放一条流。
-    if (ep === null || ep.isLive === true) return Promise.resolve(null);
+    if (ep === null || ep.isLive === true || ep.id.startsWith('local-music:')) return Promise.resolve(null);
     const s = new LanPlaybackStatus();
     s.episode = ep;
     s.positionMs = Math.max(0, p.positionMs);
@@ -620,7 +620,7 @@ export class LanSyncController {
   private async pauseForTake(): Promise<LanPlaybackStatus | null> {
     const p = PlayerController.get();
     const ep = p.current;
-    if (ep === null || ep.isLive === true) return null;
+    if (ep === null || ep.isLive === true || ep.id.startsWith('local-music:')) return null;
     const pos = await p.pauseForHandoff();
     const s = new LanPlaybackStatus();
     s.episode = ep;

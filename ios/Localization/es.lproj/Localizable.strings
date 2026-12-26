@@ -24,6 +24,21 @@
 "情感" = "Relaciones";
 "艺术" = "Arte";
 "音乐" = "Música";
+"在线音乐" = "Música en línea";
+"网易云 · 网页" = "NetEase · Web";
+"搜索音乐" = "Buscar música";
+"打开播放器" = "Abrir reproductor";
+"单曲或歌单的完整链接" = "URL completa de canción o lista";
+"请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。" = "Pega la URL completa de una canción o lista de music.163.com, sin acortar.";
+"选一个分类，在余音里直接听 Audius。支持后台播放和锁屏控制。" = "Elige un género para escuchar Audius en Reverb, con reproducción en segundo plano y controles en la pantalla bloqueada.";
+"网易云网页扫码登录" = "Escanear para acceder a la web de NetEase Music";
+"单曲" = "Canción";
+"粘贴分享文案或多个完整链接" = "Pega texto compartido o enlaces completos";
+"网页未开始播放，请重试或选择其他曲目。" = "La reproducción en la web no ha comenzado. Inténtalo de nuevo o elige otra canción.";
+"网易云网页提供播放，部分曲目仅可试听。关闭在线音乐页将停止播放。" = "NetEase reproduce en su web. Algunas canciones solo tienen vista previa. Cerrar la página de música en línea detiene la reproducción.";
+"连接失败，请稍后重试" = "Error de conexión. Inténtalo más tarde.";
+"进入在线音乐时会向 Audius 请求所选分类或默认的华语曲目，搜索时发送关键词。点播后，Audius 或网易云音乐及其服务方会收到曲目或歌单编号、IP 地址和客户端信息，可能记录播放。网易云网页可能使用 Cookie。" = "Al abrir música en línea se pide a Audius el género elegido o música china por defecto. La búsqueda envía palabras clave. Audius, NetEase y sus proveedores reciben los identificadores de canciones o listas, IP y datos del cliente y pueden registrar reproducciones. NetEase puede usar cookies.";
+"收起在线播放器" = "Cerrar reproductor";
 "亲子" = "Infantil";
 "影视" = "Cine y TV";
 
@@ -333,7 +348,8 @@
 "· 电台：随机漫游，或按时段与情境推荐" = "· Radio: paseo aleatorio, o recomendaciones por hora y contexto";
 "· 直播电台：手动收下常听的网络电台，或搜索在线电台目录（radio-browser.info）、从随包精选加入；点一下直接听。播放页可把声音投到同一 Wi-Fi 下的电视或音箱（使用系统自带的 AirPlay 接收端选择器）" = "· Radio en directo: guarda tus emisoras de internet, busca en el directorio en línea (radio-browser.info) o añade desde la selección incluida; toca para escuchar. En la página de reproducción puedes enviar el sonido a un televisor o altavoz de la misma Wi-Fi (con el selector AirPlay del sistema)";
 "· 追更：订阅频道播过的单集全在这一栏，按时间倒序翻看，可在页头手动刷新，可单独设这一栏的播放模式" = "· Novedades: todos los episodios de tus suscripciones en una columna, del más reciente al más antiguo; actualiza desde la cabecera y dale a esta columna su propio modo de reproducción";
-"· 音阁：订阅、收藏、下载、待播、历史、批注六栏管理" = "· Biblioteca: suscripciones, favoritos, descargas, en espera, historial y notas en seis secciones";
+"· 音阁：订阅、收藏、下载、待播、历史、批注和音乐。可导入本地音乐与同名 LRC 歌词，标记喜欢并创建歌单" = "· Biblioteca: suscripciones, favoritos, descargas, a continuación, historial, notas y música. Importa audio y letras LRC, marca favoritos y crea listas.";
+"· 在线音乐：在余音直接播放 Audius 开放曲目，支持后台和锁屏切歌。网易云仅限网页播放" = "· Música en línea: reproduce Audius en Reverb en segundo plano con controles de pantalla bloqueada. NetEase usa un reproductor web.";
 "· 批量与直达：点任意单集封面直达它所属的频道；多个列表可切换「选择」把一批一次加入待播" = "· Lote y salto: haz clic en la portada de cualquier episodio para abrir su programa; varias listas tienen un modo Seleccionar para añadir un lote a En espera de una vez";
 "· 离线下载：下载的单集长期留在本机" = "· Sin conexión: los episodios descargados se quedan en este Mac";
 "· 播放缓存：播过的单集自动留在本机，下次直接本地起播；断网时已加载的列表与封面仍可浏览，可在设置一键清除" = "· Caché de reproducción: los episodios que escuchas se quedan en este Mac y la próxima vez empiezan en local; las listas y portadas ya cargadas siguen visibles sin conexión y se borran desde Ajustes";
@@ -579,21 +595,27 @@
 /* 1.1.4 Bilibili account consent */
 "B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Vinculación con Bilibili (opcional). Abre Ajustes → Cuentas vinculadas e inicia sesión con código QR o SMS para leer las cuentas que sigues y sus publicaciones recientes, y escuchar vídeos como episodios. Sin iniciar sesión puedes ver lo popular y buscar programas en la sección Bilibili de Biblioteca. La cookie de inicio de sesión se guarda solo en este dispositivo en bilibili_auth.json, nunca en copias de seguridad, exportaciones ni registros, y se elimina al cerrar sesión. Solo se envía a los endpoints de Bilibili; la búsqueda por palabra clave y la reproducción siguen siendo anónimas.";
 
-/* 1.1.9 Spotify account */
-"关联 Spotify 账号" = "Vincular cuenta de Spotify";
-"收藏节目" = "Programas guardados";
-"搜索" = "Buscar";
-"加载更多" = "Cargar más";
-"Spotify 不提供应用内完整播放，点击条目会在 Spotify 中打开" = "Spotify no permite la reproducción completa dentro de la app; al tocar un elemento se abre en Spotify.";
-"Spotify Client ID" = "Spotify Client ID";
-"关联 Spotify 账号后可以查看收藏节目的最新单集、收藏列表与搜索。授权在系统浏览器里完成，登录凭证只保存在本机，不会上传。" = "Vincula tu cuenta de Spotify para ver los últimos episodios de tus programas guardados, tus programas guardados y buscar. La autorización se realiza en el navegador del sistema; las credenciales se quedan en este dispositivo.";
-"在 Spotify 开发者后台创建应用，把重定向地址设为 reverb-spotify://callback，再把 Client ID 填在上面的输入框里。" = "Crea una aplicación en el panel de desarrolladores de Spotify, configura la URI de redirección como reverb-spotify://callback y escribe su Client ID arriba.";
-"正在等待 Spotify 授权…" = "Esperando la autorización de Spotify…";
-"去 Spotify 授权" = "Autorizar con Spotify";
-"授权失败，请检查 Client ID 与网络后重试" = "La autorización falló. Revisa el Client ID y la red e inténtalo de nuevo.";
-"收藏的节目暂时没有更新" = "Todavía no hay novedades de tus programas guardados";
-"还没有收藏任何节目" = "Aún no has guardado ningún programa";
-"搜索 Spotify 节目或单集" = "Buscar programas o episodios de Spotify";
-"没有找到内容，换个关键词试试" = "No se encontró nada. Prueba con otra palabra.";
-"这个节目暂时没有单集" = "Este programa aún no tiene episodios";
-"Spotify 账号关联（可选）。你可以在音阁的 Spotify 段用 OAuth 授权登录，读取你的收藏节目、最新单集并搜索节目；该功能默认不启用，需要你先填写自己的 Spotify Client ID。授权令牌只保存在本机 spotify_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给 Spotify 自己的接口域（accounts.spotify.com、api.spotify.com）。单集点击后在 Spotify 中打开，本应用不代理或转存音频。" = "Vinculación de cuenta de Spotify (opcional). En la sección Spotify de Biblioteca puedes iniciar sesión mediante OAuth para leer tus programas guardados, los últimos episodios y buscar programas; la función está desactivada de forma predeterminada y requiere tu propio Client ID de Spotify. El token de autorización se guarda solo en este dispositivo, en spotify_auth.json, nunca en copias de seguridad, exportaciones ni registros, y se elimina al cerrar sesión. Solo se envía a los dominios propios de Spotify (accounts.spotify.com, api.spotify.com). Los episodios se abren en Spotify; la app no hace de proxy ni almacena audio.";
+"导入音乐" = "Importar música";
+"搜索曲名或歌手" = "Canción o artista";
+"全部歌曲" = "Todas las canciones";
+"我喜欢的音乐" = "Favoritas";
+"歌单" = "Lista de reproducción";
+"新建歌单" = "Nueva lista";
+"移除歌曲" = "Quitar canción";
+"移除曲库副本和关联歌词？原文件不受影响。" = "¿Quitar la copia y la letra? Se conservan los originales.";
+"选择本地音频，可同时导入同名 LRC 歌词。支持「歌手 - 曲名」文件名。" = "Elige audio y archivos LRC del mismo nombre. Formato sugerido «Artista - Título».";
+"部分文件重名、不支持或无法读取" = "Hay archivos duplicados, incompatibles o ilegibles";
+"私人曲库仅在本机保存所选音频和歌词的副本、歌单和喜欢的歌曲。移除副本不影响原文件。" = "La biblioteca privada guarda copias del audio, letras, listas y favoritos en el dispositivo. Los originales se conservan.";
+"没有匹配的歌曲" = "No hay coincidencias";
+"在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Escucha canciones gratuitas de Audius y NetEase en Reverb. Al iniciar sesión puedes reproducir las canciones que tu cuenta ya permite. Admite reproducción en segundo plano y controles en la pantalla bloqueada.";
+"· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Música en línea: escucha canciones gratuitas de Audius y NetEase en Reverb; al iniciar sesión puedes reproducir las canciones que tu cuenta ya permite, con reproducción en segundo plano y controles en la pantalla bloqueada";
+"进入在线音乐时会向 Audius 或网易云发送所选分类、搜索关键词或曲目编号；点播后它们及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "Al abrir música en línea se envía la categoría elegida, la palabra clave o el identificador de la canción a Audius o NetEase. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Iniciar sesión guarda la cookie solo en este dispositivo y la envía a NetEase para obtener la reproducción.";
+"网易云" = "NetEase";
+"登录后可播放账号已有权益的歌曲，未登录只播放免费整曲。会员、购买与地区限制仍由网易云决定。" = "Al iniciar sesión puedes reproducir las canciones que tu cuenta ya permite; sin sesión solo se reproducen canciones completas gratuitas. La membresía, las compras y las restricciones regionales siguen dependiendo de NetEase.";
+"退出网易云" = "Cerrar sesión de NetEase";
+"扫码登录网易云" = "Escanear para acceder a NetEase";
+"搜索歌曲，或粘贴网易云单曲 / 歌单链接" = "Buscar, o pegar un enlace de canción / lista de NetEase";
+"用网易云音乐 App 扫码" = "Escanea con la app de NetEase Cloud Music";
+"二维码已过期，请刷新" = "El código QR caducó. Actualízalo.";
+"已扫码，请在手机上确认" = "Escaneado. Confirma en el teléfono.";
+"登录只用于获取账号已有权益的曲目；余音不保存密码。" = "La sesión solo se usa para obtener canciones que tu cuenta ya permite. Reverb nunca guarda tu contraseña.";

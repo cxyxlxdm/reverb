@@ -59,8 +59,29 @@ class QrCodeTest {
     }
 
     @Test
+    fun `长登录地址与标准二维码矩阵一致`() {
+        // Python qrcode 8.2，字节模式 L，去静区，按完整矩阵惩罚分选掩码。
+        val vectors = mapOf(
+            230 to "c27cc0ff6ff3c0382f94c6c3969cdd8f035b153e22b5c1552375ab7b41e6f87c",
+            231 to "ea4207bc335e341f76e4422a9a4946d7194c6eaded416d5f59f1fa7df8a1129f",
+            272 to "7280e78082de47e2dbca35fafe6cdabdecae8ca5cf43654f6c2e249d911f9b34",
+            322 to "43a43a4ecb66e90948c4c85bab6750369f99fd41cb4ccd69085b327494e89e0e",
+            368 to "064679686602ab9e917236ffbf0d552874c2e1e6c0a38d25ed5ead152b7ca414",
+            426 to "3b0d6190b2f30018f7efa44cc40da7753672232e831468959f41a250eacebaea",
+            459 to "c1b4365b565af2bfeea978885b707589c46f628d217a01fa9b10e1c2158651be",
+            512 to "295a7813b7ab01cb065e05f87c62a16ef574b67975d96e40dc76608236bdab19",
+            520 to "63725e263142d7588759b072697eda447a4cdf1dbdcd1701c6f8e226b0ab533a"
+        )
+        for ((length, expected) in vectors) {
+            val matrix = rows("x".repeat(length)).joinToString("")
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(matrix.toByteArray())
+            assertEquals("length=$length", expected, digest.joinToString("") { "%02x".format(it) })
+        }
+    }
+
+    @Test
     fun `超出字节容量直接抛异常而不截断`() {
-        val tooLong = "x".repeat(231)
+        val tooLong = "x".repeat(521)
         assertThrows(IllegalArgumentException::class.java) { QrCode.encode(tooLong) }
     }
 }

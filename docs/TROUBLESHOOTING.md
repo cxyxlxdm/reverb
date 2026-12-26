@@ -598,4 +598,5 @@
 | H328 | [H-15](TROUBLESHOOTING-H-15.md) | 逐字稿页的图标看着"溢出到第二行"——其实是页内那一排，顶栏本身已经占满 |
 | H329 | [H-15](TROUBLESHOOTING-H-15.md) | 「鼓腹而游」从榜单/iTunes 点进去还是"数据源暂不可用"——它是 H318 漏掉的节目 |
 | H330 | [H-15](TROUBLESHOOTING-H-15.md) | 鼓腹而游不是孤例：榜单未登记的 xyzfm 源是共性缺口 |
+| H331 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙商店档目录开关测试的前提错误 |
 

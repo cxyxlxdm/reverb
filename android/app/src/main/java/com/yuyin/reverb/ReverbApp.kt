@@ -71,17 +71,18 @@ class AppContainer(app: Application) {
     val bilibiliAuthStore = com.yuyin.reverb.data.local.BilibiliAuthStore(app)
 
     /**
-     * Spotify 账号登录态(1.1.9,OAuth PKCE)。口径与 B 站那份相同:只存本机、
-     * 不进任何备份;只发给 Spotify 自己的接口域(`accounts.spotify.com` / `api.spotify.com`)。
+     * 网易云账号登录态（1.1.10）。与 B 站一样只存本机、只发给平台自己的接口域。
+     * 未登录时在线音乐仍可搜索和播放免费曲目，登录只用于账号已有权益的曲目。
      */
-    val spotifyAuthStore = com.yuyin.reverb.data.local.SpotifyAuthStore(app)
+    val neteaseAuthStore = com.yuyin.reverb.data.local.NeteaseAuthStore(app)
+    /** 网易云只读取流：搜索/详情/歌单走明文接口，播放地址走 EAPI。 */
+    val neteaseSource = com.yuyin.reverb.data.remote.NeteaseSource(httpClient, neteaseAuthStore)
 
     // (私有源是用户自己带凭据的那一类,不改变"公共目录零配置"这条。)
     val repository = PodcastRepository(
         httpClient, popularCache, seedCatalog, feedCache, feedAuthStore,
         thirdPartyContentEnabled = { settingsStore.thirdPartyContentEnabled.value },
-        bilibiliAuth = bilibiliAuthStore,
-        spotifyAuth = spotifyAuthStore
+        bilibiliAuth = bilibiliAuthStore
     )
 
     init {
@@ -190,6 +191,14 @@ class ReverbApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // 升级时只清理已下线账号模块的私有文件和独立设置，不触碰其他账号。
+        for (name in listOf("spotify_auth.json", "spotify_cookie.json")) {
+            deleteFile(name)
+            deleteFile("$name.tmp")
+        }
+        getSharedPreferences("reverb_settings", MODE_PRIVATE).edit()
+            .remove("spotify_client_id").remove("spotify_auth_mode")
+            .remove("spotify_pending_verifier").remove("spotify_pending_state").apply()
         com.yuyin.reverb.util.Logger.init(this)
         container = AppContainer(this)
 
@@ -203,6 +212,7 @@ class ReverbApp : Application(), Configuration.Provider {
         // 视频源的直链要现取(2 小时失效),所以播放层要握着一个能联网的对象;
         // 与 repo 共用同一个 client,不另建连接池。
         PlayerController.bindBilibili(container.repository.bilibili)
+        PlayerController.bindNetease(container.neteaseSource)
         PlayerController.bindSettings(container.settingsStore)
         PlayerController.bindListenStats(container.listenStatsStore)
         PlayerController.bindState(container.playbackStateStore)

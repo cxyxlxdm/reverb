@@ -51,7 +51,7 @@ struct PlayerView: View {
         VStack(spacing: 0) {
             header
             if let ep = player.current {
-                content(ep)
+                if ep.isMusic { MusicNowPlaying(ep: ep) } else { content(ep) }
             } else {
                 Spacer()
                 Text("没有正在播放的内容").foregroundStyle(.secondary)

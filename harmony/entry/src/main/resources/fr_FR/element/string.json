@@ -526,7 +526,7 @@
     },
     {
       "name": "set_features_sub",
-      "value": "Activez les modules selon vos besoins : transcription, diffusion, synchronisation locale, Bilibili et Spotify"
+      "value": "Activez les modules selon vos besoins : transcription, diffusion, synchronisation locale et Bilibili"
     },
     {
       "name": "dlg_features_title",
@@ -1418,7 +1418,7 @@
     },
     {
       "name": "about_p_features",
-      "value": "· Découvrir : collez une adresse RSS ci-dessus pour vous abonner\n· Rechercher : le champ de recherche sert à coller des adresses RSS ; les liens récents restent dans un historique local (supprimez une entrée ou tout effacer)\n· Partager une émission : créez une image avec sa pochette, son titre, sa description et la marque Reverb\n· Nouveautés : tous les épisodes de vos émissions suivies, du plus récent au plus ancien, dans un onglet dédié\n· Bibliothèque : abonnements, favoris, téléchargements, à suivre, historique et annotations\n· Lot et raccourcis : touchez la pochette d'un épisode pour ouvrir sa chaîne ; dans Nouveautés, Favoris, Téléchargements, Historique ou la page d'une émission, appuyez longuement puis choisissez « Sélectionner plusieurs » pour les ajouter en bloc à la file\n· Hors ligne : téléchargez des épisodes sur l'appareil, au besoin uniquement en Wi-Fi\n· Cache de lecture : les épisodes écoutés restent sur l'appareil et se relisent hors connexion ; listes et pochettes déjà chargées restent consultables sans réseau, à effacer dans Réglages\n· Lecture : vitesse, saut, minuteur, modes de lecture (séquentiel / lecture en boucle / aléatoire), reprise, contrôles en arrière-plan et écran verrouillé ; diffusion depuis le lecteur vers un téléviseur ou une enceinte du même Wi-Fi\n· Transcription : transcription sur l’appareil (chinois, anglais, japonais, coréen et cantonais), ou lisez celle de l’éditeur lorsqu’elle existe ; recherche plein texte, export en texte ou Markdown à partager\n· Annotations : gardez la seconde où une phrase vous touche et écrivez un mot dessus ; la section Annotations en fait une frise que vous relancez d'un geste\n· Notes : glissez sur la page du lecteur\n· Chapitres : pour les épisodes dont l’éditeur fournit une liste de chapitres, le chapitre en cours s’affiche au-dessus de la barre de progression ; touchez pour y aller. La liste est mise en cache et reste consultable hors connexion\n· Rappels : notification à chaque nouvel épisode\n· Sauvegarde système : abonnements, favoris, historique, téléchargements (liens uniquement), sceaux, annotations, statistiques d'écoute et réglages sont sauvegardés par le système et migrent vers un nouvel appareil ; l'audio et les transcriptions ne sont pas inclus\n· Apparence : sombre/clair/système, taille du texte, couleur d'accent, plusieurs langues"
+      "value": "· Découvrir : collez une adresse RSS ci-dessus pour vous abonner\n· Rechercher : le champ de recherche sert à coller des adresses RSS ; les liens récents restent dans un historique local (supprimez une entrée ou tout effacer)\n· Partager une émission : créez une image avec sa pochette, son titre, sa description et la marque Reverb\n· Nouveautés : tous les épisodes de vos émissions suivies, du plus récent au plus ancien, dans un onglet dédié\n· Bibliothèque : abonnements, favoris, téléchargements, à suivre, historique, notes et musique. Importez vos morceaux et paroles LRC, ajoutez des favoris et créez des listes.\n· Lot et raccourcis : touchez la pochette d'un épisode pour ouvrir sa chaîne ; dans Nouveautés, Favoris, Téléchargements, Historique ou la page d'une émission, appuyez longuement puis choisissez « Sélectionner plusieurs » pour les ajouter en bloc à la file\n· Hors ligne : téléchargez des épisodes sur l'appareil, au besoin uniquement en Wi-Fi\n· Cache de lecture : les épisodes écoutés restent sur l'appareil et se relisent hors connexion ; listes et pochettes déjà chargées restent consultables sans réseau, à effacer dans Réglages\n· Lecture : vitesse, saut, minuteur, modes de lecture (séquentiel / lecture en boucle / aléatoire), reprise, contrôles en arrière-plan et écran verrouillé ; diffusion depuis le lecteur vers un téléviseur ou une enceinte du même Wi-Fi\n· Transcription : transcription sur l’appareil (chinois, anglais, japonais, coréen et cantonais), ou lisez celle de l’éditeur lorsqu’elle existe ; recherche plein texte, export en texte ou Markdown à partager\n· Annotations : gardez la seconde où une phrase vous touche et écrivez un mot dessus ; la section Annotations en fait une frise que vous relancez d'un geste\n· Notes : glissez sur la page du lecteur\n· Chapitres : pour les épisodes dont l’éditeur fournit une liste de chapitres, le chapitre en cours s’affiche au-dessus de la barre de progression ; touchez pour y aller. La liste est mise en cache et reste consultable hors connexion\n· Rappels : notification à chaque nouvel épisode\n· Sauvegarde système : abonnements, favoris, historique, téléchargements (liens uniquement), sceaux, annotations, statistiques d'écoute et réglages sont sauvegardés par le système et migrent vers un nouvel appareil ; l'audio et les transcriptions ne sont pas inclus\n· Apparence : sombre/clair/système, taille du texte, couleur d'accent, plusieurs langues"
     },
     {
       "name": "about_h_philosophy",
@@ -2285,88 +2285,76 @@
       "value": "En le supprimant, la prochaine traduction devra le retélécharger (environ 246 Mo). Les traductions déjà générées ne sont pas affectées."
     },
     {
-      "name": "lib_spotify",
-      "value": "Spotify"
+      "name": "lib_music",
+      "value": "Musique"
     },
     {
-      "name": "set_spotify",
-      "value": "Spotify"
+      "name": "lib_music_add",
+      "value": "Importer"
     },
     {
-      "name": "spotify_login_desc",
-      "value": "Associez votre compte Spotify pour voir les derniers épisodes de vos émissions enregistrées, vos émissions enregistrées et effectuer des recherches. L’autorisation se fait dans le navigateur du système ; les identifiants restent sur cet appareil."
+      "name": "lib_music_find",
+      "value": "Titre ou artiste"
     },
     {
-      "name": "spotify_client_id_label",
-      "value": "Spotify Client ID"
+      "name": "lib_music_all",
+      "value": "Tous les titres"
     },
     {
-      "name": "spotify_redirect_hint",
-      "value": "Créez une application dans le tableau de bord développeur de Spotify, définissez l’URI de redirection sur reverb-spotify://callback, puis saisissez son Client ID ci-dessus."
+      "name": "lib_music_liked",
+      "value": "Titres aimés"
     },
     {
-      "name": "spotify_login_button",
-      "value": "Autoriser avec Spotify"
+      "name": "lib_music_list",
+      "value": "Liste de lecture"
     },
     {
-      "name": "spotify_login_waiting",
-      "value": "En attente de l’autorisation Spotify…"
+      "name": "lib_music_new",
+      "value": "Nouvelle liste"
     },
     {
-      "name": "spotify_login_failed",
-      "value": "L’autorisation a échoué. Vérifiez le Client ID et le réseau, puis réessayez."
+      "name": "lib_music_remove",
+      "value": "Retirer le titre"
     },
     {
-      "name": "spotify_logout",
-      "value": "Se déconnecter"
+      "name": "lib_music_confirm",
+      "value": "Retirer la copie et les paroles ? Les originaux sont conservés."
     },
     {
-      "name": "spotify_tab_feed",
-      "value": "Nouveautés"
+      "name": "lib_music_hint",
+      "value": "Sélectionnez des fichiers audio et LRC de même nom. Format conseillé « Artiste - Titre »."
     },
     {
-      "name": "spotify_tab_saved",
-      "value": "Émissions enregistrées"
+      "name": "lib_music_failed",
+      "value": "Certains fichiers existent déjà ou sont incompatibles ou illisibles"
     },
     {
-      "name": "spotify_tab_search",
-      "value": "Rechercher"
+      "name": "lib_music_privacy",
+      "value": "La bibliothèque privée conserve sur cet appareil les copies audio, les paroles, les listes et les favoris. Les originaux restent intacts."
     },
     {
-      "name": "spotify_episodes",
-      "value": "Épisodes"
+      "name": "lib_music_done",
+      "value": "Terminé"
     },
     {
-      "name": "spotify_feed_empty",
-      "value": "Aucune nouveauté pour l’instant parmi vos émissions enregistrées"
+      "name": "lib_music_cancel",
+      "value": "Annuler"
     },
     {
-      "name": "spotify_saved_empty",
-      "value": "Vous n’avez encore enregistré aucune émission"
+      "name": "lib_music_empty",
+      "value": "Aucun titre trouvé"
     },
     {
-      "name": "spotify_episodes_empty",
-      "value": "Cette émission n’a pas encore d’épisode"
+      "name": "lib_music_seq",
+      "value": "Dans l’ordre"
     },
     {
-      "name": "spotify_search_hint",
-      "value": "Rechercher des émissions ou des épisodes Spotify"
+      "name": "lib_music_repeat",
+      "value": "Répéter le titre"
     },
     {
-      "name": "spotify_search_empty",
-      "value": "Aucun résultat. Essayez un autre mot-clé."
-    },
-    {
-      "name": "spotify_open_hint",
-      "value": "Spotify n’autorise pas la lecture complète dans l’application ; toucher un élément l’ouvre dans Spotify."
-    },
-    {
-      "name": "spotify_refresh",
-      "value": "Actualiser"
-    },
-    {
-      "name": "privacy_consent_spotify",
-      "value": "Association de compte Spotify (facultative). Dans la section Spotify de la Bibliothèque, vous pouvez vous connecter via OAuth pour lire vos émissions enregistrées, les derniers épisodes et rechercher des émissions ; la fonction est désactivée par défaut et nécessite votre propre Client ID Spotify. Le jeton d’autorisation est stocké uniquement sur cet appareil dans spotify_auth.json, jamais dans les sauvegardes, exportations ou journaux, et il est supprimé à la déconnexion. Il n’est envoyé qu’aux domaines propres à Spotify (accounts.spotify.com, api.spotify.com). Les épisodes s’ouvrent dans Spotify ; l’application ne relaie ni ne stocke l’audio."
+      "name": "lib_music_shuffle",
+      "value": "Aléatoire"
     }
   ]
 }

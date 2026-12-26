@@ -455,7 +455,13 @@ enum AppSupport {
     /// 让手机用户为一件他们已经同意过的事再点一次同意,不是谨慎,是骚扰。
     /// **1.0.7 的直播流没有 +1**:它不引入任何有名有姓的第三方 —— 请求的就是用户自己
     /// 粘贴的那条流地址,与「粘 RSS」同一类,同意页正文早已写明「直接请求发布方或托管方」。
-    static let privacyVersion = 16
+    /// **18 = 未发版(1.1.10)** —— 在线音乐:向 Audius 请求分类/关键词/曲目,
+    /// 向 music.163.com 及其接口域请求网易云曲目;同轮 Android 一起 18。
+    /// **19 = 未发版(1.1.10)** —— 网易云改用余音原生播放器取流:新增
+    /// `interface.music.163.com` 的播放地址请求；扫码登录成功后可把 `MUSIC_U` /
+    /// `__csrf` 存进本机 `netease_auth.json`(不进备份 / 导出 / 日志),只发给网易云。
+    /// 同轮 Android 18 → 19。
+    static let privacyVersion = 19
     @Published private(set) var privacyAccepted: Bool
     /// 界面语言。"" = 跟随系统;否则为语言代码(zh-Hans/zh-Hant/en/fr/es)。写入 AppleLanguages,重启后生效。
     @Published var language: String {
@@ -471,6 +477,11 @@ enum AppSupport {
     }
 
     init() {
+        // 清理已下线账号的本地授权，不读取文件内容。
+        try? FileManager.default.removeItem(at: AppSupport.dir.appendingPathComponent("spotify_auth.json"))
+        for key in ["spotify_client_id", "spotify_pending_verifier", "spotify_pending_state"] {
+            d.removeObject(forKey: key)
+        }
         themeMode = d.object(forKey: "theme_mode") as? Int ?? 0
         accentIndex = d.object(forKey: "accent_index") as? Int ?? 0
         fontScale = d.object(forKey: "font_scale") as? Double ?? 1.0

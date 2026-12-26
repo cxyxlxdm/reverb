@@ -44,8 +44,6 @@ struct SettingsView: View {
     @State private var showFeatures = false
     /// 1.1.5:第三方账号关联入口。
     @State private var showBiliAccount = false
-    /// 1.1.9:Spotify 账号关联入口。
-    @State private var showSpotifyAccount = false
     @State private var mailDraft = false
     @State private var mailBody = ""
     @State private var mailLogData = Data()
@@ -96,13 +94,6 @@ struct SettingsView: View {
                 Button { showBiliAccount = true } label: {
                     HStack {
                         Label("关联 B 站账号", systemImage: "link")
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }
-                }
-                Button { showSpotifyAccount = true } label: {
-                    HStack {
-                        Label("关联 Spotify 账号", systemImage: "music.note.list")
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(.secondary)
                     }
@@ -374,11 +365,6 @@ struct SettingsView: View {
             BilibiliFollowSheet()
                 .environmentObject(env)
                 .environmentObject(player)
-                .environmentObject(settings)
-        }
-        .sheet(isPresented: $showSpotifyAccount) {
-            SpotifyFollowSheet()
-                .environmentObject(env)
                 .environmentObject(settings)
         }
         .sheet(isPresented: $showFootprint) {

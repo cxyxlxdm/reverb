@@ -55,7 +55,11 @@ data class Episode(
     val chaptersUrl: String = "",
     /// 章节表的 MIME,目前只认 JSON(`application/json+chapters` / `application/json`)
     val chaptersType: String = ""
-)
+) {
+    val isOnlineMusic: Boolean get() = id.startsWith("audius-track:") || id.startsWith("netease-track:")
+    val isNeteaseMusic: Boolean get() = id.startsWith("netease-track:")
+    val isMusic: Boolean get() = isOnlineMusic || id.startsWith("local-music:")
+}
 
 /**
  * 逐字稿里的一个词/字及其时刻(逐词高亮用)。与 macOS `TranscribedWord` 字段一致。

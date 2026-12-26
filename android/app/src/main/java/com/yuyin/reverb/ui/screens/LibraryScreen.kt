@@ -95,9 +95,9 @@ const val LIB_SEC_DL = "dl"
 const val LIB_SEC_QUEUE = "queue"
 const val LIB_SEC_HISTORY = "history"
 const val LIB_SEC_NOTES = "notes"
+const val LIB_SEC_MUSIC = "music"
 const val LIB_SEC_BILIBILI = "bilibili"
 const val LIB_SEC_RADIO = "radio"
-const val LIB_SEC_SPOTIFY = "spotify"
 
 private data class LibraryEntry(val id: String, val label: String, val icon: ImageVector)
 
@@ -128,13 +128,12 @@ fun LibraryScreen(
         add(LibraryEntry(LIB_SEC_QUEUE, stringResource(R.string.lib_queue), Icons.AutoMirrored.Rounded.QueueMusic))
         add(LibraryEntry(LIB_SEC_HISTORY, stringResource(R.string.lib_history), Icons.Rounded.History))
         add(LibraryEntry(LIB_SEC_NOTES, stringResource(R.string.lib_notes), Icons.Rounded.EditNote))
+        add(LibraryEntry(LIB_SEC_MUSIC, stringResource(R.string.lib_music), Icons.AutoMirrored.Rounded.QueueMusic))
         add(LibraryEntry(LIB_SEC_BILIBILI, stringResource(R.string.lib_bilibili), Icons.Rounded.SmartDisplay))
         // 电台从底栏搬进来后仍受「启用电台」设置控制:关掉时整行不出现(原来也是整格消失)。
         if (radioEnabled) {
             add(LibraryEntry(LIB_SEC_RADIO, stringResource(R.string.nav_radio), Icons.Rounded.Radio))
         }
-        // 1.1.9:Spotify 账号关联放在电台下面;其余三端正常显示,鸿蒙上架档默认不勾选。
-        add(LibraryEntry(LIB_SEC_SPOTIFY, stringResource(R.string.lib_spotify), Icons.AutoMirrored.Rounded.QueueMusic))
     }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
@@ -226,8 +225,8 @@ fun LibrarySectionScreen(
         LIB_SEC_QUEUE -> stringResource(R.string.lib_queue)
         LIB_SEC_HISTORY -> stringResource(R.string.lib_history)
         LIB_SEC_NOTES -> stringResource(R.string.lib_notes)
+        LIB_SEC_MUSIC -> stringResource(R.string.lib_music)
         LIB_SEC_BILIBILI -> stringResource(R.string.lib_bilibili)
-        LIB_SEC_SPOTIFY -> stringResource(R.string.lib_spotify)
         else -> stringResource(R.string.nav_library)
     }
 
@@ -253,16 +252,14 @@ fun LibrarySectionScreen(
         )
     }
 
+    if (section == LIB_SEC_MUSIC) {
+        MusicLibrary(onBack)
+        return
+    }
     if (section == LIB_SEC_BILIBILI) {
         // 1.1.7:标题栏交给内嵌面板自己画 —— 普通页 / UP 主页 / 搜索页三种状态共用同一只
         // TopBar,进 UP 主页不会再多出一条「哔哩哔哩」标题栏;登录 / 退出仍在标题栏右上角。
         BilibiliFollowDialog(onDismiss = {}, embedded = true, onBack = onBack)
-        return
-    }
-
-    if (section == LIB_SEC_SPOTIFY) {
-        // 1.1.9:Spotify 面板同样自带 TopBar(未登录 / 已登录 / 节目单集三种状态)。
-        SpotifyFollowScreen(onBack = onBack)
         return
     }
 

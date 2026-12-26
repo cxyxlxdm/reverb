@@ -11,9 +11,9 @@ struct LibraryView: View {
         case queue = "待播"
         case history = "历史"
         case notes = "批注"
+        case music = "音乐"
         case bilibili = "哔哩哔哩"
         case radio = "电台"
-        case spotify = "Spotify"
         var id: String { rawValue }
 
         var symbol: String {
@@ -24,9 +24,9 @@ struct LibraryView: View {
             case .queue: return "text.badge.plus"
             case .history: return "clock.arrow.circlepath"
             case .notes: return "square.and.pencil"
+            case .music: return "music.note"
             case .bilibili: return "play.rectangle"
             case .radio: return "radio"
-            case .spotify: return "music.note.list"
             }
         }
     }
@@ -140,7 +140,7 @@ struct LibrarySectionPage: View {
         case .favorites: return env.favorites.favorites
         case .downloads: return downloads.downloads.map { $0.episode }
         case .history: return env.history.history.map { $0.episode }
-        case .subscriptions, .queue, .notes, .bilibili, .radio, .spotify: return []
+        case .subscriptions, .queue, .notes, .music, .bilibili, .radio: return []
         }
     }
 
@@ -165,7 +165,7 @@ struct LibrarySectionPage: View {
         switch segment {
         case .favorites: return ListTag.fav
         case .downloads: return ListTag.dl
-        case .subscriptions, .queue, .history, .notes, .bilibili, .radio, .spotify: return nil
+        case .subscriptions, .queue, .history, .notes, .music, .bilibili, .radio: return nil
         }
     }
 
@@ -179,9 +179,9 @@ struct LibrarySectionPage: View {
                 case .queue: queueSegment
                 case .history: historyList
                 case .notes: notesList
+                case .music: MusicLibraryView()
                 case .bilibili: BilibiliFollowSheet(embedded: true)
                 case .radio: RadioView()
-                case .spotify: SpotifyFollowSheet(embedded: true)
                 }
             }
         }

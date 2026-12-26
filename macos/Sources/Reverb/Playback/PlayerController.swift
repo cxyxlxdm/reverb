@@ -94,7 +94,7 @@ final class PlayerController: ObservableObject {
     /// 直播永远是 1×:1.25× 下 CoreMedia 会提前把直播 HLS 判成播完并发出
     /// DidPlayToTheEnd,应用再按「直播结束」停掉 —— 用户看到的是「起播几秒就停」
     /// (见 H309)。用户的默认倍速设置本身不改写,点播继续按它走。
-    private var effectiveRate: Float { current?.isLive == true ? 1.0 : Float(speed) }
+    private var effectiveRate: Float { current?.isLive == true || current?.isMusic == true ? 1.0 : Float(speed) }
 
     private let player = AVPlayer()
     /// AirPlay 选路控件必须拿到实际出声的 player,否则按钮能点、路由却不跟它走。
@@ -139,6 +139,9 @@ final class PlayerController: ObservableObject {
     /// 视频源(伪地址)的最后一跳是**现取直链**。注入的是仓库里那**同一个** `BilibiliSource` ——
     /// 候选流缓存与探活游标都在它身上,换实例等于每次起播重新摸一遍 PCDN。
     var resolvePseudoUrl: ((String) async -> BilibiliSource.ResolvedStream?)?
+    /// 网易云的取流用同一套「先解析、后提交」流程，但结果需要带自己的头/容器信息，
+    /// 所以与视频源分开注入，交给 [StreamResolution] 统一承载。
+    var resolveNeteaseUrl: ((String) async -> StreamResolution?)?
     /// 起播代号:伪地址解析要一次网络往返,等待期间用户可能换了集 —— 旧结果回来必须自弃。
     private var playGeneration = 0
 
@@ -230,19 +233,53 @@ final class PlayerController: ObservableObject {
     private var artworkCacheURL = ""
     private var artworkCache: MPMediaItemArtwork?
 
+    enum WebAction { case play, pause, toggle, next, previous, seek(Double) }
+    var webCommand: ((WebAction) -> Void)? {
+        didSet {
+            let c = MPRemoteCommandCenter.shared()
+            if webCommand != nil {
+                c.skipForwardCommand.isEnabled = false
+                c.skipBackwardCommand.isEnabled = false
+            } else {
+                c.nextTrackCommand.isEnabled = true
+                c.previousTrackCommand.isEnabled = true
+                c.changePlaybackPositionCommand.isEnabled = true
+                updateNavFlags()
+                updateNowPlaying()
+            }
+        }
+    }
+
+    private func dispatchRemote(_ action: WebAction) {
+        if let webCommand { webCommand(action); return }
+        switch action {
+        case .play, .pause, .toggle: togglePlayPause()
+        case .next: next()
+        case .previous: previous()
+        case .seek(let seconds): seek(toMs: Int(seconds * 1000))
+        }
+    }
+
     private func setupRemoteCommands() {
         let c = MPRemoteCommandCenter.shared()
-        c.playCommand.addTarget { [weak self] _ in self?.togglePlayPause(); return .success }
-        c.pauseCommand.addTarget { [weak self] _ in self?.togglePlayPause(); return .success }
-        c.togglePlayPauseCommand.addTarget { [weak self] _ in self?.togglePlayPause(); return .success }
-        c.nextTrackCommand.addTarget { [weak self] _ in self?.next(); return .success }
-        c.previousTrackCommand.addTarget { [weak self] _ in self?.previous(); return .success }
+        let routes: [(MPRemoteCommand, WebAction)] = [
+            (c.playCommand, .play), (c.pauseCommand, .pause), (c.togglePlayPauseCommand, .toggle),
+            (c.nextTrackCommand, .next), (c.previousTrackCommand, .previous)
+        ]
+        for (command, action) in routes {
+            command.addTarget { [weak self] _ in
+                Task { @MainActor in self?.dispatchRemote(action) }
+                return .success
+            }
+        }
         refreshRemoteCommandIntervals()
         c.skipForwardCommand.addTarget { [weak self] _ in self?.skipForward(); return .success }
         c.skipBackwardCommand.addTarget { [weak self] _ in self?.skipBackward(); return .success }
         c.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let e = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
-            self?.seek(toMs: Int(e.positionTime * 1000)); return .success
+            let seconds = e.positionTime
+            Task { @MainActor in self?.dispatchRemote(.seek(seconds)) }
+            return .success
         }
     }
 
@@ -265,6 +302,7 @@ final class PlayerController: ObservableObject {
     }
 
     private func updateNowPlaying() {
+        guard webCommand == nil else { return }
         guard let ep = current else {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             return
@@ -273,7 +311,7 @@ final class PlayerController: ObservableObject {
             MPMediaItemPropertyTitle: ep.title,
             MPMediaItemPropertyArtist: ep.podcastTitle,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(positionMs) / 1000.0,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(speed) : 0.0
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(effectiveRate) : 0.0
         ]
         if durationMs > 0 { info[MPMediaItemPropertyPlaybackDuration] = Double(durationMs) / 1000.0 }
         if let art = artworkCache, artworkCacheURL == ep.artworkUrl { info[MPMediaItemPropertyArtwork] = art }
@@ -350,7 +388,7 @@ final class PlayerController: ObservableObject {
         guard let st = stateStore else { return }
         // 直播流与电台同属「没有可恢复的身份」:流地址隔天多半已经失效,恢复出来只会是
         // 一个点了没反应的迷你条。up next 是用户自己排的,照旧保留。
-        if radioMode || current?.isLive == true {
+        if radioMode || current?.isLive == true || current?.isMusic == true {
             st.save(current: nil, listTag: "", context: [], contextIndex: 0, upNext: userQueue)
         } else {
             st.save(current: current, listTag: activeListTag, context: queue,
@@ -373,7 +411,7 @@ final class PlayerController: ObservableObject {
         }
         let saved = snap.current
         // 引导音频不进历史也不该跨启动恢复:两端都在这里过滤掉
-        let cur = saved.flatMap { GuideEpisode.isGuide($0.id) ? nil : $0 }
+        let cur = saved.flatMap { (GuideEpisode.isGuide($0.id) || $0.isMusic) ? nil : $0 }
         guard let cur else {
             if saved != nil { Log.i("Player", "restore 忽略引导音频,重写播放态"); persistState() }
             updateNavFlags()
@@ -568,7 +606,12 @@ final class PlayerController: ObservableObject {
         // 下载是用户点名留的那份;缓存是本类上一条流式播完之后自己攒的。
         // 缓存命中要记一次访问 —— 淘汰只看「最后一次从缓存起播」,不记的话常听的那集会
         // 因为写入时间太早而被先挤掉,预算就白设了(见 AudioCacheStore.touch)。
-        let downloaded = localFileProvider?(episode)
+        let downloaded: URL?
+        if episode.id.hasPrefix("local-music:") {
+            guard episode.audioUrl == episode.id, let url = LocalMusic.file(String(episode.id.dropFirst(12))),
+                  FileManager.default.fileExists(atPath: url.path) else { return }
+            downloaded = url
+        } else { downloaded = localFileProvider?(episode) }
         let cached = downloaded == nil ? audioCache?.localURL(episode.id) : nil
         let local = downloaded ?? cached
 
@@ -579,15 +622,32 @@ final class PlayerController: ObservableObject {
         // **+2 小时**(实测),而 Episode 会进历史、进待播、进播放态快照,甚至进备份 ——
         // 存直链等于第二天点开必然「这一集播不了」,且用户没有任何线索知道要重新搜一次。
         // 所以模型里存的是 `bilibili://audio/<bvid>/<cid>` 这个坐标,见 `BilibiliSource`。
-        if local == nil && BilibiliSource.isPseudo(episode.audioUrl) {
-            guard let resolve = resolvePseudoUrl else {
+        let isBilibili = BilibiliSource.isPseudo(episode.audioUrl)
+        let isNetease = NeteaseSource.isPseudo(episode.audioUrl)
+        if local == nil && (isBilibili || isNetease) {
+            if isBilibili && resolvePseudoUrl == nil {
                 Log.e("Player", "bilibili 解析器未绑定 id=\(episode.id)")
+                notifyUnplayable(episode, userInitiated: autoplay)
+                return
+            }
+            if isNetease && resolveNeteaseUrl == nil {
+                Log.e("Player", "netease 解析器未绑定 id=\(episode.id)")
                 notifyUnplayable(episode, userInitiated: autoplay)
                 return
             }
             Log.i("Player", "解析直链开始 id=\(episode.id)")
             Task { @MainActor [weak self] in
-                let resolved = await resolve(episode.audioUrl)
+                let resolved: StreamResolution?
+                if isBilibili, let resolve = self?.resolvePseudoUrl,
+                   let value = await resolve(episode.audioUrl) {
+                    resolved = StreamResolution(url: value.url, durationSec: value.durationSec,
+                                                headers: BilibiliSource.streamHeaders,
+                                                mime: BilibiliSource.streamMime)
+                } else if isNetease, let resolve = self?.resolveNeteaseUrl {
+                    resolved = await resolve(episode.audioUrl)
+                } else {
+                    resolved = nil
+                }
                 guard let self else { return }
                 // 解析期间用户点了别的集:这次作废。不能省 —— 起播只差一次网络往返,
                 // 而「点一下看看、随即划走」正好落在这个时长里,不拦就会把前一集的声音抢回来。
@@ -627,7 +687,7 @@ final class PlayerController: ObservableObject {
     private func commitAndPlay(_ episode: Episode, url: URL, source: String,
                                isRadio: Bool, autoplay: Bool,
                                downloaded: URL?, cached: URL?,
-                               resolved: BilibiliSource.ResolvedStream?) {
+                               resolved: StreamResolution?) {
         // 电台的退出放在**提交之后**:解析失败时用户听着的那一台不该被顺手停掉
         if !isRadio && radioMode { stopRadio() }
         lastIsRadio = isRadio
@@ -635,6 +695,7 @@ final class PlayerController: ObservableObject {
         playbackError = nil
         notice = nil   // 新一集真的起播了,上一条「播不了」就该收掉
         current = episode
+        updateNavFlags()
         // 与 Android 同位置:**换集就落一次盘**,不等播放器就绪 —— 冷启动要恢复的是
         // 「上次在播哪一集」,而那一集恰恰可能是这次没加载成功的那一集。
         persistState()
@@ -643,7 +704,7 @@ final class PlayerController: ObservableObject {
         listenStats?.flush()   // 结算上一集残余
         // 内置引导音频不是一集真正的播客:不进历史、不计收听时长,
         // 否则"收听时长"榜首会是引导音频,「继续收听」里也会挂着它。
-        let isGuide = GuideEpisode.isGuide(episode.id)
+        let isGuide = (GuideEpisode.isGuide(episode.id) || episode.isMusic)
         // 直播流不是"一集节目":没有起止,也就没有"听到哪了"可记。进度、历史、统计三样全关
         // (见 `saveProgress` / `countListening` / `observeEnd` 三处同一条闸)。
         if !isGuide && !episode.isLive { history?.record(episode, at: Date().timeIntervalSince1970) }
@@ -673,7 +734,7 @@ final class PlayerController: ObservableObject {
         // **只在流式这一路算** —— 本地下载件 / 缓存件不再联网,带不带头都一样;
         // 而跨主机的音频(第三方 CDN)**刻意不带**:口令只发给源自己。
         var streamAuth: [String: String] = [:]
-        if local == nil, let a = feedAuth?.headerForUrl(url.absoluteString) {
+        if local == nil, !episode.isMusic, let a = feedAuth?.headerForUrl(url.absoluteString) {
             streamAuth["Authorization"] = a
         }
 
@@ -697,7 +758,7 @@ final class PlayerController: ObservableObject {
                 }
                 // 上面那次 record 写的是旧元数据。同 id 再记一次 = 原地换掉那份载荷、
                 // 进度与顺序都不动(HistoryStore.record 保留既有 position)。
-                if !GuideEpisode.isGuide(ep.id) {
+                if !(GuideEpisode.isGuide(ep.id) || ep.isMusic) {
                     history?.record(ep, at: Date().timeIntervalSince1970)
                 }
                 persistState()
@@ -705,10 +766,12 @@ final class PlayerController: ObservableObject {
             }
             // 缓存必须在解析之后:缓存模块拿的是 `audioUrl`,伪地址它拉不下来
             // (会当成畸形 URL 立刻失败,而账本里留一条永远下不完的条目)。
-            // 头也要一起给:CDN 认 UA + `Referer`,缺一个 403(见 `BilibiliSource.uaBrowser`)。
-            var streamHeaders = BilibiliSource.streamHeaders
+            // 头也要一起给:视频 CDN 认 UA + `Referer`,缺一个 403(见 `BilibiliSource.uaBrowser`)。
+            var streamHeaders = resolved.headers
             for (k, v) in streamAuth { streamHeaders[k] = v }
-            if !isRadio {
+            // 视频源保留整集缓存；在线音乐与本地曲库同口径，不把流媒体切下来的文件
+            // 塞进播客缓存。解析结果里可能带封面/时长，但缓存账本只给非音乐用。
+            if !isRadio && !episode.isMusic {
                 var cachedCopy = ep
                 cachedCopy.audioUrl = resolved.url
                 audioCache?.cache(cachedCopy, headers: streamHeaders)
@@ -716,13 +779,13 @@ final class PlayerController: ObservableObject {
             attach(ep, url: url, source: source, resumeMs: resumeMs,
                    autoplay: autoplay, isRadio: isRadio,
                    assetHeaders: streamHeaders,
-                   assetMime: BilibiliSource.streamMime)
+                   assetMime: resolved.mime)
             return
         }
 
         // 只有真正在走流式时才排一次整集落缓存。电台那一路不缓存 —— 它是漫游,
         // 下一集由随机推荐决定;把每一集都留在盘上等于用 300 MB 换一份听不回去的清单。
-        if local == nil && !isRadio && !episode.isLive { audioCache?.cache(episode, headers: streamAuth) }
+        if local == nil && !isRadio && !episode.isLive && !episode.isMusic { audioCache?.cache(episode, headers: streamAuth) }
         attach(episode, url: url, source: source, resumeMs: resumeMs, autoplay: autoplay,
                isRadio: isRadio, assetHeaders: streamAuth)
     }
@@ -997,7 +1060,7 @@ final class PlayerController: ObservableObject {
         loadRetries = 0
         Log.i("Player", "next radio=\(radioMode) index=\(queueIndex) radioPos=\(radioPos) userQueue=\(userQueue.count) mode=\(playMode.logName)")
         // 用户队列优先
-        if !userQueue.isEmpty { consumeUserQueue(at: 0, reason: "next"); return }
+        if current?.isMusic != true && !userQueue.isEmpty { consumeUserQueue(at: 0, reason: "next"); return }
         if radioMode {
             if radioPos >= 0 && radioPos < radioHistory.count - 1 {
                 radioPos += 1; updateNavFlags(); playEpisode(radioHistory[radioPos], isRadio: true)
@@ -1021,6 +1084,10 @@ final class PlayerController: ObservableObject {
     }
 
     private func updateNavFlags() {
+        // 音乐在锁屏显示切歌键，避免播客跳秒键占用同一位置。
+        let remote = MPRemoteCommandCenter.shared()
+        remote.skipForwardCommand.isEnabled = current?.isMusic != true
+        remote.skipBackwardCommand.isEnabled = current?.isMusic != true
         if radioMode { hasPrev = radioPos > 0; hasNext = true }
         else {
             // 用户队列非空,或上下文队列在**当前播放模式**下还有后续,都算「有下一集」。
@@ -1028,7 +1095,7 @@ final class PlayerController: ObservableObject {
             // 而单曲循环**不影响这个判据**(它只改自动续播那条路)——
             // 手动「下一集」播到列表末尾就是没有下一集,按钮该灰。
             hasPrev = prevQueueIndex() != nil
-            hasNext = !userQueue.isEmpty || nextQueueIndex() != nil
+            hasNext = (current?.isMusic != true && !userQueue.isEmpty) || nextQueueIndex() != nil
         }
     }
 
@@ -1055,6 +1122,16 @@ final class PlayerController: ObservableObject {
     /// 顺序上先 `current = nil` 再 `pause()`:pause 触发的 KVO 里 `saveProgress` 有
     /// `guard current` 守卫,先清可保证迟到的回调一律短路;`handleLoadFailure` 的在途
     /// 重试同样按 `current?.id` 守卫自弃。`cancelSleep` 与 `stopRadio` 与两端同口径显式调。
+    func forgetMusic(_ name: String) {
+        let id = "local-music:" + name
+        if current?.id == id { close(); return }
+        guard let index = queue.firstIndex(where: { $0.id == id }) else { return }
+        queue.remove(at: index)
+        if index < queueIndex { queueIndex -= 1 }
+        if playMode == .shuffle { rebuildShuffleOrder() }
+        updateNavFlags()
+    }
+
     func close() {
         Log.i("Player", "close id=\(current?.id ?? "-")")
         // 作废在途的直链解析:否则那条 Task 回来时会把用户已经关掉的这一集重新装上(H232)
@@ -1126,7 +1203,7 @@ final class PlayerController: ObservableObject {
     /// 交接的语义是「对方停下时到哪,我这就从哪开始」,半秒误差会在两台设备上各出现一次。
     /// 直播流没有时间轴,直接返回 nil(不进交接)。
     func pauseForHandoff() -> (Episode, Int)? {
-        guard let ep = current, !ep.isLive else { return nil }
+        guard let ep = current, !ep.isLive, !ep.isMusic else { return nil }
         if isPlaying { player.pause() }
         let seconds = player.currentTime().seconds
         let ms = seconds.isFinite ? max(0, Int(seconds * 1000)) : positionMs
@@ -1261,7 +1338,7 @@ final class PlayerController: ObservableObject {
                     self.reconnectLive()
                     return
                 }
-                if let ep = self.current, !GuideEpisode.isGuide(ep.id) {
+                if let ep = self.current, !(GuideEpisode.isGuide(ep.id) || ep.isMusic) {
                     self.history?.updatePosition(ep.id, positionMs: 0, durationMs: self.durationMs)
                     self.history?.markPlayed(ep.id, true)   // 自然播完:标记已播完
                 }
@@ -1270,7 +1347,7 @@ final class PlayerController: ObservableObject {
                     // 睡眠「本集结束」:到此为止,不续播
                 } else if self.radioMode {
                     self.advanceRadio()
-                } else if !self.userQueue.isEmpty {
+                } else if self.current?.isMusic != true && !self.userQueue.isEmpty {
                     // 队列续播:取出队首继续
                     self.consumeUserQueue(at: 0, reason: "end")
                 } else {
@@ -1287,7 +1364,7 @@ final class PlayerController: ObservableObject {
     private func saveProgress() {
         guard let ep = current else { return }
         // 引导音频不写历史:playEpisode 已跳过 record,这里若还写就会又建出一条
-        if GuideEpisode.isGuide(ep.id) { return }
+        if (GuideEpisode.isGuide(ep.id) || ep.isMusic) { return }
         // 直播流不写进度:它的"位置"是这一路流自己的时间刻度,与用户听没听过无关,
         // 写进历史还会让「继续收听」横条凭空多出一条永远"听到一半"的电台。
         if ep.isLive { return }
@@ -1318,7 +1395,7 @@ final class PlayerController: ObservableObject {
     /// 快进/快退的大跳变(越界)与暂停(增量≈0)自然被剔除;倍速下按内容时长计。
     private func countListening() {
         guard let ep = current else { lastCountedEpId = ""; return }
-        if GuideEpisode.isGuide(ep.id) { return }   // 引导音频不计时长
+        if (GuideEpisode.isGuide(ep.id) || ep.isMusic) { return }   // 引导音频不计时长
         if ep.isLive { return }   // 直播流同样不计:没有"内容长度"这个概念,累计只会是挂机时长
         if ep.id == lastCountedEpId {
             let delta = positionMs - lastCountedPosMs

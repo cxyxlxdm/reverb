@@ -1,3 +1,4 @@
+import { MusicNowPlaying } from './MusicLibrary';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { PlayerController } from '../playback/PlayerController';
@@ -179,6 +180,15 @@ export struct PlayerPage {
   }
 
   build() {
+    if (this.player.current?.id.startsWith('local-music:')) {
+      MusicNowPlaying({ player: this.player, scheme: this.scheme, clock: this.player.clock, onBack: this.onBack })
+    } else {
+      this.podcastPlayer()
+    }
+  }
+
+  @Builder
+  podcastPlayer() {
     Column() {
       // 顶栏:收起 | 投播 · 队列 · 倍速 · 睡眠 · 收藏
       // 四颗作用于当前这一集的动作(保存此刻 / 剪藏 / 批注 / 盖章)不在这里 ——

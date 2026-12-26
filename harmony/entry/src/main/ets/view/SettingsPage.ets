@@ -498,8 +498,6 @@ export struct SettingsPage {
       if (!on) this.lanSync = false;
     } else if (idx === 3) {
       this.settings.setBilibiliEnabled(on);
-    } else if (idx === 4) {
-      this.settings.setSpotifyEnabled(on);
     }
     this.onChanged();
   }
@@ -1254,8 +1252,7 @@ struct FeatureSwitchDialog {
       new FeatureRow(L.s('set_transcription'), this.settings.transcriptionEnabled),
       new FeatureRow(L.s('a11y_cast'), this.settings.castEnabled),
       new FeatureRow(L.s('set_lan_sync'), this.settings.lanSyncEnabled),
-      new FeatureRow(L.s('set_bilibili'), this.settings.bilibiliEnabled),
-      new FeatureRow(L.s('set_spotify'), this.settings.spotifyEnabled)
+      new FeatureRow(L.s('set_bilibili'), this.settings.bilibiliEnabled)
     ];
   }
 

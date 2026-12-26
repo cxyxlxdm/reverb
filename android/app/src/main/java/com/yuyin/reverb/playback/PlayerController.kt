@@ -17,6 +17,8 @@ import com.yuyin.reverb.data.local.HistoryStore
 import com.yuyin.reverb.data.local.SettingsStore
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.remote.BilibiliSource
+import com.yuyin.reverb.data.remote.NeteaseSource
+import com.yuyin.reverb.data.remote.StreamResolution
 import com.yuyin.reverb.widget.WidgetRefresh
 import com.yuyin.reverb.widget.WidgetRuntime
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -91,6 +94,7 @@ object PlayerController {
     private var history: HistoryStore? = null
     private var settings: SettingsStore? = null
     private var bilibiliSource: BilibiliSource? = null
+    private var neteaseSource: NeteaseSource? = null
     private var listenStats: com.yuyin.reverb.data.local.ListenStatsStore? = null
     private var stateStore: com.yuyin.reverb.data.local.PlaybackStateStore? = null
     /**
@@ -207,7 +211,7 @@ object PlayerController {
             // 这里必须走 nextQueueIndex() 而不是自己算 +1:随机模式看的是表指针而不是列表下标,
             // 而单曲循环**不影响这个判据**(它只改自动续播那条路,见 advanceQueue)——
             // 手动「下一集」播到列表末尾就是没有下一集,按钮该灰。
-            _hasNext.value = _userQueue.value.isNotEmpty() || nextQueueIndex() != null
+            _hasNext.value = (_current.value?.isMusic != true && _userQueue.value.isNotEmpty()) || nextQueueIndex() != null
             _hasPrev.value = prevQueueIndex() != null
         }
     }
@@ -468,7 +472,7 @@ object PlayerController {
     private fun isLiveNow(): Boolean =
         _liveStream.value || _current.value?.isLive == true || controller?.isCurrentMediaItemLive == true
 
-    private fun effectiveSpeed(live: Boolean = isLiveNow()): Float = if (live) 1.0f else _speed.value
+    private fun effectiveSpeed(live: Boolean = isLiveNow()): Float = if (live || _current.value?.isMusic == true) 1.0f else _speed.value
 
     /**
      * 统一刷新直播判词。播放器晚一步才把当前项判成直播(HLS 清单要到 READY 才给 isLive)时,
@@ -571,6 +575,12 @@ object PlayerController {
      */
     fun bindBilibili(source: BilibiliSource) { bilibiliSource = source }
 
+    /**
+     * 网易云的播放地址有效期短，和视频源一样只在起播前现取。
+     * 与 [bindBilibili] 分开注入：两者解析失败时的原因与提示不同。
+     */
+    fun bindNetease(source: NeteaseSource) { neteaseSource = source }
+
     fun bindListenStats(s: com.yuyin.reverb.data.local.ListenStatsStore) { listenStats = s }
 
     /**
@@ -595,7 +605,7 @@ object PlayerController {
         val st = stateStore ?: return
         // 直播流与电台同属「没有可恢复的身份」:流地址隔天多半已经失效,恢复出来只会是
         // 一个点了没反应的迷你条。up next 是用户自己排的,照旧保留。
-        if (_radioMode.value || _current.value?.isLive == true) {
+        if (_radioMode.value || _current.value?.isLive == true || _current.value?.isMusic == true) {
             st.save(null, "", emptyList(), 0, _userQueue.value)
         } else {
             st.save(_current.value, _activeListTag.value, queue, queueIndex, _userQueue.value)
@@ -610,7 +620,10 @@ object PlayerController {
         refreshPlayModes()
         _playMode.value = _playModes.value.getValue("")
         scope.launch {
-            s.thirdPartyContentEnabled.collect { refreshArtworkPolicy() }
+            s.thirdPartyContentEnabled.collect { enabled ->
+                if (!enabled && _current.value?.isOnlineMusic == true) close()
+                else refreshArtworkPolicy()
+            }
         }
     }
 
@@ -726,7 +739,7 @@ object PlayerController {
         }
         // 引导音频不是一集真正的节目,不该在重启后又冒出来占住播放条
         val saved = snap.current
-        val cur = saved?.takeUnless { com.yuyin.reverb.data.model.GuideEpisode.isGuide(it.id) }
+        val cur = saved?.takeUnless { (com.yuyin.reverb.data.model.GuideEpisode.isGuide(it.id) || it.isMusic) }
         if (cur == null) {
             // 读侧跳过之外还要**重写一次**:否则引导音频会一直留在文件里,
             // 每次冷启动都白跳一遍,而它占着的那格本可以放真正在播的那一集。
@@ -828,7 +841,7 @@ object PlayerController {
                 _sleepEndOfEpisode.value = false
                 // 自然听完:进度归零并标记已播完(引导音频除外 —— 它不进历史)
                 _current.value?.let {
-                    if (!com.yuyin.reverb.data.model.GuideEpisode.isGuide(it.id)) {
+                    if (!(com.yuyin.reverb.data.model.GuideEpisode.isGuide(it.id) || it.isMusic)) {
                         history?.updatePosition(it.id, 0, c?.duration ?: 0)
                         history?.markPlayed(it.id, true)
                     }
@@ -840,7 +853,7 @@ object PlayerController {
                     // 电台模式:本集播完自动抓下一首随机节目续播
                     _radioMode.value -> advanceRadio()
                     // 用户队列非空:自动接上队首,连续收听
-                    _userQueue.value.isNotEmpty() -> playQueueAt(0)
+                    (_current.value?.isMusic != true && _userQueue.value.isNotEmpty()) -> playQueueAt(0)
                     // 上下文队列(点某一集起播的):按播放模式接下一集。
                     // 这条分支是加播放按钮那轮补上的 —— 之前列表播完一集就停在这里,
                     // 只有手动按下一集会走。现在**随机与单曲循环两档全靠它成立**
@@ -959,7 +972,7 @@ object PlayerController {
      */
     fun pauseForHandoff(): Pair<Episode, Long>? {
         val ep = _current.value ?: return null
-        if (ep.isLive) return null
+        if (ep.isLive || ep.isMusic) return null
         val c = controller
         if (c?.isPlaying == true) c.pause()
         val ms = currentPositionMs()
@@ -1042,7 +1055,7 @@ object PlayerController {
         } else {
             // 卡片起播的单集上下文先补成整列,否则这个键会被点、被处理,但什么都不会发生。
             _current.value?.let { expandContextFromFeed(it) }
-            if (_userQueue.value.isNotEmpty()) {
+            if ((_current.value?.isMusic != true && _userQueue.value.isNotEmpty())) {
                 playQueueAt(0) // 用户队列优先:取队首播放
             } else advanceQueue()
         }
@@ -1100,21 +1113,39 @@ object PlayerController {
         log.i(TAG, "play id=${episode.id} title='${episode.title}' radio=$isRadio auto=$autoplay")
         // 作废在途的解析:下面那条 coroutine 回来时若代次已变,说明用户又点了别的集(或关了播放条)
         val seq = ++playSeq
+        if (episode.isOnlineMusic && settings?.thirdPartyContentEnabled?.value != true) return
         // 选源三级:**下载 > 缓存 > 流式**。这里先查一次只是为了判断"要不要先解析直链",
         // 三件都是纯查询;真正的取用与记账都在 [commitAndPlay] 里。
-        val downloaded = DownloadManager.localPath(episode.id)?.takeIf { File(it).exists() }
+        val downloaded = if (episode.id.startsWith("local-music:")) {
+            val name = episode.id.removePrefix("local-music:")
+            val store = com.yuyin.reverb.data.local.LocalMusic
+            if (episode.audioUrl != episode.id || !store.audio(name)) return
+            File(store.folder(appContext ?: return), name).takeIf { it.isFile }?.absolutePath ?: return
+        } else DownloadManager.localPath(episode.id)?.takeIf { File(it).exists() }
         val cached = if (downloaded == null) AudioCacheManager.localPath(episode.id) else null
-        if (controller != null && downloaded == null && cached == null &&
-            BilibiliSource.isPseudo(episode.audioUrl)
-        ) {
-            val src = bilibiliSource
-            if (src == null) {
+        val isBilibili = BilibiliSource.isPseudo(episode.audioUrl)
+        val isNetease = NeteaseSource.isPseudo(episode.audioUrl)
+        if (controller != null && downloaded == null && cached == null && (isBilibili || isNetease)) {
+            if (isBilibili && bilibiliSource == null) {
                 log.e(TAG, "bilibili source not bound id=${episode.id}")
                 notifyUnplayable(episode, autoplay)
                 return
             }
+            if (isNetease && neteaseSource == null) {
+                log.e(TAG, "netease source not bound id=${episode.id}")
+                notifyUnplayable(episode, autoplay)
+                return
+            }
             scope.launch {
-                val resolved = src.resolvePlayback(episode.audioUrl)
+                val resolved = withContext(Dispatchers.IO) {
+                    if (isBilibili) {
+                        bilibiliSource?.resolvePlayback(episode.audioUrl)?.let {
+                            StreamResolution(it.url, it.durationSec, BilibiliSource.streamHeaders())
+                        }
+                    } else {
+                        neteaseSource?.resolvePlayback(episode.audioUrl)
+                    }
+                }
                 // 解析期间用户点了别的集:这次作废。不能省 —— 起播只差一次网络往返,
                 // 而"点一下看看、随即划走"正好落在这个时长里,不拦就会把前一集的声音抢回来。
                 if (seq != playSeq) {
@@ -1148,13 +1179,14 @@ object PlayerController {
         autoplay: Boolean,
         downloaded: String?,
         cached: String?,
-        resolved: BilibiliSource.ResolvedStream?
+        resolved: StreamResolution?
     ) {
         // 手动播放任意单集即退出电台;电台内部续播/换台传 isRadio=true 保持在台。
         // 放在提交这一侧(而不是 [playEpisode] 开头)是为了「解析失败、其实什么都没发生」时
         // 电台继续放着 —— 否则电台被关掉、又没起播,表现成忽然没声了。
         if (!isRadio && _radioMode.value) stopRadio()
         _current.value = episode
+        updateNavFlags()
         // 起**新一集**才清失败计数与失败态。口径必须是"换集",不能是"调用 playEpisode":
         // [retryNow] 和睡眠/电台路径都会拿**同一集**再走一次这里,若按调用清零就成了
         // 「出错 → 重投 → 计数被自己清掉 → 再出错」的死循环。见 REVIEW-2026-10-25 中-1。
@@ -1181,7 +1213,7 @@ object PlayerController {
         _duration.value = 0
         // 内置引导音频不是一集真正的播客：不进历史、不计收听时长，
         // 否则"收听时长"榜首会是引导音频，「继续收听」里也会挂着它。
-        val isGuide = com.yuyin.reverb.data.model.GuideEpisode.isGuide(episode.id)
+        val isGuide = (com.yuyin.reverb.data.model.GuideEpisode.isGuide(episode.id) || episode.isMusic)
         // 直播流不是"一集节目":没有起止,也就没有"听到哪了"可记。进度、历史、统计三样全关
         // (见 [saveProgress] / [countListening] / STATE_ENDED 三处同一条闸)。
         if (!isGuide && !episode.isLive) history?.record(episode, System.currentTimeMillis())
@@ -1227,12 +1259,14 @@ object PlayerController {
             // 头也要一起给:CDN 缺 UA/Referer 一律 403,而本类默认那个 UA 里就含 `Android`。
             //
             // 解析结果里还带着**这一 P 的真实时长**:搜索给多 P 视频的是整条总和
-            // (见 `BilibiliSource.ResolvedStream`)。它得在起播前落进这一集的元数据,
+            // (见 `StreamResolution`)。它得在起播前落进这一集的元数据,
             // 否则历史行与播放态快照里存的是那个大了几十倍的数。
             val ep = if (resolved.durationSec > 0 && resolved.durationSec != episode.durationSec) {
                 episode.copy(durationSec = resolved.durationSec)
             } else episode
-            if (!isRadio) AudioCacheManager.cache(ep.copy(audioUrl = resolved.url), BilibiliSource.streamHeaders())
+            // 视频源保留整集缓存；在线音乐与本地曲库同口径，不把流媒体切下来的文件
+            // 塞进“播客缓存”，否则私人曲库与缓存预算会互相污染。
+            if (!isRadio && !episode.isMusic) AudioCacheManager.cache(ep.copy(audioUrl = resolved.url), resolved.headers)
             if (ep !== episode) {
                 // 上面那次 record 写的是旧元数据(h.durationMs 那半本来就来自播放器,是对的;
                 // 错的只有 episode.durationSec)。同 id 再记一次 = 原地换掉那份载荷、进度不动。
@@ -1256,7 +1290,7 @@ object PlayerController {
             return
         }
 
-        if (local == null && !isRadio && !episode.isLive) AudioCacheManager.cache(episode)
+        if (local == null && !isRadio && !episode.isLive && !episode.isMusic) AudioCacheManager.cache(episode)
         startEpisode(c, episode, if (local != null) null else episode.audioUrl, autoplay, local)
     }
 
@@ -1408,6 +1442,17 @@ object PlayerController {
      * 播放器回 IDLE 用 [Player.stop] —— 之后 `playEpisode` 本来就重新 setMediaItem+prepare,
      * 不会有残留状态的路径。
      */
+    fun forgetMusic(name: String) {
+        val id = "local-music:" + name
+        if (_current.value?.id == id) return close()
+        val index = queue.indexOfFirst { it.id == id }
+        if (index < 0) return
+        queue = queue.filterNot { it.id == id }
+        if (index < queueIndex) queueIndex--
+        if (_playMode.value == PlayMode.SHUFFLE) rebuildShuffleOrder()
+        updateNavFlags()
+    }
+
     fun close() {
         log.i(TAG, "close id=${_current.value?.id}")
         // 作废在途的直链解析:关掉播放条之后它回来,不该把声音重新拉起来
@@ -1623,7 +1668,7 @@ object PlayerController {
         val c = controller ?: return
         val ep = _current.value ?: return
         // 引导音频不写历史：playEpisode 已跳过 record，这里若还写就会又建出一条
-        if (com.yuyin.reverb.data.model.GuideEpisode.isGuide(ep.id)) return
+        if ((com.yuyin.reverb.data.model.GuideEpisode.isGuide(ep.id) || ep.isMusic)) return
         // 直播流不写进度:它的"位置"是这一路流自己的时间刻度,与用户听没听过无关,
         // 写进历史还会让「继续收听」横条凭空多出一条永远"听到一半"的电台。
         if (ep.isLive) return
@@ -1642,7 +1687,7 @@ object PlayerController {
      */
     private fun countListening() {
         val ep = _current.value ?: run { lastCountedEpId = ""; return }
-        if (com.yuyin.reverb.data.model.GuideEpisode.isGuide(ep.id)) return   // 引导音频不计时长
+        if ((com.yuyin.reverb.data.model.GuideEpisode.isGuide(ep.id) || ep.isMusic)) return   // 引导音频不计时长
         if (ep.isLive) return   // 直播流同样不计:没有"内容长度"这个概念,累计只会是挂机时长
         val pos = _position.value
         if (ep.id == lastCountedEpId) {

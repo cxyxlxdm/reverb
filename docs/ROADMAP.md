@@ -6,22 +6,22 @@
 > 做的过程见 `HISTORY.md`,具体故障见 `TROUBLESHOOTING.md`。
 > **本文只记「未完成」与「以后」**,所以通篇偏悲观 —— 那是它的用途。
 >
-> 现状表截止 **2026-12-20**(1.1.8 已发布现读)。商店时代的「在架/提审」口径已随 2026-12-04 的分发变更作废,
+> 1.1.10 为开发版，已移除四端 Spotify 账号关联。最近发布的 1.1.9 仍包含该功能。
 > 旧就地注记照抄进 [`ROADMAP-ARCHIVE.md`](ROADMAP-ARCHIVE.md) 「〇」,**别按它们行动**。
 > 本文 2026-12-14 起只留现状、没验过清单的指针、遗留与演进;明细见拆分件(头部各有指针)。
 
 ---
 
-## 一、三端版本与进度
+## 一、四端版本与进度
 
-| 端 | 当前版本(2026-12-19 现读) | 分发 |
+| 端 | 开发版（未发布） | 分发 |
 |---|---|---|
-| Android | 1.1.8 / versionCode 22(`android/app/build.gradle`;已发布 2026-12-20,抽屉手势对齐 Harmony) | 官网 download.html + GitHub Releases;应用内更新读 `releases.json` |
-| HarmonyOS | 1.1.8 / 1000021(`harmony/AppScope/app.json5`;已发布 2026-12-20,商店上架档 + 抽屉手势) | 同上 |
-| macOS | 1.1.8 / build 20(`Info.plist`;已发布 2026-12-20,版本号随 1.1.8 节奏) | 同上(自分发 dmg) |
-| iOS | 1.1.8 / build 18(`ios/Reverb.xcodeproj/project.pbxproj`;已发布 2026-12-20,版本号随 1.1.8 节奏) | 同上(下载页 ipa) |
+| Android | 1.1.10 / versionCode 26 | 官网镜像与 GitHub Releases，支持应用内更新 |
+| HarmonyOS | 1.1.10 / 1000023 | 华为商店精简档，调试使用签名 HAP |
+| macOS | 1.1.10 / build 22 | 官网镜像与 GitHub Releases，支持应用内更新 |
+| iOS | 1.1.10 / build 20 | 开发签名 IPA |
 
-- **分发口径 2026-12-04 起**:四端不再提交任何应用商店、不走 TestFlight;下载页静态镜像为主、Releases 兜底。商店时代的在架/提审叙述(含旧「一」的注记与包表)照抄进 [`ROADMAP-ARCHIVE.md`](ROADMAP-ARCHIVE.md) 「〇、旧就地注记」,不再是当前路径。
+- **分发口径**：鸿蒙使用华为商店精简档，其他三端自分发，iOS 不走 TestFlight。下载页静态镜像为主、Releases 兜底。商店时代的在架/提审叙述(含旧「一」的注记与包表)照抄进 [`ROADMAP-ARCHIVE.md`](ROADMAP-ARCHIVE.md) 「〇、旧就地注记」,不再是当前路径。
 - **每端只有一个包**(Android 两 flavor 已于 1.0.5 合并,H205);「就绪」只指代码与产物就绪。
 - 旧注记里的 dist 批次/SHA/在审版本**别按它们行动**——核发布物以 `dist/` 现读与 Releases 现算为准。
 > 📦 发版门原文:1.0.2/1.0.3 见 [`ROADMAP-ARCHIVE.md`](ROADMAP-ARCHIVE.md) 一;1.0.4 见 [`ROADMAP-GATES-104.md`](ROADMAP-GATES-104.md);1.0.5 见 [`ROADMAP-GATES-105.md`](ROADMAP-GATES-105.md)(2026-12-14 拆分,文档规矩 2)。
