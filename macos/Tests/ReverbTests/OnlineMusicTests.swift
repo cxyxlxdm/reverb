@@ -23,6 +23,18 @@ final class OnlineMusicTests: XCTestCase {
         }
     }
 
+    func testSharedCollection() {
+        let input = "分享《春》：https://music.163.com/song?id=123&userid=9 (来自网易云音乐)\nhttps://y.music.163.com/m/playlist?id=123&token=secret https://music.163.com/#/song?id=123"
+        let entries = OnlineMusic.netEaseLinks(input)
+        XCTAssertEqual(entries.map { $0.publicURL.absoluteString },
+                       ["https://music.163.com/song?id=123", "https://music.163.com/playlist?id=123"])
+        XCTAssertEqual(entries.first?.title, "春")
+        XCTAssertNil(entries.last?.title)
+        XCTAssertNil(OnlineMusic.netEaseURL(input))
+        XCTAssertTrue(OnlineMusic.netEaseLinks("https://evil.test/?to=https://music.163.com/song?id=123").isEmpty)
+        XCTAssertTrue(OnlineMusic.netEaseLinks(String(repeating: "x", count: 8192) + input).isEmpty)
+    }
+
     func testNativeTrack() throws {
         let ep = try XCTUnwrap(OnlineMusic.episode(OnlineSong(id: "Xy123", title: "江上", artist: "测试", seconds: 23)))
         XCTAssertTrue(ep.isOnlineMusic && ep.isMusic)

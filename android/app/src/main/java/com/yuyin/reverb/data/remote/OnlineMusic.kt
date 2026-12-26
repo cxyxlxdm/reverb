@@ -17,15 +17,34 @@ object OnlineMusic {
     private val net = Regex("""https?://(?:y\.)?music\.163\.com/(?:#/|m/)?(song|playlist)\?([^\s#]+)""")
     private val numeric = Regex("[1-9][0-9]{0,18}")
 
-    // 仅从完整分享链接提取编号，浏览器永远不加载输入的 URL。
-    fun netEaseURL(input: String): String? {
-        val m = net.matchEntire(input.trim()) ?: return null
-        val id = m.groupValues[2].split('&').singleOrNull { it.startsWith("id=") }?.drop(3) ?: return null
-        if (!numeric.matches(id)) return null
-        val song = m.groupValues[1] == "song"
-        return "https://music.163.com/m/outchain/player?type=" + (if (song) "2" else "0") +
+    data class NetEaseLink(val song: Boolean, val id: String, val title: String?) {
+        val publicURL: String get() = "https://music.163.com/" + (if (song) "song" else "playlist") + "?id=" + id
+        val playerURL: String get() = "https://music.163.com/m/outchain/player?type=" + (if (song) "2" else "0") +
             "&id=" + id + "&auto=0&height=" + (if (song) "66" else "380")
     }
+
+    // 只解析独立的完整链接。标题仅供本次展示，转发时重新生成不带分享者信息的地址。
+    private val sharedLink = Regex("""(?:^|[\s：])((?:https?://)[^\s]+)""")
+    private val sharedTitle = Regex("""《([^《》\r\n]{1,96})》""")
+
+    fun netEaseLinks(input: String): List<NetEaseLink> {
+        if (input.length > 8192) return emptyList()
+        val result = linkedMapOf<String, NetEaseLink>()
+        var start = 0
+        for (match in sharedLink.findAll(input)) {
+            val prefix = input.substring(start, match.range.first)
+            start = match.range.last + 1
+            val m = net.matchEntire(match.groupValues[1]) ?: continue
+            val id = m.groupValues[2].split('&').singleOrNull { it.startsWith("id=") }?.drop(3) ?: continue
+            if (!numeric.matches(id)) continue
+            val title = sharedTitle.findAll(prefix).lastOrNull()?.groupValues?.get(1)
+            val entry = NetEaseLink(m.groupValues[1] == "song", id, title)
+            result.putIfAbsent(entry.publicURL, entry)
+        }
+        return result.values.toList()
+    }
+
+    fun netEaseURL(input: String): String? = netEaseLinks(input).singleOrNull()?.playerURL
 
     fun playerURL(id: String): String {
         require(track.matches(id))

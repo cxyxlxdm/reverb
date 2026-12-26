@@ -676,6 +676,9 @@
     <string name="online_music_bad">Pega la URL completa de una canción o lista de music.163.com, sin acortar.</string>
     <string name="online_music_info">Elige un género para escuchar Audius en Reverb, con reproducción en segundo plano y controles en la pantalla bloqueada.</string>
     <string name="online_music_login">Escanear para acceder a la web de NetEase Music</string>
+    <string name="online_music_track">Canción</string>
+    <string name="online_music_share">Compartir</string>
+    <string name="online_music_paste">Pega texto compartido o enlaces completos</string>
     <string name="online_music_limit">NetEase usa un reproductor web en primer plano. Algunas canciones están restringidas por región o derechos.</string>
     <string name="online_music_error">Error de conexión. Inténtalo más tarde.</string>
     <string name="online_music_privacy">Al abrir música en línea se pide a Audius el género elegido o música china por defecto. La búsqueda envía palabras clave. Audius, NetEase y sus proveedores reciben los identificadores de canciones o listas, IP y datos del cliente y pueden registrar reproducciones. NetEase puede usar cookies.</string>

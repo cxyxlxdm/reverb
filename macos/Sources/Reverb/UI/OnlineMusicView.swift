@@ -17,22 +17,44 @@ enum OnlineMusic {
             target.port == nil && target.user == nil && target.password == nil
     }
 
-    // 分享链接只用来提取编号，绝不把用户输入直接交给 WebView。
+    struct NetEaseLink: Identifiable {
+        let song: Bool
+        let number: String
+        let title: String?
+        var id: String { "https://music.163.com/\(song ? "song" : "playlist")?id=\(number)" }
+        var publicURL: URL { URL(string: id)! }
+        var playerURL: URL {
+            #if os(iOS)
+            let path = "/m/outchain/player"
+            #else
+            let path = "/outchain/player"
+            #endif
+            return URL(string: "https://music.163.com\(path)?type=\(song ? 2 : 0)&id=\(number)&auto=0&height=\(song ? 66 : 380)")!
+        }
+    }
+
+    static func netEaseLinks(_ input: String) -> [NetEaseLink] {
+        guard input.utf16.count <= 8192 else { return [] }
+        var start = input.startIndex
+        var seen = Set<String>()
+        var links: [NetEaseLink] = []
+        for token in input.matches(of: #/(?:^|[\s：])(https?://[^\s]+)/#) {
+            let prefix = input[start..<token.range.lowerBound]
+            start = token.range.upperBound
+            guard let match = token.1.wholeMatch(of: #/https?://(?:y\.)?music\.163\.com/(?:\#/|m/)?(song|playlist)\?([^\s#]+)/#) else { continue }
+            let ids = match.2.split(separator: "&").filter { $0.hasPrefix("id=") }
+            guard ids.count == 1, let number = ids.first?.dropFirst(3),
+                  number.wholeMatch(of: #/[1-9][0-9]{0,18}/#) != nil else { continue }
+            let title = prefix.matches(of: #/《([^《》\r\n]{1,96})》/#).last.map { String($0.1) }
+            let link = NetEaseLink(song: match.1 == "song", number: String(number), title: title)
+            if seen.insert(link.id).inserted { links.append(link) }
+        }
+        return links
+    }
+
     static func netEaseURL(_ input: String) -> URL? {
-        let link = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let match = link.wholeMatch(of: #/https?://(?:y\.)?music\.163\.com/(?:\#/|m/)?(song|playlist)\?([^\s#]+)/#) else { return nil }
-        let ids = match.2.split(separator: "&").filter { $0.hasPrefix("id=") }
-        guard ids.count == 1 else { return nil }
-        let id = ids[0].dropFirst(3)
-        guard id.wholeMatch(of: #/[1-9][0-9]{0,18}/#) != nil else { return nil }
-        let song = match.1 == "song"
-        // 桌面地址在手机上会重定向到 HTTP，直接使用平台的 HTTPS 移动入口。
-        #if os(iOS)
-        let path = "/m/outchain/player"
-        #else
-        let path = "/outchain/player"
-        #endif
-        return URL(string: "https://music.163.com\(path)?type=\(song ? 2 : 0)&id=\(id)&auto=0&height=\(song ? 66 : 380)")
+        let links = netEaseLinks(input)
+        return links.count == 1 ? links.first?.playerURL : nil
     }
 
     static func playerURL(_ id: String) -> URL? {
@@ -125,6 +147,7 @@ struct OnlineMusicView: View {
     @State private var expanded = false
     @State private var query: String
     @State private var link = ""
+    @State private var shared: [OnlineMusic.NetEaseLink] = []
     @State private var songs: [OnlineSong] = []
     @State private var active: URL?
     @State private var pending: String?
@@ -145,8 +168,15 @@ struct OnlineMusicView: View {
         guard pending == nil else { return }
         message = nil
         if netEase {
-            if let url = OnlineMusic.netEaseURL(link) { open(url) }
-            else { message = "请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。" }
+            let links = OnlineMusic.netEaseLinks(link)
+            guard !links.isEmpty else {
+                message = "请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。"
+                return
+            }
+            let ids = Set(links.map(\.id))
+            shared = links + shared.filter { !ids.contains($0.id) }
+            link = ""
+            if links.count == 1 { open(links[0].playerURL) }
         } else {
             let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !term.isEmpty else { return }
@@ -164,7 +194,7 @@ struct OnlineMusicView: View {
     private var searchBar: some View {
         HStack {
             if netEase {
-                TextField("单曲或歌单的完整链接", text: $link)
+                TextField("粘贴分享文案或多个完整链接", text: $link)
             } else {
                 TextField("搜索曲名或歌手", text: $query)
             }
@@ -213,6 +243,30 @@ struct OnlineMusicView: View {
         }.buttonStyle(.plain)
     }
 
+    private func sharedRow(_ entry: OnlineMusic.NetEaseLink) -> some View {
+        HStack(spacing: 16) {
+            Button { open(entry.playerURL) } label: {
+                HStack {
+                    Image(systemName: entry.song ? "music.note" : "music.note.list")
+                        .foregroundStyle(active == entry.playerURL ? Color.accentColor : Color.secondary)
+                    VStack(alignment: .leading) {
+                        if let title = entry.title { Text(verbatim: title).lineLimit(1) }
+                        else if entry.song { Text("单曲") }
+                        else { Text("歌单") }
+                        Text(verbatim: entry.number).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }.contentShape(Rectangle())
+            }
+            ShareLink(item: entry.publicURL) { Image(systemName: "square.and.arrow.up") }
+                .accessibilityLabel(Text("分享"))
+            Button {
+                if active == entry.playerURL { active = nil }
+                shared.removeAll { $0.id == entry.id }
+            } label: { Image(systemName: "xmark") }.accessibilityLabel(Text("删除"))
+        }.buttonStyle(.plain).padding(.vertical, 10)
+    }
+
     @ViewBuilder private var browse: some View {
         HStack {
             Text(verbatim: "Audius").font(.headline)
@@ -241,7 +295,8 @@ struct OnlineMusicView: View {
                 Text("连接失败，请稍后重试")
             } else {
                 MusicWebPlayer(url: url, loading: $loading, failed: $failed)
-                    .frame(height: url.absoluteString.contains("type=2") ? 96 : 300)
+                    .id(url)
+                    .frame(height: url.absoluteString.contains("type=2") ? 96 : 240)
                     .overlay { if loading { ProgressView() } }
             }
             Button("收起在线播放器") { active = nil }
@@ -267,7 +322,11 @@ struct OnlineMusicView: View {
         }
         ScrollView {
             LazyVStack {
-                ForEach(songs) { song in songRow(song) }
+                if netEase && !shared.isEmpty {
+                    ForEach(shared) { entry in sharedRow(entry) }
+                } else {
+                    ForEach(songs) { song in songRow(song) }
+                }
             }
         }
     }

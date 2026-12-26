@@ -1,6 +1,8 @@
 package com.yuyin.reverb.ui.screens
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import android.webkit.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -37,6 +39,7 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
     var netEase by remember { mutableStateOf(false) }
     var keyword by remember { mutableStateOf(initial) }
     var link by remember { mutableStateOf("") }
+    var shared by remember { mutableStateOf(emptyList<OnlineMusic.NetEaseLink>()) }
     var songs by remember { mutableStateOf(emptyList<OnlineSong>()) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableIntStateOf(0) }
@@ -65,8 +68,15 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
         if (busy) return
         focus.clearFocus()
         if (netEase) {
-            val valid = OnlineMusic.netEaseURL(link)
-            if (valid == null) message = R.string.online_music_bad else open(valid)
+            val links = OnlineMusic.netEaseLinks(link)
+            if (links.isEmpty()) {
+                message = R.string.online_music_bad
+                return
+            }
+            shared = (links + shared).distinctBy { it.publicURL }
+            link = ""
+            message = 0
+            links.singleOrNull()?.let { open(it.playerURL) }
             return
         }
         val term = keyword.trim()
@@ -75,7 +85,7 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
             netEase = true
             link = term
             keyword = ""
-            message = if (OnlineMusic.netEaseURL(term) == null) R.string.online_music_bad else 0
+            message = if (OnlineMusic.netEaseLinks(term).isEmpty()) R.string.online_music_bad else 0
             return
         }
         busy = true
@@ -125,17 +135,19 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
                         }
                         val target = url
                         if (target != null) {
-                            OnlinePlayer(target, Modifier.fillMaxWidth().heightIn(max = if ("type=2" in target) 100.dp else 280.dp))
+                            key(target) {
+                                OnlinePlayer(target, Modifier.fillMaxWidth().heightIn(max = if ("type=2" in target) 100.dp else 240.dp))
+                            }
                             TextButton({ url = null }) { Text(stringResource(R.string.online_music_close)) }
                         }
                     }
                     if (url == null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(if (netEase) link else keyword, {
-                                if (netEase) link = it.take(2048) else keyword = it.take(if (it.contains("://")) 2048 else 120)
+                                if (netEase) link = it else keyword = if (it.contains("://")) it else it.take(120)
                                 message = 0
                             }, Modifier.weight(1f), enabled = !busy, singleLine = true, shape = RoundedCornerShape(16.dp),
-                                placeholder = { Text(stringResource(if (netEase) R.string.online_music_link else R.string.lib_music_find), maxLines = 1) },
+                                placeholder = { Text(stringResource(if (netEase) R.string.online_music_paste else R.string.lib_music_find), maxLines = 1) },
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                 keyboardActions = KeyboardActions(onSearch = { submit() }))
                             FilledIconButton({ submit() }, enabled = !busy && (if (netEase) link else keyword).isNotBlank()) {
@@ -168,7 +180,14 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
                         }
                     }
                     LazyColumn(Modifier.weight(1f)) {
-                        items(songs, key = { it.id }) { song ->
+                        if (netEase && shared.isNotEmpty()) {
+                            items(shared, key = { it.publicURL }) { entry ->
+                                NetEaseRow(entry, url == entry.playerURL, { open(entry.playerURL) }) {
+                                    if (url == entry.playerURL) url = null
+                                    shared = shared - entry
+                                }
+                            }
+                        } else items(songs, key = { it.id }) { song ->
                             val active = episode?.id == "audius-track:" + song.id
                             Row(Modifier.fillMaxWidth().clickable {
                                 url = null
@@ -191,6 +210,29 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NetEaseRow(entry: OnlineMusic.NetEaseLink, selected: Boolean, play: () -> Unit, remove: () -> Unit) {
+    val context = LocalContext.current
+    val share = stringResource(R.string.online_music_share)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).clickable(onClick = play).padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (entry.song) Icons.Rounded.MusicNote else Icons.Rounded.QueueMusic, null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+            Column(Modifier.padding(start = 10.dp)) {
+                Text(entry.title ?: stringResource(if (entry.song) R.string.online_music_track else R.string.lib_music_list),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.id, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        IconButton({
+            val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, entry.publicURL)
+            context.startActivity(Intent.createChooser(intent, share))
+        }) { Icon(Icons.Rounded.Share, share) }
+        IconButton(remove) { Icon(Icons.Rounded.Close, stringResource(R.string.action_delete)) }
     }
 }
 

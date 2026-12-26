@@ -32,6 +32,8 @@
 "请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。" = "Collez une URL complète de titre ou liste music.163.com, sans lien court.";
 "选一个分类，在余音里直接听 Audius。支持后台播放和锁屏控制。" = "Choisissez un genre pour écouter Audius dans Reverb, même en arrière-plan et sur écran verrouillé.";
 "网易云网页扫码登录" = "Connexion par QR sur le site de NetEase Music";
+"单曲" = "Titre";
+"粘贴分享文案或多个完整链接" = "Collez le texte partagé ou des liens complets";
 "网易云仅支持前台网页播放，部分曲目受地区或版权限制。" = "Le lecteur web NetEase nécessite le premier plan. Certains titres sont restreints selon les droits ou la région.";
 "连接失败，请稍后重试" = "Connexion impossible. Réessayez plus tard.";
 "进入在线音乐时会向 Audius 请求所选分类或默认的华语曲目，搜索时发送关键词。点播后，Audius 或网易云音乐及其服务方会收到曲目或歌单编号、IP 地址和客户端信息，可能记录播放。网易云网页可能使用 Cookie。" = "La musique en ligne demande à Audius le genre choisi ou la musique chinoise par défaut. La recherche transmet les mots-clés. Audius, NetEase et leurs prestataires reçoivent les identifiants des titres ou listes, IP et informations du client et peuvent enregistrer les écoutes. NetEase peut utiliser des cookies.";

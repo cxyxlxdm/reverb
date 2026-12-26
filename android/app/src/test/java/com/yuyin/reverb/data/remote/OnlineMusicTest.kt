@@ -15,6 +15,18 @@ class OnlineMusicTest {
         assertThrows(IllegalArgumentException::class.java) { OnlineMusic.playerURL("../other") }
     }
 
+    @Test fun sharedCollection() {
+        val input = "分享《春》：https://music.163.com/song?id=123&userid=9 (来自网易云音乐)\nhttps://y.music.163.com/m/playlist?id=123&token=secret https://music.163.com/#/song?id=123"
+        val entries = OnlineMusic.netEaseLinks(input)
+        assertEquals(listOf("https://music.163.com/song?id=123", "https://music.163.com/playlist?id=123"),
+            entries.map { it.publicURL })
+        assertEquals("春", entries.first().title)
+        assertNull(entries.last().title)
+        assertNull(OnlineMusic.netEaseURL(input))
+        assertTrue(OnlineMusic.netEaseLinks("https://evil.test/?to=https://music.163.com/song?id=123").isEmpty())
+        assertTrue(OnlineMusic.netEaseLinks("x".repeat(8192) + input).isEmpty())
+    }
+
     @Test fun nativeTrack() {
         val ep = OnlineMusic.episode(OnlineSong("Xy123", "江上", "测试", 23))
         assertTrue(ep.isMusic && ep.isOnlineMusic)

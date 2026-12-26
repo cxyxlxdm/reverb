@@ -676,6 +676,9 @@
     <string name="online_music_bad">Paste a full music.163.com song or playlist URL. Short links are not supported.</string>
     <string name="online_music_info">Pick a genre to play Audius in Reverb, with background playback and lock screen controls.</string>
     <string name="online_music_login">Scan to sign in on NetEase Music’s website</string>
+    <string name="online_music_track">Track</string>
+    <string name="online_music_share">Share</string>
+    <string name="online_music_paste">Paste shared text or full links</string>
     <string name="online_music_limit">NetEase uses a foreground web player. Some tracks are restricted by region or rights.</string>
     <string name="online_music_error">Unable to connect. Try again later.</string>
     <string name="online_music_privacy">Opening online music requests the selected category or Chinese music by default from Audius. Search sends keywords. Audius or NetEase Music and their providers receive track or playlist IDs, IP and client details and may log plays. NetEase pages may use cookies.</string>
