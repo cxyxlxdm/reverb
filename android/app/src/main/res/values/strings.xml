@@ -699,6 +699,7 @@
     <string name="online_music_link">单曲或歌单的完整链接</string>
     <string name="online_music_bad">请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。</string>
     <string name="online_music_info">选一个分类，在余音里直接听 Audius。支持后台播放和锁屏控制。</string>
+    <string name="online_music_login">网易云网页扫码登录</string>
     <string name="online_music_limit">网易云仅支持前台网页播放，部分曲目受地区或版权限制。</string>
     <string name="online_music_error">连接失败，请稍后重试</string>
     <string name="online_music_privacy">进入在线音乐时会向 Audius 请求所选分类或默认的华语曲目，搜索时发送关键词。点播后，Audius 或网易云音乐及其服务方会收到曲目或歌单编号、IP 地址和客户端信息，可能记录播放。网易云网页可能使用 Cookie。</string>

@@ -14,6 +14,15 @@ final class OnlineMusicTests: XCTestCase {
         XCTAssertNil(OnlineMusic.playerURL("../other"))
     }
 
+    func testWebLoginOrigin() {
+        XCTAssertTrue(OnlineMusic.allowsAccountNavigation(OnlineMusic.accountURL))
+        for url in ["http://music.163.com/", "https://music.163.com.evil.test/",
+                    "https://music.163.com:8443/", "https://example.org@music.163.com/",
+                    "https://music.163.com@evil.test/", "file:///test"] {
+            XCTAssertFalse(OnlineMusic.allowsAccountNavigation(URL(string: url)!))
+        }
+    }
+
     func testNativeTrack() throws {
         let ep = try XCTUnwrap(OnlineMusic.episode(OnlineSong(id: "Xy123", title: "江上", artist: "测试", seconds: 23)))
         XCTAssertTrue(ep.isOnlineMusic && ep.isMusic)

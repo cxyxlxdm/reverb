@@ -675,6 +675,7 @@
     <string name="online_music_link">URL complète du titre ou de la liste</string>
     <string name="online_music_bad">Collez une URL complète de titre ou liste music.163.com, sans lien court.</string>
     <string name="online_music_info">Choisissez un genre pour écouter Audius dans Reverb, même en arrière-plan et sur écran verrouillé.</string>
+    <string name="online_music_login">Connexion par QR sur le site de NetEase Music</string>
     <string name="online_music_limit">Le lecteur web NetEase nécessite le premier plan. Certains titres sont restreints selon les droits ou la région.</string>
     <string name="online_music_error">Connexion impossible. Réessayez plus tard.</string>
     <string name="online_music_privacy">La musique en ligne demande à Audius le genre choisi ou la musique chinoise par défaut. La recherche transmet les mots-clés. Audius, NetEase et leurs prestataires reçoivent les identifiants des titres ou listes, IP et informations du client et peuvent enregistrer les écoutes. NetEase peut utiliser des cookies.</string>

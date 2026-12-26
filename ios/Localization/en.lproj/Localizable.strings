@@ -31,6 +31,7 @@
 "单曲或歌单的完整链接" = "Full song or playlist URL";
 "请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。" = "Paste a full music.163.com song or playlist URL. Short links are not supported.";
 "选一个分类，在余音里直接听 Audius。支持后台播放和锁屏控制。" = "Pick a genre to play Audius in Reverb, with background playback and lock screen controls.";
+"网易云网页扫码登录" = "Scan to sign in on NetEase Music’s website";
 "网易云仅支持前台网页播放，部分曲目受地区或版权限制。" = "NetEase uses a foreground web player. Some tracks are restricted by region or rights.";
 "连接失败，请稍后重试" = "Unable to connect. Try again later.";
 "进入在线音乐时会向 Audius 请求所选分类或默认的华语曲目，搜索时发送关键词。点播后，Audius 或网易云音乐及其服务方会收到曲目或歌单编号、IP 地址和客户端信息，可能记录播放。网易云网页可能使用 Cookie。" = "Opening online music requests the selected category or Chinese music by default from Audius. Search sends keywords. Audius or NetEase Music and their providers receive track or playlist IDs, IP and client details and may log plays. NetEase pages may use cookies.";

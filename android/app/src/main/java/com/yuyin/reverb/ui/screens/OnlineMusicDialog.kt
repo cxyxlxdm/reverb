@@ -97,7 +97,12 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
                 val episode = current
-                if (nowPlaying && episode != null && episode.isOnlineMusic) {
+                if (url == ACCOUNT_PAGE) {
+                    TopBar("music.163.com", back) {
+                        TextButton(back) { Text(stringResource(R.string.lib_music_done)) }
+                    }
+                    OnlinePlayer(ACCOUNT_PAGE, Modifier.fillMaxSize())
+                } else if (nowPlaying && episode != null && episode.isOnlineMusic) {
                     MusicNowPlaying(episode) { nowPlaying = false }
                 } else {
                     TopBar(stringResource(R.string.online_music_title), back) {
@@ -113,6 +118,11 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
                     }
                     if (netEase) {
                         Text(stringResource(R.string.online_music_limit), style = MaterialTheme.typography.bodySmall)
+                        if (url == null) {
+                            TextButton({ focus.clearFocus(); open(ACCOUNT_PAGE) }) {
+                                Text(stringResource(R.string.online_music_login))
+                            }
+                        }
                         val target = url
                         if (target != null) {
                             OnlinePlayer(target, Modifier.fillMaxWidth().heightIn(max = if ("type=2" in target) 100.dp else 280.dp))
@@ -184,11 +194,37 @@ fun OnlineMusicDialog(initial: String, close: () -> Unit) {
     }
 }
 
+private const val ACCOUNT_PAGE = "https://music.163.com/#/discover"
+
+// 只展开站点自己的登录弹层，不读取二维码、表单或 Cookie。
+private const val LOGIN_SCRIPT = """
+(() => {
+    if (location.origin !== 'https://music.163.com' || window.reverbOpenedLogin) return;
+    window.reverbOpenedLogin = true;
+    const style = document.createElement('style');
+    style.textContent = '@media (min-width: 950px) { .m-layer.z-show { transform: scale(1.65); transform-origin: center; } .m-layer canvas { height:auto !important; } }';
+    document.head.appendChild(style);
+    let attempts = 0;
+    const timer = setInterval(() => {
+        const login = Array.from(document.querySelectorAll('#g-topbar .m-tophead a'))
+            .find(a => a.textContent.trim() === '登录' && a.offsetWidth);
+        if (++attempts >= 30 || login) clearInterval(timer);
+        if (login) login.click();
+    }, 250);
+})();
+"""
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun OnlinePlayer(url: String, modifier: Modifier) {
     var failed by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
+    val account = url == ACCOUNT_PAGE
+    fun allowed(target: String): Boolean {
+        if (!account) return target == url
+        val uri = android.net.Uri.parse(target)
+        return uri.scheme == "https" && uri.encodedAuthority == "music.163.com"
+    }
     Column(modifier) {
         if (failed) Text(stringResource(R.string.online_music_error))
         else {
@@ -206,6 +242,13 @@ private fun OnlinePlayer(url: String, modifier: Modifier) {
                         }
                     }
                     settings.apply {
+                        if (account) {
+                            useWideViewPort = true
+                            loadWithOverviewMode = true
+                            builtInZoomControls = true
+                            displayZoomControls = false
+                            userAgentString = userAgentString.replace(Regex("[(]Linux; Android[^)]*[)]"), "(X11; Linux x86_64)").replace(" Mobile ", " ")
+                        }
                         javaScriptEnabled = true
                         domStorageEnabled = true
                         allowFileAccess = false
@@ -217,10 +260,11 @@ private fun OnlinePlayer(url: String, modifier: Modifier) {
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                            request.url.scheme != "https" || (request.isForMainFrame && request.url.toString() != url)
+                            request.url.scheme != "https" || (request.isForMainFrame && !allowed(request.url.toString()))
                         override fun onPageFinished(view: WebView, target: String) {
                             loading = false
-                            if (target != url) failed = true
+                            if (!allowed(target)) failed = true
+                            else if (account) view.evaluateJavascript(LOGIN_SCRIPT, null)
                         }
                         override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                             if (req.isForMainFrame) failed = true

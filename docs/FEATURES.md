@@ -122,7 +122,7 @@ Android / 鸿蒙的两个备用运行时开关(「三方内容」`third_party_co
 
 - 在「音阁 → 音乐」选择分类，或打开「在线音乐」默认搜索华语。也可输入关键词。Audius 每次最多返回 20 首，响应中断时可缩小至 8 首重试一次。只显示公开、可用、允许串流且无需解锁的结果。分类按关键词匹配，不能保证曲目语言。
 - 点选结果后通过 [Audius API](https://docs.audius.co/api/) 的曲目串流接口交给余音原生播放器，按结果列表切歌，支持后台和系统媒体控制。音乐按 1 倍速播放，不写入播客历史、统计或局域网接力，不下载到私人曲库。
-- 「网易云 · 网页」只接收完整单曲或歌单链接，仅读取数字编号，丢弃分享人等附加参数。打开网页会暂停原生播放，需手动点击平台控件，退出或切到后台结束网页播放。地区、外链和试听时长由平台决定。未接入会员登录，不解析短链或提取音频直链。
+- 「网易云 · 网页」提供网易云官网扫码入口和分享链接播放器。扫码仅登录网站，使用另一台设备上的网易云 App 确认。若弹层未出现，可点官网右上角登录。Android 可在官网退出账号，Apple 使用临时会话。分享链接播放器只接收完整单曲或歌单链接，仅读取数字编号，丢弃分享人等附加参数。打开网页会暂停原生播放，需手动点击平台控件，退出或切到后台结束网页播放。地区、外链和试听时长由平台决定。未接入会员登录，不解析短链或提取音频直链。
 - Android 关闭「三方内容」时隐藏在线入口。隐私版本 Android 与 Apple 为 18，鸿蒙保持不变。
 
 验收时分别检查搜索、播放和系统控制。先用正常包切换华语和 Jazz，确认列表更新。再用有权播放的音源检查完整时长、自然连播、切后台及锁屏暂停、继续和上下首。此次 Pixel 3 实测两类搜索成功。Pixel 3、iOS 模拟器和 macOS 使用本地测试服务提供的两首原创器乐和余音配乐完成连播，Pixel 3 锁屏控制通过。尚未验证平台真实曲目的完整播放和 iPhone 真机。
@@ -131,7 +131,7 @@ Android / 鸿蒙的两个备用运行时开关(「三方内容」`third_party_co
 
 [Smart Netease](https://github.com/smartzheng/smart-netease) 和 [X-Music](https://github.com/hoadl114514/X-Music) 可参考账号、曲库、播放器分层设计。按[官方 FAQ](https://developer.music.163.com/st/developer/document?docId=3b75ab8e475d41ca93d91ebd4dfd383f)，个人场景仅支持 ncm-cli，会员也有端侧曲目限制。余音尚无厂商授权。移动应用需确认[厂商参数与设备标识](https://developer.music.163.com/st/developer/document?docId=0f7801d7d6d24180b8fc9058d1ffe593)和[请求签名](https://developer.music.163.com/st/developer/document?docId=d5ab035d4b9d4a088ff9f4ef3ea5005a)。接入前需确认平台支持无后端的安全签名方式，不将共享私钥打入安装包，评估设备信息和隐私同意项。
 
-- [登录二维码](https://developer.music.163.com/st/developer/document?docId=2bb12a93e71a4be0842243b930c2f33c)最长预留 512 字符。Android 已支持 520 字节，验证使用 512 字节 ASCII 测试链接。[轮询](https://developer.music.163.com/st/developer/document?docId=4d0301c68c5d45d8811d7787ee37d2f6)需匿名令牌，间隔 2 至 3 秒，5 分钟过期。此处仅验证二维码编码，未接入账号。
+- [登录二维码](https://developer.music.163.com/st/developer/document?docId=2bb12a93e71a4be0842243b930c2f33c)最长预留 512 字符。Android 已支持 520 字节，验证使用 512 字节 ASCII 测试链接。[轮询](https://developer.music.163.com/st/developer/document?docId=4d0301c68c5d45d8811d7787ee37d2f6)需匿名令牌，间隔 2 至 3 秒，5 分钟过期。该接口未接入。另在 Pixel 3 使用系统图像识别验证了官网网页二维码可识别，未确认账号授权、登录后曲库或播放。
 - [播放响应](https://developer.music.163.com/st/developer/document?docId=3d2c9f695ff24f4ea37611614b7f7856)需检查 subCode、freeTrail 和地址有效期。10003 表示当前端无版权，10004 表示需购买或会员。验收整曲要比对曲库时长与自然播放结束位置，另测锁屏暂停、恢复、切歌及后台连续播放。此前的测试流结果不代表网易云实测。
 
 ### 离线私人曲库

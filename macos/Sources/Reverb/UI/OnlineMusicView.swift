@@ -10,6 +10,13 @@ struct OnlineSong: Identifiable {
 }
 
 enum OnlineMusic {
+    static let accountURL = URL(string: "https://music.163.com/#/discover")!
+
+    static func allowsAccountNavigation(_ target: URL) -> Bool {
+        target.scheme == "https" && target.host == "music.163.com" &&
+            target.port == nil && target.user == nil && target.password == nil
+    }
+
     // 分享链接只用来提取编号，绝不把用户输入直接交给 WebView。
     static func netEaseURL(_ input: String) -> URL? {
         let link = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -223,6 +230,12 @@ struct OnlineMusicView: View {
             Text("网易云仅支持前台网页播放，部分曲目受地区或版权限制。")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        if netEase && active == nil {
+            Button("网易云网页扫码登录") {
+                editing = false
+                open(OnlineMusic.accountURL)
+            }
+        }
         if let url = active {
             if failed {
                 Text("连接失败，请稍后重试")
@@ -262,15 +275,26 @@ struct OnlineMusicView: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                if expanded {
+                if active == OnlineMusic.accountURL {
+                    Button { active = nil } label: { Label("返回", systemImage: "chevron.left") }
+                } else if expanded {
                     Button { expanded = false } label: { Label("返回", systemImage: "chevron.left") }
                 }
                 Spacer()
-                Text("在线音乐").font(.headline)
+                if active == OnlineMusic.accountURL {
+                    Text(verbatim: "music.163.com").font(.headline)
+                } else { Text("在线音乐").font(.headline) }
                 Spacer()
                 Button("完成") { dismiss() }
             }
-            if expanded, let ep = player.current, ep.isOnlineMusic {
+            if active == OnlineMusic.accountURL {
+                if failed {
+                    Text("连接失败，请稍后重试")
+                } else {
+                    MusicWebPlayer(url: OnlineMusic.accountURL, loading: $loading, failed: $failed)
+                        .overlay { if loading { ProgressView() } }
+                }
+            } else if expanded, let ep = player.current, ep.isOnlineMusic {
                 MusicNowPlaying(ep: ep)
             } else { browse }
         }.padding(20)
@@ -309,7 +333,8 @@ private struct MusicWebPlayer: MusicWebRepresentable {
         func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let frame = action.targetFrame, let target = action.request.url,
-                  target.scheme == "https", !frame.isMainFrame || target == parent.url else {
+                  target.scheme == "https", !frame.isMainFrame || (parent.url == OnlineMusic.accountURL
+                    ? OnlineMusic.allowsAccountNavigation(target) : target == parent.url) else {
                 decisionHandler(.cancel)
                 return
             }
@@ -337,10 +362,30 @@ private struct MusicWebPlayer: MusicWebRepresentable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.mediaTypesRequiringUserActionForPlayback = .all
+        if url == OnlineMusic.accountURL {
+            // 展开官网自己的登录弹层。网页会话只在本次浏览中有效。
+            let script = """
+            (() => {
+                if (location.origin !== 'https://music.163.com' || window.reverbOpenedLogin) return;
+                window.reverbOpenedLogin = true;
+                const style = document.createElement('style');
+                style.textContent = '@media (min-width: 950px) { .m-layer.z-show { transform: scale(1.65); transform-origin: center; } .m-layer canvas { height:auto !important; } }';
+                document.head.appendChild(style);
+                let attempts = 0;
+                const timer = setInterval(() => {
+                    const login = Array.from(document.querySelectorAll('#g-topbar .m-tophead a'))
+                        .find(a => a.textContent.trim() === '登录' && a.offsetWidth);
+                    if (++attempts >= 30 || login) clearInterval(timer);
+                    if (login) login.click();
+                }, 250);
+            })();
+            """
+            config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
         #if os(iOS)
         config.allowsInlineMediaPlayback = true
-        config.defaultWebpagePreferences.preferredContentMode = .mobile
-        if url.host == "music.163.com" {
+        config.defaultWebpagePreferences.preferredContentMode = url == OnlineMusic.accountURL ? .desktop : .mobile
+        if url.host == "music.163.com" && url != OnlineMusic.accountURL {
             // 外链页缺少 viewport，窄屏按桌面宽度缩放会导致播放按钮难以点按。
             let script = """
             if (!document.querySelector('meta[name=viewport]')) {
