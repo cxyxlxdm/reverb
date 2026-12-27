@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_launcher_name">Reverb · Tienda</string>
+    <string name="about_update_line">· Actualizaciones de la aplicación mediante Google Play</string>
+    <string name="privacy_consent_update">Google Play gestiona el pago único y las actualizaciones de Reverb. La compra solo cubre la aplicación. Las suscripciones y los contenidos de pago de terceros se adquieren por separado.</string>
+    <string name="about_p_philosophy">Los colores de Reverb se inspiran en la tinta, el celadón y el oro. Tus suscripciones, historial y descargas se guardan en el dispositivo y no se envían automáticamente al desarrollador. Los editores ofrecen los pódcasts. Las demás plataformas gestionan el acceso a su contenido.</string>
+</resources>

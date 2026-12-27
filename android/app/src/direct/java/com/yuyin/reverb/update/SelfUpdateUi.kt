@@ -3,6 +3,8 @@ package com.yuyin.reverb.update
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -16,12 +18,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
+import com.yuyin.reverb.ui.screens.SettingRow
 import kotlin.math.roundToInt
 
 /**
- * 自更新的唯一一处界面。与 [SelfUpdate] 同在 `src/main`(两 flavor 合并前它在
- * `src/default`,商店那份空壳的包里连这几串文案都不存在 —— 资源不跟随 `BuildConfig` 常量,
- * 见 H70;合并之后只有一份包、一套文案,见 H205)。
+ * 仅用于自分发版。设置页和弹窗共用同一更新状态。
  *
  * 形态选 `AlertDialog`(与设置页那几条二次确认同款),因为它是**一次决定**:
  * 下 / 不下、装 / 不装,不需要页面、也不需要常驻入口。
@@ -148,4 +149,34 @@ private fun sizeText(bytes: Long): String {
     if (bytes <= 0L) return "?"
     val mb = bytes / 1024.0 / 1024.0
     return if (mb >= 1f) "${mb.roundToInt()} MB" else "${(bytes / 1024.0).roundToInt()} KB"
+}
+
+@Composable
+internal fun UpdateSettingRow() {
+    val context = LocalContext.current
+    val updateState by SelfUpdate.state.collectAsStateWithLifecycle()
+    // 「检查更新」这一行是**主动查**的唯一入口。冷启动那轮自动检测是静默的(问不到东西就什么也不说),
+    // 于是"我到底是不是最新"在界面上一句都读不出来 —— 这一行补的就是那句读数。
+    // 副标题在没结果时写"去哪儿查、什么时候才会下载"(与隐私同意页那段同口径),
+    // 有结果时换成结果本身;弹窗负责所有需要用户决定的状态。见 SelfUpdate.checkNow。
+    SettingRow(
+        stringResource(R.string.set_check_update),
+        subtitle = when (val u = updateState) {
+            SelfUpdate.UpdateState.Checking -> stringResource(R.string.update_checking)
+            is SelfUpdate.UpdateState.UpToDate ->
+                stringResource(R.string.update_is_latest, u.tag)
+            SelfUpdate.UpdateState.CheckFailed -> stringResource(R.string.update_check_failed)
+            is SelfUpdate.UpdateState.Downloading -> stringResource(R.string.update_downloading, u.percent)
+            else -> stringResource(R.string.set_check_update_sub)
+        },
+        trailing = if (updateState is SelfUpdate.UpdateState.Checking) {
+            { CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) }
+        } else null,
+        onClick = {
+            // 下载收进通知栏之后,这一行也是"把进度弹窗再叫出来"的入口:
+            // 不然收起弹窗后又想取消,只剩通知栏那一条动作为可走的路
+            if (updateState is SelfUpdate.UpdateState.Downloading) SelfUpdate.setDialogVisible(true)
+            else SelfUpdate.checkNow(context)
+        }
+    )
 }

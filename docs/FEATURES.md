@@ -61,15 +61,11 @@
 
 ## 渠道差异(重要)
 
-**2026-12-04:Android、macOS、iOS 取消商店与 TestFlight 路径；2026-12-22 的当前 HarmonyOS 档仍为商店精简档。**
-下表是发布时的当前行为。2026-12-02 为 Android 拆出的 `store` flavor 与 submission kit 是
-停止维护的历史；HarmonyOS 的 `CATALOG=false` 是当前有效构建规则。
+Android 两个构建共用功能代码和版本号。旧的 `store` flavor 已停止维护。
 
-- **Android** `dist/reverb.apk` —— 唯一那份,功能全开:内置精选清单、随包电台清单、分类
-  榜单、随机/情境电台、应用内更新、投播入口都在。`src/main/assets/` 下两份 json 随包,
-  `build.gradle` 只有一份 `defaultConfig`(`CATALOG` / `SPECTRUM` / `SELF_UPDATE` / `CAST` 均为
-  `true`),`AsrFactory.HAS_ENGINE=true`。`build-release.sh` 不带渠道参数。
-- **鸿蒙** `dist/reverb.app` —— **2026-12-19 起华为应用商店上架档 `Features.CATALOG=false`**:无内容目录/推荐/电台/关键词搜索,只收手动粘贴的 RSS / B 站链接(界面文案只写「粘贴 rss 地址」,不再提及 B 站);关键词输入提示「仅支持粘贴 rss 地址」;音阁无「电台」入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认关闭,手动勾选后才显示);功能开关为逐字稿 / 投播 / 局域网同步 / 哔哩哔哩;关于页、许可页文案同步精简。`rawfile/radio_stations.json` 仍随包但界面不提供入口。
+- **Android 自分发版** `dist/reverb.apk`，包名 `com.yuyin.reverb.android`，官网和 GitHub 免费下载，保留内置更新服务。
+- **Android Google Play 版（未上架）** `dist/play/<版本>-<构建号>-<摘要>/reverb-play.aab`，包名 `com.yuyin.reverb.android.play`。计划一次付费下载，更新由商店交付。现有内容功能保留，授权确认前暂不上架。两个包的本地数据各自独立，操作见 [Google Play 准备清单](GOOGLE-PLAY.md)。
+- **鸿蒙（免费）** `dist/reverb.app` —— **2026-12-19 起华为应用商店上架档 `Features.CATALOG=false`**:无内容目录/推荐/电台/关键词搜索,只收手动粘贴的 RSS / B 站链接(界面文案只写「粘贴 rss 地址」,不再提及 B 站);关键词输入提示「仅支持粘贴 rss 地址」;音阁无「电台」入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认关闭,手动勾选后才显示);功能开关为逐字稿 / 投播 / 局域网同步 / 哔哩哔哩;关于页、许可页文案同步精简。`rawfile/radio_stations.json` 仍随包但界面不提供入口。
 - **macOS** dmg / **iOS** 开发签名 ipa —— 本就没有渠道拆分,待遇与上面两端一致。
 
 当初的合规背景(留作历史,不再是设计输入):华为 2026-11-24 与 12-02 两次以「应用含有知名播客、
@@ -78,8 +74,8 @@ CCTV 电台等内容,未提供授权证明」(审核指南 9.5)驳回 1.1.0,于�
 
 | 能力 | Android `reverb.apk` | 鸿蒙 `reverb.app` | macOS | iOS |
 |---|---|---|---|---|
-| 分发 | GitHub Releases(唯一) | GitHub Releases(唯一) | GitHub Releases(dmg) | GitHub Releases(开发签名 ipa) |
-| 包名 | `com.yuyin.reverb.android` | `com.yuyin.reverb` | — | — |
+| 分发 | 官网与 GitHub 免费版，Google Play 买断版待上架 | GitHub Releases(唯一) | GitHub Releases(dmg) | GitHub Releases(开发签名 ipa) |
+| 包名 | 免费版 `com.yuyin.reverb.android`，Play 版 `com.yuyin.reverb.android.play` | `com.yuyin.reverb` | — | — |
 | 分类热门榜 + chips + 横滑分页 | 有 | 无(商店档) | 有(分类下拉菜单 + 卡片网格) | 有 |
 | 随机 / 情境电台 | 有 | 无(商店档) | 有 | 有 |
 | 内置精选清单(144 条) | 有(`src/main/assets/seed_podcasts.json`) | 无(商店档;在线目录不启用) | 有(`macos/Resources/`) | 有(`ios/Resources/`) |
@@ -89,7 +85,7 @@ CCTV 电台等内容,未提供授权证明」(审核指南 9.5)驳回 1.1.0,于�
 | 鸿蒙安装包获取方式 | — | 官网下载正式包留档;装机按 `docs/HARMONYOS-SIDELoad.md` 用 debug 包 + hdc | — | — |
 | 电台页 | 我的电台 + 热门 + 精选 + 搜索;「完整直播电台」开关默认开 | 无入口(商店档) | 同 Android(无该开关,恒开) | 同 Android(无该开关,恒开) |
 | 首屏 | 分类榜单 | 粘贴 RSS / B 站链接入口 + 引导卡 | 推荐首页(发现) | 分类榜单 |
-| 应用内更新(1.0.5 起) | 有:冷启动读 GitHub release 列表,versionCode 相同不提示(H306);前台服务下载、通知栏进度、断点续传 | 无(本端从来没有这套代码) | 有(设置页 + 启动查一次) | 无(iOS 不自检) |
+| 应用内更新(1.0.5 起) | 仅自分发版读取官网更新清单，GitHub 兜底，提供下载进度和断点续传。Play 版由商店更新 | 无(本端从来没有这套代码) | 有(设置页 + 启动查一次) | 无(iOS 不自检) |
 | 投播 | 有:DLNA 发现 + 投播 | 有:系统 `AVCastPicker` | 无 | 无 |
 | 真实频谱(麦克风) | 有(可选,默认关),`RECORD_AUDIO` 随包 | 无 —— 平台没有对应 API,不是渠道选择 | 无 | 无 |
 | 逐字稿(播放页第三页) | 有:发布方没给稿时 sherpa-onnx + SenseVoiceSmall int8 本机识别。只认 zh/en/ja/ko/yue | 有:同一套引擎,`Features.LOCAL_ASR=true` | 有:官方稿 + 系统支持时本机识别 | 同 macOS |
@@ -101,12 +97,9 @@ CCTV 电台等内容,未提供授权证明」(审核指南 9.5)驳回 1.1.0,于�
 **隐私同意门四端一致**:`MainActivity` 里是无条件门控(`if (accepted) … else PrivacyConsentScreen`)。
 同意页正文如实说明麦克风权限那一条(见 `privacy_consent_mic`,只有一份,**恒显示**)。
 
-⚠️ **关于页的自述在 Android 只有一份文件**:合并前 `app/src/store/res` 里另有一份**覆盖**
-(flavor 是覆盖不是继承 ⇒ 同一句要改两处、五语各两份 = 10 份文件),2026-10-10 就漏过一整轮,
-记在 **H169**。现在那份覆盖已不存在,所以"按 5 份去数"是对的;但**别把它当成从来如此**,
-H169 的教训在鸿蒙与 macOS 上同样成立。
+Android 关于页在 `src/main/res` 维护共同的功能列表。Play 版在 `src/play/res` 覆盖渠道说明、设计理念与更新方式，修改时需核对五套语言资源。
 
-**当前开关状态**:`BuildConfig.CATALOG` / `SPECTRUM` / `SELF_UPDATE` / `CAST` 均为 `true`,
+**当前开关状态**：Android 两种构建均启用 `BuildConfig.CATALOG` 和 `BuildConfig.SPECTRUM`。自更新由源码集隔离。
 `AsrFactory.HAS_ENGINE=true`;鸿蒙 `Features.CATALOG=false`(华为应用商店上架档,2026-12-19)、`Features.LOCAL_ASR=true`。
 Android / 鸿蒙的两个备用运行时开关(「三方内容」`third_party_content_enabled`、「完整直播电台」
 `radio_full_enabled`)默认均为 `true` —— 当初为审核默认关闭,现随渠道取消翻成开启;

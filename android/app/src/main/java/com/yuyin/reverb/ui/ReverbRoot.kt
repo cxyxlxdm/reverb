@@ -292,7 +292,7 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                 composable("about") { FullScreen { AboutScreen(onBack = { rootNav.popBackStack() }) } }
                 composable("licenses") { FullScreen { LicensesScreen(onBack = { rootNav.popBackStack() }) } }
             }
-            // 应用内更新那一个弹窗(Android 只有一份包,它对所有分发都出;合并前商店那份渲染空)。
+            // 只有自分发版显示应用更新弹窗。
             SelfUpdateHost()
             // 卡片冷启动时从「首页」到「播放页」之间那一帧必须盖住。
             if (bootCover) {

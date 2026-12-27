@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_launcher_name">Reverb · Boutique</string>
+    <string name="about_update_line">· Mises à jour via Google Play</string>
+    <string name="privacy_consent_update">Google Play gère l’achat unique et les mises à jour de Reverb. Les abonnements et les contenus payants des autres plateformes sont vendus séparément.</string>
+    <string name="about_p_philosophy">Les couleurs de Reverb évoquent l’encre, le céladon et l’or. Vos abonnements, votre historique et vos téléchargements restent sur votre appareil, sans envoi automatique au développeur. Les éditeurs fournissent les podcasts. Les autres plateformes gèrent les droits sur leurs contenus.</string>
+</resources>

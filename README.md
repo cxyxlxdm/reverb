@@ -4,9 +4,9 @@
 
 一款轻量的多端播客客户端，四个原生端：**Android**(Kotlin / Compose)、**HarmonyOS**(ArkTS / ArkUI)、**macOS**(Swift / SwiftUI)、**iOS**(Swift / SwiftUI)。水墨底 + 青瓷 + 梁金配色，图标以「金色横梁 + 环绕向上的声波」诠释「余音绕梁」。
 
-> **分发口径（1.1.8）**：Android、macOS、iOS 继续自分发，不走应用商店或 TestFlight；
-> **HarmonyOS 单独面向华为应用商店上架**，当前包为 `Features.CATALOG=false` 的精简档，限制见
-> [`docs/FEATURES.md`](docs/FEATURES.md) 的「渠道差异」。下载页与 Android / macOS 应用内更新使用
+> **分发**：Android 官网与 GitHub 版继续免费，另备[独立包名的 Google Play 买断版](docs/GOOGLE-PLAY.md)（未上架）。macOS 和 iOS 继续自分发。
+> **HarmonyOS 继续免费，面向华为应用商店上架**，当前包为 `Features.CATALOG=false` 的精简档，限制见
+> [`docs/FEATURES.md`](docs/FEATURES.md) 的「渠道差异」。下载页与 Android 免费版、macOS 应用内更新使用
 > https://cxyxl.cn/reverb/download.html 与 `downloads/releases.json`，GitHub Releases 是发布与下载兜底。
 > 历史渠道方案不再作为当前构建规则。
 >
@@ -102,14 +102,14 @@ update/         WorkManager 订阅更新巡检 + 新集通知
 
 完整命令（含渠道解包核对、ASR 产物）见 `AGENTS.md`「常用命令」。
 
-**Android** —— JDK（language level 17）+ Android SDK（platform 34, build-tools 34）
+**Android** —— JDK（language level 17）+ Android SDK（platform 37）
 
 ```bash
 cd android
 export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk-21.0.12.1+1.jdk/Contents/Home   # 绝对路径,原因见下方说明
 ./tools/build-asr.sh                # 备齐引擎 jar/两个 .so 和本地模型缓存；引擎进包，模型用于上传，不随包
-./build-release.sh                  # 唯一那份 → dist/reverb.apk(1.1.2 起约 30 MB，模型按需下载；发布到本站镜像与 GitHub Releases)
-                                    # 2026-10-18 合并 flavor 后没有 `--store` 了(见 H205)
+./build-release.sh                  # 免费版 → dist/reverb.apk(1.1.2 起约 30 MB，模型按需下载；发布到本站镜像与 GitHub Releases)
+./build-play.sh                     # Play 专用 AAB，需单独上传密钥与 bundletool，不自动上传
 ./gradlew :app:assembleDebug        # 只要一个能装的 debug 包
 ```
 

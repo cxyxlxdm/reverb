@@ -44,7 +44,7 @@ fun AboutScreen(onBack: () -> Unit) {
             SectionTitle(stringResource(R.string.about_h_what))
             Body(stringResource(R.string.about_p_what))
             SectionTitle(stringResource(R.string.about_h_features))
-            Body(stringResource(R.string.about_p_features))
+            Body(stringResource(R.string.about_p_features, stringResource(R.string.about_update_line)))
             SectionTitle(stringResource(R.string.about_h_philosophy))
             Body(stringResource(R.string.about_p_philosophy))
             Spacer(Modifier.height(24.dp))
