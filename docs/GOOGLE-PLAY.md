@@ -1,6 +1,6 @@
 # 余音 Android · Google Play 买断版
 
-2026-12-27 本地准备，尚未注册开发者账号、上传、定价或开放购买。**第三方内容商用授权确认前不上传任何 Play 轨道。** 鸿蒙继续免费。
+2026-12-27 本地准备。首发计划声明为**非交易者**，Google Play 排除欧洲经济区（EEA）和英国，其他市场采用一次性付费下载。账号声明和地区设置待在 Play Console 核实，尚未上传、定价或开放购买。**第三方内容商用授权确认前不上传任何 Play 轨道。** 鸿蒙继续免费。
 
 ## 两个发行渠道
 
@@ -23,6 +23,32 @@
 3. [付费应用可购买地区](https://support.google.com/googleplay/answer/143779?hl=zh-Hans)未列中国大陆。面向支持付费下载的市场选择国家和价格，注意用户所在商店、结算币种和[服务费](https://support.google.com/googleplay/android-developer/answer/112622?hl=zh-Hans)的差异。此前鸿蒙 2 元方案已经取消，Play 价格另定。
 4. 在 Console 创建独立应用，核实包名可用，首次发布即选择[付费应用](https://support.google.com/googleplay/android-developer/answer/6334373?hl=zh-Hans)。在 Play 免费提供后不能把同一应用改为付费。官网 APK 属于另一包名。下载交易由 [Google Play 结算](https://support.google.com/googleplay/android-developer/answer/9858738?hl=zh-Hans)，无需创建内购商品或接入应用内结算 SDK。
 5. 新个人账号需有至少 12 名测试人员连续参与封闭测试至少 14 天，然后[申请正式发布权限](https://support.google.com/googleplay/android-developer/answer/14151465?hl=zh-Hans)，保留真实反馈、修改和复测记录。[内部测试可免费安装，封闭或开放测试通常需要购买](https://support.google.com/googleplay/android-developer/answer/9845334?hl=zh-Hans)。内部测试不计作封闭测试。
+
+## 首发地区与交易者声明
+
+Google 允许不在 EEA 和英国分发应用的开发者[声明为非交易者](https://support.google.com/googleplay/android-developer/answer/17594752?hl=zh-Hans)。余音首发采用这一条件。声明适用于整个开发者账号，同一账号新增应用或扩大市场前也要复核。个人开发者通过 Play 创收仍会[公开法定全名和完整地址](https://support.google.com/googleplay/android-developer/answer/13628312?hl=zh-Hans)。
+
+按 [Google Play 地区定位规则](https://support.google.com/googleplay/android-developer/answer/7550024?hl=zh-Hans)逐项确认。地区依据用户的 Google Play 账号注册地判断，手机语言和当前位置不能作为验收依据。
+
+- [ ] 注册时选择「非交易者」，在「管理账号 → 账号详情 → 关于您」核对已保存的声明，并确认同一账号下其他应用的分发范围。
+- [ ] 在「余音 → 测试和发布 → 正式版 → 国家/地区」只勾选计划销售的市场。保存后重新打开，确认未选中下表任何地区。每次扩区前重新核对[EEA 成员名单](https://www.gov.uk/eu-eea)。
+- [ ] 逐一核对封闭式和开放式测试轨道。默认与正式版同步，已取消同步的轨道单独检查。内部测试不受地区设置限制，如启用则手动核对受邀名单，避免向排除地区分发。
+- [ ] 发布前记录核对日期、实际市场和各轨道设置，检查各市场价格。若声明或分发范围不一致，先修正再发布。
+
+| 首发排除范围 | 国家代码 |
+|---|---|
+| 欧盟 27 国 | AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE |
+| EEA 其余 3 国 | IS 冰岛、LI 列支敦士登、NO 挪威 |
+| 英国 | GB 英国 |
+
+### 日后改为交易者
+
+Google 允许在业务或分发范围变化时随时更新声明。计划在 EEA 或英国销售余音时，先完成以下步骤，再开放对应市场。
+
+1. 准备可公开的联系电话、地址和每款应用的服务条款链接。个人交易者的电话和地址会公开展示。
+2. 在「管理账号 → 账号详情 → 关于您」将账号声明改为「交易者」，按提示完成合规自我认证并填写联系信息。
+3. 逐个打开应用，在「监控和改进 → 政策和计划 → 应用内容」确认交易者身份并按提示提供服务条款链接。
+4. 核对声明状态和公开资料，确认新增地区的内容授权及定价，再调整正式版和测试轨道的国家/地区。实际生效后更新本清单和 `CHANGELOG.md`。
 
 ## 提交前检查
 
