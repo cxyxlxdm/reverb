@@ -549,7 +549,7 @@
          ⚠️ 正文由同意页用 stringResource 取**纯文本**渲染:`**` 会原样上屏、`<b>` 会被 aapt
          收成样式跨度后再摊平(不掉字形也不加粗)⇒ 强调只能靠措辞与标点。 -->
     <string name="privacy_consent_asr">離線語音轉文字。本版本內建離線語音辨識引擎(開源元件 sherpa-onnx),將單集音訊轉成文字,全程在本機完成 —— 音訊不上傳、不離開裝置,也不經過任何伺服器。辨識模型(SenseVoiceSmall,約 228 MB)不隨安裝檔分發:首次使用「產生逐字稿」或語音搜尋時,會從開發者營運的唯讀靜態鏡像 cxyxl.cn/reverb/models/ 下載一次,只下載、不上傳任何資料,該請求不攜帶帳號、識別碼或收聽內容。辨識目前支援中文、英語、日語、韓語與粵語。此功能可在設定中關閉,已下載的模型也可以在設定中刪除。</string>
-    <string name="set_word_highlight_sub">跟讀時逐字點亮。本機辨識順帶就能算出逐字時間,不額外增加轉寫耗時</string>
+    <string name="set_word_highlight_sub">有詞級時間時逐詞醒目提示，其餘逐句。關閉後，新產生的本機稿只保留句級時間。</string>
     <string name="privacy_consent_mic">真實頻譜（可選）。在設定裡開啟「真實頻譜」後，封面的水墨聲波會跟隨實際音量起伏。這需要麥克風權限，系統會在你開啟時單獨徵求同意；音訊只在本機做頻譜計算：不錄製、不儲存、不外傳，關掉這個開關即不再使用。</string>
     <string name="privacy_consent_translate">離線翻譯。本版本內建離線翻譯引擎(共享 C++ 核心與隨包的 ONNX Runtime),在裝置上將逐字稿做中英互譯,全程在本機完成 —— 逐字稿原文與譯文不上傳、不離開裝置,也不經過任何伺服器。翻譯模型(Opus-MT,每個方向約 246 MB)不隨安裝檔分發:首次翻譯某個語言對時,會從開發者營運的唯讀靜態鏡像 cxyxl.cn/reverb/models/ 下載一次,只下載、不上傳任何資料,該請求不攜帶帳號、識別碼或逐字稿內容。已下載的模型可以在設定中刪除,譯文快取可隨「清除快取」一併清除。</string>
     <string name="privacy_consent_voice">搜尋記錄與語音搜尋（可選）。搜尋框會記住你最近搜過的詞（最多 20 條，只儲存在本機），可單條刪除，也可以一鍵清空；搜尋記錄不進備份、不參與區域網路同步、不上傳給任何伺服器。搜尋框右側的麥克風按鈕用於語音搜尋：點按開始錄音、再點結束，你說的話交給本機離線辨識引擎轉成文字並填入搜尋框；錄音只短暫保存在記憶體裡，辨識完立即丟棄，不儲存、不外傳。麥克風權限只在你點按這個按鈕時才申請。</string>
@@ -909,4 +909,10 @@
     <string name="queue_move_first">移到最前</string>
     <string name="queue_drag">拖曳排序</string>
     <string name="queue_removed">已從待播移除</string>
+    <string name="transcript_publisher">發布者提供</string>
+    <string name="transcript_device">本機辨識</string>
+    <string name="transcript_cached">快取稿件</string>
+    <string name="transcript_word_mode">逐詞</string>
+    <string name="transcript_line_mode">逐句</string>
+    <string name="transcript_mixed">部分逐詞</string>
 </resources>

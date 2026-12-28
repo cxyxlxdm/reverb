@@ -25,7 +25,7 @@ import java.io.File
  *    商店那份工厂返回 null、状态直接落在 `NoEngine`;现在只有一份包,见 H205)。
  *
  * 缓存:每单集 × 每语言一份 JSON,放 `filesDir/transcripts/`。命中即秒显,不重转。
- * **格式与 macOS 完全一致**(`{localeId, complete, segments:[{text,startMs,endMs,words?}]}`),
+ * **基础格式与 macOS 一致，另存可选来源 origin**(`{localeId, complete, segments:[{text,startMs,endMs,words?}]}`),
  * 鸿蒙那端可以直接复用。
  *
  * 不进备份(`BackupManager.Section` 没有它):可重生成、体积大,与 macOS 一致。
@@ -84,6 +84,9 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
     private val scope = CoroutineScope(SupervisorJob())
     private val TAG = "Transcript"
 
+    private val _origin = MutableStateFlow(TranscriptOrigin.UNKNOWN)
+    val origin: StateFlow<TranscriptOrigin> = _origin
+
     private val _segments = MutableStateFlow<List<TranscribedSegment>>(emptyList())
     val segments: StateFlow<List<TranscribedSegment>> = _segments
 
@@ -129,6 +132,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             _state.value = State.Done
             return
         }
+        _origin.value = TranscriptOrigin.UNKNOWN
         _segments.value = emptyList()
         _state.value = when {
             episode.transcriptUrl.isNotBlank() -> State.Idle   // 有官方稿,点一下就能取
@@ -169,6 +173,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         val gen = generation
         episodeId = episode.id
         localeId = loc
+        _origin.value = TranscriptOrigin.UNKNOWN
         _segments.value = emptyList()
         _volatileTail.value = ""
 
@@ -182,6 +187,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         generation++
         cancel()
         episodeId = ""
+        _origin.value = TranscriptOrigin.UNKNOWN
         _segments.value = emptyList()
         _volatileTail.value = ""
         _state.value = State.Idle
@@ -211,9 +217,10 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             val segs = fetcher.fetch(episode.transcriptUrl, episode.transcriptType)
             if (stale()) return
             if (!segs.isNullOrEmpty()) {
+                _origin.value = TranscriptOrigin.PUBLISHER
                 _segments.value = segs
                 _state.value = State.Done
-                saveCache(episode.id, loc, segs)
+                saveCache(episode.id, loc, segs, TranscriptOrigin.PUBLISHER)
                 com.yuyin.reverb.util.Logger.i(TAG, "用官方稿 ${segs.size} 句 id=${episode.id}")
                 return
             }
@@ -239,6 +246,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             return
         }
         if (stale()) return
+        _origin.value = TranscriptOrigin.DEVICE
         engine.transcribe(
             episode = episode,
             localPath = localPath,
@@ -277,7 +285,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             if (_state.value != State.NeedUnmetered) _state.value = State.Failed("")
         } else {
             _state.value = State.Done
-            saveCache(episode.id, loc, _segments.value)
+            saveCache(episode.id, loc, _segments.value, TranscriptOrigin.DEVICE)
         }
     }
 
@@ -345,6 +353,8 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                     )
                 )
             }
+            _origin.value = TranscriptOrigin.entries.firstOrNull { it.name == root.optString("origin") }
+                ?: TranscriptOrigin.UNKNOWN
             out.ifEmpty { null }
         } catch (e: Exception) {
             com.yuyin.reverb.util.Logger.w(TAG, "缓存读坏了,当作没有:${e.message}")
@@ -352,7 +362,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         }
     }
 
-    private fun saveCache(episodeId: String, loc: String, segs: List<TranscribedSegment>) {
+    private fun saveCache(episodeId: String, loc: String, segs: List<TranscribedSegment>, origin: TranscriptOrigin) {
         try {
             val arr = JSONArray()
             for (s in segs) {
@@ -379,6 +389,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                 JSONObject()
                     .put("localeId", loc)
                     .put("complete", true)
+                    .put("origin", origin.name)
                     .put("version", CACHE_VERSION)
                     // 归属自证:文件名是 sanitize(id) 来的,而 sanitize 将 `:` 与 `_` 折成同一个字符
                     // (`abc:def` 与 `abc_def` 同名),见 REVIEW-2026-10-25 低·族 A 末尾那条。
@@ -400,6 +411,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         writing?.join()
         _volatileTail.value = ""
         dir.listFiles()?.forEach { if (it.isFile) check(it.delete() || !it.exists()) }
+        _origin.value = TranscriptOrigin.UNKNOWN
         _segments.value = emptyList()
         _state.value = State.Idle
         episodeId = ""

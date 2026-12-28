@@ -13,6 +13,12 @@ import com.yuyin.reverb.ui.components.formatTime
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.yuyin.reverb.data.local.TranscriptOrigin
+import com.yuyin.reverb.data.local.TranscriptTiming
+import com.yuyin.reverb.data.local.transcriptTiming
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -136,11 +142,15 @@ fun TranscriptPane(
 ) {
     val state by store.state.collectAsStateWithLifecycle()
     val segments by store.segments.collectAsStateWithLifecycle()
+    val origin by store.origin.collectAsStateWithLifecycle()
+    val timing = remember(segments) { transcriptTiming(segments) }
     val tail by store.volatileTail.collectAsStateWithLifecycle()
     val position by PlayerController.position.collectAsStateWithLifecycle()
     val container = (LocalContext.current.applicationContext as com.yuyin.reverb.ReverbApp).container
     // 逐字高亮开关。关掉时即使稿里带词级时间也只做整句高亮 —— 用户要的就是"别闪"
     val wordHighlight by container.settingsStore.wordHighlight.collectAsStateWithLifecycle()
+    // 当前稿件的阅读选择不改设置页的默认值，也不改变下一次本机转写保留的时间信息。
+    var followWords by rememberSaveable(episode.id, speechLanguage, wordHighlight) { mutableStateOf(wordHighlight) }
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
     // 切集/切语言:交给 store 决定是命中缓存秒显,还是等用户点「生成」
     LaunchedEffect(episode.id, speechLanguage) {
@@ -317,6 +327,10 @@ fun TranscriptPane(
                                         state = translationState,
                                         shows = translationShows,
                                         source = translationSource ?: detectedSource,
+                                        origin = origin,
+                                        timing = timing,
+                                        wordHighlight = followWords,
+                                        onHighlight = { followWords = it },
                                         onTap = onTranslate
                                     )
                                 }
@@ -325,7 +339,7 @@ fun TranscriptPane(
                         TranscriptList(
                             segments, tail, currentIndex, nowMs,
                             autoScroll = active && !reading && !searching,
-                            wordHighlight,
+                            followWords && timing != TranscriptTiming.LINES,
                             listState,
                             search.rangesByIndex,
                             selectedHit = search.hits.getOrNull(safeCursor)?.index,
@@ -531,7 +545,7 @@ private fun TranscriptList(
              *
              * 词级时间只有一种来源:发布方的 Podcast Index JSON 稿(那种稿本来就是一词一条,
              * 合并成行时把原始条目留在了 `words` 里,见 `TranscriptFetcher`)。
-             * 本机识别与 SRT/VTT 稿都没有词级时间 ⇒ `words` 为 null ⇒ 自动退化成整句高亮,
+             * 未存词时间的本机识别与 SRT/VTT 稿没有词级时间 ⇒ `words` 为 null ⇒ 自动退化成整句高亮,
              * 调用方不用分辨(macOS 侧同样的回退设计)。
              *
              * 搜索区间由 `TranscriptSearch` **一次算好**传进来(见硬规矩 6):
@@ -685,6 +699,34 @@ private fun AnnotatedString.Builder.addSearchMarks(ranges: List<IntRange>, highl
     }
 }
 
+@Composable
+private fun TranscriptInfo(origin: TranscriptOrigin, timing: TranscriptTiming, highlight: Boolean, change: (Boolean) -> Unit) {
+    val source = stringResource(when (origin) {
+        TranscriptOrigin.PUBLISHER -> R.string.transcript_publisher
+        TranscriptOrigin.DEVICE -> R.string.transcript_device
+        TranscriptOrigin.UNKNOWN -> R.string.transcript_cached
+    })
+    val line = stringResource(R.string.transcript_line_mode)
+    val words = stringResource(if (timing == TranscriptTiming.MIXED) R.string.transcript_mixed else R.string.transcript_word_mode)
+    val style = MaterialTheme.typography.labelMedium
+    if (timing == TranscriptTiming.LINES) {
+        Text("$source · $line", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.heightIn(min = 48.dp).clickable { open = true }, verticalAlignment = Alignment.CenterVertically) {
+            Text("$source · " + if (highlight) words else line, style = style, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f, fill = false))
+            Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(line) }, onClick = { open = false; change(false) })
+            DropdownMenuItem(text = { Text(words) }, onClick = { open = false; change(true) })
+        }
+    }
+}
+
 /**
  * 逐字稿页顶部的翻译条（1.1.7）：左边是状态，右边是动作。
  *
@@ -693,6 +735,10 @@ private fun AnnotatedString.Builder.addSearchMarks(ranges: List<IntRange>, highl
  */
 @Composable
 private fun TranslationBar(
+    origin: TranscriptOrigin,
+    timing: TranscriptTiming,
+    wordHighlight: Boolean,
+    onHighlight: (Boolean) -> Unit,
     state: TranslationStore.State,
     shows: Boolean,
     source: String?,
@@ -739,16 +785,12 @@ private fun TranslationBar(
             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
             Spacer(Modifier.size(8.dp))
         }
-        if (status != null) {
-            Text(
-                status,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (error) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-        } else {
-            Spacer(Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            TranscriptInfo(origin, timing, wordHighlight, onHighlight)
+            if (status != null) {
+                Text(status, style = MaterialTheme.typography.bodySmall,
+                    color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (label != null) {
             TextButton(onClick = onTap, enabled = !busy) { Text(label) }
