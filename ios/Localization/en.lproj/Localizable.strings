@@ -734,3 +734,5 @@
 "创建并添加" = "Create and add";
 "取消新建" = "Cancel creation";
 "歌单已存在，选用此歌单" = "Playlist exists. Select it";
+"“%@”的搜索结果" = "Results for “%@”";
+"链接解析结果" = "Results from link";

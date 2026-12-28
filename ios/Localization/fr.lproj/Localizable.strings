@@ -732,3 +732,5 @@
 "创建并添加" = "Créer et ajouter";
 "取消新建" = "Annuler la création";
 "歌单已存在，选用此歌单" = "Playlist existante. La sélectionner";
+"“%@”的搜索结果" = "Résultats pour « %@ »";
+"链接解析结果" = "Résultats du lien";
