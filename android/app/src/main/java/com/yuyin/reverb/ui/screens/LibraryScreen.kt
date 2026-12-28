@@ -38,7 +38,8 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material.icons.rounded.Subscriptions
+import androidx.compose.material.icons.rounded.CollectionsBookmark
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -127,7 +128,7 @@ fun LibraryScreen(
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
     val entries = buildList {
-        add(LibraryEntry(LIB_SEC_SUBS, stringResource(R.string.lib_subscriptions), Icons.Rounded.Subscriptions))
+        add(LibraryEntry(LIB_SEC_SUBS, stringResource(R.string.lib_subscriptions), Icons.Rounded.CollectionsBookmark))
         add(LibraryEntry(LIB_SEC_FAV, stringResource(R.string.lib_favorites), Icons.Rounded.FavoriteBorder))
         add(LibraryEntry(LIB_SEC_DL, stringResource(R.string.lib_downloads), Icons.Rounded.Download))
         add(LibraryEntry(LIB_SEC_QUEUE, stringResource(R.string.lib_queue), Icons.AutoMirrored.Rounded.QueueMusic))
@@ -216,6 +217,12 @@ fun LibraryScreen(
                                 modifier = Modifier.padding(start = 12.dp)
                             )
                         }
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }

@@ -14,7 +14,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .subscriptions: "play.rectangle.on.rectangle"
+        case .subscriptions: "square.stack.fill"
         case .favorites: "heart"
         case .downloads: "arrow.down.to.line"
         case .queue: "list.bullet"
@@ -66,14 +66,18 @@ struct LibraryView: View {
                                 Text(LocalizedStringKey(section.rawValue))
                                     .font(.body)
                                 let number = count(section)
+                                Spacer(minLength: 0)
                                 if number > 0 {
-                                    Spacer(minLength: 4)
                                     Text(verbatim: String(number))
                                         .font(.subheadline.monospacedDigit())
                                         .foregroundStyle(.secondary)
                                         .layoutPriority(1)
                                         .accessibilityHidden(true)
                                 }
+                                Image(systemName: "chevron.forward")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 13)
