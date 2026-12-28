@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.AtomicFile
 import java.io.File
 import java.security.MessageDigest
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
@@ -140,12 +142,17 @@ internal class NavigationStore private constructor(dir: File) {
         check(file.readFully().decodeToString() == json)
     }
     fun reload() { data.value = read(); page = null }
+    private val removals = Channel<List<String>>(Channel.BUFFERED)
+    val removedFromScenes = removals.receiveAsFlow()
+
     @Synchronized fun removed(ids: Set<String>) {
         val layout = state.value
         val next = layout.copy(scenes = layout.scenes.mapValues { (_, scene) ->
             scene.copy(items = scene.items - ids).repair(layout.disabled)
         })
-        if (next != layout && !commit(next)) recovery.value = true
+        if (next == layout) return
+        if (commit(next)) removals.trySend(Destinations.scenes.filter { next.scenes[it] != layout.scenes[it] })
+        else recovery.value = true
     }
     @Synchronized fun commit(draft: NavigationLayout, reset: Boolean = false): Boolean {
         val before = data.value

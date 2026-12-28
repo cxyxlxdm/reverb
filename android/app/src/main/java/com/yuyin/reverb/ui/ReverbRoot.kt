@@ -340,7 +340,16 @@ private fun MainShell(
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     // 稳定页号:发现 0 / 追更 2 / 音阁 3(电台 1 与设置 4 已从底栏移走,编号不复用)。
     // 电台挪进音阁子页后不再受 radioEnabled 影响底栏格数 —— 三格恒定。
-    val store = NavigationStore.get(LocalContext.current)
+    val localContext = LocalContext.current
+    val store = NavigationStore.get(localContext)
+    LaunchedEffect(store, localContext) {
+        val labels = Destinations.scenes.zip(listOf(R.string.mod_daily, R.string.mod_commute, R.string.mod_sleep))
+        store.removedFromScenes.collect { affected ->
+            val text = labels.filter { it.first in affected }.joinToString(" · ") { localContext.getString(it.second) }
+            android.widget.Toast.makeText(localContext, localContext.getString(R.string.mod_remove) + " · " + text,
+                android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     val state by store.state.collectAsStateWithLifecycle()
     val (scene, choices) = navBarState()
     val kinds = scene.items
