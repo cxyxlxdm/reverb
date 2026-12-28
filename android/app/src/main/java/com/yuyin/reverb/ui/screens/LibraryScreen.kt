@@ -164,7 +164,22 @@ fun LibraryScreen(
                 LibrarySummary(totalListenMs, stamps.size, onOpenListenStats, onOpenFootprint)
             }
             items(entries, key = { it.id }) { e ->
+                val count = when (e.id) {
+                    LIB_SEC_DL -> container.downloadStore.downloads.collectAsStateWithLifecycle().value.size
+                    LIB_SEC_QUEUE -> PlayerController.userQueue.collectAsStateWithLifecycle().value.size
+                    LIB_SEC_NOTES -> container.noteStore.notes.collectAsStateWithLifecycle().value.size
+                    else -> 0
+                }
                 Column {
+                    if (e.id == LIB_SEC_BILIBILI) {
+                        Spacer(Modifier.height(16.dp))
+                    } else if (e.id != LIB_SEC_SUBS) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                        )
+                    }
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -193,13 +208,15 @@ fun LibraryScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.weight(1f)
                         )
-                        // 右侧不画 ">" 箭头:整行可点,图标与文字已表明是入口(与侧边栏同一口径)。
+                        if (count > 0) {
+                            Text(
+                                count.toString(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
+                        }
                     }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 68.dp, end = 16.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                    )
                 }
             }
         }

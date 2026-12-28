@@ -30,6 +30,16 @@ struct LibraryView: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var settings: SettingsStore
     @State private var showListenStats = false
+    @State private var queuedCount = 0
+
+    private func count(_ section: LibrarySection) -> Int {
+        switch section {
+        case .downloads: env.downloads.downloads.count
+        case .queue: queuedCount
+        case .notes: env.notes.notes.count
+        default: 0
+        }
+    }
     let scrollTopToken: Int
 
     var body: some View {
@@ -38,7 +48,9 @@ struct LibraryView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     ForEach(LibrarySection.allCases) { section in
-                        if section != .subscriptions {
+                        if section == .bilibili {
+                            Color.clear.frame(height: 16).accessibilityHidden(true)
+                        } else if section != .subscriptions {
                             Divider()
                                 .padding(.horizontal, Metrics.pagePadding)
                                 .padding(.leading, 52)
@@ -53,6 +65,15 @@ struct LibraryView: View {
                                     .accessibilityHidden(true)
                                 Text(LocalizedStringKey(section.rawValue))
                                     .font(.body)
+                                let number = count(section)
+                                if number > 0 {
+                                    Spacer(minLength: 4)
+                                    Text(verbatim: String(number))
+                                        .font(.subheadline.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                        .layoutPriority(1)
+                                        .accessibilityHidden(true)
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 13)
@@ -60,6 +81,7 @@ struct LibraryView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityValue(Text(verbatim: count(section) > 0 ? String(count(section)) : ""))
                         .id(section)
                     }
                 }
@@ -70,6 +92,8 @@ struct LibraryView: View {
                 proxy.scrollTo(LibrarySection.subscriptions, anchor: .top)
             }
         }
+        // 只观察手动队列数量，避免播放进度变化刷新音阁菜单。
+        .onReceive(env.player.$userQueue.map(\.count).removeDuplicates()) { queuedCount = $0 }
         .navigationTitle("音阁")
         .toolbarTitleDisplayMode(.inlineLarge)
         .sheet(isPresented: $showListenStats) {
