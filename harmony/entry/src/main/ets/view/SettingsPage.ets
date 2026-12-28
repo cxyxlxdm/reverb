@@ -5,6 +5,7 @@ import { Features } from '../Features';
 import { REGIONS, RegionOption, regionLabel } from '../model/Genres';
 import { AppContainer } from '../AppContainer';
 import { SettingsStore } from '../store/SettingsStore';
+import { NavigationPreferences } from './NavigationEditor';
 import { TopBar } from './Widgets';
 import { ConfirmDialog, ConfirmSpec } from './Components';
 import { LanSyncDialog } from './LanSyncDialog';
@@ -151,6 +152,7 @@ export struct SettingsPage {
   onBack: () => void = () => {};
   /// 设置变更后通知外层重渲(主题/字号即时生效)
   onChanged: () => void = () => {};
+  onOpenTarget: (id: string) => void = () => {};
   onOpenAbout: () => void = () => {};
   onOpenLicenses: () => void = () => {};
 
@@ -219,6 +221,7 @@ export struct SettingsPage {
         // 内容 → 外观 → 播放 → 提醒 → 存储 → 备份 → 功能 → 日志 → 关于。
         // (原先是 外观 → 内容 → 播放 → 备份 → 其他,自成一套。)
         Column({ space: 0 }) {
+          NavigationPreferences({ scheme: this.scheme, settings: this.settings, onOpen: this.onOpenTarget })
           // 「内容」分区整段受 CATALOG 门控:华为应用商店档没有地区与电台模式两项,
           // 连分区标题一起收掉,避免留下一个空标题。
           if (Features.CATALOG) {

@@ -1,3 +1,5 @@
+import { NavStore, NAV_CHANGED, allowed, CLASSIC, MODULES } from '../store/NavigationLayout';
+import { navLabel } from '../view/NavigationEditor';
 import { navMargin } from '../util/NavGeometry';
 import { Features } from '../Features';
 import { Theme, Scheme, TypeScale, Tracking, Metrics, withAlpha } from '../theme/Theme';
@@ -21,7 +23,7 @@ import { ChapterStore } from '../store/ChapterStore';
 import { PlayerPage } from '../view/PlayerPage';
 import { MiniPlayerBar } from '../view/MiniPlayerBar';
 import {
-  SystemTabItem, barFloating, pickMaterialType, measuredTabHeight, TAB_KEY, TAB_KIND_KEY, MORPH_KEY, MORPH_SLOPE,
+  BALL_ICONS, SystemTabItem, barFloating, pickMaterialType, measuredTabHeight, TAB_KEY, TAB_KIND_KEY, MORPH_KEY, MORPH_SLOPE,
   MINI_H, MINI_GAP, morphSpring, barReserve, channelMiniBottom
 } from '../view/BottomBar';
 import { DissolveParticles, DissolveState } from '../view/DissolveParticles';
@@ -228,6 +230,11 @@ struct Index {
     const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
     const app = AppContainer.get();
     app.boot(ctx);
+    if (!NavStore.loaded) {
+      NavStore.read(this.settings.bilibiliEnabled, this.settings.audiusEnabled);
+      this.tabKind = this.kindOf(NavStore.current().home);
+    }
+    this.refreshLayout();
     this.player = app.player;
     // 播放状态变化时驱动界面刷新。挂法见 [myStateHandler]:这一层必须能在 aboutToDisappear 里退掉。
     const prev = app.player.onStateChanged;
@@ -534,6 +541,10 @@ struct Index {
       this.closeDrawer();
       return true;
     }
+    if (this.stack.size() === 0 && this.tabKind !== this.kindOf(NavStore.current().home)) {
+      this.selectTarget(NavStore.current().home);
+      return true;
+    }
     return false;
   }
 
@@ -623,7 +634,11 @@ struct Index {
 
   @Builder
   destination(name: string, _param: object) {
-    if (name === 'settings') {
+    if (name === 'temporary') {
+      NavDestination() { this.targetPage(this.temporary) }.onDisAppear(() => { this.temporary = ''; })
+        .hideTitleBar(true).padding({ top: this.topInset, bottom: this.bottomInset })
+        .backgroundColor(this.scheme().background)
+    } else if (name === 'settings') {
       NavDestination() {
         SettingsPage({
           scheme: this.scheme(),
@@ -640,6 +655,7 @@ struct Index {
             // 聚合开关里可能刚撤掉/加回「电台」这一格;可见下标与页身份要重新对齐。
             this.syncTabToVisible();
           },
+          onOpenTarget: (id: string) => { this.stack.pop(); this.selectTarget(id); },
           onOpenAbout: () => { this.stack.pushPathByName('about', null); },
           onOpenLicenses: () => { this.stack.pushPathByName('licenses', null); }
         })
@@ -930,7 +946,7 @@ struct Index {
       const kind = this.kindAt(i);
       if (kind === 0) this.discoverTopToken++;
       else if (kind === 2) this.feedTopToken++;
-      else if (kind === 3) this.libraryTopToken++;
+      else this.libraryTopToken++;
     } else {
       this.lastTabTapAt = now;
       this.lastTabTapIdx = i;
@@ -940,7 +956,7 @@ struct Index {
   /// 底栏可见页的稳定页号序列。三格恒定,不再随「启用电台」设置增减。
   private visibleKinds(): number[] {
     // 1.1.6:发现 0 / 追更 2 / 音阁 3;电台挪进音阁菜单「哔哩哔哩」下面,设置移入左侧抽屉。
-    return [0, 2, 3];
+    return this.routes.map((id: string) => this.kindOf(id));
   }
 
   /// 稳定页号 → 可见下标;页不可见时落回 0(调用方只会在可见页上问)。
@@ -959,7 +975,7 @@ struct Index {
   private syncTabToVisible(): void {
     const kinds = this.visibleKinds();
     let kind = this.tabKind;
-    if (kinds.indexOf(kind) < 0) kind = 0;
+    if (kinds.indexOf(kind) < 0) kind = this.kindOf(NavStore.current().home);
     this.tabKind = kind;
     this.tab = kinds.indexOf(kind);
   }
@@ -1060,42 +1076,138 @@ struct Index {
 
   /// 三个 tab 项的栏内容。@Builder 只负责"挂上组件",**所有会变的量都由组件自己订阅**
   /// (见 `BottomBar.SystemTabItem` 的注释),这里不按值传选中态。
+  @State routes: string[] = CLASSIC.slice();
+  @State temporary: string = '';
+  @StorageProp(NAV_CHANGED) @Watch('refreshLayout') navVersion: number = 0;
+  private kinds: string[] = ['discover', '', 'inbox', 'library', ''].concat(MODULES.slice(3));
+  private kindOf(id: string): number {
+    if (!this.kinds.includes(id)) this.kinds.push(id);
+    return this.kinds.indexOf(id);
+  }
+  private refreshLayout(): void {
+    if (!NavStore.loaded) return;
+    this.routes = NavStore.current().items.slice();
+    this.lastTabTapIdx = -1;
+    this.syncTabToVisible();
+  }
+  private selectTarget(id: string): void {
+    if (!allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) return;
+    if (this.temporary) { this.stack.pop(); this.temporary = ''; }
+    if (this.routes.includes(id)) {
+      this.tabKind = this.kindOf(id);
+      this.syncTabToVisible();
+    } else {
+      this.temporary = id;
+      this.stack.pushPathByName('temporary', null);
+    }
+  }
+  private sectionFor(id: string): string {
+    if (id === 'library') return '';
+    if (id === 'subscriptions') return 'subs';
+    if (id === 'downloads') return 'dl';
+    return id;
+  }
   @Builder
-  slotDiscover(index: number) {
+  navSlot(id: string) {
     SystemTabItem({
-      tabHeight: this.tabHeight(),
-      index: index,
-      label: $r('app.string.nav_discover'),
-      icon: Sym.discover,
-      iconFill: Sym.discoverFill,
-      settings: this.settings
+      tabHeight: this.tabHeight(), index: this.routes.indexOf(id), label: navLabel(id),
+      icon: id === 'discover' ? Sym.discover : id === 'library' ? Sym.library : BALL_ICONS[this.kindOf(id)] ?? Sym.library,
+      iconFill: BALL_ICONS[this.kindOf(id)] ?? Sym.libraryFill,
+      hasFill: id === 'discover' || id === 'library', settings: this.settings
     })
   }
-
   @Builder
-  slotFeed(index: number) {
-    SystemTabItem({
-      tabHeight: this.tabHeight(),
-      index: index,
-      label: $r('app.string.nav_feed'),
-      // 追更那枚在 symbol 表里没有实心变体,选中用实心圆底(Sym.feed)
-      icon: Sym.feed,
-      iconFill: Sym.feed,
-      hasFill: false,
-      settings: this.settings
-    })
-  }
-
-  @Builder
-  slotLibrary(index: number) {
-    SystemTabItem({
-      tabHeight: this.tabHeight(),
-      index: index,
-      label: $r('app.string.nav_library'),
-      icon: Sym.library,
-      iconFill: Sym.libraryFill,
-      settings: this.settings
-    })
+  targetPage(id: string) {
+    if (id === 'discover') {
+      DiscoverPage({
+        onSettings: () => { this.stack.pushPathByName('settings', null); },
+        scheme: this.scheme(),
+        fontScale: this.fontScale(),
+        active: (this.tabKind === 0 && this.stack.size() === 0) || this.temporary === 'discover',
+        settings: this.settings,
+        history: this.history,
+        subscriptions: this.subscriptions,
+        searchHistory: this.searchHistory,
+        radio: this.radio,
+        // `CATALOG=false` 的降级渠道下,有订阅的人首屏主体就是「最新」+ 播放态高亮(见 subscribeStarter)
+        inbox: this.inbox,
+        player: this.player,
+        bottomPad: this.underBarPad(),
+        onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
+        // 双击底部「发现」回顶(见 [onTabBarClick])
+        scrollTopToken: this.discoverTopToken,
+        onOpenFeed: () => {
+          this.discoveringForFeed = false;
+          this.selectTarget('inbox');
+          this.feedTopToken++;
+        },
+        feedSearchRequested: $feedSearchRequested,
+        onOpenPodcast: (p: Podcast) => this.openPodcast(p),
+        // 封面/头像单独可点 → 频道页。与上面那颗不同:那颗拿整个 Podcast(发现页
+        // 手上就有),这颗只拿 feedUrl(列表行只有这一集),由 openPodcastByFeed 查/合成种子。
+        onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+        onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
+      })
+    } else if (id === 'inbox') {
+      FeedPage({
+        onSettings: () => { this.stack.pushPathByName('settings', null); },
+        active: this.tabKind === 2 || this.temporary === 'inbox',
+        scheme: this.scheme(),
+        fontScale: this.fontScale(),
+        player: this.player,
+        inbox: this.inbox,
+        subscriptions: this.subscriptions,
+        history: this.history,
+        bottomPad: this.underBarPad(),
+        onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
+        scrollTopToken: this.feedTopToken,
+        onDiscover: () => {
+          this.discoveringForFeed = true;
+          this.selectTarget('discover');
+          if (Features.CATALOG) this.discoverTopToken++;
+          else this.feedSearchRequested = true;
+        },
+        onSubscribed: () => {
+          if (!this.discoveringForFeed || this.tabKind !== 0) return;
+          this.discoveringForFeed = false;
+          this.selectTarget('inbox');
+        },
+        onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+        onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
+      })
+    } else if (allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) {
+      LibraryPage({
+        onSettings: () => { this.stack.pushPathByName('settings', null); },
+        initialSection: this.sectionFor(id),
+        onBack: () => { this.stack.pushPathByName('settings', null); },
+        scheme: this.scheme(),
+        fontScale: this.fontScale(),
+        player: this.player,
+        settings: this.settings,
+        subscriptions: this.subscriptions,
+        favorites: this.favorites,
+        downloads: this.downloads,
+        history: this.history,
+        downloadManager: this.downloadManager,
+        bottomPad: this.underBarPad(),
+        onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
+        scrollTopToken: this.libraryTopToken,
+        onOpenPodcast: (p: Podcast) => this.openPodcast(p),
+        onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+        notes: this.notes,
+        inbox: this.inbox,
+        // 电台作为音阁子页需要电台 store(原来它自己占底栏那一格时由 Index 直传)
+        stations: this.stations,
+        onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
+        onPlayNote: (n: EpisodeNote) => this.playNote(n),
+        onOpenListenStats: () => { this.stack.pushPathByName('listen_stats', null); },
+        // 菜单某一行 → 全屏子页(底栏收起,悬浮迷你条常驻,与 Android `library/{section}` 同形)
+        onOpenSection: (id: string) => {
+          this.libSection = id;
+          this.stack.pushPathByName('library_section', null);
+        }
+      })
+    }
   }
 
   @Builder
@@ -1204,102 +1316,9 @@ struct Index {
       Stack({ alignContent: Alignment.Bottom }) {
           Column() {
             HdsTabs({ barPosition: BarPosition.End, index: this.visibleIndexOf(this.tabKind) }) {
-              TabContent() {
-                DiscoverPage({
-                  scheme: this.scheme(),
-                  fontScale: this.fontScale(),
-                  active: this.tabKind === 0 && this.stack.size() === 0,
-                  settings: this.settings,
-                  history: this.history,
-                  subscriptions: this.subscriptions,
-                  searchHistory: this.searchHistory,
-                  radio: this.radio,
-                  // `CATALOG=false` 的降级渠道下,有订阅的人首屏主体就是「最新」+ 播放态高亮(见 subscribeStarter)
-                  inbox: this.inbox,
-                  player: this.player,
-                  bottomPad: this.underBarPad(),
-                  onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-                  // 双击底部「发现」回顶(见 [onTabBarClick])
-                  scrollTopToken: this.discoverTopToken,
-                  onOpenFeed: () => {
-                    this.discoveringForFeed = false;
-                    this.tabKind = 2;
-                    this.syncTabToVisible();
-                    this.feedTopToken++;
-                  },
-                  feedSearchRequested: $feedSearchRequested,
-                  onOpenPodcast: (p: Podcast) => this.openPodcast(p),
-                  // 封面/头像单独可点 → 频道页。与上面那颗不同:那颗拿整个 Podcast(发现页
-                  // 手上就有),这颗只拿 feedUrl(列表行只有这一集),由 openPodcastByFeed 查/合成种子。
-                  onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-                  onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
-                })
-              }
-              .tabBar(this.slotDiscover(this.visibleIndexOf(0)))
-
-              // 追更回到底栏第二格;电台挪进音阁菜单后,这一格不再受「启用电台」开关影响。
-              TabContent() {
-                FeedPage({
-                  active: this.tabKind === 2,
-                  scheme: this.scheme(),
-                  fontScale: this.fontScale(),
-                  player: this.player,
-                  inbox: this.inbox,
-                  subscriptions: this.subscriptions,
-                  history: this.history,
-                  bottomPad: this.underBarPad(),
-                  onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-                  scrollTopToken: this.feedTopToken,
-                  onDiscover: () => {
-                    this.discoveringForFeed = true;
-                    this.tabKind = 0;
-                    this.syncTabToVisible();
-                    if (Features.CATALOG) this.discoverTopToken++;
-                    else this.feedSearchRequested = true;
-                  },
-                  onSubscribed: () => {
-                    if (!this.discoveringForFeed || this.tabKind !== 0) return;
-                    this.discoveringForFeed = false;
-                    this.tabKind = 2;
-                    this.syncTabToVisible();
-                  },
-                  onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-                  onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
-                })
-              }
-              .tabBar(this.slotFeed(this.visibleIndexOf(2)))
-
-              TabContent() {
-                LibraryPage({
-                  scheme: this.scheme(),
-                  fontScale: this.fontScale(),
-                  player: this.player,
-                  settings: this.settings,
-                  subscriptions: this.subscriptions,
-                  favorites: this.favorites,
-                  downloads: this.downloads,
-                  history: this.history,
-                  downloadManager: this.downloadManager,
-                  bottomPad: this.underBarPad(),
-                  onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-                  scrollTopToken: this.libraryTopToken,
-                  onOpenPodcast: (p: Podcast) => this.openPodcast(p),
-                  onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-                  notes: this.notes,
-                  inbox: this.inbox,
-                  // 电台作为音阁子页需要电台 store(原来它自己占底栏那一格时由 Index 直传)
-                  stations: this.stations,
-                  onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
-                  onPlayNote: (n: EpisodeNote) => this.playNote(n),
-                  onOpenListenStats: () => { this.stack.pushPathByName('listen_stats', null); },
-                  // 菜单某一行 → 全屏子页(底栏收起,悬浮迷你条常驻,与 Android `library/{section}` 同形)
-                  onOpenSection: (id: string) => {
-                    this.libSection = id;
-                    this.stack.pushPathByName('library_section', null);
-                  }
-                })
-              }
-              .tabBar(this.slotLibrary(this.visibleIndexOf(3)))
+              ForEach(this.routes, (id: string) => {
+                TabContent() { this.targetPage(id) }.tabBar(this.navSlot(id))
+              }, (id: string) => id)
 
             }
             /**

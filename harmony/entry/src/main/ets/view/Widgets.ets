@@ -173,6 +173,7 @@ export class Sym {
 /// 顶层页大标题头:标题 + 可选副标 + 右侧动作插槽 + 下方一道「梁金」细线。
 @Component
 export struct ScreenHeader {
+  onSettings?: () => void;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @Prop notice: string = '';
@@ -191,6 +192,10 @@ export struct ScreenHeader {
       // (发现/音阁)动作键会差出半个副标题的高度,随机电台与设置按钮就不在
       // 同一条水平线上了(与 Android ScreenHeader 同一修法)。
       Row() {
+        if (this.onSettings) {
+          Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
+            .width(44).height(44).accessibilityText(L.s('nav_settings')).onClick(() => this.onSettings?.())
+        }
         if (this.notice.length > 0) {
           Button(this.notice).fontColor(this.scheme.primary).backgroundColor(Color.Transparent)
             .fontSize(17 * this.fontScale).fontWeight(600).layoutWeight(1).height(48)
@@ -248,6 +253,7 @@ export struct ScreenHeader {
 /// 二级页返回顶栏:返回箭头 + 标题。
 @Component
 export struct TopBar {
+  @Prop rootSettings: boolean = false;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @Prop title: string;
@@ -260,14 +266,18 @@ export struct TopBar {
   build() {
     Row({ space: 4 }) {
       Button() {
+        if (this.rootSettings) {
+          Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
+        } else {
         Image($r('sys.media.ohos_ic_back'))
           .width(22).height(22)
           .fillColor(this.scheme.onBackground)
+        }
       }
       .type(ButtonType.Circle)
       .backgroundColor(Color.Transparent)
       .width(40).height(40)
-      .accessibilityText(L.s('action_back'))
+      .accessibilityText(L.s(this.rootSettings ? 'nav_settings' : 'action_back'))
       .onClick(() => this.onBack())
 
       Text(this.title)

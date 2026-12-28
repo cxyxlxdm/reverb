@@ -55,6 +55,7 @@ const LIB_SEC_BILIBILI: string = 'bilibili';
 /// 对应 Android `LibraryScreen.kt`。分段用 chips + Swiper 双向联动。
 @Component
 export struct LibraryPage {
+  onSettings?: () => void;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   /// 底部栏悬浮后,滚动内容需让出的底部空间(栏 + 手势区 + 播放条,Index 算好传入)。
@@ -228,7 +229,7 @@ export struct LibraryPage {
   @Builder
   libraryMenu() {
     Column() {
-      ScreenHeader({
+      ScreenHeader({ onSettings: this.onSettings,
         scheme: this.scheme,
         fontScale: this.fontScale,
         title: L.s('nav_library'),
@@ -291,7 +292,7 @@ export struct LibraryPage {
       TopBar({
         scheme: this.scheme,
         fontScale: this.fontScale,
-        title: this.sectionTitle(),
+        title: this.sectionTitle(), rootSettings: this.onSettings !== undefined,
         onBack: () => this.onBack(),
         action: () => { this.barActions() }
       })

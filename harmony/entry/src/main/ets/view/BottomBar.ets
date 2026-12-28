@@ -185,7 +185,7 @@ export const BALL_DIAM: number = 52;
  * 且**取选中态那一枚**(实心变体)。没有实心变体的那一格仍用描边 + 加粗,与
  * [SystemTabItem.hasFill] 同一条规则。
  */
-export const BALL_ICONS: Resource[] = [Sym.discoverFill, Sym.radio, Sym.feed, Sym.libraryFill, Sym.settings];
+export const BALL_ICONS: Resource[] = [Sym.discoverFill, Sym.radio, Sym.feed, Sym.libraryFill, Sym.settings, Sym.playFill, Sym.subscribe, Sym.historyClock, Sym.queue, Sym.download, Sym.note, Sym.biliVideo];
 /// 与 [BALL_ICONS] 同序:该格有没有实心变体(没有的用字重区分选中态)
 export const BALL_ICONS_BOLD: boolean[] = [false, true, true, false];
 
@@ -394,7 +394,7 @@ export function pickMaterialType(): hdsMaterial.MaterialType {
 export struct SystemTabItem {
   /** 这一项代表第几个 tab(静态) */
   @Prop index: number;
-  @Prop label: Resource;
+  @Prop label: string;
   /// 未选中(描边)/ 选中(实心)两枚图标
   @Prop icon: Resource;
   @Prop iconFill: Resource;
@@ -434,7 +434,7 @@ export struct SystemTabItem {
           color: this.curTab === this.index ? this.scheme().primary : this.scheme().onSurfaceVariant
         })
       }
-      Text(this.label)
+      Text(this.label).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).accessibilityText(this.label)
         .fontSize(TAB_LABEL_FP * Theme.fontScale(this.settings.fontIndex))
         .fontWeight(FontWeight.Medium)
         .textAlign(TextAlign.Center)
@@ -496,10 +496,10 @@ export struct HomeSlot {
       Row() {
         Row() {
           Glyph({
-            symbol: BALL_ICONS[this.curKind],
+            symbol: BALL_ICONS[this.curKind] ?? Sym.library,
             dim: HOME_SYMBOL,
             color: this.scheme.primary,
-            bold: BALL_ICONS_BOLD[this.curKind]
+            bold: BALL_ICONS_BOLD[this.curKind] ?? true
           })
         }
         .width(BALL_DIAM)

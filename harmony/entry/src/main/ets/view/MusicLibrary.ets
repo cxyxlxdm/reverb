@@ -1,3 +1,5 @@
+import { NavStore, NAV_CHANGED } from '../store/NavigationLayout';
+import { JsonFile } from '../store/JsonFile';
 import { indicatorCenter } from '../store/MusicPlaylists';
 import { Audius, musicKey } from '../net/Audius';
 import { picker } from '@kit.CoreFileKit';
@@ -66,7 +68,24 @@ export struct MusicLibrary {
   @State busy: boolean = false;
   @State failed: boolean = false;
 
+  @StorageProp(NAV_CHANGED) @Watch('restoreTab') navVersion: number = 0;
+  private currentScene: string = '';
+  private landing: string = '';
+  private previousOnline: boolean = false;
+  private restoreTab(): void {
+    const active = NavStore.value.activeScene;
+    const landing = NavStore.current().musicLanding;
+    if (this.currentScene === active && this.landing === landing) return;
+    this.currentScene = active;
+    this.landing = landing;
+    this.previousOnline = this.online;
+    const last = JsonFile.readText('music-page-' + active);
+    const page = NavStore.page || (landing === 'last' ? last : landing);
+    this.tab = page === 'mine' ? (this.online ? 2 : 1) : page === 'local' && this.online ? 1 : 0;
+    this.progress = this.tab;
+  }
   aboutToAppear(): void {
+    this.restoreTab();
     this.scanLocal();
     this.refresh();
   }
@@ -74,8 +93,11 @@ export struct MusicLibrary {
   aboutToDisappear(): void { this.request++; this.scanId++; }
 
   private resetOnline(): void {
-    this.tab = 0;
-    this.progress = 0;
+    const mine = this.tab === (this.previousOnline ? 2 : 1);
+    this.previousOnline = this.online;
+    this.tab = mine ? (this.online ? 2 : 1) : this.online ? 1 : 0;
+    this.progress = this.tab;
+    NavStore.page = mine ? 'mine' : 'local';
     this.showLists = false;
     this.edit('');
     this.refresh();
@@ -506,6 +528,10 @@ export struct MusicLibrary {
         .onChange((index: number) => {
           this.getUIContext().getFocusController().clearFocus();
           this.tab = index;
+          if (this.currentScene === NavStore.value.activeScene) {
+            NavStore.page = this.online && index === 0 ? 'online' : index === (this.online ? 2 : 1) ? 'mine' : 'local';
+            JsonFile.writeText('music-page-' + this.currentScene, NavStore.page);
+          }
           this.confirmClear = false;
         })
     }.padding({ left: 16, right: 16 }).width('100%').layoutWeight(1)
