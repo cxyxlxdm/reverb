@@ -6,6 +6,16 @@ final class QueueContextTests: XCTestCase {
         Episode(id: id, title: id, description: "", audioUrl: id, artworkUrl: "", podcastTitle: "")
     }
 
+    func testOnlyAnnouncePredictableManualSkip() {
+        let source = ["A", "B"].map(episode)
+        let c = QueueContext(episodes: source, index: 0)
+        XCTAssertEqual(c.predictableNext(manual: nil, random: false)?.title, "B")
+        XCTAssertNil(c.predictableNext(manual: nil, random: true))
+        XCTAssertEqual(c.predictableNext(manual: episode("X"), random: true)?.title, "X")
+        XCTAssertNil(QueueContext(episodes: source, index: 1).predictableNext(manual: nil, random: false))
+        XCTAssertNil(QueueContext(episodes: [], index: 0).predictableNext(manual: nil, random: false))
+    }
+
     func testPreviewAndActualOrderAgreeWhenAnEpisodeIsAlsoQueued() {
         let source = ["A", "B", "C"].map(episode)
         let context = QueueContext(episodes: source, index: 0)

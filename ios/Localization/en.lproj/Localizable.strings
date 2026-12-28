@@ -786,3 +786,6 @@
 "离线文件 · %@" = "Offline file · %@";
 "离线文件" = "Offline file";
 "删除搜索记录，%@" = "Delete recent search, %@";
+"下一集，%@" = "Next episode, %@";
+"下一集，已到列表末尾" = "Next episode, end of list reached";
+"已到列表末尾，没有下一集" = "End of list. No next episode.";

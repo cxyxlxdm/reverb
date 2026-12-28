@@ -90,6 +90,13 @@ struct QueueContext {
     var shuffle: [Int] = []
     var cursor: Int = -1
 
+    /// 手动点下一集时，待播优先。随机模式和随心听不预告抽取结果。
+    func predictableNext(manual: Episode?, random: Bool) -> Episode? {
+        if let manual { return manual }
+        guard !random, episodes.indices.contains(index), index < episodes.count - 1 else { return nil }
+        return episodes[index + 1]
+    }
+
     func inserting(_ episode: Episode) -> QueueContext {
         let before = episodes.prefix(index + 1).filter { $0.id != episode.id }
         let after = episodes.dropFirst(index + 1).filter { $0.id != episode.id }
@@ -1148,6 +1155,13 @@ final class PlayerController: ObservableObject {
     /// 取出并播放指定位置的一集(退出电台,不改动既有上下文队列)。
     private var queueContext: QueueContext {
         QueueContext(episodes: queue, index: queueIndex, shuffle: shuffleOrder, cursor: shufflePos)
+    }
+
+    var nextEpisodeTitle: String? {
+        guard hasNext else { return nil }
+        let manual = current?.isMusic == true ? nil : userQueue.first
+        return queueContext.predictableNext(manual: manual, random: radioMode || playMode == .shuffle)?
+            .title.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var canPreviewContinuation: Bool {

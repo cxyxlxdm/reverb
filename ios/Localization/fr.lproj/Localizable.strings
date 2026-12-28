@@ -784,3 +784,6 @@
 "离线文件 · %@" = "Fichier hors ligne · %@";
 "离线文件" = "Fichier hors ligne";
 "删除搜索记录，%@" = "Supprimer la recherche récente, %@";
+"下一集，%@" = "Épisode suivant, %@";
+"下一集，已到列表末尾" = "Épisode suivant, fin de la liste atteinte";
+"已到列表末尾，没有下一集" = "Fin de la liste. Aucun épisode suivant.";

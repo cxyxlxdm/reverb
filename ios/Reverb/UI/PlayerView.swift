@@ -522,7 +522,8 @@ struct PlayerView: View {
                 skipButton(seconds: settings.skipForwardSec, forward: true)
                 Spacer(minLength: 0)
                 controlButton("forward.fill", size: 18) { player.switchEpisode(forward: true) }
-                    .accessibilityLabel(Text("下一集"))
+                    .accessibilityLabel(player.nextControlLabel)
+                    .accessibilityIdentifier("player.next")
                     .disabled(!player.hasNext)
             }
         }

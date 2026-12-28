@@ -1,5 +1,13 @@
 import SwiftUI
 
+extension PlayerController {
+    var nextControlLabel: Text {
+        guard hasNext else { return Text("下一集，已到列表末尾") }
+        guard let title = nextEpisodeTitle, !title.isEmpty else { return Text("下一集") }
+        return Text("下一集，\(title)")
+    }
+}
+
 /// 底部迷你播放条:细进度线 + 封面 + 标题/节目 + 播放暂停 / 下一集。
 /// 点信息区打开全屏播放页;直播流不画进度线(线性源没有"进度"这回事)。
 struct MiniPlayer: View {
@@ -155,7 +163,8 @@ struct MiniPlayer: View {
                                 .frame(width: 44, height: 44).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text("下一集"))
+                        .accessibilityLabel(player.nextControlLabel)
+                        .accessibilityIdentifier("mini.next")
                     }
 
                     Button { showQueue = true } label: {
@@ -166,6 +175,7 @@ struct MiniPlayer: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("待播"))
                     .accessibilityIdentifier("mini.queue")
+                    .accessibilityHint(!ep.isLive && !player.hasNext ? Text("已到列表末尾，没有下一集") : Text(""))
                 }
             }
             .padding(.horizontal, 14)
