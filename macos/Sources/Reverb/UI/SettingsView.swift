@@ -83,6 +83,7 @@ private struct SettingsForm: View {
 
     var body: some View {
         Form {
+            NavigationPreferences().environmentObject(settings)
             Section("外观") {
                 Picker("主题", selection: $settings.themeMode) {
                     ForEach(0..<themeNames.count, id: \.self) { Text(LocalizedStringKey(themeNames[$0])).tag($0) }

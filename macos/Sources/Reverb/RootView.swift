@@ -6,7 +6,16 @@ struct RootView: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
-    @State private var navigation = DesktopNavigation()
+    @ObservedObject private var store = NavigationStore.shared
+    @State private var navigation: DesktopNavigation
+    @SceneStorage("navigation.selection") private var restored = ""
+    @State private var window: NSWindow?
+    @State private var activeScene = ""
+    private var layout: NavScene { store.value.visible(settings.radioEnabled) }
+    init() {
+        let radio = UserDefaults.standard.object(forKey: "radio_enabled") as? Bool ?? true
+        _navigation = State(initialValue: DesktopNavigation(home: NavigationStore.shared.value.visible(radio).home))
+    }
     /// 点 X 的粒子消散(三端同款,见 UI/DissolveParticles.swift):条子隐身但占位保留,
     /// 430ms 后才 close() —— 内容补位落在粒子散尽之后(参考视频的次序)。
     @State private var dissolveTick = 0
@@ -29,11 +38,10 @@ struct RootView: View {
                 }
             }
             .navigationTitle(navigation.detail.map { Text(verbatim: $0.title) }
-                             ?? Text(LocalizedStringKey(navigation.current.rawValue)))
+                             ?? Text(verbatim: navigation.current.title(env)))
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    DesktopSectionPicker(current: navigation.current) { navigation.select($0) }
-                        .frame(width: 300)
+                    DesktopRoutePicker(items: layout.items, current: navigation.current) { navigation.select($0) }
                 }
                 ToolbarItem(placement: .primaryAction) { SettingsButton() }
             }
@@ -76,6 +84,30 @@ struct RootView: View {
         // `PrivacyGate` 根本不构建它,所以这条请求天然在同意之后)。`start()` 自带
         // 「每次进程只跑一次」的闸,分段切换导致的重建不会重复请求。
         .task { env.update.start() }
+        .background(NavWindow { window = $0 })
+        .focusedSceneValue(\.routeMenu, RouteMenu(names: layout.items.map { $0.title(env) }, select: { index in
+            if layout.items.indices.contains(index), !(NSApp.keyWindow?.firstResponder is NSTextView) {
+                navigation.select(layout.items[index])
+            }
+        }))
+        .onAppear {
+            let last = NavRoute(restored)
+            if layout.items.contains(last), navigation.current != last { navigation.select(last) }
+            activeScene = store.value.activeScene
+        }
+        .onChange(of: navigation.current) { restored = $0.id }
+        .onChange(of: store.value) { value in
+            navigation.reconcile(layout, reset: activeScene != value.activeScene)
+            activeScene = value.activeScene
+        }
+        .onChange(of: settings.radioEnabled) { _ in navigation.reconcile(layout, reset: false) }
+        .onReceive(NotificationCenter.default.publisher(for: NavigationStore.open)) { note in
+            guard let route = note.object as? NavRoute, store.value.choices(settings.radioEnabled).contains(route),
+                  let window, NSApp.orderedWindows.first(where: { $0.isVisible && $0.identifier == window.identifier }) == window
+                  else { return }
+            window.makeKeyAndOrderFront(nil)
+            navigation.select(route)
+        }
         // 全屏(尤其刘海屏)时用窗口底色铺满安全区,避免顶部菜单栏那条露出黑色背衬
         .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
         .tint(Theme.accent(settings.accentIndex))
@@ -119,6 +151,7 @@ struct RootView: View {
                     DiscoverView(active: active && navigation[section].isEmpty && !showPlayerFromURL)
                 case .inbox: InboxView()
                 case .library: LibraryView(path: path)
+                default: DesktopDestination(route: section)
                 }
             }
             .navigationDestination(for: Podcast.self) { podcast in
