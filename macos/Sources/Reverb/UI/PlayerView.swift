@@ -242,18 +242,29 @@ struct PlayerView: View {
                 .frame(height: 40)
             } else {
                 VStack(spacing: 4) {
-                    Slider(
-                        value: Binding(
-                            get: { dragging ? dragValue : Double(player.positionMs) },
-                            set: { dragValue = $0 }
-                        ),
-                        in: 0...Double(max(1, player.durationMs)),
-                        onEditingChanged: { editing in
-                            if editing { dragging = true }
-                            else { player.seek(toMs: Int(dragValue)); dragging = false }
+                    let totalMs = player.durationMs > 0 ? player.durationMs : max(0, ep.durationSec * 1000)
+                    let sections = env.chapters.episodeId == ep.id ? env.chapters.chapters : []
+                    let marks = AudioMark.sorted(episode: ep, duration: totalMs, notes: env.notes.notes, chapters: sections)
+                    if !marks.isEmpty && totalMs > 0 {
+                        MarkedTrack(marks: marks, duration: totalMs, position: player.positionMs, accent: accent) { ms in
+                            if player.current?.id == ep.id { player.seek(toMs: ms) }
                         }
-                    )
-                    .pointingHandCursor()
+                        .id(ep.id)
+                        .zIndex(5)
+                    } else {
+                        Slider(
+                            value: Binding(
+                                get: { dragging ? dragValue : Double(player.positionMs) },
+                                set: { dragValue = $0 }
+                            ),
+                            in: 0...Double(max(1, player.durationMs)),
+                            onEditingChanged: { editing in
+                                if editing { dragging = true }
+                                else { player.seek(toMs: Int(dragValue)); dragging = false }
+                            }
+                        )
+                        .pointingHandCursor()
+                    }
                     HStack {
                         Text(timeText(dragging ? Int(dragValue) : player.positionMs))
                         Spacer()

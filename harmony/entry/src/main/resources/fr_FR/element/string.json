@@ -2563,6 +2563,22 @@
     {
       "name": "resume_back",
       "value": "Reculer de 10 s"
+    },
+    {
+      "name": "mark_list",
+      "value": "Chapitres et notes"
+    },
+    {
+      "name": "mark_hint",
+      "value": "Relâchez pour aller au repère ou glissez vers le bas pour annuler"
+    },
+    {
+      "name": "mark_note",
+      "value": "Note"
+    },
+    {
+      "name": "mark_chapter",
+      "value": "Chapitre"
     }
   ]
 }

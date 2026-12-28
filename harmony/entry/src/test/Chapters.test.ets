@@ -1,3 +1,4 @@
+import { AudioMark, groupMarks, hitMark } from '../main/ets/playback/AudioMarks';
 import { ResumeContext } from '../main/ets/util/ResumeContext';
 import { seekPreviewX } from '../main/ets/playback/SeekPreview';
 import { describe, it, expect } from '@ohos/hypium';
@@ -11,6 +12,16 @@ import { Chapter, TranscribedSegment } from '../main/ets/model/Models';
  */
 export default function chaptersTest(): void {
   describe('ChaptersFetcher', () => {
+    it('两小时的进度条合并相隔两秒的三条批注，放大后逐条命中', 0, () => {
+      const marks: AudioMark[] = [new AudioMark(3600000, 'A', true), new AudioMark(3602000, 'B', true),
+        new AudioMark(3604000, 'C', true)];
+      expect(groupMarks(marks, 7200000, 280).length).assertEqual(1);
+      const fine = groupMarks(marks, 60000, 560);
+      marks.forEach((m: AudioMark) => {
+        expect(hitMark(fine, m.ms, 60000, 560)[0].title).assertEqual(m.title);
+      });
+    });
+
     it('续听摘句不越过暂停点', 0, () => {
       const lines: TranscribedSegment[] = [
         { text: '船到', startMs: 0, endMs: 1000, words: [] },

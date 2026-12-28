@@ -919,4 +919,8 @@
     <string name="resume_show">Afficher les extraits</string>
     <string name="resume_at">Reprendre à %1$s</string>
     <string name="resume_back">Reculer de 10 s</string>
+    <string name="mark_list">Chapitres et notes</string>
+    <string name="mark_hint">Relâchez pour aller au repère ou glissez vers le bas pour annuler</string>
+    <string name="mark_note">Note</string>
+    <string name="mark_chapter">Chapitre</string>
 </resources>

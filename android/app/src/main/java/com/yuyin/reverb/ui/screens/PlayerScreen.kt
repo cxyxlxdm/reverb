@@ -510,7 +510,20 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                 }
             }
         } else {
-            Slider(
+            val notes by container.noteStore.notes.collectAsStateWithLifecycle()
+            val marks = remember(notes, chapters, episode.id, duration) {
+                val rows = notes.filter { it.episode.id == episode.id && it.episode.audioUrl == episode.audioUrl }
+                    .map { AudioMark(it.positionMs, it.text, true) }
+                (rows + chapters.map { AudioMark(it.startMs.toLong(), it.title, false) })
+                    .filter { it.ms in 0..duration }.sortedBy { it.ms }
+            }
+            if (marks.isNotEmpty() && duration > 0) {
+                androidx.compose.runtime.key(episode.id) {
+                    MarkedTrack(marks, duration, position) { ms ->
+                        if (PlayerController.current.value?.id == episode.id) PlayerController.seekTo(ms)
+                    }
+                }
+            } else Slider(
                 value = sliderValue.coerceIn(0f, maxValue),
                 onValueChange = { dragging = true; dragValue = it },
                 onValueChangeFinished = {

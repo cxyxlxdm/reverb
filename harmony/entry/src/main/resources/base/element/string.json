@@ -2563,6 +2563,22 @@
     {
       "name": "resume_back",
       "value": "回听 10 秒"
+    },
+    {
+      "name": "mark_list",
+      "value": "章节与批注"
+    },
+    {
+      "name": "mark_hint",
+      "value": "松手跳转，向下滑动取消"
+    },
+    {
+      "name": "mark_note",
+      "value": "批注"
+    },
+    {
+      "name": "mark_chapter",
+      "value": "章节"
     }
   ]
 }

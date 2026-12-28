@@ -919,4 +919,8 @@
     <string name="resume_show">顯示續聽摘句</string>
     <string name="resume_at">從 %1$s 繼續</string>
     <string name="resume_back">回聽 10 秒</string>
+    <string name="mark_list">章節與批註</string>
+    <string name="mark_hint">鬆手跳轉，向下滑動取消</string>
+    <string name="mark_note">批註</string>
+    <string name="mark_chapter">章節</string>
 </resources>

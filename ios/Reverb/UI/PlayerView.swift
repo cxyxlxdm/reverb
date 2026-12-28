@@ -330,19 +330,29 @@ struct PlayerView: View {
             } else {
                 VStack(spacing: 2) {
                     let position = dragging ? Int(dragValue) : player.positionMs
-                    Slider(
-                        value: Binding(
-                            get: { dragging ? dragValue : Double(player.positionMs) },
-                            set: { dragValue = $0 }
-                        ),
-                        in: 0...Double(max(1, totalMs)),
-                        onEditingChanged: { editing in
-                            if editing { dragging = true }
-                            else { player.seek(toMs: Int(dragValue)); dragging = false }
+                    let sections = env.chapters.episodeId == ep.id ? env.chapters.chapters : []
+                    let marks = AudioMark.sorted(episode: ep, duration: totalMs, notes: env.notes.notes, chapters: sections)
+                    if !marks.isEmpty && totalMs > 0 {
+                        MarkedTrack(marks: marks, duration: totalMs, position: player.positionMs, accent: accent) { ms in
+                            if player.current?.id == ep.id { player.seek(toMs: ms) }
                         }
-                    )
-                    .tint(accent)
-                    .accessibilityValue(Text(verbatim: Fmt.spokenClock(position)))
+                        .id(ep.id)
+                        .zIndex(5)
+                    } else {
+                        Slider(
+                            value: Binding(
+                                get: { dragging ? dragValue : Double(player.positionMs) },
+                                set: { dragValue = $0 }
+                            ),
+                            in: 0...Double(max(1, totalMs)),
+                            onEditingChanged: { editing in
+                                if editing { dragging = true }
+                                else { player.seek(toMs: Int(dragValue)); dragging = false }
+                            }
+                        )
+                        .tint(accent)
+                        .accessibilityValue(Text(verbatim: Fmt.spokenClock(position)))
+                    }
                     HStack {
                         Text(Fmt.clock(position))
                             .accessibilityLabel(Text(verbatim: Fmt.spokenClock(position)))

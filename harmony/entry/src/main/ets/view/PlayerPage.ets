@@ -1,3 +1,5 @@
+import { NoteStore } from '../store/NoteStore';
+import { timelineMarks } from '../playback/AudioMarks';
 import { ResumeContext } from '../util/ResumeContext';
 import { isMusic } from '../net/Audius';
 import { MusicNowPlaying } from './MusicLibrary';
@@ -40,6 +42,7 @@ export struct PlayerPage {
   /// 原先读 `this.app.favorites` 等裸对象 —— 点收藏心形不会变色。
   @ObjectLink favorites: FavoriteStore;
   @ObjectLink stamps: StampStore;
+  @ObjectLink notes: NoteStore;
   @ObjectLink settings: SettingsStore;
   /// 章节表的状态机(见 `store/ChapterStore`)。只在发布方给了章表时出现入口。
   @ObjectLink chapters: ChapterStore;
@@ -297,6 +300,9 @@ export struct PlayerPage {
           .onClick(() => this.player.togglePlayPause())
           Column() {
             SeekBar({
+              episodeId: this.player.current?.id ?? '',
+              marks: timelineMarks(this.player.current, this.notes.notes,
+                this.chapters.episodeId === this.player.current?.id ? this.chapters.chapterList : [], this.player.durationMs),
               chapterAt: (ms: number) => this.previewChapter(ms),
               scheme: this.scheme, fontScale: this.fontScale, durationMs: this.player.durationMs,
               playing: this.player.isPlaying, clock: this.player.clock,
@@ -349,6 +355,9 @@ export struct PlayerPage {
             }
             // 进度条是独立组件:它自己轮询播放位置,于是进度更新不再重渲整个播放页(H64)
             SeekBar({
+              episodeId: this.player.current?.id ?? '',
+              marks: timelineMarks(this.player.current, this.notes.notes,
+                this.chapters.episodeId === this.player.current?.id ? this.chapters.chapterList : [], this.player.durationMs),
               chapterAt: (ms: number) => this.previewChapter(ms),
               scheme: this.scheme,
               fontScale: this.fontScale,

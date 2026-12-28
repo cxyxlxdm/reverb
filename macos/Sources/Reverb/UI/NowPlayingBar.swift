@@ -62,12 +62,22 @@ struct NowPlayingBar: View {
     var body: some View {
         VStack(spacing: 0) {
             if let episode = player.current, !episode.isLive, player.durationMs > 0 {
-                DesktopTimeline(episode: episode, duration: player.durationMs, position: player.positionMs,
-                                accent: accent, chapters: env.chapters) { ms in
-                    if player.current?.id == episode.id { player.seek(toMs: ms) }
+                let sections = env.chapters.episodeId == episode.id ? env.chapters.chapters : []
+                let marks = AudioMark.sorted(episode: episode, duration: player.durationMs, notes: env.notes.notes, chapters: sections)
+                if !marks.isEmpty {
+                    MarkedTrack(marks: marks, duration: player.durationMs, position: player.positionMs, accent: accent, compact: true) { ms in
+                        if player.current?.id == episode.id { player.seek(toMs: ms) }
+                    }
+                    .id(episode.id)
+                    .zIndex(1)
+                } else {
+                    DesktopTimeline(episode: episode, duration: player.durationMs, position: player.positionMs,
+                                    accent: accent, chapters: env.chapters) { ms in
+                        if player.current?.id == episode.id { player.seek(toMs: ms) }
+                    }
+                    .id(episode.id)
+                    .zIndex(1)
                 }
-                .id(episode.id)
-                .zIndex(1)
             } else {
                 Color.clear.frame(height: 14).allowsHitTesting(false)
             }

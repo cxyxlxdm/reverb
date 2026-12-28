@@ -817,3 +817,6 @@
 "隐藏续听摘句" = "Hide listening previews";
 "从 %@ 继续" = "Resume at %@";
 "回听 10 秒" = "Back 10 s";
+"章节与批注" = "Chapters and notes";
+"松手跳转，向下滑动取消" = "Release to seek · Drag down to cancel";
+"播放进度" = "Playback position";

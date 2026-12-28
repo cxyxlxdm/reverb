@@ -2563,6 +2563,22 @@
     {
       "name": "resume_back",
       "value": "Volver 10 s"
+    },
+    {
+      "name": "mark_list",
+      "value": "Capítulos y notas"
+    },
+    {
+      "name": "mark_hint",
+      "value": "Suelta para saltar o desliza hacia abajo para cancelar"
+    },
+    {
+      "name": "mark_note",
+      "value": "Nota"
+    },
+    {
+      "name": "mark_chapter",
+      "value": "Capítulo"
     }
   ]
 }

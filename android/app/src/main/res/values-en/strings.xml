@@ -919,4 +919,8 @@
     <string name="resume_show">Show listening previews</string>
     <string name="resume_at">Resume at %1$s</string>
     <string name="resume_back">Back 10 s</string>
+    <string name="mark_list">Chapters and notes</string>
+    <string name="mark_hint">Release to seek · Drag down to cancel</string>
+    <string name="mark_note">Note</string>
+    <string name="mark_chapter">Chapter</string>
 </resources>

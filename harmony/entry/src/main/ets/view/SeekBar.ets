@@ -1,3 +1,5 @@
+import { AudioMark } from '../playback/AudioMarks';
+import { MarkedTrack } from './MarkedTrack';
 import { Scheme, withAlpha } from '../theme/Theme';
 import { seekPreviewX } from '../playback/SeekPreview';
 import { PlaybackClock } from '../playback/PlaybackClock';
@@ -15,6 +17,8 @@ import { formatTime } from './Components';
  */
 @Component
 export struct SeekBar {
+  @Prop marks: AudioMark[] = [];
+  @Prop episodeId: string = '';
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   /// 时长是异步到达的,要能跟着更新
@@ -97,43 +101,51 @@ export struct SeekBar {
 
   build() {
     Column() {
-      Slider({
-        value: this.shown(),
-        min: 0,
-        max: Math.max(1, this.durationMs),
-        style: SliderStyle.OutSet
-      })
-        .selectedColor(this.scheme.primary)
-        .trackColor(withAlpha(this.scheme.onSurfaceVariant, 0.25))
-        .blockColor(this.scheme.primary)
-        .width('100%')
-        /**
-         * Slider 不设 `accessibilityText` 时,ArkUI 直接把 **value 的原始数字**当可读文本 ——
-         * 而这里的 value 单位是毫秒,真机 dumpLayout 实测读屏拿到的是 `101300.000000`
-         * (界面上同一时刻写的是 `01:41`)。这一串既不是时间也不是比例,等于没有信息。
-         *
-         * 用「当前 / 总长」两个已格式化的时间拼,和进度条下方那行文本逐字一致。
-         * 不新增五条本地化文案的理由同 `DateParse.formatCachedAt`:纯数字时间各语言都读得通。
-         *
-         * **本端改动无法用工具取证**:`uitest dumpLayout` 整条通道没有无障碍字段
-         * (本轮 83 份 dump、13,958 个节点里 `description` 非空 **0 个**,见 H143 补记),所以这条只能实听。
-         * Android 侧同样取证不到 ——
-         * `uiautomator dump` 里 `android.widget.SeekBar` 节点的 `content-desc` 是空串,
-         * 且 XML 里没有 RangeInfo(2026-10-08 实测)。所以不要拿"对端念百分比"当对照结论。
-         */
-        .accessibilityText(`${formatTime(this.shown())} / ${formatTime(this.durationMs)}`)
-        .onChange((v: number, mode: SliderChangeMode) => {
-          if (mode === SliderChangeMode.Begin || mode === SliderChangeMode.Moving) {
-            this.dragging = true;
-            this.dragValue = v;
-          } else {
-            // 松手才真正 seek(拖动期间不被播放位置回写)
-            const ms = Math.floor(v);
-            this.posMs = ms;
-            this.dragging = false;
-            this.onSeek(ms);
-          }
+      if (this.marks.length > 0 && this.durationMs > 0) {
+        MarkedTrack({
+          episodeId: this.episodeId,
+          marks: this.marks, positionMs: this.posMs, durationMs: this.durationMs, scheme: this.scheme,
+          onSeek: (ms: number) => { this.posMs = ms; this.onSeek(ms); }
         })
+      } else {
+        Slider({
+          value: this.shown(),
+          min: 0,
+          max: Math.max(1, this.durationMs),
+          style: SliderStyle.OutSet
+        })
+          .selectedColor(this.scheme.primary)
+          .trackColor(withAlpha(this.scheme.onSurfaceVariant, 0.25))
+          .blockColor(this.scheme.primary)
+          .width('100%')
+          /**
+           * Slider 不设 `accessibilityText` 时,ArkUI 直接把 **value 的原始数字**当可读文本 ——
+           * 而这里的 value 单位是毫秒,真机 dumpLayout 实测读屏拿到的是 `101300.000000`
+           * (界面上同一时刻写的是 `01:41`)。这一串既不是时间也不是比例,等于没有信息。
+           *
+           * 用「当前 / 总长」两个已格式化的时间拼,和进度条下方那行文本逐字一致。
+           * 不新增五条本地化文案的理由同 `DateParse.formatCachedAt`:纯数字时间各语言都读得通。
+           *
+           * **本端改动无法用工具取证**:`uitest dumpLayout` 整条通道没有无障碍字段
+           * (本轮 83 份 dump、13,958 个节点里 `description` 非空 **0 个**,见 H143 补记),所以这条只能实听。
+           * Android 侧同样取证不到 ——
+           * `uiautomator dump` 里 `android.widget.SeekBar` 节点的 `content-desc` 是空串,
+           * 且 XML 里没有 RangeInfo(2026-10-08 实测)。所以不要拿"对端念百分比"当对照结论。
+           */
+          .accessibilityText(`${formatTime(this.shown())} / ${formatTime(this.durationMs)}`)
+          .onChange((v: number, mode: SliderChangeMode) => {
+            if (mode === SliderChangeMode.Begin || mode === SliderChangeMode.Moving) {
+              this.dragging = true;
+              this.dragValue = v;
+            } else {
+              // 松手才真正 seek(拖动期间不被播放位置回写)
+              const ms = Math.floor(v);
+              this.posMs = ms;
+              this.dragging = false;
+              this.onSeek(ms);
+            }
+          })
+      }
       Row() {
         Text(formatTime(this.shown()))
           .fontSize(13 * this.fontScale).fontFeature('"tnum" 1')

@@ -656,6 +656,7 @@ struct Index {
           player: this.player,
           favorites: this.favorites,
           stamps: this.stamps,
+          notes: this.notes,
           settings: this.settings,
           chapters: this.chapters,
           onBack: () => { this.closePlayer(); },

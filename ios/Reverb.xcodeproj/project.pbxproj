@@ -14,6 +14,7 @@
 		2B206ABA5C9AD4EC8352BEFF /* BilibiliSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */; };
 		C0DE00100101010101000001 /* MusicLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00100101010101000002 /* MusicLibraryView.swift */; };
 		C0DE11500101010101000001 /* ResumeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11500101010101000002 /* ResumeCard.swift */; };
+		C0DE11600101010101000001 /* MarkedTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11600101010101000002 /* MarkedTrack.swift */; };
 		C0DE00110101010101000001 /* OnlineMusicView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00110101010101000002 /* OnlineMusicView.swift */; };
 		A1B2C3D4E5F60718293B0011 /* BilibiliWbi.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */; };
 		A1B2C3D4E5F60718293B0012 /* BilibiliAuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */; };
@@ -126,6 +127,7 @@
 		46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliSource.swift; path = "../macos/Sources/Reverb/Data/BilibiliSource.swift"; sourceTree = "<group>"; };
 		C0DE00100101010101000002 /* MusicLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MusicLibraryView.swift; path = "../macos/Sources/Reverb/UI/MusicLibraryView.swift"; sourceTree = "<group>"; };
 		C0DE11500101010101000002 /* ResumeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ResumeCard.swift; path = "../macos/Sources/Reverb/UI/ResumeCard.swift"; sourceTree = "<group>"; };
+		C0DE11600101010101000002 /* MarkedTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkedTrack.swift; path = "../macos/Sources/Reverb/UI/MarkedTrack.swift"; sourceTree = "<group>"; };
 		C0DE00110101010101000002 /* OnlineMusicView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnlineMusicView.swift; path = "../macos/Sources/Reverb/UI/OnlineMusicView.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliWbi.swift; path = "../macos/Sources/Reverb/Data/BilibiliWbi.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliAuthStore.swift; path = "../macos/Sources/Reverb/Data/BilibiliAuthStore.swift"; sourceTree = "<group>"; };
@@ -274,6 +276,7 @@
 				46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */,
 				C0DE00100101010101000002 /* MusicLibraryView.swift */,
 				C0DE11500101010101000002 /* ResumeCard.swift */,
+				C0DE11600101010101000002 /* MarkedTrack.swift */,
 				C0DE00110101010101000002 /* OnlineMusicView.swift */,
 				A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */,
 				A1B2C3D4E5F60718293B0002 /* BilibiliAuthStore.swift */,
@@ -495,6 +498,7 @@
 				2B206ABA5C9AD4EC8352BEFF /* BilibiliSource.swift in Sources */,
 				C0DE00100101010101000001 /* MusicLibraryView.swift in Sources */,
 				C0DE11500101010101000001 /* ResumeCard.swift in Sources */,
+				C0DE11600101010101000001 /* MarkedTrack.swift in Sources */,
 				C0DE00110101010101000001 /* OnlineMusicView.swift in Sources */,
 				A1B2C3D4E5F60718293B0011 /* BilibiliWbi.swift in Sources */,
 				A1B2C3D4E5F60718293B0012 /* BilibiliAuthStore.swift in Sources */,

@@ -2563,6 +2563,22 @@
     {
       "name": "resume_back",
       "value": "Back 10 s"
+    },
+    {
+      "name": "mark_list",
+      "value": "Chapters and notes"
+    },
+    {
+      "name": "mark_hint",
+      "value": "Release to seek · Drag down to cancel"
+    },
+    {
+      "name": "mark_note",
+      "value": "Note"
+    },
+    {
+      "name": "mark_chapter",
+      "value": "Chapter"
     }
   ]
 }
