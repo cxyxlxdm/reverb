@@ -299,21 +299,26 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                         if (needPerm) castPermLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
                         else castOpen = true
                     }
-                    val device = (castState as? CastController.State.Casting)?.device
+                    val output = when (val state = castState) {
+                        is CastController.State.Casting -> state.device.name
+                        is CastController.State.Stopping -> stringResource(R.string.cast_stopping)
+                        is CastController.State.StopFailed -> stringResource(R.string.cast_check_device, state.device.name)
+                        else -> null
+                    }
                     Row(
                         Modifier.clip(CircleShape)
                             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.a11y_cast), onClick = openCast)
                             .heightIn(min = 48.dp).padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (device != null) {
+                        if (output != null) {
                             Icon(Icons.Rounded.CastConnected, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(6.dp))
                         }
                         Text(
-                            device?.name ?: stringResource(R.string.player_local_output),
+                            output ?: stringResource(R.string.player_local_output),
                             Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (device != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            color = if (output != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.labelLarge
                         )
                         Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(20.dp))

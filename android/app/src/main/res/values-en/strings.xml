@@ -869,4 +869,11 @@
     <string name="listen_stats_basis">Totals use the length of content played, regardless of speed. Merged device records are included.</string>
     <string name="listen_stats_estimate">Some time is estimated from earlier listening history.</string>
     <string name="listen_stats_channel">By channel</string>
+    <string name="cast_stopping">Stopping cast…</string>
+    <string name="cast_stopped">Casting stopped</string>
+    <string name="cast_local_idle">This phone is silent. Tap Play to resume.</string>
+    <string name="cast_local_playing">Playing on this phone</string>
+    <string name="cast_stop_failed">Could not confirm that %1$s stopped. Try again or check the device.</string>
+    <string name="cast_find_other">Find other devices</string>
+    <string name="cast_check_device">Check %1$s</string>
 </resources>

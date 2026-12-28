@@ -30,6 +30,7 @@ import com.yuyin.reverb.R
 import com.yuyin.reverb.cast.CastController
 import com.yuyin.reverb.cast.CastDevice
 import com.yuyin.reverb.data.model.Episode
+import com.yuyin.reverb.playback.PlayerController
 
 /**
  * 投播弹层:发现设备 → 点一台开始投 → 正在投放时可停止。
@@ -42,9 +43,11 @@ fun CastDialog(cast: CastController, episode: Episode, onDismiss: () -> Unit) {
     val state by cast.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { cast.ensureScan() }
 
+    val connected = state is CastController.State.Casting || state is CastController.State.Stopping ||
+        state is CastController.State.StopFailed || state == CastController.State.Stopped
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.cast_title)) },
+        title = { Text(stringResource(if (state == CastController.State.Stopped) R.string.cast_stopped else R.string.cast_title)) },
         text = {
             when (val s = state) {
                 CastController.State.Idle, CastController.State.Scanning -> {
@@ -62,7 +65,24 @@ fun CastDialog(cast: CastController, episode: Episode, onDismiss: () -> Unit) {
                     }
                 }
                 is CastController.State.Casting -> {
-                    Text(stringResource(R.string.cast_casting_to, s.device.name))
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(R.string.cast_casting_to, s.device.name))
+                        StopCastButton(cast)
+                    }
+                }
+                is CastController.State.Stopping -> Text(stringResource(R.string.cast_stopping))
+                is CastController.State.StopFailed -> {
+                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.cast_stop_failed, s.device.name))
+                        StopCastButton(cast)
+                        TextButton(onClick = cast::scan, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.cast_find_other))
+                        }
+                    }
+                }
+                CastController.State.Stopped -> {
+                    val playing by PlayerController.isPlaying.collectAsStateWithLifecycle()
+                    Text(stringResource(if (playing) R.string.cast_local_playing else R.string.cast_local_idle))
                 }
                 is CastController.State.Found -> {
                     if (s.devices.isEmpty()) {
@@ -83,10 +103,9 @@ fun CastDialog(cast: CastController, episode: Episode, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            when (state) {
-                is CastController.State.Casting -> TextButton(onClick = { cast.stop() }) {
-                    Text(stringResource(R.string.cast_stop))
-                }
+            if (connected) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
+            } else when (state) {
                 is CastController.State.Found -> {
                     val none = (state as CastController.State.Found).devices.isEmpty()
                     if (none) TextButton(onClick = { cast.scan() }) {
@@ -100,9 +119,16 @@ fun CastDialog(cast: CastController, episode: Episode, onDismiss: () -> Unit) {
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            if (!connected) TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
+}
+
+@Composable
+private fun StopCastButton(cast: CastController) {
+    TextButton(onClick = cast::stop, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.cast_stop), color = MaterialTheme.colorScheme.error)
+    }
 }
 
 @Composable

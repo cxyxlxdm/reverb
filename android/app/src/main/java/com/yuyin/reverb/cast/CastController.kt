@@ -36,6 +36,9 @@ class CastController(
         data class Found(val devices: List<CastDevice>) : State
         data class Connecting(val device: CastDevice) : State
         data class Casting(val device: CastDevice, val episodeId: String, val title: String) : State
+        data class Stopping(val device: CastDevice) : State
+        data class StopFailed(val device: CastDevice) : State
+        data object Stopped : State
         data object Failed : State
     }
 
@@ -72,7 +75,7 @@ class CastController(
     /** 弹层每次打开调一次:已经有结果就不重扫,失败过或还没扫过才扫。 */
     fun ensureScan() {
         when (_state.value) {
-            State.Idle, State.Failed -> scan()
+            State.Idle, State.Failed, State.Stopped -> scan()
             else -> Unit
         }
     }
@@ -118,22 +121,39 @@ class CastController(
         }
     }
 
-    /** 停止投放。设备可能已经离线 —— 停不下来也照样回到 Idle,本机不再处于"以为在投放"的状态。 */
+    /** 只有接收端确认后才显示已停止。停止不改变本机播放状态。 */
     fun stop() {
-        val cur = _state.value as? State.Casting ?: run {
-            _state.value = State.Idle
-            return
+        val device = when (val cur = _state.value) {
+            is State.Casting -> cur.device
+            is State.StopFailed -> cur.device
+            is State.Stopping -> return
+            else -> {
+                ++scanGen
+                ++castGeneration
+                op?.cancel()
+                dlna.cancelSetUri()
+                _state.value = State.Idle
+                return
+            }
         }
-        castGeneration++
+        val generation = ++castGeneration
         metadataGeneration++
         op?.cancel()
         metadataOp?.cancel()
         dlna.cancelSetUri()
         currentEpisode = null
+        _state.value = State.Stopping(device)
         op = scope.launch {
-            runCatching { dlna.stop(cur.device) }
-                .onFailure { Logger.w(TAG, "stop failed ${it.javaClass.simpleName}") }
-            _state.value = State.Idle
+            val result = try {
+                dlna.stop(device)
+                State.Stopped
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "stop failed ${e.javaClass.simpleName}")
+                State.StopFailed(device)
+            }
+            if (generation == castGeneration) _state.value = result
         }
     }
 
@@ -164,9 +184,7 @@ class CastController(
                 if (generation != metadataGeneration || _state.value !== cur || currentEpisode !== episode) return@launch
                 Logger.w(TAG, "cast artwork refresh failed ${e.javaClass.simpleName}")
                 if (!enabled) {
-                    runCatching { dlna.stop(cur.device) }
-                    currentEpisode = null
-                    _state.value = State.Idle
+                    stop()
                 }
             }
         }

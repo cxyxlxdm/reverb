@@ -869,4 +869,11 @@
     <string name="listen_stats_basis">按播放過的內容時長累計，倍速不折算。包含已合併的裝置記錄。</string>
     <string name="listen_stats_estimate">部分時長由早期播放記錄估算。</string>
     <string name="listen_stats_channel">按頻道</string>
+    <string name="cast_stopping">正在停止投放…</string>
+    <string name="cast_stopped">已停止投放</string>
+    <string name="cast_local_idle">手機未播放。點播放鍵可接著聽。</string>
+    <string name="cast_local_playing">手機正在播放</string>
+    <string name="cast_stop_failed">無法確認 %1$s 是否已停止。請重試或在裝置上檢查。</string>
+    <string name="cast_find_other">尋找其他裝置</string>
+    <string name="cast_check_device">檢查 %1$s</string>
 </resources>

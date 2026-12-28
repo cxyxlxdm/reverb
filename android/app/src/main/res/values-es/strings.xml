@@ -869,4 +869,11 @@
     <string name="listen_stats_basis">Se suma la duración del contenido reproducido, sin ajustar por velocidad. Se incluyen los registros combinados de otros dispositivos.</string>
     <string name="listen_stats_estimate">Una parte se estima a partir del historial anterior.</string>
     <string name="listen_stats_channel">Por canal</string>
+    <string name="cast_stopping">Finalizando la transmisión…</string>
+    <string name="cast_stopped">Transmisión finalizada</string>
+    <string name="cast_local_idle">El teléfono está en silencio. Pulsa Reproducir para continuar.</string>
+    <string name="cast_local_playing">Reproduciendo en este teléfono</string>
+    <string name="cast_stop_failed">No se pudo confirmar si %1$s se detuvo. Inténtalo de nuevo o comprueba el dispositivo.</string>
+    <string name="cast_find_other">Buscar otros dispositivos</string>
+    <string name="cast_check_device">Comprobar %1$s</string>
 </resources>

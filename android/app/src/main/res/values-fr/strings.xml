@@ -869,4 +869,11 @@
     <string name="listen_stats_basis">Cumul de la durée du contenu écouté, quelle que soit la vitesse, y compris les données fusionnées des appareils.</string>
     <string name="listen_stats_estimate">Une partie de la durée est estimée à partir de l’ancien historique.</string>
     <string name="listen_stats_channel">Par chaîne</string>
+    <string name="cast_stopping">Arrêt de la diffusion…</string>
+    <string name="cast_stopped">Diffusion arrêtée</string>
+    <string name="cast_local_idle">Lecture en pause sur ce téléphone. Touchez Lecture pour reprendre.</string>
+    <string name="cast_local_playing">Lecture sur ce téléphone</string>
+    <string name="cast_stop_failed">Impossible de confirmer l’arrêt sur %1$s. Réessayez ou vérifiez l’appareil.</string>
+    <string name="cast_find_other">Chercher d’autres appareils</string>
+    <string name="cast_check_device">Vérifier %1$s</string>
 </resources>
