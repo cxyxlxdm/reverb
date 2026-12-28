@@ -791,3 +791,13 @@
 "账号详情" = "Detalles de la cuenta";
 "已复制" = "Copiado";
 "复制账号 ID" = "Copiar ID de cuenta";
+"查看与导出日志" = "Revisar y exportar registros";
+"日志预览" = "Vista previa del registro";
+"已隐藏常见凭据和链接。请先检查内容，选择输出方式前不会发送。" = "Se ocultan enlaces y credenciales comunes. Revisa el registro antes de compartirlo.";
+"邮件反馈" = "Comentarios por correo";
+"描述遇到的问题（选填）" = "Describe el problema (opcional)";
+"系统分享" = "Compartir";
+"邮件草稿" = "Borrador de correo";
+"存入文件" = "Guardar en Archivos";
+"未配置邮件账户。可选择系统分享或存入文件。" = "No hay una cuenta de correo configurada. Comparte el registro o guárdalo en Archivos.";
+"保存日志失败，请重试" = "No se pudo guardar el registro. Inténtalo de nuevo.";

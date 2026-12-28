@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import MessageUI
 import UniformTypeIdentifiers
 
 /// 设置:外观 / 内容 / 播放 / 存储 / 备份 / 日志 / 关于。
@@ -35,7 +34,8 @@ struct SettingsView: View {
     @State private var exportType: UTType = .json
     @State private var exportName = "reverb-backup.json"
     @State private var showExporter = false
-    @State private var shareLogURL: URL?
+    @State private var showLogs = false
+    @State private var feedback = ""
     @State private var logSizeText = ""
     @State private var alertText: LocalizedStringKey?
     @State private var showFootprint = false
@@ -45,10 +45,6 @@ struct SettingsView: View {
     @State private var showFeatures = false
     /// 1.1.5:第三方账号关联入口。
     @State private var showBiliAccount = false
-    @State private var mailDraft = false
-    @State private var mailBody = ""
-    @State private var mailLogData = Data()
-
     /// 回到前台时刷新存储与日志读数:设置页的 `.onAppear` 只在首次出现时跑,
     /// 从播放/下载页回来时数字会停在打开那一刻。
     @Environment(\.scenePhase) private var scenePhase
@@ -226,22 +222,14 @@ struct SettingsView: View {
             featureSection
 
             Section("日志") {
-                HStack {
-                    Label("日志", systemImage: "doc.text")
-                    Spacer()
-                    Text(logSizeText).foregroundStyle(.secondary)
-                }
-                if let url = shareLogURL {
-                    ShareLink(item: url) {
-                        Label("分享日志", systemImage: "square.and.arrow.up.on.square")
+                Button { showLogs = true } label: {
+                    HStack {
+                        Label("查看与导出日志", systemImage: "doc.text")
+                        Spacer()
+                        Text(logSizeText).foregroundStyle(.secondary)
                     }
                 }
-                Button { composeLogMail() } label: {
-                    Label("发送日志到开发者邮箱", systemImage: "envelope")
-                }
-                Button { exportLog() } label: {
-                    Label("导出日志…", systemImage: "square.and.arrow.up")
-                }
+                .accessibilityIdentifier("settings.logs")
                 Button("清空日志", role: .destructive) { confirmClearLog = true }
             }
 
@@ -277,12 +265,12 @@ struct SettingsView: View {
         .pageSurface()
         .navigationTitle("设置")
         .toolbarTitleDisplayMode(.inlineLarge)
-        .onAppear { refreshCacheSize(); refreshLogSize(); prepareShareLog() }
+        .onAppear { refreshCacheSize(); refreshLogSize() }
         // 设置页在 TabView 里常驻:从播放页/系统设置回来不会触发 `onAppear`,
         // 缓存在那期间可能已增长。回到前台时把两个读数重算一次。
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                refreshCacheSize(); refreshLogSize(); prepareShareLog()
+                refreshCacheSize(); refreshLogSize()
             }
         }
         .alert("清除缓存?", isPresented: $confirmClearCache) {
@@ -301,7 +289,6 @@ struct SettingsView: View {
             Button("清空日志", role: .destructive) {
                 Log.clear()
                 refreshLogSize()
-                prepareShareLog()
             }
             Button("取消", role: .cancel) {}
         }
@@ -360,14 +347,8 @@ struct SettingsView: View {
         .sheet(isPresented: $showFootprint) {
             FootprintView().environmentObject(env).environmentObject(settings)
         }
-        .sheet(isPresented: $mailDraft) {
-            MailComposer(recipient: "woooxooom@gmail.com",
-                         subject: NSLocalizedString("余音 iOS 日志反馈", comment: "日志邮件主题"),
-                         body: mailBody,
-                         attachment: ("reverb-log.txt", mailLogData)) {
-                mailDraft = false
-            }
-            .ignoresSafeArea()
+        .sheet(isPresented: $showLogs) {
+            LogReview(feedback: $feedback)
         }
         .fileImporter(isPresented: $showImporter,
                       allowedContentTypes: importerKind == .backup
@@ -605,50 +586,12 @@ struct SettingsView: View {
 
     // MARK: - 日志
 
-    /// 日志邮件:正文留「请描述你遇到的问题」模板,附件是 reverb-log.txt。
-    /// 设备没配邮件账户时退回 `mailto:` 并明说附件怎么给 —— 起草器打不开时
-    /// 悄悄什么都不发生,是最糟的一种反馈。
-    private func composeLogMail() {
-        let ver = AppInfo.version
-        let os = ProcessInfo.processInfo.operatingSystemVersionString
-        mailBody = String(format: NSLocalizedString("请描述你遇到的问题:\n\n\n——\n余音 iOS v%@ · %@",
-                                                    comment: "日志邮件正文"), ver, os)
-        mailLogData = Data(Log.allText().utf8)
-        guard MFMailComposeViewController.canSendMail() else {
-            var comps = URLComponents()
-            comps.scheme = "mailto"
-            comps.path = "woooxooom@gmail.com"
-            comps.queryItems = [URLQueryItem(name: "subject",
-                                             value: NSLocalizedString("余音 iOS 日志反馈", comment: "日志邮件主题"))]
-            if let url = comps.url { UIApplication.shared.open(url) }
-            alertText = "这台设备没有配置邮件账户。日志已准备好，也可以先用上面的「分享日志」把文件发给我"
-            Log.i("Settings", "邮件起草器不可用,退回 mailto bytes=\(mailLogData.count)")
-            return
-        }
-        mailDraft = true
-    }
-
     private func refreshLogSize() {
         let f = ByteCountFormatter()
         f.countStyle = .file
         logSizeText = f.string(fromByteCount: Int64(Log.totalSizeBytes()))
     }
 
-    private func prepareShareLog() {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("reverb-log.txt")
-        let text = Log.allText()
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            shareLogURL = url
-        } catch {
-            Log.e("Settings", "日志临时文件写入失败", error: error)
-            shareLogURL = nil
-        }
-    }
-
-    private func exportLog() {
-        prepareExport(text: Log.allText(), type: .plainText, name: "reverb-log.txt")
-    }
 }
 
 /// 备份勾选弹窗。与 Android / 鸿蒙的 `BackupSectionDialog` 同口径:初值全勾,

@@ -798,3 +798,13 @@
 "账号详情" = "Account details";
 "已复制" = "Copied";
 "复制账号 ID" = "Copy account ID";
+"查看与导出日志" = "Review and export logs";
+"日志预览" = "Log preview";
+"已隐藏常见凭据和链接。请先检查内容，选择输出方式前不会发送。" = "Common credentials and links are hidden. Review the log before choosing how to share it.";
+"邮件反馈" = "Email feedback";
+"描述遇到的问题（选填）" = "Describe the issue (optional)";
+"系统分享" = "Share";
+"邮件草稿" = "Draft email";
+"存入文件" = "Save to Files";
+"未配置邮件账户。可选择系统分享或存入文件。" = "No email account configured. Share the log or save it to Files.";
+"保存日志失败，请重试" = "Could not save the log. Try again.";

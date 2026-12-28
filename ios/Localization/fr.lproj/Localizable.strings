@@ -796,3 +796,13 @@
 "账号详情" = "Détails du compte";
 "已复制" = "Copié";
 "复制账号 ID" = "Copier l’identifiant";
+"查看与导出日志" = "Consulter et exporter les journaux";
+"日志预览" = "Aperçu du journal";
+"已隐藏常见凭据和链接。请先检查内容，选择输出方式前不会发送。" = "Les liens et identifiants courants sont masqués. Vérifiez le journal avant de le partager.";
+"邮件反馈" = "Commentaire par e-mail";
+"描述遇到的问题（选填）" = "Décrivez le problème (facultatif)";
+"系统分享" = "Partager";
+"邮件草稿" = "Brouillon de courriel";
+"存入文件" = "Enregistrer dans Fichiers";
+"未配置邮件账户。可选择系统分享或存入文件。" = "Aucun compte de messagerie configuré. Partagez le journal ou enregistrez-le dans Fichiers.";
+"保存日志失败，请重试" = "Impossible d’enregistrer le journal. Réessayez.";
