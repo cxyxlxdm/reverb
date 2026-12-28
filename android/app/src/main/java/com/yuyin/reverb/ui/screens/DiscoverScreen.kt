@@ -1204,8 +1204,6 @@ private fun LiveResult(ep: Episode) {
             // 直播流没有"整集"可存,下载给了也是一个永远下不完的条目
             downloadDisabled = true,
             sourceTag = stringResource(R.string.live_tag),
-            // feedUrl 是空的:这一条没有频道页可进
-            coverOpensChannel = false
         )
         Text(
             stringResource(R.string.live_result_hint),

@@ -91,6 +91,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -186,7 +188,7 @@ val LocalOpenPodcastChannel = compositionLocalOf<((String) -> Unit)?> { null }
 val LocalThirdPartyContentEnabled = compositionLocalOf { false }
 
 /**
- * 派生「点封面进频道页」的回调,三条门任一不满足就返回 null —— 返回 null 时封面**不加**
+ * 派生「进频道页」回调。单集列表用节目名，待播和迷你条用无播放图标的封面。返回 null 时不加
  * clickable,点击照旧落到整行(起播),不会出现"看着能点、点了没反应"。
  *
  * ① 外壳提供了入口(见 [LocalOpenPodcastChannel]);
@@ -461,7 +463,7 @@ fun formatListenDuration(sec: Long): String {
 }
 
 @Composable
-fun Artwork(url: String, size: Int, corner: Int = 12) {
+fun Artwork(url: String, size: Int, corner: Int = 12, showPlaceholderIcon: Boolean = true) {
     val thirdPartyEnabled = LocalThirdPartyContentEnabled.current
     val shape = RoundedCornerShape(corner.dp)
     // 默认图标垫在底下:地址为空、还在加载、或者地址失效(封面 404)时都露出它。
@@ -473,7 +475,7 @@ fun Artwork(url: String, size: Int, corner: Int = 12) {
             .background(CeladonDim.copy(alpha = 0.18f)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
+        if (showPlaceholderIcon) Icon(
             Icons.Rounded.GraphicEq,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary
@@ -655,9 +657,6 @@ fun EpisodeListItem(
     /// 一步入队比长按菜单顺手。Compose 里子 IconButton 消费点击,行 ripple 不会连带亮起
     /// —— 鸿蒙那边要靠 stopPropagation 手工截断的问题,这边的系统行为本来就是对的。
     showQueueAdd: Boolean = false,
-    /// 点封面跳进这一集所属的频道页(判据见 [coverChannelJump])。
-    /// **频道详情页传 false**,其余调用方不用管 —— 是否真的可点还要看外壳有没有提供入口。
-    coverOpensChannel: Boolean = true,
     /// ---- 多选(批量加入待播)----
     /// 选择模式由**调用方的已选集合**驱动(见各列表页的 `picked`),行自身不存这份状态:
     /// 行会被 LazyColumn 回收,状态留在行里就会随滚动丢失(且无法"全选")。
@@ -684,8 +683,11 @@ fun EpisodeListItem(
     var pressPoint by remember { mutableStateOf(Offset.Zero) }
     val hasMenu = onTogglePlayed != null || onPlayNext != null || onEnqueue != null || onEnterSelection != null
     // 封面点击 → 频道页。null 时封面不加点击,整行照旧(起播)。判据见 [coverChannelJump]
-    val jumpToChannel = if (selectionMode) null else coverChannelJump(episode, coverOpensChannel)
+    val jumpToChannel = if (selectionMode || !showPodcastTitle) null else coverChannelJump(episode)
     val openChannelLabel = stringResource(R.string.a11y_open_channel)
+    val playLabel = stringResource(if (isPlaying && isCurrent) R.string.a11y_pause else R.string.a11y_play)
+    // 子按钮会消费按下事件，长按也要打开与整行相同的菜单。
+    val openMenu: (() -> Unit)? = if (hasMenu) ({ menuOpen = true }) else null
     val rowModifier = Modifier
         .fillMaxWidth()
         .then(
@@ -717,24 +719,15 @@ fun EpisodeListItem(
             Modifier
                 .size(52.dp)
                 .then(
-                    if (jumpToChannel != null)
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            // ⚠️ 这里必须是 combinedClickable 而不是 clickable:
-                            // 子节点的 Main 遍先于父节点且会消费按下,单纯 clickable 会让
-                            // **落在封面上的那一下长按什么都得不到**(整行的长按菜单被截走又没人接),
-                            // 用户按在头像上长按就变成"没反应"。所以封面自己也要接住长按:
-                            // 弹的还是同一个菜单(pressPoint 在整行的 Initial 遍里已经记下了手指位置)。
-                            .combinedClickable(
-                                onClick = jumpToChannel,
-                                onLongClick = { if (hasMenu) menuOpen = true else onToggleSelect?.invoke() }
-                            )
-                            .semantics { contentDescription = openChannelLabel }
-                    else Modifier
+                    if (selectionMode) Modifier else Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .combinedClickable(role = Role.Button, onClick = onPlay, onLongClick = openMenu)
+                        .semantics { contentDescription = "$playLabel · ${episode.title}" }
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Artwork(episode.artworkUrl, size = 52, corner = 10)
+            // 播放或勾选图标已占据中央，封面缺失时只保留底色。
+            Artwork(episode.artworkUrl, size = 52, corner = 10, showPlaceholderIcon = false)
             Box(
                 Modifier
                     .matchParentSize()
@@ -757,8 +750,7 @@ fun EpisodeListItem(
                 // 读屏不能再念「播放」,否则标签说的和点出来的不是同一件事。
                 Icon(
                     if (isCurrent && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (jumpToChannel != null) null
-                    else stringResource(if (isPlaying && isCurrent) R.string.a11y_pause else R.string.a11y_play),
+                    contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(24.dp)
                 )
@@ -766,7 +758,15 @@ fun EpisodeListItem(
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // 标题与节目名必须是同级点击区。若标题只由父行响应，节目名扩展的
+            // 最小触摸区域会覆盖上一行标题的下半部，点标题也会进入频道。
+            val titleAction = if (jumpToChannel == null) Modifier else Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    role = Role.Button, onClickLabel = playLabel,
+                    onClick = onPlay, onLongClick = openMenu
+                )
+            Row(titleAction, verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     episode.title,
                     style = MaterialTheme.typography.bodyLarge,
@@ -796,8 +796,12 @@ fun EpisodeListItem(
             // 搜索结果：同一行内 频道名靠左（最多 10 字符，超出前 9 字 + 省略号）、时间靠右
             // （时间宽度固定，右缘天然整齐）；其它场景保持时间单独左对齐。
             if (showTitle) {
-                val name = episode.podcastTitle
-                val shown = if (name.length > 10) name.take(9) + "…" else name
+                val channelAction = if (jumpToChannel == null) Modifier else Modifier
+                    .combinedClickable(
+                        role = Role.Button, onClickLabel = openChannelLabel,
+                        onClick = jumpToChannel, onLongClick = openMenu
+                    )
+                    .padding(vertical = 4.dp, horizontal = 2.dp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     // 来源标签 + 频道名一起占左侧,meta 仍贴右缘 —— 三者同行时先让频道名收缩,
                     // 不给标签换行(标签很短,换行反而把它和名字拆成两行,行高就变了)
@@ -818,13 +822,21 @@ fun EpisodeListItem(
                             )
                             Spacer(Modifier.width(6.dp))
                         }
-                        Text(
-                            shown,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(channelAction, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                episode.podcastTitle,
+                                modifier = Modifier.weight(1f, fill = false),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (jumpToChannel != null) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (jumpToChannel != null) {
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null,
+                                    Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                     }
                     if (meta.isNotBlank()) {
                         Text(
