@@ -30,6 +30,12 @@
     <string name="set_footprint">Listening footprint</string>
     <string name="set_footprint_sub">All your stamps, gathered into one poster</string>
     <string name="footprint_title">Listening footprint</string>
+    <string name="library_no_listening">No listening yet</string>
+    <string name="library_no_stamps">No stamps yet</string>
+    <plurals name="library_stamp_count">
+        <item quantity="one">%1$d stamp</item>
+        <item quantity="other">%1$d stamps</item>
+    </plurals>
     <string name="listen_stats_title">Listening time</string>
     <string name="listen_stats_empty">No listening records yet</string>
     <string name="listened_prefix">Listened %1$s</string>

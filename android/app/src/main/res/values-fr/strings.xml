@@ -30,6 +30,12 @@
     <string name="set_footprint">Empreinte d\'écoute</string>
     <string name="set_footprint_sub">Tous vos sceaux réunis en une affiche</string>
     <string name="footprint_title">Empreinte d\'écoute</string>
+    <string name="library_no_listening">Aucune écoute</string>
+    <string name="library_no_stamps">Aucun tampon</string>
+    <plurals name="library_stamp_count">
+        <item quantity="one">%1$d tampon</item>
+        <item quantity="other">%1$d tampons</item>
+    </plurals>
     <string name="listen_stats_title">Temps d\'écoute</string>
     <string name="listen_stats_empty">Aucun historique d\'écoute</string>
     <string name="listened_prefix">Écouté %1$s</string>

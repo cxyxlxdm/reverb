@@ -30,6 +30,12 @@
     <string name="set_footprint">Huella de escucha</string>
     <string name="set_footprint_sub">Todos tus sellos, reunidos en un póster</string>
     <string name="footprint_title">Huella de escucha</string>
+    <string name="library_no_listening">Sin escuchas</string>
+    <string name="library_no_stamps">Sin sellos</string>
+    <plurals name="library_stamp_count">
+        <item quantity="one">%1$d sello</item>
+        <item quantity="other">%1$d sellos</item>
+    </plurals>
     <string name="listen_stats_title">Tiempo de escucha</string>
     <string name="listen_stats_empty">Aún no hay registros de escucha</string>
     <string name="listened_prefix">Escuchado %1$s</string>

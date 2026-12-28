@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EditNote
@@ -113,6 +113,9 @@ private data class LibraryEntry(val id: String, val label: String, val icon: Ima
 fun LibraryScreen(
     onOpenSection: (String) -> Unit,
     onOpenListenStats: () -> Unit,
+    onOpenFootprint: () -> Unit,
+    onOpenSettings: () -> Unit,
+    totalListenMs: Long,
     scrollTopToken: Int = 0
 ) {
     val listState = rememberLazyListState()
@@ -140,10 +143,10 @@ fun LibraryScreen(
             title = stringResource(R.string.nav_library),
             titleSizeSp = 24f,
             action = {
-                IconButton(onClick = onOpenListenStats) {
+                IconButton(onClick = onOpenSettings) {
                     Icon(
-                        Icons.Rounded.BarChart,
-                        contentDescription = stringResource(R.string.listen_stats_title),
+                        Icons.Rounded.Settings,
+                        contentDescription = stringResource(R.string.nav_settings),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -154,6 +157,10 @@ fun LibraryScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 24.dp)
         ) {
+            item(key = "library_summary") {
+                val stamps by container.stampStore.stamps.collectAsStateWithLifecycle()
+                LibrarySummary(totalListenMs, stamps.size, onOpenListenStats, onOpenFootprint)
+            }
             items(entries, key = { it.id }) { e ->
                 Column {
                     Row(

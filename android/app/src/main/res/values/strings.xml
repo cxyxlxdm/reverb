@@ -30,6 +30,12 @@
     <string name="set_footprint">听觉足迹</string>
     <string name="set_footprint_sub">你盖下的所有印记，汇成一张足迹图</string>
     <string name="footprint_title">听觉足迹</string>
+    <string name="library_no_listening">尚未收听</string>
+    <string name="library_no_stamps">尚未盖章</string>
+    <plurals name="library_stamp_count">
+        <item quantity="one">%1$d 枚印记</item>
+        <item quantity="other">%1$d 枚印记</item>
+    </plurals>
     <string name="listen_stats_title">收听时长</string>
     <string name="listen_stats_empty">还没有收听记录</string>
     <string name="listened_prefix">已收听 %1$s</string>

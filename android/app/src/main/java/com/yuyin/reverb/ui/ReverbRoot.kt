@@ -699,6 +699,9 @@ private fun MainShell(
                         LibraryScreen(
                             onOpenSection = { id -> openSection = id },
                             onOpenListenStats = { rootNav.navigate("listen_stats") },
+                            onOpenFootprint = { rootNav.navigate("footprint") },
+                            onOpenSettings = { rootNav.navigate("settings") },
+                            totalListenMs = totalListenMs,
                             scrollTopToken = libraryTopToken
                         )
                     }
