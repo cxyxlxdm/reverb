@@ -198,6 +198,7 @@ struct EpisodeReturnButton: View {
                     Image(systemName: "arrow.uturn.backward")
                     Text("返回")
                     Text(verbatim: Fmt.clock(point.positionMs)).monospacedDigit()
+                        .accessibilityLabel(Text(verbatim: Fmt.spokenClock(point.positionMs)))
                 }
                 .fontWeight(.semibold)
             }

@@ -224,6 +224,7 @@ struct PlayerView: View {
             Spacer(minLength: 0)
             if !ep.isLive {
                 Text(Fmt.clock(player.positionMs)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .accessibilityLabel(Text(verbatim: Fmt.spokenClock(player.positionMs)))
             }
             playButton(size: 36)
                 .frame(width: 44, height: 44)
@@ -325,6 +326,7 @@ struct PlayerView: View {
                 .frame(height: 34)
             } else {
                 VStack(spacing: 2) {
+                    let position = dragging ? Int(dragValue) : player.positionMs
                     Slider(
                         value: Binding(
                             get: { dragging ? dragValue : Double(player.positionMs) },
@@ -337,10 +339,15 @@ struct PlayerView: View {
                         }
                     )
                     .tint(accent)
+                    .accessibilityValue(Text(verbatim: Fmt.spokenClock(position)))
                     HStack {
-                        Text(Fmt.clock(dragging ? Int(dragValue) : player.positionMs))
+                        Text(Fmt.clock(position))
+                            .accessibilityLabel(Text(verbatim: Fmt.spokenClock(position)))
+                            .accessibilityIdentifier("player.elapsed")
                         Spacer()
                         Text(Fmt.clock(totalMs))
+                            .accessibilityLabel(Text(verbatim: Fmt.spokenClock(totalMs)))
+                            .accessibilityIdentifier("player.total")
                     }
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -448,7 +455,9 @@ struct PlayerView: View {
                 Text(Fmt.clock(c.startMs))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(active ? accent : .secondary)
-                    .frame(width: 52, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: 52, alignment: .leading)
+                    .accessibilityLabel(Text(verbatim: Fmt.spokenClock(c.startMs)))
                 Text(c.title)
                     .font(.callout)
                     .fontWeight(active ? .medium : .regular)

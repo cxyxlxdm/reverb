@@ -57,17 +57,17 @@ enum Fmt {
         return duration(max(1, ms / 1000))
     }
 
-    static func clock(_ ms: Int) -> String {
-        let total = max(0, ms) / 1000
-        return String(format: "%d:%02d", total / 60, total % 60)
+    /// 各入口统一显示时间码，辅助功能单独读出完整单位。
+    static func spokenClock(_ ms: Int) -> String {
+        Duration.seconds(max(0, ms) / 1000)
+            .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
     }
 
-    /// 播放页的大时间戳:时:分:秒,超过一小时也不缩成分钟。
-    static func playClock(_ ms: Int) -> String {
+    static func clock(_ ms: Int) -> String {
         let total = max(0, ms) / 1000
         let h = total / 3600
-        if h > 0 { return String(format: "%d:%02d:%02d", h, (total % 3600) / 60, total % 60) }
-        return String(format: "%d:%02d", total / 60, total % 60)
+        if h > 0 { return String(format: "%ld:%02ld:%02ld", h, (total % 3600) / 60, total % 60) }
+        return String(format: "%ld:%02ld", total / 60, total % 60)
     }
 
     static func plainText(_ raw: String) -> String {

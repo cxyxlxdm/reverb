@@ -451,7 +451,7 @@ struct LibrarySectionView: View {
                                     .buttonStyle(.plain)
                                     .foregroundStyle(accent)
                                     .accessibilityLabel(Text("回到那一秒"))
-                                    .accessibilityValue(Text(Fmt.clock(n.positionMs)))
+                                    .accessibilityValue(Text(verbatim: Fmt.spokenClock(n.positionMs)))
                                     .accessibilityIdentifier("note.play")
                                     Spacer(minLength: 0)
                                     Button { pendingNoteDelete = n } label: {

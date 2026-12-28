@@ -28,6 +28,7 @@ struct NoteEditor: View {
             VStack(alignment: .leading, spacing: 12) {
                 if editing {
                     Text(Fmt.clock(positionMs)).font(.title3.monospacedDigit()).foregroundStyle(accent)
+                        .accessibilityLabel(Text(verbatim: Fmt.spokenClock(positionMs)))
                 } else {
                     Text("一集可以写多条批注").font(.subheadline).foregroundStyle(accent)
                 }

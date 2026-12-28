@@ -324,7 +324,7 @@ struct TranscriptPage: View {
 
     @ViewBuilder private func row(idx: Int, seg: TranscribedSegment, current: Int?) -> some View {
         let marks = searchResult.rangesByIndex[idx] ?? []
-        let clock = Fmt.playClock(seg.startMs)
+        let clock = Fmt.clock(seg.startMs)
         let isCurrent = idx == current
         HStack(alignment: .top, spacing: 10) {
             Button {
@@ -340,7 +340,7 @@ struct TranscriptPage: View {
                 .frame(minWidth: 54, minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("播放") + Text(verbatim: " " + clock))
+            .accessibilityLabel(Text("播放") + Text(verbatim: " " + Fmt.spokenClock(seg.startMs)))
             .accessibilityIdentifier("transcript.seek.\(idx)")
             .disabled(selection != nil)
             .foregroundStyle(isCurrent ? accent : .secondary)
@@ -422,6 +422,7 @@ struct TranscriptPage: View {
                             Image(systemName: "waveform")
                             Text("回到正在听")
                             Text(Fmt.clock(player.positionMs)).monospacedDigit()
+                                .accessibilityLabel(Text(verbatim: Fmt.spokenClock(player.positionMs)))
                         }
                         .font(.callout.weight(.medium))
                         .padding(.horizontal, 16)
