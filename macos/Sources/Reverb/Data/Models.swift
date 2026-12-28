@@ -272,3 +272,15 @@ extension EpisodeNote {
         noteId = raw.isEmpty ? "legacy-\(ts)" : raw
     }
 }
+
+// 早期备份可能没有日期。保留印记，不能让一条缺字段的记录使整份数组解码失败。
+extension Stamp {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(episodeId: try fields.decode(String.self, forKey: .episodeId),
+                  seal: try fields.decode(String.self, forKey: .seal),
+                  title: try fields.decode(String.self, forKey: .title),
+                  podcastTitle: try fields.decodeIfPresent(String.self, forKey: .podcastTitle) ?? "",
+                  createdAt: try fields.decodeIfPresent(Double.self, forKey: .createdAt) ?? 0)
+    }
+}

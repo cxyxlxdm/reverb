@@ -2607,6 +2607,38 @@
     {
       "name": "post_excerpt",
       "value": "請節選至 80 字以內"
+    },
+    {
+      "name": "stamp_month",
+      "value": "月檢視"
+    },
+    {
+      "name": "stamp_unknown",
+      "value": "日期未知"
+    },
+    {
+      "name": "stamp_book",
+      "value": "聽覺印譜"
+    },
+    {
+      "name": "stamp_month_export",
+      "value": "匯出本月印譜"
+    },
+    {
+      "name": "stamp_local_missing",
+      "value": "本機已無此單集"
+    },
+    {
+      "name": "stamp_grid",
+      "value": "全部印記"
+    },
+    {
+      "name": "stamp_play",
+      "value": "播放單集"
+    },
+    {
+      "name": "stamp_days",
+      "value": "一二三四五六日"
     }
   ]
 }

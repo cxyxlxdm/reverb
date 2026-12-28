@@ -954,4 +954,11 @@
     <string name="post_link">附公开节目链接</string>
     <string name="post_none">没有可分享的公开链接</string>
     <string name="post_excerpt">请节选至 80 字以内</string>
+    <string name="stamp_month">月视图</string>
+    <string name="stamp_unknown">日期未知</string>
+    <string name="stamp_book">听觉印谱</string>
+    <string name="stamp_month_export">导出本月印谱</string>
+    <string name="stamp_local_missing">本机已无此单集</string>
+    <string name="stamp_grid">全部印记</string>
+    <string name="stamp_play">播放单集</string>
 </resources>

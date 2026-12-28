@@ -930,4 +930,11 @@
     <string name="post_link">Incluir enlace público del programa</string>
     <string name="post_none">Sin enlace público disponible</string>
     <string name="post_excerpt">Reduce a 80 caracteres</string>
+    <string name="stamp_month">Vista mensual</string>
+    <string name="stamp_unknown">Fecha desconocida</string>
+    <string name="stamp_book">Calendario de escucha</string>
+    <string name="stamp_month_export">Exportar mes</string>
+    <string name="stamp_local_missing">Episodio no disponible en este dispositivo</string>
+    <string name="stamp_grid">Todos los sellos</string>
+    <string name="stamp_play">Reproducir episodio</string>
 </resources>

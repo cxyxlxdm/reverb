@@ -2607,6 +2607,38 @@
     {
       "name": "post_excerpt",
       "value": "Trim to 80 characters"
+    },
+    {
+      "name": "stamp_month",
+      "value": "Monthly view"
+    },
+    {
+      "name": "stamp_unknown",
+      "value": "Unknown date"
+    },
+    {
+      "name": "stamp_book",
+      "value": "Listening calendar"
+    },
+    {
+      "name": "stamp_month_export",
+      "value": "Export month"
+    },
+    {
+      "name": "stamp_local_missing",
+      "value": "Episode unavailable on this device"
+    },
+    {
+      "name": "stamp_grid",
+      "value": "All stamps"
+    },
+    {
+      "name": "stamp_play",
+      "value": "Play episode"
+    },
+    {
+      "name": "stamp_days",
+      "value": "MTWTFSS"
     }
   ]
 }

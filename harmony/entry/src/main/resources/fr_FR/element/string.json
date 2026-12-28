@@ -2607,6 +2607,38 @@
     {
       "name": "post_excerpt",
       "value": "Limiter à 80 caractères"
+    },
+    {
+      "name": "stamp_month",
+      "value": "Vue mensuelle"
+    },
+    {
+      "name": "stamp_unknown",
+      "value": "Date inconnue"
+    },
+    {
+      "name": "stamp_book",
+      "value": "Calendrier d’écoute"
+    },
+    {
+      "name": "stamp_month_export",
+      "value": "Exporter le mois"
+    },
+    {
+      "name": "stamp_local_missing",
+      "value": "Épisode indisponible sur cet appareil"
+    },
+    {
+      "name": "stamp_grid",
+      "value": "Tous les tampons"
+    },
+    {
+      "name": "stamp_play",
+      "value": "Lire l’épisode"
+    },
+    {
+      "name": "stamp_days",
+      "value": "LMMJVSD"
     }
   ]
 }

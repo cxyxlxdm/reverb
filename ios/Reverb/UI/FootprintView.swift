@@ -13,6 +13,7 @@ struct FootprintView: View {
     @State private var saveFailed = false
     @State private var savedOK = false
 
+    @State private var calendarOpen = false
     private var accent: Color { Theme.accent(settings.accentIndex) }
     private let columns = [GridItem(.adaptive(minimum: 110, maximum: 160), spacing: 14)]
 
@@ -23,6 +24,11 @@ struct FootprintView: View {
                     StateView(symbol: "seal", text: "还没有留下听觉印记")
                 } else {
                     ScrollView {
+                        Button { calendarOpen = true } label: {
+                            Label("月视图", systemImage: "calendar")
+                        }
+                        .buttonStyle(.bordered).padding(.top, 8)
+                        .accessibilityIdentifier("stamp.month")
                         LazyVGrid(columns: columns, spacing: 14) {
                             ForEach(env.stamps.stamps) { s in chip(s) }
                         }
@@ -66,7 +72,8 @@ struct FootprintView: View {
         .alert("分享图片生成失败", isPresented: $saveFailed) {
             Button("好", role: .cancel) {}
         }
-        .task(id: env.stamps.stamps.count) {
+        .sheet(isPresented: $calendarOpen) { StampMonthView(store: env.stamps) }
+        .task(id: env.stamps.stamps) {
             guard !env.stamps.stamps.isEmpty else {
                 image = nil
                 shareURL = nil

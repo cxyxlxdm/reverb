@@ -831,3 +831,10 @@
 "保存图片" = "Save image";
 "图片已保存" = "Image saved";
 "图片处理失败" = "Image unavailable";
+"月视图" = "Monthly view";
+"日期未知" = "Unknown date";
+"听觉印谱" = "Listening calendar";
+"导出本月印谱" = "Export month";
+"本机已无此单集" = "Episode unavailable on this device";
+"全部印记" = "All stamps";
+"播放单集" = "Play episode";

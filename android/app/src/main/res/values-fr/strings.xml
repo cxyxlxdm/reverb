@@ -930,4 +930,11 @@
     <string name="post_link">Ajouter le lien public du podcast</string>
     <string name="post_none">Aucun lien public disponible</string>
     <string name="post_excerpt">Limiter à 80 caractères</string>
+    <string name="stamp_month">Vue mensuelle</string>
+    <string name="stamp_unknown">Date inconnue</string>
+    <string name="stamp_book">Calendrier d’écoute</string>
+    <string name="stamp_month_export">Exporter le mois</string>
+    <string name="stamp_local_missing">Épisode indisponible sur cet appareil</string>
+    <string name="stamp_grid">Tous les tampons</string>
+    <string name="stamp_play">Lire l’épisode</string>
 </resources>

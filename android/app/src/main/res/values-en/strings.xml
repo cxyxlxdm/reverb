@@ -930,4 +930,11 @@
     <string name="post_link">Include public show link</string>
     <string name="post_none">No public link available</string>
     <string name="post_excerpt">Trim to 80 characters</string>
+    <string name="stamp_month">Monthly view</string>
+    <string name="stamp_unknown">Unknown date</string>
+    <string name="stamp_book">Listening calendar</string>
+    <string name="stamp_month_export">Export month</string>
+    <string name="stamp_local_missing">Episode unavailable on this device</string>
+    <string name="stamp_grid">All stamps</string>
+    <string name="stamp_play">Play episode</string>
 </resources>

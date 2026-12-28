@@ -2607,6 +2607,38 @@
     {
       "name": "post_excerpt",
       "value": "请节选至 80 字以内"
+    },
+    {
+      "name": "stamp_month",
+      "value": "月视图"
+    },
+    {
+      "name": "stamp_unknown",
+      "value": "日期未知"
+    },
+    {
+      "name": "stamp_book",
+      "value": "听觉印谱"
+    },
+    {
+      "name": "stamp_month_export",
+      "value": "导出本月印谱"
+    },
+    {
+      "name": "stamp_local_missing",
+      "value": "本机已无此单集"
+    },
+    {
+      "name": "stamp_grid",
+      "value": "全部印记"
+    },
+    {
+      "name": "stamp_play",
+      "value": "播放单集"
+    },
+    {
+      "name": "stamp_days",
+      "value": "一二三四五六日"
     }
   ]
 }
