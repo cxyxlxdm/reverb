@@ -249,9 +249,6 @@ struct MusicPages<Local: View, Mine: View>: View {
                 .frame(minHeight: 44)
                 .anchorPreference(key: MusicTabBounds.self, value: .bounds) { [value: $0] }
         }.buttonStyle(.plain).accessibilityAddTraits(selected == value ? .isSelected : [])
-        #if os(macOS)
-        .noFocusRing()
-        #endif
     }
 
     private var tabs: some View {
@@ -384,13 +381,22 @@ struct MusicPages<Local: View, Mine: View>: View {
     }
 
     @ViewBuilder
+    private func musicPageContent<Content: View>(_ index: Int, _ content: Content) -> some View {
+        #if os(macOS)
+        content.pagerFocus(active: selected == index)
+        #else
+        content
+        #endif
+    }
+
+    @ViewBuilder
     private var pages: some View {
         if #available(macOS 14, iOS 17, *) {
             let pager = ScrollView(.horizontal) {
                 HStack(spacing: 0) {
-                    onlinePage.containerRelativeFrame(.horizontal).id(0)
-                    local().containerRelativeFrame(.horizontal).id(1)
-                    mine().containerRelativeFrame(.horizontal).id(2)
+                    musicPageContent(0, onlinePage).containerRelativeFrame(.horizontal).id(0)
+                    musicPageContent(1, local()).containerRelativeFrame(.horizontal).id(1)
+                    musicPageContent(2, mine()).containerRelativeFrame(.horizontal).id(2)
                 }.scrollTargetLayout()
                     .onGeometryChange(for: CGFloat.self) { geo in
                         -geo.frame(in: .named("musicPages")).minX * 3 / max(1, geo.size.width)
@@ -437,9 +443,9 @@ struct MusicPages<Local: View, Mine: View>: View {
                 let width = max(1, proxy.size.width)
                 let page = min(2, max(0, CGFloat(selected) - translation / width))
                 HStack(spacing: 0) {
-                    onlinePage.frame(width: width)
-                    local().frame(width: width)
-                    mine().frame(width: width)
+                    musicPageContent(0, onlinePage).frame(width: width)
+                    musicPageContent(1, local()).frame(width: width)
+                    musicPageContent(2, mine()).frame(width: width)
                 }.offset(x: -width * page)
                     .frame(width: width, alignment: .leading).clipped().contentShape(Rectangle())
                     .onAppear { scroll.page = page }

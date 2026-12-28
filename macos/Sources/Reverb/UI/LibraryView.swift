@@ -98,8 +98,13 @@ struct LibraryView: View {
     var body: some View {
         HStack(spacing: 0) {
             if directory.sidebar {
-                sidebar.focused($directoryFocused)
-                    .overlay { focusBorder }
+                // 隐藏列仍保持详情滚动位置，但原生 List 即使禁用也能被 Tab 选中。
+                if columnActive {
+                    sidebar.focused($directoryFocused)
+                        .overlay { focusBorder }
+                } else {
+                    Color.clear.frame(width: Directory.width)
+                }
                 Divider()
             }
             VStack(spacing: 0) {

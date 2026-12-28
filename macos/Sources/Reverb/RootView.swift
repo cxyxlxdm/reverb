@@ -113,7 +113,7 @@ struct RootView: View {
         .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
         .tint(Theme.accent(settings.accentIndex))
         .preferredColorScheme(Theme.colorScheme(settings.themeMode))
-        .noFocusRing() // 整树去键盘焦点环
+        .neutralInitialFocus()
         // 「current 有无」翻转的统一动画源:驱动上面那条塌陷过渡(出现/消失两个方向),
         // 曲线与另两端收束 morph 的手感同档(欠阻尼小弹簧)。
         .animation(.spring(response: 0.32, dampingFraction: 0.86), value: player.current != nil)

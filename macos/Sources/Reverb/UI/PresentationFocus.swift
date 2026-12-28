@@ -2,6 +2,11 @@ import AppKit
 import SwiftUI
 
 extension View {
+    /// 横向分页保留相邻页的阅读位置，只让当前页参与键盘导航。
+    func pagerFocus(active: Bool) -> some View {
+        disabled(!active).accessibilityHidden(!active)
+    }
+
     /// 浏览型窗口、面板首次打开时，先让窗口接收按键。表单和系统对话框沿用自己的焦点。
     func neutralInitialFocus() -> some View {
         background(InitialFocusAnchor().frame(width: 0, height: 0))

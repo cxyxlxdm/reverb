@@ -89,11 +89,11 @@ struct PlayerView: View {
         return VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 0) {
-                    playerPage(ep).containerRelativeFrame(.horizontal).id(0)
-                    showNotePage(ep).containerRelativeFrame(.horizontal).id(1)
+                    playerPage(ep).pagerFocus(active: (page ?? 0) == 0).containerRelativeFrame(.horizontal).id(0)
+                    showNotePage(ep).pagerFocus(active: (page ?? 0) == 1).containerRelativeFrame(.horizontal).id(1)
                     if showTranscript {
                         TranscriptPage(episode: ep, accent: accent, active: (page ?? 0) == 2)
-                            .containerRelativeFrame(.horizontal).id(2)
+                            .pagerFocus(active: (page ?? 0) == 2).containerRelativeFrame(.horizontal).id(2)
                     }
                 }
                 .scrollTargetLayout()
