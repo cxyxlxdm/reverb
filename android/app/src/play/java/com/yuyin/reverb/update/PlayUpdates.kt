@@ -15,3 +15,6 @@ internal fun SelfUpdateHost() = Unit
 
 @Composable
 internal fun UpdateSettingRow() = Unit
+
+// 此版本没有可索引的站外更新设置。
+internal const val updateSettingTitle = 0

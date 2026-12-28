@@ -413,7 +413,7 @@ private fun FavoritesSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
 }
 
 @Composable
-private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
+internal fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val downloads by container.downloadStore.downloads.collectAsStateWithLifecycle()
     val links by container.downloadStore.links.collectAsStateWithLifecycle()

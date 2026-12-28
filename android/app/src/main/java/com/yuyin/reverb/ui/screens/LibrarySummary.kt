@@ -102,7 +102,7 @@ private fun SummaryCard(
 }
 
 // 只拉伸卡片底部的插画，文字换行时山水不会压到读数上。
-private fun Modifier.landscape(water: Boolean, dark: Boolean) = drawWithCache {
+internal fun Modifier.landscape(water: Boolean, dark: Boolean) = drawWithCache {
     val h = 48.dp.toPx()
     val layers = if (water) List(12) { i ->
         Path().apply {

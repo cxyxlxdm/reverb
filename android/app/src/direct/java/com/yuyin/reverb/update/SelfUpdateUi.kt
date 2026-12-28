@@ -180,3 +180,6 @@ internal fun UpdateSettingRow() {
         }
     )
 }
+
+// 搜索索引只在自分发版引用更新资源。
+internal val updateSettingTitle = R.string.set_check_update
