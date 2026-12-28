@@ -712,3 +712,5 @@
 "仅移除手动添加的单集，当前单集和来源列表不受影响。此操作无法撤销。" = "Seuls les épisodes ajoutés manuellement seront retirés. L’épisode en cours et la liste d’origine restent inchangés. Cette action est irréversible.";
 "结束排序" = "Terminer le tri";
 "调整顺序" = "Réorganiser";
+"已切到下一集" = "Épisode suivant";
+"已切到上一集" = "Épisode précédent";

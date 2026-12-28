@@ -683,6 +683,9 @@ final class PlayerController: ObservableObject {
     private func playEpisode(_ episode: Episode, isRadio: Bool = false, autoplay: Bool = true,
                              restoreMs: Int? = nil) {
         undoClose = nil
+        let returnPoint = switchingFrom
+        switchingFrom = nil
+        episodeReturn = nil
         // 每次起播都换代号:伪地址要先解析直链,而解析回来时用户可能已经点了别的集。
         // **判据只能是代号** —— 提交已经挪到解析之后,解析期间 `current` 还是上一集,
         // 拿 `current?.id` 比对会把每一次解析结果都判成"作废"。
@@ -749,7 +752,7 @@ final class PlayerController: ObservableObject {
                 }
                 Log.i("Player", "解析直链成功 id=\(episode.id) 时长=\(resolved.durationSec)s")
                 self.commitAndPlay(episode, url: stream, source: "网络", isRadio: isRadio,
-                                   autoplay: autoplay, restoreMs: restoreMs, downloaded: nil, cached: nil, resolved: resolved)
+                                   autoplay: autoplay, restoreMs: restoreMs, downloaded: nil, cached: nil, resolved: resolved, returnPoint: returnPoint)
             }
             return
         }
@@ -762,7 +765,7 @@ final class PlayerController: ObservableObject {
         commitAndPlay(episode, url: url,
                       source: downloaded != nil ? "本地" : (cached != nil ? "缓存" : "网络"),
                       isRadio: isRadio, autoplay: autoplay, restoreMs: restoreMs,
-                      downloaded: downloaded, cached: cached, resolved: nil)
+                      downloaded: downloaded, cached: cached, resolved: nil, returnPoint: returnPoint)
     }
 
     /// 可播放的地址到手之后**提交这次起播**,再做剩下的装载。
@@ -774,7 +777,7 @@ final class PlayerController: ObservableObject {
     private func commitAndPlay(_ episode: Episode, url: URL, source: String,
                                isRadio: Bool, autoplay: Bool, restoreMs: Int?,
                                downloaded: URL?, cached: URL?,
-                               resolved: StreamResolution?) {
+                               resolved: StreamResolution?, returnPoint: EpisodeReturn?) {
         // 电台的退出放在**提交之后**:解析失败时用户听着的那一台不该被顺手停掉
         if !isRadio && radioMode { stopRadio() }
         lastIsRadio = isRadio
@@ -782,6 +785,7 @@ final class PlayerController: ObservableObject {
         playbackError = nil
         notice = nil   // 新一集真的起播了,上一条「播不了」就该收掉
         current = episode
+        offerReturn(returnPoint, after: episode)
         updateNavFlags()
         // 与 Android 同位置:**换集就落一次盘**,不等播放器就绪 —— 冷启动要恢复的是
         // 「上次在播哪一集」,而那一集恰恰可能是这次没加载成功的那一集。
@@ -797,8 +801,9 @@ final class PlayerController: ObservableObject {
         // 暂停预载不算一次新的收听。真正播放时才恢复可见历史。
         let canRecord = !isGuide && !episode.isLive
         preloadedHistoryID = canRecord && !autoplay ? episode.id : nil
-        pendingResumePoint = canRecord && restoreMs == nil && startMsOverride < 0 &&
-            history?.resumePoints[ResumePoint.key(episode.id)] != nil
+        // 撤销位置来自刚才真实播放过的时间点，不能套用按 RSS 时长估算的片尾保护。
+        pendingResumePoint = restoreMs != nil || (canRecord && startMsOverride < 0 &&
+            history?.resumePoints[ResumePoint.key(episode.id)] != nil)
         if canRecord && autoplay { history?.record(episode, at: Date().timeIntervalSince1970) }
         // 起点有三个来源,优先级就按写的这个顺序:
         // ① 调用方明确指定的那一秒(批注)—— 消费掉 override,只生效一次;
@@ -962,6 +967,11 @@ final class PlayerController: ObservableObject {
                 }
             }
         pendingMusicHistory = episode.isMusic ? episode : nil
+        // AVPlayer 换 item 会沿用原速率。撤销切集需要在替换之前停下插播项。
+        if !autoplay {
+            fadeTimer?.invalidate()
+            player.pause()
+        }
         player.replaceCurrentItem(with: item)
         observeEnd(of: item)
         // **明确跳转与续播是两套容差,不能共用一个 `if`**:
@@ -1192,6 +1202,74 @@ final class PlayerController: ObservableObject {
 
     // MARK: - 队列导航
 
+    /// 只由播放器上的切集键发起。系统媒体键、自然播完、列表点播都不创建返回提示。
+    struct EpisodeReturn {
+        let id = UUID()
+        let episode: Episode
+        let positionMs: Int
+        let forward: Bool
+        fileprivate let restore: @MainActor () -> Void
+    }
+    @Published private(set) var episodeReturn: EpisodeReturn?
+    private var switchingFrom: EpisodeReturn?
+
+    func switchEpisode(forward: Bool) {
+        guard let ep = current, !ep.isLive, !ep.isMusic else {
+            if forward { next() } else { previous() }
+            return
+        }
+        let seconds = player.currentTime().seconds
+        let position = seconds.isFinite ? max(0, Int(seconds * 1000)) : positionMs
+        let playing = isPlaying
+        let context = queueContext
+        let tag = activeListTag
+        let mode = playMode
+        let wasMix = radioMode
+        let mixNext = radioNext
+        let mixHistory = radioHistory
+        let mixPosition = radioPos
+        let manual = userQueue
+        let consumed = forward && !manual.isEmpty
+        switchingFrom = EpisodeReturn(episode: ep, positionMs: position, forward: forward) { [weak self] in
+            guard let self else { return }
+            self.queue = context.episodes
+            self.queueIndex = context.index
+            self.activeListTag = tag
+            self.playMode = mode
+            self.shuffleOrder = context.shuffle
+            self.shufflePos = context.cursor
+            if self.mode(for: tag) != mode { self.applyPlayMode(self.mode(for: tag)) }
+            self.radioMode = wasMix
+            self.radioNext = mixNext
+            self.radioHistory = mixHistory
+            self.radioPos = mixPosition
+            // 切集吃掉的手动待播要归位。用户后来编辑过的列表不回滚。
+            if consumed && self.userQueue.map(\.id) == manual.dropFirst().map(\.id) {
+                self.userQueue = manual
+            }
+            self.loadRetries = 0
+            self.playEpisode(ep, isRadio: wasMix, autoplay: playing, restoreMs: position)
+        }
+        defer { switchingFrom = nil }
+        if forward { next() } else { previous() }
+    }
+
+    func returnToEpisode(_ id: UUID) {
+        guard let point = episodeReturn, point.id == id else { return }
+        episodeReturn = nil
+        point.restore()
+    }
+
+    private func offerReturn(_ point: EpisodeReturn?, after episode: Episode) {
+        guard let point, point.episode.id != episode.id else { return }
+        episodeReturn = point
+        let id = point.id
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            if self?.episodeReturn?.id == id { self?.episodeReturn = nil }
+        }
+    }
+
     func next() {
         loadRetries = 0
         Log.i("Player", "next radio=\(radioMode) index=\(queueIndex) radioPos=\(radioPos) userQueue=\(userQueue.count) mode=\(playMode.logName)")
@@ -1298,6 +1376,7 @@ final class PlayerController: ObservableObject {
     }
 
     func close() {
+        episodeReturn = nil
         undoClose = nil
         Log.i("Player", "close id=\(current?.id ?? "-")")
         // 作废在途的直链解析:否则那条 Task 回来时会把用户已经关掉的这一集重新装上(H232)
@@ -1347,9 +1426,15 @@ final class PlayerController: ObservableObject {
     private func advanceRadio() {
         guard let next = radioNext else { return }
         Log.i("Radio", "advanceRadio 拉取下一集…")
+        let point = switchingFrom
+        let generation = playGeneration
         Task { @MainActor in
             let ep = await next()
-            if let ep, radioMode { playRadioEpisode(ep) } else {
+            guard playGeneration == generation, radioMode else { return }
+            if let ep {
+                switchingFrom = point
+                playRadioEpisode(ep)
+            } else {
                 Log.w("Radio", "advanceRadio 无下一集,停止电台")
                 stopRadio()
             }

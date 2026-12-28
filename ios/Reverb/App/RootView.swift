@@ -115,7 +115,9 @@ struct RootView: View {
                 .animation(.spring(response: 0.3, dampingFraction: 0.85), value: env.toast.text)
         }
         .overlay(alignment: .bottom) {
-            if let undo = player.undoClose {
+            if let point = player.episodeReturn, !showPlayer {
+                EpisodeReturnButton(point: point).padding(.bottom, 168)
+            } else if let undo = player.undoClose {
                 HStack(spacing: 16) {
                     Text("已关闭播放器")
                     Button(action: undo) {

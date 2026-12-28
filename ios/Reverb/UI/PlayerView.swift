@@ -59,6 +59,11 @@ struct PlayerView: View {
             }
         }
         .background(Color(.systemBackground))
+        .overlay(alignment: .top) {
+            if let point = player.episodeReturn {
+                EpisodeReturnButton(point: point).padding(.top, 58)
+            }
+        }
         .task(id: player.current?.id) {
             // 切集时把章表状态机复位(**不发请求**,见 `ChapterStore.prepare`)
             if let id = player.current?.id { env.chapters.prepare(episodeId: id) }
@@ -407,7 +412,7 @@ struct PlayerView: View {
     private func transportRow(_ ep: Episode) -> some View {
         HStack(spacing: 0) {
             if !ep.isLive {
-                controlButton("backward.fill", size: 18) { player.previous() }
+                controlButton("backward.fill", size: 18) { player.switchEpisode(forward: false) }
                     .accessibilityLabel(Text("上一集"))
                     .disabled(!player.hasPrev)
                 Spacer(minLength: 0)
@@ -424,7 +429,7 @@ struct PlayerView: View {
                 Spacer(minLength: 0)
                 skipButton(seconds: settings.skipForwardSec, forward: true)
                 Spacer(minLength: 0)
-                controlButton("forward.fill", size: 18) { player.next() }
+                controlButton("forward.fill", size: 18) { player.switchEpisode(forward: true) }
                     .accessibilityLabel(Text("下一集"))
                     .disabled(!player.hasNext)
             }

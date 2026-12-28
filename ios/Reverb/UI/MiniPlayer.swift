@@ -149,7 +149,7 @@ struct MiniPlayer: View {
 
                     // 左右内边距 28，封面及间距 55，三个按钮各占 44。
                     if player.hasNext && !ep.isLive && width >= titleWidth + 215 {
-                        Button { player.next() } label: {
+                        Button { player.switchEpisode(forward: true) } label: {
                             Image(systemName: "forward.fill")
                                 .font(.system(size: 15))
                                 .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -183,5 +183,32 @@ struct MiniPlayer: View {
                     .environmentObject(settings)
             }
         }
+    }
+}
+struct EpisodeReturnButton: View {
+    @EnvironmentObject var player: PlayerController
+    let point: PlayerController.EpisodeReturn
+
+    var body: some View {
+        Button { player.returnToEpisode(point.id) } label: {
+            HStack(spacing: 12) {
+                Text(point.forward ? "已切到下一集" : "已切到上一集")
+                    .foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.uturn.backward")
+                    Text("返回")
+                    Text(verbatim: Fmt.clock(point.positionMs)).monospacedDigit()
+                }
+                .fontWeight(.semibold)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(.regularMaterial, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text(point.episode.title))
+        .accessibilityIdentifier("player.returnEpisode")
     }
 }

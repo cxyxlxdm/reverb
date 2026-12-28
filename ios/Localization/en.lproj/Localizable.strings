@@ -714,3 +714,5 @@
 "仅移除手动添加的单集，当前单集和来源列表不受影响。此操作无法撤销。" = "Only manually added episodes will be removed. The current episode and source list will stay intact. This cannot be undone.";
 "结束排序" = "Finish reordering";
 "调整顺序" = "Reorder";
+"已切到下一集" = "Next episode";
+"已切到上一集" = "Previous episode";

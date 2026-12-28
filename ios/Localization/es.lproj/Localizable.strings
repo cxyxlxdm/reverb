@@ -707,3 +707,5 @@
 "仅移除手动添加的单集，当前单集和来源列表不受影响。此操作无法撤销。" = "Solo se quitarán los episodios añadidos manualmente. El episodio actual y la lista de origen no cambiarán. Esta acción no se puede deshacer.";
 "结束排序" = "Terminar de ordenar";
 "调整顺序" = "Cambiar orden";
+"已切到下一集" = "Episodio siguiente";
+"已切到上一集" = "Episodio anterior";
