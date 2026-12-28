@@ -1262,7 +1262,7 @@ val MINI_GAP = 10.dp
  * 宽度只有一个来源,栏改了播放条跟着改,不会各漂各的 —— 鸿蒙那边是同一对常量
  * (`BAR_SIDE_MARGIN` / `MINI_SIDE_MARGIN`)承担同一条约束。
  */
-val MINI_SIDE_PAD = 16.dp
+val MINI_SIDE_PAD: Dp @Composable get() = GLASS_SIDE_PAD
 
 /**
  * 两态的封面边长。**两态同值 40**(= 块高 56 − 上下各 8),与鸿蒙收束档的 40 同数。

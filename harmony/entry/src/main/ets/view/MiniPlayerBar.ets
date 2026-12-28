@@ -5,7 +5,7 @@ import { Artwork, Glyph, Sym } from './Widgets';
 import {
   HomeSlot, morphSpring,
   MINI_COVER_NARROW, MINI_COVER_WIDE, MINI_PAD,
-  MINI_SIDE_MARGIN, MINI_RADIUS, MINI_SYMBOL, MINI_HIT
+  MINI_RADIUS, MINI_SYMBOL, MINI_HIT
 } from './BottomBar';
 
 /**
@@ -55,6 +55,7 @@ import {
 export struct MiniPlayerBar {
   @Prop scheme: Scheme;
   @Prop fontScale: number;
+  @Prop side: number = 12;
   /// 播放状态变化(播放/暂停/换集…)要重渲;**进度不在其中**,见下面的 pct
   @ObjectLink @Watch('onPlayerChange') player: PlayerController;
   /** 播放条是否已收束进 tab 栏。默认 false:频道详情页那一处下面没有栏,永远展开。 */
@@ -141,7 +142,7 @@ export struct MiniPlayerBar {
 
   build() {
     /**
-     * 外层**只做一件事**:把整块内缩到与悬浮胶囊同宽([MINI_SIDE_MARGIN])。
+     * 外层**只做一件事**:把整块内缩到与悬浮胶囊同宽([this.side])。
      * 它不吃底色、不吃圆角 —— 那两样在里面的胶囊本体上,否则圆角会被这道内缩留白切出方角。
      */
     Column() {
@@ -289,6 +290,6 @@ export struct MiniPlayerBar {
       .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .padding({ left: MINI_SIDE_MARGIN, right: MINI_SIDE_MARGIN })
+    .padding({ left: this.side, right: this.side })
   }
 }

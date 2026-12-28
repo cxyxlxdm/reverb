@@ -170,12 +170,13 @@ internal fun rememberNavLayout(): NavLayout {
     val labels = listOf(stringResource(R.string.nav_discover), stringResource(R.string.nav_feed),
         stringResource(R.string.nav_library))
     val screen = LocalConfiguration.current.screenWidthDp.dp
+    val side = GLASS_SIDE_PAD
     val style = tabLabelStyle()
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     return remember(labels, screen, density, style, measurer) {
         with(density) {
-            val width = ((screen - ITEM_INSET * 2) / labels.size).roundToPx().coerceAtLeast(1)
+            val width = ((screen - side * 2 - ITEM_INSET * 2) / labels.size).roundToPx().coerceAtLeast(1)
             val layouts = labels.map { measurer.measure(it, style, constraints = Constraints(maxWidth = width)) }
             val icons = layouts.all { it.lineCount == 1 }
             val height = layouts.maxOf { it.size.height }.toDp() + (if (icons) 37.dp else 16.dp)
@@ -184,21 +185,10 @@ internal fun rememberNavLayout(): NavLayout {
     }
 }
 
-/**
- * 整条栏距屏幕左右:胶囊放大后不能顶出屏幕(12 那一档被反馈"栏太长、顶到边")。
- * **播放条胶囊读同一个数**(见 `Components.MINI_SIDE_PAD`)—— 宽度只有一个来源,
- * 栏改了播放条跟着改,不会各漂各的;鸿蒙那边是同一对常量
- * (`BAR_SIDE_MARGIN` / `MINI_SIDE_MARGIN`)承担同一条约束。
- */
-val GLASS_SIDE_PAD = 0.dp
+/** 悬浮栏、播放条和文字测量共用外距，手势区在垂直方向单独避让。 */
+val GLASS_SIDE_PAD: Dp @Composable get() = navMargin(LocalConfiguration.current.screenWidthDp).dp
 
-/**
- * tab 内容的中心从栏边缘内收这么多 —— 按钮间距就是这么收小的。
- * ⚠️ 这层 padding **只影响内容行与 [slotCx]**,不影响 [tabAt] 的命中带(那条按整栏宽度均分)。
- * 两项时两者唯一分界都在 barW/2,对称到看不出差别;三项起分界与内容中心差 2·内收量/3
- * (本机量:363dp 栏宽 ⇒ 约 15dp),而每格内容离最近分界还有 40dp 以上,所以点不偏 ——
- * 但**别把它当"命中带与内容带对齐"**,槽数再往上加要重算这个余量。
- */
+/** 内缩后均分，图标、透镜和相邻格的触摸分界都在这一坐标系。 */
 private val ITEM_INSET = 22.dp
 
 /**
@@ -398,7 +388,7 @@ fun GlassNavBar(
     )
 
     val restWpx = with(density) { REST_W.toPx() }
-    val itemInsetPx = with(density) { ITEM_INSET.toPx() }
+    val itemInsetPx = with(density) { ITEM_INSET.roundToPx().toFloat() }
     val settleSpec = spring<Float>(dampingRatio = DAMP_PILL, stiffness = SPRING_STIFFNESS)
 
     var barWpx by remember { mutableFloatStateOf(0f) }
@@ -476,14 +466,7 @@ fun GlassNavBar(
     /** 静止底中心 = 槽位判定用的那个点(见 [settle] 里的 H94 说明) */
     fun pillCx(): Float = pillPx() + restWpx / 2f
 
-    fun tabAt(x: Float): Int {
-        if (slotW() <= 0f) return 0
-        // 均分槽位直接 floor:x 落在哪个槽就是哪个 tab。原先的 (x + halfW/2)/halfW
-        // 算的是「离 halfW 的整数倍最近」,而槽中心在半个槽宽处 —— 结果是发现
-        // tab 自己的右半边全部被判成音阁:点已选中的发现,药丸预览跳去音阁、松手
-        // 连页面也切过去(H90 用户反馈)。
-        return (x / slotW()).toInt().coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
-    }
+    fun tabAt(x: Float): Int = navIndex(x, barWpx, itemInsetPx, tabs.size)
 
     // 选中项变化(含首次量宽)→ 药丸弹簧吸过去。拖拽期间不插手,松手路径自己收。
     LaunchedEffect(barWpx, selected) {

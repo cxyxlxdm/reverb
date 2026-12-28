@@ -1,3 +1,4 @@
+import navGeometryTest from './NavGeometry.test';
 import themeContrastTest from './ThemeContrast.test';
 import queueContextTest from './QueueContext.test';
 import audiusTest from './Audius.test';
@@ -45,6 +46,7 @@ export default function testsuite(): void {
   localMusicTest();
   audiusTest();
   translationTest();
+  navGeometryTest();
   themeContrastTest();
   queueContextTest();
 }

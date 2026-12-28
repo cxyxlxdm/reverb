@@ -1,3 +1,4 @@
+import { navMargin } from '../util/NavGeometry';
 import { Theme, Scheme, Tracking, withAlpha } from '../theme/Theme';
 import { SettingsStore } from '../store/SettingsStore';
 import { curves } from '@kit.ArkUI';
@@ -175,26 +176,6 @@ export const BALL_ICONS: Resource[] = [Sym.discoverFill, Sym.radio, Sym.feed, Sy
 export const BALL_ICONS_BOLD: boolean[] = [false, true, true, false];
 
 /**
- * 悬浮栏到屏幕左右各收多少(参考片实测 `75px / 3.25 = 23.1vp`)。
- *
- * 悬浮感全靠这两道缝。写在这里而不是散在 Index 里:`barSideMargin` 与页面内容的左右边距
- * 是**两回事**,只有这一处定义"栏缩进多少",装机要调宽度时才只有一个地方可改。
- */
-export const BAR_SIDE_MARGIN: number = 23;
-
-/**
- * 播放条左右各收多少。**与悬浮栏同一道缝**,不是"内容页边距":
- *
- * 早先这一层是**通栏**(只有左右 14/16 的页边距),换悬浮页签之后装机发现两处对不上 ——
- * 展开态是一条通栏压在胶囊上,读起来像"两块不相干的板";收束态最右那颗队列按钮
- * 越过胶囊右沿约 7vp(节点实测右边界 1164 vs 胶囊 1141)。参考片两态都**恰好等于胶囊宽**。
- * 所以这里取 [BAR_SIDE_MARGIN]:宽度只有一个来源,栏改了播放条跟着改,不会各漂各的。
- * ⚠️ 声明位置在 `BAR_SIDE_MARGIN` **之后**是必须的 —— 模块级 `const` 有暂时性死区,
- * 写在前面的那次构建直接报 `10505001 Block-scoped variable used before its declaration`。
- */
-export const MINI_SIDE_MARGIN: number = BAR_SIDE_MARGIN;
-
-/**
  * 滚动累计多少 vp 翻转收束/展开。
  *
  * 40vp ≈ 手指移动 13mm —— 比"碰一下就收"钝,比"划半屏才收"灵。
@@ -311,8 +292,8 @@ export function channelMiniBottom(inset: number): number {
  * 都会变,做成一次性常量就会在某个姿态下贴住小白条。
  *
  * 只给这五项,其余一律留系统默认:
- * - `barSideMargin` / `barBottomMargin` —— 上面那张实测表里的 23vp / 整个避让区;
- * - `barWidth` 三档全给**同一个数值** = 窗口宽 − 2×23vp —— **这条是装机加回来的**:
+ * - `barSideMargin` / `barBottomMargin` —— 按窗口宽度缩减外距 / 整个避让区;
+ * - `barWidth` 三档全给**同一个数值** = 窗口宽 − 2×自适应外距 —— **这条是装机加回来的**:
  *   只给 `barSideMargin` 时栏会**按内容收缩并居中**(本机实测 pill
  *   `TabBar [224,2415][992,2597]`,左右各空出 69vp),而参照物是通栏减 23vp
  *   (`[75,2415][1141,2597]`)。也就是说 `barSideMargin` 只是**最小边距**(内容撑不满时
@@ -341,8 +322,9 @@ export function channelMiniBottom(inset: number): number {
  */
 export function barFloating(inset: number, windowWidthVp: number,
   materialType: hdsMaterial.MaterialType, collapsed: boolean, drawerFrac: number = 0): HdsTabsFloatingStyle {
+  const side = navMargin(windowWidthVp);
   const style: HdsTabsFloatingStyle = {
-    barSideMargin: BAR_SIDE_MARGIN,
+    barSideMargin: side,
     barBottomMargin: inset,
     barOpacity: collapsed ? 0 : Math.max(0, 1 - drawerFrac),
     systemMaterialEffect: {
@@ -352,8 +334,8 @@ export function barFloating(inset: number, windowWidthVp: number,
   };
   // 窗口宽和避让区是同一次异步读取带回来的,启动首帧还是 0。这时宁可不给 `barWidth`
   // (退回"按内容收缩"那一档),也不能给 0 或负值 —— 后者在启动那一瞬把栏压成一条线。
-  if (windowWidthVp > 2 * BAR_SIDE_MARGIN) {
-    const pillWidth = windowWidthVp - 2 * BAR_SIDE_MARGIN;
+  if (windowWidthVp > 2 * side) {
+    const pillWidth = windowWidthVp - 2 * side;
     style.barWidth = { smallWidth: pillWidth, mediumWidth: pillWidth, largeWidth: pillWidth };
   }
   return style;

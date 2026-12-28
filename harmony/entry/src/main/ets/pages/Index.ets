@@ -1,3 +1,4 @@
+import { navMargin } from '../util/NavGeometry';
 import { Features } from '../Features';
 import { Theme, Scheme, TypeScale, Tracking, Metrics, withAlpha } from '../theme/Theme';
 import { SettingsStore } from '../store/SettingsStore';
@@ -21,7 +22,7 @@ import { PlayerPage } from '../view/PlayerPage';
 import { MiniPlayerBar } from '../view/MiniPlayerBar';
 import {
   SystemTabItem, barFloating, pickMaterialType, TAB_BAR_H, TAB_KEY, TAB_KIND_KEY, MORPH_KEY, MORPH_SLOPE,
-  MINI_H, MINI_GAP, MINI_SIDE_MARGIN, morphSpring, barReserve, channelMiniBottom
+  MINI_H, MINI_GAP, morphSpring, barReserve, channelMiniBottom
 } from '../view/BottomBar';
 import { DissolveParticles, DissolveState } from '../view/DissolveParticles';
 import { hdsMaterial, HdsTabs } from '@kit.UIDesignKit';
@@ -751,6 +752,7 @@ struct Index {
           })
           if (this.player.current !== null) {
             MiniPlayerBar({
+              side: navMargin(this.windowWVp),
               scheme: this.scheme(),
               fontScale: this.fontScale(),
               player: this.player,
@@ -790,7 +792,7 @@ struct Index {
          * 旧写法它自己占一行、底边正好贴在避让区上沿 —— 于是胶囊下半截的两个圆角
          * 吃在屏幕边里,读出来就是"底部一块不透明的长方形板",和三个 tab 页上那颗
          * 悬浮椭圆不是同一个东西。现在两页同一口径:左右同那道 23vp 缝(在组件内部的
-         * [MINI_SIDE_MARGIN])、列表侧用 `contentEndOffset` 让出「落点 + 条高」,
+         * [navMargin(this.windowWVp)])、列表侧用 `contentEndOffset` 让出「落点 + 条高」,
          * 否则末项永远滚不出条子底下。
          * 这一页没有 tab 栏,所以**永不收束**(`collapsed` 用组件默认值 false)。
          *
@@ -825,6 +827,7 @@ struct Index {
           })
           if (this.player.current !== null) {
             MiniPlayerBar({
+              side: navMargin(this.windowWVp),
               scheme: this.scheme(),
               fontScale: this.fontScale(),
               player: this.player,
@@ -991,14 +994,14 @@ struct Index {
   /// tab 外壳那一处播放条的屏幕矩形。2026-11-09 起两态同高([MINI_H] = [MINI_H_COLLAPSED]),
   /// 收束只改落点、不改高度。
   private tabMiniRect(): number[] {
-    return [MINI_SIDE_MARGIN, this.windowHvp - this.miniBottom() - MINI_H,
-      this.windowWVp - MINI_SIDE_MARGIN * 2, MINI_H];
+    return [navMargin(this.windowWVp), this.windowHvp - this.miniBottom() - MINI_H,
+      this.windowWVp - navMargin(this.windowWVp) * 2, MINI_H];
   }
 
   /// 频道详情页那一处(永不收束,恒 [MINI_H],落点走 [detailLanding])。
   private detailMiniRect(): number[] {
-    return [MINI_SIDE_MARGIN, this.windowHvp - this.detailLanding() - MINI_H,
-      this.windowWVp - MINI_SIDE_MARGIN * 2, MINI_H];
+    return [navMargin(this.windowWVp), this.windowHvp - this.detailLanding() - MINI_H,
+      this.windowWVp - navMargin(this.windowWVp) * 2, MINI_H];
   }
 
   /**
@@ -1334,6 +1337,7 @@ struct Index {
         if (this.player.current !== null) {
           Column() {
             MiniPlayerBar({
+              side: navMargin(this.windowWVp),
               scheme: this.scheme(),
               fontScale: this.fontScale(),
               player: this.player,
