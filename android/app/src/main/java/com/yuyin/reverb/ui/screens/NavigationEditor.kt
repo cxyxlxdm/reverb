@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,6 +19,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.data.local.*
@@ -70,29 +75,36 @@ import kotlin.math.roundToInt
     var failed by remember { mutableStateOf(false) }
     val (scene, choices) = navBarState()
     val labels = listOf(R.string.mod_daily, R.string.mod_commute, R.string.mod_sleep)
-    Column {
-        Row {
+    var pending by remember { mutableStateOf<NavigationLayout?>(null) }
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.surface)) {
+        Row(Modifier.padding(12.dp).clip(RoundedCornerShape(14.dp))
+            .background(colors.onSurface.copy(alpha = .055f)).padding(3.dp)) {
             Destinations.scenes.forEachIndexed { index, key ->
-                FilterChip(selected = key == value.activeScene, onClick = {
-                    if (value.activeScene == key || store.commit(value.copy(activeScene = key))) onBack()
-                    else failed = true
-                }, label = { Text(stringResource(labels[index])) }, modifier = Modifier.weight(1f).padding(horizontal = 3.dp))
+                val active = key == value.activeScene
+                Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(11.dp))
+                    .background(if (active) colors.primary.copy(alpha = .16f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .semantics { selected = active }
+                    .clickable { if (!active) pending = value.copy(activeScene = key) }.padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text(stringResource(labels[index]), textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (active) colors.primary else colors.onSurfaceVariant)
+                }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton({ editor = true }, Modifier.weight(1f)) {
-                Icon(Icons.Rounded.Tune, null)
-                Text(stringResource(R.string.mod_edit))
-            }
-            Box {
-                TextButton({ menu = true }) { Text(stringResource(R.string.mod_all)) }
-                DropdownMenu(menu, { menu = false }) {
-                    for (id in choices) {
-                        val tab = navTab(id)
-                        DropdownMenuItem(text = { Text(tab.label) }, onClick = { menu = false; open(id) })
-                    }
-                    DropdownMenuItem(text = { Text(stringResource(R.string.mod_reset)) }, onClick = { menu = false; reset = true })
+        NavigationLink(Icons.Rounded.Tune, R.string.mod_edit) { editor = true }
+        HorizontalDivider(Modifier.padding(start = 57.dp, end = 16.dp), color = colors.onSurface.copy(alpha = .10f))
+        Box {
+            NavigationLink(Icons.Rounded.GridView, R.string.mod_all) { menu = true }
+            DropdownMenu(menu, { menu = false }) {
+                for (id in choices) {
+                    val tab = navTab(id)
+                    DropdownMenuItem(text = { Text(tab.label) }, leadingIcon = { Icon(tab.icon, null) },
+                        onClick = { menu = false; open(id) })
                 }
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text(stringResource(R.string.mod_reset)) }, onClick = { menu = false; reset = true })
             }
         }
         if (recovery) {
@@ -101,12 +113,39 @@ import kotlin.math.roundToInt
         }
         if (failed) Text(stringResource(R.string.mod_fail))
     }
+    pending?.let { proposed ->
+        val index = Destinations.scenes.indexOf(proposed.activeScene)
+        val target = proposed.scene.repair(Destinations.all.toSet() - choices).home
+        AlertDialog(onDismissRequest = { pending = null },
+            title = { Text(stringResource(R.string.mod_switch)) },
+            text = {
+                val from = stringResource(labels[Destinations.scenes.indexOf(value.activeScene)])
+                val to = stringResource(labels[index])
+                Text("$from  →  $to\n" + stringResource(R.string.mod_home) + " · " + navTab(target).label)
+            },
+            confirmButton = { TextButton({
+                pending = null
+                if (store.commit(proposed)) onBack() else failed = true
+            }) { Text(stringResource(R.string.mod_applyscene)) } },
+            dismissButton = { TextButton({ pending = null }) { Text(stringResource(R.string.mod_cancel)) } })
+    }
     if (reset) AlertDialog(onDismissRequest = { reset = false }, title = { Text(stringResource(R.string.mod_reset)) },
         confirmButton = { TextButton({ failed = !store.commit(value, reset = true); reset = false }) { Text(stringResource(R.string.mod_reset)) } },
         dismissButton = { TextButton({ reset = false }) { Text(stringResource(R.string.mod_cancel)) } })
     if (editor) androidx.compose.ui.window.Dialog(onDismissRequest = {}, properties =
         androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnBackPress = false)) {
         Surface(Modifier.fillMaxSize()) { LayoutEditor(store, scene, choices) { editor = false } }
+    }
+}
+
+@Composable private fun NavigationLink(icon: ImageVector, label: Int, select: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().clickable(onClick = select).heightIn(min = 56.dp).padding(horizontal = 15.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(icon, null, Modifier.size(32.dp).background(colors.primary.copy(alpha = .10f), RoundedCornerShape(10.dp))
+            .padding(6.dp), tint = colors.primary)
+        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Icon(Icons.Rounded.KeyboardArrowRight, null, tint = colors.onSurfaceVariant)
     }
 }
 
@@ -131,40 +170,53 @@ import kotlin.math.roundToInt
     var replace by remember { mutableStateOf<String?>(null) }
     var discard by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var presets by remember { mutableStateOf(false) }
+    var landing by remember { mutableStateOf(false) }
     var insertion by remember { mutableIntStateOf(-1) }
     val online by (LocalContext.current.applicationContext as ReverbApp).container.settingsStore.thirdPartyContentEnabled.collectAsState()
     fun change(next: NavScene) { if (next != draft) { history.add(draft); draft = next } }
     fun leave() { if (draft != original) discard = true else dismiss() }
     BackHandler { leave() }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(::leave) { Text(stringResource(R.string.mod_cancel)) }
-            Text(stringResource(R.string.mod_edit), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Button({ if (store.commit(base.editing(draft))) dismiss() else failed = true }) {
-                Text(stringResource(if (failed) R.string.mod_retry else R.string.mod_save))
+    val colors = MaterialTheme.colorScheme
+    val title = MaterialTheme.typography.titleMedium
+    val captions = listOf(R.string.mod_daily, R.string.mod_commute, R.string.mod_sleep)
+    val active = stringResource(captions[Destinations.scenes.indexOf(base.activeScene)])
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(::leave) { Icon(Icons.Rounded.Close, stringResource(R.string.mod_cancel)) }
+            Text(stringResource(R.string.mod_edit), Modifier.weight(1f), textAlign = TextAlign.Center, style = title)
+            IconButton({ draft = history.removeAt(history.lastIndex) }, enabled = history.isNotEmpty()) {
+                Icon(Icons.Rounded.Undo, stringResource(R.string.mod_undo))
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (failed) Text(stringResource(if (base.revision != store.state.value.revision) R.string.mod_conflict else R.string.mod_fail))
+            if (failed) Text(stringResource(if (base.revision != store.state.value.revision) R.string.mod_conflict else R.string.mod_fail))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.mod_home) + " · " + navTab(draft.home).label, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, maxLines = 2)
-                TextButton({ draft = history.removeAt(history.lastIndex) }, enabled = history.isNotEmpty()) { Text(stringResource(R.string.mod_undo)) }
-            }
-            FlowRow {
-                listOf(R.string.mod_musicfirst, R.string.mod_podfirst, R.string.mod_minimal, R.string.mod_classic).forEachIndexed { i, label ->
-                    TextButton({ change(NavScene(Destinations.templates[i].filter { it in choices }, musicLanding = if (i == 0) "mine" else "last")) }) {
-                        Text(stringResource(label))
+                Text(active + "  ·  " + draft.items.size + " / 5", Modifier.weight(1f), color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge)
+                Box {
+                    TextButton({ presets = true }) {
+                        Text(stringResource(R.string.mod_presets))
+                        Icon(Icons.Rounded.KeyboardArrowDown, null)
+                    }
+                    DropdownMenu(presets, { presets = false }) {
+                        listOf(R.string.mod_musicfirst, R.string.mod_podfirst, R.string.mod_minimal, R.string.mod_classic).forEachIndexed { i, label ->
+                            DropdownMenuItem(text = { Text(stringResource(label)) }, enabled = i != 0 || "music" in choices, onClick = {
+                                change(NavScene(Destinations.templates[i].filter { it in choices }, musicLanding = if (i == 0) "mine" else "last"))
+                                presets = false
+                            })
+                        }
                     }
                 }
             }
-            Row(Modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+            Row(Modifier.clip(RoundedCornerShape(24.dp)).background(colors.onSurface.copy(alpha = .055f))) {
                 draft.items.forEach { id ->
                     val tab = navTab(id)
                     val home = draft.home == id
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(24.dp))
-                        .background(if (home) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                        .background(if (home) colors.primary.copy(alpha = .15f) else androidx.compose.ui.graphics.Color.Transparent)
                         .clickable { change(draft.copy(home = id)) }.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(tab.icon, null)
+                        Icon(tab.icon, null, tint = if (home) colors.primary else colors.onSurfaceVariant)
                         Text(tab.label, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -187,29 +239,73 @@ import kotlin.math.roundToInt
                     Text(navTab(id).label, Modifier.weight(1f).semantics { stateDescription = "${n + 1} / ${draft.items.size}" },
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     IconButton({ change(draft.copy(home = id)) }, Modifier.semantics { selected = home }) {
-                        Icon(Icons.Rounded.Home, stringResource(R.string.mod_sethome), tint = if (home) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                        Icon(if (home) Icons.Rounded.Home else Icons.Outlined.Home, stringResource(R.string.mod_sethome), tint = if (home) colors.primary else colors.onSurfaceVariant)
                     }
-                    IconButton({ change(draft.move(id, n-1)) }, enabled = n > 0) { Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.mod_up)) }
-                    IconButton({ change(draft.move(id, n+1)) }, enabled = n < draft.items.lastIndex) { Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.mod_down)) }
-                    IconButton({ change(draft.remove(id)) }, enabled = draft.items.size > 1) { Icon(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.mod_remove)) }
+                    Box {
+                        var more by remember { mutableStateOf(false) }
+                        IconButton({ more = true }) { Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.mod_more), tint = colors.onSurfaceVariant) }
+                        DropdownMenu(more, { more = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.mod_up)) }, enabled = n > 0,
+                                onClick = { more = false; change(draft.move(id, n - 1)) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.mod_down)) }, enabled = n < draft.items.lastIndex,
+                                onClick = { more = false; change(draft.move(id, n + 1)) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.mod_remove), color = if (draft.items.size > 1) colors.error else colors.outline) },
+                                enabled = draft.items.size > 1, onClick = { more = false; change(draft.remove(id)) })
+                        }
+                    }
                 }
             } }
-            if ("music" in choices) {
-                Text(stringResource(R.string.mod_landing), style = MaterialTheme.typography.titleSmall)
-                FlowRow {
-                    Destinations.landing.forEachIndexed { n, id ->
-                        if (id != "online" || online) FilterChip(id == draft.musicLanding, { change(draft.copy(musicLanding = id)) },
-                            label = { Text(stringResource(listOf(R.string.mod_last,R.string.mod_online,R.string.mod_local,R.string.mod_mine)[n])) })
+            if ("music" in draft.items) {
+                val names = listOf(R.string.mod_last, R.string.mod_online, R.string.mod_local, R.string.mod_mine)
+                HorizontalDivider(color = colors.onSurface.copy(alpha = .10f))
+                Box {
+                    Row(Modifier.fillMaxWidth().clickable { landing = true }.heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.mod_landing), Modifier.weight(1f))
+                        Text(stringResource(names[Destinations.landing.indexOf(draft.musicLanding).coerceAtLeast(0)]), color = colors.primary)
+                        Icon(Icons.Rounded.KeyboardArrowDown, null, tint = colors.primary)
+                    }
+                    DropdownMenu(landing, { landing = false }) {
+                        Destinations.landing.forEachIndexed { n, id ->
+                            if (id != "online" || online) DropdownMenuItem(text = { Text(stringResource(names[n])) },
+                                onClick = { landing = false; change(draft.copy(musicLanding = id)) })
+                        }
                     }
                 }
             }
-            Text(stringResource(R.string.mod_add), style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (choices - draft.items.toSet()).forEach { id ->
-                    val tab = navTab(id)
-                    AssistChip({ if (draft.items.size == 5) replace = id else change(draft.add(id)) },
-                        label = { Text(tab.label) }, leadingIcon = { Icon(Icons.Rounded.Add, null) })
+            val available = choices - draft.items.toSet()
+            if (available.isNotEmpty()) {
+                Text(stringResource(R.string.mod_add), Modifier.padding(top = 8.dp, bottom = 4.dp),
+                    style = title, fontWeight = FontWeight.SemiBold)
+                val columns = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
+                available.chunked(columns).forEach { row ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { id ->
+                            val tab = navTab(id)
+                            Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
+                                .background(colors.onSurface.copy(alpha = .055f)).clickable {
+                                    if (draft.items.size == 5) replace = id else change(draft.add(id))
+                                }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(tab.icon, null, Modifier.size(20.dp), tint = colors.primary)
+                                Text(tab.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                            }
+                        }
+                        if (row.size < columns) Spacer(Modifier.weight(1f))
+                    }
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        HorizontalDivider(color = colors.onSurface.copy(alpha = .10f))
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.mod_home) + " · " + navTab(draft.home).label,
+                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Button({ if (store.commit(base.editing(draft))) dismiss() else failed = true }, Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(if (failed) R.string.mod_retry else R.string.mod_save))
             }
         }
     }
