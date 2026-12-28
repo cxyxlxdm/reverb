@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,6 +59,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.focus.FocusRequester
@@ -284,10 +290,26 @@ fun TranscriptPane(
                                 onNext = { step(1) }
                             )
                         }
-                        if (segments.isNotEmpty() && !searching) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { onSearchingChange(true) }) {
-                                    Icon(Icons.Rounded.Search, stringResource(R.string.transcript_search))
+                        if (segments.isEmpty() || !searching) {
+                            // 共用行高和留白，避免分开换算 dp 时产生像素取整偏差。
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 48.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // 首句定稿时让搜索按钮接替占位，正文起点保持不变。
+                                if (segments.isNotEmpty()) {
+                                    IconButton(onClick = { onSearchingChange(true) }) {
+                                        Icon(Icons.Rounded.Search, stringResource(R.string.transcript_search))
+                                    }
+                                } else {
+                                    Spacer(Modifier.size(48.dp))
+                                }
+                                if (state is TranscriptStore.State.Running) {
+                                    Text(
+                                        stringResource(R.string.transcript_recognizing),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                                 // 识别结束后才允许翻译，避免每新增一句都重译整篇。
                                 if (state is TranscriptStore.State.Done) {
@@ -527,7 +549,7 @@ private fun TranscriptList(
                         onSeek(i)
                     }
                     // 段首多留一块(见文件头 PARA_LINES 那条注释);段内只留 LINE_GAP
-                    .padding(top = (if (i > 0 && i % PARA_LINES == 0) PARA_GAP else 0).dp, bottom = LINE_GAP.dp)
+                    .transcriptSpacing(i)
                     .drawBehind {
                         if (jump?.line == i && jump.targetMs == seg.startMs.toLong()) {
                             drawRoundRect(accent.copy(alpha = pulse.value), cornerRadius = CornerRadius(6.dp.toPx()))
@@ -561,20 +583,41 @@ private fun TranscriptList(
                 }
             }
         }
-        // 识别中尚未定稿的尾巴:浅一档,表示"还会变"
         if (tail.isNotBlank()) {
-            item {
-                Text(
-                    tail,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = LINE_GAP.dp)
-                )
-            }
+            item { PendingLine(tail, segments.size) }
         }
     }
+}
+
+private fun Modifier.transcriptSpacing(index: Int) = padding(
+    top = (if (index > 0 && index % PARA_LINES == 0) PARA_GAP else 0).dp,
+    bottom = LINE_GAP.dp
+)
+
+/// 部分引擎只返回定稿。收到临时文本时，逐行画点线，标记不占正文宽度。
+@Composable
+private fun PendingLine(text: String, index: Int) {
+    val status = stringResource(R.string.transcript_recognizing)
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = ink,
+        onTextLayout = { layout = it },
+        modifier = Modifier.fillMaxWidth().transcriptSpacing(index).padding(start = 10.dp)
+            .semantics { stateDescription = status }
+            .drawBehind {
+                val lines = layout ?: return@drawBehind
+                val dot = 1.dp.toPx()
+                val pattern = PathEffect.dashPathEffect(floatArrayOf(dot * 0.25f, dot * 3.5f))
+                for (line in 0 until lines.lineCount) {
+                    val y = lines.getLineBottom(line) - dot
+                    drawLine(ink, Offset(lines.getLineLeft(line), y), Offset(lines.getLineRight(line), y),
+                        strokeWidth = dot, cap = StrokeCap.Round, pathEffect = pattern)
+                }
+            }
+    )
 }
 
 /**
@@ -689,9 +732,7 @@ private fun TranslationBar(
     }
     val error = state is TranslationStore.State.Failed || state is TranslationStore.State.NeedUnmetered
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 2.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (busy) {

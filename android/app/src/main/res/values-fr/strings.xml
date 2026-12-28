@@ -896,4 +896,5 @@
     <string name="backup_pick_again">Choisir un autre fichier</string>
     <string name="backup_types">Choisissez une sauvegarde Reverb (JSON) pour restaurer vos données ou un fichier OPML pour importer des abonnements.</string>
     <string name="opml_confirm_count">Adresses dans la liste : %d. Confirmez pour récupérer les émissions et vous y abonner.</string>
+    <string name="transcript_recognizing">Transcription en cours</string>
 </resources>

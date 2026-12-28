@@ -920,4 +920,5 @@
     <string name="backup_pick_again">重新选择</string>
     <string name="backup_types">恢复资料请选择余音备份（JSON）。导入订阅请选择 OPML 文件。</string>
     <string name="opml_confirm_count">清单包含 %d 个订阅地址。确认后将联网读取节目并加入订阅。</string>
+    <string name="transcript_recognizing">识别中</string>
 </resources>
