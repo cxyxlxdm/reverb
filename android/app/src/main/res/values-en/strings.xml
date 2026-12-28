@@ -268,7 +268,7 @@
     <string name="set_import_opml">Import subscriptions (OPML)</string>
     <string name="set_import_opml_sub">Import an OPML from another app</string>
     <string name="set_full_backup">Back up data and settings</string>
-    <string name="set_full_backup_sub">Downloads include links only, without audio files.</string>
+    <string name="set_full_backup_sub">Choose what to save in a JSON file.</string>
     <string name="set_restore">Restore backup</string>
 
     <!-- LAN sync (same Wi-Fi, merges the backup sections). -->
@@ -324,7 +324,7 @@
     <string name="lan_again">Sync again</string>
     <string name="lan_retry">Retry</string>
     <string name="lan_tip">Tap the other device on either side only — no need to tap on both.</string>
-    <string name="set_restore_sub">Restore from a file. Downloads contain links only, without audio.</string>
+    <string name="set_restore_sub">Choose a Reverb backup, then confirm what to merge.</string>
 
     <string name="set_theme">Theme</string>
     <string name="theme_system">Follow system</string>
@@ -891,4 +891,9 @@
     <string name="pref_download_error">Some files could not be deleted and remain in the list.</string>
     <string name="pref_move">Move to a new phone · Reverb backup</string>
     <string name="pref_move_tip">Move subscriptions, notes, progress and settings. Offline audio is not included.</string>
+    <string name="backup_opml_title">This is a subscription list</string>
+    <string name="backup_opml_switch">Go to subscription import</string>
+    <string name="backup_pick_again">Choose another file</string>
+    <string name="backup_types">To restore data, choose a Reverb backup (JSON). To import subscriptions, choose an OPML file.</string>
+    <string name="opml_confirm_count">Feed addresses in the list: %d. Confirm to fetch and subscribe to these shows.</string>
 </resources>

@@ -268,7 +268,7 @@
     <string name="set_import_opml">Importar suscripciones (OPML)</string>
     <string name="set_import_opml_sub">Importar un OPML de otra app</string>
     <string name="set_full_backup">Guardar datos y ajustes</string>
-    <string name="set_full_backup_sub">Solo se guardan enlaces de descarga, sin archivos de audio.</string>
+    <string name="set_full_backup_sub">Elige qué guardar en un archivo JSON.</string>
     <string name="set_restore">Restaurar</string>
 
     <!-- Sincronización en red local (misma Wi-Fi, fusiona las secciones de la copia). -->
@@ -324,7 +324,7 @@
     <string name="lan_again">Sincronizar de nuevo</string>
     <string name="lan_retry">Reintentar</string>
     <string name="lan_tip">Toca el otro dispositivo solo en uno de los dos; no hace falta en ambos.</string>
-    <string name="set_restore_sub">Restaurar desde un archivo. Solo enlaces de descarga, sin audio.</string>
+    <string name="set_restore_sub">Elige una copia de Reverb y confirma qué datos combinar.</string>
 
     <string name="set_theme">Tema</string>
     <string name="theme_system">Sistema</string>
@@ -891,4 +891,9 @@
     <string name="pref_download_error">Algunos archivos no se pudieron eliminar y siguen en la lista.</string>
     <string name="pref_move">Cambiar de teléfono · Copia de Reverb</string>
     <string name="pref_move_tip">Transfiere suscripciones, notas, progreso y ajustes. No incluye audio sin conexión.</string>
+    <string name="backup_opml_title">Es una lista de suscripciones</string>
+    <string name="backup_opml_switch">Ir a importar suscripciones</string>
+    <string name="backup_pick_again">Elegir otro archivo</string>
+    <string name="backup_types">Elige una copia de Reverb (JSON) para restaurar datos o un archivo OPML para importar suscripciones.</string>
+    <string name="opml_confirm_count">Direcciones en la lista: %d. Confirma para buscar los programas y suscribirte.</string>
 </resources>

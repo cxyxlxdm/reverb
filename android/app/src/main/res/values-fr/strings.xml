@@ -268,7 +268,7 @@
     <string name="set_import_opml">Importer des abonnements (OPML)</string>
     <string name="set_import_opml_sub">Importer un OPML d\'une autre app</string>
     <string name="set_full_backup">Sauvegarder les données et réglages</string>
-    <string name="set_full_backup_sub">Seuls les liens sont inclus, sans les fichiers audio.</string>
+    <string name="set_full_backup_sub">Choisissez les données à enregistrer au format JSON.</string>
     <string name="set_restore">Restaurer</string>
 
     <!-- Synchronisation réseau local (même Wi-Fi, fusion des sections de sauvegarde). -->
@@ -324,7 +324,7 @@
     <string name="lan_again">Synchroniser à nouveau</string>
     <string name="lan_retry">Réessayer</string>
     <string name="lan_tip">Touchez l\'autre appareil sur un seul des deux — inutile de le faire des deux côtés.</string>
-    <string name="set_restore_sub">Restaurer un fichier. Seuls les liens sont inclus, sans audio.</string>
+    <string name="set_restore_sub">Choisissez une sauvegarde Reverb puis les données à fusionner.</string>
 
     <string name="set_theme">Thème</string>
     <string name="theme_system">Système</string>
@@ -891,4 +891,9 @@
     <string name="pref_download_error">Certains fichiers n’ont pas pu être supprimés et restent dans la liste.</string>
     <string name="pref_move">Changer de téléphone · Sauvegarde Reverb</string>
     <string name="pref_move_tip">Transférez abonnements, notes, progression et réglages. Les fichiers audio hors ligne sont exclus.</string>
+    <string name="backup_opml_title">Cette liste contient des abonnements</string>
+    <string name="backup_opml_switch">Passer à l’import des abonnements</string>
+    <string name="backup_pick_again">Choisir un autre fichier</string>
+    <string name="backup_types">Choisissez une sauvegarde Reverb (JSON) pour restaurer vos données ou un fichier OPML pour importer des abonnements.</string>
+    <string name="opml_confirm_count">Adresses dans la liste : %d. Confirmez pour récupérer les émissions et vous y abonner.</string>
 </resources>

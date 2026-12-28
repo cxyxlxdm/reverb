@@ -144,17 +144,20 @@ object BackupManager {
             .filter { it.id.isNotBlank() }.distinctBy { it.id }
 
     fun preview(json: String): Preview = try {
-        val root = JSONObject(json)
+        val input = org.json.JSONTokener(json.removePrefix("\uFEFF"))
+        val root = input.nextValue() as JSONObject
+        require(input.nextClean() == '\u0000')
+        require(!root.has("version") || root.optInt("version", -1) == 1)
         val sections = buildSet {
-            if (root.has("subscriptions")) add(Section.SUBSCRIPTIONS)
-            if (root.has("stations")) add(Section.STATIONS)
-            if (root.has("favorites")) add(Section.FAVORITES)
-            if (root.has("stamps")) add(Section.STAMPS)
-            if (root.has("notes")) add(Section.NOTES)
-            if (root.has("downloads")) add(Section.DOWNLOADS)
-            if (root.has("history") || root.has("resumePoints")) add(Section.HISTORY)
-            if (root.has("listenStats")) add(Section.LISTEN_STATS)
-            if (root.has("settings")) add(Section.SETTINGS)
+            if (root.optJSONArray("subscriptions") != null) add(Section.SUBSCRIPTIONS)
+            if (root.optJSONArray("stations") != null) add(Section.STATIONS)
+            if (root.optJSONArray("favorites") != null) add(Section.FAVORITES)
+            if (root.optJSONArray("stamps") != null) add(Section.STAMPS)
+            if (root.optJSONArray("notes") != null) add(Section.NOTES)
+            if (root.optJSONArray("downloads") != null) add(Section.DOWNLOADS)
+            if (root.optJSONArray("history") != null || root.optJSONObject("resumePoints") != null) add(Section.HISTORY)
+            if (root.optJSONArray("listenStats") != null) add(Section.LISTEN_STATS)
+            if (root.optJSONObject("settings") != null) add(Section.SETTINGS)
         }
         Preview(sections, root.optJSONArray("downloads")?.let { downloadLinks(it).size } ?: 0)
     } catch (e: Exception) {
@@ -164,7 +167,7 @@ object BackupManager {
     /** 应用导入。返回 true 表示导入了「设置」(调用方可据此重排更新任务)。 */
     fun apply(container: AppContainer, json: String, include: Set<Section>): Boolean {
         com.yuyin.reverb.util.Logger.i(TAG, "restore sections=${include.joinToString(",")}")
-        val root = JSONObject(json)
+        val root = JSONObject(json.removePrefix("\uFEFF"))
 
         if (Section.SUBSCRIPTIONS in include) root.optJSONArray("subscriptions")?.let { arr ->
             val list = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(PodcastJson::fromJson) }

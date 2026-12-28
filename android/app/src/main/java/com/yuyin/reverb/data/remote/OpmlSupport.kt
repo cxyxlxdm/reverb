@@ -2,6 +2,7 @@ package com.yuyin.reverb.data.remote
 
 import android.util.Xml
 import com.yuyin.reverb.data.model.Podcast
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
 
@@ -35,14 +36,22 @@ object OpmlSupport {
         return try {
             val parser = Xml.newPullParser()
             parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-            parser.setInput(StringReader(opml))
+            parser.setInput(StringReader(opml.removePrefix("\uFEFF")))
             val urls = LinkedHashSet<String>()
+            var inBody = false
             var event = parser.eventType
             while (event != XmlPullParser.END_DOCUMENT) {
-                if (event == XmlPullParser.START_TAG && parser.name.equals("outline", true)) {
+                if (event == XmlPullParser.START_TAG && parser.depth == 1 && !parser.name.equals("opml", true)) {
+                    return emptyList()
+                }
+                if (parser.depth == 2 && parser.name.equals("body", true)) {
+                    if (event == XmlPullParser.START_TAG) inBody = true
+                    if (event == XmlPullParser.END_TAG) inBody = false
+                }
+                if (inBody && event == XmlPullParser.START_TAG && parser.name.equals("outline", true)) {
                     val xmlUrl = parser.getAttributeValue(null, "xmlUrl")
                         ?: parser.getAttributeValue(null, "xmlurl")
-                    if (!xmlUrl.isNullOrBlank()) urls.add(xmlUrl.trim())
+                    xmlUrl?.trim()?.takeIf { it.toHttpUrlOrNull() != null }?.let(urls::add)
                 }
                 event = parser.next()
             }

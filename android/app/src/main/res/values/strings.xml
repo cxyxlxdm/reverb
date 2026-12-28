@@ -278,7 +278,7 @@
     <string name="set_import_opml">导入订阅（OPML）</string>
     <string name="set_import_opml_sub">从其他 App 的 OPML 导入</string>
     <string name="set_full_backup">备份资料与设置</string>
-    <string name="set_full_backup_sub">下载记录仅含链接，不含音频文件。</string>
+    <string name="set_full_backup_sub">选择要保存的资料，导出为 JSON 文件。</string>
     <string name="set_restore">恢复备份</string>
 
     <!-- 局域网同步：同 Wi-Fi 直连 + 备份分区合并。四端协议常量在 LanSyncCrypto / LanSyncWire。 -->
@@ -335,7 +335,7 @@
     <string name="lan_again">再同步一次</string>
     <string name="lan_retry">重试</string>
     <string name="lan_tip">在任意一台设备上点对方即可，不需要两台都点。</string>
-    <string name="set_restore_sub">从文件恢复。下载仅含链接，不含音频。</string>
+    <string name="set_restore_sub">选择余音备份文件，再确认要合并的资料。</string>
 
     <string name="set_theme">主题</string>
     <string name="theme_system">跟随系统</string>
@@ -915,4 +915,9 @@
     <string name="pref_download_error">部分音频未能删除，已保留在列表中。</string>
     <string name="pref_move">换手机 · 余音备份</string>
     <string name="pref_move_tip">迁移订阅、批注、播放进度和设置等资料，不含离线音频。</string>
+    <string name="backup_opml_title">这是一个订阅清单</string>
+    <string name="backup_opml_switch">转到导入订阅</string>
+    <string name="backup_pick_again">重新选择</string>
+    <string name="backup_types">恢复资料请选择余音备份（JSON）。导入订阅请选择 OPML 文件。</string>
+    <string name="opml_confirm_count">清单包含 %d 个订阅地址。确认后将联网读取节目并加入订阅。</string>
 </resources>

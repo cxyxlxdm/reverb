@@ -204,7 +204,9 @@ fun SettingsScreen(
     var cleaning by remember { mutableStateOf(false) }
     var logBytes by remember { mutableStateOf(-1L) }
     var refreshTick by remember { mutableStateOf(0) }
-    val launchImport = rememberOpmlImport()
+    var wrongFile by remember { mutableStateOf<List<String>?>(null) }
+    var pendingFeeds by remember { mutableStateOf<List<String>?>(null) }
+    val launchImport = rememberOpmlImport(pendingFeeds) { pendingFeeds = null }
     // 提示条:备份 / OPML / 日志三条导出与恢复共用同一个 AlertDialog(见下面 backupMsg?.let)。
     // 这一行必须排在 exportLauncher **之前** —— Kotlin 的 lambda 只能捕获已声明的局部变量,
     // 原先它声明在下面,是因为那时只有备份那两条回调引用它。
@@ -277,7 +279,12 @@ fun SettingsScreen(
                 val avail = preview.sections
                 importDownloadCount = preview.downloadCount
                 backupImportJson = text; backupImportAvail = avail; backupImportSel = avail
-            } else backupMsg = context.getString(R.string.backup_invalid)
+            } else {
+                wrongFile = withContext(Dispatchers.IO) {
+                    text?.takeIf { it.trimStart().removePrefix("\uFEFF").trimStart().startsWith("<") }
+                        ?.let(OpmlSupport::extractFeedUrls).orEmpty()
+                }
+            }
         }
     }
 
@@ -676,6 +683,30 @@ fun SettingsScreen(
             onDismiss = { backupImportJson = null }
         )
     }
+    wrongFile?.let { urls ->
+        val opml = urls.isNotEmpty()
+        fun chooseAgain() {
+            wrongFile = null
+            backupImportLauncher.launch(arrayOf("*/*"))
+        }
+        AlertDialog(
+            onDismissRequest = { wrongFile = null },
+            title = { Text(stringResource(if (opml) R.string.backup_opml_title else R.string.backup_invalid)) },
+            text = { Text(stringResource(if (opml) R.string.pref_opml_tip else R.string.backup_types)) },
+            confirmButton = {
+                if (opml) TextButton(onClick = {
+                    wrongFile = null
+                    path = path.dropLast(1) + EXCHANGE
+                    pendingFeeds = urls
+                }) { Text(stringResource(R.string.backup_opml_switch)) }
+                else TextButton(onClick = ::chooseAgain) { Text(stringResource(R.string.backup_pick_again)) }
+            },
+            dismissButton = {
+                if (opml) TextButton(onClick = ::chooseAgain) { Text(stringResource(R.string.backup_pick_again)) }
+                else TextButton(onClick = { wrongFile = null }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
     backupMsg?.let { msg ->
         AlertDialog(
             onDismissRequest = { backupMsg = null; backupDetails = null },
@@ -691,21 +722,47 @@ fun SettingsScreen(
 
 /** 设置和空追更页共用系统文件选择、导入进度和结果。 */
 @Composable
-internal fun rememberOpmlImport(): () -> Unit {
+internal fun rememberOpmlImport(
+    pendingFeeds: List<String>? = null, dismiss: () -> Unit = {}
+): () -> Unit {
     val context = LocalContext.current
     val container = (context.applicationContext as ReverbApp).container
     val scope = rememberCoroutineScope()
     var importing by remember { mutableStateOf(false) }
     var importResult by remember { mutableStateOf<Int?>(null) }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            importing = true
-            scope.launch {
-                val n = importOpml(context, container, uri)
+    fun startImport(urls: List<String>) {
+        importing = true
+        scope.launch {
+            try {
+                importResult = importOpml(container, urls)
+            } finally {
                 importing = false
-                importResult = n
             }
         }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val urls = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { OpmlSupport.extractFeedUrls(it.readText()) }
+                }.getOrNull().orEmpty()
+            }
+            startImport(urls)
+        }
+    }
+    if (pendingFeeds != null) {
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text(stringResource(R.string.set_import_opml)) },
+            text = { Text(stringResource(R.string.opml_confirm_count, pendingFeeds.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    dismiss()
+                    startImport(pendingFeeds)
+                }) { Text(stringResource(R.string.set_import_opml)) }
+            },
+            dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.action_cancel)) } }
+        )
     }
     if (importing) {
         AlertDialog(
@@ -733,11 +790,7 @@ internal fun rememberOpmlImport(): () -> Unit {
     return { importLauncher.launch(arrayOf("*/*")) }
 }
 
-private suspend fun importOpml(context: Context, container: AppContainer, uri: Uri): Int {
-    val text = withContext(Dispatchers.IO) {
-        runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
-    } ?: return 0
-    val urls = OpmlSupport.extractFeedUrls(text)
+private suspend fun importOpml(container: AppContainer, urls: List<String>): Int {
     val podcasts = ArrayList<Podcast>()
     for (u in urls) {
         val fr = runCatching { container.repository.feed(u) }.getOrNull()
