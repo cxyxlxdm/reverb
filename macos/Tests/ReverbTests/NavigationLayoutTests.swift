@@ -1,0 +1,63 @@
+import XCTest
+@testable import Reverb
+
+final class NavigationLayoutTests: XCTestCase {
+    func testRepair() throws {
+        var layout = NavigationLayout()
+        let secret = "https://user:pass@host/feed"
+        layout.scene = NavScene(items: [.music, .music, NavRoute(secret), .inbox, .radio, .discover, .library, NavRoute("notes")], home: NavRoute(secret))
+        layout.repair()
+        XCTAssertEqual(layout.scene.items, [.music, .inbox, .radio, .discover, .library])
+        XCTAssertEqual(layout.scene.home, .music)
+        let object = NavRoute.channel(secret)
+        XCTAssertTrue(object.validObject)
+        XCTAssertFalse(object.id.contains("host"))
+        layout.scene.add(object)
+        XCTAssertFalse(layout.scene.items.contains(object))
+        layout.scene.add(object, replacing: .music)
+        XCTAssertEqual(layout.scene.home, object)
+        layout.scene.move(object, to: 4)
+        XCTAssertEqual(layout.scene.items.last, object)
+        layout.scene.remove(object)
+        XCTAssertEqual(layout.scene.home, .inbox)
+        layout.scene.items = [.music]
+        layout.scene.remove(.music)
+        XCTAssertEqual(layout.scene.items, [.music])
+        layout.disabled.insert("music")
+        layout.repair()
+        XCTAssertEqual(layout.scene.items, [.library])
+        XCTAssertFalse(layout.scenes["sleep"]!.items.contains(.music))
+        let stored = String(decoding: try JSONEncoder().encode(layout), as: UTF8.self)
+        XCTAssertTrue(stored.contains(#""home":"library""#))
+    }
+
+    @MainActor func testSaveRecoveryAndConflict() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = NavigationStore(folder: dir)
+        var draft = store.value
+        draft.activeScene = "sleep"
+        draft.scene.musicLanding = "mine"
+        try store.commit(draft)
+        XCTAssertEqual(store.musicPage(), 2)
+        store.remember(1, scene: "sleep")
+        XCTAssertEqual(store.musicPage(), 1)
+        XCTAssertThrowsError(try store.commit(draft))
+        let loaded = NavigationStore(folder: dir)
+        XCTAssertEqual(loaded.musicPage(), 2)
+        try loaded.commit(loaded.value)
+        let file = dir.appendingPathComponent("layout.json")
+        try Data([0]).write(to: file)
+        loaded.reload()
+        XCTAssertEqual(loaded.problem, .recovered)
+        XCTAssertEqual(loaded.value.activeScene, "sleep")
+        try Data(#"{"schemaVersion":88}"#.utf8).write(to: file)
+        loaded.reload()
+        XCTAssertEqual(loaded.problem, .newer)
+        XCTAssertThrowsError(try loaded.commit(loaded.value))
+        let blocked = NavigationStore(folder: file)
+        XCTAssertThrowsError(try blocked.commit(draftWithInitialRevision()))
+        XCTAssertEqual(blocked.value.revision, 0)
+    }
+    private func draftWithInitialRevision() -> NavigationLayout { NavigationLayout() }
+}
