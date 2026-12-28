@@ -597,11 +597,14 @@ struct PlayerView: View {
                     }
                 }
 
+                let favorite = env.favorites.isFavorite(ep.id)
                 Button { env.favorites.toggle(ep) } label: {
-                    actionLabel(Text("收藏"), symbol: env.favorites.isFavorite(ep.id) ? "heart.fill" : "heart",
-                                active: env.favorites.isFavorite(ep.id), iconFirst: true)
+                    actionLabel(Text("收藏"), symbol: favorite ? "heart.fill" : "heart",
+                                active: favorite, iconFirst: true)
                 }
-                .accessibilityLabel(Text("收藏"))
+                .accessibilityLabel(favorite ? Text("取消收藏") : Text("收藏"))
+                .accessibilityValue(favorite ? Text("已收藏") : Text(""))
+                .accessibilityIdentifier("player.favorite")
 
                 Button {
                     noteTarget = NoteTarget(episode: ep, positionMs: player.positionMs)
@@ -628,7 +631,9 @@ struct PlayerView: View {
                 Button { stampTarget = ep } label: {
                     actionLabel(Text("听觉印记"), symbol: "seal", active: currentSeal != nil, iconFirst: true)
                 }
-                .accessibilityLabel(Text("听觉印记"))
+                .accessibilityLabel(currentSeal == nil ? Text("添加听觉印记") : Text("更改听觉印记"))
+                .accessibilityValue(sealValue)
+                .accessibilityIdentifier("player.stamp")
             }
             .frame(maxWidth: .infinity)
 
@@ -746,6 +751,13 @@ struct PlayerView: View {
         return Text("睡眠定时")
     }
 
+    private var sealValue: Text {
+        guard let seal = currentSeal else { return Text("") }
+        guard let item = seals.first(where: { $0.seal == seal }) else { return Text(verbatim: seal) }
+        let name = NSLocalizedString(item.label, comment: "听觉印记名称")
+        return Text("当前印记，\(seal)，\(name)")
+    }
+
     private var currentSeal: String? {
         guard let ep = player.current else { return nil }
         return env.stamps.sealFor(ep.id)
@@ -818,6 +830,8 @@ struct PlayerView: View {
                             .foregroundStyle(active ? accent : .primary)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(active ? .isSelected : [])
+                        .accessibilityHint(active ? Text("再次点按移除印记") : Text(""))
                         .accessibilityIdentifier("stamp.\(item.seal)")
                         .accessibilityAddTraits(active ? .isSelected : [])
                     }

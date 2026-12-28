@@ -782,3 +782,8 @@
 "下一集，%@" = "Siguiente episodio, %@";
 "下一集，已到列表末尾" = "Siguiente episodio, fin de la lista";
 "已到列表末尾，没有下一集" = "Fin de la lista. No hay un episodio siguiente.";
+"已收藏" = "En favoritos";
+"添加听觉印记" = "Añadir una huella sonora";
+"更改听觉印记" = "Cambiar la huella sonora";
+"当前印记，%@，%@" = "Huella actual, %@, %@";
+"再次点按移除印记" = "Toca otra vez para quitar esta huella";
