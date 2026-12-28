@@ -11,6 +11,7 @@ struct PlayerView: View {
     @EnvironmentObject var settings: SettingsStore
     @Environment(\.dismiss) private var dismiss
 
+    @State private var compactPlayback = false
     @State private var dragging = false
     @State private var dragValue: Double = 0
     @State private var showStamps = false
@@ -179,23 +180,52 @@ struct PlayerView: View {
     }
 
     private func content(_ ep: Episode) -> some View {
-        ScrollView {
-            VStack(spacing: 26) {
-                VStack(spacing: 12) {
-                    artwork(ep)
-                    readingLinks(ep)
+        GeometryReader { viewport in
+            let height = viewport.size.height
+            let side = min(260, max(160, height - 414))
+            ScrollView {
+                VStack(spacing: height < 660 ? 16 : 24) {
+                    VStack(spacing: 12) {
+                        artwork(ep, side: side)
+                        readingLinks(ep)
+                    }
+                    titleBlock(ep)
+                    VStack(spacing: 2) {
+                        if hasChapters(ep) { chapterEntry(ep) }
+                        seekBar(ep)
+                    }
+                    controls(ep, viewportHeight: height)
+                    actionRow(ep)
                 }
-                titleBlock(ep)
-                VStack(spacing: 2) {
-                    if hasChapters(ep) { chapterEntry(ep) }
-                    seekBar(ep)
-                }
-                controls(ep)
-                actionRow(ep)
+                .padding(.horizontal, 24)
+                // 为悬浮条留出最后一行的滚动空间。固定留白，避免切换时改变滚动边界。
+                .padding(.bottom, 80)
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 28)
+            .coordinateSpace(name: "episodeViewport")
+            .overlay(alignment: .bottom) {
+                if compactPlayback { compactBar(ep) }
+            }
         }
+    }
+
+    private func compactBar(_ ep: Episode) -> some View {
+        HStack(spacing: 12) {
+            Text(ep.title).font(.subheadline.weight(.medium)).lineLimit(1)
+            Spacer(minLength: 0)
+            if !ep.isLive {
+                Text(Fmt.clock(player.positionMs)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            playButton(size: 36)
+                .frame(width: 44, height: 44)
+                .accessibilityIdentifier("player.compact")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 
     private func canReadTranscript(_ ep: Episode) -> Bool {
@@ -229,12 +259,12 @@ struct PlayerView: View {
 
     // MARK: - 封面
 
-    private func artwork(_ ep: Episode) -> some View {
+    private func artwork(_ ep: Episode, side: CGFloat) -> some View {
         ZStack {
             InkWave(color: accent, animating: player.isPlaying)
-                .frame(height: 250)
+                .frame(height: side)
             SquareArtwork(url: ep.artworkUrl, corner: 18)
-                .frame(maxWidth: 260)
+                .frame(maxWidth: side)
                 .shadow(color: .black.opacity(0.22), radius: 16, y: 8)
                 .padding(.horizontal, 20)
         }
@@ -424,7 +454,7 @@ struct PlayerView: View {
 
     // MARK: - 传输控制
 
-    private func controls(_ ep: Episode) -> some View {
+    private func controls(_ ep: Episode, viewportHeight: CGFloat) -> some View {
         VStack(spacing: 12) {
             if player.liveReconnecting {
                 HStack(spacing: 8) {
@@ -441,11 +471,11 @@ struct PlayerView: View {
                         .controlSize(.small)
                 }
             }
-            transportRow(ep)
+            transportRow(ep, viewportHeight: viewportHeight)
         }
     }
 
-    private func transportRow(_ ep: Episode) -> some View {
+    private func transportRow(_ ep: Episode, viewportHeight: CGFloat) -> some View {
         HStack(spacing: 0) {
             if !ep.isLive {
                 controlButton("backward.fill", size: 18) { player.switchEpisode(forward: false) }
@@ -455,12 +485,17 @@ struct PlayerView: View {
                 skipButton(seconds: settings.skipBackSec, forward: false)
                 Spacer(minLength: 0)
             }
-            Button { player.togglePlayPause() } label: {
-                Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                    .font(.system(size: 66))
-                    .foregroundStyle(player.buffering && !player.isPlaying ? Color.secondary : accent)
-            }
-            .accessibilityLabel(player.isPlaying ? Text("暂停") : Text("播放"))
+            playButton(size: 66)
+                .accessibilityIdentifier("player.transport")
+                .opacity(compactPlayback ? 0 : 1)
+                .allowsHitTesting(!compactPlayback)
+                .accessibilityHidden(compactPlayback)
+                .onGeometryChange(for: Bool.self) { proxy in
+                    let frame = proxy.frame(in: .named("episodeViewport"))
+                    return frame.minY < 0 || frame.maxY > viewportHeight
+                } action: { outside in
+                    compactPlayback = outside
+                }
             if !ep.isLive {
                 Spacer(minLength: 0)
                 skipButton(seconds: settings.skipForwardSec, forward: true)
@@ -471,6 +506,17 @@ struct PlayerView: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func playButton(size: CGFloat) -> some View {
+        Button { player.togglePlayPause() } label: {
+            Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                .font(.system(size: size))
+                .foregroundStyle(player.buffering && !player.isPlaying ? Color.secondary : accent)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(player.isPlaying ? Text("暂停") : Text("播放"))
     }
 
     private func skipButton(seconds: Int, forward: Bool) -> some View {
