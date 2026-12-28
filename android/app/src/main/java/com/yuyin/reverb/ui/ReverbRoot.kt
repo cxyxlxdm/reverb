@@ -39,7 +39,12 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.LocalActivity
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -576,6 +581,7 @@ private fun MainShell(
                         .background(MaterialTheme.colorScheme.background)
                         .statusBarsPadding()
                         .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
                 ) {
                     // 1.1.8:品牌「余音 + 余音绕梁,隽永悠长」从发现页顶部挪到抽屉顶部 ——
                     // 发现页头部只留「发现」二字,与追更 / 音阁同形;侧边栏是全局入口,
@@ -603,59 +609,27 @@ private fun MainShell(
                         modifier = Modifier.padding(horizontal = 20.dp),
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                     )
-                    // 与下面的 DrawerItem / 主题切换同一套图标规格(36dp 圆角底 + 20dp 图标)
-                    // 与同一左边距(20dp):侧边栏里所有图标必须等大、左缘对齐。
-                    Row(
-                        // bottom 与 DrawerItem 的 vertical 同为 12dp:累计收听 → 听觉足迹的间隙
-                        // = 12 + 12 = 24dp,与下面各菜单项之间完全一致(不再另加 Spacer)。
-                        Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    val stamps by container.stampStore.stamps.collectAsStateWithLifecycle()
+                    DrawerItem(
+                        icon = Icons.Rounded.GraphicEq,
+                        label = stringResource(R.string.drawer_listen_total),
+                        summary = if (totalListenMs > 0) formatListenDuration(totalListenMs / 1000)
+                            else stringResource(R.string.library_no_listening)
                     ) {
-                        Box(
-                            Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.GraphicEq,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column {
-                            Text(
-                                stringResource(R.string.drawer_listen_total),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            if (totalListenMs > 0) {
-                                Text(
-                                    formatListenDuration(totalListenMs / 1000),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            } else {
-                                Text(
-                                    stringResource(R.string.listen_stats_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        closeDrawer()
+                        rootNav.navigate("listen_stats")
                     }
                     DrawerItem(
-                        icon = Icons.Rounded.BarChart,
-                        label = stringResource(R.string.footprint_title)
+                        icon = Icons.Rounded.LocalActivity,
+                        label = stringResource(R.string.footprint_title),
+                        summary = if (stamps.isEmpty()) stringResource(R.string.library_no_stamps)
+                            else pluralStringResource(R.plurals.library_stamp_count, stamps.size, stamps.size)
                     ) {
                         closeDrawer()
                         rootNav.navigate("footprint")
                     }
+                    HorizontalDivider(Modifier.padding(horizontal = 20.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = .5f))
                     DrawerItem(
                         icon = Icons.Rounded.Settings,
                         label = stringResource(R.string.nav_settings)
@@ -663,9 +637,6 @@ private fun MainShell(
                         closeDrawer()
                         rootNav.navigate("settings")
                     }
-                    // 关于只在设置里有入口;侧边栏不再重复放。
-                    Spacer(Modifier.weight(1f))
-                    // 底部左侧:一键切换日间 / 夜间模式。
                     DrawerThemeToggle(
                         isDark = drawerIsDark,
                         onClick = {
@@ -908,11 +879,11 @@ private suspend fun PointerInputScope.awaitHorizontalDrawerGestures(
 
 /** 抽屉里的一行:图标圆角底 + 文字 + 右箭头。 */
 @Composable
-private fun DrawerItem(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun DrawerItem(icon: ImageVector, label: String, summary: String? = null, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -931,13 +902,13 @@ private fun DrawerItem(icon: ImageVector, label: String, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.width(14.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        // 右侧不画 ">" 箭头:菜单项整行可点、图标与文字已表明是入口(与音阁菜单同一口径)。
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
