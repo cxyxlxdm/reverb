@@ -121,9 +121,9 @@ struct SettingsView: View {
                 // Form 的默认 Button 样式会给标签上 tint,青瓷这类低饱和配色下整行读成
                 // 「禁用」。用 plain 样式按普通可进入行画,与另三端一致。
                 .buttonStyle(.plain)
-                Picker("电台模式", selection: $settings.contextualRadio) {
-                    Text("随机").tag(false)
-                    Text("情境").tag(true)
+                Picker("随心听模式", selection: $settings.contextualRadio) {
+                    Text("随机连播").tag(false)
+                    Text("情境连播").tag(true)
                 }
             }
 

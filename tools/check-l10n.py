@@ -139,7 +139,8 @@ def check_mobile_navigation():
     names = {
         "nav_discover": "发现", "nav_feed": "追更", "nav_library": "音阁",
         "nav_settings": "设置", "settings": "设置", "lib_downloads": "下载",
-        "nav_radio": "直播电台",
+        "nav_radio": "直播电台", "mix_start": "随心听", "set_radio_mode": "随心听模式",
+        "pref_random": "随机连播", "pref_contextual": "情境连播",
     }
     problems = []
     for locale, path in ANDROID:

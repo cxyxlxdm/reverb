@@ -676,7 +676,7 @@ struct DiscoverView: View {
         }
     }
 
-    // MARK: - 电台
+    // MARK: - 发现与随心听
 
     private var refreshButton: some View {
         Button {
@@ -690,31 +690,30 @@ struct DiscoverView: View {
 
     private var radioButton: some View {
         Menu {
-            Button {
-                if player.radioMode { player.next() } else { startRadio() }
-            } label: {
-                Label(player.radioMode ? "下一集" : (settings.contextualRadio ? "情境电台" : "随机电台"),
-                      systemImage: radioIcon)
-            }
             if player.radioMode {
-                Button("停止电台", role: .destructive) { player.stopRadio() }
+                Button { player.next() } label: {
+                    Label("换一集", systemImage: "forward.end.fill")
+                }
+                Button("结束随心听") {
+                    firstMixTask?.cancel()
+                    if player.isPlaying, !player.recentRadioIds().isEmpty { player.togglePlayPause() }
+                    player.stopRadio()
+                }
+            } else {
+                Button { startRadio() } label: {
+                    Label(settings.contextualRadio ? "随心听 · 情境连播" : "随心听 · 随机连播",
+                          systemImage: "play.fill")
+                }
             }
         } label: {
-            Image(systemName: radioIcon)
+            // 系统工具栏会把 Label 收成单独的图标，直接显示功能名。
+            Text("随心听")
         }
-        .accessibilityLabel(Text("电台"))
+        .accessibilityLabel(Text("随心听"))
+        .accessibilityValue(settings.contextualRadio ? Text("情境连播") : Text("随机连播"))
     }
 
-    private var radioIcon: String {
-        guard settings.contextualRadio else { return "shuffle" }
-        let h = Calendar.current.component(.hour, from: Date())
-        switch h {
-        case 5...10: return "sunrise"
-        case 11...16: return "sun.max"
-        case 17...19: return "sunset"
-        default: return "moon.stars"
-        }
-    }
+    @State private var firstMixTask: Task<Void, Never>?
 
     private func contextualGenreIds() -> [Int?] {
         let h = Calendar.current.component(.hour, from: Date())
@@ -739,9 +738,12 @@ struct DiscoverView: View {
             await repo.randomEpisode(region: region, genreIds: genreIds,
                                      exclude: playerRef.recentRadioIds())
         }
-        Task {
-            if let first = await repo.randomEpisode(region: region, genreIds: genreIds,
-                                                    exclude: playerRef.recentRadioIds()) {
+        firstMixTask?.cancel()
+        firstMixTask = Task {
+            let first = await repo.randomEpisode(region: region, genreIds: genreIds,
+                                                 exclude: playerRef.recentRadioIds())
+            guard !Task.isCancelled, playerRef.radioMode, playerRef.recentRadioIds().isEmpty else { return }
+            if let first {
                 playerRef.playRadioEpisode(first)
             } else {
                 playerRef.stopRadio()
