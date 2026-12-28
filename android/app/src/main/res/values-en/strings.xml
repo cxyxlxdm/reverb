@@ -4,7 +4,6 @@
     <string name="radio_start">Podcast shuffle</string>
     <string name="radio_contextual">Contextual podcast mix</string>
     <string name="set_radio_mode">Podcast mix mode</string>
-    <string name="radio_stopped">Stopped</string>
     <string name="more">More</string>
     <string name="save_confirm_title">Save to gallery</string>
     <string name="save_confirm_msg">Save this image to your gallery?</string>
@@ -44,7 +43,7 @@
     <string name="unknown_channel">Unknown channel</string>
     <string name="footprint_share">Share footprint</string>
     <string name="footprint_empty">No stamps yet. Finish an episode and stamp it from the player\'s More menu</string>
-    <string name="radio_next">Next podcast episode</string>
+    <string name="radio_next">Next episode</string>
     <string name="radio_empty">No playable episode found, try again later</string>
 
     <string name="nav_discover">Discover</string>
@@ -821,4 +820,7 @@
     <string name="search_link_video">Video link</string>
     <string name="search_clip_empty">No text to paste</string>
     <string name="action_paste">Paste</string>
+    <string name="mix_start">Podcast mix</string>
+    <string name="mix_loading">Finding an episode…</string>
+    <string name="mix_end">End</string>
 </resources>

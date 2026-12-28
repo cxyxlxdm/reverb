@@ -4,7 +4,6 @@
     <string name="radio_start">Podcasts en mode aléatoire</string>
     <string name="radio_contextual">Podcasts selon le contexte</string>
     <string name="set_radio_mode">Mode d’écoute des podcasts</string>
-    <string name="radio_stopped">Arrêtée</string>
     <string name="more">Plus</string>
     <string name="save_confirm_title">Enregistrer dans la galerie</string>
     <string name="save_confirm_msg">Enregistrer cette image dans la galerie ?</string>
@@ -821,4 +820,7 @@
     <string name="search_link_video">Lien vidéo</string>
     <string name="search_clip_empty">Aucun texte à coller</string>
     <string name="action_paste">Coller</string>
+    <string name="mix_start">Mix podcasts</string>
+    <string name="mix_loading">Recherche d’un épisode…</string>
+    <string name="mix_end">Terminer</string>
 </resources>

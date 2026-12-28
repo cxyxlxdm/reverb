@@ -1472,7 +1472,12 @@ object PlayerController {
         _radioMode.value = true
     }
 
-    fun stopRadio() {
+    fun stopRadio(pauseEpisode: Boolean = false) {
+        // 首集尚在挑选时，播放器可能仍在播用户原先的音频。仅暂停本轮已接管的单集。
+        if (pauseEpisode && _radioMode.value && radioPos >= 0) {
+            playSeq++
+            controller?.pause()
+        }
         log.i(TAG, "radio stop")
         radioGeneration++
         radioAdvanceJob?.cancel()

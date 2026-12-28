@@ -36,7 +36,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,13 +51,9 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.PlayCircleOutline
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -406,42 +404,39 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
             title = stringResource(R.string.nav_discover),
             titleSizeSp = 24f,
             action = {
-                // 电台受 `BuildConfig.CATALOG` 门控。原先它是渠道差异(商店那份也开着),
-                // 现在是合规降级的备用闸:若被判定为「内容推荐」需许可证,改这一行为 false 即整块隐藏。
-                if (BuildConfig.CATALOG && thirdPartyContentEnabled) {
-                val mode = if (contextualRadio) RadioStation.Mode.CONTEXTUAL else RadioStation.Mode.RANDOM
-                val label = stringResource(if (contextualRadio) R.string.radio_contextual else R.string.radio_start)
-                val stopped = stringResource(R.string.radio_stopped)
-                // 情境模式下图标随时段变化(日出/白日/日落/月亮),随机模式固定为随机图标
-                val icon = if (!contextualRadio) Icons.Rounded.Shuffle else contextualRadioIcon()
-                RadioActionButton(
-                    icon = icon,
-                    desc = if (radioMode && radioKind == mode) stringResource(R.string.radio_next) else label,
-                    active = radioMode,
-                    preparing = radioPreparingMode != null,
-                    onShort = {
-                        RadioStation.configure(
-                            container.repository, region, categories.map { it.genreId },
-                            { container.settingsStore.thirdPartyContentEnabled.value }
-                        )
-                        if (radioMode && radioKind == mode) {
-                            RadioStation.skip() // 已在同模式电台:下一首
-                        } else scope.launch {
-                            if (!RadioStation.start(mode)) Toast.makeText(context, R.string.radio_empty, Toast.LENGTH_SHORT).show()
+                if (showRecommended && !radioMode) {
+                    val mode = if (contextualRadio) RadioStation.Mode.CONTEXTUAL else RadioStation.Mode.RANDOM
+                    val label = stringResource(if (contextualRadio) R.string.radio_contextual else R.string.radio_start)
+                    Button(
+                        modifier = Modifier.semantics { contentDescription = label },
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        onClick = {
+                            if (!PlayerController.radioMode.value) {
+                                RadioStation.configure(
+                                    container.repository, region, categories.map { it.genreId },
+                                    { container.settingsStore.thirdPartyContentEnabled.value }
+                                )
+                                scope.launch {
+                                    RadioStation.start(mode) {
+                                        Toast.makeText(context, R.string.radio_empty, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
                         }
-                    },
-                    onLong = {
-                        if (radioMode) {
-                            RadioStation.stop()
-                            Toast.makeText(context, "$label · $stopped", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
-                        }
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.mix_start))
                     }
-                )
                 }
             }
         )
+        if (showRecommended && radioMode) {
+            PodcastMixControls(
+                contextual = radioKind == RadioStation.Mode.CONTEXTUAL,
+                preparing = radioPreparingMode != null
+            )
+        }
 
         // 1.1.8:首页只留一条不可编辑的搜索入口,点击进独立搜索页(输入/历史/结果都在那一页)。
         // 首页自身恒为分类推荐(或降级渠道的订阅首屏),不再被搜索态顶掉。
@@ -564,52 +559,33 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     }
 }
 
-/** 情境电台按钮图标:按当前时段呈现 日出 / 白日 / 日落 / 月亮。 */
-private fun contextualRadioIcon(): androidx.compose.ui.graphics.vector.ImageVector {
-    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    return when (hour) {
-        in 5..10 -> Icons.Rounded.WbTwilight   // 日出·晨曦
-        in 11..16 -> Icons.Rounded.WbSunny      // 白日
-        in 17..19 -> Icons.Rounded.WbTwilight   // 日落·黄昏
-        else -> Icons.Rounded.DarkMode          // 夜·月
-    }
-}
-
-/** 电台按钮:关台态灰、在台态高亮,抓取中转圈;短按开台/换台,长按显示名称或停止。 */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RadioActionButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    desc: String,
-    active: Boolean,
-    preparing: Boolean,
-    onShort: () -> Unit,
-    onLong: () -> Unit
-) {
-    Box(
-        Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .combinedClickable(
-                enabled = !preparing,
-                onClickLabel = desc,
-                onClick = onShort,
-                onLongClick = onLong
-            ),
-        contentAlignment = Alignment.Center
+private fun PodcastMixControls(contextual: Boolean, preparing: Boolean) {
+    val current by PlayerController.current.collectAsStateWithLifecycle()
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+            .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        if (preparing) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(22.dp),
-                strokeWidth = 2.dp,
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(if (contextual) R.string.radio_contextual else R.string.radio_start),
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )
-        } else {
-            Icon(
-                icon,
-                contentDescription = desc,
-                tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            Text(
+                if (preparing) stringResource(R.string.mix_loading) else current?.title.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
             )
+        }
+        TextButton(enabled = !preparing, onClick = { RadioStation.skip() }) {
+            Text(stringResource(R.string.radio_next))
+        }
+        TextButton(onClick = { RadioStation.stop(pauseEpisode = true) }) {
+            Text(stringResource(R.string.mix_end))
         }
     }
 }

@@ -4,7 +4,6 @@
     <string name="radio_start">随心听 · 随机连播</string>
     <string name="radio_contextual">随心听 · 情境连播</string>
     <string name="set_radio_mode">随心听模式</string>
-    <string name="radio_stopped">已停止</string>
     <string name="more">更多</string>
     <string name="save_confirm_title">保存到相册</string>
     <string name="save_confirm_msg">将当前图片保存到系统相册?</string>
@@ -44,7 +43,7 @@
     <string name="unknown_channel">未知频道</string>
     <string name="footprint_share">分享足迹</string>
     <string name="footprint_empty">还没有印记。听完一集，在播放页「更多」里盖一枚吧</string>
-    <string name="radio_next">下一集播客</string>
+    <string name="radio_next">换一集</string>
     <string name="radio_empty">暂时没找到可播放的节目，稍后再试</string>
 
     <string name="nav_discover">发现</string>
@@ -845,4 +844,7 @@
     <string name="search_link_video">视频链接</string>
     <string name="search_clip_empty">剪贴板里没有可粘贴的文字</string>
     <string name="action_paste">粘贴</string>
+    <string name="mix_start">随心听</string>
+    <string name="mix_loading">正在挑选播客…</string>
+    <string name="mix_end">结束</string>
 </resources>

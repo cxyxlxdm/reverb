@@ -4,7 +4,6 @@
     <string name="radio_start">隨心聽 · 隨機連播</string>
     <string name="radio_contextual">隨心聽 · 情境連播</string>
     <string name="set_radio_mode">隨心聽模式</string>
-    <string name="radio_stopped">已停止</string>
     <string name="more">更多</string>
     <string name="save_confirm_title">儲存到相簿</string>
     <string name="save_confirm_msg">將目前圖片儲存到系統相簿?</string>
@@ -44,7 +43,7 @@
     <string name="unknown_channel">未知頻道</string>
     <string name="footprint_share">分享足跡</string>
     <string name="footprint_empty">還沒有印記。聽完一集，在播放頁「更多」裡蓋一枚吧</string>
-    <string name="radio_next">下一集播客</string>
+    <string name="radio_next">換一集</string>
     <string name="radio_empty">暫時沒找到可播放的節目，稍後再試</string>
 
     <string name="nav_discover">發現</string>
@@ -821,4 +820,7 @@
     <string name="search_link_video">影片連結</string>
     <string name="search_clip_empty">剪貼簿裡沒有可貼上的文字</string>
     <string name="action_paste">貼上</string>
+    <string name="mix_start">隨心聽</string>
+    <string name="mix_loading">正在挑選 Podcast…</string>
+    <string name="mix_end">結束</string>
 </resources>
