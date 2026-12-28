@@ -121,6 +121,8 @@ struct NavigationEditor: View {
     @State private var draft: NavScene
     @State private var original: NavScene
     @State private var undo: [NavScene] = []
+    // 拖放只携带本轮随机标记和序号，不把资料标识暴露给其他应用。
+    @State private var dragSession = UUID().uuidString
     @State private var replacing: NavRoute?
     @State private var discarding = false
     @State private var failed = false
@@ -167,7 +169,7 @@ struct NavigationEditor: View {
         HStack(spacing: 0) {
             Image(systemName: "line.3.horizontal")
                 .frame(width: touch, height: touch).contentShape(Rectangle())
-                .draggable(target.id).accessibilityLabel(Text("拖动排序"))
+                .draggable(dragSession + "/" + String(index)).accessibilityLabel(Text("拖动排序"))
             Text(verbatim: target.title(env)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityValue("\(index + 1) / \(draft.items.count)")
             action("设为启动页", draft.home == target ? "house.fill" : "house") { change { $0.home = target } }
@@ -178,7 +180,9 @@ struct NavigationEditor: View {
         }
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { ids, _ in
-            guard let id = ids.first, let route = draft.items.first(where: { $0.id == id }) else { return false }
+            guard let id = ids.first, id.hasPrefix(dragSession + "/"),
+                  let from = Int(id.dropFirst(dragSession.count + 1)), draft.items.indices.contains(from) else { return false }
+            let route = draft.items[from]
             change { $0.move(route, to: index) }
             return true
         }
@@ -265,7 +269,11 @@ struct NavigationEditor: View {
         #if os(macOS)
         .frame(width: 510, height: 510)
         #endif
+        #if os(iOS)
+        .background(NavigationDismissGuard(dirty: draft != original) { discarding = true })
+        #else
         .interactiveDismissDisabled(draft != original)
+        #endif
         .confirmationDialog("放弃修改", isPresented: $discarding) {
             Button("放弃修改", role: .destructive) { dismiss() }
             Button("继续编辑", role: .cancel) {}
