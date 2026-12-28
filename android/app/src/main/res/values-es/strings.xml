@@ -915,4 +915,8 @@
     <string name="transcript_word_mode">Por palabra</string>
     <string name="transcript_line_mode">Por línea</string>
     <string name="transcript_mixed">Algunas palabras</string>
+    <string name="resume_hide">Ocultar extractos</string>
+    <string name="resume_show">Mostrar extractos</string>
+    <string name="resume_at">Continuar desde %1$s</string>
+    <string name="resume_back">Volver 10 s</string>
 </resources>

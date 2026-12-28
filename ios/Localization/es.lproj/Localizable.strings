@@ -806,3 +806,7 @@
 "重试下载" = "Reintentar descarga";
 "取消下载" = "Cancelar descarga";
 "移除失败任务" = "Quitar descarga fallida";
+"显示续听摘句" = "Mostrar extractos";
+"隐藏续听摘句" = "Ocultar extractos";
+"从 %@ 继续" = "Continuar desde %@";
+"回听 10 秒" = "Volver 10 s";

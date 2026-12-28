@@ -939,4 +939,8 @@
     <string name="transcript_word_mode">逐词</string>
     <string name="transcript_line_mode">逐句</string>
     <string name="transcript_mixed">部分逐词</string>
+    <string name="resume_hide">隐藏续听摘句</string>
+    <string name="resume_show">显示续听摘句</string>
+    <string name="resume_at">从 %1$s 继续</string>
+    <string name="resume_back">回听 10 秒</string>
 </resources>

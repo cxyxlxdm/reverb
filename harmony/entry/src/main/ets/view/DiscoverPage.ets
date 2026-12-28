@@ -1,3 +1,4 @@
+import { ResumeContext } from '../util/ResumeContext';
 import { HOME_LATEST_MAX, playInboxEpisode } from '../playback/InboxPlayback';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
@@ -10,7 +11,7 @@ import { FeedProbeState } from '../net/PodcastRepository';
 import { BilibiliSource } from '../net/BilibiliSource';
 import { LiveStream } from '../net/LiveStream';
 import { ScreenHeader, EmptyHint, LoadingBox, SquareArtwork, Glyph, GlyphImage, Sym } from './Widgets';
-import { PodcastListItem, EpisodeListItem, ChipsRow, CHIPS_RESERVE_H, ChipsSwipeSync, LIST_MENU_LONG_PRESS_MS, FeedAuthDialog, FeedAuthSpec, ConfirmDialog, ConfirmSpec } from './Components';
+import { formatTime, PodcastListItem, EpisodeListItem, ChipsRow, CHIPS_RESERVE_H, ChipsSwipeSync, LIST_MENU_LONG_PRESS_MS, FeedAuthDialog, FeedAuthSpec, ConfirmDialog, ConfirmSpec } from './Components';
 import { RadioStation, RadioMode } from '../playback/RadioStation';
 import { PlayerController } from '../playback/PlayerController';
 import { SettingsStore } from '../store/SettingsStore';
@@ -1517,10 +1518,14 @@ export struct DiscoverPage {
     Column({ space: 6 }) {
       // 小标题用灰色常规体(对齐 Android 的 labelMedium / onSurfaceVariant)——
       // 它是"这一条横滑是什么"的注脚,不该跟「最新更新」那种分节标题一样重。
-      Text(L.s('continue_listening'))
-        .fontSize(TypeScale.label * this.fontScale)
-        .fontColor(this.scheme.onSurfaceVariant)
-        .padding({ left: Metrics.pagePadding })
+      Row() {
+        Text(L.s('continue_listening')).fontSize(TypeScale.labelLarge * this.fontScale)
+          .fontColor(this.scheme.onBackground).layoutWeight(1)
+        Button(L.s(this.settings.resumePreview ? 'resume_hide' : 'resume_show'))
+          .type(ButtonType.Normal).backgroundColor(Color.Transparent)
+          .fontSize(TypeScale.caption * this.fontScale).fontColor(this.scheme.primary).constraintSize({ minHeight: 44 })
+          .onClick(() => this.settings.setResumePreview(!this.settings.resumePreview))
+      }.width('100%').padding({ left: Metrics.pagePadding })
       Scroll() {
         Row({ space: 12 }) {
           ForEach(this.continueEntries(), (h: HistoryEntry) => {
@@ -1530,22 +1535,15 @@ export struct DiscoverPage {
               episode: h.episode,
               positionMs: h.positionMs,
               durationMs: h.durationMs,
-              onPlay: () => this.onPlayEpisode(h.episode, this.continueEntries().map((x: HistoryEntry) => x.episode), ''),
+              preview: this.settings.resumePreview,
+              onPlay: () => this.app.player.playAt(h.episode, h.positionMs),
+              onRewind: () => this.app.player.playAt(h.episode, Math.max(0, h.positionMs - 10000)),
               onPlayNext: () => { this.app.player.playNext(h.episode); },
               onEnqueue: () => { this.app.player.enqueue(h.episode); },
               onMarkPlayed: () => { this.history.markPlayed(h.episode.id, true); }
             })
-          }, (h: HistoryEntry) => `${h.episode.id}|${Math.round(h.positionMs / h.durationMs * 100)}`)
-          /**
-           * 键值里带**百分数进度**,否则这张卡的进度条整场都不动:进度每 5 秒写回 store,
-           * 数组换了新的、键没换,ForEach 就不重跑 itemGenerator,卡上的 `positionMs`
-           * 停在卡片创建那一刻(实测:拖到 79.6% 再切走切回,绿点仍在最左边,见 H154)。
-           *
-           * 为什么按 1% 取整而不是直接放 `positionMs`:进度是每 5 秒一跳的高频量,
-           * 键每跳一次就重建一次卡片(硬规矩 7 的反面)。条子本身只有 1% 的分辨率,
-           * 再细的变化界面根本画不出来 —— 90 分钟的集取整后大约一分钟才重建一次,
-           * 而且只有正在播的那一张会变。
-           */
+          // 摘句和按钮都要对应当前暂停点，位置变化后重新绑定点击回调。
+          }, (h: HistoryEntry) => `${h.episode.id}|${h.positionMs}|${this.settings.resumePreview}`)
         }
         .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding })
       }
@@ -1765,7 +1763,33 @@ struct ContinueCard {
   @Prop episode: Episode;
   @Prop positionMs: number;
   @Prop durationMs: number;
+  @Prop preview: boolean = false;
+  @State snippet: string = '';
+  onRewind: () => void = () => {};
   onPlay: () => void = () => {};
+
+  aboutToAppear(): void {
+    if (this.preview) this.loadPreview();
+  }
+
+  private async loadPreview(): Promise<void> {
+    const app = AppContainer.get();
+    const e = this.episode;
+    if (!ResumeContext.permits(e, (url: string) => app.repository.authStore.headerForUrl(url) !== null)) return;
+    if (app.player.isPlaying && app.player.current?.id === e.id) return;
+    const line = await app.transcripts.resumeSentence(e, app.settings.language, this.positionMs);
+    if (line) {
+      this.snippet = '“' + line + '”';
+      return;
+    }
+    const chapters = app.chapters.alignedChapters(e);
+    for (let i = chapters.length - 1; i >= 0; i--) {
+      if (chapters[i].startMs <= this.positionMs) {
+        this.snippet = chapters[i].title;
+        return;
+      }
+    }
+  }
   onPlayNext: () => void = () => {};
   onEnqueue: () => void = () => {};
   /// 从这条横里去掉 —— 就是「标记已播完」,见 contextMenu 注释。
@@ -1826,13 +1850,21 @@ struct ContinueCard {
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
       Column({ space: 6 }) {
-        SquareArtwork({ scheme: this.scheme, url: this.episode.artworkUrl, corner: 12 })
-        Text(this.episode.title)
-          .fontSize(TypeScale.caption * this.fontScale)
-          .fontColor(this.scheme.onBackground)
-          .maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
+        Row({ space: 12 }) {
+          Column() {
+            SquareArtwork({ scheme: this.scheme, url: this.episode.artworkUrl, corner: 10 })
+          }.width(52).height(52)
+          Column({ space: 4 }) {
+            Text(this.episode.title).fontSize(TypeScale.labelLarge * this.fontScale)
+              .fontColor(this.scheme.onBackground).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+            Text(this.episode.podcastTitle).fontSize(TypeScale.caption * this.fontScale)
+              .fontColor(this.scheme.onSurfaceVariant).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+        }.width('100%')
+        if (this.preview && this.snippet.length > 0) {
+          Text(this.snippet).fontSize(TypeScale.body * this.fontScale).fontColor(this.scheme.onBackground)
+            .maxLines(2).width('100%').textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
         /**
          * 细进度条。轨道用 surfaceVariant(与 Android 的 trackColor 同),
          * **不要用 onSurfaceVariant 加透明度** —— 那样轨道在深色底上几乎看不见,
@@ -1846,10 +1878,16 @@ struct ContinueCard {
             .backgroundColor(this.scheme.primary).borderRadius(2)
         }
         .width('100%').height(3)
+        Row() {
+          Text('▶  ' + formatTime(this.positionMs)).fontColor(this.scheme.primary)
+            .fontSize(TypeScale.label * this.fontScale).layoutWeight(1)
+          Button(L.s('resume_back')).type(ButtonType.Normal).fontSize(TypeScale.label * this.fontScale)
+            .constraintSize({ minHeight: 44 }).fontColor(this.scheme.primary).backgroundColor(Color.Transparent)
+            .onClick(() => this.onRewind())
+        }.width('100%')
       }
-      // 132 而非 112:与 Android 卡宽一致。112 太窄,两行标题基本只够放七八个字,
-      // 每张卡都以省略号收尾。
-      .width(132)
+      .padding({ left: 14, right: 14, top: 14 }).width(270)
+      .backgroundColor(withAlpha(this.scheme.primary, 0.07)).borderRadius(16)
       .onClick(() => this.onPlay())
       /**
        * 长按识别。**自己识别长按 + 状态驱动弹出**(与 Components.ets 的单集行同一套):
@@ -1904,6 +1942,6 @@ struct ContinueCard {
           aboutToDisappear: () => { TapGuard.lowerSoon(); this.menuShown = false; }
         })
     }
-    .width(132)
+    .width(270)
   }
 }

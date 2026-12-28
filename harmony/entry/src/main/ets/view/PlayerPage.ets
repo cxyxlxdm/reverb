@@ -1,3 +1,4 @@
+import { ResumeContext } from '../util/ResumeContext';
 import { isMusic } from '../net/Audius';
 import { MusicNowPlaying } from './MusicLibrary';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
@@ -395,6 +396,7 @@ export struct PlayerPage {
       fontScale: this.fontScale,
       store: this.chapters,
       episodeId: this.player.current === null ? '' : this.player.current.id,
+      audioVersion: this.player.current === null ? '' : ResumeContext.version(this.player.current),
       chaptersUrl: this.player.current === null ? '' : this.player.current.chaptersUrl,
       clock: this.player.clock,
       onSeek: (ms: number) => {

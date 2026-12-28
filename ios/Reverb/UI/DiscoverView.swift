@@ -274,13 +274,15 @@ struct DiscoverView: View {
 
     private var continueStrip: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("继续收听").font(.headline)
+            HStack {
+                Text("继续收听").font(.headline)
+                Spacer()
+                ResumePreviewToggle()
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(continueItems) { entry in
-                        ContinueCard(entry: entry, accent: accent) {
-                            player.playQueue([entry.episode], startIndex: 0)
-                        }
+                        ContinueCard(entry: entry, accent: accent)
                         .contextMenu {
                             Button {
                                 player.playNext(entry.episode)
@@ -846,39 +848,5 @@ private struct CategoryOrderSheet: View {
                 }
             }
         }
-    }
-}
-
-/// 「继续收听」横向卡片:封面 + 标题(两行) + 细进度条。点按续播。
-private struct ContinueCard: View {
-    let entry: HistoryEntry
-    var accent: Color
-    var onTap: () -> Void
-    private let width: CGFloat = 122
-
-    private var progress: Double {
-        guard entry.durationMs > 0 else { return 0 }
-        return min(1, max(0, Double(entry.positionMs) / Double(entry.durationMs)))
-    }
-
-    var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 6) {
-                Artwork(url: entry.episode.artworkUrl, size: width, corner: 10)
-                Text(entry.episode.title)
-                    .font(.callout).fontWeight(.medium)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .frame(width: width, height: 38, alignment: .topLeading)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.primary.opacity(0.10))
-                        Capsule().fill(accent).frame(width: geo.size.width * progress)
-                    }
-                }
-                .frame(width: width, height: 3)
-            }
-        }
-        .buttonStyle(.plain)
     }
 }

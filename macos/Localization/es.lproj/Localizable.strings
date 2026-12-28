@@ -657,3 +657,7 @@
 "下一集" = "Episodio siguiente";
 "播放列表 · %lld 首" = "Pistas en cola · %lld";
 "手动待播 · %lld 集" = "Episodios añadidos a la cola · %lld";
+"显示续听摘句" = "Mostrar extractos";
+"隐藏续听摘句" = "Ocultar extractos";
+"从 %@ 继续" = "Continuar desde %@";
+"回听 10 秒" = "Volver 10 s";

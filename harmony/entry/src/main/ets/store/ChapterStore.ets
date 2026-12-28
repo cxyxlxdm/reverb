@@ -1,4 +1,5 @@
-import { Chapter } from '../model/Models';
+import { ResumeContext } from '../util/ResumeContext';
+import { Chapter, Episode } from '../model/Models';
 import { ChaptersFetcher } from '../net/ChaptersFetcher';
 import { JsonFile } from './JsonFile';
 import { J } from '../net/Http';
@@ -19,12 +20,14 @@ export enum ChapterState {
 
 /// 一条章表缓存。`url` 参与命中判据(见 `readCache` 的注释)。
 class CachedChapters {
+  audioVersion: string;
   version: number;
   url: string;
   fetchedAt: number;
   chapters: Chapter[];
 
-  constructor(version: number, url: string, fetchedAt: number, chapters: Chapter[]) {
+  constructor(version: number, url: string, fetchedAt: number, chapters: Chapter[], audioVersion: string) {
+    this.audioVersion = audioVersion;
     this.version = version;
     this.url = url;
     this.fetchedAt = fetchedAt;
@@ -107,7 +110,7 @@ export class ChapterStore {
         } as Chapter);
       }
       this.cache[keys[i]] = new CachedChapters(
-        J.num(o, 'version'), J.str(o, 'url'), J.num(o, 'fetchedAt'), list);
+        J.num(o, 'version'), J.str(o, 'url'), J.num(o, 'fetchedAt'), list, J.str(o, 'audioVersion'));
     }
     Log.i(ChapterStore.TAG, `章节缓存加载 ${Object.keys(this.cache).length} 集`);
   }
@@ -127,7 +130,14 @@ export class ChapterStore {
   /**
    * 用户点开章节弹层时调用。命中缓存秒显;已成功或正在跑就不重复请求;失败过的允许再点一次。
    */
-  async loadFor(episodeId: string, chaptersUrl: string): Promise<void> {
+  alignedChapters(episode: Episode): Chapter[] {
+    const chapters = this.readCache(episode.id, episode.chaptersUrl);
+    const version = ResumeContext.version(episode);
+    if (!version || !chapters || !episode.chaptersUrl || this.cache[episode.id].audioVersion !== version) return [];
+    return chapters;
+  }
+
+  async loadFor(episodeId: string, chaptersUrl: string, audioVersion: string = ''): Promise<void> {
     if (episodeId !== this.episodeId) this.prepare(episodeId);
     if (chaptersUrl.length === 0) {
       this.chapterList = [];
@@ -155,7 +165,7 @@ export class ChapterStore {
       return;
     }
     this.chapterList = list;
-    this.writeCache(episodeId, chaptersUrl, list);
+    this.writeCache(episodeId, chaptersUrl, list, audioVersion);
     this.state = list.length === 0 ? ChapterState.Empty : ChapterState.Done;
   }
 
@@ -190,10 +200,10 @@ export class ChapterStore {
   }
 
   /// 整份写回。章表很小(单集几十条标题),同步写几十 KB 可以接受。
-  private writeCache(episodeId: string, chaptersUrl: string, chapters: Chapter[]): void {
+  private writeCache(episodeId: string, chaptersUrl: string, chapters: Chapter[], audioVersion: string): void {
     this.load();
     this.cache[episodeId] = new CachedChapters(
-      ChapterStore.CACHE_VERSION, chaptersUrl, Date.now(), chapters);
+      ChapterStore.CACHE_VERSION, chaptersUrl, Date.now(), chapters, audioVersion);
     const keys = Object.keys(this.cache);
     if (keys.length > ChapterStore.MAX_ENTRIES) {
       // 按 fetchedAt 升序淘汰最旧的。ArkTS 不支持 delete(arkts-no-delete),重建一份
@@ -220,7 +230,7 @@ export class ChapterStore {
         } as Record<string, Object>);
       }
       out[keys[i]] = {
-        'version': e.version, 'url': e.url, 'fetchedAt': e.fetchedAt, 'chapters': arr
+        'version': e.version, 'audioVersion': e.audioVersion, 'url': e.url, 'fetchedAt': e.fetchedAt, 'chapters': arr
       } as Record<string, Object>;
     }
     return out;

@@ -915,4 +915,8 @@
     <string name="transcript_word_mode">Per word</string>
     <string name="transcript_line_mode">Per line</string>
     <string name="transcript_mixed">Some words</string>
+    <string name="resume_hide">Hide listening previews</string>
+    <string name="resume_show">Show listening previews</string>
+    <string name="resume_at">Resume at %1$s</string>
+    <string name="resume_back">Back 10 s</string>
 </resources>

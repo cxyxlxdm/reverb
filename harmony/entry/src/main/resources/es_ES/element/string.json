@@ -2551,6 +2551,18 @@
     {
       "name": "transcript_focus_exit",
       "value": "Salir"
+    },
+    {
+      "name": "resume_hide",
+      "value": "Ocultar extractos"
+    },
+    {
+      "name": "resume_show",
+      "value": "Mostrar extractos"
+    },
+    {
+      "name": "resume_back",
+      "value": "Volver 10 s"
     }
   ]
 }

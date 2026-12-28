@@ -42,6 +42,13 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Replay10
+import com.yuyin.reverb.ui.components.formatTime
+import com.yuyin.reverb.util.ResumeContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1192,21 +1199,43 @@ private fun GuideCard() {
 private fun ContinueListeningStrip(entries: List<HistoryEntry>) {
     if (entries.isEmpty()) return
     val container = (LocalContext.current.applicationContext as ReverbApp).container
+    val settings = container.settingsStore
+    val preview by settings.resumePreview.collectAsStateWithLifecycle()
+    val speech by settings.transcriptLanguage.collectAsStateWithLifecycle()
+    val language by settings.language.collectAsStateWithLifecycle()
+    val playing by PlayerController.isPlaying.collectAsStateWithLifecycle()
+    val current by PlayerController.current.collectAsStateWithLifecycle()
     Column {
-        Text(
-            stringResource(R.string.continue_listening),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 6.dp)
-        )
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.continue_listening), style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f))
+            IconButton(onClick = { settings.setResumePreview(!preview) }) {
+                Icon(if (preview) Icons.Rounded.FormatQuote else Icons.Rounded.VisibilityOff,
+                    contentDescription = stringResource(if (preview) R.string.resume_hide else R.string.resume_show),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(entries, key = { it.episode.id }) { h ->
+                val ep = h.episode
+                val enabled = preview && !(playing && current?.id == ep.id)
+                val locale = speech.ifEmpty { language }
+                var snippet by remember(h, enabled, locale) { mutableStateOf<String?>(null) }
+                LaunchedEffect(h, enabled, locale) {
+                    if (!enabled) return@LaunchedEffect
+                    snippet = withContext(Dispatchers.IO) {
+                        if (!ResumeContext.permits(ep) { container.feedAuthStore.headerForUrl(it) != null }) return@withContext null
+                        container.transcriptStore.resumeSentence(ep, locale, h.positionMs)?.let { "“$it”" }
+                            ?: container.chapterStore.alignedChapters(ep).lastOrNull { it.startMs <= h.positionMs }?.title
+                    }
+                }
                 ContinueCard(
                     entry = h,
-                    onClick = { PlayerController.play(h.episode) },
+                    snippet = snippet,
+                    onClick = { PlayerController.playAt(ep, h.positionMs) },
                     onPlayNext = { PlayerController.playNext(h.episode) },
                     onEnqueue = { PlayerController.enqueue(h.episode) },
                     // 「删除」这一条就是标记已播完:横条的数据源**是历史列表**
@@ -1224,6 +1253,7 @@ private fun ContinueListeningStrip(entries: List<HistoryEntry>) {
 @Composable
 private fun ContinueCard(
     entry: HistoryEntry,
+    snippet: String?,
     onClick: () -> Unit,
     onPlayNext: () -> Unit,
     onEnqueue: () -> Unit,
@@ -1242,8 +1272,9 @@ private fun ContinueCard(
     Box {
         Column(
             Modifier
-                .width(132.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .width(270.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.07f))
                 .pointerInput(Unit) {
                     // Initial 阶段只「偷看」按下位置、不消费事件 —— 否则和 combinedClickable
                     // 抢同一个指针,点击/长按都会失效。
@@ -1253,27 +1284,43 @@ private fun ContinueCard(
                     }
                 }
                 .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
-                .padding(bottom = 8.dp)
+                .padding(start = 14.dp, end = 14.dp, top = 14.dp)
         ) {
-            com.yuyin.reverb.ui.components.Artwork(entry.episode.artworkUrl, size = 132, corner = 12)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                entry.episode.title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 2.dp)
-            )
-            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.yuyin.reverb.ui.components.Artwork(entry.episode.artworkUrl, size = 52, corner = 10)
+                Spacer(Modifier.width(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(entry.episode.title, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(entry.episode.podcastTitle, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
+            if (!snippet.isNullOrBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Text(snippet, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp),
+                modifier = Modifier.fillMaxWidth().height(3.dp),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val clock = formatTime(entry.positionMs)
+                val label = stringResource(R.string.resume_at, clock)
+                Icon(Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Text(clock, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f).semantics { contentDescription = label })
+                TextButton(onClick = { PlayerController.playAt(entry.episode, (entry.positionMs - 10_000L).coerceAtLeast(0)) }) {
+                    Icon(Icons.Rounded.Replay10, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.resume_back), style = MaterialTheme.typography.labelMedium)
+                }
+            }
         }
         // 零尺寸锚点:自身不占布局,只把菜单原点挪到手指按下处(贴边由 Compose 自行翻转)
         Box(Modifier.offset { IntOffset(pressPoint.x.roundToInt(), pressPoint.y.roundToInt()) }) {

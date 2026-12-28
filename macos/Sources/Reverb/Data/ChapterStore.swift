@@ -54,6 +54,7 @@ import Foundation
         /// 未 sanitize 的原始 id。文件名会把非字母数字折成 `_`,两条不同 id 可能撞同一个路径,
         /// 读回时拿这个字段核对归属(与 `TranscriptStore.Cached` 同一条)。
         let episodeId: String?
+        let audioVersion: String?
         let chapters: [Chapter]
     }
 
@@ -99,7 +100,7 @@ import Foundation
             guard self.episodeId == episode.id else { return }
             if let list {
                 self.chapters = list
-                self.writeCache(episodeId: episode.id, chaptersUrl: url, chapters: list)
+                self.writeCache(episode: episode, chaptersUrl: url, chapters: list)
                 self.state = list.isEmpty ? .empty : .done
             } else {
                 self.state = .failed
@@ -130,7 +131,7 @@ import Foundation
     ///
     /// 同步读:章表是几十条标题的小 JSON(几 KB),与逐字稿那份 192 KB 不是一个量级,
     /// 不值得为它多起一个后台任务。
-    private func readCache(episodeId: String, chaptersUrl: String) -> [Chapter]? {
+    private func readCache(episodeId: String, chaptersUrl: String, version: String? = nil) -> [Chapter]? {
         let url = cacheURL(episodeId: episodeId)
         guard let data = try? Data(contentsOf: url) else { return nil }
         guard let cached = try? JSONDecoder().decode(Cached.self, from: data) else {
@@ -139,6 +140,7 @@ import Foundation
             return nil
         }
         guard (cached.version ?? 0) == Self.cacheVersion else { return nil }
+        if let version, cached.audioVersion != version || cached.episodeId != episodeId { return nil }
         guard cached.url == chaptersUrl else { return nil }
         if let owner = cached.episodeId, owner != episodeId {
             Log.w("Chapters", "缓存归属不符(文件名撞车),丢弃 id=\(episodeId)")
@@ -147,9 +149,15 @@ import Foundation
         return cached.chapters
     }
 
-    private func writeCache(episodeId: String, chaptersUrl: String, chapters: [Chapter]) {
+    func alignedChapters(_ ep: Episode) -> [Chapter] {
+        guard !ep.chaptersUrl.isEmpty else { return [] }
+        return readCache(episodeId: ep.id, chaptersUrl: ep.chaptersUrl, version: ResumeContext.version(ep)) ?? []
+    }
+
+    private func writeCache(episode: Episode, chaptersUrl: String, chapters: [Chapter]) {
+        let episodeId = episode.id
         let c = Cached(version: Self.cacheVersion, url: chaptersUrl,
-                       episodeId: episodeId, chapters: chapters)
+                       episodeId: episodeId, audioVersion: ResumeContext.version(episode), chapters: chapters)
         guard let data = try? JSONEncoder().encode(c) else { return }
         try? data.write(to: cacheURL(episodeId: episodeId), options: .atomic)
     }

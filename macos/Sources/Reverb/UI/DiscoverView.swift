@@ -263,12 +263,14 @@ struct DiscoverView: View {
 
     private var continueStrip: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("继续收听").font(.title3).fontWeight(.semibold)
+            HStack {
+                Text("继续收听").font(.title3).fontWeight(.semibold)
+                Spacer()
+                ResumePreviewToggle()
+            }
             // macOS 的横向 ScrollView 不响应鼠标滚轮 / 拖动(H321),用带左右箭头的容器补鼠标入口。
-            HScrollRow(items: continueItems, pageSize: 3) { entry in
-                ContinueCard(entry: entry, accent: accent) {
-                    player.playQueue([entry.episode], startIndex: 0)
-                }
+            HScrollRow(items: continueItems, pageSize: 1) { entry in
+                ContinueCard(entry: entry, accent: accent)
                 // 横条卡是全 App **唯一**保留正向「标记为已播完」的地方(H192 / D7):
                 // 它按"未播完"过滤,这颗同时是把条目从横条上拿掉的入口。两端同口径。
                 .episodeContextMenu(entry.episode,
@@ -899,46 +901,5 @@ private struct CategoryOrderSheet: View {
         let j = i + delta
         guard items.indices.contains(j) else { return }
         withAnimation(.easeOut(duration: 0.15)) { items.swapAt(i, j) }
-    }
-}
-
-/// 「继续收听」横向卡片:封面 + 标题(两行) + 细进度条。点按续播。
-private struct ContinueCard: View {
-    let entry: HistoryEntry
-    var accent: Color
-    var onTap: () -> Void
-    @State private var hover = false
-
-    private let width: CGFloat = 132
-
-    private var progress: Double {
-        guard entry.durationMs > 0 else { return 0 }
-        return min(1, max(0, Double(entry.positionMs) / Double(entry.durationMs)))
-    }
-
-    var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 8) {
-                Artwork(url: entry.episode.artworkUrl, size: width, corner: 12)
-                    .shadow(color: .black.opacity(hover ? 0.20 : 0.10),
-                            radius: hover ? 12 : 6, y: hover ? 5 : 3)
-                Text(entry.episode.title)
-                    .font(.callout).fontWeight(.medium)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .frame(width: width, height: 40, alignment: .topLeading)
-                // 细进度条
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.primary.opacity(0.10))
-                        Capsule().fill(accent).frame(width: geo.size.width * progress)
-                    }
-                }
-                .frame(width: width, height: 3)
-            }
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.18), value: hover)
     }
 }

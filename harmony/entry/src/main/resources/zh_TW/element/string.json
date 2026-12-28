@@ -2551,6 +2551,18 @@
     {
       "name": "transcript_focus_exit",
       "value": "退出專注"
+    },
+    {
+      "name": "resume_hide",
+      "value": "隱藏摘句"
+    },
+    {
+      "name": "resume_show",
+      "value": "顯示摘句"
+    },
+    {
+      "name": "resume_back",
+      "value": "回聽 10 秒"
     }
   ]
 }

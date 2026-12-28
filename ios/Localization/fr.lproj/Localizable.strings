@@ -811,3 +811,7 @@
 "重试下载" = "Réessayer le téléchargement";
 "取消下载" = "Annuler le téléchargement";
 "移除失败任务" = "Retirer le téléchargement en échec";
+"显示续听摘句" = "Afficher les extraits";
+"隐藏续听摘句" = "Masquer les extraits";
+"从 %@ 继续" = "Reprendre à %@";
+"回听 10 秒" = "Reculer de 10 s";

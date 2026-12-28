@@ -97,6 +97,7 @@ export struct ChapterSheetView {
   @Prop fontScale: number;
   @ObjectLink store: ChapterStore;
   @Prop @Watch('onEpisode') episodeId: string;
+  @Prop audioVersion: string = '';
   @Prop @Watch('onEpisode') chaptersUrl: string;
   clock: PlaybackClock | null = null;
   onSeek: (ms: number) => void = () => {};
@@ -119,7 +120,7 @@ export struct ChapterSheetView {
   /// 点开就取(命中缓存在 store 里,反复开合不会重复下载)。切集时同一入口重新取。
   private onEpisode(): void {
     this.sample();
-    this.store.loadFor(this.episodeId, this.chaptersUrl);
+    this.store.loadFor(this.episodeId, this.chaptersUrl, this.audioVersion);
   }
 
   private sample(): void {

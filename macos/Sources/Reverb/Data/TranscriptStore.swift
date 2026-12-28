@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 /// 逐字稿的**缓存口径与时间轴不变式**。
 ///
@@ -117,7 +118,7 @@ enum TranscriptFormat {
     /// `episodeId` 同样可选,理由一致 —— 补这个字段之前写出的缓存没有它。它存的是**未 sanitize 的原始 id**:
     /// 文件名走 `sanitize`(非字母数字全折 `_` 且截 120),所以 `abc:def` 与 `abc_def` 会落到同一个路径;
     /// 读回时拿这个字段核对归属,对不上就当没缓存(REVIEW-2026-10-25 低·族 A 末尾,三端同改)。
-    private struct Cached: Codable { let version: Int?; let localeId: String; let complete: Bool; let segments: [TranscribedSegment]; let episodeId: String? }
+    private struct Cached: Codable { let version: Int?; let localeId: String; let complete: Bool; let segments: [TranscribedSegment]; let episodeId: String?; let audioVersion: String? }
 
     // MARK: - 对外
 
@@ -197,7 +198,7 @@ enum TranscriptFormat {
                 let segs = TranscriptFormat.monotonic(fetched)
                 segments = segs
                 state = .done
-                saveCache(episodeId: episode.id, localeId: localeId, segments: segs)
+                saveCache(episode: episode, localeId: localeId, segments: segs)
                 Log.i("Transcript", "用官方稿 \(segs.count) 句 id=\(episode.id)")
                 return
             }
@@ -216,7 +217,7 @@ enum TranscriptFormat {
             return
         }
         #endif
-        await run(gen: gen, episodeId: episode.id, audioURL: audioURL, localURL: localURL, localeId: localeId)
+        await run(gen: gen, episode: episode, audioURL: audioURL, localURL: localURL, localeId: localeId)
     }
 
     func cancel() {
@@ -267,7 +268,7 @@ enum TranscriptFormat {
     #else
     @available(iOS 26, *)
     #endif
-    private func run(gen: Int, episodeId: String, audioURL: String, localURL: URL?, localeId: String) async {
+    private func run(gen: Int, episode: Episode, audioURL: String, localURL: URL?, localeId: String) async {
         func stale() -> Bool { gen != generation }
 
         // 1) 解析可用 locale
@@ -338,7 +339,7 @@ enum TranscriptFormat {
             if stale() { return }
             volatileTail = ""
             state = .done
-            saveCache(episodeId: episodeId, localeId: localeId, segments: segments)
+            saveCache(episode: episode, localeId: localeId, segments: segments)
         } catch is CancellationError {
             // 静默:用户切走/取消
         } catch {
@@ -374,20 +375,34 @@ enum TranscriptFormat {
             return Cached(version: TranscriptFormat.version, localeId: cached.localeId,
                           complete: cached.complete,
                           segments: TranscriptFormat.monotonic(cached.segments),
-                          episodeId: cached.episodeId)
+                          episodeId: cached.episodeId, audioVersion: cached.audioVersion)
         }.value
     }
 
     /// 写缓存:同样在后台编码 + 写盘。segments 是值类型,捕获即快照,不存在数据竞争。
-    private func saveCache(episodeId: String, localeId: String, segments: [TranscribedSegment]) {
+    private func saveCache(episode: Episode, localeId: String, segments: [TranscribedSegment]) {
+        let episodeId = episode.id
         let url = cacheURL(episodeId: episodeId, localeId: localeId)
         let c = Cached(version: TranscriptFormat.version, localeId: localeId, complete: true,
-                       segments: segments, episodeId: episodeId)
+                       segments: segments, episodeId: episodeId, audioVersion: ResumeContext.version(episode))
         Task.detached(priority: .utility) {
             if let data = try? JSONEncoder().encode(c) {
                 try? data.write(to: url, options: .atomic)
             }
         }
+    }
+
+    func resumeSentence(_ entry: HistoryEntry, language: String) async -> String? {
+        let locale: String
+        switch language {
+        case "en", "fr", "es": locale = "en"
+        case "zh-Hans", "zh-Hant": locale = language
+        default: locale = Locale.current.language.languageCode?.identifier == "zh" ? "zh-Hans" : "en"
+        }
+        let ep = entry.episode
+        guard let cache = await loadCache(episodeId: ep.id, localeId: locale), cache.complete,
+              cache.episodeId == ep.id, cache.audioVersion == ResumeContext.version(ep) else { return nil }
+        return ResumeContext.sentence(cache.segments, at: entry.positionMs)
     }
 
     // MARK: - locale 映射
@@ -406,5 +421,51 @@ enum TranscriptFormat {
     private static func sanitize(_ s: String) -> String {
         let allowed = CharacterSet.alphanumerics
         return String(s.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" }).prefix(120).description
+    }
+}
+
+/// 续听卡只使用已落盘且可核对版本的内容，不触发转录、下载或切换播放器所属单集。
+enum ResumeContext {
+    static func version(_ ep: Episode) -> String {
+        let parts = [ep.id, ep.audioUrl, ep.pubDate, String(ep.durationSec)]
+        return SHA256.hash(data: Data(parts.joined(separator: "\n").utf8))
+            .map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func permits(_ ep: Episode, hasAuth: (String) -> Bool) -> Bool {
+        guard !ep.isLive, !ep.feedUrl.isEmpty, !ep.audioUrl.isEmpty else { return false }
+        for raw in [ep.feedUrl, ep.audioUrl, ep.transcriptUrl, ep.chaptersUrl] where !raw.isEmpty {
+            guard let url = URLComponents(string: raw), ["https", "http"].contains(url.scheme?.lowercased()),
+                  let host = url.host, !host.isEmpty, url.user == nil, url.password == nil,
+                  !hasAuth(raw), !raw.lowercased().contains("private"),
+                  !((url.queryItems ?? []).contains { item in
+                      ["key", "auth", "token", "signature", "password", "secret"].contains { item.name.lowercased().contains($0) }
+                  }) else { return false }
+        }
+        return true
+    }
+
+    static func sentence(_ lines: [TranscribedSegment], at position: Int) -> String? {
+        let ending = CharacterSet(charactersIn: "。！？.!?")
+        var buffer = ""
+        var last: String?
+        var previous = 0
+        for line in lines {
+            guard line.startMs >= previous, line.endMs > line.startMs else { return nil }
+            previous = line.startMs
+            if line.endMs > position { break }
+            if position - line.endMs > 60_000 { continue }
+            let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !buffer.isEmpty && text.first?.isASCII == true { buffer.append(" ") }
+            buffer += text
+            if let cut = buffer.rangeOfCharacter(from: ending, options: .backwards) {
+                let head = buffer[..<cut.lowerBound]
+                let start = head.rangeOfCharacter(from: ending, options: .backwards)?.upperBound ?? buffer.startIndex
+                let result = buffer[start..<cut.upperBound].trimmingCharacters(in: .whitespacesAndNewlines)
+                if result.count > 1 { last = result.count <= 160 ? result : nil }
+                buffer = String(buffer[cut.upperBound...])
+            } else if buffer.count > 160 { buffer = "" }
+        }
+        return last
     }
 }

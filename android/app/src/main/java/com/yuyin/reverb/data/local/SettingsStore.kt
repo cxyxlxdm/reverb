@@ -61,6 +61,13 @@ class SettingsStore(context: Context) {
      * 默认值翻成 true、与其它三端一致;开关保留,老用户已存的值仍沿用。
      * 关键词搜索与用户主动粘贴的 RSS / 视频链接不属于这个开关的裁剪范围。
      */
+    val resumePreview = MutableStateFlow(prefs.getBoolean("resume_preview", true))
+
+    fun setResumePreview(enabled: Boolean) {
+        prefs.edit().putBoolean("resume_preview", enabled).apply()
+        resumePreview.value = enabled
+    }
+
     val thirdPartyContentEnabled = MutableStateFlow(prefs.getBoolean("third_party_content_enabled", true))
     /**
      * 逐字高亮(默认开)。它管两件事:

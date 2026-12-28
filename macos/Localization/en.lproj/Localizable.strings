@@ -664,3 +664,7 @@
 "下一集" = "Next episode";
 "播放列表 · %lld 首" = "Tracks in queue · %lld";
 "手动待播 · %lld 集" = "Manually queued episodes · %lld";
+"显示续听摘句" = "Show listening previews";
+"隐藏续听摘句" = "Hide listening previews";
+"从 %@ 继续" = "Resume at %@";
+"回听 10 秒" = "Back 10 s";

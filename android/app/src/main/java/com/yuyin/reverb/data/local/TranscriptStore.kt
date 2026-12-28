@@ -1,6 +1,7 @@
 package com.yuyin.reverb.data.local
 
 import android.content.Context
+import com.yuyin.reverb.util.ResumeContext
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.TranscribedSegment
 import com.yuyin.reverb.data.model.TranscribedWord
@@ -220,7 +221,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                 _origin.value = TranscriptOrigin.PUBLISHER
                 _segments.value = segs
                 _state.value = State.Done
-                saveCache(episode.id, loc, segs, TranscriptOrigin.PUBLISHER)
+                saveCache(episode, loc, segs, TranscriptOrigin.PUBLISHER)
                 com.yuyin.reverb.util.Logger.i(TAG, "用官方稿 ${segs.size} 句 id=${episode.id}")
                 return
             }
@@ -285,7 +286,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             if (_state.value != State.NeedUnmetered) _state.value = State.Failed("")
         } else {
             _state.value = State.Done
-            saveCache(episode.id, loc, _segments.value, TranscriptOrigin.DEVICE)
+            saveCache(episode, loc, _segments.value, TranscriptOrigin.DEVICE)
         }
     }
 
@@ -295,11 +296,18 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         File(dir, "${sanitize(episodeId)}.${loc.ifEmpty { "auto" }}.json")
 
     /// 只认 `complete = true`、**时间轴口径没变**、且**归属对得上**的缓存 —— 半截的转写下次要重来,不该当成完整稿显示。
-    private fun loadCache(episodeId: String, loc: String): List<TranscribedSegment>? {
+    fun resumeSentence(episode: Episode, language: String, at: Long): String? {
+        val lines = loadCache(episode.id, localeFor(language), ResumeContext.version(episode)) ?: return null
+        return ResumeContext.sentence(lines, at)
+    }
+
+    private fun loadCache(episodeId: String, loc: String, version: String? = null): List<TranscribedSegment>? {
         val f = cacheFile(episodeId, loc)
         if (!f.exists()) return null
         return try {
             val root = JSONObject(f.readText())
+            if (version != null && (root.optString("audioVersion") != version ||
+                    root.optString("episodeId") != episodeId || root.optInt("version") != CACHE_VERSION)) return null
             if (!root.optBoolean("complete")) return null
             /**
              * **归属校验**(见 REVIEW-2026-10-25 低·族 A 末尾那条)。
@@ -354,7 +362,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                     )
                 )
             }
-            _origin.value = TranscriptOrigin.entries.firstOrNull { it.name == root.optString("origin") }
+            if (version == null) _origin.value = TranscriptOrigin.entries.firstOrNull { it.name == root.optString("origin") }
                 ?: TranscriptOrigin.UNKNOWN
             out.ifEmpty { null }
         } catch (e: Exception) {
@@ -363,7 +371,8 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         }
     }
 
-    private fun saveCache(episodeId: String, loc: String, segs: List<TranscribedSegment>, origin: TranscriptOrigin) {
+    private fun saveCache(episode: Episode, loc: String, segs: List<TranscribedSegment>, origin: TranscriptOrigin) {
+        val episodeId = episode.id
         try {
             val arr = JSONArray()
             for (s in segs) {
@@ -397,6 +406,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                     // (`abc:def` 与 `abc_def` 同名),见 REVIEW-2026-10-25 低·族 A 末尾那条。
                     // 把原始 id 写进内容,读侧比一句就能分辨这份稿到底是谁的。
                     .put("episodeId", episodeId)
+                    .put("audioVersion", ResumeContext.version(episode))
                     .put("segments", arr)
                     .toString()
             )

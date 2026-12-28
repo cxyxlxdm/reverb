@@ -214,6 +214,7 @@ export class SettingsStore {
    * 默认值翻成 true、与其它三端一致;开关保留,老用户已存的值仍沿用。
    * 关键词搜索与用户主动粘贴的 RSS / 视频链接不属于这个开关的裁剪范围。
    */
+  resumePreview: boolean = true;
   thirdPartyContentEnabled: boolean = true;
   /**
    * 逐字高亮:跟读时**逐字点亮**,而不是整句一起亮。与 Android `wordHighlight` 对齐。
@@ -263,6 +264,7 @@ export class SettingsStore {
     this.lanSyncEnabled = Prefs.getBool('lan_sync_enabled', true);
     this.audiusEnabled = Prefs.getBool('audius_enabled', false);
     this.bilibiliEnabled = Prefs.getBool('bilibili_enabled', false);
+    this.resumePreview = Prefs.getBool('resume_preview', true);
     this.thirdPartyContentEnabled = Prefs.getBool(SettingsStore.THIRD_PARTY_KEY, true);
     SettingsStore.writeThirdPartyContentForWidget(this.thirdPartyContentEnabled);
     AppStorage.setOrCreate(SettingsStore.THIRD_PARTY_KEY, this.thirdPartyContentEnabled);
@@ -442,6 +444,11 @@ export class SettingsStore {
     this.bilibiliEnabled = v;
     Prefs.put('bilibili_enabled', v);
   }
+  setResumePreview(enabled: boolean): void {
+    this.resumePreview = enabled;
+    Prefs.put('resume_preview', enabled);
+  }
+
   setThirdPartyContentEnabled(v: boolean): void {
     this.thirdPartyContentEnabled = v;
     SettingsStore.writeThirdPartyContentForWidget(v);

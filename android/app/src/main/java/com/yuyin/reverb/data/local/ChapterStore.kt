@@ -1,6 +1,7 @@
 package com.yuyin.reverb.data.local
 
 import android.content.Context
+import com.yuyin.reverb.util.ResumeContext
 import com.yuyin.reverb.data.model.Chapter
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.remote.ChaptersFetcher
@@ -106,11 +107,15 @@ class ChapterStore(context: Context, private val fetcher: ChaptersFetcher) {
      * 判据必须带 URL:发布方换了章表地址(或同一集被重新发布),旧文件里的章节仍然"看得懂"、
      * 时间也对得上,但它已经不是这一版节目了 —— 这种过期比读不出来更难发现。
      */
-    private fun loadCache(episode: Episode): List<Chapter>? {
+    fun alignedChapters(episode: Episode): List<Chapter> =
+        if (episode.chaptersUrl.isEmpty()) emptyList() else loadCache(episode, ResumeContext.version(episode)).orEmpty()
+
+    private fun loadCache(episode: Episode, version: String? = null): List<Chapter>? {
         val f = cacheFile(episode.id)
         if (!f.exists()) return null
         return try {
             val root = JSONObject(f.readText())
+            if (version != null && root.optString("audioVersion") != version) return null
             if (root.optInt("version") != CACHE_VERSION) return null
             if (root.optString("url") != episode.chaptersUrl) return null
             val arr = root.optJSONArray("chapters") ?: return null
@@ -149,6 +154,7 @@ class ChapterStore(context: Context, private val fetcher: ChaptersFetcher) {
             val root = JSONObject()
                 .put("version", CACHE_VERSION)
                 .put("url", episode.chaptersUrl)
+                .put("audioVersion", ResumeContext.version(episode))
                 .put("chapters", arr)
             cacheFile(episode.id).writeText(root.toString())
         } catch (e: Exception) {

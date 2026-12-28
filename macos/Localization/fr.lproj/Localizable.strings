@@ -662,3 +662,7 @@
 "下一集" = "Épisode suivant";
 "播放列表 · %lld 首" = "Titres en file · %lld";
 "手动待播 · %lld 集" = "Épisodes ajoutés à la file · %lld";
+"显示续听摘句" = "Afficher les extraits";
+"隐藏续听摘句" = "Masquer les extraits";
+"从 %@ 继续" = "Reprendre à %@";
+"回听 10 秒" = "Reculer de 10 s";
