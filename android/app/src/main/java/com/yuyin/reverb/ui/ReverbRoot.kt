@@ -40,6 +40,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocalActivity
+import androidx.compose.material.icons.rounded.Palette
+import com.yuyin.reverb.ui.screens.ThemeChoiceDialog
+import com.yuyin.reverb.ui.screens.themeLabel
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -449,14 +452,6 @@ private fun MainShell(
     val listenStats by container.listenStatsStore.stats.collectAsStateWithLifecycle()
     val totalListenMs = listenStats.sumOf { it.listenedMs }
     val systemDark = isSystemInDarkTheme()
-    // 当前生效的是不是深色:跟随系统档(0)按系统深浅判断,纯白(3)算浅色。
-    val drawerIsDark = when (themeMode) {
-        2 -> true
-        3 -> false
-        0 -> systemDark
-        else -> false
-    }
-
     fun slideDrawer(target: Float, onEnd: () -> Unit = {}) {
         drawerScope.launch {
             animate(
@@ -637,12 +632,7 @@ private fun MainShell(
                         closeDrawer()
                         rootNav.navigate("settings")
                     }
-                    DrawerThemeToggle(
-                        isDark = drawerIsDark,
-                        onClick = {
-                            container.settingsStore.setThemeMode(if (drawerIsDark) 1 else 2)
-                        }
-                    )
+                    DrawerThemeToggle(themeMode, systemDark, container.settingsStore::setThemeMode)
                 }
             }
         }
@@ -912,37 +902,42 @@ private fun DrawerItem(icon: ImageVector, label: String, summary: String? = null
     }
 }
 
-/** 抽屉底部左侧的日夜切换:当前深色就显示「日间模式」(点一下切浅色),反之亦然。 */
+/** 四种偏好中，只有「跟随系统」的有效明暗由设备决定。 */
+internal fun resolvedTheme(mode: Int, systemDark: Boolean): Int =
+    if (mode == 0) { if (systemDark) 2 else 1 } else mode
+
 @Composable
-private fun DrawerThemeToggle(isDark: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun DrawerThemeToggle(mode: Int, systemDark: Boolean, select: (Int) -> Unit) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var previous by rememberSaveable { mutableIntStateOf(-1) }
+    val current = resolvedTheme(mode, systemDark)
+    val target = if (previous >= 0) previous else if (current == 2) 1 else 2
+    val label = stringResource(themeLabel(mode))
+    DrawerItem(
+        icon = Icons.Rounded.Palette,
+        label = stringResource(R.string.sec_appearance),
+        summary = if (mode == 0) stringResource(R.string.drawer_system_current, label,
+            stringResource(themeLabel(current))) else label
+    ) { picking = true }
+    TextButton(
+        onClick = {
+            previous = if (previous >= 0) -1 else mode
+            select(target)
+        },
+        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = .09f), RoundedCornerShape(14.dp))
     ) {
-        Box(
-            Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Text(
-            stringResource(if (isDark) R.string.drawer_light_mode else R.string.drawer_dark_mode),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Icon(if (resolvedTheme(target, systemDark) == 2) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+            null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(if (previous >= 0) R.string.drawer_restore else R.string.drawer_switch,
+            stringResource(themeLabel(target))))
     }
+    if (picking) ThemeChoiceDialog(mode, onPick = {
+        previous = -1
+        picking = false
+        select(it)
+    }, onDismiss = { picking = false })
 }
 
 /**

@@ -837,4 +837,7 @@
     <string name="pref_random">随机连播</string>
     <string name="pref_contextual">情境连播</string>
     <string name="pref_other_tip">其他包含离线模型和日志。</string>
+    <string name="drawer_system_current">%1$s · 当前为%2$s</string>
+    <string name="drawer_switch">切到%1$s</string>
+    <string name="drawer_restore">切回%1$s</string>
 </resources>

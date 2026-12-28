@@ -324,7 +324,7 @@ fun SettingsScreen(
         if (minOf(dlBytes, modelBytes, logBytes) < 0L) null
         else StorageSummary(dlBytes, usage.bytes.values.sum(), modelBytes + logBytes)
     }
-    val theme = stringResource(THEME_LABEL_RES.getOrElse(themeMode) { THEME_LABEL_RES[0] })
+    val theme = stringResource(themeLabel(themeMode))
     val accent = stringResource(ACCENT_LABEL_RES.getOrElse(accentIndex) { ACCENT_LABEL_RES[0] })
     val enabled = stringResource(R.string.pref_on)
     val disabled = stringResource(R.string.pref_off)
@@ -407,7 +407,7 @@ fun SettingsScreen(
                 stringResource(R.string.set_region),
                 value = stringResource(REGION_OPTIONS.firstOrNull { it.code == regionOverride }?.labelRes ?: R.string.region_auto)
             ) { dlg = Dlg.REGION }
-            THEME -> SettingRow(stringResource(R.string.set_theme), value = stringResource(THEME_LABEL_RES.getOrElse(themeMode) { THEME_LABEL_RES[0] })) { dlg = Dlg.THEME }
+            THEME -> SettingRow(stringResource(R.string.set_theme), value = stringResource(themeLabel(themeMode))) { dlg = Dlg.THEME }
             COLOR -> SettingRow(
                 stringResource(R.string.set_accent),
                 value = stringResource(ACCENT_LABEL_RES.getOrElse(accentIndex) { ACCENT_LABEL_RES[0] }),
@@ -508,8 +508,7 @@ fun SettingsScreen(
             regionChoices.indexOfFirst { it.code == regionOverride }.coerceAtLeast(0),
             onPick = { i -> regionStore.setOverride(regionChoices[i].code); dlg = Dlg.NONE }, onDismiss = dismiss
         )
-        Dlg.THEME -> ChoiceDialog(
-            stringResource(R.string.dlg_theme_title), THEME_LABEL_RES.map { stringResource(it) }, themeMode,
+        Dlg.THEME -> ThemeChoiceDialog(themeMode,
             onPick = { i -> settings.setThemeMode(i); dlg = Dlg.NONE }, onDismiss = dismiss
         )
         Dlg.FONT -> ChoiceDialog(
@@ -922,6 +921,14 @@ private fun ColorSwatch(color: Color) {
             .clip(CircleShape)
             .background(color)
     )
+}
+
+internal fun themeLabel(mode: Int) = THEME_LABEL_RES.getOrElse(mode) { THEME_LABEL_RES[0] }
+
+@Composable
+internal fun ThemeChoiceDialog(mode: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    ChoiceDialog(stringResource(R.string.dlg_theme_title),
+        THEME_LABEL_RES.map { stringResource(it) }, mode, onPick, onDismiss)
 }
 
 @Composable

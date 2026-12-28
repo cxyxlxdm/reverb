@@ -813,4 +813,7 @@
     <string name="pref_random">Aléatoire</string>
     <string name="pref_contextual">Selon le contexte</string>
     <string name="pref_other_tip">Autres comprend les modèles hors ligne et les journaux.</string>
+    <string name="drawer_system_current">%1$s · Actuellement %2$s</string>
+    <string name="drawer_switch">Passer à %1$s</string>
+    <string name="drawer_restore">Revenir à %1$s</string>
 </resources>

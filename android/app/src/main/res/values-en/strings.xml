@@ -813,4 +813,7 @@
     <string name="pref_random">Shuffle</string>
     <string name="pref_contextual">Contextual</string>
     <string name="pref_other_tip">Other includes offline models and logs.</string>
+    <string name="drawer_system_current">%1$s · Now %2$s</string>
+    <string name="drawer_switch">Switch to %1$s</string>
+    <string name="drawer_restore">Return to %1$s</string>
 </resources>
