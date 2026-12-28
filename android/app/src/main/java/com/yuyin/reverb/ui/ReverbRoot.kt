@@ -77,6 +77,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -481,7 +482,7 @@ private fun MainShell(
     BackHandler(enabled = openSection != null) { openSection = null }
 
     var overlayPx by remember { mutableIntStateOf(0) }
-    val bottomPad = remember(overlayPx) { with(density) { overlayPx.toFloat().toDp() } + 8.dp }
+    val bottomPad = remember(overlayPx, density) { with(density) { overlayPx.toDp() } + 8.dp }
 
     val currentEpisode by PlayerController.current.collectAsStateWithLifecycle()
     val playing = currentEpisode != null
@@ -714,7 +715,10 @@ private fun MainShell(
                 )
             }
             // 底部常驻区:玻璃胶囊栏贴底撑满整宽(横滑可切 tab),播放条在它上方留一道缝。
-            // 整体高度注入 LocalGlassBottomPad 让列表让位。
+            // 渐变只占列表末尾已有的 24dp 留白。栏和系统手势区始终实底，
+            // 包括系统禁用模糊时。玻璃的描边、透镜和跟手动画仍由胶囊绘制。
+            val backing = MaterialTheme.colorScheme.background
+            val fade = 24.dp
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -723,8 +727,13 @@ private fun MainShell(
                     // 抽屉打开时底部栏(含迷你播放条)一起淡出:它是主界面的一部分,
                     // 右移后只会在侧边栏右缘露出一截,看着像压在侧边栏上。
                     .graphicsLayer { alpha = 1f - drawerP }
-                    .navigationBarsPadding()
+                    .background(Brush.verticalGradient(
+                        colors = listOf(backing.copy(alpha = 0f), backing),
+                        endY = with(density) { fade.toPx() }
+                    ))
+                    .padding(top = fade)
                     .onSizeChanged { overlayPx = it.height }
+                    .navigationBarsPadding()
             ) {
                 val bandH by animateDpAsState(
                     targetValue = if (playing) GLASS_BAR_H + MINI_GAP + MINI_H else GLASS_BAR_H,
