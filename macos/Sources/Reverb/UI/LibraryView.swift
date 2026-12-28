@@ -1,20 +1,18 @@
 import SwiftUI
 
-/// 音阁(1.1.8):桌面端用**横向 tab** 切换订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 音乐 / 电台,
-/// 不再像手机那样一行一个入口再推子页 —— 八行菜单在桌面既占地方又不好看。
-/// tab 内容直接铺在下方;电台关掉时那格不出现。
+/// 同一份选择驱动侧栏和窄窗目录，窗口变宽时恢复用户的折叠偏好。
 struct LibraryView: View {
     @Environment(\.columnActive) private var columnActive
     enum Section: String, CaseIterable, Identifiable, Hashable {
-        case subscriptions = "订阅"
+        case subscriptions = "我的订阅"
         case favorites = "收藏"
         case downloads = "下载"
         case queue = "待播"
-        case history = "历史"
+        case history = "播放历史"
         case notes = "批注"
         case bilibili = "哔哩哔哩"
         case music = "音乐"
-        case radio = "电台"
+        case radio = "直播电台"
         var id: String { rawValue }
 
         var symbol: String {
@@ -32,64 +30,87 @@ struct LibraryView: View {
         }
     }
 
+    struct Directory {
+        static let width: CGFloat = 208
+        let sidebar: Bool
+        let sections: [Section]
+
+        init(compact: Bool, collapsed: Bool, radioEnabled: Bool) {
+            sidebar = !compact && !collapsed
+            sections = Section.allCases.filter { radioEnabled || $0 != .radio }
+        }
+    }
+
+    @Environment(\.desktopLayout) private var layout
+    @SceneStorage("library.sidebar.collapsed") private var collapsed = false
+    @FocusState private var directoryFocused: Bool
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var settings: SettingsStore
-    /// 换 tab 时清掉根栈里的频道/UP 主页 —— 否则停在详情页点别的 tab 看着像没反应
-    /// (与根视图切「发现/追更/音阁」时那条同一口径)。
     @Binding var path: [Podcast]
     @State private var selected: Section = .subscriptions
     @State private var showListenStats = false
 
-    private var visibleSections: [Section] {
-        settings.radioEnabled ? Section.allCases : Section.allCases.filter { $0 != .radio }
+    private var directory: Directory {
+        Directory(compact: layout.compact, collapsed: collapsed, radioEnabled: settings.radioEnabled)
     }
 
-    private var accent: Color { Theme.accent(settings.accentIndex) }
+    private var sidebar: some View {
+        List(directory.sections, selection: Binding<Section?>(
+            get: { selected }, set: { if let value = $0 { selected = value } }
+        )) { section in
+            Label(LocalizedStringKey(section.rawValue), systemImage: section.symbol)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 4)
+                .tag(section)
+        }
+        .listStyle(.sidebar)
+        .accessibilityLabel(Text("音阁目录"))
+        .frame(width: Directory.width)
+    }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            // 横向 tab:文字 + 当前格下方一道强调色短线。不用 Picker(.segmented):
-            // 八格挤在一个原生分段控件里既窄又糊,文字 tab 桌面上一眼能扫完。
-            // 居中必须从 GeometryReader 拿视口宽:横向 ScrollView 给内容的是无上界宽度提案,
-            // `.frame(maxWidth: .infinity)` 会跟着内容宽走,八格仍然贴左(2026-12-18 修)。
-            // 这里显式把 frame 的 minWidth 钉成视口宽 —— 内容窄时 alignment 生效居中,
-            // 内容宽时 frame 自动跟着内容走,外层照常滚动。
-            GeometryReader { geo in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        ForEach(visibleSections) { s in
-                            Button {
-                                selected = s
-                                path = []
-                            } label: {
-                                Text(LocalizedStringKey(s.rawValue))
-                                    .font(.system(size: 13, weight: selected == s ? .semibold : .regular))
-                                    .foregroundStyle(selected == s ? accent : .secondary)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 10)
-                                    .overlay(alignment: .bottom) {
-                                        Rectangle()
-                                            .frame(height: 2)
-                                            .foregroundStyle(accent)
-                                            .opacity(selected == s ? 1 : 0)
-                                    }
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, Metrics.pagePadding)
-                    .frame(minWidth: geo.size.width, alignment: .center)
+    private var dropdown: some View {
+        HStack {
+            Picker("音阁目录", selection: $selected) {
+                ForEach(directory.sections) { section in
+                    Label(LocalizedStringKey(section.rawValue), systemImage: section.symbol)
+                        .tag(section)
                 }
             }
-            .frame(height: 40)
-            Divider()
-
-            // `.id(selected)` 让每个 tab 各持一份选择态/确认弹窗状态,切回来是干净的一页。
-            LibrarySectionPage(segment: selected)
-                .id(selected)
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(width: Directory.width)
+            Spacer()
         }
-        // 电台开关被关掉时,若当前正停在电台格,退回第一格(与可见 tab 列表保持一致)。
+        .padding(.horizontal, Metrics.pagePadding)
+        .padding(.vertical, 8)
+    }
+
+    private var focusBorder: some View {
+        RoundedRectangle(cornerRadius: 6)
+            .strokeBorder(Color.accentColor, lineWidth: directoryFocused ? 2 : 0)
+            .allowsHitTesting(false)
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if directory.sidebar {
+                sidebar.focused($directoryFocused)
+                    .overlay { focusBorder }
+                Divider()
+            }
+            VStack(spacing: 0) {
+                if !directory.sidebar {
+                    dropdown.focused($directoryFocused)
+                        .overlay { focusBorder }
+                    Divider()
+                }
+                LibrarySectionPage(segment: selected)
+                    .id(selected)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onChange(of: selected) { _ in path = [] }
         .onChange(of: settings.radioEnabled) { enabled in
             if !enabled && selected == .radio {
                 selected = .subscriptions
@@ -98,6 +119,14 @@ struct LibraryView: View {
         }
         .toolbar {
             if columnActive {
+                if !layout.compact {
+                    ToolbarItem(placement: .navigation) {
+                        Button { collapsed.toggle() } label: {
+                            Label(collapsed ? "显示音阁侧栏" : "隐藏音阁侧栏", systemImage: "sidebar.left")
+                        }
+                        .help(collapsed ? Text("显示音阁侧栏") : Text("隐藏音阁侧栏"))
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button { showListenStats = true } label: {
                         Label("收听时长", systemImage: "chart.bar.xaxis")
@@ -116,7 +145,7 @@ struct LibraryView: View {
 }
 
 /// 音阁某个 tab 的内容:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台。
-/// 由上方横向 tab 直接切换(不再推子页);工具栏只放当前 tab 自己的动作。
+/// 由侧栏或下拉目录直接切换(不再推子页);工具栏只放当前 tab 自己的动作。
 struct LibrarySectionPage: View {
     @Environment(\.columnActive) private var columnActive
     let segment: LibraryView.Section
