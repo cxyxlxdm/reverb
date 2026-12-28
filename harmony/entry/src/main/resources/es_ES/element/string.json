@@ -1570,7 +1570,11 @@
     },
     {
       "name": "starter_desc_local",
-      "value": "Reverb es una herramienta de RSS para pódcast: pega una dirección RSS arriba para suscribirte. Tus suscripciones se quedan en este dispositivo."
+      "value": "Busca el enlace RSS en la web del pódcast, cópialo y pégalo aquí."
+    },
+    {
+      "name": "recent_addresses",
+      "value": "Enlaces recientes"
     },
     {
       "name": "import_recommended",

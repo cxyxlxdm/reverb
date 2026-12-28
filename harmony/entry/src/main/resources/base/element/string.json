@@ -1570,7 +1570,11 @@
     },
     {
       "name": "starter_desc_local",
-      "value": "余音是一个播客 RSS 工具：在上方粘贴 RSS 地址即可订阅。你的订阅只保存在本机。"
+      "value": "在节目官网找到 RSS，复制链接后粘贴到这里。"
+    },
+    {
+      "name": "recent_addresses",
+      "value": "最近使用的地址"
     },
     {
       "name": "import_recommended",

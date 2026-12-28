@@ -1570,7 +1570,11 @@
     },
     {
       "name": "starter_desc_local",
-      "value": "Reverb is a podcast RSS tool: paste an RSS address above to subscribe. Your subscriptions stay on this device."
+      "value": "Find RSS on the podcast website, copy the link and paste it here."
+    },
+    {
+      "name": "recent_addresses",
+      "value": "Recent links"
     },
     {
       "name": "import_recommended",

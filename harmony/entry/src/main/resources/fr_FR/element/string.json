@@ -1570,7 +1570,11 @@
     },
     {
       "name": "starter_desc_local",
-      "value": "Reverb est un outil RSS pour podcasts : collez une adresse RSS ci-dessus pour vous abonner. Vos abonnements restent sur cet appareil."
+      "value": "Sur le site du podcast, trouvez le lien RSS, copiez-le puis collez-le ici."
+    },
+    {
+      "name": "recent_addresses",
+      "value": "Liens récents"
     },
     {
       "name": "import_recommended",

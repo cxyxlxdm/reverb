@@ -1570,7 +1570,11 @@
     },
     {
       "name": "starter_desc_local",
-      "value": "餘音是一個播客 RSS 工具：在上方貼上 RSS 位址即可訂閱。你的訂閱只儲存在本機。"
+      "value": "在節目官網找到 RSS，複製連結後貼到這裡。"
+    },
+    {
+      "name": "recent_addresses",
+      "value": "最近使用的位址"
     },
     {
       "name": "import_recommended",

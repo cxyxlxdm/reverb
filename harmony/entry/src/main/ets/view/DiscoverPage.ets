@@ -1073,25 +1073,7 @@ export struct DiscoverPage {
     }
   }
 
-  /**
-   * `CATALOG=false` 的降级渠道的首屏主体,**按有没有订阅分成两种布局**。
-   *
-   * 为什么分叉:原先不论有没有订阅,首屏顶着一大块「从添加订阅开始 + 导入推荐订阅」——
-   * 那是给零订阅的新用户看的引导,一个已有几十个订阅的人每次打开都先看见它,很怪。
-   *
-   * 分叉后:
-   *  - **零订阅** → 保持引导(标题 + 说明 + 导入按钮 + 引导卡),这本来就是它的场景;
-   *  - **有订阅** → 首屏变成"你自己的内容流":继续收听 + 最新更新,
-   *    导入入口降级成列表底部一行,仍然可用。
-   *
-   * 这样做**没有放宽合规口径**:展示的全是用户自己订阅的内容,不是可浏览的第三方节目目录
-   * (分类榜 / 电台 / 关键词检索一律仍然不存在,见 Features.CATALOG)。
-   *
-   * 这一节的「最新」与顶层「追更」页(`FeedPage`)是**同一个 InboxStore**,但这一节只铺
-   * 最新 `HOME_LATEST_MAX` 条(为什么切、以及为什么这一节下面那个导入入口还能够得到,见 `homeFeed`)。
-   * 两个入口指向同一个数据源是有意保留:首屏是"打开就看到",追更页是这一列自己的管理入口
-   * (标题栏那颗模式按钮按 `inbox` 存这一列的模式;这一节起播传空 tag,读不到那个模式)。
-   */
+  // 无订阅时给出本地 RSS 指引，有订阅时优先续听，再展示自己的更新。
   @Builder
   subscribeStarter() {
     if (this.subscriptions.subscriptions.length === 0) {
@@ -1101,30 +1083,38 @@ export struct DiscoverPage {
     }
   }
 
-  /**
-   * 零订阅时的引导。
-   *
-   * 导入是**整份导入 + 结果提示**,不做"列出来让你挑"的中间页 —— 那等于把目录搬回应用里。
-   * 导入后这些频道就是用户自己的订阅,在「音阁 · 订阅」里管理,与手动粘贴地址订阅的没有区别。
-   */
+  @Builder
+  rssGuide() {
+    Text(L.s('starter_desc_local'))
+      .fontSize(TypeScale.label * this.fontScale)
+      .fontColor(this.scheme.onSurfaceVariant)
+      .lineHeight(TypeScale.label * this.fontScale * 1.5)
+      .width('100%')
+      .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 4, bottom: 12 })
+  }
+
   @Builder
   starterOnboarding() {
     List({ scroller: this.starterScroller }) {
       ListItem() {
-        Column({ space: 6 }) {
-          Text(L.s('starter_title'))
-            .fontSize(TypeScale.titleSmall * this.fontScale)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.scheme.onBackground)
-            .width('100%')
-          Text(L.s('starter_desc'))
-            .fontSize(TypeScale.caption * this.fontScale)
-            .fontColor(this.scheme.onSurfaceVariant)
-            .lineHeight(TypeScale.caption * this.fontScale * 1.6)
-            .width('100%')
+        if (!Features.CATALOG) {
+          this.rssGuide()
+        } else {
+          Column({ space: 6 }) {
+            Text(L.s('starter_title'))
+              .fontSize(TypeScale.titleSmall * this.fontScale)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.scheme.onBackground)
+              .width('100%')
+            Text(L.s('starter_desc'))
+              .fontSize(TypeScale.caption * this.fontScale)
+              .fontColor(this.scheme.onSurfaceVariant)
+              .lineHeight(TypeScale.caption * this.fontScale * 1.6)
+              .width('100%')
+          }
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 8, bottom: 8 })
         }
-        .alignItems(HorizontalAlign.Start)
-        .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 8, bottom: 8 })
       }
       if (this.showGuide()) {
         ListItem() {
@@ -1144,17 +1134,7 @@ export struct DiscoverPage {
     .layoutWeight(1)
   }
 
-  /**
-   * 有订阅时的首屏:继续收听 + 最新更新(最新 `HOME_LATEST_MAX` 条)+ 底部导入入口。
-   *
-   * 整屏是**一个 List**,继续收听横条与底部入口都作为列表项一起滚 ——
-   * 分成"固定头 + 可滚列表"会在小屏上把最新更新压成一条缝。
-   *
-   * 这一节**只铺一截**而不是全量(2026-10-10 store 改成内存全量之后必须做的配套):
-   *  1. 它的下面还挂着「导入更多」那一行,全量之后被顶到几千行以下,再也够不着;
-   *  2. 这一节的定位是"打开就看到有新内容"的预览,列表管理与往下翻都在中间那一格(「追更」)。
-   * 切的是排序后的前缀,所以这一节看到的就是最新的那几条,与追更页开头逐条一致。
-   */
+  // 继续收听先于最新更新，两者同列表滚动。完整更新列表在「追更」。
   @Builder
   homeFeed() {
     Refresh({ refreshing: this.inbox.refreshing }) {
@@ -1328,6 +1308,9 @@ export struct DiscoverPage {
       .padding({ left: 4, right: 12, top: Metrics.topPadding, bottom: 6 })
       .alignItems(VerticalAlign.Center)
 
+      if (!Features.CATALOG && !this.searched && this.query.trim().length === 0) {
+        this.rssGuide()
+      }
       if (this.searched) {
         this.searchResults()
       } else if (this.searchNotice.length > 0) {
@@ -1358,7 +1341,7 @@ export struct DiscoverPage {
   searchHistoryPanel() {
     Column() {
       Row({ space: 16 }) {
-        Text(L.s('search_history_title'))
+        Text(Features.CATALOG ? L.s('search_history_title') : L.s('recent_addresses'))
           .fontSize(TypeScale.labelLarge * this.fontScale)
           .fontColor(this.scheme.onSurfaceVariant)
           .layoutWeight(1)
