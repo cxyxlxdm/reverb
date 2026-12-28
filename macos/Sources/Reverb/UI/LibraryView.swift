@@ -30,14 +30,15 @@ struct LibraryView: View {
         }
     }
 
+    @ObservedObject private var navigation = NavigationStore.shared
     struct Directory {
         static let width: CGFloat = 208
         let sidebar: Bool
         let sections: [Section]
 
-        init(compact: Bool, collapsed: Bool, radioEnabled: Bool) {
+        init(compact: Bool, collapsed: Bool, radioEnabled: Bool, disabled: Set<String> = []) {
             sidebar = !compact && !collapsed
-            sections = Section.allCases.filter { radioEnabled || $0 != .radio }
+            sections = Section.allCases.filter { (radioEnabled || $0 != .radio) && !disabled.contains(String(describing: $0)) }
         }
     }
 
@@ -53,7 +54,7 @@ struct LibraryView: View {
     @State private var showListenStats = false
 
     private var directory: Directory {
-        Directory(compact: layout.compact, collapsed: collapsed, radioEnabled: settings.radioEnabled)
+        Directory(compact: layout.compact, collapsed: collapsed, radioEnabled: settings.radioEnabled, disabled: navigation.value.disabled)
     }
 
     private var sidebar: some View {
@@ -114,6 +115,9 @@ struct LibraryView: View {
             }
         }
         .onChange(of: selected) { _ in path = [] }
+        .onChange(of: directory.sections) { sections in
+            if !sections.contains(selected) { selected = .subscriptions; path = [] }
+        }
         .onChange(of: settings.radioEnabled) { enabled in
             if !enabled && selected == .radio {
                 selected = .subscriptions

@@ -849,7 +849,7 @@ struct FeatureSwitchSheet: View {
 
                 Toggle("逐字稿", isOn: $settings.transcriptionEnabled)
                     .toggleStyle(.checkbox)
-                Toggle("电台", isOn: $settings.radioEnabled)
+                ModuleSwitches(settings: settings, player: player)
                     .toggleStyle(.checkbox)
                 Toggle("投放", isOn: $settings.castEnabled)
                     .toggleStyle(.checkbox)
@@ -868,10 +868,6 @@ struct FeatureSwitchSheet: View {
             .padding(20)
         }
         .frame(width: 400)
-        // 直播流没有"整段"边界,关掉入口后留着只会持续耗流量;普通播客/下载音频不动。
-        .onChange(of: settings.radioEnabled) { on in
-            if !on && player.current?.isLive == true { player.close() }
-        }
     }
 }
 

@@ -277,3 +277,52 @@ struct NavigationEditor: View {
         }
     }
 }
+
+struct ModuleSwitches: View {
+    @ObservedObject var settings: SettingsStore
+    @ObservedObject var player: PlayerController
+    @ObservedObject private var store = NavigationStore.shared
+    @State private var pending: NavRoute?
+    @State private var failed = false
+    private func enabled(_ item: NavRoute) -> Bool {
+        item == .radio ? settings.radioEnabled : store.value.permits(item)
+    }
+    private func apply(_ item: NavRoute, on: Bool) {
+        var next = store.value
+        if on { next.disabled.remove(item.module) }
+        else { next.disabled.insert(item.module) }
+        next.repair()
+        // 广播沿用旧偏好作为唯一开关。开回时不复原已移出的入口。
+        if item == .radio { next.disabled.remove("radio") }
+        do {
+            try store.commit(next)
+            if item == .radio { settings.radioEnabled = on }
+            if !on && player.current?.navigationModule == item.module { player.close() }
+        } catch { failed = true }
+    }
+    private func impact(_ item: NavRoute) -> String {
+        let affected = store.value.scenes.values.filter { scene in
+            scene.items.contains { $0.module == item.module }
+        }
+        var lines = [NSLocalizedString(item.caption, comment: ""),
+                     NSLocalizedString("将移出相关入口，保留资料。影响场景数", comment: "") + " " + String(affected.count)]
+        if affected.contains(where: { $0.items.allSatisfy { $0.module == item.module } }) {
+            lines.append(NSLocalizedString("空布局将补入音阁", comment: ""))
+        }
+        if player.current?.navigationModule == item.module { lines.append(NSLocalizedString("将停止当前音频", comment: "")) }
+        return lines.joined(separator: "\n")
+    }
+    var body: some View {
+        ForEach([NavRoute.music, .radio, NavRoute("bilibili")]) { route in
+            Toggle(LocalizedStringKey(route.caption), isOn: Binding(get: { enabled(route) }, set: { on in
+                if on { apply(route, on: true) } else { pending = route }
+            }))
+        }
+        .alert("确认停用", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+               presenting: pending) { item in
+            Button("确认停用", role: .destructive) { apply(item, on: false) }
+            Button("取消", role: .cancel) {}
+        } message: { item in Text(verbatim: impact(item)) }
+        .alert("布局未保存", isPresented: $failed) { Button("取消", role: .cancel) {} }
+    }
+}

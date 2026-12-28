@@ -705,7 +705,7 @@ struct FeatureSwitchSheet: View {
             Form {
                 Section {
                     Toggle("逐字稿", isOn: $settings.transcriptionEnabled)
-                    Toggle("直播电台", isOn: $settings.radioEnabled)
+                    ModuleSwitches(settings: settings, player: player)
                     Toggle("投放", isOn: $settings.castEnabled)
                     Toggle("局域网同步", isOn: $settings.lanSyncEnabled)
                 } footer: {
@@ -720,10 +720,6 @@ struct FeatureSwitchSheet: View {
                     Button("完成") { dismiss() }
                 }
             }
-        }
-        // 直播流没有"整段"边界,关掉入口后留着只会持续耗流量;普通播客/下载音频不动。
-        .onChange(of: settings.radioEnabled) { on in
-            if !on && player.current?.isLive == true { player.close() }
         }
     }
 }

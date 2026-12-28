@@ -27,6 +27,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
 }
 
 struct LibraryView: View {
+    @ObservedObject private var navigation = NavigationStore.shared
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var settings: SettingsStore
     @State private var showListenStats = false
@@ -47,7 +48,7 @@ struct LibraryView: View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
-                    ForEach(LibrarySection.allCases) { section in
+                    ForEach(LibrarySection.allCases.filter { !navigation.value.disabled.contains(String(describing: $0)) }) { section in
                         if section == .bilibili {
                             Color.clear.frame(height: 16).accessibilityHidden(true)
                         } else if section != .subscriptions {
@@ -118,6 +119,7 @@ struct LibraryView: View {
 }
 
 struct LibrarySectionView: View {
+    @ObservedObject private var navigation = NavigationStore.shared
     let section: LibrarySection
     let scrollTopToken: Int
     @EnvironmentObject var env: AppEnvironment
@@ -173,6 +175,9 @@ struct LibrarySectionView: View {
 
     private var page: some View {
         Group {
+            if navigation.value.disabled.contains(String(describing: section)) {
+                Text("暂时无法打开此入口")
+            } else {
             switch section {
             case .subscriptions: subscriptionsGrid
             case .favorites: favoritesList
@@ -182,6 +187,7 @@ struct LibrarySectionView: View {
             case .notes: notesList
             case .music: MusicLibraryView()
             case .bilibili: BilibiliFollowSheet(embedded: true)
+            }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

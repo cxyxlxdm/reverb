@@ -525,7 +525,14 @@ final class PlayerController: ObservableObject {
 
     /// 只装载、不出声(暂停态)。小组件在 `playback_state.current` 为空时从历史里取到那一集,
     /// 点开时播放页得有东西可画,又不该自动播 —— 与 Android `prepare(episode)` 同一条口径。
+    private func permitsPlayback(_ episode: Episode) -> Bool {
+        let module = episode.navigationModule
+        guard module != "subscriptions" else { return true }
+        return !NavigationStore.shared.value.disabled.contains(module) && (module != "radio" || settings?.radioEnabled != false)
+    }
+
     func prepare(_ episode: Episode) {
+        guard permitsPlayback(episode) else { return }
         guard current?.id != episode.id else { return }
         loadRetries = 0
         if radioMode { stopRadio() }
@@ -550,6 +557,8 @@ final class PlayerController: ObservableObject {
             Log.w("Player", "playQueue 空队列,忽略")
             return
         }
+        let requested = episodes[min(max(startIndex, 0), episodes.count - 1)]
+        guard permitsPlayback(requested) else { notifyUnplayable(requested, userInitiated: true); return }
         loadRetries = 0
         if radioMode { stopRadio() }
         queue = episodes
@@ -690,6 +699,7 @@ final class PlayerController: ObservableObject {
     /// 才发生;解析失败只弹一条提示,当前一集与它的声音原样不动。
     private func playEpisode(_ episode: Episode, isRadio: Bool = false, autoplay: Bool = true,
                              restoreMs: Int? = nil) {
+        guard permitsPlayback(episode) else { notifyUnplayable(episode, userInitiated: autoplay); return }
         undoClose = nil
         let returnPoint = switchingFrom
         switchingFrom = nil
@@ -786,6 +796,7 @@ final class PlayerController: ObservableObject {
                                isRadio: Bool, autoplay: Bool, restoreMs: Int?,
                                downloaded: URL?, cached: URL?,
                                resolved: StreamResolution?, returnPoint: EpisodeReturn?) {
+        guard permitsPlayback(episode) else { return }
         // 电台的退出放在**提交之后**:解析失败时用户听着的那一台不该被顺手停掉
         if !isRadio && radioMode { stopRadio() }
         lastIsRadio = isRadio
@@ -1689,5 +1700,13 @@ final class PlayerController: ObservableObject {
         }
         lastCountedPosMs = positionMs
         lastCountedEpId = ep.id
+    }
+}
+
+extension Episode {
+    @MainActor var navigationModule: String {
+        if isMusic { return "music" }
+        if isLive { return "radio" }
+        return BilibiliSource.isPseudo(audioUrl) ? "bilibili" : "subscriptions"
     }
 }

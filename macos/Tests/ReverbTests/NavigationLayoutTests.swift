@@ -18,6 +18,20 @@ final class NavigationLayoutTests: XCTestCase {
         XCTAssertNotEqual(shelf.listIDs?["B"], id)
     }
 
+    func testDisableAcrossScenesAndReenable() {
+        var layout = NavigationLayout()
+        let pin = NavRoute("playlist:" + UUID().uuidString)
+        layout.scene = NavScene(items: [pin, .music], home: pin)
+        layout.disabled.insert("music")
+        layout.repair()
+        XCTAssertEqual(layout.scene.items, [.library])
+        XCTAssertFalse(layout.scenes.values.contains { $0.items.contains(.music) })
+        layout.disabled.remove("music")
+        layout.repair()
+        XCTAssertEqual(layout.scene.home, .library)
+        XCTAssertTrue(layout.permits(pin))
+    }
+
     func testRepair() throws {
         var layout = NavigationLayout()
         let secret = "https://user:pass@host/feed"
