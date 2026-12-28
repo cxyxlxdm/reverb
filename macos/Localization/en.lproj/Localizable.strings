@@ -645,3 +645,7 @@
 "Esc 取消" = "Esc to cancel";
 "已暂停" = "Paused";
 "已听完" = "Played";
+"请再减少 %lld 个字符" = "Characters to remove: %lld";
+"请输入歌单名" = "Enter a playlist name";
+"请换一个歌单名" = "Choose another playlist name";
+"歌单已存在，选用此歌单" = "Use the existing playlist";

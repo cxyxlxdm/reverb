@@ -643,3 +643,7 @@
 "Esc 取消" = "Échap pour annuler";
 "已暂停" = "En pause";
 "已听完" = "Écouté";
+"请再减少 %lld 个字符" = "Caractères à retirer : %lld";
+"请输入歌单名" = "Saisissez un nom de playlist";
+"请换一个歌单名" = "Choisissez un autre nom de playlist";
+"歌单已存在，选用此歌单" = "Choisir la playlist existante";

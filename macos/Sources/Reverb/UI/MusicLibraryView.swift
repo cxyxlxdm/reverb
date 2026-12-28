@@ -399,6 +399,22 @@ struct MusicHeart: View {
     }
 }
 
+/// 按扩展字素簇计数，保留原输入，只有保存的名称去掉首尾空白。
+struct PlaylistName {
+    static let limit = 80
+    let name: String
+    let count: Int
+    let duplicate: Bool
+    var remaining: Int { Self.limit - count }
+    var canCreate: Bool { remaining >= 0 && !name.isEmpty && name != "*" && !duplicate }
+
+    init(_ draft: String, existing: [String]) {
+        name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        count = draft.count
+        duplicate = count <= Self.limit && existing.contains(name)
+    }
+}
+
 private struct PlaylistSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var shelf = MusicShelf.shared
@@ -423,13 +439,45 @@ private struct PlaylistSheet: View {
         _creating = State(initialValue: keys.isEmpty)
     }
 
-    private var name: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var duplicate: Bool { names.contains(name) }
+    private var input: PlaylistName { PlaylistName(draft, existing: names) }
+    private var name: String { input.name }
+
+    @ViewBuilder
+    private var nameFeedback: some View {
+        let value = input
+        if value.remaining <= 10 {
+            HStack {
+                if value.remaining < 0 {
+                    Text("请再减少 \(0 - value.remaining) 个字符").foregroundStyle(.red)
+                }
+                Spacer()
+                Text(verbatim: "\(value.count) / \(PlaylistName.limit)")
+                    .monospacedDigit().foregroundStyle(.secondary)
+                    .accessibilityIdentifier("playlist.count")
+            }.font(.footnote)
+        }
+        if value.remaining >= 0 {
+            if value.name.isEmpty {
+                Text("请输入歌单名").font(.footnote).foregroundStyle(.secondary)
+            } else if value.name == "*" {
+                Text("请换一个歌单名").font(.footnote).foregroundStyle(.red)
+            } else if value.duplicate {
+                Button {
+                    chosen.insert(value.name)
+                    draft = ""
+                    creating = false
+                } label: {
+                    Label("歌单已存在，选用此歌单", systemImage: "checkmark.circle")
+                        .font(.subheadline).frame(minHeight: 44)
+                }.buttonStyle(.borderless)
+            }
+        }
+    }
 
     #if os(iOS)
     private var primaryLabel: LocalizedStringKey { creating ? "创建并添加" : "完成" }
     private var canSave: Bool {
-        creating ? !name.isEmpty && name != "*" && !duplicate : original != chosen
+        creating ? input.canCreate : original != chosen
     }
 
     private var nameField: some View {
@@ -447,9 +495,6 @@ private struct PlaylistSheet: View {
                         .strokeBorder(focused ? Color.accentColor : Color.secondary, lineWidth: focused ? 2 : 1))
                     .accessibilityLabel(Text("歌单名"))
                     .accessibilityIdentifier("playlist.name")
-                    .onChange(of: draft) { _, value in
-                        if value.count > 80 { draft = String(value.prefix(80)) }
-                    }
                     .task { focused = true }
                 if !names.isEmpty {
                     Button { draft = ""; creating = false } label: {
@@ -458,25 +503,12 @@ private struct PlaylistSheet: View {
                     }.buttonStyle(.plain).accessibilityLabel(Text("取消新建"))
                 }
             }
-            if name.isEmpty {
-                Text("请输入歌单名").font(.footnote).foregroundStyle(.secondary)
-            } else if name == "*" {
-                Text("请换一个歌单名").font(.footnote).foregroundStyle(.red)
-            } else if duplicate {
-                Button {
-                    chosen.insert(name)
-                    draft = ""
-                    creating = false
-                } label: {
-                    Label("歌单已存在，选用此歌单", systemImage: "checkmark.circle")
-                        .font(.subheadline).frame(minHeight: 44)
-                }.buttonStyle(.borderless)
-            }
+            nameFeedback
         }
     }
     #else
     private var primaryLabel: LocalizedStringKey { "完成" }
-    private var canSave: Bool { !duplicate && name != "*" && (!name.isEmpty || original != chosen) }
+    private var canSave: Bool { input.canCreate || (name.isEmpty && input.remaining >= 0 && original != chosen) }
     #endif
 
     private var newPlaylist: some View {
@@ -488,16 +520,13 @@ private struct PlaylistSheet: View {
                 HStack {
                     TextField("新建歌单", text: $draft).focused($focused)
                         .textFieldStyle(.roundedBorder)
-                        .onChange(of: draft) { value in
-                            if value.count > 80 { draft = String(value.prefix(80)) }
-                        }
                     if !names.isEmpty {
                         Button { draft = ""; creating = false } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                         }.buttonStyle(.plain).accessibilityLabel(Text("取消"))
                     }
                 }.frame(minHeight: 44)
-                if duplicate { Text("歌单已存在，请直接勾选").font(.caption).foregroundStyle(.red) }
+                nameFeedback
                 #endif
             } else {
                 Button { creating = true; focused = true } label: {
@@ -524,7 +553,7 @@ private struct PlaylistSheet: View {
                     ForEach(names, id: \.self) { key in
                         Button {
                             if !chosen.insert(key).inserted { chosen.remove(key) }
-                            if name == key { draft = ""; creating = false }
+                            if input.duplicate && name == key { draft = ""; creating = false }
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "music.note.list").foregroundStyle(.secondary)
@@ -543,6 +572,7 @@ private struct PlaylistSheet: View {
                 }
             }
             Button {
+                guard canSave else { return }
                 shelf.assign(ep, to: name.isEmpty ? chosen : chosen.union([name]))
                 dismiss()
             } label: {

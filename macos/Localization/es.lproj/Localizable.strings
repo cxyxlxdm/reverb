@@ -638,3 +638,7 @@
 "Esc 取消" = "Esc para cancelar";
 "已暂停" = "En pausa";
 "已听完" = "Escuchado";
+"请再减少 %lld 个字符" = "Caracteres que debes eliminar: %lld";
+"请输入歌单名" = "Escribe el nombre de la lista";
+"请换一个歌单名" = "Elige otro nombre para la lista";
+"歌单已存在，选用此歌单" = "Usar la lista existente";
