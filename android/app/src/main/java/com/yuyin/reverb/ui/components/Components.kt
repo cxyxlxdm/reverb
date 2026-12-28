@@ -13,7 +13,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -212,6 +215,8 @@ fun coverChannelJump(episode: Episode, allow: Boolean = true): (() -> Unit)? {
     return { open(episode) }
 }
 
+private val categoryShape = RoundedCornerShape(17.dp)
+
 /** 仅选中项有底色。指示器跟随翻页，全部分类入口不参与横向滚动。 */
 @Composable
 fun GlassChipsRow(
@@ -258,6 +263,7 @@ fun GlassChipsRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 labels.forEachIndexed { i, label ->
+                    val press = remember { MutableInteractionSource() }
                     val sel = i == selected
                     val fg by animateColorAsState(
                         targetValue = if (sel) colorScheme.primary else colorScheme.onSurfaceVariant,
@@ -270,13 +276,17 @@ fun GlassChipsRow(
                                 metrics[i] = c.positionInWindow().x - boxOriginX + scroll.value to c.size.width.toFloat()
                             }
                             .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .selectable(selected = sel, role = Role.Tab) { onSelect(i) }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                            .selectable(selected = sel, role = Role.Tab, interactionSource = press,
+                                indication = null) { onSelect(i) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(label, style = MaterialTheme.typography.labelLarge, color = fg,
-                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                        // 外层保留 48dp 触控区，反馈与滑动指示器共用同一胶囊边界。
+                        Box(Modifier.height(chipHeight).clip(categoryShape)
+                            .indication(press, LocalIndication.current).padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center) {
+                            Text(label, style = MaterialTheme.typography.labelLarge, color = fg,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                        }
                     }
                 }
             }
@@ -356,7 +366,7 @@ private fun ChipsCapsule(
             }
             .width(if (w != null && w > 0f) with(density) { w.toDp() } else 0.dp)
             .height(height)
-            .background(colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(17.dp))
+            .background(colorScheme.primary.copy(alpha = 0.12f), categoryShape)
     )
 }
 
