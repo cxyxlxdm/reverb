@@ -850,4 +850,5 @@
     <string name="inbox_show_all">Tout afficher</string>
     <string name="player_cover_tab">Pochette</string>
     <string name="player_notes_tab">Résumé</string>
+    <string name="player_local_output">Cet appareil</string>
 </resources>

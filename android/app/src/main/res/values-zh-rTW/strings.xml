@@ -850,4 +850,5 @@
     <string name="inbox_show_all">顯示全部</string>
     <string name="player_cover_tab">封面</string>
     <string name="player_notes_tab">簡介</string>
+    <string name="player_local_output">本機播放</string>
 </resources>

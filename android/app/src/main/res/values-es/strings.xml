@@ -850,4 +850,5 @@
     <string name="inbox_show_all">Mostrar todo</string>
     <string name="player_cover_tab">Portada</string>
     <string name="player_notes_tab">Resumen</string>
+    <string name="player_local_output">Este dispositivo</string>
 </resources>

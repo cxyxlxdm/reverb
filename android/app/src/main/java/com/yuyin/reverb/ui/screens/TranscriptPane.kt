@@ -115,10 +115,6 @@ fun TranscriptPane(
     localPath: String?,
     engine: com.yuyin.reverb.playback.asr.AsrEngine?,
     active: Boolean,
-    /**
-     * 搜索展开状态与顶栏共用。1.1.2 起搜索入口搬到了播放页顶栏(第三页才出现):
-     * 逐字稿页里再摆一排图标会显得是顶栏溢出的第二行,而顶栏本来就快占满 393dp。
-     */
     searching: Boolean,
     onSearchingChange: (Boolean) -> Unit
 ) {
@@ -252,7 +248,6 @@ fun TranscriptPane(
                     Progress(stringResource(R.string.transcript_running))
                 } else {
                     Column(Modifier.fillMaxSize()) {
-                        // 搜索条只在展开时占一行;平时正文从页面顶端开始(顶栏那一排归播放页)
                         if (segments.isNotEmpty() && searching) {
                             TranscriptToolbar(
                                 query = query,
@@ -267,15 +262,21 @@ fun TranscriptPane(
                                 onNext = { step(1) }
                             )
                         }
-                        // 译稿入口只在稿子齐了之后出现：流式识别期间每来一句都要重译，
-                        // 那是把几分钟的计算浪费在还在变的正文上（与 Apple 端同一条门槛）。
-                        if (state is TranscriptStore.State.Done) {
-                            TranslationBar(
-                                state = translationState,
-                                shows = translationShows,
-                                source = translationSource ?: detectedSource,
-                                onTap = onTranslate
-                            )
+                        if (segments.isNotEmpty() && !searching) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { onSearchingChange(true) }) {
+                                    Icon(Icons.Rounded.Search, stringResource(R.string.transcript_search))
+                                }
+                                // 识别结束后才允许翻译，避免每新增一句都重译整篇。
+                                if (state is TranscriptStore.State.Done) {
+                                    TranslationBar(
+                                        state = translationState,
+                                        shows = translationShows,
+                                        source = translationSource ?: detectedSource,
+                                        onTap = onTranslate
+                                    )
+                                }
+                            }
                         }
                         TranscriptList(
                             segments, tail, currentIndex, nowMs,
@@ -568,8 +569,6 @@ private fun AnnotatedString.Builder.addSearchMarks(ranges: List<IntRange>, color
 /**
  * 逐字稿页顶部的翻译条（1.1.7）：左边是状态，右边是动作。
  *
- * 为什么不放进播放页顶栏：393dp 真机上顶栏已有搜索 / 倍速 / 睡眠 / 收藏 / ⋮ 五个控件，
- * 再加一颗必然溢出；而翻译状态（正在下载翻译模型 / 正在翻译 x/y）本来就需要一行位置。
  * 语义与 Apple 端 `TranslateButton` 一致：进行中不给按，失败/被蜂窝闸门拦下时按钮变成「重试」，
  * 稿子不是中英时如实说「暂不支持」并且不摆按钮。
  */
@@ -641,8 +640,6 @@ private fun TranslationBar(
 /**
  * 搜索展开后的输入条:搜索词 / 命中数 / 上一处 / 下一处 / 关闭。
  *
- * 1.1.2 起搜索与导出入口都在播放页顶栏(第三页才出现)。这里只在展开时占一行,
- * 顶栏是唯一的常驻控件行,正文从页面顶端开始 —— 不再有"图标溢出到第二行"的观感。
  */
 @Composable
 private fun TranscriptToolbar(

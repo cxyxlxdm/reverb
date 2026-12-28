@@ -33,7 +33,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
@@ -131,8 +130,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
     val playbackError by PlayerController.playbackError.collectAsStateWithLifecycle()
 
     val container = (LocalContext.current.applicationContext as ReverbApp).container
-    // 逐字稿的搜索与导出在顶栏(第三页),状态必须比 `TranscriptPane` 高一层:
-    // 顶栏与页内容同属这一屏,谁持有都行,但只能在一个人手里。
+    // 离开逐字稿时收起搜索，导出菜单只在有稿件时出现。
     val transcriptSegments by container.transcriptStore.segments.collectAsStateWithLifecycle()
     var transcriptSearchOpen by remember { mutableStateOf(false) }
     // 「更多」菜单的展开态与长按提示已收进 PlayerMoreMenu 自己:
@@ -178,7 +176,6 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
      * 电视那边仍在播,所以界面只消费状态、不持有会话。
      */
     val castState by container.cast.state.collectAsStateWithLifecycle()
-    val isCasting = castState is CastController.State.Casting
     // 聚合开关里的「投放」。关掉时入口整颗不出现(不是灰掉),已打开的弹层也当场收起;
     // 已连上的会话由设置页那边断开,这里不用再停一次。
     val castEnabled by container.settingsStore.castEnabled.collectAsStateWithLifecycle()
@@ -258,9 +255,6 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
     val pageCount = if (showTranscript) 3 else 2
     val uiLanguage by container.settingsStore.language.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(pageCount = { pageCount })
-    // 切集或滑离第三页都要收掉搜索:搜索态归顶栏与页内输入条两处共用,
-    // 若在别的页还留着,键盘不会收、滑回来又凭空展开,像卡住了一样。
-    // 菜单态由 PlayerMoreMenu 自己持有,离页时组件被移除自然收起。
     val pageScope = rememberCoroutineScope()
     LaunchedEffect(current?.id, pageCount) {
         transcriptSearchOpen = false
@@ -269,81 +263,57 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
     LaunchedEffect(pagerState.currentPage) {
         if (pagerState.currentPage != 2) transcriptSearchOpen = false
     }
-    // 第三页且有稿子:顶栏右侧那两颗通用图标(投播 / 队列)换成逐字稿动作(搜索 / ⋮)。
-    // 一换一,顶栏宽度不增加 —— 393dp 真机上原有五个控件已经把一行占满。
     val transcriptActions = showTranscript && pagerState.currentPage == 2 && transcriptSegments.isNotEmpty()
 
     Column(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 16.dp)
     ) {
-        // 顶部：收起 + 倍速
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.fillMaxWidth().padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.a11y_collapse_player))
             }
-            Row(
-                // 顶栏这一排的间距按**可见边缘**算,不按布局盒算。
-                //
-                // 原先写的是 spacedBy(2.dp):图标按钮是 48dp 盒、24dp 字形自带 12dp 内缩,
-                // 而芯片与圆形收藏在布局上贴边 —— 结果可见间距变成 30 / 16 / 2 / 2dp 四种
-                // (1080px 真机实测),芯片几乎粘在一起,读起来像排布坏了。
-                // 现在:两颗图标按钮用 38dp 盒(见 `BarIconButton`,墨迹两侧合计约 7.4~9.6dp),
-                // 芯片与收藏外面补 8dp 透明边,相邻可见间距落在 16~17.8dp 这一档(真机实测)。
-                // 改数值时保持"墨迹/背景到布局边的空当之和相等"即可,
-                // 单改某一对的间距会马上退回四种形状。
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 投播的权限闸门只有一份,第三页折进 ⋮ 后仍走它,不能在菜单里另写一遍。
-                val openCast: () -> Unit = {
-                    val needPerm = Build.VERSION.SDK_INT >= 37 &&
-                        ContextCompat.checkSelfPermission(ctx.applicationContext, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
-                        PackageManager.PERMISSION_GRANTED
-                    if (needPerm) castPermLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                    else castOpen = true
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (castEnabled) {
+                    val openCast: () -> Unit = {
+                        val needPerm = Build.VERSION.SDK_INT >= 37 &&
+                            ContextCompat.checkSelfPermission(ctx.applicationContext, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
+                            PackageManager.PERMISSION_GRANTED
+                        if (needPerm) castPermLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                        else castOpen = true
+                    }
+                    val device = (castState as? CastController.State.Casting)?.device
+                    Row(
+                        Modifier.clip(CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.a11y_cast), onClick = openCast)
+                            .heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (device != null) {
+                            Icon(Icons.Rounded.CastConnected, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            device?.name ?: stringResource(R.string.player_local_output),
+                            Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (device != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(20.dp))
+                    }
+                } else {
+                    Text(stringResource(R.string.player_local_output), style = MaterialTheme.typography.labelLarge)
                 }
-                // 逐字稿页要留出搜索位置，投播和待播统一收进更多菜单。
-                if (transcriptActions) {
-                    // 搜索展开时这颗变成关闭键;正文里那条输入行仍归 TranscriptPane 画
-                    BarIconButton(
-                        icon = if (transcriptSearchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
-                        description = stringResource(
-                            if (transcriptSearchOpen) R.string.action_cancel else R.string.transcript_search
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = { transcriptSearchOpen = !transcriptSearchOpen }
-                    )
-                }
-                // 直播不给倍速:它是线性源,倍速只会让声音脱离直播边缘;鸿蒙那边的
-                // AVPlayer 更是直接拒绝(`Operate Not Permit: not support rate`,见 H239),
-                // 三端一起藏掉,免得同一颗控件在一端能按、一端按了没反应。
-                if (!liveNoTimeline) {
-                    Box(Modifier.padding(horizontal = BarEdgeGap)) { SpeedChip(speed = speed) }
-                }
-                Box(Modifier.padding(horizontal = BarEdgeGap)) {
-                    SleepChip(remainingMs = sleepRemaining, endOfEpisode = sleepEnd)
-                }
-                Box(Modifier.padding(horizontal = BarEdgeGap)) {
-                    FavoriteButton(
-                        favorited = isFavorite,
-                        onToggle = { container.favoriteStore.toggle(episode) }
-                    )
-                }
-                key(episode.id) {
-                    PlayerMoreMenu(
-                        episode = episode, onOpenQueue = onOpenQueue, onClose = onClose,
-                        segments = if (transcriptActions) transcriptSegments else emptyList(),
-                        openCast = if (castEnabled) openCast else null, isCasting = isCasting
-                    )
-                }
+            }
+            key(episode.id) {
+                PlayerMoreMenu(
+                    episode = episode, onOpenQueue = onOpenQueue, onClose = onClose,
+                    segments = if (transcriptActions) transcriptSegments else emptyList()
+                )
             }
         }
 
@@ -496,7 +466,20 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             }
         }
 
-        Spacer(Modifier.height(if (showChapters) 4.dp else 20.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (!liveNoTimeline) SpeedChip(speed)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                SleepChip(remainingMs = sleepRemaining, endOfEpisode = sleepEnd)
+            }
+            FavoriteButton(
+                favorited = isFavorite,
+                onToggle = { container.favoriteStore.toggle(episode) }
+            )
+        }
         if (liveNoTimeline) {
             // 直播没有「听到哪了」:一行 LIVE 替掉进度条与两端时间,高度与那两块相当,版面不跳
             Row(
@@ -804,53 +787,13 @@ private fun PlayerPageTabs(current: Int, count: Int, onSelect: (Int) -> Unit) {
     }
 }
 
-/**
- * 顶栏里芯片与圆形收藏两侧的**透明边**,用来把「布局盒间距」换成「可见边缘间距」。
- *
- * 图标按钮是 38dp 盒 + 24dp 字形,字形两侧合计约 7.4~9.6dp(视图标墨迹宽窄);芯片与收藏的背景
- * 贴着自己的布局边,补上这 8dp 之后,相邻可见边缘的距离落在 16~17.8dp 这一档(真机实测)。
- * 调用处解释为什么不能用 `Arrangement.spacedBy` 来做这件事(会变成四种间距)。
- */
-private val BarEdgeGap = 8.dp
-
-/**
- * 顶栏图标键:38dp 命中盒 + 24dp 字形。
- *
- * 为什么是 38 而不是 48/40:芯片与收藏的背景贴着自己的布局边,图标字形的**墨迹**比 24dp 盒窄
- * (实测投播 22.2dp、队列 18.9dp),墨迹两侧的空当加起来约 7.9+9.6dp。盒子取 38dp 时,
- * 「投播→队列」的可见间距 ≈ 17.5dp,与「队列→芯片」的 17.6、「芯片→芯片」的 16.4 落在同一档;
- * 取 48/40 时这一对会宽出 3~4dp,又是肉眼能看出的不齐。
- *
- * 为什么不用 `IconButton`:Material3 的 IconButton 内部套了 `minimumInteractiveComponentSize()`,
- * 布局盒会被强制撑到 48dp,`Modifier.size(38.dp)` 压不下去 —— 间距会退回四种形状。
- */
-@Composable
-private fun BarIconButton(
-    icon: ImageVector,
-    description: String,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(24.dp))
-    }
-}
-
 /** 播放器更多菜单。逐字稿导出只出现在有稿件的页面。 */
 @Composable
 internal fun PlayerMoreMenu(
     episode: Episode,
     onOpenQueue: () -> Unit,
     onClose: () -> Unit,
-    segments: List<TranscribedSegment> = emptyList(),
-    openCast: (() -> Unit)? = null,
-    isCasting: Boolean = false
+    segments: List<TranscribedSegment> = emptyList()
 ) {
     var expanded by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -875,17 +818,11 @@ internal fun PlayerMoreMenu(
     }
 
     Box {
-        BarIconButton(
-            icon = Icons.Rounded.MoreVert,
-            description = stringResource(R.string.more),
-            tint = if (isCasting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            onClick = { expanded = true }
-        )
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more))
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             action(R.string.a11y_queue, Icons.AutoMirrored.Rounded.QueueMusic, onOpenQueue)
-            if (openCast != null) {
-                action(R.string.a11y_cast, if (isCasting) Icons.Rounded.CastConnected else Icons.Rounded.Cast, openCast)
-            }
             if (segments.isNotEmpty()) {
                 action(R.string.transcript_export_text, Icons.Rounded.Description) { export(TranscriptExport.Format.Text) }
                 action(R.string.transcript_export_markdown, Icons.Rounded.Code) { export(TranscriptExport.Format.Markdown) }
@@ -1235,9 +1172,9 @@ private fun SleepChip(remainingMs: Long, endOfEpisode: Boolean) {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Icon(Icons.Rounded.Bedtime, contentDescription = stringResource(R.string.sleep), tint = tint, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Bedtime, contentDescription = if (active) stringResource(R.string.sleep) else null, tint = tint, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge, color = tint)
+                Text(label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = if (remainingMs > 0) 1 else 2, textAlign = TextAlign.Center)
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
