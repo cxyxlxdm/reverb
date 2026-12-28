@@ -96,7 +96,7 @@ import kotlinx.coroutines.withContext
     val name = data.title(id)
     val online by container.settingsStore.thirdPartyContentEnabled.collectAsState()
     val title = stringResource(R.string.lib_music)
-    val local by produceState<Map<String, Episode>?>(null, id, retry) {
+    val local by produceState<Map<String, Episode>?>(null, id, name, retry) {
         if (name != null) value = withContext(Dispatchers.IO) {
             LocalMusic.scan(context).map { LocalMusic.episode(it, title) }.associateBy { it.id }
         }
@@ -110,7 +110,10 @@ import kotlinx.coroutines.withContext
         if (name != null && local == null) CircularProgressIndicator()
         else if (name == null || songs.size != ids.size) {
             Text(stringResource(R.string.mod_unavailable))
-            TextButton({ retry++ }) { Text(stringResource(R.string.mod_retry)) }
+            TextButton({
+                if (name == null && id.startsWith("playlist:")) shelf.retry(id)
+                retry++
+            }) { Text(stringResource(R.string.mod_retry)) }
         }
         if (songs.isNotEmpty()) Box(Modifier.padding(horizontal = 20.dp)) {
             MusicRows(songs, rememberLazyListState(), source = true)

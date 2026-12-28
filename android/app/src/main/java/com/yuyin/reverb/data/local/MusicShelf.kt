@@ -83,6 +83,10 @@ internal data class MusicCollection(
     }.toString()
 
     companion object {
+        // 从当前偏好重新读取时只认持久标识，不能按歌单名匹配。
+        fun recover(id: String, raw: String?): MusicCollection? =
+            raw?.let { runCatching { decode(it).reconcile() }.getOrNull() }?.takeIf { it.title(id) != null }
+
         fun decode(raw: String): MusicCollection {
             val data = JSONObject(raw)
             fun ids(a: JSONArray) = List(a.length()) { a.getString(it) }.distinct()
@@ -127,9 +131,18 @@ internal class MusicShelf private constructor(context: Context) {
     }
     private val state = MutableStateFlow(initial.getOrDefault(MusicCollection()))
     val items = state.asStateFlow()
+    private var readable = initial.isSuccess
+
+    @Synchronized fun retry(id: String) {
+        if (readable && state.value != MusicCollection()) return
+        val raw = runCatching { prefs.getString(KEY, null) }.getOrNull()
+        val saved = MusicCollection.recover(id, raw) ?: return
+        readable = true
+        state.value = saved
+    }
 
     @Synchronized private fun save(input: MusicCollection): Boolean {
-        if (initial.isFailure) return false
+        if (!readable) return false
         val old = state.value
         if (input == old) return true
         val next = if (old.lists.keys != input.lists.keys) input.reconcile() else input
@@ -140,7 +153,7 @@ internal class MusicShelf private constructor(context: Context) {
         if (deleted.isNotEmpty()) navigation.removed(deleted.map { "playlist:$it" }.toSet())
         return true
     }
-    fun persistIDs() = initial.isSuccess && prefs.edit().putString(KEY, state.value.encode()).commit()
+    @Synchronized fun persistIDs() = readable && prefs.edit().putString(KEY, state.value.encode()).commit()
     fun rename(old: String, name: String): Boolean {
         val next = state.value.rename(old, name.trim())
         return next != state.value && save(next)

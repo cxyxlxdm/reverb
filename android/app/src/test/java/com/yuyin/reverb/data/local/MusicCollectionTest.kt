@@ -5,6 +5,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MusicCollectionTest {
+    @Test fun retryRequiresOriginalPersistedPlaylist() {
+        val old = MusicCollection().toggle(track(1), "A").reconcile()
+        val id = "playlist:" + old.listIDs.getValue("A")
+        assertNull(MusicCollection.recover(id, null))
+        assertNull(MusicCollection.recover(id, "{"))
+        assertNull(MusicCollection.recover(id, MusicCollection().toggle(track(2), "A").reconcile().encode()))
+        assertEquals("B", MusicCollection.recover(id, old.rename("A", "B").encode())?.title(id))
+    }
+
     @Test fun pinSurvivesRenameButNotRecreation() {
         val old = MusicCollection().toggle(track(1), "A").reconcile()
         val id = "playlist:" + old.listIDs.getValue("A")
