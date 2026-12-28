@@ -43,4 +43,21 @@ class DownloadLinksTest {
         assertFalse(restored.contains(episode.id))
         assertEquals(listOf(episode), restored.links.value)
     }
+
+    @Test fun deletingOfflineAudioKeepsLinksLateArrivalsAndFailedDeletions() {
+        val file = File(folder.root, "downloads.json")
+        val store = DownloadStore(file)
+        val audio = folder.newFile("one").apply { writeText("audio") }
+        store.restoreLinks(listOf(episode.copy(id = "link")))
+        store.add(episode, audio.absolutePath)
+        store.add(episode.copy(id = "fail"), folder.newFolder("directory").absolutePath)
+        val confirmed = store.downloads.value
+        store.add(episode.copy(id = "late"), folder.newFile("two").apply { writeText("ok") }.absolutePath)
+        assertEquals(setOf("1"), store.deleteFiles(confirmed))
+        assertFalse(audio.exists())
+        assertTrue(store.contains("fail"))
+        assertTrue(DownloadStore(file).contains("late"))
+        assertEquals(listOf("link"), store.links.value.map { it.id })
+        assertTrue(store.deleteFiles(emptyList()).isEmpty())
+    }
 }

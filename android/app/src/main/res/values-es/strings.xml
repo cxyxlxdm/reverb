@@ -361,7 +361,6 @@
     <string name="set_clear_cache">Gestionar caché</string>
     <string name="set_clear_cache_sub">Total: %s · Elige categorías sin afectar a las descargas</string>
     <string name="set_clear_downloads">Borrar descargas</string>
-    <string name="set_clear_downloads_sub">Audio descargado · %s</string>
     <string name="set_clear_history">Gestionar historial</string>
     <string name="history_scope">Borrar</string>
     <string name="history_only_played">Solo terminados</string>
@@ -887,4 +886,7 @@
     <string name="spectrum_enable">Continuar</string>
     <string name="spectrum_denied">Se usan las ondas predeterminadas. Permite el acceso al micrófono en los ajustes del sistema para activar el espectro.</string>
     <string name="pref_player_appearance">Aspecto del reproductor</string>
+    <string name="pref_no_downloads">Sin descargas</string>
+    <string name="pref_download_size">%1$d sin conexión · %2$s</string>
+    <string name="pref_download_error">Algunos archivos no se pudieron eliminar y siguen en la lista.</string>
 </resources>

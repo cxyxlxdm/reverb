@@ -315,7 +315,7 @@ private fun StorageCard(storage: StorageSummary?) {
         }
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for ((name, size, ink) in parts) Row(verticalAlignment = Alignment.CenterVertically) {
+            for ((name, size, ink) in parts) if (name != R.string.lib_downloads || size > 0) Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).background(ink, CircleShape))
                 Text(stringResource(name) + " " + Bytes.human(size), Modifier.padding(start = 5.dp),
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)

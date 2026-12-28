@@ -361,7 +361,6 @@
     <string name="set_clear_cache">Manage cache</string>
     <string name="set_clear_cache_sub">%s total · Choose categories without affecting downloads</string>
     <string name="set_clear_downloads">Clear downloads</string>
-    <string name="set_clear_downloads_sub">Downloaded audio · %s</string>
     <string name="set_clear_history">Manage play history</string>
     <string name="history_scope">Clear</string>
     <string name="history_only_played">Finished only</string>
@@ -887,4 +886,7 @@
     <string name="spectrum_enable">Continue</string>
     <string name="spectrum_denied">Using the default wave. Allow microphone access in system settings to enable the spectrum.</string>
     <string name="pref_player_appearance">Player appearance</string>
+    <string name="pref_no_downloads">No downloads</string>
+    <string name="pref_download_size">%1$d downloaded · %2$s</string>
+    <string name="pref_download_error">Some files could not be deleted and remain in the list.</string>
 </resources>

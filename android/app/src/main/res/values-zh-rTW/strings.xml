@@ -361,7 +361,6 @@
     <string name="set_clear_cache">管理快取</string>
     <string name="set_clear_cache_sub">共 %s · 可按類別清理，不影響下載</string>
     <string name="set_clear_downloads">清除下載</string>
-    <string name="set_clear_downloads_sub">已下載音訊 · %s</string>
     <string name="set_clear_history">管理播放歷史</string>
     <string name="history_scope">清理範圍</string>
     <string name="history_only_played">僅清已聽完</string>
@@ -887,4 +886,7 @@
     <string name="spectrum_enable">繼續開啟</string>
     <string name="spectrum_denied">未授權錄音，正在使用預設波形。可在系統設定中允許。</string>
     <string name="pref_player_appearance">播放頁外觀</string>
+    <string name="pref_no_downloads">暫無下載</string>
+    <string name="pref_download_size">%1$d 集 · %2$s</string>
+    <string name="pref_download_error">部分音訊未能刪除，已保留在列表中。</string>
 </resources>

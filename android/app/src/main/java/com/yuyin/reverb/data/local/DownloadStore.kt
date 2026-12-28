@@ -61,11 +61,22 @@ class DownloadStore internal constructor(private val file: File) {
         persist(_downloads.value)
     }
 
-    fun clearAll() {
-        synchronized(lock) {
-            _downloads.value = emptyList()
-            persist(emptyList())
+    /** 只删除确认时列出的文件。失败的记录、后来下载的单集和待下载链接都保留。 */
+    internal fun deleteFiles(selected: List<DownloadedEpisode>): Set<String> = synchronized(lock) {
+        val requested = selected.associateBy { it.episode.id }
+        val removed = mutableSetOf<String>()
+        val kept = _downloads.value.filterNot { item ->
+            val id = item.episode.id
+            requested[id] == item && runCatching {
+                val audio = File(item.localPath)
+                !audio.exists() || (audio.isFile && audio.delete())
+            }.getOrDefault(false) && removed.add(id)
         }
+        if (removed.isNotEmpty()) {
+            _downloads.value = kept
+            persist(kept)
+        }
+        removed
     }
 
     private fun load(): List<DownloadedEpisode> {

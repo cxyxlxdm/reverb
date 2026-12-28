@@ -4,6 +4,7 @@ import android.content.Context
 import com.yuyin.reverb.data.local.DownloadStore
 import com.yuyin.reverb.data.local.FeedAuthStore
 import com.yuyin.reverb.data.local.SettingsStore
+import com.yuyin.reverb.data.model.DownloadedEpisode
 import com.yuyin.reverb.data.model.DownloadStatus
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.util.ShortHash
@@ -54,12 +55,13 @@ object DownloadManager {
     private fun blockedByCellular(): Boolean =
         com.yuyin.reverb.util.CellularGate.blocked(settings, if (::appCtx.isInitialized) appCtx else null)
 
-    fun deleteAll() {
-        if (!::store.isInitialized) return
-        com.yuyin.reverb.util.Logger.i(TAG, "deleteAll count=${store.downloads.value.size}")
-        store.downloads.value.forEach { runCatching { File(it.localPath).delete() } }
-        store.clearAll()
-        _states.value = emptyMap()
+    fun deleteFiles(selected: List<DownloadedEpisode>): Boolean {
+        if (!::store.isInitialized) return false
+        val removed = store.deleteFiles(selected)
+        _states.update { states -> states.filterNot { (id, state) ->
+            id in removed && state == DownloadStatus.Completed
+        } }
+        return removed.size == selected.size
     }
 
     fun usageBytes(): Long =

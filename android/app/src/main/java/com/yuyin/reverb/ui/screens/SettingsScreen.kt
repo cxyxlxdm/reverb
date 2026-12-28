@@ -183,6 +183,7 @@ fun SettingsScreen(
 
     var confirmCache by remember { mutableStateOf(false) }
     var confirmDownloads by remember { mutableStateOf(false) }
+    var clearingDownloads by remember { mutableStateOf(false) }
     var confirmHistory by remember { mutableStateOf(false) }
     var confirmClearLog by remember { mutableStateOf(false) }
     // 删模型要确认一次:重下是 228 MB,误触的代价太大(而且多半是在蜂窝上误触)
@@ -199,7 +200,6 @@ fun SettingsScreen(
 
     var cacheUsage by remember { mutableStateOf<CacheUsage?>(null) }
     var cleaning by remember { mutableStateOf(false) }
-    var dlBytes by remember { mutableStateOf(-1L) }
     var logBytes by remember { mutableStateOf(-1L) }
     var refreshTick by remember { mutableStateOf(0) }
     val launchImport = rememberOpmlImport()
@@ -296,7 +296,6 @@ fun SettingsScreen(
     }
 
     val cacheStr = cacheUsage?.let { human(it.bytes.values.sum()) } ?: stringResource(R.string.size_calculating)
-    val dlStr = if (dlBytes < 0) stringResource(R.string.size_calculating) else human(dlBytes)
 
     var path by rememberSaveable { mutableStateOf(listOf(HOME)) }
     val page = path.last()
@@ -305,6 +304,14 @@ fun SettingsScreen(
         if (path.size == 1) onBack() else path = path.dropLast(1)
     }
     val downloads by container.downloadStore.downloads.collectAsStateWithLifecycle()
+    var dlBytes by remember(downloads) { mutableStateOf(if (downloads.isEmpty()) 0L else -1L) }
+    val dlStr = when {
+        dlBytes < 0 -> stringResource(R.string.size_calculating)
+        dlBytes == 0L -> stringResource(R.string.pref_no_downloads)
+        else -> stringResource(R.string.pref_download_size, downloads.size, human(dlBytes))
+    }
+    val canClearDownloads = dlBytes > 0 && downloads.isNotEmpty() && !clearingDownloads
+    LaunchedEffect(downloads) { confirmDownloads = false }
     var modelBytes by remember { mutableStateOf(-1L) }
     // 只在模型状态切换时重算目录占用，避免每次下载进度更新都遍历缓存。
     LaunchedEffect(refreshTick, page, modelStatus::class, enZhStatus::class, zhEnStatus::class, downloads) {
@@ -363,7 +370,9 @@ fun SettingsScreen(
             LOG -> PreferenceLink(item, Icons.Rounded.ChatBubbleOutline) { navigate(item) }
             ABOUT -> PreferenceLink(item, Icons.Rounded.Info, BuildConfig.VERSION_NAME) { navigate(item) }
             MODELS -> PreferenceLink(item, Icons.Rounded.Memory, if (modelBytes < 0) null else human(modelBytes)) { navigate(item) }
-            FILES -> PreferenceLink(item, Icons.Rounded.FolderOpen, dlStr) { navigate(item) }
+            FILES -> if (dlBytes > 0) {
+                PreferenceLink(item, Icons.Rounded.FolderOpen, dlStr) { navigate(item) }
+            } else SettingRow(dlStr)
             PREVIEW -> PreferenceLink(item, Icons.Rounded.Description) { navigate(item) }
             MIX -> SettingRow(title, subtitle = stringResource(R.string.pref_mix_tip),
                 value = stringResource(if (contextualRadio) R.string.pref_contextual else R.string.pref_random)) {
@@ -461,7 +470,9 @@ fun SettingsScreen(
                 onDownload = { scope.launch { zhEnStore.ensure() } }
             )
             CACHE -> SettingRow(stringResource(R.string.set_clear_cache), stringResource(R.string.set_clear_cache_sub, cacheStr)) { confirmCache = true }
-            CLEAR_FILES -> SettingRow(stringResource(R.string.set_clear_downloads), stringResource(R.string.set_clear_downloads_sub, dlStr)) { confirmDownloads = true }
+            CLEAR_FILES -> if (dlBytes > 0) {
+                SettingRow(title, subtitle = dlStr, enabled = canClearDownloads) { confirmDownloads = true }
+            } else SettingRow(dlStr)
             HISTORY -> SettingRow(stringResource(R.string.set_clear_history)) { confirmHistory = true }
             EXPORT_OPML -> SettingRow(stringResource(R.string.set_export_opml), stringResource(R.string.set_export_opml_sub)) {
                 exportLauncher.launch("reverb-subscriptions.opml")
@@ -584,9 +595,22 @@ fun SettingsScreen(
         },
         dismiss = { confirmCache = false }
     )
-    if (confirmDownloads) ConfirmDialog(
+    if (confirmDownloads && canClearDownloads) ConfirmDialog(
         stringResource(R.string.set_clear_downloads), stringResource(R.string.confirm_clear_downloads), stringResource(R.string.action_delete),
-        onConfirm = { DownloadManager.deleteAll(); confirmDownloads = false; refreshTick++ },
+        onConfirm = {
+            confirmDownloads = false
+            clearingDownloads = true
+            val selected = downloads
+            scope.launch {
+                try {
+                    val complete = withContext(Dispatchers.IO) { DownloadManager.deleteFiles(selected) }
+                    if (!complete) backupMsg = context.getString(R.string.pref_download_error)
+                    refreshTick++
+                } finally {
+                    clearingDownloads = false
+                }
+            }
+        },
         onDismiss = { confirmDownloads = false }
     )
     if (confirmHistory) ManageHistoryDialog(container.historyStore) { confirmHistory = false }

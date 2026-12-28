@@ -361,7 +361,6 @@
     <string name="set_clear_cache">Gérer le cache</string>
     <string name="set_clear_cache_sub">Total : %s · Choix par catégorie, sans toucher aux téléchargements</string>
     <string name="set_clear_downloads">Effacer les téléchargements</string>
-    <string name="set_clear_downloads_sub">Audio téléchargé · %s</string>
     <string name="set_clear_history">Gérer l’historique</string>
     <string name="history_scope">Effacer</string>
     <string name="history_only_played">Épisodes terminés</string>
@@ -887,4 +886,7 @@
     <string name="spectrum_enable">Continuer</string>
     <string name="spectrum_denied">Vagues par défaut. Autorisez l’accès au micro dans les réglages système pour activer le spectre.</string>
     <string name="pref_player_appearance">Apparence du lecteur</string>
+    <string name="pref_no_downloads">Aucun téléchargement</string>
+    <string name="pref_download_size">%1$d hors ligne · %2$s</string>
+    <string name="pref_download_error">Certains fichiers n’ont pas pu être supprimés et restent dans la liste.</string>
 </resources>

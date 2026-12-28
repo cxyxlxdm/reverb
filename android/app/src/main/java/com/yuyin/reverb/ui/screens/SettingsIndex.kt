@@ -23,7 +23,7 @@ internal enum class Preference(val title: Int, val alias: Int? = null) {
     LANGUAGE(R.string.set_language), THIRD_PARTY(R.string.third_party_content_title),
     REGION(R.string.set_region), MIX(R.string.set_radio_mode, R.string.pref_mode_alias),
     RADIO(R.string.nav_radio, R.string.pref_radio_alias),
-    WIFI(R.string.set_wifi_only), FILES(R.string.pref_offline), CACHE(R.string.set_clear_cache),
+    WIFI(R.string.set_wifi_only), FILES(R.string.pref_offline, R.string.set_clear_downloads), CACHE(R.string.set_clear_cache),
     CLEAR_FILES(R.string.set_clear_downloads), HISTORY(R.string.set_clear_history),
     EXPORT(R.string.set_full_backup), RESTORE(R.string.set_restore),
     IMPORT_OPML(R.string.set_import_opml), EXPORT_OPML(R.string.set_export_opml),
@@ -47,7 +47,7 @@ internal fun findPreferences(query: String, label: (Int) -> String): List<Prefer
     if (term.isEmpty()) return emptyList()
     return Preference.entries.filter { item ->
         item != Preference.HOME && item != Preference.FIND && item != Preference.ABOUT_INFO &&
-            item != Preference.ENABLE_LAN &&
+            item != Preference.ENABLE_LAN && item != Preference.CLEAR_FILES &&
             item.available && (label(item.title).contains(term, ignoreCase = true) ||
             item.alias?.let { label(it).contains(term, ignoreCase = true) } == true)
     }
