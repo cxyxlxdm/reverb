@@ -362,38 +362,44 @@ struct PlayerView: View {
     /// 只认有章表、且不是"没有时间轴的直播"的集(判据与 `seekBar` 同一把尺)
     private func hasChapters(_ ep: Episode) -> Bool {
         !(ep.isLive && player.durationMs <= 0) && !ep.chaptersUrl.isEmpty
+            && !(env.chapters.episodeId == ep.id && env.chapters.state == .empty)
     }
 
-    /// 章表入口:一行文字(当前章标题,没有时写「章节」)+ 下拉小三角。
-    /// 显示当前章标题而不只是"章节":它在播放时本身就是有用的信息,
-    /// 也让"点这里能跳章"看得出来(与 Android / 鸿蒙 / macOS 同一条)。
+    /// 只在主动打开章表后展示序号。未加载时不为预览发起网络请求。
     private func chapterEntry(_ ep: Episode) -> some View {
-        Button { showChapters = true } label: {
-            HStack(spacing: 5) {
-                Text(currentChapterTitle(ep))
-                    .font(.callout)
-                    .lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+        let store = env.chapters
+        let index = store.episodeId == ep.id && store.state == .done ? store.index(atMs: player.positionMs) : -1
+        let active = store.chapters.indices.contains(index)
+        return Button { showChapters = true } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        if active {
+                            Text(String(format: "%02d / %02d", index + 1, store.chapters.count))
+                                .monospacedDigit()
+                        }
+                        Text("章节")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    if active && !store.chapters[index].title.isEmpty {
+                        Text(store.chapters[index].title)
+                            .font(.callout)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .foregroundStyle(.primary)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.callout.weight(.semibold))
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(accent)
-            .frame(maxWidth: .infinity)
-            .frame(height: 32)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("章节"))
-    }
-
-    /// 列表没加载之前退回「章节」,不显示"第 N 章"之类的猜测(三端同一口径)
-    private func currentChapterTitle(_ ep: Episode) -> String {
-        let store = env.chapters
-        guard store.episodeId == ep.id, store.state == .done else {
-            return String(localized: "章节")
-        }
-        let idx = store.index(atMs: player.positionMs)
-        guard idx >= 0, idx < store.chapters.count else { return String(localized: "章节") }
-        let title = store.chapters[idx].title
-        return title.isEmpty ? String(localized: "章节") : title
+        .accessibilityIdentifier("player.chapters")
     }
 
     private func chapterSheet(_ ep: Episode) -> some View {
@@ -436,6 +442,7 @@ struct PlayerView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("chapters.retry")
         case .done:
             let idx = store.index(atMs: player.positionMs)
             List {
