@@ -25,6 +25,15 @@ import com.yuyin.reverb.ui.components.GlassTabSpec
 import kotlin.math.roundToInt
 
 @Composable internal fun navTab(id: String): GlassTabSpec {
+    if (id.startsWith("playlist:")) {
+        val shelf by MusicShelf.get(LocalContext.current).items.collectAsState()
+        return GlassTabSpec(shelf.title(id) ?: stringResource(R.string.mod_playlist), Icons.Rounded.LibraryMusic)
+    }
+    if (id.startsWith("channel:")) {
+        val subs by (LocalContext.current.applicationContext as ReverbApp).container.subscriptionStore.subscriptions.collectAsState()
+        val name = remember(subs, id) { subs.firstOrNull { Destinations.channel(it.id) == id }?.title }
+        return GlassTabSpec(name ?: stringResource(R.string.mod_channel), Icons.Rounded.Podcasts)
+    }
     val (key, icon) = when (id) {
         "inbox" -> R.string.nav_feed to Icons.Rounded.RssFeed
         "library" -> R.string.nav_library to Icons.Rounded.LibraryMusic

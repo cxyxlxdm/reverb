@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -87,7 +88,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PodcastDetailScreen(preview: Podcast, onBack: () -> Unit) {
     val feedUrl = preview.feedUrl
-    val vm = podcastViewModel()
+    val vm = podcastViewModel(com.yuyin.reverb.data.local.Destinations.channel(preview.id))
     LaunchedEffect(feedUrl) { vm.load(feedUrl) }
 
     // 私有源被 401 打回:弹一次用户名/密码,保存后强制重拉(见 PodcastViewModel.submitAuth)
@@ -155,7 +156,8 @@ fun PodcastDetailScreen(preview: Podcast, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
+                if (LocalNavSettings.current) Icon(Icons.Rounded.Settings, stringResource(R.string.nav_settings))
+                else Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
             }
             Spacer(Modifier.weight(1f))
             if (state is PodcastState.Loaded) {
@@ -253,8 +255,11 @@ fun PodcastDetailScreen(preview: Podcast, onBack: () -> Unit) {
                                 listTag = listTag,
                                 listenedMs = listenedMs,
                                 subscribed = subscribed,
-                                onSubscribe = { container.subscriptionStore.toggle(s.podcast) }
+                                onSubscribe = { container.subscriptionStore.toggle(subs.firstOrNull { it.feedUrl == s.podcast.feedUrl } ?: s.podcast) }
                             )
+                            subs.firstOrNull { it.feedUrl == s.podcast.feedUrl }?.let { subscription ->
+                                NavigationPin(com.yuyin.reverb.data.local.Destinations.channel(subscription.id))
+                            }
                         }
                         // 抓到了 feed 但里面确实一集都没有:说"暂无内容",不要说"加载失败"——
                         // 这两种提示引导的下一步动作完全不同(等 vs 换行)。

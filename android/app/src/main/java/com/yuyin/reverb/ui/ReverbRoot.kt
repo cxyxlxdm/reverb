@@ -763,13 +763,14 @@ private fun MainShell(
                         )
                     }
                 }
-                if (selectedKind !in Destinations.classic && selectedKind in choices) {
+                if (selectedKind !in Destinations.classic && Destinations.module(selectedKind) in choices) {
                     val target = selectedKind
                     pages.SaveableStateProvider(state.activeScene + "/" + target) {
                         Box(Modifier.fillMaxSize().zIndex(Z_VISIBLE).nestedScroll(scroll).padding(bottom = bottomPad)) {
                             CompositionLocalProvider(LocalGlassBottomPad provides 0.dp,
                                 com.yuyin.reverb.ui.screens.LocalNavSettings provides true) {
-                            LibrarySectionScreen(section = Destinations.section(target),
+                            if (':' in target) com.yuyin.reverb.ui.screens.PinnedPage(target) { rootNav.navigate("settings") }
+                            else LibrarySectionScreen(section = Destinations.section(target),
                                 onBack = { rootNav.navigate("settings") },
                                 onOpen = { p -> rootNav.openPodcast(p.feedUrl, p.title, p.author, p.artworkUrl) },
                                 root = true)

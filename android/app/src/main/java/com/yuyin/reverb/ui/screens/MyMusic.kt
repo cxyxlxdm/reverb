@@ -54,6 +54,17 @@ internal fun MyMusic(local: List<Episode>, allowOnline: Boolean) {
                 else -> it.removePrefix("list/")
             }
         }) { chosen = it }
+        if (tab.startsWith("list/")) {
+            val list = tab.removePrefix("list/")
+            data.listIDs[list]?.let { uuid ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(list, Modifier.weight(1f), maxLines = 1)
+                    NavigationPin("playlist:" + uuid) { name ->
+                        shelf.rename(list, name).also { if (it) chosen = "list/" + name }
+                    }
+                }
+            }
+        }
         if (tab == "history" && data.recent.isNotEmpty()) {
             TextButton({ clear = true }, Modifier.align(Alignment.End)) { Text(stringResource(R.string.action_clear_confirm)) }
         }
