@@ -29,6 +29,9 @@ public struct PlaybackActivityAttributes: ActivityAttributes {
         public var dark: Bool
         /// 上面那组进度数值对应的时刻(事件发生的那一瞬)。
         public var anchor: Date
+        // 扩展更新后可能接到旧活动，缺少相邻条目信息时隐藏对应按钮。
+        public var hasPrevious: Bool?
+        public var hasNext: Bool?
 
         public init(
             title: String,
@@ -39,7 +42,9 @@ public struct PlaybackActivityAttributes: ActivityAttributes {
             durationMs: Int,
             rate: Double,
             dark: Bool,
-            anchor: Date
+            anchor: Date,
+            hasPrevious: Bool = false,
+            hasNext: Bool = false
         ) {
             self.title = title
             self.podcast = podcast
@@ -50,6 +55,8 @@ public struct PlaybackActivityAttributes: ActivityAttributes {
             self.rate = rate
             self.dark = dark
             self.anchor = anchor
+            self.hasPrevious = hasPrevious
+            self.hasNext = hasNext
         }
     }
 

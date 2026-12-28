@@ -47,6 +47,11 @@ final class WidgetBridge {
         player.$isPlaying
             .sink { [weak self] _ in self?.schedule(force: true) }
             .store(in: &bag)
+        // 在本集未切换时加入或移除待播，也要刷新锁屏可操作的方向。
+        player.$hasPrev.combineLatest(player.$hasNext)
+            .removeDuplicates { $0 == $1 }
+            .sink { [weak self] _ in self?.schedule(force: true) }
+            .store(in: &bag)
         player.$positionMs
             .sink { [weak self] ms in self?.positionChanged(ms) }
             .store(in: &bag)

@@ -140,7 +140,7 @@ macOS 用 `swift build -c release`(或 typecheck 差分),iOS 用 `ios/build-ios.
   走 `LiveActivityIntent`,由 `WidgetCommandCenter` 交回 App,不打开界面。
 - **进度用绝对时间锚点外推**:`ProgressView(timerInterval:)` / `Text(timerInterval:)` 按
   `anchor - position/rate` 算区间,App 被挂起时系统自己走;**稳态播放 0 次 update**,
-  只有暂停 / 续播 / 拖动 / 换集 / 换主题才写一次。⚠️ 判「是不是用户拖了进度」时
+  暂停、续播、拖动、换集、换主题、时长就绪或切集方向改变时更新。⚠️ 判「是不是用户拖了进度」时
   **`positionMs` 是毫秒、`dt` 是秒**,外推要乘 1000 —— 少了它不会崩,只会让每 5 秒那拍
   都被判成 seek(2026-11-15 实测过,见 H283)。
 - **不依赖 App Group**:主屏卡片读组容器,锁屏 / 灵动岛不走。`WidgetBridge.flush()` 里
@@ -155,7 +155,8 @@ macOS 用 `swift build -c release`(或 typecheck 差分),iOS 用 `ios/build-ios.
   `listItem`(锁屏)、`dynamicIsland-compactLeading / compactMinimal / expanded` 三形态都报 `LIVE`,
   expanded 视图边界 374 × 99.3;稳态播放 25 秒内 `Activity did update` = **0 次**;
   播放结束来一拍(带 `staleDate`);换集时「已结束:换集」+「已开始」各一条。
-  **没验过**:锁屏/灵动岛的实际观感(本机没有 Simulator 图形界面,`simctl io screenshot`
+- **2026-12-28 补验**。iPhone 18 Pro 模拟器使用 XCUIScreen 检查系统合成画面。展开灵动岛可直接暂停，点紧凑态进入暂停的播放页。通知中心实测只有下一集时不显示上一集，点主键暂停。锁屏实时活动读取可选的 `hasPrevious` 和 `hasNext`，旧活动缺值或直播时隐藏相邻操作。真机锁屏待验。
+- **以下是 11 月的历史记录**。当时没验过锁屏/灵动岛的实际观感(本机没有 Simulator 图形界面,`simctl io screenshot`
   不合成 SystemAperture 那层),按钮点按(需要人点),真机(签名被 `No Accounts` 挡住,见「本机现状」)。
 
 ---

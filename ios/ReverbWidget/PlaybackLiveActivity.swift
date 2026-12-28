@@ -124,29 +124,42 @@ private struct LockScreenView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                artTile(state, palette: p)
+            HStack(spacing: 8) {
+                // 双向切集时省下装饰图块，短屏仍可显示两行标题。
+                if state.live || state.hasPrevious != true || state.hasNext != true {
+                    artTile(state, palette: p)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.title)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(p.text)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     Text(state.podcast)
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(p.sub)
                         .lineLimit(1)
                 }
-                Spacer(minLength: 8)
-                control(.previous, size: 15, palette: p)
-                Button(intent: ReverbLiveActivityControlIntent(.toggle)) {
-                    Image(systemName: state.playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(p.onAccent)
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(p.accent))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 2) {
+                    if !state.live && state.hasPrevious == true {
+                        control(.previous)
+                    }
+                    Button(intent: ReverbLiveActivityControlIntent(.toggle)) {
+                        Image(systemName: state.playing ? "pause.fill" : "play.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(p.onAccent)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(p.accent))
+                            .frame(width: 48, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(state.playing ? Text("暂停") : Text("播放"))
+                    if !state.live && state.hasNext == true {
+                        control(.next)
+                    }
                 }
-                .buttonStyle(.plain)
-                control(.next, size: 15, palette: p)
+                .fixedSize()
             }
             if state.live {
                 HStack(spacing: 6) {
@@ -164,14 +177,16 @@ private struct LockScreenView: View {
         .padding(14)
     }
 
-    private func control(_ command: WidgetCommand, size: CGFloat, palette: Palette) -> some View {
+    private func control(_ command: WidgetCommand) -> some View {
         Button(intent: ReverbLiveActivityControlIntent(command)) {
-            Image(systemName: command == .previous ? "backward.fill" : "forward.fill")
-                .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(palette.text)
-                .frame(width: 28, height: 28)
+            Image(systemName: command == .previous ? "backward.end.fill" : "forward.end.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(p.text)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(command == .previous ? Text("上一集") : Text("下一集"))
     }
 }
 
@@ -243,7 +258,7 @@ private struct Palette {
                       sub: Color(hex: 0x9AA8A6), accent: Color(hex: 0x7FD1C0),
                       onAccent: Color(hex: 0x10181A))
             : Palette(bg: Color(hex: 0xFCFAF4), text: Color(hex: 0x1B2426),
-                      sub: Color(hex: 0x66716F), accent: Color(hex: 0x3F8A7C),
+                      sub: Color(hex: 0x66716F), accent: Color(hex: 0x24695E),
                       onAccent: Color(hex: 0xFFFFFF))
     }
 }
