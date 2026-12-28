@@ -123,6 +123,23 @@ final class LanSyncLiveTest: XCTestCase {
 
     // MARK: - 端到端:take 的先后顺序
 
+    func testBroadcastSendsOnlyAnUnavailableMarker() {
+        let frame = LanPlaybackStatus.broadcast.frame("pb")
+        XCTAssertEqual(Set(frame.keys), ["t", "live"])
+        XCTAssertEqual(LanPlaybackStatus.parse(frame), .broadcast)
+        XCTAssertFalse(LanPeerHint.broadcast.canTake(localPlaying: false, localEpisodeId: nil))
+    }
+
+    func testOnlyPlayingPodcastOnOtherDeviceCanBeTaken() {
+        let ep = Self.episode(id: "demo", title: "示例", description: "")
+        func hint(_ playing: Bool) -> LanPeerHint {
+            .podcast(LanEpisodeHint(episode: ep, positionMs: 100, playing: playing, approximate: false))
+        }
+        XCTAssertFalse(hint(false).canTake(localPlaying: false, localEpisodeId: nil))
+        XCTAssertFalse(hint(true).canTake(localPlaying: true, localEpisodeId: ep.id))
+        XCTAssertTrue(hint(true).canTake(localPlaying: false, localEpisodeId: ep.id))
+    }
+
     func testTakePausesPeerBeforeReceiverPlays() async throws {
         let inboxA = Inbox()
         let inboxB = Inbox()

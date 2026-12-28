@@ -186,8 +186,8 @@ private struct SettingsForm: View {
             if settings.lanSyncEnabled {
                 Section("局域网") {
                     SettingsRowButton(
-                        title: "局域网同步",
-                        subtitle: Text("在同一 Wi-Fi 下与另一台设备合并订阅、收藏、印记、批注与进度，正在听的一集可接着听"),
+                        title: "同步与接着听",
+                        subtitle: Text("两台设备连接同一 Wi-Fi，同时打开同步页。配对后可在另一台接着听。"),
                         systemImage: "wifi.router",
                         showsChevron: true
                     ) { showLanSync = true }

@@ -610,3 +610,11 @@
 "查看详情" = "Ver detalles";
 "未知" = "Sin datos";
 "续播位置" = "Posiciones de reanudación";
+"同步与接着听" = "Sincronizar y seguir escuchando";
+"两台设备连接同一 Wi-Fi，同时打开同步页。配对后可在另一台接着听。" = "Conecta ambos dispositivos a la misma red wifi y abre la sincronización en los dos. Enlázalos para seguir escuchando en el otro.";
+"两台设备连接同一 Wi-Fi" = "Conecta los dos dispositivos a la misma red wifi";
+"同时打开此页，核对六位配对码" = "Abre esta página en ambos dispositivos y compara los códigos de seis dígitos";
+"关闭页面会断开连接。直播不支持交接。" = "Al cerrar esta página se corta la conexión. No se pueden transferir emisiones en directo.";
+"另一台设备正在收听直播，无法交接。" = "El otro dispositivo reproduce una emisión en directo que no se puede transferir.";
+"另一台设备暂无可交接的播客。" = "El otro dispositivo no tiene ningún pódcast para transferir.";
+"两台设备保持此页打开。播放播客后，在接收设备上点「在此设备继续」。" = "Mantén esta página abierta en ambos dispositivos. Reproduce un pódcast y elige continuar en el dispositivo receptor.";

@@ -12,11 +12,16 @@ struct LanPlaybackStatus: Equatable {
     var rate: Double
     /// 发送者的墙钟毫秒。**只用于显示外推**,不参与任何排序(排序在合并层用墓碑/HLC 口径)。
     var atMs: Int64
+    // 直播只标记为不可交接，不携带地址、标题、时间或任何节目字段。
+    static let broadcast = LanPlaybackStatus(episode: nil, positionMs: 0, durationMs: 0,
+                                               playing: false, rate: 1, atMs: 0, isBroadcast: true)
+    var isBroadcast = false
 
     static func nowMs() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
 
     /// 线格式。四端逐字段一致:`{t, ep?, pos, dur, playing, rate, at}`。
     func frame(_ type: String) -> [String: Any] {
+        if isBroadcast || episode?.isLive == true { return ["t": type, "live": true] }
         var f: [String: Any] = [
             "t": type,
             "pos": positionMs,
@@ -31,6 +36,7 @@ struct LanPlaybackStatus: Equatable {
 
     /// 解析失败(缺 pos)返回 nil —— 调用方按「对方没有内容」处理,不把半条帧当状态。
     static func parse(_ f: [String: Any]) -> LanPlaybackStatus? {
+        if f["t"] as? String == "pb", f["live"] as? Bool == true { return .broadcast }
         guard let pos = (f["pos"] as? NSNumber)?.intValue else { return nil }
         let ep: Episode? = (f["ep"] as? [String: Any]).flatMap { episode(from: $0) }
         return LanPlaybackStatus(
@@ -61,7 +67,17 @@ struct LanPlaybackStatus: Equatable {
 }
 
 /// 界面拿到的「另一台设备」状态。位置已按估计的时钟偏差外推到**现在**。
-struct LanPeerHint: Equatable {
+enum LanPeerHint: Equatable {
+    case broadcast
+    case podcast(LanEpisodeHint)
+
+    func canTake(localPlaying: Bool, localEpisodeId: String?) -> Bool {
+        guard case let .podcast(hint) = self, hint.playing else { return false }
+        return !(localPlaying && localEpisodeId == hint.episode.id)
+    }
+}
+
+struct LanEpisodeHint: Equatable {
     let episode: Episode
     let positionMs: Int
     let playing: Bool
@@ -189,7 +205,8 @@ actor LanSyncLive {
 
     /// 用户点「在此设备继续」。**只发请求,不先播** —— 等对方的 `taken` 带最终位置回来。
     func take() async throws {
-        if takeSentAt != nil || takeTimedOut { return }
+        guard !stopped, takeSentAt == nil, !takeTimedOut,
+              lastPeerStatus?.playing == true, lastPeerStatus?.episode != nil else { return }
         takeSentAt = LanPlaybackStatus.nowMs()
         try await send(["t": "take"])
     }
@@ -248,9 +265,9 @@ actor LanSyncLive {
         case "taken":
             let sentAt = takeSentAt
             takeSentAt = nil
-            guard sentAt != nil else { return }
+            guard !stopped, sentAt != nil else { return }
             if (frame["none"] as? Bool) == true { return }
-            guard let status = LanPlaybackStatus.parse(frame), let ep = status.episode else { return }
+            guard let status = LanPlaybackStatus.parse(frame), let ep = status.episode, !ep.isLive, !ep.isMusic else { return }
             let rtt = max(0, LanPlaybackStatus.nowMs() - (sentAt ?? 0))
             let target = Self.handoffPosition(
                 positionMs: status.positionMs,
@@ -273,22 +290,23 @@ actor LanSyncLive {
 
     private func hint(from status: LanPlaybackStatus) -> LanPeerHint? {
         lastPeerStatus = status
-        guard let ep = status.episode else { return nil }
+        if status.isBroadcast || status.episode?.isLive == true { return .broadcast }
+        guard let ep = status.episode, !ep.isMusic else { return nil }
         let approximate = !clock.usable || clock.rttMs > 2_000
         var pos = Double(status.positionMs)
         if !approximate && status.playing {
-            let peerNow = Double(status.atMs) + clock.offsetMs
-            let elapsed = (Double(LanPlaybackStatus.nowMs()) - peerNow) / 1000.0
+            let peerNow = Double(LanPlaybackStatus.nowMs()) + clock.offsetMs
+            let elapsed = peerNow - Double(status.atMs)
             // 外推只在一分钟内可信;对端时钟被改过 / 休眠很久时不要画出离谱的位置。
-            if elapsed > -5, elapsed < 60 { pos += elapsed * status.rate }
+            if elapsed > -5_000, elapsed < 60_000 { pos += elapsed * status.rate }
         }
         if status.durationMs > 0 { pos = min(max(0, pos), Double(status.durationMs)) }
-        return LanPeerHint(
+        return .podcast(LanEpisodeHint(
             episode: ep,
             positionMs: max(0, Int(pos)),
             playing: status.playing,
             approximate: approximate
-        )
+        ))
     }
 
     /// 交接位置 = 对方暂停时的位置 + 这次 `take` 往返的一半 × 对方速率。

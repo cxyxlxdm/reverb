@@ -26,7 +26,7 @@ struct LanSyncView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("局域网同步")
+            Text("同步与接着听")
                 .font(.title3.weight(.semibold))
 
             ScrollView {
@@ -96,6 +96,11 @@ struct LanSyncView: View {
 
     private func listening(deviceName: String, addresses: [String], peers: [LanSyncPeer]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            Label("两台设备连接同一 Wi-Fi", systemImage: "1.circle")
+            Label("同时打开此页，核对六位配对码", systemImage: "2.circle")
+            Text("关闭页面会断开连接。直播不支持交接。")
+                .font(.footnote).foregroundStyle(.secondary)
+            Divider()
             Text("本机：\(deviceName)")
 
             if addresses.isEmpty {
@@ -244,6 +249,9 @@ struct LanSyncView: View {
             if controller.handoffLive {
                 Divider().padding(.vertical, 4)
                 handoff
+            } else if let note = controller.handoffNote {
+                Label(LocalizedStringKey(note), systemImage: "wifi.slash")
+                    .font(.callout).foregroundStyle(.secondary)
             }
         }
     }
@@ -252,7 +260,11 @@ struct LanSyncView: View {
     /// 用户点了才发请求,对方先暂停并回最终位置,本机才 seek 起播。
     @ViewBuilder
     private var handoff: some View {
-        if let hint = controller.peerHint {
+        switch controller.peerHint {
+        case .broadcast:
+            Label("另一台设备正在收听直播，无法交接。", systemImage: "antenna.radiowaves.left.and.right")
+                .font(.callout)
+        case .podcast(let hint):
             Text(hint.playing ? "另一台设备正在播放" : "另一台设备暂停在这一集")
                 .font(.subheadline.weight(.semibold))
             (Text(verbatim: "《\(hint.episode.title)》 · ")
@@ -260,24 +272,24 @@ struct LanSyncView: View {
                 + Text(verbatim: clockText(hint.positionMs)))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            if !(controller.localPlayingNow && controller.localEpisodeId == hint.episode.id) {
+            if controller.canTakePlayback {
                 Button(controller.takingOver ? "正在接手…" : "在此设备继续") {
                     controller.takePlayback()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(controller.takingOver)
             }
-        } else {
-            Text("另一台设备还没有在播放任何内容。")
+        case nil:
+            Text("另一台设备暂无可交接的播客。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
         if let note = controller.handoffNote {
-            Text(note)
+            Text(LocalizedStringKey(note))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        Text("交接只在两台设备都停在这个页面、且另一台正在播放时可用；直播流不参与交接。")
+        Text("两台设备保持此页打开。播放播客后，在接收设备上点「在此设备继续」。")
             .font(.caption2)
             .foregroundStyle(.tertiary)
     }

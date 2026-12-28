@@ -40,6 +40,10 @@ final class LanSyncController: ObservableObject {
     @Published private(set) var localEpisodeId: String?
     @Published private(set) var localPlayingNow = false
 
+    var canTakePlayback: Bool {
+        handoffLive && peerHint?.canTake(localPlaying: localPlayingNow, localEpisodeId: localEpisodeId) == true
+    }
+
     private let env: AppEnvironment
     private let identity = LanSyncIdentity()
     private var material: LanSyncIdentity.Material?
@@ -318,8 +322,9 @@ final class LanSyncController: ObservableObject {
             onPeer: { [weak self] hint, _ in
                 guard let self else { return }
                 await MainActor.run {
+                    guard self.handoffLive, !self.stopping else { return }
                     self.peerHint = hint
-                    if hint != nil, !self.takingOver { self.handoffNote = nil }
+                    if self.canTakePlayback, !self.takingOver { self.handoffNote = nil }
                 }
             },
             onTaken: { [weak self] episode, positionMs in
@@ -329,6 +334,8 @@ final class LanSyncController: ObservableObject {
             onEnded: { [weak self] in
                 guard let self else { return }
                 await MainActor.run {
+                    guard !self.stopping else { return }
+                    self.takeTimeout?.cancel()
                     self.handoffLive = false
                     self.peerHint = nil
                     self.takingOver = false
@@ -341,7 +348,7 @@ final class LanSyncController: ObservableObject {
     /// 用户点「在此设备继续」。**只发请求**;等对方先暂停并回最终位置,再由 `applyTaken` 起播。
     /// 两台同时出声是这类功能最典型的翻车方式(研究文档 §6),所以这里没有"本机先播"的分支。
     func takePlayback() {
-        guard let live, peerHint != nil, !takingOver else { return }
+        guard let live, canTakePlayback, !takingOver else { return }
         takingOver = true
         handoffNote = nil
         takeTimeout?.cancel()
@@ -367,7 +374,8 @@ final class LanSyncController: ObservableObject {
     }
 
     private func localPlaybackStatus() -> LanPlaybackStatus? {
-        guard let ep = env.player.current, !ep.isLive, !ep.isMusic else { return nil }
+        guard let ep = env.player.current, !ep.isMusic else { return nil }
+        if ep.isLive { return env.player.isPlaying ? .broadcast : nil }
         return LanPlaybackStatus(
             episode: ep,
             positionMs: env.player.positionMs,
@@ -379,7 +387,7 @@ final class LanSyncController: ObservableObject {
     }
 
     private func pauseForTake() -> LanPlaybackStatus? {
-        guard let (ep, ms) = env.player.pauseForHandoff() else { return nil }
+        guard !stopping, handoffLive, env.player.isPlaying, let (ep, ms) = env.player.pauseForHandoff() else { return nil }
         return LanPlaybackStatus(
             episode: ep,
             positionMs: ms,
@@ -391,6 +399,7 @@ final class LanSyncController: ObservableObject {
     }
 
     private func applyTaken(_ episode: Episode, positionMs: Int) {
+        guard handoffLive, takingOver, !stopping, !episode.isLive, !episode.isMusic else { return }
         takeTimeout?.cancel()
         takeTimeout = nil
         takingOver = false

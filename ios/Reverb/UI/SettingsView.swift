@@ -397,8 +397,8 @@ struct SettingsView: View {
             Button { showLanSync = true } label: {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("局域网同步")
-                        Text("在同一 Wi-Fi 下与另一台设备合并订阅、收藏、印记、批注与进度，正在听的一集可接着听")
+                        Text("同步与接着听")
+                        Text("两台设备连接同一 Wi-Fi，同时打开同步页。配对后可在另一台接着听。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

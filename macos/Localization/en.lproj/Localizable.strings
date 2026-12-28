@@ -617,3 +617,11 @@
 "查看详情" = "View details";
 "未知" = "Unknown";
 "续播位置" = "Resume positions";
+"同步与接着听" = "Sync and continue listening";
+"两台设备连接同一 Wi-Fi，同时打开同步页。配对后可在另一台接着听。" = "Connect both devices to the same Wi-Fi and open Sync on both. Pair to continue listening on the other device.";
+"两台设备连接同一 Wi-Fi" = "Connect both devices to the same Wi-Fi";
+"同时打开此页，核对六位配对码" = "Open this page on both devices and compare the six-digit codes";
+"关闭页面会断开连接。直播不支持交接。" = "Closing this page disconnects the devices. Live streams cannot be transferred.";
+"另一台设备正在收听直播，无法交接。" = "The other device is playing a live stream. It cannot be transferred.";
+"另一台设备暂无可交接的播客。" = "No podcast is available to transfer from the other device.";
+"两台设备保持此页打开。播放播客后，在接收设备上点「在此设备继续」。" = "Keep this page open on both devices. Start a podcast, then tap “Continue on this device” on the receiving device.";

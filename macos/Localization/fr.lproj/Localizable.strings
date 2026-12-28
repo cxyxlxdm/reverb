@@ -615,3 +615,11 @@
 "查看详情" = "Voir le détail";
 "未知" = "Inconnu";
 "续播位置" = "Positions de reprise";
+"同步与接着听" = "Synchroniser et reprendre l’écoute";
+"两台设备连接同一 Wi-Fi，同时打开同步页。配对后可在另一台接着听。" = "Connectez les deux appareils au même Wi-Fi et ouvrez la synchronisation sur les deux. Associez-les pour reprendre l’écoute sur l’autre appareil.";
+"两台设备连接同一 Wi-Fi" = "Connectez les deux appareils au même Wi-Fi";
+"同时打开此页，核对六位配对码" = "Ouvrez cette page sur les deux appareils et comparez les codes à six chiffres";
+"关闭页面会断开连接。直播不支持交接。" = "Fermer cette page interrompt la connexion. Les directs ne sont pas transférables.";
+"另一台设备正在收听直播，无法交接。" = "L’autre appareil diffuse un direct. Le transfert est indisponible.";
+"另一台设备暂无可交接的播客。" = "Aucun podcast à transférer depuis l’autre appareil.";
+"两台设备保持此页打开。播放播客后，在接收设备上点「在此设备继续」。" = "Gardez cette page ouverte sur les deux appareils. Lancez un podcast, puis choisissez de poursuivre l’écoute sur l’appareil de destination.";
