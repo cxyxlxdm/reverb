@@ -156,9 +156,6 @@ struct NavigationPreferences: View {
                         .background(accent.opacity(selected ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 10))
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-                #if os(macOS)
-                .noFocusRing()
-                #endif
             }
         }.padding(3).background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
     }
@@ -186,6 +183,7 @@ struct NavigationPreferences: View {
                     .popover(isPresented: $showAll) {
                         VStack(alignment: .leading, spacing: 0) { destinations }
                             .buttonStyle(.plain).padding(12).frame(width: 240)
+                            .neutralInitialFocus()
                     }
                 #else
                 Menu { destinations } label: { row("全部入口", "square.grid.2x2") }
@@ -298,9 +296,6 @@ struct NavigationEditor: View {
                     .background(accent.opacity(selected ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 15))
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-                #if os(macOS)
-                .noFocusRing()
-                #endif
             }
         }.padding(3).background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 18))
     }
@@ -405,7 +400,7 @@ struct NavigationEditor: View {
             HStack(spacing: 8) {
                 action("取消", "xmark") { if draft != original { discarding = true } else { dismiss() } }
                     #if os(macOS)
-                    .noFocusRing().keyboardShortcut(.cancelAction)
+                    .keyboardShortcut(.cancelAction)
                     #endif
                 Text("自定义导航").font(.headline).frame(maxWidth: .infinity)
                 action("撤销", "arrow.uturn.backward") { if let last = undo.popLast() { draft = last } }
@@ -438,6 +433,7 @@ struct NavigationEditor: View {
         }.padding()
         #if os(macOS)
         .frame(width: 532, height: 570)
+        .neutralInitialFocus()
         #endif
         #if os(iOS)
         .background(NavigationDismissGuard(dirty: draft != original) { discarding = true })

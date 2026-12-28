@@ -68,6 +68,7 @@ struct ReverbApp: App {
         // 窗口跟着被钉成固定尺寸,用户拉不动。`.contentMinSize` 只锁下限,上限交给窗口。
         Settings {
             SettingsView()
+                .neutralInitialFocus()
                 .environmentObject(env)
                 .environmentObject(env.player)
                 .environmentObject(env.settings)
