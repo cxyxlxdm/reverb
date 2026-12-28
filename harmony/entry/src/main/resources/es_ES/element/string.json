@@ -2731,6 +2731,18 @@
     {
       "name": "handoff_rule",
       "value": "Mantén esta página abierta en ambos dispositivos. La reproducción comienza aquí tras la pausa y la confirmación de la posición."
+    },
+    {
+      "name": "arc_switch",
+      "value": "Progreso en la portada"
+    },
+    {
+      "name": "arc_left",
+      "value": "Queda del capítulo"
+    },
+    {
+      "name": "arc_chapter",
+      "value": "Capítulo"
     }
   ]
 }

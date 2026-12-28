@@ -1,3 +1,4 @@
+import { ChapterProgress } from '../main/ets/util/ChapterArc';
 import { AudioMark, groupMarks, hitMark } from '../main/ets/playback/AudioMarks';
 import { ResumeContext } from '../main/ets/util/ResumeContext';
 import { seekPreviewX } from '../main/ets/playback/SeekPreview';
@@ -12,6 +13,15 @@ import { Chapter, TranscribedSegment } from '../main/ets/model/Models';
  */
 export default function chaptersTest(): void {
   describe('ChaptersFetcher', () => {
+    it('showsCurrentSectionOnlyWithKnownBounds', 0, () => {
+      const times = [0, 600000, 1200000, 1800000, 2100000, 2400000, 2700000, 3000000];
+      const arc = ChapterProgress.at(1560000, 3400000, times);
+      expect(arc?.fraction).assertEqual(0.6);
+      expect(arc?.remaining).assertEqual(240000);
+      expect(ChapterProgress.at(3100000, 0, times) === null).assertTrue();
+      expect(ChapterProgress.at(0, 50, [0, 0]) === null).assertTrue();
+    });
+
     it('两小时的进度条合并相隔两秒的三条批注，放大后逐条命中', 0, () => {
       const marks: AudioMark[] = [new AudioMark(3600000, 'A', true), new AudioMark(3602000, 'B', true),
         new AudioMark(3604000, 'C', true)];

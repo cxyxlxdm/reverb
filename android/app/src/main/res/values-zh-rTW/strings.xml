@@ -960,4 +960,7 @@
     <string name="handoff_resume">確認另一台已停止，在本機恢復</string>
     <string name="handoff_lost">未確認交接。請重新連線，或在原裝置手動恢復。</string>
     <string name="handoff_rule">請讓兩台裝置都停在此頁。對方暫停並確認位置後，這台裝置才會播放。</string>
+    <string name="arc_switch">封面章節進度</string>
+    <string name="arc_left">本章還剩</string>
+    <string name="arc_chapter">章節</string>
 </resources>

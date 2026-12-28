@@ -984,4 +984,7 @@
     <string name="handoff_resume">确认另一台已停止，在本机恢复</string>
     <string name="handoff_lost">未确认交接。请重新连接，或在原设备手动恢复。</string>
     <string name="handoff_rule">请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。</string>
+    <string name="arc_switch">封面章节进度</string>
+    <string name="arc_left">本章还剩</string>
+    <string name="arc_chapter">章节</string>
 </resources>

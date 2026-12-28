@@ -852,3 +852,5 @@
 "确认另一台已停止，在本机恢复" = "El otro dispositivo se detuvo. Reanudar aquí";
 "未确认交接。请重新连接，或在原设备手动恢复。" = "Transferencia sin confirmar. Vuelve a conectar o reanuda en el dispositivo original.";
 "请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。" = "Mantén esta página abierta en ambos dispositivos. La reproducción comienza aquí tras la pausa y la confirmación de la posición.";
+"封面章节进度" = "Progreso en la portada";
+"本章还剩" = "Queda del capítulo";

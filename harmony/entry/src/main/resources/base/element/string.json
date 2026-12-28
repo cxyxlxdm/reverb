@@ -2731,6 +2731,18 @@
     {
       "name": "handoff_rule",
       "value": "请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。"
+    },
+    {
+      "name": "arc_switch",
+      "value": "封面章节进度"
+    },
+    {
+      "name": "arc_left",
+      "value": "本章还剩"
+    },
+    {
+      "name": "arc_chapter",
+      "value": "章节"
     }
   ]
 }

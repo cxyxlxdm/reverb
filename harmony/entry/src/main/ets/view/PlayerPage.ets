@@ -1,3 +1,5 @@
+import { ChapterArc } from './ChapterArc';
+import { JsonFile } from '../store/JsonFile';
 import { postcardLink, postcardText } from '../util/Postcard';
 import { EpisodeNote, NoteStore } from '../store/NoteStore';
 import { timelineMarks } from '../playback/AudioMarks';
@@ -91,6 +93,7 @@ export struct PlayerPage {
    * (那个坑的说明见 `episodeActions` 的长注释)。
    */
   @State showChapters: boolean = false;
+  @State arcEnabled: boolean = JsonFile.readText('chapter-arc.txt') !== 'off';
   /**
    * 批注要记的那一秒 —— **按下「写批注」那一刻的快照,不是跟随播放器的实时值**。
    *
@@ -406,6 +409,7 @@ export struct PlayerPage {
   @Builder
   chapterSheet() {
     ChapterSheetView({
+      arcEnabled: $arcEnabled,
       scheme: this.scheme,
       fontScale: this.fontScale,
       store: this.chapters,
@@ -434,6 +438,13 @@ export struct PlayerPage {
         url: this.player.current === null ? '' : this.player.current.artworkUrl,
         dim: 240, corner: 20
       })
+      if (this.arcEnabled && this.page === 0 && this.player.current !== null &&
+        !this.player.current.isLive && this.player.current.chaptersUrl &&
+        this.chapters.alignedChapters(this.player.current).length > 0) {
+        ChapterArc({ rows: this.chapters.alignedChapters(this.player.current), color: this.scheme.primary,
+          duration: this.player.durationMs > 0 ? this.player.durationMs : this.player.current.durationSec * 1000,
+          clock: this.player.clock })
+      }
     }
     .width('100%').height('100%')
   }

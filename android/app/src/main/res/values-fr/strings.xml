@@ -960,4 +960,7 @@
     <string name="handoff_resume">Autre appareil arrêté. Reprendre ici</string>
     <string name="handoff_lost">Transfert non confirmé. Reconnectez-vous ou reprenez sur l’appareil initial.</string>
     <string name="handoff_rule">Gardez cette page ouverte sur les deux appareils. La lecture commence ici après la pause et la confirmation de la position.</string>
+    <string name="arc_switch">Progression sur la pochette</string>
+    <string name="arc_left">Reste du chapitre</string>
+    <string name="arc_chapter">Chapitre</string>
 </resources>

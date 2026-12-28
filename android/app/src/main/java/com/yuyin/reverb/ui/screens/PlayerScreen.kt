@@ -238,6 +238,9 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
      * 弹层里的列表只在用户点开时才取(见 `ChapterStore.load`),所以这里挂一次
      * `prepare` 把上一集的章表清掉即可;否则自动续播到下一集时,弹层一开先闪上一集的章。
      */
+    val arcContext = LocalContext.current
+    val arcPrefs = remember(arcContext) { arcContext.getSharedPreferences("chapter_view", 0) }
+    var arcEnabled by remember { mutableStateOf(arcPrefs.getBoolean("cover", true)) }
     var chapterSheetOpen by remember { mutableStateOf(false) }
     val chapterState by container.chapterStore.state.collectAsStateWithLifecycle()
     LaunchedEffect(episode.id) { container.chapterStore.prepare(episode) }
@@ -364,7 +367,12 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                         modifier = Modifier.fillMaxSize(),
                         amplitudes = spectrum
                     )
-                    Artwork(episode.artworkUrl, size = 260, corner = 24)
+                    Box(Modifier.size(260.dp)) {
+                        Artwork(episode.artworkUrl, size = 260, corner = 24)
+                        if (arcEnabled && !liveNoTimeline && episode.chaptersUrl.isNotBlank()) {
+                            ChapterArc(episode, container.chapterStore, chapterState, position, duration)
+                        }
+                    }
                 }
                 1 -> ShownotesPage(episode)
                 else -> TranscriptPane(
@@ -649,6 +657,8 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
         ChapterSheet(
             episode = episode,
             store = container.chapterStore,
+            arcEnabled = arcEnabled,
+            setArc = { arcEnabled = it; arcPrefs.edit().putBoolean("cover", it).apply() },
             positionMs = position,
             onSeek = { ms ->
                 PlayerController.seekTo(ms.toLong())
@@ -716,6 +726,8 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
 private fun ChapterSheet(
     episode: Episode,
     store: ChapterStore,
+    arcEnabled: Boolean,
+    setArc: (Boolean) -> Unit,
     positionMs: Long,
     onSeek: (Int) -> Unit,
     onDismiss: () -> Unit
@@ -732,6 +744,10 @@ private fun ChapterSheet(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
         )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.arc_switch), Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = arcEnabled, onCheckedChange = setArc)
+        }
         when (val s = state) {
             ChapterStore.State.Idle, ChapterStore.State.Loading -> Box(
                 Modifier

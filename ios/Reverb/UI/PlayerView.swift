@@ -31,6 +31,7 @@ struct PlayerView: View {
     @State private var showQueue = false
     @State private var showNotes = false
     /// 章表弹层。手机上用一个 sheet(与逐字稿/简介同一种容器),不用 popover。
+    @AppStorage("chapterArc") private var chapterArc = true
     @State private var showChapters = false
     @State private var channel: Podcast?
     @State private var noteParagraphs: [String] = []
@@ -261,6 +262,10 @@ struct PlayerView: View {
                 .frame(height: side)
             SquareArtwork(url: ep.artworkUrl, corner: 18)
                 .frame(maxWidth: side)
+                .overlay {
+                    ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,
+                               duration: player.durationMs, tint: accent)
+                }
                 .shadow(color: .black.opacity(0.22), radius: 16, y: 8)
                 .padding(.horizontal, 20)
         }
@@ -398,7 +403,10 @@ struct PlayerView: View {
 
     private func chapterSheet(_ ep: Episode) -> some View {
         NavigationStack {
-            chapterBody(ep)
+            VStack {
+                Toggle("封面章节进度", isOn: $chapterArc).padding(.horizontal, 20)
+                chapterBody(ep)
+            }
                 .pageSurface()
                 .navigationTitle("章节")
                 .navigationBarTitleDisplayMode(.inline)

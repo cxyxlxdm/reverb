@@ -2731,6 +2731,18 @@
     {
       "name": "handoff_rule",
       "value": "Gardez cette page ouverte sur les deux appareils. La lecture commence ici après la pause et la confirmation de la position."
+    },
+    {
+      "name": "arc_switch",
+      "value": "Progression sur la pochette"
+    },
+    {
+      "name": "arc_left",
+      "value": "Reste du chapitre"
+    },
+    {
+      "name": "arc_chapter",
+      "value": "Chapitre"
     }
   ]
 }

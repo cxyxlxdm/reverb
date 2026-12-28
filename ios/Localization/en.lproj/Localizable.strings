@@ -859,3 +859,5 @@
 "确认另一台已停止，在本机恢复" = "Other device stopped. Resume here";
 "未确认交接。请重新连接，或在原设备手动恢复。" = "Transfer unconfirmed. Reconnect or resume on the original device.";
 "请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。" = "Keep this page open on both devices. Playback starts here after the other device pauses and confirms the position.";
+"封面章节进度" = "Chapter progress on cover";
+"本章还剩" = "Left in chapter";

@@ -2731,6 +2731,18 @@
     {
       "name": "handoff_rule",
       "value": "Keep this page open on both devices. Playback starts here after the other device pauses and confirms the position."
+    },
+    {
+      "name": "arc_switch",
+      "value": "Chapter progress on cover"
+    },
+    {
+      "name": "arc_left",
+      "value": "Left in chapter"
+    },
+    {
+      "name": "arc_chapter",
+      "value": "Chapter"
     }
   ]
 }

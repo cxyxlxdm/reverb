@@ -719,3 +719,5 @@
 "收起笔记栏" = "Hide notes";
 "笔记导出失败" = "Notes could not be exported";
 "选择导出的笔记" = "Choose notes to export";
+"封面章节进度" = "Chapter progress on cover";
+"本章还剩" = "Left in chapter";

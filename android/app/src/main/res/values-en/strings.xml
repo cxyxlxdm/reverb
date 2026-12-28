@@ -960,4 +960,7 @@
     <string name="handoff_resume">Other device stopped. Resume here</string>
     <string name="handoff_lost">Transfer unconfirmed. Reconnect or resume on the original device.</string>
     <string name="handoff_rule">Keep this page open on both devices. Playback starts here after the other device pauses and confirms the position.</string>
+    <string name="arc_switch">Chapter progress on cover</string>
+    <string name="arc_left">Left in chapter</string>
+    <string name="arc_chapter">Chapter</string>
 </resources>

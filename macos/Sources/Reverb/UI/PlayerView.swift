@@ -13,6 +13,7 @@ struct PlayerView: View {
     @State private var showStamps = false
     @State private var showNote = false
     /// 章表弹层。与「印记」「批注」同一种容器(popover),点空白处关闭。
+    @AppStorage("chapterArc") private var chapterArc = true
     @State private var showChapters = false
     /// 按下「写批注」那一下冻结的时间。不能直接显示 `player.positionMs`:它每 0.5s 跟着播放器刷新,
     /// 弹窗挂着不动就会看到时间一路往上涨,而用户要的是"我按下的那一秒"。
@@ -201,6 +202,10 @@ struct PlayerView: View {
             InkWave(color: accent, animating: player.isPlaying && (page ?? 0) == 0)
                 .frame(height: 300)
             Artwork(url: ep.artworkUrl, size: 240, corner: 18)
+                .overlay {
+                    ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,
+                               duration: player.durationMs, tint: accent)
+                }
                 .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
         }
     }
@@ -329,6 +334,7 @@ struct PlayerView: View {
     private func chapterPopover(_ ep: Episode) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("章节").font(.headline)
+            Toggle("封面章节进度", isOn: $chapterArc)
             chapterBody(ep)
         }
         .padding(16)
