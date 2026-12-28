@@ -444,6 +444,16 @@
     <string name="queue_add">Ajouter à la file</string>
     <string name="queue_added">Ajouté à la file</string>
     <string name="queue_title">À suivre</string>
+    <string name="queue_now">En cours</string>
+    <string name="queue_manual">File manuelle</string>
+    <string name="queue_after">Suite de la lecture</string>
+    <string name="queue_stop_end">Arrêter à la fin de cet épisode</string>
+    <string name="queue_end">Arrêt à la fin</string>
+    <string name="queue_shuffle">Lecture aléatoire · Épisode à déterminer</string>
+    <string name="queue_repeat">Répéter cet épisode</string>
+    <string name="queue_smart">Le mix de podcasts continue. Touchez un épisode de la file pour le lire.</string>
+    <string name="queue_origin">Liste source</string>
+    <string name="queue_no_manual">Aucun épisode ajouté</string>
     <string name="queue_empty">Votre file est vide. Appuyez longuement sur un épisode pour l’ajouter ici.</string>
     <string name="inbox_start">Choisissez un podcast</string>
     <string name="inbox_empty_no_subs">Abonnez-vous pour voir les nouveaux épisodes ici.</string>

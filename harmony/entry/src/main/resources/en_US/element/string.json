@@ -493,6 +493,46 @@
       "value": "Up next"
     },
     {
+      "name": "queue_now",
+      "value": "Now playing"
+    },
+    {
+      "name": "queue_manual",
+      "value": "Up next"
+    },
+    {
+      "name": "queue_after",
+      "value": "What plays next"
+    },
+    {
+      "name": "queue_stop_end",
+      "value": "Stop after this episode"
+    },
+    {
+      "name": "queue_end",
+      "value": "Stop when finished"
+    },
+    {
+      "name": "queue_shuffle",
+      "value": "Shuffle · Next episode undecided"
+    },
+    {
+      "name": "queue_repeat",
+      "value": "Repeat one"
+    },
+    {
+      "name": "queue_smart",
+      "value": "Podcast mix continues. Tap a queued episode to play it."
+    },
+    {
+      "name": "queue_origin",
+      "value": "Source list"
+    },
+    {
+      "name": "queue_no_manual",
+      "value": "No episodes queued"
+    },
+    {
       "name": "queue_empty",
       "value": "Queue is empty. Long-press an episode and choose Add to queue"
     },

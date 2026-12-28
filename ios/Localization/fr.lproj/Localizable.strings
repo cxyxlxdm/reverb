@@ -651,3 +651,12 @@
 "音频地址不可用" = "Adresse audio indisponible";
 "暂时无法播放" = "Lecture momentanément impossible";
 "重新加载音频" = "Recharger l’audio";
+"手动待播" = "File manuelle";
+"后续播放" = "Suite de la lecture";
+"本集结束后停止播放" = "Arrêter à la fin de cet épisode";
+"播完后停止" = "Arrêt à la fin";
+"随机播放，下一集待定" = "Lecture aléatoire · Épisode à déterminer";
+"单集循环" = "Répéter cet épisode";
+"随心听将继续，手动待播需点按播放" = "Le mix de podcasts continue. Touchez un épisode de la file pour le lire.";
+"来源列表" = "Liste source";
+"暂无手动待播" = "Aucun épisode ajouté";

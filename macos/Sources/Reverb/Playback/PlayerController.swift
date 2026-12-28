@@ -83,6 +83,37 @@ enum ListTag {
     static func podcast(_ channelKey: String) -> String { "podcast:\(channelKey)" }
 }
 
+/// 手动待播插在当前集之后。原列表里已经存在的同一集只播放一次。
+struct QueueContext {
+    let episodes: [Episode]
+    let index: Int
+    var shuffle: [Int] = []
+    var cursor: Int = -1
+
+    func inserting(_ episode: Episode) -> QueueContext {
+        let before = episodes.prefix(index + 1).filter { $0.id != episode.id }
+        let after = episodes.dropFirst(index + 1).filter { $0.id != episode.id }
+        let list = before + [episode] + after
+        guard !shuffle.isEmpty else { return QueueContext(episodes: list, index: before.count) }
+        let ordered = shuffle.compactMap { episodes.indices.contains($0) ? episodes[$0] : nil }
+        let order = QueueContext(episodes: ordered, index: cursor).inserting(episode)
+        let indices = Dictionary(list.indices.map { (list[$0].id, $0) }, uniquingKeysWith: { a, _ in a })
+        return QueueContext(episodes: list, index: before.count,
+                            shuffle: order.episodes.compactMap { indices[$0.id] }, cursor: order.index)
+    }
+
+    func following(_ manual: [Episode]) -> Episode? {
+        let reserved = Set(manual.map(\.id))
+        if !shuffle.isEmpty {
+            for i in shuffle.dropFirst(cursor + 1) where episodes.indices.contains(i) {
+                if !reserved.contains(episodes[i].id) { return episodes[i] }
+            }
+            return nil
+        }
+        return episodes.dropFirst(index + 1).first { !reserved.contains($0.id) }
+    }
+}
+
 /// 播放门面:AVPlayer 播放 + 队列上下文(上/下一集)+ 按列的播放模式 + 随机电台 + 睡眠定时 + 音频淡入淡出。
 /// 与 Android 版 PlayerController 行为对齐。
 @MainActor
@@ -1093,12 +1124,49 @@ final class PlayerController: ObservableObject {
     }
 
     /// 取出并播放指定位置的一集(退出电台,不改动既有上下文队列)。
+    private var queueContext: QueueContext {
+        QueueContext(episodes: queue, index: queueIndex, shuffle: shuffleOrder, cursor: shufflePos)
+    }
+
+    var canPreviewContinuation: Bool {
+        guard let current else { return false }
+        return !current.isLive && !current.isMusic
+    }
+
+    var continuationLabel: String {
+        if radioMode { return String(localized: "随心听将继续，手动待播需点按播放") }
+        if playMode == .repeatOne, let repeatItem = userQueue.last ?? current {
+            return String(localized: "单集循环") + " · " + repeatItem.title
+        }
+        guard let next = queueContext.following(userQueue) else { return String(localized: "播完后停止") }
+        let source: String
+        switch activeListTag {
+        case ListTag.inbox: source = String(localized: "追更")
+        case ListTag.fav: source = String(localized: "收藏")
+        case ListTag.dl: source = String(localized: "下载")
+        default: source = String(localized: "来源列表")
+        }
+        return source + " · " + (playMode == .shuffle ? String(localized: "随机播放，下一集待定") : next.title)
+    }
+
     private func consumeUserQueue(at index: Int, reason: String) {
         guard userQueue.indices.contains(index) else { return }
         let ep = userQueue.remove(at: index)
         Log.i("Queue", "consume(\(reason)) id=\(ep.id) title=\"\(ep.title)\" 剩余=\(userQueue.count)")
         loadRetries = 0
-        if radioMode { stopRadio() }
+        if radioMode || current == nil || current?.isMusic == true || current?.isLive == true {
+            if radioMode { stopRadio() }
+            queue = [ep]
+            queueIndex = 0
+            activeListTag = ""
+            applyPlayMode(mode(for: ""))
+        } else {
+            let inserted = queueContext.inserting(ep)
+            queue = inserted.episodes
+            queueIndex = inserted.index
+            shuffleOrder = inserted.shuffle
+            shufflePos = inserted.cursor
+        }
         playEpisode(ep)
         updateNavFlags()
     }

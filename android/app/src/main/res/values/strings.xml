@@ -462,6 +462,16 @@
     <string name="queue_add">加入队列</string>
     <string name="queue_added">已加入播放队列</string>
     <string name="queue_title">待播</string>
+    <string name="queue_now">正在播放</string>
+    <string name="queue_manual">手动待播</string>
+    <string name="queue_after">后续播放</string>
+    <string name="queue_stop_end">本集结束后停止播放</string>
+    <string name="queue_end">播完后停止</string>
+    <string name="queue_shuffle">随机播放，下一集待定</string>
+    <string name="queue_repeat">单集循环</string>
+    <string name="queue_smart">随心听将继续，手动待播需点按播放</string>
+    <string name="queue_origin">来源列表</string>
+    <string name="queue_no_manual">暂无手动待播</string>
     <string name="queue_empty">队列是空的。长按单集「加入队列」，排着慢慢听</string>
     <string name="inbox_start">从一档节目开始</string>
     <string name="inbox_empty_no_subs">订阅后，新的一集会出现在这里。</string>

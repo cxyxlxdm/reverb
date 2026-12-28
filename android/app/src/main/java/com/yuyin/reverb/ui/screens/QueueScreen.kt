@@ -22,6 +22,11 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import com.yuyin.reverb.playback.PlayMode
+import com.yuyin.reverb.playback.QueueContinuation
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -130,10 +135,11 @@ fun QueueBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
         if (scrollTopToken > 0) listState.animateScrollToItem(0)
     }
 
-    if (queue.isEmpty()) {
-        EmptyHint(stringResource(R.string.queue_empty))
-        return
-    }
+    val current by PlayerController.current.collectAsStateWithLifecycle()
+    val stop by PlayerController.sleepEndOfEpisode.collectAsStateWithLifecycle()
+    val mix by PlayerController.radioMode.collectAsStateWithLifecycle()
+    val continuation by PlayerController.continuation.collectAsStateWithLifecycle()
+    val canContinue = current?.let { !it.isLive && !it.isMusic } == true
 
     LazyColumn(
         state = listState,
@@ -143,6 +149,26 @@ fun QueueBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
             bottom = 24.dp + LocalGlassBottomPad.current
         )
     ) {
+        item {
+            current?.let { episode ->
+                QueueHeading(stringResource(R.string.queue_now))
+                QueueTitle(episode.title)
+                if (canContinue) {
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(stop, role = Role.Switch) { enabled ->
+                            if (enabled) PlayerController.setSleepEndOfEpisode() else PlayerController.cancelSleep()
+                        }.padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(stringResource(R.string.queue_stop_end), Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = stop, onCheckedChange = null)
+                    }
+                }
+            }
+            QueueHeading(stringResource(R.string.queue_manual) + " · " + queue.size)
+            if (queue.isEmpty()) QueueTitle(stringResource(R.string.queue_no_manual))
+        }
         itemsIndexed(queue, key = { _, ep -> ep.id }) { index, ep ->
             // 封面单独可点 → 这一集所属频道页(判据与列表行同一条,见 Components.kt coverChannelJump)。
             // 待播这一列不做批量勾选:它**就是**队列本身,再"加入待播"是空操作。
@@ -226,5 +252,39 @@ fun QueueBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
                 }
             }
         }
+        if (canContinue && !stop) {
+            item {
+                QueueHeading(stringResource(R.string.queue_after))
+                QueueTitle(if (mix) stringResource(R.string.queue_smart) else continuationText(continuation))
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueHeading(label: String) {
+    Text(label, Modifier.padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 8.dp),
+        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+}
+
+@Composable
+private fun QueueTitle(label: String) {
+    Text(label, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
+}
+
+@Composable
+private fun continuationText(plan: QueueContinuation): String {
+    val title = plan.title ?: return stringResource(R.string.queue_end)
+    val source = stringResource(when (plan.source) {
+        TAG_INBOX -> R.string.nav_feed
+        TAG_FAV -> R.string.lib_favorites
+        TAG_DL -> R.string.lib_downloads
+        else -> R.string.queue_origin
+    })
+    return when (plan.mode) {
+        PlayMode.SHUFFLE -> "$source · " + stringResource(R.string.queue_shuffle)
+        PlayMode.REPEAT_ONE -> stringResource(R.string.queue_repeat) + " · $title"
+        PlayMode.SEQUENTIAL -> "$source · $title"
     }
 }

@@ -1,3 +1,4 @@
+import { QueueContext } from './QueueContext';
 import { assignPlaylists } from '../store/MusicPlaylists';
 import { Audius, musicKey, isMusic } from '../net/Audius';
 import { LocalMusic } from '../store/LocalMusic';
@@ -1908,17 +1909,46 @@ export class PlayerController {
     this.persistState();
   }
 
+  private queueContext(): QueueContext {
+    return new QueueContext(this.queue, this.queueIndex, this.shuffleOrder, this.shufflePos);
+  }
+
+  canPreviewContinuation(): boolean {
+    return this.current !== null && this.current.isLive !== true && !isMusic(this.current);
+  }
+
+  continuationLabel(): string {
+    if (this.radioMode) return L.s('queue_smart');
+    if (this.playMode === PlayMode.REPEAT_ONE) {
+      const repeat = this.userQueue.length > 0 ? this.userQueue[this.userQueue.length - 1] : this.current;
+      if (repeat !== null) return L.s('queue_repeat') + ' · ' + repeat.title;
+    }
+    const next = this.queueContext().following(this.userQueue);
+    if (next === null) return L.s('queue_end');
+    let source = L.s('queue_origin');
+    if (this.activeListTag === 'inbox') source = L.s('nav_feed');
+    if (this.activeListTag === 'fav') source = L.s('lib_favorites');
+    if (this.activeListTag === 'dl') source = L.s('lib_downloads');
+    return source + ' · ' + (this.playMode === PlayMode.SHUFFLE ? L.s('queue_shuffle') : next.title);
+  }
+
   private consumeQueueAt(index: number): void {
     const e = this.userQueue[index];
     if (!e) return;
     this.userQueue = this.userQueue.filter((x: Episode) => x.id !== e.id);
-    // 队列上下文改为单曲:本集播完按既有规则推进(剩余用户队列优先,其次上下文队列)
-    this.queue = [e];
-    this.queueIndex = 0;
-    if (this.playMode === PlayMode.SHUFFLE) this.rebuildShuffleOrder(); else this.clearShuffleOrder();
-    // 上下文队列换成了这一条:此后自动续播按「用户队列优先」走,列表模式暂时管不到它。
-    // **不动 `activeListTag`** —— 生效的那格模式没变(还是原来那一列存的),在这里清成空串
-    // 会让那一列的按钮当场失去"改了就生效",与用户的感受相反(与 Android 修法 6 同口径)。
+    if (!this.canPreviewContinuation() || this.radioMode) {
+      if (this.radioMode) this.stopRadio();
+      this.queue = [e];
+      this.queueIndex = 0;
+      this.activeListTag = '';
+      this.applyPlayMode(this.modeFor(''));
+    } else {
+      const inserted = this.queueContext().inserting(e);
+      this.queue = inserted.episodes;
+      this.queueIndex = inserted.index;
+      this.shuffleOrder = inserted.shuffle;
+      this.shufflePos = inserted.cursor;
+    }
     Log.i('Player', `play from userQueue id=${e.id} remaining=${this.userQueue.length}`);
     this.updateNavFlags();
     this.startEpisode(e, true);

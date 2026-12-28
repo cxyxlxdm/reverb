@@ -493,6 +493,46 @@
       "value": "待播"
     },
     {
+      "name": "queue_now",
+      "value": "正在播放"
+    },
+    {
+      "name": "queue_manual",
+      "value": "手动待播"
+    },
+    {
+      "name": "queue_after",
+      "value": "后续播放"
+    },
+    {
+      "name": "queue_stop_end",
+      "value": "本集结束后停止播放"
+    },
+    {
+      "name": "queue_end",
+      "value": "播完后停止"
+    },
+    {
+      "name": "queue_shuffle",
+      "value": "随机播放，下一集待定"
+    },
+    {
+      "name": "queue_repeat",
+      "value": "单集循环"
+    },
+    {
+      "name": "queue_smart",
+      "value": "随心听将继续，手动待播需点按播放"
+    },
+    {
+      "name": "queue_origin",
+      "value": "来源列表"
+    },
+    {
+      "name": "queue_no_manual",
+      "value": "暂无手动待播"
+    },
+    {
       "name": "queue_empty",
       "value": "队列是空的。在单集上长按「加入队列」,即可排进这里"
     },

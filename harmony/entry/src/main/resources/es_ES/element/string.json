@@ -493,6 +493,46 @@
       "value": "A continuación"
     },
     {
+      "name": "queue_now",
+      "value": "En reproducción"
+    },
+    {
+      "name": "queue_manual",
+      "value": "Cola manual"
+    },
+    {
+      "name": "queue_after",
+      "value": "A continuación"
+    },
+    {
+      "name": "queue_stop_end",
+      "value": "Parar al terminar este episodio"
+    },
+    {
+      "name": "queue_end",
+      "value": "Parar al terminar"
+    },
+    {
+      "name": "queue_shuffle",
+      "value": "Aleatorio · Episodio por determinar"
+    },
+    {
+      "name": "queue_repeat",
+      "value": "Repetir episodio"
+    },
+    {
+      "name": "queue_smart",
+      "value": "La mezcla de pódcasts continúa. Toca un episodio de la cola para reproducirlo."
+    },
+    {
+      "name": "queue_origin",
+      "value": "Lista de origen"
+    },
+    {
+      "name": "queue_no_manual",
+      "value": "No hay episodios en la cola"
+    },
+    {
       "name": "queue_empty",
       "value": "La cola está vacía. Mantén pulsado un episodio y elige Añadir a la cola"
     },

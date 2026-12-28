@@ -384,48 +384,7 @@ struct LibrarySectionView: View {
 
     // MARK: - 待播
 
-    private var queueList: some View {
-        Group {
-            if player.userQueue.isEmpty {
-                StateView(symbol: "text.line.first.and.arrowtriangle.forward", text: "播放队列为空")
-            } else {
-                List {
-                    ForEach(Array(player.userQueue.enumerated()), id: \.element.id) { idx, ep in
-                        Button {
-                            player.playFromQueue(id: ep.id)
-                        } label: {
-                            HStack(spacing: 10) {
-                                Text("\(idx + 1)")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 22)
-                                Artwork(url: ep.artworkUrl, size: 38, corner: 7)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(ep.title).font(.callout).lineLimit(1)
-                                    Text(ep.podcastTitle).font(.caption)
-                                        .foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .swipeActions(edge: .trailing) {
-                            Button(role: .destructive) {
-                                player.removeFromQueue(ep.id)
-                            } label: {
-                                Label("移除", systemImage: "trash")
-                            }
-                        }
-                    }
-                    .onMove { from, to in
-                        guard let f = from.first else { return }
-                        player.moveInQueue(from: f, to: to)
-                    }
-                }
-                .listStyle(.plain)
-            }
-        }
-    }
+    private var queueList: some View { PlaybackQueueList() }
 
     // MARK: - 历史
 

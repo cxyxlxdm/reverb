@@ -444,6 +444,16 @@
     <string name="queue_add">Add to queue</string>
     <string name="queue_added">Added to queue</string>
     <string name="queue_title">Up next</string>
+    <string name="queue_now">Now playing</string>
+    <string name="queue_manual">Up next</string>
+    <string name="queue_after">What plays next</string>
+    <string name="queue_stop_end">Stop after this episode</string>
+    <string name="queue_end">Stop when finished</string>
+    <string name="queue_shuffle">Shuffle · Next episode undecided</string>
+    <string name="queue_repeat">Repeat one</string>
+    <string name="queue_smart">Podcast mix continues. Tap a queued episode to play it.</string>
+    <string name="queue_origin">Source list</string>
+    <string name="queue_no_manual">No episodes queued</string>
     <string name="queue_empty">Your queue is empty. Long-press an episode to add it here.</string>
     <string name="inbox_start">Start with a podcast</string>
     <string name="inbox_empty_no_subs">Follow a show to see new episodes here.</string>

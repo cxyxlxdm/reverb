@@ -653,3 +653,12 @@
 "音频地址不可用" = "Audio address unavailable";
 "暂时无法播放" = "Unable to play right now";
 "重新加载音频" = "Reload audio";
+"手动待播" = "Up next";
+"后续播放" = "What plays next";
+"本集结束后停止播放" = "Stop after this episode";
+"播完后停止" = "Stop when finished";
+"随机播放，下一集待定" = "Shuffle · Next episode undecided";
+"单集循环" = "Repeat one";
+"随心听将继续，手动待播需点按播放" = "Podcast mix continues. Tap a queued episode to play it.";
+"来源列表" = "Source list";
+"暂无手动待播" = "No episodes queued";

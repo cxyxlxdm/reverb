@@ -592,3 +592,12 @@
 "音频和歌词副本、收藏、歌单及最近播放的 200 首歌曲记录仅保存在本机。可在「我的音乐」清空历史。移除副本不影响原文件。" = "Las copias de audio y letras, los favoritos, las listas y las últimas 200 canciones se guardan solo en este dispositivo. Borra el historial en Mi música. Quitar una copia conserva el original.";
 "添加到歌单" = "Añadir a una lista";
 "歌单已存在，请直接勾选" = "Esta lista ya existe. Selecciónala abajo.";
+"手动待播" = "Cola manual";
+"后续播放" = "A continuación";
+"本集结束后停止播放" = "Parar al terminar este episodio";
+"播完后停止" = "Parar al terminar";
+"随机播放，下一集待定" = "Aleatorio · Episodio por determinar";
+"单集循环" = "Repetir episodio";
+"随心听将继续，手动待播需点按播放" = "La mezcla de pódcasts continúa. Toca un episodio de la cola para reproducirlo.";
+"来源列表" = "Lista de origen";
+"暂无手动待播" = "No hay episodios en la cola";

@@ -493,6 +493,46 @@
       "value": "À suivre"
     },
     {
+      "name": "queue_now",
+      "value": "En cours"
+    },
+    {
+      "name": "queue_manual",
+      "value": "File manuelle"
+    },
+    {
+      "name": "queue_after",
+      "value": "Suite de la lecture"
+    },
+    {
+      "name": "queue_stop_end",
+      "value": "Arrêter à la fin de cet épisode"
+    },
+    {
+      "name": "queue_end",
+      "value": "Arrêt à la fin"
+    },
+    {
+      "name": "queue_shuffle",
+      "value": "Lecture aléatoire · Épisode à déterminer"
+    },
+    {
+      "name": "queue_repeat",
+      "value": "Répéter cet épisode"
+    },
+    {
+      "name": "queue_smart",
+      "value": "Le mix de podcasts continue. Touchez un épisode de la file pour le lire."
+    },
+    {
+      "name": "queue_origin",
+      "value": "Liste source"
+    },
+    {
+      "name": "queue_no_manual",
+      "value": "Aucun épisode ajouté"
+    },
+    {
       "name": "queue_empty",
       "value": "La file est vide. Appuyez longuement sur un épisode et choisissez Ajouter à la file"
     },

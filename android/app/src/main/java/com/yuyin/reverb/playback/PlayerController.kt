@@ -208,7 +208,15 @@ object PlayerController {
     private val _hasPrev = MutableStateFlow(false)
     val hasPrev: StateFlow<Boolean> = _hasPrev
 
+    private fun queueContext() = QueueContext(queue, queueIndex, shuffleOrder, shufflePos)
+    private val _continuation = MutableStateFlow(QueueContinuation("", PlayMode.SEQUENTIAL, null))
+    val continuation: StateFlow<QueueContinuation> = _continuation
+
     private fun updateNavFlags() {
+        val mode = _playMode.value
+        val next = if (mode == PlayMode.REPEAT_ONE) _userQueue.value.lastOrNull() ?: queue.getOrNull(queueIndex)
+            else queueContext().following(_userQueue.value)
+        _continuation.value = QueueContinuation(_activeListTag.value, mode, next?.title)
         if (_radioMode.value) {
             _hasPrev.value = radioPos > 0
             _hasNext.value = true // 电台随时可抓下一个
@@ -338,6 +346,7 @@ object PlayerController {
         if (from !in list.indices || to !in list.indices || from == to) return
         list.add(to, list.removeAt(from))
         _userQueue.value = list
+        updateNavFlags()
         log.i(TAG, "queue move $from -> $to")
         persistState()
     }
@@ -355,13 +364,20 @@ object PlayerController {
         val head = _userQueue.value.getOrNull(index) ?: return false
         _userQueue.value = _userQueue.value.filterIndexed { i, _ -> i != index }
         log.i(TAG, "play from userQueue id=${head.id} remaining=${_userQueue.value.size}")
-        // 队列上下文改为单曲:清空列表队列,导航标志据剩余用户队列刷新
-        queue = listOf(head)
-        queueIndex = 0
-        if (_playMode.value == PlayMode.SHUFFLE) rebuildShuffleOrder() else clearShuffleOrder()
-        // 上下文队列换成了这一条:此后自动续播按「用户队列优先」走,列表模式暂时管不到它。
-        // **不动 `_activeListTag`** —— 生效的那格模式没变(还是原来那一列存的),
-        // 在这里清成空串会让那一列的按钮当场失去"改了就生效",与用户的感受相反。
+        // 手动项播完后接回原列。直播、音乐和随心听不提供普通播客列表。
+        val cur = _current.value
+        if (cur == null || cur.isMusic || cur.isLive || _radioMode.value) {
+            queue = listOf(head)
+            queueIndex = 0
+            _activeListTag.value = ""
+            applyPlayMode(modeFor(""))
+        } else {
+            val inserted = queueContext().inserting(head)
+            queue = inserted.episodes
+            queueIndex = inserted.index
+            shuffleOrder = inserted.shuffle
+            shufflePos = inserted.cursor
+        }
         updateNavFlags()
         playEpisode(head, isRadio = false)
         return true

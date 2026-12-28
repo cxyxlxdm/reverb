@@ -597,3 +597,12 @@
 "音频和歌词副本、收藏、歌单及最近播放的 200 首歌曲记录仅保存在本机。可在「我的音乐」清空历史。移除副本不影响原文件。" = "Les copies audio et les paroles, les favoris, les playlists et les 200 derniers titres écoutés restent sur cet appareil. Effacez l’historique dans Ma musique. Retirer une copie conserve l’original.";
 "添加到歌单" = "Ajouter à une playlist";
 "歌单已存在，请直接勾选" = "Cette playlist existe déjà. Sélectionnez-la ci-dessous.";
+"手动待播" = "File manuelle";
+"后续播放" = "Suite de la lecture";
+"本集结束后停止播放" = "Arrêter à la fin de cet épisode";
+"播完后停止" = "Arrêt à la fin";
+"随机播放，下一集待定" = "Lecture aléatoire · Épisode à déterminer";
+"单集循环" = "Répéter cet épisode";
+"随心听将继续，手动待播需点按播放" = "Le mix de podcasts continue. Touchez un épisode de la file pour le lire.";
+"来源列表" = "Liste source";
+"暂无手动待播" = "Aucun épisode ajouté";

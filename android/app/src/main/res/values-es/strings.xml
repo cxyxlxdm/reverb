@@ -444,6 +444,16 @@
     <string name="queue_add">Añadir a la cola</string>
     <string name="queue_added">Añadido a la cola</string>
     <string name="queue_title">A continuación</string>
+    <string name="queue_now">En reproducción</string>
+    <string name="queue_manual">Cola manual</string>
+    <string name="queue_after">A continuación</string>
+    <string name="queue_stop_end">Parar al terminar este episodio</string>
+    <string name="queue_end">Parar al terminar</string>
+    <string name="queue_shuffle">Aleatorio · Episodio por determinar</string>
+    <string name="queue_repeat">Repetir episodio</string>
+    <string name="queue_smart">La mezcla de pódcasts continúa. Toca un episodio de la cola para reproducirlo.</string>
+    <string name="queue_origin">Lista de origen</string>
+    <string name="queue_no_manual">No hay episodios en la cola</string>
     <string name="queue_empty">Tu cola está vacía. Mantén pulsado un episodio para añadirlo aquí.</string>
     <string name="inbox_start">Empieza con un pódcast</string>
     <string name="inbox_empty_no_subs">Sigue un programa para ver aquí sus nuevos episodios.</string>
