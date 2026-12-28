@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,6 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -336,7 +339,11 @@ internal fun Podcast.withMissingDetails(fallback: Podcast?): Podcast {
 }
 
 @Composable
-private fun PodcastIdentity(podcast: Podcast, cacheOnly: Boolean = false) {
+private fun PodcastIdentity(
+    podcast: Podcast,
+    cacheOnly: Boolean = false,
+    action: (@Composable () -> Unit)? = null
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Artwork(podcast.artworkUrl, size = 96, corner = 16, cacheOnly = cacheOnly)
         Spacer(Modifier.width(16.dp))
@@ -359,6 +366,10 @@ private fun PodcastIdentity(podcast: Podcast, cacheOnly: Boolean = false) {
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (action != null) {
+                Spacer(Modifier.height(4.dp))
+                action()
+            }
         }
     }
 }
@@ -376,31 +387,45 @@ private fun PodcastDetailHeader(
     onSubscribe: () -> Unit
 ) {
     val context = LocalContext.current
-    Column(Modifier.padding(16.dp)) {
-        PodcastIdentity(podcast.withMissingDetails(preview), cacheOnly = podcast.artworkUrl.isBlank())
-
-        if (podcast.isPaid) {
-            Spacer(Modifier.height(12.dp))
-            PaidBadge()
-        }
-
-        Spacer(Modifier.height(16.dp))
-
+    val identity = podcast.withMissingDetails(preview)
+    val label = stringResource(if (subscribed) R.string.action_subscribed else R.string.action_subscribe)
+    val subscribe: @Composable () -> Unit = {
         if (subscribed) {
             OutlinedButton(onClick = onSubscribe) {
                 Icon(Icons.Rounded.Check, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.action_subscribed))
+                Text(label)
             }
         } else {
-            Button(
-                onClick = onSubscribe,
-                colors = actionButtonColors()
-            ) {
+            Button(onClick = onSubscribe, colors = actionButtonColors()) {
                 Icon(Icons.Rounded.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.action_subscribe))
+                Text(label)
             }
+        }
+    }
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val density = LocalDensity.current
+            val measurer = rememberTextMeasurer()
+            val available = with(density) { (maxWidth - 112.dp).roundToPx() }
+            val author = measurer.measure(identity.author, MaterialTheme.typography.bodyMedium)
+            val button = measurer.measure(label, MaterialTheme.typography.labelLarge)
+            // 封面右侧须放得下完整作者和按钮（两侧各 24、图标 24、间距 6）。
+            val inline = density.fontScale < 1.3f && author.lineCount == 1 &&
+                author.size.width <= available &&
+                button.size.width + with(density) { 78.dp.roundToPx() } <= available
+            Column {
+                PodcastIdentity(identity, cacheOnly = podcast.artworkUrl.isBlank(), action = if (inline) subscribe else null)
+                if (!inline) {
+                    Spacer(Modifier.height(8.dp))
+                    subscribe()
+                }
+            }
+        }
+        if (podcast.isPaid) {
+            Spacer(Modifier.height(8.dp))
+            PaidBadge()
         }
 
         if (podcast.fundingUrl.isNotBlank()) {
@@ -416,11 +441,11 @@ private fun PodcastDetailHeader(
         }
 
         if (podcast.description.isNotBlank()) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
             ExpandableDescription(podcast.description)
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
         // 单集数这一行是这一列的标题行,所以模式按钮挂在它右端 —— 与音阁「段条右端」
         // 同一处语义(动作属于那一段列表,不属于页面顶栏)。
         // 起播没有专门那颗按钮:点下面任意一集就播这一整列(见 Components.kt `PlayModeButton`)。
@@ -453,12 +478,12 @@ private fun PodcastDetailHeader(
     }
 }
 
-/** 简介：默认最多显示 4 行，被截断时出现「展开」箭头，点击展开全文，可再收起。 */
+/** 简介：默认最多显示 2 行，被截断时出现「展开」箭头，点击展开全文，可再收起。 */
 @Composable
 private fun ExpandableDescription(text: String) {
-    var expanded by remember { mutableStateOf(false) }
-    var hasOverflow by remember { mutableStateOf(false) }
-    val collapsedLines = 4
+    var expanded by remember(text) { mutableStateOf(false) }
+    var hasOverflow by remember(text) { mutableStateOf(false) }
+    val collapsedLines = 2
 
     Column {
         Text(
