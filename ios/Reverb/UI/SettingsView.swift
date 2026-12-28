@@ -53,6 +53,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            NavigationPreferences()
             Section("外观") {
                 NavigationLink {
                     ThemeChoices(names: themeNames)

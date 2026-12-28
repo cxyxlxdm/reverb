@@ -4,7 +4,7 @@ import UIKit
 /// 根视图:五格 Tab(发现 / 电台 / 追更 / 音阁 / 设置),每格自带 `NavigationStack`。
 /// 迷你播放条挂在内容底部、Tab 栏之上;点开是全屏播放页。
 struct RootView: View {
-    enum Tab: Hashable { case discover, radio, inbox, library, settings }
+    typealias Tab = NavRoute
 
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var player: PlayerController
@@ -12,11 +12,15 @@ struct RootView: View {
 
     @State private var tab: Tab = .discover
     @State private var showPlayer = false
-    @State private var discoverPath = NavigationPath()
-    @State private var radioPath = NavigationPath()
-    @State private var inboxPath = NavigationPath()
-    @State private var libraryPath = NavigationPath()
-    @State private var settingsPath = NavigationPath()
+    @ObservedObject private var store = NavigationStore.shared
+    @State private var paths: [Tab: NavigationPath] = [:]
+    @State private var modal: Tab?
+    @State private var temporaryPath = NavigationPath()
+    @Environment(\.horizontalSizeClass) private var widthClass
+    private var layout: NavScene { store.value.visible(settings.radioEnabled) }
+    private func path(_ route: Tab) -> Binding<NavigationPath> {
+        Binding(get: { paths[route] ?? NavigationPath() }, set: { paths[route] = $0 })
+    }
     /// 双击底部 tab 回顶:每一格自己一个计数器,改哪个就只让哪一页滚。
     /// 为什么不用"滚到第 0 项"的共享状态:三页各有一批滚动容器(音阁各子页独立),
     /// 由各页按自己当前那一段去解释这个数,外壳不掺和(与 Android 三个 token 同形)。
@@ -25,6 +29,8 @@ struct RootView: View {
     @State private var libraryTopToken = 0
 
     init() {
+        let radio = UserDefaults.standard.object(forKey: "radio_enabled") as? Bool ?? true
+        _tab = State(initialValue: NavigationStore.shared.value.visible(radio).home)
         #if DEBUG
         // 模拟器上没有可用的点击注入工具(Xcode 27 不再带 Simulator.app),
         // 所以留两个 Debug 启动参数给验收用,Release / TestFlight 里不存在:
@@ -44,67 +50,91 @@ struct RootView: View {
         #endif
     }
 
-    var body: some View {
-        TabView(selection: $tab) {
-            TabRoot(path: $discoverPath, showPlayer: $showPlayer) {
-                DiscoverView(
-                    scrollTopToken: discoverTopToken,
-                    active: tab == .discover && discoverPath.isEmpty && !showPlayer
-                )
-            }
-                .tabItem { Label("发现", systemImage: "sparkles") }
-                .tag(Tab.discover)
-
-            // 「电台」在设置里被关掉时整格不出现。与 macOS 的分段同口径:
-            // 冷启动时 `tab` 若还停在电台(DEBUG 启动参数 / 状态恢复),下面 onChange 会切回发现。
-            if settings.radioEnabled {
-                TabRoot(path: $radioPath, showPlayer: $showPlayer) {
-                    RadioView()
+    @ViewBuilder private func page(_ route: Tab) -> some View {
+        switch route {
+        case .discover:
+            DiscoverView(scrollTopToken: discoverTopToken, active: tab == .discover && path(route).wrappedValue.isEmpty && !showPlayer)
+        case .inbox: InboxView(scrollTopToken: inboxTopToken)
+        case .radio: RadioView()
+        case .library:
+            LibraryView(scrollTopToken: libraryTopToken)
+                .navigationDestination(for: LibrarySection.self) { section in
+                    LibrarySectionView(section: section, scrollTopToken: libraryTopToken)
+                        .miniPlayerInset(player: player, showPlayer: $showPlayer)
                 }
-                .tabItem { Label("直播电台", systemImage: "radio") }
-                .tag(Tab.radio)
-            }
-
-            TabRoot(path: $inboxPath, showPlayer: $showPlayer) {
-                InboxView(scrollTopToken: inboxTopToken)
-            }
-                .tabItem { Label("追更", systemImage: "tray.full") }
-                .tag(Tab.inbox)
-
-            TabRoot(path: $libraryPath, showPlayer: $showPlayer) {
-                LibraryView(scrollTopToken: libraryTopToken)
-                    .navigationDestination(for: LibrarySection.self) { section in
-                        LibrarySectionView(section: section, scrollTopToken: libraryTopToken)
-                            .miniPlayerInset(player: player, showPlayer: $showPlayer)
-                    }
-            }
-                .tabItem { Label("音阁", systemImage: "books.vertical") }
-                .tag(Tab.library)
-
-            TabRoot(path: $settingsPath, showPlayer: $showPlayer) { SettingsView() }
-                .tabItem { Label("设置", systemImage: "gearshape") }
-                .tag(Tab.settings)
+        case .settings: SettingsView()
+        default:
+            if let section = LibrarySection.allCases.first(where: { String(describing: $0) == route.id }) {
+                LibrarySectionView(section: section, scrollTopToken: libraryTopToken)
+            } else { Text("暂时无法打开此入口") }
         }
-        // 双击当前那颗 tab → 那一格滚回顶部。探针不画东西、不占位,
-        // 作用只是在 UITabBar 上装一个两击手势(为什么必须走这一层见 `TabBarDoubleTapProbe`)。
-        .background {
-            TabBarDoubleTapProbe { idx in
-                // 电台格消失时后面三格整体前移一位。按**当前**可见序列算,
-                // 不能写死 2/3 —— 那会让「关掉电台后双击追更」落到音阁上。
-                let shift = settings.radioEnabled ? 0 : 1
-                switch idx + shift {
-                case 0: discoverTopToken += 1
-                case 2: inboxTopToken += 1
-                case 3: libraryTopToken += 1
-                default: break   // 电台搜完自然停在顶部,设置页没有长列表,双击不做任何事
+    }
+    private func reselect(_ route: Tab) {
+        if !path(route).wrappedValue.isEmpty { paths[route] = NavigationPath(); return }
+        switch route {
+        case .discover: discoverTopToken += 1
+        case .inbox: inboxTopToken += 1
+        default: libraryTopToken += 1
+        }
+    }
+    private var tabs: some View {
+        TabView(selection: $tab) {
+            ForEach(layout.items) { route in
+                TabRoot(path: path(route), showPlayer: $showPlayer) {
+                    page(route)
+                        .toolbar {
+                            if !layout.items.contains(.settings) {
+                                ToolbarItem(placement: .topBarLeading) {
+                                    Button { modal = .settings } label: { Label("设置", systemImage: "gearshape") }
+                                }
+                            }
+                        }
                 }
+                .tabItem { Label(route.title(env), systemImage: route.symbol) }
+                .tag(route)
+            }
+        }
+    }
+
+    var body: some View {
+        Group {
+            if #available(iOS 18, *), widthClass == .regular {
+                tabs.tabViewStyle(.sidebarAdaptable)
+            } else {
+                tabs.background {
+                    TabBarDoubleTapProbe { index in
+                        if layout.items.indices.contains(index) { reselect(layout.items[index]) }
+                    }
+                }
+            }
+        }
+        .sheet(item: $modal, onDismiss: { temporaryPath = NavigationPath() }) { route in
+            TabRoot(path: $temporaryPath, showPlayer: $showPlayer) {
+                page(route).toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("完成") { modal = nil }
+                    }
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NavigationStore.open)) { note in
+            guard let route = note.object as? Tab, store.value.choices(settings.radioEnabled).contains(route) else { return }
+            if layout.items.contains(route) { modal = nil; tab = route }
+            else { temporaryPath = NavigationPath(); modal = route }
+        }
+        .onChange(of: store.value) { old, new in
+            paths = paths.filter { layout.items.contains($0.key) }
+            if old.activeScene != new.activeScene || !layout.items.contains(tab) {
+                tab = layout.home
+                paths[tab] = NavigationPath()
+                modal = nil
             }
         }
         .tint(Theme.accent(settings.accentIndex))
         .preferredColorScheme(Theme.colorScheme(settings.themeMode))
         // 在同一张设置页里关掉电台:如果正停在那一格,切回发现。
         .onChange(of: settings.radioEnabled) { on in
-            if !on && tab == .radio { tab = .discover }
+            if !on && tab == .radio { tab = layout.home }
         }
         // 字号:手机端沿用 Android / 鸿蒙那四档(0.85 / 1.0 / 1.15 / 1.3)。
         // SwiftUI 没有任意倍率的全局字号,只能映射到最接近的 `DynamicTypeSize`;
