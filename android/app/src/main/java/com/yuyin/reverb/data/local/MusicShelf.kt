@@ -13,8 +13,23 @@ import org.json.JSONObject
 internal data class MusicCollection(
     val lists: Map<String, List<String>> = emptyMap(),
     val recent: List<String> = emptyList(),
-    val online: Map<String, Episode> = emptyMap()
+    val online: Map<String, Episode> = emptyMap(),
+    val listIDs: Map<String, String> = emptyMap()
 ) {
+    fun reconcile(): MusicCollection {
+        val seen = mutableSetOf<String>()
+        return copy(listIDs = names.associateWith { name ->
+            listIDs[name]?.takeIf { Destinations.valid("playlist:$it") && seen.add(it) }
+                ?: java.util.UUID.randomUUID().toString()
+        })
+    }
+    fun rename(old: String, name: String): MusicCollection {
+        if (old !in names || name in lists || name.isBlank() || name == "*" || name.length > 80) return this
+        val id = reconcile().listIDs.getValue(old)
+        return copy(lists = lists - old + (name to lists.getValue(old)), listIDs = listIDs - old + (name to id))
+    }
+    fun title(id: String) = listIDs.entries.firstOrNull { "playlist:" + it.value == id }?.key
+
     val favorites get() = lists["*"].orEmpty()
     val names get() = lists.keys.filterNot { it == "*" }.sorted()
 
@@ -56,6 +71,7 @@ internal data class MusicCollection(
 
     // 不存播放地址、封面链接或登录态。读取时只用来源校验过的编号重建播放项。
     fun encode(): String = JSONObject().apply {
+        put("listIDs", JSONObject(listIDs))
         put("lists", JSONObject().apply { lists.forEach { (name, ids) -> put(name, JSONArray(ids)) } })
         put("recent", JSONArray(recent))
         put("tracks", JSONArray().apply {
@@ -87,7 +103,9 @@ internal data class MusicCollection(
                 }
             }
             return MusicCollection(groups.keys().asSequence().associateWith { ids(groups.getJSONArray(it)) },
-                ids(data.getJSONArray("recent")).take(200), online)
+                ids(data.getJSONArray("recent")).take(200), online, data.optJSONObject("listIDs")?.let { values ->
+                    values.keys().asSequence().associateWith { values.getString(it) }
+                }.orEmpty())
         }
 
         fun migrate(legacy: Map<String, *>): MusicCollection {
@@ -103,15 +121,29 @@ internal data class MusicCollection(
 
 internal class MusicShelf private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("music_lists", Context.MODE_PRIVATE)
-    private val state = MutableStateFlow(prefs.getString(KEY, null)?.let {
-        runCatching { MusicCollection.decode(it) }.getOrNull()
-    } ?: MusicCollection.migrate(prefs.all))
+    private val navigation by lazy { NavigationStore.get(context) }
+    private val initial = runCatching {
+        (prefs.getString(KEY, null)?.let { MusicCollection.decode(it) } ?: MusicCollection.migrate(prefs.all)).reconcile()
+    }
+    private val state = MutableStateFlow(initial.getOrDefault(MusicCollection()))
     val items = state.asStateFlow()
 
-    private fun save(next: MusicCollection) {
-        if (next == state.value) return
-        prefs.edit().clear().putString(KEY, next.encode()).apply()
+    @Synchronized private fun save(input: MusicCollection): Boolean {
+        if (initial.isFailure) return false
+        val old = state.value
+        if (input == old) return true
+        val next = if (old.lists.keys != input.lists.keys) input.reconcile() else input
+        val editor = prefs.edit().clear().putString(KEY, next.encode())
+        if (old.listIDs == next.listIDs) editor.apply() else if (!editor.commit()) return false
         state.value = next
+        val deleted = old.listIDs.values.toSet() - next.listIDs.values.toSet()
+        if (deleted.isNotEmpty()) navigation.removed(deleted.map { "playlist:$it" }.toSet())
+        return true
+    }
+    fun persistIDs() = initial.isSuccess && prefs.edit().putString(KEY, state.value.encode()).commit()
+    fun rename(old: String, name: String): Boolean {
+        val next = state.value.rename(old, name.trim())
+        return next != state.value && save(next)
     }
 
     fun toggle(ep: Episode, name: String = "*") = save(state.value.toggle(ep, name))

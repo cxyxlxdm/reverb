@@ -134,10 +134,17 @@ internal class NavigationStore private constructor(dir: File) {
         check(file.readFully().decodeToString() == json)
     }
     fun reload() { data.value = read(); page = null }
-    fun commit(draft: NavigationLayout, reset: Boolean = false): Boolean {
+    @Synchronized fun removed(ids: Set<String>) {
+        val layout = state.value
+        val next = layout.copy(scenes = layout.scenes.mapValues { (_, scene) ->
+            scene.copy(items = scene.items - ids).repair(layout.disabled)
+        })
+        if (next != layout && !commit(next)) recovery.value = true
+    }
+    @Synchronized fun commit(draft: NavigationLayout, reset: Boolean = false): Boolean {
         val before = data.value
         if ((future && !reset) || before.revision != draft.revision || before.revision >= Long.MAX_VALUE - 1) return false
-        val next = (if (reset) NavigationLayout() else draft).normalize().copy(revision = before.revision + 1)
+        val next = (if (reset) NavigationLayout(disabled = before.disabled) else draft).normalize().copy(revision = before.revision + 1)
         return try {
             write(previous, before.encode())
             write(current, next.encode())

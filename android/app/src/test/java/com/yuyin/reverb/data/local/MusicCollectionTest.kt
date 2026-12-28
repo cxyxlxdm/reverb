@@ -5,6 +5,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MusicCollectionTest {
+    @Test fun pinSurvivesRenameButNotRecreation() {
+        val old = MusicCollection().toggle(track(1), "A").reconcile()
+        val id = "playlist:" + old.listIDs.getValue("A")
+        val renamed = MusicCollection.decode(old.rename("A","B").encode())
+        assertEquals("B", renamed.title(id))
+        val deleted = renamed.remove(track(1).id).reconcile()
+        assertNull(deleted.toggle(track(2),"B").reconcile().title(id))
+    }
     private fun track(i: Int) = Episode("netease-track:$i", "title", "", "private-url", "private-art", "artist")
     @Test fun assignSeveralListsWithoutTouchingHeartHistoryOrOrder() {
         val song = track(1)
