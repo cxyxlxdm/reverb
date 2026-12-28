@@ -608,3 +608,12 @@
 "随心听将继续，手动待播需点按播放" = "Podcast mix continues. Tap a queued episode to play it.";
 "来源列表" = "Source list";
 "暂无手动待播" = "No episodes queued";
+"删除也会同步" = "Deletions sync too";
+"一台设备上的退订、取消收藏、删除印记或批注，也会在另一台设备上生效。" = "Unsubscribing, removing a favorite, or deleting a stamp or note on either device also removes it from the other.";
+"这台设备的变化" = "Changes on this device";
+"新增" = "Added";
+"移除" = "Removed";
+"已同步另一台设备的退订" = "Unsubscriptions from the other device were applied";
+"查看详情" = "View details";
+"未知" = "Unknown";
+"续播位置" = "Resume positions";

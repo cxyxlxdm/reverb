@@ -669,3 +669,11 @@
 "保留 %d 集的进度。再次播放时可从原处继续。" = "Posiciones guardadas: %d. Podrás retomar estos episodios.";
 "将同时删除 %d 集的续播位置，无法恢复。" = "Se perderán %d posiciones de reproducción. Es irreversible.";
 "确认清理" = "Confirmar borrado";
+"删除也会同步" = "Las eliminaciones se sincronizan";
+"一台设备上的退订、取消收藏、删除印记或批注，也会在另一台设备上生效。" = "Cancelar una suscripción, quitar un favorito o eliminar un sello o una nota afecta a los dos dispositivos.";
+"这台设备的变化" = "Cambios en este dispositivo";
+"新增" = "Nuevos";
+"已同步另一台设备的退订" = "Se aplicaron las bajas del otro dispositivo";
+"查看详情" = "Ver detalles";
+"未知" = "Sin datos";
+"续播位置" = "Posiciones de reanudación";

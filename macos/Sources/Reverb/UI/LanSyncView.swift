@@ -6,7 +6,7 @@ import SwiftUI
 /// 1. **发现**:自动列出同一 Wi-Fi 下的设备;**同时**永远保留手动地址输入 ——
 ///    AP 隔离 / 访客网络会让组播到不了对端,发现失败不是功能坏了。
 /// 2. **配对**:六位数字要人眼比对。这套加密没有证书体系,配对码就是唯一的中间人判据。
-/// 3. **结果**:只报**新增条数**(合并前后之差),不把远端总数当新增混报。
+/// 3. **结果**:逐类报告这台设备新增、更新和移除的条目。
 ///
 /// 打开即监听、关闭即停止(控制器 `start()` / `stop()`)。P0 不做后台常驻,
 /// 这一条是用户定的边界,也顺带避开系统对后台网络的限制。
@@ -14,6 +14,7 @@ struct LanSyncView: View {
     @ObservedObject var controller: LanSyncController
     @Environment(\.dismiss) private var dismiss
     @State private var manual = ""
+    @State private var showChanges = false
 
     /// 配对与传输中不允许关面板:那会把 socket 抽走,另一端看到的是「网络中断」。
     private var locked: Bool {
@@ -35,9 +36,16 @@ struct LanSyncView: View {
 
             Divider()
 
-            Text("只同步订阅、收藏、印记、批注、历史与收听统计；下载与设置不参与。取消订阅、取消收藏、删除印记与批注也会同步到另一台设备。")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            if case .confirm = controller.state {
+                Label("删除也会同步", systemImage: "exclamationmark.triangle")
+                    .font(.callout.weight(.semibold))
+                Text("一台设备上的退订、取消收藏、删除印记或批注，也会在另一台设备上生效。")
+                    .font(.callout)
+            } else {
+                Text("只同步订阅、收藏、印记、批注、历史与收听统计；下载与设置不参与。取消订阅、取消收藏、删除印记与批注也会同步到另一台设备。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
 
             footer
         }
@@ -177,17 +185,60 @@ struct LanSyncView: View {
         }
     }
 
+    private func changeMetric(_ label: LocalizedStringKey, _ value: Int?) -> some View {
+        VStack(spacing: 4) {
+            if let value {
+                Text(verbatim: String(value)).font(.title2.weight(.semibold).monospacedDigit())
+            } else {
+                Text("未知").font(.headline)
+            }
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
     private func done(_ result: LanSyncResult) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("同步完成")
                 .font(.headline)
             Text("已与 \(result.peerName) 合并")
-            if result.total > 0 {
-                Text("新增：订阅 \(result.subscriptions) · 收藏 \(result.favorites) · 印记 \(result.stamps) · 批注 \(result.notes) · 历史 \(result.history) · 统计 \(result.stats)")
-                    .foregroundStyle(.tint)
-            } else {
-                Text("两端已经一致，没有新增内容。")
-                    .foregroundStyle(.secondary)
+            Text("这台设备的变化").font(.subheadline.weight(.medium)).padding(.top, 6)
+            HStack(alignment: .top, spacing: 8) {
+                changeMetric("新增", result.totals?.added)
+                changeMetric("更新", result.totals?.updated)
+                changeMetric("移除", result.totals?.removed)
+            }
+            .padding(.vertical, 10)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
+            if let subscriptions = result.changes[.subscriptions], subscriptions.removed > 0 {
+                Label("已同步另一台设备的退订", systemImage: "minus.circle")
+                    .font(.callout)
+            }
+            DisclosureGroup("查看详情", isExpanded: $showChanges) {
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                    GridRow {
+                        Color.clear.frame(width: 1, height: 1)
+                        Text("新增")
+                        Text("更新")
+                        Text("移除")
+                    }.foregroundStyle(.secondary)
+                    ForEach(LanSyncCategory.allCases, id: \.self) { category in
+                        GridRow {
+                            Text(LocalizedStringKey(category.rawValue))
+                            if let row = result.changes[category] {
+                                Text(verbatim: String(row.added))
+                                Text(verbatim: String(row.updated))
+                                Text(verbatim: String(row.removed))
+                            } else {
+                                Text("未知").gridCellColumns(3)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .font(.callout.monospacedDigit())
+                .padding(.vertical, 8)
             }
 
             if controller.handoffLive {

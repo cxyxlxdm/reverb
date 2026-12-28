@@ -29,8 +29,8 @@ final class LanSyncSessionTest: XCTestCase {
         XCTAssertEqual(aliceStore.ids.sorted(), Array(0..<2000))
         XCTAssertEqual(bobStore.ids.sorted(), Array(0..<2000))
         // 应方把「发起方合并后的全集」再并一遍,新增读数是 1000(它自己没有的那一半)。
-        XCTAssertEqual(resultA.total, 1000)
-        XCTAssertEqual(resultB.total, 1000)
+        XCTAssertEqual(resultA.totals?.added, 1000)
+        XCTAssertEqual(resultB.totals?.added, 1000)
     }
 
     /// 快照超过 256 KiB 时必须分块。30000 个 5 位 id 的 JSON 约 300 KB。
@@ -187,14 +187,16 @@ private final class IntStore: @unchecked Sendable {
     }
 
     /// 返回各分区新增条数;这个测试只有一"区",其余位置补 0。
-    func merge(_ text: String) -> [Int] {
+    func merge(_ text: String) -> LanSyncChanges {
         lock.lock()
         defer { lock.unlock() }
         let before = ids.count
         let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
         let incoming = (object?["ids"] as? [Int]) ?? []
         ids = Array(Set(ids).union(incoming)).sorted()
-        return [ids.count - before, 0, 0, 0, 0, 0]
+        var rows = Dictionary(uniqueKeysWithValues: LanSyncCategory.allCases.map { ($0, LanSyncDelta()) })
+        rows[.subscriptions] = LanSyncDelta(added: ids.count - before)
+        return rows
     }
 }
 

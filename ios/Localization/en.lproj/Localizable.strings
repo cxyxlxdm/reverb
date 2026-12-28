@@ -676,3 +676,11 @@
 "保留 %d 集的进度。再次播放时可从原处继续。" = "Resume positions to keep: %d. Play these episodes again to continue.";
 "将同时删除 %d 集的续播位置，无法恢复。" = "Resume positions to delete: %d. This cannot be undone.";
 "确认清理" = "Clear now";
+"删除也会同步" = "Deletions sync too";
+"一台设备上的退订、取消收藏、删除印记或批注，也会在另一台设备上生效。" = "Unsubscribing, removing a favorite, or deleting a stamp or note on either device also removes it from the other.";
+"这台设备的变化" = "Changes on this device";
+"新增" = "Added";
+"已同步另一台设备的退订" = "Unsubscriptions from the other device were applied";
+"查看详情" = "View details";
+"未知" = "Unknown";
+"续播位置" = "Resume positions";

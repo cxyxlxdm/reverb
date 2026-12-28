@@ -606,3 +606,12 @@
 "随心听将继续，手动待播需点按播放" = "Le mix de podcasts continue. Touchez un épisode de la file pour le lire.";
 "来源列表" = "Liste source";
 "暂无手动待播" = "Aucun épisode ajouté";
+"删除也会同步" = "Les suppressions sont synchronisées";
+"一台设备上的退订、取消收藏、删除印记或批注，也会在另一台设备上生效。" = "Un désabonnement, un retrait des favoris ou la suppression d’une empreinte ou d’une note sur un appareil s’appliquera aussi à l’autre.";
+"这台设备的变化" = "Modifications sur cet appareil";
+"新增" = "Ajouts";
+"移除" = "Retraits";
+"已同步另一台设备的退订" = "Désabonnements de l’autre appareil appliqués";
+"查看详情" = "Voir le détail";
+"未知" = "Inconnu";
+"续播位置" = "Positions de reprise";

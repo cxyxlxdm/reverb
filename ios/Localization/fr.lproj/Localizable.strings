@@ -674,3 +674,11 @@
 "保留 %d 集的进度。再次播放时可从原处继续。" = "Positions conservées : %d. Vous pourrez reprendre ces épisodes.";
 "将同时删除 %d 集的续播位置，无法恢复。" = "Positions supprimées : %d. Cette action est irréversible.";
 "确认清理" = "Confirmer";
+"删除也会同步" = "Les suppressions sont synchronisées";
+"一台设备上的退订、取消收藏、删除印记或批注，也会在另一台设备上生效。" = "Un désabonnement, un retrait des favoris ou la suppression d’une empreinte ou d’une note sur un appareil s’appliquera aussi à l’autre.";
+"这台设备的变化" = "Modifications sur cet appareil";
+"新增" = "Ajouts";
+"已同步另一台设备的退订" = "Désabonnements de l’autre appareil appliqués";
+"查看详情" = "Voir le détail";
+"未知" = "Inconnu";
+"续播位置" = "Positions de reprise";
