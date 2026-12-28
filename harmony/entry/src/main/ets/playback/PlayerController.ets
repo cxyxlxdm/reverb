@@ -1,3 +1,4 @@
+import { NavStore } from '../store/NavigationLayout';
 import systemDateTime from '@ohos.systemDateTime';
 import { QueueContext } from './QueueContext';
 import { assignPlaylists } from '../store/MusicPlaylists';
@@ -560,7 +561,17 @@ export class PlayerController {
    *   ③ `setPlayModeFor` 判断"改的是不是正在播那一列"。
    *   不属于任何可见列表的入口(「下一个播放」摘出来单播、迷你条)传空串 ⇒ 走回落值。
    */
+  private permitsModule(e: Episode): boolean {
+    if (isMusic(e)) return NavStore.value.music && Audius.allowed(e, this.settings?.audiusEnabled === true);
+    if (BilibiliSource.isPseudo(e.audioUrl)) return this.settings?.bilibiliEnabled === true;
+    return !e.isLive;
+  }
+
   playQueue(list: Episode[], startIndex: number, tag: string = ''): void {
+    if (list.length && !this.permitsModule(list[Math.max(0, Math.min(startIndex, list.length - 1))])) {
+      if (this.onPlayRefused) this.onPlayRefused();
+      return;
+    }
     if (!list.length || list.some((e: Episode) => !Audius.allowed(e, this.settings?.audiusEnabled === true))) return;
     if (this.radioMode) this.stopRadio();   // 手动播放即退出电台
     this.queue = list;
@@ -658,7 +669,7 @@ export class PlayerController {
    */
   private async playEpisode(e: Episode, generation: number): Promise<void> {
     if (generation !== this.loadGeneration) return;
-    if (!Audius.allowed(e, this.settings?.audiusEnabled === true)) return;
+    if (!this.permitsModule(e)) return;
     const localSong = e.id.startsWith('local-music:');
     const online = Audius.valid(e.id);
     const local = localSong ? LocalMusic.path(e) :
@@ -697,7 +708,7 @@ export class PlayerController {
   private async commitAndPlay(e: Episode, generation: number, useLocal: boolean,
                               local: string | null, streamUrl: string,
                               resolvedDuration: number): Promise<void> {
-    if (generation !== this.loadGeneration) return;
+    if (generation !== this.loadGeneration || !this.permitsModule(e)) return;
     this.current = e;
     // 换集即重新计数:见 `playbackStarted` 那道地闸的注释
     this.playbackStarted = false;

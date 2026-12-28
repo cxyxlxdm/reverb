@@ -1,3 +1,4 @@
+import { NavStore, NAV_CHANGED } from '../store/NavigationLayout';
 import { ListenStatsStore } from '../store/ListenStatsStore';
 import { StampStore } from '../store/StampStore';
 import { listenedMsOf } from '../model/Models';
@@ -60,6 +61,7 @@ const LIB_SEC_BILIBILI: string = 'bilibili';
 @Component
 export struct LibraryPage {
   @Prop root: boolean = false;
+  @StorageProp(NAV_CHANGED) navVersion: number = 0;
   @ObjectLink stamps: StampStore;
   @ObjectLink listenStats: ListenStatsStore;
   onOpenFootprint: () => void = () => {};
@@ -176,7 +178,7 @@ export struct LibraryPage {
     if (this.settings.bilibiliEnabled) {
       items.push({ id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo });
     }
-    items.push({ id: 'music', label: L.s('lib_music'), icon: Sym.library });
+    if (this.navVersion >= 0 && NavStore.value.music) items.push({ id: 'music', label: L.s('lib_music'), icon: Sym.library });
     return items;
   }
 
@@ -196,7 +198,7 @@ export struct LibraryPage {
     // 弹确认框时要连页头一起遮住(与 Android 的 AlertDialog 同范围),所以确认框挂在
     // 整页的 Stack 上。
     Stack() {
-      if (this.section.length === 0 ||
+      if (this.section.length === 0 || (this.section === 'music' && this.navVersion >= 0 && !NavStore.value.music) ||
         (this.section === LIB_SEC_BILIBILI && !this.settings.bilibiliEnabled)) {
         this.libraryMenu()
       } else if (this.section === LIB_SEC_BILIBILI) {
