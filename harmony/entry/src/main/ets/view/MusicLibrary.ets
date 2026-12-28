@@ -1,3 +1,5 @@
+import { NavigationPin } from './NavigationPin';
+import { NavigationObjects } from '../store/NavigationObjects';
 import { NavStore, NAV_CHANGED } from '../store/NavigationLayout';
 import { JsonFile } from '../store/JsonFile';
 import { indicatorCenter } from '../store/MusicPlaylists';
@@ -35,6 +37,21 @@ struct MusicRecord {
 
 @Component
 export struct MusicLibrary {
+  @Prop pinned: string = '';
+  @State renaming: boolean = false;
+  @State listName: string = '';
+  private renameList(): void {
+    const to = this.listName.trim();
+    const tags = NavigationObjects.rename(this.player.musicTags, this.filter.substring(5), to);
+    if (!tags) {
+      this.getUIContext().getPromptAction().showToast({ message: L.s('mod_fail') });
+      return;
+    }
+    this.player.musicTags = tags;
+    this.filter = 'list:' + to;
+    this.refresh();
+    this.renaming = false;
+  }
   @Prop scheme: Scheme;
   @Prop bottomPad: number;
   @ObjectLink player: PlayerController;
@@ -73,6 +90,10 @@ export struct MusicLibrary {
   private landing: string = '';
   private previousOnline: boolean = false;
   private restoreTab(): void {
+    if (this.pinned) {
+      this.filter = 'list:' + NavigationObjects.playlistName(this.pinned);
+      return;
+    }
     const active = NavStore.value.activeScene;
     const landing = NavStore.current().musicLanding;
     if (this.currentScene === active && this.landing === landing) return;
@@ -144,7 +165,7 @@ export struct MusicLibrary {
     });
     this.counts = keys;
     this.lists = Array.from(keys.keys()).sort();
-    if (this.filter.startsWith('list:') && !keys.has(this.filter.substring(5))) this.filter = '*';
+    if (!this.pinned && this.filter.startsWith('list:') && !keys.has(this.filter.substring(5))) this.filter = '*';
   }
 
   private members(name: string): string[] { return this.player.musicTags[name] ?? []; }
@@ -471,6 +492,24 @@ export struct MusicLibrary {
   }
 
   @Builder
+  listActions() {
+    if (this.renaming) {
+      Row() {
+        TextInput({ text: this.listName }).layoutWeight(1).maxLength(80)
+          .onChange((value: string) => { this.listName = value; })
+        Button(L.s('mod_rename')).onClick(() => this.renameList())
+        Button(L.s('mod_cancel')).onClick(() => { this.renaming = false; })
+      }
+    } else {
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+        NavigationPin({ target: NavigationObjects.id(this.filter.substring(5)), scheme: this.scheme })
+        Button(L.s('mod_rename')).height(44).backgroundColor(Color.Transparent).fontColor(this.scheme.primary)
+          .onClick(() => { this.listName = this.filter.substring(5); this.renaming = true; })
+      }
+    }
+  }
+
+  @Builder
   minePage() {
     Column({ space: 10 }) {
       Scroll() {
@@ -481,6 +520,7 @@ export struct MusicLibrary {
           ForEach(this.lists, (key: string) => { this.chip('list:' + key, key) }, (key: string) => key)
         }
       }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%').align(Alignment.Start)
+      if (this.filter.startsWith('list:')) { this.listActions() }
       if (this.filter === 'history' && this.player.musicRecent.length > 0) {
         if (this.confirmClear) {
           Text(L.s('music_clear')).fontColor(this.scheme.onBackground)
@@ -502,6 +542,13 @@ export struct MusicLibrary {
 
   build() {
     Column({ space: 10 }) {
+      if (this.pinned) {
+        this.listActions()
+        if (!this.visible('mine').length) {
+          Text(L.s('mod_unavailable')).fontColor(this.scheme.onSurfaceVariant)
+          Button(L.s('mod_retry')).onClick(() => { this.scanLocal(); })
+        } else { this.tracks('mine') }
+      } else {
       Stack({ alignContent: Alignment.BottomStart }) {
         Row({ space: 20 }) {
           if (this.online) { this.tabButton(0, L.s('music_tab_online')) }
@@ -534,6 +581,7 @@ export struct MusicLibrary {
           }
           this.confirmClear = false;
         })
+      }
     }.padding({ left: 16, right: 16 }).width('100%').layoutWeight(1)
       .bindSheet($$this.showLists, this.playlistSheet(), {
         height: SheetSize.MEDIUM, detents: [SheetSize.MEDIUM, SheetSize.LARGE],

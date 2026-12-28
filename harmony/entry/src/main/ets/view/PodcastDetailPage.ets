@@ -1,3 +1,5 @@
+import { NavigationPin } from './NavigationPin';
+import { channelKey } from '../store/NavigationObjects';
 import { Scheme, TypeScale, Metrics } from '../theme/Theme';
 import { L } from '../util/L';
 import { Podcast, Episode, FeedResult } from '../model/Models';
@@ -36,6 +38,7 @@ export struct PodcastDetailPage {
    * 与三个 tab 页的 `bottomPad` 同一条口径(那边见 `DiscoverPage.contentEndOffset`)。
    */
   @Prop bottomPad: number = 0;
+  @Prop root: boolean = false;
   onBack: () => void = () => {};
   onPlayEpisode: (e: Episode, queue: Episode[], tag: string) => void = () => {};
 
@@ -335,7 +338,7 @@ export struct PodcastDetailPage {
         Row() {
           TopBar({
             scheme: this.scheme, fontScale: this.fontScale,
-            title: this.display().title,
+            title: this.display().title, rootSettings: this.root,
             onBack: () => this.onBack()
           })
             .layoutWeight(1)
@@ -515,6 +518,7 @@ export struct PodcastDetailPage {
       .width('100%')
       .alignItems(VerticalAlign.Top)
 
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
       // 订阅 / 已订阅
       Button(this.isSubscribed() ? L.s('action_subscribed') : L.s('action_subscribe'))
         .fontSize(TypeScale.label * this.fontScale)
@@ -526,6 +530,10 @@ export struct PodcastDetailPage {
         .height(36)
         .padding({ left: 22, right: 22 })
         .onClick(() => { this.subscriptions.toggle(this.display()); })
+        if (this.isSubscribed() && channelKey(this.display().feedUrl)) {
+          NavigationPin({ target: channelKey(this.display().feedUrl), scheme: this.scheme })
+        }
+      }
 
       if (this.display().description.length > 0) {
         Column({ space: 4 }) {

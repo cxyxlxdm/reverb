@@ -1,3 +1,4 @@
+import { NavigationObjects } from '../store/NavigationObjects';
 import { Scheme } from '../theme/Theme';
 import { L } from '../util/L';
 import { SettingsStore } from '../store/SettingsStore';
@@ -5,8 +6,8 @@ import { NavScene, NavStore, MODULES, SCENES, TEMPLATES, LANDINGS, scene, repair
   moveTarget, addTarget, defaults, NAV_CHANGED } from '../store/NavigationLayout';
 
 export function navLabel(id: string): string {
-  if (id.startsWith('playlist:')) return L.s('mod_playlist');
-  if (id.startsWith('channel:')) return L.s('mod_channel');
+  if (id.startsWith('playlist:')) return NavigationObjects.playlistName(id) || L.s('mod_playlist');
+  if (id.startsWith('channel:')) return NavigationObjects.channels.get(id)?.title || L.s('mod_channel');
   return L.s('mod_' + id);
 }
 

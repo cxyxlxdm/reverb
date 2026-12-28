@@ -1,3 +1,6 @@
+import { MusicLibrary } from '../view/MusicLibrary';
+import { NavigationObjects } from '../store/NavigationObjects';
+import { TopBar } from '../view/Widgets';
 import { NavStore, NAV_CHANGED, allowed, CLASSIC, MODULES } from '../store/NavigationLayout';
 import { navLabel } from '../view/NavigationEditor';
 import { navMargin } from '../util/NavGeometry';
@@ -1105,6 +1108,36 @@ struct Index {
     })
   }
   @Builder
+  objectPage(id: string) {
+    if (id.startsWith('channel:') && NavigationObjects.channels.has(id)) {
+      PodcastDetailPage({
+        scheme: this.scheme(), fontScale: this.fontScale(), root: true,
+        seed: NavigationObjects.channels.get(id)!, subscriptions: this.subscriptions,
+        downloadManager: this.downloadManager, history: this.history, listenStats: this.listenStats,
+        player: this.player, bottomPad: this.underBarPad(),
+        onBack: () => { this.stack.pushPathByName('settings', null); },
+        onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
+      })
+    } else {
+      Column() {
+        TopBar({ title: navLabel(id), scheme: this.scheme(), fontScale: this.fontScale(), rootSettings: true,
+          onBack: () => { this.stack.pushPathByName('settings', null); } })
+        if (NavigationObjects.playlistName(id)) {
+          MusicLibrary({ pinned: id, online: this.settings.audiusEnabled, player: this.player,
+            scheme: this.scheme(), bottomPad: this.underBarPad() })
+        } else {
+          Text(L.s('mod_unavailable')).fontColor(this.scheme().onSurfaceVariant)
+          Button(L.s('mod_retry')).onClick(() => {
+            NavigationObjects.setChannels(this.subscriptions.subscriptions);
+            if (id.startsWith('playlist:')) this.player.musicTags = NavigationObjects.load();
+            NavStore.notify();
+          })
+        }
+      }.width('100%').height('100%')
+    }
+  }
+
+  @Builder
   targetPage(id: string) {
     if (id === 'discover') {
       DiscoverPage({
@@ -1165,6 +1198,8 @@ struct Index {
         onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
         onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
       })
+    } else if (id.includes(':') && this.navVersion >= 0 && allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) {
+      this.objectPage(id)
     } else if (allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) {
       LibraryPage({
         root: true,
