@@ -655,3 +655,10 @@
 "本月" = "Ce mois-ci";
 "筛选播放历史" = "Filtrer l’historique d’écoute";
 "这段时间没有播放记录" = "Aucune écoute sur cette période";
+"重试播放" = "Réessayer la lecture";
+"上一首" = "Piste précédente";
+"下一首" = "Piste suivante";
+"上一集" = "Épisode précédent";
+"下一集" = "Épisode suivant";
+"播放列表 · %lld 首" = "Titres en file · %lld";
+"手动待播 · %lld 集" = "Épisodes ajoutés à la file · %lld";

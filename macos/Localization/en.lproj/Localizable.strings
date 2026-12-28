@@ -657,3 +657,10 @@
 "本月" = "This month";
 "筛选播放历史" = "Filter listening history";
 "这段时间没有播放记录" = "No listening history for this period";
+"重试播放" = "Retry playback";
+"上一首" = "Previous track";
+"下一首" = "Next track";
+"上一集" = "Previous episode";
+"下一集" = "Next episode";
+"播放列表 · %lld 首" = "Tracks in queue · %lld";
+"手动待播 · %lld 集" = "Manually queued episodes · %lld";

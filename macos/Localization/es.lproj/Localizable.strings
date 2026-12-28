@@ -650,3 +650,10 @@
 "本月" = "Este mes";
 "筛选播放历史" = "Filtrar historial de escucha";
 "这段时间没有播放记录" = "No hay reproducciones en este periodo";
+"重试播放" = "Reintentar reproducción";
+"上一首" = "Pista anterior";
+"下一首" = "Pista siguiente";
+"上一集" = "Episodio anterior";
+"下一集" = "Episodio siguiente";
+"播放列表 · %lld 首" = "Pistas en cola · %lld";
+"手动待播 · %lld 集" = "Episodios añadidos a la cola · %lld";

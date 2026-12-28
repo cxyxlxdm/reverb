@@ -1,5 +1,45 @@
 import SwiftUI
 
+/// 快捷键只在应用实际绑定后再标注。随机播放和随心听都不预告未确定的标题。
+struct PlaybackBarHints {
+    let music: Bool
+    let playing: Bool
+    let failed: Bool
+    let count: Int
+
+    init(music: Bool, playing: Bool, failed: Bool, manualCount: Int, musicCount: Int) {
+        self.music = music
+        self.playing = playing
+        self.failed = failed
+        count = music ? musicCount : manualCount
+    }
+
+    var action: String {
+        if failed { return NSLocalizedString("重试播放", comment: "") }
+        return playing ? NSLocalizedString("暂停", comment: "") : NSLocalizedString("播放", comment: "")
+    }
+
+    var previous: String {
+        music ? NSLocalizedString("上一首", comment: "") : NSLocalizedString("上一集", comment: "")
+    }
+
+    var next: String {
+        music ? NSLocalizedString("下一首", comment: "") : NSLocalizedString("下一集", comment: "")
+    }
+
+    var queue: String {
+        let format = music ? NSLocalizedString("播放列表 · %lld 首", comment: "")
+                           : NSLocalizedString("手动待播 · %lld 集", comment: "")
+        return String(format: format, Int64(count))
+    }
+}
+
+private extension View {
+    func playbackHint(_ label: String) -> some View {
+        help(Text(verbatim: label)).accessibilityLabel(Text(verbatim: label))
+    }
+}
+
 /// 底部常驻播放条:细进度线 + 封面 + 标题/节目 + 上一集/播放暂停/下一集;
 /// 点击信息区打开全屏播放页。纤细、优雅。
 struct NowPlayingBar: View {
@@ -62,11 +102,15 @@ struct NowPlayingBar: View {
                     .buttonStyle(.plain)
                     .help("打开播放页")
 
+                    let hints = PlaybackBarHints(music: ep.isMusic, playing: player.isPlaying,
+                                                 failed: player.playbackError != nil,
+                                                 manualCount: player.userQueue.count, musicCount: player.musicQueue.count)
                     HStack(spacing: 18) {
                         Button { player.previous() } label: {
                             Image(systemName: "backward.fill").font(.system(size: 15))
                         }
                         .buttonStyle(.plain)
+                        .playbackHint(hints.previous)
                         .disabled(!player.hasPrev)
 
                         Button { if player.playbackError != nil { player.retry() } else { player.togglePlayPause() } } label: {
@@ -76,26 +120,26 @@ struct NowPlayingBar: View {
                                 .foregroundStyle(player.playbackError != nil ? .orange : .primary)
                         }
                         .buttonStyle(.plain)
-                        .help(player.playbackError != nil ? "加载失败,点击重试" : "")
+                        .playbackHint(hints.action)
 
                         Button { player.next() } label: {
                             Image(systemName: "forward.fill").font(.system(size: 15))
                         }
                         .buttonStyle(.plain)
+                        .playbackHint(hints.next)
                         .disabled(!player.hasNext)
 
                         Button { showQueue = true } label: {
-                            Image(systemName: "list.bullet")
-                                .font(.system(size: 15))
-                                .overlay(alignment: .topTrailing) {
-                                    if !player.userQueue.isEmpty {
-                                        Circle().fill(accent).frame(width: 6, height: 6)
-                                            .offset(x: 4, y: -3)
-                                    }
-                                }
+                            HStack(spacing: 4) {
+                                Image(systemName: "list.bullet").font(.system(size: 15))
+                                Text(verbatim: String(hints.count))
+                                    .font(.caption.monospacedDigit().weight(.medium))
+                                    .foregroundStyle(hints.count == 0 ? Color.secondary : accent)
+                            }
+                            .fixedSize()
                         }
                         .buttonStyle(.plain)
-                        .help("待播")
+                        .playbackHint(hints.queue)
 
                         // 关闭(参考视频的位次:X 在播放条最右端,待播入口之外再一枚)。
                         // 色阶 secondary:次要动作,不与播放键争权重(与另两端同判)。
