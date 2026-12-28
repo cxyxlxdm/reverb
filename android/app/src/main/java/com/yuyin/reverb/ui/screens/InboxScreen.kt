@@ -152,6 +152,7 @@ private fun InboxBody(scrollTopToken: Int, visible: Boolean) {
         },
         action = if (all.isEmpty()) null else ({ PlayModeButton(TAG_INBOX) })
     )
+    if (picked.isEmpty()) TimeBudgetButton()
     Box(
         Modifier
             .fillMaxSize()
@@ -290,6 +291,7 @@ fun FeedScreen(visible: Boolean, scrollTopToken: Int, onDiscover: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         if (subs.isEmpty()) {
             ScreenHeader(title = stringResource(R.string.nav_feed))
+            TimeBudgetButton()
             LaunchedEffect(Unit) {
                 context.getSharedPreferences("inbox_reading", 0).edit().clear().apply()
             }

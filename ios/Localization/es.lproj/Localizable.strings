@@ -831,3 +831,11 @@
 "本机已无此单集" = "Episodio no disponible en este dispositivo";
 "全部印记" = "Todos los sellos";
 "播放单集" = "Reproducir episodio";
+"按剩余时间筛选" = "Según el tiempo disponible";
+"只看离线" = "Solo sin conexión";
+"没有能听完的单集，试着延长时间" = "No hay episodios que quepan. Prueba con más tiempo.";
+"清除筛选" = "Quitar filtro";
+"我有" = "Tengo";
+"分钟" = "minutos";
+"预计还需" = "Tiempo restante";
+"能听完" = "Episodios que caben";

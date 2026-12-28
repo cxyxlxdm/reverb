@@ -838,3 +838,11 @@
 "本机已无此单集" = "Episode unavailable on this device";
 "全部印记" = "All stamps";
 "播放单集" = "Play episode";
+"按剩余时间筛选" = "Fit my time";
+"只看离线" = "Offline only";
+"没有能听完的单集，试着延长时间" = "No episodes fit. Try more time.";
+"清除筛选" = "Clear filter";
+"我有" = "I have";
+"分钟" = "minutes";
+"预计还需" = "Time left";
+"能听完" = "Episodes that fit";

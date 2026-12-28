@@ -937,4 +937,12 @@
     <string name="stamp_local_missing">Episodio no disponible en este dispositivo</string>
     <string name="stamp_grid">Todos los sellos</string>
     <string name="stamp_play">Reproducir episodio</string>
+    <string name="fit_time">Según el tiempo disponible</string>
+    <string name="fit_offline">Solo sin conexión</string>
+    <string name="fit_empty">No hay episodios que quepan. Prueba con más tiempo.</string>
+    <string name="fit_clear">Quitar filtro</string>
+    <string name="fit_have">Tengo</string>
+    <string name="fit_mins">minutos</string>
+    <string name="fit_need">Tiempo restante</string>
+    <string name="fit_count">Episodios que caben</string>
 </resources>

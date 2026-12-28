@@ -937,4 +937,12 @@
     <string name="stamp_local_missing">Épisode indisponible sur cet appareil</string>
     <string name="stamp_grid">Tous les tampons</string>
     <string name="stamp_play">Lire l’épisode</string>
+    <string name="fit_time">Selon le temps disponible</string>
+    <string name="fit_offline">Hors ligne uniquement</string>
+    <string name="fit_empty">Aucun épisode ne tient dans ce délai. Ajoutez du temps.</string>
+    <string name="fit_clear">Effacer le filtre</string>
+    <string name="fit_have">Je dispose de</string>
+    <string name="fit_mins">minutes</string>
+    <string name="fit_need">Temps restant</string>
+    <string name="fit_count">Épisodes possibles</string>
 </resources>

@@ -687,3 +687,11 @@
 "本机已无此单集" = "Épisode indisponible sur cet appareil";
 "全部印记" = "Tous les tampons";
 "播放单集" = "Lire l’épisode";
+"按剩余时间筛选" = "Selon le temps disponible";
+"只看离线" = "Hors ligne uniquement";
+"没有能听完的单集，试着延长时间" = "Aucun épisode ne tient dans ce délai. Ajoutez du temps.";
+"清除筛选" = "Effacer le filtre";
+"我有" = "Je dispose de";
+"分钟" = "minutes";
+"预计还需" = "Temps restant";
+"能听完" = "Épisodes possibles";

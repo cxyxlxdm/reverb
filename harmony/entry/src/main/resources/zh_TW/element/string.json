@@ -2639,6 +2639,38 @@
     {
       "name": "stamp_days",
       "value": "一二三四五六日"
+    },
+    {
+      "name": "fit_time",
+      "value": "按剩餘時間篩選"
+    },
+    {
+      "name": "fit_offline",
+      "value": "只看離線"
+    },
+    {
+      "name": "fit_empty",
+      "value": "沒有能聽完的單集，試著延長時間"
+    },
+    {
+      "name": "fit_clear",
+      "value": "清除篩選"
+    },
+    {
+      "name": "fit_have",
+      "value": "我有"
+    },
+    {
+      "name": "fit_mins",
+      "value": "分鐘"
+    },
+    {
+      "name": "fit_need",
+      "value": "預計還需"
+    },
+    {
+      "name": "fit_count",
+      "value": "能聽完"
     }
   ]
 }

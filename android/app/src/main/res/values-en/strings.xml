@@ -937,4 +937,12 @@
     <string name="stamp_local_missing">Episode unavailable on this device</string>
     <string name="stamp_grid">All stamps</string>
     <string name="stamp_play">Play episode</string>
+    <string name="fit_time">Fit my time</string>
+    <string name="fit_offline">Offline only</string>
+    <string name="fit_empty">No episodes fit. Try more time.</string>
+    <string name="fit_clear">Clear filter</string>
+    <string name="fit_have">I have</string>
+    <string name="fit_mins">minutes</string>
+    <string name="fit_need">Time left</string>
+    <string name="fit_count">Episodes that fit</string>
 </resources>

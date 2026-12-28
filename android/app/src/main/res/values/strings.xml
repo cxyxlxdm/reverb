@@ -961,4 +961,12 @@
     <string name="stamp_local_missing">本机已无此单集</string>
     <string name="stamp_grid">全部印记</string>
     <string name="stamp_play">播放单集</string>
+    <string name="fit_time">按剩余时间筛选</string>
+    <string name="fit_offline">只看离线</string>
+    <string name="fit_empty">没有能听完的单集，试着延长时间</string>
+    <string name="fit_clear">清除筛选</string>
+    <string name="fit_have">我有</string>
+    <string name="fit_mins">分钟</string>
+    <string name="fit_need">预计还需</string>
+    <string name="fit_count">能听完</string>
 </resources>

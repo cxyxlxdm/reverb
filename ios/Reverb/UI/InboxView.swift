@@ -42,7 +42,8 @@ struct InboxView: View {
     }
 
     private var page: some View {
-        Group {
+        VStack(spacing: 0) {
+            if !selection.selecting { TimeBudgetButton() }
             if items.isEmpty {
                 if env.inbox.refreshing {
                     StateView(loading: true, text: "")

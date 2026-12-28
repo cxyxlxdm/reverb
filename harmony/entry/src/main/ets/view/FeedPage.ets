@@ -1,3 +1,6 @@
+import fs from '@ohos.file.fs';
+import { isMusic } from '../net/Audius';
+import { minutesNeeded } from '../util/TimeBudget';
 import { TAG_INBOX, playInboxEpisode } from '../playback/InboxPlayback';
 import { Features } from '../Features';
 import { Files } from '../util/Files';
@@ -8,7 +11,7 @@ import { L } from '../util/L';
 import { LengthMetrics } from '@kit.ArkUI';
 import { InboxReading, readingKey, inboxPrefixCount } from '../store/InboxReading';
 import { JsonFile } from '../store/JsonFile';
-import { Episode, Podcast } from '../model/Models';
+import { Episode, Podcast, HistoryEntry } from '../model/Models';
 import { AppContainer } from '../AppContainer';
 import { SubscriptionStore, HistoryStore } from '../store/Stores';
 import { InboxStore } from '../store/InboxStore';
@@ -16,6 +19,12 @@ import { PlayerController } from '../playback/PlayerController';
 import { ScreenHeader, EmptyHint, LoadingBox } from './Widgets';
 import { EpisodeListItem, PlayModeButton, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { Log } from '../util/Logger';
+
+interface FitEntry {
+  episode: Episode;
+  minutes: number;
+  rate: number;
+}
 
 /// 顶层「追更」页 = 标题栏 + 全部订阅的**全部单集**(2026-10-10 起 store 内存侧不再截断)。
 /// 对应 Android `InboxScreen.kt` 的 `FeedScreen` + `InboxBody`。
@@ -222,6 +231,102 @@ export struct FeedPage {
     }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
   }
 
+  @State showBudget: boolean = false;
+  @State minutes: number = 18;
+  @State offlineOnly: boolean = false;
+  private complete: Set<string> = new Set<string>();
+
+  private openBudget(): void {
+    this.minutes = 18;
+    this.offlineOnly = false;
+    this.complete.clear();
+    for (const row of this.app.downloads.downloads) {
+      try {
+        const stat = fs.statSync(row.localPath);
+        if (stat.isFile() && stat.size > 0) this.complete.add(row.episode.id);
+      } catch (_) {
+        // 文件可能已被系统移除。
+      }
+    }
+    this.showBudget = true;
+  }
+
+  private fits(): FitEntry[] {
+    const all = this.inbox.episodes.slice();
+    const prior = new Map<string, HistoryEntry>();
+    for (const h of this.history.history) {
+      prior.set(h.episode.id, h);
+      all.push(h.episode);
+    }
+    for (const e of this.player.userQueue) all.push(e);
+    for (const d of this.app.downloads.downloads) all.push(d.episode);
+    const seen = new Set<string>();
+    const matches: FitEntry[] = [];
+    for (const e of all) {
+      if (seen.has(e.id) || e.isLive || (this.offlineOnly && !this.complete.has(e.id))) continue;
+      seen.add(e.id);
+      const h = prior.get(e.id);
+      if (h?.played) continue;
+      const active = this.player.current?.id === e.id;
+      const pos = active ? this.player.positionMs : (h?.positionMs ?? 0);
+      const known = active && this.player.durationMs > 0 ? this.player.durationMs : (h?.durationMs ?? 0);
+      const rate = isMusic(e) ? 1 : this.player.speed;
+      const need = minutesNeeded(known > 0 ? known : e.durationSec * 1000, pos, rate, this.minutes);
+      if (need > 0) matches.push({ episode: e, minutes: need, rate: rate });
+    }
+    return matches.sort((a: FitEntry, b: FitEntry) => a.minutes - b.minutes);
+  }
+
+  @Builder
+  fitPanel() {
+    Column({ space: 12 }) {
+      Row() {
+        Text(L.s('fit_time')).layoutWeight(1).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
+        Button(L.s('fit_clear')).onClick(() => { this.showBudget = false; })
+      }
+      Row({ space: 10 }) {
+        Text(L.s('fit_have') + ' ' + this.minutes.toString() + ' ' + L.s('fit_mins'))
+          .fontColor(this.scheme.onBackground).layoutWeight(1)
+        Button('−').enabled(this.minutes > 1).onClick(() => { this.minutes--; })
+        Button('+').enabled(this.minutes < 180).onClick(() => { this.minutes++; })
+      }
+      Slider({ value: this.minutes, min: 1, max: 180, step: 1 })
+        .onChange((v: number) => { this.minutes = Math.round(v); })
+      Row() {
+        Text(L.s('fit_offline')).layoutWeight(1).fontColor(this.scheme.onBackground)
+        Toggle({ type: ToggleType.Switch, isOn: this.offlineOnly })
+          .onChange((v: boolean) => { this.offlineOnly = v; })
+      }
+      this.fitResults(this.fits())
+    }.width('100%').height('100%').padding(20)
+  }
+
+  @Builder
+  fitResults(matches: FitEntry[]) {
+    Text(L.s('fit_count') + ' · ' + matches.length.toString() + '   ' + this.player.speed.toString() + '×')
+      .fontColor(this.scheme.primary)
+    if (matches.length === 0) {
+      Text(L.s('fit_empty')).fontColor(this.scheme.onSurfaceVariant)
+    }
+    List() {
+      ForEach(matches, (row: FitEntry) => {
+        ListItem() {
+          Column({ space: 6 }) {
+            Text(row.episode.title).fontColor(this.scheme.onBackground).fontWeight(FontWeight.Medium)
+            Text(row.episode.podcastTitle).fontColor(this.scheme.onSurfaceVariant).fontSize(13)
+            Text(L.s('fit_need') + ' ' + row.minutes.toString() + ' ' + L.s('fit_mins') + ' · ' + row.rate.toString() + '×')
+              .fontColor(this.scheme.primary)
+          }.alignItems(HorizontalAlign.Start).width('100%').padding(12).onClick(() => {
+            if (this.player.current?.id !== row.episode.id || !this.player.isPlaying) {
+              this.player.playOrToggle(row.episode, [row.episode]);
+            }
+            this.showBudget = false;
+          })
+        }
+      }, (row: FitEntry) => row.episode.id + '/' + row.minutes.toString() + '/' + row.rate.toString())
+    }.layoutWeight(1).width('100%')
+  }
+
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
@@ -239,6 +344,13 @@ export struct FeedPage {
           })
         }
 
+        if (this.picked.size === 0) {
+          Button(L.s('fit_time')).fontColor(this.scheme.primary).backgroundColor(this.scheme.surface)
+            .margin({ bottom: 6 }).onClick(() => this.openBudget())
+            .bindSheet($$this.showBudget, this.fitPanel(), {
+              height: SheetSize.LARGE, backgroundColor: this.scheme.surface
+            })
+        }
         Refresh({ refreshing: this.inbox.refreshing }) {
           Column() {
             if (this.subscriptions.subscriptions.length === 0) {

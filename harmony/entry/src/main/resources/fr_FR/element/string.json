@@ -2639,6 +2639,38 @@
     {
       "name": "stamp_days",
       "value": "LMMJVSD"
+    },
+    {
+      "name": "fit_time",
+      "value": "Selon le temps disponible"
+    },
+    {
+      "name": "fit_offline",
+      "value": "Hors ligne uniquement"
+    },
+    {
+      "name": "fit_empty",
+      "value": "Aucun épisode ne tient dans ce délai. Ajoutez du temps."
+    },
+    {
+      "name": "fit_clear",
+      "value": "Effacer le filtre"
+    },
+    {
+      "name": "fit_have",
+      "value": "Je dispose de"
+    },
+    {
+      "name": "fit_mins",
+      "value": "minutes"
+    },
+    {
+      "name": "fit_need",
+      "value": "Temps restant"
+    },
+    {
+      "name": "fit_count",
+      "value": "Épisodes possibles"
     }
   ]
 }

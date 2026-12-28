@@ -2639,6 +2639,38 @@
     {
       "name": "stamp_days",
       "value": "MTWTFSS"
+    },
+    {
+      "name": "fit_time",
+      "value": "Fit my time"
+    },
+    {
+      "name": "fit_offline",
+      "value": "Offline only"
+    },
+    {
+      "name": "fit_empty",
+      "value": "No episodes fit. Try more time."
+    },
+    {
+      "name": "fit_clear",
+      "value": "Clear filter"
+    },
+    {
+      "name": "fit_have",
+      "value": "I have"
+    },
+    {
+      "name": "fit_mins",
+      "value": "minutes"
+    },
+    {
+      "name": "fit_need",
+      "value": "Time left"
+    },
+    {
+      "name": "fit_count",
+      "value": "Episodes that fit"
     }
   ]
 }

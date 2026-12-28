@@ -1,3 +1,4 @@
+import timeBudgetTest from "./TimeBudget.test";
 import noteDraftsTest from './NoteDrafts.test';
 import navGeometryTest from './NavGeometry.test';
 import themeContrastTest from './ThemeContrast.test';
@@ -38,6 +39,7 @@ export default function testsuite(): void {
   transcriptLinesTest();
   chaptersTest();
   noteDraftsTest();
+  timeBudgetTest();
   transcriptSearchExportTest();
   senseVoiceTextTest();
   lanSyncLiveTest();
