@@ -305,7 +305,8 @@ struct NavigationEditor: View {
         #else
         .interactiveDismissDisabled(draft != original)
         #endif
-        .confirmationDialog("放弃修改", isPresented: $discarding) {
+        // iOS 的弹出菜单可能隐藏取消项，草稿确认需要同时展示两个选择。
+        .alert("放弃修改", isPresented: $discarding) {
             Button("放弃修改", role: .destructive) { dismiss() }
             Button("继续编辑", role: .cancel) {}
         }
