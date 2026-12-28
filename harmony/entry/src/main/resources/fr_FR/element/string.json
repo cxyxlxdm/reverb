@@ -337,8 +337,20 @@
       "value": "Aucun abonnement"
     },
     {
+      "name": "inbox_start",
+      "value": "Choisissez un podcast"
+    },
+    {
+      "name": "inbox_discover",
+      "value": "Découvrir des podcasts"
+    },
+    {
+      "name": "inbox_import",
+      "value": "Importer des abonnements"
+    },
+    {
       "name": "empty_inbox_nosubs",
-      "value": "Abonnez-vous pour voir tous leurs épisodes ici"
+      "value": "Abonnez-vous pour voir les nouveaux épisodes ici."
     },
     {
       "name": "empty_inbox",

@@ -1,3 +1,7 @@
+import { Features } from '../Features';
+import { Files } from '../util/Files';
+import { BackupManager } from '../store/BackupManager';
+import type common from '@ohos.app.ability.common';
 import { Scheme } from '../theme/Theme';
 import { L } from '../util/L';
 import { Episode } from '../model/Models';
@@ -41,6 +45,9 @@ const TAG_INBOX = 'inbox';
 export struct FeedPage {
   @Prop scheme: Scheme;
   @Prop fontScale: number;
+  onDiscover: () => void = () => {};
+  onSubscribed: () => void = () => {};
+  @State importing: boolean = false;
   /// 底部栏悬浮,列表要让出的空间(与音阁/发现同一口径,Index 算好传入)
   @Prop bottomPad: number = 0;
   /// 作为音阁子页内嵌时置 true:标题与播放模式按钮由子页 TopBar 承担,本页不再画页头。
@@ -127,6 +134,8 @@ export struct FeedPage {
 
   /// 订阅集变了 → 重聚合(理由见 [subscriptions] 字段注释)。
   onSubscriptionsChanged(): void {
+    if (this.subscriptions.subscriptions.length > 0) this.onSubscribed();
+    else this.picked = new Set<string>();
     this.refreshInbox(false);
   }
 
@@ -134,7 +143,7 @@ export struct FeedPage {
   /// 若用本地标志,被重入拒绝的那次调用会把转圈提前关掉——Android 上踩过这个坑。
   private async refreshInbox(force: boolean): Promise<void> {
     const subs = this.subscriptions.subscriptions;
-    if (subs.length === 0) return;
+    if (subs.length === 0 && this.inbox.episodes.length === 0) return;
     if (force) await this.inbox.refresh(subs, this.app.repository);
     else await this.inbox.refreshIfStale(subs, this.app.repository);
     Log.i('Feed', `追更:当前 ${this.inbox.episodes.length} 条`);
@@ -163,7 +172,7 @@ export struct FeedPage {
         Refresh({ refreshing: this.inbox.refreshing }) {
           Column() {
             if (this.subscriptions.subscriptions.length === 0) {
-              EmptyHint({ scheme: this.scheme, fontScale: this.fontScale, text: L.s('empty_inbox_nosubs') })
+              this.startListening()
             } else if (this.inbox.episodes.length === 0) {
               if (this.inbox.refreshing) {
                 LoadingBox({ scheme: this.scheme, fontScale: this.fontScale })
@@ -256,8 +265,51 @@ export struct FeedPage {
     return this.bottomPad + (this.picked.size > 0 ? BATCH_AVOID : 0);
   }
 
+  private async importSubscriptions(): Promise<void> {
+    if (!Features.CATALOG || this.importing) return;
+    this.importing = true;
+    try {
+      const picked = await Files.pickText(this.getUIContext().getHostContext() as common.UIAbilityContext);
+      if (picked.cancelled) return;
+      const n = await BackupManager.importOpml(this.app, picked.text);
+      this.getUIContext().getPromptAction().showToast({ message: L.f('opml_imported', n) });
+    } finally {
+      this.importing = false;
+    }
+  }
+
+  @Builder
+  startListening() {
+    Scroll() {
+      Column({ space: 12 }) {
+        Text(L.s('inbox_start'))
+          .fontSize(21 * this.fontScale).fontWeight(FontWeight.Medium)
+          .fontColor(this.scheme.onBackground).textAlign(TextAlign.Center)
+        Text(L.s('empty_inbox_nosubs'))
+          .fontSize(15 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
+          .textAlign(TextAlign.Center).margin({ bottom: 12 })
+        Button(Features.CATALOG ? L.s('inbox_discover') : L.s('search_hint_url'))
+          .fontSize(16 * this.fontScale).constraintSize({ minHeight: 48 })
+          .backgroundColor(this.scheme.primary).fontColor(this.scheme.onPrimary)
+          .onClick(() => this.onDiscover())
+        if (Features.CATALOG) {
+          Button(L.s('inbox_import')).fontSize(16 * this.fontScale)
+            .constraintSize({ minHeight: 48 }).enabled(!this.importing)
+            .backgroundColor(Color.Transparent).fontColor(this.scheme.primary)
+            .border({ color: this.scheme.primary, width: 1 })
+            .onClick(() => { this.importSubscriptions(); })
+          if (this.importing) {
+            LoadingProgress().width(24).height(24).color(this.scheme.primary)
+          }
+        }
+      }.width('100%').padding(24)
+    }.width('100%').height('100%').padding({ bottom: this.bottomPad })
+  }
+
   @Builder
   modeAction() {
-    PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_INBOX })
+    if (this.subscriptions.subscriptions.length > 0 && this.inbox.episodes.length > 0) {
+      PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_INBOX })
+    }
   }
 }

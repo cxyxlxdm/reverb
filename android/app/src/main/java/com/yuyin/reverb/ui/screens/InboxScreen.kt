@@ -1,6 +1,15 @@
 package com.yuyin.reverb.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +33,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
@@ -48,7 +56,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
+private fun InboxBody(scrollTopToken: Int) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val subs by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
     val episodes by container.inboxStore.episodes.collectAsStateWithLifecycle()
@@ -117,11 +125,11 @@ fun InboxBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
             .nestedScroll(pullState.nestedScrollConnection)
     ) {
         when {
+            subs.isEmpty() -> Unit
             episodes.isNotEmpty() -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    top = topPad,
                     bottom = 24.dp + LocalGlassBottomPad.current +
                         if (picked.isNotEmpty()) SELECTION_BAR_SLOT else 0.dp
                 )
@@ -149,7 +157,6 @@ fun InboxBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
                     )
                 }
             }
-            subs.isEmpty() -> EmptyHint(stringResource(R.string.inbox_empty_no_subs))
             firstLoading -> LoadingBox() // 有订阅但缓存为空:首刷进行中(有界,结束即收起)
             else -> EmptyHint(stringResource(R.string.inbox_empty_no_updates)) // 刷新完仍无内容
         }
@@ -158,7 +165,7 @@ fun InboxBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
         if (pullState.isRefreshing || pullState.verticalOffset > 0f) {
             PullToRefreshContainer(
                 state = pullState,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = topPad)
+                modifier = Modifier.align(Alignment.TopCenter)
             )
         }
         EpisodeBatchBar(
@@ -201,21 +208,43 @@ const val TAG_INBOX = "inbox"
  * (`Components.kt PlayModeButton`)。位置从分段条右端搬到标题栏,功能不能因为搬家而丢。
  */
 @Composable
-fun FeedScreen(scrollTopToken: Int = 0, onBack: (() -> Unit)? = null) {
+fun FeedScreen(scrollTopToken: Int, onDiscover: () -> Unit) {
+    val container = (LocalContext.current.applicationContext as ReverbApp).container
+    val subs by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
+    val episodes by container.inboxStore.episodes.collectAsStateWithLifecycle()
+    // 导入完成时订阅列表会立即变化，选择器和结果对话框必须留在空态分支外。
+    val launchImport = rememberOpmlImport()
     Column(Modifier.fillMaxSize()) {
-        if (onBack != null) {
-            // 1.1.6:追更并入音阁菜单后作为子页打开,顶栏用「返回 + 标题 + 播放模式」。
-            TopBar(
-                title = stringResource(R.string.nav_feed),
-                onBack = onBack,
-                action = { PlayModeButton(TAG_INBOX) }
-            )
+        ScreenHeader(
+            title = stringResource(R.string.nav_feed),
+            action = if (subs.isEmpty() || episodes.isEmpty()) null else ({ PlayModeButton(TAG_INBOX) })
+        )
+        if (subs.isEmpty()) {
+            LaunchedEffect(episodes) {
+                if (episodes.isNotEmpty() && container.subscriptionStore.subscriptions.value.isEmpty()) {
+                    container.inboxStore.refresh(emptyList(), container.repository)
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .padding(bottom = LocalGlassBottomPad.current)
+                    .verticalScroll(rememberScrollState()).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+            ) {
+                Text(stringResource(R.string.inbox_start), style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center)
+                Text(stringResource(R.string.inbox_empty_no_subs), textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
+                Button(onClick = onDiscover, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.inbox_discover))
+                }
+                OutlinedButton(onClick = launchImport, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.inbox_import))
+                }
+            }
         } else {
-            ScreenHeader(
-                title = stringResource(R.string.nav_feed),
-                action = { PlayModeButton(TAG_INBOX) }
-            )
+            InboxBody(scrollTopToken)
         }
-        InboxBody(scrollTopToken = scrollTopToken)
     }
 }

@@ -1,3 +1,4 @@
+import { Features } from '../Features';
 import { Theme, Scheme, TypeScale, Tracking, Metrics, withAlpha } from '../theme/Theme';
 import { SettingsStore } from '../store/SettingsStore';
 import { SubscriptionStore, FavoriteStore, HistoryStore } from '../store/Stores';
@@ -112,6 +113,8 @@ struct Index {
    */
   @State discoverTopToken: number = 0;
   @State feedTopToken: number = 0;
+  @State feedSearchRequested: boolean = false;
+  private discoveringForFeed: boolean = false;
   @State libraryTopToken: number = 0;
   /**
    * 双击判据:`[0]` 上一次点栏的时刻、`[1]` 点的是第几格。只在 `onTabBarClick` 里读写,
@@ -1195,6 +1198,7 @@ struct Index {
                   onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
                   // 双击底部「发现」回顶(见 [onTabBarClick])
                   scrollTopToken: this.discoverTopToken,
+                  feedSearchRequested: $feedSearchRequested,
                   onOpenPodcast: (p: Podcast) => this.openPodcast(p),
                   // 封面/头像单独可点 → 频道页。与上面那颗不同:那颗拿整个 Podcast(发现页
                   // 手上就有),这颗只拿 feedUrl(列表行只有这一集),由 openPodcastByFeed 查/合成种子。
@@ -1216,6 +1220,19 @@ struct Index {
                   bottomPad: this.underBarPad(),
                   onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
                   scrollTopToken: this.feedTopToken,
+                  onDiscover: () => {
+                    this.discoveringForFeed = true;
+                    this.tabKind = 0;
+                    this.syncTabToVisible();
+                    if (Features.CATALOG) this.discoverTopToken++;
+                    else this.feedSearchRequested = true;
+                  },
+                  onSubscribed: () => {
+                    if (!this.discoveringForFeed || this.tabKind !== 0) return;
+                    this.discoveringForFeed = false;
+                    this.tabKind = 2;
+                    this.syncTabToVisible();
+                  },
                   onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
                   onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
                 })
@@ -1291,6 +1308,7 @@ struct Index {
               this.tab = i;
               // 同时记下页身份:可见下标会随「电台」在场与否变化,后面所有"在哪一页"的判断读它。
               this.tabKind = this.kindAt(i);
+              if (this.tabKind !== 0) this.discoveringForFeed = false;
               // 换格就把双击窗口清掉:先点 A 切过去、紧接着补一下,不该被读成"双击 A"
               this.lastTabTapAt = -1;
               this.lastTabTapIdx = -1;

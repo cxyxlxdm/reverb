@@ -337,8 +337,20 @@
       "value": "No subscriptions yet"
     },
     {
+      "name": "inbox_start",
+      "value": "Start with a podcast"
+    },
+    {
+      "name": "inbox_discover",
+      "value": "Discover podcasts"
+    },
+    {
+      "name": "inbox_import",
+      "value": "Import subscriptions"
+    },
+    {
       "name": "empty_inbox_nosubs",
-      "value": "Subscribe to shows to see all their episodes here"
+      "value": "Follow a show to see new episodes here."
     },
     {
       "name": "empty_inbox",

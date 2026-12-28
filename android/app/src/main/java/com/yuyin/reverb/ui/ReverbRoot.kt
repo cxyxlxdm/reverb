@@ -389,11 +389,21 @@ private fun MainShell(
         }
     }
 
+    var discoveringForFeed by rememberSaveable { mutableStateOf(false) }
     fun select(i: Int) {
+        discoveringForFeed = false
         val kind = kindAt(i)
         if (kind == 2) seenFeed = true
         if (kind == 3) seenLibrary = true
         selectedKind = kind
+    }
+
+    // 从空追更出发才自动回到追更。手动换页会取消这次返回。
+    if (discoveringForFeed) {
+        val subscriptions by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
+        LaunchedEffect(subscriptions.isNotEmpty()) {
+            if (subscriptions.isNotEmpty()) select(kinds.indexOf(2))
+        }
     }
 
     // ── 侧边抽屉(主界面左侧约 38% 区域往右滑拉出,DeepSeek 式同层推拉)──
@@ -686,7 +696,11 @@ private fun MainShell(
                             .zIndex(if (selectedKind == 2) Z_VISIBLE else Z_HIDDEN)
                             .tabKept(selectedKind != 2)
                     ) {
-                        FeedScreen(scrollTopToken = feedTopToken)
+                        FeedScreen(scrollTopToken = feedTopToken, onDiscover = {
+                            select(0)
+                            discoverTopToken++
+                            discoveringForFeed = true
+                        })
                     }
                 }
                 if (seenLibrary) {

@@ -337,8 +337,20 @@
       "value": "還沒有訂閱任何節目"
     },
     {
+      "name": "inbox_start",
+      "value": "從一檔節目開始"
+    },
+    {
+      "name": "inbox_discover",
+      "value": "探索節目"
+    },
+    {
+      "name": "inbox_import",
+      "value": "匯入已有訂閱"
+    },
+    {
       "name": "empty_inbox_nosubs",
-      "value": "訂閱節目後,這裡匯總它們播過的全部單集"
+      "value": "訂閱後，新的一集會出現在這裡。"
     },
     {
       "name": "empty_inbox",

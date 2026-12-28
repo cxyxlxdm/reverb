@@ -204,18 +204,7 @@ fun SettingsScreen(
         logBytes = withContext(Dispatchers.IO) { com.yuyin.reverb.util.Logger.sizeBytes() }
     }
 
-    var importing by remember { mutableStateOf(false) }
-    var importResult by remember { mutableStateOf<Int?>(null) }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            importing = true
-            scope.launch {
-                val n = importOpml(context, container, uri)
-                importing = false
-                importResult = n
-            }
-        }
-    }
+    val launchImport = rememberOpmlImport()
     // 提示条:备份 / OPML / 日志三条导出与恢复共用同一个 AlertDialog(见下面 backupMsg?.let)。
     // 这一行必须排在 exportLauncher **之前** —— Kotlin 的 lambda 只能捕获已声明的局部变量,
     // 原先它声明在下面,是因为那时只有备份那两条回调引用它。
@@ -455,7 +444,7 @@ fun SettingsScreen(
                 exportLauncher.launch("reverb-subscriptions.opml")
             }
             SettingRow(stringResource(R.string.set_import_opml), stringResource(R.string.set_import_opml_sub)) {
-                importLauncher.launch(arrayOf("*/*"))
+                launchImport()
             }
             SettingRow(stringResource(R.string.set_full_backup), stringResource(R.string.set_full_backup_sub)) { backupExportOpen = true }
             SettingRow(stringResource(R.string.set_restore), stringResource(R.string.set_restore_sub)) { backupImportLauncher.launch(arrayOf("*/*")) }
@@ -662,29 +651,6 @@ fun SettingsScreen(
         onDismiss = { confirmClearLog = false }
     )
 
-    if (importing) {
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text(stringResource(R.string.opml_importing_title)) },
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.opml_importing_msg))
-                }
-            },
-            confirmButton = { }
-        )
-    }
-    importResult?.let { n ->
-        AlertDialog(
-            onDismissRequest = { importResult = null },
-            title = { Text(stringResource(R.string.opml_done_title)) },
-            text = { Text(if (n > 0) stringResource(R.string.opml_done_n, n) else stringResource(R.string.opml_done_none)) },
-            confirmButton = { TextButton(onClick = { importResult = null }) { Text(stringResource(R.string.action_know)) } }
-        )
-    }
-
     if (backupExportOpen) BackupSectionDialog(
         title = stringResource(R.string.backup_export_title), confirmLabel = stringResource(R.string.backup_confirm),
         available = null, selected = backupExportSel,
@@ -723,6 +689,50 @@ fun SettingsScreen(
     if (showLanSync) {
         LanSyncDialog(controller = container.lanSync, onDismiss = { showLanSync = false })
     }
+}
+
+/** 设置和空追更页共用系统文件选择、导入进度和结果。 */
+@Composable
+internal fun rememberOpmlImport(): () -> Unit {
+    val context = LocalContext.current
+    val container = (context.applicationContext as ReverbApp).container
+    val scope = rememberCoroutineScope()
+    var importing by remember { mutableStateOf(false) }
+    var importResult by remember { mutableStateOf<Int?>(null) }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            importing = true
+            scope.launch {
+                val n = importOpml(context, container, uri)
+                importing = false
+                importResult = n
+            }
+        }
+    }
+    if (importing) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text(stringResource(R.string.opml_importing_title)) },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.opml_importing_msg))
+                }
+            },
+            confirmButton = { }
+        )
+    }
+    importResult?.let { n ->
+        AlertDialog(
+            onDismissRequest = { importResult = null },
+            title = { Text(stringResource(R.string.opml_done_title)) },
+            text = { Text(if (n > 0) stringResource(R.string.opml_done_n, n) else stringResource(R.string.opml_done_none)) },
+            confirmButton = { TextButton(onClick = { importResult = null }) { Text(stringResource(R.string.action_know)) } }
+        )
+    }
+
+    return { importLauncher.launch(arrayOf("*/*")) }
 }
 
 private suspend fun importOpml(context: Context, container: AppContainer, uri: Uri): Int {

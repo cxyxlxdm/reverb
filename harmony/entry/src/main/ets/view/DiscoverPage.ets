@@ -133,6 +133,7 @@ export struct DiscoverPage {
   // 搜索
   /// 1.1.8:独立搜索页显隐。首页只留一条入口,点开才进输入/历史/结果页;
   /// 清空输入框回到历史(仍在搜索页内),返回才回首页推荐。
+  @Link @Watch('consumeFeedSearch') feedSearchRequested: boolean;
   @State searchOpen: boolean = false;
   @State query: string = '';
   @State searchingPodcasts: boolean = false;
@@ -186,7 +187,14 @@ export struct DiscoverPage {
 
   private app: AppContainer = AppContainer.get();
 
+  consumeFeedSearch(): void {
+    if (!this.feedSearchRequested) return;
+    this.feedSearchRequested = false;
+    this.openSearch();
+  }
+
   aboutToAppear(): void {
+    this.consumeFeedSearch();
     if (!this.active) this.cancelVoice();
     this.cats = this.app.categoryStore.ordered();
     this.initSlots(this.cats.length);

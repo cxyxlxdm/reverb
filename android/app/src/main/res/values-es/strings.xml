@@ -443,7 +443,10 @@
     <string name="queue_added">Añadido a la cola</string>
     <string name="queue_title">A continuación</string>
     <string name="queue_empty">Tu cola está vacía. Mantén pulsado un episodio para añadirlo aquí.</string>
-    <string name="inbox_empty_no_subs">Aún no tienes suscripciones. Suscríbete en Descubrir y los episodios aparecerán aquí.</string>
+    <string name="inbox_start">Empieza con un pódcast</string>
+    <string name="inbox_empty_no_subs">Sigue un programa para ver aquí sus nuevos episodios.</string>
+    <string name="inbox_discover">Descubrir pódcasts</string>
+    <string name="inbox_import">Importar suscripciones</string>
     <string name="inbox_empty_no_updates">Aún no hay episodios reproducibles. Desliza hacia abajo para actualizar.</string>
     <string name="a11y_played">Escuchado</string>
     <string name="a11y_queue">A continuación</string>

@@ -461,7 +461,10 @@
     <string name="queue_added">已加入播放队列</string>
     <string name="queue_title">待播</string>
     <string name="queue_empty">队列是空的。长按单集「加入队列」，排着慢慢听</string>
-    <string name="inbox_empty_no_subs">还没有订阅。去「发现」订阅几档，它们播过的单集都会汇到这里</string>
+    <string name="inbox_start">从一档节目开始</string>
+    <string name="inbox_empty_no_subs">订阅后，新的一集会出现在这里。</string>
+    <string name="inbox_discover">发现节目</string>
+    <string name="inbox_import">导入已有订阅</string>
     <string name="inbox_empty_no_updates">这些频道还没有可播的单集，下拉再刷新试试</string>
     <string name="a11y_played">已播完</string>
     <string name="a11y_queue">待播</string>

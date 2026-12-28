@@ -443,7 +443,10 @@
     <string name="queue_added">Added to queue</string>
     <string name="queue_title">Up next</string>
     <string name="queue_empty">Your queue is empty. Long-press an episode to add it here.</string>
-    <string name="inbox_empty_no_subs">No subscriptions yet. Subscribe in Discover and their episodes will land here.</string>
+    <string name="inbox_start">Start with a podcast</string>
+    <string name="inbox_empty_no_subs">Follow a show to see new episodes here.</string>
+    <string name="inbox_discover">Discover podcasts</string>
+    <string name="inbox_import">Import subscriptions</string>
     <string name="inbox_empty_no_updates">No playable episodes yet. Pull down to refresh.</string>
     <string name="a11y_played">Played</string>
     <string name="a11y_queue">Up next</string>

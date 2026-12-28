@@ -337,8 +337,20 @@
       "value": "还没有订阅任何节目"
     },
     {
+      "name": "inbox_start",
+      "value": "从一档节目开始"
+    },
+    {
+      "name": "inbox_discover",
+      "value": "发现节目"
+    },
+    {
+      "name": "inbox_import",
+      "value": "导入已有订阅"
+    },
+    {
       "name": "empty_inbox_nosubs",
-      "value": "订阅节目后,这里汇总它们播过的全部单集"
+      "value": "订阅后，新的一集会出现在这里。"
     },
     {
       "name": "empty_inbox",

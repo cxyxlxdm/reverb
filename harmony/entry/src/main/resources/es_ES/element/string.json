@@ -337,8 +337,20 @@
       "value": "Sin suscripciones"
     },
     {
+      "name": "inbox_start",
+      "value": "Empieza con un pódcast"
+    },
+    {
+      "name": "inbox_discover",
+      "value": "Descubrir pódcasts"
+    },
+    {
+      "name": "inbox_import",
+      "value": "Importar suscripciones"
+    },
+    {
       "name": "empty_inbox_nosubs",
-      "value": "Suscríbete para ver todos sus episodios aquí"
+      "value": "Sigue un programa para ver aquí sus nuevos episodios."
     },
     {
       "name": "empty_inbox",

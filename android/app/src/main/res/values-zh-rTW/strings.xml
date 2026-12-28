@@ -443,7 +443,10 @@
     <string name="queue_added">已加入播放佇列</string>
     <string name="queue_title">待播</string>
     <string name="queue_empty">佇列是空的。長按單集「加入佇列」，排著慢慢聽</string>
-    <string name="inbox_empty_no_subs">還沒有訂閱。去「發現」訂閱幾檔，它們播過的單集都會匯到這裡</string>
+    <string name="inbox_start">從一檔節目開始</string>
+    <string name="inbox_empty_no_subs">訂閱後，新的一集會出現在這裡。</string>
+    <string name="inbox_discover">探索節目</string>
+    <string name="inbox_import">匯入已有訂閱</string>
     <string name="inbox_empty_no_updates">這些頻道還沒有可播的單集，下拉試試重新整理</string>
     <string name="a11y_played">已播完</string>
     <string name="a11y_queue">待播</string>
