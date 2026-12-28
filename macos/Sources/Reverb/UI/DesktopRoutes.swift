@@ -41,7 +41,8 @@ struct DesktopDestination: View {
     @State private var range = LibraryHistoryRange.all
     @State private var reading = LibraryReading()
     var body: some View {
-        if let segment = LibraryView.Section.allCases.first(where: { String(describing: $0) == route.id }) {
+        if route.validObject { PinnedDestination(route: route) }
+        else if let segment = LibraryView.Section.allCases.first(where: { String(describing: $0) == route.id }) {
             LibrarySectionPage(segment: segment, historyRange: $range)
                 .environment(\.libraryReading, reading)
         } else { Text("暂时无法打开此入口") }

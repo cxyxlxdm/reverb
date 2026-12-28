@@ -183,7 +183,12 @@ struct PodcastDetailView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
-                subscribeButton
+                HStack {
+                    subscribeButton
+                    if env.subscriptions.isSubscribed(display.id) {
+                        NavigationPin(route: .channel(display.id))
+                    }
+                }
                     .padding(.top, 4)
                 let listenedSec = listenStats.listenedMs(for: channelKey) / 1000
                 if listenedSec > 0 {

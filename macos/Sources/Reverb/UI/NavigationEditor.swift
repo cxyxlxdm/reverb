@@ -35,7 +35,12 @@ extension NavRoute {
         }
     }
     @MainActor func title(_ env: AppEnvironment) -> String {
-        NSLocalizedString(caption, comment: "")
+        if validObject {
+            if module == "music" { return MusicShelf.shared.data.name(for: self) ?? NSLocalizedString("歌单", comment: "") }
+            return env.subscriptions.subscriptions.first { NavRoute.channel($0.id) == self }?.title
+                ?? NSLocalizedString("频道", comment: "")
+        }
+        return NSLocalizedString(caption, comment: "")
     }
 }
 

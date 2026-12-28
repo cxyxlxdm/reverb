@@ -64,7 +64,8 @@ struct RootView: View {
                 }
         case .settings: SettingsView()
         default:
-            if let section = LibrarySection.allCases.first(where: { String(describing: $0) == route.id }) {
+            if route.validObject { PinnedDestination(route: route) }
+            else if let section = LibrarySection.allCases.first(where: { String(describing: $0) == route.id }) {
                 LibrarySectionView(section: section, scrollTopToken: libraryTopToken)
             } else { Text("暂时无法打开此入口") }
         }

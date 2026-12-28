@@ -145,7 +145,12 @@ struct PodcastDetailView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
+                    HStack {
                     subscribeButton
+                    if env.subscriptions.isSubscribed(display.id) {
+                        NavigationPin(route: .channel(display.id))
+                    }
+                }
                     let listenedMs = env.listenStats.listenedMs(for: channelKey)
                     if listenedMs > 0 {
                         Label("已收听 \(Fmt.listeningDuration(listenedMs))", systemImage: "headphones")

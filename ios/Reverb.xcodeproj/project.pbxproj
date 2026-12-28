@@ -22,6 +22,7 @@
 		C0DE11700101010101000001 /* SoundPostcard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11700101010101000002 /* SoundPostcard.swift */; };
 		C0DE11600101010101000001 /* MarkedTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11600101010101000002 /* MarkedTrack.swift */; };
 		C0DE00110101010101000001 /* OnlineMusicView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00110101010101000002 /* OnlineMusicView.swift */; };
+		CAFE00110101010101000021 /* NavigationPins.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE00110101010101000022 /* NavigationPins.swift */; };
 		CAFE00110101010101000011 /* NavigationEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE00110101010101000012 /* NavigationEditor.swift */; };
 		CAFE00110101010101000001 /* NavigationLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE00110101010101000002 /* NavigationLayout.swift */; };
 		A1B2C3D4E5F60718293B0011 /* BilibiliWbi.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */; };
@@ -143,6 +144,7 @@
 		C0DE11700101010101000002 /* SoundPostcard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SoundPostcard.swift; path = "../macos/Sources/Reverb/UI/SoundPostcard.swift"; sourceTree = "<group>"; };
 		C0DE11600101010101000002 /* MarkedTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkedTrack.swift; path = "../macos/Sources/Reverb/UI/MarkedTrack.swift"; sourceTree = "<group>"; };
 		C0DE00110101010101000002 /* OnlineMusicView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnlineMusicView.swift; path = "../macos/Sources/Reverb/UI/OnlineMusicView.swift"; sourceTree = "<group>"; };
+		CAFE00110101010101000022 /* NavigationPins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NavigationPins.swift; path = "../macos/Sources/Reverb/UI/NavigationPins.swift"; sourceTree = "<group>"; };
 		CAFE00110101010101000012 /* NavigationEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NavigationEditor.swift; path = "../macos/Sources/Reverb/UI/NavigationEditor.swift"; sourceTree = "<group>"; };
 		CAFE00110101010101000002 /* NavigationLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NavigationLayout.swift; path = "../macos/Sources/Reverb/Data/NavigationLayout.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliWbi.swift; path = "../macos/Sources/Reverb/Data/BilibiliWbi.swift"; sourceTree = "<group>"; };
@@ -300,6 +302,7 @@
 				C0DE11700101010101000002 /* SoundPostcard.swift */,
 				C0DE11600101010101000002 /* MarkedTrack.swift */,
 				C0DE00110101010101000002 /* OnlineMusicView.swift */,
+				CAFE00110101010101000022 /* NavigationPins.swift */,
 				CAFE00110101010101000012 /* NavigationEditor.swift */,
 				CAFE00110101010101000002 /* NavigationLayout.swift */,
 				A1B2C3D4E5F60718293B0001 /* BilibiliWbi.swift */,
@@ -530,6 +533,7 @@
 				C0DE11700101010101000001 /* SoundPostcard.swift in Sources */,
 				C0DE11600101010101000001 /* MarkedTrack.swift in Sources */,
 				C0DE00110101010101000001 /* OnlineMusicView.swift in Sources */,
+				CAFE00110101010101000021 /* NavigationPins.swift in Sources */,
 				CAFE00110101010101000011 /* NavigationEditor.swift in Sources */,
 				CAFE00110101010101000001 /* NavigationLayout.swift in Sources */,
 				A1B2C3D4E5F60718293B0011 /* BilibiliWbi.swift in Sources */,

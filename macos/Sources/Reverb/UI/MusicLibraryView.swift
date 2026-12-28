@@ -720,6 +720,8 @@ private struct MyMusic: View {
     #if os(macOS)
     @Environment(\.libraryReading) private var reading
     #endif
+    @State private var renaming = false
+    @State private var newName = ""
     @State private var filter = "*"
     @State private var clear = false
 
@@ -757,6 +759,26 @@ private struct MyMusic: View {
                     }
                 }
             }.fixedSize(horizontal: false, vertical: true)
+            if selected.hasPrefix("list/"), let id = shelf.data.listIDs?[String(selected.dropFirst(5))] {
+                HStack {
+                    Text(verbatim: String(selected.dropFirst(5))).lineLimit(1)
+                    Spacer()
+                    NavigationPin(route: NavRoute("playlist:" + id)) {
+                        newName = String(selected.dropFirst(5))
+                        renaming = true
+                    }
+                }
+                .alert("重命名", isPresented: $renaming) {
+                    TextField("歌单", text: $newName)
+                    let value = PlaylistName(newName, existing: Array(shelf.data.lists.keys))
+                    Button("重命名") {
+                        shelf.rename(String(selected.dropFirst(5)), to: value.name)
+                        if !shelf.failed { filter = "list/" + value.name }
+                    }.disabled(!value.canCreate)
+                    Button("取消", role: .cancel) {}
+                }
+                .alert("布局未保存", isPresented: $shelf.failed) { Button("取消", role: .cancel) {} }
+            }
             if selected == "history" && !items.isEmpty {
                 Button("清空播放历史") { clear = true }.frame(maxWidth: .infinity, alignment: .trailing)
             }
