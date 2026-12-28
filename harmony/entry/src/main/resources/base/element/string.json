@@ -241,6 +241,10 @@
       "value": "继续收听"
     },
     {
+      "name": "home_all_updates",
+      "value": "全部更新"
+    },
+    {
       "name": "home_latest",
       "value": "最新更新"
     },

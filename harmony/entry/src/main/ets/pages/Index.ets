@@ -1198,6 +1198,12 @@ struct Index {
                   onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
                   // 双击底部「发现」回顶(见 [onTabBarClick])
                   scrollTopToken: this.discoverTopToken,
+                  onOpenFeed: () => {
+                    this.discoveringForFeed = false;
+                    this.tabKind = 2;
+                    this.syncTabToVisible();
+                    this.feedTopToken++;
+                  },
                   feedSearchRequested: $feedSearchRequested,
                   onOpenPodcast: (p: Podcast) => this.openPodcast(p),
                   // 封面/头像单独可点 → 频道页。与上面那颗不同:那颗拿整个 Podcast(发现页

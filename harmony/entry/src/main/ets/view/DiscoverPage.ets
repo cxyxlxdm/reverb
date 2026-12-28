@@ -1,3 +1,4 @@
+import { HOME_LATEST_MAX, playInboxEpisode } from '../playback/InboxPlayback';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { GuideEpisode } from '../store/GuideEpisode';
@@ -20,12 +21,6 @@ import { Log } from '../util/Logger';
 import { SearchHistoryStore } from '../store/SearchHistoryStore';
 import { VoiceSearch, VoiceStart } from '../playback/VoiceSearch';
 import i18n from '@ohos.i18n';
-
-/**
- * 首屏「最新更新」这一节的条数上限(与 Android `DiscoverScreen.kt` 的 `HOME_LATEST_MAX` 同值)。
- * 两条理由见 `homeFeed` 注释。
- */
-const HOME_LATEST_MAX = 20;
 
 /// 发现页:分类热门榜(缓存秒开 + 后台刷新 + 下拉刷新)+ 搜索(节目/单集双分段)
 /// + RSS 地址直接导入。对应 Android `DiscoverScreen.kt`。
@@ -88,6 +83,7 @@ export struct DiscoverPage {
   @StorageLink(SettingsStore.REGION_KEY) @Watch('onRegionChanged')
   regionOverride: string = '';
   private categoryGeneration: number = 0;
+  onOpenFeed: () => void = () => {};
   onOpenPodcast: (p: Podcast) => void = () => {};
   /**
    * 单集行**点封面**进频道页(与上面那颗不同:那颗拿的是已经有的 Podcast,这一颗只拿
@@ -420,7 +416,7 @@ export struct DiscoverPage {
    * 就是最新一截,不必再排一次;而全量归「追更」那一格,首屏只是预览。
    *
    * 写成方法而不是局部变量:`@Builder` 体内不能声明局部变量(编译器直接拒绝,见 H137),
-   * 而这一节起播要把"屏上看到的这一截"当队列传下去,两处必须同一份口径。
+   * 这里的截断只用于显示。点播与追更页共用完整列表和模式。
    */
   private homeEpisodes(): Episode[] {
     return this.inbox.episodes.slice(0, HOME_LATEST_MAX);
@@ -1145,12 +1141,22 @@ export struct DiscoverPage {
           }
         }
         ListItem() {
-          Text(L.s('home_latest'))
-            .fontSize(TypeScale.titleSmall * this.fontScale)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.scheme.onBackground)
-            .width('100%')
-            .padding({ left: Metrics.pagePadding, top: 4, bottom: 6 })
+          Row({ space: 8 }) {
+            Text(L.s('home_latest'))
+              .fontSize(TypeScale.titleSmall * this.fontScale)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.scheme.onBackground)
+              .layoutWeight(1)
+            Button(L.s('home_all_updates') + '  ›')
+              .fontSize(TypeScale.label * this.fontScale)
+              .accessibilityText(L.s('home_all_updates'))
+              .fontColor(this.scheme.primary)
+              .backgroundColor(Color.Transparent)
+              .constraintSize({ minHeight: 48 })
+              .onClick(() => this.onOpenFeed())
+          }
+          .width('100%')
+          .padding({ left: Metrics.pagePadding, right: 4 })
         }
         if (this.inbox.episodes.length > 0) {
           ForEach(this.homeEpisodes(), (e: Episode) => {
@@ -1161,7 +1167,7 @@ export struct DiscoverPage {
                 isCurrent: this.player.current !== null && this.player.current.id === e.id,
                 isPlaying: this.player.isPlaying,
                 played: this.history.isPlayed(e.id),
-                onPlay: () => this.onPlayEpisode(e, this.homeEpisodes(), ''),
+                onPlay: () => playInboxEpisode(e, this.inbox.episodes, this.onPlayEpisode),
                 onPlayNext: () => { this.app.player.playNext(e); },
                 onEnqueue: () => { this.app.player.enqueue(e); },
                 // 封面单独可点 → 这一集所属频道页(与 Android 的 DiscoverScreen 同口径:

@@ -1,3 +1,4 @@
+import { TAG_INBOX, playInboxEpisode } from '../playback/InboxPlayback';
 import { Features } from '../Features';
 import { Files } from '../util/Files';
 import { BackupManager } from '../store/BackupManager';
@@ -13,29 +14,13 @@ import { ScreenHeader, EmptyHint, LoadingBox } from './Widgets';
 import { EpisodeListItem, PlayModeButton, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { Log } from '../util/Logger';
 
-/**
- * 「追更」这一列的身份串。**值是从音阁那段原样搬过来的**(2026-10-08 那一列提升成顶层页),
- * 与 Android `InboxScreen.kt` 的 `TAG_INBOX` 同值。
- *
- * 同一个串用在**两处**:标题栏右端那颗模式按钮按它读写自己那一格,
- * 列表里某一行起播时把它随队列传下去(装机日志里 `tag='…'` 读到的就是它)。
- * 两边必须是同一个值 —— 否则「在这一列设的模式」和「这一列起播时用的模式」各走各的,
- * 而且不报错,只表现成"设了没生效"。
- *
- * ⚠️ **不能改值**:播放模式是按这个串存盘的,改了会让用户设备上已设的那一格静默失效。
- */
-const TAG_INBOX = 'inbox';
-
 /// 顶层「追更」页 = 标题栏 + 全部订阅的**全部单集**(2026-10-10 起 store 内存侧不再截断)。
 /// 对应 Android `InboxScreen.kt` 的 `FeedScreen` + `InboxBody`。
 ///
 /// 为什么从音阁的一个分段提上来:内容是"订阅频道播过的集",是每天打开 App 要看的第一眼,
 /// 原先却埋在音阁六个分段里、要靠横滑才够得着。
 ///
-/// ⚠️ 发现页首屏那一节「最新更新」(`DiscoverPage.homeFeed`)读的是**同一个 InboxStore**,
-/// 但只铺最新 `HOME_LATEST_MAX` 条 —— 那一节是"打开就看到"的预览(且它下面还挂着导入入口,
-/// 全量会把那行顶到够不着的地方),这一页才是这一列自己的管理入口(标题栏那颗按钮按 `TAG_INBOX`
-/// 存这一列的播放模式,那一节起播不带 tag、因此读不到这个模式)。
+/// 发现页的最新更新只显示三条，播放时与这里使用同一份 InboxStore 和 TAG_INBOX。
 ///
 /// 渲染规模:这里用的是 `List` + `ForEach` 而不是 `LazyForEach`。看着像 bug,但
 /// **H137 那一条已经用真机否掉过"ForEach 会整表实化"** —— 1400 句稿的逐字稿页 `dumpLayout`
@@ -189,7 +174,7 @@ export struct FeedPage {
                       isCurrent: this.player.current !== null && this.player.current.id === e.id,
                       isPlaying: this.player.isPlaying,
                       played: this.history.isPlayed(e.id),
-                      onPlay: () => this.onPlayEpisode(e, this.inbox.episodes, TAG_INBOX),
+                      onPlay: () => playInboxEpisode(e, this.inbox.episodes, this.onPlayEpisode),
                       onPlayNext: () => { this.player.playNext(e); },
                       onEnqueue: () => { this.player.enqueue(e); },
                       showChannelJump: true, onOpenChannel: this.onOpenChannel,

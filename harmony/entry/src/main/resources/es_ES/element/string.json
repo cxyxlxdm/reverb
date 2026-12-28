@@ -241,6 +241,10 @@
       "value": "Seguir escuchando"
     },
     {
+      "name": "home_all_updates",
+      "value": "Ver todo"
+    },
+    {
       "name": "home_latest",
       "value": "Episodios recientes"
     },
