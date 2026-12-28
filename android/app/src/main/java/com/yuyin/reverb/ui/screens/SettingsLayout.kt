@@ -100,7 +100,7 @@ internal fun SettingsPanel(
                     }
                     CONTENT -> {
                         group(R.string.pref_podcast, THIRD_PARTY, REGION, MIX)
-                        group(R.string.pref_broadcast, RADIO)
+                        group(R.string.mod_modules, MUSIC_MODULE, RADIO, BILI_MODULE)
                     }
                     TEXT -> {
                         group(null, TRANSCRIBE, SPEECH_LANGUAGE, MODELS)

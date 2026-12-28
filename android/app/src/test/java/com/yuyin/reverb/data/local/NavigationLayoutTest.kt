@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NavigationLayoutTest {
+    @Test fun disableLeavesReachableHomeWithoutRestoringOldPins() {
+        val pin = "playlist:" + java.util.UUID.randomUUID()
+        val layout = NavigationLayout().editing(NavScene(listOf("music", pin)))
+        val disabled = layout.switched("music", false)
+        assertEquals(listOf("library"), disabled.scene.items)
+        assertFalse(disabled.scenes.values.any { "music" in it.items })
+        assertEquals("library", disabled.switched("music", true).scene.home)
+    }
     @Test fun repairAndReplace() {
         val s = NavScene(listOf("music","music","radio","bad","queue","inbox","history","notes")).repair(emptySet())
         assertEquals(5, s.items.size)

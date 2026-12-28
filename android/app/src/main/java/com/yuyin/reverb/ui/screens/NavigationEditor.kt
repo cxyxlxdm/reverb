@@ -220,3 +220,42 @@ import kotlin.math.roundToInt
 }
 
 internal val LocalNavSettings = staticCompositionLocalOf { false }
+
+@Composable internal fun ModuleSwitch(title: String, id: String, hint: String? = null) {
+    val context = LocalContext.current
+    val settings = (context.applicationContext as ReverbApp).container.settingsStore
+    val store = NavigationStore.get(context)
+    val config by store.state.collectAsState()
+    val radio by settings.radioEnabled.collectAsState()
+    val current by com.yuyin.reverb.playback.PlayerController.current.collectAsState()
+    val enabled = if (id == "radio") radio else id !in config.disabled
+    var confirm by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    fun apply(on: Boolean) {
+        confirm = false
+        failed = !store.commit(config.switched(id, on))
+        if (failed) return
+        if (id == "radio") settings.setRadioEnabled(on)
+        val player = com.yuyin.reverb.playback.PlayerController
+        if (!on && player.current.value?.let { player.module(it) } == id) player.close()
+    }
+    SettingSwitch(title, hint, enabled) { if (it) apply(true) else confirm = true }
+    if (confirm || failed) {
+        val affected = config.scenes.values.filter { it.items.any { key -> Destinations.module(key) == id } }
+        AlertDialog(onDismissRequest = { confirm = false; failed = false },
+            title = { Text(if (failed) stringResource(R.string.mod_fail) else title) },
+            text = {
+                Column {
+                    if (confirm) {
+                        Text(stringResource(R.string.mod_impact) + " " + affected.size)
+                        if (affected.any { it.items.all { key -> Destinations.module(key) == id } }) Text(stringResource(R.string.mod_fallback))
+                        if (current?.let { com.yuyin.reverb.playback.PlayerController.module(it) } == id) Text(stringResource(R.string.mod_audio))
+                    }
+                }
+            },
+            confirmButton = { TextButton({ apply(if (failed) !enabled else false) }) {
+                Text(stringResource(if (failed) R.string.mod_retry else R.string.mod_stop))
+            } },
+            dismissButton = { TextButton({ confirm = false; failed = false }) { Text(stringResource(R.string.mod_cancel)) } })
+    }
+}

@@ -64,6 +64,12 @@ internal data class NavigationLayout(
 ) {
     val scene get() = scenes.getValue(activeScene)
     fun editing(next: NavScene) = copy(scenes = scenes + (activeScene to next))
+    fun switched(module: String, enabled: Boolean): NavigationLayout {
+        require(module in setOf("music", "radio", "bilibili"))
+        val blocked = if (enabled) disabled - module else disabled + module
+        // 广播只沿用原有偏好，模板与历史配置同样要清理对应入口。
+        return copy(disabled = blocked).normalize().copy(disabled = blocked - "radio")
+    }
     fun normalize(online: Boolean = true) = copy(scenes = scenes.mapValues { it.value.repair(disabled, online) })
     fun encode(): String = JSONObject().put("schemaVersion", 1).put("revision", revision).put("activeScene", activeScene)
         .put("disabled", JSONArray(disabled)).put("scenes", JSONObject().apply {

@@ -1012,7 +1012,23 @@ object PlayerController {
      * 队列只放这一集(与 [play] 一致):小组件没有「这一列」的上下文,
      * 把历史整列塞进来会让上下集跳到用户没预期的位置。
      */
+    internal fun module(episode: Episode) = when {
+        episode.isMusic -> "music"
+        episode.isLive -> "radio"
+        BilibiliSource.isPseudo(episode.audioUrl) -> "bilibili"
+        else -> "subscriptions"
+    }
+
+    private fun allows(episode: Episode): Boolean {
+        val id = module(episode)
+        if (id == "subscriptions") return true
+        if (id == "radio") return settings?.radioEnabled?.value != false
+        if (episode.isOnlineMusic && settings?.thirdPartyContentEnabled?.value != true) return false
+        return appContext?.let { id !in com.yuyin.reverb.data.local.NavigationStore.get(it).state.value.disabled } ?: false
+    }
+
     fun prepare(episode: Episode) {
+        if (!allows(episode)) return
         log.i(TAG, "prepare id=${episode.id} title='${episode.title}'")
         if (_radioMode.value) stopRadio()
         queue = listOf(episode)
@@ -1082,6 +1098,8 @@ object PlayerController {
      */
     fun playQueue(episodes: List<Episode>, startIndex: Int, tag: String = "") {
         if (episodes.isEmpty()) return
+        val target = episodes[startIndex.coerceIn(0, episodes.lastIndex)]
+        if (!allows(target)) { notifyUnplayable(target, true); return }
         if (_radioMode.value) stopRadio() // 进入列表上下文即退出电台
         queue = episodes
         queueIndex = startIndex.coerceIn(0, episodes.lastIndex)
@@ -1201,6 +1219,7 @@ object PlayerController {
     private fun playEpisode(
         episode: Episode, isRadio: Boolean = false, autoplay: Boolean = true, restoreMs: Long? = null
     ) {
+        if (!allows(episode)) { notifyUnplayable(episode, autoplay); return }
         _undoClose.value = null
         log.i(TAG, "play id=${episode.id} title='${episode.title}' radio=$isRadio auto=$autoplay")
         // 作废在途的解析:下面那条 coroutine 回来时若代次已变,说明用户又点了别的集(或关了播放条)
@@ -1274,6 +1293,7 @@ object PlayerController {
         cached: String?,
         resolved: StreamResolution?
     ) {
+        if (!allows(episode)) return
         // 手动播放任意单集即退出电台;电台内部续播/换台传 isRadio=true 保持在台。
         // 放在提交这一侧(而不是 [playEpisode] 开头)是为了「解析失败、其实什么都没发生」时
         // 电台继续放着 —— 否则电台被关掉、又没起播,表现成忽然没声了。
