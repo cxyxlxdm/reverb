@@ -61,7 +61,7 @@ struct RootView: View {
                 TabRoot(path: $radioPath, showPlayer: $showPlayer) {
                     RadioView()
                 }
-                .tabItem { Label("电台", systemImage: "radio") }
+                .tabItem { Label("直播电台", systemImage: "radio") }
                 .tag(Tab.radio)
             }
 

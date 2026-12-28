@@ -435,7 +435,7 @@ struct SettingsView: View {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("功能开关")
-                        Text("关闭不需要的模块：逐字稿、电台、投放、局域网同步")
+                        Text("管理逐字稿、直播电台、投放和局域网同步")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -712,11 +712,11 @@ struct FeatureSwitchSheet: View {
             Form {
                 Section {
                     Toggle("逐字稿", isOn: $settings.transcriptionEnabled)
-                    Toggle("电台", isOn: $settings.radioEnabled)
+                    Toggle("直播电台", isOn: $settings.radioEnabled)
                     Toggle("投放", isOn: $settings.castEnabled)
                     Toggle("局域网同步", isOn: $settings.lanSyncEnabled)
                 } footer: {
-                    Text("关闭不需要的模块：逐字稿、电台、投放、局域网同步。正在播放的直播流会在关闭电台时停止。")
+                    Text("关闭直播电台会隐藏标签页并停止当前直播。已保存的电台会保留。")
                 }
             }
             .navigationTitle("功能开关")

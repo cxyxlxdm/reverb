@@ -562,7 +562,6 @@
 /* Feature switches (1.1.0) */
 "功能" = "Features";
 "功能开关" = "Feature switches";
-"关闭不需要的模块：逐字稿、电台、投放、局域网同步。正在播放的直播流会在关闭电台时停止。" = "Turn off modules you do not need: transcription, radio, casting and local sync. A live stream stops when radio is turned off.";
 
 /* Voice search & search history (1.1.0) */
 "最近搜索" = "Recent searches";
@@ -701,3 +700,6 @@
 "你可以重新阅读数据说明，再决定是否继续使用。" = "You can review the data policy again before deciding whether to continue.";
 "在你同意前，余音不会加载节目或恢复播放。" = "Until you agree, Reverb will not load podcasts or resume playback.";
 "重新选择" = "Review choices";
+"直播电台" = "Live radio";
+"管理逐字稿、直播电台、投放和局域网同步" = "Manage transcripts, live radio, casting and local sync";
+"关闭直播电台会隐藏标签页并停止当前直播。已保存的电台会保留。" = "Turning off live radio hides the tab and stops a playing stream. Your saved stations are kept.";

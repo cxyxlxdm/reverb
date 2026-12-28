@@ -134,10 +134,31 @@ def check_apple(root_label, rel, verbose):
     return problems
 
 
+def check_mobile_navigation():
+    """两端入口位置可以不同，同一操作的译名应一致。"""
+    names = {
+        "nav_discover": "发现", "nav_feed": "追更", "nav_library": "音阁",
+        "nav_settings": "设置", "settings": "设置", "lib_downloads": "下载",
+        "nav_radio": "直播电台",
+    }
+    problems = []
+    for locale, path in ANDROID:
+        android = read_xml(os.path.join(ROOT, path))
+        lang = "zh-Hant" if locale == "zh-rTW" else locale
+        ios = {} if locale == "base" else read_strings(
+            os.path.join(ROOT, "ios/Localization", lang + ".lproj", "Localizable.strings"))
+        for key, title in names.items():
+            expected = title if locale == "base" else ios.get(title)
+            if not expected or android.get(key) != expected:
+                problems.append(f"Android / iOS {locale} 入口名称不一致 {key} / {title}")
+    return problems
+
+
 def main():
     verbose = "-v" in sys.argv
     problems = []
     problems += check_group("Android", ANDROID, read_xml, verbose)
+    problems += check_mobile_navigation()
     problems += check_group("Harmony", HARMONY, read_hjson, verbose)
     for label, rel in APPLE:
         problems += check_apple(label, rel, verbose)
@@ -147,7 +168,7 @@ def main():
         for p in problems:
             print("  -", p)
         return 1
-    print("PASS:键集、繁体用字、非中文含汉字三项均无问题")
+    print("PASS:键集、繁体用字、非中文含汉字、移动端核心入口名称均无问题")
     return 0
 
 

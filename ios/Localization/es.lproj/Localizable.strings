@@ -555,7 +555,6 @@
 /* Feature switches (1.1.0) */
 "功能" = "Funciones";
 "功能开关" = "Interruptores de funciones";
-"关闭不需要的模块：逐字稿、电台、投放、局域网同步。正在播放的直播流会在关闭电台时停止。" = "Desactiva los módulos que no necesites: transcripción, radio, emisión y sincronización local. La emisión en directo se detiene al desactivar la radio.";
 
 /* Voice search & search history (1.1.0) */
 "最近搜索" = "Búsquedas recientes";
@@ -694,3 +693,6 @@
 "你可以重新阅读数据说明，再决定是否继续使用。" = "Puedes volver a leer la información sobre tus datos antes de decidir si quieres continuar.";
 "在你同意前，余音不会加载节目或恢复播放。" = "Hasta que aceptes, Reverb no cargará pódcasts ni reanudará la reproducción.";
 "重新选择" = "Volver a elegir";
+"直播电台" = "Radio en directo";
+"管理逐字稿、直播电台、投放和局域网同步" = "Gestiona las transcripciones, la radio en directo, la emisión y la sincronización local";
+"关闭直播电台会隐藏标签页并停止当前直播。已保存的电台会保留。" = "Al desactivar la radio en directo se oculta la pestaña y se detiene la emisión. Tus emisoras guardadas se conservan.";

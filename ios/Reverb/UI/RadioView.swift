@@ -34,7 +34,7 @@ struct RadioView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(Text("电台"))
+        .navigationTitle(Text("直播电台"))
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: Text("搜索电台名称"))
         .onSubmit(of: .search) {
