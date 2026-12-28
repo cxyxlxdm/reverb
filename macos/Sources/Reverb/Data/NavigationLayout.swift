@@ -142,6 +142,7 @@ struct NavigationLayout: Codable, Equatable {
         if !reset && problem == .newer { throw Problem.newer }
         guard draft.revision == value.revision, value.revision < Int.max - 1 else { throw Problem.conflict }
         var next = reset ? NavigationLayout() : draft
+        if reset { next.disabled = value.disabled }
         next.revision = value.revision + 1
         next.repair()
         do {
@@ -158,6 +159,17 @@ struct NavigationLayout: Codable, Equatable {
         value = next
     }
 
+    func removed(_ targets: Set<NavRoute>) {
+        guard !targets.isEmpty else { return }
+        var next = value
+        for name in NavigationLayout.names {
+            next.scenes[name]?.repair { !targets.contains($0) }
+        }
+        if next != value {
+            do { try commit(next) } catch { problem = .write }
+        }
+    }
+
     func musicPage() -> Int {
         let key = value.activeScene
         if let page = pageByScene[key] { return page }
@@ -168,7 +180,13 @@ struct NavigationLayout: Codable, Equatable {
         guard scene == value.activeScene, (0...2).contains(page) else { return }
         pageByScene[scene] = page
         guard lastPages[scene] != page else { return }
-        lastPages[scene] = page
-        try? JSONEncoder().encode(lastPages).write(to: lastFile, options: .atomic)
+        var next = lastPages
+        next[scene] = page
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            AppSupport.excludeFromBackup(folder)
+            try JSONEncoder().encode(next).write(to: lastFile, options: .atomic)
+            lastPages = next
+        } catch { return }
     }
 }

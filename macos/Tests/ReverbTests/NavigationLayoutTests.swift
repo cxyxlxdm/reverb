@@ -2,6 +2,22 @@ import XCTest
 @testable import Reverb
 
 final class NavigationLayoutTests: XCTestCase {
+    func testStableIDsAndRecreation() throws {
+        var shelf = MusicCollection(legacy: ["A": ["song"], "*": ["other"]])
+        shelf.reconcileIDs()
+        let id = try XCTUnwrap(shelf.listIDs?["A"])
+        XCTAssertNil(shelf.listIDs?["*"])
+        XCTAssertTrue(shelf.rename("A", to: "B"))
+        let route = NavRoute("playlist:" + id)
+        XCTAssertEqual(shelf.name(for: route), "B")
+        shelf.lists["B"] = nil
+        shelf.reconcileIDs()
+        shelf.lists["B"] = ["other"]
+        shelf.reconcileIDs()
+        XCTAssertNil(shelf.name(for: route))
+        XCTAssertNotEqual(shelf.listIDs?["B"], id)
+    }
+
     func testRepair() throws {
         var layout = NavigationLayout()
         let secret = "https://user:pass@host/feed"

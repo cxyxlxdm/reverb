@@ -308,6 +308,31 @@ struct MusicCollection: Codable {
         let seconds: Int
     }
     var lists: [String: [String]] = [:]
+    private(set) var listIDs: [String: String]?
+
+    mutating func reconcileIDs() {
+        var ids: [String: String] = [:]
+        for name in lists.keys where name != "*" {
+            if let value = listIDs?[name], let uuid = UUID(uuidString: value), !ids.values.contains(uuid.uuidString) {
+                ids[name] = uuid.uuidString
+            } else { ids[name] = UUID().uuidString }
+        }
+        listIDs = ids
+    }
+    mutating func rename(_ from: String, to name: String) -> Bool {
+        guard from != "*", let songs = lists[from],
+              PlaylistName(name, existing: Array(lists.keys)).canCreate else { return false }
+        reconcileIDs()
+        let id = listIDs?[from]
+        lists[from] = nil
+        lists[name] = songs
+        listIDs?[from] = nil
+        listIDs?[name] = id
+        return true
+    }
+    func name(for route: NavRoute) -> String? {
+        listIDs?.first { "playlist:" + $0.value == route.id }?.key
+    }
     var recent: [String] = []
     var online: [String: Track] = [:]
 
@@ -377,20 +402,44 @@ struct MusicCollection: Codable {
 final class MusicShelf: ObservableObject {
     static let shared = MusicShelf()
     private static let file = "music_shelf_v1.json"
-    @Published private(set) var data: MusicCollection {
-        didSet { AppSupport.save(Self.file, data, excludeFromBackup: true) }
+    @Published private(set) var data: MusicCollection
+    @Published var failed = false
+    private var readable = true
+    private func update(_ edit: (inout MusicCollection) -> Void) {
+        guard readable else { failed = true; return }
+        var next = data
+        edit(&next)
+        if next.lists.keys != data.lists.keys {
+            next.reconcileIDs()
+            do { try AppSupport.persistShelf(Self.file, next) } catch { failed = true; return }
+            let removed = Set((data.listIDs ?? [:]).values).subtracting((next.listIDs ?? [:]).values)
+            NavigationStore.shared.removed(Set(removed.map { NavRoute("playlist:" + $0) }))
+            NavigationStore.shared.objectWillChange.send()
+        } else { AppSupport.save(Self.file, next, excludeFromBackup: true) }
+        data = next
+    }
+    func persistIDs() throws {
+        guard readable else { throw NavigationStore.Problem.write }
+        try AppSupport.persistShelf(Self.file, data)
+    }
+    func rename(_ old: String, to name: String) {
+        update { if !$0.rename(old, to: name) { failed = true } }
     }
     private init() {
         let legacy = UserDefaults.standard.dictionary(forKey: "music_lists") as? [String: [String]] ?? [:]
-        data = AppSupport.load(Self.file, as: MusicCollection.self) ?? MusicCollection(legacy: legacy)
+        let saved = AppSupport.load(Self.file, as: MusicCollection.self)
+        readable = saved != nil || !FileManager.default.fileExists(atPath: AppSupport.dir.appendingPathComponent(Self.file).path)
+        var initial = saved ?? MusicCollection(legacy: readable ? legacy : [:])
+        initial.reconcileIDs()
+        data = initial
     }
-    func toggle(_ ep: Episode, _ list: String = "*") { data.toggle(ep, list) }
-    func assign(_ ep: Episode, to selected: Set<String>) { data.assign(ep, to: selected) }
+    func toggle(_ ep: Episode, _ list: String = "*") { update { $0.toggle(ep, list) } }
+    func assign(_ ep: Episode, to selected: Set<String>) { update { $0.assign(ep, to: selected) } }
     func record(_ ep: Episode) {
-        if ep.isMusic && data.recent.first != ep.id { data.record(ep) }
+        if ep.isMusic && data.recent.first != ep.id { update { $0.record(ep) } }
     }
-    func forget(_ id: String) { data.forget(id) }
-    func clearHistory() { data.clearHistory() }
+    func forget(_ id: String) { update { $0.forget(id) } }
+    func clearHistory() { update { $0.clearHistory() } }
 }
 
 struct MusicHeart: View {
