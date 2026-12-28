@@ -485,6 +485,8 @@ object PlayerController {
     private var liveReconnectEpisodeId = ""
     /** 同一个断流可能先报 onPlayerError 再报 STATE_ENDED;排队中就不再重复计数。 */
     private var liveReconnectPending = false
+    // stop 后仍可能收到已经发出的错误回调。只有明确重新播放才能再排重连。
+    private var liveStoppedByUser = false
 
     /**
      * 直播一律 1×。
@@ -515,6 +517,7 @@ object PlayerController {
      * **live interrupted** 是重连耗尽后的用户可见状态 —— 前者是事实,后者是结论,不能混。
      */
     private fun onLiveEnded(reason: String) {
+        if (liveStoppedByUser) return
         val ep = _current.value?.takeIf { it.isLive } ?: return
         listenStats?.flush()
         if (ep.id != liveReconnectEpisodeId) {
@@ -547,13 +550,32 @@ object PlayerController {
         log.w(TAG, "live ended($reason): 第 $liveReconnects/$MAX_LIVE_RECONNECTS 次重连,${delayMs}ms 后 id=${ep.id}")
     }
 
+    fun cancelLiveReconnect() {
+        val ep = _current.value?.takeIf { it.isLive } ?: return
+        val error = _playbackError.value
+        val reconnecting = error?.episodeId == ep.id && error.liveInterrupted && error.retrying
+        if (!reconnecting && !_buffering.value) return
+        liveStoppedByUser = true
+        handler.removeCallbacks(liveReconnectRunnable)
+        liveReconnectPending = false
+        liveReconnectEpisodeId = ""
+        liveReconnects = 0
+        _playbackError.value = null
+        controller?.apply {
+            pause()
+            stop()
+        }
+        _buffering.value = false
+    }
+
     /** 用户点状态行「直播中断,点击重连」:清零后走同一条退避重连,不按历史进度 seek。 */
     fun reconnectLive() {
         val ep = _current.value?.takeIf { it.isLive } ?: return
         log.i(TAG, "reconnectLive (user) id=${ep.id}")
         handler.removeCallbacks(liveReconnectRunnable)
         liveReconnectPending = false
-        liveReconnectEpisodeId = ""
+        liveStoppedByUser = false
+        liveReconnectEpisodeId = ep.id
         liveReconnects = 0
         _playbackError.value = null
         scheduleLiveReconnect(ep, "user tap")
@@ -567,17 +589,21 @@ object PlayerController {
         liveReconnectPending = false
         val c = controller ?: return@Runnable
         val ep = _current.value
-        if (ep == null || !ep.isLive || ep.id != liveReconnectEpisodeId) return@Runnable
+        if (liveStoppedByUser || ep == null || !ep.isLive || ep.id != liveReconnectEpisodeId) return@Runnable
         runCatching {
             if (c.isCurrentMediaItemLive) {
                 c.seekToDefaultPosition()
+                if (c.playbackState == Player.STATE_IDLE) c.prepare()
             } else {
                 c.setMediaItem(buildMediaItem(ep, Uri.parse(ep.audioUrl)))
                 c.prepare()
             }
             c.setPlaybackSpeed(1.0f)
             c.play()
-        }.onFailure { log.e(TAG, "live reconnect failed id=${ep.id}", it) }
+        }.onFailure {
+            log.e(TAG, "live reconnect failed id=${ep.id}", it)
+            onLiveEnded("prepare")
+        }
         log.w(TAG, "live reconnect #$liveReconnects 已执行 id=${ep.id} state=${c.playbackState} live=${c.isCurrentMediaItemLive}")
     }
 
@@ -1232,12 +1258,13 @@ object PlayerController {
         // 放在提交这一侧(而不是 [playEpisode] 开头)是为了「解析失败、其实什么都没发生」时
         // 电台继续放着 —— 否则电台被关掉、又没起播,表现成忽然没声了。
         if (!isRadio && _radioMode.value) stopRadio()
+        liveStoppedByUser = false
         _current.value = episode
         updateNavFlags()
         // 起**新一集**才清失败计数与失败态。口径必须是"换集",不能是"调用 playEpisode":
         // [retryNow] 和睡眠/电台路径都会拿**同一集**再走一次这里,若按调用清零就成了
         // 「出错 → 重投 → 计数被自己清掉 → 再出错」的死循环。见 REVIEW-2026-10-25 中-1。
-        if (episode.id != errorRetryEpisodeId) {
+        if (episode.id != errorRetryEpisodeId || episode.isLive) {
             errorRetries = 0
             errorRetryEpisodeId = episode.id
             _playbackError.value = null
@@ -1612,6 +1639,17 @@ object PlayerController {
         // 也是中-1 里"永久无法播"的实际手感。所以 IDLE + 暂停态这一路不走 play(),
         // 而是整集重投:重选源(下载 > 缓存 > 流式)、按历史续播、顺带清失败态与重试计数。
         // 这样界面**一个新按钮都不用加**,现有的播放键就是重试入口(playbackError 留给后续做提示)。
+        if (_current.value?.isLive == true) {
+            val error = _playbackError.value
+            if (_buffering.value || (error?.liveInterrupted == true && error.retrying)) {
+                cancelLiveReconnect()
+                return
+            }
+            if (liveStoppedByUser || error?.liveInterrupted == true || c.playbackState == Player.STATE_ENDED) {
+                reconnectLive()
+                return
+            }
+        }
         if (!c.isPlaying && c.playbackState == Player.STATE_IDLE) {
             if (_current.value != null) {
                 log.w(TAG, "IDLE 下按播放 → 整集重投 id=${_current.value?.id}")
@@ -1664,7 +1702,7 @@ object PlayerController {
         log.d(TAG, "seekTo ${target}ms")
         // 直播流没有可跳的时间轴:播放器还没报出时长时,duration 是 C.TIME_UNSET,
         // 拖到任何位置都只会把进度线画到一个假坐标上。有进度(点了播客文件)才放行。
-        if (_current.value?.isLive == true && c.duration <= 0) {
+        if (_current.value?.hasLiveControls(c.duration, c.isCurrentMediaItemLive, _playbackError.value?.liveInterrupted == true) == true) {
             log.i(TAG, "直播流无时间轴,忽略拖动 ${target}ms")
             return false
         }
@@ -1686,7 +1724,7 @@ object PlayerController {
         val target = (c.currentPosition + deltaMs)
             .coerceIn(0, if (c.duration > 0) c.duration else Long.MAX_VALUE)
         // 同 [seekTo]:直播流没有时间轴,快进/快退没有落点
-        if (_current.value?.isLive == true && c.duration <= 0) {
+        if (_current.value?.hasLiveControls(c.duration, c.isCurrentMediaItemLive, _playbackError.value?.liveInterrupted == true) == true) {
             log.i(TAG, "直播流无时间轴,忽略快进/快退 $deltaMs ms")
             return
         }

@@ -614,7 +614,8 @@ class RadioViewModel(
                 durationSec = 0,
                 pubDate = "",
                 feedUrl = "",
-                isLive = true
+                isLive = true,
+                isStation = true
             )
         )
     }

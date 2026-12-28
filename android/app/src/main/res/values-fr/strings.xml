@@ -853,4 +853,7 @@
     <string name="player_local_output">Cet appareil</string>
     <string name="player_pin_queue">Épingler la file en bas</string>
     <string name="player_pin_stamp">Épingler le tampon en bas</string>
+    <string name="live_cancel_reconnect">Annuler la reconnexion</string>
+    <string name="live_paused">En pause</string>
+    <string name="live_connecting">Connexion…</string>
 </resources>

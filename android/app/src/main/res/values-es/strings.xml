@@ -853,4 +853,7 @@
     <string name="player_local_output">Este dispositivo</string>
     <string name="player_pin_queue">Fijar la cola en la barra inferior</string>
     <string name="player_pin_stamp">Fijar el sello en la barra inferior</string>
+    <string name="live_cancel_reconnect">Cancelar reconexión</string>
+    <string name="live_paused">En pausa</string>
+    <string name="live_connecting">Conectando…</string>
 </resources>

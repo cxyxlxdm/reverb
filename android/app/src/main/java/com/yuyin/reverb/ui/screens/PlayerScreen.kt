@@ -238,7 +238,10 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
      * (实测一路电台 `.m3u8` 报 `60000`),于是那一档退化成 `00:33 / 01:00`、永远走不完。
      * 所以再并上播放器自己的判词 [liveStream](`isCurrentMediaItemLive`)。见 H238。
      */
-    val liveNoTimeline = episode.isLive && (duration <= 0 || liveStream)
+    val buffering by PlayerController.buffering.collectAsStateWithLifecycle()
+    val err = playbackError?.takeIf { it.episodeId == episode.id }
+    val liveNoTimeline = episode.hasLiveControls(duration, liveStream, err?.liveInterrupted == true)
+    val reconnecting = liveNoTimeline && err?.liveInterrupted == true && err.retrying
 
     /**
      * 是否有第三页(逐字稿)。有引擎就跟设置开关走 ⇒ 任何一集都能转;
@@ -254,7 +257,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
         com.yuyin.reverb.data.remote.BilibiliSource.isPseudo(episode.audioUrl)
     val showTranscript = !liveNoTimeline && !isBilibiliVideo &&
         ((AsrFactory.HAS_ENGINE && transcriptEnabled) || episode.transcriptUrl.isNotBlank())
-    val pageCount = if (showTranscript) 3 else 2
+    val pageCount = if (liveNoTimeline) 1 else if (showTranscript) 3 else 2
     val uiLanguage by container.settingsStore.language.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(pageCount = { pageCount })
     val pageScope = rememberCoroutineScope()
@@ -316,8 +319,8 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                     episode = episode, onOpenQueue = onOpenQueue, onClose = onClose,
                     segments = if (transcriptActions) transcriptSegments else emptyList(),
                     stampShortcut = stampShortcut, stamped = currentSeal != null,
-                    onOpenStamp = { sealDialogOpen = true },
-                    onChangeShortcut = container.settingsStore::setStampShortcut
+                    onOpenStamp = if (liveNoTimeline) null else ({ sealDialogOpen = true }),
+                    onChangeShortcut = if (liveNoTimeline) null else container.settingsStore::setStampShortcut
                 )
             }
         }
@@ -366,7 +369,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             }
         }
 
-        PlayerPageTabs(current = pagerState.currentPage, count = pageCount) { page ->
+        if (!liveNoTimeline) PlayerPageTabs(current = pagerState.currentPage, count = pageCount) { page ->
             pageScope.launch {
                 if (page < pagerState.pageCount) pagerState.animateScrollToPage(page)
             }
@@ -382,24 +385,26 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(6.dp))
-        // 频道名:有 feedUrl 时可点,跳转频道主页(随机电台尤其有用)
-        val canOpenChannel = episode.feedUrl.isNotBlank()
-        Text(
-            episode.podcastTitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (canOpenChannel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (canOpenChannel)
-                        Modifier.clickable { onOpenChannel(episode) }
-                    else Modifier
-                )
-        )
+        if (!liveNoTimeline) {
+            Spacer(Modifier.height(6.dp))
+            // 频道名:有 feedUrl 时可点,跳转频道主页(随机电台尤其有用)
+            val canOpenChannel = episode.feedUrl.isNotBlank()
+            Text(
+                episode.podcastTitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (canOpenChannel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (canOpenChannel)
+                            Modifier.clickable { onOpenChannel(episode) }
+                        else Modifier
+                    )
+            )
+        }
 
         /**
          * 播放出错状态行(挂在频道名与进度条之间)。
@@ -415,36 +420,15 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
          * ⚠️ 用屏幕文字而不是 Toast:Toast 对 `uiautomator dump` 不可见,装机验收取不到证据
          * (本仓库的取证口径,见 docs/TROUBLESHOOTING.md 里 H133 那轮)。
          */
-        val err = playbackError?.takeIf { it.episodeId == episode.id }
-        if (err != null) {
-            Spacer(Modifier.height(10.dp))
+        if (!liveNoTimeline && err != null) {
             Text(
-                text = when {
-                    // 直播断流:重连中也给计数,耗尽后换成「点击重连」的明确动作。
-                    err.liveInterrupted && err.retrying ->
-                        stringResource(R.string.player_err_live_reconnecting, err.retriesUsed)
-                    err.liveInterrupted -> stringResource(R.string.player_err_live_interrupted)
-                    err.retrying ->
-                        // retriesUsed 是"第几次重投正在进行",上限 MAX_ERROR_RETRIES 是私有的,不显示分母
-                        stringResource(R.string.player_err_retrying, err.retriesUsed)
-                    else -> stringResource(R.string.player_err_failed)
-                },
-                style = MaterialTheme.typography.bodyMedium,
+                text = if (err.retrying) stringResource(R.string.player_err_retrying, err.retriesUsed)
+                    else stringResource(R.string.player_err_failed),
                 color = MaterialTheme.colorScheme.error,
-                // 两行:法语那句 61 字符要 ~1100 px,而这一列只有 948 px 可用
-                // (10-26 真机量过 —— 同字号同列的「播放失败」那句 42 字符实测 760 px,
-                //  即 ~18 px/字)。写成一行会被省略号截断,而截断掉的正好是"第几次"那个数。
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // 自动重投/重连进行中**不给点**:会清计数并和 handler 上已排的退避撞车;
-                    // 成功时 STATE_READY 自己会清掉这条。耗尽后这一行就是按钮:
-                    // 直播走 reconnectLive(回到直播边缘),点播走 retryNow(按历史位置重选源)。
-                    .then(if (err.retrying) Modifier else Modifier.clickable {
-                        if (err.liveInterrupted) PlayerController.reconnectLive() else PlayerController.retryNow()
-                    })
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                    .clickable(enabled = !err.retrying) { PlayerController.retryNow() }
             )
         }
 
@@ -478,34 +462,28 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
         ) {
             if (!liveNoTimeline) SpeedChip(speed)
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                SleepChip(remainingMs = sleepRemaining, endOfEpisode = sleepEnd)
+                SleepChip(sleepRemaining, sleepEnd && !liveNoTimeline, allowEnd = !liveNoTimeline)
             }
-            FavoriteButton(
+            if (!liveNoTimeline) FavoriteButton(
                 favorited = isFavorite,
                 onToggle = { container.favoriteStore.toggle(episode) }
             )
         }
         if (liveNoTimeline) {
-            // 直播没有「听到哪了」:一行 LIVE 替掉进度条与两端时间,高度与那两块相当,版面不跳
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.error)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(R.string.live_on_air),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.error
-                )
+            val status = when {
+                err?.liveInterrupted == true && err.retrying -> stringResource(R.string.player_err_live_reconnecting, err.retriesUsed)
+                err?.liveInterrupted == true -> stringResource(R.string.player_err_live_interrupted)
+                buffering -> stringResource(R.string.live_connecting)
+                isPlaying -> stringResource(R.string.live_on_air)
+                else -> stringResource(R.string.live_paused)
+            }
+            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                if (err?.liveInterrupted == true && !reconnecting) {
+                    TextButton(onClick = { PlayerController.reconnectLive() }) { Text(status) }
+                } else {
+                    Text(status, style = MaterialTheme.typography.labelLarge,
+                        color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         } else {
             Slider(
@@ -554,7 +532,12 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                 PrevNextButton(next = false, enabled = hasPrev) { PlayerController.previous() }
                 SkipButton(seconds = backSec, forward = false) { PlayerController.skipBackward() }
             }
-            Surface(
+            if (liveNoTimeline && (reconnecting || buffering)) {
+                androidx.compose.material3.Button(
+                    onClick = { PlayerController.cancelLiveReconnect() },
+                    modifier = Modifier.padding(vertical = 14.dp).heightIn(min = 48.dp)
+                ) { Text(stringResource(if (reconnecting) R.string.live_cancel_reconnect else R.string.action_cancel)) }
+            } else Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
@@ -576,7 +559,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             }
         }
 
-        Row(
+        if (!liveNoTimeline) Row(
             Modifier
                 .fillMaxWidth()
                 .padding(bottom = 12.dp),
@@ -1177,7 +1160,7 @@ private fun SkipButton(seconds: Int, forward: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SleepChip(remainingMs: Long, endOfEpisode: Boolean) {
+private fun SleepChip(remainingMs: Long, endOfEpisode: Boolean, allowEnd: Boolean) {
     var open by remember { mutableStateOf(false) }
     val active = remainingMs > 0 || endOfEpisode
     val label = when {
@@ -1210,7 +1193,7 @@ private fun SleepChip(remainingMs: Long, endOfEpisode: Boolean) {
                     onClick = { PlayerController.setSleepTimer(m); open = false }
                 )
             }
-            DropdownMenuItem(
+            if (allowEnd) DropdownMenuItem(
                 text = { Text(stringResource(R.string.sleep_end_of_episode)) },
                 onClick = { PlayerController.setSleepEndOfEpisode(); open = false }
             )

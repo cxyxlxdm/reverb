@@ -877,4 +877,7 @@
     <string name="player_local_output">本机播放</string>
     <string name="player_pin_queue">底栏换成待播</string>
     <string name="player_pin_stamp">底栏换成盖章</string>
+    <string name="live_cancel_reconnect">取消重连</string>
+    <string name="live_paused">已暂停</string>
+    <string name="live_connecting">正在连接…</string>
 </resources>
