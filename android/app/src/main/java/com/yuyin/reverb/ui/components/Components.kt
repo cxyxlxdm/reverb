@@ -329,7 +329,7 @@ private fun ChipsEdgeFade(scroll: ScrollState, color: Color, modifier: Modifier 
  * 玻璃条里的透明胶囊指示器。两种驱动其实是同一条数据:Pager 的连续页位置
  * progress ∈ [0, n-1],整数部分与分数部分分别决定插值对与进度 —— 拖拽跟手与
  * 点击滑移自然统一,不需要鸿蒙端「live 插值 / spring 收尾」两套绘制态。
- * 使用描边标示滑动位置，减淡填色以保持选中文字的对比度。
+ * 选中分类仅铺一层淡底，位置随翻页移动。
  */
 @Composable
 private fun ChipsCapsule(
@@ -357,7 +357,6 @@ private fun ChipsCapsule(
             .width(if (w != null && w > 0f) with(density) { w.toDp() } else 0.dp)
             .height(height)
             .background(colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(17.dp))
-            .border(0.8.dp, colorScheme.primary.copy(alpha = 0.30f), RoundedCornerShape(17.dp))
     )
 }
 
@@ -484,12 +483,12 @@ fun PodcastListItem(podcast: Podcast, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Artwork(podcast.artworkUrl, size = 60)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 podcast.title,
                 style = MaterialTheme.typography.titleMedium,

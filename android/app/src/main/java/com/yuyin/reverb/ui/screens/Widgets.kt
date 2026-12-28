@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
@@ -122,13 +123,14 @@ fun ScreenHeader(
     action: (@Composable () -> Unit)? = null,
     /** 标题字号(sp)。留空走 Material 的 headlineMedium;发现/音阁显式收一档,与电台观感齐。 */
     titleSizeSp: Float? = null,
+    startInset: Dp = 20.dp,
     notice: String? = null,
     onNotice: () -> Unit = {}
 ) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)
+            .padding(start = startInset, end = 12.dp, top = 12.dp, bottom = 8.dp)
     ) {
         // 动作键只与标题行对中 —— 副标题若参与居中,有无副标题的两页(发现/音阁)
         // 动作键会差出一个副标题的高度,随机电台与设置按钮就不在同一条水平线上了。

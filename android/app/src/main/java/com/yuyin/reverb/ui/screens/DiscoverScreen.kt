@@ -11,7 +11,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -472,6 +471,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
             // 「余音 + 余音绕梁,隽永悠长」整块挪到侧边抽屉顶部(见 ReverbRoot 抽屉头)。
             title = stringResource(R.string.nav_discover),
             titleSizeSp = 24f,
+            startInset = 16.dp,
             action = {
                 if (showRecommended && !radioMode) {
                     val mode = if (contextualRadio) RadioStation.Mode.CONTEXTUAL else RadioStation.Mode.RANDOM
@@ -513,14 +513,13 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
         Surface(
             onClick = { searchOpen = true },
             shape = RoundedCornerShape(14.dp),
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             Row(
-                Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                Modifier.padding(all = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -528,10 +527,10 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(
                     stringResource(if (BuildConfig.CATALOG) R.string.search_hint else R.string.search_hint_url),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
@@ -1489,7 +1488,10 @@ private fun PodcastResultList(
         )
     ) {
         if (topContent != null) {
-            item { topContent() }
+            item {
+                topContent()
+                Spacer(Modifier.height(24.dp))
+            }
         }
         item {
             Row(
