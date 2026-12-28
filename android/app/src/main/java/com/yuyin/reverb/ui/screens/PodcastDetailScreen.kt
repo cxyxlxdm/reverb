@@ -366,7 +366,7 @@ private fun PodcastIdentity(podcast: Podcast, cacheOnly: Boolean = false) {
 private fun PodcastDetailHeader(
     podcast: Podcast,
     preview: Podcast,
-    /** 这一列的单集:「共 N 集」那一行要显示条数。 */
+    /** 当前可见的订阅源或离线缓存条目，不推断节目历史总量。 */
     episodes: List<Episode>,
     /** 这一列的身份:模式按钮按它读写本列那一格(与行起播传的是同一个串)。 */
     listTag: String,
@@ -427,12 +427,21 @@ private fun PodcastDetailHeader(
         // 同一处语义(动作属于那一段列表,不属于页面顶栏)。
         // 起播没有专门那颗按钮:点下面任意一集就播这一整列(见 Components.kt `PlayModeButton`)。
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.episode_count, episodes.size),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Row(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.search_tab_episodes),
+                    modifier = Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.episode_count, episodes.size),
+                    modifier = Modifier.weight(1f).alignByBaseline(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             PlayModeButton(listTag)
         }
         if (listenedMs > 0) {

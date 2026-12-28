@@ -200,7 +200,7 @@
     <string name="paid_badge">Programa de pago</string>
     <string name="paid_tag">De pago</string>
     <string name="funding_default">Membresía / Apoyo</string>
-    <string name="episode_count">%d episodios</string>
+    <string name="episode_count">%d en este canal</string>
 
     <string name="player_not_playing">Nada en reproducción</string>
     <string name="player_err_retrying">Reproducción interrumpida. Reintento automático (intento %1$d)</string>

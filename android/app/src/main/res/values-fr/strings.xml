@@ -200,7 +200,7 @@
     <string name="paid_badge">Émission payante</string>
     <string name="paid_tag">Payant</string>
     <string name="funding_default">Adhésion / Soutien</string>
-    <string name="episode_count">%d épisodes</string>
+    <string name="episode_count">%d dans ce flux</string>
 
     <string name="player_not_playing">Aucune lecture</string>
     <string name="player_err_retrying">Lecture interrompue. Nouvelle tentative automatique (essai %1$d)</string>

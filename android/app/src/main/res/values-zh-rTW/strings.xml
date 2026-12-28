@@ -200,7 +200,7 @@
     <string name="paid_badge">付費節目</string>
     <string name="paid_tag">付費</string>
     <string name="funding_default">會員 / 支持</string>
-    <string name="episode_count">共 %d 集</string>
+    <string name="episode_count">目前收錄 %d 集</string>
 
     <string name="player_not_playing">未在播放</string>
     <string name="player_err_retrying">播放中斷，正在自動重試（第 %1$d 次）</string>
