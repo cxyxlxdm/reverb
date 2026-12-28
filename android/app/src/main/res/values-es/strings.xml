@@ -799,8 +799,8 @@
     <string name="pref_podcast">Pódcasts</string>
     <string name="pref_mix_tip">Reproduce pódcasts al azar o según el contexto.</string>
     <string name="pref_lan_tip">Abre la sincronización en ambos dispositivos y compara los códigos. Las eliminaciones también se sincronizan.</string>
-    <string name="pref_opml_tip">OPML solo incluye suscripciones. Excluye favoritos, notas y progreso.</string>
-    <string name="pref_opml">Intercambiar suscripciones con otras aplicaciones</string>
+    <string name="pref_opml_tip">Solo suscripciones. No incluye favoritos, notas ni progreso de reproducción.</string>
+    <string name="pref_opml">Intercambiar suscripciones · OPML</string>
     <string name="pref_speed_alias">Ritmo</string>
     <string name="pref_mode_alias">Aleatorio contexto</string>
     <string name="pref_radio_alias">Radio emisoras directorio añadir</string>
@@ -889,4 +889,6 @@
     <string name="pref_no_downloads">Sin descargas</string>
     <string name="pref_download_size">%1$d sin conexión · %2$s</string>
     <string name="pref_download_error">Algunos archivos no se pudieron eliminar y siguen en la lista.</string>
+    <string name="pref_move">Cambiar de teléfono · Copia de Reverb</string>
+    <string name="pref_move_tip">Transfiere suscripciones, notas, progreso y ajustes. No incluye audio sin conexión.</string>
 </resources>

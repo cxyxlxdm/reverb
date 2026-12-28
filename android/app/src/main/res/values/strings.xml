@@ -823,8 +823,8 @@
     <string name="pref_podcast">播客</string>
     <string name="pref_mix_tip">随心听按随机或情境模式连播播客。</string>
     <string name="pref_lan_tip">两台设备都需打开同步页，核对配对码后再同步。删除记录也会同步。</string>
-    <string name="pref_opml_tip">OPML 仅包含订阅，不含收藏、批注和进度。</string>
-    <string name="pref_opml">与其他播客应用交换订阅</string>
+    <string name="pref_opml_tip">仅交换订阅列表，不含收藏、批注和播放进度。</string>
+    <string name="pref_opml">交换订阅 · OPML</string>
     <string name="pref_speed_alias">速度</string>
     <string name="pref_mode_alias">随机 情境 连播</string>
     <string name="pref_radio_alias">广播 电台目录 热门 精选 添加电台 保存电台</string>
@@ -913,4 +913,6 @@
     <string name="pref_no_downloads">暂无下载</string>
     <string name="pref_download_size">%1$d 集 · %2$s</string>
     <string name="pref_download_error">部分音频未能删除，已保留在列表中。</string>
+    <string name="pref_move">换手机 · 余音备份</string>
+    <string name="pref_move_tip">迁移订阅、批注、播放进度和设置等资料，不含离线音频。</string>
 </resources>

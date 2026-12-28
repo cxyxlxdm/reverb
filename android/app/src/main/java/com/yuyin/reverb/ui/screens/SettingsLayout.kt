@@ -116,10 +116,16 @@ internal fun SettingsPanel(
                         group(null, HISTORY)
                     }
                     BACKUP -> {
-                        group(null, EXPORT, RESTORE)
-                        group(R.string.pref_opml, IMPORT_OPML, EXPORT_OPML)
-                        Hint(R.string.pref_opml_tip)
+                        group(null, MOVE, EXCHANGE)
                         group(null, LAN)
+                    }
+                    MOVE -> {
+                        Hint(R.string.pref_move_tip)
+                        group(null, EXPORT, RESTORE)
+                    }
+                    EXCHANGE -> {
+                        Hint(R.string.pref_opml_tip)
+                        group(null, EXPORT_OPML, IMPORT_OPML)
                     }
                     LAN -> {
                         group(null, ENABLE_LAN, PAIR)

@@ -799,8 +799,8 @@
     <string name="pref_podcast">Podcast</string>
     <string name="pref_mix_tip">隨心聽以隨機或情境模式連播 Podcast。</string>
     <string name="pref_lan_tip">兩部裝置都需開啟同步頁，核對配對碼後再同步。刪除記錄也會同步。</string>
-    <string name="pref_opml_tip">OPML 僅包含訂閱，不含收藏、批註和進度。</string>
-    <string name="pref_opml">與其他 Podcast 應用程式交換訂閱</string>
+    <string name="pref_opml_tip">僅交換訂閱清單，不含收藏、批註和播放進度。</string>
+    <string name="pref_opml">交換訂閱 · OPML</string>
     <string name="pref_speed_alias">速度</string>
     <string name="pref_mode_alias">隨機 情境 連播</string>
     <string name="pref_radio_alias">廣播 電台目錄 熱門 精選 新增電台 儲存電台</string>
@@ -889,4 +889,6 @@
     <string name="pref_no_downloads">暫無下載</string>
     <string name="pref_download_size">%1$d 集 · %2$s</string>
     <string name="pref_download_error">部分音訊未能刪除，已保留在列表中。</string>
+    <string name="pref_move">換手機 · 餘音備份</string>
+    <string name="pref_move_tip">移轉訂閱、批註、播放進度和設定等資料，不含離線音訊。</string>
 </resources>

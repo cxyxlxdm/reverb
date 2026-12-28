@@ -13,6 +13,10 @@ class SettingsIndexTest {
             R.string.pref_mode_alias -> "随机 情境 连播"
             R.string.pref_models -> "离线模型"
             R.string.pref_model_alias -> "语音识别 转写"
+            R.string.set_restore -> "恢复备份"
+            R.string.set_export_opml -> "导出订阅（OPML）"
+            R.string.set_import_opml -> "导入订阅（OPML）"
+            R.string.pref_opml -> "交换订阅 · OPML"
             R.string.set_wifi_only -> "Wi-Fi"
             else -> ""
         }
@@ -27,6 +31,11 @@ class SettingsIndexTest {
         for (q in listOf("模型", " 转写 ")) assertEquals(listOf(Preference.MODELS), search(q))
         assertEquals(listOf(Preference.WIFI), search("wi-fi"))
         assertEquals(emptyList<Preference>(), search("  "))
+    }
+
+    @Test fun searchShowsThePurposeBeforeOpeningAnyFilePicker() {
+        assertEquals(listOf(Preference.EXCHANGE), search("opml"))
+        assertEquals(listOf(Preference.MOVE), search("恢复"))
     }
 
     @Test fun storageIncludesEachCategoryOnce() {

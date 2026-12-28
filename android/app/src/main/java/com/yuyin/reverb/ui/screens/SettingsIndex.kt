@@ -25,6 +25,7 @@ internal enum class Preference(val title: Int, val alias: Int? = null) {
     RADIO(R.string.nav_radio, R.string.pref_radio_alias),
     WIFI(R.string.set_wifi_only), FILES(R.string.pref_offline, R.string.set_clear_downloads), CACHE(R.string.set_clear_cache),
     CLEAR_FILES(R.string.set_clear_downloads), HISTORY(R.string.set_clear_history),
+    MOVE(R.string.pref_move), EXCHANGE(R.string.pref_opml),
     EXPORT(R.string.set_full_backup), RESTORE(R.string.set_restore),
     IMPORT_OPML(R.string.set_import_opml), EXPORT_OPML(R.string.set_export_opml),
     ENABLE_LAN(R.string.set_lan_sync), PAIR(R.string.pref_pair),
@@ -50,5 +51,11 @@ internal fun findPreferences(query: String, label: (Int) -> String): List<Prefer
             item != Preference.ENABLE_LAN && item != Preference.CLEAR_FILES &&
             item.available && (label(item.title).contains(term, ignoreCase = true) ||
             item.alias?.let { label(it).contains(term, ignoreCase = true) } == true)
-    }
+    }.map { item ->
+        when (item) {
+            Preference.EXPORT, Preference.RESTORE -> Preference.MOVE
+            Preference.IMPORT_OPML, Preference.EXPORT_OPML -> Preference.EXCHANGE
+            else -> item
+        }
+    }.distinct()
 }

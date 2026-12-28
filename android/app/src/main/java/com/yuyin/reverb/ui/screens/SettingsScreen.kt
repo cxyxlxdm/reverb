@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -365,6 +367,10 @@ fun SettingsScreen(
             APPEARANCE -> PreferenceLink(item, Icons.Rounded.Palette, "${theme.substringAfterLast(" · ")} · $accent") { navigate(item) }
             CONTENT -> PreferenceLink(item, Icons.Rounded.Tune) { navigate(item) }
             STORAGE -> PreferenceLink(item, Icons.Rounded.Download, storage?.let { human(it.total) }) { navigate(item) }
+            MOVE, EXCHANGE -> SettingRow(
+                title, subtitle = stringResource(if (item == MOVE) R.string.pref_move_tip else R.string.pref_opml_tip),
+                trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+            ) { navigate(item) }
             BACKUP -> PreferenceLink(item, Icons.Rounded.Inventory2) { navigate(item) }
             LAN -> PreferenceLink(item, Icons.Rounded.Sync, if (lanSyncEnabled) enabled else disabled) { navigate(item) }
             LOG -> PreferenceLink(item, Icons.Rounded.ChatBubbleOutline) { navigate(item) }

@@ -799,8 +799,8 @@
     <string name="pref_podcast">Podcasts</string>
     <string name="pref_mix_tip">Enchaînez les podcasts au hasard ou selon le contexte.</string>
     <string name="pref_lan_tip">Ouvrez la synchronisation sur les deux appareils et vérifiez les codes. Les suppressions sont aussi synchronisées.</string>
-    <string name="pref_opml_tip">OPML comprend uniquement les abonnements, sans les favoris, notes et positions.</string>
-    <string name="pref_opml">Échanger des abonnements avec d’autres apps</string>
+    <string name="pref_opml_tip">Abonnements uniquement. Les favoris, notes et positions de lecture sont exclus.</string>
+    <string name="pref_opml">Transférer les abonnements · OPML</string>
     <string name="pref_speed_alias">Débit</string>
     <string name="pref_mode_alias">Aléatoire contexte</string>
     <string name="pref_radio_alias">Stations de radio diffusion annuaire ajouter</string>
@@ -889,4 +889,6 @@
     <string name="pref_no_downloads">Aucun téléchargement</string>
     <string name="pref_download_size">%1$d hors ligne · %2$s</string>
     <string name="pref_download_error">Certains fichiers n’ont pas pu être supprimés et restent dans la liste.</string>
+    <string name="pref_move">Changer de téléphone · Sauvegarde Reverb</string>
+    <string name="pref_move_tip">Transférez abonnements, notes, progression et réglages. Les fichiers audio hors ligne sont exclus.</string>
 </resources>

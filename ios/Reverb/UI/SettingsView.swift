@@ -28,6 +28,7 @@ struct SettingsView: View {
     @State private var sectionSheet: SectionSheetKind?
     @State private var restorePayload: RestorePayload?
     @State private var restoreUnreadable = false
+    @State private var transferPurpose: ImportKind?
     @State private var importerKind: ImportKind = .backup
     @State private var showImporter = false
     @State private var exportDocument: TextFileDocument?
@@ -211,30 +212,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("备份") {
-                Button { sectionSheet = .export } label: {
-                    Label("导出备份", systemImage: "square.and.arrow.up")
-                }
-                Button {
-                    importerKind = .backup
-                    showImporter = true
-                } label: {
-                    Label("恢复备份", systemImage: "square.and.arrow.down")
-                }
-                Button {
-                    prepareExport(text: BackupManager.exportOPML(env),
-                                  type: UTType(filenameExtension: "opml") ?? .xml,
-                                  name: "reverb.opml")
-                } label: {
-                    Label("导出 OPML", systemImage: "list.bullet.rectangle")
-                }
-                Button {
-                    importerKind = .opml
-                    showImporter = true
-                } label: {
-                    Label("导入 OPML", systemImage: "tray.and.arrow.down")
-                }
-            }
+            transferSection
 
             if settings.lanSyncEnabled {
                 lanSection
@@ -500,6 +478,64 @@ struct SettingsView: View {
     }
 
     private enum ImportKind { case backup, opml }
+
+    private var transferSection: some View {
+        Section("备份") {
+            purposeRow(.backup, title: "换手机 · 余音备份",
+                       detail: "迁移订阅、批注、播放进度和设置等资料，不含离线音频。")
+            if transferPurpose == .backup {
+                Button { sectionSheet = .export } label: {
+                    Label("导出备份", systemImage: "square.and.arrow.up")
+                }
+                Button {
+                    importerKind = .backup
+                    showImporter = true
+                } label: {
+                    Label("恢复备份", systemImage: "square.and.arrow.down")
+                }
+            }
+            purposeRow(.opml, title: "交换订阅 · OPML",
+                       detail: "仅交换订阅列表，不含收藏、批注和播放进度。")
+            if transferPurpose == .opml {
+                Button {
+                    prepareExport(text: BackupManager.exportOPML(env),
+                                  type: UTType(filenameExtension: "opml") ?? .xml,
+                                  name: "reverb.opml")
+                } label: {
+                    Label("导出 OPML", systemImage: "list.bullet.rectangle")
+                }
+                Button {
+                    importerKind = .opml
+                    showImporter = true
+                } label: {
+                    Label("导入 OPML", systemImage: "tray.and.arrow.down")
+                }
+            }
+        }
+    }
+
+    private func purposeRow(_ kind: ImportKind, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+        let expanded = transferPurpose == kind
+        return Button {
+            transferPurpose = expanded ? nil : kind
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).foregroundStyle(.primary)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(accent)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(expanded ? .isSelected : [])
+        .accessibilityIdentifier(kind == .backup ? "settings.move" : "settings.opml")
+    }
 
     private struct RestorePayload {
         var json: String

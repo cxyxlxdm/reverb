@@ -757,3 +757,7 @@
 "验证码错误或已过期" = "Code incorrect ou expiré";
 "验证码已过期，请重新发送" = "Code expiré. Demandez un nouveau code.";
 "添加直播地址" = "Ajouter une adresse de diffusion";
+"换手机 · 余音备份" = "Changer de téléphone · Sauvegarde Reverb";
+"迁移订阅、批注、播放进度和设置等资料，不含离线音频。" = "Transférez abonnements, notes, progression et réglages. Les fichiers audio hors ligne sont exclus.";
+"交换订阅 · OPML" = "Transférer les abonnements · OPML";
+"仅交换订阅列表，不含收藏、批注和播放进度。" = "Abonnements uniquement. Les favoris, notes et positions de lecture sont exclus.";
