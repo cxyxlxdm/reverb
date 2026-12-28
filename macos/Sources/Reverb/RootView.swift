@@ -9,7 +9,7 @@ struct RootView: View {
     @ObservedObject private var store = NavigationStore.shared
     @State private var navigation: DesktopNavigation
     @SceneStorage("navigation.selection") private var restored = ""
-    @State private var window: NSWindow?
+    @State private var windowNumber: Int?
     @State private var activeScene = ""
     private var layout: NavScene { store.value.visible(settings.radioEnabled) }
     init() {
@@ -84,7 +84,7 @@ struct RootView: View {
         // `PrivacyGate` 根本不构建它,所以这条请求天然在同意之后)。`start()` 自带
         // 「每次进程只跑一次」的闸,分段切换导致的重建不会重复请求。
         .task { env.update.start() }
-        .background(NavWindow { window = $0 })
+        .background(NavWindow { windowNumber = $0.windowNumber })
         .focusedSceneValue(\.routeMenu, RouteMenu(names: layout.items.map { $0.title(env) }, select: { index in
             if layout.items.indices.contains(index), !(NSApp.keyWindow?.firstResponder is NSTextView) {
                 navigation.select(layout.items[index])
@@ -103,7 +103,7 @@ struct RootView: View {
         .onChange(of: settings.radioEnabled) { _ in navigation.reconcile(layout, reset: false) }
         .onReceive(NotificationCenter.default.publisher(for: NavigationStore.open)) { note in
             guard let route = note.object as? NavRoute, store.value.choices(settings.radioEnabled).contains(route),
-                  let window, NSApp.orderedWindows.first(where: { $0.isVisible && $0.identifier == window.identifier }) == window
+                  let windowNumber, let window = NavWindow.frontmost, window.windowNumber == windowNumber
                   else { return }
             window.makeKeyAndOrderFront(nil)
             navigation.select(route)

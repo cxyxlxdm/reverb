@@ -1,10 +1,15 @@
 import SwiftUI
 
 struct NavWindow: NSViewRepresentable {
+    // 每一个文稿窗口独立，不拿设置窗口或标识相同的其他窗口消费跳转。
+    @MainActor private static let hosts = NSHashTable<NSWindow>.weakObjects()
+    @MainActor static var frontmost: NSWindow? {
+        NSApp.orderedWindows.first { $0.isVisible && hosts.contains($0) }
+    }
     let found: (NSWindow) -> Void
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        DispatchQueue.main.async { if let window = view.window { found(window) } }
+        DispatchQueue.main.async { if let window = view.window { Self.hosts.add(window); found(window) } }
         return view
     }
     func updateNSView(_ nsView: NSView, context: Context) {}
