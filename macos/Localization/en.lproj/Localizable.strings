@@ -710,3 +710,12 @@
 "确认另一台已停止，在本机恢复" = "Other device stopped. Resume here";
 "未确认交接。请重新连接，或在原设备手动恢复。" = "Transfer unconfirmed. Reconnect or resume on the original device.";
 "请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。" = "Keep this page open on both devices. Playback starts here after the other device pauses and confirms the position.";
+"我的笔记" = "My notes";
+"插入当前时间" = "Insert current time";
+"用这句的时间写笔记" = "Start a note at this time";
+"导出所选笔记为 Markdown" = "Export selected notes as Markdown";
+"切集后保留草稿" = "Draft retained when switching episodes";
+"保存笔记" = "Save note";
+"收起笔记栏" = "Hide notes";
+"笔记导出失败" = "Notes could not be exported";
+"选择导出的笔记" = "Choose notes to export";

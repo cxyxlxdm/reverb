@@ -22,6 +22,7 @@ struct PlayerView: View {
     /// 还是上一集的,这种"时间对、集错"比两处都错更难被发现(见 A2-3#11)。
     @State private var noteEpisode: Episode?
     @State private var noteDraft = ""
+    @State private var notebookEpisode: Episode?
     @State private var postcard: SoundMoment?
     @State private var page: Int? = 0   // 轮播当前页(macOS 14+)
     @State private var noteParagraphs: [String] = []   // 简介按段拆分(解析在渲染路径外,懒排版)
@@ -61,6 +62,10 @@ struct PlayerView: View {
             if let id = player.current?.id { env.chapters.prepare(episodeId: id) }
         }
         // 只给标题、不给正文:与设置页那三条失败提示同形,文案对齐 Android / 鸿蒙的 `share_failed`。
+        .sheet(item: $notebookEpisode) { ep in
+            EpisodeNotebook(episode: ep, store: env.notes) { notebookEpisode = nil }
+                .frame(width: 360, height: 510)
+        }
         .sheet(isPresented: $night) { NightPlayer() }
         .sheet(item: $postcard) { SoundPostcard(moment: $0) }
     }
@@ -592,7 +597,15 @@ struct PlayerView: View {
     /// 保存按钮点了没反应就是这个界面唯一的反馈,多弹一层反而是打断。
     private func noteComposer(_ ep: Episode) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("记下这一秒").font(.headline)
+            HStack {
+                Text("记下这一秒").font(.headline)
+                Spacer()
+                Button("我的笔记") {
+                    showNote = false
+                    if env.notebook.draft(for: ep) == nil { env.notebook.anchor(ep, at: notePosMs) }
+                    notebookEpisode = ep
+                }.disabled(!noteDraft.isEmpty)
+            }
             Text(Fmt.clock(notePosMs))
                 .font(.title3.monospacedDigit())
                 .foregroundStyle(accent)

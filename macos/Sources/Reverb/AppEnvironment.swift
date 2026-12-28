@@ -16,6 +16,7 @@ final class AppEnvironment: ObservableObject {
     let history = HistoryStore()
     let stamps = StampStore()
     let notes = NoteStore()
+    let notebook = NotebookDrafts()
     let inbox = InboxStore()
     let settings = SettingsStore()
     let player = PlayerController()

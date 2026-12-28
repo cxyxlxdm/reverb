@@ -703,3 +703,12 @@
 "确认另一台已停止，在本机恢复" = "El otro dispositivo se detuvo. Reanudar aquí";
 "未确认交接。请重新连接，或在原设备手动恢复。" = "Transferencia sin confirmar. Vuelve a conectar o reanuda en el dispositivo original.";
 "请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。" = "Mantén esta página abierta en ambos dispositivos. La reproducción comienza aquí tras la pausa y la confirmación de la posición.";
+"我的笔记" = "Mis notas";
+"插入当前时间" = "Insertar tiempo actual";
+"用这句的时间写笔记" = "Anotar en este punto";
+"导出所选笔记为 Markdown" = "Exportar notas seleccionadas a Markdown";
+"切集后保留草稿" = "El borrador se conserva al cambiar de episodio";
+"保存笔记" = "Guardar nota";
+"收起笔记栏" = "Ocultar notas";
+"笔记导出失败" = "Error al exportar notas";
+"选择导出的笔记" = "Seleccionar notas para exportar";
