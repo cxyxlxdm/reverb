@@ -43,11 +43,6 @@ enum Theme {
 }
 
 extension View {
-    /// 去掉键盘焦点环(首次启动时某控件被自动聚焦出现的蓝框)。macOS 14+ 生效。
-    @ViewBuilder func noFocusRing() -> some View {
-        if #available(macOS 14.0, *) { self.focusEffectDisabled() } else { self }
-    }
-
     /// 悬停显示小手光标。SwiftUI 没有 pointer 修饰符,只能 NSCursor push/pop;
     /// pushed 标记是防止 hover=false 先于 hover=true 到达时误 pop 别处的光标设置。
     func pointingHandCursor() -> some View {

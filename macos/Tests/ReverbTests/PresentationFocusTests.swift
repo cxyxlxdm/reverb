@@ -13,14 +13,14 @@ final class PresentationFocusTests: XCTestCase {
         override var acceptsFirstResponder: Bool { true }
     }
 
-    private func sample() -> (Window, Control) {
+    private func sample(anchor: InitialFocusView? = nil) -> (Window, Control) {
         _ = NSApplication.shared
         let window = Window(contentRect: .init(x: 0, y: 0, width: 300, height: 200),
                             styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let button = Control()
         window.contentView?.addSubview(button)
-        window.contentView?.addSubview(InitialFocusView())
+        window.contentView?.addSubview(anchor ?? InitialFocusView())
         XCTAssertTrue(window.makeFirstResponder(button))
         return (window, button)
     }
@@ -34,11 +34,33 @@ final class PresentationFocusTests: XCTestCase {
         let (window, button) = sample()
         defer { window.close() }
         await nextTurn()
-        XCTAssertTrue(window.firstResponder === window)
+        XCTAssertTrue(window.firstResponder is InitialFocusView)
         XCTAssertTrue(window.makeFirstResponder(button))
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
         await nextTurn()
         XCTAssertTrue(window.firstResponder === button)
+    }
+
+    func testAnchorKeepsKeysInsidePresentationWithoutAddingATabStop() async throws {
+        try XCTSkipIf(NSWorkspace.shared.isVoiceOverEnabled || NSWorkspace.shared.isSwitchControlEnabled)
+        let anchor = InitialFocusView()
+        let (window, _) = sample(anchor: anchor)
+        defer { window.close() }
+        await nextTurn()
+        XCTAssertTrue(window.firstResponder === anchor)
+        XCTAssertFalse(anchor.canBecomeKeyView)
+    }
+
+    func testReopeningReusedWindowResetsAutomaticFocus() async throws {
+        try XCTSkipIf(NSWorkspace.shared.isVoiceOverEnabled || NSWorkspace.shared.isSwitchControlEnabled)
+        let (window, button) = sample()
+        defer { window.close() }
+        await nextTurn()
+        NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: window)
+        XCTAssertTrue(window.makeFirstResponder(button))
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        await nextTurn()
+        XCTAssertTrue(window.firstResponder is InitialFocusView)
     }
 
     func testPreservesEditorAndInactiveWindow() async {

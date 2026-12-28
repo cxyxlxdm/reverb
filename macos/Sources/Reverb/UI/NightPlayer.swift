@@ -22,6 +22,7 @@ struct NightPlayer: View {
         .preferredColorScheme(.dark)
         #if os(macOS)
         .frame(width: 440, height: 470)
+        .neutralInitialFocus()
         #endif
         .onAppear { player.refreshSleep() }
         .onChange(of: phase) { state in if state == .active { player.refreshSleep() } }

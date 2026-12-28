@@ -238,6 +238,7 @@ private struct NoteReplaySheet: View {
         .padding(20)
         #if os(macOS)
         .frame(width: 460, height: 500)
+        .neutralInitialFocus()
         #endif
         .onChange(of: main.isPlaying) { playing in if active && playing { dismiss() } }
         .onChange(of: main.current?.id) { _ in if active { dismiss() } }

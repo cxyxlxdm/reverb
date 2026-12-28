@@ -92,6 +92,7 @@ struct StampMonthView: View {
         .padding(.vertical, 16)
         #if os(macOS)
         .frame(width: 450, height: 620)
+        .neutralInitialFocus()
         #endif
     }
 

@@ -9,7 +9,10 @@ extension View {
 
     /// 浏览型窗口、面板首次打开时，先让窗口接收按键。表单和系统对话框沿用自己的焦点。
     func neutralInitialFocus() -> some View {
-        background(InitialFocusAnchor().frame(width: 0, height: 0))
+        // AppKit 按屏幕位置寻找下一个控件，锚点放左上角，避免 Tab 从列表中间开始。
+        background(alignment: .topLeading) {
+            InitialFocusAnchor().frame(width: 0, height: 0)
+        }
     }
 }
 
@@ -21,6 +24,11 @@ private struct InitialFocusAnchor: NSViewRepresentable {
 /// 只观察承载当前视图的窗口。切换到别的 App、返回父窗口、刷新布局都不重新取走焦点。
 final class InitialFocusView: NSView {
     private var waiting = true
+
+    // 置空 firstResponder 会让浮层按键落到父窗口，浮层关闭时也会重新选中父窗口首项。
+    // 窗口与浮层各自保留一个不参与 Tab 循环的响应者，按键沿正常响应链传递。
+    override var acceptsFirstResponder: Bool { true }
+    override var canBecomeKeyView: Bool { false }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -48,7 +56,7 @@ final class InitialFocusView: NSView {
                   !(responder is NSText), !(responder is NSTextInputClient) else { return }
             if let event = NSApp.currentEvent, event.timestamp > opening,
                [.keyDown, .keyUp, .leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { return }
-            window.makeFirstResponder(nil)
+            window.makeFirstResponder(self)
         }
     }
 }

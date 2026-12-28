@@ -152,6 +152,7 @@ struct LibraryView: View {
                 .environmentObject(env.listenStats)
                 .environmentObject(settings)
                 .themedSheet(settings)
+                .neutralInitialFocus()
         }
     }
 }

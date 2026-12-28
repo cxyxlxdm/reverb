@@ -288,6 +288,7 @@ struct BilibiliFollowSheet: View {
         }
         .padding(16)
         .frame(minWidth: 360, idealWidth: 420, minHeight: 340, idealHeight: 440)
+        .neutralInitialFocus()
         .preferredColorScheme(Theme.colorScheme(settings.themeMode))
     }
 
@@ -696,6 +697,7 @@ struct BiliAccountIdentity: View {
                     .presentationDetents([.medium])
                     #else
                     .frame(width: 300)
+                    .neutralInitialFocus()
                     #endif
                 }
             }

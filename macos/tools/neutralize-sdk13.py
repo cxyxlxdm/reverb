@@ -52,11 +52,6 @@ sub("Reverb/UI/PlayerView.swift", "\n                .scrollTargetLayout()", "",
 sub("Reverb/UI/PlayerView.swift", "\n            .scrollTargetBehavior(.paging)", "", "② scrollTargetBehavior")
 sub("Reverb/UI/PlayerView.swift", "\n            .scrollPosition(id: $page)", "", "② scrollPosition")
 
-# ③ focusEffectDisabled(macOS 14):整条 `if #available { … } else { self }` 退化成 self
-sub("Reverb/UI/Theme.swift",
-    "if #available(macOS 14.0, *) { self.focusEffectDisabled() } else { self }",
-    "self", "③ focusEffectDisabled")
-
 # ④ themedSheet 读 @Published 字段:本机 Swift 5.7 的并发检查判它非隔离(编译期错误)
 sub("Reverb/UI/Theme.swift",
     "\n    func themedSheet(_ settings: SettingsStore) -> some View {",

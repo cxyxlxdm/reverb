@@ -139,6 +139,7 @@ struct RootView: View {
                 .environmentObject(env.transcripts)
                 .environmentObject(env.translator)
                 .themedSheet(settings)
+                .neutralInitialFocus()
         }
     }
 

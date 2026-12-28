@@ -96,6 +96,7 @@ struct SoundPostcard: View {
         .padding(14)
         #if os(macOS)
         .frame(width: 410, height: 560)
+        .neutralInitialFocus()
         #endif
         .task {
             #if os(iOS)

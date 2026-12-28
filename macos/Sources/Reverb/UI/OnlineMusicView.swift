@@ -568,6 +568,7 @@ private struct NeteaseLoginView: View {
         }
         #if os(macOS)
         .frame(width: 360)
+        .neutralInitialFocus()
         #endif
     }
 

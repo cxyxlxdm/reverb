@@ -655,6 +655,7 @@ private struct PlaylistSheet: View {
         }.padding(20)
         #if os(macOS)
         .frame(width: 410, height: 420)
+        .neutralInitialFocus()
         #else
         .presentationDetents(creating ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
@@ -725,6 +726,7 @@ struct MusicQueueSheet: View {
         }.padding()
         #if os(macOS)
         .frame(width: 480, height: 540)
+        .neutralInitialFocus()
         #endif
     }
 }

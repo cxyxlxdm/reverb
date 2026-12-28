@@ -109,6 +109,7 @@ private struct TimeBudgetSheet: View {
         .padding(20)
         #if os(macOS)
         .frame(width: 470, height: 570)
+        .neutralInitialFocus()
         #endif
     }
 }
