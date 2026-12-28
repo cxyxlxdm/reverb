@@ -251,6 +251,7 @@ final class PlayerController: ObservableObject {
     // 淡入淡出 / 睡眠
     private var fadeTimer: Timer?
     private var sleepTimer: Timer?
+    private var sleepDeadline: ContinuousClock.Instant?
     private let sleepFadeMs = 8_000
     private var tickCount = 0
 
@@ -1507,43 +1508,61 @@ final class PlayerController: ObservableObject {
         Log.i("Sleep", "设置睡眠定时 \(minutes) 分钟")
         sleepEndOfEpisode = false
         sleepRemainingMs = minutes * 60_000
+        sleepDeadline = .now.advanced(by: .milliseconds(sleepRemainingMs))
+        player.volume = 1
         startSleepTicker()
     }
 
     func setSleepEndOfEpisode() {
         Log.i("Sleep", "设置睡眠定时:本集结束")
         sleepTimer?.invalidate()
+        sleepDeadline = nil
         sleepRemainingMs = 0
         sleepEndOfEpisode = true
+        player.volume = 1
     }
 
     func cancelSleep() {
         Log.i("Sleep", "取消睡眠定时")
         sleepTimer?.invalidate(); sleepTimer = nil
         fadeTimer?.invalidate(); fadeTimer = nil
+        sleepDeadline = nil
         sleepRemainingMs = 0
         sleepEndOfEpisode = false
         player.volume = 1.0
     }
 
+    func extendSleep(at now: ContinuousClock.Instant = .now) {
+        guard let deadline = sleepDeadline, deadline > now else { return }
+        sleepDeadline = deadline.advanced(by: .seconds(300))
+        player.volume = 1
+        refreshSleep(at: now)
+    }
+
+    func refreshSleep(at now: ContinuousClock.Instant = .now) {
+        guard let deadline = sleepDeadline else { return }
+        let delta = now.duration(to: deadline).components
+        let remaining = max(0, Int(delta.seconds) * 1000 + Int(delta.attoseconds / 1_000_000_000_000_000))
+        if remaining == 0 {
+            Log.i("Sleep", "睡眠定时触发,暂停播放")
+            sleepDeadline = nil
+            sleepRemainingMs = 0
+            player.pause()
+            player.volume = 1
+            sleepTimer?.invalidate()
+            sleepTimer = nil
+        } else {
+            sleepRemainingMs = ((remaining + 999) / 1000) * 1000
+            if remaining <= sleepFadeMs {
+                player.volume = Float(Double(remaining) / Double(sleepFadeMs))
+            }
+        }
+    }
+
     private func startSleepTicker() {
         sleepTimer?.invalidate()
-        sleepTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let remain = self.sleepRemainingMs - 1000
-                if remain <= 0 {
-                    Log.i("Sleep", "睡眠定时触发,暂停播放")
-                    self.sleepRemainingMs = 0
-                    self.player.pause(); self.player.volume = 1.0
-                    self.sleepTimer?.invalidate(); self.sleepTimer = nil
-                } else {
-                    self.sleepRemainingMs = remain
-                    if remain <= self.sleepFadeMs {
-                        self.player.volume = Float(Double(remain) / Double(self.sleepFadeMs))
-                    }
-                }
-            }
+        sleepTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshSleep() }
         }
     }
 

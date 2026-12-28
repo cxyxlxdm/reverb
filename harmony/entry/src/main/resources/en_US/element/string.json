@@ -2671,6 +2671,38 @@
     {
       "name": "fit_count",
       "value": "Episodes that fit"
+    },
+    {
+      "name": "night_open",
+      "value": "Night player"
+    },
+    {
+      "name": "night_exit",
+      "value": "Exit night player"
+    },
+    {
+      "name": "night_add",
+      "value": "Add 5 minutes"
+    },
+    {
+      "name": "night_back",
+      "value": "Back 10 seconds"
+    },
+    {
+      "name": "night_stop",
+      "value": "Stopped"
+    },
+    {
+      "name": "night_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "night_play",
+      "value": "Resume"
+    },
+    {
+      "name": "night_end",
+      "value": "End of episode"
     }
   ]
 }

@@ -969,4 +969,12 @@
     <string name="fit_mins">分钟</string>
     <string name="fit_need">预计还需</string>
     <string name="fit_count">能听完</string>
+    <string name="night_open">夜间播放</string>
+    <string name="night_exit">退出夜间播放</string>
+    <string name="night_add">加 5 分钟</string>
+    <string name="night_back">回听 10 秒</string>
+    <string name="night_stop">已停止</string>
+    <string name="night_pause">暂停播放</string>
+    <string name="night_play">继续播放</string>
+    <string name="night_end">本集结束</string>
 </resources>

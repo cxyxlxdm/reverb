@@ -2671,6 +2671,38 @@
     {
       "name": "fit_count",
       "value": "Episodios que caben"
+    },
+    {
+      "name": "night_open",
+      "value": "Modo nocturno"
+    },
+    {
+      "name": "night_exit",
+      "value": "Salir del modo nocturno"
+    },
+    {
+      "name": "night_add",
+      "value": "Añadir 5 minutos"
+    },
+    {
+      "name": "night_back",
+      "value": "Volver 10 segundos"
+    },
+    {
+      "name": "night_stop",
+      "value": "Detenido"
+    },
+    {
+      "name": "night_pause",
+      "value": "Pausar"
+    },
+    {
+      "name": "night_play",
+      "value": "Reanudar"
+    },
+    {
+      "name": "night_end",
+      "value": "Fin del episodio"
     }
   ]
 }

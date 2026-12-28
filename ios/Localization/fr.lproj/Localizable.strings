@@ -844,3 +844,9 @@
 "分钟" = "minutes";
 "预计还需" = "Temps restant";
 "能听完" = "Épisodes possibles";
+"夜间播放" = "Lecture de nuit";
+"退出夜间播放" = "Quitter la lecture de nuit";
+"加 5 分钟" = "Ajouter 5 minutes";
+"已停止" = "Arrêté";
+"暂停播放" = "Pause";
+"继续播放" = "Reprendre";

@@ -1766,10 +1766,22 @@ object PlayerController {
     }
 
     // ---- 睡眠定时 ----
+    private val sleepDeadline = SleepDeadline()
+
+    fun extendSleep() {
+        val remaining = sleepDeadline.extend(android.os.SystemClock.elapsedRealtime())
+        if (remaining > 0) {
+            _sleepRemainingMs.value = remaining
+            controller?.volume = 1f
+        }
+    }
+
     fun setSleepTimer(minutes: Int) {
         log.i(TAG, "sleep timer set $minutes min")
         _sleepEndOfEpisode.value = false
         _sleepRemainingMs.value = minutes * 60_000L
+        sleepDeadline.start(android.os.SystemClock.elapsedRealtime(), _sleepRemainingMs.value)
+        controller?.volume = 1f
         handler.removeCallbacks(sleepTicker)
         handler.postDelayed(sleepTicker, 1000)
     }
@@ -1779,12 +1791,15 @@ object PlayerController {
         handler.removeCallbacks(sleepTicker)
         _sleepRemainingMs.value = 0
         _sleepEndOfEpisode.value = true
+        sleepDeadline.cancel()
+        controller?.volume = 1f
     }
 
     fun cancelSleep() {
         log.i(TAG, "sleep timer cancel")
         handler.removeCallbacks(sleepTicker)
         handler.removeCallbacks(fadeRunnable)
+        sleepDeadline.cancel()
         _sleepRemainingMs.value = 0
         _sleepEndOfEpisode.value = false
         controller?.volume = 1f // 取消定时后恢复音量,避免停在渐弱中途
@@ -1792,7 +1807,7 @@ object PlayerController {
 
     private val sleepTicker = object : Runnable {
         override fun run() {
-            val remain = _sleepRemainingMs.value - 1000
+            val remain = sleepDeadline.remaining(android.os.SystemClock.elapsedRealtime())
             if (remain <= 0) {
                 log.i(TAG, "sleep timer fired, pausing")
                 _sleepRemainingMs.value = 0

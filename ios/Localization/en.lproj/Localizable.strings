@@ -846,3 +846,9 @@
 "分钟" = "minutes";
 "预计还需" = "Time left";
 "能听完" = "Episodes that fit";
+"夜间播放" = "Night player";
+"退出夜间播放" = "Exit night player";
+"加 5 分钟" = "Add 5 minutes";
+"已停止" = "Stopped";
+"暂停播放" = "Pause";
+"继续播放" = "Resume";

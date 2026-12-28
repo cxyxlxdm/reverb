@@ -1,3 +1,4 @@
+import systemDateTime from '@ohos.systemDateTime';
 import { QueueContext } from './QueueContext';
 import { assignPlaylists } from '../store/MusicPlaylists';
 import { Audius, musicKey, isMusic } from '../net/Audius';
@@ -1976,9 +1977,21 @@ export class PlayerController {
 
   // ── 睡眠定时 ──
 
+  private sleepDeadline: number = 0;
+
+  extendSleep(): void {
+    const now = systemDateTime.getUptime(systemDateTime.TimeType.STARTUP);
+    if (!this.sleepTimed || this.sleepDeadline <= now) return;
+    this.sleepDeadline += 300000;
+    this.clock.sleepRemainingMs = Math.ceil((this.sleepDeadline - now) / 1000) * 1000;
+    this.player?.setVolume(1.0);
+  }
+
   setSleepTimer(minutes: number): void {
     this.sleepEndOfEpisode = false;
     this.clock.sleepRemainingMs = minutes * 60000;
+    this.sleepDeadline = systemDateTime.getUptime(systemDateTime.TimeType.STARTUP) + this.clock.sleepRemainingMs;
+    this.player?.setVolume(1.0);
     this.sleepTimed = true;
     this.startSleepTicker();
     this.notify();
@@ -1989,6 +2002,7 @@ export class PlayerController {
     this.clock.sleepRemainingMs = 0;
     this.sleepTimed = false;
     this.sleepEndOfEpisode = true;
+    this.player?.setVolume(1.0);
     this.notify();
   }
 
@@ -2006,7 +2020,8 @@ export class PlayerController {
   private startSleepTicker(): void {
     this.clearSleepTicker();
     this.sleepTimer = setInterval(() => {
-      const remain = this.clock.sleepRemainingMs - 1000;
+      const now = systemDateTime.getUptime(systemDateTime.TimeType.STARTUP);
+      const remain = Math.ceil((this.sleepDeadline - now) / 1000) * 1000;
       if (remain <= 0) {
         this.clock.sleepRemainingMs = 0;
         this.sleepTimed = false;

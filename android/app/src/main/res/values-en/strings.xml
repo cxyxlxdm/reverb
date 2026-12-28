@@ -945,4 +945,12 @@
     <string name="fit_mins">minutes</string>
     <string name="fit_need">Time left</string>
     <string name="fit_count">Episodes that fit</string>
+    <string name="night_open">Night player</string>
+    <string name="night_exit">Exit night player</string>
+    <string name="night_add">Add 5 minutes</string>
+    <string name="night_back">Back 10 seconds</string>
+    <string name="night_stop">Stopped</string>
+    <string name="night_pause">Pause</string>
+    <string name="night_play">Resume</string>
+    <string name="night_end">End of episode</string>
 </resources>

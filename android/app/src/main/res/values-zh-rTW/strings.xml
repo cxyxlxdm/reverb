@@ -945,4 +945,12 @@
     <string name="fit_mins">分鐘</string>
     <string name="fit_need">預計還需</string>
     <string name="fit_count">能聽完</string>
+    <string name="night_open">夜間播放</string>
+    <string name="night_exit">退出夜間播放</string>
+    <string name="night_add">加 5 分鐘</string>
+    <string name="night_back">回聽 10 秒</string>
+    <string name="night_stop">已停止</string>
+    <string name="night_pause">暫停播放</string>
+    <string name="night_play">繼續播放</string>
+    <string name="night_end">本集結束</string>
 </resources>

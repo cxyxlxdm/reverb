@@ -116,6 +116,7 @@ export struct PlayerPage {
   @State momentHint: string = '';
 
   private app: AppContainer = AppContainer.get();
+  @State night: boolean = false;
   private sleepMinutes: number[] = [15, 30, 45, 60];
 
   /**
@@ -695,6 +696,7 @@ export struct PlayerPage {
     .borderRadius(20)
     .alignItems(VerticalAlign.Center)
     .bindMenu(this.sleepMenu())
+    .bindContentCover($$this.night, this.nightPlayer(), { modalTransition: ModalTransition.NONE })
   }
 
   private sleepActive(): boolean {
@@ -706,16 +708,58 @@ export struct PlayerPage {
   }
 
   @Builder
+  nightPlayer() {
+    Stack() {
+      Column().width('100%').height('100%').backgroundColor('#0C0B0A')
+        .onClick(() => { this.night = false; })
+      Scroll() {
+        Column({ space: 24 }) {
+          if (this.player.sleepTimed) {
+            SleepCountdownText({ color: '#EDC58C', fontSize: 58, running: true, clock: this.player.clock })
+          } else {
+            Text(L.s(this.player.sleepEndOfEpisode ? 'night_end' : 'night_stop'))
+              .fontSize(24).fontColor('#EDC58C')
+          }
+          if (this.sleepActive()) {
+            Button(L.s(this.player.isPlaying ? 'night_pause' : 'night_play'))
+              .height(72).fontColor('#EDC58C').backgroundColor('#30281D')
+              .onClick(() => this.player.togglePlayPause())
+            Row({ space: 12 }) {
+              if (this.player.current?.isLive !== true) {
+                Button(L.s('night_back')).height(48).fontColor('#EDC58C').backgroundColor('#30281D')
+                  .onClick(() => this.player.seekBy(-10000))
+              }
+              if (this.player.sleepTimed) {
+                Button(L.s('night_add')).height(48).fontColor('#EDC58C').backgroundColor('#30281D')
+                  .onClick(() => this.player.extendSleep())
+              }
+            }
+          }
+          Button(L.s('night_exit')).height(48).fontColor('#EDC58C').backgroundColor('#0C0B0A')
+            .onClick(() => { this.night = false; })
+        }.padding(18)
+      }.hitTestBehavior(HitTestMode.Transparent)
+    }.width('100%').height('100%').backgroundColor('#0C0B0A')
+  }
+
+  @Builder
   sleepMenu() {
     Menu() {
+      if (this.sleepActive()) {
+        MenuItem({ content: L.s('night_open') })
+          .contentFont(this.menuFont()).contentFontColor(this.scheme.primary)
+          .onClick(() => { this.night = true; })
+      }
       ForEach(this.sleepMinutes, (m: number) => {
         MenuItem({ content: L.f('dur_m', m) })
           .contentFont(this.menuFont()).contentFontColor(this.scheme.onSurface)
           .onClick(() => this.player.setSleepTimer(m))
       }, (m: number) => `${m}`)
-      MenuItem({ content: L.s('sleep_end_of_episode') })
-        .contentFont(this.menuFont()).contentFontColor(this.scheme.onSurface)
-        .onClick(() => this.player.setSleepEndOfEpisode())
+      if (this.player.current?.isLive !== true) {
+        MenuItem({ content: L.s('sleep_end_of_episode') })
+          .contentFont(this.menuFont()).contentFontColor(this.scheme.onSurface)
+          .onClick(() => this.player.setSleepEndOfEpisode())
+      }
       MenuItem({ content: L.s('sleep_off') })
         .contentFont(this.menuFont()).contentFontColor(this.scheme.onSurface)
         .onClick(() => this.player.cancelSleep())

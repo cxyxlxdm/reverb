@@ -1272,6 +1272,8 @@ private fun SkipButton(seconds: Int, forward: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SleepChip(remainingMs: Long, endOfEpisode: Boolean, allowEnd: Boolean) {
     var open by remember { mutableStateOf(false) }
+    var night by remember { mutableStateOf(false) }
+    if (night) NightPlayer(remainingMs, endOfEpisode, allowEnd) { night = false }
     val active = remainingMs > 0 || endOfEpisode
     val label = when {
         remainingMs > 0 -> formatTime(remainingMs)
@@ -1297,6 +1299,10 @@ private fun SleepChip(remainingMs: Long, endOfEpisode: Boolean, allowEnd: Boolea
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (active) DropdownMenuItem(
+                text = { Text(stringResource(R.string.night_open)) },
+                onClick = { open = false; night = true }
+            )
             listOf(15, 30, 45, 60).forEach { m ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.sleep_minutes, m)) },

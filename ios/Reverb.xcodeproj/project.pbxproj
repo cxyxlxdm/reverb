@@ -14,6 +14,7 @@
 		2B206ABA5C9AD4EC8352BEFF /* BilibiliSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */; };
 		C0DE00100101010101000001 /* MusicLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00100101010101000002 /* MusicLibraryView.swift */; };
 		C0DE11500101010101000001 /* ResumeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11500101010101000002 /* ResumeCard.swift */; };
+		C0DE12000101010101000001 /* NightPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE12000101010101000002 /* NightPlayer.swift */; };
 		C0DE11900101010101000001 /* TimeBudget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11900101010101000002 /* TimeBudget.swift */; };
 		C0DE11800101010101000001 /* StampMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11800101010101000002 /* StampMonth.swift */; };
 		C0DE11700101010101000001 /* SoundPostcard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11700101010101000002 /* SoundPostcard.swift */; };
@@ -130,6 +131,7 @@
 		46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BilibiliSource.swift; path = "../macos/Sources/Reverb/Data/BilibiliSource.swift"; sourceTree = "<group>"; };
 		C0DE00100101010101000002 /* MusicLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MusicLibraryView.swift; path = "../macos/Sources/Reverb/UI/MusicLibraryView.swift"; sourceTree = "<group>"; };
 		C0DE11500101010101000002 /* ResumeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ResumeCard.swift; path = "../macos/Sources/Reverb/UI/ResumeCard.swift"; sourceTree = "<group>"; };
+		C0DE12000101010101000002 /* NightPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NightPlayer.swift; path = "../macos/Sources/Reverb/UI/NightPlayer.swift"; sourceTree = "<group>"; };
 		C0DE11900101010101000002 /* TimeBudget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TimeBudget.swift; path = "../macos/Sources/Reverb/UI/TimeBudget.swift"; sourceTree = "<group>"; };
 		C0DE11800101010101000002 /* StampMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StampMonth.swift; path = "../macos/Sources/Reverb/UI/StampMonth.swift"; sourceTree = "<group>"; };
 		C0DE11700101010101000002 /* SoundPostcard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SoundPostcard.swift; path = "../macos/Sources/Reverb/UI/SoundPostcard.swift"; sourceTree = "<group>"; };
@@ -282,6 +284,7 @@
 				46D74EBECC437943ED8D4EFB /* BilibiliSource.swift */,
 				C0DE00100101010101000002 /* MusicLibraryView.swift */,
 				C0DE11500101010101000002 /* ResumeCard.swift */,
+				C0DE12000101010101000002 /* NightPlayer.swift */,
 				C0DE11900101010101000002 /* TimeBudget.swift */,
 				C0DE11800101010101000002 /* StampMonth.swift */,
 				C0DE11700101010101000002 /* SoundPostcard.swift */,
@@ -507,6 +510,7 @@
 				2B206ABA5C9AD4EC8352BEFF /* BilibiliSource.swift in Sources */,
 				C0DE00100101010101000001 /* MusicLibraryView.swift in Sources */,
 				C0DE11500101010101000001 /* ResumeCard.swift in Sources */,
+				C0DE12000101010101000001 /* NightPlayer.swift in Sources */,
 				C0DE11900101010101000001 /* TimeBudget.swift in Sources */,
 				C0DE11800101010101000001 /* StampMonth.swift in Sources */,
 				C0DE11700101010101000001 /* SoundPostcard.swift in Sources */,

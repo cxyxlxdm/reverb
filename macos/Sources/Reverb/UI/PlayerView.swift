@@ -27,6 +27,7 @@ struct PlayerView: View {
     @State private var noteParagraphs: [String] = []   // 简介按段拆分(解析在渲染路径外,懒排版)
     @State private var noteForEpisode: String = ""      // 上述缓存对应的单集 id
 
+    @State private var night = false
     private let sleepMinutes = [15, 30, 45, 60]
     private let seals: [(seal: String, label: String)] = [
         ("喜", "开心"), ("暖", "治愈"), ("燃", "热血"),
@@ -60,6 +61,7 @@ struct PlayerView: View {
             if let id = player.current?.id { env.chapters.prepare(episodeId: id) }
         }
         // 只给标题、不给正文:与设置页那三条失败提示同形,文案对齐 Android / 鸿蒙的 `share_failed`。
+        .sheet(isPresented: $night) { NightPlayer() }
         .sheet(item: $postcard) { SoundPostcard(moment: $0) }
     }
 
@@ -483,10 +485,14 @@ struct PlayerView: View {
 
             // 睡眠
             Menu {
+                if sleepActive {
+                    Button("夜间播放") { night = true }.accessibilityIdentifier("night.open")
+                    Divider()
+                }
                 ForEach(sleepMinutes, id: \.self) { m in
                     Button("\(m) 分钟") { player.setSleepTimer(minutes: m) }
                 }
-                Button("本集结束") { player.setSleepEndOfEpisode() }
+                if !ep.isLive { Button("本集结束") { player.setSleepEndOfEpisode() } }
                 Divider()
                 Button("关闭") { player.cancelSleep() }
             } label: {

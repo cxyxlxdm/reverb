@@ -2671,6 +2671,38 @@
     {
       "name": "fit_count",
       "value": "能听完"
+    },
+    {
+      "name": "night_open",
+      "value": "夜间播放"
+    },
+    {
+      "name": "night_exit",
+      "value": "退出夜间播放"
+    },
+    {
+      "name": "night_add",
+      "value": "加 5 分钟"
+    },
+    {
+      "name": "night_back",
+      "value": "回听 10 秒"
+    },
+    {
+      "name": "night_stop",
+      "value": "已停止"
+    },
+    {
+      "name": "night_pause",
+      "value": "暂停播放"
+    },
+    {
+      "name": "night_play",
+      "value": "继续播放"
+    },
+    {
+      "name": "night_end",
+      "value": "本集结束"
     }
   ]
 }

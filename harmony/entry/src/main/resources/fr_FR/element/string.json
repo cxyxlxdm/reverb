@@ -2671,6 +2671,38 @@
     {
       "name": "fit_count",
       "value": "Épisodes possibles"
+    },
+    {
+      "name": "night_open",
+      "value": "Lecture de nuit"
+    },
+    {
+      "name": "night_exit",
+      "value": "Quitter la lecture de nuit"
+    },
+    {
+      "name": "night_add",
+      "value": "Ajouter 5 minutes"
+    },
+    {
+      "name": "night_back",
+      "value": "Reculer de 10 secondes"
+    },
+    {
+      "name": "night_stop",
+      "value": "Arrêté"
+    },
+    {
+      "name": "night_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "night_play",
+      "value": "Reprendre"
+    },
+    {
+      "name": "night_end",
+      "value": "Fin de l’épisode"
     }
   ]
 }

@@ -45,6 +45,7 @@ struct PlayerView: View {
     /// 确认框开着时播放器可能已自动续播到下一集,删除的必须是按下那一下的那一集。
     @State private var pendingDeleteDownload: String?
 
+    @State private var night = false
     private let sleepMinutes = [15, 30, 45, 60]
     private let seals: [(seal: String, label: String)] = [
         ("喜", "开心"), ("暖", "治愈"), ("燃", "热血"),
@@ -116,6 +117,7 @@ struct PlayerView: View {
         .sheet(isPresented: $showNotes) {
             if let ep = player.current { descriptionSheet(ep) }
         }
+        .fullScreenCover(isPresented: $night) { NightPlayer() }
         .sheet(item: $postcard) { SoundPostcard(moment: $0) }
         .sheet(item: $channel) { p in
             NavigationStack {
@@ -606,10 +608,14 @@ struct PlayerView: View {
                 .accessibilityLabel(Text("写批注"))
 
                 Menu {
+                    if sleepActive {
+                        Button("夜间播放") { night = true }.accessibilityIdentifier("night.open")
+                        Divider()
+                    }
                     ForEach(sleepMinutes, id: \.self) { m in
                         Button("\(m) 分钟") { player.setSleepTimer(minutes: m) }
                     }
-                    Button("本集结束") { player.setSleepEndOfEpisode() }
+                    if !ep.isLive { Button("本集结束") { player.setSleepEndOfEpisode() } }
                     PageDivider()
                     Button("关闭") { player.cancelSleep() }
                 } label: {
