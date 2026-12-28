@@ -72,6 +72,27 @@ class NeteaseSource(
         return result.values.sortedByDescending { it.liked }
     }
 
+    /** 仅在用户打开推荐或分类时查询。分类是平台歌单标签，不能当作曲名搜索。 */
+    private fun discover(path: String, fields: Map<String, String> = emptyMap()): JSONObject {
+        val session = auth.auth.value
+        val root = JSONObject(form("https://music.163.com/api/" + path, fields, cookie()))
+        check(auth.auth.value == session && root.optInt("code") == 200)
+        return root
+    }
+
+    fun daily(): List<NeteaseSong> = songs(discover("v3/discovery/recommend/songs")
+        .getJSONObject("data").getJSONArray("dailySongs"))
+
+    fun categories() = parseCategories(discover("playlist/catalogue"))
+
+    fun selections(category: String?): List<Selection> {
+        val root = if (category == null) discover("personalized/playlist", mapOf("limit" to "30", "total" to "true", "n" to "1000"))
+        else discover("playlist/list", mapOf("cat" to category, "limit" to "30", "order" to "hot", "offset" to "0", "total" to "true"))
+        return parseSelections(root, category)
+    }
+
+    data class Selection(val id: String, val title: String, val cover: String, val count: Int)
+
     fun search(term: String, limit: Int = 30): List<NeteaseSong> {
         val body = form("https://music.163.com/api/cloudsearch/pc", linkedMapOf(
             "s" to term, "type" to "1", "limit" to limit.coerceIn(1, 100).toString(), "offset" to "0"
@@ -294,6 +315,38 @@ class NeteaseSource(
     }
 
     companion object {
+        internal fun parseCategories(root: JSONObject): Map<String, List<String>> {
+            val groups = root.getJSONObject("categories")
+            val rows = root.getJSONArray("sub")
+            val result = sortedMapOf<Int, MutableSet<String>>()
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val group = row.optInt("category", -1)
+                val tag = (row.opt("name") as? String)?.trim() ?: continue
+                if (tag.length in 1..64 && groups.has(group.toString())) result.getOrPut(group) { linkedSetOf() }.add(tag)
+            }
+            return result.entries.associate { groups.getString(it.key.toString()) to it.value.toList() }
+        }
+
+        internal fun parseSelections(root: JSONObject, category: String?): List<Selection> {
+            if (category != null) check(root.optString("cat") == category)
+            val rows = root.getJSONArray(if (category == null) "result" else "playlists")
+            val seen = mutableSetOf<String>()
+            return buildList {
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val id = row.optString("id")
+                    val name = (row.opt("name") as? String)?.trim() ?: continue
+                    if (name.isEmpty() || !TRACK_ID.matches(id) || !seen.add(id)) continue
+                    val url = row.optString("coverImgUrl", row.optString("picUrl"))
+                    val cover = url.replaceFirst("http://", "https://").takeIf {
+                        it.matches(Regex("""https://p[0-9]+\.music\.126\.net/[^?#\s]+"""))
+                    }?.plus("?param=200y200").orEmpty()
+                    add(Selection(id, name, cover, row.optInt("trackCount").coerceAtLeast(0)))
+                }
+            }
+        }
+
         private val SESSION_NAMES = setOf("MUSIC_U", "__csrf", "NMTID")
         const val UA = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Safari/537.36 Chrome/91.0.4472.164 NeteaseMusicDesktop/3.0.6"

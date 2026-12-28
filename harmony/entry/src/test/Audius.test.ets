@@ -11,6 +11,12 @@ function countRows(row: string): number {
 
 export default function audiusTest(): void {
   describe('Audius', () => {
+    it('trendingMatchesGenreNotTitle', 0, () => {
+      const row = PUBLIC.replace('" Test "', '"Pop","genre":"Jazz"');
+      const response = JSON.parse('{"data":[' + row + ']}') as Record<string, Object>;
+      expect(Audius.parse(response, 'Jazz').length).assertEqual(1);
+      expect(Audius.parse(response, 'Pop').length).assertEqual(0);
+    });
     it('公开曲目去重，只使用来源编号', 0, () => {
       expect(countRows(PUBLIC + ',' + PUBLIC)).assertEqual(1);
       const song = Audius.parse(JSON.parse('{"data":[' + PUBLIC + ']}') as Record<string, Object>)[0];

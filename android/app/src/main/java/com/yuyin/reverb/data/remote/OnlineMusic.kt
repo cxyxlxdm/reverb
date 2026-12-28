@@ -58,11 +58,14 @@ object OnlineMusic {
         durationSec = song.seconds.toLong(), artists = listOfNotNull(MusicArtist.parse("audius:" + song.userId, song.artist))
     )
 
-    fun parse(body: String): List<OnlineSong> {
+    val genres = listOf("Electronic", "Hip-Hop/Rap", "Jazz", "Pop", "R&B/Soul", "Rock", "Classical", "Lo-Fi", "Ambient", "Folk", "Reggae", "Alternative", "Latin", "Blues", "World", "Country", "Metal", "Punk", "Soundtrack", "House", "Techno", "Deep House", "Trap", "Dubstep")
+
+    fun parse(body: String, genre: String? = null): List<OnlineSong> {
         val data = JSONObject(body).getJSONArray("data")
         val songs = linkedMapOf<String, OnlineSong>()
         for (i in 0 until data.length()) {
             val row = data.optJSONObject(i) ?: continue
+            if (genre != null && row.optString("genre") != genre) continue
             val id = row.opt("id") as? String ?: continue
             val title = (row.opt("title") as? String)?.trim() ?: continue
             if (!track.matches(id) || title.isEmpty() || row.opt("is_available") != true ||
@@ -76,22 +79,33 @@ object OnlineMusic {
         return songs.values.toList()
     }
 
-    fun search(term: String): List<OnlineSong> = try {
-        request(term, 20)
-    } catch (_: java.net.ProtocolException) {
-        request(term, 8)
-    } catch (_: java.io.EOFException) {
-        request(term, 8)
+    fun search(term: String) = request(term, null)
+
+    fun trending(genre: String?): List<OnlineSong> {
+        require(genre == null || genre in genres)
+        return request(null, genre)
     }
 
-    private fun request(term: String, limit: Int): List<OnlineSong> {
-        val url = "https://api.audius.co/v1/tracks/search".toHttpUrl().newBuilder()
-            .addQueryParameter("query", term).addQueryParameter("limit", limit.toString()).build()
+    private fun request(term: String?, genre: String?): List<OnlineSong> = try {
+        request(term, genre, 20)
+    } catch (_: java.net.ProtocolException) {
+        request(term, genre, 8)
+    } catch (_: java.io.EOFException) {
+        request(term, genre, 8)
+    }
+
+    private fun request(term: String?, genre: String?, limit: Int): List<OnlineSong> {
+        val url = "https://api.audius.co/v1/tracks/".toHttpUrl().newBuilder()
+            .addPathSegment(if (term == null) "trending" else "search")
+            .apply {
+                if (term == null) addQueryParameter("time", "week") else addQueryParameter("query", term)
+                if (genre != null) addQueryParameter("genre", genre)
+            }.addQueryParameter("limit", limit.toString()).build()
         return client.newCall(Request.Builder().url(url).build()).execute().use {
             check(it.isSuccessful)
             val source = checkNotNull(it.body).source()
             check(!source.request(4L * 1024 * 1024 + 1))
-            parse(source.readUtf8())
+            parse(source.readUtf8(), genre)
         }
     }
 }

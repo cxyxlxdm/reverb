@@ -81,6 +81,80 @@ final class NeteaseSource {
         return items.sorted { $0.liked && !$1.liked }
     }
 
+    struct Selection: Identifiable, Equatable {
+        let id: String
+        let title: String
+        let cover: String
+        let count: Int
+    }
+
+    private func discover(_ path: String, _ fields: [(String, String)] = []) async throws -> [String: Any] {
+        let session = auth.auth
+        let root = try json(await formData("https://music.163.com/api/" + path, fields))
+        try Task.checkCancellation()
+        guard session == auth.auth, Self.int(root["code"]) == 200 else { throw NeteaseError.http }
+        return root
+    }
+
+    func daily() async throws -> [NeteaseSong] {
+        let root = try await discover("v3/discovery/recommend/songs")
+        guard let data = root["data"] as? [String: Any], let rows = data["dailySongs"] as? [[String: Any]] else {
+            throw NeteaseError.badJSON
+        }
+        return Self.parseSongs(rows)
+    }
+
+    struct Category: Identifiable {
+        let id: String
+        let tags: [String]
+    }
+
+    func categories() async throws -> [Category] {
+        try Self.parseCategories(await discover("playlist/catalogue"))
+    }
+
+    nonisolated static func parseCategories(_ root: [String: Any]) throws -> [Category] {
+        guard let groups = root["categories"] as? [String: String],
+              let rows = root["sub"] as? [[String: Any]] else { throw NeteaseError.badJSON }
+        return groups.keys.sorted { (Int($0) ?? 0) < (Int($1) ?? 0) }.compactMap { key in
+            var seen = Set<String>()
+            let tags: [String] = rows.compactMap { row in
+                guard string(row["category"]) == key,
+                      let tag = (row["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      (1...64).contains(tag.count), seen.insert(tag).inserted else { return nil }
+                return tag
+            }
+            guard !tags.isEmpty, let name = groups[key] else { return nil }
+            return Category(id: name, tags: tags)
+        }
+    }
+
+    func selections(_ category: String?) async throws -> [Selection] {
+        let root: [String: Any]
+        if let category {
+            root = try await discover("playlist/list", [("cat", category), ("limit", "30"), ("order", "hot"),
+                                                       ("offset", "0"), ("total", "true")])
+        } else {
+            root = try await discover("personalized/playlist", [("limit", "30"), ("total", "true"), ("n", "1000")])
+        }
+        return try Self.parseSelections(root, category: category)
+    }
+
+    nonisolated static func parseSelections(_ root: [String: Any], category: String?) throws -> [Selection] {
+        guard category == nil || root["cat"] as? String == category,
+              let rows = root[category == nil ? "result" : "playlists"] as? [[String: Any]] else { throw NeteaseError.badJSON }
+        var seen = Set<String>()
+        return rows.compactMap { row in
+            let id = string(row["id"])
+            guard trackIdMatches(id), let name = (row["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !name.isEmpty, seen.insert(id).inserted else { return nil }
+            let url = string(row["coverImgUrl"] ?? row["picUrl"])
+            let cover = url.wholeMatch(of: #/https?://p[0-9]+\.music\.126\.net/[^?#\s]+/#) != nil
+                ? url.replacingOccurrences(of: "http://", with: "https://") + "?param=200y200" : ""
+            return Selection(id: id, title: name, cover: cover, count: max(0, int(row["trackCount"])))
+        }
+    }
+
     func search(_ term: String) async throws -> [NeteaseSong] {
         let data = try await formData("https://music.163.com/api/cloudsearch/pc", [
             ("s", term), ("type", "1"), ("limit", "30"), ("offset", "0")

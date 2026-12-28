@@ -55,7 +55,7 @@ enum OnlineMusic {
         struct Track: Decodable {
             struct Access: Decodable { let stream: Bool? }
             struct Artist: Decodable { let id, name: String? }
-            let id, title: String?
+            let id, title, genre: String?
             let user: Artist?
             let duration: Int?
             let is_available, is_unlisted, is_streamable, is_stream_gated: Bool?
@@ -65,11 +65,13 @@ enum OnlineMusic {
         let data: [Track]
     }
 
-    static func parse(_ data: Data) throws -> [OnlineSong] {
+    static let genres = ["Electronic", "Hip-Hop/Rap", "Jazz", "Pop", "R&B/Soul", "Rock", "Classical", "Lo-Fi", "Ambient", "Folk", "Reggae", "Alternative", "Latin", "Blues", "World", "Country", "Metal", "Punk", "Soundtrack", "House", "Techno", "Deep House", "Trap", "Dubstep"]
+
+    static func parse(_ data: Data, genre: String? = nil) throws -> [OnlineSong] {
         let rows = try JSONDecoder().decode(Response.self, from: data).data
         var seen = Set<String>()
         return rows.compactMap { row in
-            guard row.is_available == true, row.is_unlisted == false, row.is_streamable == true,
+            guard genre == nil || row.genre == genre, row.is_available == true, row.is_unlisted == false, row.is_streamable == true,
                   row.access_authorities?.isEmpty != false, row.allowed_api_keys?.isEmpty != false,
                   row.is_stream_gated == false, row.access?.stream == true,
                   let id = row.id, playerURL(id) != nil,
@@ -86,20 +88,31 @@ enum OnlineMusic {
     }
 
     static func search(_ term: String) async throws -> [OnlineSong] {
+        try await fetch(term, genre: nil)
+    }
+
+    static func trending(_ genre: String?) async throws -> [OnlineSong] {
+        if let genre, !genres.contains(genre) { throw URLError(.badURL) }
+        return try await fetch(nil, genre: genre)
+    }
+
+    private static func fetch(_ term: String?, genre: String?) async throws -> [OnlineSong] {
         // 长响应中途断开时仅缩小结果集重试一次，取消或服务端限流不重试。
-        do { return try await request(term, limit: 20) }
+        do { return try await request(term, genre: genre, limit: 20) }
         catch let error as URLError where error.code == .networkConnectionLost {
             try Task.checkCancellation()
-            return try await request(term, limit: 8)
+            return try await request(term, genre: genre, limit: 8)
         }
     }
 
-    private static func request(_ term: String, limit: Int) async throws -> [OnlineSong] {
+    private static func request(_ term: String?, genre: String?, limit: Int) async throws -> [OnlineSong] {
         var parts = URLComponents()
         parts.scheme = "https"
         parts.host = "api.audius.co"
-        parts.path = "/v1/tracks/search"
-        parts.queryItems = [URLQueryItem(name: "query", value: term), URLQueryItem(name: "limit", value: String(limit))]
+        parts.path = term == nil ? "/v1/tracks/trending" : "/v1/tracks/search"
+        parts.queryItems = [URLQueryItem(name: term == nil ? "time" : "query", value: term ?? "week"),
+                            URLQueryItem(name: "limit", value: String(limit))]
+        if let genre { parts.queryItems?.append(URLQueryItem(name: "genre", value: genre)) }
         parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = parts.url else { throw URLError(.badURL) }
         let session = URLSession(configuration: .ephemeral)
@@ -112,7 +125,7 @@ enum OnlineMusic {
             data.append(byte)
         }
         try Task.checkCancellation()
-        return try parse(data)
+        return try parse(data, genre: genre)
     }
 }
 

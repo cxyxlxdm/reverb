@@ -2,6 +2,27 @@ import XCTest
 @testable import Reverb
 
 final class OnlineMusicTests: XCTestCase {
+    func testPlaylistDiscovery() throws {
+        let groups = try NeteaseSource.parseCategories(["categories": ["1": "风格"],
+            "sub": [["category": 1, "name": "Jazz"], ["category": 1, "name": "Jazz"], ["category": 9, "name": "bad"]]])
+        XCTAssertEqual(groups.first?.tags, ["Jazz"])
+        let rows: [[String: Any]] = [["id": 4, "name": "A", "coverImgUrl": "http://p1.music.126.net/a"],
+                                    ["id": 4, "name": "B"], ["id": 7, "name": "C", "picUrl": "https://example.org/"],
+                                    ["id": "bad", "name": "X"]]
+        let items = try NeteaseSource.parseSelections(["cat": "Jazz", "playlists": rows], category: "Jazz")
+        XCTAssertEqual(items.map(\.id), ["4","7"])
+        XCTAssertEqual(items.first?.cover, "https://p1.music.126.net/a?param=200y200")
+        XCTAssertEqual(items.last?.cover, "")
+        XCTAssertThrowsError(try NeteaseSource.parseSelections(["cat": "Jazz", "playlists": rows], category: "Pop"))
+        XCTAssertEqual(items, try NeteaseSource.parseSelections(["result": rows], category: nil))
+    }
+
+    func testTrendingIsNotTitleSearch() throws {
+        let json = Data(#"{"data":[{"id":"Ab1","genre":"Jazz","title":"Pop","is_available":true,"is_unlisted":false,"is_streamable":true,"is_stream_gated":false,"access":{"stream":true}}]}"#.utf8)
+        XCTAssertEqual(try OnlineMusic.parse(json, genre: "Jazz").count, 1)
+        XCTAssertTrue(try OnlineMusic.parse(json, genre: "Pop").isEmpty)
+    }
+
     func testShareLinks() {
         let links = OnlineMusic.netEaseLinks("https://music.163.com/#/song?id=123&userid=9 " +
                                              "https://y.music.163.com/m/playlist?x=1&id=123")

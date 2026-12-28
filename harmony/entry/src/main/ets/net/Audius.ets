@@ -14,6 +14,7 @@ export function musicKey(e: Episode | null): string {
 }
 
 export class Audius {
+  static readonly genres: string[] = ['Electronic', 'Hip-Hop/Rap', 'Jazz', 'Pop', 'R&B/Soul', 'Rock', 'Classical', 'Lo-Fi', 'Ambient', 'Folk', 'Reggae', 'Alternative', 'Latin', 'Blues', 'World', 'Country', 'Metal', 'Punk', 'Soundtrack', 'House', 'Techno', 'Deep House', 'Trap', 'Dubstep'];
   static valid(key: string): boolean { return /^audius-track:[A-Za-z0-9]{1,32}$/.test(key); }
 
   static allowed(e: Episode, enabled: boolean): boolean {
@@ -36,12 +37,13 @@ export class Audius {
     return value === null || value === undefined || (Array.isArray(value) && value.length === 0);
   }
 
-  static parse(body: Record<string, Object>): Episode[] {
+  static parse(body: Record<string, Object>, genre: string = ''): Episode[] {
     if (!Array.isArray(body['data'])) throw new Error('Invalid Audius response');
     const tracks = new Map<string, Episode>();
     for (const raw of J.arr(body, 'data')) {
       if (!raw || typeof raw !== 'object') continue;
       const row = raw as Record<string, Object>;
+      if (genre && row['genre'] !== genre) continue;
       const key = PREFIX + J.asStr(row['id']);
       const title = J.asStr(row['title']).trim();
       const access = J.obj(row, 'access');
@@ -59,8 +61,17 @@ export class Audius {
   }
 
   static async search(query: string): Promise<Episode[]> {
-    const text = await Http.text(TRACKS + 'search?query=' + encodeURIComponent(query.trim()) + '&limit=20', 15000);
+    return Audius.fetchTracks('search?query=' + encodeURIComponent(query.trim()), '');
+  }
+
+  static async trending(genre: string = ''): Promise<Episode[]> {
+    if (genre && !Audius.genres.includes(genre)) throw new Error('Unknown Audius genre');
+    return Audius.fetchTracks('trending?time=week' + (genre ? '&genre=' + encodeURIComponent(genre) : ''), genre);
+  }
+
+  private static async fetchTracks(path: string, genre: string): Promise<Episode[]> {
+    const text = await Http.text(TRACKS + path + '&limit=20', 15000);
     if (!text || text.length > 4 * 1024 * 1024) throw new Error('Audius search failed');
-    return Audius.parse(JSON.parse(text) as Record<string, Object>);
+    return Audius.parse(JSON.parse(text) as Record<string, Object>, genre);
   }
 }
