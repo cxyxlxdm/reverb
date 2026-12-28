@@ -42,7 +42,7 @@
     <string name="listen_lt1m">小于 1 分钟</string>
     <string name="unknown_channel">未知频道</string>
     <string name="footprint_share">分享足迹</string>
-    <string name="footprint_empty">还没有印记。听完一集，在播放页「更多」里盖一枚吧</string>
+    <string name="footprint_empty">还没有听觉印记\n在播放页随时点「%1$s」，记录心情。</string>
     <string name="radio_next">换一集</string>
     <string name="radio_empty">暂时没找到可播放的节目，稍后再试</string>
 

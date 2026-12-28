@@ -42,7 +42,7 @@
     <string name="listen_lt1m">Menos de 1 min</string>
     <string name="unknown_channel">Canal desconocido</string>
     <string name="footprint_share">Compartir huella</string>
-    <string name="footprint_empty">Aún no hay sellos. Termina un episodio y séllalo desde el menú Más del reproductor</string>
+    <string name="footprint_empty">Aún no hay sellos\nToca «%1$s» en el reproductor en cualquier momento para recordar cómo te sientes.</string>
     <string name="radio_next">Otro episodio</string>
     <string name="radio_empty">No se encontró ningún episodio reproducible, inténtalo más tarde</string>
 

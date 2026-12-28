@@ -96,7 +96,7 @@ fun StampsScreen(onBack: () -> Unit) {
         }
 
         if (stamps.isEmpty()) {
-            EmptyHint(stringResource(R.string.footprint_empty))
+            EmptyHint(stringResource(R.string.footprint_empty, stringResource(R.string.action_stamp)))
             return
         }
         LazyVerticalGrid(

@@ -604,7 +604,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             } else PlayerAction(
                 icon = Icons.Rounded.Verified,
                 label = stringResource(R.string.action_stamp),
-                a11yLabel = stringResource(if (currentSeal != null) R.string.stamp_edit else R.string.stamp_add),
+                a11yLabel = stringResource(if (currentSeal != null) R.string.stamp_edit else R.string.action_stamp),
                 tint = if (currentSeal != null) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = { sealDialogOpen = true }
@@ -864,7 +864,7 @@ internal fun PlayerMoreMenu(
             if (onOpenStamp == null || stampShortcut) {
                 action(R.string.a11y_queue, Icons.AutoMirrored.Rounded.QueueMusic, onOpenQueue)
             } else {
-                action(if (stamped) R.string.stamp_edit else R.string.stamp_add, Icons.Rounded.Verified, onOpenStamp)
+                action(if (stamped) R.string.stamp_edit else R.string.action_stamp, Icons.Rounded.Verified, onOpenStamp)
             }
             if (onChangeShortcut != null) {
                 action(

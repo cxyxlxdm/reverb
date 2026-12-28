@@ -42,7 +42,7 @@
     <string name="listen_lt1m">Less than 1 min</string>
     <string name="unknown_channel">Unknown channel</string>
     <string name="footprint_share">Share footprint</string>
-    <string name="footprint_empty">No stamps yet. Finish an episode and stamp it from the player\'s More menu</string>
+    <string name="footprint_empty">No stamps yet\nTap “%1$s” in the player at any time to mark how you feel.</string>
     <string name="radio_next">Next episode</string>
     <string name="radio_empty">No playable episode found, try again later</string>
 
