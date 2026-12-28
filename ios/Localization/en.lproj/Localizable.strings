@@ -665,3 +665,5 @@
 "上一集" = "Previous episode";
 "快退 %lld 秒" = "Skip back %lld seconds";
 "快进 %lld 秒" = "Skip forward %lld seconds";
+
+"回到正在听" = "Back to playback";

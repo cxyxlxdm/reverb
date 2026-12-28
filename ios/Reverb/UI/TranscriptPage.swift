@@ -78,8 +78,16 @@ struct TranscriptPage: View {
         return t.isEmpty ? nil : t
     }
 
-    /// 搜索且有关键词时不自动跟读 —— 否则播放每两句就把用户从命中处拽走。
-    private var autoFollow: Bool { !(searching && !trimmedQuery.isEmpty) }
+    /// 开始识别时可跟随新稿。用户主动回到播放处后只跟播放头，即使识别仍在继续。
+    private enum Follow { case automatic, reading, playback }
+    @State private var follow: Follow = .automatic
+    @AccessibilityFocusState private var focusedLine: Int?
+
+    private func readHere() {
+        guard follow != .reading else { return }
+        follow = .reading
+        scrollTarget = nil
+    }
 
     private var localeId: String {
         switch env.settings.language {
@@ -104,6 +112,8 @@ struct TranscriptPage: View {
         .padding(.vertical, 16)
         .task(id: episode.id + "|" + localeId) {
             // 换集/换语言:在途翻译与旧译文一并作废(磁盘缓存不动)
+            follow = .automatic
+            closeSearch()
             translator.reset()
             await transcripts.prepare(episode: episode, localeId: localeId)
         }
@@ -111,7 +121,13 @@ struct TranscriptPage: View {
             anchorMs = new
             anchorAt = Date()
         }
-        // 稿子变了(流式追加 / 换集)就重算一次命中;关键词没变时命中位置会随后移,必须跟着重算
+        .onChange(of: trimmedQuery) { _, _ in
+            refreshSearch(transcripts.segments, locateFirst: true)
+        }
+        .onChange(of: focusedLine) { _, line in
+            if line != nil { readHere() }
+        }
+        // 新增稿件只刷新匹配范围，不能把读者拉回第一处。
         .onChange(of: transcripts.segments) { _, segs in
             refreshSearch(segs)
             prepareShareFiles(segs)
@@ -133,6 +149,7 @@ struct TranscriptPage: View {
                 Text("转录").font(.headline)
                 Spacer()
                 Button {
+                    readHere()
                     searching = true
                 } label: {
                     Image(systemName: "magnifyingglass")
@@ -156,10 +173,14 @@ struct TranscriptPage: View {
 
     // MARK: - 搜索与导出
 
-    private func refreshSearch(_ segments: [TranscribedSegment]) {
+    private func refreshSearch(_ segments: [TranscribedSegment], locateFirst: Bool = false) {
         searchResult = TranscriptSearch.find(segments: segments, query: trimmedQuery)
-        cursor = 0
-        if let first = searchResult.hits.first { scrollTarget = first.index }
+        if locateFirst {
+            cursor = 0
+            scrollTarget = searchResult.hits.first?.index
+        } else {
+            cursor = min(cursor, max(0, searchResult.hits.count - 1))
+        }
     }
 
     private func step(_ delta: Int) {
@@ -176,6 +197,7 @@ struct TranscriptPage: View {
 
     private func closeSearch() {
         searching = false
+        scrollTarget = nil
         query = ""
         cursor = 0
         searchResult = TranscriptSearch.empty
@@ -218,10 +240,9 @@ struct TranscriptPage: View {
             progress("正在准备音频…")
         case .installingModel:
             progress("正在下载语言模型…")
-        case .running:
-            transcriptList(runningTail: true)
-        case .done:
-            transcriptList(runningTail: false)
+        case .running, .done:
+            // 同一份列表保留滚动位置，识别完成时不重建。
+            transcriptList(runningTail: transcripts.state == .running)
         case .failed(let msg):
             retry(msg)
         case .unsupportedLocale:
@@ -285,7 +306,7 @@ struct TranscriptPage: View {
         let markColor = Color.primary.opacity(0.20)
         VStack(alignment: .leading, spacing: 3) {
             Group {
-                if idx == current {
+                if idx == current && follow != .reading {
                     KaraokeLine(seg: seg, accent: accent,
                                 anchorMs: anchorMs, anchorAt: anchorAt,
                                 speed: player.speed, isPlaying: player.isPlaying && active,
@@ -305,6 +326,7 @@ struct TranscriptPage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+        .accessibilityFocused($focusedLine, equals: idx)
         .onTapGesture { player.seek(toMs: seg.startMs) }
         .id(idx)
     }
@@ -354,8 +376,35 @@ struct TranscriptPage: View {
                 .padding(.vertical, 4)
                 .textSelection(.enabled)
             }
-            .onChange(of: currentIndex) { _, new in
-                if !runningTail, autoFollow, let new {
+            // 只响应真实手势，scrollTo 和新增尾句引发的布局变化不算手动阅读。
+            .simultaneousGesture(DragGesture(minimumDistance: 5).onChanged { _ in readHere() })
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.24).onEnded { _ in readHere() })
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if follow == .reading {
+                    Button {
+                        closeSearch()
+                        follow = .playback
+                        if let index = current ?? transcripts.segments.indices.first {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                proxy.scrollTo(index, anchor: .center)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "waveform")
+                            Text("回到正在听")
+                            Text(Fmt.clock(player.positionMs)).monospacedDigit()
+                        }
+                        .font(.callout.weight(.medium))
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(.regularMaterial, in: Capsule())
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .onChange(of: current, initial: true) { _, new in
+                if follow != .reading, !runningTail || follow == .playback, let new {
                     withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(new, anchor: .center) }
                 }
             }
@@ -367,10 +416,10 @@ struct TranscriptPage: View {
                 }
             }
             .onChange(of: transcripts.segments.count) { _, _ in
-                if runningTail { withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo("tail", anchor: .bottom) } }
+                if runningTail, follow == .automatic { withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo("tail", anchor: .bottom) } }
             }
             .onChange(of: transcripts.volatileTail) { _, _ in
-                if runningTail { proxy.scrollTo("tail", anchor: .bottom) }
+                if runningTail, follow == .automatic { proxy.scrollTo("tail", anchor: .bottom) }
             }
         }
     }

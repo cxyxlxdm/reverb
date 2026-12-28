@@ -663,3 +663,5 @@
 "上一集" = "Épisode précédent";
 "快退 %lld 秒" = "Reculer de %lld secondes";
 "快进 %lld 秒" = "Avancer de %lld secondes";
+
+"回到正在听" = "Revenir à la lecture";
