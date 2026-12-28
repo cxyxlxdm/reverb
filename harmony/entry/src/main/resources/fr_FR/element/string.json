@@ -1357,6 +1357,10 @@
       "value": "Cette annotation sera supprimée, sans récupération possible.\n\n« %1$s »"
     },
     {
+      "name": "mini_open_player",
+      "value": "Ouvrir le lecteur"
+    },
+    {
       "name": "a11y_expand_player",
       "value": "Développer le lecteur"
     },

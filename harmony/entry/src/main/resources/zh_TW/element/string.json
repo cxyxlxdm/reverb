@@ -1357,6 +1357,10 @@
       "value": "將刪除這條批註，無法復原。\n\n「%1$s」"
     },
     {
+      "name": "mini_open_player",
+      "value": "開啟播放頁"
+    },
+    {
       "name": "a11y_expand_player",
       "value": "展開播放條"
     },

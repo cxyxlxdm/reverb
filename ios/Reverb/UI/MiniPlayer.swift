@@ -7,6 +7,7 @@ struct MiniPlayer: View {
     @EnvironmentObject var settings: SettingsStore
     var onOpen: () -> Void
     @State private var showQueue = false
+    @State private var selectedChannel: Podcast?
     @State private var width: CGFloat = 0
     @ScaledMetric(relativeTo: .callout) private var titleWidth: CGFloat = 112
 
@@ -46,45 +47,73 @@ struct MiniPlayer: View {
 
             HStack(spacing: 0) {
                 if let ep = player.current {
-                    HStack(spacing: 11) {
-                        // 封面的第二重语义与列表行同一条(Android `MiniPlayer` 的
-                        // `coverChannelJump`):点头像进频道页,点其余部分展开播放页。
-                        // 两者是**兄弟**而不是嵌套 —— 把 NavigationLink 塞进 Button 的 label 里,
-                        // 命中会被外层 Button 吃掉,头像点了只会展开播放页。
-                        if let channel = ep.channelRef {
-                            NavigationLink(value: channel) {
-                                Artwork(url: ep.artworkUrl, size: 42, corner: 8)
-                                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                    HStack(spacing: 0) {
+                        Artwork(url: ep.artworkUrl, size: 42, corner: 8)
+                            .frame(width: 44, height: 44)
+                            .padding(.trailing, 10)
+                            .contentShape(Rectangle())
+                            .gesture(
+                                LongPressGesture(minimumDuration: 0.5)
+                                    .exclusively(before: TapGesture())
+                                    .onEnded { result in
+                                        switch result {
+                                        case .first:
+                                            if let channel = ep.channelRef { selectedChannel = channel }
+                                            else { onOpen() }
+                                        case .second: onOpen()
+                                        }
+                                    }
+                            )
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text("打开播放页"))
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { onOpen() }
+                            .accessibilityIdentifier("mini.cover")
+                        VStack(alignment: .leading, spacing: 0) {
+                            Button(action: onOpen) {
+                                Text(ep.title).font(.callout).fontWeight(.medium).lineLimit(1)
+                                    .frame(maxWidth: .infinity, minHeight: 25, alignment: .leading)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(Text("进入频道页"))
-                        } else {
-                            Artwork(url: ep.artworkUrl, size: 42, corner: 8)
-                        }
-                        Button {
-                            if player.playbackError != nil { player.retry() } else { onOpen() }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(ep.title).font(.callout).fontWeight(.medium).lineLimit(1)
-                                if let reason = player.playbackError {
-                                    Text(reason).font(.caption).foregroundStyle(.primary)
-                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                                } else {
-                                    Text(ep.podcastTitle).font(.caption)
-                                        .foregroundStyle(.secondary).lineLimit(1)
+                            .accessibilityHint(Text("打开播放页"))
+                            .accessibilityIdentifier("mini.title")
+                            .contextMenu {
+                                Button(role: .destructive) { player.closeWithUndo() } label: {
+                                    Label("关闭播放器", systemImage: "xmark")
                                 }
                             }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
+                            .accessibilityAction(named: Text("关闭播放器")) { player.closeWithUndo() }
+                            if let reason = player.playbackError {
+                                Button { player.retry() } label: {
+                                    Text(reason).font(.caption).foregroundStyle(.primary)
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHint(Text("重新加载音频"))
+                            } else if let channel = ep.channelRef, !ep.podcastTitle.isEmpty {
+                                Button { selectedChannel = channel } label: {
+                                    HStack(spacing: 4) {
+                                        Text(ep.podcastTitle).lineLimit(1)
+                                        Image(systemName: "chevron.right").font(.caption2).accessibilityHidden(true)
+                                    }
+                                    .font(.caption).foregroundStyle(accent)
+                                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHint(Text("进入频道页"))
+                                .accessibilityIdentifier("mini.channel")
+                            } else {
+                                Text(ep.podcastTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                                    .contentShape(Rectangle()).onTapGesture(perform: onOpen)
+                            }
                         }
-                        .buttonStyle(.plain)
                     }
-                    .contextMenu {
-                        Button(role: .destructive) { player.closeWithUndo() } label: {
-                            Label("关闭播放器", systemImage: "xmark")
-                        }
-                    }
-                    .accessibilityAction(named: Text("关闭播放器")) { player.closeWithUndo() }
+                    .navigationDestination(item: $selectedChannel) { PodcastDetailView(podcast: $0) }
 
                     Button {
                         if player.playbackError != nil { player.retry() } else { player.togglePlayPause() }

@@ -1357,6 +1357,10 @@
       "value": "将删除这条批注，无法恢复。\n\n「%1$s」"
     },
     {
+      "name": "mini_open_player",
+      "value": "打开播放页"
+    },
+    {
       "name": "a11y_expand_player",
       "value": "展开播放条"
     },

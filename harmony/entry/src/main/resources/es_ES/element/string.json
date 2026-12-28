@@ -1357,6 +1357,10 @@
       "value": "Esta anotación se eliminará y no podrá recuperarse.\n\n« %1$s »"
     },
     {
+      "name": "mini_open_player",
+      "value": "Abrir reproductor"
+    },
+    {
       "name": "a11y_expand_player",
       "value": "Expandir el reproductor"
     },

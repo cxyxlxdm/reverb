@@ -1357,6 +1357,10 @@
       "value": "This note will be deleted for good.\n\n\"%1$s\""
     },
     {
+      "name": "mini_open_player",
+      "value": "Open player"
+    },
+    {
       "name": "a11y_expand_player",
       "value": "Expand player"
     },
