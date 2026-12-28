@@ -109,18 +109,29 @@ export class NavStore {
     }
     NavStore.notify();
   }
+  private static removals: string[] = [];
+  static takeRemovals(): string[] {
+    const result = NavStore.removals;
+    NavStore.removals = [];
+    return result;
+  }
   static removeObjects(ids: string[]): void {
     if (!NavStore.loaded) return;
     const draft = NavStore.copy();
-    let changed = false;
+    const affected: string[] = [];
     SCENES.forEach((key: string) => {
       const target = draft.scenes[key];
       if (target.items.some((id: string) => ids.includes(id))) {
-        changed = true;
+        affected.push(key);
         draft.scenes[key] = scene(target.items.filter((id: string) => !ids.includes(id)), target.home, target.musicLanding);
       }
     });
-    if (changed && !NavStore.commit(draft, true, true)) NavStore.recovery = true;
+    if (!affected.length) return;
+    NavStore.removals = affected;
+    if (!NavStore.commit(draft, true, true)) {
+      NavStore.removals = [];
+      NavStore.recovery = true;
+    }
   }
   static notify(): void {
     AppStorage.setOrCreate(NAV_CHANGED, (AppStorage.get<number>(NAV_CHANGED) ?? 0) + 1);

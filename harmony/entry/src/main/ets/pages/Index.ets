@@ -1077,6 +1077,11 @@ struct Index {
   }
   private refreshLayout(): void {
     if (!NavStore.loaded) return;
+    const affected = NavStore.takeRemovals();
+    if (affected.length) {
+      const labels = affected.map((key: string) => navLabel(key)).join(' · ');
+      this.getUIContext().getPromptAction().showToast({ message: L.s('mod_remove') + ' · ' + labels });
+    }
     this.routes = NavStore.current().items.slice();
     this.lastTabTapIdx = -1;
     this.syncTabToVisible();
