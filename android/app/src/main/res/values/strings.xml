@@ -947,4 +947,11 @@
     <string name="mark_hint">松手跳转，向下滑动取消</string>
     <string name="mark_note">批注</string>
     <string name="mark_chapter">章节</string>
+    <string name="post_flip">翻面编辑</string>
+    <string name="post_front">预览正面</string>
+    <string name="post_note">选择批注</string>
+    <string name="post_write">写一句话（可选）</string>
+    <string name="post_link">附公开节目链接</string>
+    <string name="post_none">没有可分享的公开链接</string>
+    <string name="post_excerpt">请节选至 80 字以内</string>
 </resources>

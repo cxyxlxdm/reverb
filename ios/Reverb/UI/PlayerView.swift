@@ -37,10 +37,8 @@ struct PlayerView: View {
     @State private var noteForEpisode = ""
     /// 剪藏同样要冻结「按下那一刻」的集与位置:渲染封面要等一次网络/磁盘读,
     /// 用实时值会在等待期间换成下一集或往后跑几秒(与批注同一条门)。
-    @State private var clipEpisode: Episode?
-    @State private var clipPosMs = 0
-    @State private var clipImage: UIImage?
-    @State private var showClip = false
+    @State private var postcard: SoundMoment?
+
     @EnvironmentObject private var downloads: DownloadStore
     @EnvironmentObject private var downloadManager: DownloadManager
     @State private var confirmDeleteDownload = false
@@ -118,25 +116,7 @@ struct PlayerView: View {
         .sheet(isPresented: $showNotes) {
             if let ep = player.current { descriptionSheet(ep) }
         }
-        .sheet(isPresented: $showClip) {
-            Group {
-                if let image = clipImage {
-                    ShareCardPreview(
-                        title: "剪藏海报",
-                        image: image,
-                        fileName: "reverb-moment-\(abs((clipEpisode?.id ?? "x").hashValue)).png",
-                        accent: accent)
-                } else {
-                    VStack(spacing: 12) {
-                        ProgressView()
-                        Text("正在生成…").font(.callout).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .presentationDetents([.medium])
-                }
-            }
-            .task(id: clipEpisode?.id) { await renderClip() }
-        }
+        .sheet(item: $postcard) { SoundPostcard(moment: $0) }
         .sheet(item: $channel) { p in
             NavigationStack {
                 PodcastDetailView(podcast: p)
@@ -659,12 +639,9 @@ struct PlayerView: View {
                         .accessibilityIdentifier("player.transcript.grid")
                 }
                 secondaryButton("待播", symbol: "text.line.first.and.arrowtriangle.forward") { showQueue = true }
-                secondaryButton("剪藏", symbol: "bookmark") {
-                    clipEpisode = ep
-                    clipPosMs = player.positionMs
-                    clipImage = nil
-                    showClip = true
-                }
+                secondaryButton("分享此刻", symbol: "square.and.arrow.up") {
+                    postcard = SoundMoment(ep: ep, ms: player.positionMs)
+                }.accessibilityIdentifier("player.postcard")
                 if !ep.isLive && !BilibiliSource.isPseudo(ep.audioUrl) {
                     // 与其余四颗同为带字胶囊:早先这里是个 36pt 圆钮,夹在胶囊里像个漏排版的小件。
                     downloadPill(ep)
@@ -897,15 +874,6 @@ struct PlayerView: View {
                 }
         }
         .tint(accent)
-    }
-
-    /// 生成剪藏海报。封面先取到再渲染 —— `AsyncImage` 的异步链在 `ImageRenderer`
-    /// 那一帧里还没回来,不先 `await` 就会渲染出占位方块。
-    private func renderClip() async {
-        guard let ep = clipEpisode else { return }
-        let art = await loadUIImage(ep.artworkUrl)
-        let card = MomentCard(episode: ep, positionMs: clipPosMs, accent: accent, artwork: art)
-        clipImage = renderImage(card)
     }
 
     /// `%.2g` 会把 1.25 印成 `1.2×`、1.75 印成 `1.8×`(两位有效数字),菜单里选的那档

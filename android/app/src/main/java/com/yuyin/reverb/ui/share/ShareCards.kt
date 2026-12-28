@@ -49,7 +49,7 @@ object ShareCards {
     }
 
     /** 剪藏卡片:封面 + 标题 + 频道 + 时间点 + 水墨波纹,记录「此刻听到的这一段」。 */
-    internal suspend fun momentCard(context: Context, moment: Moment): Bitmap =
+    internal suspend fun momentCard(context: Context, moment: Moment, words: String, includeLink: Boolean): Bitmap =
         withContext(Dispatchers.IO) {
             val w = 1080
             val h = 1500
@@ -59,9 +59,9 @@ object ShareCards {
 
             // 封面
             val art = loadArtwork(context, moment.artworkUrl)
-            val artSize = 560
+            val artSize = if (words.isEmpty()) 560 else 430
             val artLeft = (w - artSize) / 2f
-            val artTop = 150f
+            val artTop = if (words.isEmpty()) 150f else 100f
             if (art != null) drawRoundedBitmap(c, art, RectF(artLeft, artTop, artLeft + artSize, artTop + artSize), 40f)
             else {
                 val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK2 }
@@ -77,11 +77,13 @@ object ShareCards {
                 y = drawWrappedCentered(c, moment.podcastTitle, w, y, textSize = 38f, color = CELADON, bold = false, maxLines = 1, sidePad = 120)
             y += 40f
             // 时间点徽标
-            val badge = "剪藏 · ${formatClock(moment.positionMs)}"
-            drawCenteredText(c, badge, w / 2f, y + 30f, 40f, GOLD, bold = false)
-
-            // 底部落款
-            drawCenteredText(c, "余音 · 每一段余音都值得留存", w / 2f, h - 70f, 34f, DIM, bold = false)
+            drawCenteredText(c, formatClock(moment.positionMs), w / 2f, y + 30f, 40f, GOLD, bold = false)
+            if (words.isNotEmpty()) {
+                drawWrappedCentered(c, words, w, y + 100f, textSize = 39f, color = TEXT,
+                    bold = false, maxLines = 7, sidePad = 110)
+            }
+            if (includeLink && moment.link != null)
+                drawCenteredText(c, moment.link, w / 2f, h - 82f, 29f, CELADON, bold = false)
             bmp
         }
 

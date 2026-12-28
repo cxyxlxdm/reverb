@@ -1,4 +1,5 @@
-import { NoteStore } from '../store/NoteStore';
+import { postcardLink, postcardText } from '../util/Postcard';
+import { EpisodeNote, NoteStore } from '../store/NoteStore';
 import { timelineMarks } from '../playback/AudioMarks';
 import { ResumeContext } from '../util/ResumeContext';
 import { isMusic } from '../net/Audius';
@@ -70,7 +71,10 @@ export struct PlayerPage {
   // 预览时冻结单集、印记和进度，切集后仍导出点按那一刻的卡片。
   private momentEpisode: Episode | null = null;
   private momentPosMs: number = 0;
-  private momentSeal: string = '';
+  @State editingPost: boolean = false;
+  @State postLink: boolean = false;
+  @State postDraft: string = '';
+  private publicLink: string = '';
   @State showSeals: boolean = false;
   /**
    * 批注弹层的显位,与 `showSeals` 同一手法(半模态,见 `episodeActions` 的注释)。
@@ -778,7 +782,11 @@ export struct PlayerPage {
         if (this.player.current === null || this.exportingMoment) return;
         this.momentEpisode = this.player.current;
         this.momentPosMs = this.player.positionMs;
-        this.momentSeal = this.currentSeal();
+        this.postLink = false;
+        this.editingPost = false;
+        this.postDraft = '';
+        this.publicLink = postcardLink(this.momentEpisode, this.app.subscriptions.subscriptions,
+          (url: string) => this.app.repository.authStore.headerForUrl(url) !== null);
         this.momentHint = '';
         this.showMoment = true;
       })
@@ -954,20 +962,54 @@ export struct PlayerPage {
   momentPreview() {
     Scroll() {
       Column({ space: 16 }) {
-        if (this.momentEpisode !== null) {
+        Button(L.s(this.editingPost ? 'post_front' : 'post_flip')).width('86%')
+          .enabled(!this.exportingMoment && postcardText(this.postDraft).length <= 80)
+          .onClick(() => { this.editingPost = !this.editingPost; })
+        if (this.editingPost) {
+          TextArea({ text: this.postDraft, placeholder: L.s('post_write') }).width('86%').height(112)
+            .onChange((value: string) => { this.postDraft = value; })
+          if (postcardText(this.postDraft).length > 80) {
+            Text(L.s('post_excerpt')).fontColor(this.scheme.primary)
+          }
+          if (this.publicLink.length > 0) {
+            Row({ space: 12 }) {
+              Text(L.s('post_link')).fontColor(this.scheme.onBackground)
+              Toggle({ type: ToggleType.Switch, isOn: this.postLink })
+                .onChange((value: boolean) => { this.postLink = value; })
+            }
+            Text(this.publicLink).fontSize(12).fontColor(this.scheme.onSurfaceVariant)
+          } else {
+            Text(L.s('post_none')).fontColor(this.scheme.onSurfaceVariant)
+          }
+          if (this.postNotes().length > 0) {
+            Text(L.s('post_note')).fontColor(this.scheme.primary)
+            ForEach(this.postNotes(), (note: EpisodeNote) => {
+              Text(note.text).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+                .width('86%').padding(12).fontColor(this.scheme.onBackground)
+                .onClick(() => { this.postDraft = note.text; })
+            }, (note: EpisodeNote) => note.noteId)
+          }
+        } else if (this.momentEpisode !== null) {
           MomentCard({
             scheme: this.scheme, fontScale: this.fontScale,
-            episode: this.momentEpisode, positionMs: this.momentPosMs, seal: this.momentSeal
+            episode: this.momentEpisode, positionMs: this.momentPosMs, words: postcardText(this.postDraft),
+            link: this.postLink ? this.publicLink : ''
           }).id('reverb-moment-card')
+          Button(L.s('moment_save_picture')).width('86%').enabled(!this.exportingMoment)
+            .onClick(() => { this.exportMoment(true); })
+          Button(L.s('moment_system_share')).width('86%').enabled(!this.exportingMoment)
+            .onClick(() => { this.exportMoment(false); })
         }
-        Button(L.s('moment_save_picture')).width('86%').enabled(!this.exportingMoment)
-          .onClick(() => { this.exportMoment(true); })
-        Button(L.s('moment_system_share')).width('86%').enabled(!this.exportingMoment)
-          .onClick(() => { this.exportMoment(false); })
         Button(L.s('action_cancel')).width('86%').enabled(!this.exportingMoment)
           .onClick(() => { this.showMoment = false; })
       }.width('100%').padding({ top: 28, bottom: 28 })
     }.width('100%')
+  }
+
+  private postNotes(): EpisodeNote[] {
+    const ep = this.momentEpisode;
+    if (!ep) return [];
+    return this.notes.notes.filter((n: EpisodeNote) => n.episode.id === ep.id && n.episode.audioUrl === ep.audioUrl);
   }
 
   private async exportMoment(save: boolean): Promise<void> {

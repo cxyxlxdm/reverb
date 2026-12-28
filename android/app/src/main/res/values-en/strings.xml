@@ -923,4 +923,11 @@
     <string name="mark_hint">Release to seek · Drag down to cancel</string>
     <string name="mark_note">Note</string>
     <string name="mark_chapter">Chapter</string>
+    <string name="post_flip">Edit back</string>
+    <string name="post_front">Preview front</string>
+    <string name="post_note">Choose note</string>
+    <string name="post_write">Add a line (optional)</string>
+    <string name="post_link">Include public show link</string>
+    <string name="post_none">No public link available</string>
+    <string name="post_excerpt">Trim to 80 characters</string>
 </resources>

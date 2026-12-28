@@ -923,4 +923,11 @@
     <string name="mark_hint">Suelta para saltar o desliza hacia abajo para cancelar</string>
     <string name="mark_note">Nota</string>
     <string name="mark_chapter">Capítulo</string>
+    <string name="post_flip">Editar reverso</string>
+    <string name="post_front">Ver anverso</string>
+    <string name="post_note">Elegir nota</string>
+    <string name="post_write">Escribe algo (opcional)</string>
+    <string name="post_link">Incluir enlace público del programa</string>
+    <string name="post_none">Sin enlace público disponible</string>
+    <string name="post_excerpt">Reduce a 80 caracteres</string>
 </resources>

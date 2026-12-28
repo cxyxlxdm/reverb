@@ -2579,6 +2579,34 @@
     {
       "name": "mark_chapter",
       "value": "章節"
+    },
+    {
+      "name": "post_flip",
+      "value": "翻面編輯"
+    },
+    {
+      "name": "post_front",
+      "value": "預覽正面"
+    },
+    {
+      "name": "post_note",
+      "value": "選擇批註"
+    },
+    {
+      "name": "post_write",
+      "value": "寫一句話（選填）"
+    },
+    {
+      "name": "post_link",
+      "value": "附公開節目連結"
+    },
+    {
+      "name": "post_none",
+      "value": "沒有可分享的公開連結"
+    },
+    {
+      "name": "post_excerpt",
+      "value": "請節選至 80 字以內"
     }
   ]
 }

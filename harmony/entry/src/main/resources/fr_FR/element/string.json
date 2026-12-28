@@ -2579,6 +2579,34 @@
     {
       "name": "mark_chapter",
       "value": "Chapitre"
+    },
+    {
+      "name": "post_flip",
+      "value": "Modifier le verso"
+    },
+    {
+      "name": "post_front",
+      "value": "Voir le recto"
+    },
+    {
+      "name": "post_note",
+      "value": "Choisir une note"
+    },
+    {
+      "name": "post_write",
+      "value": "Quelques mots (facultatif)"
+    },
+    {
+      "name": "post_link",
+      "value": "Ajouter le lien public du podcast"
+    },
+    {
+      "name": "post_none",
+      "value": "Aucun lien public disponible"
+    },
+    {
+      "name": "post_excerpt",
+      "value": "Limiter à 80 caractères"
     }
   ]
 }

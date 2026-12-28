@@ -1,3 +1,4 @@
+import { postcardText } from '../util/Postcard';
 import image from '@ohos.multimedia.image';
 import fs from '@ohos.file.fs';
 import photoAccessHelper from '@ohos.file.photoAccessHelper';
@@ -19,12 +20,17 @@ export struct MomentCard {
   @Prop fontScale: number;
   @Prop episode: Episode;
   @Prop positionMs: number;
-  @Prop seal: string = '';
+  @Prop words: string = '';
+  @Prop link: string = '';
 
   build() {
     Column({ space: 14 }) {
       Artwork({ scheme: this.scheme, url: this.episode.artworkUrl, dim: 150, corner: 16 })
-      Text(this.episode.title)
+      if (this.words.length > 0) {
+        Text(this.words).width('100%').fontSize(17 * this.fontScale).fontColor(this.scheme.primary)
+        Row().width(40).height(2).backgroundColor(this.scheme.secondary).borderRadius(2)
+      }
+      Text(postcardText(this.episode.title))
         .fontSize(17 * this.fontScale)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.scheme.onBackground)
@@ -32,27 +38,14 @@ export struct MomentCard {
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .textAlign(TextAlign.Center)
         .width('100%')
-      Text(this.episode.podcastTitle)
+      Text(postcardText(this.episode.podcastTitle))
         .fontSize(13 * this.fontScale)
         .fontColor(this.scheme.onSurfaceVariant)
         .maxLines(1)
-      Row({ space: 8 }) {
-        if (this.seal.length > 0) {
-          Text(this.seal)
-            .fontSize(18 * this.fontScale)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.scheme.primary)
-        }
-        Text(formatTime(this.positionMs))
-          .fontSize(13 * this.fontScale)
-          .fontColor(this.scheme.primary)
+      Text(formatTime(this.positionMs)).fontSize(13 * this.fontScale).fontColor(this.scheme.primary)
+      if (this.link.length > 0) {
+        Text(this.link).fontSize(11).fontColor(this.scheme.primary)
       }
-      .alignItems(VerticalAlign.Center)
-      // 一道「梁金」细线 + 落款
-      Row().width(40).height(3).backgroundColor(this.scheme.secondary).borderRadius(2)
-      Text('余音 · Reverb')
-        .fontSize(11 * this.fontScale)
-        .fontColor(this.scheme.onSurfaceVariant)
     }
     .width(320)
     .padding(26)

@@ -2579,6 +2579,34 @@
     {
       "name": "mark_chapter",
       "value": "Chapter"
+    },
+    {
+      "name": "post_flip",
+      "value": "Edit back"
+    },
+    {
+      "name": "post_front",
+      "value": "Preview front"
+    },
+    {
+      "name": "post_note",
+      "value": "Choose note"
+    },
+    {
+      "name": "post_write",
+      "value": "Add a line (optional)"
+    },
+    {
+      "name": "post_link",
+      "value": "Include public show link"
+    },
+    {
+      "name": "post_none",
+      "value": "No public link available"
+    },
+    {
+      "name": "post_excerpt",
+      "value": "Trim to 80 characters"
     }
   ]
 }

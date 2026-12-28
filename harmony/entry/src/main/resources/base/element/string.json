@@ -2579,6 +2579,34 @@
     {
       "name": "mark_chapter",
       "value": "章节"
+    },
+    {
+      "name": "post_flip",
+      "value": "翻面编辑"
+    },
+    {
+      "name": "post_front",
+      "value": "预览正面"
+    },
+    {
+      "name": "post_note",
+      "value": "选择批注"
+    },
+    {
+      "name": "post_write",
+      "value": "写一句话（可选）"
+    },
+    {
+      "name": "post_link",
+      "value": "附公开节目链接"
+    },
+    {
+      "name": "post_none",
+      "value": "没有可分享的公开链接"
+    },
+    {
+      "name": "post_excerpt",
+      "value": "请节选至 80 字以内"
     }
   ]
 }

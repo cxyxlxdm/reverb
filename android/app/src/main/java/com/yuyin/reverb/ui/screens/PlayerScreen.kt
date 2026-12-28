@@ -608,7 +608,14 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                 icon = Icons.Rounded.Share,
                 label = stringResource(R.string.clip_share),
                 a11yLabel = stringResource(R.string.clip_share),
-                onClick = { moment = Moment(episode, position) }
+                onClick = {
+                    val own = container.noteStore.notes.value.filter {
+                        it.episode.id == episode.id && it.episode.audioUrl == episode.audioUrl
+                    }.map { it.text }
+                    moment = Moment(episode, position, container.subscriptionStore.subscriptions.value, own) {
+                        container.feedAuthStore.headerForUrl(it) != null
+                    }
+                }
             )
             PlayerAction(
                 icon = Icons.Rounded.EditNote,
@@ -1079,13 +1086,20 @@ private fun MomentPreview(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var image by remember(moment) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var editing by remember(moment) { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var draft by remember(moment) { mutableStateOf("") }
+    var includeLink by remember(moment) { mutableStateOf(false) }
+    val words = remember(draft) { moment.caption(draft) }
+    val tooLong = words.codePointCount(0, words.length) > 80
+    var image by remember(moment, editing) { mutableStateOf<android.graphics.Bitmap?>(null) }
     var sharing by remember { mutableStateOf(false) }
     val name = remember(moment) { "reverb-moment-${System.currentTimeMillis()}.png" }
 
-    LaunchedEffect(moment) {
+    LaunchedEffect(moment, editing) {
+        if (editing) return@LaunchedEffect
         try {
-            image = ShareCards.momentCard(context, moment)
+            image = ShareCards.momentCard(context, moment, words, includeLink)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -1098,19 +1112,46 @@ private fun MomentPreview(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.clip_share)) },
         text = {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val bitmap = image
-                if (bitmap == null) CircularProgressIndicator()
-                else Image(
-                    bitmap.asImageBitmap(),
-                    contentDescription = listOf(moment.title, moment.podcastTitle,
-                        ShareCards.formatClock(moment.positionMs)).filter { it.isNotBlank() }.joinToString(", "),
-                    modifier = Modifier.heightIn(max = 360.dp).clip(RoundedCornerShape(12.dp))
-                )
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButton(enabled = !sharing && !tooLong, onClick = { editing = !editing }) {
+                    Text(stringResource(if (editing) R.string.post_front else R.string.post_flip))
+                }
+                if (editing) {
+                    if (moment.notes.isNotEmpty()) Box {
+                        TextButton(onClick = { menu = true }) { Text(stringResource(R.string.post_note)) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            moment.notes.forEach { note ->
+                                DropdownMenuItem(text = { Text(note, maxLines = 2) }, onClick = {
+                                    draft = note
+                                    menu = false
+                                })
+                            }
+                        }
+                    }
+                    OutlinedTextField(value = draft, onValueChange = { draft = it }, maxLines = 7,
+                        label = { Text(stringResource(R.string.post_write)) }, isError = tooLong)
+                    if (tooLong) Text(stringResource(R.string.post_excerpt), color = MaterialTheme.colorScheme.error)
+                    if (moment.link != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(checked = includeLink, onCheckedChange = { includeLink = it })
+                            Text(stringResource(R.string.post_link))
+                        }
+                        Text(moment.link, style = MaterialTheme.typography.bodySmall)
+                    } else Text(stringResource(R.string.post_none), modifier = Modifier.padding(top = 16.dp))
+                } else {
+                    val bitmap = image
+                    if (bitmap == null) CircularProgressIndicator()
+                    else Image(
+                        bitmap.asImageBitmap(),
+                        contentDescription = listOf(moment.title, moment.podcastTitle, words, if (includeLink) moment.link.orEmpty() else "",
+                            ShareCards.formatClock(moment.positionMs)).filter { it.isNotBlank() }.joinToString(", "),
+                        modifier = Modifier.heightIn(max = 360.dp).clip(RoundedCornerShape(12.dp))
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(enabled = image != null && !sharing, onClick = {
+            if (!editing) TextButton(enabled = image != null && !sharing, onClick = {
                 val bitmap = image ?: return@TextButton
                 sharing = true
                 scope.launch {
@@ -1128,7 +1169,7 @@ private fun MomentPreview(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-            TextButton(enabled = image != null && !sharing, onClick = {
+            if (!editing) TextButton(enabled = image != null && !sharing, onClick = {
                 image?.let { onSave(it, name) }
                 onDismiss()
             }) { Text(stringResource(R.string.moment_save_image)) }

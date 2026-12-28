@@ -5,6 +5,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MomentTest {
+    @Test fun publicShowRequiresCatalogAndNonPrivateSource() {
+        val ep = Episode("e", "a", "", "https://example.org/a", "", "b", feedUrl = "https://example.org/rss")
+        val podcast = com.yuyin.reverb.data.model.Podcast("123", "b", "", "", ep.feedUrl)
+        assertEquals("https://podcasts.apple.com/podcast/id123", Moment(ep, 0, listOf(podcast)) { false }.link)
+        assertEquals(null, Moment(ep, 0, listOf(podcast)) { true }.link)
+        assertEquals(null, Moment(ep, 0, listOf(podcast.copy(id = ep.feedUrl))) { false }.link)
+        assertEquals(null, Moment(ep, 0, listOf(podcast.copy(isPaid = true))) { false }.link)
+    }
+
     @Test fun privateFeedAndAudioFallbacksAreNotPrinted() {
         val feed = "https://guest:secret@example.com/feed?token=private"
         val audio = "HTTPS://example.com/audio?sign=private"

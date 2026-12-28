@@ -2579,6 +2579,34 @@
     {
       "name": "mark_chapter",
       "value": "Capítulo"
+    },
+    {
+      "name": "post_flip",
+      "value": "Editar reverso"
+    },
+    {
+      "name": "post_front",
+      "value": "Ver anverso"
+    },
+    {
+      "name": "post_note",
+      "value": "Elegir nota"
+    },
+    {
+      "name": "post_write",
+      "value": "Escribe algo (opcional)"
+    },
+    {
+      "name": "post_link",
+      "value": "Incluir enlace público del programa"
+    },
+    {
+      "name": "post_none",
+      "value": "Sin enlace público disponible"
+    },
+    {
+      "name": "post_excerpt",
+      "value": "Reduce a 80 caracteres"
     }
   ]
 }

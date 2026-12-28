@@ -923,4 +923,11 @@
     <string name="mark_hint">Relâchez pour aller au repère ou glissez vers le bas pour annuler</string>
     <string name="mark_note">Note</string>
     <string name="mark_chapter">Chapitre</string>
+    <string name="post_flip">Modifier le verso</string>
+    <string name="post_front">Voir le recto</string>
+    <string name="post_note">Choisir une note</string>
+    <string name="post_write">Quelques mots (facultatif)</string>
+    <string name="post_link">Ajouter le lien public du podcast</string>
+    <string name="post_none">Aucun lien public disponible</string>
+    <string name="post_excerpt">Limiter à 80 caractères</string>
 </resources>
