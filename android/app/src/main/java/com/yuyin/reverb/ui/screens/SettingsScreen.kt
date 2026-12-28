@@ -106,6 +106,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
     openDestination: (String) -> Unit,
+    editNavigation: () -> Unit,
     onOpenLicenses: () -> Unit
 ) {
     val context = LocalContext.current
@@ -350,6 +351,7 @@ fun SettingsScreen(
         selectSpeed = { settings.setDefaultSpeed(it); PlayerController.setSpeed(it) },
         selectSkip = { dlg = if (it) Dlg.SKIP_BACK else Dlg.SKIP_FWD },
         openDestination = openDestination,
+        editNavigation = editNavigation,
         storage = storage
     ) { item ->
         val title = stringResource(item.title)

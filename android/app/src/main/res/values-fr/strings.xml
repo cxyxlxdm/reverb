@@ -1041,4 +1041,7 @@
     <string name="mod_applyscene">Changer</string>
     <string name="mod_presets">Modèles</string>
     <string name="mod_more">Autres actions</string>
+    <string name="mod_quick">Accès rapide</string>
+    <string name="mod_quick_hint">Ouvrez une page sans modifier la barre de navigation.</string>
+    <string name="mod_reset_hint">Les trois dispositions seront réinitialisées.</string>
 </resources>

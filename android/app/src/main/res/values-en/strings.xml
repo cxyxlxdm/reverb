@@ -1041,4 +1041,7 @@
     <string name="mod_applyscene">Switch</string>
     <string name="mod_presets">Templates</string>
     <string name="mod_more">More actions</string>
+    <string name="mod_quick">Quick access</string>
+    <string name="mod_quick_hint">Open a page without changing the bottom bar.</string>
+    <string name="mod_reset_hint">All three layouts will return to their defaults.</string>
 </resources>

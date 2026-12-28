@@ -1041,4 +1041,7 @@
     <string name="mod_applyscene">Cambiar</string>
     <string name="mod_presets">Plantillas</string>
     <string name="mod_more">Más acciones</string>
+    <string name="mod_quick">Acceso rápido</string>
+    <string name="mod_quick_hint">Abre una página sin cambiar la barra inferior.</string>
+    <string name="mod_reset_hint">Se restablecerán los tres diseños.</string>
 </resources>

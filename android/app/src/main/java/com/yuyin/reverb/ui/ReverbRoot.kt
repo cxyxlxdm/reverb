@@ -268,9 +268,13 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                         QueueScreen(onBack = { rootNav.popBackStack() })
                     }
                 }
+                composable("navigation-editor") {
+                    com.yuyin.reverb.ui.screens.LayoutEditor { rootNav.popBackStack() }
+                }
                 composable("settings") {
                     FullScreen {
                         SettingsScreen(
+                            editNavigation = { rootNav.navigate("navigation-editor") { launchSingleTop = true } },
                             openDestination = { libSectionRequest = "root:$it"; rootNav.popBackStack() },
                             onBack = { rootNav.popBackStack() },
                             onOpenAbout = { rootNav.navigate("about") },

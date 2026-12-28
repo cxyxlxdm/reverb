@@ -65,15 +65,14 @@ import kotlin.math.roundToInt
     return config.scene.repair(disabled, online) to (Destinations.all - disabled)
 }
 
-@Composable internal fun NavigationPreferences(onBack: () -> Unit, open: (String) -> Unit) {
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable internal fun NavigationPreferences(onBack: () -> Unit, open: (String) -> Unit, edit: () -> Unit) {
     val store = NavigationStore.get(LocalContext.current)
     val value by store.state.collectAsState()
     val recovery by store.recovery.collectAsState()
-    var editor by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    var reset by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val (scene, choices) = navBarState()
+    val (_, choices) = navBarState()
     val labels = listOf(R.string.mod_daily, R.string.mod_commute, R.string.mod_sleep)
     var pending by remember { mutableStateOf<NavigationLayout?>(null) }
     val colors = MaterialTheme.colorScheme
@@ -93,18 +92,35 @@ import kotlin.math.roundToInt
                 }
             }
         }
-        NavigationLink(Icons.Rounded.Tune, R.string.mod_edit) { editor = true }
+        NavigationLink(Icons.Rounded.Tune, R.string.mod_edit, edit)
         HorizontalDivider(Modifier.padding(start = 57.dp, end = 16.dp), color = colors.onSurface.copy(alpha = .10f))
-        Box {
-            NavigationLink(Icons.Rounded.GridView, R.string.mod_all) { menu = true }
-            DropdownMenu(menu, { menu = false }) {
-                for (id in choices) {
-                    val tab = navTab(id)
-                    DropdownMenuItem(text = { Text(tab.label) }, leadingIcon = { Icon(tab.icon, null) },
-                        onClick = { menu = false; open(id) })
+        NavigationLink(Icons.Rounded.GridView, R.string.mod_quick) { menu = true }
+        if (menu) ModalBottomSheet(onDismissRequest = { menu = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.mod_quick), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.mod_quick_hint), style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant)
+                val columns = if (LocalDensity.current.fontScale > 1.25f) 2 else 3
+                choices.chunked(columns).forEach { group ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        group.forEach { id ->
+                            val tab = navTab(id)
+                            Surface(onClick = { menu = false; open(id) }, modifier = Modifier.weight(1f).fillMaxHeight(),
+                                color = colors.primary.copy(alpha = .07f), shape = RoundedCornerShape(16.dp)) {
+                                Column(Modifier.heightIn(min = 80.dp).padding(8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+                                    Icon(tab.icon, null, tint = colors.primary)
+                                    Text(tab.label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                        repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
-                HorizontalDivider()
-                DropdownMenuItem(text = { Text(stringResource(R.string.mod_reset)) }, onClick = { menu = false; reset = true })
+                Spacer(Modifier.height(16.dp))
             }
         }
         if (recovery) {
@@ -128,13 +144,6 @@ import kotlin.math.roundToInt
                 if (store.commit(proposed)) onBack() else failed = true
             }) { Text(stringResource(R.string.mod_applyscene)) } },
             dismissButton = { TextButton({ pending = null }) { Text(stringResource(R.string.mod_cancel)) } })
-    }
-    if (reset) AlertDialog(onDismissRequest = { reset = false }, title = { Text(stringResource(R.string.mod_reset)) },
-        confirmButton = { TextButton({ failed = !store.commit(value, reset = true); reset = false }) { Text(stringResource(R.string.mod_reset)) } },
-        dismissButton = { TextButton({ reset = false }) { Text(stringResource(R.string.mod_cancel)) } })
-    if (editor) androidx.compose.ui.window.Dialog(onDismissRequest = {}, properties =
-        androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnBackPress = false)) {
-        Surface(Modifier.fillMaxSize()) { LayoutEditor(store, scene, choices) { editor = false } }
     }
 }
 
@@ -162,7 +171,10 @@ import kotlin.math.roundToInt
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun LayoutEditor(store: NavigationStore, current: NavScene, choices: List<String>, dismiss: () -> Unit) {
+@Composable internal fun LayoutEditor(dismiss: () -> Unit) {
+    val store = NavigationStore.get(LocalContext.current)
+    val (current, choices) = navBarState()
+    var reset by remember { mutableStateOf(false) }
     val original = remember { current }
     val base = remember { store.state.value }
     var draft by remember { mutableStateOf(original) }
@@ -181,7 +193,7 @@ import kotlin.math.roundToInt
     val title = MaterialTheme.typography.titleMedium
     val captions = listOf(R.string.mod_daily, R.string.mod_commute, R.string.mod_sleep)
     val active = stringResource(captions[Destinations.scenes.indexOf(base.activeScene)])
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(::leave) { Icon(Icons.Rounded.Close, stringResource(R.string.mod_cancel)) }
             Text(stringResource(R.string.mod_edit), Modifier.weight(1f), textAlign = TextAlign.Center, style = title)
@@ -296,7 +308,9 @@ import kotlin.math.roundToInt
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            TextButton({ reset = true }, Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.mod_reset), color = colors.onSurfaceVariant)
+            }
         }
         HorizontalDivider(color = colors.onSurface.copy(alpha = .10f))
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
@@ -310,6 +324,13 @@ import kotlin.math.roundToInt
         }
     }
     replace?.let { item -> ReplaceDestination(draft, { replace = null }) { change(draft.add(item, it)); replace = null } }
+    if (reset) AlertDialog(onDismissRequest = { reset = false }, title = { Text(stringResource(R.string.mod_reset)) },
+        text = { Text(stringResource(R.string.mod_reset_hint)) },
+        confirmButton = { TextButton({
+            reset = false
+            if (store.commit(base, reset = true)) dismiss() else failed = true
+        }) { Text(stringResource(R.string.mod_reset), color = colors.error) } },
+        dismissButton = { TextButton({ reset = false }) { Text(stringResource(R.string.mod_cancel)) } })
     if (discard) AlertDialog(onDismissRequest = { discard = false }, title = { Text(stringResource(R.string.mod_discard)) },
         confirmButton = { TextButton(dismiss) { Text(stringResource(R.string.mod_discard)) } },
         dismissButton = { TextButton({ discard = false }) { Text(stringResource(R.string.mod_keep)) } })

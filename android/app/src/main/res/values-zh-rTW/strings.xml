@@ -1041,4 +1041,7 @@
     <string name="mod_applyscene">切換</string>
     <string name="mod_presets">版面範本</string>
     <string name="mod_more">更多操作</string>
+    <string name="mod_quick">快速開啟</string>
+    <string name="mod_quick_hint">直接開啟頁面，不變更底部導覽。</string>
+    <string name="mod_reset_hint">日常、通勤和睡前都會恢復預設佈局。</string>
 </resources>
