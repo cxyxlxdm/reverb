@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 /// 应用私有目录 + 通用 JSON 读写。持久化到 ~/Library/Application Support/Reverb/。
 enum AppSupport {
@@ -163,28 +164,71 @@ enum AppSupport {
     private func persist() { AppSupport.save("favorites.json", favorites) }
 }
 
-/// 播放历史:最近置顶,记录续播进度,最多 100 条。
-@MainActor final class HistoryStore: ObservableObject {
-    @Published private(set) var history: [HistoryEntry]
-    private let maxCount = 100
-    init() {
-        history = AppSupport.load("history.json", as: [HistoryEntry].self) ?? []
-        Log.i("Store", "历史加载 \(history.count) 条")
+/// 与可见历史分开的续播位置。备份和同步统一采用毫秒。
+struct ResumePoint: Codable, Equatable {
+    let positionMs: Int
+    let durationMs: Int
+    let updatedAtMs: Int64
+
+    // 与 Android ShortHash.hex16 相同，避免把可能是私有地址的 episode.id 写入独立进度。
+    static func key(_ id: String) -> String {
+        SHA256.hash(data: Data(id.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
-    func positionFor(_ id: String) -> Int { history.first { $0.episode.id == id }?.positionMs ?? 0 }
+    var isValid: Bool { positionMs > 0 && (durationMs <= 0 || positionMs < durationMs) }
+}
+
+extension HistoryEntry {
+    var hasResumePoint: Bool { !played && positionMs > 0 && (durationMs <= 0 || positionMs < durationMs) }
+}
+
+@MainActor final class HistoryStore: ObservableObject {
+    @Published private(set) var history: [HistoryEntry]
+    @Published private(set) var resumePoints: [String: ResumePoint]
+    private let maxCount = 100
+    private let inMemory: Bool
+
+    init(inMemory: Bool = false) {
+        self.inMemory = inMemory
+        let rows = inMemory ? [] : AppSupport.load("history.json", as: [HistoryEntry].self) ?? []
+        history = rows
+        var points = inMemory ? [:] : AppSupport.load("resume_points.json", as: [String: ResumePoint].self) ?? [:]
+        if !points.isEmpty {
+            for row in rows { points.removeValue(forKey: ResumePoint.key(row.id)) }
+        }
+        resumePoints = points.filter { $0.value.isValid }
+    }
+
+    var unfinishedCount: Int { history.filter(\.hasResumePoint).count + resumePoints.count }
+
+    func positionFor(_ id: String) -> Int {
+        if let h = history.first(where: { $0.id == id }) { return h.positionMs }
+        return resumePoints.isEmpty ? 0 : resumePoints[ResumePoint.key(id)]?.positionMs ?? 0
+    }
 
     func record(_ e: Episode, at now: Double) {
         let existing = history.first { $0.episode.id == e.id }
+        let saved = resumePoints.isEmpty ? nil : resumePoints.removeValue(forKey: ResumePoint.key(e.id))
         history.removeAll { $0.episode.id == e.id }
-        history.insert(HistoryEntry(episode: e, positionMs: existing?.positionMs ?? 0,
-                                    durationMs: existing?.durationMs ?? 0, updatedAt: now), at: 0)
+        history.insert(HistoryEntry(episode: e, positionMs: existing?.positionMs ?? saved?.positionMs ?? 0,
+                                    durationMs: existing?.durationMs ?? saved?.durationMs ?? 0, updatedAt: now), at: 0)
         if history.count > maxCount { history = Array(history.prefix(maxCount)) }
         persist()
+        if saved != nil { persistPoints() }
     }
 
     func updatePosition(_ id: String, positionMs: Int, durationMs: Int) {
-        guard let i = history.firstIndex(where: { $0.episode.id == id }) else { return }
+        guard let i = history.firstIndex(where: { $0.episode.id == id }) else {
+            // 清历史后正在播放的单集仍可推进进度，但不能重新创建已清掉的历史行。
+            guard !resumePoints.isEmpty else { return }
+            let key = ResumePoint.key(id)
+            guard resumePoints[key] != nil else { return }
+            let point = ResumePoint(positionMs: positionMs, durationMs: durationMs,
+                                    updatedAtMs: Int64(Date().timeIntervalSince1970 * 1000))
+            resumePoints[key] = point.isValid ? point : nil
+            persistPoints()
+            return
+        }
         history[i].positionMs = positionMs
         history[i].durationMs = durationMs
         persist()
@@ -204,19 +248,41 @@ enum AppSupport {
     ///    「只留最近 100 条」这条上限本身没动,动的是它**在整批之后才生效一次**。
     ///
     /// `record` 原样保留:日常起播走它,那条路径一次只加一条,"插入即截断"在那里是正确行为。
-    func mergeForRestore(_ incoming: [HistoryEntry]) {
-        guard !incoming.isEmpty else { return }
+    func mergeForRestore(_ incoming: [HistoryEntry], points: [String: ResumePoint] = [:]) {
+        guard !incoming.isEmpty || !points.isEmpty else { return }
         var merged: [String: HistoryEntry] = [:]
         for h in history { merged[h.episode.id] = h }
         for inc in incoming {
             let id = inc.episode.id
             if let cur = merged[id], inc.updatedAt <= cur.updatedAt { continue }
+            if !resumePoints.isEmpty {
+                let key = ResumePoint.key(id)
+                if let point = resumePoints[key], Double(point.updatedAtMs) >= inc.updatedAt * 1000 { continue }
+                resumePoints[key] = nil
+            }
             merged[id] = inc
+        }
+        // 对端的独立续播点不产生历史，若本机已有历史，只更新较新的播放位置。
+        if !points.isEmpty {
+            let visible = Dictionary(merged.keys.map { (ResumePoint.key($0), $0) }, uniquingKeysWith: { a, _ in a })
+            for (key, point) in points where point.isValid && key.count == 16 && key.allSatisfy(\.isHexDigit) {
+                if let id = visible[key], var row = merged[id] {
+                    guard Double(point.updatedAtMs) > row.updatedAt * 1000 else { continue }
+                    row.positionMs = point.positionMs
+                    row.durationMs = point.durationMs
+                    row.played = false
+                    row.updatedAt = Double(point.updatedAtMs) / 1000
+                    merged[id] = row
+                } else if point.updatedAtMs > (resumePoints[key]?.updatedAtMs ?? 0) {
+                    resumePoints[key] = point
+                }
+            }
         }
         // 最近置顶;`sorted(by:)` 是稳定排序,同一时间戳的两条保持它们在各自列表里的原有先后。
         let ordered = merged.values.sorted { $0.updatedAt > $1.updatedAt }
         history = Array(ordered.prefix(maxCount))
         Log.i("Store", "历史批量合并恢复 来入\(incoming.count) 合并后\(merged.count) 保留\(history.count)")
+        persistPoints()
         persist()
     }
 
@@ -232,8 +298,34 @@ enum AppSupport {
         persist()
     }
 
-    func clear() { Log.i("Store", "清空播放历史"); history = []; persist() }
-    private func persist() { AppSupport.save("history.json", history) }
+    func clear(onlyPlayed: Bool = false, keepPositions: Bool = false) {
+        if onlyPlayed {
+            history.removeAll { $0.played }
+        } else {
+            if keepPositions {
+                let now = Int64(Date().timeIntervalSince1970 * 1000)
+                var points = resumePoints
+                for h in history where h.hasResumePoint {
+                    points[ResumePoint.key(h.id)] = ResumePoint(positionMs: h.positionMs,
+                        durationMs: h.durationMs, updatedAtMs: now)
+                }
+                resumePoints = points
+            } else {
+                resumePoints = [:]
+            }
+            persistPoints()
+            history = []
+        }
+        persist()
+    }
+
+    private func persistPoints() {
+        if !inMemory { AppSupport.save("resume_points.json", resumePoints) }
+    }
+
+    private func persist() {
+        if !inMemory { AppSupport.save("history.json", history) }
+    }
 }
 
 /// 听觉印记:每集最多一枚,最近置顶。

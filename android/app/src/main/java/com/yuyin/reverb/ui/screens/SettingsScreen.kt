@@ -638,11 +638,7 @@ fun SettingsScreen(
         onConfirm = { DownloadManager.deleteAll(); confirmDownloads = false; refreshTick++ },
         onDismiss = { confirmDownloads = false }
     )
-    if (confirmHistory) ConfirmDialog(
-        stringResource(R.string.set_clear_history), stringResource(R.string.confirm_clear_history), stringResource(R.string.action_clear_confirm),
-        onConfirm = { container.historyStore.clear(); confirmHistory = false },
-        onDismiss = { confirmHistory = false }
-    )
+    if (confirmHistory) ManageHistoryDialog(container.historyStore) { confirmHistory = false }
     if (confirmModelDelete) ConfirmDialog(
         stringResource(R.string.model_row_title),
         stringResource(R.string.confirm_delete_model),

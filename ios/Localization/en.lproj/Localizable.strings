@@ -667,3 +667,12 @@
 "快进 %lld 秒" = "Skip forward %lld seconds";
 
 "回到正在听" = "Back to playback";
+"管理播放历史" = "Manage play history";
+"清理范围" = "Clear";
+"仅清已听完" = "Finished only";
+"清全部历史" = "All history";
+"将清理 %d 条播放历史。" = "History entries to remove: %d.";
+"保留未听完的播放进度" = "Keep unfinished progress";
+"保留 %d 集的进度。再次播放时可从原处继续。" = "Resume positions to keep: %d. Play these episodes again to continue.";
+"将同时删除 %d 集的续播位置，无法恢复。" = "Resume positions to delete: %d. This cannot be undone.";
+"确认清理" = "Clear now";

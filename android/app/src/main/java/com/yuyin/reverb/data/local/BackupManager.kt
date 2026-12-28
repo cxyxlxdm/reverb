@@ -1,6 +1,7 @@
 package com.yuyin.reverb.data.local
 
 import com.yuyin.reverb.AppContainer
+import com.yuyin.reverb.data.model.HistoryEntry
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -80,6 +81,8 @@ object BackupManager {
                 )
             }
             root.put("history", arr)
+            val points = container.historyStore.points.value
+            if (points.isNotEmpty()) root.put("resumePoints", ResumePoint.encode(points))
         }
         if (Section.LISTEN_STATS in include) {
             // 按设备分账导出;恢复时按设备取 max,故重复恢复不会重复统计
@@ -148,7 +151,7 @@ object BackupManager {
             if (root.has("stamps")) add(Section.STAMPS)
             if (root.has("notes")) add(Section.NOTES)
             if (root.has("downloads")) add(Section.DOWNLOADS)
-            if (root.has("history")) add(Section.HISTORY)
+            if (root.has("history") || root.has("resumePoints")) add(Section.HISTORY)
             if (root.has("listenStats")) add(Section.LISTEN_STATS)
             if (root.has("settings")) add(Section.SETTINGS)
         }
@@ -213,26 +216,17 @@ object BackupManager {
         if (Section.DOWNLOADS in include) root.optJSONArray("downloads")?.let { arr ->
             container.downloadStore.restoreLinks(downloadLinks(arr))
         }
-        if (Section.HISTORY in include) root.optJSONArray("history")?.let { arr ->
-            // 合并策略:同一集在两边都存在时,按 updatedAt 取更新的那条,避免用旧备份把当前进度倒退。
-            // 快照恢复前的状态用于比较(边并入边比较会失真)。
-            val existing = container.historyStore.history.value.associateBy { it.episode.id }
-            // 倒序导入，使原本较新的记录最终位于前列
-            for (i in arr.length() - 1 downTo 0) {
-                val o = arr.optJSONObject(i) ?: continue
-                val epObj = o.optJSONObject("episode") ?: continue
-                val ep = EpisodeJson.fromJson(epObj)
-                // 时间戳口径归一(H86):本端是毫秒,macOS 备份是秒 —— 1e11 以下按秒×1000
-                // (现时秒级时间戳 ~1.8e9,毫秒级 ~1.8e12,阈值两侧都有足够余量)
-                val raw = o.optLong("updatedAt")
-                val updatedAt = if (raw in 1 until 100_000_000_000) raw * 1000 else raw
-                val cur = existing[ep.id]
-                if (cur != null && cur.updatedAt >= updatedAt) continue // 当前记录更新,保留不覆盖
-                container.historyStore.record(ep, updatedAt)
-                container.historyStore.updatePosition(ep.id, o.optLong("positionMs"), o.optLong("durationMs"))
-                // record() 会把 played 重置为 false,备份里带 true 的要补回
-                if (o.optBoolean("played", false)) container.historyStore.markPlayed(ep.id, true)
+        if (Section.HISTORY in include) {
+            val arr = root.optJSONArray("history") ?: JSONArray()
+            val rows = (0 until arr.length()).mapNotNull { index ->
+                val o = arr.optJSONObject(index) ?: return@mapNotNull null
+                val ep = EpisodeJson.fromJson(o.optJSONObject("episode") ?: return@mapNotNull null)
+                // 兼容 Apple 历史的秒时间戳（H86），独立进度始终为毫秒。
+                val raw = o.optDouble("updatedAt", 0.0)
+                val at = if (raw > 0 && raw < 100_000_000_000.0) (raw * 1000).toLong() else raw.toLong()
+                HistoryEntry(ep, o.optLong("positionMs"), o.optLong("durationMs"), at, o.optBoolean("played"))
             }
+            container.historyStore.mergeForRestore(rows, ResumePoint.decode(root.optJSONObject("resumePoints")))
         }
         if (Section.LISTEN_STATS in include) root.optJSONArray("listenStats")?.let { arr ->
             // 按设备取 max 合并(幂等):重复恢复同一份备份不会重复累加,跨设备则自然汇总

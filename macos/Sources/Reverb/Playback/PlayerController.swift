@@ -184,6 +184,8 @@ final class PlayerController: ObservableObject {
     /// 本次起播的起点是**用户明确指定的那一秒**还是一条**续播进度**。
     /// 两者容差不同,见 `playAt(_:startMs:)` 与 `playEpisode` 里取 resumeMs 的那一段。
     private var pendingSeekExplicit = false
+    private var pendingResumePoint = false
+    private var preloadedHistoryID: String?
 
     private var history: HistoryStore?
     private var settings: SettingsStore?
@@ -294,6 +296,11 @@ final class PlayerController: ObservableObject {
                 guard let self else { return }
                 self.buffering = (status == .waitingToPlayAtSpecifiedRate)
                 self.isPlaying = (status == .playing)
+                if status == .playing, self.player.timeControlStatus == .playing,
+                   let episode = self.current, episode.id == self.preloadedHistoryID {
+                    self.preloadedHistoryID = nil
+                    self.history?.record(episode, at: Date().timeIntervalSince1970)
+                }
                 if status == .playing, self.player.timeControlStatus == .playing,
                    let song = self.pendingMusicHistory, self.current?.id == song.id {
                     self.pendingMusicHistory = nil
@@ -787,7 +794,12 @@ final class PlayerController: ObservableObject {
         let isGuide = (GuideEpisode.isGuide(episode.id) || episode.isMusic)
         // 直播流不是"一集节目":没有起止,也就没有"听到哪了"可记。进度、历史、统计三样全关
         // (见 `saveProgress` / `countListening` / `observeEnd` 三处同一条闸)。
-        if !isGuide && !episode.isLive { history?.record(episode, at: Date().timeIntervalSince1970) }
+        // 暂停预载不算一次新的收听。真正播放时才恢复可见历史。
+        let canRecord = !isGuide && !episode.isLive
+        preloadedHistoryID = canRecord && !autoplay ? episode.id : nil
+        pendingResumePoint = canRecord && restoreMs == nil && startMsOverride < 0 &&
+            history?.resumePoints[ResumePoint.key(episode.id)] != nil
+        if canRecord && autoplay { history?.record(episode, at: Date().timeIntervalSince1970) }
         // 起点有三个来源,优先级就按写的这个顺序:
         // ① 调用方明确指定的那一秒(批注)—— 消费掉 override,只生效一次;
         // ② 引导音频与直播流永远从头;③ 否则才是续播进度。
@@ -839,7 +851,7 @@ final class PlayerController: ObservableObject {
                 }
                 // 上面那次 record 写的是旧元数据。同 id 再记一次 = 原地换掉那份载荷、
                 // 进度与顺序都不动(HistoryStore.record 保留既有 position)。
-                if !(GuideEpisode.isGuide(ep.id) || ep.isMusic) {
+                if canRecord && autoplay {
                     history?.record(ep, at: Date().timeIntervalSince1970)
                 }
                 persistState()
@@ -962,7 +974,7 @@ final class PlayerController: ObservableObject {
         let ceiling = metaMs > 0 ? metaMs - 2000 : Int.max
         let explicit = pendingSeekExplicit
         pendingSeekExplicit = false
-        let ok = explicit ? resumeMs < ceiling : resumeMs > 3000
+        let ok = pendingResumePoint ? resumeMs > 0 : (explicit ? resumeMs < ceiling : resumeMs > 3000)
         if ok {
             player.seek(to: CMTime(value: Int64(resumeMs), timescale: 1000))
         } else {
@@ -1515,8 +1527,8 @@ final class PlayerController: ObservableObject {
         }
     }
 
-    private func saveProgress() {
-        guard let ep = current else { return }
+    func saveProgress() {
+        guard let ep = current, ep.id != preloadedHistoryID else { return }
         // 引导音频不写历史:playEpisode 已跳过 record,这里若还写就会又建出一条
         if (GuideEpisode.isGuide(ep.id) || ep.isMusic) { return }
         // 直播流不写进度:它的"位置"是这一路流自己的时间刻度,与用户听没听过无关,

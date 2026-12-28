@@ -112,6 +112,8 @@ object PlayerController {
      * 预载(装载到就绪但保持暂停)会让「当前集」先于播放存在,那时进度还不该被回写。
      */
     private var playbackStarted = false
+    private var pendingResumePoint = false
+    private var preloadedHistoryId: String? = null
     /**
      * [playAt] 设的一次性起点覆盖(≥0 生效)。批注「跳回那一秒」用的是它 ——
      * 那条路径不能走默认的「按历史进度续播」，否则点哪一条都落回上次听到的位置。
@@ -801,6 +803,10 @@ object PlayerController {
             _isPlaying.value = isPlaying
             if (isPlaying && !playbackStarted) {
                 val ep = _current.value
+                if (ep != null && ep.id == preloadedHistoryId && controller?.currentMediaItem?.mediaId == ep.id) {
+                    preloadedHistoryId = null
+                    history?.record(ep, System.currentTimeMillis())
+                }
                 if (ep?.isMusic == true && controller?.currentMediaItem?.mediaId == ep.id) {
                     appContext?.let { com.yuyin.reverb.data.local.MusicShelf.get(it).record(ep) }
                 }
@@ -847,7 +853,9 @@ object PlayerController {
                 //  · 明确跳转(点批注)只受「别跳过片尾」约束。若让它也吃那条 10 秒规则，
                 //    写在片尾 8 秒处的批注就永远点不开(点了落回 0:00)，而这是用户**指定**的位置。
                 val ceiling = if (dur > 0) dur - 2_000 else Long.MAX_VALUE
-                val ok = if (pendingSeekExplicit) {
+                val ok = if (pendingResumePoint) {
+                    dur <= 0 || pendingSeekMs < dur
+                } else if (pendingSeekExplicit) {
                     pendingSeekMs < ceiling
                 } else {
                     pendingSeekMs > 3_000 && (dur <= 0 || pendingSeekMs < dur - 10_000)
@@ -1255,7 +1263,12 @@ object PlayerController {
         val isGuide = (com.yuyin.reverb.data.model.GuideEpisode.isGuide(episode.id) || episode.isMusic)
         // 直播流不是"一集节目":没有起止,也就没有"听到哪了"可记。进度、历史、统计三样全关
         // (见 [saveProgress] / [countListening] / STATE_ENDED 三处同一条闸)。
-        if (!isGuide && !episode.isLive) history?.record(episode, System.currentTimeMillis())
+        // 暂停预载不算播放，否则应用一重启就会重建刚清理的历史。
+        val canRecord = !isGuide && !episode.isLive
+        preloadedHistoryId = episode.id.takeIf { canRecord && !autoplay }
+        pendingResumePoint = canRecord && restoreMs == null && startMsOverride < 0 &&
+            history?.hasSavedPosition(episode.id) == true
+        if (canRecord && autoplay) history?.record(episode, System.currentTimeMillis())
         appContext?.let { WidgetRefresh.request(it, force = true) }
         // 仅在本次解析成功后应用撤销位置，失败时不影响下一集。
         if (restoreMs != null) startMsOverride = restoreMs
@@ -1311,7 +1324,7 @@ object PlayerController {
             if (ep !== episode) {
                 // 上面那次 record 写的是旧元数据(h.durationMs 那半本来就来自播放器,是对的;
                 // 错的只有 episode.durationSec)。同 id 再记一次 = 原地换掉那份载荷、进度不动。
-                history?.record(ep, System.currentTimeMillis())
+                if (canRecord && autoplay) history?.record(ep, System.currentTimeMillis())
                 _current.value = ep
                 // **队列里那一份也得换掉**。`persistState` 写的是 `queue`(不可变 List),
                 // 只改 `_current` 会留下「快照里 current=1127s、context=27426s」——
@@ -1736,7 +1749,7 @@ object PlayerController {
         }
     }
 
-    private fun saveProgress() {
+    internal fun saveProgress() {
         val c = controller ?: return
         val ep = _current.value ?: return
         // 引导音频不写历史：playEpisode 已跳过 record，这里若还写就会又建出一条

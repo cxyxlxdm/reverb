@@ -10,6 +10,7 @@
         <include domain="file" path="subscriptions.json" />
         <include domain="file" path="favorites.json" />
         <include domain="file" path="history.json" />
+        <include domain="file" path="resume_points.json" />
         <include domain="file" path="downloads.json" />
         <include domain="file" path="stamps.json" />
         <!-- 批注是**用户写出来的字**,丢了没有任何东西能补回来,所以与印记同待遇进白名单
@@ -24,6 +25,7 @@
         <include domain="file" path="subscriptions.json" />
         <include domain="file" path="favorites.json" />
         <include domain="file" path="history.json" />
+        <include domain="file" path="resume_points.json" />
         <include domain="file" path="downloads.json" />
         <include domain="file" path="stamps.json" />
         <include domain="file" path="notes.json" />

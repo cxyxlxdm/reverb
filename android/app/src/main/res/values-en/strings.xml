@@ -363,7 +363,15 @@
     <string name="set_clear_cache_sub">Charts, channels, images, transcripts and played audio · %s</string>
     <string name="set_clear_downloads">Clear downloads</string>
     <string name="set_clear_downloads_sub">Downloaded audio · %s</string>
-    <string name="set_clear_history">Clear play history</string>
+    <string name="set_clear_history">Manage play history</string>
+    <string name="history_scope">Clear</string>
+    <string name="history_only_played">Finished only</string>
+    <string name="history_all">All history</string>
+    <string name="history_count">History entries to remove: %d.</string>
+    <string name="history_keep">Keep unfinished progress</string>
+    <string name="history_kept">Resume positions to keep: %d. Play these episodes again to continue.</string>
+    <string name="history_lost">Resume positions to delete: %d. This cannot be undone.</string>
+    <string name="history_confirm">Clear now</string>
 
     <string name="set_about">About Reverb</string>
     <string name="set_licenses">Open-source licenses</string>
@@ -382,7 +390,6 @@
 
     <string name="confirm_clear_cache">This clears cached charts, channels, images, generated transcripts and played-audio cache. Subscriptions and downloads are unaffected.</string>
     <string name="confirm_clear_downloads">This deletes all downloaded audio files and cannot be undone.</string>
-    <string name="confirm_clear_history">This clears all listening history and resume positions.</string>
     <string name="confirm_clear_queue">This clears every episode in the up next queue. It cannot be undone.</string>
 
     <string name="opml_importing_title">Importing</string>

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GridView
@@ -222,6 +223,7 @@ fun LibrarySectionScreen(
         return
     }
     val history by container.historyStore.history.collectAsStateWithLifecycle()
+    val points by container.historyStore.points.collectAsStateWithLifecycle()
     val subsGrid by container.settingsStore.subsGrid.collectAsStateWithLifecycle()
     val queue by PlayerController.userQueue.collectAsStateWithLifecycle()
     var pendingClear by remember { mutableStateOf<String?>(null) }
@@ -238,19 +240,15 @@ fun LibrarySectionScreen(
         else -> stringResource(R.string.nav_library)
     }
 
-    pendingClear?.let { which ->
-        val isHistory = which == LIB_SEC_HISTORY
+    if (pendingClear == LIB_SEC_HISTORY) ManageHistoryDialog(container.historyStore) { pendingClear = null }
+    if (pendingClear == LIB_SEC_QUEUE) {
         AlertDialog(
             onDismissRequest = { pendingClear = null },
-            title = {
-                Text(stringResource(if (isHistory) R.string.set_clear_history else R.string.queue_title))
-            },
-            text = {
-                Text(stringResource(if (isHistory) R.string.confirm_clear_history else R.string.confirm_clear_queue))
-            },
+            title = { Text(stringResource(R.string.queue_title)) },
+            text = { Text(stringResource(R.string.confirm_clear_queue)) },
             confirmButton = {
                 TextButton(onClick = {
-                    if (isHistory) container.historyStore.clear() else PlayerController.clearQueue()
+                    PlayerController.clearQueue()
                     pendingClear = null
                 }) { Text(stringResource(R.string.action_clear_confirm)) }
             },
@@ -291,9 +289,9 @@ fun LibrarySectionScreen(
                             Text(stringResource(R.string.action_clear_confirm))
                         }
                     }
-                    LIB_SEC_HISTORY -> if (history.isNotEmpty()) {
-                        TextButton(onClick = { pendingClear = LIB_SEC_HISTORY }) {
-                            Text(stringResource(R.string.action_clear_confirm))
+                    LIB_SEC_HISTORY -> if (history.isNotEmpty() || points.isNotEmpty()) {
+                        IconButton(onClick = { pendingClear = LIB_SEC_HISTORY }) {
+                            Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.set_clear_history))
                         }
                     }
                 }

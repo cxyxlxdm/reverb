@@ -195,11 +195,8 @@ struct LibrarySectionView: View {
         } message: {
             Text(noteDeleteMessage)
         }
-        .confirmationDialog("清空播放历史?", isPresented: $confirmClearHistory, titleVisibility: .visible) {
-            Button("清空", role: .destructive) { env.history.clear() }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("将清空全部收听记录与续播位置。")
+        .sheet(isPresented: $confirmClearHistory) {
+            ManageHistorySheet(store: env.history)
         }
         .confirmationDialog("清空播放队列?", isPresented: $confirmClearQueue, titleVisibility: .visible) {
             Button("清空", role: .destructive) { player.clearQueue() }
@@ -237,12 +234,12 @@ struct LibrarySectionView: View {
                     .accessibilityLabel(Text("清空待播"))
                 }
             }
-            if section == .history && !env.history.history.isEmpty {
+            if section == .history && (!env.history.history.isEmpty || !env.history.resumePoints.isEmpty) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .destructive) { confirmClearHistory = true } label: {
-                        Image(systemName: "trash")
+                    Button { confirmClearHistory = true } label: {
+                        Image(systemName: "slider.horizontal.3")
                     }
-                    .accessibilityLabel(Text("清空播放历史"))
+                    .accessibilityLabel(Text("管理播放历史"))
                 }
             }
         }
@@ -519,5 +516,55 @@ private struct PodcastListRow: View {
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
+    }
+}
+
+private struct ManageHistorySheet: View {
+    @ObservedObject var store: HistoryStore
+    @EnvironmentObject private var player: PlayerController
+    @Environment(\.dismiss) private var dismiss
+    @State private var onlyPlayed = false
+    @State private var keepPositions = true
+
+    private var count: Int { onlyPlayed ? store.history.filter(\.played).count : store.history.count }
+    private var canClear: Bool { count > 0 || (!onlyPlayed && !keepPositions && store.unfinishedCount > 0) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("清理范围", selection: $onlyPlayed) {
+                        Text("仅清已听完").tag(true)
+                        Text("清全部历史").tag(false)
+                    }
+                    .pickerStyle(.inline)
+                } footer: {
+                    Text(String(format: NSLocalizedString("将清理 %d 条播放历史。", comment: ""), count))
+                }
+                if !onlyPlayed && store.unfinishedCount > 0 {
+                    Section {
+                        Toggle("保留未听完的播放进度", isOn: $keepPositions)
+                    } footer: {
+                        let format = keepPositions
+                            ? NSLocalizedString("保留 %d 集的进度。再次播放时可从原处继续。", comment: "")
+                            : NSLocalizedString("将同时删除 %d 集的续播位置，无法恢复。", comment: "")
+                        Text(String(format: format, store.unfinishedCount))
+                            .foregroundStyle(keepPositions ? Color.secondary : .red)
+                    }
+                }
+                Button("确认清理", role: .destructive) {
+                    player.saveProgress()
+                    store.clear(onlyPlayed: onlyPlayed, keepPositions: keepPositions)
+                    dismiss()
+                }
+                .disabled(!canClear)
+            }
+            .navigationTitle("管理播放历史")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

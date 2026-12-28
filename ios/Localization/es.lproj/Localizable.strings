@@ -660,3 +660,12 @@
 "快进 %lld 秒" = "Avanzar %lld segundos";
 
 "回到正在听" = "Volver a la reproducción";
+"管理播放历史" = "Gestionar historial";
+"清理范围" = "Borrar";
+"仅清已听完" = "Solo terminados";
+"清全部历史" = "Todo el historial";
+"将清理 %d 条播放历史。" = "Registros que se borrarán: %d.";
+"保留未听完的播放进度" = "Conservar el progreso pendiente";
+"保留 %d 集的进度。再次播放时可从原处继续。" = "Posiciones guardadas: %d. Podrás retomar estos episodios.";
+"将同时删除 %d 集的续播位置，无法恢复。" = "Se perderán %d posiciones de reproducción. Es irreversible.";
+"确认清理" = "Confirmar borrado";

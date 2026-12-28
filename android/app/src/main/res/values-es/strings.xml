@@ -363,7 +363,15 @@
     <string name="set_clear_cache_sub">Listas, canales, imágenes, transcripciones y el audio reproducido · %s</string>
     <string name="set_clear_downloads">Borrar descargas</string>
     <string name="set_clear_downloads_sub">Audio descargado · %s</string>
-    <string name="set_clear_history">Borrar historial</string>
+    <string name="set_clear_history">Gestionar historial</string>
+    <string name="history_scope">Borrar</string>
+    <string name="history_only_played">Solo terminados</string>
+    <string name="history_all">Todo el historial</string>
+    <string name="history_count">Registros que se borrarán: %d.</string>
+    <string name="history_keep">Conservar el progreso pendiente</string>
+    <string name="history_kept">Posiciones guardadas: %d. Podrás retomar estos episodios.</string>
+    <string name="history_lost">Se perderán %d posiciones de reproducción. Es irreversible.</string>
+    <string name="history_confirm">Confirmar borrado</string>
 
     <string name="set_about">Acerca de Reverb</string>
     <string name="set_licenses">Licencias de código abierto</string>
@@ -382,7 +390,6 @@
 
     <string name="confirm_clear_cache">Borra listas, canales, imágenes, transcripciones generadas en caché y el audio ya reproducido. Las suscripciones y descargas no se ven afectadas.</string>
     <string name="confirm_clear_downloads">Elimina todos los audios descargados. No se puede deshacer.</string>
-    <string name="confirm_clear_history">Borra todo el historial y las posiciones de reanudación.</string>
     <string name="confirm_clear_queue">Borra todos los episodios de la cola «A continuación». No se puede deshacer.</string>
 
     <string name="opml_importing_title">Importando</string>

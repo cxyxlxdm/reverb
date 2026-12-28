@@ -363,7 +363,15 @@
     <string name="set_clear_cache_sub">榜單、頻道、圖片、逐字稿與已播音訊快取 · %s</string>
     <string name="set_clear_downloads">清除下載</string>
     <string name="set_clear_downloads_sub">已下載音訊 · %s</string>
-    <string name="set_clear_history">清空播放歷史</string>
+    <string name="set_clear_history">管理播放歷史</string>
+    <string name="history_scope">清理範圍</string>
+    <string name="history_only_played">僅清已聽完</string>
+    <string name="history_all">清全部歷史</string>
+    <string name="history_count">將清理 %d 筆播放歷史。</string>
+    <string name="history_keep">保留未聽完的播放進度</string>
+    <string name="history_kept">保留 %d 集的進度。再次播放時可從原處繼續。</string>
+    <string name="history_lost">將同時刪除 %d 集的續播位置，無法回復。</string>
+    <string name="history_confirm">確認清理</string>
 
     <string name="set_about">關於餘音</string>
     <string name="set_licenses">開源授權</string>
@@ -382,7 +390,6 @@
 
     <string name="confirm_clear_cache">將清除榜單、頻道快取、圖片、已產生的逐字稿與已播音訊快取，不影響訂閱與下載。</string>
     <string name="confirm_clear_downloads">將刪除全部已下載的音訊檔，無法復原。</string>
-    <string name="confirm_clear_history">將清空全部收聽記錄與續播位置。</string>
     <string name="confirm_clear_queue">將清空待播佇列中的全部單集，無法恢復。</string>
 
     <string name="opml_importing_title">正在匯入</string>

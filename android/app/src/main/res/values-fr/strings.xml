@@ -363,7 +363,15 @@
     <string name="set_clear_cache_sub">Classements, chaînes, images, transcriptions et l\'audio écouté · %s</string>
     <string name="set_clear_downloads">Effacer les téléchargements</string>
     <string name="set_clear_downloads_sub">Audio téléchargé · %s</string>
-    <string name="set_clear_history">Effacer l\'historique</string>
+    <string name="set_clear_history">Gérer l’historique</string>
+    <string name="history_scope">Effacer</string>
+    <string name="history_only_played">Épisodes terminés</string>
+    <string name="history_all">Tout l’historique</string>
+    <string name="history_count">Entrées à effacer : %d.</string>
+    <string name="history_keep">Conserver la progression</string>
+    <string name="history_kept">Positions conservées : %d. Vous pourrez reprendre ces épisodes.</string>
+    <string name="history_lost">Positions supprimées : %d. Cette action est irréversible.</string>
+    <string name="history_confirm">Confirmer</string>
 
     <string name="set_about">À propos de Reverb</string>
     <string name="set_licenses">Licences open source</string>
@@ -382,7 +390,6 @@
 
     <string name="confirm_clear_cache">Vide les classements, chaînes, images, transcriptions générées en cache et l\'audio déjà écouté. Abonnements et téléchargements non affectés.</string>
     <string name="confirm_clear_downloads">Supprime tous les fichiers audio téléchargés. Irréversible.</string>
-    <string name="confirm_clear_history">Efface tout l\'historique et les positions de reprise.</string>
     <string name="confirm_clear_queue">Efface tous les épisodes de la file « À suivre ». Cette action est définitive.</string>
 
     <string name="opml_importing_title">Importation</string>

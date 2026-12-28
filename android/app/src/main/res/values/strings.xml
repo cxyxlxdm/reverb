@@ -374,7 +374,15 @@
     <string name="set_clear_cache_sub">榜单、频道、图片、逐字稿与已播音频缓存 · %s</string>
     <string name="set_clear_downloads">清除下载</string>
     <string name="set_clear_downloads_sub">已下载音频 · %s</string>
-    <string name="set_clear_history">清空播放历史</string>
+    <string name="set_clear_history">管理播放历史</string>
+    <string name="history_scope">清理范围</string>
+    <string name="history_only_played">仅清已听完</string>
+    <string name="history_all">清全部历史</string>
+    <string name="history_count">将清理 %d 条播放历史。</string>
+    <string name="history_keep">保留未听完的播放进度</string>
+    <string name="history_kept">保留 %d 集的进度。再次播放时可从原处继续。</string>
+    <string name="history_lost">将同时删除 %d 集的续播位置，无法恢复。</string>
+    <string name="history_confirm">确认清理</string>
 
     <string name="set_about">关于余音</string>
     <string name="set_licenses">开源许可</string>
@@ -395,7 +403,6 @@
     <!-- 清理确认 -->
     <string name="confirm_clear_cache">将清除榜单、频道缓存、图片、已生成的逐字稿与已播音频缓存，不影响订阅与下载。</string>
     <string name="confirm_clear_downloads">将删除全部已下载的音频文件，无法恢复。</string>
-    <string name="confirm_clear_history">将清空全部收听记录与续播位置。</string>
     <string name="confirm_clear_queue">将清空待播队列中的全部单集，无法恢复。</string>
 
     <!-- OPML -->
