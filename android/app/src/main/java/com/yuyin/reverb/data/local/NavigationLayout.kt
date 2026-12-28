@@ -73,14 +73,16 @@ internal data class NavigationLayout(
         return copy(disabled = blocked).normalize().copy(disabled = blocked - "radio")
     }
     fun normalize(online: Boolean = true) = copy(scenes = scenes.mapValues { it.value.repair(disabled, online) })
-    fun encode(): String = JSONObject().put("schemaVersion", 1).put("revision", revision).put("activeScene", activeScene)
+    fun encode(): String = JSONObject().put("schemaVersion", 1).put("defaultsVersion", 2)
+        .put("revision", revision).put("activeScene", activeScene)
         .put("disabled", JSONArray(disabled)).put("scenes", JSONObject().apply {
             scenes.forEach { (key, scene) -> put(key, scene.encode()) }
         }).toString()
     class Newer : Exception()
     companion object {
+        private val oldCommute = NavScene(listOf("inbox", "downloads", "music", "library"))
         val defaults = mapOf("daily" to NavScene(Destinations.classic),
-            "commute" to NavScene(listOf("inbox", "downloads", "music", "library")),
+            "commute" to NavScene(listOf("discover", "inbox", "music", "library")),
             "sleep" to NavScene(listOf("downloads", "music")))
         fun decode(text: String): NavigationLayout {
             val raw = JSONObject(text)
@@ -94,7 +96,9 @@ internal data class NavigationLayout(
             return NavigationLayout(raw.optString("activeScene").takeIf { it in defaults } ?: "daily", rev, disabled,
                 defaults.mapValues { (key, fallback) ->
                     val obj = data.optJSONObject(key) ?: return@mapValues fallback
-                    NavScene(strings(obj.optJSONArray("items") ?: JSONArray()), obj.optString("home"), obj.optString("musicLanding"))
+                    val saved = NavScene(strings(obj.optJSONArray("items") ?: JSONArray()), obj.optString("home"), obj.optString("musicLanding"))
+                    // 只识别旧版完整默认值，升级后手动排回旧顺序也要保留。
+                    if (key == "commute" && raw.optInt("defaultsVersion", 1) < 2 && saved == oldCommute) fallback else saved
                 }).normalize()
         }
     }

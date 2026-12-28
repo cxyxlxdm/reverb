@@ -4,6 +4,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NavigationLayoutTest {
+    @Test fun commuteUpgradesOnlyOriginalDefaultOnce() {
+        val expected = NavScene(listOf("discover","inbox","music","library"))
+        val old = NavScene(listOf("inbox","downloads","music","library"))
+        val current = NavigationLayout(activeScene = "commute")
+        assertEquals(expected, current.scene)
+        fun legacy(scene: NavScene): NavigationLayout {
+            val raw = org.json.JSONObject(current.editing(scene).encode())
+            raw.remove("defaultsVersion")
+            return NavigationLayout.decode(raw.toString())
+        }
+        assertEquals(expected, legacy(old).scene)
+        for (custom in listOf(old.copy(home = "music"), old.copy(musicLanding = "mine"), old.move("music", 0))) {
+            assertEquals(custom, legacy(custom).scene)
+        }
+        assertEquals(old, NavigationLayout.decode(current.editing(old).encode()).scene)
+        assertEquals(listOf("discover","inbox","library"), legacy(old).switched("music", false).scene.items)
+    }
+
     @Test fun disableLeavesReachableHomeWithoutRestoringOldPins() {
         val pin = "playlist:" + java.util.UUID.randomUUID()
         val layout = NavigationLayout().editing(NavScene(listOf("music", pin)))

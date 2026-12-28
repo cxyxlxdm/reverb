@@ -13,6 +13,7 @@ export interface NavScene {
 }
 export interface Layout {
   schemaVersion: number;
+  defaultsVersion?: number;
   revision: number;
   activeScene: string;
   music: boolean;
@@ -26,9 +27,9 @@ export function scene(items: string[], home: string = '', landing: string = 'las
 export function defaults(): Layout {
   const scenes: Record<string, NavScene> = {};
   scenes['daily'] = scene(CLASSIC);
-  scenes['commute'] = scene(['inbox','downloads','music','library']);
+  scenes['commute'] = scene(['discover','inbox','music','library']);
   scenes['sleep'] = scene(['downloads','music']);
-  return { schemaVersion: 1, revision: 0, activeScene: 'daily', music: true, scenes: scenes };
+  return { schemaVersion: 1, defaultsVersion: 2, revision: 0, activeScene: 'daily', music: true, scenes: scenes };
 }
 export function moduleId(id: string): string {
   if (/^playlist:[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) return 'music';
@@ -71,7 +72,12 @@ export function cleanLayout(raw: Layout, bili: boolean, online: boolean): Layout
   next.revision = raw.revision;
   if (SCENES.includes(raw.activeScene)) next.activeScene = raw.activeScene;
   SCENES.forEach((name: string) => {
-    next.scenes[name] = repair(raw.scenes[name] ?? next.scenes[name], next.music, bili, online);
+    const saved = raw.scenes[name] ?? next.scenes[name];
+    const oldDefault = name === 'commute' && (raw.defaultsVersion ?? 1) < 2 &&
+      saved.home === 'inbox' && saved.musicLanding === 'last' && Array.isArray(saved.items) &&
+      saved.items.length === 4 && saved.items[0] === 'inbox' && saved.items[1] === 'downloads' &&
+      saved.items[2] === 'music' && saved.items[3] === 'library';
+    next.scenes[name] = repair(oldDefault ? next.scenes[name] : saved, next.music, bili, online);
   });
   return next;
 }

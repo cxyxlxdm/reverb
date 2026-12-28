@@ -61,6 +61,7 @@ struct NavScene: Codable, Equatable {
 struct NavigationLayout: Codable, Equatable {
     static let names = ["daily", "commute", "sleep"]
     var schemaVersion = 1
+    var defaultsVersion: Int? = 2
     var revision = 0
     var activeScene = "daily"
     var scenes: [String: NavScene] = [:]
@@ -72,7 +73,7 @@ struct NavigationLayout: Codable, Equatable {
     #endif
     init() {
         scenes["daily"] = NavScene(items: Self.classic, home: .discover)
-        scenes["commute"] = NavScene(items: [.inbox, NavRoute("downloads"), .music, .library], home: .inbox)
+        scenes["commute"] = NavScene(items: [.discover, .inbox, .music, .library], home: .discover)
         scenes["sleep"] = NavScene(items: [NavRoute("downloads"), .music], home: NavRoute("downloads"))
     }
     var scene: NavScene {
@@ -87,6 +88,11 @@ struct NavigationLayout: Codable, Equatable {
         disabled.formIntersection(["radio", "music", "bilibili"])
         if !Self.names.contains(activeScene) { activeScene = "daily" }
         let defaults = NavigationLayout()
+        if (defaultsVersion ?? 1) < 2 {
+            let old = NavScene(items: [.inbox, NavRoute("downloads"), .music, .library], home: .inbox)
+            if scenes["commute"] == old { scenes["commute"] = defaults.scenes["commute"] }
+            defaultsVersion = 2
+        }
         scenes = scenes.filter { Self.names.contains($0.key) }
         for name in Self.names {
             var value = scenes[name] ?? defaults.scenes[name]!

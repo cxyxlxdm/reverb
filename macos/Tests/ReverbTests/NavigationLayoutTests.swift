@@ -2,6 +2,31 @@ import XCTest
 @testable import Reverb
 
 final class NavigationLayoutTests: XCTestCase {
+    func testCommuteUpgradesOnlyOriginalDefaultOnce() throws {
+        var layout = NavigationLayout()
+        layout.activeScene = "commute"
+        let expected = NavScene(items: [.discover, .inbox, .music, .library], home: .discover)
+        let old = NavScene(items: [.inbox, NavRoute("downloads"), .music, .library], home: .inbox)
+        XCTAssertEqual(layout.scene, expected)
+        func restored(_ scene: NavScene, legacy: Bool = true) throws -> NavigationLayout {
+            var saved = layout
+            saved.scene = scene
+            if legacy { saved.defaultsVersion = nil }
+            var loaded = try JSONDecoder().decode(NavigationLayout.self, from: JSONEncoder().encode(saved))
+            loaded.repair()
+            return loaded
+        }
+        XCTAssertEqual(try restored(old).scene, expected)
+        XCTAssertEqual(try restored(old, legacy: false).scene, old)
+        for custom in [NavScene(items: old.items, home: .music),
+                       NavScene(items: old.items, home: .inbox, musicLanding: "mine"),
+                       NavScene(items: [.music, .library], home: .music)] {
+            XCTAssertEqual(try restored(custom).scene, custom)
+        }
+        layout.disabled = ["music"]
+        XCTAssertEqual(try restored(old).scene.items, [.discover, .inbox, .library])
+    }
+
     func testRetryRequiresOriginalPersistedPlaylist() throws {
         var saved = MusicCollection(legacy: ["A": ["song"]])
         saved.reconcileIDs()

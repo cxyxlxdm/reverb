@@ -4,6 +4,25 @@ import { addTarget, cleanLayout, defaults, moveTarget, scene } from '../main/ets
 
 export default function navigationLayoutTest(): void {
   describe('navigationLayout', () => {
+    it('commuteUpgradesOnlyOriginalDefaultOnce', 0, () => {
+      const raw = defaults();
+      const expected = 'discover,inbox,music,library';
+      expect(raw.scenes['commute'].items.join(',')).assertEqual(expected);
+      const old = scene(['inbox','downloads','music','library']);
+      raw.scenes['commute'] = old;
+      expect(cleanLayout(raw, false, false).scenes['commute'].items.join(',')).assertEqual(old.items.join(','));
+      raw.defaultsVersion = undefined;
+      const migrated = cleanLayout(raw, false, false);
+      expect(migrated.scenes['commute'].items.join(',')).assertEqual(expected);
+      expect(migrated.scenes['commute'].home).assertEqual('discover');
+      raw.music = false;
+      expect(cleanLayout(raw, false, false).scenes['commute'].items.join(',')).assertEqual('discover,inbox,library');
+      raw.music = true;
+      raw.scenes['commute'] = scene(old.items, 'music');
+      expect(cleanLayout(raw, false, false).scenes['commute'].home).assertEqual('music');
+      raw.scenes['commute'] = scene(old.items, 'inbox', 'mine');
+      expect(cleanLayout(raw, false, false).scenes['commute'].musicLanding).assertEqual('mine');
+    });
     it('renameKeepsPlaylistIdentity', 0, () => {
       const tags: Record<string, string[]> = {};
       tags['a.mp3'] = ['*', 'A'];
