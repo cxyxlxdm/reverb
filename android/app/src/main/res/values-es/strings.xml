@@ -359,8 +359,8 @@
     <string name="set_updates">Nuevos episodios</string>
     <string name="set_updates_sub">Avisarme cuando haya un nuevo episodio</string>
 
-    <string name="set_clear_cache">Borrar caché</string>
-    <string name="set_clear_cache_sub">Listas, canales, imágenes, transcripciones y el audio reproducido · %s</string>
+    <string name="set_clear_cache">Gestionar caché</string>
+    <string name="set_clear_cache_sub">Total: %s · Elige categorías sin afectar a las descargas</string>
     <string name="set_clear_downloads">Borrar descargas</string>
     <string name="set_clear_downloads_sub">Audio descargado · %s</string>
     <string name="set_clear_history">Gestionar historial</string>
@@ -388,7 +388,15 @@
     <string name="dlg_skip_fwd_title">Avanzar</string>
     <string name="dlg_language_title">Idioma</string>
 
-    <string name="confirm_clear_cache">Borra listas, canales, imágenes, transcripciones generadas en caché y el audio ya reproducido. Las suscripciones y descargas no se ven afectadas.</string>
+    <string name="cache_images">Imágenes</string>
+    <string name="cache_audio">Audio reproducido</string>
+    <string name="cache_feeds">Listas y programas</string>
+    <string name="cache_transcripts">Transcripciones y traducciones</string>
+    <string name="cache_delete_transcripts">¿Eliminar transcripciones y traducciones?</string>
+    <string name="cache_estimate">Espacio a liberar: %s</string>
+    <string name="cache_selected">Borrar selección</string>
+    <string name="cache_failed">Algunos elementos no se borraron. Inténtalo de nuevo.</string>
+    <string name="confirm_clear_cache">Se eliminarán transcripciones y traducciones y se detendrán sus tareas. Perderás el acceso sin conexión. Volver a generarlas lleva tiempo.</string>
     <string name="confirm_clear_downloads">Elimina todos los audios descargados. No se puede deshacer.</string>
     <string name="confirm_clear_queue">Borra todos los episodios de la cola «A continuación». No se puede deshacer.</string>
 

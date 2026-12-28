@@ -359,8 +359,8 @@
     <string name="set_updates">Nouveaux épisodes</string>
     <string name="set_updates_sub">Me notifier des nouveaux épisodes</string>
 
-    <string name="set_clear_cache">Vider le cache</string>
-    <string name="set_clear_cache_sub">Classements, chaînes, images, transcriptions et l\'audio écouté · %s</string>
+    <string name="set_clear_cache">Gérer le cache</string>
+    <string name="set_clear_cache_sub">Total : %s · Choix par catégorie, sans toucher aux téléchargements</string>
     <string name="set_clear_downloads">Effacer les téléchargements</string>
     <string name="set_clear_downloads_sub">Audio téléchargé · %s</string>
     <string name="set_clear_history">Gérer l’historique</string>
@@ -388,7 +388,15 @@
     <string name="dlg_skip_fwd_title">Avancer de</string>
     <string name="dlg_language_title">Langue</string>
 
-    <string name="confirm_clear_cache">Vide les classements, chaînes, images, transcriptions générées en cache et l\'audio déjà écouté. Abonnements et téléchargements non affectés.</string>
+    <string name="cache_images">Images</string>
+    <string name="cache_audio">Audio écouté</string>
+    <string name="cache_feeds">Classements et émissions</string>
+    <string name="cache_transcripts">Transcriptions et traductions</string>
+    <string name="cache_delete_transcripts">Supprimer les transcriptions et traductions ?</string>
+    <string name="cache_estimate">Espace à libérer : %s</string>
+    <string name="cache_selected">Effacer la sélection</string>
+    <string name="cache_failed">Certains éléments n’ont pas pu être effacés. Réessayez.</string>
+    <string name="confirm_clear_cache">Les transcriptions et traductions seront supprimées et les tâches en cours arrêtées. Elles ne seront plus accessibles hors ligne. Les recréer prend du temps.</string>
     <string name="confirm_clear_downloads">Supprime tous les fichiers audio téléchargés. Irréversible.</string>
     <string name="confirm_clear_queue">Efface tous les épisodes de la file « À suivre ». Cette action est définitive.</string>
 

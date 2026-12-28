@@ -89,6 +89,12 @@ class TranslationStore(context: Context) {
         transcriptKey = key
     }
 
+    suspend fun stopForCleanup() {
+        val writing = job
+        reset()
+        writing?.join()
+    }
+
     fun reset() {
         generation++
         job?.cancel()

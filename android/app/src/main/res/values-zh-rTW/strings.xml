@@ -359,8 +359,8 @@
     <string name="set_updates">訂閱更新提醒</string>
     <string name="set_updates_sub">訂閱有新一集時通知你</string>
 
-    <string name="set_clear_cache">清除快取</string>
-    <string name="set_clear_cache_sub">榜單、頻道、圖片、逐字稿與已播音訊快取 · %s</string>
+    <string name="set_clear_cache">管理快取</string>
+    <string name="set_clear_cache_sub">共 %s · 可按類別清理，不影響下載</string>
     <string name="set_clear_downloads">清除下載</string>
     <string name="set_clear_downloads_sub">已下載音訊 · %s</string>
     <string name="set_clear_history">管理播放歷史</string>
@@ -388,7 +388,15 @@
     <string name="dlg_skip_fwd_title">快進秒數</string>
     <string name="dlg_language_title">語言</string>
 
-    <string name="confirm_clear_cache">將清除榜單、頻道快取、圖片、已產生的逐字稿與已播音訊快取，不影響訂閱與下載。</string>
+    <string name="cache_images">圖片快取</string>
+    <string name="cache_audio">已播音訊快取</string>
+    <string name="cache_feeds">榜單與頻道</string>
+    <string name="cache_transcripts">逐字稿與譯文</string>
+    <string name="cache_delete_transcripts">同時刪除逐字稿與譯文？</string>
+    <string name="cache_estimate">預計釋放 %s</string>
+    <string name="cache_selected">清理所選</string>
+    <string name="cache_failed">部分快取無法清理，請重試</string>
+    <string name="confirm_clear_cache">清理所選內容會刪除逐字稿與譯文，並停止相關工作。離線時將無法查看，重新轉寫與翻譯需要時間。</string>
     <string name="confirm_clear_downloads">將刪除全部已下載的音訊檔，無法復原。</string>
     <string name="confirm_clear_queue">將清空待播佇列中的全部單集，無法恢復。</string>
 

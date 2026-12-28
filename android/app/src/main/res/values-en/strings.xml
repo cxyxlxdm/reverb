@@ -359,8 +359,8 @@
     <string name="set_updates">New-episode notifications</string>
     <string name="set_updates_sub">Notify me when a subscription has a new episode</string>
 
-    <string name="set_clear_cache">Clear cache</string>
-    <string name="set_clear_cache_sub">Charts, channels, images, transcripts and played audio · %s</string>
+    <string name="set_clear_cache">Manage cache</string>
+    <string name="set_clear_cache_sub">%s total · Choose categories without affecting downloads</string>
     <string name="set_clear_downloads">Clear downloads</string>
     <string name="set_clear_downloads_sub">Downloaded audio · %s</string>
     <string name="set_clear_history">Manage play history</string>
@@ -388,7 +388,15 @@
     <string name="dlg_skip_fwd_title">Skip forward</string>
     <string name="dlg_language_title">Language</string>
 
-    <string name="confirm_clear_cache">This clears cached charts, channels, images, generated transcripts and played-audio cache. Subscriptions and downloads are unaffected.</string>
+    <string name="cache_images">Images</string>
+    <string name="cache_audio">Played audio</string>
+    <string name="cache_feeds">Charts and shows</string>
+    <string name="cache_transcripts">Transcripts and translations</string>
+    <string name="cache_delete_transcripts">Delete transcripts and translations?</string>
+    <string name="cache_estimate">Estimated savings: %s</string>
+    <string name="cache_selected">Clear selected</string>
+    <string name="cache_failed">Some items could not be cleared. Try again.</string>
+    <string name="confirm_clear_cache">This deletes transcripts and translations and stops related tasks. Offline access will be lost. Transcribing and translating again takes time.</string>
     <string name="confirm_clear_downloads">This deletes all downloaded audio files and cannot be undone.</string>
     <string name="confirm_clear_queue">This clears every episode in the up next queue. It cannot be undone.</string>
 

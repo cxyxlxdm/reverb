@@ -375,8 +375,13 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
     }
 
     /// 清缓存时一并删(设置页「清除缓存」会调)。
-    fun clearAll() {
-        runCatching { dir.listFiles()?.forEach { it.delete() } }
+    suspend fun clearAll() {
+        generation++
+        val writing = job
+        cancel()
+        writing?.join()
+        _volatileTail.value = ""
+        dir.listFiles()?.forEach { if (it.isFile) check(it.delete() || !it.exists()) }
         _segments.value = emptyList()
         _state.value = State.Idle
         episodeId = ""

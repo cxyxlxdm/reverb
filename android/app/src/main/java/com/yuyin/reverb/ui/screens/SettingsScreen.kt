@@ -1,6 +1,7 @@
 package com.yuyin.reverb.ui.screens
 
 import android.app.Activity
+import android.widget.Toast
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -55,7 +56,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.imageLoader
 import com.yuyin.reverb.AppContainer
 import com.yuyin.reverb.BuildConfig
 import com.yuyin.reverb.R
@@ -66,7 +66,6 @@ import com.yuyin.reverb.data.local.BackupManager
 import com.yuyin.reverb.data.local.SettingsStore
 import com.yuyin.reverb.data.model.Podcast
 import com.yuyin.reverb.data.remote.OpmlSupport
-import com.yuyin.reverb.playback.AudioCacheManager
 import com.yuyin.reverb.playback.DownloadManager
 import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.playback.RadioStation
@@ -191,19 +190,13 @@ fun SettingsScreen(
         zhEnStore.refresh()
     }
 
-    var cacheBytes by remember { mutableStateOf(-1L) }
+    var cacheUsage by remember { mutableStateOf<CacheUsage?>(null) }
+    var cleaning by remember { mutableStateOf(false) }
     var dlBytes by remember { mutableStateOf(-1L) }
     var logBytes by remember { mutableStateOf(-1L) }
     var refreshTick by remember { mutableStateOf(0) }
     LaunchedEffect(refreshTick) {
-        cacheBytes = withContext(Dispatchers.IO) {
-            container.popularCache.sizeBytes() +
-                container.feedCache.sizeBytes() +
-                container.transcriptStore.usageBytes() +
-                // 播过的整集音频(与下面那条"已下载"是两笔,各占各的目录)
-                AudioCacheManager.usageBytes() +
-                runCatching { context.imageLoader.diskCache?.size ?: 0L }.getOrDefault(0L)
-        }
+        cacheUsage = withContext(Dispatchers.IO) { CacheUsage.read(context, container) }
         dlBytes = withContext(Dispatchers.IO) { DownloadManager.usageBytes() }
         logBytes = withContext(Dispatchers.IO) { com.yuyin.reverb.util.Logger.sizeBytes() }
     }
@@ -301,7 +294,7 @@ fun SettingsScreen(
         }
     }
 
-    val cacheStr = if (cacheBytes < 0) stringResource(R.string.size_calculating) else human(cacheBytes)
+    val cacheStr = cacheUsage?.let { human(it.bytes.values.sum()) } ?: stringResource(R.string.size_calculating)
     val dlStr = if (dlBytes < 0) stringResource(R.string.size_calculating) else human(dlBytes)
 
     Column(Modifier.fillMaxSize()) {
@@ -615,23 +608,22 @@ fun SettingsScreen(
         Dlg.NONE -> Unit
     }
 
-    if (confirmCache) ConfirmDialog(
-        stringResource(R.string.set_clear_cache), stringResource(R.string.confirm_clear_cache), stringResource(R.string.action_clear),
-        onConfirm = {
-            container.popularCache.clear()
-            container.feedCache.clear()
-            // 逐字稿也算缓存:都能重新取回来,不该占着地方
-            container.transcriptStore.clearAll()
-            // 播过的整集音频同样能重下,所以归在"清除缓存"这一路;
-            // **不碰 DownloadManager** —— 用户点名下载的那份只有"清除下载"能删。
-            AudioCacheManager.clearAll()
-            runCatching {
-                val loader = context.imageLoader
-                loader.memoryCache?.clear(); loader.diskCache?.clear()
+    if (confirmCache) CacheCleanupDialog(
+        usage = cacheUsage, busy = cleaning,
+        onClear = { selected ->
+            cleaning = true
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { CacheUsage.clear(context, container, selected) }.isSuccess
+                }
+                if (!ok) Toast.makeText(context, R.string.cache_failed, Toast.LENGTH_SHORT).show()
+                confirmCache = false
+                cleaning = false
+                cacheUsage = null
+                refreshTick++
             }
-            confirmCache = false; refreshTick++
         },
-        onDismiss = { confirmCache = false }
+        dismiss = { confirmCache = false }
     )
     if (confirmDownloads) ConfirmDialog(
         stringResource(R.string.set_clear_downloads), stringResource(R.string.confirm_clear_downloads), stringResource(R.string.action_delete),
