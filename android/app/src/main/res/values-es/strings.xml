@@ -232,7 +232,7 @@
     <string name="a11y_close_player">Cerrar el reproductor</string>
     <string name="a11y_skip_back">Retroceder %d s</string>
     <string name="a11y_skip_fwd">Avanzar %d s</string>
-    <string name="a11y_downloaded">Descargado — toca para eliminar</string>
+    <string name="a11y_downloaded">Descargado, menú del archivo sin conexión</string>
     <string name="a11y_download">Descargar</string>
     <string name="a11y_download_disabled">Descarga no disponible</string>
 
@@ -897,4 +897,7 @@
     <string name="backup_types">Elige una copia de Reverb (JSON) para restaurar datos o un archivo OPML para importar suscripciones.</string>
     <string name="opml_confirm_count">Direcciones en la lista: %d. Confirma para buscar los programas y suscribirte.</string>
     <string name="transcript_recognizing">Transcribiendo</string>
+    <string name="offline_remove">Eliminar archivo sin conexión</string>
+    <string name="offline_file_size">Archivo sin conexión · %1$s</string>
+    <string name="offline_file_info">Archivo sin conexión</string>
 </resources>

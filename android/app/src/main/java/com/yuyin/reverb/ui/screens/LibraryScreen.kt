@@ -483,6 +483,7 @@ internal fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
                     showPodcastTitle = true,
                     downloadStatus = DownloadStatus.Completed,
                     onDeleteDownload = { pendingDelete = d },
+                    downloadedPath = d.localPath,
                     played = played,
                     onPlayNext = { PlayerController.playNext(d.episode) },
                     onEnqueue = { PlayerController.enqueue(d.episode) },

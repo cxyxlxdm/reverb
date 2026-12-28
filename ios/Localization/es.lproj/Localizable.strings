@@ -774,3 +774,7 @@
 "另一台设备已离开，交接结束。" = "El otro dispositivo se fue. Fin del relevo.";
 "还需 %lld 分钟" = "Quedan %lld min";
 "还需 %lld 秒" = "Quedan %lld s";
+"已下载，离线文件菜单" = "Descargado, menú del archivo sin conexión";
+"移除离线文件" = "Eliminar archivo sin conexión";
+"离线文件 · %@" = "Archivo sin conexión · %@";
+"离线文件" = "Archivo sin conexión";

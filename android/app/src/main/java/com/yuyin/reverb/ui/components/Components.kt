@@ -1,6 +1,12 @@
 package com.yuyin.reverb.ui.components
 
 import android.widget.Toast
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.runtime.produceState
+import com.yuyin.reverb.util.Bytes
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -590,6 +596,7 @@ fun EpisodeListItem(
     downloadStatus: DownloadStatus? = null,
     onDownload: (() -> Unit)? = null,
     onDeleteDownload: (() -> Unit)? = null,
+    downloadedPath: String? = null,
     /**
      * 这颗下载键**置灰但留着**(而不是传 null 让整格消失)。
      *
@@ -802,7 +809,9 @@ fun EpisodeListItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
-                    EpisodeDownloadIndicator(downloadStatus)
+                    if (downloadStatus is DownloadStatus.Completed) {
+                        OfflineFileButton(downloadedPath, onDeleteDownload)
+                    } else EpisodeDownloadIndicator(downloadStatus)
                     if (onEnqueue != null) {
                         IconButton(onClick = {
                             onEnqueue()
@@ -890,7 +899,7 @@ fun EpisodeListItem(
             }
         }
         if (!showQueueAdd && !selectionMode && (onDownload != null || onDeleteDownload != null)) {
-            DownloadControl(downloadStatus, onDownload, onDeleteDownload, downloadDisabled)
+            DownloadControl(downloadStatus, onDownload, onDeleteDownload, downloadedPath, downloadDisabled)
         }
     }
         if (hasMenu) {
@@ -916,22 +925,24 @@ fun EpisodeListItem(
                 // 「多选」排在「加入队列」之后:这两颗是同一件事的两种规模
                 // (逐条 / 一批),而「标记已播完」是另一路的读法,放在最后。
                 if (showQueueAdd && onDownload != null) {
-                    val action = when (downloadStatus) {
-                        is DownloadStatus.Completed -> onDeleteDownload
-                        is DownloadStatus.Downloading, DownloadStatus.Queued -> null
-                        else -> onDownload.takeUnless { downloadDisabled }
+                    if (downloadStatus is DownloadStatus.Completed) {
+                        OfflineFileActions(downloadedPath, onDeleteDownload) { menuOpen = false }
+                    } else {
+                        val action = when (downloadStatus) {
+                            is DownloadStatus.Downloading, DownloadStatus.Queued -> null
+                            else -> onDownload.takeUnless { downloadDisabled }
+                        }
+                        val label = when (downloadStatus) {
+                            is DownloadStatus.Downloading -> R.string.episode_downloading
+                            DownloadStatus.Queued -> R.string.episode_queued
+                            is DownloadStatus.Failed -> R.string.episode_retry_download
+                            else -> if (downloadDisabled) R.string.a11y_download_disabled else R.string.action_download
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) }, enabled = action != null,
+                            onClick = { menuOpen = false; action?.invoke() }
+                        )
                     }
-                    val label = when (downloadStatus) {
-                        is DownloadStatus.Completed -> R.string.download_delete_title
-                        is DownloadStatus.Downloading -> R.string.episode_downloading
-                        DownloadStatus.Queued -> R.string.episode_queued
-                        is DownloadStatus.Failed -> R.string.episode_retry_download
-                        else -> if (downloadDisabled) R.string.a11y_download_disabled else R.string.action_download
-                    }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(label)) }, enabled = action != null,
-                        onClick = { menuOpen = false; action?.invoke() }
-                    )
                 }
                 if (onEnterSelection != null) {
                     DropdownMenuItem(
@@ -1083,21 +1094,53 @@ fun EpisodeBatchBar(
     )
 }
 
+/** 只在菜单展开时读取文件大小，列表滑动时不访问磁盘。 */
+@Composable
+private fun OfflineFileActions(path: String?, remove: (() -> Unit)?, dismiss: () -> Unit) {
+    val size by produceState<String?>(null, path) {
+        value = withContext(Dispatchers.IO) {
+            path?.let { File(it) }?.takeIf { it.isFile }?.let { Bytes.human(it.length()) }
+        }
+    }
+    Text(
+        size?.let { stringResource(R.string.offline_file_size, it) } ?: stringResource(R.string.offline_file_info),
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.offline_remove), color = MaterialTheme.colorScheme.error) },
+        enabled = remove != null,
+        onClick = { dismiss(); remove?.invoke() }
+    )
+}
+
+@Composable
+private fun OfflineFileButton(path: String?, remove: (() -> Unit)?) {
+    var expanded by remember(path) { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.DownloadDone, stringResource(R.string.a11y_downloaded),
+                    Modifier.size(21.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Rounded.ExpandMore, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            OfflineFileActions(path, remove) { expanded = false }
+        }
+    }
+}
+
 @Composable
 private fun DownloadControl(
     status: DownloadStatus?,
     onDownload: (() -> Unit)?,
     onDelete: (() -> Unit)?,
+    downloadedPath: String?,
     disabled: Boolean = false
 ) {
     when (status) {
-        is DownloadStatus.Completed -> IconButton(onClick = { onDelete?.invoke() }) {
-            Icon(
-                Icons.Rounded.DownloadDone,
-                contentDescription = stringResource(R.string.a11y_downloaded),
-                tint = MaterialTheme.colorScheme.primary
-            )
-        }
+        is DownloadStatus.Completed -> OfflineFileButton(downloadedPath, onDelete)
         is DownloadStatus.Downloading -> Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(
                 progress = { status.progress },
@@ -1567,9 +1610,6 @@ internal fun episodePartLabel(title: String): String = partSuffix.find(title)?.v
 @Composable
 private fun EpisodeDownloadIndicator(status: DownloadStatus?) {
     when (status) {
-        is DownloadStatus.Completed -> Icon(Icons.Rounded.DownloadDone,
-            stringResource(R.string.episode_downloaded), Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.primary)
         is DownloadStatus.Downloading -> CircularProgressIndicator(
             progress = { status.progress }, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
         DownloadStatus.Queued -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)

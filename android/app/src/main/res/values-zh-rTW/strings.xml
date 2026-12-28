@@ -232,7 +232,7 @@
     <string name="a11y_close_player">關閉播放器</string>
     <string name="a11y_skip_back">快退 %d 秒</string>
     <string name="a11y_skip_fwd">快進 %d 秒</string>
-    <string name="a11y_downloaded">已下載，點擊刪除</string>
+    <string name="a11y_downloaded">已下載，離線檔案選單</string>
     <string name="a11y_download">下載</string>
     <string name="a11y_download_disabled">下載不可用</string>
 
@@ -897,4 +897,7 @@
     <string name="backup_types">還原資料請選擇餘音備份（JSON）。匯入訂閱請選擇 OPML 檔案。</string>
     <string name="opml_confirm_count">清單包含 %d 個訂閱網址。確認後將連網讀取節目並加入訂閱。</string>
     <string name="transcript_recognizing">識別中</string>
+    <string name="offline_remove">移除離線檔案</string>
+    <string name="offline_file_size">離線檔案 · %1$s</string>
+    <string name="offline_file_info">離線檔案</string>
 </resources>

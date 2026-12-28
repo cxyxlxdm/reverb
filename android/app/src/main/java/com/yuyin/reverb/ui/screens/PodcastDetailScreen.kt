@@ -268,6 +268,7 @@ fun PodcastDetailScreen(preview: Podcast, onBack: () -> Unit) {
                                 downloadStatus = downloadStates[ep.id],
                                 onDownload = { DownloadManager.download(ep) },
                                 onDeleteDownload = { pendingDelete = ep },
+                                downloadedPath = container.downloadStore.get(ep.id)?.localPath,
                                 played = played,
                                 // 长按菜单里**不给**「标记已播完」(与鸿蒙同口径):这一列是
                                 // 频道的全部单集,绝大多数不在待播队列里,标了也没处看、没处撤。

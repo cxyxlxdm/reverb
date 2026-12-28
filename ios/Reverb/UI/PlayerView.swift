@@ -694,14 +694,17 @@ struct PlayerView: View {
     /// 下载的四种状态收进同一颗胶囊。删掉离线文件仍要确认一次(与列表里的下载钮同一口径)。
     @ViewBuilder
     private func downloadPill(_ ep: Episode) -> some View {
-        if env.downloads.contains(ep.id) {
-            Button { pendingDeleteDownload = ep.id; confirmDeleteDownload = true } label: {
+        if let file = env.downloads.downloads.first(where: { $0.id == ep.id }) {
+            OfflineFileMenu(file: file, requestRemoval: {
+                pendingDeleteDownload = file.id
+                confirmDeleteDownload = true
+            }) {
                 pill {
-                    Label("已下载", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(accent)
+                    Text("已下载").lineLimit(1).minimumScaleFactor(0.85)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                 }
+                .foregroundStyle(accent)
             }
-            .buttonStyle(.plain)
         } else if env.downloadManager.isDownloading(ep.id) {
             pill {
                 ProgressView().controlSize(.mini)

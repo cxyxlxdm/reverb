@@ -232,7 +232,7 @@
     <string name="a11y_close_player">Close player</string>
     <string name="a11y_skip_back">Back %d sec</string>
     <string name="a11y_skip_fwd">Forward %d sec</string>
-    <string name="a11y_downloaded">Downloaded — tap to delete</string>
+    <string name="a11y_downloaded">Downloaded, offline file menu</string>
     <string name="a11y_download">Download</string>
     <string name="a11y_download_disabled">Download unavailable</string>
 
@@ -897,4 +897,7 @@
     <string name="backup_types">To restore data, choose a Reverb backup (JSON). To import subscriptions, choose an OPML file.</string>
     <string name="opml_confirm_count">Feed addresses in the list: %d. Confirm to fetch and subscribe to these shows.</string>
     <string name="transcript_recognizing">Transcribing</string>
+    <string name="offline_remove">Remove offline file</string>
+    <string name="offline_file_size">Offline file · %1$s</string>
+    <string name="offline_file_info">Offline file</string>
 </resources>

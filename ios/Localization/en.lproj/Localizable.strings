@@ -781,3 +781,7 @@
 "另一台设备已离开，交接结束。" = "The other device left. Handoff ended.";
 "还需 %lld 分钟" = "%lld min left";
 "还需 %lld 秒" = "%lld s left";
+"已下载，离线文件菜单" = "Downloaded, offline file menu";
+"移除离线文件" = "Remove offline file";
+"离线文件 · %@" = "Offline file · %@";
+"离线文件" = "Offline file";

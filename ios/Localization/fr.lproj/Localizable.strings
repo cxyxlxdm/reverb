@@ -779,3 +779,7 @@
 "另一台设备已离开，交接结束。" = "L'autre appareil est parti. Fin de la reprise.";
 "还需 %lld 分钟" = "Reste %lld min";
 "还需 %lld 秒" = "Reste %lld s";
+"已下载，离线文件菜单" = "Téléchargé, menu du fichier hors ligne";
+"移除离线文件" = "Supprimer le fichier hors ligne";
+"离线文件 · %@" = "Fichier hors ligne · %@";
+"离线文件" = "Fichier hors ligne";

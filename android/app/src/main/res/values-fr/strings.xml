@@ -232,7 +232,7 @@
     <string name="a11y_close_player">Fermer le lecteur</string>
     <string name="a11y_skip_back">Reculer de %d s</string>
     <string name="a11y_skip_fwd">Avancer de %d s</string>
-    <string name="a11y_downloaded">Téléchargé — toucher pour supprimer</string>
+    <string name="a11y_downloaded">Téléchargé, menu du fichier hors ligne</string>
     <string name="a11y_download">Télécharger</string>
     <string name="a11y_download_disabled">Téléchargement indisponible</string>
 
@@ -897,4 +897,7 @@
     <string name="backup_types">Choisissez une sauvegarde Reverb (JSON) pour restaurer vos données ou un fichier OPML pour importer des abonnements.</string>
     <string name="opml_confirm_count">Adresses dans la liste : %d. Confirmez pour récupérer les émissions et vous y abonner.</string>
     <string name="transcript_recognizing">Transcription en cours</string>
+    <string name="offline_remove">Supprimer le fichier hors ligne</string>
+    <string name="offline_file_size">Fichier hors ligne · %1$s</string>
+    <string name="offline_file_info">Fichier hors ligne</string>
 </resources>

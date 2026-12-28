@@ -632,7 +632,42 @@ struct PlayModeButton: View {
     }
 }
 
-/// 单集下载控制:未下载(下载图标)→ 下载中(进度环)→ 已下载(勾选,点击删除需确认)。
+/// 打开菜单不改变文件。移除请求由所在页面继续确认。
+struct OfflineFileMenu<Content: View>: View {
+    let file: DownloadedEpisode
+    let requestRemoval: () -> Void
+    @ViewBuilder let content: () -> Content
+    @State private var size: String?
+
+    private var info: String {
+        guard let size else { return String(localized: "离线文件") }
+        return String(format: NSLocalizedString("离线文件 · %@", comment: ""), size)
+    }
+
+    var body: some View {
+        Menu {
+            Section {
+                Button(role: .destructive, action: requestRemoval) {
+                    Label("移除离线文件", systemImage: "trash")
+                }
+            } header: { Text(info) }
+        } label: { content() }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("已下载，离线文件菜单"))
+        .accessibilityIdentifier("download.fileMenu")
+        .task(id: file.localPath) {
+            let path = file.localPath
+            size = nil
+            let bytes = await Task.detached(priority: .utility) {
+                try? URL(fileURLWithPath: path).resourceValues(forKeys: [.fileSizeKey]).fileSize
+            }.value
+            guard !Task.isCancelled, let bytes else { return }
+            size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        }
+    }
+}
+
+/// 已下载的单集先打开文件菜单，移除仍需确认。
 struct EpisodeDownloadButton: View {
     let episode: Episode
     var accent: Color = .accentColor
@@ -648,12 +683,13 @@ struct EpisodeDownloadButton: View {
                     .foregroundStyle(.secondary)
                     .opacity(0.4)
                     .accessibilityLabel(Text("下载不可用"))
-            } else if downloads.contains(episode.id) {
-                Button { confirmDelete = true } label: {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(accent)
+            } else if let file = downloads.downloads.first(where: { $0.id == episode.id }) {
+                OfflineFileMenu(file: file, requestRemoval: { confirmDelete = true }) {
+                    HStack(spacing: 2) {
+                        Image(systemName: "checkmark.circle.fill").font(.body)
+                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                    }.foregroundStyle(accent)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("已下载"))
                 .confirmationDialog("删除此单集的离线文件?", isPresented: $confirmDelete, titleVisibility: .visible) {
                     Button("删除", role: .destructive) { downloadManager.delete(episode.id) }
                     Button("取消", role: .cancel) {}
