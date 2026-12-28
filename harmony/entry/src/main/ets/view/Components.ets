@@ -82,7 +82,8 @@ export struct PodcastListItem {
         if (this.podcast.isPaid) {
           Text(L.s('paid'))
             .fontSize(TypeScale.caption * this.fontScale)
-            .fontColor(this.scheme.secondary)
+            .fontWeight(600)
+            .fontColor(this.scheme.onSurface)
         }
         if (this.status.length > 0) {
           Text(this.status)
@@ -1183,7 +1184,8 @@ export struct ChipsRow {
                     // FilterChip 同数值,但两台机器的 1 单位不等长,收小理由与"为什么只收字不收盒子"
                     // 全写在上面的 `CHIP_LABEL_FP`。溢出菜单项仍走 labelLarge,两端一致。
                     .fontSize(CHIP_LABEL_FP * this.fontScale)
-                    // 选中态的底色交给胶囊,chip 自己只换文字色;未选中保持灰底
+                    // 选中态的底色交给胶囊,chip 同时切换字重与文字色;未选中保持灰底
+                    .fontWeight(this.selected === idx ? FontWeight.Bold : FontWeight.Normal)
                     .fontColor(this.selected === idx ? this.scheme.primary : this.scheme.onSurfaceVariant)
                     .backgroundColor(this.selected === idx ? Color.Transparent : withAlpha(this.scheme.onSurfaceVariant, 0.10))
                     // 横向 padding 跟着字号走(14 → 12),竖向保持 7:见 `CHIP_LABEL_FP` 那段

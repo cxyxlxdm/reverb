@@ -407,7 +407,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             Text(
                 episode.podcastTitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (canOpenChannel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                color = if (canOpenChannel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -737,23 +737,25 @@ private fun ChapterSheet(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onSeek(c.startMs) }
-                                .padding(horizontal = 24.dp, vertical = 12.dp),
+                                .selectable(selected = active, role = Role.Button) { onSeek(c.startMs) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.Top
                         ) {
+                            Spacer(Modifier.padding(top = 2.dp, end = 9.dp)
+                                .size(3.dp, 16.dp)
+                                .background(if (active) MaterialTheme.colorScheme.secondary else Color.Transparent, CircleShape))
                             Text(
                                 formatTime(c.startMs.toLong()),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (active) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(52.dp)
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(end = 12.dp)
                             )
                             Text(
                                 c.title,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (active) FontWeight.SemiBold else null,
-                                color = if (active) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
                             )
                         }

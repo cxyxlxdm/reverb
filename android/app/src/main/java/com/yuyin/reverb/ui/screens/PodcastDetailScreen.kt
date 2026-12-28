@@ -492,17 +492,18 @@ private fun ExpandableDescription(text: String) {
     }
 }
 
-/** 付费节目醒目标识（金色胶囊）。 */
+/** 付费节目保留独立标签，文字沿用正文色。 */
 @Composable
 private fun PaidBadge() {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.secondary
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Text(
             stringResource(R.string.paid_badge),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSecondary,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }

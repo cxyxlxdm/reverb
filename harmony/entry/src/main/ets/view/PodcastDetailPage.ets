@@ -505,7 +505,8 @@ export struct PodcastDetailPage {
           if (this.display().isPaid) {
             Text(L.s('paid_show'))
               .fontSize(TypeScale.caption * this.fontScale)
-              .fontColor(this.scheme.secondary)
+              .fontWeight(600)
+              .fontColor(this.scheme.onSurface)
           }
         }
         .alignItems(HorizontalAlign.Start)

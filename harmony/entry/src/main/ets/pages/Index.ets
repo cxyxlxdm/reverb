@@ -1095,7 +1095,7 @@ struct Index {
               .fontColor(this.scheme().onSurface)
             Text(L.s('app_slogan'))
               .fontSize(TypeScale.body * this.fontScale())
-              .fontColor(this.scheme().secondary)
+              .fontColor(this.scheme().onSurfaceVariant)
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)

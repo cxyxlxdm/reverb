@@ -630,7 +630,7 @@ private fun MainShell(
                         Text(
                             stringResource(R.string.slogan),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     // 分割线放在品牌(余音 + 标语)与累计收听之间 —— 品牌是抽屉的抬头,

@@ -97,6 +97,8 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -138,7 +140,7 @@ fun PillChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(text) },
+        label = { Text(text, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
         modifier = modifier,
         shape = RoundedCornerShape(percent = 50),
         border = null,
@@ -290,7 +292,7 @@ fun GlassChipsRow(
                     ) {
                         labels.forEachIndexed { i, label ->
                             val sel = i == selected
-                            // 选中态的底色交给胶囊,chip 自己只换文字色;颜色切换做 200ms 淡入淡出
+                            // 选中态的底色交给胶囊,chip 切换字重与文字色;颜色切换做 200ms 淡入淡出
                             val bg by animateColorAsState(
                                 targetValue = if (sel) Color.Transparent else colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
                                 animationSpec = tween(200, easing = FastOutSlowInEasing),
@@ -314,10 +316,11 @@ fun GlassChipsRow(
                                     }
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(bg)
-                                    .clickable { onSelect(i) }
+                                    .selectable(selected = sel, role = Role.Tab) { onSelect(i) }
                                     .padding(horizontal = 14.dp, vertical = 7.dp)
                             ) {
-                                Text(label, style = MaterialTheme.typography.labelLarge, color = fg)
+                                Text(label, style = MaterialTheme.typography.labelLarge, color = fg,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
                             }
                             Spacer(Modifier.width(8.dp))
                         }
@@ -565,9 +568,10 @@ fun PodcastListItem(podcast: Podcast, onClick: () -> Unit) {
             }
             if (podcast.isPaid) {
                 Text(
-                    "付费",
+                    stringResource(R.string.paid_tag),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }

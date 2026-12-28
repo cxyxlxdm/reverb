@@ -164,19 +164,22 @@ export struct ChapterSheetView {
           Column() {
             ForEach(this.store.chapterList, (c: Chapter, i: number) => {
               Row() {
+                Row().width(3).height(16).borderRadius(2).margin({ top: 2, right: 9 })
+                  .backgroundColor(this.isActive(i) ? this.scheme.secondary : Color.Transparent)
                 Text(formatTime(c.startMs))
                   .fontSize(TypeScale.label * this.fontScale)
-                  .fontColor(this.isActive(i) ? this.scheme.primary : this.scheme.onSurfaceVariant)
-                  .width(52)
+                  .fontWeight(this.isActive(i) ? FontWeight.Bold : FontWeight.Normal)
+                  .fontColor(this.scheme.onSurface)
+                  .margin({ right: 12 })
                 Text(c.title)
                   .fontSize(TypeScale.body * this.fontScale)
                   .fontWeight(this.isActive(i) ? FontWeight.Medium : FontWeight.Normal)
-                  .fontColor(this.isActive(i) ? this.scheme.primary : this.scheme.onSurface)
+                  .fontColor(this.scheme.onSurface)
                   .layoutWeight(1)
               }
               .width('100%')
               .alignItems(VerticalAlign.Top)
-              .padding({ left: 24, right: 24, top: 12, bottom: 12 })
+              .padding({ left: 16, right: 16, top: 12, bottom: 12 })
               .backgroundColor(this.isActive(i) ? withAlpha(this.scheme.primary, 0.10) : Color.Transparent)
               .onClick(() => { this.onSeek(c.startMs); })
             }, (c: Chapter, i: number) => `${i}-${c.startMs}`)

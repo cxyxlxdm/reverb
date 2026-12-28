@@ -79,7 +79,7 @@ fun ListenStatsScreen(onBack: () -> Unit) {
                         else formatListenDuration(rows.sumOf { it.listenedMs } / 1000),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     val estimated = rows.any { (it.perDevice[ListenStatsStore.SEED_KEY] ?: 0L) > 0L }
                     Text(
@@ -113,7 +113,8 @@ fun ListenStatsScreen(onBack: () -> Unit) {
                         Text(
                             formatListenDuration(c.listenedMs / 1000),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                     }
                     Spacer(Modifier.height(8.dp))

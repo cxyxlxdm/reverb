@@ -30,7 +30,7 @@ export struct AboutPage {
             .fontColor(this.scheme.onBackground)
           Text(L.s('app_slogan'))
             .fontSize(TypeScale.body * this.fontScale)
-            .fontColor(this.scheme.secondary)
+            .fontColor(this.scheme.onSurfaceVariant)
           Text(L.f('about_version', appVersionName()))
             .fontSize(TypeScale.caption * this.fontScale)
             .fontColor(this.scheme.onSurfaceVariant)
