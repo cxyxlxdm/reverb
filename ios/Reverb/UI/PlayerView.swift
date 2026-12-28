@@ -65,6 +65,7 @@ struct PlayerView: View {
                 Spacer()
             }
         }
+        .pageSurface()
         .background(Color(.systemBackground))
         .overlay(alignment: .top) {
             if let change = stampChange, change.saved.episodeId == player.current?.id,
@@ -253,7 +254,7 @@ struct PlayerView: View {
             }
             .accessibilityIdentifier("player.notes")
             if canReadTranscript(ep) {
-                Divider().frame(height: 18)
+                PageDivider().frame(height: 18)
                 Button { showTranscript = true } label: {
                     Label("逐字稿", systemImage: "text.viewfinder")
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -398,6 +399,7 @@ struct PlayerView: View {
     private func chapterSheet(_ ep: Episode) -> some View {
         NavigationStack {
             chapterBody(ep)
+                .pageSurface()
                 .navigationTitle("章节")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -605,7 +607,7 @@ struct PlayerView: View {
                         Button("\(m) 分钟") { player.setSleepTimer(minutes: m) }
                     }
                     Button("本集结束") { player.setSleepEndOfEpisode() }
-                    Divider()
+                    PageDivider()
                     Button("关闭") { player.cancelSleep() }
                 } label: {
                     // 倒计时就显示在本颗的字上(与 Android `SleepChip` / 鸿蒙 `SleepCountdownText`
@@ -811,6 +813,7 @@ struct PlayerView: View {
                 }
                 .padding(20)
             }
+            .pageSurface()
             .navigationTitle("给这一集盖章")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -835,6 +838,7 @@ struct PlayerView: View {
         NavigationStack {
             TranscriptPage(episode: ep, accent: accent, readingLine: $transcriptLine)
                 .id(ep.id)
+                .pageSurface()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("完成") { showTranscript = false }
@@ -848,6 +852,7 @@ struct PlayerView: View {
         NavigationStack {
             EpisodeNotes(paragraphs: noteForEpisode == ep.id ? noteParagraphs : [], saved: $notesParagraph)
                 .id(ep.id)
+                .pageSurface()
                 .navigationTitle("简介")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

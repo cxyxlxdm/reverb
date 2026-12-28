@@ -51,7 +51,7 @@ struct LibraryView: View {
                         if section == .bilibili {
                             Color.clear.frame(height: 16).accessibilityHidden(true)
                         } else if section != .subscriptions {
-                            Divider()
+                            PageDivider()
                                 .padding(.horizontal, Metrics.pagePadding)
                                 .padding(.leading, 52)
                         }
@@ -94,6 +94,7 @@ struct LibraryView: View {
         }
         // 只观察手动队列数量，避免播放进度变化刷新音阁菜单。
         .onReceive(env.player.$userQueue.map(\.count).removeDuplicates()) { queuedCount = $0 }
+        .pageSurface()
         .navigationTitle("音阁")
         .toolbarTitleDisplayMode(.inlineLarge)
         .sheet(isPresented: $showListenStats) {
@@ -195,6 +196,7 @@ struct LibrarySectionView: View {
             }
         }
         .selectionToast(selection)
+        .pageSurface()
         .navigationTitle(Text(LocalizedStringKey(section.rawValue)))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("删除此单集的离线文件?", isPresented: Binding(
@@ -497,7 +499,7 @@ struct LibrarySectionView: View {
                                 }
                             }
                             .padding(.vertical, 10)
-                            Divider()
+                            PageDivider()
                         }
                     }
                     .padding(.horizontal, Metrics.pagePadding)
@@ -590,6 +592,7 @@ private struct ManageHistorySheet: View {
                 }
                 .disabled(!canClear)
             }
+            .pageSurface()
             .navigationTitle("管理播放历史")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

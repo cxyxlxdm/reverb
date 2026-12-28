@@ -30,6 +30,7 @@ struct FootprintView: View {
                     }
                 }
             }
+            .pageSurface()
             .navigationTitle("听觉足迹")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -33,13 +33,56 @@ enum Theme {
     }
 
     /// 主题:0 跟随系统 /1 浅色 /2 深色 /3 纯白。
-    /// 纯白在手机上仍按浅色处理 —— 触屏没有桌面那种"窗口底色"要压成纯白。
     static func colorScheme(_ mode: Int) -> ColorScheme? {
         switch mode {
         case 1, 3: return .light
         case 2: return .dark
         default: return nil
         }
+    }
+}
+
+extension Theme {
+    /// 保留原有偏好值。跟随系统和水墨继续使用系统的分层底色。
+    static func pageColor(_ mode: Int) -> Color? {
+        switch mode {
+        case 1: return Color(.sRGB, red: 248/255, green: 244/255, blue: 233/255)
+        case 3: return .white
+        default: return nil
+        }
+    }
+
+    static func ruleColor(_ mode: Int) -> Color? {
+        switch mode {
+        case 1: return Color(.sRGB, red: 224/255, green: 216/255, blue: 200/255)
+        case 3: return Color(.sRGB, red: 216/255, green: 223/255, blue: 231/255)
+        default: return nil
+        }
+    }
+}
+
+private struct PageSurface: ViewModifier {
+    @EnvironmentObject private var settings: SettingsStore
+
+    func body(content: Content) -> some View {
+        let mode = settings.themeMode
+        let color = Theme.pageColor(mode)
+        content
+            .scrollContentBackground(color == nil ? .automatic : .hidden)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background((color ?? Color.clear).ignoresSafeArea())
+            .preferredColorScheme(Theme.colorScheme(mode))
+    }
+}
+
+extension View {
+    func pageSurface() -> some View { modifier(PageSurface()) }
+}
+
+struct PageDivider: View {
+    @EnvironmentObject private var settings: SettingsStore
+    var body: some View {
+        Divider().overlay(Theme.ruleColor(settings.themeMode) ?? .clear)
     }
 }
 

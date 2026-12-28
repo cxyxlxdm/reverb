@@ -325,6 +325,7 @@ struct ShareCardPreview: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 16)
             }
+            .pageSurface()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

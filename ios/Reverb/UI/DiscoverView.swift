@@ -126,6 +126,7 @@ struct DiscoverView: View {
         }
         // 1.1.8:页头只写「发现」,与追更 / 音阁同形(原先写「余音」当品牌位)。
         // iOS 没有侧边栏,品牌与标语留在「关于余音」页(AboutView),这里不再占位。
+        .pageSurface()
         .navigationTitle("发现")
         // 标题与右侧按钮同处工具栏一行,不再另起一行大标题(四个 tab 同口径)。
         .toolbarTitleDisplayMode(.inlineLarge)
@@ -353,7 +354,7 @@ struct DiscoverView: View {
                     else { Text(LocalizedStringKey(c.name)) }
                 }
             }
-            Divider()
+            PageDivider()
             Button {
                 showReorder = true
             } label: {
@@ -463,7 +464,7 @@ struct DiscoverView: View {
                         .accessibilityLabel(Text("删除"))
                     }
                     .padding(.vertical, 10)
-                    Divider()
+                    PageDivider()
                 }
             }
             .padding(.horizontal, Metrics.pagePadding)
@@ -821,6 +822,7 @@ private struct CategoryOrderSheet: View {
                 .onMove { from, to in items.move(fromOffsets: from, toOffset: to) }
             }
             .environment(\.editMode, .constant(.active))
+            .pageSurface()
             .navigationTitle("自定义分类排序")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

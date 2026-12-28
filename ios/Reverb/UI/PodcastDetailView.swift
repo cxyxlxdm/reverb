@@ -53,6 +53,7 @@ struct PodcastDetailView: View {
             .padding(.top, 8)
             .padding(.bottom, Metrics.sectionSpacing)
         }
+        .pageSurface()
         .navigationTitle(display.title)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {

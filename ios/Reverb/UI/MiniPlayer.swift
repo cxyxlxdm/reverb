@@ -173,7 +173,7 @@ struct MiniPlayer: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(.regularMaterial)
-        .overlay(alignment: .top) { Divider() }
+        .overlay(alignment: .top) { PageDivider() }
         .sheet(isPresented: $showQueue) {
             if player.current?.isMusic == true {
                 MusicQueueSheet().environmentObject(player)

@@ -63,6 +63,7 @@ struct AboutView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(24)
             }
+            .pageSurface()
             .navigationTitle("关于")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -177,6 +178,7 @@ struct LicensesView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(24)
             }
+            .pageSurface()
             .navigationTitle("开源许可")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

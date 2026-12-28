@@ -50,6 +50,7 @@ struct NoteEditor: View {
                 }
             }
             .padding(20)
+            .pageSurface()
             .navigationTitle(editing ? Text("编辑批注") : Text("记下 \(Fmt.clock(positionMs))"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

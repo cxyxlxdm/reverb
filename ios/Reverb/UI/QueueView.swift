@@ -10,6 +10,7 @@ struct QueueView: View {
     var body: some View {
         NavigationStack {
             PlaybackQueueList { dismiss() }
+            .pageSurface()
             .navigationTitle("待播")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

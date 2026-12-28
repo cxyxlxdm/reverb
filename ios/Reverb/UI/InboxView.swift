@@ -84,6 +84,7 @@ struct InboxView: View {
                 }
             }
         }
+        .pageSurface()
         .navigationTitle("追更")
         .toolbarTitleDisplayMode(.inlineLarge)
         .safeAreaInset(edge: .bottom, spacing: 0) {

@@ -28,6 +28,7 @@ struct ListenStatsView: View {
                     }
                 }
             }
+            .pageSurface()
             .navigationTitle("收听时长")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

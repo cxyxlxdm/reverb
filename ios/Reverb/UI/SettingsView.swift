@@ -58,11 +58,15 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("外观") {
-                Picker("主题", selection: $settings.themeMode) {
-                    ForEach(0..<themeNames.count, id: \.self) {
-                        Text(LocalizedStringKey(themeNames[$0])).tag($0)
+                NavigationLink {
+                    ThemeChoices(names: themeNames)
+                } label: {
+                    LabeledContent("主题") {
+                        let mode = themeNames.indices.contains(settings.themeMode) ? settings.themeMode : 0
+                        Text(LocalizedStringKey(themeNames[mode]))
                     }
                 }
+                .accessibilityIdentifier("settings.theme")
                 // 四档与 Android / 鸿蒙逐项相同(0.85 / 1.0 / 1.15 / 1.3),映射见 `FontScale`。
                 Picker("字号", selection: Binding(
                     get: { FontScale.index(for: settings.fontScale) },
@@ -270,6 +274,7 @@ struct SettingsView: View {
             }
         }
         .tint(accent)
+        .pageSurface()
         .navigationTitle("设置")
         .toolbarTitleDisplayMode(.inlineLarge)
         .onAppear { refreshCacheSize(); refreshLogSize(); prepareShareLog() }
@@ -686,6 +691,7 @@ private struct BackupSectionSheet: View {
                     Text(subtitle)
                 }
             }
+            .pageSurface()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -762,6 +768,7 @@ struct FeatureSwitchSheet: View {
                     Text("关闭直播电台会隐藏标签页并停止当前直播。已保存的电台会保留。")
                 }
             }
+            .pageSurface()
             .navigationTitle("功能开关")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -782,5 +789,61 @@ private struct BiliLinkStatus: View {
     var body: some View {
         Text(store.auth == nil ? "未关联" : "已关联")
             .foregroundStyle(.secondary)
+    }
+}
+
+/// 选中后留在本页，方便对照同一行文字与分隔线的实际效果。
+private struct ThemeChoices: View {
+    @EnvironmentObject var settings: SettingsStore
+    let names: [String]
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(names.indices, id: \.self) { mode in
+                    let selected = settings.themeMode == mode
+                    Button { settings.themeMode = mode } label: {
+                        HStack(spacing: 16) {
+                            ThemeSample(mode: mode)
+                            Text(LocalizedStringKey(names[mode])).foregroundStyle(.primary)
+                            Spacer(minLength: 0)
+                            if selected {
+                                Image(systemName: "checkmark").bold()
+                                    .foregroundStyle(Theme.accent(settings.accentIndex))
+                            }
+                        }
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("settings.theme.\(mode)")
+                    if mode != names.count - 1 { PageDivider() }
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+        .pageSurface()
+        .navigationTitle("主题")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct ThemeSample: View {
+    let mode: Int
+    var body: some View {
+        ZStack {
+            if mode == 0 {
+                Image(systemName: "circle.lefthalf.filled").font(.title2)
+            } else {
+                Text(verbatim: "Aa").font(.system(size: 19, weight: .medium, design: .serif))
+                    .foregroundStyle(mode == 2 ? Color.white : Color.black)
+            }
+        }
+        .frame(width: 58, height: 40)
+        .background(Theme.pageColor(mode) ?? (mode == 2 ? Color.black : Color(.systemBackground)))
+        .clipShape(RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.secondary.opacity(0.4)))
+        .accessibilityHidden(true)
     }
 }

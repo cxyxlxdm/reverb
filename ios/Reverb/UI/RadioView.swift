@@ -36,6 +36,7 @@ struct RadioView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .pageSurface()
         .navigationTitle(Text("直播电台"))
         .searchable(text: searchText, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: Text("搜索电台名称"))
@@ -367,6 +368,7 @@ struct RadioEditorView: View {
                     }
                 }
             }
+            .pageSurface()
             .navigationTitle(Text(existing == nil ? "添加电台" : "编辑电台"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
