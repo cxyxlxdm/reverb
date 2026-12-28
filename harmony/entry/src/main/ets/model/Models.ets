@@ -17,6 +17,7 @@ export interface Podcast {
 
 /// 播客中的一集。audioUrl 为 RSS enclosure 中发布方的原始直链。
 export interface Episode {
+  musicArtistId?: string;
   id: string;              // guid,缺失时回退为 audioUrl
   title: string;
   description: string;

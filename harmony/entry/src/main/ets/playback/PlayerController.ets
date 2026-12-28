@@ -399,6 +399,9 @@ export class PlayerController {
       const e = raw as Episode;
       if (typeof e.id === 'string' && Audius.valid(e.id) && typeof e.title === 'string' && typeof e.podcastTitle === 'string') {
         songs[e.id] = Audius.episode(e.id, e.title, e.podcastTitle, e.durationSec);
+        if (typeof e.musicArtistId === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(e.musicArtistId)) {
+          songs[e.id].musicArtistId = e.musicArtistId;
+        }
       }
     }
     this.onlineSongs = songs;

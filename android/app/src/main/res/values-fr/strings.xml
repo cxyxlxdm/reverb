@@ -1051,4 +1051,9 @@
     <string name="mod_cloud_empty">Aucune playlist</string>
     <string name="mod_cloud_error">Chargement impossible. Réessayez ou reconnectez-vous à NetEase.</string>
     <string name="mod_cloud_cap">500 premiers titres seulement</string>
+    <string name="mod_follow_artist">Suivre cet artiste</string>
+    <string name="mod_unfollow_artist">Ne plus suivre</string>
+    <string name="mod_artists">Artistes suivis</string>
+    <string name="mod_artist_hint">Enregistré sur cet appareil sans modifier votre compte.</string>
+    <string name="mod_artist_options">Artistes et playlists</string>
 </resources>

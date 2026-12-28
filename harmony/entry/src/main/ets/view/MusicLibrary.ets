@@ -18,6 +18,11 @@ import { SeekBar } from './SeekBar';
 import { Sym } from './Widgets';
 
 
+interface FollowedArtist {
+  id: string;
+  name: string;
+}
+
 @Component
 struct MusicRecord {
   @Prop scheme: Scheme;
@@ -59,6 +64,16 @@ export struct MusicLibrary {
   @State local: Episode[] = [];
   private byName: Map<string, Episode> = new Map<string, Episode>();
   @State results: Episode[] = [];
+  @State artists: FollowedArtist[] = [];
+  private selectedArtist: string = '';
+
+  private toggleArtist(id: string, name: string): void {
+    if (!id || !name || !this.online) return;
+    const artist: FollowedArtist = { id: id, name: name };
+    this.artists = this.artists.some((a: FollowedArtist) => a.id === id)
+      ? this.artists.filter((a: FollowedArtist) => a.id !== id) : [artist, ...this.artists];
+    JsonFile.writeJson('audius-artists.json', this.artists);
+  }
   @State term: string = '';
   @State stage: string = 'idle';
   private request: number = 0;
@@ -108,6 +123,9 @@ export struct MusicLibrary {
     this.progress = this.tab;
   }
   aboutToAppear(): void {
+    this.artists = (JsonFile.readArray('audius-artists.json') as FollowedArtist[])
+      .filter((a: FollowedArtist) => !!a && typeof a.id === 'string' && typeof a.name === 'string' &&
+        /^[a-zA-Z0-9_-]{1,64}$/.test(a.id) && a.name.length > 0);
     this.restoreTab();
     this.scanLocal();
     this.refresh();
@@ -128,22 +146,24 @@ export struct MusicLibrary {
 
   private edit(value: string): void {
     this.request++;
+    this.selectedArtist = '';
     this.term = value;
     this.stage = 'idle';
     this.results = [];
   }
 
-  private async search(value: string): Promise<void> {
+  private async search(value: string, artist: string = ''): Promise<void> {
     const query = value.trim();
     if (!this.online || !query || (this.stage === 'loading' && query === this.term)) return;
     this.getUIContext().getFocusController().clearFocus();
     this.edit(query);
+    this.selectedArtist = artist;
     const request = this.request;
     this.stage = 'loading';
     try {
       const songs = await Audius.search(query);
       if (request !== this.request || !this.online) return;
-      this.results = songs;
+      this.results = artist ? songs.filter((e: Episode) => e.musicArtistId === artist) : songs;
       this.stage = 'ready';
     } catch (_) {
       if (request === this.request && this.online) this.stage = 'error';
@@ -258,7 +278,7 @@ export struct MusicLibrary {
             Row() {}.width(3.5).height(3.5).borderRadius(2).backgroundColor(this.scheme.onSurfaceVariant)
           }, (dot: number) => dot.toString())
         }.width(44).height(44).justifyContent(FlexAlign.Center)
-          .accessibilityText(L.s('music_add_playlist'))
+          .accessibilityText(L.s(song.musicArtistId ? 'mod_artist_options' : 'music_add_playlist'))
           .onClick(() => { this.openPlaylists(song, page); })
       }
     }.width('100%').padding({ top: 8, bottom: 8 })
@@ -270,9 +290,9 @@ export struct MusicLibrary {
     this.allowRemove = page === 'local';
     this.removing = '';
     this.draft = '';
-    this.creating = !this.lists.length;
+    this.creating = !this.lists.length && !song.musicArtistId;
     this.checked = this.members(musicKey(song)).filter((key: string) => key !== '*');
-    this.sheetSize = SheetSize.MEDIUM;
+    this.sheetSize = song.musicArtistId ? SheetSize.LARGE : SheetSize.MEDIUM;
     this.showLists = true;
   }
 
@@ -283,7 +303,12 @@ export struct MusicLibrary {
     return old.length !== this.checked.length || this.checked.some((s: string) => !old.includes(s));
   }
 
+  private canFinish(): boolean {
+    return this.canSave() || (!!this.editingSong?.musicArtistId && !this.creating);
+  }
+
   private saveLists(): void {
+    if (this.canFinish() && !this.canSave()) { this.showLists = false; return; }
     const song = this.editingSong;
     if (!song || !this.canSave() || !Audius.allowed(song, this.online)) return;
     const key = this.draft.trim();
@@ -296,13 +321,23 @@ export struct MusicLibrary {
   playlistSheet() {
     Column({ space: 10 }) {
       Row() {
-        Text(L.s('music_add_playlist')).fontSize(21).fontWeight(FontWeight.Bold)
+        Text(L.s(this.editingSong?.musicArtistId ? 'mod_artist_options' : 'music_add_playlist')).fontSize(21).fontWeight(FontWeight.Bold)
           .fontColor(this.scheme.onBackground).layoutWeight(1)
         SymbolGlyph(Sym.close).fontSize(19).fontColor([this.scheme.onSurfaceVariant])
           .width(40).height(40).accessibilityText(L.s('lib_music_cancel')).onClick(() => { this.showLists = false; })
       }.width('100%')
       Text(this.editingSong?.title ?? '').fontSize(14).fontColor(this.scheme.onSurfaceVariant)
         .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).alignSelf(ItemAlign.Start)
+      if (this.editingSong?.musicArtistId && this.online) {
+        Row() {
+          Text(this.editingSong?.podcastTitle ?? '').fontColor(this.scheme.onBackground).layoutWeight(1).maxLines(1)
+          Button(L.s(this.artists.some((a: FollowedArtist) => a.id === this.editingSong?.musicArtistId)
+            ? 'mod_unfollow_artist' : 'mod_follow_artist'))
+            .backgroundColor(withAlpha(this.scheme.primary, 0.12)).fontColor(this.scheme.primary)
+            .onClick(() => { this.toggleArtist(this.editingSong?.musicArtistId ?? '', this.editingSong?.podcastTitle ?? ''); })
+        }.width('100%')
+        Text(L.s('mod_artist_hint')).fontSize(12).fontColor(this.scheme.onSurfaceVariant).alignSelf(ItemAlign.Start)
+      }
       if (this.removing) {
         Text(L.s('lib_music_confirm')).fontColor(this.scheme.onBackground).padding(12)
         Row({ space: 12 }) {
@@ -320,7 +355,7 @@ export struct MusicLibrary {
                     .fontColor(this.scheme.onBackground).placeholderColor(this.scheme.onSurfaceVariant)
                     .onFocus(() => { this.sheetSize = SheetSize.LARGE; })
                     .onChange((s: string) => { this.draft = s; })
-                  if (this.lists.length > 0) {
+                  if (this.lists.length > 0 || this.editingSong?.musicArtistId) {
                     SymbolGlyph(Sym.close).fontSize(16).width(40).height(40).fontColor([this.scheme.onSurfaceVariant])
                       .accessibilityText(L.s('lib_music_cancel')).onClick(() => { this.draft = ''; this.creating = false; })
                   }
@@ -357,8 +392,8 @@ export struct MusicLibrary {
             }
           }
         }.width('100%').layoutWeight(1).scrollBar(BarState.Off)
-        Button(L.s('lib_music_done')).enabled(this.canSave()).backgroundColor(this.canSave() ? this.scheme.primaryContainer : this.scheme.surfaceVariant)
-          .fontColor(this.canSave() ? this.scheme.onPrimary : this.scheme.onSurfaceVariant).width('100%').height(48).onClick(() => { this.saveLists(); })
+        Button(L.s('lib_music_done')).enabled(this.canFinish()).backgroundColor(this.canFinish() ? this.scheme.primaryContainer : this.scheme.surfaceVariant)
+          .fontColor(this.canFinish() ? this.scheme.onPrimary : this.scheme.onSurfaceVariant).width('100%').height(48).onClick(() => { this.saveLists(); })
       }
     }.padding({ left: 22, right: 22, top: 8, bottom: 20 }).width('100%').height('100%')
   }
@@ -431,6 +466,23 @@ export struct MusicLibrary {
       if (this.stage === 'idle') {
         Scroll() {
           Column({ space: 12 }) {
+            if (this.artists.length > 0) {
+              Text(L.s('mod_artists')).fontSize(16).fontWeight(FontWeight.Medium)
+                .fontColor(this.scheme.onBackground).alignSelf(ItemAlign.Start)
+              Scroll() {
+                Row({ space: 8 }) {
+                  ForEach(this.artists, (artist: FollowedArtist) => {
+                    Row() {
+                      Text(artist.name).fontColor(this.scheme.primary).padding({ left: 14 }).height(44)
+                        .onClick(() => { this.search(artist.name, artist.id); })
+                      SymbolGlyph(Sym.close).fontColor([this.scheme.primary]).fontSize(14).width(44).height(44)
+                        .accessibilityText(L.s('mod_unfollow_artist'))
+                        .onClick(() => { this.toggleArtist(artist.id, artist.name); })
+                    }.borderRadius(22).backgroundColor(withAlpha(this.scheme.primary, 0.1))
+                  }, (artist: FollowedArtist) => artist.id)
+                }
+              }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%').align(Alignment.Start)
+            }
             Text(L.s('music_genres')).fontSize(16).fontWeight(FontWeight.Medium)
               .fontColor(this.scheme.onBackground).alignSelf(ItemAlign.Start).padding({ top: 10, bottom: 4 })
             ForEach([0, 2, 4, 6], (index: number) => {
@@ -455,7 +507,7 @@ export struct MusicLibrary {
           LoadingProgress().width(36).height(36).color(this.scheme.primary)
         } else if (this.stage === 'error') {
           Text(L.s('online_music_error')).fontColor(this.scheme.onSurfaceVariant)
-          Button(L.s('action_retry')).onClick(() => { this.search(this.term); })
+          Button(L.s('action_retry')).onClick(() => { this.search(this.term, this.selectedArtist); })
         } else {
           this.tracks('online')
         }

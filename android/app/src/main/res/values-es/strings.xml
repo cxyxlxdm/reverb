@@ -1051,4 +1051,9 @@
     <string name="mod_cloud_empty">Todavía no hay listas</string>
     <string name="mod_cloud_error">Vuelve a intentarlo o inicia sesión de nuevo en NetEase.</string>
     <string name="mod_cloud_cap">Solo las primeras 500 canciones</string>
+    <string name="mod_follow_artist">Seguir artista</string>
+    <string name="mod_unfollow_artist">Dejar de seguir</string>
+    <string name="mod_artists">Artistas que sigues</string>
+    <string name="mod_artist_hint">Solo se guarda en este dispositivo sin modificar tu cuenta.</string>
+    <string name="mod_artist_options">Artistas y listas</string>
 </resources>

@@ -7,6 +7,7 @@ struct NeteaseSong: Identifiable, Hashable {
     let seconds: Int
     let artwork: String
     let fee: Int
+    var artists: [MusicArtist] = []
 }
 
 /// 网易云只读接口。搜索、详情、歌单走明文 `/api/`；播放地址走 EAPI。
@@ -193,7 +194,7 @@ final class NeteaseSource {
     func episode(_ song: NeteaseSong) -> Episode {
         Episode(id: "netease-track:" + song.id, title: song.title, description: "",
                 audioUrl: Self.pseudo(song.id), artworkUrl: song.artwork,
-                podcastTitle: song.artist, durationSec: song.seconds)
+                podcastTitle: song.artist, durationSec: song.seconds, artists: song.artists)
     }
 
     nonisolated static func pseudo(_ id: String) -> String {
@@ -225,9 +226,15 @@ final class NeteaseSource {
             let artists = artistRows.compactMap { $0["name"] as? String }.filter { !$0.isEmpty }
             let album = (row["al"] as? [String: Any]) ?? (row["album"] as? [String: Any])
             let ms = int(row["dt"]) > 0 ? int(row["dt"]) : int(row["duration"])
+            var known = Set<String>()
+            let credits = artistRows.compactMap { row -> MusicArtist? in
+                guard let artist = MusicArtist(provider: "netease", number: string(row["id"]), name: string(row["name"])),
+                      known.insert(artist.id).inserted else { return nil }
+                return artist
+            }
             let song = NeteaseSong(id: id, title: title, artist: artists.joined(separator: " / "),
                                    seconds: max(0, ms / 1000), artwork: album?["picUrl"] as? String ?? "",
-                                   fee: int(row["fee"]))
+                                   fee: int(row["fee"]), artists: credits)
             // 搜索结果的顺序就是平台给的顺序；用字典收集再 values 会丢这份顺序。
             if let i = index[id] { songs[i] = song } else { index[id] = songs.count; songs.append(song) }
         }

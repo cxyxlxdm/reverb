@@ -2,6 +2,26 @@ import XCTest
 @testable import Reverb
 
 final class NeteaseMusicTests: XCTestCase {
+    func testArtistCreditsAndFollowsSurviveReload() throws {
+        let songs = NeteaseSource.parseSongs([["id": 12, "name": "One", "ar": [
+            ["id": 1, "name": "Alex"], ["id": 2, "name": "Alex"], ["id": 1, "name": "Alex"]]]])
+        let song = try XCTUnwrap(songs.first)
+        XCTAssertEqual(song.artists.map(\.id), ["netease:1", "netease:2"])
+        let a = try XCTUnwrap(song.artists.first)
+        let b = try XCTUnwrap(MusicArtist(provider: "audius", number: "1", name: "Alex"))
+        var library = MusicCollection()
+        library.toggleArtist(a)
+        library.toggleArtist(b)
+        let ep = Episode(id: "netease-track:12", title: song.title, description: "", audioUrl: "netease://track/12",
+                         artworkUrl: "", podcastTitle: song.artist, artists: song.artists)
+        library.record(ep)
+        var decoded = try JSONDecoder().decode(MusicCollection.self, from: JSONEncoder().encode(library))
+        XCTAssertEqual(decoded.artists, [b, a])
+        XCTAssertEqual(decoded.episode(ep.id)?.artists, song.artists)
+        decoded.toggleArtist(a)
+        XCTAssertEqual(decoded.artists, [b])
+    }
+
     func testLibraryUsesOwnershipAndSpecialType() {
         var row: [String: Any] = ["id": 13, "name": " set ", "userId": 7, "specialType": 5]
         XCTAssertEqual(NeteaseSource.collection(row, uid: "7"),

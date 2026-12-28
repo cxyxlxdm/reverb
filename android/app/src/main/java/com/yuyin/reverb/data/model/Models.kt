@@ -1,5 +1,15 @@
 package com.yuyin.reverb.data.model
 
+data class MusicArtist(val id: String, val name: String) {
+    companion object {
+        private val key = Regex("netease:[1-9][0-9]{0,18}|audius:[a-zA-Z0-9_-]{1,64}")
+        fun parse(id: String, name: String): MusicArtist? {
+            val title = name.trim()
+            return if (key.matches(id) && title.length in 1..120) MusicArtist(id, title) else null
+        }
+    }
+}
+
 /** 一档播客节目（频道）。 */
 data class Podcast(
     val id: String,          // Apple collectionId，或 feedUrl（RSS 直接导入时）
@@ -56,7 +66,8 @@ data class Episode(
     /// 章节表的 MIME,目前只认 JSON(`application/json+chapters` / `application/json`)
     val chaptersType: String = "",
     // 广播台的 HLS 窗口、分段时长都不是可拖动的节目长度。
-    val isStation: Boolean = false
+    val isStation: Boolean = false,
+    val artists: List<MusicArtist> = emptyList()
 ) {
     fun hasLiveControls(durationMs: Long, stream: Boolean, interrupted: Boolean) =
         isLive && (isStation || durationMs <= 0 || stream || interrupted)

@@ -1,5 +1,6 @@
 package com.yuyin.reverb.data.remote
 
+import com.yuyin.reverb.data.model.MusicArtist
 import com.yuyin.reverb.data.local.NeteaseAuthStore
 import com.yuyin.reverb.data.model.Episode
 import okhttp3.FormBody
@@ -15,7 +16,8 @@ data class NeteaseSong(
     val artist: String,
     val seconds: Int,
     val artwork: String,
-    val fee: Int
+    val fee: Int,
+    val artists: List<MusicArtist> = emptyList()
 )
 
 /**
@@ -197,7 +199,7 @@ class NeteaseSource(
         audioUrl = pseudo(song.id),
         artworkUrl = song.artwork,
         podcastTitle = song.artist,
-        durationSec = song.seconds.toLong()
+        durationSec = song.seconds.toLong(), artists = song.artists
     )
 
     private fun details(ids: List<String>): List<NeteaseSong> {
@@ -224,8 +226,12 @@ class NeteaseSource(
             if (title.isEmpty()) continue
             val artists = row.optJSONArray("ar") ?: row.optJSONArray("artists")
             val artist = ArrayList<String>()
+            val credits = linkedMapOf<String, MusicArtist>()
             if (artists != null) for (j in 0 until artists.length()) {
-                artists.optJSONObject(j)?.optString("name")?.takeIf { it.isNotBlank() }?.let { artist.add(it) }
+                val person = artists.optJSONObject(j) ?: continue
+                val label = person.optString("name").trim()
+                if (label.isNotEmpty()) artist.add(label)
+                MusicArtist.parse("netease:" + person.optString("id"), label)?.let { credits[it.id] = it }
             }
             val album = row.optJSONObject("al") ?: row.optJSONObject("album")
             val milliseconds = row.optLong("dt", row.optLong("duration", 0L))
@@ -235,7 +241,7 @@ class NeteaseSource(
                 artist = artist.joinToString(" / "),
                 seconds = (milliseconds / 1000).toInt().coerceAtLeast(0),
                 artwork = album?.optString("picUrl").orEmpty(),
-                fee = row.optInt("fee", 0)
+                fee = row.optInt("fee", 0), artists = credits.values.toList()
             )
         }
         return songs.values.toList()

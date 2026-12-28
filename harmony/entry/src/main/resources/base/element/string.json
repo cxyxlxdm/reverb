@@ -2869,6 +2869,11 @@
     {"name": "mod_scenes", "value": "使用场景"},
     {"name": "mod_applyscene", "value": "切换"},
     {"name": "mod_presets", "value": "布局模板"},
-    {"name": "mod_more", "value": "更多操作"}
+    {"name": "mod_more", "value": "更多操作"},
+    {"name": "mod_follow_artist", "value": "关注歌手"},
+    {"name": "mod_unfollow_artist", "value": "取消关注"},
+    {"name": "mod_artists", "value": "关注的歌手"},
+    {"name": "mod_artist_hint", "value": "仅在本机关注，不影响平台账号。"},
+    {"name": "mod_artist_options", "value": "歌手与歌单"}
   ]
 }

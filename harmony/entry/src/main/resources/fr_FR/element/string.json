@@ -2869,6 +2869,11 @@
     {"name": "mod_scenes", "value": "Scènes"},
     {"name": "mod_applyscene", "value": "Changer"},
     {"name": "mod_presets", "value": "Modèles"},
-    {"name": "mod_more", "value": "Autres actions"}
+    {"name": "mod_more", "value": "Autres actions"},
+    {"name": "mod_follow_artist", "value": "Suivre cet artiste"},
+    {"name": "mod_unfollow_artist", "value": "Ne plus suivre"},
+    {"name": "mod_artists", "value": "Artistes suivis"},
+    {"name": "mod_artist_hint", "value": "Enregistré sur cet appareil sans modifier votre compte."},
+    {"name": "mod_artist_options", "value": "Artistes et playlists"}
   ]
 }

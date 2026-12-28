@@ -784,3 +784,8 @@
 "还没有歌单" = "No playlists yet";
 "暂时无法读取歌单，请重试或重新登录网易云。" = "Could not load playlists. Retry or sign in to NetEase again.";
 "仅显示前 500 首" = "First 500 tracks only";
+"关注歌手" = "Follow artist";
+"取消关注" = "Unfollow";
+"关注的歌手" = "Following";
+"仅在本机关注，不影响平台账号。" = "Saved on this device only. Your account is unchanged.";
+"歌手与歌单" = "Artists and playlists";

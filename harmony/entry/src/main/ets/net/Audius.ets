@@ -48,7 +48,12 @@ export class Audius {
       if (!Audius.valid(key) || !title || row['is_available'] !== true || row['is_unlisted'] !== false ||
         row['is_streamable'] !== true || row['is_stream_gated'] !== false || access === null || access['stream'] !== true ||
         !Audius.unrestricted(row['access_authorities']) || !Audius.unrestricted(row['allowed_api_keys'])) continue;
-      tracks.set(key, Audius.episode(key, title, J.str(J.obj(row, 'user'), 'name'), J.num(row, 'duration')));
+      const user = J.obj(row, 'user');
+      const artistId = J.str(user, 'id');
+      const name = J.str(user, 'name').trim();
+      const episode = Audius.episode(key, title, name, J.num(row, 'duration'));
+      if (/^[a-zA-Z0-9_-]{1,64}$/.test(artistId) && name.length > 0) episode.musicArtistId = artistId;
+      tracks.set(key, episode);
     }
     return Array.from(tracks.values());
   }

@@ -1,5 +1,6 @@
 package com.yuyin.reverb.data.remote
 
+import com.yuyin.reverb.data.model.MusicArtist
 import com.yuyin.reverb.data.model.Episode
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -7,7 +8,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-data class OnlineSong(val id: String, val title: String, val artist: String, val seconds: Int)
+data class OnlineSong(val id: String, val title: String, val artist: String, val seconds: Int, val userId: String = "")
 
 object OnlineMusic {
     private val client by lazy {
@@ -54,7 +55,7 @@ object OnlineMusic {
     fun episode(song: OnlineSong) = Episode(
         id = "audius-track:" + song.id, title = song.title, description = "",
         audioUrl = playerURL(song.id), artworkUrl = "", podcastTitle = song.artist,
-        durationSec = song.seconds.toLong()
+        durationSec = song.seconds.toLong(), artists = listOfNotNull(MusicArtist.parse("audius:" + song.userId, song.artist))
     )
 
     fun parse(body: String): List<OnlineSong> {
@@ -70,7 +71,7 @@ object OnlineMusic {
                 (row.optJSONArray("access_authorities")?.length() ?: 0) > 0 ||
                 (row.optJSONArray("allowed_api_keys")?.length() ?: 0) > 0 || row.optJSONObject("access")?.opt("stream") != true) continue
             songs[id] = OnlineSong(id, title, row.optJSONObject("user")?.optString("name").orEmpty(),
-                row.optInt("duration").coerceAtLeast(0))
+                row.optInt("duration").coerceAtLeast(0), row.optJSONObject("user")?.optString("id").orEmpty())
         }
         return songs.values.toList()
     }

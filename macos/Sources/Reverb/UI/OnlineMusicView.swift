@@ -8,6 +8,7 @@ struct OnlineSong: Identifiable {
     let title: String
     let artist: String
     let seconds: Int
+    var artistId: String?
 }
 
 enum OnlineMusic {
@@ -47,13 +48,13 @@ enum OnlineMusic {
         guard let url = playerURL(song.id) else { return nil }
         return Episode(id: "audius-track:" + song.id, title: song.title, description: "",
                        audioUrl: url.absoluteString, artworkUrl: "", podcastTitle: song.artist,
-                       durationSec: song.seconds)
+                       durationSec: song.seconds, artists: [MusicArtist(provider: "audius", number: song.artistId ?? "", name: song.artist)].compactMap { $0 })
     }
 
     private struct Response: Decodable {
         struct Track: Decodable {
             struct Access: Decodable { let stream: Bool? }
-            struct Artist: Decodable { let name: String? }
+            struct Artist: Decodable { let id, name: String? }
             let id, title: String?
             let user: Artist?
             let duration: Int?
@@ -74,7 +75,7 @@ enum OnlineMusic {
                   let id = row.id, playerURL(id) != nil,
                   let title = row.title?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !title.isEmpty, seen.insert(id).inserted else { return nil }
-            return OnlineSong(id: id, title: title, artist: row.user?.name ?? "", seconds: max(0, row.duration ?? 0))
+            return OnlineSong(id: id, title: title, artist: row.user?.name ?? "", seconds: max(0, row.duration ?? 0), artistId: row.user?.id)
         }
     }
 
@@ -118,6 +119,7 @@ enum OnlineMusic {
 private struct MusicSearchState {
     var query = ""
     var fromGenre = false
+    var artist: MusicArtist?
 
     var highlightedGenre: String? {
         #if os(iOS)
@@ -235,11 +237,11 @@ struct MusicPages<Local: View, Mine: View>: View {
     private var page: Binding<MusicSearchState> { netEase ? $cloud : $audius }
     private var source: String { netEase ? NSLocalizedString("网易云", comment: "") : "Audius" }
 
-    private func submit(_ input: String, fromGenre: Bool = false) {
+    private func submit(_ input: String, fromGenre: Bool = false, artist: MusicArtist? = nil) {
         let term = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return }
         editing = false
-        let link = term.contains("://")
+        let link = artist == nil && term.contains("://")
         if link && !netEase {
             audius.edit("")
             netEase = true
@@ -249,6 +251,7 @@ struct MusicPages<Local: View, Mine: View>: View {
         let useCloud = netEase
         target.wrappedValue.edit(term)
         target.wrappedValue.fromGenre = fromGenre
+        target.wrappedValue.artist = artist
         let links = link ? OnlineMusic.netEaseLinks(term) : []
         if link && links.isEmpty {
             target.wrappedValue.message = NSLocalizedString("请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。", comment: "")
@@ -275,8 +278,9 @@ struct MusicPages<Local: View, Mine: View>: View {
                     found = try await OnlineMusic.search(term).compactMap(OnlineMusic.episode)
                 }
                 guard !Task.isCancelled else { return }
-                target.wrappedValue.items = found
-                if found.isEmpty { target.wrappedValue.message = NSLocalizedString("没有匹配的歌曲", comment: "") }
+                let tracks = artist.map { credit in found.filter { song in song.artists.contains { $0.id == credit.id } } } ?? found
+                target.wrappedValue.items = tracks
+                if tracks.isEmpty { target.wrappedValue.message = NSLocalizedString("没有匹配的歌曲", comment: "") }
             } catch {
                 if !Task.isCancelled { target.wrappedValue.message = NSLocalizedString("连接失败，请稍后重试", comment: "") }
             }
@@ -321,6 +325,7 @@ struct MusicPages<Local: View, Mine: View>: View {
     private var explore: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                FollowedArtists(netEase: netEase) { submit($0.name, artist: $0) }
                 HStack {
                     Text("按风格探索").font(.headline)
                     Spacer()
@@ -386,7 +391,7 @@ struct MusicPages<Local: View, Mine: View>: View {
             if let message = state.message {
                 Text(message).foregroundStyle(.secondary)
                 if message == NSLocalizedString("连接失败，请稍后重试", comment: "") {
-                    Button("重试") { submit(state.query, fromGenre: state.fromGenre) }
+                    Button("重试") { submit(state.query, fromGenre: state.fromGenre, artist: state.artist) }
                 }
             }
             let rows = LazyVStack(spacing: 0) {

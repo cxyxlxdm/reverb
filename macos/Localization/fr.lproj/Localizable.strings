@@ -782,3 +782,8 @@
 "还没有歌单" = "Aucune playlist";
 "暂时无法读取歌单，请重试或重新登录网易云。" = "Chargement impossible. Réessayez ou reconnectez-vous à NetEase.";
 "仅显示前 500 首" = "500 premiers titres seulement";
+"关注歌手" = "Suivre cet artiste";
+"取消关注" = "Ne plus suivre";
+"关注的歌手" = "Artistes suivis";
+"仅在本机关注，不影响平台账号。" = "Enregistré sur cet appareil sans modifier votre compte.";
+"歌手与歌单" = "Artistes et playlists";

@@ -1051,4 +1051,9 @@
     <string name="mod_cloud_empty">還沒有歌單</string>
     <string name="mod_cloud_error">暫時無法讀取歌單，請重試或重新登入網易雲。</string>
     <string name="mod_cloud_cap">僅顯示前 500 首</string>
+    <string name="mod_follow_artist">關注歌手</string>
+    <string name="mod_unfollow_artist">取消關注</string>
+    <string name="mod_artists">關注的歌手</string>
+    <string name="mod_artist_hint">僅在本機關注，不影響平台帳號。</string>
+    <string name="mod_artist_options">歌手與歌單</string>
 </resources>

@@ -1051,4 +1051,9 @@
     <string name="mod_cloud_empty">No playlists yet</string>
     <string name="mod_cloud_error">Could not load playlists. Retry or sign in to NetEase again.</string>
     <string name="mod_cloud_cap">First 500 tracks only</string>
+    <string name="mod_follow_artist">Follow artist</string>
+    <string name="mod_unfollow_artist">Unfollow</string>
+    <string name="mod_artists">Following</string>
+    <string name="mod_artist_hint">Saved on this device only. Your account is unchanged.</string>
+    <string name="mod_artist_options">Artists and playlists</string>
 </resources>

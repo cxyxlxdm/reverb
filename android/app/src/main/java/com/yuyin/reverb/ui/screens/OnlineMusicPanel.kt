@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.data.model.MusicArtist
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -16,7 +17,9 @@ import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
+import com.yuyin.reverb.data.local.MusicShelf
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -90,11 +93,13 @@ internal class SearchPage<T> {
     var results by mutableStateOf(emptyList<T>())
     var message by mutableIntStateOf(0)
     var busy by mutableStateOf(false)
+    var artist: MusicArtist? = null
     var job: Job? = null
     val scroll = LazyListState()
 
     fun edit(text: String) {
         job?.cancel()
+        artist = null
         query = text.take(4096)
         results = emptyList()
         message = 0
@@ -212,11 +217,11 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
         return
     }
 
-    fun submit(input: String) {
+    fun submit(input: String, artist: MusicArtist? = null) {
         val term = input.trim()
         if (term.isEmpty()) return
         focus.clearFocus()
-        val link = term.contains("://")
+        val link = artist == null && term.contains("://")
         if (link && !netEase) {
             audius.edit("")
             netEase = true
@@ -228,13 +233,17 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
                 cloud.message = R.string.online_music_bad
                 return
             }
+            cloud.artist = artist
             cloud.search(scope) {
-                if (!link) netease.search(term)
+                if (!link) netease.search(term).filter { song -> artist == null || song.artists.any { it.id == artist.id } }
                 else links.flatMap {
                     if (it.song) listOfNotNull(netease.song(it.id)) else netease.playlist(it.id)
                 }.distinctBy { it.id }
             }
-        } else audius.search(scope) { OnlineMusic.search(term) }
+        } else {
+            audius.artist = artist
+            audius.search(scope) { OnlineMusic.search(term).filter { artist == null || "audius:" + it.userId == artist.id } }
+        }
     }
 
     Column(Modifier.padding(horizontal = 20.dp).imePadding()) {
@@ -250,6 +259,10 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
                     Icons.Rounded.Piano, Icons.Rounded.MusicNote)
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = LocalGlassBottomPad.current + 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FollowedArtists(netEase) { artist ->
+                        page.edit(artist.name)
+                        submit(artist.name, artist)
+                    }
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.music_genres), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -284,7 +297,7 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
         if (page.message != 0) {
             Text(stringResource(page.message), Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (page.message == R.string.online_music_error) {
-                TextButton({ submit(page.query) }) { Text(stringResource(R.string.action_retry)) }
+                TextButton({ submit(page.query, page.artist) }) { Text(stringResource(R.string.action_retry)) }
             }
         }
         val songs = remember(netEase, page.results) {
@@ -437,6 +450,35 @@ private fun CloudLibrary(source: NeteaseSource, visible: Boolean, close: () -> U
                                 }
                                 Icon(Icons.Rounded.ChevronRight, null)
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FollowedArtists(netEase: Boolean, select: (MusicArtist) -> Unit) {
+    val shelf = MusicShelf.get(LocalContext.current)
+    val data by shelf.items.collectAsState()
+    val artists = data.artists.filter { it.id.startsWith(if (netEase) "netease:" else "audius:") }
+    if (artists.isEmpty()) return
+    Text(stringResource(R.string.mod_artists), style = MaterialTheme.typography.titleMedium)
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(artists, key = { it.id }) { artist ->
+            var options by remember { mutableStateOf(false) }
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = .10f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton({ select(artist) }) { Text(artist.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 160.dp)) }
+                    Box {
+                        IconButton({ options = true }) {
+                            Icon(Icons.Rounded.MoreVert, stringResource(R.string.mod_unfollow_artist))
+                        }
+                        DropdownMenu(options, { options = false }) {
+                            DropdownMenuItem({ Text(stringResource(R.string.mod_unfollow_artist)) },
+                                { options = false; shelf.follow(artist) })
                         }
                     }
                 }

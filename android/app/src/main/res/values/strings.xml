@@ -1075,4 +1075,9 @@
     <string name="mod_cloud_empty">还没有歌单</string>
     <string name="mod_cloud_error">暂时无法读取歌单，请重试或重新登录网易云。</string>
     <string name="mod_cloud_cap">仅显示前 500 首</string>
+    <string name="mod_follow_artist">关注歌手</string>
+    <string name="mod_unfollow_artist">取消关注</string>
+    <string name="mod_artists">关注的歌手</string>
+    <string name="mod_artist_hint">仅在本机关注，不影响平台账号。</string>
+    <string name="mod_artist_options">歌手与歌单</string>
 </resources>

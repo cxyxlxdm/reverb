@@ -777,3 +777,8 @@
 "还没有歌单" = "Todavía no hay listas";
 "暂时无法读取歌单，请重试或重新登录网易云。" = "Vuelve a intentarlo o inicia sesión de nuevo en NetEase.";
 "仅显示前 500 首" = "Solo las primeras 500 canciones";
+"关注歌手" = "Seguir artista";
+"取消关注" = "Dejar de seguir";
+"关注的歌手" = "Artistas que sigues";
+"仅在本机关注，不影响平台账号。" = "Solo se guarda en este dispositivo sin modificar tu cuenta.";
+"歌手与歌单" = "Artistas y listas";
