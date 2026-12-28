@@ -1179,7 +1179,7 @@ struct Index {
       LibraryPage({
         onMenu: () => this.openDrawer(),
         initialSection: this.sectionFor(id),
-        onBack: () => { this.stack.pushPathByName('settings', null); },
+        onBack: () => this.openDrawer(),
         scheme: this.scheme(),
         fontScale: this.fontScale(),
         player: this.player,
@@ -1290,6 +1290,21 @@ struct Index {
 
           Blank()
           // 底部左侧:一键切换日间 / 夜间模式。
+          this.drawerItem(Sym.sun, L.s('set_theme'), () => {
+            this.getUIContext().getPromptAction().showActionMenu({
+              title: L.s('set_theme'),
+              buttons: [
+                { text: L.s('theme_system'), color: this.scheme().primary },
+                { text: L.s('theme_light'), color: this.scheme().primary },
+                { text: L.s('theme_dark'), color: this.scheme().primary },
+                { text: L.s('theme_white'), color: this.scheme().primary }
+              ]
+            }).then((result) => {
+              this.settings.setThemeMode(result.index);
+              this.applyColorMode();
+              this.applySystemBar();
+            }).catch(() => {});
+          })
           this.drawerThemeToggle(this.settings.themeMode === 2 ||
             (this.settings.themeMode === 0 && this.systemDark))
         }

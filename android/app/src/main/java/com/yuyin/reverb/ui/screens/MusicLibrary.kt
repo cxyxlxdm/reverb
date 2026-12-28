@@ -71,7 +71,7 @@ fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
     }
     var login by remember { mutableStateOf(false) }
     fun close() {
-        browse.reset()
+        if (!root) browse.reset()
         onBack()
     }
     BackHandler(enabled = !root) { close() }
@@ -115,7 +115,9 @@ fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
     Column(Modifier.fillMaxSize()) {
         if (login && thirdParty) {
             BackHandler { login = false }
-            NeteaseLogin((context.applicationContext as com.yuyin.reverb.ReverbApp).container.neteaseSource) { login = false }
+            androidx.compose.runtime.CompositionLocalProvider(LocalRootMenu provides false) {
+                NeteaseLogin((context.applicationContext as com.yuyin.reverb.ReverbApp).container.neteaseSource) { login = false }
+            }
             return@Column
         }
         MusicHeader(browse, ::close, tabs, pager, select, { login = true }) {

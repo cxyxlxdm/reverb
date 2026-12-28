@@ -292,7 +292,7 @@ export struct LibraryPage {
       TopBar({
         scheme: this.scheme,
         fontScale: this.fontScale,
-        title: this.sectionTitle(), rootSettings: this.onMenu !== undefined,
+        title: this.sectionTitle(), rootMenu: this.onMenu !== undefined,
         onBack: () => this.onBack(),
         action: () => { this.barActions() }
       })

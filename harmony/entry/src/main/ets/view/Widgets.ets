@@ -253,7 +253,7 @@ export struct ScreenHeader {
 /// 二级页返回顶栏:返回箭头 + 标题。
 @Component
 export struct TopBar {
-  @Prop rootSettings: boolean = false;
+  @Prop rootMenu: boolean = false;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @Prop title: string;
@@ -266,8 +266,8 @@ export struct TopBar {
   build() {
     Row({ space: 4 }) {
       Button() {
-        if (this.rootSettings) {
-          Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
+        if (this.rootMenu) {
+          Glyph({ symbol: $r('sys.symbol.line_3_horizontal'), dim: 22, color: this.scheme.primary })
         } else {
         Image($r('sys.media.ohos_ic_back'))
           .width(22).height(22)
@@ -277,7 +277,7 @@ export struct TopBar {
       .type(ButtonType.Circle)
       .backgroundColor(Color.Transparent)
       .width(40).height(40)
-      .accessibilityText(L.s(this.rootSettings ? 'nav_settings' : 'action_back'))
+      .accessibilityText(L.s(this.rootMenu ? 'mod_menu' : 'action_back'))
       .onClick(() => this.onBack())
 
       Text(this.title)
