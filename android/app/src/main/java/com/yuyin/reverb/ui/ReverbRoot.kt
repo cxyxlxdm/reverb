@@ -52,8 +52,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Settings
@@ -394,8 +396,8 @@ private fun MainShell(
     val tabs = kinds.map { kind ->
         when (kind) {
             2 -> GlassTabSpec(stringResource(R.string.nav_feed), Icons.Rounded.RssFeed)
-            3 -> GlassTabSpec(stringResource(R.string.nav_library), Icons.Rounded.LibraryMusic)
-            else -> GlassTabSpec(stringResource(R.string.nav_discover), Icons.Rounded.Explore)
+            3 -> GlassTabSpec(stringResource(R.string.nav_library), Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic)
+            else -> GlassTabSpec(stringResource(R.string.nav_discover), Icons.Rounded.Explore, Icons.Outlined.Explore)
         }
     }
     var selectedKind by rememberSaveable { mutableIntStateOf(0) }

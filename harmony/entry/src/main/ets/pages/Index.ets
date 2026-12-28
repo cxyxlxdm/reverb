@@ -21,7 +21,7 @@ import { ChapterStore } from '../store/ChapterStore';
 import { PlayerPage } from '../view/PlayerPage';
 import { MiniPlayerBar } from '../view/MiniPlayerBar';
 import {
-  SystemTabItem, barFloating, pickMaterialType, TAB_BAR_H, TAB_KEY, TAB_KIND_KEY, MORPH_KEY, MORPH_SLOPE,
+  SystemTabItem, barFloating, pickMaterialType, measuredTabHeight, TAB_KEY, TAB_KIND_KEY, MORPH_KEY, MORPH_SLOPE,
   MINI_H, MINI_GAP, morphSpring, barReserve, channelMiniBottom
 } from '../view/BottomBar';
 import { DissolveParticles, DissolveState } from '../view/DissolveParticles';
@@ -1016,8 +1016,24 @@ struct Index {
    * 栏由 `HdsTabs` 画,它自己按 `barBottomMargin = bottomInset` 浮在避让区上方
    * (见 `BottomBar.barFloating`),所以两种落点都以"屏底往上 bottomInset"为基准,不用自己算栏高。
    */
+  // 三个页签、播放条和滚动余量多次读同一高度，避免每次播放进度变化都重测。
+  private tabMeasureKey: string = '';
+  private measuredHeight: number = 56;
+
+  private tabHeight(): number {
+    const ui = this.getUIContext();
+    const scale = this.fontScale();
+    const key = [this.windowWVp.toString(), ui.vp2px(1).toString(), ui.fp2px(12 * scale).toString(),
+      L.s('nav_discover'), L.s('nav_feed'), L.s('nav_library')].join('|');
+    if (key !== this.tabMeasureKey) {
+      this.measuredHeight = measuredTabHeight(ui, this.windowWVp, scale);
+      this.tabMeasureKey = key;
+    }
+    return this.measuredHeight;
+  }
+
   private miniBottom(): number {
-    return this.collapsed ? this.bottomInset : this.bottomInset + TAB_BAR_H + MINI_GAP;
+    return this.collapsed ? this.bottomInset : this.bottomInset + this.tabHeight() + MINI_GAP;
   }
 
   /**
@@ -1038,7 +1054,7 @@ struct Index {
    * 重排整条列表,而翻转恰恰发生在滚动中。宁可末尾多一条空白。
    */
   private underBarPad(): number {
-    return barReserve(this.bottomInset, this.player.current !== null);
+    return barReserve(this.bottomInset, this.player.current !== null, this.tabHeight());
   }
 
   /// 三个 tab 项的栏内容。@Builder 只负责"挂上组件",**所有会变的量都由组件自己订阅**
@@ -1046,6 +1062,7 @@ struct Index {
   @Builder
   slotDiscover(index: number) {
     SystemTabItem({
+      tabHeight: this.tabHeight(),
       index: index,
       label: $r('app.string.nav_discover'),
       icon: Sym.discover,
@@ -1057,9 +1074,10 @@ struct Index {
   @Builder
   slotFeed(index: number) {
     SystemTabItem({
+      tabHeight: this.tabHeight(),
       index: index,
       label: $r('app.string.nav_feed'),
-      // 追更那枚在 symbol 表里没有实心变体,选中态换色 + 加粗(Sym.feed)
+      // 追更那枚在 symbol 表里没有实心变体,选中用实心圆底(Sym.feed)
       icon: Sym.feed,
       iconFill: Sym.feed,
       hasFill: false,
@@ -1070,6 +1088,7 @@ struct Index {
   @Builder
   slotLibrary(index: number) {
     SystemTabItem({
+      tabHeight: this.tabHeight(),
       index: index,
       label: $r('app.string.nav_library'),
       icon: Sym.library,
@@ -1289,7 +1308,7 @@ struct Index {
              * **悬浮样式要求三条同时成立**(官方示例的硬条件,少一条就画成普通通栏):
              * `barOverlap(true)` + `vertical(false)` + `barPosition(BarPosition.End)`。
              *
-             * - `barHeight(56)`:系统默认也是 56,显式写出来免得以后有人以为它跟着内容自适应;
+             * - `barHeight`:栏高按最长译名和实际字号测量，至少 56vp;
              * - `barOverlap(true)`:栏**透**——糊的是它背后那行列表内容。这要求页面给底部让出
              *   余量([underBarPad]),否则滚到底末项被栏压住;
              * - `barFloatingStyle`:侧边距 23vp、宽度 = 窗口宽 − 2×23vp、距屏底 = 整个手势避让区,
@@ -1305,7 +1324,7 @@ struct Index {
              *   所以 Tabs 必须铺到屏底,列表才滚得到栏**背后**。系统栏那版在这里压了
              *   `bottom: bottomInset`,那是"栏贴着手势区上沿"的形状,已经不适用。
              */
-            .barHeight(TAB_BAR_H)
+            .barHeight(this.tabHeight())
             .barMode(BarMode.Fixed)
             .vertical(false)
             .scrollable(false)
@@ -1411,7 +1430,7 @@ struct Index {
           .width('100%')
           // 底栏那一条的横滑交给 HdsTabs 切页,不能被这里抢成抽屉起手。
           // 栏顶 = 窗口高 − 手势避让区 − TAB_BAR_H。
-          .height(Math.max(0, this.windowHvp - this.bottomInset - TAB_BAR_H))
+          .height(Math.max(0, this.windowHvp - this.bottomInset - this.tabHeight()))
           .position({ x: 0, y: 0 })
           .hitTestBehavior(HitTestMode.Transparent)
           .gesture(

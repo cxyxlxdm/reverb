@@ -70,7 +70,7 @@ import kotlin.math.roundToInt
 
 /** tab 项规格:图标与文案。**数量由父级决定**(2026-10-08 起 3 项,鸿蒙 GlassTabBar 同步)。
  * 栏内所有几何都按 `tabs.size` 通式算,加/减一格不需要改这里。 */
-data class GlassTabSpec(val label: String, val icon: ImageVector)
+data class GlassTabSpec(val label: String, val icon: ImageVector, val outline: ImageVector? = null)
 
 // ———————————————————————————————— 玻璃参数 ————————————————————————————————
 // 与鸿蒙 `view/GlassTabBar.ets` **同值同义**。改任何一档要两端一起改,
@@ -156,15 +156,20 @@ private const val LENS_SCALE = 1.22f
  */
 val GLASS_BAR_H: Dp @Composable get() = LocalNavLayout.current.height
 
-internal data class NavLayout(val height: Dp, val icons: Boolean)
-internal val LocalNavLayout = staticCompositionLocalOf { NavLayout(64.dp, true) }
+internal data class NavLayout(val height: Dp, val labelHeight: Dp)
+internal val LocalNavLayout = staticCompositionLocalOf { NavLayout(64.dp, 16.dp) }
 
 @Composable
-private fun tabLabelStyle() = MaterialTheme.typography.labelSmall.copy(
-    fontSize = 11.sp, letterSpacing = 0.5.sp, lineBreak = LineBreak.Paragraph, hyphens = Hyphens.Auto
-)
+private fun tabLabelStyle(): androidx.compose.ui.text.TextStyle {
+    // 只约束常驻三格的标签，叠加极大字号时保留正文可用空间。
+    val size = with(LocalDensity.current) { minOf(12.sp.toDp(), 20.dp).toSp() }
+    return MaterialTheme.typography.labelSmall.copy(
+        fontSize = size, lineHeight = size * 1.3f, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+        letterSpacing = 0.sp, lineBreak = LineBreak.Paragraph, hyphens = Hyphens.Auto
+    )
+}
 
-/** 长译名换行时把图标空间让给文字，按钮仍占整格，手势和列表让位共用测量结果。 */
+/** 长译名换行时按最高标签增高底栏，按钮仍占整格，手势和列表让位共用测量结果。 */
 @Composable
 internal fun rememberNavLayout(): NavLayout {
     val labels = listOf(stringResource(R.string.nav_discover), stringResource(R.string.nav_feed),
@@ -176,11 +181,10 @@ internal fun rememberNavLayout(): NavLayout {
     val measurer = rememberTextMeasurer()
     return remember(labels, screen, density, style, measurer) {
         with(density) {
-            val width = ((screen - side * 2 - ITEM_INSET * 2) / labels.size).roundToPx().coerceAtLeast(1)
+            val width = ((screen - side * 2 - ITEM_INSET * 2) / labels.size - 8.dp).roundToPx().coerceAtLeast(1)
             val layouts = labels.map { measurer.measure(it, style, constraints = Constraints(maxWidth = width)) }
-            val icons = layouts.all { it.lineCount == 1 }
-            val height = layouts.maxOf { it.size.height }.toDp() + (if (icons) 37.dp else 16.dp)
-            NavLayout(maxOf(64.dp, height), icons)
+            val height = layouts.maxOf { it.size.height }.toDp() + 1.dp
+            NavLayout(maxOf(64.dp, height + 37.dp), height)
         }
     }
 }
@@ -895,21 +899,32 @@ private fun TabItemsRow(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                if (LocalNavLayout.current.icons) {
-                    Icon(
-                        tab.icon,
-                        contentDescription = null,
-                        tint = if (active == idx) colorScheme.primary else colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp)
+                val chosen = active == idx
+                // RSS 没有实心变体，选中时用实心圆衬底，保留原来的波纹轮廓。
+                val disk = chosen && tab.outline == null
+                Icon(
+                    if (chosen) tab.icon else tab.outline ?: tab.icon,
+                    contentDescription = null,
+                    tint = when {
+                        disk -> colorScheme.onPrimary
+                        chosen -> colorScheme.primary
+                        else -> colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(20.dp).then(
+                        if (disk) Modifier.background(colorScheme.primary, CircleShape).padding(3.dp)
+                        else Modifier
                     )
-                    Spacer(Modifier.height(2.dp))
-                }
-                Text(
-                    tab.label,
-                    style = tabLabelStyle(),
-                    textAlign = TextAlign.Center,
-                    color = if (active == idx) colorScheme.primary else colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.height(2.dp))
+                Box(
+                    Modifier.height(LocalNavLayout.current.labelHeight).padding(horizontal = 3.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        tab.label, style = tabLabelStyle(), textAlign = TextAlign.Center,
+                        color = if (chosen) colorScheme.primary else colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

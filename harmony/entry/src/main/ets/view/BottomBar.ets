@@ -1,5 +1,5 @@
-import { navMargin } from '../util/NavGeometry';
-import { Theme, Scheme, Tracking, withAlpha } from '../theme/Theme';
+import { navHeight, navMargin } from '../util/NavGeometry';
+import { Theme, Scheme, withAlpha } from '../theme/Theme';
 import { SettingsStore } from '../store/SettingsStore';
 import { curves } from '@kit.ArkUI';
 import { hdsMaterial, HdsTabsFloatingStyle } from '@kit.UIDesignKit';
@@ -85,8 +85,22 @@ import { Glyph, Sym } from './Widgets';
 export const TAB_BAR_H: number = 56;
 /** tab 图标边长(参考片实测 24vp;自绘版是 17)。 */
 export const TAB_SYMBOL: number = 24;
-/** tab 文案字号(fp)。沿用自绘版定过的 10fp —— 那档是按本机物理尺寸对齐 Android 11sp 来的。 */
-export const TAB_LABEL_FP: number = 10;
+/** 量取真实译名和设备字号，三格共用最高一项的文字带。 */
+export const TAB_LABEL_FP: number = 12;
+
+export function measuredTabHeight(ui: UIContext, width: number, scale: number): number {
+  if (width <= 0) return TAB_BAR_H;
+  const available = Math.max(1, (width - navMargin(width) * 2) / 3 - 16);
+  let height = 0;
+  for (const key of ['nav_discover', 'nav_feed', 'nav_library']) {
+    const size = ui.getMeasureUtils().measureTextSize({
+      textContent: L.s(key), fontSize: TAB_LABEL_FP * scale + 'fp',
+      fontWeight: FontWeight.Medium, constraintWidth: available + 'vp'
+    });
+    height = Math.max(height, ui.px2vp(Number(size.height)));
+  }
+  return navHeight(height);
+}
 
 /**
  * 播放条整块高度:**两态都是 56**(= 栏高,[TAB_BAR_H]),2026-11-09 统一。
@@ -248,8 +262,8 @@ export function morphSpring(): curves.ICurve {
  * **两处共用这一条**:播放条的落点([Index.miniBottom])、以及页面滚动内容让出的底部余量
  * ([barReserve])。收小留白时最容易漏后一处,漏了列表末尾多出一条空白(或者末项被栏压住)。
  */
-export function barFootprint(inset: number): number {
-  return TAB_BAR_H + inset;
+export function barFootprint(inset: number, height: number): number {
+  return height + inset;
 }
 
 /**
@@ -260,8 +274,8 @@ export function barFootprint(inset: number): number {
  * 重排整条列表(千行 List 的 measure 重新跑一遍),而翻转恰好发生在**滚动中**,
  * 每一帧都可能触发。省下的那 56vp 空白换一次滚动掉帧,不值。
  */
-export function barReserve(inset: number, playing: boolean): number {
-  return barFootprint(inset) + (playing ? MINI_H + MINI_GAP : 0);
+export function barReserve(inset: number, playing: boolean, height: number): number {
+  return barFootprint(inset, height) + (playing ? MINI_H + MINI_GAP : 0);
 }
 
 /**
@@ -386,9 +400,10 @@ export struct SystemTabItem {
   @Prop iconFill: Resource;
   /**
    * 有没有实心变体。**没有**(追更那枚 `dot_radiowaves_left_and_right` 在 symbol 表里
-   * 不存在 `_fill` 形式)时选中只换色 + 加粗,不要拿别的形状冒充。
+   * 不存在 `_fill` 形式)时选中加实心圆底并保留原图标。
    */
   @Prop hasFill: boolean = true;
+  @Prop tabHeight: number = TAB_BAR_H;
   /** 外壳的观察对象:配色与字号只能从它现算(@ObjectLink 要求父级以 @State 持有同一个对象) */
   @ObjectLink settings: SettingsStore;
   @StorageProp(Theme.SYSTEM_DARK_KEY) systemDark: boolean = false;
@@ -405,16 +420,26 @@ export struct SystemTabItem {
 
   build() {
     Column({ space: 2 }) {
-      Glyph({
-        symbol: (this.curTab === this.index && this.hasFill) ? this.iconFill : this.icon,
-        dim: TAB_SYMBOL,
-        color: this.curTab === this.index ? this.scheme().primary : this.scheme().onSurfaceVariant,
-        // 无实心变体的那一枚靠字重区分选中态(见 hasFill 注释)
-        bold: this.curTab === this.index && !this.hasFill
-      })
+      if (this.curTab === this.index && !this.hasFill) {
+        Stack() {
+          Glyph({ symbol: this.icon, dim: 17, color: this.scheme().onPrimary, bold: true })
+        }
+        .width(TAB_SYMBOL).height(TAB_SYMBOL)
+        .backgroundColor(this.scheme().primary)
+        .borderRadius(TAB_SYMBOL / 2)
+      } else {
+        Glyph({
+          symbol: this.curTab === this.index ? this.iconFill : this.icon,
+          dim: TAB_SYMBOL,
+          color: this.curTab === this.index ? this.scheme().primary : this.scheme().onSurfaceVariant
+        })
+      }
       Text(this.label)
         .fontSize(TAB_LABEL_FP * Theme.fontScale(this.settings.fontIndex))
-        .letterSpacing(Tracking.caption)
+        .fontWeight(FontWeight.Medium)
+        .textAlign(TextAlign.Center)
+        .padding({ left: 4, right: 4 })
+        .height(this.tabHeight - 34)
         .fontColor(this.curTab === this.index ? this.scheme().primary : this.scheme().onSurfaceVariant)
     }
     .width('100%')
