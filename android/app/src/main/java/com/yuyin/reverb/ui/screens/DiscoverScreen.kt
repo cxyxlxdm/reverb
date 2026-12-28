@@ -382,7 +382,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                 val icon = if (!contextualRadio) Icons.Rounded.Shuffle else contextualRadioIcon()
                 RadioActionButton(
                     icon = icon,
-                    desc = stringResource(if (radioMode && radioKind == mode) R.string.radio_next else R.string.radio_start),
+                    desc = if (radioMode && radioKind == mode) stringResource(R.string.radio_next) else label,
                     active = radioMode,
                     preparing = radioPreparingMode != null,
                     onShort = {

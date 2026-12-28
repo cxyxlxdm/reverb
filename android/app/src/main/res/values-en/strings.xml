@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Reverb</string>
     <string name="slogan">Every echo lingers.</string>
-    <string name="radio_start">Shuffle radio</string>
-    <string name="radio_contextual">Contextual radio</string>
-    <string name="set_radio_mode">Radio mode</string>
+    <string name="radio_start">Podcast shuffle</string>
+    <string name="radio_contextual">Contextual podcast mix</string>
+    <string name="set_radio_mode">Podcast mix mode</string>
     <string name="radio_stopped">Stopped</string>
     <string name="more">More</string>
     <string name="save_confirm_title">Save to gallery</string>
@@ -44,7 +44,7 @@
     <string name="unknown_channel">Unknown channel</string>
     <string name="footprint_share">Share footprint</string>
     <string name="footprint_empty">No stamps yet. Finish an episode and stamp it from the player\'s More menu</string>
-    <string name="radio_next">Next</string>
+    <string name="radio_next">Next podcast episode</string>
     <string name="radio_empty">No playable episode found, try again later</string>
 
     <string name="nav_discover">Discover</string>
@@ -240,7 +240,7 @@
     <string name="settings">Settings</string>
     <string name="sec_features">Features</string>
     <string name="set_features">Feature switches</string>
-    <string name="set_features_sub">Turn off modules you do not need: transcription, radio, full live radio, casting, local sync and third-party content</string>
+    <string name="set_features_sub">Manage transcripts, live radio, casting, local sync and third-party content</string>
     <string name="dlg_features_title">Feature switches</string>
     <string name="third_party_content_title">Third-party content</string>
     <string name="third_party_content_hint">Controls podcast charts, bundled seeds and third-party artwork together. When enabled, the default region is the United States; Chinese content is used only if you explicitly choose Mainland China. Search and pasted links are unaffected.</string>
@@ -602,11 +602,9 @@
     <string name="feed_auth_wrong">That username and password were not accepted. Please check them and try again.</string>
 
     <!-- Live radio -->
-    <string name="nav_radio">Radio</string>
+    <string name="nav_radio">Live radio</string>
     <string name="radio_subtitle">Your live stations, ready when you are</string>
     <string name="radio_search_subtitle">Search and preview online stations</string>
-    <string name="radio_full_title">Full live radio</string>
-    <string name="radio_full_hint">When off, only search and preview are available. Turn on for My Stations, Popular, bundled picks, and management.</string>
     <string name="radio_search_hint">Search stations by name</string>
     <string name="radio_my_stations">My stations</string>
     <string name="radio_hot_stations">Popular stations</string>
@@ -772,4 +770,5 @@
     <string name="lib_music_shuffle">Shuffle</string>
     <string name="music_add_playlist">Add to playlist</string>
     <string name="music_existing_playlist">This playlist already exists. Select it below.</string>
+    <string name="radio_station_hint">Search, listen to and manage radio stations. Turning this off hides live radio but keeps your stations and podcast mix preferences.</string>
 </resources>

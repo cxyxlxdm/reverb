@@ -115,7 +115,6 @@ fun SettingsScreen(
     val spectrumEnabled by settings.spectrumEnabled.collectAsStateWithLifecycle()
     val transcriptionEnabled by settings.transcriptionEnabled.collectAsStateWithLifecycle()
     val radioEnabled by settings.radioEnabled.collectAsStateWithLifecycle()
-    val radioFullEnabled by settings.radioFullEnabled.collectAsStateWithLifecycle()
     val castEnabled by settings.castEnabled.collectAsStateWithLifecycle()
     val lanSyncEnabled by settings.lanSyncEnabled.collectAsStateWithLifecycle()
     val thirdPartyContentEnabled by settings.thirdPartyContentEnabled.collectAsStateWithLifecycle()
@@ -570,7 +569,6 @@ fun SettingsScreen(
         Dlg.FEATURES -> FeatureSwitchDialog(
             transcription = transcriptionEnabled,
             radio = radioEnabled,
-            radioFull = radioFullEnabled,
             cast = castEnabled,
             lanSync = lanSyncEnabled,
             thirdPartyContent = thirdPartyContentEnabled,
@@ -581,7 +579,6 @@ fun SettingsScreen(
                 // 而用户已经明说不要这个功能了。普通播客/下载音频不动。
                 if (!on && PlayerController.current.value?.isLive == true) PlayerController.close()
             },
-            onRadioFull = { settings.setRadioFullEnabled(it) },
             onCast = { on ->
                 settings.setCastEnabled(on)
                 // 已连上的投播会话当场断开;否则界面没了入口、声音却还在那台设备上响。
@@ -990,20 +987,18 @@ private fun SettingSwitch(title: String, subtitle: String?, checked: Boolean, on
  * 功能聚合开关:六项各一个复选框,**勾一下即生效**(没有确定/取消)。
  *
  * 为什么不做成"改完点确定":这些开关的效果都是"入口当场出现/消失"——
- * 电台撤的是底栏一格、完整直播电台撤的是页内管理面、投播撤的是播放页一颗控件。
+ * 直播电台控制音阁内的广播入口、投播撤的是播放页一颗控件。
  * 若先攒着等确定,用户勾完看不到变化,反而以为没反应;而"取消"还要把已经写进设置的值回滚一次。
  */
 @Composable
 private fun FeatureSwitchDialog(
     transcription: Boolean,
     radio: Boolean,
-    radioFull: Boolean,
     cast: Boolean,
     lanSync: Boolean,
     thirdPartyContent: Boolean,
     onTranscription: (Boolean) -> Unit,
     onRadio: (Boolean) -> Unit,
-    onRadioFull: (Boolean) -> Unit,
     onCast: (Boolean) -> Unit,
     onLanSync: (Boolean) -> Unit,
     onThirdPartyContent: (Boolean) -> Unit,
@@ -1012,7 +1007,6 @@ private fun FeatureSwitchDialog(
     val rows: List<Triple<String, Boolean, (Boolean) -> Unit>> = listOf(
         Triple(stringResource(R.string.set_transcription), transcription, onTranscription),
         Triple(stringResource(R.string.nav_radio), radio, onRadio),
-        Triple(stringResource(R.string.radio_full_title), radioFull, onRadioFull),
         Triple(stringResource(R.string.a11y_cast), cast, onCast),
         Triple(stringResource(R.string.set_lan_sync), lanSync, onLanSync),
         Triple(stringResource(R.string.third_party_content_title), thirdPartyContent, onThirdPartyContent)
@@ -1037,7 +1031,7 @@ private fun FeatureSwitchDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    stringResource(R.string.radio_full_hint),
+                    stringResource(R.string.radio_station_hint),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

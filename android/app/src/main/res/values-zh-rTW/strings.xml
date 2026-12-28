@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">餘音</string>
     <string name="slogan">餘音繞梁，雋永悠長</string>
-    <string name="radio_start">隨機電台</string>
-    <string name="radio_contextual">情境電台</string>
-    <string name="set_radio_mode">電台模式</string>
+    <string name="radio_start">隨心聽 · 隨機連播</string>
+    <string name="radio_contextual">隨心聽 · 情境連播</string>
+    <string name="set_radio_mode">隨心聽模式</string>
     <string name="radio_stopped">已停止</string>
     <string name="more">更多</string>
     <string name="save_confirm_title">儲存到相簿</string>
@@ -44,7 +44,7 @@
     <string name="unknown_channel">未知頻道</string>
     <string name="footprint_share">分享足跡</string>
     <string name="footprint_empty">還沒有印記。聽完一集，在播放頁「更多」裡蓋一枚吧</string>
-    <string name="radio_next">下一首</string>
+    <string name="radio_next">下一集播客</string>
     <string name="radio_empty">暫時沒找到可播放的節目，稍後再試</string>
 
     <string name="nav_discover">發現</string>
@@ -240,7 +240,7 @@
     <string name="settings">設定</string>
     <string name="sec_features">功能</string>
     <string name="set_features">功能開關</string>
-    <string name="set_features_sub">關閉不需要的模組：逐字稿、電台、完整直播電台、投放、區域網路同步、三方內容</string>
+    <string name="set_features_sub">管理逐字稿、直播電台、投放、區域網路同步和第三方內容</string>
     <string name="dlg_features_title">功能開關</string>
     <string name="third_party_content_title">三方內容</string>
     <string name="third_party_content_hint">同時控制播客榜單、隨包種子與三方封面。開啟後預設使用美國地區，只有手動選擇中國內地才使用中文內容；搜尋與主動貼上連結不受影響。</string>
@@ -602,11 +602,9 @@
     <string name="feed_auth_wrong">這組使用者名稱與密碼沒有通過，請再核對一次。</string>
 
     <!-- 直播電台 -->
-    <string name="nav_radio">電台</string>
+    <string name="nav_radio">直播電台</string>
     <string name="radio_subtitle">我的直播電台，隨時開聽</string>
     <string name="radio_search_subtitle">搜尋並試聽線上電台</string>
-    <string name="radio_full_title">完整直播電台</string>
-    <string name="radio_full_hint">關閉時只保留搜尋與試聽；開啟後顯示我的電台、熱門、隨包精選及管理操作。</string>
     <string name="radio_search_hint">搜尋電台名稱</string>
     <string name="radio_my_stations">我的電台</string>
     <string name="radio_hot_stations">熱門電台</string>
@@ -772,4 +770,5 @@
     <string name="lib_music_shuffle">隨機播放</string>
     <string name="music_add_playlist">加入歌單</string>
     <string name="music_existing_playlist">歌單已存在，請直接勾選</string>
+    <string name="radio_station_hint">開啟後可搜尋、收聽和管理廣播電台。關閉後隱藏音閣入口，保留已儲存的電台。隨心聽只連播播客。</string>
 </resources>

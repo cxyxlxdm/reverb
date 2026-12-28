@@ -482,27 +482,18 @@ class RadioViewModel(
 
     fun seedStations(): List<Station> = store.seedStations()
 
-    fun onQueryChange(q: String, loadPopularOnBlank: Boolean) {
+    fun onQueryChange(q: String) {
         query = q
         if (q.isBlank()) {
             requestGen++
-            if (loadPopularOnBlank) showPopular() else directoryState = DirectoryState.Idle
+            showPopular()
         } else if (directoryState is DirectoryState.Loading) {
-            // 隐藏完整电台时目录搜索仍可用;这里只作废热门,不能连搜索请求一起伤掉。
             popularGen++
         }
     }
 
-    /** 进页或完整电台开关变化时调一次;搜索模式不拉热门,已有搜索结果也不动。 */
-    fun ensureDirectory(loadPopularOnBlank: Boolean) {
-        if (!loadPopularOnBlank) {
-            popularGen++
-            if (query.isBlank()) {
-                requestGen++
-                directoryState = DirectoryState.Idle
-            }
-            return
-        }
+    /** 仅首次进入时请求热门，保留已有搜索结果。 */
+    fun ensureDirectory() {
         if (directoryState !is DirectoryState.Idle) return
         showPopular()
     }
@@ -525,15 +516,10 @@ class RadioViewModel(
         }
     }
 
-    fun search(loadPopularOnBlank: Boolean) {
+    fun search() {
         val q = query.trim()
         if (q.isBlank()) {
-            if (loadPopularOnBlank) {
-                showPopular()
-            } else {
-                requestGen++
-                directoryState = DirectoryState.Idle
-            }
+            showPopular()
             return
         }
         val gen = ++requestGen
@@ -548,17 +534,12 @@ class RadioViewModel(
         }
     }
 
-    fun retry(loadPopularOnBlank: Boolean) {
+    fun retry() {
         if (query.isBlank()) {
-            if (!loadPopularOnBlank) {
-                popularGen++
-                directoryState = DirectoryState.Idle
-                return
-            }
             popular = null
             showPopular()
         } else {
-            search(true)
+            search()
         }
     }
 

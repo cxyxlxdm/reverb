@@ -218,8 +218,9 @@ fun LibrarySectionScreen(
 ) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     if (section == LIB_SEC_RADIO) {
-        val radioFullEnabled by container.settingsStore.radioFullEnabled.collectAsStateWithLifecycle()
-        RadioScreen(onBack = onBack, radioFullEnabled = radioFullEnabled)
+        val enabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
+        if (enabled) RadioScreen(onBack = onBack)
+        else LaunchedEffect(Unit) { onBack() }
         return
     }
     val history by container.historyStore.history.collectAsStateWithLifecycle()

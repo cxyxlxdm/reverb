@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Reverb</string>
     <string name="slogan">Chaque écho persiste.</string>
-    <string name="radio_start">Radio aléatoire</string>
-    <string name="radio_contextual">Radio contextuelle</string>
-    <string name="set_radio_mode">Mode radio</string>
+    <string name="radio_start">Podcasts en mode aléatoire</string>
+    <string name="radio_contextual">Podcasts selon le contexte</string>
+    <string name="set_radio_mode">Mode d’écoute des podcasts</string>
     <string name="radio_stopped">Arrêtée</string>
     <string name="more">Plus</string>
     <string name="save_confirm_title">Enregistrer dans la galerie</string>
@@ -44,7 +44,7 @@
     <string name="unknown_channel">Chaîne inconnue</string>
     <string name="footprint_share">Partager l\'empreinte</string>
     <string name="footprint_empty">Aucun sceau. Terminez un épisode et scellez-le depuis le menu Plus du lecteur</string>
-    <string name="radio_next">Suivant</string>
+    <string name="radio_next">Épisode suivant</string>
     <string name="radio_empty">Aucun épisode lisible trouvé, réessayez plus tard</string>
 
     <string name="nav_discover">Découvrir</string>
@@ -240,7 +240,7 @@
     <string name="settings">Réglages</string>
     <string name="sec_features">Fonctionnalités</string>
     <string name="set_features">Interrupteurs de fonctions</string>
-    <string name="set_features_sub">Désactivez les modules inutiles : transcription, radio, radio en direct complète, diffusion, synchronisation locale et contenu tiers</string>
+    <string name="set_features_sub">Gérer les transcriptions, la radio en direct, la diffusion, la synchro locale et les contenus tiers</string>
     <string name="dlg_features_title">Interrupteurs de fonctions</string>
     <string name="third_party_content_title">Contenu tiers</string>
     <string name="third_party_content_hint">Contrôle ensemble les classements, les sélections intégrées et les pochettes tierces. Une fois activé, la région par défaut est les États-Unis ; le contenu chinois n’est utilisé que si vous choisissez explicitement la Chine continentale. La recherche et les liens collés ne sont pas affectés.</string>
@@ -602,11 +602,9 @@
     <string name="feed_auth_wrong">Ces identifiants n\'ont pas été acceptés. Vérifiez-les et réessayez.</string>
 
     <!-- Radios en direct -->
-    <string name="nav_radio">Radio</string>
+    <string name="nav_radio">Radio en direct</string>
     <string name="radio_subtitle">Vos radios en direct, toujours prêtes</string>
     <string name="radio_search_subtitle">Rechercher et écouter un extrait de radios en ligne</string>
-    <string name="radio_full_title">Radio en direct complète</string>
-    <string name="radio_full_hint">Lorsque cette option est désactivée, seuls la recherche et l’écoute d’un extrait sont disponibles. Activez-la pour afficher Mes radios, les radios populaires, la sélection intégrée et la gestion.</string>
     <string name="radio_search_hint">Rechercher une radio</string>
     <string name="radio_my_stations">Mes radios</string>
     <string name="radio_hot_stations">Radios populaires</string>
@@ -772,4 +770,5 @@
     <string name="lib_music_shuffle">Aléatoire</string>
     <string name="music_add_playlist">Ajouter à une playlist</string>
     <string name="music_existing_playlist">Cette playlist existe déjà. Sélectionnez-la ci-dessous.</string>
+    <string name="radio_station_hint">Recherchez, écoutez et gérez les stations. Désactiver la radio masque son accès sans effacer vos stations ni modifier les podcasts.</string>
 </resources>

@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Reverb</string>
     <string name="slogan">Cada eco perdura.</string>
-    <string name="radio_start">Radio aleatoria</string>
-    <string name="radio_contextual">Radio contextual</string>
-    <string name="set_radio_mode">Modo de radio</string>
+    <string name="radio_start">Pódcasts aleatorios</string>
+    <string name="radio_contextual">Pódcasts según el contexto</string>
+    <string name="set_radio_mode">Modo de mezcla de pódcasts</string>
     <string name="radio_stopped">Detenida</string>
     <string name="more">Más</string>
     <string name="save_confirm_title">Guardar en galería</string>
@@ -44,7 +44,7 @@
     <string name="unknown_channel">Canal desconocido</string>
     <string name="footprint_share">Compartir huella</string>
     <string name="footprint_empty">Aún no hay sellos. Termina un episodio y séllalo desde el menú Más del reproductor</string>
-    <string name="radio_next">Siguiente</string>
+    <string name="radio_next">Siguiente episodio</string>
     <string name="radio_empty">No se encontró ningún episodio reproducible, inténtalo más tarde</string>
 
     <string name="nav_discover">Descubrir</string>
@@ -240,7 +240,7 @@
     <string name="settings">Ajustes</string>
     <string name="sec_features">Funciones</string>
     <string name="set_features">Interruptores de funciones</string>
-    <string name="set_features_sub">Desactiva los módulos que no necesites: transcripción, radio, radio en directo completa, emisión, sincronización local y contenido de terceros</string>
+    <string name="set_features_sub">Gestiona transcripciones, radio en directo, emisión, sincronización local y contenido externo</string>
     <string name="dlg_features_title">Interruptores de funciones</string>
     <string name="third_party_content_title">Contenido de terceros</string>
     <string name="third_party_content_hint">Controla juntos las listas de pódcast, las selecciones incluidas y las portadas de terceros. Al activarlo, la región predeterminada es Estados Unidos; el contenido chino solo se usa si eliges explícitamente China continental. La búsqueda y los enlaces pegados no cambian.</string>
@@ -602,11 +602,9 @@
     <string name="feed_auth_wrong">Ese usuario y esa contraseña no se han aceptado. Compruébalos e inténtalo de nuevo.</string>
 
     <!-- Radio en directo -->
-    <string name="nav_radio">Radio</string>
+    <string name="nav_radio">Radio en directo</string>
     <string name="radio_subtitle">Tus radios en directo, siempre a mano</string>
     <string name="radio_search_subtitle">Buscar y probar emisoras en línea</string>
-    <string name="radio_full_title">Radio en directo completa</string>
-    <string name="radio_full_hint">Cuando está desactivada, solo se permiten la búsqueda y la escucha de prueba. Actívala para ver Mis emisoras, Emisoras populares, la selección incluida y las opciones de gestión.</string>
     <string name="radio_search_hint">Buscar emisoras por nombre</string>
     <string name="radio_my_stations">Mis emisoras</string>
     <string name="radio_hot_stations">Emisoras populares</string>
@@ -772,4 +770,5 @@
     <string name="lib_music_shuffle">Aleatorio</string>
     <string name="music_add_playlist">Añadir a una lista</string>
     <string name="music_existing_playlist">Esta lista ya existe. Selecciónala abajo.</string>
+    <string name="radio_station_hint">Busca, escucha y gestiona emisoras. Al desactivar la radio se oculta el acceso y se conservan las emisoras y las preferencias de pódcasts.</string>
 </resources>

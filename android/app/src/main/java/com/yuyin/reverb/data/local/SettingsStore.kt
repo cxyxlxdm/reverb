@@ -31,26 +31,8 @@ class SettingsStore(context: Context) {
      * 于是这个值形同虚设,也不影响"有官方稿的集照样出第三页"(见 H205)。
      */
     val transcriptionEnabled = MutableStateFlow(prefs.getBoolean("transcription_enabled", true))
-    /**
-     * 直播电台(默认**开**)。关掉之后底部不再出现「电台」这一格 —— 不是灰掉,是**真的没有**;
-     * 正在播的直播流由设置页当场停掉(见 `SettingsScreen` 的 `applyFeatureSwitches`)。
-     *
-     * 为什么和 [transcriptionEnabled] 分开存:那一个是播放页里的第三页,这一个是一级入口,
-     * 聚合对话框把四件事放在一处,但持久化的键各管各的 —— 用户只关其中一项时不用跟着改别处。
-     */
+    // 沿用旧入口开关，已废弃的精简模式不参与判断。随心听模式独立保存。
     val radioEnabled = MutableStateFlow(prefs.getBoolean("radio_enabled", true))
-    /**
-     * 完整直播电台(默认**开**)。关闭后「电台」页只保留搜索与试听;
-     * 开启后恢复我的电台、热门、随包精选与添加/编辑/删除。代码、账本、备份与资源都保留。
-     *
-     * 2026-12-04 起四个端都只走 GitHub Releases,不再向商店提交包 —— 当初为华为审核
-     * (指南 9.5)默认关掉内置内容的理由已不存在,默认值翻成 true,与其它三端一致。
-     * 开关本身保留,用户仍可手动关掉;老用户已存的值不受影响(prefs 有值就沿用)。
-     *
-     * 与 [radioEnabled] 分开:后者管整个电台入口,前者只管入口里面的完整形态。
-     * 鸿蒙使用同一个 `radio_full_enabled` 键与默认值,Android / 鸿蒙之外不新增这个开关。
-     */
-    val radioFullEnabled = MutableStateFlow(prefs.getBoolean("radio_full_enabled", true))
     /** 投播(默认**开**):播放页顶栏那颗接收端选择器。关掉即隐藏入口,已连上的会话当场断开。 */
     val castEnabled = MutableStateFlow(prefs.getBoolean("cast_enabled", true))
     /** 局域网同步(默认**开**):设置里的「局域网同步」入口。关掉即隐藏入口并收起已打开的面板。 */
@@ -73,7 +55,7 @@ class SettingsStore(context: Context) {
      * 副标题因此按渠道各写一份。现在只有一份包,副标题留的是完整版那一句(见 H205)。
      */
     val wordHighlight = MutableStateFlow(prefs.getBoolean("word_highlight", true))
-    val contextualRadio = MutableStateFlow(prefs.getBoolean("contextual_radio", false)) // 电台模式:false 随机 / true 情境,默认随机
+    val contextualRadio = MutableStateFlow(prefs.getBoolean("contextual_radio", false)) // 播客随心听模式:false 随机 / true 情境,默认随机
     val subsGrid = MutableStateFlow(prefs.getBoolean("subs_grid", false)) // 订阅排列:false 列表(一行一个)/ true 宫格,默认列表
     /**
      * 播放模式的**回落值**:0 顺序 / 1 单曲循环 / 2 随机。
@@ -169,7 +151,6 @@ class SettingsStore(context: Context) {
     fun setSpectrumEnabled(v: Boolean) { prefs.edit().putBoolean("spectrum_enabled", v).apply(); spectrumEnabled.value = v }
     fun setTranscriptionEnabled(v: Boolean) { prefs.edit().putBoolean("transcription_enabled", v).apply(); transcriptionEnabled.value = v }
     fun setRadioEnabled(v: Boolean) { prefs.edit().putBoolean("radio_enabled", v).apply(); radioEnabled.value = v }
-    fun setRadioFullEnabled(v: Boolean) { prefs.edit().putBoolean("radio_full_enabled", v).apply(); radioFullEnabled.value = v }
     fun setCastEnabled(v: Boolean) { prefs.edit().putBoolean("cast_enabled", v).apply(); castEnabled.value = v }
     fun setLanSyncEnabled(v: Boolean) { prefs.edit().putBoolean("lan_sync_enabled", v).apply(); lanSyncEnabled.value = v }
     fun setThirdPartyContentEnabled(v: Boolean) {
