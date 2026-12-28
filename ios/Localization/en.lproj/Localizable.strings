@@ -779,3 +779,5 @@
 "已在这台设备继续。" = "Continuing on this device.";
 "对方没有回应，可以再试一次。" = "The other device didn't respond. Try again.";
 "另一台设备已离开，交接结束。" = "The other device left. Handoff ended.";
+"还需 %lld 分钟" = "%lld min left";
+"还需 %lld 秒" = "%lld s left";

@@ -4,3 +4,8 @@
 "上次听到哪一集，会出现在这里" = "Tu último episodio aparecerá aquí";
 "显示上次听到的节目与进度，点一下接着听" = "Muestra dónde lo dejaste; toca para seguir escuchando";
 "直播" = "EN VIVO";
+"还需 %lld 分钟" = "Quedan %lld min";
+"播放" = "Reproducir";
+"暂停" = "Pausar";
+"上一集" = "Episodio anterior";
+"下一集" = "Episodio siguiente";

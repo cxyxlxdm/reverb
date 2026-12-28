@@ -772,3 +772,5 @@
 "已在这台设备继续。" = "Continuando en este dispositivo.";
 "对方没有回应，可以再试一次。" = "El otro dispositivo no respondió. Inténtalo de nuevo.";
 "另一台设备已离开，交接结束。" = "El otro dispositivo se fue. Fin del relevo.";
+"还需 %lld 分钟" = "Quedan %lld min";
+"还需 %lld 秒" = "Quedan %lld s";

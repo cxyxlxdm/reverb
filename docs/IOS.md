@@ -98,8 +98,8 @@ macOS 用 `swift build -c release`(或 typecheck 差分),iOS 用 `ios/build-ios.
   扩展只读。两份 entitlements(`ios/Reverb.entitlements`、`ios/ReverbWidget/ReverbWidget.entitlements`)都已接入工程。
   写盘节奏与另三端一致:播放中约 5 秒一次,一次性事件延迟 0.7 秒(等历史那条去抖写落盘),
   内容与上次逐字节相同就跳过;`percent` 是一位小数(0.1% 步进),另有 `playing` 供按键翻面。
-- **卡片上的播放控制**:三档尺寸都带 上一集 / 播放暂停 / 下一集(iOS 17 起)。小卡把播放键压在封面上,
-  中卡控制行靠左,大卡控制行居中。按钮用 `ReverbWidgetControlIntent`(`AudioPlaybackIntent`,
+- **卡片上的播放控制**：小卡留两行标题、剩余时间和播放暂停键，有空间再加频道名。中卡和大卡加封面、频道名及上下集操作。中卡控制行靠右，大卡居中。
+  iOS 仍以 `time` 写入本地化文字。剩余内容时长向上取整，少于一分钟用秒，直播仅显示直播。按钮用 `ReverbWidgetControlIntent`(`AudioPlaybackIntent`,
   与 macOS 共用 `macos/Sources/WidgetContract/WidgetControlIntent.swift`),动作经
   `WidgetCommandCenter.handler` 交回 App 执行 —— **不打开界面**;未同意隐私时直接丢弃。
   新文件同时编进 App 与扩展两个 target(pbxproj 显式引用,漏一处会编不过或运行时不响应)。

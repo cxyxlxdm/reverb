@@ -777,3 +777,5 @@
 "已在这台设备继续。" = "Lecture reprise sur cet appareil.";
 "对方没有回应，可以再试一次。" = "L'autre appareil n'a pas répondu. Réessayez.";
 "另一台设备已离开，交接结束。" = "L'autre appareil est parti. Fin de la reprise.";
+"还需 %lld 分钟" = "Reste %lld min";
+"还需 %lld 秒" = "Reste %lld s";
