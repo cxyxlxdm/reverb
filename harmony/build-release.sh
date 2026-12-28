@@ -270,7 +270,22 @@ if [ -f "$SYMBOL" ]; then
   else echo "! 符号包早于本次构建,跳过不拷 —— dist 里没有它就别上传旧的"; fi
 fi
 
-# 关键校验:确认签的是发布证书而不是调试证书。
+# assembleApp 的签名在外层 APP。调试 HAP 也可能不含 debugKey,必须验签并核对实际 profile。
+SIGN_TOOL="$DEVECO_SDK_HOME/default/openharmony/toolchains/lib/hap-sign-tool.jar"
+JAVA_BIN="${JAVA_HOME:+$JAVA_HOME/bin/}java"
+if ! "$JAVA_BIN" -jar "$SIGN_TOOL" verify-app -inFile "$DIST/reverb.app" \
+    -outCertChain "$BUILD_TMP/release.cer" -outProfile "$BUILD_TMP/release.p7b" \
+    > "$BUILD_TMP/sign.log" 2>&1; then
+  echo "✗ 最终 APP 验签失败,详见 $BUILD_TMP/sign.log"
+  exit 1
+fi
+if ! cmp -s signature/reverb.p7b "$BUILD_TMP/release.p7b"; then
+  echo "✗ 最终 APP 的签名描述文件与发布配置不匹配。"
+  exit 1
+fi
+echo "▸ 最终 APP 验签通过,内含 profile 与发布文件一致。"
+
+# 内层 HAP 再查一次历史调试标记。
 # 早先就因为用调试签名打了"发布包",这一条能挡住同类事故。
 # 顺带把这条校验自身的两个静默口子补掉(同 中-9 的"不许静默判过"口径):
 #   - `unzip ... || true` + `grep ... 2>/dev/null`:unzip 没提出东西时 $HAP 是空文件,
@@ -282,8 +297,11 @@ if [ ! -s "$HAP" ]; then
   echo "✗ 从 dist/reverb.app 里没取出 .hap,签名校验做不了 —— 不出包(别把'没查出问题'当'查过了')。"
   exit 1
 fi
-if grep -aq debugKey "$HAP" 2>/dev/null; then
+if LC_ALL=C grep -aFq debugKey "$HAP"; then
   echo "✗ 包内含 debugKey —— 这是**调试签名**,应用市场会拒。请检查 product=release 的签名配置。"
+  exit 1
+elif [ "$?" -ne 1 ]; then
+  echo "✗ 无法读取 HAP 签名标记"
   exit 1
 fi
 
@@ -321,15 +339,21 @@ if ! grep -q 'libreverb_translate.so' "$HAP_LIST"; then
   exit 1
 fi
 echo "▸ 解包核对:翻译引擎在包内(libreverb_translate.so)"
-# 下载器在不在:直接对最终包的所有条目做字符串扫描,不能只看磁盘源码。
-# 与 Android 同理,查的是日志 tag `ModelStore` —— 它是字符串常量,活得过编译期改名。
-DOWNLOADER_HITS=$(unzip -p "$HAP" 2>/dev/null | grep -ac 'ModelStore' || true)
-if [ "$DOWNLOADER_HITS" = "0" ]; then
-  echo "✗ 包里找不到 ModelStore —— 下载器没进去,新装用户会下不到模型。"
-  echo "  这是解包审计的结果,不是编译错误;先查 entry/build-profile.json5 的源码范围。"
+# H336:二进制按字节查,不能让 UTF-8 解码、管道切块或资源里的同名文案影响判据。
+ABC="$BUILD_TMP/modules.abc"
+if ! unzip -p "$HAP" 'ets/modules.abc' > "$ABC" || [ ! -s "$ABC" ]; then
+  echo "✗ 不能从最终 HAP 提取 ets/modules.abc,无法核对下载器。"
   exit 1
 fi
-echo "▸ 解包核对:下载器在包内(ModelStore 命中 $DOWNLOADER_HITS 处)"
+if LC_ALL=C grep -aFq 'ModelStore' "$ABC"; then
+  echo "▸ 解包核对:下载器在包内(ets/modules.abc 含 ModelStore)"
+elif [ "$?" -eq 1 ]; then
+  echo "✗ ets/modules.abc 缺少 ModelStore 下载器标记。"
+  exit 1
+else
+  echo "✗ 无法读取 ets/modules.abc,下载器检查失败。"
+  exit 1
+fi
 rm -rf "$BUILD_TMP"
 
 echo
@@ -339,4 +363,4 @@ for f in reverb.app reverb-unsigned.app reverb-symbol.zip; do
 done
 echo
 echo "✓ 发布传 dist/reverb.app;符号文件 dist/reverb-symbol.zip 建议一并上传"
-echo "  已确认不含 debugKey(发布签名)"
+echo "  已验签并核对发布 profile"

@@ -703,4 +703,4 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H333 | [H-15](TROUBLESHOOTING-H-15.md) | 音乐播放条打开播客待播，登录提示不更新 |
 | H334 | [H-15](TROUBLESHOOTING-H-15.md) | 音乐切页卡顿，鸿蒙点风格后回到分类或收藏不刷新 |
 | H335 | [H-15](TROUBLESHOOTING-H-15.md) | 横滑音乐页时下划线滞后，输入歌单名时键盘遮挡完成按钮 |
-
+| H336 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙发布检查在同一个 HAP 上间歇性漏报 ModelStore |
