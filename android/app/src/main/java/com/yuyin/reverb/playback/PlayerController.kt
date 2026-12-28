@@ -15,6 +15,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.yuyin.reverb.data.local.HistoryStore
 import com.yuyin.reverb.data.local.SettingsStore
+import com.yuyin.reverb.data.model.GuideEpisode
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.remote.BilibiliSource
 import com.yuyin.reverb.data.remote.NeteaseSource
@@ -906,11 +907,19 @@ object PlayerController {
                     onLiveEnded("STATE_ENDED")
                     return
                 }
+                if (GuideEpisode.isGuide(_current.value?.id)) {
+                    // 只响应本次试听的结束事件，教程不参与循环或消耗已有待播。
+                    if (GuideEpisode.isGuide(c?.currentMediaItem?.mediaId)) {
+                        settings?.completeGuide()
+                        close()
+                    }
+                    return
+                }
                 val stopAfterThis = _sleepEndOfEpisode.value // 睡眠「本集结束」优先于电台/队列续播
                 _sleepEndOfEpisode.value = false
                 // 自然听完:进度归零并标记已播完(引导音频除外 —— 它不进历史)
                 _current.value?.let {
-                    if (!(com.yuyin.reverb.data.model.GuideEpisode.isGuide(it.id) || it.isMusic)) {
+                    if (!it.isMusic) {
                         history?.updatePosition(it.id, 0, c?.duration ?: 0)
                         history?.markPlayed(it.id, true)
                     }

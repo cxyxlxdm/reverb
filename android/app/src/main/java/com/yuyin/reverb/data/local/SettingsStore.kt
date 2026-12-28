@@ -16,6 +16,15 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean("microphone_declined", false)
         set(value) { prefs.edit().putBoolean("microphone_declined", value).apply() }
 
+    // 本机引导完成后不因清理历史而重新出现。
+    private val _guideCompleted = MutableStateFlow(prefs.getBoolean("guide_completed", false))
+    val guideCompleted: StateFlow<Boolean> = _guideCompleted
+
+    fun completeGuide() {
+        prefs.edit().putBoolean("guide_completed", true).apply()
+        _guideCompleted.value = true
+    }
+
     val themeMode = MutableStateFlow(prefs.getInt("theme_mode", 2)) // 默认深色（水墨）
     val fontScale = MutableStateFlow(prefs.getFloat("font_scale", 1.0f))
     val accentIndex = MutableStateFlow(prefs.getInt("accent_index", 0))

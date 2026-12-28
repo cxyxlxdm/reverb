@@ -276,7 +276,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     val history by container.historyStore.history.collectAsStateWithLifecycle()
     val inProgress = remember(history) {
         history.filter {
-            it.durationMs > 0 &&
+            !GuideEpisode.isGuide(it.episode.id) && it.durationMs > 0 &&
                 it.positionMs in 10_000..(it.durationMs * 0.95).toLong() &&
                 !it.played
         }.take(15)
@@ -285,7 +285,8 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     // 全新用户(既没订阅也没听过任何东西)才展示内置引导音频入口。
     // 一旦有任何使用痕迹就不再出现 —— 它是引导,不是常驻功能。
     val subs by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
-    val firstRun = subs.isEmpty() && history.isEmpty()
+    val guideCompleted by container.settingsStore.guideCompleted.collectAsStateWithLifecycle()
+    val firstRun = !guideCompleted && subs.isEmpty() && history.isEmpty()
 
     if (searchOpen) {
         // 独立搜索页:返回 + 输入框(自动聚焦) + 历史/结果占满整页。

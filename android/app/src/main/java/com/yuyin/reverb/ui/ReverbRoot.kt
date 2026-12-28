@@ -280,7 +280,7 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                             .background(MaterialTheme.colorScheme.background)
                     )
                 }
-                composable("player") {
+                composable("player") { playerEntry ->
                     FullScreen {
                         val fromWidgetCard = playerFromWidget &&
                             rootNav.previousBackStackEntry?.destination?.route == "main"
@@ -291,7 +291,9 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                                 rootNav.popBackStack()
                                 PlayerController.closeWithUndo()
                             },
-                            onBack = {
+                            onBack = back@{
+                                // 试听结束及用户手动关闭可能在同一帧发生。
+                                if (rootNav.currentBackStackEntry != playerEntry) return@back
                                 if (fromWidgetCard) {
                                     exitFromWidgetCard()
                                 } else {

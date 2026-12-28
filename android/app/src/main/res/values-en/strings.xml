@@ -82,9 +82,9 @@
     <string name="feed_unavailable">Source temporarily unavailable, try again later</string>
     <string name="feed_empty">No episodes in this show yet</string>
     <string name="offline_cached_at">Offline copy · updated %s</string>
-    <string name="guide_title">Getting started with Reverb</string>
-    <string name="guide_desc">A 30-second bundled intro. Plays without a network connection.</string>
-    <string name="guide_card_sub">30 sec · bundled, plays offline</string>
+    <string name="guide_title">Get to know Reverb in 32 seconds</string>
+    <string name="guide_desc">This introduction is included in the app and plays offline.</string>
+    <string name="guide_card_sub">Built-in audio · Listen offline</string>
     <string name="privacy_consent_title">Privacy policy</string>
     <string name="privacy_consent_catalog">Search and third-party content. Keyword search and pasted links always remain available. Chart APIs for Apple Podcasts search (itunes.apple.com), Apple charts (rss.marketingtools.apple.com), fyyd.de and gpodder.net are contacted only after you enable “Third-party content” in Feature switches. When a Xiaoyuzhou feed (feed.xyzfm.space) is blocked, the app sends that public address to the parsing service cgi.getpodcast.xyz to obtain an accessible rssgen.podwise.ai address; the service receives only the public address, never an account, identifier, subscription list or listening content. While it is off, the app does not request charts, read bundled seeds or load third-party artwork. These requests carry no credentials or user identifiers.</string>
     <string name="privacy_consent_auth">Private feeds (optional). Some self-hosted RSS feeds require a username and password (HTTP Basic authentication). When such a feed asks, the app prompts once and sends those credentials back only to that feed\'s own host (including its subdomains), for its RSS, audio, downloads and official transcripts — never to an unrelated audio CDN. Credentials are stored only on this device, are not included in backups, OPML exports or logs, and are deleted when you unsubscribe. A plain http:// feed sends the password unencrypted; prefer https://.</string>
@@ -900,4 +900,5 @@
     <string name="offline_remove">Remove offline file</string>
     <string name="offline_file_size">Offline file · %1$s</string>
     <string name="offline_file_info">Offline file</string>
+    <string name="guide_help">Help</string>
 </resources>

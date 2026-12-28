@@ -136,7 +136,10 @@ internal fun SettingsPanel(
                         group(null, SHARE, MAIL, SAVE)
                         LogPreview()
                     }
-                    ABOUT -> group(null, GUIDE, ABOUT_INFO, PRIVACY, LICENSES, VERSION, UPDATE)
+                    ABOUT -> {
+                        group(R.string.guide_help, GUIDE)
+                        group(null, ABOUT_INFO, PRIVACY, LICENSES, VERSION, UPDATE)
+                    }
                     else -> error("Not a settings page: $page")
                 }
             }

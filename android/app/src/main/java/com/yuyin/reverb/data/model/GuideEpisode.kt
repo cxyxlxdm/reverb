@@ -8,7 +8,7 @@ import com.yuyin.reverb.R
  *
  * 为什么要有它：全新安装、又恰好没网时，播放链路一个字节都放不出来 —— 播放条、进度、倍速、
  * 后台继续放、锁屏控制，全都无从体验，也无从判断"是 App 坏了还是网络不通"。
- * 这段 30 秒的音频打在包里，任何时候点开都能走通完整播放流程。
+ * 这段 32 秒的音频打在包里，任何时候点开都能走通完整播放流程。
  *
  * 音频资源：`assets/guide_intro.m4a`（由 `shared/guide/make-guide.sh` 生成，可替换成真人录音）。
  * ExoPlayer 的 DefaultDataSource 原生支持 `asset://`，所以不必先拷到 filesDir。

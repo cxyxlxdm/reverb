@@ -82,9 +82,9 @@
     <string name="feed_unavailable">資料來源暫時不可用，稍後再試</string>
     <string name="feed_empty">這一檔節目暫無內容</string>
     <string name="offline_cached_at">離線內容 · 上次更新 %s</string>
-    <string name="guide_title">餘音使用引導</string>
-    <string name="guide_desc">隨應用內建的 30 秒引導音訊，無需連網即可播放。</string>
-    <string name="guide_card_sub">30 秒 · 內建音訊，不連網也能播</string>
+    <string name="guide_title">試聽 32 秒，認識餘音</string>
+    <string name="guide_desc">這段音訊隨應用程式提供，可離線收聽。</string>
+    <string name="guide_card_sub">內建音訊 · 無需連網</string>
     <string name="privacy_consent_title">隱私政策與資料說明</string>
     <string name="privacy_consent_catalog">搜尋與三方內容。關鍵字搜尋和貼上連結永遠可用；「三方內容」預設開啟，會存取 Apple 播客搜尋（itunes.apple.com）、Apple 熱門榜（rss.marketingtools.apple.com）、fyyd.de、gpodder.net 等公開介面，你可以在「功能開關」中關閉。部分內建節目也可能透過 rssgen.podwise.ai / media.xyzcdn.net 取得公開清單與音訊。小宇宙網址（feed.xyzfm.space）被平台攔截時，本應用程式會把這個公開網址交給解析服務 cgi.getpodcast.xyz，換出可存取的 rssgen.podwise.ai 網址；它只收到公開網址，不收到帳號、識別碼、訂閱清單或收聽內容。關閉時不請求榜單、不讀取隨包種子，也不載入三方封面；這些請求不攜帶任何驗證憑證與使用者識別碼。</string>
     <string name="privacy_consent_auth">私有訂閱（選填）。部分自建 RSS 來源需要使用者名稱與密碼（HTTP Basic 認證）。來源要求時，本應用程式會詢問一次，並且只把這組憑證送回該來源自己的網域（含其子網域），用於它的 RSS、音訊、下載與官方逐字稿；不會傳給與它無關的音訊 CDN。憑證只保存在本機，不進入備份、OPML 匯出或日誌，取消訂閱該來源時一併刪除。明文 http:// 來源會以未加密方式傳送密碼，建議優先使用 https://。</string>
@@ -900,4 +900,5 @@
     <string name="offline_remove">移除離線檔案</string>
     <string name="offline_file_size">離線檔案 · %1$s</string>
     <string name="offline_file_info">離線檔案</string>
+    <string name="guide_help">使用說明</string>
 </resources>

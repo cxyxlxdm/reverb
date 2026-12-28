@@ -82,9 +82,9 @@
     <string name="feed_unavailable">Fuente no disponible temporalmente, inténtalo de nuevo más tarde</string>
     <string name="feed_empty">Este programa aún no tiene episodios</string>
     <string name="offline_cached_at">Copia sin conexión · actualizada %s</string>
-    <string name="guide_title">Primeros pasos con Reverb</string>
-    <string name="guide_desc">Introducción de 30 segundos incluida en la app. Se reproduce sin conexión.</string>
-    <string name="guide_card_sub">30 s · incluido, sin conexión</string>
+    <string name="guide_title">Descubre Reverb en 32 segundos</string>
+    <string name="guide_desc">Esta introducción está incluida en la aplicación y se reproduce sin conexión.</string>
+    <string name="guide_card_sub">Audio incluido · Sin conexión</string>
     <string name="privacy_consent_title">Política de privacidad</string>
     <string name="privacy_consent_catalog">Búsqueda y contenido de terceros. La búsqueda por palabras clave y los enlaces pegados siempre están disponibles. «Contenido de terceros» está activado por defecto y consulta las API de búsqueda de Apple Podcasts (itunes.apple.com), las listas de Apple (rss.marketingtools.apple.com), fyyd.de y gpodder.net; puedes desactivarlo en los interruptores de funciones. Algunos programas incluidos también pueden obtener listados públicos y audio mediante rssgen.podwise.ai / media.xyzcdn.net. Cuando un feed de Xiaoyuzhou (feed.xyzfm.space) está bloqueado, la app envía esa dirección pública al servicio de análisis cgi.getpodcast.xyz para obtener una dirección accesible en rssgen.podwise.ai; el servicio solo recibe la dirección pública, nunca una cuenta, un identificador, la lista de suscripciones ni el contenido escuchado. Con el ajuste desactivado, la app no solicita listas, no lee las selecciones incluidas ni carga portadas de terceros. Estas solicitudes no incluyen credenciales ni identificadores de usuario.</string>
     <string name="privacy_consent_auth">Fuentes privadas (opcional). Algunas fuentes RSS autoalojadas exigen un usuario y una contraseña (autenticación básica HTTP). Cuando una de ellas los pide, la app los solicita una vez y los envía solo al dominio de esa fuente (incluidos sus subdominios), para su RSS, audio, descargas y transcripciones oficiales; nunca a una red de distribución de audio ajena. Las credenciales se guardan solo en este dispositivo, no se incluyen en copias de seguridad, exportaciones OPML ni registros, y se eliminan al cancelar la suscripción. Una fuente http:// sin cifrar envía la contraseña sin cifrar; conviene usar https://.</string>
@@ -900,4 +900,5 @@
     <string name="offline_remove">Eliminar archivo sin conexión</string>
     <string name="offline_file_size">Archivo sin conexión · %1$s</string>
     <string name="offline_file_info">Archivo sin conexión</string>
+    <string name="guide_help">Ayuda</string>
 </resources>

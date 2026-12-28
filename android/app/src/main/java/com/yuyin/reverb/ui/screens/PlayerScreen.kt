@@ -104,6 +104,7 @@ import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.cast.CastController
 import com.yuyin.reverb.data.model.Episode
+import com.yuyin.reverb.data.model.GuideEpisode
 import com.yuyin.reverb.data.local.StampChange
 import com.yuyin.reverb.data.model.TranscribedSegment
 import com.yuyin.reverb.data.local.ChapterStore
@@ -156,7 +157,15 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
         active = BuildConfig.SPECTRUM && spectrumEnabled && hasAudioPerm && isPlaying
     )
 
-    val episode = current
+    // 试听结束后自动退回。保留退场画面直到动画结束，避免短暂显示「未在播放」。
+    var showingGuide by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(GuideEpisode.isGuide(current?.id))
+    }
+    LaunchedEffect(current?.id) {
+        if (current == null && showingGuide) onBack()
+        else showingGuide = GuideEpisode.isGuide(current?.id)
+    }
+    val episode = current ?: if (showingGuide) GuideEpisode.get(appContext) else null
     if (episode == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.player_not_playing), color = MaterialTheme.colorScheme.onSurfaceVariant)

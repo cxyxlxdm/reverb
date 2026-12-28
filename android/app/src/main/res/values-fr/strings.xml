@@ -82,9 +82,9 @@
     <string name="feed_unavailable">Source temporairement indisponible, réessayez plus tard</string>
     <string name="feed_empty">Aucun épisode pour cette émission</string>
     <string name="offline_cached_at">Copie hors ligne · mise à jour %s</string>
-    <string name="guide_title">Premiers pas avec Reverb</string>
-    <string name="guide_desc">Introduction de 30 secondes intégrée à l’app. Lecture sans connexion.</string>
-    <string name="guide_card_sub">30 s · intégré, hors ligne</string>
+    <string name="guide_title">Découvrez Reverb en 32 secondes</string>
+    <string name="guide_desc">Cette présentation est incluse dans l’application et se lit hors ligne.</string>
+    <string name="guide_card_sub">Audio intégré · Sans connexion</string>
     <string name="privacy_consent_title">Politique de confidentialité</string>
     <string name="privacy_consent_catalog">Recherche et contenu tiers. La recherche par mots-clés et les liens collés restent toujours disponibles. « Contenu tiers » est activé par défaut et contacte les API de recherche Apple Podcasts (itunes.apple.com), de classements Apple (rss.marketingtools.apple.com), de fyyd.de et de gpodder.net ; vous pouvez le désactiver dans les interrupteurs de fonctionnalités. Certaines émissions intégrées peuvent aussi obtenir leurs listes publiques et leur audio via rssgen.podwise.ai / media.xyzcdn.net. Lorsqu’un flux Xiaoyuzhou (feed.xyzfm.space) est bloqué, l’application envoie cette adresse publique au service d’analyse cgi.getpodcast.xyz pour obtenir une adresse rssgen.podwise.ai accessible ; le service ne reçoit que l’adresse publique, jamais de compte, d’identifiant, de liste d’abonnements ni de contenu écouté. Lorsque ce réglage est désactivé, l\'application ne demande pas de classements, ne lit pas les sélections intégrées et ne charge pas de pochettes tierces. Ces requêtes ne contiennent ni identifiant ni jeton d\'authentification.</string>
     <string name="privacy_consent_auth">Flux privés (facultatif). Certains flux RSS auto-hébergés exigent un nom d\'utilisateur et un mot de passe (authentification HTTP Basic). Lorsqu\'un tel flux les demande, l\'application les demande une fois et ne les renvoie qu\'au domaine de ce flux (sous-domaines compris), pour son RSS, son audio, ses téléchargements et ses transcriptions officielles ; jamais à un réseau de diffusion audio sans rapport. Les identifiants restent sur cet appareil, ne sont inclus ni dans les sauvegardes, ni dans les exports OPML, ni dans les journaux, et sont supprimés lorsque vous vous désabonnez. Un flux http:// non chiffré transmet le mot de passe en clair ; préférez https://.</string>
@@ -900,4 +900,5 @@
     <string name="offline_remove">Supprimer le fichier hors ligne</string>
     <string name="offline_file_size">Fichier hors ligne · %1$s</string>
     <string name="offline_file_info">Fichier hors ligne</string>
+    <string name="guide_help">Aide</string>
 </resources>
