@@ -2,6 +2,21 @@ import XCTest
 @testable import Reverb
 
 final class NeteaseMusicTests: XCTestCase {
+    func testLibraryUsesOwnershipAndSpecialType() {
+        var row: [String: Any] = ["id": 13, "name": " set ", "userId": 7, "specialType": 5]
+        XCTAssertEqual(NeteaseSource.collection(row, uid: "7"),
+                       .init(id: "13", name: "set", liked: true, subscribed: false))
+        XCTAssertEqual(NeteaseSource.collection(row, uid: "9"),
+                       .init(id: "13", name: "set", liked: false, subscribed: true))
+        row["specialType"] = 0
+        XCTAssertEqual(NeteaseSource.collection(row, uid: "7")?.liked, false)
+        row["id"] = "0"
+        XCTAssertNil(NeteaseSource.collection(row, uid: "7"))
+        row["id"] = "13"
+        row["name"] = "  "
+        XCTAssertNil(NeteaseSource.collection(row, uid: "7"))
+    }
+
     func testEapiVector() {
         XCTAssertEqual(
             NeteaseCrypto.encryptParams(

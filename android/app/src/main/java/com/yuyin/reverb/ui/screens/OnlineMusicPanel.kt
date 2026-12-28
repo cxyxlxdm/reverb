@@ -3,6 +3,7 @@ package com.yuyin.reverb.ui.screens
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +16,9 @@ import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -192,7 +196,7 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
 }
 
 @Composable
-internal fun OnlineMusicPanel(model: MusicBrowseModel) {
+internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val netease = container.neteaseSource
     val auth by container.neteaseAuthStore.auth.collectAsState()
@@ -202,6 +206,11 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel) {
     val scope = model.viewModelScope
     val focus = LocalFocusManager.current
     val page = if (netEase) cloud else audius
+    var open by remember(netEase, auth?.savedAt) { mutableStateOf(false) }
+    if (open && netEase && auth != null) {
+        CloudLibrary(netease, visible) { open = false }
+        return
+    }
 
     fun submit(input: String) {
         val term = input.trim()
@@ -241,13 +250,22 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel) {
                     Icons.Rounded.Piano, Icons.Rounded.MusicNote)
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = LocalGlassBottomPad.current + 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.music_genres), Modifier.padding(top = 22.dp, bottom = 2.dp),
-                        style = MaterialTheme.typography.titleMedium)
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.music_genres), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        if (netEase && auth != null) {
+                            TextButton({ focus.clearFocus(); open = true }) {
+                                Icon(Icons.Rounded.LibraryMusic, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(stringResource(R.string.mod_cloud))
+                            }
+                        }
+                    }
                     for (pair in genres.indices.chunked(2)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             for (i in pair) Surface(onClick = { explore(genres[i]) }, modifier = Modifier.weight(1f),
                                 color = Color.Transparent, contentColor = Color.White, shape = RoundedCornerShape(16.dp)) {
-                                Row(Modifier.genreCover(i).padding(start = 16.dp, end = 17.dp).heightIn(min = 80.dp),
+                                Row(Modifier.genreCover(i).padding(start = 16.dp, end = 17.dp).heightIn(min = 70.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Text(genres[i], Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                                     Icon(symbols[i], null, Modifier.size(22.dp), tint = Color.White)
@@ -355,4 +373,74 @@ private fun qrBitmap(text: String, px: Int): Bitmap? {
         }
     }
     return bmp
+}
+
+@Composable
+private fun CloudLibrary(source: NeteaseSource, visible: Boolean, close: () -> Unit) {
+    var lists by remember { mutableStateOf<List<NeteaseSource.Collection>?>(null) }
+    var selection by remember { mutableStateOf<NeteaseSource.Collection?>(null) }
+    var retry by remember { mutableIntStateOf(0) }
+    val selected = selection
+    val title = when {
+        selected == null -> stringResource(R.string.mod_cloud)
+        selected.liked -> stringResource(R.string.mod_likes)
+        else -> selected.name
+    }
+    val position = rememberLazyListState()
+    BackHandler(enabled = visible) { if (selected != null) selection = null else close() }
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selected != null) IconButton({ selection = null }) {
+                Icon(Icons.Rounded.ChevronLeft, stringResource(R.string.a11y_back))
+            }
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconButton(close) { Icon(Icons.Rounded.Close, stringResource(R.string.mod_cancel)) }
+        }
+        key(selected?.id, retry) {
+            var songs by remember { mutableStateOf<List<com.yuyin.reverb.data.model.Episode>?>(null) }
+            var failed by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                try {
+                    if (selected == null) {
+                        if (lists == null) lists = withContext(Dispatchers.IO) { source.collections() }
+                    } else {
+                        songs = withContext(Dispatchers.IO) { source.playlist(selected.id).map(source::episode) }
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { failed = true }
+            }
+            when {
+                failed -> {
+                    Text(stringResource(R.string.mod_cloud_error))
+                    TextButton({ retry++ }) { Text(stringResource(R.string.action_retry)) }
+                }
+                lists == null || selected != null && songs == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                selected != null -> {
+                    val rows = songs.orEmpty()
+                    if (rows.isEmpty()) Text(stringResource(R.string.lib_music_empty))
+                    if (rows.size == 500) Text(stringResource(R.string.mod_cloud_cap))
+                    MusicRows(rows, rememberLazyListState())
+                }
+                lists.isNullOrEmpty() -> Text(stringResource(R.string.mod_cloud_empty))
+                else -> LazyColumn(state = position, contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 16.dp)) {
+                    items(lists.orEmpty(), key = { it.id }) { item ->
+                        Surface(onClick = { selection = item }, color = Color.Transparent) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (item.liked) Icons.Rounded.Favorite else Icons.Rounded.LibraryMusic,
+                                    null, tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                                    Text(if (item.liked) stringResource(R.string.mod_likes) else item.name,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(stringResource(if (item.subscribed) R.string.mod_saved else R.string.mod_created),
+                                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Icon(Icons.Rounded.ChevronRight, null)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

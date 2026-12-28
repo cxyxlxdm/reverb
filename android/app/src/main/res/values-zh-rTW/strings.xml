@@ -725,7 +725,7 @@
     <string name="online_music_paste">搜尋歌曲，或貼上網易雲單曲 / 歌單連結</string>
     <string name="online_music_stalled">網頁尚未開始播放，請重試或選擇其他曲目。</string>
     <string name="online_music_error">連線失敗，請稍後重試</string>
-    <string name="online_music_privacy">選擇風格或送出搜尋時，餘音會向所選來源傳送風格詞或關鍵字。送出網易雲連結時，餘音會向網易雲傳送曲目或歌單編號。點播後，Audius 或網易雲及其服務方會收到曲目編號、IP 位址和用戶端資訊，可能記錄播放。掃碼登入只把登入 Cookie 保存在本機並傳送給網易雲，用於取流。</string>
+    <string name="online_music_privacy">選擇風格或送出搜尋時，餘音會向所選來源傳送風格詞或關鍵字。送出網易雲連結時，餘音會向網易雲傳送曲目或歌單編號。點播後，Audius 或網易雲及其服務方會收到曲目編號、IP 位址和用戶端資訊，可能記錄播放。掃碼登入只把登入 Cookie 保存在本機並傳送給網易雲，用於取流。開啟「收藏與歌單」時，餘音會向網易雲查詢帳號編號，讀取你喜歡的音樂和歌單，不會修改網易雲帳號。</string>
     <string name="online_music_close">收起線上播放器</string>
     <string name="music_mine">我的音樂</string>
     <string name="music_tab_local">本機</string>
@@ -1044,4 +1044,11 @@
     <string name="mod_quick">快速開啟</string>
     <string name="mod_quick_hint">直接開啟頁面，不變更底部導覽。</string>
     <string name="mod_reset_hint">日常、通勤和睡前都會恢復預設佈局。</string>
+    <string name="mod_cloud">收藏與歌單</string>
+    <string name="mod_likes">我喜歡的音樂</string>
+    <string name="mod_created">自建歌單</string>
+    <string name="mod_saved">收藏的歌單</string>
+    <string name="mod_cloud_empty">還沒有歌單</string>
+    <string name="mod_cloud_error">暫時無法讀取歌單，請重試或重新登入網易雲。</string>
+    <string name="mod_cloud_cap">僅顯示前 500 首</string>
 </resources>

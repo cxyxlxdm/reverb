@@ -33,6 +33,53 @@ final class NeteaseSource {
 
     // MARK: - 读写接口
 
+    struct Collection: Identifiable, Equatable {
+        let id: String
+        let name: String
+        let liked: Bool
+        let subscribed: Bool
+    }
+
+    nonisolated static func collection(_ row: [String: Any], uid: String) -> Collection? {
+        let id = string(row["id"])
+        guard trackIdMatches(id), let name = (row["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !name.isEmpty else { return nil }
+        let owner = string(row["userId"] ?? (row["creator"] as? [String: Any])?["userId"])
+        let saved = row["subscribed"] as? Bool == true || (!owner.isEmpty && owner != uid)
+        return Collection(id: id, name: name, liked: !saved && int(row["specialType"]) == 5, subscribed: saved)
+    }
+
+    /// 二维码回调可能没有账号编号。只在用户主动打开时核实当前会话，不缓存私人歌单。
+    func collections() async throws -> [Collection] {
+        guard let session = auth.auth else { throw NeteaseError.http }
+        let header = auth.cookieHeader()
+        func request(_ path: String, _ fields: [(String, String)]) async throws -> [String: Any] {
+            try Task.checkCancellation()
+            let data = try await formData("https://music.163.com/api/" + path, fields, cookie: header)
+            let root = try json(data)
+            guard auth.auth == session, Self.int(root["code"]) == 200 else { throw NeteaseError.http }
+            return root
+        }
+        let account = try await request("nuser/account/get", [])
+        let id = Self.string((account["account"] as? [String: Any])?["id"])
+        let uid = Self.trackIdMatches(id) ? id : Self.string((account["profile"] as? [String: Any])?["userId"])
+        guard Self.trackIdMatches(uid) else { throw NeteaseError.http }
+        var items: [Collection] = []
+        var seen = Set<String>()
+        var offset = 0
+        while offset < 10000 {
+            let root = try await request("user/playlist", [("uid", uid), ("limit", "200"), ("offset", String(offset))])
+            guard let rows = root["playlist"] as? [[String: Any]] else { throw NeteaseError.badJSON }
+            let count = items.count
+            for row in rows {
+                if let item = Self.collection(row, uid: uid), seen.insert(item.id).inserted { items.append(item) }
+            }
+            guard root["more"] as? Bool == true, items.count > count else { break }
+            offset += rows.count
+        }
+        return items.sorted { $0.liked && !$1.liked }
+    }
+
     func search(_ term: String) async throws -> [NeteaseSong] {
         let data = try await formData("https://music.163.com/api/cloudsearch/pc", [
             ("s", term), ("type", "1"), ("limit", "30"), ("offset", "0")

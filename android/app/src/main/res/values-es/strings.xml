@@ -725,7 +725,7 @@
     <string name="online_music_paste">Buscar, o pegar un enlace de canción / lista de NetEase</string>
     <string name="online_music_stalled">La reproducción en la web no ha comenzado. Inténtalo de nuevo o elige otra canción.</string>
     <string name="online_music_error">Error de conexión. Inténtalo más tarde.</string>
-    <string name="online_music_privacy">La fuente seleccionada recibe el género elegido o las palabras de búsqueda al enviarlas. Al enviar un enlace de NetEase, NetEase recibe el identificador de la canción o de la lista. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Iniciar sesión guarda la cookie solo en este dispositivo y la envía a NetEase para obtener la reproducción.</string>
+    <string name="online_music_privacy">La fuente seleccionada recibe el género elegido o las palabras de búsqueda al enviarlas. Al enviar un enlace de NetEase, NetEase recibe el identificador de la canción o de la lista. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Iniciar sesión guarda la cookie solo en este dispositivo y la envía a NetEase para la reproducción. Al abrir Favoritos y listas se consulta tu ID, tus favoritos y tus listas en NetEase sin modificar tu cuenta.</string>
     <string name="online_music_close">Cerrar reproductor</string>
     <string name="music_mine">Mi música</string>
     <string name="music_tab_local">Local</string>
@@ -1044,4 +1044,11 @@
     <string name="mod_quick">Acceso rápido</string>
     <string name="mod_quick_hint">Abre una página sin cambiar la barra inferior.</string>
     <string name="mod_reset_hint">Se restablecerán los tres diseños.</string>
+    <string name="mod_cloud">Favoritos y listas</string>
+    <string name="mod_likes">Canciones favoritas</string>
+    <string name="mod_created">Mi lista</string>
+    <string name="mod_saved">Lista guardada</string>
+    <string name="mod_cloud_empty">Todavía no hay listas</string>
+    <string name="mod_cloud_error">Vuelve a intentarlo o inicia sesión de nuevo en NetEase.</string>
+    <string name="mod_cloud_cap">Solo las primeras 500 canciones</string>
 </resources>

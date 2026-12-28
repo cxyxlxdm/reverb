@@ -568,7 +568,7 @@
 "没有匹配的歌曲" = "No matching songs";
 "在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Play free Audius and NetEase tracks in Reverb. Signing in lets you play songs your account already has access to. Background playback and lock screen controls are supported.";
 "· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Online music: play free Audius and NetEase tracks in Reverb; signing in lets you play songs your account already has access to, with background and lock screen controls";
-"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "Choosing a genre or submitting a search sends the term to the selected source. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams.";
+"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。打开「收藏与歌单」时，余音会向网易云查询账号编号，读取你喜欢的音乐和歌单，不会修改网易云账号。" = "Choosing a genre or submitting a search sends the term to the selected source. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams. Opening Likes and playlists requests your account ID, likes and playlists from NetEase without changing your account.";
 "网易云" = "NetEase";
 "退出网易云" = "Sign out of NetEase";
 "扫码登录网易云" = "Scan to sign in to NetEase";
@@ -778,3 +778,9 @@
 "更多操作" = "More actions";
 "“%@”的搜索结果" = "Results for “%@”";
 "链接解析结果" = "Results from link";
+"收藏与歌单" = "Likes and playlists";
+"自建歌单" = "My playlist";
+"收藏的歌单" = "Saved playlist";
+"还没有歌单" = "No playlists yet";
+"暂时无法读取歌单，请重试或重新登录网易云。" = "Could not load playlists. Retry or sign in to NetEase again.";
+"仅显示前 500 首" = "First 500 tracks only";

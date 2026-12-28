@@ -725,7 +725,7 @@
     <string name="online_music_paste">Rechercher ou coller un lien de titre / liste NetEase</string>
     <string name="online_music_stalled">La lecture sur le site n’a pas démarré. Réessayez ou choisissez un autre titre.</string>
     <string name="online_music_error">Connexion impossible. Réessayez plus tard.</string>
-    <string name="online_music_privacy">La source choisie reçoit le genre sélectionné ou les mots-clés envoyés. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour obtenir la lecture.</string>
+    <string name="online_music_privacy">La source choisie reçoit le genre sélectionné ou les mots-clés envoyés. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour la lecture. Ouvrir Favoris et playlists demande votre identifiant, vos favoris et vos playlists à NetEase sans modifier votre compte.</string>
     <string name="online_music_close">Fermer le lecteur</string>
     <string name="music_mine">Ma musique</string>
     <string name="music_tab_local">Local</string>
@@ -1044,4 +1044,11 @@
     <string name="mod_quick">Accès rapide</string>
     <string name="mod_quick_hint">Ouvrez une page sans modifier la barre de navigation.</string>
     <string name="mod_reset_hint">Les trois dispositions seront réinitialisées.</string>
+    <string name="mod_cloud">Favoris et playlists</string>
+    <string name="mod_likes">Titres aimés</string>
+    <string name="mod_created">Ma playlist</string>
+    <string name="mod_saved">Playlist enregistrée</string>
+    <string name="mod_cloud_empty">Aucune playlist</string>
+    <string name="mod_cloud_error">Chargement impossible. Réessayez ou reconnectez-vous à NetEase.</string>
+    <string name="mod_cloud_cap">500 premiers titres seulement</string>
 </resources>

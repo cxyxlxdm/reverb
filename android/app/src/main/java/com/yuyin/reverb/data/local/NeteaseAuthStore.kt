@@ -14,9 +14,9 @@ import java.security.SecureRandom
  * 三条边界与 B 站账号账本相同：
  *  1. 只存这台设备，不进系统备份、不进手动备份、不进局域网同步；
  *  2. 只发给 `music.163.com` / `interface*.music.163.com`，不碰其他主机；
- *  3. 日志只记昵称与用户编号，Cookie 一个字都不写。
+ *  3. 日志不记录用户编号、昵称或 Cookie。
  *
- * 没有登录也能搜索和播放免费曲目。登录只用于取得账号本来就有权播放的曲目地址；
+ * 没有登录也能搜索和播放免费曲目。登录用于查看自己的歌单、取得已有权益的曲目地址；
  * 会员到期、曲目下架或地区限制仍由网易云决定，余音不绕过这些判定。
  */
 class NeteaseAuthStore(context: Context) {
@@ -78,7 +78,7 @@ class NeteaseAuthStore(context: Context) {
                 tmp.renameTo(file)
             }.onFailure { Logger.w(TAG, "persist failed") }
         }
-        Logger.i(TAG, "save user=${_auth.value?.userId.orEmpty()} nickname=${_auth.value?.nickname.orEmpty()}")
+        Logger.i(TAG, "登录成功")
     }
 
     fun clear() {

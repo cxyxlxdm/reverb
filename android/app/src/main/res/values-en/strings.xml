@@ -725,7 +725,7 @@
     <string name="online_music_paste">Search, or paste a NetEase song / playlist link</string>
     <string name="online_music_stalled">Playback did not start on the website. Try again or choose another track.</string>
     <string name="online_music_error">Unable to connect. Try again later.</string>
-    <string name="online_music_privacy">Choosing a genre or submitting a search sends the term to the selected source. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams.</string>
+    <string name="online_music_privacy">Choosing a genre or submitting a search sends the term to the selected source. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams. Opening Likes and playlists requests your account ID, likes and playlists from NetEase without changing your account.</string>
     <string name="online_music_close">Close online player</string>
     <string name="music_mine">My music</string>
     <string name="music_tab_local">Local</string>
@@ -1044,4 +1044,11 @@
     <string name="mod_quick">Quick access</string>
     <string name="mod_quick_hint">Open a page without changing the bottom bar.</string>
     <string name="mod_reset_hint">All three layouts will return to their defaults.</string>
+    <string name="mod_cloud">Likes and playlists</string>
+    <string name="mod_likes">Liked songs</string>
+    <string name="mod_created">My playlist</string>
+    <string name="mod_saved">Saved playlist</string>
+    <string name="mod_cloud_empty">No playlists yet</string>
+    <string name="mod_cloud_error">Could not load playlists. Retry or sign in to NetEase again.</string>
+    <string name="mod_cloud_cap">First 500 tracks only</string>
 </resources>

@@ -599,7 +599,7 @@
 "没有匹配的歌曲" = "No hay coincidencias";
 "在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Escucha canciones gratuitas de Audius y NetEase en Reverb. Al iniciar sesión puedes reproducir las canciones que tu cuenta ya permite. Admite reproducción en segundo plano y controles en la pantalla bloqueada.";
 "· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Música en línea: escucha canciones gratuitas de Audius y NetEase en Reverb; al iniciar sesión puedes reproducir las canciones que tu cuenta ya permite, con reproducción en segundo plano y controles en la pantalla bloqueada";
-"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "La fuente seleccionada recibe el género elegido o las palabras de búsqueda al enviarlas. Al enviar un enlace de NetEase, NetEase recibe el identificador de la canción o de la lista. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Iniciar sesión guarda la cookie solo en este dispositivo y la envía a NetEase para obtener la reproducción.";
+"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。打开「收藏与歌单」时，余音会向网易云查询账号编号，读取你喜欢的音乐和歌单，不会修改网易云账号。" = "La fuente seleccionada recibe el género elegido o las palabras de búsqueda al enviarlas. Al enviar un enlace de NetEase, NetEase recibe el identificador de la canción o de la lista. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Iniciar sesión guarda la cookie solo en este dispositivo y la envía a NetEase para la reproducción. Al abrir Favoritos y listas se consulta tu ID, tus favoritos y tus listas en NetEase sin modificar tu cuenta.";
 "网易云" = "NetEase";
 "退出网易云" = "Cerrar sesión de NetEase";
 "扫码登录网易云" = "Escanear para acceder a NetEase";
@@ -904,3 +904,9 @@
 "重命名" = "Cambiar nombre";
 "已移出失效入口" = "Se quitaron los accesos";
 "切换场景" = "Cambiar escena";
+"收藏与歌单" = "Favoritos y listas";
+"自建歌单" = "Mi lista";
+"收藏的歌单" = "Lista guardada";
+"还没有歌单" = "Todavía no hay listas";
+"暂时无法读取歌单，请重试或重新登录网易云。" = "Vuelve a intentarlo o inicia sesión de nuevo en NetEase.";
+"仅显示前 500 首" = "Solo las primeras 500 canciones";

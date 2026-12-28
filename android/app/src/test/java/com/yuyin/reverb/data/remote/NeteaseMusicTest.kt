@@ -9,6 +9,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NeteaseMusicTest {
+    @Test fun collectionsUseOwnershipAndSpecialType() {
+        val row = org.json.JSONObject("""{"id":13,"name":" set ","userId":7,"specialType":5}""")
+        assertEquals(NeteaseSource.Collection("13", "set", true, false), NeteaseSource.collection(row, "7"))
+        assertEquals(NeteaseSource.Collection("13", "set", false, true), NeteaseSource.collection(row, "9"))
+        assertFalse(NeteaseSource.collection(row.put("specialType", 0), "7")!!.liked)
+        assertNull(NeteaseSource.collection(row.put("id", "0"), "7"))
+        assertNull(NeteaseSource.collection(row.put("id", "13").put("name", "  "), "7"))
+    }
+
     @Test fun eapiVector() {
         // 固定向量：路径 / 参数 / 结果都写死，密钥或拼接顺序一变就会失败。
         assertEquals(

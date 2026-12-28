@@ -129,7 +129,7 @@ fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
         HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top,
             beyondBoundsPageCount = tabs.lastIndex, key = { tabs[it] }) { index ->
             when (tabs[index]) {
-                R.string.music_tab_online -> OnlineMusicPanel(browse)
+                R.string.music_tab_online -> OnlineMusicPanel(browse, pager.currentPage == index)
                 R.string.music_mine -> MyMusic(local, thirdParty)
                 else -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())

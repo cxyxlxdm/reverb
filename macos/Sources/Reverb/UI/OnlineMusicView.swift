@@ -321,7 +321,11 @@ struct MusicPages<Local: View, Mine: View>: View {
     private var explore: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("按风格探索").font(.headline)
+                HStack {
+                    Text("按风格探索").font(.headline)
+                    Spacer()
+                    if netEase { CloudLibraryLink(auth: env.neteaseAuth) }
+                }
                 let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
                 ViewThatFits(in: .horizontal) {
                     genreGrid(columns).frame(minWidth: 620)
@@ -635,5 +639,96 @@ private struct NeteaseLoginView: View {
         #else
         return Image(uiImage: UIImage(cgImage: cg))
         #endif
+    }
+}
+
+private struct CloudLibraryLink: View {
+    @ObservedObject var auth: NeteaseAuthStore
+    @State private var showing = false
+
+    var body: some View {
+        if let session = auth.auth {
+            Button { showing = true } label: {
+                Label("收藏与歌单", systemImage: "music.note.list").frame(minHeight: 44)
+            }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                .sheet(isPresented: $showing) { CloudLibrary().id(session.savedAt) }
+        }
+    }
+}
+
+private struct CloudLibrary: View {
+    @EnvironmentObject private var env: AppEnvironment
+    @Environment(\.dismiss) private var dismiss
+    @State private var playlists: [NeteaseSource.Collection]?
+    @State private var selection: NeteaseSource.Collection?
+    @State private var songs: [Episode]?
+    @State private var failed = false
+    @State private var retry = 0
+
+    private func name(_ item: NeteaseSource.Collection) -> String {
+        item.liked ? NSLocalizedString("我喜欢的音乐", comment: "") : item.name
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                if selection != nil {
+                    Button { selection = nil; songs = nil; failed = false } label: {
+                        Image(systemName: "chevron.left").frame(width: 36, height: 44)
+                    }.accessibilityLabel(Text("返回"))
+                }
+                Text(verbatim: selection.map(name) ?? NSLocalizedString("收藏与歌单", comment: ""))
+                    .font(.headline).lineLimit(1)
+                Spacer()
+                Button("完成") { dismiss() }.frame(minHeight: 44).keyboardShortcut(.cancelAction)
+            }.buttonStyle(.plain)
+            if failed {
+                Text("暂时无法读取歌单，请重试或重新登录网易云。").foregroundStyle(.secondary)
+                Button("重试") { retry += 1 }
+            } else if let songs {
+                if songs.isEmpty { Text("没有匹配的歌曲").foregroundStyle(.secondary) }
+                if songs.count == 500 { Text("仅显示前 500 首").font(.caption).foregroundStyle(.secondary) }
+                MusicTrackList(items: songs)
+            } else if let playlists, selection == nil {
+                if playlists.isEmpty { Text("还没有歌单").foregroundStyle(.secondary) }
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(playlists) { item in
+                            Button { selection = item } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: item.liked ? "heart.fill" : "music.note.list")
+                                        .frame(width: 30).foregroundStyle(Color.accentColor)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(verbatim: name(item)).lineLimit(2)
+                                        Text(LocalizedStringKey(item.subscribed ? "收藏的歌单" : "自建歌单")).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                                }.frame(minHeight: 60).contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+            } else { ProgressView() }
+            Spacer(minLength: 0)
+        }
+        .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        #if os(macOS)
+        .frame(width: 500, height: 570).neutralInitialFocus()
+        #endif
+        .task(id: (selection?.id ?? "lists") + "-\(retry)") {
+            failed = false
+            do {
+                if let selection {
+                    let tracks = try await env.netease.playlist(selection.id)
+                    try Task.checkCancellation()
+                    songs = tracks.map(env.netease.episode)
+                } else if playlists == nil {
+                    let items = try await env.netease.collections()
+                    try Task.checkCancellation()
+                    playlists = items
+                }
+            } catch { if !Task.isCancelled { failed = true } }
+        }
     }
 }

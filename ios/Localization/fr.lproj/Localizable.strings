@@ -604,7 +604,7 @@
 "没有匹配的歌曲" = "Aucun titre trouvé";
 "在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Écoutez les titres gratuits d’Audius et de NetEase dans Reverb. La connexion permet de lire les titres auxquels votre compte a déjà accès. La lecture en arrière-plan et les commandes d’écran verrouillé sont prises en charge.";
 "· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Musique en ligne : écoutez les titres gratuits d’Audius et de NetEase dans Reverb ; la connexion permet de lire les titres auxquels votre compte a déjà accès, avec lecture en arrière-plan et commandes d’écran verrouillé";
-"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。" = "La source choisie reçoit le genre sélectionné ou les mots-clés envoyés. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour obtenir la lecture.";
+"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。打开「收藏与歌单」时，余音会向网易云查询账号编号，读取你喜欢的音乐和歌单，不会修改网易云账号。" = "La source choisie reçoit le genre sélectionné ou les mots-clés envoyés. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour la lecture. Ouvrir Favoris et playlists demande votre identifiant, vos favoris et vos playlists à NetEase sans modifier votre compte.";
 "网易云" = "NetEase";
 "退出网易云" = "Se déconnecter de NetEase";
 "扫码登录网易云" = "Scanner pour se connecter à NetEase";
@@ -909,3 +909,9 @@
 "重命名" = "Renommer";
 "已移出失效入口" = "Raccourcis supprimés";
 "切换场景" = "Changer de scène";
+"收藏与歌单" = "Favoris et playlists";
+"自建歌单" = "Ma playlist";
+"收藏的歌单" = "Playlist enregistrée";
+"还没有歌单" = "Aucune playlist";
+"暂时无法读取歌单，请重试或重新登录网易云。" = "Chargement impossible. Réessayez ou reconnectez-vous à NetEase.";
+"仅显示前 500 首" = "500 premiers titres seulement";

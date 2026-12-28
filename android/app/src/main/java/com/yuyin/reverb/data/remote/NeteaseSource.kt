@@ -37,6 +37,38 @@ class NeteaseSource(
     // 登录状态会随扫码变化，不能把首次请求时的 Cookie 缓存在对象里。
     private fun cookie(): String = auth.cookieHeader()
 
+    data class Collection(val id: String, val name: String, val liked: Boolean, val subscribed: Boolean)
+
+    /** 仅在用户主动打开账号歌单时读取。旧二维码响应可能缺少 userId，先向当前会话核实身份。 */
+    fun collections(): List<Collection> {
+        val session = checkNotNull(auth.auth.value)
+        val headers = cookie()
+        fun request(path: String, params: Map<String, String>): JSONObject {
+            check(auth.auth.value == session)
+            val response = JSONObject(form("https://music.163.com/api/$path", params, headers))
+            check(auth.auth.value == session && response.optInt("code") == 200)
+            return response
+        }
+        val profile = request("nuser/account/get", emptyMap())
+        val uid = profile.optJSONObject("account")?.optString("id")?.takeIf(TRACK_ID::matches)
+            ?: profile.optJSONObject("profile")?.optString("userId").orEmpty()
+        check(TRACK_ID.matches(uid))
+        val result = LinkedHashMap<String, Collection>()
+        var offset = 0
+        do {
+            val response = request("user/playlist", mapOf("uid" to uid, "limit" to "200", "offset" to offset.toString()))
+            val rows = response.getJSONArray("playlist")
+            val count = result.size
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val item = collection(row, uid) ?: continue
+                result.putIfAbsent(item.id, item)
+            }
+            offset += rows.length()
+        } while (response.optBoolean("more") && count < result.size && offset < 10000)
+        return result.values.sortedByDescending { it.liked }
+    }
+
     fun search(term: String, limit: Int = 30): List<NeteaseSong> {
         val body = form("https://music.163.com/api/cloudsearch/pc", linkedMapOf(
             "s" to term, "type" to "1", "limit" to limit.coerceIn(1, 100).toString(), "offset" to "0"
@@ -254,6 +286,15 @@ class NeteaseSource(
     companion object {
         const val UA = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Safari/537.36 Chrome/91.0.4472.164 NeteaseMusicDesktop/3.0.6"
+        internal fun collection(row: JSONObject, uid: String): Collection? {
+            val id = row.optString("id")
+            val title = if (row.isNull("name")) "" else row.optString("name").trim()
+            if (!TRACK_ID.matches(id) || title.isEmpty()) return null
+            val owner = row.optString("userId").ifBlank { row.optJSONObject("creator")?.optString("userId").orEmpty() }
+            val saved = row.optBoolean("subscribed") || (owner.isNotEmpty() && owner != uid)
+            return Collection(id, title, !saved && row.optInt("specialType") == 5, saved)
+        }
+
         private const val SCHEME = "netease"
         private const val MAX_PLAYLIST = 500
         private const val MAX_RESPONSE = 4L * 1024 * 1024
