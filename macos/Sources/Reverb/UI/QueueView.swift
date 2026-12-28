@@ -52,6 +52,7 @@ struct QueueList: View {
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
                     .onTapGesture { player.playFromQueue(id: ep.id) }
+                    .libraryRow(ep.id)
                 }
                 .onMove { from, to in
                     if let f = from.first { player.moveInQueue(from: f, to: to) }

@@ -652,3 +652,8 @@
 "账号详情" = "Account details";
 "已复制" = "Copied";
 "复制账号 ID" = "Copy account ID";
+"全部时间" = "All time";
+"本周" = "This week";
+"本月" = "This month";
+"筛选播放历史" = "Filter listening history";
+"这段时间没有播放记录" = "No listening history for this period";

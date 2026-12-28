@@ -172,6 +172,9 @@ struct MusicPages<Local: View, Mine: View>: View {
     @EnvironmentObject var player: PlayerController
     @ViewBuilder let local: () -> Local
     @ViewBuilder let mine: () -> Mine
+    #if os(macOS)
+    @Environment(\.libraryReading) private var reading
+    #endif
     @State private var selected = 0
     @StateObject private var scroll = MusicScroll()
     @GestureState private var translation: CGFloat = 0
@@ -446,6 +449,15 @@ struct MusicPages<Local: View, Mine: View>: View {
             tabs
             pages
         }
+        #if os(macOS)
+        .onAppear {
+            guard let reading else { return }
+            selected = reading.musicPage
+            netEase = reading.netEase
+        }
+        .onChange(of: selected) { reading?.musicPage = $0 }
+        .onChange(of: netEase) { reading?.netEase = $0 }
+        #endif
         .task(id: selected) { editing = false }
         .sheet(isPresented: $login) { NeteaseLoginView().environmentObject(env) }
         .onDisappear {

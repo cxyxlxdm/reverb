@@ -14,6 +14,7 @@ struct RadioView: View {
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
 
+    @Environment(\.libraryReading) private var reading
     @State private var query = ""
     @State private var searching = false
     @State private var searched = false
@@ -43,6 +44,11 @@ struct RadioView: View {
             }
         }
         .listStyle(.inset)
+        .libraryList(.section(.radio))
+        .onDisappear {
+            reading?.radioQuery = query
+            reading?.radioResults = searched && !searching ? results : nil
+        }
         .background {
             if columnActive {
                 Color.clear.searchable(text: $query, prompt: Text("搜索电台名称"))
@@ -73,7 +79,15 @@ struct RadioView: View {
             }
         }
         .task { await loadPopular() }
-        .onAppear { seed = env.stations.seedStations() }
+        .onAppear {
+            seed = env.stations.seedStations()
+            guard let reading else { return }
+            query = reading.radioQuery
+            if let saved = reading.radioResults {
+                results = saved
+                searched = true
+            }
+        }
         .sheet(item: $editor) { target in
             RadioEditorView(existing: target.station)
                 .environmentObject(env)
@@ -199,6 +213,7 @@ struct RadioView: View {
             }
         }
         .padding(.vertical, 2)
+        .libraryRow(s.id)
     }
 
     private func subtitle(_ s: Station) -> String {

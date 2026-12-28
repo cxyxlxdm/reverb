@@ -645,3 +645,8 @@
 "账号详情" = "Detalles de la cuenta";
 "已复制" = "Copiado";
 "复制账号 ID" = "Copiar ID de cuenta";
+"全部时间" = "Todo el historial";
+"本周" = "Esta semana";
+"本月" = "Este mes";
+"筛选播放历史" = "Filtrar historial de escucha";
+"这段时间没有播放记录" = "No hay reproducciones en este periodo";

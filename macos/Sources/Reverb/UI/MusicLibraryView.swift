@@ -64,6 +64,9 @@ struct MusicLibraryView: View {
     @EnvironmentObject var settings: SettingsStore
     @State private var tracks: [Episode] = []
     @State private var revision = 0
+    #if os(macOS)
+    @Environment(\.libraryReading) private var reading
+    #endif
     @State private var query = ""
     @FocusState private var editing: Bool
     @State private var picking = false
@@ -120,6 +123,10 @@ struct MusicLibraryView: View {
         .frame(maxWidth: 800, maxHeight: .infinity, alignment: .top)
         .padding(.horizontal, Metrics.pagePadding)
         .accentColor(Theme.accent(settings.accentIndex))
+        #if os(macOS)
+        .onAppear { if let reading { query = reading.localQuery } }
+        .onChange(of: query) { value in reading?.localQuery = value }
+        #endif
         .task { await reload() }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .data], allowsMultipleSelection: true) { result in
             guard let urls = try? result.get(), !urls.isEmpty else { return }
@@ -627,9 +634,15 @@ struct MusicTrackList: View {
             LazyVStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, ep in
                     MusicTrackRow(index: index, items: items, showSource: remove == nil, remove: remove.map { action in { action(ep) } })
+                        #if os(macOS)
+                        .libraryRow(ep.id)
+                        #endif
                 }
             }.padding(.bottom, 90)
         }
+        #if os(macOS)
+        .libraryList(remove == nil ? .myMusic : .localMusic)
+        #endif
     }
 }
 
@@ -655,6 +668,9 @@ private struct MyMusic: View {
     @EnvironmentObject var player: PlayerController
     @ObservedObject private var shelf = MusicShelf.shared
     let local: [Episode]
+    #if os(macOS)
+    @Environment(\.libraryReading) private var reading
+    #endif
     @State private var filter = "*"
     @State private var clear = false
 
@@ -706,7 +722,12 @@ private struct MyMusic: View {
                 }.foregroundStyle(.secondary).padding(.top, 24)
                 Spacer()
             } else { MusicTrackList(items: items).id(selected) }
-        }.alert("清空音乐播放历史？", isPresented: $clear) {
+        }
+        #if os(macOS)
+        .onAppear { if let reading { filter = reading.musicFilter } }
+        .onChange(of: filter) { value in reading?.musicFilter = value }
+        #endif
+        .alert("清空音乐播放历史？", isPresented: $clear) {
             Button("清空播放历史", role: .destructive) { shelf.clearHistory() }
             Button("取消", role: .cancel) {}
         }

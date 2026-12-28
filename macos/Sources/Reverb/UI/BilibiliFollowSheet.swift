@@ -29,6 +29,9 @@ struct BilibiliFollowSheet: View {
     @State private var following: [BiliUser] = []
     @State private var selectedUp: BiliUser?
     @State private var upVideos: [Episode] = []
+    #if os(macOS)
+    @Environment(\.libraryReading) private var reading
+    #endif
     @State private var tab = 0
     @State private var busy = false
     // 1.1.9:动态流与关注列表按页续拉,直到接口说没有更多(或关注列表拉满 total)。
@@ -185,8 +188,17 @@ struct BilibiliFollowSheet: View {
         // sheet 不继承窗口的主题(见 `themedSheet` 注释);内嵌时已在窗口主题里,不重复指定。
         .preferredColorScheme(embedded ? nil : Theme.colorScheme(settings.themeMode))
         .onReceive(env.repository.biliAuthStore.$auth) { auth = $0; if $0 != nil { showLoginDialog = false } }
+        #if os(macOS)
+        .onChange(of: tab) { value in
+            if reading?.videoAccount == auth?.mid { reading?.videoTab = value }
+        }
+        #endif
         .task(id: auth?.mid) {
+            #if os(macOS)
+            tab = reading?.videoSection(account: env.repository.biliAuthStore.auth?.mid) ?? 0
+            #else
             tab = 0
+            #endif
             if auth == nil {
                 if hot.isEmpty { await loadHot() }
                 #if os(macOS)
@@ -524,6 +536,9 @@ struct BilibiliFollowSheet: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        #if os(macOS)
+                        .libraryRow(ep.id)
+                        #endif
                         Divider()
                     }
                     if let onMore, hasMore || loadingMore || moreFailed {
@@ -532,6 +547,9 @@ struct BilibiliFollowSheet: View {
                     }
                 }
             }
+            #if os(macOS)
+            .libraryList(.videoFeed)
+            #endif
         }
     }
 
@@ -579,6 +597,9 @@ struct BilibiliFollowSheet: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            #if os(macOS)
+                            .libraryRow(up.id)
+                            #endif
                             Divider()
                         }
                         if followingHasMore || followingLoadingMore || followingMoreFailed {
@@ -589,6 +610,9 @@ struct BilibiliFollowSheet: View {
                         }
                     }
                 }
+                #if os(macOS)
+                .libraryList(.following)
+                #endif
             }
         }
     }

@@ -47,6 +47,8 @@ struct LibraryView: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var settings: SettingsStore
     @Binding var path: [Podcast]
+    @State private var historyRange = LibraryHistoryRange.all
+    @State private var reading = LibraryReading()
     @State private var selected: Section = .subscriptions
     @State private var showListenStats = false
 
@@ -105,7 +107,8 @@ struct LibraryView: View {
                         .overlay { focusBorder }
                     Divider()
                 }
-                LibrarySectionPage(segment: selected)
+                LibrarySectionPage(segment: selected, historyRange: $historyRange)
+                    .environment(\.libraryReading, reading)
                     .id(selected)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -149,6 +152,14 @@ struct LibraryView: View {
 struct LibrarySectionPage: View {
     @Environment(\.columnActive) private var columnActive
     let segment: LibraryView.Section
+    @Binding var historyRange: LibraryHistoryRange
+
+    private var historyEpisodes: [Episode] {
+        guard let interval = historyRange.interval(at: Date()) else { return env.history.history.map(\.episode) }
+        let start = interval.start.timeIntervalSince1970
+        let end = interval.end.timeIntervalSince1970
+        return env.history.history.compactMap { (start..<end).contains($0.updatedAt) ? $0.episode : nil }
+    }
 
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
@@ -171,7 +182,7 @@ struct LibrarySectionPage: View {
         switch segment {
         case .favorites: return env.favorites.favorites
         case .downloads: return downloads.downloads.map { $0.episode }
-        case .history: return env.history.history.map { $0.episode }
+        case .history: return historyEpisodes
         case .subscriptions, .queue, .notes, .music, .bilibili, .radio: return []
         }
     }
@@ -272,7 +283,19 @@ struct LibrarySectionPage: View {
                         .help("清空待播")
                     }
                 }
-                if segment == .history && !env.history.history.isEmpty {
+                if segment == .history && !env.history.history.isEmpty && !selection.selecting {
+                    ToolbarItem(placement: .primaryAction) {
+                        Picker("筛选播放历史", selection: $historyRange) {
+                            ForEach(LibraryHistoryRange.allCases, id: \.self) { range in
+                                Text(LocalizedStringKey(range.rawValue)).tag(range)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                    }
+                }
+                // 清空会删除所有续播位置，只在全量历史下提供。
+                if segment == .history && historyRange == .all && !env.history.history.isEmpty && !selection.selecting {
                     ToolbarItem(placement: .primaryAction) {
                         Button(role: .destructive) { confirmClearHistory = true } label: {
                             Label("清空", systemImage: "trash")
@@ -306,7 +329,7 @@ struct LibrarySectionPage: View {
     /// 一份清单两处显示,不各写一遍。区别只在推频道页的方式 —— 这里就在根栈里,
     /// 走 `NavigationLink`;队列页那张 sheet 交给根视图(见 `QueueList` 的参数注释)。
     private var queueSegment: some View {
-        QueueList()
+        QueueList().libraryList(.section(segment))
     }
 
     // MARK: - 订阅
@@ -321,6 +344,7 @@ struct LibrarySectionPage: View {
                         ForEach(env.subscriptions.subscriptions) { p in
                             NavigationLink(value: p) { PodcastCard(podcast: p) }
                                 .buttonStyle(.plain)
+                                .libraryRow(p.id)
                         }
                     }
                     .frame(maxWidth: Metrics.contentMaxWidth)
@@ -329,6 +353,7 @@ struct LibrarySectionPage: View {
                     .padding(.top, 4)
                     .padding(.bottom, Metrics.sectionSpacing)
                 }
+                .libraryList(.section(segment))
             }
         }
     }
@@ -367,6 +392,7 @@ struct LibrarySectionPage: View {
                                     .help("取消收藏")
                                 }
                             }
+                            .libraryRow(ep.id)
                         }
                     }
                     .frame(maxWidth: Metrics.contentMaxWidth)
@@ -374,6 +400,7 @@ struct LibrarySectionPage: View {
                     .padding(.horizontal, Metrics.pagePadding)
                     .padding(.vertical, 8)
                 }
+                .libraryList(.section(segment))
             }
         }
     }
@@ -388,11 +415,13 @@ struct LibrarySectionPage: View {
     }
 
     private var historyList: some View {
-        Group {
+        let items = historyEpisodes
+        return Group {
             if env.history.history.isEmpty {
                 StateView(symbol: "clock.arrow.circlepath", text: "暂无播放历史")
+            } else if items.isEmpty {
+                StateView(symbol: "clock", text: "这段时间没有播放记录")
             } else {
-                let items = env.history.history.map { $0.episode }
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(items) { ep in
@@ -413,6 +442,7 @@ struct LibrarySectionPage: View {
                                 // 发现页「继续收听」卡还有 —— 见 `EpisodeContextMenu` 注释。
                                 .episodeContextMenu(ep, enabled: !selection.selecting,
                                                     onMarkUnplayed: markUnplayedAction(ep))
+                                .libraryRow(ep.id)
                         }
                     }
                     .frame(maxWidth: Metrics.contentMaxWidth)
@@ -420,6 +450,8 @@ struct LibrarySectionPage: View {
                     .padding(.horizontal, Metrics.pagePadding)
                     .padding(.vertical, 8)
                 }
+                .libraryList(.history(historyRange))
+                .id(historyRange)
             }
         }
     }
@@ -476,6 +508,7 @@ struct LibrarySectionPage: View {
                             }
                             .padding(.vertical, 14)
                             .frame(minHeight: 74)
+                            .libraryRow(n.id)
                         }
                     }
                     .frame(maxWidth: Metrics.contentMaxWidth)
@@ -483,6 +516,7 @@ struct LibrarySectionPage: View {
                     .padding(.horizontal, Metrics.pagePadding)
                     .padding(.vertical, 8)
                 }
+                .libraryList(.section(segment))
             }
         }
     }
@@ -544,6 +578,7 @@ struct LibrarySectionPage: View {
                                     .help("删除下载")
                                 }
                             }
+                            .libraryRow(ep.id)
                         }
                     }
                     .frame(maxWidth: Metrics.contentMaxWidth)
@@ -551,6 +586,7 @@ struct LibrarySectionPage: View {
                     .padding(.horizontal, Metrics.pagePadding)
                     .padding(.vertical, 8)
                 }
+                .libraryList(.section(segment))
             }
         }
     }
