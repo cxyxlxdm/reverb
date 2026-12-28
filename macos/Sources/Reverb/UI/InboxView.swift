@@ -6,6 +6,7 @@ import SwiftUI
 /// 为什么从音阁的一个分段提上来(手机两端 2026-10-08 那轮):内容是"订阅频道播过的集",
 /// 是每天打开 App 要看的第一眼,埋在六段里要靠横滑才够得着。桌面这一轮补齐同一格。
 struct InboxView: View {
+    @Environment(\.columnActive) private var columnActive
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
@@ -53,34 +54,35 @@ struct InboxView: View {
                 }
             }
         }
-        .navigationTitle("追更")
         .toolbar {
-            // 手动刷新:桌面没有下拉手势(与发现页 / 频道页同一条),所以放工具栏。
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await env.inbox.refresh(subscriptions: env.subscriptions.subscriptions,
-                                                repository: env.repository)
-                    }
-                } label: {
-                    if env.inbox.refreshing { ProgressView().controlSize(.small) }
-                    else { Image(systemName: "arrow.clockwise") }
-                }
-                .disabled(env.inbox.refreshing)
-                .help("刷新")
-            }
-            if !items.isEmpty {
-                if selection.selecting {
-                    EpisodeBatchToolbar(episodes: items,
-                                        selecting: $selection.selecting, picked: $selection.picked) {
-                        selection.enqueue(from: items, using: player, log: "列=追更")
-                    }
-                } else {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { selection.selecting = true } label: {
-                            Label("选择", systemImage: "checklist")
+            if columnActive {
+                // 手动刷新:桌面没有下拉手势(与发现页 / 频道页同一条),所以放工具栏。
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task {
+                            await env.inbox.refresh(subscriptions: env.subscriptions.subscriptions,
+                                                    repository: env.repository)
                         }
-                        .help("选择多集")
+                    } label: {
+                        if env.inbox.refreshing { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "arrow.clockwise") }
+                    }
+                    .disabled(env.inbox.refreshing)
+                    .help("刷新")
+                }
+                if !items.isEmpty {
+                    if selection.selecting {
+                        EpisodeBatchToolbar(episodes: items,
+                                            selecting: $selection.selecting, picked: $selection.picked) {
+                            selection.enqueue(from: items, using: player, log: "列=追更")
+                        }
+                    } else {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button { selection.selecting = true } label: {
+                                Label("选择", systemImage: "checklist")
+                            }
+                            .help("选择多集")
+                        }
                     }
                 }
             }

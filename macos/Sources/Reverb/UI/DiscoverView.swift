@@ -30,7 +30,7 @@ struct DiscoverCategory: Identifiable, Hashable {
         .init(key: "tv", name: "影视", genreId: 1309)
     ]
 
-    /// 全部分类的 genreId(用于随机电台)。
+    /// 全部分类的 genreId(用于播客随心听)。
     static var allGenreIds: [Int?] { all.compactMap { $0.genreId }.map { Optional($0) } }
 
     /// 按用户存下的 key 顺序排列(`SettingsStore.categoryOrder`),口径与 Android
@@ -59,6 +59,7 @@ struct DiscoverCategory: Identifiable, Hashable {
 }
 
 struct DiscoverView: View {
+    @Environment(\.columnActive) private var columnActive
     @Environment(\.desktopLayout) private var layout
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
@@ -123,7 +124,6 @@ struct DiscoverView: View {
         }
         // 1.1.8:页头只写「发现」,与追更 / 音阁同形(原先写「余音」当品牌位)。
         // macOS 没有侧边栏,品牌与标语留在「关于余音」页(AboutView),这里不再占位。
-        .navigationTitle("发现")
         .onChange(of: searchText) { v in
             if v.trimmingCharacters(in: .whitespaces).isEmpty {
                 submittedQuery = ""
@@ -145,27 +145,30 @@ struct DiscoverView: View {
         .onDisappear { voice.cancel() }
         .overlay(alignment: .top) { TopToast(text: toast) }
         .toolbar {
-            if layout.compact {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        refreshButton
-                        Button { playMix() } label: {
-                            Label(mixAction, systemImage: radioIcon)
+            if columnActive {
+                if layout.compact {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            refreshButton
+                            Button { playMix() } label: {
+                                Label(mixAction, systemImage: radioIcon)
+                            }
+                            if player.radioMode { stopMixButton }
+                        } label: {
+                            Label("更多", systemImage: "ellipsis.circle")
                         }
-                        if player.radioMode { stopMixButton }
-                    } label: {
-                        Label("更多", systemImage: "ellipsis.circle")
                     }
+                } else {
+                    ToolbarItem(placement: .primaryAction) { refreshButton }
+                    ToolbarItem(placement: .primaryAction) { radioButton }
                 }
-            } else {
-                ToolbarItem(placement: .primaryAction) { refreshButton }
-                ToolbarItem(placement: .primaryAction) { radioButton }
             }
         }
         .task { await loadPopular(initial: true) }
         // 只认**用户刚粘的那条地址**:追更的后台巡检也会触发 401,那一路不该在发现页弹框。
         .onReceive(env.repository.authRequired) { challenge in
             guard FeedCredential.splitUrl(submittedQuery).url == challenge.feedUrl else { return }
+            guard columnActive else { return }
             authPrompt = challenge
         }
         .sheet(item: $authPrompt) { challenge in

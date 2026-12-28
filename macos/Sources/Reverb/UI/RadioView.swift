@@ -9,6 +9,7 @@ import SwiftUI
 /// 桌面的差别只在形态:没有滑动删除,改用右键菜单;提示走页面顶部的 `TopToast`
 /// (桌面没有全局 Toast,见 Theme.swift 里那段注释)。
 struct RadioView: View {
+    @Environment(\.columnActive) private var columnActive
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
@@ -42,8 +43,11 @@ struct RadioView: View {
             }
         }
         .listStyle(.inset)
-        .navigationTitle(Text("电台"))
-        .searchable(text: $query, prompt: Text("搜索电台名称"))
+        .background {
+            if columnActive {
+                Color.clear.searchable(text: $query, prompt: Text("搜索电台名称"))
+            }
+        }
         .onSubmit(of: .search) {
             Task { await runSearch() }
         }
@@ -54,16 +58,18 @@ struct RadioView: View {
             }
         }
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                AirPlayRouteButton(player: player.avPlayer)
-                    .frame(width: 22, height: 22)
-                    .help("投放")
-                Button {
-                    editor = .new
-                } label: {
-                    Image(systemName: "plus")
+            if columnActive {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    AirPlayRouteButton(player: player.avPlayer)
+                        .frame(width: 22, height: 22)
+                        .help("投放")
+                    Button {
+                        editor = .new
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .help("添加电台")
                 }
-                .help("添加电台")
             }
         }
         .task { await loadPopular() }

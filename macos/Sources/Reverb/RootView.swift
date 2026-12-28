@@ -3,21 +3,10 @@ import SwiftUI
 /// 根视图:顶部工具栏内的 发现/追更/音阁 三格切换 + 齿轮设置,内容区填满窗口,
 /// 底部常驻播放条(仅当有正在播放的内容)。使用 NavigationStack 让详情页原生推入。
 struct RootView: View {
-    /// 三格的顺序与手机两端一致(发现 / 追更 / 音阁):换端时手指/眼睛不用重新找。
-    /// 「追更」是 2026-10-25 从音阁分段提上来的第三格(见 docs/MACOS-GAPS.md M6);
-    /// 1.1.7:电台从顶层格挪进音阁;1.1.8 音阁改横向 tab,关掉电台开关时那一格不出现。
-    enum Section: String, CaseIterable, Identifiable {
-        case discover = "发现"
-        case inbox = "追更"
-        case library = "音阁"
-        var id: String { rawValue }
-    }
-
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
-    @State private var section: Section = .discover
-    @State private var path = NavigationPath()
+    @State private var navigation = DesktopNavigation()
     /// 点 X 的粒子消散(三端同款,见 UI/DissolveParticles.swift):条子隐身但占位保留,
     /// 430ms 后才 close() —— 内容补位落在粒子散尽之后(参考视频的次序)。
     @State private var dissolveTick = 0
@@ -27,9 +16,6 @@ struct RootView: View {
     /// 播放条才刚刚因为 `prepare` 有了 current,那条 sheet 根本没被构建过。
     @State private var showPlayerFromURL = false
 
-    /// 分段里当前可见的页。三格固定,电台开关只影响音阁菜单里的那一行。
-    private var visibleSections: [Section] { Section.allCases }
-
     var body: some View {
         DesktopFrame { windowContent }
     }
@@ -37,38 +23,19 @@ struct RootView: View {
     private var windowContent: some View {
         ZStack {
         VStack(spacing: 0) {
-            NavigationStack(path: $path) {
-                Group {
-                    switch section {
-                    case .discover: DiscoverView(active: path.isEmpty && !showPlayerFromURL)
-                    case .inbox: InboxView()
-                    case .library: LibraryView(path: $path)
-                    }
+            ZStack {
+                ForEach(navigation.visited) { section in
+                    column(section)
                 }
-                .navigationDestination(for: Podcast.self) { PodcastDetailView(podcast: $0) }
-                .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        Picker("", selection: $section) {
-                            ForEach(visibleSections) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        // 三格定宽 300:法语 Découvrir / Nouveautés / Bibliothèque。
+            }
+            .navigationTitle(navigation.detail.map { Text(verbatim: $0.title) }
+                             ?? Text(LocalizedStringKey(navigation.current.rawValue)))
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    DesktopSectionPicker(current: navigation.current) { navigation.select($0) }
                         .frame(width: 300)
-                        // 换分段 = 换了一个根视图,NavigationStack 里已经推上去的详情页要一起清掉
-                        // (见 REVIEW-2026-10-25 族 E)。原先只换根视图、`path` 不动,
-                        // 于是栈顶停在某频道主页时点「追更」/「音阁」**没有任何可见效果** ——
-                        // 看着像分段按钮坏了,而 path 里那条 Podcast 栈还在,切回「发现」又冒出来。
-                        // 用单参数闭包是**故意的**:双参数 `onChange(of:initial:_:)` 是 macOS 14 的 API,
-                        // 本包 `platforms: [.macOS(.v13)]`,与 `LibraryView` 里那条同段切换清状态的写法保持一致。
-                        .onChange(of: section) { _ in
-                            path = NavigationPath()
-                        }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        SettingsButton()
-                    }
                 }
+                ToolbarItem(placement: .primaryAction) { SettingsButton() }
             }
 
             if player.current != nil {
@@ -78,7 +45,7 @@ struct RootView: View {
                 Group {
                     Divider()
                     NowPlayingBar(
-                        onOpenChannel: { path.append($0) },
+                        onOpenChannel: { navigation.open($0) },
                         ghost: barGhost,
                         onDissolve: { rect in
                             dissolveRect = rect
@@ -131,7 +98,7 @@ struct RootView: View {
         .sheet(isPresented: $showPlayerFromURL) {
             PlayerView(onOpenChannel: { pod in
                 showPlayerFromURL = false
-                path.append(pod)
+                navigation.open(pod)
             })
                 .environmentObject(env)
                 .environmentObject(player)
@@ -140,6 +107,30 @@ struct RootView: View {
                 .environmentObject(env.translator)
                 .themedSheet(settings)
         }
+    }
+
+    private func column(_ section: DesktopNavigation.Section) -> some View {
+        let active = navigation.current == section
+        let path = $navigation[section]
+        return NavigationStack(path: path) {
+            Group {
+                switch section {
+                case .discover:
+                    DiscoverView(active: active && navigation[section].isEmpty && !showPlayerFromURL)
+                case .inbox: InboxView()
+                case .library: LibraryView(path: path)
+                }
+            }
+            .navigationDestination(for: Podcast.self) { podcast in
+                PodcastDetailView(podcast: podcast)
+                    .navigationBarBackButtonHidden(!active)
+            }
+        }
+        .environment(\.columnActive, active)
+        .opacity(active ? 1 : 0)
+        .disabled(!active)
+        .allowsHitTesting(active)
+        .accessibilityHidden(!active)
     }
 
     /// 卡片深链:**只装载不播放** —— 冷启动时当前集可能还不是卡片那条,所以要显式 `prepare`

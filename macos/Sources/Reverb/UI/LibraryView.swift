@@ -4,6 +4,7 @@ import SwiftUI
 /// 不再像手机那样一行一个入口再推子页 —— 八行菜单在桌面既占地方又不好看。
 /// tab 内容直接铺在下方;电台关掉时那格不出现。
 struct LibraryView: View {
+    @Environment(\.columnActive) private var columnActive
     enum Section: String, CaseIterable, Identifiable, Hashable {
         case subscriptions = "订阅"
         case favorites = "收藏"
@@ -35,7 +36,7 @@ struct LibraryView: View {
     @EnvironmentObject var settings: SettingsStore
     /// 换 tab 时清掉根栈里的频道/UP 主页 —— 否则停在详情页点别的 tab 看着像没反应
     /// (与根视图切「发现/追更/音阁」时那条同一口径)。
-    @Binding var path: NavigationPath
+    @Binding var path: [Podcast]
     @State private var selected: Section = .subscriptions
     @State private var showListenStats = false
 
@@ -59,7 +60,7 @@ struct LibraryView: View {
                         ForEach(visibleSections) { s in
                             Button {
                                 selected = s
-                                path = NavigationPath()
+                                path = []
                             } label: {
                                 Text(LocalizedStringKey(s.rawValue))
                                     .font(.system(size: 13, weight: selected == s ? .semibold : .regular))
@@ -88,20 +89,21 @@ struct LibraryView: View {
             LibrarySectionPage(segment: selected)
                 .id(selected)
         }
-        .navigationTitle("音阁")
         // 电台开关被关掉时,若当前正停在电台格,退回第一格(与可见 tab 列表保持一致)。
         .onChange(of: settings.radioEnabled) { enabled in
             if !enabled && selected == .radio {
                 selected = .subscriptions
-                path = NavigationPath()
+                path = []
             }
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { showListenStats = true } label: {
-                    Label("收听时长", systemImage: "chart.bar.xaxis")
+            if columnActive {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showListenStats = true } label: {
+                        Label("收听时长", systemImage: "chart.bar.xaxis")
+                    }
+                    .help("收听时长")
                 }
-                .help("收听时长")
             }
         }
         .sheet(isPresented: $showListenStats) {
@@ -116,6 +118,7 @@ struct LibraryView: View {
 /// 音阁某个 tab 的内容:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台。
 /// 由上方横向 tab 直接切换(不再推子页);工具栏只放当前 tab 自己的动作。
 struct LibrarySectionPage: View {
+    @Environment(\.columnActive) private var columnActive
     let segment: LibraryView.Section
 
     @EnvironmentObject var env: AppEnvironment
@@ -226,40 +229,42 @@ struct LibrarySectionPage: View {
         }
         .overlay(alignment: .top) { TopToast(text: selection.toast) }
         .toolbar {
-            if let tag = segmentTag {
-                ToolbarItem(placement: .primaryAction) {
-                    PlayModeButton(tag: tag)
-                }
-            }
-            if segment == .queue && !player.userQueue.isEmpty {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(role: .destructive) { confirmClearQueue = true } label: {
-                        Label("清空", systemImage: "trash")
-                    }
-                    .help("清空待播")
-                }
-            }
-            if segment == .history && !env.history.history.isEmpty {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(role: .destructive) { confirmClearHistory = true } label: {
-                        Label("清空", systemImage: "trash")
-                    }
-                    .help("清空播放历史")
-                }
-            }
-            // 多选只在有单集的三段里出现(订阅是宫格、待播是队列本体、批注不是单集行)。
-            if !selectableEpisodes.isEmpty {
-                if selection.selecting {
-                    EpisodeBatchToolbar(episodes: selectableEpisodes,
-                                        selecting: $selection.selecting, picked: $selection.picked) {
-                        selection.enqueue(from: selectableEpisodes, using: player, log: "列=音阁")
-                    }
-                } else {
+            if columnActive {
+                if let tag = segmentTag {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { selection.selecting = true } label: {
-                            Label("选择", systemImage: "checklist")
+                        PlayModeButton(tag: tag)
+                    }
+                }
+                if segment == .queue && !player.userQueue.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(role: .destructive) { confirmClearQueue = true } label: {
+                            Label("清空", systemImage: "trash")
                         }
-                        .help("选择多集")
+                        .help("清空待播")
+                    }
+                }
+                if segment == .history && !env.history.history.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(role: .destructive) { confirmClearHistory = true } label: {
+                            Label("清空", systemImage: "trash")
+                        }
+                        .help("清空播放历史")
+                    }
+                }
+                // 多选只在有单集的三段里出现(订阅是宫格、待播是队列本体、批注不是单集行)。
+                if !selectableEpisodes.isEmpty {
+                    if selection.selecting {
+                        EpisodeBatchToolbar(episodes: selectableEpisodes,
+                                            selecting: $selection.selecting, picked: $selection.picked) {
+                            selection.enqueue(from: selectableEpisodes, using: player, log: "列=音阁")
+                        }
+                    } else {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button { selection.selecting = true } label: {
+                                Label("选择", systemImage: "checklist")
+                            }
+                            .help("选择多集")
+                        }
                     }
                 }
             }
