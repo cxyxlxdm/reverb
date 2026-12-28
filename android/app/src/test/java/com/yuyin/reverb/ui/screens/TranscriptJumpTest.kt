@@ -13,6 +13,16 @@ class TranscriptJumpTest {
         assertEquals(16000L, third.expiresAt)
     }
 
+    @Test fun duplicateTimesHighlightOnlyTheLastTappedRowAndFadeBeforeUndoExpires() {
+        val a = TranscriptJump.record(null, 2000, 7000, 500, 8)
+        val b = TranscriptJump.record(a, 7000, 7000, 1000, 9)
+        assertEquals(9, b.line)
+        assertEquals(2000L, b.originMs)
+        assertEquals(1200L, b.remainingHighlight(1000))
+        assertEquals(0L, b.remainingHighlight(2200))
+        assertEquals(7000L, b.expiresAt)
+    }
+
     @Test fun expiredJumpDoesNotContaminateNextOrigin() {
         val first = TranscriptJump.record(null, 0, 32000, 12)
         val second = TranscriptJump.record(first, 38000, 2000, first.expiresAt)

@@ -53,6 +53,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextDecoration
@@ -206,10 +209,11 @@ fun TranscriptPane(
         if (jump == pending) jump = null
     }
 
-    fun seekLine(target: Long) {
-        val before = PlayerController.position.value
+    fun seekLine(index: Int) {
+        val target = segments.getOrNull(index)?.startMs?.toLong() ?: return
+        val before = PlayerController.currentPositionMs()
         if (PlayerController.current.value?.id == episode.id && PlayerController.seekTo(target)) {
-            jump = TranscriptJump.record(jump, before, target, SystemClock.elapsedRealtime())
+            jump = TranscriptJump.record(jump, before, target, SystemClock.elapsedRealtime(), index)
         }
     }
 
@@ -226,8 +230,8 @@ fun TranscriptPane(
     val safeCursor = cursor.coerceIn(0, (search.hits.size - 1).coerceAtLeast(0))
 
     fun showLine(index: Int, seek: Boolean) {
-        val seg = segments.getOrNull(index) ?: return
-        if (seek) seekLine(seg.startMs.toLong())
+        if (index !in segments.indices) return
+        if (seek) seekLine(index)
         scope.launch { runCatching { listState.animateScrollToItem((index - 2).coerceAtLeast(0)) } }
     }
 
@@ -294,6 +298,7 @@ fun TranscriptPane(
                             hitCount = search.hits.size,
                             translations = translationLines,
                             showTranslation = translationShows,
+                            jump = jump,
                             onSeek = ::seekLine,
                             modifier = Modifier.weight(1f)
                         )
@@ -446,7 +451,8 @@ private fun TranscriptList(
     hitCount: Int,
     translations: List<String>,
     showTranslation: Boolean,
-    onSeek: (Long) -> Unit,
+    jump: TranscriptJump?,
+    onSeek: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(currentIndex, autoScroll) {
@@ -456,6 +462,18 @@ private fun TranscriptList(
     }
 
     // 搜索命中的底色。半透明强调色叠在正文之上:词级高亮那层仍在,两种信息不互相盖掉
+    // 列表共用一个动画，离屏重入不会重播，连续定位只突出最后点到的一行。
+    val pulse = remember { Animatable(0f) }
+    LaunchedEffect(jump) {
+        val remaining = jump?.remainingHighlight(SystemClock.elapsedRealtime()) ?: 0L
+        if (remaining == 0L) {
+            pulse.snapTo(0f)
+        } else {
+            pulse.snapTo(0.16f)
+            delay((remaining - 700L).coerceAtLeast(0L))
+            pulse.animateTo(0f, tween(minOf(remaining, 700L).toInt()))
+        }
+    }
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val mark = remember(dark) { searchHighlight(dark) }
 
@@ -486,11 +504,14 @@ private fun TranscriptList(
                 Modifier
                     .fillMaxWidth()
                     .clickable(interactionSource = interaction, indication = null) {
-                        onSeek(seg.startMs.toLong())
+                        onSeek(i)
                     }
                     // 段首多留一块(见文件头 PARA_LINES 那条注释);段内只留 LINE_GAP
                     .padding(top = (if (i > 0 && i % PARA_LINES == 0) PARA_GAP else 0).dp, bottom = LINE_GAP.dp)
                     .drawBehind {
+                        if (jump?.line == i && jump.targetMs == seg.startMs.toLong()) {
+                            drawRoundRect(accent.copy(alpha = pulse.value), cornerRadius = CornerRadius(6.dp.toPx()))
+                        }
                         if (isCurrent) {
                             val x = 2.dp.toPx()
                             drawLine(accent, Offset(x, 2.dp.toPx()), Offset(x, minOf(size.height, 20.dp.toPx())), 3.dp.toPx())
