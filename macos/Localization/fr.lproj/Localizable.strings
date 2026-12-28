@@ -647,3 +647,6 @@
 "请输入歌单名" = "Saisissez un nom de playlist";
 "请换一个歌单名" = "Choisissez un autre nom de playlist";
 "歌单已存在，选用此歌单" = "Choisir la playlist existante";
+"账号详情" = "Détails du compte";
+"已复制" = "Copié";
+"复制账号 ID" = "Copier l’identifiant";

@@ -161,9 +161,8 @@ struct BilibiliFollowSheet: View {
                     else if tab == 1 { followingList }
                     else { searchPane }
                 }
-                Text("\(auth.uname) · \(auth.mid)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                BiliAccountIdentity(nickname: auth.uname, number: auth.mid)
+                    .id(auth.mid)
             } else {
                 // 登录不再占一格:右上角「关联 B 站账号」弹窗。
                 Picker("", selection: $tab) {
@@ -220,7 +219,8 @@ struct BilibiliFollowSheet: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                     if let auth {
                         Label("已关联", systemImage: "checkmark.circle")
-                        Text(verbatim: auth.uname).font(.headline)
+                        BiliAccountIdentity(nickname: auth.uname, number: auth.mid)
+                            .id(auth.mid)
                         Button("退出登录", role: .destructive) { signOut() }
                     } else {
                         Picker("", selection: $loginMode) {
@@ -622,5 +622,61 @@ struct BilibiliFollowSheet: View {
         #else
         return Image(uiImage: UIImage(cgImage: cg))
         #endif
+    }
+}
+
+// 身份变动时由父级重建，默认界面与辅助树均不含数字 ID。
+struct BiliAccountIdentity: View {
+    let nickname: String
+    let number: String
+    @State private var showingDetails = false
+    @State private var copied = false
+
+    var body: some View {
+        HStack {
+            Text(verbatim: nickname).lineLimit(1)
+                .accessibilityIdentifier("bilibili.nickname")
+            if !number.isEmpty {
+                Button("账号详情") {
+                    copied = false
+                    showingDetails = true
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("bilibili.details")
+                .popover(isPresented: $showingDetails) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(verbatim: nickname).font(.headline)
+                        Text(verbatim: "ID · " + number).monospacedDigit()
+                            .accessibilityIdentifier("bilibili.number")
+                        HStack {
+                            Button {
+                                #if os(macOS)
+                                let board = NSPasteboard.general
+                                board.clearContents()
+                                copied = board.setString(number, forType: .string)
+                                #else
+                                UIPasteboard.general.string = number
+                                copied = true
+                                #endif
+                            } label: {
+                                Text(copied ? "已复制" : "复制账号 ID")
+                            }
+                            .accessibilityIdentifier("bilibili.copy")
+                            Spacer()
+                            Button("完成") { showingDetails = false }
+                        }
+                    }
+                    .padding(20)
+                    .frame(idealWidth: 300)
+                    #if os(iOS)
+                    .presentationDetents([.medium])
+                    #else
+                    .frame(width: 300)
+                    #endif
+                }
+            }
+        }
+        .font(.callout)
+        .onDisappear { showingDetails = false }
     }
 }

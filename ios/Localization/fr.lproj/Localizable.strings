@@ -793,3 +793,6 @@
 "当前印记，%@，%@" = "Empreinte actuelle, %@, %@";
 "再次点按移除印记" = "Touchez à nouveau pour retirer cette empreinte";
 "请再减少 %lld 个字符" = "Caractères à retirer : %lld";
+"账号详情" = "Détails du compte";
+"已复制" = "Copié";
+"复制账号 ID" = "Copier l’identifiant";

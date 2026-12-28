@@ -795,3 +795,6 @@
 "当前印记，%@，%@" = "Current stamp, %@, %@";
 "再次点按移除印记" = "Tap again to remove this stamp";
 "请再减少 %lld 个字符" = "Characters to remove: %lld";
+"账号详情" = "Account details";
+"已复制" = "Copied";
+"复制账号 ID" = "Copy account ID";
