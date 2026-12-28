@@ -51,6 +51,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -284,6 +289,9 @@ fun TranscriptPane(
                             wordHighlight,
                             listState,
                             search.rangesByIndex,
+                            selectedHit = search.hits.getOrNull(safeCursor)?.index,
+                            hitNumber = safeCursor + 1,
+                            hitCount = search.hits.size,
                             translations = translationLines,
                             showTranslation = translationShows,
                             onSeek = ::seekLine,
@@ -433,6 +441,9 @@ private fun TranscriptList(
     wordHighlight: Boolean,
     listState: LazyListState,
     searchRanges: Map<Int, List<IntRange>>,
+    selectedHit: Int?,
+    hitNumber: Int,
+    hitCount: Int,
     translations: List<String>,
     showTranslation: Boolean,
     onSeek: (Long) -> Unit,
@@ -445,7 +456,8 @@ private fun TranscriptList(
     }
 
     // 搜索命中的底色。半透明强调色叠在正文之上:词级高亮那层仍在,两种信息不互相盖掉
-    val mark = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val mark = remember(dark) { searchHighlight(dark) }
 
     LazyColumn(state = listState, modifier = modifier.fillMaxWidth()) {
         itemsIndexed(segments) { i, seg ->
@@ -466,7 +478,7 @@ private fun TranscriptList(
              * 当前句每 80ms 重建一次这段文本,匹配区间不该跟着重找一遍。
              */
             val marks = searchRanges[i] ?: emptyList()
-            val rendered = remember(seg, isCurrent, wordHighlight, if (isCurrent && wordHighlight) nowMs / 80 else 0L, marks, mark) {
+            val rendered = remember(seg, isCurrent, wordHighlight, if (isCurrent && wordHighlight) nowMs / 80 else 0L, marks, mark, accent, dim) {
                 karaokeLine(seg, isCurrent, nowMs, accent, dim, wordHighlight, marks, mark)
             }
             val translated = if (showTranslation) translations.getOrNull(i).orEmpty() else ""
@@ -478,8 +490,25 @@ private fun TranscriptList(
                     }
                     // 段首多留一块(见文件头 PARA_LINES 那条注释);段内只留 LINE_GAP
                     .padding(top = (if (i > 0 && i % PARA_LINES == 0) PARA_GAP else 0).dp, bottom = LINE_GAP.dp)
+                    .drawBehind {
+                        if (isCurrent) {
+                            val x = 2.dp.toPx()
+                            drawLine(accent, Offset(x, 2.dp.toPx()), Offset(x, minOf(size.height, 20.dp.toPx())), 3.dp.toPx())
+                        }
+                    }
+                    .padding(start = 10.dp)
             ) {
-                Text(rendered, style = MaterialTheme.typography.bodyLarge)
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(rendered, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    if (selectedHit == i) {
+                        Text(
+                            stringResource(R.string.transcript_search_position, hitNumber, hitCount),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(start = 6.dp, top = 3.dp)
+                        )
+                    }
+                }
                 // 译文是**正文的第二行**，不是另开一页：对照着读才是这个功能的意义（与 Apple 端同布局）。
                 if (translated.isNotEmpty()) {
                     Text(
@@ -512,7 +541,7 @@ private fun TranscriptList(
  *
  * - 不是当前句:整句暗色常规体;
  * - 是当前句但没有词级时间:整句强调色 + 半粗(与之前的行为一致);
- * - 是当前句且有词级时间:**已读到的那个词**用强调色 + 半粗,同句其余部分用强调色的 55% ——
+ * - 是当前句且有词级时间:**正在读的词**用强调色粗体，同句其余部分为半粗体 ——
  *   这样"这一句在读"和"读到这儿了"两层信息同时看得见,而不是只有其中一层。
  *
  * 文本**由 words 原样拼**而不是拿 seg.text 去找子串:`TranscribedWord` 那边立了不变式
@@ -520,7 +549,7 @@ private fun TranscriptList(
  * (补了会把英文子词 "prog"+"rammatic" 拼成两个词),也不用按子串定位
  * (重复词上会错位)。
  */
-private fun karaokeLine(
+internal fun karaokeLine(
     seg: TranscribedSegment,
     isCurrent: Boolean,
     nowMs: Long,
@@ -528,7 +557,7 @@ private fun karaokeLine(
     dim: androidx.compose.ui.graphics.Color,
     wordHighlight: Boolean,
     marks: List<IntRange>,
-    markColor: androidx.compose.ui.graphics.Color
+    highlight: SpanStyle
 ): AnnotatedString {
     val words = if (wordHighlight) seg.words else null
     if (!isCurrent || words.isNullOrEmpty()) {
@@ -539,30 +568,36 @@ private fun karaokeLine(
                     fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal
                 )
             ) { append(seg.text) }
-            addSearchMarks(marks, markColor)
+            addSearchMarks(marks, highlight)
         }
     }
     val spoken = words.indexOfLast { it.startMs <= nowMs }
-    val read = SpanStyle(color = accent.copy(alpha = 0.55f))
-    val at = SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)
+    val read = SpanStyle(color = dim, fontWeight = FontWeight.SemiBold)
+    val at = SpanStyle(color = accent, fontWeight = FontWeight.Bold)
     return buildAnnotatedString {
         for ((idx, w) in words.withIndex()) {
             withStyle(if (idx == spoken) at else read) { append(w.text) }
         }
-        addSearchMarks(marks, markColor)
+        addSearchMarks(marks, highlight)
     }
 }
+
+internal fun searchHighlight(dark: Boolean) = SpanStyle(
+    color = if (dark) Color(0xFFFFEABB) else Color(0xFF48320C),
+    background = if (dark) Color(0xFF594522) else Color(0xFFFFEBB3),
+    textDecoration = TextDecoration.Underline
+)
 
 /**
  * 命中区间贴底色。下标直接来自 `seg.text` —— 与 `words` 拼接等于整句那条不变式
  * (见 `TranscribedWord` 的注释)是这里能这么写的前提。
  */
-private fun AnnotatedString.Builder.addSearchMarks(ranges: List<IntRange>, color: androidx.compose.ui.graphics.Color) {
+private fun AnnotatedString.Builder.addSearchMarks(ranges: List<IntRange>, highlight: SpanStyle) {
     if (ranges.isEmpty()) return
     for (r in ranges) {
         val start = r.first.coerceIn(0, length)
         val end = (r.last + 1).coerceIn(start, length)
-        if (end > start) addStyle(SpanStyle(background = color), start, end)
+        if (end > start) addStyle(highlight, start, end)
     }
 }
 
