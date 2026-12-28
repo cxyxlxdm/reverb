@@ -20,8 +20,8 @@
     <string name="share_failed">Couldn’t create the share image</string>
     <string name="stamp_add">Stamp · Listening mark</string>
     <string name="stamp_edit">Edit stamp · Listening mark</string>
-    <string name="stamp_title">Leave a stamp</string>
-    <string name="stamp_hint">Mark how this episode felt</string>
+    <string name="stamp_title">Stamp this episode</string>
+    <string name="stamp_hint">One stamp per episode.</string>
     <string name="stamp_remove">Remove</string>
     <string name="backup_row_stamps">Listening marks</string>
     <string name="backup_row_notes">Notes</string>
@@ -214,7 +214,7 @@
     <string name="chapters_empty">No chapters in this episode</string>
     <string name="chapters_failed">Couldn\'t load chapters. Tap to retry</string>
     <string name="note_add">Write a note</string>
-    <string name="note_title">Mark this second</string>
+    <string name="note_title">Note at %1$s</string>
     <string name="note_hint">What struck you just now?</string>
     <string name="sleep">Sleep</string>
     <string name="sleep_current">Episode</string>
@@ -863,4 +863,7 @@
     <string name="model_failed">Download failed. Try again.</string>
     <string name="model_transcribe">Download and transcribe</string>
     <string name="model_translate">Download and translate</string>
+    <string name="note_multiple">You can add multiple notes per episode.</string>
+    <string name="stamp_current">Current “%1$s” · Tap again to remove</string>
+    <string name="stamp_saved">Stamped “%1$s”</string>
 </resources>

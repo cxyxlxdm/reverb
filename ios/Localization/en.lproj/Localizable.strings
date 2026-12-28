@@ -719,3 +719,9 @@
 "取消选择" = "Clear selection";
 "编辑批注" = "Edit note";
 "这条批注已被删除，请先复制正文。" = "This note was deleted. Copy your text before closing.";
+"记下 %@" = "Note at %@";
+"一集可以写多条批注" = "You can add multiple notes per episode.";
+"给这一集盖章" = "Stamp this episode";
+"整集只留一枚印记" = "One stamp per episode.";
+"当前「%@」· 再点一次移除" = "Current “%@” · Tap again to remove";
+"已盖章「%@」" = "Stamped “%@”";

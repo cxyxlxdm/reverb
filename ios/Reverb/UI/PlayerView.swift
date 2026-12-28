@@ -14,13 +14,16 @@ struct PlayerView: View {
     @State private var compactPlayback = false
     @State private var dragging = false
     @State private var dragValue: Double = 0
-    @State private var showStamps = false
-    @State private var showNote = false
+    @State private var stampTarget: Episode?
+    @State private var stampChange: StampStore.Change?
     /// 按下「写批注」那一下冻结的时间与那一集:弹层开着时播放器还在走、也可能换集,
     /// 用实时值会把批注挂到错误的位置或错误的一集上(与 macOS 同一条门)。
-    @State private var notePosMs = 0
-    @State private var noteEpisode: Episode?
-    @State private var noteDraft = ""
+    private struct NoteTarget: Identifiable {
+        let id = UUID()
+        let episode: Episode
+        let positionMs: Int
+    }
+    @State private var noteTarget: NoteTarget?
     @State private var showTranscript = false
     @State private var transcriptLine: Int?
     @State private var notesParagraph: Int?
@@ -63,11 +66,16 @@ struct PlayerView: View {
         }
         .background(Color(.systemBackground))
         .overlay(alignment: .top) {
-            if let point = player.episodeReturn {
+            if let change = stampChange, change.saved.episodeId == player.current?.id,
+               env.stamps.stamps.contains(change.saved) {
+                stampNotice(change).padding(.top, 58)
+            } else if let point = player.episodeReturn {
                 EpisodeReturnButton(point: point).padding(.top, 58)
             }
         }
         .task(id: player.current?.id) {
+            stampTarget = nil
+            stampChange = nil
             transcriptLine = nil
             notesParagraph = nil
             // 切集时把章表状态机复位(**不发请求**,见 `ChapterStore.prepare`)
@@ -85,11 +93,9 @@ struct PlayerView: View {
             }
         }
         #endif
-        .sheet(isPresented: $showStamps) {
-            if let ep = player.current { stampSheet(ep) }
-        }
-        .sheet(isPresented: $showNote) {
-            if let frozen = noteEpisode { noteComposer(frozen) }
+        .sheet(item: $stampTarget) { stampSheet($0) }
+        .sheet(item: $noteTarget) { target in
+            noteComposer(target.episode, positionMs: target.positionMs)
         }
         .sheet(isPresented: $showTranscript) {
             if let ep = player.current { transcriptSheet(ep) }
@@ -575,10 +581,7 @@ struct PlayerView: View {
                 .accessibilityLabel(Text("收藏"))
 
                 Button {
-                    notePosMs = player.positionMs
-                    noteEpisode = ep
-                    noteDraft = ""
-                    showNote = true
+                    noteTarget = NoteTarget(episode: ep, positionMs: player.positionMs)
                 } label: {
                     actionLabel(Text("写批注"), symbol: "square.and.pencil", active: false, iconFirst: true)
                 }
@@ -599,7 +602,7 @@ struct PlayerView: View {
                 }
                 .accessibilityLabel(Text("睡眠定时"))
 
-                Button { showStamps = true } label: {
+                Button { stampTarget = ep } label: {
                     actionLabel(Text("听觉印记"), symbol: "seal", active: currentSeal != nil, iconFirst: true)
                 }
                 .accessibilityLabel(Text("听觉印记"))
@@ -724,21 +727,45 @@ struct PlayerView: View {
 
     // MARK: - 弹层
 
+    private func stampNotice(_ change: StampStore.Change) -> some View {
+        HStack(spacing: 16) {
+            Text("已盖章「\(change.saved.seal)」").font(.subheadline)
+            Button("撤销") {
+                env.stamps.undo(change)
+                stampChange = nil
+            }
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("stamp.undo")
+        }
+        .padding(.horizontal, 20)
+        .background(.regularMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
+        .task(id: change.saved) {
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled, stampChange == change { stampChange = nil }
+        }
+    }
+
     private func stampSheet(_ ep: Episode) -> some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
         return NavigationStack {
             ScrollView {
+                Text("整集只留一枚印记").font(.subheadline).foregroundStyle(.secondary)
+                if let currentSeal {
+                    Text("当前「\(currentSeal)」· 再点一次移除").font(.subheadline).foregroundStyle(accent)
+                }
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(seals, id: \.seal) { item in
                         let active = currentSeal == item.seal
                         Button {
                             if active {
+                                stampChange = nil
                                 env.stamps.remove(ep.id)
                             } else {
-                                env.stamps.set(episodeId: ep.id, seal: item.seal, title: ep.title,
+                                stampChange = env.stamps.set(episodeId: ep.id, seal: item.seal, title: ep.title,
                                                podcastTitle: ep.podcastTitle, at: Date().timeIntervalSince1970)
                             }
-                            showStamps = false
+                            stampTarget = nil
                         } label: {
                             VStack(spacing: 6) {
                                 Text(item.seal).font(.system(size: 26, weight: .bold))
@@ -751,67 +778,30 @@ struct PlayerView: View {
                             .foregroundStyle(active ? accent : .primary)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("stamp.\(item.seal)")
+                        .accessibilityAddTraits(active ? .isSelected : [])
                     }
                 }
                 .padding(20)
             }
-            .navigationTitle("听觉印记")
+            .navigationTitle("给这一集盖章")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { showStamps = false }
+                    Button("完成") { stampTarget = nil }
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.height(405), .large])
         .tint(accent)
     }
 
-    /// 写批注:标题是**按下那一刻**冻结的时间;空文字静默丢弃(与另三端同一口径)。
-    private func noteComposer(_ ep: Episode) -> some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(Fmt.clock(notePosMs))
-                    .font(.title3.monospacedDigit())
-                    .foregroundStyle(accent)
-                Text(ep.title)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                ZStack(alignment: .topLeading) {
-                    TextEditor(text: $noteDraft)
-                        .font(.body)
-                        .frame(minHeight: 120)
-                    if noteDraft.isEmpty {
-                        Text("此刻想到什么，写下来")
-                            .font(.body)
-                            .foregroundStyle(.secondary.opacity(0.7))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 8)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary.opacity(0.3)))
-                Spacer()
-            }
-            .padding(20)
-            .navigationTitle("记下这一秒")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { showNote = false }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
-                        env.notes.add(ep, positionMs: notePosMs,
-                                      text: noteDraft, at: Int(Date().timeIntervalSince1970 * 1000))
-                        showNote = false
-                    }
-                }
-            }
+    private func noteComposer(_ ep: Episode, positionMs: Int) -> some View {
+        NoteEditor(episode: ep, positionMs: positionMs, accent: accent) { text in
+            env.notes.add(ep, positionMs: positionMs, text: text,
+                          at: Int(Date().timeIntervalSince1970 * 1000)) != nil
         }
         .presentationDetents([.medium, .large])
-        .tint(accent)
     }
 
     private func transcriptSheet(_ ep: Episode) -> some View {

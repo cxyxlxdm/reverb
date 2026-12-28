@@ -338,13 +338,40 @@ extension HistoryEntry {
 
     func sealFor(_ episodeId: String) -> String? { stamps.first { $0.episodeId == episodeId }?.seal }
 
-    func set(episodeId: String, seal: String, title: String, podcastTitle: String, at now: Double) {
+    struct Change: Equatable {
+        let saved: Stamp
+        let previous: Stamp?
+        let index: Int
+
+        func restored(in stamps: [Stamp]) -> [Stamp]? {
+            guard stamps.first(where: { $0.episodeId == saved.episodeId }) == saved else { return nil }
+            var restored = stamps.filter { $0.episodeId != saved.episodeId }
+            if let previous { restored.insert(previous, at: min(index, restored.count)) }
+            return restored
+        }
+    }
+
+    func undo(_ change: Change) {
+        guard let restored = change.restored(in: stamps) else { return }
+        if change.previous == nil {
+            remove(change.saved.episodeId)
+        } else {
+            stamps = restored
+            persist()
+        }
+    }
+
+    @discardableResult
+    func set(episodeId: String, seal: String, title: String, podcastTitle: String, at now: Double) -> Change {
+        let index = stamps.firstIndex { $0.episodeId == episodeId }
+        let previous = index.map { stamps[$0] }
         stamps.removeAll { $0.episodeId == episodeId }
         stamps.insert(Stamp(episodeId: episodeId, seal: seal, title: title, podcastTitle: podcastTitle, createdAt: now), at: 0)
         Log.i("Store", "设置印记 id=\(episodeId) seal=\(seal)")
         // 盖章=重新添加:清掉删除墓碑,否则同步时会被另一端的旧删除压回去。
         LanSyncTombstones.clear(LanSyncTombstones.stamps, episodeId)
         persist()
+        return Change(saved: stamps[0], previous: previous, index: index ?? 0)
     }
 
     func remove(_ episodeId: String) {

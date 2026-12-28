@@ -20,8 +20,8 @@
     <string name="share_failed">No se pudo crear la imagen para compartir</string>
     <string name="stamp_add">Sello · Marca de escucha</string>
     <string name="stamp_edit">Editar sello · Marca de escucha</string>
-    <string name="stamp_title">Deja un sello</string>
-    <string name="stamp_hint">Marca cómo se sintió este episodio</string>
+    <string name="stamp_title">Sellar este episodio</string>
+    <string name="stamp_hint">Un sello por episodio.</string>
     <string name="stamp_remove">Quitar</string>
     <string name="backup_row_stamps">Marcas de escucha</string>
     <string name="backup_row_notes">Anotaciones</string>
@@ -214,7 +214,7 @@
     <string name="chapters_empty">Este episodio no tiene capítulos</string>
     <string name="chapters_failed">No se pudieron cargar los capítulos. Toca para reintentar</string>
     <string name="note_add">Escribir una anotación</string>
-    <string name="note_title">Guardar este segundo</string>
+    <string name="note_title">Nota en %1$s</string>
     <string name="note_hint">¿Qué te ha venido a la mente?</string>
     <string name="sleep">Temporizador</string>
     <string name="sleep_current">Episodio</string>
@@ -863,4 +863,7 @@
     <string name="model_failed">Error de descarga. Inténtalo de nuevo.</string>
     <string name="model_transcribe">Descargar y transcribir</string>
     <string name="model_translate">Descargar y traducir</string>
+    <string name="note_multiple">Puedes añadir varias notas por episodio.</string>
+    <string name="stamp_current">Actual «%1$s» · Toca otra vez para quitarlo</string>
+    <string name="stamp_saved">Sello «%1$s» aplicado</string>
 </resources>

@@ -103,6 +103,7 @@ import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.cast.CastController
 import com.yuyin.reverb.data.model.Episode
+import com.yuyin.reverb.data.local.StampChange
 import com.yuyin.reverb.data.model.TranscribedSegment
 import com.yuyin.reverb.data.local.ChapterStore
 import com.yuyin.reverb.playback.PlayerController
@@ -193,7 +194,14 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
     // 换集就收尾:投出去的那一路没有跟随换集的能力,继续留着会让「界面 A、电视 B」。
     LaunchedEffect(episode.id) { container.cast.onEpisodeChanged(episode.id) }
     val saveImage = rememberImageSaver { container.settingsStore.thirdPartyContentEnabled.value }
-    var sealDialogOpen by remember { mutableStateOf(false) }
+    var sealDialogOpen by remember(episode.id) { mutableStateOf(false) }
+    var stampChange by remember(episode.id) { mutableStateOf<StampChange?>(null) }
+    LaunchedEffect(stampChange) {
+        if (stampChange != null) {
+            kotlinx.coroutines.delay(6000)
+            stampChange = null
+        }
+    }
     /**
      * 批注弹层。**时间是按下那一刻的快照,不是跟随播放器的实时值**:
      * `position` 每 500ms 随 ticker 重算(PlayerController 的 ticker),而写一句话要十几秒 ——
@@ -613,14 +621,36 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
         )
     }
 
+    stampChange?.takeIf { !sealDialogOpen && it.saved.seal == currentSeal }?.let { change ->
+        androidx.compose.ui.window.Popup(alignment = Alignment.TopCenter) {
+            Surface(
+                modifier = Modifier.padding(top = 64.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                shadowElevation = 4.dp
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.stamp_saved, change.saved.seal))
+                    Spacer(Modifier.width(12.dp))
+                    TextButton(onClick = {
+                        container.stampStore.undo(change)
+                        stampChange = null
+                    }) { Text(stringResource(R.string.action_undo), color = MaterialTheme.colorScheme.inversePrimary) }
+                }
+            }
+        }
+    }
+
     if (sealDialogOpen) {
         SealDialog(
             current = currentSeal,
             onPick = { seal ->
-                container.stampStore.set(episode.id, seal, episode.title, episode.podcastTitle, System.currentTimeMillis())
+                stampChange = container.stampStore.set(
+                    episode.id, seal, episode.title, episode.podcastTitle, System.currentTimeMillis()
+                )
                 sealDialogOpen = false
             },
-            onRemove = { container.stampStore.remove(episode.id); sealDialogOpen = false },
+            onRemove = { stampChange = null; container.stampStore.remove(episode.id); sealDialogOpen = false },
             onDismiss = { sealDialogOpen = false }
         )
     }
@@ -898,14 +928,13 @@ private fun NoteDialog(atMs: Long, onSave: (String) -> Unit, onDismiss: () -> Un
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.note_title)) },
+        title = { Text(stringResource(R.string.note_title, formatTime(atMs))) },
         text = {
             Column {
                 Text(
-                    formatTime(atMs),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    stringResource(R.string.note_multiple),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -919,7 +948,7 @@ private fun NoteDialog(atMs: Long, onSave: (String) -> Unit, onDismiss: () -> Un
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text) }) { Text(stringResource(R.string.action_save)) }
+            TextButton(enabled = text.isNotBlank(), onClick = { onSave(text) }) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
@@ -947,7 +976,7 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
             )
         },
         text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     stringResource(R.string.stamp_hint),
                     style = MaterialTheme.typography.bodyMedium,
@@ -956,6 +985,14 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(14.dp))
+                if (current != null) {
+                    Text(
+                        stringResource(R.string.stamp_current, current),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
                 SEALS.chunked(3).forEach { row ->
                     Row(
                         Modifier.fillMaxWidth(),

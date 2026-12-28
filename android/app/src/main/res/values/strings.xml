@@ -20,8 +20,8 @@
     <string name="share_failed">分享图片生成失败</string>
     <string name="stamp_add">盖章 · 听觉印记</string>
     <string name="stamp_edit">改章 · 听觉印记</string>
-    <string name="stamp_title">盖一枚印记</string>
-    <string name="stamp_hint">为这一集盖下此刻的心境</string>
+    <string name="stamp_title">给这一集盖章</string>
+    <string name="stamp_hint">整集只留一枚印记</string>
     <string name="stamp_remove">撤章</string>
     <string name="backup_row_stamps">听觉印记</string>
     <string name="backup_row_notes">批注</string>
@@ -223,7 +223,7 @@
     <string name="chapters_empty">这一集没有章节</string>
     <string name="chapters_failed">章节加载失败，点按重试</string>
     <string name="note_add">写批注</string>
-    <string name="note_title">记下这一秒</string>
+    <string name="note_title">记下 %1$s</string>
     <string name="note_hint">此刻想到什么，写下来</string>
     <string name="sleep">睡眠</string>
     <string name="sleep_current">本集</string>
@@ -887,4 +887,7 @@
     <string name="model_failed">下载失败，请重试</string>
     <string name="model_transcribe">下载并转写</string>
     <string name="model_translate">下载并翻译</string>
+    <string name="note_multiple">一集可以写多条批注</string>
+    <string name="stamp_current">当前「%1$s」· 再点一次移除</string>
+    <string name="stamp_saved">已盖章「%1$s」</string>
 </resources>

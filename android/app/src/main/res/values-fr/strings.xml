@@ -20,8 +20,8 @@
     <string name="share_failed">Impossible de créer l’image à partager</string>
     <string name="stamp_add">Sceau · Empreinte d\'écoute</string>
     <string name="stamp_edit">Modifier le sceau · Empreinte d\'écoute</string>
-    <string name="stamp_title">Laisser un sceau</string>
-    <string name="stamp_hint">Marquez le ressenti de cet épisode</string>
+    <string name="stamp_title">Marquer cet épisode</string>
+    <string name="stamp_hint">Un seul sceau par épisode.</string>
     <string name="stamp_remove">Retirer</string>
     <string name="backup_row_stamps">Empreintes d\'écoute</string>
     <string name="backup_row_notes">Annotations</string>
@@ -214,7 +214,7 @@
     <string name="chapters_empty">Aucun chapitre dans cet épisode</string>
     <string name="chapters_failed">Impossible de charger les chapitres. Touchez pour réessayer</string>
     <string name="note_add">Écrire une annotation</string>
-    <string name="note_title">Marquer cette seconde</string>
+    <string name="note_title">Note à %1$s</string>
     <string name="note_hint">Écrivez ce qui vous vient à l\'esprit</string>
     <string name="sleep">Minuteur</string>
     <string name="sleep_current">Épisode</string>
@@ -863,4 +863,7 @@
     <string name="model_failed">Échec du téléchargement. Réessayez.</string>
     <string name="model_transcribe">Télécharger et transcrire</string>
     <string name="model_translate">Télécharger et traduire</string>
+    <string name="note_multiple">Vous pouvez ajouter plusieurs notes par épisode.</string>
+    <string name="stamp_current">Sceau actuel « %1$s » · Retouchez pour le retirer</string>
+    <string name="stamp_saved">Sceau « %1$s » apposé</string>
 </resources>

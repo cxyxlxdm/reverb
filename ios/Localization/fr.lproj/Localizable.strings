@@ -717,3 +717,9 @@
 "取消选择" = "Annuler la sélection";
 "编辑批注" = "Modifier la note";
 "这条批注已被删除，请先复制正文。" = "Cette note a été supprimée. Copiez votre texte avant de fermer.";
+"记下 %@" = "Note à %@";
+"一集可以写多条批注" = "Vous pouvez ajouter plusieurs notes par épisode.";
+"给这一集盖章" = "Marquer cet épisode";
+"整集只留一枚印记" = "Un seul sceau par épisode.";
+"当前「%@」· 再点一次移除" = "Sceau actuel « %@ » · Retouchez pour le retirer";
+"已盖章「%@」" = "Sceau « %@ » apposé";

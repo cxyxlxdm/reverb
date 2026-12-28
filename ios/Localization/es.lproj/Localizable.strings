@@ -712,3 +712,9 @@
 "取消选择" = "Cancelar selección";
 "编辑批注" = "Editar nota";
 "这条批注已被删除，请先复制正文。" = "Se eliminó esta nota. Copia el texto antes de cerrar.";
+"记下 %@" = "Nota en %@";
+"一集可以写多条批注" = "Puedes añadir varias notas por episodio.";
+"给这一集盖章" = "Sellar este episodio";
+"整集只留一枚印记" = "Un sello por episodio.";
+"当前「%@」· 再点一次移除" = "Actual «%@» · Toca otra vez para quitarlo";
+"已盖章「%@」" = "Sello «%@» aplicado";
