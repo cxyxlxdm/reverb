@@ -495,7 +495,7 @@
     <string name="batch_added">%1$d episodios añadidos a la cola</string>
     <string name="batch_added_none">Los episodios elegidos ya están en la cola</string>
     <string name="set_transcription">Transcripción</string>
-    <string name="set_transcription_sub">Desliza a la tercera página del reproductor. Si el editor no la ofrece, se transcribe en el dispositivo (chino, inglés, japonés, coreano y cantonés)</string>
+    <string name="set_transcription_sub">Toca Transcripción o desliza el dedo en el reproductor. Si el programa no incluye una transcripción, puedes crearla sin conexión en chino, inglés, japonés, coreano o cantonés.</string>
     <string name="transcript_prompt">Convierte este episodio en texto, en tu dispositivo</string>
     <string name="transcript_start">Generar transcripción</string>
     <string name="transcript_fetching">Obteniendo la transcripción del editor…</string>
@@ -848,4 +848,6 @@
     <string name="inbox_boundary">Última visita</string>
     <string name="inbox_filter_empty">No hay episodios que coincidan.</string>
     <string name="inbox_show_all">Mostrar todo</string>
+    <string name="player_cover_tab">Portada</string>
+    <string name="player_notes_tab">Resumen</string>
 </resources>

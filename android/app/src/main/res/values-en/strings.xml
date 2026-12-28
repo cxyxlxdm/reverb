@@ -495,7 +495,7 @@
     <string name="batch_added">Added %1$d episodes to Up next</string>
     <string name="batch_added_none">Those episodes are already in Up next</string>
     <string name="set_transcription">Transcript</string>
-    <string name="set_transcription_sub">Swipe to the third page on the player. Falls back to on-device transcription when the publisher provides none (Chinese, English, Japanese, Korean and Cantonese)</string>
+    <string name="set_transcription_sub">Tap Transcript or swipe in the player. If the show has no transcript, transcribe on device in Chinese, English, Japanese, Korean or Cantonese.</string>
     <string name="transcript_prompt">Turn this episode into text, on your device</string>
     <string name="transcript_start">Generate transcript</string>
     <string name="transcript_fetching">Fetching the publisher\'s transcript…</string>
@@ -848,4 +848,6 @@
     <string name="inbox_boundary">Last visit</string>
     <string name="inbox_filter_empty">No episodes match these filters.</string>
     <string name="inbox_show_all">Show all</string>
+    <string name="player_cover_tab">Cover</string>
+    <string name="player_notes_tab">About</string>
 </resources>

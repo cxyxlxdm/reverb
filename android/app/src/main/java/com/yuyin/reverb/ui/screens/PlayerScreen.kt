@@ -10,6 +10,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -258,7 +261,12 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
     // 切集或滑离第三页都要收掉搜索:搜索态归顶栏与页内输入条两处共用,
     // 若在别的页还留着,键盘不会收、滑回来又凭空展开,像卡住了一样。
     // 菜单态由 PlayerMoreMenu 自己持有,离页时组件被移除自然收起。
-    LaunchedEffect(current?.id, pagerState.currentPage) {
+    val pageScope = rememberCoroutineScope()
+    LaunchedEffect(current?.id, pageCount) {
+        transcriptSearchOpen = false
+        if (pagerState.currentPage >= pageCount) pagerState.scrollToPage(0)
+    }
+    LaunchedEffect(pagerState.currentPage) {
         if (pagerState.currentPage != 2) transcriptSearchOpen = false
     }
     // 第三页且有稿子:顶栏右侧那两颗通用图标(投播 / 队列)换成逐字稿动作(搜索 / ⋮)。
@@ -383,10 +391,12 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             }
         }
 
-        // 页码指示点
-        PagerDots(current = pagerState.currentPage, count = pageCount)
-
-        Spacer(Modifier.height(12.dp))
+        PlayerPageTabs(current = pagerState.currentPage, count = pageCount) { page ->
+            pageScope.launch {
+                if (page < pagerState.pageCount) pagerState.animateScrollToPage(page)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
         Text(
             episode.title,
             style = MaterialTheme.typography.titleLarge,
@@ -764,24 +774,32 @@ private fun ShownotesPage(episode: Episode) {
 }
 
 @Composable
-private fun PagerDots(current: Int, count: Int) {
+private fun PlayerPageTabs(current: Int, count: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf(R.string.player_cover_tab, R.string.player_notes_tab, R.string.set_transcription)
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        repeat(count) { i ->
-            val active = i == current
+        repeat(count) { page ->
+            val selected = page == current
+            val ink = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             Box(
-                Modifier
-                    .padding(horizontal = 4.dp)
-                    .size(if (active) 8.dp else 6.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (active) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline
-                    )
-            )
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .selectable(selected, role = Role.Tab, onClick = { onSelect(page) }),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    stringResource(labels[page]), style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = ink, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                if (selected) {
+                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
+                        .size(width = 20.dp, height = 3.dp).background(ink, CircleShape))
+                }
+            }
         }
     }
 }

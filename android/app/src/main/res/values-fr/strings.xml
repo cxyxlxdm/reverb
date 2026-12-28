@@ -495,7 +495,7 @@
     <string name="batch_added">%1$d épisodes ajoutés à la file</string>
     <string name="batch_added_none">Ces épisodes sont déjà dans la file</string>
     <string name="set_transcription">Transcription</string>
-    <string name="set_transcription_sub">Faites glisser jusqu\'à la troisième page du lecteur. À défaut de transcription de l\'éditeur, elle est faite sur l\'appareil (chinois, anglais, japonais, coréen et cantonais)</string>
+    <string name="set_transcription_sub">Touchez Transcription ou balayez le lecteur. Si l’émission ne propose pas de transcription, créez-la hors ligne en chinois, anglais, japonais, coréen ou cantonais.</string>
     <string name="transcript_prompt">Transformez cet épisode en texte, sur votre appareil</string>
     <string name="transcript_start">Générer la transcription</string>
     <string name="transcript_fetching">Récupération de la transcription de l\'éditeur…</string>
@@ -848,4 +848,6 @@
     <string name="inbox_boundary">Dernière visite</string>
     <string name="inbox_filter_empty">Aucun épisode ne correspond aux filtres.</string>
     <string name="inbox_show_all">Tout afficher</string>
+    <string name="player_cover_tab">Pochette</string>
+    <string name="player_notes_tab">Résumé</string>
 </resources>

@@ -513,7 +513,7 @@
     <string name="batch_added">已加入待播 %1$d 集</string>
     <string name="batch_added_none">所选都已在待播里</string>
     <string name="set_transcription">逐字稿</string>
-    <string name="set_transcription_sub">播放页横滑到第三页看文字;没有发布方提供的稿时,在本机离线转写(支持中文、英文、日语、韩语、粤语)</string>
+    <string name="set_transcription_sub">在播放页点「逐字稿」或横滑查看。节目未提供稿件时，可在本机离线转写中文、英文、日语、韩语或粤语。</string>
     <string name="transcript_prompt">把这集音频离线转成文字</string>
     <string name="transcript_start">生成逐字稿</string>
     <string name="transcript_fetching">正在获取发布方提供的逐字稿…</string>
@@ -872,4 +872,6 @@
     <string name="inbox_boundary">上次读到这里</string>
     <string name="inbox_filter_empty">没有符合筛选条件的单集</string>
     <string name="inbox_show_all">显示全部</string>
+    <string name="player_cover_tab">封面</string>
+    <string name="player_notes_tab">简介</string>
 </resources>
