@@ -36,6 +36,7 @@ class TranslationStore(context: Context) {
     sealed interface State {
         data object Idle : State
         data object Preparing : State
+        data class NeedsModel(val direction: TranslationDirection) : State
         data class DownloadingModel(val done: Long, val total: Long) : State
         data object LoadingModel : State
         data class Translating(val done: Int, val total: Int) : State
@@ -117,7 +118,12 @@ class TranslationStore(context: Context) {
     /**
      * 用户点「翻译」：判定语言 → 命中缓存就秒显 → 否则启动后台任务。
      */
-    fun begin(episode: Episode, segments: List<TranscribedSegment>, engine: TranslationEngine?) {
+    fun begin(
+        episode: Episode,
+        segments: List<TranscribedSegment>,
+        engine: TranslationEngine?,
+        canTranslate: suspend (TranslationDirection) -> Boolean
+    ) {
         if (segments.isEmpty()) return
         if (job?.isActive == true) return
         generation++
@@ -156,6 +162,11 @@ class TranslationStore(context: Context) {
                 Logger.i(tag, "命中译文缓存 ${cached.size} 句 id=${episode.id}")
                 return@launch
             }
+            if (!canTranslate(direction)) {
+                if (gen == generation) _state.value = State.NeedsModel(direction)
+                return@launch
+            }
+            if (gen != generation) return@launch
             runTranslate(gen, episode.id, segments, source, target, direction, engine)
         }
     }

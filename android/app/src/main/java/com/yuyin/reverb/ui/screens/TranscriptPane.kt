@@ -79,6 +79,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
 import com.yuyin.reverb.data.local.TranscriptStore
+import com.yuyin.reverb.data.assets.ModelCatalog
 import com.yuyin.reverb.data.local.TranslationStore
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.TranscribedSegment
@@ -164,7 +165,12 @@ fun TranscriptPane(
                 translationState is TranslationStore.State.LoadingModel ||
                 translationState is TranslationStore.State.Translating ||
                 translationState is TranslationStore.State.Unsupported -> Unit
-            else -> translationStore.begin(episode, segments, container.translationEngine)
+            else -> {
+                val confirmed = (translationState as? TranslationStore.State.NeedsModel)?.direction
+                translationStore.begin(episode, segments, container.translationEngine) { direction ->
+                    confirmed == direction || container.translationEngine.store(direction).availableOffline()
+                }
+            }
         }
     }
 
@@ -182,7 +188,13 @@ fun TranscriptPane(
         segments.indexOfLast { it.startMs <= nowMs }
     }
 
-    val start: () -> Unit = { store.start(episode, uiLanguage, localPath, engine, wordHighlight) }
+    val enabled by container.settingsStore.transcriptionEnabled.collectAsStateWithLifecycle()
+    val start: () -> Unit = {
+        val confirmed = state == TranscriptStore.State.NeedsModel
+        store.start(episode, uiLanguage, localPath, engine.takeIf { enabled }, wordHighlight) {
+            confirmed || container.modelStore.availableOffline()
+        }
+    }
 
     /**
      * 搜索与导出。状态放在这一层而不是 `TranscriptList` 里,因为搜索要**跨列表**做事:
@@ -347,6 +359,13 @@ fun TranscriptPane(
                 )
             }
 
+            TranscriptStore.State.NeedsModel -> Hint(
+                icon = Icons.Rounded.Notes,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = modelPreview(ModelCatalog.asr),
+                actionLabel = stringResource(R.string.model_transcribe),
+                onAction = start
+            )
             is TranscriptStore.State.FetchingOfficial -> Progress(stringResource(R.string.transcript_fetching))
             is TranscriptStore.State.DownloadingAudio -> Progress(stringResource(R.string.transcript_preparing_audio))
             // 1.1.2:模型按需下载。**要有进度条**,不能只给一个转圈的圈 —— 这一步是几百 MB、
@@ -640,6 +659,7 @@ private fun TranslationBar(
         state is TranslationStore.State.LoadingModel ||
         state is TranslationStore.State.Translating
     val status: String? = when (state) {
+        is TranslationStore.State.NeedsModel -> modelPreview(state.direction.model)
         is TranslationStore.State.Preparing -> stringResource(R.string.translate_preparing)
         is TranslationStore.State.DownloadingModel -> stringResource(
             R.string.translate_downloading,
@@ -656,6 +676,7 @@ private fun TranslationBar(
         else -> null
     }
     val label: String? = when {
+        state is TranslationStore.State.NeedsModel -> stringResource(R.string.model_translate)
         state is TranslationStore.State.Unsupported -> null
         shows -> stringResource(R.string.translate_hide)
         state is TranslationStore.State.Done -> stringResource(R.string.translate_show)

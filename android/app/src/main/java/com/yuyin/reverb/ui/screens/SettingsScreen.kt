@@ -67,6 +67,7 @@ import com.yuyin.reverb.AppContainer
 import com.yuyin.reverb.BuildConfig
 import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
+import com.yuyin.reverb.data.assets.ModelCatalog
 import com.yuyin.reverb.data.assets.ModelStore
 import com.yuyin.reverb.playback.translate.TranslationDirection
 import com.yuyin.reverb.data.local.BackupManager
@@ -439,16 +440,18 @@ fun SettingsScreen(
                 stringResource(R.string.set_word_highlight_sub),
                 checked = wordHighlight, enabled = transcriptionEnabled
             ) { on -> settings.setWordHighlight(on) }
-            EN_ZH -> TranslationModelRow(
+            EN_ZH -> ModelRow(
                 title = stringResource(R.string.translate_model_row_en_zh),
                 status = enZhStatus,
+                model = ModelCatalog.translateEnZh,
                 bytes = remember(enZhStatus::class) { enZhStore.usageBytes() },
                 onDelete = { confirmTranslateDelete = TranslationDirection.EN_ZH },
                 onDownload = { scope.launch { enZhStore.ensure() } }
             )
-            ZH_EN -> TranslationModelRow(
+            ZH_EN -> ModelRow(
                 title = stringResource(R.string.translate_model_row_zh_en),
                 status = zhEnStatus,
+                model = ModelCatalog.translateZhEn,
                 bytes = remember(zhEnStatus::class) { zhEnStore.usageBytes() },
                 onDelete = { confirmTranslateDelete = TranslationDirection.ZH_EN },
                 onDownload = { scope.launch { zhEnStore.ensure() } }
@@ -491,8 +494,9 @@ fun SettingsScreen(
             LICENSES -> SettingRow(stringResource(R.string.set_licenses), onClick = onOpenLicenses)
             VERSION -> SettingRow(stringResource(R.string.set_version), value = BuildConfig.VERSION_NAME)
             UPDATE -> UpdateSettingRow()
-            ASR -> TranslationModelRow(
+            ASR -> ModelRow(
                 title = title, status = modelStatus,
+                model = ModelCatalog.asr,
                 bytes = remember(modelStatus::class) { container.modelStore.usageBytes() },
                 onDelete = { confirmModelDelete = true },
                 onDownload = { scope.launch { container.modelStore.ensure() } },
@@ -574,7 +578,7 @@ fun SettingsScreen(
     if (confirmHistory) ManageHistoryDialog(container.historyStore) { confirmHistory = false }
     if (confirmModelDelete) ConfirmDialog(
         stringResource(R.string.model_row_title),
-        stringResource(R.string.confirm_delete_model),
+        stringResource(R.string.confirm_delete_model, human(ModelCatalog.asr.totalBytes)),
         stringResource(R.string.action_delete),
         onConfirm = { container.modelStore.delete(); confirmModelDelete = false },
         onDismiss = { confirmModelDelete = false }
@@ -586,7 +590,7 @@ fun SettingsScreen(
                 if (dir == TranslationDirection.EN_ZH) R.string.translate_model_row_en_zh
                 else R.string.translate_model_row_zh_en
             ),
-            stringResource(R.string.confirm_delete_translate_model),
+            stringResource(R.string.confirm_delete_translate_model, human(dir.model.totalBytes)),
             stringResource(R.string.action_delete),
             onConfirm = { store.delete(); confirmTranslateDelete = null },
             onDismiss = { confirmTranslateDelete = null }
@@ -801,11 +805,23 @@ internal fun speedLabel(v: Float): String = "%.2f".format(v).trimEnd('0').trimEn
 
 private fun human(bytes: Long): String = com.yuyin.reverb.util.Bytes.human(bytes)
 
-/** 设置页的「离线翻译模型」一行。与语音模型那一行同一套副标题与按钮规则。 */
 @Composable
-private fun TranslationModelRow(
+internal fun modelPreview(model: ModelCatalog.Model): String {
+    val purpose = when (model) {
+        ModelCatalog.asr -> R.string.model_purpose_asr
+        ModelCatalog.translateEnZh -> R.string.model_purpose_en_zh
+        else -> R.string.model_purpose_zh_en
+    }
+    return stringResource(purpose) + "\n" + stringResource(
+        R.string.model_estimate, human(model.totalBytes), human(model.recommendedSpaceBytes)
+    )
+}
+
+@Composable
+private fun ModelRow(
     title: String,
     status: ModelStore.Status,
+    model: ModelCatalog.Model,
     bytes: Long,
     onDelete: () -> Unit,
     onDownload: () -> Unit,
@@ -821,7 +837,10 @@ private fun TranslationModelRow(
                 human(status.done),
                 human(status.total)
             )
-            else -> stringResource(R.string.model_row_absent)
+            is ModelStore.Status.Failed -> modelPreview(model) + "\n" + stringResource(
+                if (status.reason == ModelStore.REASON_UNMETERED) R.string.model_wifi else R.string.model_failed
+            )
+            ModelStore.Status.Absent -> modelPreview(model)
         },
         trailing = {
             when (status) {
@@ -830,7 +849,7 @@ private fun TranslationModelRow(
                 }
                 is ModelStore.Status.Downloading -> Unit
                 else -> TextButton(onClick = onDownload) {
-                    Text(stringResource(R.string.action_download))
+                    Text(stringResource(if (status is ModelStore.Status.Failed) R.string.action_retry else R.string.action_download))
                 }
             }
         }

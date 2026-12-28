@@ -40,6 +40,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
     sealed interface State {
         /** 没有稿,可以开始转写(带引擎的那份包)*/
         data object Idle : State
+        data object NeedsModel : State
         /** 正在取发布方的官方稿 */
         data object FetchingOfficial : State
         /** 流式单集:先把音频下载到临时文件 */
@@ -146,7 +147,8 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         uiLanguage: String,
         localPath: String?,
         engine: AsrEngine?,
-        wordTimestamps: Boolean
+        wordTimestamps: Boolean,
+        canTranscribe: suspend () -> Boolean
     ) {
         val loc = localeFor(uiLanguage)
         /**
@@ -171,7 +173,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         _volatileTail.value = ""
 
         job = scope.launch {
-            runJob(gen, episode, loc, localPath, engine, wordTimestamps)
+            runJob(gen, episode, loc, localPath, engine, wordTimestamps, canTranscribe)
         }
     }
 
@@ -188,7 +190,8 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         loc: String,
         localPath: String?,
         engine: AsrEngine?,
-        wordTimestamps: Boolean
+        wordTimestamps: Boolean,
+        canTranscribe: suspend () -> Boolean
     ) {
         fun stale() = gen != generation
 
@@ -221,6 +224,11 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             if (!stale()) _state.value = State.UnsupportedLocale
             return
         }
+        if (!canTranscribe()) {
+            if (!stale()) _state.value = State.NeedsModel
+            return
+        }
+        if (stale()) return
         engine.transcribe(
             episode = episode,
             localPath = localPath,

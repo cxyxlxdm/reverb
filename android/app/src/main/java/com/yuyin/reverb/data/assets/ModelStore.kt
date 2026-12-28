@@ -101,7 +101,10 @@ class ModelStore(
              * 拿大小当"在不在"的判据对设置页足够:它显示的是"已下载 228 MB / 未下载",
              * 而不是"校验通过"。
              */
-            _status.value = if (sizesMatch()) Status.Ready else Status.Absent
+            val previous = _status.value
+            if (previous is Status.Downloading) return@withContext
+            val next = if (sizesMatch()) Status.Ready else previous as? Status.Failed ?: Status.Absent
+            _status.compareAndSet(previous, next)
         }
     }
 
@@ -109,6 +112,11 @@ class ModelStore(
     fun sizesMatch(): Boolean = model.files.all { f ->
         val file = File(dir, f.name)
         file.exists() && file.length() == f.bytes
+    }
+
+    /** 缓存未命中后，在告知下载量之前只验本地文件，绝不联网。 */
+    suspend fun availableOffline(): Boolean = withContext(Dispatchers.IO) {
+        GATE.withLock { verified(allowHash = true) }
     }
 
     fun totalBytes(): Long = model.totalBytes
@@ -147,7 +155,12 @@ class ModelStore(
                     _status.value = Status.Failed(REASON_UNMETERED)
                     return@withLock Ensure.NeedUnmetered
                 }
-                downloadAll(onProgress)
+                try {
+                    downloadAll(onProgress)
+                } finally {
+                    // 从设置页返回会取消页面协程，保留断点，解除进度态。
+                    if (_status.value is Status.Downloading) _status.value = Status.Absent
+                }
             }
         }
 

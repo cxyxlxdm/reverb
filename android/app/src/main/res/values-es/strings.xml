@@ -502,11 +502,10 @@
     <string name="transcript_preparing_audio">Preparando el audio…</string>
     <string name="transcript_loading_model">Cargando el modelo de voz…</string>
     <string name="model_downloading">Descargando el modelo de voz %1$d%% (%2$s / %3$s)</string>
-    <string name="model_download_hint">La transcripción en el dispositivo requiere descargar antes un modelo de voz (unos 228 MB, se recomienda Wi-Fi). Solo descarga, no se envía nada.</string>
+    <string name="model_download_hint">Una sola descarga. El audio se queda en este dispositivo.</string>
     <string name="model_row_title">Modelo de voz sin conexión</string>
     <string name="model_row_ready">Descargado %1$s</string>
-    <string name="model_row_absent">Sin descargar</string>
-    <string name="confirm_delete_model">Si lo eliminas, la próxima transcripción tendrá que descargarlo de nuevo (unos 228 MB). Las transcripciones ya generadas se conservan.</string>
+    <string name="confirm_delete_model">Se conservan las transcripciones. La próxima transcripción requiere descargar %1$s.</string>
     <string name="translate_button">Traducir la transcripción</string>
     <string name="translate_to_en">Traducir al inglés</string>
     <string name="translate_to_zh">Traducir al chino</string>
@@ -520,7 +519,7 @@
     <string name="translate_failed">Error al traducir. Toca para reintentar</string>
     <string name="translate_model_row_en_zh">Modelo de traducción sin conexión (inglés → chino)</string>
     <string name="translate_model_row_zh_en">Modelo de traducción sin conexión (chino → inglés)</string>
-    <string name="confirm_delete_translate_model">Si lo borras, la próxima traducción lo volverá a descargar (unos 246 MB). Las traducciones ya generadas no se ven afectadas.</string>
+    <string name="confirm_delete_translate_model">Se conservan las traducciones. Volver a traducir en esta dirección requiere descargar %1$s.</string>
     <string name="action_download">Descargar</string>
     <string name="transcript_running">Transcribiendo: la primera línea aparecerá en breve…</string>
     <string name="transcript_failed">La transcripción falló. Toca para reintentar</string>
@@ -856,4 +855,12 @@
     <string name="live_cancel_reconnect">Cancelar reconexión</string>
     <string name="live_paused">En pausa</string>
     <string name="live_connecting">Conectando…</string>
+    <string name="model_purpose_asr">Transcribir audio en este dispositivo</string>
+    <string name="model_purpose_en_zh">Traducir transcripciones del inglés al chino</string>
+    <string name="model_purpose_zh_en">Traducir transcripciones del chino al inglés</string>
+    <string name="model_estimate">Descarga de %1$s · Reserva %2$s de espacio</string>
+    <string name="model_wifi">Conéctate a una red Wi-Fi y reinténtalo</string>
+    <string name="model_failed">Error de descarga. Inténtalo de nuevo.</string>
+    <string name="model_transcribe">Descargar y transcribir</string>
+    <string name="model_translate">Descargar y traducir</string>
 </resources>

@@ -34,6 +34,8 @@ object ModelCatalog {
         val sources: List<String>
     ) {
         val totalBytes: Long get() = files.sumOf { it.bytes }
+        // 原地重命名 .part，预留 32 MiB 给文件系统及临时数据。仅作建议，不拦截下载。
+        val recommendedSpaceBytes: Long get() = totalBytes + 32L * 1024 * 1024
         fun url(source: String, file: AssetFile): String = source.replace("{file}", file.name)
         fun file(name: String): AssetFile = files.first { it.name == name }
     }

@@ -502,11 +502,10 @@
     <string name="transcript_preparing_audio">正在準備音訊…</string>
     <string name="transcript_loading_model">正在載入辨識模型…</string>
     <string name="model_downloading">正在下載語音模型 %1$d%%(%2$s / %3$s)</string>
-    <string name="model_download_hint">首次在本機轉寫需要先下載語音模型(約 228 MB,建議 Wi-Fi)。只下載,不上傳任何資料。</string>
+    <string name="model_download_hint">模型僅下載一次，音訊留在本機。</string>
     <string name="model_row_title">離線語音模型</string>
     <string name="model_row_ready">已下載 %1$s</string>
-    <string name="model_row_absent">未下載</string>
-    <string name="confirm_delete_model">刪除後下次轉寫要重新下載(約 228 MB)。已經產生的逐字稿不受影響。</string>
+    <string name="confirm_delete_model">已產生的逐字稿會保留。下次轉寫需重新下載 %1$s。</string>
     <string name="translate_button">翻譯逐字稿</string>
     <string name="translate_to_en">譯成英文</string>
     <string name="translate_to_zh">譯成中文</string>
@@ -520,7 +519,7 @@
     <string name="translate_failed">翻譯失敗，點按重試</string>
     <string name="translate_model_row_en_zh">離線翻譯模型（英譯中）</string>
     <string name="translate_model_row_zh_en">離線翻譯模型（中譯英）</string>
-    <string name="confirm_delete_translate_model">刪除後下次翻譯要重新下載（約 246 MB）。已經產生的譯文不受影響。</string>
+    <string name="confirm_delete_translate_model">已產生的譯文會保留。下次使用此方向翻譯需重新下載 %1$s。</string>
     <string name="action_download">下載</string>
     <string name="transcript_running">正在辨識,第一句稍後出現…</string>
     <string name="transcript_failed">轉寫失敗,點按重試</string>
@@ -856,4 +855,12 @@
     <string name="live_cancel_reconnect">取消重連</string>
     <string name="live_paused">已暫停</string>
     <string name="live_connecting">正在連線…</string>
+    <string name="model_purpose_asr">在本機產生逐字稿</string>
+    <string name="model_purpose_en_zh">將英文逐字稿譯成中文</string>
+    <string name="model_purpose_zh_en">將中文逐字稿譯成英文</string>
+    <string name="model_estimate">下載 %1$s · 建議預留 %2$s</string>
+    <string name="model_wifi">請連接 Wi-Fi 後重試</string>
+    <string name="model_failed">下載失敗，請重試</string>
+    <string name="model_transcribe">下載並轉寫</string>
+    <string name="model_translate">下載並翻譯</string>
 </resources>
