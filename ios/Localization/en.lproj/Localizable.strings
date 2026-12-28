@@ -785,3 +785,4 @@
 "移除离线文件" = "Remove offline file";
 "离线文件 · %@" = "Offline file · %@";
 "离线文件" = "Offline file";
+"删除搜索记录，%@" = "Delete recent search, %@";

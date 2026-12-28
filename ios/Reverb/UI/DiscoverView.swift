@@ -1,5 +1,7 @@
 import SwiftUI
 
+private enum SearchFocus: Hashable { case input, remove(String) }
+
 /// 发现页分类。genreId 为 nil 表示综合推荐。key 与 macOS / 手机两端同义。
 struct DiscoverCategory: Identifiable, Hashable {
     let key: String
@@ -87,6 +89,7 @@ struct DiscoverView: View {
     @State private var toastToken = 0
     /// 搜索框焦点:只有聚焦且输入为空时展示历史记录。
     @FocusState private var searchFocused: Bool
+    @AccessibilityFocusState private var historyFocus: SearchFocus?
     /// 用户是否主动点过搜索框:冷启动的系统自动聚焦不算,默认仍落在推荐首页(与 macOS 同口径)。
     @State private var searchActivated = false
     /// 语音搜索:录音 → 本机识别 → 回填查询词并直接搜(点一下开始、再点一下结束)。
@@ -391,7 +394,7 @@ struct DiscoverView: View {
     /// 自绘搜索条替代 `.searchable`:.searchable 的搜索框里放不进麦克风按钮,
     /// 也挂不出「最近搜索」面板;这里改为常驻在正文上方,行为与原来一致。
     private var searchBar: some View {
-        SearchBarView(query: $searchText, focus: $searchFocused,
+        SearchBarView(query: $searchText, focus: $searchFocused, historyFocus: $historyFocus,
                       onSubmit: { runSearch() },
                       onClear: { searchText = ""; searchFocused = false; searchActivated = false },
                       onActivate: { searchActivated = true },
@@ -456,14 +459,18 @@ struct DiscoverView: View {
                         }
                         .buttonStyle(.plain)
                         Button {
+                            let next = env.searchHistory.items.drop { $0 != q }.dropFirst().first
                             env.searchHistory.remove(q)
+                            historyFocus = next.map(SearchFocus.remove) ?? .input
                         } label: {
                             Image(systemName: "xmark").font(.caption).foregroundStyle(.secondary)
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("删除"))
+                        .accessibilityLabel(Text("删除搜索记录，\(q)"))
+                        .accessibilityFocused($historyFocus, equals: .remove(q))
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 2)
                     PageDivider()
                 }
             }
@@ -471,7 +478,7 @@ struct DiscoverView: View {
             .padding(.top, 4)
         }
         .confirmationDialog("清空搜索历史？", isPresented: $confirmClearHistory, titleVisibility: .visible) {
-            Button("清空全部", role: .destructive) { env.searchHistory.clear() }
+            Button("清空全部", role: .destructive) { env.searchHistory.clear(); historyFocus = .input }
             Button("取消", role: .cancel) {}
         } message: {
             Text("清空后无法恢复。")
@@ -767,6 +774,7 @@ private struct SearchBarView<Trailing: View>: View {
     @Binding var query: String
     /// 父视图持有的焦点绑定,这里是透传端点;父视图不随正文分支重建,焦点得以保留。
     var focus: FocusState<Bool>.Binding
+    var historyFocus: AccessibilityFocusState<SearchFocus?>.Binding
     var onSubmit: () -> Void
     var onClear: () -> Void
     /// 用户主动点击搜索框时回调(区分系统自动聚焦与用户交互,见 DiscoverView.searchActivated)。
@@ -779,7 +787,11 @@ private struct SearchBarView<Trailing: View>: View {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField("搜索播客/视频或粘贴 RSS、直播流、视频链接", text: $query)
                 .focused(focus)
-                .onTapGesture { onActivate() }
+                .accessibilityFocused(historyFocus, equals: .input)
+                .simultaneousGesture(TapGesture().onEnded { onActivate() })
+                .onChange(of: focus.wrappedValue) { _, focused in
+                    if focused && UIAccessibility.isVoiceOverRunning { onActivate() }
+                }
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
