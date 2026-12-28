@@ -3,7 +3,7 @@ import { curves } from '@kit.ArkUI';
 import { L } from '../util/L';
 import { Podcast, Episode } from '../model/Models';
 import { Artwork, SquareArtwork, Glyph, Sym } from './Widgets';
-import { formatPubDate } from '../util/DateParse';
+import { formatPubDate, inboxDate } from '../util/DateParse';
 import { TapGuard } from '../util/TapGuard';
 import { DownloadState } from '../playback/DownloadManager';
 import { BilibiliSource } from '../net/BilibiliSource';
@@ -163,6 +163,7 @@ export struct EpisodeListItem {
   @Prop isPlaying: boolean = false;
   @Prop played: boolean = false;
   @Prop showPodcastTitle: boolean = false;
+  @Prop compactDate: boolean = false;
   /// 这一条**来自哪个目录**。只有搜索结果传(空串 = 不画)。
   /// 单集搜索是两路结果拼起来的(Apple 在前、视频站在后),一个表头装不下两个来源,
   /// 所以来源落在**行上** —— 滚到哪一条都看得见它来自哪儿。判据由调用方给。
@@ -550,7 +551,28 @@ export struct EpisodeListItem {
           .alignItems(VerticalAlign.Center)
           // 副信息:节目名(强调色)靠左 + 日期·时长(灰)右对齐。
           // 不显示节目名的场景(频道详情页)退化成日期·时长单独居左,与 Android 同。
-          if (this.showsPodcastTitle()) {
+          if (this.compactDate) {
+            Row({ space: 6 }) {
+              Text(this.episode.podcastTitle)
+                .fontSize(TypeScale.caption * this.fontScale)
+                .fontColor(this.scheme.primary)
+                .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
+              if (inboxDate(this.episode.pubDate).length > 0) {
+                Text(inboxDate(this.episode.pubDate))
+                  .fontSize(TypeScale.caption * this.fontScale)
+                  .fontColor(this.scheme.onSurfaceVariant)
+                  .accessibilityText(formatPubDate(this.episode.pubDate))
+                  .maxLines(1).flexShrink(0)
+              }
+              Blank()
+              if (this.episode.durationSec > 0) {
+                Text(formatDurationSec(this.episode.durationSec))
+                  .fontSize(TypeScale.caption * this.fontScale)
+                  .fontColor(this.scheme.onSurfaceVariant)
+                  .maxLines(1).flexShrink(0)
+              }
+            }.width('100%').alignItems(VerticalAlign.Center)
+          } else if (this.showsPodcastTitle()) {
             Row() {
               // 来源标签:与 Android 的 sourceTag 同形(强调色左边一小块灰底)
               if (this.sourceTag.length > 0) {

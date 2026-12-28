@@ -268,7 +268,7 @@ export struct FeedPage {
                     Column() {
                       EpisodeListItem({
                         scheme: this.scheme, fontScale: this.fontScale, episode: e,
-                        showPodcastTitle: true,
+                        showPodcastTitle: true, compactDate: true,
                         isCurrent: this.player.current !== null && this.player.current.id === e.id,
                         isPlaying: this.player.isPlaying,
                         played: this.history.isPlayed(e.id),
