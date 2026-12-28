@@ -8,15 +8,15 @@ App 包里写死的 URL 依赖这个路径,不能改(见下方「目录结构不
   index.html          官网首页(图标已内联,只依赖 shots/)
   download.html       全平台下载页(镜像优先、GitHub 兜底;不通过应用市场分发)
   privacy.html        隐私政策(同意页外链 + 设置页入口)
-  shots/*.jpg         官网用截图，4 张
-                        01-discover / 02-music / 09-settings / 10-licenses
+  shots/*.jpg         官网用截图，5 张
+                        01-discover / 04-library / 02-music / 09-settings / 10-licenses
                         由发布原图缩放而来（等比例缩至 900 像素高）,生成口径见
                         AGENTS.md「截图」一节。收听时长与听觉足迹两张**不上官网**
                         (含个人收听数据)。本目录不入版本管理(.gitignore)。
                         ⚠ 本文件自己也会被部署到 https://cxyxl.cn/reverb/README.txt
                         (2026-10-23 实测服务器上那份就是它),所以这里**不要写口令、路径细节
                         与登记主体信息**;它同时是一份公开页面。
-                        2026-12-26 使用 iPhone 与 Android 真机重新取景，展示发现、音乐与歌单、设置和开源许可。
+                        2026-12-28 使用 Android 1.2.0 正式包在独立模拟器取景，展示发现、音阁、音乐、设置与开源许可。
 
   站点地址示例:
     https://cxyxl.cn/reverb/

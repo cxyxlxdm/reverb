@@ -1,18 +1,30 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import android.os.SystemClock
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.yuyin.reverb.ui.components.formatTime
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.yuyin.reverb.data.local.TranscriptOrigin
+import com.yuyin.reverb.data.local.TranscriptTiming
+import com.yuyin.reverb.data.local.transcriptTiming
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,6 +59,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -67,9 +92,11 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
 import com.yuyin.reverb.data.local.TranscriptStore
+import com.yuyin.reverb.data.assets.ModelCatalog
 import com.yuyin.reverb.data.local.TranslationStore
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.TranscribedSegment
+import com.yuyin.reverb.util.TranscriptLines
 import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.playback.asr.AsrFactory
 import com.yuyin.reverb.playback.translate.TranscriptTranslation
@@ -79,20 +106,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-
-/**
- * 段落 = 连续 3 句(≈3 行),段间比行间多留 [PARA_GAP]。
- *
- * **为什么段落是"排"出来的,不是"量"出来的**:本机识别出的句子之间没有停顿可测 ——
- * 2026-11-13 拿一集 1.5 小时的稿子量过,1753 个间隔里中位数 0ms、最大 840ms,
- * ≥500ms 的只有 5 个;按停顿分段等于整篇一段。所以段落只能是一条确定的排版规则,
- * 三端必须用同一个数(鸿蒙 `TranscriptPane.ets` / Apple `TranscriptPage.swift`)。
- */
-private const val PARA_LINES = 3
-/** 段内行距(与 `Text` 的默认行高相加,不是总行距)。 */
-private const val LINE_GAP = 4
-/** 段间**额外**留白;与段内行距相加才是段距。 */
-private const val PARA_GAP = 16
 
 /**
  * 播放页第三页:逐字稿。对应 macOS `UI/TranscriptPage.swift`。
@@ -107,32 +120,32 @@ private const val PARA_GAP = 16
 fun TranscriptPane(
     episode: Episode,
     store: TranscriptStore,
-    uiLanguage: String,
+    speechLanguage: String,
     localPath: String?,
     engine: com.yuyin.reverb.playback.asr.AsrEngine?,
     active: Boolean,
-    /**
-     * 搜索展开状态与顶栏共用。1.1.2 起搜索入口搬到了播放页顶栏(第三页才出现):
-     * 逐字稿页里再摆一排图标会显得是顶栏溢出的第二行,而顶栏本来就快占满 393dp。
-     */
     searching: Boolean,
     onSearchingChange: (Boolean) -> Unit
 ) {
     val state by store.state.collectAsStateWithLifecycle()
     val segments by store.segments.collectAsStateWithLifecycle()
+    val origin by store.origin.collectAsStateWithLifecycle()
+    val timing = remember(segments) { transcriptTiming(segments) }
     val tail by store.volatileTail.collectAsStateWithLifecycle()
     val position by PlayerController.position.collectAsStateWithLifecycle()
     val container = (LocalContext.current.applicationContext as com.yuyin.reverb.ReverbApp).container
     // 逐字高亮开关。关掉时即使稿里带词级时间也只做整句高亮 —— 用户要的就是"别闪"
     val wordHighlight by container.settingsStore.wordHighlight.collectAsStateWithLifecycle()
+    // 当前稿件的阅读选择不改设置页的默认值，也不改变下一次本机转写保留的时间信息。
+    var followWords by rememberSaveable(episode.id, speechLanguage, wordHighlight) { mutableStateOf(wordHighlight) }
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
     // 切集/切语言:交给 store 决定是命中缓存秒显,还是等用户点「生成」
-    LaunchedEffect(episode.id, uiLanguage) {
+    LaunchedEffect(episode.id, speechLanguage) {
         store.prepare(
             episode,
-            uiLanguage,
+            speechLanguage,
             AsrFactory.HAS_ENGINE,
-            AsrFactory.supports(TranscriptStore.localeFor(uiLanguage))
+            AsrFactory.supports(TranscriptStore.localeFor(speechLanguage))
         )
     }
 
@@ -156,7 +169,12 @@ fun TranscriptPane(
                 translationState is TranslationStore.State.LoadingModel ||
                 translationState is TranslationStore.State.Translating ||
                 translationState is TranslationStore.State.Unsupported -> Unit
-            else -> translationStore.begin(episode, segments, container.translationEngine)
+            else -> {
+                val confirmed = (translationState as? TranslationStore.State.NeedsModel)?.direction
+                translationStore.begin(episode, segments, container.translationEngine) { direction ->
+                    confirmed == direction || container.translationEngine.store(direction).availableOffline()
+                }
+            }
         }
     }
 
@@ -174,7 +192,13 @@ fun TranscriptPane(
         segments.indexOfLast { it.startMs <= nowMs }
     }
 
-    val start: () -> Unit = { store.start(episode, uiLanguage, localPath, engine, wordHighlight) }
+    val enabled by container.settingsStore.transcriptionEnabled.collectAsStateWithLifecycle()
+    val start: () -> Unit = {
+        val confirmed = state == TranscriptStore.State.NeedsModel
+        store.start(episode, speechLanguage, localPath, engine.takeIf { enabled }, wordHighlight) {
+            confirmed || container.modelStore.availableOffline()
+        }
+    }
 
     /**
      * 搜索与导出。状态放在这一层而不是 `TranscriptList` 里,因为搜索要**跨列表**做事:
@@ -183,7 +207,38 @@ fun TranscriptPane(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    var query by remember { mutableStateOf("") }
+    var reading by rememberSaveable(episode.id) { mutableStateOf(false) }
+    var jump by remember(episode.id) { mutableStateOf<TranscriptJump?>(null) }
+    var query by remember(episode.id) { mutableStateOf("") }
+    LaunchedEffect(searching, episode.id) {
+        if (searching) reading = true else query = ""
+    }
+    // animateScrollToItem 也产生滚动，只用手指拖动判断用户正在翻阅。
+    LaunchedEffect(listState, episode.id) {
+        listState.interactionSource.interactions.collect {
+            if (it is DragInteraction.Start) reading = true
+        }
+    }
+    LaunchedEffect(jump) {
+        val pending = jump ?: return@LaunchedEffect
+        delay((pending.expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+        if (jump == pending) jump = null
+    }
+
+    fun seekLine(index: Int) {
+        val target = segments.getOrNull(index)?.startMs?.toLong() ?: return
+        val before = PlayerController.currentPositionMs()
+        if (PlayerController.current.value?.id == episode.id && PlayerController.seekTo(target)) {
+            jump = TranscriptJump.record(jump, before, target, SystemClock.elapsedRealtime(), index)
+        }
+    }
+
+    fun resumeFollow() {
+        onSearchingChange(false)
+        query = ""
+        reading = false
+    }
+
     var cursor by remember { mutableIntStateOf(0) }
     val trimmedQuery = query.trim()
     val search = remember(segments, trimmedQuery) { TranscriptSearch.find(segments, trimmedQuery) }
@@ -191,8 +246,8 @@ fun TranscriptPane(
     val safeCursor = cursor.coerceIn(0, (search.hits.size - 1).coerceAtLeast(0))
 
     fun showLine(index: Int, seek: Boolean) {
-        val seg = segments.getOrNull(index) ?: return
-        if (seek) PlayerController.seekTo(seg.startMs.toLong())
+        if (index !in segments.indices) return
+        if (seek) seekLine(index)
         scope.launch { runCatching { listState.animateScrollToItem((index - 2).coerceAtLeast(0)) } }
     }
 
@@ -218,7 +273,6 @@ fun TranscriptPane(
                     Progress(stringResource(R.string.transcript_running))
                 } else {
                     Column(Modifier.fillMaxSize()) {
-                        // 搜索条只在展开时占一行;平时正文从页面顶端开始(顶栏那一排归播放页)
                         if (segments.isNotEmpty() && searching) {
                             TranscriptToolbar(
                                 query = query,
@@ -233,26 +287,82 @@ fun TranscriptPane(
                                 onNext = { step(1) }
                             )
                         }
-                        // 译稿入口只在稿子齐了之后出现：流式识别期间每来一句都要重译，
-                        // 那是把几分钟的计算浪费在还在变的正文上（与 Apple 端同一条门槛）。
-                        if (state is TranscriptStore.State.Done) {
-                            TranslationBar(
-                                state = translationState,
-                                shows = translationShows,
-                                source = translationSource ?: detectedSource,
-                                onTap = onTranslate
-                            )
+                        if (segments.isEmpty() || !searching) {
+                            // 共用行高和留白，避免分开换算 dp 时产生像素取整偏差。
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 48.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // 首句定稿时让搜索按钮接替占位，正文起点保持不变。
+                                if (segments.isNotEmpty()) {
+                                    IconButton(onClick = { onSearchingChange(true) }) {
+                                        Icon(Icons.Rounded.Search, stringResource(R.string.transcript_search))
+                                    }
+                                } else {
+                                    Spacer(Modifier.size(48.dp))
+                                }
+                                if (state is TranscriptStore.State.Running) {
+                                    Text(
+                                        stringResource(R.string.transcript_recognizing),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                // 识别结束后才允许翻译，避免每新增一句都重译整篇。
+                                if (state is TranscriptStore.State.Done) {
+                                    TranslationBar(
+                                        state = translationState,
+                                        shows = translationShows,
+                                        source = translationSource ?: detectedSource,
+                                        origin = origin,
+                                        timing = timing,
+                                        wordHighlight = followWords,
+                                        onHighlight = { followWords = it },
+                                        onTap = onTranslate
+                                    )
+                                }
+                            }
                         }
                         TranscriptList(
                             segments, tail, currentIndex, nowMs,
-                            // 搜索开着的时候别跟着播放位置滚 —— 用户正在看的是搜到的那一行
-                            autoScroll = active && !(searching && trimmedQuery.isNotEmpty()),
-                            wordHighlight,
+                            autoScroll = active && !reading && !searching,
+                            followWords && timing != TranscriptTiming.LINES,
                             listState,
                             search.rangesByIndex,
+                            selectedHit = search.hits.getOrNull(safeCursor)?.index,
+                            hitNumber = safeCursor + 1,
+                            hitCount = search.hits.size,
                             translations = translationLines,
-                            showTranslation = translationShows
+                            showTranslation = translationShows,
+                            jump = jump,
+                            onSeek = ::seekLine,
+                            modifier = Modifier.weight(1f)
                         )
+                        val pending = jump
+                        if (pending != null) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    stringResource(R.string.transcript_jumped, formatTime(pending.targetMs)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = {
+                                    if (PlayerController.current.value?.id == episode.id &&
+                                        PlayerController.seekTo(pending.originMs)) {
+                                        jump = null
+                                        resumeFollow()
+                                    }
+                                }) { Text(stringResource(R.string.transcript_return, formatTime(pending.originMs))) }
+                            }
+                        } else if (reading || searching) {
+                            TextButton(
+                                onClick = ::resumeFollow,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) { Text(stringResource(R.string.transcript_resume, formatTime(position))) }
+                        }
                     }
                 }
 
@@ -273,6 +383,13 @@ fun TranscriptPane(
                 )
             }
 
+            TranscriptStore.State.NeedsModel -> Hint(
+                icon = Icons.Rounded.Notes,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = modelPreview(ModelCatalog.asr),
+                actionLabel = stringResource(R.string.model_transcribe),
+                onAction = start
+            )
             is TranscriptStore.State.FetchingOfficial -> Progress(stringResource(R.string.transcript_fetching))
             is TranscriptStore.State.DownloadingAudio -> Progress(stringResource(R.string.transcript_preparing_audio))
             // 1.1.2:模型按需下载。**要有进度条**,不能只给一个转圈的圈 —— 这一步是几百 MB、
@@ -310,8 +427,8 @@ fun TranscriptPane(
                 icon = Icons.Rounded.Notes,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 text = stringResource(R.string.transcript_none),
-                actionLabel = null,
-                onAction = {}
+                actionLabel = if (episode.transcriptUrl.isNotBlank()) stringResource(R.string.action_retry) else null,
+                onAction = start
             )
 
             // 引擎在,但不认这种语言(法语 / 西语界面),而这一集也没有官方稿 ——
@@ -372,39 +489,38 @@ private fun TranscriptList(
     wordHighlight: Boolean,
     listState: LazyListState,
     searchRanges: Map<Int, List<IntRange>>,
+    selectedHit: Int?,
+    hitNumber: Int,
+    hitCount: Int,
     translations: List<String>,
-    showTranslation: Boolean
+    showTranslation: Boolean,
+    jump: TranscriptJump?,
+    onSeek: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-
-    /**
-     * 当前句滚进视线。**只在用户没有手动滚动时**才自动跟随 ——
-     * 否则往上翻看前文会被一次次拽回来。手指一碰就停,4 秒后恢复跟随。
-     *
-     * **必须只认真正的手指拖动**(`DragInteraction`),不能用 `isScrollInProgress`:
-     * 下面那次 `animateScrollToItem` 自己也会把 `isScrollInProgress` 置真,于是
-     * "自动滚动"把自己判成了"用户在滚",接着 4 秒内不再跟随;4 秒后滚一次、又把自己
-     * 禁言 4 秒 …… 净效果是**每 4 秒才跳一下**,看上去就是高亮压根不跟着念。
-     * 这是用户报的"高亮根本不会跟随语音播放切换"的另一半原因。
-     */
-    var userScrolledAt by remember { mutableStateOf(0L) }
-    LaunchedEffect(listState.interactionSource) {
-        listState.interactionSource.interactions.collect { i ->
-            if (i is DragInteraction.Start || i is DragInteraction.Stop) {
-                userScrolledAt = System.currentTimeMillis()
-            }
-        }
-    }
     LaunchedEffect(currentIndex, autoScroll) {
         if (!autoScroll || currentIndex < 0) return@LaunchedEffect
-        if (System.currentTimeMillis() - userScrolledAt < 4000) return@LaunchedEffect
         // 往上留两行:当前句落在偏上的位置,下面还没读到的文字能多看见几行
         runCatching { listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0)) }
     }
 
     // 搜索命中的底色。半透明强调色叠在正文之上:词级高亮那层仍在,两种信息不互相盖掉
-    val mark = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+    // 列表共用一个动画，离屏重入不会重播，连续定位只突出最后点到的一行。
+    val pulse = remember { Animatable(0f) }
+    LaunchedEffect(jump) {
+        val remaining = jump?.remainingHighlight(SystemClock.elapsedRealtime()) ?: 0L
+        if (remaining == 0L) {
+            pulse.snapTo(0f)
+        } else {
+            pulse.snapTo(0.16f)
+            delay((remaining - 700L).coerceAtLeast(0L))
+            pulse.animateTo(0f, tween(minOf(remaining, 700L).toInt()))
+        }
+    }
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val mark = remember(dark) { searchHighlight(dark) }
 
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxWidth()) {
         itemsIndexed(segments) { i, seg ->
             val isCurrent = i == currentIndex
             // 点一句跳到那儿 —— 逐字稿最实用的一点。不要涟漪:密排文字上那一片水波很吵
@@ -416,14 +532,14 @@ private fun TranscriptList(
              *
              * 词级时间只有一种来源:发布方的 Podcast Index JSON 稿(那种稿本来就是一词一条,
              * 合并成行时把原始条目留在了 `words` 里,见 `TranscriptFetcher`)。
-             * 本机识别与 SRT/VTT 稿都没有词级时间 ⇒ `words` 为 null ⇒ 自动退化成整句高亮,
+             * 未存词时间的本机识别与 SRT/VTT 稿没有词级时间 ⇒ `words` 为 null ⇒ 自动退化成整句高亮,
              * 调用方不用分辨(macOS 侧同样的回退设计)。
              *
              * 搜索区间由 `TranscriptSearch` **一次算好**传进来(见硬规矩 6):
              * 当前句每 80ms 重建一次这段文本,匹配区间不该跟着重找一遍。
              */
             val marks = searchRanges[i] ?: emptyList()
-            val rendered = remember(seg, isCurrent, wordHighlight, if (isCurrent && wordHighlight) nowMs / 80 else 0L, marks, mark) {
+            val rendered = remember(seg, isCurrent, wordHighlight, if (isCurrent && wordHighlight) nowMs / 80 else 0L, marks, mark, accent, dim) {
                 karaokeLine(seg, isCurrent, nowMs, accent, dim, wordHighlight, marks, mark)
             }
             val translated = if (showTranslation) translations.getOrNull(i).orEmpty() else ""
@@ -431,37 +547,79 @@ private fun TranscriptList(
                 Modifier
                     .fillMaxWidth()
                     .clickable(interactionSource = interaction, indication = null) {
-                        PlayerController.seekTo(seg.startMs.toLong())
+                        onSeek(i)
                     }
-                    // 段首多留一块(见文件头 PARA_LINES 那条注释);段内只留 LINE_GAP
-                    .padding(top = (if (i > 0 && i % PARA_LINES == 0) PARA_GAP else 0).dp, bottom = LINE_GAP.dp)
+                    .padding(top = transcriptGap(segments.getOrNull(i - 1), seg, showTranslation).dp)
+                    .drawBehind {
+                        if (jump?.line == i && jump.targetMs == seg.startMs.toLong()) {
+                            drawRoundRect(accent.copy(alpha = pulse.value), cornerRadius = CornerRadius(6.dp.toPx()))
+                        }
+                        if (isCurrent) {
+                            val x = 2.dp.toPx()
+                            drawLine(accent, Offset(x, 2.dp.toPx()), Offset(x, minOf(size.height, 20.dp.toPx())), 3.dp.toPx())
+                        }
+                    }
+                    .padding(start = 10.dp)
             ) {
-                Text(rendered, style = MaterialTheme.typography.bodyLarge)
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(rendered, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    if (selectedHit == i) {
+                        Text(
+                            stringResource(R.string.transcript_search_position, hitNumber, hitCount),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(start = 6.dp, top = 3.dp)
+                        )
+                    }
+                }
                 // 译文是**正文的第二行**，不是另开一页：对照着读才是这个功能的意义（与 Apple 端同布局）。
                 if (translated.isNotEmpty()) {
                     Text(
                         translated,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
         }
-        // 识别中尚未定稿的尾巴:浅一档,表示"还会变"
         if (tail.isNotBlank()) {
-            item {
-                Text(
-                    tail,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = LINE_GAP.dp)
-                )
-            }
+            item { PendingLine(tail, transcriptGap(segments.lastOrNull(), null, showTranslation)) }
         }
     }
+}
+
+internal fun transcriptGap(previous: TranscribedSegment?, current: TranscribedSegment?, bilingual: Boolean): Int = when {
+    previous == null -> 0
+    current != null && (current.paragraphStart || current.startMs - previous.endMs >= TranscriptLines.PARAGRAPH_PAUSE_MS) -> 20
+    bilingual -> 12
+    else -> 4
+}
+
+/// 部分引擎只返回定稿。收到临时文本时，逐行画点线，标记不占正文宽度。
+@Composable
+private fun PendingLine(text: String, gap: Int) {
+    val status = stringResource(R.string.transcript_recognizing)
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = ink,
+        onTextLayout = { layout = it },
+        modifier = Modifier.fillMaxWidth().padding(start = 10.dp, top = gap.dp)
+            .semantics { stateDescription = status }
+            .drawBehind {
+                val lines = layout ?: return@drawBehind
+                val dot = 1.dp.toPx()
+                val pattern = PathEffect.dashPathEffect(floatArrayOf(dot * 0.25f, dot * 3.5f))
+                for (line in 0 until lines.lineCount) {
+                    val y = lines.getLineBottom(line) - dot
+                    drawLine(ink, Offset(lines.getLineLeft(line), y), Offset(lines.getLineRight(line), y),
+                        strokeWidth = dot, cap = StrokeCap.Round, pathEffect = pattern)
+                }
+            }
+    )
 }
 
 /**
@@ -469,7 +627,7 @@ private fun TranscriptList(
  *
  * - 不是当前句:整句暗色常规体;
  * - 是当前句但没有词级时间:整句强调色 + 半粗(与之前的行为一致);
- * - 是当前句且有词级时间:**已读到的那个词**用强调色 + 半粗,同句其余部分用强调色的 55% ——
+ * - 是当前句且有词级时间:**正在读的词**用强调色粗体，同句其余部分为半粗体 ——
  *   这样"这一句在读"和"读到这儿了"两层信息同时看得见,而不是只有其中一层。
  *
  * 文本**由 words 原样拼**而不是拿 seg.text 去找子串:`TranscribedWord` 那边立了不变式
@@ -477,7 +635,7 @@ private fun TranscriptList(
  * (补了会把英文子词 "prog"+"rammatic" 拼成两个词),也不用按子串定位
  * (重复词上会错位)。
  */
-private fun karaokeLine(
+internal fun karaokeLine(
     seg: TranscribedSegment,
     isCurrent: Boolean,
     nowMs: Long,
@@ -485,7 +643,7 @@ private fun karaokeLine(
     dim: androidx.compose.ui.graphics.Color,
     wordHighlight: Boolean,
     marks: List<IntRange>,
-    markColor: androidx.compose.ui.graphics.Color
+    highlight: SpanStyle
 ): AnnotatedString {
     val words = if (wordHighlight) seg.words else null
     if (!isCurrent || words.isNullOrEmpty()) {
@@ -496,43 +654,79 @@ private fun karaokeLine(
                     fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal
                 )
             ) { append(seg.text) }
-            addSearchMarks(marks, markColor)
+            addSearchMarks(marks, highlight)
         }
     }
     val spoken = words.indexOfLast { it.startMs <= nowMs }
-    val read = SpanStyle(color = accent.copy(alpha = 0.55f))
-    val at = SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)
+    val read = SpanStyle(color = dim, fontWeight = FontWeight.SemiBold)
+    val at = SpanStyle(color = accent, fontWeight = FontWeight.Bold)
     return buildAnnotatedString {
         for ((idx, w) in words.withIndex()) {
             withStyle(if (idx == spoken) at else read) { append(w.text) }
         }
-        addSearchMarks(marks, markColor)
+        addSearchMarks(marks, highlight)
     }
 }
+
+internal fun searchHighlight(dark: Boolean) = SpanStyle(
+    color = if (dark) Color(0xFFFFEABB) else Color(0xFF48320C),
+    background = if (dark) Color(0xFF594522) else Color(0xFFFFEBB3),
+    textDecoration = TextDecoration.Underline
+)
 
 /**
  * 命中区间贴底色。下标直接来自 `seg.text` —— 与 `words` 拼接等于整句那条不变式
  * (见 `TranscribedWord` 的注释)是这里能这么写的前提。
  */
-private fun AnnotatedString.Builder.addSearchMarks(ranges: List<IntRange>, color: androidx.compose.ui.graphics.Color) {
+private fun AnnotatedString.Builder.addSearchMarks(ranges: List<IntRange>, highlight: SpanStyle) {
     if (ranges.isEmpty()) return
     for (r in ranges) {
         val start = r.first.coerceIn(0, length)
         val end = (r.last + 1).coerceIn(start, length)
-        if (end > start) addStyle(SpanStyle(background = color), start, end)
+        if (end > start) addStyle(highlight, start, end)
+    }
+}
+
+@Composable
+private fun TranscriptInfo(origin: TranscriptOrigin, timing: TranscriptTiming, highlight: Boolean, change: (Boolean) -> Unit) {
+    val source = stringResource(when (origin) {
+        TranscriptOrigin.PUBLISHER -> R.string.transcript_publisher
+        TranscriptOrigin.DEVICE -> R.string.transcript_device
+        TranscriptOrigin.UNKNOWN -> R.string.transcript_cached
+    })
+    val line = stringResource(R.string.transcript_line_mode)
+    val words = stringResource(if (timing == TranscriptTiming.MIXED) R.string.transcript_mixed else R.string.transcript_word_mode)
+    val style = MaterialTheme.typography.labelMedium
+    if (timing == TranscriptTiming.LINES) {
+        Text("$source · $line", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.heightIn(min = 48.dp).clickable { open = true }, verticalAlignment = Alignment.CenterVertically) {
+            Text("$source · " + if (highlight) words else line, style = style, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f, fill = false))
+            Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(line) }, onClick = { open = false; change(false) })
+            DropdownMenuItem(text = { Text(words) }, onClick = { open = false; change(true) })
+        }
     }
 }
 
 /**
  * 逐字稿页顶部的翻译条（1.1.7）：左边是状态，右边是动作。
  *
- * 为什么不放进播放页顶栏：393dp 真机上顶栏已有搜索 / 倍速 / 睡眠 / 收藏 / ⋮ 五个控件，
- * 再加一颗必然溢出；而翻译状态（正在下载翻译模型 / 正在翻译 x/y）本来就需要一行位置。
  * 语义与 Apple 端 `TranslateButton` 一致：进行中不给按，失败/被蜂窝闸门拦下时按钮变成「重试」，
  * 稿子不是中英时如实说「暂不支持」并且不摆按钮。
  */
 @Composable
 private fun TranslationBar(
+    origin: TranscriptOrigin,
+    timing: TranscriptTiming,
+    wordHighlight: Boolean,
+    onHighlight: (Boolean) -> Unit,
     state: TranslationStore.State,
     shows: Boolean,
     source: String?,
@@ -543,6 +737,7 @@ private fun TranslationBar(
         state is TranslationStore.State.LoadingModel ||
         state is TranslationStore.State.Translating
     val status: String? = when (state) {
+        is TranslationStore.State.NeedsModel -> modelPreview(state.direction.model)
         is TranslationStore.State.Preparing -> stringResource(R.string.translate_preparing)
         is TranslationStore.State.DownloadingModel -> stringResource(
             R.string.translate_downloading,
@@ -559,6 +754,7 @@ private fun TranslationBar(
         else -> null
     }
     val label: String? = when {
+        state is TranslationStore.State.NeedsModel -> stringResource(R.string.model_translate)
         state is TranslationStore.State.Unsupported -> null
         shows -> stringResource(R.string.translate_hide)
         state is TranslationStore.State.Done -> stringResource(R.string.translate_show)
@@ -570,25 +766,19 @@ private fun TranslationBar(
     }
     val error = state is TranslationStore.State.Failed || state is TranslationStore.State.NeedUnmetered
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 2.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (busy) {
             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
             Spacer(Modifier.size(8.dp))
         }
-        if (status != null) {
-            Text(
-                status,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (error) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-        } else {
-            Spacer(Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            TranscriptInfo(origin, timing, wordHighlight, onHighlight)
+            if (status != null) {
+                Text(status, style = MaterialTheme.typography.bodySmall,
+                    color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (label != null) {
             TextButton(onClick = onTap, enabled = !busy) { Text(label) }
@@ -599,8 +789,6 @@ private fun TranslationBar(
 /**
  * 搜索展开后的输入条:搜索词 / 命中数 / 上一处 / 下一处 / 关闭。
  *
- * 1.1.2 起搜索与导出入口都在播放页顶栏(第三页才出现)。这里只在展开时占一行,
- * 顶栏是唯一的常驻控件行,正文从页面顶端开始 —— 不再有"图标溢出到第二行"的观感。
  */
 @Composable
 private fun TranscriptToolbar(
@@ -825,7 +1013,7 @@ private fun Hint(
             modifier = Modifier.padding(top = 12.dp, start = 24.dp, end = 24.dp)
         )
         if (actionLabel != null) {
-            Button(onClick = onAction, modifier = Modifier.padding(top = 14.dp)) { Text(actionLabel) }
+            Button(colors = actionButtonColors(), onClick = onAction, modifier = Modifier.padding(top = 14.dp)) { Text(actionLabel) }
         }
     }
 }

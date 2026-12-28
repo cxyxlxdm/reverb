@@ -1,5 +1,13 @@
 package com.yuyin.reverb.ui.screens
 
+import android.widget.Toast
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,12 +57,14 @@ fun StampsScreen(onBack: () -> Unit) {
     val container = (context.applicationContext as ReverbApp).container
     val stamps by container.stampStore.stamps.collectAsStateWithLifecycle()
 
+    var monthly by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(monthly) { monthly = false }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 4.dp, top = 24.dp, end = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = { if (monthly) monthly = false else onBack() }) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
             }
             Text(
@@ -64,7 +74,8 @@ fun StampsScreen(onBack: () -> Unit) {
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f).padding(start = 4.dp)
             )
-            if (stamps.isNotEmpty()) {
+            if (stamps.isNotEmpty() && !monthly) {
+                val scope = rememberCoroutineScope()
                 val saveImage = rememberImageSaver()
                 IconButton(onClick = {
                     val seals = stamps.map { Triple(it.seal, it.title, it.podcastTitle) }
@@ -75,7 +86,15 @@ fun StampsScreen(onBack: () -> Unit) {
                 IconButton(onClick = {
                     val seals = stamps.map { Triple(it.seal, it.title, it.podcastTitle) }
                     val bmp = ShareCards.footprintPoster(seals)
-                    ShareCards.share(context, bmp, "reverb-footprint.png", context.getString(R.string.footprint_share))
+                    scope.launch {
+                        try {
+                            ShareCards.share(context, bmp, "reverb-footprint.png", context.getString(R.string.footprint_share))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }) {
                     Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.footprint_share), tint = MaterialTheme.colorScheme.primary)
                 }
@@ -83,7 +102,14 @@ fun StampsScreen(onBack: () -> Unit) {
         }
 
         if (stamps.isEmpty()) {
-            EmptyHint(stringResource(R.string.footprint_empty))
+            EmptyHint(stringResource(R.string.footprint_empty, stringResource(R.string.action_stamp)))
+            return
+        }
+        TextButton(onClick = { monthly = !monthly }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Text(stringResource(if (monthly) R.string.stamp_grid else R.string.stamp_month))
+        }
+        if (monthly) {
+            StampMonth(stamps)
             return
         }
         LazyVerticalGrid(

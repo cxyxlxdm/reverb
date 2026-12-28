@@ -241,6 +241,10 @@
       "value": "繼續收聽"
     },
     {
+      "name": "home_all_updates",
+      "value": "全部更新"
+    },
+    {
       "name": "home_latest",
       "value": "最新更新"
     },
@@ -337,8 +341,48 @@
       "value": "還沒有訂閱任何節目"
     },
     {
+      "name": "inbox_start",
+      "value": "從一檔節目開始"
+    },
+    {
+      "name": "inbox_discover",
+      "value": "探索節目"
+    },
+    {
+      "name": "inbox_import",
+      "value": "匯入已有訂閱"
+    },
+    {
+      "name": "inbox_unheard",
+      "value": "未聽"
+    },
+    {
+      "name": "inbox_filter",
+      "value": "依節目篩選"
+    },
+    {
+      "name": "inbox_new_above",
+      "value": "↑ 有 %d 集更新"
+    },
+    {
+      "name": "inbox_boundary",
+      "value": "上次讀到這裡"
+    },
+    {
+      "name": "inbox_filter_empty",
+      "value": "沒有符合篩選條件的單集"
+    },
+    {
+      "name": "inbox_show_all",
+      "value": "顯示全部"
+    },
+    {
+      "name": "inbox_all",
+      "value": "全部"
+    },
+    {
       "name": "empty_inbox_nosubs",
-      "value": "訂閱節目後,這裡匯總它們播過的全部單集"
+      "value": "訂閱後，新的一集會出現在這裡。"
     },
     {
       "name": "empty_inbox",
@@ -479,6 +523,46 @@
     {
       "name": "queue_title",
       "value": "待播"
+    },
+    {
+      "name": "queue_now",
+      "value": "正在播放"
+    },
+    {
+      "name": "queue_manual",
+      "value": "手動待播"
+    },
+    {
+      "name": "queue_after",
+      "value": "後續播放"
+    },
+    {
+      "name": "queue_stop_end",
+      "value": "本集結束後停止播放"
+    },
+    {
+      "name": "queue_end",
+      "value": "播完後停止"
+    },
+    {
+      "name": "queue_shuffle",
+      "value": "隨機播放，下一集待定"
+    },
+    {
+      "name": "queue_repeat",
+      "value": "單集循環"
+    },
+    {
+      "name": "queue_smart",
+      "value": "隨心聽將繼續，手動待播需點按播放"
+    },
+    {
+      "name": "queue_origin",
+      "value": "來源清單"
+    },
+    {
+      "name": "queue_no_manual",
+      "value": "暫無手動待播"
     },
     {
       "name": "queue_empty",
@@ -1254,11 +1338,15 @@
     },
     {
       "name": "note_empty",
-      "value": "還沒有批註。在播放頁點「更多」→「寫批註」，就能把觸動你的那一秒記下來"
+      "value": "還沒有批註\n在播放頁點「%1$s」，記下這一秒。"
     },
     {
       "name": "note_add",
       "value": "寫批註"
+    },
+    {
+      "name": "note_draft_local",
+      "value": "草稿只儲存在本機"
     },
     {
       "name": "note_title",
@@ -1275,6 +1363,10 @@
     {
       "name": "note_delete_message",
       "value": "將刪除這條批註，無法復原。\n\n「%1$s」"
+    },
+    {
+      "name": "mini_open_player",
+      "value": "開啟播放頁"
     },
     {
       "name": "a11y_expand_player",
@@ -1518,7 +1610,11 @@
     },
     {
       "name": "starter_desc_local",
-      "value": "餘音是一個播客 RSS 工具：在上方貼上 RSS 位址即可訂閱。你的訂閱只儲存在本機。"
+      "value": "在節目官網找到 RSS，複製連結後貼到這裡。"
+    },
+    {
+      "name": "recent_addresses",
+      "value": "最近使用的位址"
     },
     {
       "name": "import_recommended",
@@ -2431,6 +2527,286 @@
     {
       "name": "music_existing_playlist",
       "value": "歌單已存在，請直接勾選"
+    },
+    {
+      "name": "player_pin_queue",
+      "value": "底欄換成待播"
+    },
+    {
+      "name": "player_pin_stamp",
+      "value": "底欄換成蓋章"
+    },
+    {
+      "name": "moment_save_picture",
+      "value": "儲存圖片"
+    },
+    {
+      "name": "moment_system_share",
+      "value": "系統分享"
+    },
+    {
+      "name": "transcript_focus",
+      "value": "專注閱讀"
+    },
+    {
+      "name": "transcript_focus_exit",
+      "value": "退出專注"
+    },
+    {
+      "name": "resume_hide",
+      "value": "隱藏摘句"
+    },
+    {
+      "name": "resume_show",
+      "value": "顯示摘句"
+    },
+    {
+      "name": "resume_back",
+      "value": "回聽 10 秒"
+    },
+    {
+      "name": "mark_list",
+      "value": "章節與批註"
+    },
+    {
+      "name": "mark_hint",
+      "value": "鬆手跳轉，向下滑動取消"
+    },
+    {
+      "name": "mark_note",
+      "value": "批註"
+    },
+    {
+      "name": "mark_chapter",
+      "value": "章節"
+    },
+    {
+      "name": "post_flip",
+      "value": "翻面編輯"
+    },
+    {
+      "name": "post_front",
+      "value": "預覽正面"
+    },
+    {
+      "name": "post_note",
+      "value": "選擇批註"
+    },
+    {
+      "name": "post_write",
+      "value": "寫一句話（選填）"
+    },
+    {
+      "name": "post_link",
+      "value": "附公開節目連結"
+    },
+    {
+      "name": "post_none",
+      "value": "沒有可分享的公開連結"
+    },
+    {
+      "name": "post_excerpt",
+      "value": "請節選至 80 字以內"
+    },
+    {
+      "name": "stamp_month",
+      "value": "月檢視"
+    },
+    {
+      "name": "stamp_unknown",
+      "value": "日期未知"
+    },
+    {
+      "name": "stamp_book",
+      "value": "聽覺印譜"
+    },
+    {
+      "name": "stamp_month_export",
+      "value": "匯出本月印譜"
+    },
+    {
+      "name": "stamp_local_missing",
+      "value": "本機已無此單集"
+    },
+    {
+      "name": "stamp_grid",
+      "value": "全部印記"
+    },
+    {
+      "name": "stamp_play",
+      "value": "播放單集"
+    },
+    {
+      "name": "stamp_days",
+      "value": "一二三四五六日"
+    },
+    {
+      "name": "fit_time",
+      "value": "按剩餘時間篩選"
+    },
+    {
+      "name": "fit_offline",
+      "value": "只看離線"
+    },
+    {
+      "name": "fit_empty",
+      "value": "沒有能聽完的單集，試著延長時間"
+    },
+    {
+      "name": "fit_clear",
+      "value": "清除篩選"
+    },
+    {
+      "name": "fit_have",
+      "value": "我有"
+    },
+    {
+      "name": "fit_mins",
+      "value": "分鐘"
+    },
+    {
+      "name": "fit_need",
+      "value": "預計還需"
+    },
+    {
+      "name": "fit_count",
+      "value": "能聽完"
+    },
+    {
+      "name": "night_open",
+      "value": "夜間播放"
+    },
+    {
+      "name": "night_exit",
+      "value": "退出夜間播放"
+    },
+    {
+      "name": "night_add",
+      "value": "加 5 分鐘"
+    },
+    {
+      "name": "night_back",
+      "value": "回聽 10 秒"
+    },
+    {
+      "name": "night_stop",
+      "value": "已停止"
+    },
+    {
+      "name": "night_pause",
+      "value": "暫停播放"
+    },
+    {
+      "name": "night_play",
+      "value": "繼續播放"
+    },
+    {
+      "name": "night_end",
+      "value": "本集結束"
+    },
+    {
+      "name": "handoff_mark",
+      "value": "最後確認的位置"
+    },
+    {
+      "name": "handoff_here",
+      "value": "在這裡繼續"
+    },
+    {
+      "name": "handoff_wait",
+      "value": "等待對方暫停並確認位置"
+    },
+    {
+      "name": "handoff_mine",
+      "value": "這台裝置正在播放"
+    },
+    {
+      "name": "handoff_resume",
+      "value": "確認另一台已停止，在本機恢復"
+    },
+    {
+      "name": "handoff_lost",
+      "value": "未確認交接。請重新連線，或在原裝置手動恢復。"
+    },
+    {
+      "name": "handoff_rule",
+      "value": "請讓兩台裝置都停在此頁。對方暫停並確認位置後，這台裝置才會播放。"
+    },
+    {
+      "name": "arc_switch",
+      "value": "封面章節進度"
+    },
+    {
+      "name": "arc_left",
+      "value": "本章還剩"
+    },
+    {
+      "name": "arc_chapter",
+      "value": "章節"
+    },
+    {
+      "name": "replay_notes",
+      "value": "批註回聽"
+    },
+    {
+      "name": "replay_hint",
+      "value": "按選取順序播放每則批註前 10 秒和後 20 秒。"
+    },
+    {
+      "name": "replay_local",
+      "value": "僅回聽本機音訊"
+    },
+    {
+      "name": "replay_skip",
+      "value": "無法使用，將略過"
+    },
+    {
+      "name": "replay_net",
+      "value": "未下載，需要連線"
+    },
+    {
+      "name": "replay_start",
+      "value": "開始回聽"
+    },
+    {
+      "name": "replay_whole",
+      "value": "切到整集"
+    },
+    {
+      "name": "replay_next",
+      "value": "略過這則"
+    },
+    {
+      "name": "replay_done",
+      "value": "回聽結束"
+    },
+    {
+      "name": "replay_return",
+      "value": "恢復原播放"
+    },
+    {
+      "name": "replay_saved",
+      "value": "已保留原播放位置和佇列"
+    },
+    {
+      "name": "replay_failed",
+      "value": "部分批註無法播放，已略過"
+    },
+    {
+      "name": "replay_end",
+      "value": "結束回聽"
+    },
+    {
+      "name": "replay_pause",
+      "value": "暫停"
+    },
+    {
+      "name": "replay_play",
+      "value": "繼續播放"
+    },
+    {
+      "name": "replay_close",
+      "value": "關閉"
     }
   ]
 }

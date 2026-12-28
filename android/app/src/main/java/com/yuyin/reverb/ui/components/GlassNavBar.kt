@@ -53,6 +53,16 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import com.yuyin.reverb.R
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -60,7 +70,7 @@ import kotlin.math.roundToInt
 
 /** tab 项规格:图标与文案。**数量由父级决定**(2026-10-08 起 3 项,鸿蒙 GlassTabBar 同步)。
  * 栏内所有几何都按 `tabs.size` 通式算,加/减一格不需要改这里。 */
-data class GlassTabSpec(val label: String, val icon: ImageVector)
+data class GlassTabSpec(val label: String, val icon: ImageVector, val outline: ImageVector? = null)
 
 // ———————————————————————————————— 玻璃参数 ————————————————————————————————
 // 与鸿蒙 `view/GlassTabBar.ets` **同值同义**。改任何一档要两端一起改,
@@ -95,14 +105,7 @@ private const val BASE_TINT = 0.85f
 /** 栏底发丝描边的浓度。 */
 private const val BASE_RIM = 0.45f
 
-/**
- * **唯一的宽高比**。静止底和透镜共用这一个数 —— 这就是"等比例放大"的实现方式。
- *
- * ⚠️ 之前宽和高是两个独立常量(底 58×44 = 1.3,镜 95×53 = 1.8),于是从静止到拖动
- * 读起来是"一颗短椭圆被拉成长椭圆",被否:"静止状态也是个长椭圆,从静止到拖动是
- * 等比例放大,而不是由短变长"。现在 `lensH = lensW / ASPECT`,形变只发生在
- * **按下那一下**、且只改宽度,所以形状**恒为长椭圆**。
- */
+/** 标准字号的宽高比。大字时只增加轨道高度，静止底与按下透镜始终按同一倍率缩放。 */
 private const val ASPECT = 1.9f
 
 /**
@@ -151,23 +154,45 @@ private const val LENS_SCALE = 1.22f
  * 播放条展开态那一档 + 手势区),这等价于鸿蒙那边 `barFootprint()` 的"同一个式子算两处",
  * 不要再在别处写第二个栏高。
  */
-val GLASS_BAR_H = 64.dp
+val GLASS_BAR_H: Dp @Composable get() = LocalNavLayout.current.height
 
-/**
- * 整条栏距屏幕左右:胶囊放大后不能顶出屏幕(12 那一档被反馈"栏太长、顶到边")。
- * **播放条胶囊读同一个数**(见 `Components.MINI_SIDE_PAD`)—— 宽度只有一个来源,
- * 栏改了播放条跟着改,不会各漂各的;鸿蒙那边是同一对常量
- * (`BAR_SIDE_MARGIN` / `MINI_SIDE_MARGIN`)承担同一条约束。
- */
-val GLASS_SIDE_PAD = 0.dp
+internal data class NavLayout(val height: Dp, val labelHeight: Dp)
+internal val LocalNavLayout = staticCompositionLocalOf { NavLayout(64.dp, 16.dp) }
 
-/**
- * tab 内容的中心从栏边缘内收这么多 —— 按钮间距就是这么收小的。
- * ⚠️ 这层 padding **只影响内容行与 [slotCx]**,不影响 [tabAt] 的命中带(那条按整栏宽度均分)。
- * 两项时两者唯一分界都在 barW/2,对称到看不出差别;三项起分界与内容中心差 2·内收量/3
- * (本机量:363dp 栏宽 ⇒ 约 15dp),而每格内容离最近分界还有 40dp 以上,所以点不偏 ——
- * 但**别把它当"命中带与内容带对齐"**,槽数再往上加要重算这个余量。
- */
+@Composable
+private fun tabLabelStyle(): androidx.compose.ui.text.TextStyle {
+    // 只约束常驻三格的标签，叠加极大字号时保留正文可用空间。
+    val size = with(LocalDensity.current) { minOf(12.sp.toDp(), 20.dp).toSp() }
+    return MaterialTheme.typography.labelSmall.copy(
+        fontSize = size, lineHeight = size * 1.3f, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+        letterSpacing = 0.sp, lineBreak = LineBreak.Paragraph, hyphens = Hyphens.Auto
+    )
+}
+
+/** 长译名换行时按最高标签增高底栏，按钮仍占整格，手势和列表让位共用测量结果。 */
+@Composable
+internal fun rememberNavLayout(): NavLayout {
+    val labels = listOf(stringResource(R.string.nav_discover), stringResource(R.string.nav_feed),
+        stringResource(R.string.nav_library))
+    val screen = LocalConfiguration.current.screenWidthDp.dp
+    val side = GLASS_SIDE_PAD
+    val style = tabLabelStyle()
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    return remember(labels, screen, density, style, measurer) {
+        with(density) {
+            val width = ((screen - side * 2 - ITEM_INSET * 2) / labels.size - 8.dp).roundToPx().coerceAtLeast(1)
+            val layouts = labels.map { measurer.measure(it, style, constraints = Constraints(maxWidth = width)) }
+            val height = layouts.maxOf { it.size.height }.toDp() + 1.dp
+            NavLayout(maxOf(64.dp, height + 37.dp), height)
+        }
+    }
+}
+
+/** 悬浮栏、播放条和文字测量共用外距，手势区在垂直方向单独避让。 */
+val GLASS_SIDE_PAD: Dp @Composable get() = navMargin(LocalConfiguration.current.screenWidthDp).dp
+
+/** 内缩后均分，图标、透镜和相邻格的触摸分界都在这一坐标系。 */
 private val ITEM_INSET = 22.dp
 
 /**
@@ -240,11 +265,11 @@ private const val DOUBLE_TAP_MS = 380L
  *    但整条栏不能长到顶出屏幕;
  * ③ 形变只属于透镜,且**只由按下那一下决定**(`lensScaleOf`):前缘 1:1 跟手 = 位置跟手,
  *    宽度**不**随拖动幅度变化;粘滞感由落位时的位移过冲表达。
- *    高度永远 = 宽 / [ASPECT],所以按下放大是等比例放大;
+ *    高度随底栏内容调整,所以按下放大是等比例放大;
  * ④ 动画要 iOS 那种带轻微过冲的弹簧,不要急刹(见 [DAMP_GROWTH] / [DAMP_PILL]);
  * ⑤ **玻璃只在触碰期间存在**。常驻一颗大玻璃 = 静止画面被一颗药丸占掉,
  *    与参考片"平时安静、按住才鼓出来"完全相反;
- * ⑥ 静止底与透镜**同一个宽高比**([ASPECT]),而且按下时读**同一条放大曲线** ——
+ * ⑥ 静止底与透镜**同一个宽高比**(常规字号为 [ASPECT]),而且按下时读**同一条放大曲线** ——
  *    两者尺寸恒等、任何时候都同心同形,不会错开成两颗(见 H107)。
  *
  * 走过的八条弯路,不要再回去(完整过程见鸿蒙侧与 H96/H97/H98):
@@ -367,7 +392,7 @@ fun GlassNavBar(
     )
 
     val restWpx = with(density) { REST_W.toPx() }
-    val itemInsetPx = with(density) { ITEM_INSET.toPx() }
+    val itemInsetPx = with(density) { ITEM_INSET.roundToPx().toFloat() }
     val settleSpec = spring<Float>(dampingRatio = DAMP_PILL, stiffness = SPRING_STIFFNESS)
 
     var barWpx by remember { mutableFloatStateOf(0f) }
@@ -445,14 +470,7 @@ fun GlassNavBar(
     /** 静止底中心 = 槽位判定用的那个点(见 [settle] 里的 H94 说明) */
     fun pillCx(): Float = pillPx() + restWpx / 2f
 
-    fun tabAt(x: Float): Int {
-        if (slotW() <= 0f) return 0
-        // 均分槽位直接 floor:x 落在哪个槽就是哪个 tab。原先的 (x + halfW/2)/halfW
-        // 算的是「离 halfW 的整数倍最近」,而槽中心在半个槽宽处 —— 结果是发现
-        // tab 自己的右半边全部被判成音阁:点已选中的发现,药丸预览跳去音阁、松手
-        // 连页面也切过去(H90 用户反馈)。
-        return (x / slotW()).toInt().coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
-    }
+    fun tabAt(x: Float): Int = navIndex(x, barWpx, itemInsetPx, tabs.size)
 
     // 选中项变化(含首次量宽)→ 药丸弹簧吸过去。拖拽期间不插手,松手路径自己收。
     LaunchedEffect(barWpx, selected) {
@@ -687,8 +705,8 @@ fun GlassNavBar(
 
             // 0) 静止底:唯一常驻的选中标记。位置钉在 pillPx(那条 1:1 跟手的边)上,
             //    所以拖动中它跟着手指走;松手后玻璃缩没,灰底停在新的选中项 —— 交接是连续的。
-            //    **尺寸和透镜共用同一条 [lensScaleOf] 曲线**:两者同中心、同 [ASPECT]
-            //    (REST_W = REST_H × ASPECT,透镜宽 = REST_W × s、高 = 宽 ÷ ASPECT = REST_H × s),
+            //    **尺寸和透镜共用同一条 [lensScaleOf] 曲线**:两者同中心、同宽高比
+            //    (宽 = REST_W × s，高 = (栏高 - 10dp) × s),
             //    所以按住时两颗椭圆**逐帧完全重合**。之前灰底恒为 REST_W、玻璃 1.22 倍盖上去,
             //    半透明的玻璃就把"小一号的灰底"透出来,读成透镜里另画了一颗椭圆(见 H107)。
             if (ready) {
@@ -704,7 +722,7 @@ fun GlassNavBar(
                             val w = with(density) { (REST_W * restScale).toPx() }
                             IntOffset((pillPx() + (restWpx - w) / 2f).roundToInt(), 0)
                         }
-                        .size(width = REST_W * restScale, height = REST_H * restScale)
+                        .size(width = REST_W * restScale, height = (GLASS_BAR_H - 10.dp) * restScale)
                         .background(
                             color = colorScheme.onSurfaceVariant.copy(alpha = REST_TINT),
                             shape = CircleShape
@@ -765,7 +783,7 @@ private fun lensScaleOf(alpha: Float): Float = 1f + (LENS_SCALE - 1f) * alpha
  *
  * 尺寸是**直接改 width/height**,不是图层缩放:缩放会把高光边和渐变一起放大,读起来是
  * "一张图放大"而不是"一颗玻璃长大"。宽度只有一个来源 —— 按下放大([lensScaleOf])×
- * 静止底宽([REST_W]),**式子里没有任何拖动量**;高度由 [ASPECT] 从宽度倒推,
+ * 静止底宽([REST_W]),**式子里没有任何拖动量**;高度由实际栏高扣去上下留白,
  * 所以静止/按住两态比例一致(形状不变量)。
  *
  * 抽成独立 composable 是为了**失效范围**:它的尺寸在按下/松手的 ~200ms 里逐帧变,
@@ -787,8 +805,7 @@ private fun GlassLens(
     val lensA = lensAlphaOf(growth.value)
     val glassK = if (isDark) GLASS_K_DARK else 1f
     val lw = REST_W * lensScaleOf(lensA)
-    /** 高度**永远由宽度除以 [ASPECT] 得出** —— 这一行就是"等比例放大"的全部实现 */
-    val lh = lw / ASPECT
+    val lh = (GLASS_BAR_H - 10.dp) * lensScaleOf(lensA)
 
     Box(
         modifier
@@ -882,24 +899,32 @@ private fun TabItemsRow(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                val chosen = active == idx
+                // RSS 没有实心变体，选中时用实心圆衬底，保留原来的波纹轮廓。
+                val disk = chosen && tab.outline == null
                 Icon(
-                    tab.icon,
+                    if (chosen) tab.icon else tab.outline ?: tab.icon,
                     contentDescription = null,
-                    tint = if (active == idx) colorScheme.primary else colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(19.dp)
+                    tint = when {
+                        disk -> colorScheme.onPrimary
+                        chosen -> colorScheme.primary
+                        else -> colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(20.dp).then(
+                        if (disk) Modifier.background(colorScheme.primary, CircleShape).padding(3.dp)
+                        else Modifier
+                    )
                 )
                 Spacer(Modifier.height(2.dp))
-                Text(
-                    tab.label,
-                    // 11sp / 0.5sp 字距 == 鸿蒙 TypeScale.caption + Tracking.caption。
-                    // 曾经为了收小整条栏压到 9,理由是"两字的文案比图标还宽,透镜就得跟着变宽" ——
-                    // 那条链已经不成立了(透镜远大于内容块),而 9 号字真机上读起来太小。
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        letterSpacing = 0.5.sp
-                    ),
-                    color = if (active == idx) colorScheme.primary else colorScheme.onSurfaceVariant
-                )
+                Box(
+                    Modifier.height(LocalNavLayout.current.labelHeight).padding(horizontal = 3.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        tab.label, style = tabLabelStyle(), textAlign = TextAlign.Center,
+                        color = if (chosen) colorScheme.primary else colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

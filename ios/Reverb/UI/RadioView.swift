@@ -13,6 +13,8 @@ struct RadioView: View {
     @State private var query = ""
     @State private var searching = false
     @State private var searched = false
+    @State private var searchError = false
+    @State private var searchTask: Task<Void, Never>?
     @State private var results: [Station] = []
     @State private var popular: [Station] = []
     @State private var popularLoading = false
@@ -34,17 +36,13 @@ struct RadioView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(Text("电台"))
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+        .pageSurface()
+        .navigationTitle(Text("直播电台"))
+        .searchable(text: searchText, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: Text("搜索电台名称"))
-        .onSubmit(of: .search) {
-            Task { await runSearch() }
-        }
-        .onChange(of: query) { _, v in
-            if v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                searched = false
-                results = []
-            }
+        .onSubmit(of: .search) { runSearch() }
+        .onDisappear {
+            if searching { clearSearch() }
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -74,13 +72,16 @@ struct RadioView: View {
         }
     }
 
-    /// 只让「我的电台」那段有内容;没有时给一句引导(与 Android 空态同一句)。
+    /// 手动添加与目录加载状态独立。
     @ViewBuilder private var mySection: some View {
         Section {
             if env.stations.stations.isEmpty {
-                Text("还没有自己的电台。点右上角「+」手动添加，或从下面挑一个")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                Button { editor = .new } label: {
+                    Label("添加直播地址", systemImage: "plus.circle")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("radio.manual")
             } else {
                 ForEach(env.stations.stations) { s in
                     row(s, mine: true)
@@ -106,6 +107,8 @@ struct RadioView: View {
                     ProgressView()
                     Text("正在搜索…").foregroundStyle(.secondary)
                 }
+            } else if searchError {
+                directoryUnavailable { runSearch() }
             } else if results.isEmpty {
                 Text("没找到这个电台，换个名字试试").font(.callout).foregroundStyle(.secondary)
             } else {
@@ -113,6 +116,17 @@ struct RadioView: View {
             }
         } header: {
             Text("搜索结果")
+        }
+    }
+
+    private func directoryUnavailable(retry: @escaping () -> Void) -> some View {
+        HStack {
+            Text("在线目录暂时连不上").font(.callout).foregroundStyle(.secondary)
+            Spacer()
+            Button("重试", action: retry)
+                .buttonStyle(.borderless)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("radio.retry")
         }
     }
 
@@ -124,12 +138,7 @@ struct RadioView: View {
                     Text("正在获取…").foregroundStyle(.secondary)
                 }
             } else if popularError && popular.isEmpty {
-                HStack {
-                    Text("在线目录暂时连不上").font(.callout).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("重试") { Task { await loadPopular() } }
-                        .buttonStyle(.borderless)
-                }
+                directoryUnavailable { Task { await loadPopular() } }
             } else if popular.isEmpty {
                 Text("暂时没有可以推荐的电台").font(.callout).foregroundStyle(.secondary)
             } else {
@@ -233,21 +242,44 @@ struct RadioView: View {
         guard popular.isEmpty, !popularLoading else { return }
         popularLoading = true
         popularError = false
-        let list = await RadioBrowserSource.popular()
-        popular = list
-        popularError = list.isEmpty
-        popularLoading = false
+        defer { popularLoading = false }
+        let list = await RadioBrowserSource.popularResult()
+        guard !Task.isCancelled else { return }
+        popular = list ?? []
+        popularError = list == nil
     }
 
-    @MainActor private func runSearch() async {
+    // 输入和提交可能在同一帧发生，避免 onChange 在提交后取消刚发出的搜索。
+    private var searchText: Binding<String> {
+        Binding(get: { query }, set: { value in
+            if query.trimmingCharacters(in: .whitespacesAndNewlines)
+                != value.trimmingCharacters(in: .whitespacesAndNewlines) {
+                clearSearch()
+            }
+            query = value
+        })
+    }
+
+    private func clearSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        searching = false
+        searched = false
+        searchError = false
+        results = []
+    }
+
+    @MainActor private func runSearch() {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        clearSearch()
         guard !q.isEmpty else { return }
         searching = true
         searched = true
-        let list = await RadioBrowserSource.search(q)
-        // 用户可能在等待期间又改了词:只认最后一次(与鸿蒙那代 generation 守卫同一条)。
-        if query.trimmingCharacters(in: .whitespacesAndNewlines) == q {
-            results = list
+        searchTask = Task {
+            let list = await RadioBrowserSource.searchResult(q)
+            guard !Task.isCancelled else { return }
+            results = list ?? []
+            searchError = list == nil
             searching = false
         }
     }
@@ -336,6 +368,7 @@ struct RadioEditorView: View {
                     }
                 }
             }
+            .pageSurface()
             .navigationTitle(Text(existing == nil ? "添加电台" : "编辑电台"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

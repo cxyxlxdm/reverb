@@ -33,6 +33,7 @@ struct TranscriptPage: View {
     @State private var anchorAt: Date = Date()
 
     // 全文搜索。匹配结果在**状态变化时**算一次(硬规矩 6),渲染只按句下标查表。
+    @State private var writing = false
     @State private var searching = false
     @State private var query = ""
     @State private var cursor = 0
@@ -100,13 +101,29 @@ struct TranscriptPage: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
-            header
-            translationStatus
-            content
+        GeometryReader { proxy in
+            let narrow = TranscriptNotebook.usesDrawer(proxy.size.width)
+            ZStack(alignment: .trailing) {
+                HStack(spacing: 0) {
+                    VStack(spacing: 12) {
+                        header
+                        translationStatus
+                        content
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    if writing && !narrow {
+                        Divider()
+                        notebook.frame(width: min(380, proxy.size.width * 0.41))
+                    }
+                }
+                if narrow && writing {
+                    Color.black.opacity(0.14).onTapGesture { writing = false }
+                    notebook.frame(width: min(340, proxy.size.width - 24))
+                }
+            }
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 16)
         .task(id: episode.id + "|" + localeId) {
             // 换集/换语言:在途翻译与旧译文一并作废(磁盘缓存不动)
             translator.reset()
@@ -125,6 +142,10 @@ struct TranscriptPage: View {
         .task(id: episode.id) { prepareShareFiles(transcripts.segments) }
     }
 
+    private var notebook: some View {
+        EpisodeNotebook(episode: episode, store: env.notes) { writing = false }
+    }
+
     // MARK: - 头部
 
     private var header: some View {
@@ -141,6 +162,9 @@ struct TranscriptPage: View {
                 HStack {
                     Text("转录").font(.headline)
                     Spacer()
+                    Button { writing.toggle() } label: { Image(systemName: "note.text") }
+                        .buttonStyle(.borderless)
+                        .help("我的笔记").accessibilityLabel(Text("我的笔记"))
                     Button {
                         searching = true
                     } label: {
@@ -302,30 +326,42 @@ struct TranscriptPage: View {
         let cur = currentIndex
         let marks = searchResult.rangesByIndex[idx] ?? []
         let markColor = Color.primary.opacity(0.20)
-        VStack(alignment: .leading, spacing: 3) {
-            Group {
-                if idx == cur {
-                    KaraokeLine(seg: seg, accent: accent,
-                                anchorMs: anchorMs, anchorAt: anchorAt,
-                                speed: player.speed, isPlaying: player.isPlaying && active,
-                                marks: marks, markColor: markColor)
-                } else if marks.isEmpty {
-                    Text(seg.text).foregroundColor(idx < (cur ?? -1) ? .secondary : .primary)
-                } else {
-                    Text(Self.marked(seg.text, marks, color: markColor))
-                        .foregroundColor(idx < (cur ?? -1) ? .secondary : .primary)
+        HStack(alignment: .top, spacing: 10) {
+            VStack(spacing: 5) {
+                Button(Fmt.clock(seg.startMs)) { player.seek(toMs: seg.startMs) }
+                    .font(.caption.monospacedDigit()).buttonStyle(.borderless)
+                Button {
+                    env.notebook.anchor(episode, at: seg.startMs)
+                    writing = true
+                } label: { Image(systemName: "plus.circle").frame(width: 28, height: 24) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text("用这句的时间写笔记")).help("用这句的时间写笔记")
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Group {
+                    if idx == cur {
+                        KaraokeLine(seg: seg, accent: accent,
+                                    anchorMs: anchorMs, anchorAt: anchorAt,
+                                    speed: player.speed, isPlaying: player.isPlaying && active,
+                                    marks: marks, markColor: markColor)
+                    } else if marks.isEmpty {
+                        Text(seg.text).foregroundColor(idx < (cur ?? -1) ? .secondary : .primary)
+                    } else {
+                        Text(Self.marked(seg.text, marks, color: markColor))
+                            .foregroundColor(idx < (cur ?? -1) ? .secondary : .primary)
+                    }
+                }
+                .font(.body)
+                // 译文是**正文的第二行**,不是另开一页:对照着读才是这个功能的意义,
+                // 也免得两个视图各滚各的、播放高亮还得对两次。
+                if translator.showsTranslation, let t = translated(idx) {
+                    Text(t).font(.callout).foregroundStyle(.secondary)
                 }
             }
-            .font(.body)
-            // 译文是**正文的第二行**,不是另开一页:对照着读才是这个功能的意义,
-            // 也免得两个视图各滚各的、播放高亮还得对两次。
-            if translator.showsTranslation, let t = translated(idx) {
-                Text(t).font(.callout).foregroundStyle(.secondary)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { player.seek(toMs: seg.startMs) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture { player.seek(toMs: seg.startMs) }
         .id(idx)
     }
 

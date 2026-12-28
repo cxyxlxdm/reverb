@@ -118,9 +118,9 @@ private struct SettingsForm: View {
                 Picker("地区", selection: $settings.regionOverride) {
                     ForEach(regions, id: \.code) { Text(LocalizedStringKey($0.name)).tag($0.code) }
                 }
-                Picker("电台模式", selection: $settings.contextualRadio) {
-                    Text("随机").tag(false)
-                    Text("情境").tag(true)
+                Picker("随心听", selection: $settings.contextualRadio) {
+                    Text("随机连播").tag(false)
+                    Text("情境连播").tag(true)
                 }
             }
 
@@ -186,8 +186,8 @@ private struct SettingsForm: View {
             if settings.lanSyncEnabled {
                 Section("局域网") {
                     SettingsRowButton(
-                        title: "局域网同步",
-                        subtitle: Text("在同一 Wi-Fi 下与另一台设备合并订阅、收藏、印记、批注与进度，正在听的一集可接着听"),
+                        title: "同步与接着听",
+                        subtitle: Text("两台设备连接同一 Wi-Fi，同时打开同步页。配对后可在另一台接着听。"),
                         systemImage: "wifi.router",
                         showsChevron: true
                     ) { showLanSync = true }

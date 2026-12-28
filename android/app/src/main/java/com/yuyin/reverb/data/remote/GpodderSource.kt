@@ -16,11 +16,11 @@ class GpodderSource(private val client: OkHttpClient) {
 
     private val TAG = "gpodder"
 
-    suspend fun search(term: String, limit: Int = 30): List<Podcast> = withContext(Dispatchers.IO) {
+    suspend fun search(term: String, limit: Int = 30): List<Podcast>? = withContext(Dispatchers.IO) {
         if (term.isBlank()) return@withContext emptyList()
         val url = "https://gpodder.net/search.json?q=${enc(term)}"
         com.yuyin.reverb.util.Logger.d(TAG, "search")
-        parse(get(url), limit).also { com.yuyin.reverb.util.Logger.i(TAG, "search count=${it.size}") }
+        parse(get(url), limit).also { com.yuyin.reverb.util.Logger.i(TAG, "search count=${it?.size}") }
     }
 
     private fun get(url: String): String? = try {
@@ -44,8 +44,8 @@ class GpodderSource(private val client: OkHttpClient) {
         null
     }
 
-    private fun parse(json: String?, limit: Int): List<Podcast> {
-        if (json.isNullOrBlank()) return emptyList()
+    private fun parse(json: String?, limit: Int): List<Podcast>? {
+        if (json.isNullOrBlank()) return null
         return try {
             val arr = JSONArray(json)
             val out = ArrayList<Podcast>()
@@ -69,7 +69,7 @@ class GpodderSource(private val client: OkHttpClient) {
             }
             out
         } catch (e: Exception) {
-            emptyList()
+            null
         }
     }
 

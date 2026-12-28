@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Translation
 
 /// 段落 = 连续 3 句(≈3 行),段间比行间多留 `paraGap`。
@@ -23,6 +24,7 @@ struct TranscriptPage: View {
 
     let episode: Episode
     let accent: Color
+    @Binding var readingLine: Int?
     var active: Bool = true
 
     // 进度每 0.5s 一跳,靠这对锚点在两次采样之间逐帧外推,当前句才会逐字推进。
@@ -78,8 +80,33 @@ struct TranscriptPage: View {
         return t.isEmpty ? nil : t
     }
 
-    /// 搜索且有关键词时不自动跟读 —— 否则播放每两句就把用户从命中处拽走。
-    private var autoFollow: Bool { !(searching && !trimmedQuery.isEmpty) }
+    /// 开始识别时可跟随新稿。用户主动回到播放处后只跟播放头，即使识别仍在继续。
+    private enum Follow { case automatic, reading, playback }
+    @State private var follow: Follow = .automatic
+    @State private var selection: UITextView?
+
+    private func updateSelection(_ text: UITextView, selected: Bool) {
+        if selected {
+            readHere()
+            selection = text
+        } else if selection === text {
+            selection = nil
+        }
+    }
+
+    private func clearSelection() {
+        selection?.selectedTextRange = nil
+        selection?.resignFirstResponder()
+        selection = nil
+    }
+
+    @AccessibilityFocusState private var focusedLine: Int?
+
+    private func readHere() {
+        guard follow != .reading else { return }
+        follow = .reading
+        scrollTarget = nil
+    }
 
     private var localeId: String {
         switch env.settings.language {
@@ -104,14 +131,23 @@ struct TranscriptPage: View {
         .padding(.vertical, 16)
         .task(id: episode.id + "|" + localeId) {
             // 换集/换语言:在途翻译与旧译文一并作废(磁盘缓存不动)
+            follow = readingLine == nil ? .automatic : .reading
+            closeSearch()
             translator.reset()
             await transcripts.prepare(episode: episode, localeId: localeId)
         }
+        .onDisappear { clearSelection() }
         .onChange(of: player.positionMs) { _, new in
             anchorMs = new
             anchorAt = Date()
         }
-        // 稿子变了(流式追加 / 换集)就重算一次命中;关键词没变时命中位置会随后移,必须跟着重算
+        .onChange(of: trimmedQuery) { _, _ in
+            refreshSearch(transcripts.segments, locateFirst: true)
+        }
+        .onChange(of: focusedLine) { _, line in
+            if line != nil { readHere() }
+        }
+        // 新增稿件只刷新匹配范围，不能把读者拉回第一处。
         .onChange(of: transcripts.segments) { _, segs in
             refreshSearch(segs)
             prepareShareFiles(segs)
@@ -133,6 +169,7 @@ struct TranscriptPage: View {
                 Text("转录").font(.headline)
                 Spacer()
                 Button {
+                    readHere()
                     searching = true
                 } label: {
                     Image(systemName: "magnifyingglass")
@@ -156,13 +193,18 @@ struct TranscriptPage: View {
 
     // MARK: - 搜索与导出
 
-    private func refreshSearch(_ segments: [TranscribedSegment]) {
+    private func refreshSearch(_ segments: [TranscribedSegment], locateFirst: Bool = false) {
         searchResult = TranscriptSearch.find(segments: segments, query: trimmedQuery)
-        cursor = 0
-        if let first = searchResult.hits.first { scrollTarget = first.index }
+        if locateFirst {
+            cursor = 0
+            scrollTarget = searchResult.hits.first?.index
+        } else {
+            cursor = min(cursor, max(0, searchResult.hits.count - 1))
+        }
     }
 
     private func step(_ delta: Int) {
+        guard selection == nil else { return }
         let hits = searchResult.hits
         guard !hits.isEmpty else { return }
         cursor = ((cursor + delta) % hits.count + hits.count) % hits.count
@@ -176,6 +218,7 @@ struct TranscriptPage: View {
 
     private func closeSearch() {
         searching = false
+        scrollTarget = nil
         query = ""
         cursor = 0
         searchResult = TranscriptSearch.empty
@@ -218,10 +261,9 @@ struct TranscriptPage: View {
             progress("正在准备音频…")
         case .installingModel:
             progress("正在下载语言模型…")
-        case .running:
-            transcriptList(runningTail: true)
-        case .done:
-            transcriptList(runningTail: false)
+        case .running, .done:
+            // 同一份列表保留滚动位置，识别完成时不重建。
+            transcriptList(runningTail: transcripts.state == .running)
         case .failed(let msg):
             retry(msg)
         case .unsupportedLocale:
@@ -282,46 +324,42 @@ struct TranscriptPage: View {
 
     @ViewBuilder private func row(idx: Int, seg: TranscribedSegment, current: Int?) -> some View {
         let marks = searchResult.rangesByIndex[idx] ?? []
-        let markColor = Color.primary.opacity(0.20)
-        VStack(alignment: .leading, spacing: 3) {
-            Group {
-                if idx == current {
-                    KaraokeLine(seg: seg, accent: accent,
-                                anchorMs: anchorMs, anchorAt: anchorAt,
-                                speed: player.speed, isPlaying: player.isPlaying && active,
-                                marks: marks, markColor: markColor)
-                } else if marks.isEmpty {
-                    Text(seg.text).foregroundColor(idx < (current ?? -1) ? .secondary : .primary)
-                } else {
-                    Text(Self.marked(seg.text, marks, color: markColor))
-                        .foregroundColor(idx < (current ?? -1) ? .secondary : .primary)
+        let clock = Fmt.clock(seg.startMs)
+        let isCurrent = idx == current
+        HStack(alignment: .top, spacing: 10) {
+            Button {
+                guard selection == nil else { return }
+                player.seek(toMs: seg.startMs)
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "play.fill").imageScale(.small)
+                    Text(verbatim: clock).monospacedDigit()
+                }
+                .font(.caption.weight(.medium))
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .frame(minWidth: 54, minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text("播放") + Text(verbatim: " " + Fmt.spokenClock(seg.startMs)))
+            .accessibilityIdentifier("transcript.seek.\(idx)")
+            .disabled(selection != nil)
+            .foregroundStyle(isCurrent ? accent : .secondary)
+
+            VStack(alignment: .leading, spacing: 3) {
+                KaraokeLine(seg: seg, accent: accent, anchorMs: anchorMs, anchorAt: anchorAt,
+                            speed: player.speed, isPlaying: player.isPlaying && active,
+                            highlight: isCurrent && follow != .reading, past: idx < (current ?? -1),
+                            marks: marks, onSelection: updateSelection)
+                    .accessibilityIdentifier("transcript.text.\(idx)")
+                    .accessibilityFocused($focusedLine, equals: idx)
+                if translator.showsTranslation, let t = translated(idx) {
+                    SelectableLine(text: t, secondary: true, style: .callout, onSelection: updateSelection)
                 }
             }
-            .font(.body)
-            // 译文是正文的第二行:对照着读才是这个功能的意义。
-            if translator.showsTranslation, let t = translated(idx) {
-                Text(t).font(.callout).foregroundStyle(.secondary)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 9)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture { player.seek(toMs: seg.startMs) }
         .id(idx)
-    }
-
-    /// 把命中区间贴到底色上。区间是**字符下标**(见 `TranscriptSearch`),这里的切片单位也是 Character。
-    static func marked(_ text: String, _ ranges: [Range<Int>], color: Color) -> AttributedString {
-        var a = AttributedString(text)
-        let chars = a.characters
-        for r in ranges {
-            let lower = max(0, min(r.lowerBound, text.count))
-            let upper = max(lower, min(r.upperBound, text.count))
-            guard upper > lower else { continue }
-            let lo = chars.index(chars.startIndex, offsetBy: lower)
-            let hi = chars.index(chars.startIndex, offsetBy: upper)
-            a[lo..<hi].backgroundColor = color
-        }
-        return a
     }
 
     private func transcriptList(runningTail: Bool) -> some View {
@@ -351,11 +389,51 @@ struct TranscriptPage: View {
                         .id("tail")
                     }
                 }
+                .scrollTargetLayout()
                 .padding(.vertical, 4)
-                .textSelection(.enabled)
             }
-            .onChange(of: currentIndex) { _, new in
-                if !runningTail, autoFollow, let new {
+            // 只记手动阅读位置。跟播与搜索的程序化滚动仍交给 ScrollViewReader。
+            .scrollPosition(id: Binding(
+                get: { readingLine },
+                set: { line in
+                    if follow == .reading, let line { readingLine = line }
+                }
+            ), anchor: .top)
+            // 只响应真实手势，scrollTo 和新增尾句引发的布局变化不算手动阅读。
+            .simultaneousGesture(DragGesture(minimumDistance: 5).onChanged { _ in readHere() })
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.24).onEnded { _ in readHere() })
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if selection != nil {
+                    Button("取消选择", action: clearSelection)
+                        .frame(minHeight: 44)
+                        .padding(.vertical, 4)
+                } else if follow == .reading {
+                    Button {
+                        closeSearch()
+                        follow = .playback
+                        readingLine = nil
+                        if let index = current ?? transcripts.segments.indices.first {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                proxy.scrollTo(index, anchor: .center)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "waveform")
+                            Text("回到正在听")
+                            Text(Fmt.clock(player.positionMs)).monospacedDigit()
+                                .accessibilityLabel(Text(verbatim: Fmt.spokenClock(player.positionMs)))
+                        }
+                        .font(.callout.weight(.medium))
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(.regularMaterial, in: Capsule())
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .onChange(of: current, initial: true) { _, new in
+                if readingLine == nil, follow != .reading, !runningTail || follow == .playback, let new {
                     withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(new, anchor: .center) }
                 }
             }
@@ -367,10 +445,10 @@ struct TranscriptPage: View {
                 }
             }
             .onChange(of: transcripts.segments.count) { _, _ in
-                if runningTail { withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo("tail", anchor: .bottom) } }
+                if runningTail, follow == .automatic { withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo("tail", anchor: .bottom) } }
             }
             .onChange(of: transcripts.volatileTail) { _, _ in
-                if runningTail { proxy.scrollTo("tail", anchor: .bottom) }
+                if runningTail, follow == .automatic { proxy.scrollTo("tail", anchor: .bottom) }
             }
         }
     }
@@ -385,80 +463,109 @@ struct TranscriptPage: View {
 }
 
 /// 当前句逐字高亮:进度只有 0.5s 一跳,这里逐帧外推,按预铺的字符时间线点亮。
+/// 一句只用一个原生文本视图。长按、拖选和复制期间不替换文字，选区不会被播放时钟重置。
+private struct SelectableLine: UIViewRepresentable {
+    let text: String
+    let secondary: Bool
+    var style: UIFont.TextStyle = .body
+    var marks: [Range<Int>] = []
+    var accent: Color = .primary
+    var spoken = 0
+    let onSelection: (UITextView, Bool) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var onSelection: (UITextView, Bool) -> Void
+        init(_ onSelection: @escaping (UITextView, Bool) -> Void) { self.onSelection = onSelection }
+        func textViewDidChangeSelection(_ view: UITextView) {
+            onSelection(view, view.selectedRange.length > 0)
+        }
+        func textViewDidEndEditing(_ view: UITextView) { onSelection(view, false) }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onSelection) }
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.isEditable = false
+        view.isSelectable = true
+        view.isScrollEnabled = false
+        view.backgroundColor = .clear
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.adjustsFontForContentSizeCategory = true
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.delegate = context.coordinator
+        return view
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width > 0 else { return nil }
+        return uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.onSelection = onSelection
+        if view.selectedRange.length > 0 && view.text == text { return }
+        let font = UIFont.preferredFont(forTextStyle: style, compatibleWith: view.traitCollection)
+        let output = NSMutableAttributedString(string: text, attributes: [
+            .font: font, .foregroundColor: secondary ? UIColor.secondaryLabel : UIColor.label
+        ])
+        // 搜索按字符编号，UITextView 按 UTF-16 计数。
+        for range in marks {
+            let start = max(0, min(range.lowerBound, text.count))
+            let end = min(range.upperBound, text.count)
+            guard end > start else { continue }
+            let lo = text.index(text.startIndex, offsetBy: start)
+            let hi = text.index(text.startIndex, offsetBy: end)
+            output.addAttribute(.backgroundColor, value: UIColor.label.withAlphaComponent(0.20),
+                                range: NSRange(lo..<hi, in: text))
+        }
+        if spoken > 0 {
+            output.addAttribute(.foregroundColor, value: UIColor(accent),
+                                range: NSRange(location: 0, length: text.prefix(spoken).utf16.count))
+        }
+        if !view.attributedText.isEqual(to: output) { view.attributedText = output }
+    }
+}
+
 private struct KaraokeLine: View {
     let accent: Color
     let anchorMs: Int
     let anchorAt: Date
     let speed: Double
     let isPlaying: Bool
-    var marks: [Range<Int>] = []
-    var markColor: Color = .clear
-
+    let highlight: Bool
+    let past: Bool
+    let marks: [Range<Int>]
+    let onSelection: (UITextView, Bool) -> Void
     private let fullText: String
     private let charEndMs: [Int]
     private let segEndMs: Int
 
-    init(seg: TranscribedSegment, accent: Color, anchorMs: Int, anchorAt: Date, speed: Double, isPlaying: Bool,
-         marks: [Range<Int>] = [], markColor: Color = .clear) {
+    init(seg: TranscribedSegment, accent: Color, anchorMs: Int, anchorAt: Date, speed: Double,
+         isPlaying: Bool, highlight: Bool, past: Bool, marks: [Range<Int>],
+         onSelection: @escaping (UITextView, Bool) -> Void) {
         self.accent = accent
         self.anchorMs = anchorMs
         self.anchorAt = anchorAt
         self.speed = max(0.1, speed)
         self.isPlaying = isPlaying
+        self.highlight = highlight
+        self.past = past
         self.marks = marks
-        self.markColor = markColor
-        let (t, times) = Self.timeline(seg)
-        self.fullText = t
-        self.charEndMs = times
-        self.segEndMs = max(seg.endMs, seg.startMs)
+        self.onSelection = onSelection
+        (fullText, charEndMs) = highlight ? Self.timeline(seg) : (seg.text, [])
+        segEndMs = max(seg.endMs, seg.startMs)
     }
 
     var body: some View {
-        if isPlaying {
-            TimelineView(.animation) { ctx in
-                reveal(at: clampedMs(for: ctx.date))
-            }
-        } else {
-            reveal(at: anchorMs)
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !highlight || !isPlaying)) { ctx in
+            let extra = isPlaying ? Int(max(0, ctx.date.timeIntervalSince(anchorAt)) * 1000 * speed) : 0
+            let ms = min(anchorMs + extra, segEndMs)
+            SelectableLine(text: fullText, secondary: past, marks: marks, accent: accent,
+                           spoken: charEndMs.prefix { $0 <= ms }.count, onSelection: onSelection)
         }
-    }
-
-    private func clampedMs(for date: Date) -> Int {
-        let dt = date.timeIntervalSince(anchorAt)
-        let extra = dt > 0 ? Int(dt * 1000 * speed) : 0
-        return min(anchorMs + extra, segEndMs)
-    }
-
-    /// 已读到的字符用强调色,未读的用主色。
-    ///
-    /// 搜索命中时改走 `AttributedString`:底色和逐字前景色是两种不同的属性,
-    /// 而 `Text + Text` 的拼接只支持前景色。每帧重建的只是一句(几十个字符),开销可控。
-    private func reveal(at ms: Int) -> Text {
-        var n = 0
-        while n < charEndMs.count && charEndMs[n] <= ms { n += 1 }
-        let chars = Array(fullText)
-        let read = min(n, chars.count)
-        if marks.isEmpty {
-            let done = String(chars[0..<read])
-            let rest = String(chars[read...])
-            return Text(done).foregroundColor(accent) + Text(rest).foregroundColor(.primary)
-        }
-        var a = AttributedString(fullText)
-        a.foregroundColor = .primary
-        let idx = a.characters
-        for r in marks {
-            let lower = max(0, min(r.lowerBound, chars.count))
-            let upper = max(lower, min(r.upperBound, chars.count))
-            guard upper > lower else { continue }
-            let lo = idx.index(idx.startIndex, offsetBy: lower)
-            let hi = idx.index(idx.startIndex, offsetBy: upper)
-            a[lo..<hi].backgroundColor = markColor
-        }
-        if read > 0 {
-            let hi = idx.index(idx.startIndex, offsetBy: read)
-            a[..<hi].foregroundColor = accent
-        }
-        return Text(a)
     }
 
     static func timeline(_ seg: TranscribedSegment) -> (String, [Int]) {

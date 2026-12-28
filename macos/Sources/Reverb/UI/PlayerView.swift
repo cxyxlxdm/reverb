@@ -13,6 +13,7 @@ struct PlayerView: View {
     @State private var showStamps = false
     @State private var showNote = false
     /// 章表弹层。与「印记」「批注」同一种容器(popover),点空白处关闭。
+    @AppStorage("chapterArc") private var chapterArc = true
     @State private var showChapters = false
     /// 按下「写批注」那一下冻结的时间。不能直接显示 `player.positionMs`:它每 0.5s 跟着播放器刷新,
     /// 弹窗挂着不动就会看到时间一路往上涨,而用户要的是"我按下的那一秒"。
@@ -22,14 +23,13 @@ struct PlayerView: View {
     /// 还是上一集的,这种"时间对、集错"比两处都错更难被发现(见 A2-3#11)。
     @State private var noteEpisode: Episode?
     @State private var noteDraft = ""
-    @State private var momentURL: URL?
-    @State private var momentArtwork: NSImage?
-    /// 「保存剪藏」失败提示。取消不算失败,所以这个状态只由 `.failed` 置起(见 `ShareCardOutcome`)。
-    @State private var shareCardFailed = false
+    @State private var notebookEpisode: Episode?
+    @State private var postcard: SoundMoment?
     @State private var page: Int? = 0   // 轮播当前页(macOS 14+)
     @State private var noteParagraphs: [String] = []   // 简介按段拆分(解析在渲染路径外,懒排版)
     @State private var noteForEpisode: String = ""      // 上述缓存对应的单集 id
 
+    @State private var night = false
     private let sleepMinutes = [15, 30, 45, 60]
     private let seals: [(seal: String, label: String)] = [
         ("喜", "开心"), ("暖", "治愈"), ("燃", "热血"),
@@ -63,9 +63,12 @@ struct PlayerView: View {
             if let id = player.current?.id { env.chapters.prepare(episodeId: id) }
         }
         // 只给标题、不给正文:与设置页那三条失败提示同形,文案对齐 Android / 鸿蒙的 `share_failed`。
-        .alert("分享图片生成失败", isPresented: $shareCardFailed) {
-            Button("好", role: .cancel) {}
+        .sheet(item: $notebookEpisode) { ep in
+            EpisodeNotebook(episode: ep, store: env.notes) { notebookEpisode = nil }
+                .frame(width: 360, height: 510)
         }
+        .sheet(isPresented: $night) { NightPlayer() }
+        .sheet(item: $postcard) { SoundPostcard(moment: $0) }
     }
 
     // MARK: - 轮播:播放 / 简介 / 转录
@@ -199,6 +202,10 @@ struct PlayerView: View {
             InkWave(color: accent, animating: player.isPlaying && (page ?? 0) == 0)
                 .frame(height: 300)
             Artwork(url: ep.artworkUrl, size: 240, corner: 18)
+                .overlay {
+                    ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,
+                               duration: player.durationMs, tint: accent)
+                }
                 .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
         }
     }
@@ -242,18 +249,29 @@ struct PlayerView: View {
                 .frame(height: 40)
             } else {
                 VStack(spacing: 4) {
-                    Slider(
-                        value: Binding(
-                            get: { dragging ? dragValue : Double(player.positionMs) },
-                            set: { dragValue = $0 }
-                        ),
-                        in: 0...Double(max(1, player.durationMs)),
-                        onEditingChanged: { editing in
-                            if editing { dragging = true }
-                            else { player.seek(toMs: Int(dragValue)); dragging = false }
+                    let totalMs = player.durationMs > 0 ? player.durationMs : max(0, ep.durationSec * 1000)
+                    let sections = env.chapters.episodeId == ep.id ? env.chapters.chapters : []
+                    let marks = AudioMark.sorted(episode: ep, duration: totalMs, notes: env.notes.notes, chapters: sections)
+                    if !marks.isEmpty && totalMs > 0 {
+                        MarkedTrack(marks: marks, duration: totalMs, position: player.positionMs, accent: accent) { ms in
+                            if player.current?.id == ep.id { player.seek(toMs: ms) }
                         }
-                    )
-                    .pointingHandCursor()
+                        .id(ep.id)
+                        .zIndex(5)
+                    } else {
+                        Slider(
+                            value: Binding(
+                                get: { dragging ? dragValue : Double(player.positionMs) },
+                                set: { dragValue = $0 }
+                            ),
+                            in: 0...Double(max(1, player.durationMs)),
+                            onEditingChanged: { editing in
+                                if editing { dragging = true }
+                                else { player.seek(toMs: Int(dragValue)); dragging = false }
+                            }
+                        )
+                        .pointingHandCursor()
+                    }
                     HStack {
                         Text(timeText(dragging ? Int(dragValue) : player.positionMs))
                         Spacer()
@@ -316,6 +334,7 @@ struct PlayerView: View {
     private func chapterPopover(_ ep: Episode) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("章节").font(.headline)
+            Toggle("封面章节进度", isOn: $chapterArc)
             chapterBody(ep)
         }
         .padding(16)
@@ -477,10 +496,14 @@ struct PlayerView: View {
 
             // 睡眠
             Menu {
+                if sleepActive {
+                    Button("夜间播放") { night = true }.accessibilityIdentifier("night.open")
+                    Divider()
+                }
                 ForEach(sleepMinutes, id: \.self) { m in
                     Button("\(m) 分钟") { player.setSleepTimer(minutes: m) }
                 }
-                Button("本集结束") { player.setSleepEndOfEpisode() }
+                if !ep.isLive { Button("本集结束") { player.setSleepEndOfEpisode() } }
                 Divider()
                 Button("关闭") { player.cancelSleep() }
             } label: {
@@ -527,41 +550,13 @@ struct PlayerView: View {
                 }
             }
 
-            // 剪藏分享
-            if let momentURL {
-                ShareLink(item: momentURL) { Image(systemName: "square.and.arrow.up") }
-                    .help("分享剪藏")
-            } else {
-                Image(systemName: "square.and.arrow.up").foregroundStyle(.tertiary)
-            }
-
-            // 保存剪藏
-            Button { saveMoment(ep) } label: {
-                Image(systemName: "square.and.arrow.down")
+            Button { postcard = SoundMoment(ep: ep, ms: player.positionMs) } label: {
+                Image(systemName: "square.and.arrow.up")
             }
             .buttonStyle(.plain)
-            .help("保存剪藏")
+            .help("分享此刻")
         }
         .padding(.top, 4)
-        .task(id: ep.id) { await prepareMoment(ep) }
-    }
-
-    private func card(_ ep: Episode) -> MomentCard {
-        MomentCard(episode: ep, positionMs: player.positionMs, accent: accent, artwork: momentArtwork)
-    }
-
-    private func prepareMoment(_ ep: Episode) async {
-        momentURL = nil
-        momentArtwork = await loadNSImage(ep.artworkUrl)
-        // 延后剪藏 PNG 渲染(ImageRenderer 在主线程同步执行),让开场/横滑动画先跑完再渲染
-        try? await Task.sleep(nanoseconds: 350_000_000)
-        if Task.isCancelled { return }
-        momentURL = renderPNG(card(ep))
-    }
-
-    private func saveMoment(_ ep: Episode) {
-        // 「取消」不提示(H147 / #99 的口径:用户按取消不是错误);只有真失败才出声。
-        if saveWithPanel(card(ep), defaultName: "reverb-moment.png") == .failed { shareCardFailed = true }
     }
 
     private var sleepActive: Bool { player.sleepRemainingMs > 0 || player.sleepEndOfEpisode }
@@ -608,7 +603,15 @@ struct PlayerView: View {
     /// 保存按钮点了没反应就是这个界面唯一的反馈,多弹一层反而是打断。
     private func noteComposer(_ ep: Episode) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("记下这一秒").font(.headline)
+            HStack {
+                Text("记下这一秒").font(.headline)
+                Spacer()
+                Button("我的笔记") {
+                    showNote = false
+                    if env.notebook.draft(for: ep) == nil { env.notebook.anchor(ep, at: notePosMs) }
+                    notebookEpisode = ep
+                }.disabled(!noteDraft.isEmpty)
+            }
             Text(Fmt.clock(notePosMs))
                 .font(.title3.monospacedDigit())
                 .foregroundStyle(accent)

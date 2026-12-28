@@ -61,7 +61,7 @@ struct RootView: View {
                 TabRoot(path: $radioPath, showPlayer: $showPlayer) {
                     RadioView()
                 }
-                .tabItem { Label("电台", systemImage: "radio") }
+                .tabItem { Label("直播电台", systemImage: "radio") }
                 .tag(Tab.radio)
             }
 
@@ -113,6 +113,23 @@ struct RootView: View {
         .overlay(alignment: .top) {
             TopToast(text: env.toast.text)
                 .animation(.spring(response: 0.3, dampingFraction: 0.85), value: env.toast.text)
+        }
+        .overlay(alignment: .bottom) {
+            if let point = player.episodeReturn, !showPlayer {
+                EpisodeReturnButton(point: point).padding(.bottom, 168)
+            } else if let undo = player.undoClose {
+                HStack(spacing: 16) {
+                    Text("已关闭播放器")
+                    Button(action: undo) {
+                        Text("撤销").fontWeight(.semibold).underline()
+                            .foregroundStyle(.primary)
+                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 18).background(.regularMaterial, in: Capsule())
+                .padding(.bottom, 76)
+            }
         }
         .fullScreenCover(isPresented: $showPlayer) {
             PlayerView()

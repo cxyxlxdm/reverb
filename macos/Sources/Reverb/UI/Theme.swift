@@ -8,8 +8,20 @@ struct AccentPalette {
 }
 
 enum Theme {
+    // 按当前呈现环境解析，跟随应用内主题及独立弹层，避免在启动时固定系统外观。
+    static let celadon = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 127/255, green: 209/255, blue: 192/255, alpha: 1)
+            : NSColor(srgbRed: 36/255, green: 105/255, blue: 94/255, alpha: 1)
+    })
+
+    /// 实心控件上的白色图标需要深色衬底，尤其在水墨下不能直接使用浅色文字色。
+    static func buttonFill(_ accent: Color) -> Color {
+        accent == celadon ? Color(.sRGB, red: 41/255, green: 119/255, blue: 106/255) : accent
+    }
+
     static let accents: [AccentPalette] = [
-        AccentPalette(name: "青瓷", color: Color(red: 0.30, green: 0.56, blue: 0.49)),
+        AccentPalette(name: "青瓷", color: celadon),
         AccentPalette(name: "黛蓝", color: Color(red: 0.18, green: 0.43, blue: 0.60)),
         AccentPalette(name: "绯红", color: Color(red: 0.69, green: 0.32, blue: 0.31)),
         AccentPalette(name: "竹青", color: Color(red: 0.31, green: 0.56, blue: 0.26))
@@ -318,9 +330,28 @@ struct RoomyEpisodeRow: View {
     var selected: Bool = false
     var onPlay: () -> Void = {}
 
-    private var playing: Bool { isCurrent && isPlaying }
-    /// 已播完且非当前:标题以次要色淡化。
-    private var titleColor: Color { isCurrent || selected ? accent : (played ? .secondary : .primary) }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var playing: Bool { isCurrent && isPlaying }
+    var highlighted: Bool { selecting && selected }
+    func animateWave(reduceMotion: Bool) -> Bool { playing && !reduceMotion }
+
+    private var titleColor: Color { isCurrent ? accent : (played ? .secondary : .primary) }
+
+    private var playbackMarker: some View {
+        let symbol = Image(systemName: playing ? "waveform" : "pause.fill")
+        return Group {
+            if #available(macOS 14, *), animateWave(reduceMotion: reduceMotion) {
+                symbol.symbolEffect(.variableColor.iterative, options: .repeating)
+            } else {
+                symbol
+            }
+        }
+        .font(.headline)
+        .foregroundStyle(accent)
+        .frame(width: 18, height: 18)
+        .accessibilityLabel(playing ? Text("正在播放") : Text("已暂停"))
+        .help(playing ? Text("正在播放") : Text("已暂停"))
+    }
 
     /// 安静的元信息:频道名(如需)· 发布日期(如需/非频道场景默认显示)· 时长。
     private var meta: String {
@@ -333,49 +364,38 @@ struct RoomyEpisodeRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            // 封面缩略图:为列表增添色彩,不再单调;当前播放态叠加高亮圈;
-            // 选择模式压一枚勾选环(封面的命中区此时只用于勾选,不跳频道)。
-            Group {
-                if selecting {
-                    Artwork(url: episode.artworkUrl, size: 54, corner: 10)
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: onPlay)
-                } else {
-                    EpisodeArtworkLink(episode: episode, size: 54, corner: 10,
-                                       enabled: coverOpensChannel)
+            if selecting {
+                Toggle(isOn: Binding(get: { selected }, set: { if $0 != selected { onPlay() } })) {
+                    Text(episode.title)
                 }
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(accent, lineWidth: isCurrent ? 2 : 0)
-            )
-            .overlay(alignment: .topTrailing) {
-                if selecting {
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 18, weight: .bold))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, selected ? accent : Color.black.opacity(0.35))
-                        .offset(x: 5, y: -5)
-                }
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                Artwork(url: episode.artworkUrl, size: 54, corner: 10)
+                    .accessibilityHidden(true)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: onPlay)
+            } else {
+                EpisodeArtworkLink(episode: episode, size: 54, corner: 10,
+                                   enabled: coverOpensChannel)
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .top, spacing: 6) {
-                    if played {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 3)
-                            .help("已播完")
-                    }
+                    if isCurrent { playbackMarker }
                     Text(episode.title)
                         .font(.headline).fontWeight(.medium)
                         .lineSpacing(2)
                         .lineLimit(2)
                         .foregroundStyle(titleColor)
                 }
-                if sourceTag != nil || !meta.isEmpty {
+                if played || sourceTag != nil || !meta.isEmpty {
                     HStack(spacing: 6) {
+                        if played {
+                            Text("已听完")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .fixedSize()
+                        }
                         if let tag = sourceTag {
                             Text(tag)
                                 .font(.caption2)
@@ -414,6 +434,14 @@ struct RoomyEpisodeRow: View {
         }
         .padding(.vertical, 16)
         .frame(minHeight: 74)
+        .padding(.horizontal, selecting ? 10 : 0)
+        .background {
+            if highlighted {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(accent.opacity(0.11))
+                    .padding(.vertical, 2)
+            }
+        }
     }
 }
 
@@ -517,21 +545,30 @@ struct PlayModeButton: View {
 /// 行会被 Lazy 容器回收,状态留在行里会随滚动丢失,而且「全选」要能一次改整列
 /// (与 Android `EpisodeBatchBar` 同一条理由)。
 struct EpisodeBatchToolbar: ToolbarContent {
+    @Environment(\.desktopLayout) private var layout
     /// 这一列**当前显示的**全部单集(全选按它算,调用方必须传显示的那一份)。
     let episodes: [Episode]
     @Binding var selecting: Bool
     @Binding var picked: Set<String>
     var enqueue: () -> Void
 
+    @ViewBuilder private var actions: some View {
+        Button("全选") { picked = Set(episodes.map(\.id)) }
+            .disabled(picked.count >= episodes.count)
+        Button("加入待播") { enqueue() }
+            .disabled(picked.isEmpty)
+    }
+
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Text("已选 \(picked.count)")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Button("全选") { picked = Set(episodes.map(\.id)) }
-                .disabled(picked.count >= episodes.count)
-            Button("加入待播") { enqueue() }
-                .disabled(picked.isEmpty)
+            if layout.compact {
+                Menu { actions } label: {
+                    Text("已选 \(picked.count)")
+                }
+            } else {
+                Text("已选 \(picked.count)").font(.callout).foregroundStyle(.secondary)
+                actions
+            }
             Button("完成") {
                 selecting = false
                 picked.removeAll()

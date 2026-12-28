@@ -14,41 +14,66 @@ struct QueueList: View {
     @EnvironmentObject var player: PlayerController
 
     var body: some View {
-        Group {
-            if player.userQueue.isEmpty {
-                StateView(symbol: "list.bullet", text: "播放队列为空")
-            } else {
-                List {
-                    ForEach(player.userQueue) { ep in
-                        HStack(spacing: 12) {
-                            artwork(ep)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(ep.title)
-                                    .font(.callout).fontWeight(.medium)
-                                    .lineLimit(2)
-                                if !ep.podcastTitle.isEmpty {
-                                    Text(ep.podcastTitle)
-                                        .font(.caption).foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
+        List {
+            if let episode = player.current {
+                Section {
+                    Text(episode.title).fontWeight(.medium).lineLimit(2)
+                    if player.canPreviewContinuation {
+                        Toggle("本集结束后停止播放", isOn: Binding(
+                            get: { player.sleepEndOfEpisode },
+                            set: { stop in
+                                if stop { player.setSleepEndOfEpisode() }
+                                else { player.cancelSleep() }
                             }
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.vertical, 4)
-                        .contentShape(Rectangle())
-                        .onTapGesture { player.playFromQueue(id: ep.id) }
+                        ))
+                        .toggleStyle(.switch)
                     }
-                    .onMove { from, to in
-                        if let f = from.first { player.moveInQueue(from: f, to: to) }
-                    }
-                    .onDelete { idx in
-                        let ids = idx.map { player.userQueue[$0].id }
-                        ids.forEach { player.removeFromQueue($0) }
-                    }
+                } header: { Text("正在播放") }
+            }
+            Section {
+                if player.userQueue.isEmpty {
+                    Text("暂无手动待播").foregroundStyle(.secondary)
                 }
-                .listStyle(.inset)
+                ForEach(player.userQueue) { ep in
+                    HStack(spacing: 12) {
+                        artwork(ep)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(ep.title)
+                                .font(.callout).fontWeight(.medium)
+                                .lineLimit(2)
+                            if !ep.podcastTitle.isEmpty {
+                                Text(ep.podcastTitle)
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                    .onTapGesture { player.playFromQueue(id: ep.id) }
+                    .libraryRow(ep.id)
+                }
+                .onMove { from, to in
+                    if let f = from.first { player.moveInQueue(from: f, to: to) }
+                }
+                .onDelete { idx in
+                    let ids = idx.map { player.userQueue[$0].id }
+                    ids.forEach { player.removeFromQueue($0) }
+                }
+            } header: {
+                HStack {
+                    Text("手动待播")
+                    Text(verbatim: "· \(player.userQueue.count)")
+                }
+            }
+            if player.canPreviewContinuation && !player.sleepEndOfEpisode {
+                Section {
+                    Text(player.continuationLabel).lineLimit(3)
+                } header: { Text("后续播放") }
             }
         }
+        .listStyle(.inset)
     }
 
     @ViewBuilder

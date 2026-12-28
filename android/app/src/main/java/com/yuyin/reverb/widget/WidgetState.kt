@@ -1,6 +1,8 @@
 package com.yuyin.reverb.widget
 
 import android.content.Context
+import com.yuyin.reverb.data.local.ResumePoint
+import com.yuyin.reverb.util.ShortHash
 import com.yuyin.reverb.data.local.EpisodeJson
 import com.yuyin.reverb.data.model.Episode
 import org.json.JSONArray
@@ -42,13 +44,18 @@ object WidgetState {
         val history = readHistory(File(dir, "history.json"))
         if (current != null) {
             val row = history.firstOrNull { it.episode.id == current.id }
-            val duration = row?.durationMs?.takeIf { it > 0 } ?: (current.durationSec * 1000)
+            val point = if (row != null) null else runCatching {
+                val file = File(dir, "resume_points.json")
+                if (file.exists()) ResumePoint.decode(org.json.JSONObject(file.readText()))[ShortHash.hex16(current.id)]
+                else null
+            }.getOrNull()
+            val duration = (row?.durationMs ?: point?.durationMs)?.takeIf { it > 0 } ?: (current.durationSec * 1000)
             return WidgetEpisode(
                 id = current.id,
                 title = current.title,
                 podcastTitle = current.podcastTitle,
                 artworkUrl = current.artworkUrl,
-                positionMs = (row?.positionMs ?: 0L).coerceAtLeast(0),
+                positionMs = (row?.positionMs ?: point?.positionMs ?: 0L).coerceAtLeast(0),
                 durationMs = duration.coerceAtLeast(0),
                 live = current.isLive
             )

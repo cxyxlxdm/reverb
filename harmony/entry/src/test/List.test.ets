@@ -1,9 +1,16 @@
+import replayPlanTest from "./ReplayPlan.test";
+import timeBudgetTest from "./TimeBudget.test";
+import noteDraftsTest from './NoteDrafts.test';
+import navGeometryTest from './NavGeometry.test';
+import themeContrastTest from './ThemeContrast.test';
+import queueContextTest from './QueueContext.test';
 import audiusTest from './Audius.test';
 import dateParseTest from './DateParse.test';
 import htmlTextTest from './HtmlText.test';
 import feedGuardTest from './FeedGuard.test';
 import liveStreamTest from './LiveStream.test';
 import feedAliasResolverTest from './FeedAliasResolver.test';
+import transcriptViewportTest from './TranscriptViewport.test';
 import transcriptLinesTest from './TranscriptLines.test';
 import chaptersTest from './Chapters.test';
 import transcriptSearchExportTest from './TranscriptSearchExport.test';
@@ -29,8 +36,12 @@ export default function testsuite(): void {
   feedGuardTest();
   liveStreamTest();
   feedAliasResolverTest();
+  transcriptViewportTest();
   transcriptLinesTest();
   chaptersTest();
+  noteDraftsTest();
+  replayPlanTest();
+  timeBudgetTest();
   transcriptSearchExportTest();
   senseVoiceTextTest();
   lanSyncLiveTest();
@@ -41,4 +52,7 @@ export default function testsuite(): void {
   localMusicTest();
   audiusTest();
   translationTest();
+  navGeometryTest();
+  themeContrastTest();
+  queueContextTest();
 }

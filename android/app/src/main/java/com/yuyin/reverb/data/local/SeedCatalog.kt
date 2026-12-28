@@ -59,7 +59,7 @@ class SeedCatalog(private val context: Context) {
      * 种子只打包了 cn / us 两份榜单。只有用户明确选择中国内地才落到 cn,
      * 香港 / 台湾 / 澳门及其它地区一律落到 us,不再把繁体地区自动当中文内容。
      */
-    private fun seedRegion(region: String): String =
+    internal fun seedRegion(region: String): String =
         if (region.lowercase() == "cn") "cn" else "us"
 
     private fun load(): Map<String, List<Podcast>> {

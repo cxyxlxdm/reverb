@@ -19,11 +19,11 @@ import com.yuyin.reverb.data.model.FeedCredential
 import com.yuyin.reverb.data.model.Podcast
 import com.yuyin.reverb.data.model.Station
 import com.yuyin.reverb.data.remote.LiveStreamSource
+import com.yuyin.reverb.data.remote.isSearchAddress
 import com.yuyin.reverb.data.remote.PodcastRepository
 import com.yuyin.reverb.data.remote.RadioBrowserSource
 import com.yuyin.reverb.playback.PlayerController
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -35,6 +35,8 @@ sealed interface DiscoverState {
     data object Idle : DiscoverState
     data object Loading : DiscoverState
     data object Empty : DiscoverState
+    data object InvalidAddress : DiscoverState
+    data object Unavailable : DiscoverState
     data class Success(
         val podcasts: List<Podcast>,
         val episodes: List<Episode>,
@@ -47,6 +49,18 @@ sealed interface DiscoverState {
      * 被读成"没搜到/加载失败"。
      */
     data class Live(val episode: Episode) : DiscoverState
+}
+
+internal fun searchResult(
+    input: String,
+    shows: PodcastRepository.SearchOutcome,
+    episodes: List<Episode>?
+): DiscoverState = when {
+    shows.podcasts.isNotEmpty() || !episodes.isNullOrEmpty() ->
+        DiscoverState.Success(shows.podcasts, episodes.orEmpty(), shows.sourceLabel)
+    isSearchAddress(input) -> DiscoverState.InvalidAddress
+    shows.failed && episodes == null -> DiscoverState.Unavailable
+    else -> DiscoverState.Empty
 }
 
 /** 发现页分类。key 为稳定标识(用于持久化/身份)，labelRes 为本地化显示名，genreId 对应 Apple 分类。 */
@@ -159,30 +173,20 @@ class DiscoverViewModel(
     }
 
     /** 立即返回该分类可展示的列表（秒开）。缓存为空时是随包内置清单，不会是空白。 */
-    fun cachedCategory(category: Category, region: String): List<Podcast> = repo.cachedPopular(category.genreId, region)
+    fun cachedCategory(category: Category, region: String) = repo.cachedChart(category.genreId, region)
 
-    /** 当前给出的是内置清单而非联网榜单 —— 标题据此显示「内置精选」。 */
-    fun isSeedCategory(category: Category, region: String): Boolean = repo.isSeedList(category.genreId, region)
-
-    /** 拉取该分类最新列表（成功回写缓存）。 */
-    suspend fun refreshCategory(category: Category, region: String): List<Podcast> = repo.refreshPopular(category.genreId, region)
+    suspend fun refreshCategory(category: Category, region: String) = repo.refreshChart(category.genreId, region)
 
     fun onQueryChange(q: String) {
+        if (q == query) return
         query = q
-        // 清空输入即回到热门推荐，清掉上一次的搜索结果
-        if (q.isBlank()) {
-            searchGen++      // 作废在途请求,否则它回来还会把结果盖回空输入框下面
-            lastAuthUrl = null
-            state = DiscoverState.Idle
-        }
-    }
-
-    fun clearQuery() {
-        query = ""
+        // 编辑后旧结果和重试动作不再对应当前输入。迟到的结果也不能覆盖新查询。
         searchGen++
         lastAuthUrl = null
         state = DiscoverState.Idle
     }
+
+    fun clearQuery() = onQueryChange("")
 
     /**
      * 搜索请求的**代次**。
@@ -247,50 +251,28 @@ class DiscoverViewModel(
             return
         }
         // 只在真正发起检索时记历史(输入到一半、粘贴了却不提交都不记),与另三端同口径。
-        searchHistory.record(q)
+        searchHistory.record(lastAuthUrl ?: q)
         episodesPage = 1
         noMoreEpisodes = false
         loadingMoreEpisodes = false
         val gen = ++searchGen
+        state = DiscoverState.Loading
         viewModelScope.launch {
-            state = DiscoverState.Loading
-            /**
-             * 直播探针与目录检索**并行发**。粘一条电台地址时 `repo.search` 会先把它当 RSS
-             * 直连去拉、一路白等到超时才算"空的",串行等于让用户先干等十几秒才看到
-             * "这就是那一路流"。探针先回来就先上屏 —— 但只在当前仍是 loading / empty 时落,
-             * 目录已经给出结果的话,直播不该反过来盖掉它。
-             */
-            if (LiveStreamSource.looksLikeStream(q)) {
-                viewModelScope.launch {
-                    val live = repo.live.resolve(q)
-                    if (gen == searchGen && live != null
-                        && (state is DiscoverState.Loading || state is DiscoverState.Empty)) {
-                        state = DiscoverState.Live(live)
-                    }
+            // 直播探针先命中即可播放。只有 RSS 和探针都未命中才展示编辑地址。
+            val live = if (LiveStreamSource.looksLikeStream(q)) launch {
+                val episode = repo.live.resolve(q)
+                if (episode != null && gen == searchGen && state == DiscoverState.Loading) {
+                    state = DiscoverState.Live(episode)
                 }
-            }
-            // 频道与单集并行检索，切换分段时不再重复请求
-            val outcome: PodcastRepository.SearchOutcome
-            val episodes: List<Episode>
-            coroutineScope {
-                val podsJob = async { repo.search(q, region) }
-                val epsJob = async { repo.searchEpisodes(q, region) }
-                outcome = podsJob.await()
-                episodes = epsJob.await()
-            }
-            // 期间又发起了新的搜索(或清空了输入):这一份结果作废
-            if (gen != searchGen) {
-                com.yuyin.reverb.util.Logger.i("DiscoverVM", "搜索结果作废 gen=$gen cur=$searchGen q=$q")
-                return@launch
-            }
-            // 这次拿到了内容 —— 之前那对凭据被接受,下次 401 就不该再说"不对"
+            } else null
+            val shows = async { repo.search(q, region) }
+            val episodes = async { repo.searchEpisodes(q, region) }
+            val outcome = shows.await()
+            val result = searchResult(q, outcome, episodes.await())
+            if (result == DiscoverState.InvalidAddress) live?.join()
+            if (gen != searchGen) return@launch
             if (outcome.podcasts.isNotEmpty()) authAttempted = false
-            state = if (outcome.podcasts.isEmpty() && episodes.isEmpty()) {
-                // 探针可能已经上屏;还在路上的那一份回来时会自己落状态,这里保持不动即可。
-                if (state is DiscoverState.Live) state else DiscoverState.Empty
-            } else {
-                DiscoverState.Success(outcome.podcasts, episodes, outcome.sourceLabel)
-            }
+            if (state !is DiscoverState.Live || result is DiscoverState.Success) state = result
         }
     }
 }
@@ -482,27 +464,18 @@ class RadioViewModel(
 
     fun seedStations(): List<Station> = store.seedStations()
 
-    fun onQueryChange(q: String, loadPopularOnBlank: Boolean) {
+    fun onQueryChange(q: String) {
         query = q
         if (q.isBlank()) {
             requestGen++
-            if (loadPopularOnBlank) showPopular() else directoryState = DirectoryState.Idle
+            showPopular()
         } else if (directoryState is DirectoryState.Loading) {
-            // 隐藏完整电台时目录搜索仍可用;这里只作废热门,不能连搜索请求一起伤掉。
             popularGen++
         }
     }
 
-    /** 进页或完整电台开关变化时调一次;搜索模式不拉热门,已有搜索结果也不动。 */
-    fun ensureDirectory(loadPopularOnBlank: Boolean) {
-        if (!loadPopularOnBlank) {
-            popularGen++
-            if (query.isBlank()) {
-                requestGen++
-                directoryState = DirectoryState.Idle
-            }
-            return
-        }
+    /** 仅首次进入时请求热门，保留已有搜索结果。 */
+    fun ensureDirectory() {
         if (directoryState !is DirectoryState.Idle) return
         showPopular()
     }
@@ -525,15 +498,10 @@ class RadioViewModel(
         }
     }
 
-    fun search(loadPopularOnBlank: Boolean) {
+    fun search() {
         val q = query.trim()
         if (q.isBlank()) {
-            if (loadPopularOnBlank) {
-                showPopular()
-            } else {
-                requestGen++
-                directoryState = DirectoryState.Idle
-            }
+            showPopular()
             return
         }
         val gen = ++requestGen
@@ -548,17 +516,12 @@ class RadioViewModel(
         }
     }
 
-    fun retry(loadPopularOnBlank: Boolean) {
+    fun retry() {
         if (query.isBlank()) {
-            if (!loadPopularOnBlank) {
-                popularGen++
-                directoryState = DirectoryState.Idle
-                return
-            }
             popular = null
             showPopular()
         } else {
-            search(true)
+            search()
         }
     }
 
@@ -647,7 +610,8 @@ class RadioViewModel(
                 durationSec = 0,
                 pubDate = "",
                 feedUrl = "",
-                isLive = true
+                isLive = true,
+                isStation = true
             )
         )
     }

@@ -9,10 +9,12 @@ import SwiftUI
 /// 桌面的差别只在形态:没有滑动删除,改用右键菜单;提示走页面顶部的 `TopToast`
 /// (桌面没有全局 Toast,见 Theme.swift 里那段注释)。
 struct RadioView: View {
+    @Environment(\.columnActive) private var columnActive
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
 
+    @Environment(\.libraryReading) private var reading
     @State private var query = ""
     @State private var searching = false
     @State private var searched = false
@@ -42,8 +44,16 @@ struct RadioView: View {
             }
         }
         .listStyle(.inset)
-        .navigationTitle(Text("电台"))
-        .searchable(text: $query, prompt: Text("搜索电台名称"))
+        .libraryList(.section(.radio))
+        .onDisappear {
+            reading?.radioQuery = query
+            reading?.radioResults = searched && !searching ? results : nil
+        }
+        .background {
+            if columnActive {
+                Color.clear.searchable(text: $query, prompt: Text("搜索电台名称"))
+            }
+        }
         .onSubmit(of: .search) {
             Task { await runSearch() }
         }
@@ -54,20 +64,30 @@ struct RadioView: View {
             }
         }
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                AirPlayRouteButton(player: player.avPlayer)
-                    .frame(width: 22, height: 22)
-                    .help("投放")
-                Button {
-                    editor = .new
-                } label: {
-                    Image(systemName: "plus")
+            if columnActive {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    AirPlayRouteButton(player: player.avPlayer)
+                        .frame(width: 22, height: 22)
+                        .help("投放")
+                    Button {
+                        editor = .new
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .help("添加电台")
                 }
-                .help("添加电台")
             }
         }
         .task { await loadPopular() }
-        .onAppear { seed = env.stations.seedStations() }
+        .onAppear {
+            seed = env.stations.seedStations()
+            guard let reading else { return }
+            query = reading.radioQuery
+            if let saved = reading.radioResults {
+                results = saved
+                searched = true
+            }
+        }
         .sheet(item: $editor) { target in
             RadioEditorView(existing: target.station)
                 .environmentObject(env)
@@ -193,6 +213,7 @@ struct RadioView: View {
             }
         }
         .padding(.vertical, 2)
+        .libraryRow(s.id)
     }
 
     private func subtitle(_ s: Station) -> String {

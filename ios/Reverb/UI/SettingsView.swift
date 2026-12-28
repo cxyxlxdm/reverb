@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import MessageUI
 import UniformTypeIdentifiers
 
 /// 设置:外观 / 内容 / 播放 / 存储 / 备份 / 日志 / 关于。
@@ -28,13 +27,15 @@ struct SettingsView: View {
     @State private var sectionSheet: SectionSheetKind?
     @State private var restorePayload: RestorePayload?
     @State private var restoreUnreadable = false
+    @State private var transferPurpose: ImportKind?
     @State private var importerKind: ImportKind = .backup
     @State private var showImporter = false
     @State private var exportDocument: TextFileDocument?
     @State private var exportType: UTType = .json
     @State private var exportName = "reverb-backup.json"
     @State private var showExporter = false
-    @State private var shareLogURL: URL?
+    @State private var showLogs = false
+    @State private var feedback = ""
     @State private var logSizeText = ""
     @State private var alertText: LocalizedStringKey?
     @State private var showFootprint = false
@@ -44,10 +45,6 @@ struct SettingsView: View {
     @State private var showFeatures = false
     /// 1.1.5:第三方账号关联入口。
     @State private var showBiliAccount = false
-    @State private var mailDraft = false
-    @State private var mailBody = ""
-    @State private var mailLogData = Data()
-
     /// 回到前台时刷新存储与日志读数:设置页的 `.onAppear` 只在首次出现时跑,
     /// 从播放/下载页回来时数字会停在打开那一刻。
     @Environment(\.scenePhase) private var scenePhase
@@ -57,11 +54,15 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("外观") {
-                Picker("主题", selection: $settings.themeMode) {
-                    ForEach(0..<themeNames.count, id: \.self) {
-                        Text(LocalizedStringKey(themeNames[$0])).tag($0)
+                NavigationLink {
+                    ThemeChoices(names: themeNames)
+                } label: {
+                    LabeledContent("主题") {
+                        let mode = themeNames.indices.contains(settings.themeMode) ? settings.themeMode : 0
+                        Text(LocalizedStringKey(themeNames[mode]))
                     }
                 }
+                .accessibilityIdentifier("settings.theme")
                 // 四档与 Android / 鸿蒙逐项相同(0.85 / 1.0 / 1.15 / 1.3),映射见 `FontScale`。
                 Picker("字号", selection: Binding(
                     get: { FontScale.index(for: settings.fontScale) },
@@ -89,17 +90,6 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            // 1.1.5:第三方账号关联集中在此;B 站节目在「音阁 · 哔哩哔哩」段。
-            Section("账号关联") {
-                Button { showBiliAccount = true } label: {
-                    HStack {
-                        Label("关联 B 站账号", systemImage: "link")
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }
-                }
-            }
-
             Section("内容") {
                 Picker("地区", selection: $settings.regionOverride) {
                     ForEach(regions, id: \.code) { Text(LocalizedStringKey($0.name)).tag($0.code) }
@@ -121,9 +111,9 @@ struct SettingsView: View {
                 // Form 的默认 Button 样式会给标签上 tint,青瓷这类低饱和配色下整行读成
                 // 「禁用」。用 plain 样式按普通可进入行画,与另三端一致。
                 .buttonStyle(.plain)
-                Picker("电台模式", selection: $settings.contextualRadio) {
-                    Text("随机").tag(false)
-                    Text("情境").tag(true)
+                Picker("随心听模式", selection: $settings.contextualRadio) {
+                    Text("随机连播").tag(false)
+                    Text("情境连播").tag(true)
                 }
             }
 
@@ -159,6 +149,24 @@ struct SettingsView: View {
                 Text("在播放页查看逐字稿,完全离线转录当前单集(需 iOS 26,首次按语言下载模型)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Button { showBiliAccount = true } label: {
+                    HStack(spacing: 12) {
+                        Label("哔哩哔哩", systemImage: "link")
+                        Spacer()
+                        BiliLinkStatus(store: env.repository.biliAuthStore)
+                        Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings.bilibili")
+            } header: {
+                Text("第三方服务")
+            } footer: {
+                Text("关联后可查看哔哩哔哩的关注和投稿。收听播客无需登录。")
             }
 
             Section("提醒") {
@@ -204,30 +212,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("备份") {
-                Button { sectionSheet = .export } label: {
-                    Label("导出备份", systemImage: "square.and.arrow.up")
-                }
-                Button {
-                    importerKind = .backup
-                    showImporter = true
-                } label: {
-                    Label("恢复备份", systemImage: "square.and.arrow.down")
-                }
-                Button {
-                    prepareExport(text: BackupManager.exportOPML(env),
-                                  type: UTType(filenameExtension: "opml") ?? .xml,
-                                  name: "reverb.opml")
-                } label: {
-                    Label("导出 OPML", systemImage: "list.bullet.rectangle")
-                }
-                Button {
-                    importerKind = .opml
-                    showImporter = true
-                } label: {
-                    Label("导入 OPML", systemImage: "tray.and.arrow.down")
-                }
-            }
+            transferSection
 
             if settings.lanSyncEnabled {
                 lanSection
@@ -237,22 +222,14 @@ struct SettingsView: View {
             featureSection
 
             Section("日志") {
-                HStack {
-                    Label("日志", systemImage: "doc.text")
-                    Spacer()
-                    Text(logSizeText).foregroundStyle(.secondary)
-                }
-                if let url = shareLogURL {
-                    ShareLink(item: url) {
-                        Label("分享日志", systemImage: "square.and.arrow.up.on.square")
+                Button { showLogs = true } label: {
+                    HStack {
+                        Label("查看与导出日志", systemImage: "doc.text")
+                        Spacer()
+                        Text(logSizeText).foregroundStyle(.secondary)
                     }
                 }
-                Button { composeLogMail() } label: {
-                    Label("发送日志到开发者邮箱", systemImage: "envelope")
-                }
-                Button { exportLog() } label: {
-                    Label("导出日志…", systemImage: "square.and.arrow.up")
-                }
+                .accessibilityIdentifier("settings.logs")
                 Button("清空日志", role: .destructive) { confirmClearLog = true }
             }
 
@@ -285,14 +262,15 @@ struct SettingsView: View {
             }
         }
         .tint(accent)
+        .pageSurface()
         .navigationTitle("设置")
         .toolbarTitleDisplayMode(.inlineLarge)
-        .onAppear { refreshCacheSize(); refreshLogSize(); prepareShareLog() }
+        .onAppear { refreshCacheSize(); refreshLogSize() }
         // 设置页在 TabView 里常驻:从播放页/系统设置回来不会触发 `onAppear`,
         // 缓存在那期间可能已增长。回到前台时把两个读数重算一次。
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                refreshCacheSize(); refreshLogSize(); prepareShareLog()
+                refreshCacheSize(); refreshLogSize()
             }
         }
         .alert("清除缓存?", isPresented: $confirmClearCache) {
@@ -311,7 +289,6 @@ struct SettingsView: View {
             Button("清空日志", role: .destructive) {
                 Log.clear()
                 refreshLogSize()
-                prepareShareLog()
             }
             Button("取消", role: .cancel) {}
         }
@@ -370,14 +347,8 @@ struct SettingsView: View {
         .sheet(isPresented: $showFootprint) {
             FootprintView().environmentObject(env).environmentObject(settings)
         }
-        .sheet(isPresented: $mailDraft) {
-            MailComposer(recipient: "woooxooom@gmail.com",
-                         subject: NSLocalizedString("余音 iOS 日志反馈", comment: "日志邮件主题"),
-                         body: mailBody,
-                         attachment: ("reverb-log.txt", mailLogData)) {
-                mailDraft = false
-            }
-            .ignoresSafeArea()
+        .sheet(isPresented: $showLogs) {
+            LogReview(feedback: $feedback)
         }
         .fileImporter(isPresented: $showImporter,
                       allowedContentTypes: importerKind == .backup
@@ -412,8 +383,8 @@ struct SettingsView: View {
             Button { showLanSync = true } label: {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("局域网同步")
-                        Text("在同一 Wi-Fi 下与另一台设备合并订阅、收藏、印记、批注与进度，正在听的一集可接着听")
+                        Text("同步与接着听")
+                        Text("两台设备连接同一 Wi-Fi，同时打开同步页。配对后可在另一台接着听。")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -435,7 +406,7 @@ struct SettingsView: View {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("功能开关")
-                        Text("关闭不需要的模块：逐字稿、电台、投放、局域网同步")
+                        Text("管理逐字稿、直播电台、投放和局域网同步")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -493,6 +464,64 @@ struct SettingsView: View {
     }
 
     private enum ImportKind { case backup, opml }
+
+    private var transferSection: some View {
+        Section("备份") {
+            purposeRow(.backup, title: "换手机 · 余音备份",
+                       detail: "迁移订阅、批注、播放进度和设置等资料，不含离线音频。")
+            if transferPurpose == .backup {
+                Button { sectionSheet = .export } label: {
+                    Label("导出备份", systemImage: "square.and.arrow.up")
+                }
+                Button {
+                    importerKind = .backup
+                    showImporter = true
+                } label: {
+                    Label("恢复备份", systemImage: "square.and.arrow.down")
+                }
+            }
+            purposeRow(.opml, title: "交换订阅 · OPML",
+                       detail: "仅交换订阅列表，不含收藏、批注和播放进度。")
+            if transferPurpose == .opml {
+                Button {
+                    prepareExport(text: BackupManager.exportOPML(env),
+                                  type: UTType(filenameExtension: "opml") ?? .xml,
+                                  name: "reverb.opml")
+                } label: {
+                    Label("导出 OPML", systemImage: "list.bullet.rectangle")
+                }
+                Button {
+                    importerKind = .opml
+                    showImporter = true
+                } label: {
+                    Label("导入 OPML", systemImage: "tray.and.arrow.down")
+                }
+            }
+        }
+    }
+
+    private func purposeRow(_ kind: ImportKind, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+        let expanded = transferPurpose == kind
+        return Button {
+            transferPurpose = expanded ? nil : kind
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).foregroundStyle(.primary)
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(accent)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(expanded ? .isSelected : [])
+        .accessibilityIdentifier(kind == .backup ? "settings.move" : "settings.opml")
+    }
 
     private struct RestorePayload {
         var json: String
@@ -557,50 +586,12 @@ struct SettingsView: View {
 
     // MARK: - 日志
 
-    /// 日志邮件:正文留「请描述你遇到的问题」模板,附件是 reverb-log.txt。
-    /// 设备没配邮件账户时退回 `mailto:` 并明说附件怎么给 —— 起草器打不开时
-    /// 悄悄什么都不发生,是最糟的一种反馈。
-    private func composeLogMail() {
-        let ver = AppInfo.version
-        let os = ProcessInfo.processInfo.operatingSystemVersionString
-        mailBody = String(format: NSLocalizedString("请描述你遇到的问题:\n\n\n——\n余音 iOS v%@ · %@",
-                                                    comment: "日志邮件正文"), ver, os)
-        mailLogData = Data(Log.allText().utf8)
-        guard MFMailComposeViewController.canSendMail() else {
-            var comps = URLComponents()
-            comps.scheme = "mailto"
-            comps.path = "woooxooom@gmail.com"
-            comps.queryItems = [URLQueryItem(name: "subject",
-                                             value: NSLocalizedString("余音 iOS 日志反馈", comment: "日志邮件主题"))]
-            if let url = comps.url { UIApplication.shared.open(url) }
-            alertText = "这台设备没有配置邮件账户。日志已准备好，也可以先用上面的「分享日志」把文件发给我"
-            Log.i("Settings", "邮件起草器不可用,退回 mailto bytes=\(mailLogData.count)")
-            return
-        }
-        mailDraft = true
-    }
-
     private func refreshLogSize() {
         let f = ByteCountFormatter()
         f.countStyle = .file
         logSizeText = f.string(fromByteCount: Int64(Log.totalSizeBytes()))
     }
 
-    private func prepareShareLog() {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("reverb-log.txt")
-        let text = Log.allText()
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-            shareLogURL = url
-        } catch {
-            Log.e("Settings", "日志临时文件写入失败", error: error)
-            shareLogURL = nil
-        }
-    }
-
-    private func exportLog() {
-        prepareExport(text: Log.allText(), type: .plainText, name: "reverb-log.txt")
-    }
 }
 
 /// 备份勾选弹窗。与 Android / 鸿蒙的 `BackupSectionDialog` 同口径:初值全勾,
@@ -643,6 +634,7 @@ private struct BackupSectionSheet: View {
                     Text(subtitle)
                 }
             }
+            .pageSurface()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -712,13 +704,14 @@ struct FeatureSwitchSheet: View {
             Form {
                 Section {
                     Toggle("逐字稿", isOn: $settings.transcriptionEnabled)
-                    Toggle("电台", isOn: $settings.radioEnabled)
+                    Toggle("直播电台", isOn: $settings.radioEnabled)
                     Toggle("投放", isOn: $settings.castEnabled)
                     Toggle("局域网同步", isOn: $settings.lanSyncEnabled)
                 } footer: {
-                    Text("关闭不需要的模块：逐字稿、电台、投放、局域网同步。正在播放的直播流会在关闭电台时停止。")
+                    Text("关闭直播电台会隐藏标签页并停止当前直播。已保存的电台会保留。")
                 }
             }
+            .pageSurface()
             .navigationTitle("功能开关")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -731,5 +724,69 @@ struct FeatureSwitchSheet: View {
         .onChange(of: settings.radioEnabled) { on in
             if !on && player.current?.isLive == true { player.close() }
         }
+    }
+}
+
+private struct BiliLinkStatus: View {
+    @ObservedObject var store: BilibiliAuthStore
+    var body: some View {
+        Text(store.auth == nil ? "未关联" : "已关联")
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// 选中后留在本页，方便对照同一行文字与分隔线的实际效果。
+private struct ThemeChoices: View {
+    @EnvironmentObject var settings: SettingsStore
+    let names: [String]
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(names.indices, id: \.self) { mode in
+                    let selected = settings.themeMode == mode
+                    Button { settings.themeMode = mode } label: {
+                        HStack(spacing: 16) {
+                            ThemeSample(mode: mode)
+                            Text(LocalizedStringKey(names[mode])).foregroundStyle(.primary)
+                            Spacer(minLength: 0)
+                            if selected {
+                                Image(systemName: "checkmark").bold()
+                                    .foregroundStyle(Theme.accent(settings.accentIndex))
+                            }
+                        }
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("settings.theme.\(mode)")
+                    if mode != names.count - 1 { PageDivider() }
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+        .pageSurface()
+        .navigationTitle("主题")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct ThemeSample: View {
+    let mode: Int
+    var body: some View {
+        ZStack {
+            if mode == 0 {
+                Image(systemName: "circle.lefthalf.filled").font(.title2)
+            } else {
+                Text(verbatim: "Aa").font(.system(size: 19, weight: .medium, design: .serif))
+                    .foregroundStyle(mode == 2 ? Color.white : Color.black)
+            }
+        }
+        .frame(width: 58, height: 40)
+        .background(Theme.pageColor(mode) ?? (mode == 2 ? Color.black : Color(.systemBackground)))
+        .clipShape(RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.secondary.opacity(0.4)))
+        .accessibilityHidden(true)
     }
 }

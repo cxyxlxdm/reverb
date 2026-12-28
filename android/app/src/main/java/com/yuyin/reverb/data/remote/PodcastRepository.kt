@@ -1,5 +1,6 @@
 package com.yuyin.reverb.data.remote
 
+import com.yuyin.reverb.data.local.PopularChart
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.FeedCredential
 import com.yuyin.reverb.data.model.FeedResult
@@ -196,12 +197,16 @@ class PodcastRepository(
             // 凭据要从 URL 里拆出来:它不该进订阅、备份与日志,只该进本机凭据账本。
             // 走 feed() 而不是直接 rss.fetch():凭据拆分、平台拦截换源(H320)与缓存兜底
             // 都只有这一处实现。搜索粘进来的小宇宙地址因此也能自动换出可访问的 RSS。
+            if (!LiveStreamSource.looksLikeStream(q)) return SearchOutcome(emptyList(), "", failed = true)
             val fetched = feed(q)
             if (fetched != null) {
                 log.i(TAG, "search via RSS ok title='${fetched.podcast.title}'")
                 return SearchOutcome(listOf(fetched.podcast), "RSS")
             }
         }
+
+        // 直链只请求用户指定的来源。失败时允许编辑，避免把地址作为关键词发往公开目录。
+        if (isSearchAddress(q)) return SearchOutcome(emptyList(), "", failed = true)
 
         // 关掉内容目录(`CATALOG=false`)的那份包到此为止:关键词检索返回的是节目列表,
         // 同样构成动态目录。用 BuildConfig 这个**编译期常量**做门,R8 会把下面整段连同
@@ -211,41 +216,24 @@ class PodcastRepository(
             return SearchOutcome(emptyList(), "", failed = true)
         }
 
-        // 1) 默认源 Apple（按地区）
-        itunes.search(q, region).let {
-            if (it.isNotEmpty()) { log.i(TAG, "search via Apple count=${it.size}"); return SearchOutcome(it, "Apple Podcasts") }
-        }
-
-        // 2) 兜底 fyyd.de（无需 Key）
-        fyyd.search(q).let {
-            if (it.isNotEmpty()) { log.i(TAG, "search via fyyd count=${it.size}"); return SearchOutcome(it, "fyyd.de") }
-        }
-
-        // 3) 兜底 gpodder.net（无需 Key）
-        gpodder.search(q).let {
-            if (it.isNotEmpty()) { log.i(TAG, "search via gpodder count=${it.size}"); return SearchOutcome(it, "gpodder.net") }
-        }
-
-        log.w(TAG, "search failed, no result (queryWords=$words)")
-        return SearchOutcome(emptyList(), "", failed = true)
+        // null 代表请求或解析失败。拿到有效的空列表才算目录应答。
+        val apple = itunes.search(q, region)
+        if (!apple.isNullOrEmpty()) return SearchOutcome(apple, "Apple Podcasts")
+        val fyydResult = fyyd.search(q)
+        if (!fyydResult.isNullOrEmpty()) return SearchOutcome(fyydResult, "fyyd.de")
+        val gpodderResult = gpodder.search(q)
+        if (!gpodderResult.isNullOrEmpty()) return SearchOutcome(gpodderResult, "gpodder.net")
+        return SearchOutcome(emptyList(), "", failed = apple == null && fyydResult == null && gpodderResult == null)
     }
 
-    /** 按关键字检索单集（可直接播放）。URL 输入直接指向频道，不参与单集检索。 */
-    suspend fun searchEpisodes(query: String, region: String = ""): List<Episode> {
-        // 关掉内容目录那一档不做单集检索(同 search 的理由);编译期常量门 → R8 剔掉 ITunesSource
-        if (!com.yuyin.reverb.BuildConfig.CATALOG) return emptyList()
+    /** 直链无需单集检索。两个单集来源都失败时返回 null，保留网络失败与合法空结果的区别。 */
+    suspend fun searchEpisodes(query: String, region: String = ""): List<Episode>? {
         val q = query.trim()
-        if (q.isBlank() || q.startsWith("http", true)) return emptyList()
-        log.i(TAG, "searchEpisodes queryWords=${q.split(Regex("\\s+")).count { it.isNotEmpty() }} region='$region'")
-        val out = ArrayList<Episode>(itunes.searchEpisodes(q, region))
-        // B 站的视频粒度和「单集」是同一件事,直接并进这一路。**受 CATALOG 闸管**:
-        // 关键词检索拿到的是动态目录,与 Apple/fyyd/gpodder 同一口径(见 search() 里的那段注释)。
-        // 搜索失败不拖垮整列 —— 上面的 Apple 结果照常返回。
-        runCatching { bilibili.searchEpisodes(q) }
-            .onSuccess { out.addAll(it) }
-            .onFailure { log.w(TAG, "bilibili searchEpisodes failed") }
-        log.i(TAG, "searchEpisodes count=${out.size}")
-        return out
+        if (!com.yuyin.reverb.BuildConfig.CATALOG || q.isBlank() || isSearchAddress(q)) return null
+        val apple = itunes.searchEpisodes(q, region)
+        val video = runCatching { bilibili.searchPage(q) }
+            .onFailure { log.w(TAG, "bilibili searchEpisodes failed") }.getOrNull()
+        return if (apple == null && video == null) null else apple.orEmpty() + video.orEmpty()
     }
 
     /**
@@ -262,52 +250,50 @@ class PodcastRepository(
             .getOrDefault(emptyList())
     }
 
-    // 发现页热门推荐：磁盘缓存(按 地区+分类) + 每日刷新。cachedPopular 立即返回上次结果，refreshPopular 走网络并回写。
+    // 发现页热门推荐：磁盘缓存(按 地区+分类) + 每日刷新。cachedChart 立即返回上次结果，refreshChart 走网络并回写。
     private fun cacheKey(genreId: Int?, region: String) = "$region:${genreId ?: "default"}"
 
     /**
      * 立即返回可展示的列表，供进入页面时秒开。优先真实缓存；缓存为空（首装/清过缓存/一直无网）
      * 则回退到随包内置清单，保证首屏不空。种子**只读不写缓存**，联网刷新成功即被真数据取代。
      */
-    fun cachedPopular(genreId: Int? = null, region: String = "us"): List<Podcast> {
-        if (!directoryEnabled()) return emptyList()
-        val real = cache.get(cacheKey(genreId, region))
-        if (real.isNotEmpty()) return real
-        return seed.get(genreId, region)
-    }
-
-    /** 当前展示的是内置清单（而非联网取回的真榜单）——UI 据此把标题标成「内置精选」。 */
-    fun isSeedList(genreId: Int? = null, region: String = "us"): Boolean {
-        if (!directoryEnabled()) return false
-        return cache.get(cacheKey(genreId, region)).isEmpty() && seed.get(genreId, region).isNotEmpty()
+    fun cachedChart(genreId: Int?, region: String): PopularChart {
+        if (!directoryEnabled()) return PopularChart(emptyList(), null)
+        return cache.get(cacheKey(genreId, region))
+            ?: PopularChart(seed.get(genreId, region), seed.seedRegion(region), bundled = true)
     }
 
     /** 内置清单的生成日期（yyyy-MM-dd）。 */
     fun seedGeneratedAt(): String = if (directoryEnabled()) seed.generatedAt() else ""
 
     /** 拉取最新榜单，成功则回写磁盘缓存并返回；失败返回空（保留旧缓存）。 */
-    suspend fun refreshPopular(genreId: Int? = null, region: String = "us"): List<Podcast> {
-        val token = directoryToken() ?: return emptyList()
-        log.i(TAG, "refreshPopular genre=${genreId ?: "all"} region='$region'")
+    suspend fun refreshChart(genreId: Int?, region: String): PopularChart? {
+        val token = directoryToken() ?: return null
+        log.i(TAG, "refreshChart genre=${genreId ?: "all"} region='$region'")
+        var source = region
         var list = if (genreId == null) {
             charts.top(region, 30)
         } else {
             charts.topByGenre(region, genreId, 30)
         }
-        if (!directoryCurrent(token)) return emptyList()
+        if (!directoryCurrent(token)) return null
         if (list.isEmpty() && genreId == null) {
             if (region != "us") {
-                list = charts.top("us", 30)
-                if (!directoryCurrent(token)) return emptyList()
+                source = "us"
+                list = charts.top(source, 30)
+                if (!directoryCurrent(token)) return null
             }
             if (list.isEmpty()) {
+                source = PopularChart.FYYD
                 list = fyyd.hot(30)
-                if (!directoryCurrent(token)) return emptyList()
+                if (!directoryCurrent(token)) return null
             }
         }
-        if (list.isNotEmpty()) cache.put(cacheKey(genreId, region), list)
-        log.i(TAG, "refreshPopular result count=${list.size} genre=${genreId ?: "all"} region='$region'")
-        return list
+        if (list.isEmpty()) return null
+        val chart = PopularChart(list, source)
+        cache.put(cacheKey(genreId, region), chart)
+        log.i(TAG, "refreshChart result count=${list.size} genre=${genreId ?: "all"} region='$region'")
+        return chart
     }
 
     /**
@@ -412,15 +398,15 @@ class PodcastRepository(
     ): Episode? = withContext(Dispatchers.IO) {
         val token = directoryToken() ?: return@withContext null
         // 1) 组建候选节目池:各分类榜单去重(按 feedUrl)。
-        //    走 cachedPopular 而非裸缓存 —— 首次安装时缓存为空,内置清单能直接组出池子,
+        //    走 cachedChart 而非裸缓存 —— 首次安装时缓存为空,内置清单能直接组出池子,
         //    省掉一次榜单往返,冷启动点「随机」不必先等榜单。
         val pool = LinkedHashMap<String, Podcast>()
         for (g in genreIds.distinct()) {
-            cachedPopular(g, region).forEach { if (it.feedUrl.isNotBlank()) pool.putIfAbsent(it.feedUrl, it) }
+            cachedChart(g, region).podcasts.forEach { if (it.feedUrl.isNotBlank()) pool.putIfAbsent(it.feedUrl, it) }
         }
         // 2) 池子太小 → 补拉综合热门榜
         if (pool.size < 10) {
-            refreshPopular(null, region).forEach { if (it.feedUrl.isNotBlank()) pool.putIfAbsent(it.feedUrl, it) }
+            refreshChart(null, region)?.podcasts.orEmpty().forEach { if (it.feedUrl.isNotBlank()) pool.putIfAbsent(it.feedUrl, it) }
         }
         if (!directoryCurrent(token)) return@withContext null
         // 付费节目分集常为会员专享、拉不到直链,优先排除;全付费时再放开兜底
@@ -470,3 +456,9 @@ class PodcastRepository(
         }
     }
 }
+
+// 格式有误的地址也应留在直连路径，不能转发给关键词目录。
+private val addressPrefix = Regex("^(?:[a-z][a-z0-9+.-]*://|https?[:/]|www\\.)", RegexOption.IGNORE_CASE)
+
+internal fun isSearchAddress(input: String): Boolean =
+    addressPrefix.containsMatchIn(input.trim()) || BilibiliSource.looksLikeVideo(input)

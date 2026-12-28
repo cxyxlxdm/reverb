@@ -16,6 +16,8 @@ import com.yuyin.reverb.data.model.TranscribedWord
  * 真有词级时间的稿(Podcast Index JSON)走的是另一条路,不经过这里。
  */
 object TranscriptLines {
+    const val PARAGRAPH_PAUSE_MS = 1500
+
 
     /**
      * 一行的目标字数。**中文与西文不是一个数** —— 一个汉字大约占两个西文字符的宽度。
@@ -110,7 +112,7 @@ object TranscriptLines {
             // 上限按**并完之后整行**的字宽判,不按上一行自己:上一行常是「4分之1。」这种
             // 五六个字的短条,单看它会被判成西文 38 字,于是并出一条 21 字的长行。
             val merged = prev?.let { it.text + glued }
-            if (prev != null && merged != null && seg.startMs - prev.endMs < GLUE_GAP_MS
+            if (!seg.paragraphStart && prev != null && merged != null && seg.startMs - prev.endMs < GLUE_GAP_MS
                 && merged.length <= targetChars(merged) + GLUE_OVERHANG) {
                 // 词级那边也要带上同一个空格:`TranscriptPane.karaokeLine` 是**逐条 words 拼接**
                 // 出整行的(它故意不补空格,依据就是这条不变式)。早先这里直接

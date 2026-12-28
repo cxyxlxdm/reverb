@@ -64,6 +64,9 @@ struct MusicLibraryView: View {
     @EnvironmentObject var settings: SettingsStore
     @State private var tracks: [Episode] = []
     @State private var revision = 0
+    #if os(macOS)
+    @Environment(\.libraryReading) private var reading
+    #endif
     @State private var query = ""
     @FocusState private var editing: Bool
     @State private var picking = false
@@ -120,6 +123,10 @@ struct MusicLibraryView: View {
         .frame(maxWidth: 800, maxHeight: .infinity, alignment: .top)
         .padding(.horizontal, Metrics.pagePadding)
         .accentColor(Theme.accent(settings.accentIndex))
+        #if os(macOS)
+        .onAppear { if let reading { query = reading.localQuery } }
+        .onChange(of: query) { value in reading?.localQuery = value }
+        #endif
         .task { await reload() }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .data], allowsMultipleSelection: true) { result in
             guard let urls = try? result.get(), !urls.isEmpty else { return }
@@ -399,6 +406,22 @@ struct MusicHeart: View {
     }
 }
 
+/// 按扩展字素簇计数，保留原输入，只有保存的名称去掉首尾空白。
+struct PlaylistName {
+    static let limit = 80
+    let name: String
+    let count: Int
+    let duplicate: Bool
+    var remaining: Int { Self.limit - count }
+    var canCreate: Bool { remaining >= 0 && !name.isEmpty && name != "*" && !duplicate }
+
+    init(_ draft: String, existing: [String]) {
+        name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        count = draft.count
+        duplicate = count <= Self.limit && existing.contains(name)
+    }
+}
+
 private struct PlaylistSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var shelf = MusicShelf.shared
@@ -423,25 +446,95 @@ private struct PlaylistSheet: View {
         _creating = State(initialValue: keys.isEmpty)
     }
 
-    private var name: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var duplicate: Bool { names.contains(name) }
+    private var input: PlaylistName { PlaylistName(draft, existing: names) }
+    private var name: String { input.name }
+
+    @ViewBuilder
+    private var nameFeedback: some View {
+        let value = input
+        if value.remaining <= 10 {
+            HStack {
+                if value.remaining < 0 {
+                    Text("请再减少 \(0 - value.remaining) 个字符").foregroundStyle(.red)
+                }
+                Spacer()
+                Text(verbatim: "\(value.count) / \(PlaylistName.limit)")
+                    .monospacedDigit().foregroundStyle(.secondary)
+                    .accessibilityIdentifier("playlist.count")
+            }.font(.footnote)
+        }
+        if value.remaining >= 0 {
+            if value.name.isEmpty {
+                Text("请输入歌单名").font(.footnote).foregroundStyle(.secondary)
+            } else if value.name == "*" {
+                Text("请换一个歌单名").font(.footnote).foregroundStyle(.red)
+            } else if value.duplicate {
+                Button {
+                    chosen.insert(value.name)
+                    draft = ""
+                    creating = false
+                } label: {
+                    Label("歌单已存在，选用此歌单", systemImage: "checkmark.circle")
+                        .font(.subheadline).frame(minHeight: 44)
+                }.buttonStyle(.borderless)
+            }
+        }
+    }
+
+    #if os(iOS)
+    private var primaryLabel: LocalizedStringKey { creating ? "创建并添加" : "完成" }
+    private var canSave: Bool {
+        creating ? input.canCreate : original != chosen
+    }
+
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("歌单名").font(.subheadline.weight(.medium))
+            HStack(spacing: 4) {
+                TextField("例如，清晨散步", text: $draft)
+                    .textFieldStyle(.plain)
+                    .focused($focused)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 46)
+                    .overlay(RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(focused ? Color.accentColor : Color.secondary, lineWidth: focused ? 2 : 1))
+                    .accessibilityLabel(Text("歌单名"))
+                    .accessibilityIdentifier("playlist.name")
+                    .task { focused = true }
+                if !names.isEmpty {
+                    Button { draft = ""; creating = false } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel(Text("取消新建"))
+                }
+            }
+            nameFeedback
+        }
+    }
+    #else
+    private var primaryLabel: LocalizedStringKey { "完成" }
+    private var canSave: Bool { input.canCreate || (name.isEmpty && input.remaining >= 0 && original != chosen) }
+    #endif
 
     private var newPlaylist: some View {
         VStack(alignment: .leading, spacing: 6) {
             if creating {
+                #if os(iOS)
+                nameField
+                #else
                 HStack {
                     TextField("新建歌单", text: $draft).focused($focused)
                         .textFieldStyle(.roundedBorder)
-                        .onChange(of: draft) { value in
-                            if value.count > 80 { draft = String(value.prefix(80)) }
-                        }
                     if !names.isEmpty {
                         Button { draft = ""; creating = false } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                         }.buttonStyle(.plain).accessibilityLabel(Text("取消"))
                     }
                 }.frame(minHeight: 44)
-                if duplicate { Text("歌单已存在，请直接勾选").font(.caption).foregroundStyle(.red) }
+                nameFeedback
+                #endif
             } else {
                 Button { creating = true; focused = true } label: {
                     Label("新建歌单", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
@@ -467,7 +560,7 @@ private struct PlaylistSheet: View {
                     ForEach(names, id: \.self) { key in
                         Button {
                             if !chosen.insert(key).inserted { chosen.remove(key) }
-                            if name == key { draft = ""; creating = false }
+                            if input.duplicate && name == key { draft = ""; creating = false }
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "music.note.list").foregroundStyle(.secondary)
@@ -486,17 +579,20 @@ private struct PlaylistSheet: View {
                 }
             }
             Button {
+                guard canSave else { return }
                 shelf.assign(ep, to: name.isEmpty ? chosen : chosen.union([name]))
                 dismiss()
             } label: {
-                Text("完成").frame(maxWidth: .infinity, minHeight: 30)
+                Text(primaryLabel).frame(maxWidth: .infinity, minHeight: 30)
             }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                .disabled(duplicate || name == "*" || (name.isEmpty && original == chosen))
+                .disabled(!canSave)
+                .accessibilityIdentifier("playlist.save")
         }.padding(20)
         #if os(macOS)
         .frame(width: 410, height: 420)
         #else
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        .presentationDetents(creating ? [.large] : [.medium, .large])
+        .presentationDragIndicator(.visible)
         #endif
     }
 }
@@ -538,9 +634,15 @@ struct MusicTrackList: View {
             LazyVStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, ep in
                     MusicTrackRow(index: index, items: items, showSource: remove == nil, remove: remove.map { action in { action(ep) } })
+                        #if os(macOS)
+                        .libraryRow(ep.id)
+                        #endif
                 }
             }.padding(.bottom, 90)
         }
+        #if os(macOS)
+        .libraryList(remove == nil ? .myMusic : .localMusic)
+        #endif
     }
 }
 
@@ -566,6 +668,9 @@ private struct MyMusic: View {
     @EnvironmentObject var player: PlayerController
     @ObservedObject private var shelf = MusicShelf.shared
     let local: [Episode]
+    #if os(macOS)
+    @Environment(\.libraryReading) private var reading
+    #endif
     @State private var filter = "*"
     @State private var clear = false
 
@@ -617,7 +722,12 @@ private struct MyMusic: View {
                 }.foregroundStyle(.secondary).padding(.top, 24)
                 Spacer()
             } else { MusicTrackList(items: items).id(selected) }
-        }.alert("清空音乐播放历史？", isPresented: $clear) {
+        }
+        #if os(macOS)
+        .onAppear { if let reading { filter = reading.musicFilter } }
+        .onChange(of: filter) { value in reading?.musicFilter = value }
+        #endif
+        .alert("清空音乐播放历史？", isPresented: $clear) {
             Button("清空播放历史", role: .destructive) { shelf.clearHistory() }
             Button("取消", role: .cancel) {}
         }

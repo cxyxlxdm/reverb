@@ -7,15 +7,10 @@
 #
 # 用法:
 #   ./build-release.sh            → dist/reverb.apk
-#   ./build-release.sh --bundle   同时打 AAB(Google Play 需要 AAB)
+#   ./build-release.sh --bundle   同时打自分发 AAB。Google Play 必须改用 build-play.sh
 #
-# **2026-10-18:两个 flavor(`default` / `store`)合并成一份包**,所以本脚本不再有渠道参数,
-# 上面那一个产物名就是全部 —— 大陆商店与 GitHub Releases 传的是**同一个 dist/reverb.apk**
-# (应用内更新按资产名 `reverb.apk` 挑,见 update/SelfUpdate.kt)。合并的取舍、代价与
-# 「商店提审口径要跟着这份 manifest 走」那一层,见 TROUBLESHOOTING H205 与 docs/FEATURES.md。
-#
-# 包名自 1.0.1 起就是 com.yuyin.reverb.android(产品决策:鸿蒙端独占 com.yuyin.reverb)。
-#
+# 仅用于官网及 GitHub 自分发。Play 版单独走 build-play.sh，不经过这里的归档和签名步骤。
+# 自分发包名固定为 com.yuyin.reverb.android，供应用内更新识别。
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -178,8 +173,7 @@ else
   cp "$APK" "$DIST/$OUT_NAME"
 fi
 
-# 校验产物包名。合并后只有一份包,这一步只拦「包名整体错掉」的情形
-# (自 1.0.1 起包名不再能区分渠道,因为渠道只有一个了)。
+# 校验自分发 APK 包名，禁止误发 Play 或调试版本
 AAPT=$(ls "$SDK"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1 || true)
 if [ -n "$AAPT" ]; then
   REAL_ID=$("$AAPT" dump packagename "$DIST/$OUT_NAME" 2>/dev/null || true)

@@ -2,6 +2,7 @@ import SwiftUI
 
 /// 频道详情:大头部(封面 / 标题 / 作者 / 订阅 / 简介)+ 宽松分集列表。
 struct PodcastDetailView: View {
+    @Environment(\.columnActive) private var columnActive
     let podcast: Podcast
 
     @EnvironmentObject var env: AppEnvironment
@@ -94,46 +95,47 @@ struct PodcastDetailView: View {
             .padding(.top, Metrics.topPadding)
             .padding(.bottom, Metrics.sectionSpacing)
         }
-        .navigationTitle(display.title)
         .toolbar {
-            // 手动刷新:macOS 没有下拉手势,与发现页一致用工具栏按钮(触控板横滑仍然可用)
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { await load(force: true) }
-                } label: {
-                    if loading {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                }
-                .help("刷新")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                if let shareCardURL {
-                    ShareLink(item: shareCardURL) {
-                        Image(systemName: "square.and.arrow.up")
-                    }
-                    .help("朋友圈海报")
-                } else {
-                    Image(systemName: "square.and.arrow.up")
-                        .foregroundStyle(.tertiary)
-                        .help("朋友圈海报")
-                }
-            }
-            // 频道页也能批量入队(Android / 鸿蒙 2026-10-17 补的同一栏)。
-            if !episodes.isEmpty {
-                if selection.selecting {
-                    EpisodeBatchToolbar(episodes: episodes,
-                                        selecting: $selection.selecting, picked: $selection.picked) {
-                        selection.enqueue(from: episodes, using: player, log: "列=频道 \(channelKey)")
-                    }
-                } else {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { selection.selecting = true } label: {
-                            Label("选择", systemImage: "checklist")
+            if columnActive {
+                // 手动刷新:macOS 没有下拉手势,与发现页一致用工具栏按钮(触控板横滑仍然可用)
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task { await load(force: true) }
+                    } label: {
+                        if loading {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
                         }
-                        .help("选择多集")
+                    }
+                    .help("刷新")
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    if let shareCardURL {
+                        ShareLink(item: shareCardURL) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .help("朋友圈海报")
+                    } else {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(.tertiary)
+                            .help("朋友圈海报")
+                    }
+                }
+                // 频道页也能批量入队(Android / 鸿蒙 2026-10-17 补的同一栏)。
+                if !episodes.isEmpty {
+                    if selection.selecting {
+                        EpisodeBatchToolbar(episodes: episodes,
+                                            selecting: $selection.selecting, picked: $selection.picked) {
+                            selection.enqueue(from: episodes, using: player, log: "列=频道 \(channelKey)")
+                        }
+                    } else {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button { selection.selecting = true } label: {
+                                Label("选择", systemImage: "checklist")
+                            }
+                            .help("选择多集")
+                        }
                     }
                 }
             }
@@ -143,6 +145,7 @@ struct PodcastDetailView: View {
         // 只有**本页这个源**的 401 才弹框:同一时刻别处(发现页、追更巡检)也可能在拉 feed。
         .onReceive(env.repository.authRequired) { challenge in
             guard env.repository.cleanUrl(podcast.feedUrl) == challenge.feedUrl else { return }
+            guard columnActive else { return }
             authPrompt = challenge
         }
         .sheet(item: $authPrompt) { challenge in
@@ -217,6 +220,8 @@ struct PodcastDetailView: View {
                 .frame(minWidth: 84)
         }
         .buttonStyle(.borderedProminent)
+        .tint(Theme.buttonFill(accent))
+        .foregroundStyle(.white)
         .controlSize(.large)
     }
 
@@ -298,7 +303,7 @@ struct EpisodeDownloadButton: View {
                     Button("取消", role: .cancel) {}
                 }
             } else if downloadManager.isDownloading(episode.id) {
-                ProgressView(value: downloadManager.progress[episode.id] ?? 0)
+                ProgressView(value: downloadManager.transfers[episode.id]?.fraction)
                     .progressViewStyle(.circular)
                     .controlSize(.small)
                     .help("下载中")

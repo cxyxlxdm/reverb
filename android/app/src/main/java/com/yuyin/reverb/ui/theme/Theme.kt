@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -30,23 +31,27 @@ val Celadon = Color(0xFF7FD1C0)
 val CeladonDim = Color(0xFF4E9C8D)
 val Gold = Color(0xFFE9C879)
 
-/** 配色方案：primaryDark 用于深色、primaryLight 用于浅色；secondary 为「梁金」强调色。 */
+/** 配色方案：primaryDark 用于深色、primaryLight 保留浅色装饰原色，inkLight 用于文字，fillLight 用于实心按钮；secondary 为「梁金」强调色。 */
 data class AccentPalette(
     val label: String,
     val primaryDark: Color,
     val primaryLight: Color,
+    val inkLight: Color,
+    val fillLight: Color,
     val secondary: Color
 )
 
 val ACCENTS = listOf(
-    AccentPalette("青瓷", Color(0xFF7FD1C0), Color(0xFF3E8E7E), Gold),
-    AccentPalette("黛蓝", Color(0xFF86B9E0), Color(0xFF2E6E99), Gold),
-    AccentPalette("绯红", Color(0xFFE3A0A0), Color(0xFFB0524F), Gold),
-    AccentPalette("竹青", Color(0xFF9FD08A), Color(0xFF4E8E43), Gold)
+    AccentPalette("青瓷", Color(0xFF7FD1C0), Color(0xFF3E8E7E), Color(0xFF24695E), Color(0xFF29776A), Gold),
+    AccentPalette("黛蓝", Color(0xFF86B9E0), Color(0xFF2E6E99), Color(0xFF265C82), Color(0xFF2E6E99), Gold),
+    AccentPalette("绯红", Color(0xFFE3A0A0), Color(0xFFB0524F), Color(0xFF943D3B), Color(0xFFB0524F), Gold),
+    AccentPalette("竹青", Color(0xFF9FD08A), Color(0xFF4E8E43), Color(0xFF386832), Color(0xFF366A31), Gold)
 )
 
-private fun darkScheme(a: AccentPalette) = darkColorScheme(
+internal fun darkScheme(a: AccentPalette) = darkColorScheme(
     primary = a.primaryDark,
+    primaryContainer = a.primaryDark,
+    onPrimaryContainer = Color(0xFF06201B),
     onPrimary = Color(0xFF06201B),
     secondary = a.secondary,
     onSecondary = Color(0xFF2A2100),
@@ -56,15 +61,17 @@ private fun darkScheme(a: AccentPalette) = darkColorScheme(
     surface = lerp(InkSurface, a.primaryDark, 0.06f),
     onSurface = Color(0xFFEAF0EF),
     surfaceVariant = lerp(InkSurfaceHi, a.primaryDark, 0.12f),
-    onSurfaceVariant = Color(0xFF95A3A0),
+    onSurfaceVariant = Color(0xFFA2B1AE),
     outline = lerp(Color(0xFF33413F), a.primaryDark, 0.15f)
 )
 
 // 纯白主题:白底 + 冷灰中性色,区别于暖调「宣纸」浅色
-private fun whiteScheme(a: AccentPalette) = lightColorScheme(
-    primary = a.primaryLight,
+internal fun whiteScheme(a: AccentPalette) = lightColorScheme(
+    primary = a.inkLight,
+    primaryContainer = a.fillLight,
+    onPrimaryContainer = Color.White,
     onPrimary = Color(0xFFFFFFFF),
-    secondary = Color(0xFF9A7A2E),
+    secondary = Color(0xFF735718),
     onSecondary = Color(0xFFFFFFFF),
     background = Color(0xFFFFFFFF),
     onBackground = Color(0xFF1A1C1E),
@@ -75,17 +82,19 @@ private fun whiteScheme(a: AccentPalette) = lightColorScheme(
     outline = Color(0xFFD5DADE)
 )
 
-private fun lightScheme(a: AccentPalette) = lightColorScheme(
-    primary = a.primaryLight,
+internal fun lightScheme(a: AccentPalette) = lightColorScheme(
+    primary = a.inkLight,
+    primaryContainer = a.fillLight,
+    onPrimaryContainer = Color.White,
     onPrimary = Color(0xFFFFFFFF),
-    secondary = Color(0xFF9A7A2E),
+    secondary = Color(0xFF735718),
     onSecondary = Color(0xFFFFFFFF),
     background = lerp(PaperBackground, a.primaryLight, 0.05f),
     onBackground = Color(0xFF221C12),
     surface = lerp(PaperSurface, a.primaryLight, 0.04f),
     onSurface = Color(0xFF221C12),
     surfaceVariant = lerp(PaperSurfaceHi, a.primaryLight, 0.12f),
-    onSurfaceVariant = Color(0xFF6B6255),
+    onSurfaceVariant = Color(0xFF60574B),
     outline = lerp(Color(0xFFCFC6B4), a.primaryLight, 0.2f)
 )
 
@@ -150,4 +159,15 @@ fun ReverbTheme(
             )
         }
     }
+}
+
+/** 实心操作与选中项共用色对。不可用时用中性底，保留可读文字。 */
+@Composable
+internal fun actionButtonColors() = with(MaterialTheme.colorScheme) {
+    ButtonDefaults.buttonColors(
+        containerColor = primaryContainer,
+        contentColor = onPrimaryContainer,
+        disabledContainerColor = surfaceVariant,
+        disabledContentColor = onSurfaceVariant
+    )
 }

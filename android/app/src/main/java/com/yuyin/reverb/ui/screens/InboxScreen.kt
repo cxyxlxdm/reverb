@@ -1,12 +1,41 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalConfiguration
+import com.yuyin.reverb.data.local.InboxRefresh
+import java.text.DateFormat
+import java.util.Date
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.text.style.TextOverflow
+import com.yuyin.reverb.data.local.InboxReading
+import com.yuyin.reverb.data.local.inboxPrefixCount
+import com.yuyin.reverb.data.model.Podcast
+import com.yuyin.reverb.util.ShortHash
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
@@ -24,7 +53,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
@@ -35,7 +63,6 @@ import com.yuyin.reverb.ui.components.EpisodeListItem
 import com.yuyin.reverb.ui.components.PlayModeButton
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 import com.yuyin.reverb.ui.components.SELECTION_BAR_SLOT
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -48,10 +75,10 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InboxBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
+private fun InboxBody(scrollTopToken: Int, visible: Boolean) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val subs by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
-    val episodes by container.inboxStore.episodes.collectAsStateWithLifecycle()
+    val all by container.inboxStore.episodes.collectAsStateWithLifecycle()
     val history by container.historyStore.history.collectAsStateWithLifecycle()
     val current by PlayerController.current.collectAsStateWithLifecycle()
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
@@ -59,57 +86,73 @@ fun InboxBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
     val listState = rememberLazyListState()
 
     // 双击底部 tab 回顶(见 `ReverbRoot.MainShell` 的三颗 token)。
-    LaunchedEffect(scrollTopToken) {
-        if (scrollTopToken > 0) listState.animateScrollToItem(0)
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("inbox_reading", 0) }
+    val baseline = remember(visible) { prefs.all.mapValues { it.value.toString() } }
+    val reading = remember(all, baseline) { InboxReading(all, baseline) }
+    var unheard by remember { mutableStateOf(false) }
+    var feed by remember { mutableStateOf("") }
+    val points by container.historyStore.points.collectAsStateWithLifecycle()
+    val heard = remember(history, unheard) {
+        if (unheard) history.filter { it.played || it.positionMs > 0 }.mapTo(hashSetOf()) { it.episode.id }
+        else emptySet()
     }
-    /**
-     * **内容更新了就从顶部看起**,不要把用户晾在"上次打开的位置"。
-     *
-     * 判据是**列表头那条的 id 变了** —— 也就是刷新真的插进了新集。`LazyColumn` 带 key 时
-     * 会按 key 锚定当前可见项,不处理的话新集插在头上、视口仍钉着旧的那条,
-     * 用户看到的是"更新了但也看不到新内容"。判 id 而不是判列表长度:换源/排序变化也可能
-     * 让长度不变而内容全换,那种情况同样该回顶。
-     *
-     * 首次为 null 时只记不跳(`prev == null`):进页时列表本来就该停在它该停的地方
-     * (冷启动就是顶部),而**这一趟刷新如果带来新头**,下一次 effect 就会跳 —— 两条分开。
-     */
-    var lastHeadId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(episodes.firstOrNull()?.id) {
-        val head = episodes.firstOrNull()?.id
-        val prev = lastHeadId
-        lastHeadId = head
-        if (prev != null && head != null && head != prev) listState.animateScrollToItem(0)
+    val saved = if (unheard) points.keys else emptySet()
+    val incoming = remember(reading, feed, heard, saved) { reading.filter(all, feed, heard, saved) }
+    // 只在数据到达时采样滚动位置，不在每帧滚动时改列表。LazyColumn 的单集 id
+    // 让首个可见项连同像素偏移一起保留。补齐尾部历史不计入顶部提示。
+    var accepted by remember(visible, feed, unheard) { mutableStateOf(incoming) }
+    val pending = remember(incoming, accepted) {
+        if (visible && listState.canScrollBackward) inboxPrefixCount(accepted, incoming) else 0
+    }
+    val episodes = remember(incoming, pending) { if (pending == 0) incoming else incoming.drop(pending) }
+    LaunchedEffect(incoming, pending) {
+        if (pending == 0) accepted = incoming
+    }
+    val boundary = remember(episodes, reading) { episodes.takeWhile { it.id in reading.added }.size }
+    LaunchedEffect(visible, reading, subs, pending) {
+        if (!visible || pending > 0) return@LaunchedEffect
+        val keys = subs.mapTo(hashSetOf()) { ShortHash.hex16(it.feedUrl) }
+        val edit = prefs.edit()
+        (prefs.all.keys - keys).forEach { edit.remove(it) }
+        reading.heads.forEach { (key, value) -> if (key in keys) edit.putString(key, value) }
+        edit.apply()
+    }
+    LaunchedEffect(subs) { if (subs.none { it.feedUrl == feed }) feed = "" }
+
+    LaunchedEffect(scrollTopToken) {
+        if (scrollTopToken > 0) {
+            accepted = incoming
+            listState.scrollToItem(0)
+        }
     }
 
     // 多选(批量加入待播)的已选集合。放在这一层而不是行里:行会被 LazyColumn 回收,
     // 且「全选」要一次改整列。空集 = 不在选择模式。
     var picked by remember { mutableStateOf(emptySet<String>()) }
 
-    // 首刷标记:仅在「有订阅但缓存为空」时显示有界的「刷新中」,刷新结束(成功/失败)即收起,
-    // 避免无内容时无限转圈。缓存已有时后台静默刷新,不打断浏览。
-    var firstLoading by remember { mutableStateOf(subs.isNotEmpty() && episodes.isEmpty()) }
-
-    // 进入即后台刷新(缓存已先显示);订阅变化时也重刷
-    LaunchedEffect(subs) {
-        if (subs.isNotEmpty() && episodes.isEmpty()) firstLoading = true
-        try {
-            container.inboxStore.refresh(subs, container.repository)
-        } finally {
-            firstLoading = false
-        }
-    }
-    // 下拉刷新:多源刷新可能耗时数秒,不能像「发现」页那样 await 到完成(否则指示器挂很久)。
-    // 故把刷新丢到长生命周期 scope 后台跑,指示器只短暂示意(600ms)即收起;内容就绪后由
-    // InboxStore 原子替换(稳定排序→内容不变不重渲)。clipToBounds 已保证静止态指示器不残留。
+    val status by container.inboxStore.status.collectAsStateWithLifecycle()
+    LaunchedEffect(subs) { container.inboxStore.refresh(subs, container.repository) }
     val scope = rememberCoroutineScope()
     if (pullState.isRefreshing) {
-        LaunchedEffect(true) {
-            scope.launch { container.inboxStore.refresh(subs, container.repository) }
-            delay(600)
-            pullState.endRefresh()
+        LaunchedEffect(subs) {
+            try {
+                container.inboxStore.refresh(subs, container.repository)
+            } finally {
+                pullState.endRefresh()
+            }
         }
     }
-
+    ScreenHeader(
+        title = stringResource(R.string.nav_feed),
+        notice = if (pending > 0 && picked.isEmpty()) stringResource(R.string.inbox_new_above, pending) else null,
+        onNotice = {
+            accepted = incoming
+            scope.launch { listState.scrollToItem(0) }
+        },
+        action = if (all.isEmpty()) null else ({ PlayModeButton(TAG_INBOX) })
+    )
+    if (picked.isEmpty()) TimeBudgetButton()
     Box(
         Modifier
             .fillMaxSize()
@@ -117,16 +160,48 @@ fun InboxBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
             .nestedScroll(pullState.nestedScrollConnection)
     ) {
         when {
-            episodes.isNotEmpty() -> LazyColumn(
+            subs.isEmpty() -> Unit
+            else -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    top = topPad,
                     bottom = 24.dp + LocalGlassBottomPad.current +
                         if (picked.isNotEmpty()) SELECTION_BAR_SLOT else 0.dp
                 )
             ) {
-                items(episodes, key = { it.id }) { ep ->
+                if (all.isNotEmpty() && picked.isEmpty()) {
+                    item(key = "inbox:filters") {
+                        InboxFilters(subs, feed, unheard) { url, onlyUnheard ->
+                            feed = url
+                            unheard = onlyUnheard
+                            scope.launch { listState.scrollToItem(0) }
+                        }
+                    }
+                }
+                item(key = "inbox:refresh") {
+                    InboxRefreshSummary(status, subs.filter { it.feedUrl in status.failed }.map { it.title }) {
+                        scope.launch { container.inboxStore.refresh(subs, container.repository, retryOnly = true) }
+                    }
+                }
+                if (all.isNotEmpty() && episodes.isEmpty()) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.inbox_filter_empty))
+                            TextButton(onClick = { feed = ""; unheard = false }) {
+                                Text(stringResource(R.string.inbox_show_all))
+                            }
+                        }
+                    }
+                } else if (all.isEmpty() && status.failed.isEmpty()) {
+                    item {
+                        Box(Modifier.fillParentMaxHeight(0.65f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (status.running || status.successful == 0) LoadingBox()
+                            else EmptyHint(stringResource(R.string.inbox_empty_no_updates))
+                        }
+                    }
+                }
+                itemsIndexed(episodes, key = { _, ep -> ep.id }) { index, ep ->
                     val played = history.firstOrNull { it.episode.id == ep.id }?.played ?: false
                     EpisodeListItem(
                         episode = ep,
@@ -147,18 +222,23 @@ fun InboxBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
                         },
                         onEnterSelection = { picked = setOf(ep.id) }
                     )
+                    if (index + 1 == boundary) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            HorizontalDivider(Modifier.weight(1f))
+                            Text(stringResource(R.string.inbox_boundary), Modifier.padding(horizontal = 12.dp),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            HorizontalDivider(Modifier.weight(1f))
+                        }
+                    }
                 }
             }
-            subs.isEmpty() -> EmptyHint(stringResource(R.string.inbox_empty_no_subs))
-            firstLoading -> LoadingBox() // 有订阅但缓存为空:首刷进行中(有界,结束即收起)
-            else -> EmptyHint(stringResource(R.string.inbox_empty_no_updates)) // 刷新完仍无内容
         }
         // 同 CategoryPage:指示器下移躲开玻璃分类条,且不拉不转时不组合,
         // 免得 m3 1.2 静止态的圆从玻璃条下缘半露出来。
         if (pullState.isRefreshing || pullState.verticalOffset > 0f) {
             PullToRefreshContainer(
                 state = pullState,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = topPad)
+                modifier = Modifier.align(Alignment.TopCenter)
             )
         }
         EpisodeBatchBar(
@@ -201,21 +281,118 @@ const val TAG_INBOX = "inbox"
  * (`Components.kt PlayModeButton`)。位置从分段条右端搬到标题栏,功能不能因为搬家而丢。
  */
 @Composable
-fun FeedScreen(scrollTopToken: Int = 0, onBack: (() -> Unit)? = null) {
+fun FeedScreen(visible: Boolean, scrollTopToken: Int, onDiscover: () -> Unit) {
+    val container = (LocalContext.current.applicationContext as ReverbApp).container
+    val subs by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
+    val episodes by container.inboxStore.episodes.collectAsStateWithLifecycle()
+    // 导入完成时订阅列表会立即变化，选择器和结果对话框必须留在空态分支外。
+    val context = LocalContext.current
+    val launchImport = rememberOpmlImport()
     Column(Modifier.fillMaxSize()) {
-        if (onBack != null) {
-            // 1.1.6:追更并入音阁菜单后作为子页打开,顶栏用「返回 + 标题 + 播放模式」。
-            TopBar(
-                title = stringResource(R.string.nav_feed),
-                onBack = onBack,
-                action = { PlayModeButton(TAG_INBOX) }
-            )
+        if (subs.isEmpty()) {
+            ScreenHeader(title = stringResource(R.string.nav_feed))
+            TimeBudgetButton()
+            LaunchedEffect(Unit) {
+                context.getSharedPreferences("inbox_reading", 0).edit().clear().apply()
+            }
+            LaunchedEffect(episodes) {
+                if (episodes.isNotEmpty() && container.subscriptionStore.subscriptions.value.isEmpty()) {
+                    container.inboxStore.refresh(emptyList(), container.repository)
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .padding(bottom = LocalGlassBottomPad.current)
+                    .verticalScroll(rememberScrollState()).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+            ) {
+                Text(stringResource(R.string.inbox_start), style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center)
+                Text(stringResource(R.string.inbox_empty_no_subs), textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
+                Button(colors = actionButtonColors(), onClick = onDiscover, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.inbox_discover))
+                }
+                OutlinedButton(onClick = launchImport, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.inbox_import))
+                }
+            }
         } else {
-            ScreenHeader(
-                title = stringResource(R.string.nav_feed),
-                action = { PlayModeButton(TAG_INBOX) }
-            )
+            InboxBody(scrollTopToken, visible)
         }
-        InboxBody(scrollTopToken = scrollTopToken)
     }
+}
+
+@Composable
+private fun InboxRefreshSummary(status: InboxRefresh, failedTitles: List<String>, retry: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val last = remember(status.lastSuccess, locale) {
+        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale)
+            .format(Date(status.lastSuccess))
+    }
+    val busy = status.running || (status.successful == 0 && status.failed.isEmpty())
+    val count = stringResource(R.string.inbox_updated, status.successful)
+    val summary = when {
+        busy -> stringResource(R.string.inbox_refreshing)
+        status.failed.isEmpty() -> count
+        else -> count + " · " + stringResource(R.string.inbox_failed, status.failed.size)
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(summary, style = MaterialTheme.typography.labelMedium,
+                color = if (!busy && status.failed.isNotEmpty()) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!busy && failedTitles.isNotEmpty()) {
+                Text(failedTitles.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            if (status.lastSuccess > 0) {
+                Text(stringResource(R.string.inbox_last_success, last),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (!busy && failedTitles.isNotEmpty()) {
+            TextButton(onClick = retry) { Text(stringResource(R.string.inbox_retry_failed)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun InboxFilters(subs: List<Podcast>, feed: String, unheard: Boolean, change: (String, Boolean) -> Unit) {
+    var selecting by remember { mutableStateOf(false) }
+    val selected = subs.firstOrNull { it.feedUrl == feed }
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!unheard && selected == null, { change("", false) }, { Text(stringResource(R.string.filter_all)) })
+        FilterChip(unheard, { change(feed, !unheard) }, { Text(stringResource(R.string.inbox_unheard)) })
+        FilterChip(selected != null, { selecting = true }, {
+            Text(selected?.title ?: stringResource(R.string.inbox_filter), maxLines = if (selected == null) Int.MAX_VALUE else 2,
+                overflow = TextOverflow.Ellipsis)
+        })
+    }
+    if (selecting) AlertDialog(
+        onDismissRequest = { selecting = false },
+        title = { Text(stringResource(R.string.inbox_filter)) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                items(subs, key = { it.feedUrl }) { sub ->
+                    Text(sub.title, Modifier.fillMaxWidth().clickable {
+                        change(sub.feedUrl, unheard)
+                        selecting = false
+                    }.padding(vertical = 14.dp),
+                        color = if (feed == sub.feedUrl) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { change("", false); selecting = false }) {
+                Text(stringResource(R.string.inbox_show_all))
+            }
+        }
+    )
 }

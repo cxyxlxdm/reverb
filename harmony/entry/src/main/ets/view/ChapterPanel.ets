@@ -1,3 +1,4 @@
+import { JsonFile } from '../store/JsonFile';
 import { Scheme, TypeScale, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { Chapter } from '../model/Models';
@@ -93,10 +94,12 @@ export struct ChapterEntry {
  */
 @Component
 export struct ChapterSheetView {
+  @Link arcEnabled: boolean;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @ObjectLink store: ChapterStore;
   @Prop @Watch('onEpisode') episodeId: string;
+  @Prop audioVersion: string = '';
   @Prop @Watch('onEpisode') chaptersUrl: string;
   clock: PlaybackClock | null = null;
   onSeek: (ms: number) => void = () => {};
@@ -119,7 +122,7 @@ export struct ChapterSheetView {
   /// 点开就取(命中缓存在 store 里,反复开合不会重复下载)。切集时同一入口重新取。
   private onEpisode(): void {
     this.sample();
-    this.store.loadFor(this.episodeId, this.chaptersUrl);
+    this.store.loadFor(this.episodeId, this.chaptersUrl, this.audioVersion);
   }
 
   private sample(): void {
@@ -137,6 +140,13 @@ export struct ChapterSheetView {
         .width('100%')
         .padding({ left: 24, right: 24, top: 10, bottom: 8 })
 
+      Row() {
+        Text(L.s('arc_switch')).layoutWeight(1).fontColor(this.scheme.onSurface)
+        Toggle({ type: ToggleType.Switch, isOn: this.arcEnabled }).onChange((value: boolean) => {
+          this.arcEnabled = value;
+          JsonFile.writeText('chapter-arc.txt', value ? 'on' : 'off');
+        })
+      }.width('100%').padding({ left: 24, right: 24, bottom: 8 })
       if (this.store.state === ChapterState.Idle || this.store.state === ChapterState.Loading) {
         Row() {
           LoadingProgress().width(32).height(32).color(this.scheme.primary)
@@ -164,19 +174,22 @@ export struct ChapterSheetView {
           Column() {
             ForEach(this.store.chapterList, (c: Chapter, i: number) => {
               Row() {
+                Row().width(3).height(16).borderRadius(2).margin({ top: 2, right: 9 })
+                  .backgroundColor(this.isActive(i) ? this.scheme.secondary : Color.Transparent)
                 Text(formatTime(c.startMs))
                   .fontSize(TypeScale.label * this.fontScale)
-                  .fontColor(this.isActive(i) ? this.scheme.primary : this.scheme.onSurfaceVariant)
-                  .width(52)
+                  .fontWeight(this.isActive(i) ? FontWeight.Bold : FontWeight.Normal)
+                  .fontColor(this.scheme.onSurface)
+                  .margin({ right: 12 })
                 Text(c.title)
                   .fontSize(TypeScale.body * this.fontScale)
                   .fontWeight(this.isActive(i) ? FontWeight.Medium : FontWeight.Normal)
-                  .fontColor(this.isActive(i) ? this.scheme.primary : this.scheme.onSurface)
+                  .fontColor(this.scheme.onSurface)
                   .layoutWeight(1)
               }
               .width('100%')
               .alignItems(VerticalAlign.Top)
-              .padding({ left: 24, right: 24, top: 12, bottom: 12 })
+              .padding({ left: 16, right: 16, top: 12, bottom: 12 })
               .backgroundColor(this.isActive(i) ? withAlpha(this.scheme.primary, 0.10) : Color.Transparent)
               .onClick(() => { this.onSeek(c.startMs); })
             }, (c: Chapter, i: number) => `${i}-${c.startMs}`)

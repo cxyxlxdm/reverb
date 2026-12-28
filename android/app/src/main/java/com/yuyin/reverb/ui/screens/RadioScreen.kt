@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -73,19 +72,13 @@ import com.yuyin.reverb.ui.radioViewModel
 /**
  * 直播电台页:自己的电台账本(增 / 改 / 删)+ 在线目录检索 + 随包精选兜底。
  *
- * [radioFullEnabled] 默认 false,与鸿蒙使用同一个偏好键:关闭时只保留搜索、结果与试听;
- * 开启后恢复完整形态。代码、账本、备份与 `radio_stations.json` 始终保留。
- *
  * 起播走 `RadioViewModel.play` → 合成 `isLive` 的 Episode,与"把流地址粘进搜索框"
  * 是同一条播放路径(历史 / 缓存 / 断点续播全部不参与)。
  *
- * ⚠️ 这一页是顶层 tab,列表底部必须让出 `LocalGlassBottomPad`(悬浮玻璃栏叠在内容上),
- * 否则最后一条会被栏压住、滚不出来。
  */
 @Composable
 fun RadioScreen(
     scrollTopToken: Int = 0,
-    radioFullEnabled: Boolean = false,
     /// 作为音阁子页打开时给返回键;顶层页(已不在底栏)留空。
     onBack: (() -> Unit)? = null
 ) {
@@ -94,9 +87,7 @@ fun RadioScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val stations by vm.stations.collectAsStateWithLifecycle()
     val current by PlayerController.current.collectAsStateWithLifecycle()
-    val seed = remember(radioFullEnabled) {
-        if (radioFullEnabled) vm.seedStations() else emptyList()
-    }
+    val seed = remember(vm) { vm.seedStations() }
     val listState = rememberLazyListState()
 
     var editorOpen by remember { mutableStateOf(false) }
@@ -107,14 +98,8 @@ fun RadioScreen(
     val alreadyAdded = stringResource(R.string.radio_already_added)
     val savedToast = stringResource(R.string.radio_added)
 
-    LaunchedEffect(radioFullEnabled) {
-        vm.ensureDirectory(radioFullEnabled)
-        if (!radioFullEnabled) {
-            editorOpen = false
-            editorFor = null
-            deleteFor = null
-            vm.resetSaveState()
-        }
+    LaunchedEffect(vm) {
+        vm.ensureDirectory()
     }
     LaunchedEffect(scrollTopToken) {
         if (scrollTopToken > 0) listState.animateScrollToItem(0)
@@ -132,10 +117,10 @@ fun RadioScreen(
         }
         RadioSearchField(
             query = vm.query,
-            onQueryChange = { vm.onQueryChange(it, radioFullEnabled) },
+            onQueryChange = { vm.onQueryChange(it) },
             onSearch = {
                 keyboard?.hide()
-                vm.search(radioFullEnabled)
+                vm.search()
             }
         )
         LazyColumn(
@@ -146,62 +131,57 @@ fun RadioScreen(
                 bottom = LocalGlassBottomPad.current + 24.dp
             )
         ) {
-            if (radioFullEnabled) {
-                item(key = "my-header") {
-                    SectionTitle(
-                        title = stringResource(R.string.radio_my_stations),
-                        action = {
+            item(key = "my-header") {
+                SectionTitle(
+                    title = stringResource(R.string.radio_my_stations),
+                    action = {
+                        IconButton(onClick = {
+                            vm.resetSaveState()
+                            editorFor = null
+                            editorOpen = true
+                        }) {
+                            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.radio_add))
+                        }
+                    }
+                )
+            }
+            if (stations.isEmpty()) {
+                item(key = "my-empty") { HintText(stringResource(R.string.radio_empty_my)) }
+            } else {
+                items(stations, key = { "my:${it.id}" }) { st ->
+                    StationRow(
+                        station = st,
+                        playing = current?.id == "live:${st.url}",
+                        subtitle = subtitleOf(st),
+                        onClick = { vm.play(st, liveLabel) },
+                        trailing = {
                             IconButton(onClick = {
                                 vm.resetSaveState()
-                                editorFor = null
+                                editorFor = st
                                 editorOpen = true
                             }) {
-                                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.radio_add))
+                                Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.radio_edit))
+                            }
+                            IconButton(onClick = { deleteFor = st }) {
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = stringResource(R.string.radio_delete)
+                                )
                             }
                         }
                     )
                 }
-                if (stations.isEmpty()) {
-                    item(key = "my-empty") { HintText(stringResource(R.string.radio_empty_my)) }
-                } else {
-                    items(stations, key = { "my:${it.id}" }) { st ->
-                        StationRow(
-                            station = st,
-                            playing = current?.id == "live:${st.url}",
-                            subtitle = subtitleOf(st),
-                            onClick = { vm.play(st, liveLabel) },
-                            trailing = {
-                                IconButton(onClick = {
-                                    vm.resetSaveState()
-                                    editorFor = st
-                                    editorOpen = true
-                                }) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = stringResource(R.string.radio_edit))
-                                }
-                                IconButton(onClick = { deleteFor = st }) {
-                                    Icon(
-                                        Icons.Rounded.DeleteOutline,
-                                        contentDescription = stringResource(R.string.radio_delete)
-                                    )
-                                }
-                            }
-                        )
-                    }
-                }
             }
 
-            if (radioFullEnabled || vm.query.isNotBlank()) {
-                item(key = "dir-header") {
-                    SectionTitle(
-                        title = stringResource(
-                            if (vm.query.isBlank()) R.string.radio_hot_stations else R.string.radio_search_results
-                        )
+            item(key = "dir-header") {
+                SectionTitle(
+                    title = stringResource(
+                        if (vm.query.isBlank()) R.string.radio_hot_stations else R.string.radio_search_results
                     )
-                }
+                )
             }
-            if (radioFullEnabled || vm.query.isNotBlank()) {
-                when (val s = vm.directoryState) {
-                    is DirectoryState.Loading -> item(key = "dir-loading") {
+            when (val s = vm.directoryState) {
+                is DirectoryState.Loading -> item(key = "dir-loading") {
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -227,7 +207,7 @@ fun RadioScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = { vm.retry(radioFullEnabled) }) {
+                        TextButton(onClick = { vm.retry() }) {
                             Text(stringResource(R.string.radio_retry))
                         }
                     }
@@ -244,48 +224,35 @@ fun RadioScreen(
                         subtitle = subtitleOf(st),
                         onClick = { vm.play(st, liveLabel) },
                         trailing = {
-                            if (radioFullEnabled) {
-                                val saved = vm.isSaved(st)
-                                IconButton(
-                                    enabled = !saved,
-                                    onClick = {
-                                        val added = vm.addCopy(st)
-                                        Toast.makeText(
-                                            context,
-                                            if (added) savedToast else alreadyAdded,
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                ) {
-                                    Icon(
-                                        if (saved) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
-                                        contentDescription = stringResource(
-                                            if (saved) R.string.radio_already_added else R.string.radio_add
-                                        ),
-                                        tint = if (saved) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                            val saved = vm.isSaved(st)
+                            IconButton(
+                                enabled = !saved,
+                                onClick = {
+                                    val added = vm.addCopy(st)
+                                    Toast.makeText(
+                                        context,
+                                        if (added) savedToast else alreadyAdded,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
-                            } else {
+                            ) {
                                 Icon(
-                                    Icons.Rounded.PlayArrow,
-                                    contentDescription = stringResource(R.string.radio_live_name),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    if (saved) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircleOutline,
+                                    contentDescription = stringResource(
+                                        if (saved) R.string.radio_already_added else R.string.radio_add
+                                    ),
+                                    tint = if (saved) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     )
                 }
 
-                DirectoryState.Idle -> if (!radioFullEnabled) {
-                    item(key = "search-idle") { HintText(stringResource(R.string.radio_search_subtitle)) }
-                } else Unit
-                }
-            } else {
-                item(key = "search-idle") { HintText(stringResource(R.string.radio_search_subtitle)) }
+                DirectoryState.Idle -> Unit
             }
 
-            if (radioFullEnabled && vm.query.isBlank() && seed.isNotEmpty()) {
+            if (vm.query.isBlank() && seed.isNotEmpty()) {
                 item(key = "seed-header") {
                     SectionTitle(title = stringResource(R.string.radio_seed_stations))
                 }
@@ -324,7 +291,7 @@ fun RadioScreen(
         }
     }
 
-    if (radioFullEnabled && editorOpen) {
+    if (editorOpen) {
         StationEditorDialog(
             station = editorFor,
             saving = vm.saving,
@@ -339,28 +306,26 @@ fun RadioScreen(
         )
     }
 
-    if (radioFullEnabled) {
-        deleteFor?.let { st ->
-            AlertDialog(
-                onDismissRequest = { deleteFor = null },
-                title = { Text(stringResource(R.string.radio_delete)) },
-                text = { Text(stringResource(R.string.radio_delete_msg, st.name)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        vm.remove(st.id)
-                        deleteFor = null
-                    }) {
-                        Text(
-                            stringResource(R.string.action_delete),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { deleteFor = null }) { Text(stringResource(R.string.action_cancel)) }
+    deleteFor?.let { st ->
+        AlertDialog(
+            onDismissRequest = { deleteFor = null },
+            title = { Text(stringResource(R.string.radio_delete)) },
+            text = { Text(stringResource(R.string.radio_delete_msg, st.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.remove(st.id)
+                    deleteFor = null
+                }) {
+                    Text(
+                        stringResource(R.string.action_delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
-            )
-        }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteFor = null }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
     }
 }
 

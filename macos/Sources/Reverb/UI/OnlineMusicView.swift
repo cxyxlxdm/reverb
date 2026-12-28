@@ -117,6 +117,15 @@ enum OnlineMusic {
 
 private struct MusicSearchState {
     var query = ""
+    var fromGenre = false
+
+    var highlightedGenre: String? {
+        #if os(iOS)
+        return fromGenre ? query : nil
+        #else
+        return query
+        #endif
+    }
     var items: [Episode] = []
     var anchor: String?
     var busy = false
@@ -163,6 +172,9 @@ struct MusicPages<Local: View, Mine: View>: View {
     @EnvironmentObject var player: PlayerController
     @ViewBuilder let local: () -> Local
     @ViewBuilder let mine: () -> Mine
+    #if os(macOS)
+    @Environment(\.libraryReading) private var reading
+    #endif
     @State private var selected = 0
     @StateObject private var scroll = MusicScroll()
     @GestureState private var translation: CGFloat = 0
@@ -178,7 +190,7 @@ struct MusicPages<Local: View, Mine: View>: View {
     private var page: Binding<MusicSearchState> { netEase ? $cloud : $audius }
     private var source: String { netEase ? NSLocalizedString("网易云", comment: "") : "Audius" }
 
-    private func submit(_ input: String) {
+    private func submit(_ input: String, fromGenre: Bool = false) {
         let term = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return }
         editing = false
@@ -191,6 +203,7 @@ struct MusicPages<Local: View, Mine: View>: View {
         let target = page
         let useCloud = netEase
         target.wrappedValue.edit(term)
+        target.wrappedValue.fromGenre = fromGenre
         let links = link ? OnlineMusic.netEaseLinks(term) : []
         if link && links.isEmpty {
             target.wrappedValue.message = NSLocalizedString("请粘贴 music.163.com 的单曲或歌单完整链接，不支持短链。", comment: "")
@@ -269,7 +282,7 @@ struct MusicPages<Local: View, Mine: View>: View {
                 Text("按风格探索").font(.headline)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 12)], spacing: 12) {
                     ForEach(genres.indices, id: \.self) { index in
-                        Button { submit(genres[index]) } label: {
+                        Button { submit(genres[index], fromGenre: true) } label: {
                             HStack {
                                 Text(verbatim: genres[index]).font(.headline)
                                 Spacer()
@@ -293,23 +306,40 @@ struct MusicPages<Local: View, Mine: View>: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(genres, id: \.self) { term in
-                            Button { submit(term) } label: {
+                            Button { submit(term, fromGenre: true) } label: {
                                 Text(verbatim: term).padding(.horizontal, 14).padding(.vertical, 8)
-                                    .foregroundStyle(state.query == term ? Color.accentColor : Color.primary)
-                                    .background((state.query == term ? Color.accentColor : Color.secondary).opacity(0.12), in: Capsule())
+                                    .foregroundStyle(state.highlightedGenre == term ? Color.accentColor : Color.primary)
+                                    .background((state.highlightedGenre == term ? Color.accentColor : Color.secondary).opacity(0.12), in: Capsule())
                             }.buttonStyle(.plain)
+                                .accessibilityAddTraits(state.highlightedGenre == term ? .isSelected : [])
                         }
                     }
                 }.fixedSize(horizontal: false, vertical: true)
-                .task(id: state.query) {
-                    if genres.contains(state.query) { proxy.scrollTo(state.query, anchor: .center) }
+                .task(id: state.highlightedGenre) {
+                    if let term = state.highlightedGenre, genres.contains(term) {
+                        proxy.scrollTo(term, anchor: .center)
+                    }
                 }
             }
+            #if os(iOS)
+            Group {
+                if state.query.contains("://") {
+                    Text("链接解析结果")
+                } else {
+                    Text("“\(state.query)”的搜索结果")
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("music.results.title")
+            #endif
             if state.busy { ProgressView() }
             if let message = state.message {
                 Text(message).foregroundStyle(.secondary)
                 if message == NSLocalizedString("连接失败，请稍后重试", comment: "") {
-                    Button("重试") { submit(state.query) }
+                    Button("重试") { submit(state.query, fromGenre: state.fromGenre) }
                 }
             }
             let rows = LazyVStack(spacing: 0) {
@@ -331,8 +361,14 @@ struct MusicPages<Local: View, Mine: View>: View {
             let target = page
             let state = target.wrappedValue
             HStack(spacing: 10) {
-                MusicSearchField(text: Binding(get: { target.wrappedValue.query }, set: { target.wrappedValue.edit($0) }),
-                                 hint: netEase ? "搜索曲名、歌手或粘贴链接" : "搜索曲名或歌手", focus: $editing) {
+                MusicSearchField(text: Binding(get: { target.wrappedValue.query }, set: { text in
+                    // 收起键盘时 TextField 会回写相同内容，不能把刚提交的请求当成旧结果取消。
+                    guard text != target.wrappedValue.query else { return }
+                    if !editing && text.trimmingCharacters(in: .whitespacesAndNewlines) == target.wrappedValue.query {
+                        return
+                    }
+                    target.wrappedValue.edit(text)
+                }), hint: netEase ? "搜索曲名、歌手或粘贴链接" : "搜索曲名或歌手", focus: $editing) {
                     submit(target.wrappedValue.query)
                 }
                 if netEase { MusicAccount(auth: env.neteaseAuth, login: $login) }
@@ -413,6 +449,15 @@ struct MusicPages<Local: View, Mine: View>: View {
             tabs
             pages
         }
+        #if os(macOS)
+        .onAppear {
+            guard let reading else { return }
+            selected = reading.musicPage
+            netEase = reading.netEase
+        }
+        .onChange(of: selected) { reading?.musicPage = $0 }
+        .onChange(of: netEase) { reading?.netEase = $0 }
+        #endif
         .task(id: selected) { editing = false }
         .sheet(isPresented: $login) { NeteaseLoginView().environmentObject(env) }
         .onDisappear {

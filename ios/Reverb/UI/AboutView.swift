@@ -63,6 +63,7 @@ struct AboutView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(24)
             }
+            .pageSurface()
             .navigationTitle("关于")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -81,7 +82,7 @@ struct AboutView: View {
         "· 直播流：粘贴一条网络电台/直播流地址直接收听",
         "· 视频链接：粘贴 B 站视频链接或 BV 号，直接当单集听（不登录；视频来源的单集不提供下载）",
         "· 频道分享：生成含 Logo、频道名、简介与余音落款的图片",
-        "· 电台：随机漫游，或按时段与情境推荐",
+        "· 随心听：随机连播播客，或按时段挑选播客",
         "· 直播电台：手动收下常听的网络电台，或搜索在线电台目录（radio-browser.info）、从随包精选加入；点一下直接听。播放页可把声音投到同一 Wi-Fi 下的电视或音箱（使用系统自带的 AirPlay 接收端选择器）",
         "· 追更：订阅频道播过的单集全在这一栏，按时间倒序翻看，可下拉刷新、单独设这一栏的播放模式",
         "· 音阁：订阅、收藏、下载、待播、历史、批注和音乐。可导入本地音乐与同名 LRC 歌词。横滑到「我的音乐」可查看收藏、播放列表、播放历史和自建歌单",
@@ -92,7 +93,7 @@ struct AboutView: View {
         "· 播放：倍速、快进快退、睡眠定时、播放模式（顺序 / 单曲循环 / 随机）与自动续播",
         "· 后台播放：锁屏或切到其他应用后继续播放，支持锁屏遥控与「正在播放」",
         "· 逐字稿：优先显示发布方提供的逐字稿，没有时在本机转成文字并随进度高亮（本机转写需 iOS 26）；支持全文搜索，可导出为文本或 Markdown 分享",
-        "· 批注：记下这一秒和此刻的一句话；音阁「批注」栏把它们连成时间线，点一下从那一句接着听",
+        "· 批注：在音阁的批注时间线上，点时间码回听，点正文编辑。",
         "· 节目笔记：播放页查看简介",
         "· 章节：发布方给了章表的单集，播放页进度条上方显示当前章节，点开可跳转；章表取一次后离线也能看",
         "· 剪藏与足迹：把此刻的一句话做成剪藏海报分享；每一枚听觉印记汇成一张足迹图",
@@ -177,6 +178,7 @@ struct LicensesView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(24)
             }
+            .pageSurface()
             .navigationTitle("开源许可")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -1,4 +1,5 @@
-import { Theme, Scheme, Tracking, withAlpha } from '../theme/Theme';
+import { navHeight, navMargin } from '../util/NavGeometry';
+import { Theme, Scheme, withAlpha } from '../theme/Theme';
 import { SettingsStore } from '../store/SettingsStore';
 import { curves } from '@kit.ArkUI';
 import { hdsMaterial, HdsTabsFloatingStyle } from '@kit.UIDesignKit';
@@ -84,8 +85,22 @@ import { Glyph, Sym } from './Widgets';
 export const TAB_BAR_H: number = 56;
 /** tab 图标边长(参考片实测 24vp;自绘版是 17)。 */
 export const TAB_SYMBOL: number = 24;
-/** tab 文案字号(fp)。沿用自绘版定过的 10fp —— 那档是按本机物理尺寸对齐 Android 11sp 来的。 */
-export const TAB_LABEL_FP: number = 10;
+/** 量取真实译名和设备字号，三格共用最高一项的文字带。 */
+export const TAB_LABEL_FP: number = 12;
+
+export function measuredTabHeight(ui: UIContext, width: number, scale: number): number {
+  if (width <= 0) return TAB_BAR_H;
+  const available = Math.max(1, (width - navMargin(width) * 2) / 3 - 16);
+  let height = 0;
+  for (const key of ['nav_discover', 'nav_feed', 'nav_library']) {
+    const size = ui.getMeasureUtils().measureTextSize({
+      textContent: L.s(key), fontSize: TAB_LABEL_FP * scale + 'fp',
+      fontWeight: FontWeight.Medium, constraintWidth: available + 'vp'
+    });
+    height = Math.max(height, ui.px2vp(Number(size.height)));
+  }
+  return navHeight(height);
+}
 
 /**
  * 播放条整块高度:**两态都是 56**(= 栏高,[TAB_BAR_H]),2026-11-09 统一。
@@ -101,7 +116,7 @@ export const TAB_LABEL_FP: number = 10;
  *
  * ⚠️ **进度线不占这一档的高度**(2026-10-15 起):它是叠在胶囊上沿的覆盖层,不是行内的一格。
  * ⚠️ 下面的内边距、圆角、点击矩形全部从本常量推导,改这一个数就够 ——
- * 但 `MINI_PAD_EXPANDED` 的纵向是 (MINI_H − 封面) / 2,必须一起核;`barReserve` 也吃它。
+ * 但 `MINI_PAD` 的纵向是 (MINI_H − 封面) / 2,必须一起核;`barReserve` 也吃它。
  */
 export const MINI_H: number = TAB_BAR_H;
 /** 展开态播放条与栏之间的留白(参考片实测 26px = 8vp;装机本端同为 26px)。 */
@@ -124,28 +139,9 @@ export const MINI_RADIUS: number = MINI_H / 2;
  * 按钮按 44 那档配(22/19/20)也比 tab 图标小一圈、被半高圆角那道弧切着。
  */
 export const MINI_H_COLLAPSED: number = TAB_BAR_H;
-/**
- * 播放条里三枚按钮(播放/暂停、下一集、队列)的边长。**两态同为 16**。
- *
- * 这里改判了三次,三次都留下,因为**"多大算合适"在这条栏上只能靠眼睛定,数值推不出来**:
- * - 第五轮:旧值 22/19/20 是按"收束态只有 44 高"配的,块高抬到 56 之后跟着 tab 图标一起放到 24;
- * - 第六轮上半:装机复看读成"两种态都太大"⇒ 24 → 20(−17%);
- * - **第六轮下半:20 装机仍读成"没变化"** —— 实测确实生效了(节点 78px → 65px,盘内亮度
- *   patch 也从 43/50/45 抬到 61/69/70),但 13px 只占屏宽 1%,而且**播放/暂停那两枚是实心三角、
- *   不是描线**,实心形状按 bounding box 缩 17% 时肉眼几乎不动。所以这一步直接跨到 16(累计 −33%)。
- * ⚠️ 别把 16 当成"最终值"写死进别处:它是**观感档位**,下一轮装机很可能还要动。
- * 仍然**不做成两态两个数**:一个数只有一处要维护,而 16 在 56 这一档里不会被圆角弧削。
- */
-export const MINI_SYMBOL: number = 16;
-/**
- * 播放条三枚按钮的**命中框边长** = 节点边长 + 四周各 12 = 40。
- *
- * 图标降到 16 之后节点本身只有 16vp,而拇指目标是 40vp(栏那三格也是按这一档给的);
- * 且这三枚挤在标题与胶囊右缘之间,不外扩就会被左右两个大命中目标夹住点不中。
- * ⚠️ 三个数要一起动:偏移 [MINI_HIT_OFF] 恒为本常量与节点边长之差的一半,否则命中框偏心。
- */
-export const MINI_HIT_EXT: number = MINI_SYMBOL + 24;
-export const MINI_HIT_OFF: number = -12;
+/** 图标在完整的按钮内居中，不向相邻控件扩展响应区域。 */
+export const MINI_SYMBOL: number = 20;
+export const MINI_HIT: number = 44;
 /**
  * 封面边长。**2026-11-09 起两态同为 40**(旧口径 34 / 40,第六轮那档)。
  *
@@ -157,41 +153,15 @@ export const MINI_HIT_OFF: number = -12;
  */
 export const MINI_COVER_WIDE: number = 40;
 export const MINI_COVER_NARROW: number = 40;
-/**
- * 胶囊内边距。**两态各一份,整块给 `.padding()`** —— 纵向那三个数不是留白而是几何:
- *
- * - 展开:`8 + 40(封面)+ 8 = 56` = [MINI_H] = 栏高;
- * - 收束:`8 + 40(封面)+ 8 = 56` = [MINI_H_COLLAPSED] = 栏高。第五轮起整块**与栏等高**
- *   (旧口径纵向 0、块高只有 44,于是胶囊嵌在系统栏那条胶囊里面 —— 见那条的改判理由),
- *   外层那一行的高度球槽(56)与胶囊(56)一致,行内垂直居中 ⇒ 盘心、封面心、栏心三者同线
- *   (装机 2506.5 / 2506)。
- * ⚠️ **纵向必须由封面反推**(块高 − 封面)÷ 2,不能单独调:块高 56 是硬约束
- *   (与栏等高,见 [MINI_H_COLLAPSED]),封面一改 padding 不跟着改,整块高度就会漂。
- * - **两态纵向与左内距现在同一个数**(8 / 14),morph 里只剩右内距 16 ↔ 8 这一档在动。
- *   展开态那 14 是内容页边距,封面左缘要对齐列表文字;收束态它只管胶囊自己的头部留白 ——
- *   第六轮装机复看"收束态封面离胶囊左侧还是小",从 8 提到 14(改的是**观感档位**,不是"对齐展开态":
- *   因为同批的 24→20 只挪 13px 被读成"没变化",小步在这条栏上不成立)。
- *   ⚠️ **球 → 胶囊那道缝不能算在这 14 里** —— 上一版正是这么写的("收束态它同时就是那道缝"),
- *   装机复量出来球盘右缘 250、胶囊左缘 256,**外缝只剩 2vp**,两个圆头几乎相切,
- *   读起来仍是"胶囊左端鼓出一颗球"。参考片(`r4_ball.png`,2× 裁图)量的是
- *   **外缝 32px = 10vp + 内白 15px = 4.6vp**,总距离(盘 → 封面 ≈ 15vp)与我们相同,
- *   区别只是那道缝在胶囊**外面**。所以缝改由 [HOME_SLOT_GAP] 给。
- *   ⚠️ 左内距提到 14 之后**盘 → 封面总距变成 8 + 14 = 22vp,比参考片那 15vp 大**;
- *   这是明知代价选下来的 —— 想按参考片把总距压回去只能减小 [HOME_SLOT_GAP],而外缝一旦小到
- *   2~4vp 就复现"两个圆头相切"那条。**宁可口袋里空,不要外面贴。**
- *   也正因为收束态右缘仍锚在 8(三枚按钮离胶囊右 8vp 装机读着合适),**不能改成外层
- *   `Row({ space: 14 })`**:那条 space 会给零宽的球槽也插一道,展开态整条播放条被白右推
- *   14vp,封面左缘就和列表文字对不齐。
- */
-export const MINI_PAD_EXPANDED: Padding = { left: 14, right: 16, top: 8, bottom: 8 };
-export const MINI_PAD_COLLAPSED: Padding = { left: 14, right: 8, top: 8, bottom: 8 };
+/** 上下各 6 加 44vp 控件仍为 56vp，待播按钮在两态和动画中都保持右对齐。 */
+export const MINI_PAD: Padding = { left: 14, right: 8, top: 6, bottom: 6 };
 /** 收束态左侧小球的槽宽(参考片 56×56 方槽)。**球整个占在胶囊之外**,所以槽宽就是它占的宽度。 */
 export const HOME_SLOT: number = 56;
 /**
  * 球槽与胶囊之间的**外缝**(参考片 10vp)。
  *
  * 只能挂在槽的右边距上、并且**按收束态取**:挂在外层 `Row` 的 `space` 上会让展开态
- * 那个零宽的槽也吃一道缝,整条播放条右移(见 [MINI_PAD_COLLAPSED] 那段)。
+ * 那个零宽的槽也吃一道缝,整条播放条右移(见 [MINI_PAD] 那段)。
  */
 export const HOME_SLOT_GAP: number = 8;
 /** 小球里那枚图标大小(与 tab 图标同档;参考片实测盘内图标 79px = 24.3vp)。 */
@@ -218,26 +188,6 @@ export const BALL_DIAM: number = 52;
 export const BALL_ICONS: Resource[] = [Sym.discoverFill, Sym.radio, Sym.feed, Sym.libraryFill, Sym.settings];
 /// 与 [BALL_ICONS] 同序:该格有没有实心变体(没有的用字重区分选中态)
 export const BALL_ICONS_BOLD: boolean[] = [false, true, true, false];
-
-/**
- * 悬浮栏到屏幕左右各收多少(参考片实测 `75px / 3.25 = 23.1vp`)。
- *
- * 悬浮感全靠这两道缝。写在这里而不是散在 Index 里:`barSideMargin` 与页面内容的左右边距
- * 是**两回事**,只有这一处定义"栏缩进多少",装机要调宽度时才只有一个地方可改。
- */
-export const BAR_SIDE_MARGIN: number = 23;
-
-/**
- * 播放条左右各收多少。**与悬浮栏同一道缝**,不是"内容页边距":
- *
- * 早先这一层是**通栏**(只有左右 14/16 的页边距),换悬浮页签之后装机发现两处对不上 ——
- * 展开态是一条通栏压在胶囊上,读起来像"两块不相干的板";收束态最右那颗队列按钮
- * 越过胶囊右沿约 7vp(节点实测右边界 1164 vs 胶囊 1141)。参考片两态都**恰好等于胶囊宽**。
- * 所以这里取 [BAR_SIDE_MARGIN]:宽度只有一个来源,栏改了播放条跟着改,不会各漂各的。
- * ⚠️ 声明位置在 `BAR_SIDE_MARGIN` **之后**是必须的 —— 模块级 `const` 有暂时性死区,
- * 写在前面的那次构建直接报 `10505001 Block-scoped variable used before its declaration`。
- */
-export const MINI_SIDE_MARGIN: number = BAR_SIDE_MARGIN;
 
 /**
  * 滚动累计多少 vp 翻转收束/展开。
@@ -312,8 +262,8 @@ export function morphSpring(): curves.ICurve {
  * **两处共用这一条**:播放条的落点([Index.miniBottom])、以及页面滚动内容让出的底部余量
  * ([barReserve])。收小留白时最容易漏后一处,漏了列表末尾多出一条空白(或者末项被栏压住)。
  */
-export function barFootprint(inset: number): number {
-  return TAB_BAR_H + inset;
+export function barFootprint(inset: number, height: number): number {
+  return height + inset;
 }
 
 /**
@@ -324,8 +274,8 @@ export function barFootprint(inset: number): number {
  * 重排整条列表(千行 List 的 measure 重新跑一遍),而翻转恰好发生在**滚动中**,
  * 每一帧都可能触发。省下的那 56vp 空白换一次滚动掉帧,不值。
  */
-export function barReserve(inset: number, playing: boolean): number {
-  return barFootprint(inset) + (playing ? MINI_H + MINI_GAP : 0);
+export function barReserve(inset: number, playing: boolean, height: number): number {
+  return barFootprint(inset, height) + (playing ? MINI_H + MINI_GAP : 0);
 }
 
 /**
@@ -356,8 +306,8 @@ export function channelMiniBottom(inset: number): number {
  * 都会变,做成一次性常量就会在某个姿态下贴住小白条。
  *
  * 只给这五项,其余一律留系统默认:
- * - `barSideMargin` / `barBottomMargin` —— 上面那张实测表里的 23vp / 整个避让区;
- * - `barWidth` 三档全给**同一个数值** = 窗口宽 − 2×23vp —— **这条是装机加回来的**:
+ * - `barSideMargin` / `barBottomMargin` —— 按窗口宽度缩减外距 / 整个避让区;
+ * - `barWidth` 三档全给**同一个数值** = 窗口宽 − 2×自适应外距 —— **这条是装机加回来的**:
  *   只给 `barSideMargin` 时栏会**按内容收缩并居中**(本机实测 pill
  *   `TabBar [224,2415][992,2597]`,左右各空出 69vp),而参照物是通栏减 23vp
  *   (`[75,2415][1141,2597]`)。也就是说 `barSideMargin` 只是**最小边距**(内容撑不满时
@@ -386,8 +336,9 @@ export function channelMiniBottom(inset: number): number {
  */
 export function barFloating(inset: number, windowWidthVp: number,
   materialType: hdsMaterial.MaterialType, collapsed: boolean, drawerFrac: number = 0): HdsTabsFloatingStyle {
+  const side = navMargin(windowWidthVp);
   const style: HdsTabsFloatingStyle = {
-    barSideMargin: BAR_SIDE_MARGIN,
+    barSideMargin: side,
     barBottomMargin: inset,
     barOpacity: collapsed ? 0 : Math.max(0, 1 - drawerFrac),
     systemMaterialEffect: {
@@ -397,8 +348,8 @@ export function barFloating(inset: number, windowWidthVp: number,
   };
   // 窗口宽和避让区是同一次异步读取带回来的,启动首帧还是 0。这时宁可不给 `barWidth`
   // (退回"按内容收缩"那一档),也不能给 0 或负值 —— 后者在启动那一瞬把栏压成一条线。
-  if (windowWidthVp > 2 * BAR_SIDE_MARGIN) {
-    const pillWidth = windowWidthVp - 2 * BAR_SIDE_MARGIN;
+  if (windowWidthVp > 2 * side) {
+    const pillWidth = windowWidthVp - 2 * side;
     style.barWidth = { smallWidth: pillWidth, mediumWidth: pillWidth, largeWidth: pillWidth };
   }
   return style;
@@ -449,9 +400,10 @@ export struct SystemTabItem {
   @Prop iconFill: Resource;
   /**
    * 有没有实心变体。**没有**(追更那枚 `dot_radiowaves_left_and_right` 在 symbol 表里
-   * 不存在 `_fill` 形式)时选中只换色 + 加粗,不要拿别的形状冒充。
+   * 不存在 `_fill` 形式)时选中加实心圆底并保留原图标。
    */
   @Prop hasFill: boolean = true;
+  @Prop tabHeight: number = TAB_BAR_H;
   /** 外壳的观察对象:配色与字号只能从它现算(@ObjectLink 要求父级以 @State 持有同一个对象) */
   @ObjectLink settings: SettingsStore;
   @StorageProp(Theme.SYSTEM_DARK_KEY) systemDark: boolean = false;
@@ -468,16 +420,26 @@ export struct SystemTabItem {
 
   build() {
     Column({ space: 2 }) {
-      Glyph({
-        symbol: (this.curTab === this.index && this.hasFill) ? this.iconFill : this.icon,
-        dim: TAB_SYMBOL,
-        color: this.curTab === this.index ? this.scheme().primary : this.scheme().onSurfaceVariant,
-        // 无实心变体的那一枚靠字重区分选中态(见 hasFill 注释)
-        bold: this.curTab === this.index && !this.hasFill
-      })
+      if (this.curTab === this.index && !this.hasFill) {
+        Stack() {
+          Glyph({ symbol: this.icon, dim: 17, color: this.scheme().onPrimary, bold: true })
+        }
+        .width(TAB_SYMBOL).height(TAB_SYMBOL)
+        .backgroundColor(this.scheme().primary)
+        .borderRadius(TAB_SYMBOL / 2)
+      } else {
+        Glyph({
+          symbol: this.curTab === this.index ? this.iconFill : this.icon,
+          dim: TAB_SYMBOL,
+          color: this.curTab === this.index ? this.scheme().primary : this.scheme().onSurfaceVariant
+        })
+      }
       Text(this.label)
         .fontSize(TAB_LABEL_FP * Theme.fontScale(this.settings.fontIndex))
-        .letterSpacing(Tracking.caption)
+        .fontWeight(FontWeight.Medium)
+        .textAlign(TextAlign.Center)
+        .padding({ left: 4, right: 4 })
+        .height(this.tabHeight - 34)
         .fontColor(this.curTab === this.index ? this.scheme().primary : this.scheme().onSurfaceVariant)
     }
     .width('100%')

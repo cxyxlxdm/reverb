@@ -60,8 +60,12 @@ final class PlaybackLiveActivityBridge {
 
         // 播放中每 5 秒一拍都会进来;只有"事件"才值得 update。进度靠 anchor 外推,
         // 偏离预期 3 秒以上说明用户拖了进度,必须重锚。
+        let previous = !episode.isLive && player.hasPrev
+        let next = !episode.isLive && player.hasNext
         let signature = [
             state.id, state.title, state.podcast,
+            previous ? "prev" : "", next ? "next" : "",
+            episode.isLive ? "live" : (player.durationMs > 0 ? "timed" : "unknown"),
             playing ? "1" : "0", state.dark ? "1" : "0",
             String(format: "%.2f", player.speed)
         ].joined(separator: "\u{1F}")
@@ -85,7 +89,8 @@ final class PlaybackLiveActivityBridge {
             durationMs: episode.isLive ? 0 : duration,
             rate: max(player.speed, 0.5),
             dark: state.dark,
-            anchor: now
+            anchor: now,
+            hasPrevious: previous, hasNext: next
         )
         let staleDate: Date? = playing ? nil : now.addingTimeInterval(pausedKeepAlive)
         let wrapped = ActivityContent(state: content, staleDate: staleDate)

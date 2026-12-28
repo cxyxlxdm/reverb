@@ -54,8 +54,13 @@ data class Episode(
      */
     val chaptersUrl: String = "",
     /// 章节表的 MIME,目前只认 JSON(`application/json+chapters` / `application/json`)
-    val chaptersType: String = ""
+    val chaptersType: String = "",
+    // 广播台的 HLS 窗口、分段时长都不是可拖动的节目长度。
+    val isStation: Boolean = false
 ) {
+    fun hasLiveControls(durationMs: Long, stream: Boolean, interrupted: Boolean) =
+        isLive && (isStation || durationMs <= 0 || stream || interrupted)
+
     val isOnlineMusic: Boolean get() = id.startsWith("audius-track:") || id.startsWith("netease-track:")
     val isNeteaseMusic: Boolean get() = id.startsWith("netease-track:")
     val isMusic: Boolean get() = isOnlineMusic || id.startsWith("local-music:")
@@ -85,7 +90,8 @@ data class TranscribedSegment(
     val text: String,
     val startMs: Int,
     val endMs: Int,
-    val words: List<TranscribedWord>? = null
+    val words: List<TranscribedWord>? = null,
+    val paragraphStart: Boolean = false
 )
 
 /**

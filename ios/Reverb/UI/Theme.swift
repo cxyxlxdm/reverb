@@ -8,8 +8,20 @@ struct AccentPalette {
 }
 
 enum Theme {
+    // 按当前呈现环境解析，跟随应用内主题及独立弹层，避免在启动时固定系统外观。
+    static let celadon = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 127/255, green: 209/255, blue: 192/255, alpha: 1)
+            : UIColor(red: 36/255, green: 105/255, blue: 94/255, alpha: 1)
+    })
+
+    /// 实心控件上的白色图标需要深色衬底，尤其在水墨下不能直接使用浅色文字色。
+    static func buttonFill(_ accent: Color) -> Color {
+        accent == celadon ? Color(.sRGB, red: 41/255, green: 119/255, blue: 106/255) : accent
+    }
+
     static let accents: [AccentPalette] = [
-        AccentPalette(name: "青瓷", color: Color(red: 0.30, green: 0.56, blue: 0.49)),
+        AccentPalette(name: "青瓷", color: celadon),
         AccentPalette(name: "黛蓝", color: Color(red: 0.18, green: 0.43, blue: 0.60)),
         AccentPalette(name: "绯红", color: Color(red: 0.69, green: 0.32, blue: 0.31)),
         AccentPalette(name: "竹青", color: Color(red: 0.31, green: 0.56, blue: 0.26))
@@ -21,13 +33,56 @@ enum Theme {
     }
 
     /// 主题:0 跟随系统 /1 浅色 /2 深色 /3 纯白。
-    /// 纯白在手机上仍按浅色处理 —— 触屏没有桌面那种"窗口底色"要压成纯白。
     static func colorScheme(_ mode: Int) -> ColorScheme? {
         switch mode {
         case 1, 3: return .light
         case 2: return .dark
         default: return nil
         }
+    }
+}
+
+extension Theme {
+    /// 保留原有偏好值。跟随系统和水墨继续使用系统的分层底色。
+    static func pageColor(_ mode: Int) -> Color? {
+        switch mode {
+        case 1: return Color(.sRGB, red: 248/255, green: 244/255, blue: 233/255)
+        case 3: return .white
+        default: return nil
+        }
+    }
+
+    static func ruleColor(_ mode: Int) -> Color? {
+        switch mode {
+        case 1: return Color(.sRGB, red: 224/255, green: 216/255, blue: 200/255)
+        case 3: return Color(.sRGB, red: 216/255, green: 223/255, blue: 231/255)
+        default: return nil
+        }
+    }
+}
+
+private struct PageSurface: ViewModifier {
+    @EnvironmentObject private var settings: SettingsStore
+
+    func body(content: Content) -> some View {
+        let mode = settings.themeMode
+        let color = Theme.pageColor(mode)
+        content
+            .scrollContentBackground(color == nil ? .automatic : .hidden)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background((color ?? Color.clear).ignoresSafeArea())
+            .preferredColorScheme(Theme.colorScheme(mode))
+    }
+}
+
+extension View {
+    func pageSurface() -> some View { modifier(PageSurface()) }
+}
+
+struct PageDivider: View {
+    @EnvironmentObject private var settings: SettingsStore
+    var body: some View {
+        Divider().overlay(Theme.ruleColor(settings.themeMode) ?? .clear)
     }
 }
 
@@ -44,23 +99,30 @@ enum Metrics {
 enum Fmt {
     static func duration(_ sec: Int) -> String {
         guard sec > 0 else { return "" }
+        if sec < 60 { return String(localized: "不足 1 分钟") }
         let m = sec / 60
         return m >= 60
             ? String(format: NSLocalizedString("%lld 小时 %lld 分", comment: ""), Int64(m / 60), Int64(m % 60))
             : String(format: NSLocalizedString("%lld 分钟", comment: ""), Int64(m))
     }
 
-    static func clock(_ ms: Int) -> String {
-        let total = max(0, ms) / 1000
-        return String(format: "%d:%02d", total / 60, total % 60)
+    /// 毫秒精度的累计时间在判零后才转为秒，避免不足一秒的记录显示空白。
+    static func listeningDuration(_ ms: Int) -> String {
+        guard ms > 0 else { return "" }
+        return duration(max(1, ms / 1000))
     }
 
-    /// 播放页的大时间戳:时:分:秒,超过一小时也不缩成分钟。
-    static func playClock(_ ms: Int) -> String {
+    /// 各入口统一显示时间码，辅助功能单独读出完整单位。
+    static func spokenClock(_ ms: Int) -> String {
+        Duration.seconds(max(0, ms) / 1000)
+            .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
+    }
+
+    static func clock(_ ms: Int) -> String {
         let total = max(0, ms) / 1000
         let h = total / 3600
-        if h > 0 { return String(format: "%d:%02d:%02d", h, (total % 3600) / 60, total % 60) }
-        return String(format: "%d:%02d", total / 60, total % 60)
+        if h > 0 { return String(format: "%ld:%02ld:%02ld", h, (total % 3600) / 60, total % 60) }
+        return String(format: "%ld:%02ld", total / 60, total % 60)
     }
 
     static func plainText(_ raw: String) -> String {
@@ -299,7 +361,7 @@ struct RoomyEpisodeRow: View {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 18, weight: .bold))
                         .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, selected ? accent : Color.black.opacity(0.35))
+                        .foregroundStyle(.white, selected ? Theme.buttonFill(accent) : Color.black.opacity(0.35))
                         .offset(x: 5, y: -5)
                 }
             }
@@ -420,7 +482,11 @@ struct EpisodeActionMenu: View {
                     } label: {
                         Label("删除离线文件", systemImage: "trash")
                     }
-                } else if !downloadManager.isDownloading(episode.id) {
+                } else if downloadManager.isDownloading(episode.id) {
+                    Button { downloadManager.cancel(episode.id) } label: {
+                        Label("取消下载", systemImage: "xmark.circle")
+                    }
+                } else {
                     Button {
                         downloadManager.download(episode)
                     } label: {
@@ -570,7 +636,42 @@ struct PlayModeButton: View {
     }
 }
 
-/// 单集下载控制:未下载(下载图标)→ 下载中(进度环)→ 已下载(勾选,点击删除需确认)。
+/// 打开菜单不改变文件。移除请求由所在页面继续确认。
+struct OfflineFileMenu<Content: View>: View {
+    let file: DownloadedEpisode
+    let requestRemoval: () -> Void
+    @ViewBuilder let content: () -> Content
+    @State private var size: String?
+
+    private var info: String {
+        guard let size else { return String(localized: "离线文件") }
+        return String(format: NSLocalizedString("离线文件 · %@", comment: ""), size)
+    }
+
+    var body: some View {
+        Menu {
+            Section {
+                Button(role: .destructive, action: requestRemoval) {
+                    Label("移除离线文件", systemImage: "trash")
+                }
+            } header: { Text(info) }
+        } label: { content() }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("已下载，离线文件菜单"))
+        .accessibilityIdentifier("download.fileMenu")
+        .task(id: file.localPath) {
+            let path = file.localPath
+            size = nil
+            let bytes = await Task.detached(priority: .utility) {
+                try? URL(fileURLWithPath: path).resourceValues(forKeys: [.fileSizeKey]).fileSize
+            }.value
+            guard !Task.isCancelled, let bytes else { return }
+            size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        }
+    }
+}
+
+/// 已下载的单集先打开文件菜单，移除仍需确认。
 struct EpisodeDownloadButton: View {
     let episode: Episode
     var accent: Color = .accentColor
@@ -586,20 +687,19 @@ struct EpisodeDownloadButton: View {
                     .foregroundStyle(.secondary)
                     .opacity(0.4)
                     .accessibilityLabel(Text("下载不可用"))
-            } else if downloads.contains(episode.id) {
-                Button { confirmDelete = true } label: {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(accent)
+            } else if let file = downloads.downloads.first(where: { $0.id == episode.id }) {
+                OfflineFileMenu(file: file, requestRemoval: { confirmDelete = true }) {
+                    HStack(spacing: 2) {
+                        Image(systemName: "checkmark.circle.fill").font(.body)
+                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                    }.foregroundStyle(accent)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("已下载"))
                 .confirmationDialog("删除此单集的离线文件?", isPresented: $confirmDelete, titleVisibility: .visible) {
                     Button("删除", role: .destructive) { downloadManager.delete(episode.id) }
                     Button("取消", role: .cancel) {}
                 }
-            } else if downloadManager.isDownloading(episode.id) {
-                ProgressView(value: downloadManager.progress[episode.id] ?? 0)
-                    .progressViewStyle(.circular)
-                    .controlSize(.small)
+            } else if let transfer = downloadManager.transfers[episode.id] {
+                DownloadTaskButton(transfer: transfer).frame(maxWidth: 98)
             } else {
                 Button { downloadManager.download(episode) } label: {
                     Image(systemName: "arrow.down.circle").foregroundStyle(.secondary)
@@ -610,7 +710,7 @@ struct EpisodeDownloadButton: View {
             }
         }
         .font(.system(size: 20))
-        .frame(width: 30, height: 30)
+        .frame(minWidth: 44, minHeight: 44)
     }
 }
 

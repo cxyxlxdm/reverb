@@ -637,7 +637,7 @@ export struct SettingsPage {
       this.rowText(L.s('model_row_title'), () => this.modelSubtitle())
       Button(this.modelReady ? L.s('action_delete') : L.s('action_download'))
         .fontSize(TypeScale.label * this.fontScale)
-        .backgroundColor(this.modelReady ? this.scheme.surfaceVariant : this.scheme.primary)
+        .backgroundColor(this.modelReady ? this.scheme.surfaceVariant : this.scheme.primaryContainer)
         .fontColor(this.modelReady ? this.scheme.onSurfaceVariant : this.scheme.onPrimary)
         // 下载中不给按钮:这个下载器没有"暂停"的语义,摆一个点了没用的按钮比不摆更差
         .visibility(this.modelDownloading ? Visibility.None : Visibility.Visible)
@@ -710,7 +710,7 @@ export struct SettingsPage {
       this.rowText(title, () => this.trSubtitle(dir))
       Button(this.trReady(dir) ? L.s('action_delete') : L.s('action_download'))
         .fontSize(TypeScale.label * this.fontScale)
-        .backgroundColor(this.trReady(dir) ? this.scheme.surfaceVariant : this.scheme.primary)
+        .backgroundColor(this.trReady(dir) ? this.scheme.surfaceVariant : this.scheme.primaryContainer)
         .fontColor(this.trReady(dir) ? this.scheme.onSurfaceVariant : this.scheme.onPrimary)
         .visibility(this.trDownloading(dir) ? Visibility.None : Visibility.Visible)
         .onClick(() => { this.onTranslationAction(dir, title); })

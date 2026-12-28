@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.R
 import com.yuyin.reverb.sync.LanHandoffState
 import com.yuyin.reverb.sync.LanSyncController
@@ -167,7 +168,7 @@ fun LanSyncDialog(controller: LanSyncController, onDismiss: () -> Unit) {
                         // 同步之后的加时赛:同一台对端、同一条连接,不重新配对。
                         if (handoff.available || handoff.note != null) {
                             Spacer(Modifier.height(14.dp))
-                            HandoffBody(handoff, onTake = { controller.takePlayback() })
+                            HandoffBody(handoff, controller::takePlayback, controller::resumeConfirmed)
                         }
                     }
 
@@ -358,9 +359,24 @@ private fun ConfirmBody(state: LanSyncState.Confirm) {
 }
 
 @Composable
-private fun HandoffBody(state: LanHandoffState, onTake: () -> Unit) {
+private fun HandoffBody(state: LanHandoffState, onTake: () -> Unit, resume: () -> Unit) {
     Column {
         val hint = state.peerHint
+        val mark = state.confirmed
+        val local by PlayerController.current.collectAsStateWithLifecycle()
+        if (mark != null) {
+            Text(stringResource(R.string.handoff_mark), color = MaterialTheme.colorScheme.primary)
+            Text(mark.episode.title, style = MaterialTheme.typography.titleMedium)
+            Text(mark.episode.podcastTitle + " · " + clockText(mark.positionMs))
+            if (state.sentPause && !state.available && !state.localPlayingNow) {
+                TextButton(onClick = resume) { Text(stringResource(R.string.handoff_resume)) }
+            }
+        } else if (state.available && state.localPlayingNow && local?.isLive == false && local?.isMusic == false) {
+            val position by PlayerController.position.collectAsStateWithLifecycle()
+            Text(stringResource(R.string.handoff_mine), color = MaterialTheme.colorScheme.primary)
+            Text(local?.title.orEmpty() + " · " + clockText(position))
+        }
+        if (state.takingOver) Text(stringResource(R.string.handoff_wait))
         if (hint != null) {
             Text(
                 stringResource(
@@ -395,13 +411,13 @@ private fun HandoffBody(state: LanHandoffState, onTake: () -> Unit) {
 
         // 本机已经在放这一集(刚接手成功)时不再摆按钮 —— 按下去只会从当前位置重开一遍。
         val alreadyHere = state.localPlayingNow && state.localEpisodeId == hint?.episode?.id
-        if (hint != null && !alreadyHere) {
+        if (state.available && hint?.playing == true && !state.timedOut && !alreadyHere) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onTake, enabled = !state.takingOver) {
                     Text(
                         stringResource(
                             if (state.takingOver) R.string.lan_handoff_taking
-                            else R.string.lan_handoff_take
+                            else R.string.handoff_here
                         )
                     )
                 }
@@ -409,7 +425,7 @@ private fun HandoffBody(state: LanHandoffState, onTake: () -> Unit) {
         }
 
         Text(
-            stringResource(R.string.lan_handoff_boundary),
+            stringResource(R.string.handoff_rule),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

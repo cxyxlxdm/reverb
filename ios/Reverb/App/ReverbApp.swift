@@ -1,8 +1,32 @@
 import SwiftUI
 
+/// 只有本地偏好和系统要求的后台入口在同意前就绪。重新征求同意时，
+/// 旧的续播地址、后台任务和小组件也不能提前触发内容请求。
+@MainActor
+private final class AppStartup: ObservableObject {
+    let settings = SettingsStore()
+    @Published private(set) var environment: AppEnvironment?
+
+    init() {
+        UpdateReminders.registerBackgroundTask { [weak self] in self?.environment?.updates }
+        if settings.privacyAccepted {
+            startIfAccepted()
+        } else {
+            UpdateReminders.cancelPending()
+        }
+    }
+
+    func startIfAccepted() {
+        guard settings.privacyAccepted, environment == nil else { return }
+        let env = AppEnvironment(settings: settings)
+        environment = env
+        env.updates.scheduleNext()
+    }
+}
+
 @main
 struct ReverbApp: App {
-    @StateObject private var env = AppEnvironment()
+    @StateObject private var startup = AppStartup()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -10,16 +34,20 @@ struct ReverbApp: App {
             // 首次启动的隐私同意门:未同意时 `RootView` 根本不构建,
             // 发现页那些联网 `.task` 也就一次都发不出去(与另三端同一条)。
             PrivacyGate {
-                RootView()
+                if let env = startup.environment {
+                    RootView()
+                        .environmentObject(env)
+                        .environmentObject(env.player)
+                        .environmentObject(env.downloads)
+                        .environmentObject(env.downloadManager)
+                        .environmentObject(env.listenStats)
+                        .environmentObject(env.transcripts)
+                        .environmentObject(env.translator)
+                } else {
+                    Color.clear.onAppear { startup.startIfAccepted() }
+                }
             }
-            .environmentObject(env)
-            .environmentObject(env.player)
-            .environmentObject(env.settings)
-            .environmentObject(env.downloads)
-            .environmentObject(env.downloadManager)
-            .environmentObject(env.listenStats)
-            .environmentObject(env.transcripts)
-            .environmentObject(env.translator)
+            .environmentObject(startup.settings)
             // 深链挂在**同意门外面**:未同意时 `RootView` 不存在,挂在它身上的
             // `.onOpenURL` 也不会存在,卡片点进来的那一次会被丢掉(macOS 上踩过,见 H249)。
             // 这里先收进 `DeepLinkInbox`,等同意后 `RootView` 出现再由 onAppear 取走。
@@ -31,7 +59,7 @@ struct ReverbApp: App {
             if phase == .background {
                 AppSupport.flushPending()
                 // 每次退到后台重排一次:用户可能刚打开/关闭了更新提醒。
-                env.updates.scheduleNext()
+                startup.environment?.updates.scheduleNext()
             }
         }
     }

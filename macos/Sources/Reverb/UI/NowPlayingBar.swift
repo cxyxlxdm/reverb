@@ -1,8 +1,49 @@
 import SwiftUI
 
+/// 快捷键只在应用实际绑定后再标注。随机播放和随心听都不预告未确定的标题。
+struct PlaybackBarHints {
+    let music: Bool
+    let playing: Bool
+    let failed: Bool
+    let count: Int
+
+    init(music: Bool, playing: Bool, failed: Bool, manualCount: Int, musicCount: Int) {
+        self.music = music
+        self.playing = playing
+        self.failed = failed
+        count = music ? musicCount : manualCount
+    }
+
+    var action: String {
+        if failed { return NSLocalizedString("重试播放", comment: "") }
+        return playing ? NSLocalizedString("暂停", comment: "") : NSLocalizedString("播放", comment: "")
+    }
+
+    var previous: String {
+        music ? NSLocalizedString("上一首", comment: "") : NSLocalizedString("上一集", comment: "")
+    }
+
+    var next: String {
+        music ? NSLocalizedString("下一首", comment: "") : NSLocalizedString("下一集", comment: "")
+    }
+
+    var queue: String {
+        let format = music ? NSLocalizedString("播放列表 · %lld 首", comment: "")
+                           : NSLocalizedString("手动待播 · %lld 集", comment: "")
+        return String(format: format, Int64(count))
+    }
+}
+
+private extension View {
+    func playbackHint(_ label: String) -> some View {
+        help(Text(verbatim: label)).accessibilityLabel(Text(verbatim: label))
+    }
+}
+
 /// 底部常驻播放条:细进度线 + 封面 + 标题/节目 + 上一集/播放暂停/下一集;
 /// 点击信息区打开全屏播放页。纤细、优雅。
 struct NowPlayingBar: View {
+    @Environment(\.desktopLayout) private var layout
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
@@ -18,42 +59,28 @@ struct NowPlayingBar: View {
 
     private var accent: Color { Theme.accent(settings.accentIndex) }
 
-    private var progress: Double {
-        guard player.durationMs > 0 else { return 0 }
-        return min(1, max(0, Double(player.positionMs) / Double(player.durationMs)))
-    }
-
-    /// 拖动/点击进度线时的临时位置(0~1)。松手才 seek,拖动中只挪线不真跳。
-    @State private var scrubbing = false
-    @State private var scrubValue = 0.0
-
     var body: some View {
         VStack(spacing: 0) {
-            // 细进度线:点/拖即跳播。2pt 的线放在 14pt 命中区中央 —— 细线本身根本点不中,
-            // 也曾是「无法拖动播放进度」的直接原因;macOS 惯例悬停显示小手。
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(Color.primary.opacity(0.08))
-                    Rectangle().fill(accent)
-                        .frame(width: geo.size.width * (scrubbing ? scrubValue : progress))
+            if let episode = player.current, !episode.isLive, player.durationMs > 0 {
+                let sections = env.chapters.episodeId == episode.id ? env.chapters.chapters : []
+                let marks = AudioMark.sorted(episode: episode, duration: player.durationMs, notes: env.notes.notes, chapters: sections)
+                if !marks.isEmpty {
+                    MarkedTrack(marks: marks, duration: player.durationMs, position: player.positionMs, accent: accent, compact: true) { ms in
+                        if player.current?.id == episode.id { player.seek(toMs: ms) }
+                    }
+                    .id(episode.id)
+                    .zIndex(1)
+                } else {
+                    DesktopTimeline(episode: episode, duration: player.durationMs, position: player.positionMs,
+                                    accent: accent, chapters: env.chapters) { ms in
+                        if player.current?.id == episode.id { player.seek(toMs: ms) }
+                    }
+                    .id(episode.id)
+                    .zIndex(1)
                 }
-                .frame(height: 2)
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { g in
-                            scrubbing = true
-                            scrubValue = Self.fraction(g.location.x, geo.size.width)
-                        }
-                        .onEnded { g in
-                            scrubbing = false
-                            seek(fraction: Self.fraction(g.location.x, geo.size.width))
-                        }
-                )
+            } else {
+                Color.clear.frame(height: 14).allowsHitTesting(false)
             }
-            .frame(height: 14)
-            .pointingHandCursor()
 
             HStack(spacing: 12) {
                 if let ep = player.current {
@@ -62,14 +89,14 @@ struct NowPlayingBar: View {
                     // 由根视图把频道压进导航栈 —— 这里不能用 `NavigationLink(value:)`。
                     if let channel = ep.channelRef {
                         Button { onOpenChannel(channel) } label: {
-                            Artwork(url: ep.artworkUrl, size: 46, corner: 8)
+                            Artwork(url: ep.artworkUrl, size: layout.artSize, corner: 8)
                         }
                         .buttonStyle(.plain)
                         .help("进入频道页")
                         .accessibilityLabel(Text("进入频道页"))
                         .pointingHandCursor()
                     } else {
-                        Artwork(url: ep.artworkUrl, size: 46, corner: 8)
+                        Artwork(url: ep.artworkUrl, size: layout.artSize, corner: 8)
                     }
                     Button { showPlayer = true } label: {
                         HStack(spacing: 0) {
@@ -85,11 +112,15 @@ struct NowPlayingBar: View {
                     .buttonStyle(.plain)
                     .help("打开播放页")
 
+                    let hints = PlaybackBarHints(music: ep.isMusic, playing: player.isPlaying,
+                                                 failed: player.playbackError != nil,
+                                                 manualCount: player.userQueue.count, musicCount: player.musicQueue.count)
                     HStack(spacing: 18) {
                         Button { player.previous() } label: {
                             Image(systemName: "backward.fill").font(.system(size: 15))
                         }
                         .buttonStyle(.plain)
+                        .playbackHint(hints.previous)
                         .disabled(!player.hasPrev)
 
                         Button { if player.playbackError != nil { player.retry() } else { player.togglePlayPause() } } label: {
@@ -99,26 +130,26 @@ struct NowPlayingBar: View {
                                 .foregroundStyle(player.playbackError != nil ? .orange : .primary)
                         }
                         .buttonStyle(.plain)
-                        .help(player.playbackError != nil ? "加载失败,点击重试" : "")
+                        .playbackHint(hints.action)
 
                         Button { player.next() } label: {
                             Image(systemName: "forward.fill").font(.system(size: 15))
                         }
                         .buttonStyle(.plain)
+                        .playbackHint(hints.next)
                         .disabled(!player.hasNext)
 
                         Button { showQueue = true } label: {
-                            Image(systemName: "list.bullet")
-                                .font(.system(size: 15))
-                                .overlay(alignment: .topTrailing) {
-                                    if !player.userQueue.isEmpty {
-                                        Circle().fill(accent).frame(width: 6, height: 6)
-                                            .offset(x: 4, y: -3)
-                                    }
-                                }
+                            HStack(spacing: 4) {
+                                Image(systemName: "list.bullet").font(.system(size: 15))
+                                Text(verbatim: String(hints.count))
+                                    .font(.caption.monospacedDigit().weight(.medium))
+                                    .foregroundStyle(hints.count == 0 ? Color.secondary : accent)
+                            }
+                            .fixedSize()
                         }
                         .buttonStyle(.plain)
-                        .help("待播")
+                        .playbackHint(hints.queue)
 
                         // 关闭(参考视频的位次:X 在播放条最右端,待播入口之外再一枚)。
                         // 色阶 secondary:次要动作,不与播放键争权重(与另两端同判)。
@@ -135,7 +166,7 @@ struct NowPlayingBar: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .padding(.vertical, layout.barPadding)
         }
         .frame(maxWidth: .infinity)
         .background(.regularMaterial)
@@ -171,15 +202,5 @@ struct NowPlayingBar: View {
                     .themedSheet(settings)
             }
         }
-    }
-
-    private static func fraction(_ x: CGFloat, _ width: CGFloat) -> Double {
-        guard width > 0 else { return 0 }
-        return min(1, max(0, Double(x / width)))
-    }
-
-    private func seek(fraction f: Double) {
-        guard player.durationMs > 0 else { return }
-        player.seek(toMs: Int(f * Double(player.durationMs)))
     }
 }

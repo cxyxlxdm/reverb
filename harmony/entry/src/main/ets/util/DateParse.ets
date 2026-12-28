@@ -154,3 +154,37 @@ export function formatPubDateWithLang(raw: string, lang: string): string {
   if (tag.startsWith('es')) return `${day} ${MONTH_ABBR_ES[d.getMonth()]} ${y}`;
   return `${MONTH_ABBR_EN[d.getMonth()]} ${day}, ${y}`;
 }
+
+const INBOX_LABELS: Record<string, string[]> = {
+  'zh': ['周日', '周一', '周二', '周三', '周四', '周五', '周六', '今天'],
+  'tw': ['週日', '週一', '週二', '週三', '週四', '週五', '週六', '今天'],
+  'fr': ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'Aujourd’hui'],
+  'es': ['dom.', 'lun.', 'mar.', 'mié.', 'jue.', 'vie.', 'sáb.', 'Hoy'],
+  'en': ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today']
+};
+
+function calendarDay(d: Date): number {
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+}
+
+// 以本地日历计算天数，夏令时切换日也按一天处理。
+export function inboxDate(raw: string, now: number = Date.now(), lang: string = currentLangTag()): string {
+  const millis = parsePubMillis(raw);
+  if (millis === 0) return '';
+  const published = new Date(millis);
+  const today = new Date(now);
+  const days = calendarDay(today) - calendarDay(published);
+  const tag = lang.toLowerCase();
+  const language = tag.startsWith('zh') && (tag.includes('hant') || tag.includes('tw') || tag.includes('hk')) ?
+    'tw' : tag.substring(0, 2);
+  const labels = INBOX_LABELS[language] ?? INBOX_LABELS['en'];
+  if (days === 0) return labels[7];
+  if (days > 0 && days < 7) return labels[published.getDay()];
+  if (published.getFullYear() !== today.getFullYear()) return formatPubDateWithLang(raw, lang);
+  const month = published.getMonth();
+  const day = published.getDate();
+  if (tag.startsWith('zh')) return `${month + 1}月${day}日`;
+  if (language === 'fr') return `${day} ${MONTH_ABBR_FR[month]}`;
+  if (language === 'es') return `${day} ${MONTH_ABBR_ES[month]}`;
+  return `${MONTH_ABBR_EN[month]} ${day}`;
+}

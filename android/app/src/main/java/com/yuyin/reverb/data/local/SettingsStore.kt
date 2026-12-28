@@ -11,6 +11,20 @@ import kotlinx.coroutines.flow.StateFlow
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("reverb_settings", Context.MODE_PRIVATE)
 
+    // 本机权限决定不随设置备份迁移。系统授权后以实际权限为准。
+    var microphoneDeclined: Boolean
+        get() = prefs.getBoolean("microphone_declined", false)
+        set(value) { prefs.edit().putBoolean("microphone_declined", value).apply() }
+
+    // 本机引导完成后不因清理历史而重新出现。
+    private val _guideCompleted = MutableStateFlow(prefs.getBoolean("guide_completed", false))
+    val guideCompleted: StateFlow<Boolean> = _guideCompleted
+
+    fun completeGuide() {
+        prefs.edit().putBoolean("guide_completed", true).apply()
+        _guideCompleted.value = true
+    }
+
     val themeMode = MutableStateFlow(prefs.getInt("theme_mode", 2)) // 默认深色（水墨）
     val fontScale = MutableStateFlow(prefs.getFloat("font_scale", 1.0f))
     val accentIndex = MutableStateFlow(prefs.getInt("accent_index", 0))
@@ -30,28 +44,14 @@ class SettingsStore(context: Context) {
      * (`AsrFactory.HAS_ENGINE`)。合并前大陆商店那份没有引擎,那个渠道的设置页里连这一项都不显示,
      * 于是这个值形同虚设,也不影响"有官方稿的集照样出第三页"(见 H205)。
      */
+    val transcriptLanguage = MutableStateFlow(
+        prefs.getString("transcript_language", "").orEmpty().takeIf { it in TRANSCRIPT_LANGUAGES }.orEmpty()
+    )
     val transcriptionEnabled = MutableStateFlow(prefs.getBoolean("transcription_enabled", true))
-    /**
-     * 直播电台(默认**开**)。关掉之后底部不再出现「电台」这一格 —— 不是灰掉,是**真的没有**;
-     * 正在播的直播流由设置页当场停掉(见 `SettingsScreen` 的 `applyFeatureSwitches`)。
-     *
-     * 为什么和 [transcriptionEnabled] 分开存:那一个是播放页里的第三页,这一个是一级入口,
-     * 聚合对话框把四件事放在一处,但持久化的键各管各的 —— 用户只关其中一项时不用跟着改别处。
-     */
+    // 沿用旧入口开关，已废弃的精简模式不参与判断。随心听模式独立保存。
     val radioEnabled = MutableStateFlow(prefs.getBoolean("radio_enabled", true))
-    /**
-     * 完整直播电台(默认**开**)。关闭后「电台」页只保留搜索与试听;
-     * 开启后恢复我的电台、热门、随包精选与添加/编辑/删除。代码、账本、备份与资源都保留。
-     *
-     * 2026-12-04 起四个端都只走 GitHub Releases,不再向商店提交包 —— 当初为华为审核
-     * (指南 9.5)默认关掉内置内容的理由已不存在,默认值翻成 true,与其它三端一致。
-     * 开关本身保留,用户仍可手动关掉;老用户已存的值不受影响(prefs 有值就沿用)。
-     *
-     * 与 [radioEnabled] 分开:后者管整个电台入口,前者只管入口里面的完整形态。
-     * 鸿蒙使用同一个 `radio_full_enabled` 键与默认值,Android / 鸿蒙之外不新增这个开关。
-     */
-    val radioFullEnabled = MutableStateFlow(prefs.getBoolean("radio_full_enabled", true))
     /** 投播(默认**开**):播放页顶栏那颗接收端选择器。关掉即隐藏入口,已连上的会话当场断开。 */
+    val stampShortcut = MutableStateFlow(prefs.getBoolean("player_stamp_shortcut", false))
     val castEnabled = MutableStateFlow(prefs.getBoolean("cast_enabled", true))
     /** 局域网同步(默认**开**):设置里的「局域网同步」入口。关掉即隐藏入口并收起已打开的面板。 */
     val lanSyncEnabled = MutableStateFlow(prefs.getBoolean("lan_sync_enabled", true))
@@ -61,6 +61,13 @@ class SettingsStore(context: Context) {
      * 默认值翻成 true、与其它三端一致;开关保留,老用户已存的值仍沿用。
      * 关键词搜索与用户主动粘贴的 RSS / 视频链接不属于这个开关的裁剪范围。
      */
+    val resumePreview = MutableStateFlow(prefs.getBoolean("resume_preview", true))
+
+    fun setResumePreview(enabled: Boolean) {
+        prefs.edit().putBoolean("resume_preview", enabled).apply()
+        resumePreview.value = enabled
+    }
+
     val thirdPartyContentEnabled = MutableStateFlow(prefs.getBoolean("third_party_content_enabled", true))
     /**
      * 逐字高亮(默认开)。它管两件事:
@@ -73,7 +80,7 @@ class SettingsStore(context: Context) {
      * 副标题因此按渠道各写一份。现在只有一份包,副标题留的是完整版那一句(见 H205)。
      */
     val wordHighlight = MutableStateFlow(prefs.getBoolean("word_highlight", true))
-    val contextualRadio = MutableStateFlow(prefs.getBoolean("contextual_radio", false)) // 电台模式:false 随机 / true 情境,默认随机
+    val contextualRadio = MutableStateFlow(prefs.getBoolean("contextual_radio", false)) // 播客随心听模式:false 随机 / true 情境,默认随机
     val subsGrid = MutableStateFlow(prefs.getBoolean("subs_grid", false)) // 订阅排列:false 列表(一行一个)/ true 宫格,默认列表
     /**
      * 播放模式的**回落值**:0 顺序 / 1 单曲循环 / 2 随机。
@@ -167,9 +174,18 @@ class SettingsStore(context: Context) {
     fun setSkipForwardSec(v: Int) { prefs.edit().putInt("skip_fwd", v).apply(); skipForwardSec.value = v }
     fun setLanguage(tag: String) { prefs.edit().putString("language", tag).apply(); language.value = tag }
     fun setSpectrumEnabled(v: Boolean) { prefs.edit().putBoolean("spectrum_enabled", v).apply(); spectrumEnabled.value = v }
+    fun setTranscriptLanguage(tag: String) {
+        if (tag !in TRANSCRIPT_LANGUAGES) return
+        prefs.edit().putString("transcript_language", tag).apply()
+        transcriptLanguage.value = tag
+    }
+
     fun setTranscriptionEnabled(v: Boolean) { prefs.edit().putBoolean("transcription_enabled", v).apply(); transcriptionEnabled.value = v }
     fun setRadioEnabled(v: Boolean) { prefs.edit().putBoolean("radio_enabled", v).apply(); radioEnabled.value = v }
-    fun setRadioFullEnabled(v: Boolean) { prefs.edit().putBoolean("radio_full_enabled", v).apply(); radioFullEnabled.value = v }
+    fun setStampShortcut(v: Boolean) {
+        prefs.edit().putBoolean("player_stamp_shortcut", v).apply()
+        stampShortcut.value = v
+    }
     fun setCastEnabled(v: Boolean) { prefs.edit().putBoolean("cast_enabled", v).apply(); castEnabled.value = v }
     fun setLanSyncEnabled(v: Boolean) { prefs.edit().putBoolean("lan_sync_enabled", v).apply(); lanSyncEnabled.value = v }
     fun setThirdPartyContentEnabled(v: Boolean) {
@@ -192,6 +208,7 @@ class SettingsStore(context: Context) {
     }
 
     companion object {
+        val TRANSCRIPT_LANGUAGES = listOf("", "zh-CN", "en", "ja", "ko", "yue")
         /** 开关变化时让在途目录请求与封面投播元数据立即失效;由应用容器注入。 */
         var onThirdPartyContentChanged: ((Boolean) -> Unit)? = null
 

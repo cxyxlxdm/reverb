@@ -1,6 +1,7 @@
 package com.yuyin.reverb.data.local
 
 import android.content.Context
+import com.yuyin.reverb.util.ResumeContext
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.TranscribedSegment
 import com.yuyin.reverb.data.model.TranscribedWord
@@ -25,7 +26,7 @@ import java.io.File
  *    商店那份工厂返回 null、状态直接落在 `NoEngine`;现在只有一份包,见 H205)。
  *
  * 缓存:每单集 × 每语言一份 JSON,放 `filesDir/transcripts/`。命中即秒显,不重转。
- * **格式与 macOS 完全一致**(`{localeId, complete, segments:[{text,startMs,endMs,words?}]}`),
+ * **基础格式与 macOS 一致，另存可选来源 origin**(`{localeId, complete, segments:[{text,startMs,endMs,words?}]}`),
  * 鸿蒙那端可以直接复用。
  *
  * 不进备份(`BackupManager.Section` 没有它):可重生成、体积大,与 macOS 一致。
@@ -40,6 +41,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
     sealed interface State {
         /** 没有稿,可以开始转写(带引擎的那份包)*/
         data object Idle : State
+        data object NeedsModel : State
         /** 正在取发布方的官方稿 */
         data object FetchingOfficial : State
         /** 流式单集:先把音频下载到临时文件 */
@@ -83,6 +85,9 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
     private val scope = CoroutineScope(SupervisorJob())
     private val TAG = "Transcript"
 
+    private val _origin = MutableStateFlow(TranscriptOrigin.UNKNOWN)
+    val origin: StateFlow<TranscriptOrigin> = _origin
+
     private val _segments = MutableStateFlow<List<TranscribedSegment>>(emptyList())
     val segments: StateFlow<List<TranscribedSegment>> = _segments
 
@@ -101,7 +106,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
      * 光靠 `job.cancel()` 不够:协程取消是协作式的,回调可能已经在路上,
      * 不带代次判断就会把上一集的句子写进这一集(macOS 侧同样的 `generation` 机制)。
      */
-    private var generation = 0
+    @Volatile private var generation = 0
     private var job: Job? = null
 
     // ── 对外 ──
@@ -128,6 +133,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             _state.value = State.Done
             return
         }
+        _origin.value = TranscriptOrigin.UNKNOWN
         _segments.value = emptyList()
         _state.value = when {
             episode.transcriptUrl.isNotBlank() -> State.Idle   // 有官方稿,点一下就能取
@@ -146,7 +152,8 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         uiLanguage: String,
         localPath: String?,
         engine: AsrEngine?,
-        wordTimestamps: Boolean
+        wordTimestamps: Boolean,
+        canTranscribe: suspend () -> Boolean
     ) {
         val loc = localeFor(uiLanguage)
         /**
@@ -167,12 +174,24 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         val gen = generation
         episodeId = episode.id
         localeId = loc
+        _origin.value = TranscriptOrigin.UNKNOWN
         _segments.value = emptyList()
         _volatileTail.value = ""
 
         job = scope.launch {
-            runJob(gen, episode, loc, localPath, engine, wordTimestamps)
+            runJob(gen, episode, loc, localPath, engine, wordTimestamps, canTranscribe)
         }
+    }
+
+    /** 设置变化后丢弃未完成的任务状态，保留已落盘的逐字稿。 */
+    fun resetForPreferenceChange() {
+        generation++
+        cancel()
+        episodeId = ""
+        _origin.value = TranscriptOrigin.UNKNOWN
+        _segments.value = emptyList()
+        _volatileTail.value = ""
+        _state.value = State.Idle
     }
 
     fun cancel() {
@@ -188,7 +207,8 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         loc: String,
         localPath: String?,
         engine: AsrEngine?,
-        wordTimestamps: Boolean
+        wordTimestamps: Boolean,
+        canTranscribe: suspend () -> Boolean
     ) {
         fun stale() = gen != generation
 
@@ -198,9 +218,10 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             val segs = fetcher.fetch(episode.transcriptUrl, episode.transcriptType)
             if (stale()) return
             if (!segs.isNullOrEmpty()) {
+                _origin.value = TranscriptOrigin.PUBLISHER
                 _segments.value = segs
                 _state.value = State.Done
-                saveCache(episode.id, loc, segs)
+                saveCache(episode, loc, segs, TranscriptOrigin.PUBLISHER)
                 com.yuyin.reverb.util.Logger.i(TAG, "用官方稿 ${segs.size} 句 id=${episode.id}")
                 return
             }
@@ -221,6 +242,12 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             if (!stale()) _state.value = State.UnsupportedLocale
             return
         }
+        if (!canTranscribe()) {
+            if (!stale()) _state.value = State.NeedsModel
+            return
+        }
+        if (stale()) return
+        _origin.value = TranscriptOrigin.DEVICE
         engine.transcribe(
             episode = episode,
             localPath = localPath,
@@ -259,7 +286,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             if (_state.value != State.NeedUnmetered) _state.value = State.Failed("")
         } else {
             _state.value = State.Done
-            saveCache(episode.id, loc, _segments.value)
+            saveCache(episode, loc, _segments.value, TranscriptOrigin.DEVICE)
         }
     }
 
@@ -269,11 +296,18 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         File(dir, "${sanitize(episodeId)}.${loc.ifEmpty { "auto" }}.json")
 
     /// 只认 `complete = true`、**时间轴口径没变**、且**归属对得上**的缓存 —— 半截的转写下次要重来,不该当成完整稿显示。
-    private fun loadCache(episodeId: String, loc: String): List<TranscribedSegment>? {
+    fun resumeSentence(episode: Episode, language: String, at: Long): String? {
+        val lines = loadCache(episode.id, localeFor(language), ResumeContext.version(episode)) ?: return null
+        return ResumeContext.sentence(lines, at)
+    }
+
+    private fun loadCache(episodeId: String, loc: String, version: String? = null): List<TranscribedSegment>? {
         val f = cacheFile(episodeId, loc)
         if (!f.exists()) return null
         return try {
             val root = JSONObject(f.readText())
+            if (version != null && (root.optString("audioVersion") != version ||
+                    root.optString("episodeId") != episodeId || root.optInt("version") != CACHE_VERSION)) return null
             if (!root.optBoolean("complete")) return null
             /**
              * **归属校验**(见 REVIEW-2026-10-25 低·族 A 末尾那条)。
@@ -316,6 +350,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                         text = o.optString("text"),
                         startMs = o.optInt("startMs"),
                         endMs = o.optInt("endMs"),
+                        paragraphStart = o.optBoolean("paragraphStart"),
                         words = o.optJSONArray("words")?.let { wa ->
                             val ws = ArrayList<TranscribedWord>(wa.length())
                             for (j in 0 until wa.length()) {
@@ -327,6 +362,8 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                     )
                 )
             }
+            if (version == null) _origin.value = TranscriptOrigin.entries.firstOrNull { it.name == root.optString("origin") }
+                ?: TranscriptOrigin.UNKNOWN
             out.ifEmpty { null }
         } catch (e: Exception) {
             com.yuyin.reverb.util.Logger.w(TAG, "缓存读坏了,当作没有:${e.message}")
@@ -334,7 +371,8 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         }
     }
 
-    private fun saveCache(episodeId: String, loc: String, segs: List<TranscribedSegment>) {
+    private fun saveCache(episode: Episode, loc: String, segs: List<TranscribedSegment>, origin: TranscriptOrigin) {
+        val episodeId = episode.id
         try {
             val arr = JSONArray()
             for (s in segs) {
@@ -342,6 +380,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                     .put("text", s.text)
                     .put("startMs", s.startMs)
                     .put("endMs", s.endMs)
+                if (s.paragraphStart) o.put("paragraphStart", true)
                 s.words?.let { ws ->
                     val wa = JSONArray()
                     for (w in ws) {
@@ -361,11 +400,13 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                 JSONObject()
                     .put("localeId", loc)
                     .put("complete", true)
+                    .put("origin", origin.name)
                     .put("version", CACHE_VERSION)
                     // 归属自证:文件名是 sanitize(id) 来的,而 sanitize 将 `:` 与 `_` 折成同一个字符
                     // (`abc:def` 与 `abc_def` 同名),见 REVIEW-2026-10-25 低·族 A 末尾那条。
                     // 把原始 id 写进内容,读侧比一句就能分辨这份稿到底是谁的。
                     .put("episodeId", episodeId)
+                    .put("audioVersion", ResumeContext.version(episode))
                     .put("segments", arr)
                     .toString()
             )
@@ -375,8 +416,14 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
     }
 
     /// 清缓存时一并删(设置页「清除缓存」会调)。
-    fun clearAll() {
-        runCatching { dir.listFiles()?.forEach { it.delete() } }
+    suspend fun clearAll() {
+        generation++
+        val writing = job
+        cancel()
+        writing?.join()
+        _volatileTail.value = ""
+        dir.listFiles()?.forEach { if (it.isFile) check(it.delete() || !it.exists()) }
+        _origin.value = TranscriptOrigin.UNKNOWN
         _segments.value = emptyList()
         _state.value = State.Idle
         episodeId = ""
@@ -412,6 +459,9 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             "zh-Hans", "zh-CN" -> "zh-CN"
             "zh-Hant", "zh-TW" -> "zh-TW"
             "en" -> "en-US"
+            "ja" -> "ja-JP"
+            "ko" -> "ko-KR"
+            "yue" -> "yue-HK"
             "fr" -> "fr-FR"
             "es" -> "es-ES"
             // 「跟随系统」:**要解析成真实语言,不能传空串**。

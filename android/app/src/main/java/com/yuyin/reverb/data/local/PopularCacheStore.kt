@@ -15,14 +15,14 @@ class PopularCacheStore(context: Context) {
 
     private val file = File(context.filesDir, "popular_cache.json")
     private val lock = Any()
-    private val mem: MutableMap<String, List<Podcast>> = load()
+    private val mem: MutableMap<String, PopularChart> = load()
 
-    fun get(key: String): List<Podcast> = mem[key] ?: emptyList()
+    fun get(key: String): PopularChart? = synchronized(lock) { mem[key] }
 
-    fun put(key: String, list: List<Podcast>) {
-        if (list.isEmpty()) return
+    fun put(key: String, chart: PopularChart) {
+        if (chart.podcasts.isEmpty()) return
         synchronized(lock) {
-            mem[key] = list
+            mem[key] = chart
             persist()
         }
     }
@@ -36,16 +36,18 @@ class PopularCacheStore(context: Context) {
 
     fun sizeBytes(): Long = if (file.exists()) file.length() else 0L
 
-    private fun load(): MutableMap<String, List<Podcast>> {
+    private fun load(): MutableMap<String, PopularChart> {
         if (!file.exists()) return mutableMapOf()
         return try {
             val root = JSONObject(file.readText())
-            val map = mutableMapOf<String, List<Podcast>>()
+            val map = mutableMapOf<String, PopularChart>()
+            val sources = root.optJSONObject("sources_v1")
             val keys = root.keys()
             while (keys.hasNext()) {
                 val k = keys.next()
                 val arr = root.optJSONArray(k) ?: continue
-                map[k] = arr.toPodcasts()
+                val list = arr.toPodcasts()
+                if (list.isNotEmpty()) map[k] = PopularChart(list, PopularChart.sourceOf(k, sources?.optString(k)))
             }
             map
         } catch (e: Exception) {
@@ -62,7 +64,12 @@ class PopularCacheStore(context: Context) {
         val snapshot = mem.toList()
         JsonWriter.write(file) {
             val root = JSONObject()
-            for ((k, list) in snapshot) root.put(k, list.toJsonArray())
+            val sources = JSONObject()
+            for ((k, chart) in snapshot) {
+                root.put(k, chart.podcasts.toJsonArray())
+                chart.source?.let { sources.put(k, it) }
+            }
+            root.put("sources_v1", sources)
             root.toString()
         }
     }

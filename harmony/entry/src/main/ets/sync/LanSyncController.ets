@@ -102,6 +102,11 @@ export class LanSyncViewState {
 @Observed
 export class LanHandoffState {
   available: boolean = false;
+  confirmed: LanPeerHint | null = null;
+  local: LanPeerHint | null = null;
+  sentPause: boolean = false;
+  timedOut: boolean = false;
+  requestedId: string = '';
   peerHint: LanPeerHint | null = null;
   note: string = '';
   takingOver: boolean = false;
@@ -521,6 +526,7 @@ export class LanSyncController {
       if (session.peerSupportsLive && !this.stopping) {
         const live = this.makeLive(ch);
         this.live = live;
+        this.resetHandoff();
         this.handoff.available = true;
         this.handoff.note = '';
         Log.i('LanSync', `同步完成,进入交接通道 peer=${result.peerName}`);
@@ -578,18 +584,23 @@ export class LanSyncController {
    */
   takePlayback(): void {
     const live = this.live;
-    if (live === null || this.handoff.peerHint === null || this.handoff.takingOver) return;
+    if (!live || !this.handoff.available || !this.handoff.peerHint?.playing ||
+      this.handoff.takingOver || this.handoff.timedOut || this.stopping) return;
+    this.handoff.requestedId = this.handoff.peerHint.episode.id;
+    this.handoff.confirmed = null;
+    this.handoff.sentPause = false;
     this.handoff.takingOver = true;
     this.handoff.note = '';
     this.cancelTakeTimeout();
     this.takeTimeout = setTimeout((): void => {
       this.takeTimeout = -1;
+      if (!this.handoff.takingOver || this.live !== live) return;
       live.cancelTake();
-      if (!this.handoff.takingOver) return;
+      this.handoff.timedOut = true;
+      this.handoff.requestedId = '';
       this.handoff.takingOver = false;
-      this.handoff.note = L.s('lan_handoff_timeout');
+      this.handoff.note = L.s('handoff_lost');
     }, LanSyncController.TAKE_TIMEOUT_MS);
-    live.allowTakeAgain();
     live.take().catch((e: Error) => {
       Log.w('LanSync', `交接请求发送失败:${e.message}`);
     });
@@ -606,7 +617,16 @@ export class LanSyncController {
     const p = PlayerController.get();
     const ep = p.current;
     // 直播流不参与交接:它没有时间轴,交接过去只会从头开始放一条流。
-    if (ep === null || ep.isLive === true || isMusic(ep)) return Promise.resolve(null);
+    if (ep === null || ep.isLive === true || isMusic(ep)) {
+      this.handoff.local = null;
+      return Promise.resolve(null);
+    }
+    const old = this.handoff.local;
+    if (p.isPlaying && (!old || old.episode.id !== ep.id || Math.abs(old.positionMs - p.positionMs) >= 1000)) {
+      this.handoff.local = new LanPeerHint(ep, p.positionMs, true, false);
+    } else if (!p.isPlaying && old) {
+      this.handoff.local = null;
+    }
     const s = new LanPlaybackStatus();
     s.episode = ep;
     s.positionMs = Math.max(0, p.positionMs);
@@ -622,7 +642,11 @@ export class LanSyncController {
     const p = PlayerController.get();
     const ep = p.current;
     if (ep === null || ep.isLive === true || isMusic(ep)) return null;
+    if (!p.isPlaying || this.stopping || this.handoff.takingOver || !this.handoff.available) return null;
     const pos = await p.pauseForHandoff();
+    if (pos === null || p.current?.id !== ep.id || this.stopping) return null;
+    this.handoff.confirmed = new LanPeerHint(ep, pos, false, false);
+    this.handoff.sentPause = true;
     const s = new LanPlaybackStatus();
     s.episode = ep;
     s.positionMs = pos;
@@ -634,7 +658,20 @@ export class LanSyncController {
     return s;
   }
 
+  resumeConfirmed(): void {
+    const mark = this.handoff.confirmed;
+    const p = PlayerController.get();
+    if (!mark || !this.handoff.sentPause || this.handoff.available || p.isPlaying || this.stopping) return;
+    this.handoff.sentPause = false;
+    p.playAt(mark.episode, mark.positionMs);
+  }
+
   private applyTaken(ep: Episode, positionMs: number): void {
+    if (this.stopping || !this.handoff.available || !this.handoff.takingOver || this.handoff.timedOut ||
+      this.handoff.requestedId !== ep.id || ep.isLive || isMusic(ep)) return;
+    this.handoff.confirmed = new LanPeerHint(ep, positionMs, false, false);
+    this.handoff.requestedId = '';
+    this.handoff.sentPause = false;
     this.cancelTakeTimeout();
     this.handoff.takingOver = false;
     this.handoff.note = L.s('lan_handoff_done');
@@ -653,17 +690,25 @@ export class LanSyncController {
     const cur = p.current;
     this.handoff.localPlayingNow = p.isPlaying;
     this.handoff.localEpisodeId = cur === null ? '' : cur.id;
-    if (hint !== null && !this.handoff.takingOver) this.handoff.note = '';
+    if (hint?.playing && !this.handoff.timedOut && !this.handoff.takingOver) this.handoff.note = '';
   }
 
   private onLiveEnded(): void {
     if (this.stopping) return;
+    this.cancelTakeTimeout();
+    this.handoff.available = false;
     this.handoff.peerHint = null;
+    this.handoff.note = L.s(this.handoff.takingOver || this.handoff.timedOut ? 'handoff_lost' : 'lan_handoff_left');
     this.handoff.takingOver = false;
-    this.handoff.note = L.s('lan_handoff_left');
+    this.handoff.requestedId = '';
   }
 
   private resetHandoff(): void {
+    this.handoff.confirmed = null;
+    this.handoff.local = null;
+    this.handoff.sentPause = false;
+    this.handoff.timedOut = false;
+    this.handoff.requestedId = '';
     this.handoff.available = false;
     this.handoff.peerHint = null;
     this.handoff.note = '';

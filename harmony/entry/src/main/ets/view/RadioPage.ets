@@ -505,7 +505,7 @@ export struct RadioPage {
     Text(label)
       .fontSize(TypeScale.label * this.fontScale)
       .fontColor(this.formGroup === g ? this.scheme.onPrimary : this.scheme.onSurfaceVariant)
-      .backgroundColor(this.formGroup === g ? this.scheme.primary : withAlpha(this.scheme.onSurfaceVariant, 0.10))
+      .backgroundColor(this.formGroup === g ? this.scheme.primaryContainer : withAlpha(this.scheme.onSurfaceVariant, 0.10))
       .borderRadius(14)
       .padding({ left: 12, right: 12, top: 6, bottom: 6 })
       .margin({ right: 8, bottom: 8 })

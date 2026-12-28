@@ -9,6 +9,12 @@ if (keystorePropsFile.exists()) {
     keystoreProps.load(new FileInputStream(keystorePropsFile))
 }
 
+// 与自分发签名分离。仅上传证书用于 Play Console，分发签名由 Play 管理。
+def uploadDir = file(System.getenv('REVERB_PLAY_UPLOAD_DIR') ?: "${System.getProperty('user.home')}/.config/reverb/play-upload")
+def uploadStore = new File(uploadDir, 'upload.p12')
+def uploadPassword = new File(uploadDir, 'password')
+def canSignPlay = uploadStore.isFile() && uploadPassword.isFile()
+
 android {
     sourceSets.main.assets.srcDir("../../shared/webplayer")
     namespace 'com.yuyin.reverb'
@@ -17,30 +23,14 @@ android {
     // + systemBarsPadding),真正要补的是局域网同步的 ACCESS_LOCAL_NETWORK 运行时授权。
     compileSdk 37
 
-    // 包名(1.0.1 起 Android 只有一个):com.yuyin.reverb.android。
-    //   com.yuyin.reverb.android  全部 Android 分发 —— 官网 / GitHub 自分发 + 大陆商店
-    //   com.yuyin.reverb          HarmonyOS 专属(分发平台包名创建后不可改,由来见 docs/BEIAN.md)
-    // 统一是产品决策(用户与品牌视角只有一个 Android 应用)。官网在 1.0.1 前未发布,
-    // 1.0.0 时代「默认渠道 = com.yuyin.reverb」的包只在开发期存在,没有用户需要迁移。
-    // namespace 仍是 com.yuyin.reverb(R 类与 manifest 包名无需变),
-    // FileProvider 用的是 ${applicationId}.fileprovider 占位符,会自动跟随。
-    //
-    // **2026-10-18:两个 flavor(`default` / `store`)合并成一份包**(用户口径「以后 Android
-    // 版只维护一个包即可」,过程与代价见 H205)。合并取的是**功能完整那一套**:
-    // 离线识别引擎与模型、内置种子清单、真实频谱、应用内更新,原样从 `src/default` 挪进 `src/main`;
-    // `src/store` 那份(空实现桩 + 7 个同名覆盖键)整体删除。
-    //
-    // 下面两个 buildConfigField **不再是渠道差异**,而是留着当合规降级的备用闸:
-    // 原先商店复核前担心「内置内容目录 / 分类浏览 / 内容推荐」被判为视听节目服务(见 H70),
-    // 以及录音/安装未知应用是市场清单里的敏感权限。真被拒时把对应一行改成 false 即可,
-    // 代码里的门控分支原样保留(R8 会连分支与资源引用一起剔掉),不必再恢复 flavor 结构。
-    // ⚠️ 改这两个值 = 包的「有没有」变了,验收方式仍是解包 grep(硬规矩 1)。
+    // 官网与 GitHub 共用原包名。Google Play 使用独立包名，保留 Kotlin 命名空间。
+    // 两个包可以共存，FileProvider 与 AndroidX Startup 均使用 applicationId 生成 authority。
     defaultConfig {
         applicationId "com.yuyin.reverb.android"
         minSdk 26
         targetSdk 37
-        versionCode 26
-        versionName "1.1.10"
+        versionCode 27
+        versionName "1.2.0"
         vectorDrawables {
             useSupportLibrary true
         }
@@ -54,6 +44,15 @@ android {
     }
 
     signingConfigs {
+        if (canSignPlay) {
+            playUpload {
+                storeFile uploadStore
+                storeType 'PKCS12'
+                storePassword uploadPassword.text.trim()
+                keyAlias 'upload'
+                keyPassword uploadPassword.text.trim()
+            }
+        }
         release {
             if (keystorePropsFile.exists()) {
                 storeFile file(keystoreProps['storeFile'])
@@ -81,9 +80,25 @@ android {
                 signingConfig signingConfigs.release
             }
         }
+        play {
+            initWith release
+            applicationIdSuffix '.play'
+            matchingFallbacks = ['release']
+            // 未准备上传密钥时，绝不回退到免费版或调试签名。
+            signingConfig = canSignPlay ? signingConfigs.playUpload : null
+        }
         debug {
             applicationIdSuffix ".debug"
             versionNameSuffix "-debug"
+        }
+    }
+
+    // 保留 assembleRelease 等既有任务。只让自分发构建编译站外更新模块。
+    sourceSets {
+        ['release', 'debug'].each { type ->
+            getByName(type).kotlin.srcDir 'src/direct/java'
+            getByName(type).manifest.srcFile 'src/direct/AndroidManifest.xml'
+            getByName("test${type.capitalize()}").kotlin.srcDir 'src/testDirect/java'
         }
     }
 
@@ -105,6 +120,12 @@ android {
     buildFeatures {
         compose true
         buildConfig true
+    }
+    // LocaleUtil 可以选择系统语言列表以外的语言。五套资源必须随基础包一起安装。
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
     packaging {
         resources {

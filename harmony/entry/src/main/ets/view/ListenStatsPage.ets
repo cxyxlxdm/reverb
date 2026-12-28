@@ -65,7 +65,8 @@ export struct ListenStatsPage {
           .layoutWeight(1)
         Text(formatListenDuration(Math.floor(listenedMsOf(c) / 1000)))
           .fontSize(TypeScale.label * this.fontScale)
-          .fontColor(this.scheme.onSurfaceVariant)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.scheme.onBackground)
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)

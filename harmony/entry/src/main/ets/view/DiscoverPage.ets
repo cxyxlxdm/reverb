@@ -1,3 +1,5 @@
+import { ResumeContext } from '../util/ResumeContext';
+import { HOME_LATEST_MAX, playInboxEpisode } from '../playback/InboxPlayback';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { GuideEpisode } from '../store/GuideEpisode';
@@ -9,7 +11,7 @@ import { FeedProbeState } from '../net/PodcastRepository';
 import { BilibiliSource } from '../net/BilibiliSource';
 import { LiveStream } from '../net/LiveStream';
 import { ScreenHeader, EmptyHint, LoadingBox, SquareArtwork, Glyph, GlyphImage, Sym } from './Widgets';
-import { PodcastListItem, EpisodeListItem, ChipsRow, CHIPS_RESERVE_H, ChipsSwipeSync, LIST_MENU_LONG_PRESS_MS, FeedAuthDialog, FeedAuthSpec, ConfirmDialog, ConfirmSpec } from './Components';
+import { formatTime, PodcastListItem, EpisodeListItem, ChipsRow, CHIPS_RESERVE_H, ChipsSwipeSync, LIST_MENU_LONG_PRESS_MS, FeedAuthDialog, FeedAuthSpec, ConfirmDialog, ConfirmSpec } from './Components';
 import { RadioStation, RadioMode } from '../playback/RadioStation';
 import { PlayerController } from '../playback/PlayerController';
 import { SettingsStore } from '../store/SettingsStore';
@@ -20,12 +22,6 @@ import { Log } from '../util/Logger';
 import { SearchHistoryStore } from '../store/SearchHistoryStore';
 import { VoiceSearch, VoiceStart } from '../playback/VoiceSearch';
 import i18n from '@ohos.i18n';
-
-/**
- * 首屏「最新更新」这一节的条数上限(与 Android `DiscoverScreen.kt` 的 `HOME_LATEST_MAX` 同值)。
- * 两条理由见 `homeFeed` 注释。
- */
-const HOME_LATEST_MAX = 20;
 
 /// 发现页:分类热门榜(缓存秒开 + 后台刷新 + 下拉刷新)+ 搜索(节目/单集双分段)
 /// + RSS 地址直接导入。对应 Android `DiscoverScreen.kt`。
@@ -88,6 +84,7 @@ export struct DiscoverPage {
   @StorageLink(SettingsStore.REGION_KEY) @Watch('onRegionChanged')
   regionOverride: string = '';
   private categoryGeneration: number = 0;
+  onOpenFeed: () => void = () => {};
   onOpenPodcast: (p: Podcast) => void = () => {};
   /**
    * 单集行**点封面**进频道页(与上面那颗不同:那颗拿的是已经有的 Podcast,这一颗只拿
@@ -133,6 +130,7 @@ export struct DiscoverPage {
   // 搜索
   /// 1.1.8:独立搜索页显隐。首页只留一条入口,点开才进输入/历史/结果页;
   /// 清空输入框回到历史(仍在搜索页内),返回才回首页推荐。
+  @Link @Watch('consumeFeedSearch') feedSearchRequested: boolean;
   @State searchOpen: boolean = false;
   @State query: string = '';
   @State searchingPodcasts: boolean = false;
@@ -186,7 +184,14 @@ export struct DiscoverPage {
 
   private app: AppContainer = AppContainer.get();
 
+  consumeFeedSearch(): void {
+    if (!this.feedSearchRequested) return;
+    this.feedSearchRequested = false;
+    this.openSearch();
+  }
+
   aboutToAppear(): void {
+    this.consumeFeedSearch();
     if (!this.active) this.cancelVoice();
     this.cats = this.app.categoryStore.ordered();
     this.initSlots(this.cats.length);
@@ -412,7 +417,7 @@ export struct DiscoverPage {
    * 就是最新一截,不必再排一次;而全量归「追更」那一格,首屏只是预览。
    *
    * 写成方法而不是局部变量:`@Builder` 体内不能声明局部变量(编译器直接拒绝,见 H137),
-   * 而这一节起播要把"屏上看到的这一截"当队列传下去,两处必须同一份口径。
+   * 这里的截断只用于显示。点播与追更页共用完整列表和模式。
    */
   private homeEpisodes(): Episode[] {
     return this.inbox.episodes.slice(0, HOME_LATEST_MAX);
@@ -1065,25 +1070,7 @@ export struct DiscoverPage {
     }
   }
 
-  /**
-   * `CATALOG=false` 的降级渠道的首屏主体,**按有没有订阅分成两种布局**。
-   *
-   * 为什么分叉:原先不论有没有订阅,首屏顶着一大块「从添加订阅开始 + 导入推荐订阅」——
-   * 那是给零订阅的新用户看的引导,一个已有几十个订阅的人每次打开都先看见它,很怪。
-   *
-   * 分叉后:
-   *  - **零订阅** → 保持引导(标题 + 说明 + 导入按钮 + 引导卡),这本来就是它的场景;
-   *  - **有订阅** → 首屏变成"你自己的内容流":继续收听 + 最新更新,
-   *    导入入口降级成列表底部一行,仍然可用。
-   *
-   * 这样做**没有放宽合规口径**:展示的全是用户自己订阅的内容,不是可浏览的第三方节目目录
-   * (分类榜 / 电台 / 关键词检索一律仍然不存在,见 Features.CATALOG)。
-   *
-   * 这一节的「最新」与顶层「追更」页(`FeedPage`)是**同一个 InboxStore**,但这一节只铺
-   * 最新 `HOME_LATEST_MAX` 条(为什么切、以及为什么这一节下面那个导入入口还能够得到,见 `homeFeed`)。
-   * 两个入口指向同一个数据源是有意保留:首屏是"打开就看到",追更页是这一列自己的管理入口
-   * (标题栏那颗模式按钮按 `inbox` 存这一列的模式;这一节起播传空 tag,读不到那个模式)。
-   */
+  // 无订阅时给出本地 RSS 指引，有订阅时优先续听，再展示自己的更新。
   @Builder
   subscribeStarter() {
     if (this.subscriptions.subscriptions.length === 0) {
@@ -1093,30 +1080,38 @@ export struct DiscoverPage {
     }
   }
 
-  /**
-   * 零订阅时的引导。
-   *
-   * 导入是**整份导入 + 结果提示**,不做"列出来让你挑"的中间页 —— 那等于把目录搬回应用里。
-   * 导入后这些频道就是用户自己的订阅,在「音阁 · 订阅」里管理,与手动粘贴地址订阅的没有区别。
-   */
+  @Builder
+  rssGuide() {
+    Text(L.s('starter_desc_local'))
+      .fontSize(TypeScale.label * this.fontScale)
+      .fontColor(this.scheme.onSurfaceVariant)
+      .lineHeight(TypeScale.label * this.fontScale * 1.5)
+      .width('100%')
+      .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 4, bottom: 12 })
+  }
+
   @Builder
   starterOnboarding() {
     List({ scroller: this.starterScroller }) {
       ListItem() {
-        Column({ space: 6 }) {
-          Text(L.s('starter_title'))
-            .fontSize(TypeScale.titleSmall * this.fontScale)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.scheme.onBackground)
-            .width('100%')
-          Text(L.s('starter_desc'))
-            .fontSize(TypeScale.caption * this.fontScale)
-            .fontColor(this.scheme.onSurfaceVariant)
-            .lineHeight(TypeScale.caption * this.fontScale * 1.6)
-            .width('100%')
+        if (!Features.CATALOG) {
+          this.rssGuide()
+        } else {
+          Column({ space: 6 }) {
+            Text(L.s('starter_title'))
+              .fontSize(TypeScale.titleSmall * this.fontScale)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.scheme.onBackground)
+              .width('100%')
+            Text(L.s('starter_desc'))
+              .fontSize(TypeScale.caption * this.fontScale)
+              .fontColor(this.scheme.onSurfaceVariant)
+              .lineHeight(TypeScale.caption * this.fontScale * 1.6)
+              .width('100%')
+          }
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 8, bottom: 8 })
         }
-        .alignItems(HorizontalAlign.Start)
-        .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 8, bottom: 8 })
       }
       if (this.showGuide()) {
         ListItem() {
@@ -1136,17 +1131,7 @@ export struct DiscoverPage {
     .layoutWeight(1)
   }
 
-  /**
-   * 有订阅时的首屏:继续收听 + 最新更新(最新 `HOME_LATEST_MAX` 条)+ 底部导入入口。
-   *
-   * 整屏是**一个 List**,继续收听横条与底部入口都作为列表项一起滚 ——
-   * 分成"固定头 + 可滚列表"会在小屏上把最新更新压成一条缝。
-   *
-   * 这一节**只铺一截**而不是全量(2026-10-10 store 改成内存全量之后必须做的配套):
-   *  1. 它的下面还挂着「导入更多」那一行,全量之后被顶到几千行以下,再也够不着;
-   *  2. 这一节的定位是"打开就看到有新内容"的预览,列表管理与往下翻都在中间那一格(「追更」)。
-   * 切的是排序后的前缀,所以这一节看到的就是最新的那几条,与追更页开头逐条一致。
-   */
+  // 继续收听先于最新更新，两者同列表滚动。完整更新列表在「追更」。
   @Builder
   homeFeed() {
     Refresh({ refreshing: this.inbox.refreshing }) {
@@ -1157,12 +1142,22 @@ export struct DiscoverPage {
           }
         }
         ListItem() {
-          Text(L.s('home_latest'))
-            .fontSize(TypeScale.titleSmall * this.fontScale)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.scheme.onBackground)
-            .width('100%')
-            .padding({ left: Metrics.pagePadding, top: 4, bottom: 6 })
+          Row({ space: 8 }) {
+            Text(L.s('home_latest'))
+              .fontSize(TypeScale.titleSmall * this.fontScale)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.scheme.onBackground)
+              .layoutWeight(1)
+            Button(L.s('home_all_updates') + '  ›')
+              .fontSize(TypeScale.label * this.fontScale)
+              .accessibilityText(L.s('home_all_updates'))
+              .fontColor(this.scheme.primary)
+              .backgroundColor(Color.Transparent)
+              .constraintSize({ minHeight: 48 })
+              .onClick(() => this.onOpenFeed())
+          }
+          .width('100%')
+          .padding({ left: Metrics.pagePadding, right: 4 })
         }
         if (this.inbox.episodes.length > 0) {
           ForEach(this.homeEpisodes(), (e: Episode) => {
@@ -1173,7 +1168,7 @@ export struct DiscoverPage {
                 isCurrent: this.player.current !== null && this.player.current.id === e.id,
                 isPlaying: this.player.isPlaying,
                 played: this.history.isPlayed(e.id),
-                onPlay: () => this.onPlayEpisode(e, this.homeEpisodes(), ''),
+                onPlay: () => playInboxEpisode(e, this.inbox.episodes, this.onPlayEpisode),
                 onPlayNext: () => { this.app.player.playNext(e); },
                 onEnqueue: () => { this.app.player.enqueue(e); },
                 // 封面单独可点 → 这一集所属频道页(与 Android 的 DiscoverScreen 同口径:
@@ -1320,6 +1315,9 @@ export struct DiscoverPage {
       .padding({ left: 4, right: 12, top: Metrics.topPadding, bottom: 6 })
       .alignItems(VerticalAlign.Center)
 
+      if (!Features.CATALOG && !this.searched && this.query.trim().length === 0) {
+        this.rssGuide()
+      }
       if (this.searched) {
         this.searchResults()
       } else if (this.searchNotice.length > 0) {
@@ -1350,7 +1348,7 @@ export struct DiscoverPage {
   searchHistoryPanel() {
     Column() {
       Row({ space: 16 }) {
-        Text(L.s('search_history_title'))
+        Text(Features.CATALOG ? L.s('search_history_title') : L.s('recent_addresses'))
           .fontSize(TypeScale.labelLarge * this.fontScale)
           .fontColor(this.scheme.onSurfaceVariant)
           .layoutWeight(1)
@@ -1520,10 +1518,14 @@ export struct DiscoverPage {
     Column({ space: 6 }) {
       // 小标题用灰色常规体(对齐 Android 的 labelMedium / onSurfaceVariant)——
       // 它是"这一条横滑是什么"的注脚,不该跟「最新更新」那种分节标题一样重。
-      Text(L.s('continue_listening'))
-        .fontSize(TypeScale.label * this.fontScale)
-        .fontColor(this.scheme.onSurfaceVariant)
-        .padding({ left: Metrics.pagePadding })
+      Row() {
+        Text(L.s('continue_listening')).fontSize(TypeScale.labelLarge * this.fontScale)
+          .fontColor(this.scheme.onBackground).layoutWeight(1)
+        Button(L.s(this.settings.resumePreview ? 'resume_hide' : 'resume_show'))
+          .type(ButtonType.Normal).backgroundColor(Color.Transparent)
+          .fontSize(TypeScale.caption * this.fontScale).fontColor(this.scheme.primary).constraintSize({ minHeight: 44 })
+          .onClick(() => this.settings.setResumePreview(!this.settings.resumePreview))
+      }.width('100%').padding({ left: Metrics.pagePadding })
       Scroll() {
         Row({ space: 12 }) {
           ForEach(this.continueEntries(), (h: HistoryEntry) => {
@@ -1533,22 +1535,15 @@ export struct DiscoverPage {
               episode: h.episode,
               positionMs: h.positionMs,
               durationMs: h.durationMs,
-              onPlay: () => this.onPlayEpisode(h.episode, this.continueEntries().map((x: HistoryEntry) => x.episode), ''),
+              preview: this.settings.resumePreview,
+              onPlay: () => this.app.player.playAt(h.episode, h.positionMs),
+              onRewind: () => this.app.player.playAt(h.episode, Math.max(0, h.positionMs - 10000)),
               onPlayNext: () => { this.app.player.playNext(h.episode); },
               onEnqueue: () => { this.app.player.enqueue(h.episode); },
               onMarkPlayed: () => { this.history.markPlayed(h.episode.id, true); }
             })
-          }, (h: HistoryEntry) => `${h.episode.id}|${Math.round(h.positionMs / h.durationMs * 100)}`)
-          /**
-           * 键值里带**百分数进度**,否则这张卡的进度条整场都不动:进度每 5 秒写回 store,
-           * 数组换了新的、键没换,ForEach 就不重跑 itemGenerator,卡上的 `positionMs`
-           * 停在卡片创建那一刻(实测:拖到 79.6% 再切走切回,绿点仍在最左边,见 H154)。
-           *
-           * 为什么按 1% 取整而不是直接放 `positionMs`:进度是每 5 秒一跳的高频量,
-           * 键每跳一次就重建一次卡片(硬规矩 7 的反面)。条子本身只有 1% 的分辨率,
-           * 再细的变化界面根本画不出来 —— 90 分钟的集取整后大约一分钟才重建一次,
-           * 而且只有正在播的那一张会变。
-           */
+          // 摘句和按钮都要对应当前暂停点，位置变化后重新绑定点击回调。
+          }, (h: HistoryEntry) => `${h.episode.id}|${h.positionMs}|${this.settings.resumePreview}`)
         }
         .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding })
       }
@@ -1743,7 +1738,7 @@ export struct DiscoverPage {
     Text(count > 0 ? `${label} ${count}` : label)
       .fontSize(TypeScale.labelLarge * this.fontScale)
       .fontColor(this.searchTab === idx ? this.scheme.onPrimary : this.scheme.onSurfaceVariant)
-      .backgroundColor(this.searchTab === idx ? this.scheme.primary : withAlpha(this.scheme.onSurfaceVariant, 0.10))
+      .backgroundColor(this.searchTab === idx ? this.scheme.primaryContainer : withAlpha(this.scheme.onSurfaceVariant, 0.10))
       .padding({ left: 12, right: 12, top: 5, bottom: 5 })
       .borderRadius(14)
       .onClick(() => { this.searchTab = idx; })
@@ -1768,7 +1763,33 @@ struct ContinueCard {
   @Prop episode: Episode;
   @Prop positionMs: number;
   @Prop durationMs: number;
+  @Prop preview: boolean = false;
+  @State snippet: string = '';
+  onRewind: () => void = () => {};
   onPlay: () => void = () => {};
+
+  aboutToAppear(): void {
+    if (this.preview) this.loadPreview();
+  }
+
+  private async loadPreview(): Promise<void> {
+    const app = AppContainer.get();
+    const e = this.episode;
+    if (!ResumeContext.permits(e, (url: string) => app.repository.authStore.headerForUrl(url) !== null)) return;
+    if (app.player.isPlaying && app.player.current?.id === e.id) return;
+    const line = await app.transcripts.resumeSentence(e, app.settings.language, this.positionMs);
+    if (line) {
+      this.snippet = '“' + line + '”';
+      return;
+    }
+    const chapters = app.chapters.alignedChapters(e);
+    for (let i = chapters.length - 1; i >= 0; i--) {
+      if (chapters[i].startMs <= this.positionMs) {
+        this.snippet = chapters[i].title;
+        return;
+      }
+    }
+  }
   onPlayNext: () => void = () => {};
   onEnqueue: () => void = () => {};
   /// 从这条横里去掉 —— 就是「标记已播完」,见 contextMenu 注释。
@@ -1829,13 +1850,21 @@ struct ContinueCard {
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
       Column({ space: 6 }) {
-        SquareArtwork({ scheme: this.scheme, url: this.episode.artworkUrl, corner: 12 })
-        Text(this.episode.title)
-          .fontSize(TypeScale.caption * this.fontScale)
-          .fontColor(this.scheme.onBackground)
-          .maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .width('100%')
+        Row({ space: 12 }) {
+          Column() {
+            SquareArtwork({ scheme: this.scheme, url: this.episode.artworkUrl, corner: 10 })
+          }.width(52).height(52)
+          Column({ space: 4 }) {
+            Text(this.episode.title).fontSize(TypeScale.labelLarge * this.fontScale)
+              .fontColor(this.scheme.onBackground).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+            Text(this.episode.podcastTitle).fontSize(TypeScale.caption * this.fontScale)
+              .fontColor(this.scheme.onSurfaceVariant).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+        }.width('100%')
+        if (this.preview && this.snippet.length > 0) {
+          Text(this.snippet).fontSize(TypeScale.body * this.fontScale).fontColor(this.scheme.onBackground)
+            .maxLines(2).width('100%').textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
         /**
          * 细进度条。轨道用 surfaceVariant(与 Android 的 trackColor 同),
          * **不要用 onSurfaceVariant 加透明度** —— 那样轨道在深色底上几乎看不见,
@@ -1849,10 +1878,16 @@ struct ContinueCard {
             .backgroundColor(this.scheme.primary).borderRadius(2)
         }
         .width('100%').height(3)
+        Row() {
+          Text('▶  ' + formatTime(this.positionMs)).fontColor(this.scheme.primary)
+            .fontSize(TypeScale.label * this.fontScale).layoutWeight(1)
+          Button(L.s('resume_back')).type(ButtonType.Normal).fontSize(TypeScale.label * this.fontScale)
+            .constraintSize({ minHeight: 44 }).fontColor(this.scheme.primary).backgroundColor(Color.Transparent)
+            .onClick(() => this.onRewind())
+        }.width('100%')
       }
-      // 132 而非 112:与 Android 卡宽一致。112 太窄,两行标题基本只够放七八个字,
-      // 每张卡都以省略号收尾。
-      .width(132)
+      .padding({ left: 14, right: 14, top: 14 }).width(270)
+      .backgroundColor(withAlpha(this.scheme.primary, 0.07)).borderRadius(16)
       .onClick(() => this.onPlay())
       /**
        * 长按识别。**自己识别长按 + 状态驱动弹出**(与 Components.ets 的单集行同一套):
@@ -1907,6 +1942,6 @@ struct ContinueCard {
           aboutToDisappear: () => { TapGuard.lowerSoon(); this.menuShown = false; }
         })
     }
-    .width(132)
+    .width(270)
   }
 }

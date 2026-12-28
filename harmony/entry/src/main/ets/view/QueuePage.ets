@@ -3,7 +3,7 @@ import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { Episode } from '../model/Models';
 import { PlayerController } from '../playback/PlayerController';
-import { TopBar, EmptyHint, Artwork, Glyph, Sym } from './Widgets';
+import { TopBar, Artwork, Glyph, Sym } from './Widgets';
 import { formatDurationSec, CHIPS_RESERVE_H, ConfirmDialog, ConfirmSpec } from './Components';
 
 /// 待播(up next):点击单集直接跳播(摘出立即播),上移 / 下移 / 移除 / 清空。
@@ -120,36 +120,66 @@ export struct QueueBody {
     this.scroller.scrollEdge(Edge.Top);
   }
 
+  @Builder
+  heading(label: string) {
+    Text(label).fontSize(14 * this.fontScale).fontColor(this.scheme.primary)
+      .fontWeight(FontWeight.Medium).width('100%')
+      .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: 20, bottom: 8 })
+  }
+
+  @Builder
+  title(label: string) {
+    Text(label).fontSize(16 * this.fontScale).fontColor(this.scheme.onBackground)
+      .width('100%').padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, bottom: 8 })
+  }
+
   build() {
-    Column() {
-      if (this.player.userQueue.length === 0) {
-        EmptyHint({
-          scheme: this.scheme, fontScale: this.fontScale,
-          text: L.s('queue_empty')
-        })
-          .layoutWeight(1)
-      } else {
-        List({ scroller: this.scroller }) {
-          if (this.chipReserve) {
-            ListItem() {
-              Row().width('100%').height(CHIPS_RESERVE_H)
+    List({ scroller: this.scroller }) {
+      if (this.chipReserve) {
+        ListItem() { Row().width('100%').height(CHIPS_RESERVE_H) }
+      }
+      if (this.player.current !== null) {
+        ListItem() {
+          Column() {
+            this.heading(L.s('queue_now'))
+            this.title(this.player.current?.title ?? '')
+            if (this.player.canPreviewContinuation()) {
+              Row() {
+                Text(L.s('queue_stop_end')).fontSize(15 * this.fontScale)
+                  .fontColor(this.scheme.onBackground).layoutWeight(1)
+                Toggle({ type: ToggleType.Switch, isOn: this.player.sleepEndOfEpisode })
+                  .selectedColor(this.scheme.primary).accessibilityText(L.s('queue_stop_end'))
+                  .onChange((on: boolean) => {
+                    if (on) this.player.setSleepEndOfEpisode();
+                    else this.player.cancelSleep();
+                  })
+              }.padding({ left: Metrics.pagePadding, right: Metrics.pagePadding })
             }
           }
-          ForEach(this.player.userQueue, (e: Episode, idx: number) => {
-            ListItem() {
-              this.row(e, idx)
-            }
-          }, (e: Episode, idx: number) => `${idx}-${e.id}`)
-          // ↑ key **必须带上 idx**:只按 `e.id` 做 key 时,上移/下移之后那两条的 key 没变,
-          //   ArkUI 认定「内容没变」而不重建行 —— 于是行里那个**值参数 `idx` 冻结在旧位置**,
-          //   点一下「上移」发的还是 `moveInQueue(旧idx, 旧idx-1)`,动的是别人的条目。
-          //   同一次冻结还让图标亮暗停在初始判定上(见 H145)。队列只有几十条,重建代价可忽略。
         }
-        .scrollBar(BarState.Off)
-        .contentEndOffset(this.bottomPad)
-        .layoutWeight(1)
+      }
+      ListItem() {
+        Column() {
+          this.heading(L.s('queue_manual') + ' · ' + this.player.userQueue.length)
+          if (this.player.userQueue.length === 0) {
+            this.title(L.s('queue_no_manual'))
+          }
+        }
+      }
+      ForEach(this.player.userQueue, (e: Episode, idx: number) => {
+        ListItem() { this.row(e, idx) }
+      }, (e: Episode, idx: number) => `${idx}-${e.id}`)
+      if (this.player.canPreviewContinuation() && !this.player.sleepEndOfEpisode) {
+        ListItem() {
+          Column() {
+            this.heading(L.s('queue_after'))
+            this.title(this.player.continuationLabel())
+          }
+        }
       }
     }
+    .scrollBar(BarState.Off)
+    .contentEndOffset(this.bottomPad + 20)
     .width('100%')
     .height('100%')
   }

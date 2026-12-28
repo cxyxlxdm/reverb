@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -9,8 +10,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,11 +34,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.graphics.asImageBitmap
+import com.yuyin.reverb.ui.share.Moment
+import kotlinx.coroutines.CancellationException
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
@@ -50,6 +57,7 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -74,6 +82,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -92,6 +104,8 @@ import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.cast.CastController
 import com.yuyin.reverb.data.model.Episode
+import com.yuyin.reverb.data.model.GuideEpisode
+import com.yuyin.reverb.data.local.StampChange
 import com.yuyin.reverb.data.model.TranscribedSegment
 import com.yuyin.reverb.data.local.ChapterStore
 import com.yuyin.reverb.playback.PlayerController
@@ -108,7 +122,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpenQueue: () -> Unit = {}) {
+fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episode) -> Unit = {}, onOpenQueue: () -> Unit = {}) {
     val current by PlayerController.current.collectAsStateWithLifecycle()
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
     val position by PlayerController.position.collectAsStateWithLifecycle()
@@ -120,11 +134,10 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     val playbackError by PlayerController.playbackError.collectAsStateWithLifecycle()
 
     val container = (LocalContext.current.applicationContext as ReverbApp).container
-    // 逐字稿的搜索与导出在顶栏(第三页),状态必须比 `TranscriptPane` 高一层:
-    // 顶栏与页内容同属这一屏,谁持有都行,但只能在一个人手里。
+    // 离开逐字稿时收起搜索，导出菜单只在有稿件时出现。
     val transcriptSegments by container.transcriptStore.segments.collectAsStateWithLifecycle()
     var transcriptSearchOpen by remember { mutableStateOf(false) }
-    // 「更多」菜单的展开态与长按提示已收进 TranscriptMoreMenu 自己:
+    // 「更多」菜单的展开态与长按提示已收进 PlayerMoreMenu 自己:
     // 放在这一层会让每次开菜单都重组整个播放页(含逐字稿的长列表),点开明显卡一下。
     val backSec by container.settingsStore.skipBackSec.collectAsStateWithLifecycle()
     val fwdSec by container.settingsStore.skipForwardSec.collectAsStateWithLifecycle()
@@ -144,7 +157,15 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
         active = BuildConfig.SPECTRUM && spectrumEnabled && hasAudioPerm && isPlaying
     )
 
-    val episode = current
+    // 试听结束后自动退回。保留退场画面直到动画结束，避免短暂显示「未在播放」。
+    var showingGuide by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(GuideEpisode.isGuide(current?.id))
+    }
+    LaunchedEffect(current?.id) {
+        if (current == null && showingGuide) onBack()
+        else showingGuide = GuideEpisode.isGuide(current?.id)
+    }
+    val episode = current ?: if (showingGuide) GuideEpisode.get(appContext) else null
     if (episode == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.player_not_playing), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -153,21 +174,21 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     }
 
     if (episode.isMusic) {
-        MusicNowPlaying(episode, onBack)
+        MusicNowPlaying(episode, onBack, onClose)
         return
     }
     val isFavorite = favorites.any { it.id == episode.id }
 
+    val stampShortcut by container.settingsStore.stampShortcut.collectAsStateWithLifecycle()
     val stamps by container.stampStore.stamps.collectAsStateWithLifecycle()
     val currentSeal = stamps.firstOrNull { it.episodeId == episode.id }?.seal
-    val scope = rememberCoroutineScope()
+    var moment by remember { mutableStateOf<Moment?>(null) }
     val ctx = LocalContext.current
     /**
      * 投播(DLNA)。状态在应用级 [CastController] 里:弹层关掉、播放页收起,
      * 电视那边仍在播,所以界面只消费状态、不持有会话。
      */
     val castState by container.cast.state.collectAsStateWithLifecycle()
-    val isCasting = castState is CastController.State.Casting
     // 聚合开关里的「投放」。关掉时入口整颗不出现(不是灰掉),已打开的弹层也当场收起;
     // 已连上的会话由设置页那边断开,这里不用再停一次。
     val castEnabled by container.settingsStore.castEnabled.collectAsStateWithLifecycle()
@@ -183,7 +204,14 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     // 换集就收尾:投出去的那一路没有跟随换集的能力,继续留着会让「界面 A、电视 B」。
     LaunchedEffect(episode.id) { container.cast.onEpisodeChanged(episode.id) }
     val saveImage = rememberImageSaver { container.settingsStore.thirdPartyContentEnabled.value }
-    var sealDialogOpen by remember { mutableStateOf(false) }
+    var sealDialogOpen by remember(episode.id) { mutableStateOf(false) }
+    var stampChange by remember(episode.id) { mutableStateOf<StampChange?>(null) }
+    LaunchedEffect(stampChange) {
+        if (stampChange != null) {
+            kotlinx.coroutines.delay(6000)
+            stampChange = null
+        }
+    }
     /**
      * 批注弹层。**时间是按下那一刻的快照,不是跟随播放器的实时值**:
      * `position` 每 500ms 随 ticker 重算(PlayerController 的 ticker),而写一句话要十几秒 ——
@@ -210,6 +238,9 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
      * 弹层里的列表只在用户点开时才取(见 `ChapterStore.load`),所以这里挂一次
      * `prepare` 把上一集的章表清掉即可;否则自动续播到下一集时,弹层一开先闪上一集的章。
      */
+    val arcContext = LocalContext.current
+    val arcPrefs = remember(arcContext) { arcContext.getSharedPreferences("chapter_view", 0) }
+    var arcEnabled by remember { mutableStateOf(arcPrefs.getBoolean("cover", true)) }
     var chapterSheetOpen by remember { mutableStateOf(false) }
     val chapterState by container.chapterStore.state.collectAsStateWithLifecycle()
     LaunchedEffect(episode.id) { container.chapterStore.prepare(episode) }
@@ -228,7 +259,10 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
      * (实测一路电台 `.m3u8` 报 `60000`),于是那一档退化成 `00:33 / 01:00`、永远走不完。
      * 所以再并上播放器自己的判词 [liveStream](`isCurrentMediaItemLive`)。见 H238。
      */
-    val liveNoTimeline = episode.isLive && (duration <= 0 || liveStream)
+    val buffering by PlayerController.buffering.collectAsStateWithLifecycle()
+    val err = playbackError?.takeIf { it.episodeId == episode.id }
+    val liveNoTimeline = episode.hasLiveControls(duration, liveStream, err?.liveInterrupted == true)
+    val reconnecting = liveNoTimeline && err?.liveInterrupted == true && err.retrying
 
     /**
      * 是否有第三页(逐字稿)。有引擎就跟设置开关走 ⇒ 任何一集都能转;
@@ -244,114 +278,77 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
         com.yuyin.reverb.data.remote.BilibiliSource.isPseudo(episode.audioUrl)
     val showTranscript = !liveNoTimeline && !isBilibiliVideo &&
         ((AsrFactory.HAS_ENGINE && transcriptEnabled) || episode.transcriptUrl.isNotBlank())
-    val pageCount = if (showTranscript) 3 else 2
+    val pageCount = if (liveNoTimeline) 1 else if (showTranscript) 3 else 2
+    val speechLanguage by container.settingsStore.transcriptLanguage.collectAsStateWithLifecycle()
     val uiLanguage by container.settingsStore.language.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(pageCount = { pageCount })
-    // 切集或滑离第三页都要收掉搜索:搜索态归顶栏与页内输入条两处共用,
-    // 若在别的页还留着,键盘不会收、滑回来又凭空展开,像卡住了一样。
-    // 菜单态由 TranscriptMoreMenu 自己持有,离页时组件被移除自然收起。
-    LaunchedEffect(current?.id, pagerState.currentPage) {
+    val pageScope = rememberCoroutineScope()
+    LaunchedEffect(current?.id, pageCount) {
+        transcriptSearchOpen = false
+        if (pagerState.currentPage >= pageCount) pagerState.scrollToPage(0)
+    }
+    LaunchedEffect(pagerState.currentPage) {
         if (pagerState.currentPage != 2) transcriptSearchOpen = false
     }
-    // 第三页且有稿子:顶栏右侧那两颗通用图标(投播 / 队列)换成逐字稿动作(搜索 / ⋮)。
-    // 一换一,顶栏宽度不增加 —— 393dp 真机上原有五个控件已经把一行占满。
     val transcriptActions = showTranscript && pagerState.currentPage == 2 && transcriptSegments.isNotEmpty()
 
     Column(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 16.dp)
     ) {
-        // 顶部：收起 + 倍速
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.fillMaxWidth().padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.a11y_collapse_player))
             }
-            Row(
-                // 顶栏这一排的间距按**可见边缘**算,不按布局盒算。
-                //
-                // 原先写的是 spacedBy(2.dp):图标按钮是 48dp 盒、24dp 字形自带 12dp 内缩,
-                // 而芯片与圆形收藏在布局上贴边 —— 结果可见间距变成 30 / 16 / 2 / 2dp 四种
-                // (1080px 真机实测),芯片几乎粘在一起,读起来像排布坏了。
-                // 现在:两颗图标按钮用 38dp 盒(见 `BarIconButton`,墨迹两侧合计约 7.4~9.6dp),
-                // 芯片与收藏外面补 8dp 透明边,相邻可见间距落在 16~17.8dp 这一档(真机实测)。
-                // 改数值时保持"墨迹/背景到布局边的空当之和相等"即可,
-                // 单改某一对的间距会马上退回四种形状。
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 投播的权限闸门只有一份,第三页折进 ⋮ 后仍走它,不能在菜单里另写一遍。
-                val openCast: () -> Unit = {
-                    val needPerm = Build.VERSION.SDK_INT >= 37 &&
-                        ContextCompat.checkSelfPermission(ctx.applicationContext, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
-                        PackageManager.PERMISSION_GRANTED
-                    if (needPerm) castPermLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                    else castOpen = true
-                }
-                if (castEnabled && !transcriptActions) {
-                    BarIconButton(
-                        icon = if (isCasting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
-                        description = stringResource(R.string.a11y_cast),
-                        tint = if (isCasting) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = openCast
-                    )
-                }
-                if (!transcriptActions) {
-                    BarIconButton(
-                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        description = stringResource(R.string.a11y_queue),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = onOpenQueue
-                    )
-                }
-                if (transcriptActions) {
-                    // 搜索展开时这颗变成关闭键;正文里那条输入行仍归 TranscriptPane 画
-                    BarIconButton(
-                        icon = if (transcriptSearchOpen) Icons.Rounded.Close else Icons.Rounded.Search,
-                        description = stringResource(
-                            if (transcriptSearchOpen) R.string.action_cancel else R.string.transcript_search
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = { transcriptSearchOpen = !transcriptSearchOpen }
-                    )
-                }
-                // 直播不给倍速:它是线性源,倍速只会让声音脱离直播边缘;鸿蒙那边的
-                // AVPlayer 更是直接拒绝(`Operate Not Permit: not support rate`,见 H239),
-                // 三端一起藏掉,免得同一颗控件在一端能按、一端按了没反应。
-                if (!liveNoTimeline) {
-                    Box(Modifier.padding(horizontal = BarEdgeGap)) { SpeedChip(speed = speed) }
-                }
-                Box(Modifier.padding(horizontal = BarEdgeGap)) {
-                    SleepChip(remainingMs = sleepRemaining, endOfEpisode = sleepEnd)
-                }
-                Box(Modifier.padding(horizontal = BarEdgeGap)) {
-                    FavoriteButton(
-                        favorited = isFavorite,
-                        onToggle = { container.favoriteStore.toggle(episode) }
-                    )
-                }
-                // 溢出菜单固定在最右端:这是 Material 的惯例,也是用户扫视顶栏的预期落点。
-                // 早先把它夹在搜索与倍速之间,等于放在中间,既反直觉又和别页不一致。
-                // 展开态与长按提示都收在 TranscriptMoreMenu 里:点开菜单只重组这几颗图标,
-                // 不再让整页(尤其逐字稿的长列表)跟着重组,这就是原来"点一下卡一下"的来源。
-                if (transcriptActions) {
-                    key(episode.id) {
-                        TranscriptMoreMenu(
-                            castEnabled = castEnabled,
-                            episode = episode,
-                            segments = transcriptSegments,
-                            onOpenQueue = onOpenQueue,
-                            openCast = openCast
-                        )
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (castEnabled) {
+                    val openCast: () -> Unit = {
+                        val needPerm = Build.VERSION.SDK_INT >= 37 &&
+                            ContextCompat.checkSelfPermission(ctx.applicationContext, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
+                            PackageManager.PERMISSION_GRANTED
+                        if (needPerm) castPermLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                        else castOpen = true
                     }
+                    val output = when (val state = castState) {
+                        is CastController.State.Casting -> state.device.name
+                        is CastController.State.Stopping -> stringResource(R.string.cast_stopping)
+                        is CastController.State.StopFailed -> stringResource(R.string.cast_check_device, state.device.name)
+                        else -> null
+                    }
+                    Row(
+                        Modifier.clip(CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.a11y_cast), onClick = openCast)
+                            .heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (output != null) {
+                            Icon(Icons.Rounded.CastConnected, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(
+                            output ?: stringResource(R.string.player_local_output),
+                            Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (output != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(20.dp))
+                    }
+                } else {
+                    Text(stringResource(R.string.player_local_output), style = MaterialTheme.typography.labelLarge)
                 }
+            }
+            key(episode.id) {
+                PlayerMoreMenu(
+                    episode = episode, onOpenQueue = onOpenQueue, onClose = onClose,
+                    segments = if (transcriptActions) transcriptSegments else emptyList(),
+                    stampShortcut = stampShortcut, stamped = currentSeal != null,
+                    onOpenStamp = if (liveNoTimeline) null else ({ sealDialogOpen = true }),
+                    onChangeShortcut = if (liveNoTimeline) null else container.settingsStore::setStampShortcut
+                )
             }
         }
 
@@ -370,13 +367,18 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
                         modifier = Modifier.fillMaxSize(),
                         amplitudes = spectrum
                     )
-                    Artwork(episode.artworkUrl, size = 260, corner = 24)
+                    Box(Modifier.size(260.dp)) {
+                        Artwork(episode.artworkUrl, size = 260, corner = 24)
+                        if (arcEnabled && !liveNoTimeline && episode.chaptersUrl.isNotBlank()) {
+                            ChapterArc(episode, container.chapterStore, chapterState, position, duration)
+                        }
+                    }
                 }
                 1 -> ShownotesPage(episode)
                 else -> TranscriptPane(
                     episode = episode,
                     store = container.transcriptStore,
-                    uiLanguage = uiLanguage,
+                    speechLanguage = speechLanguage.ifEmpty { uiLanguage },
                     /**
                      * 本地音频**两级**:下载件优先,其次"播过即缓存"那一份(见 REVIEW-2026-10-25 中-3 ②)。
                      *
@@ -399,10 +401,12 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
             }
         }
 
-        // 页码指示点
-        PagerDots(current = pagerState.currentPage, count = pageCount)
-
-        Spacer(Modifier.height(12.dp))
+        if (!liveNoTimeline) PlayerPageTabs(current = pagerState.currentPage, count = pageCount) { page ->
+            pageScope.launch {
+                if (page < pagerState.pageCount) pagerState.animateScrollToPage(page)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
         Text(
             episode.title,
             style = MaterialTheme.typography.titleLarge,
@@ -413,24 +417,26 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(6.dp))
-        // 频道名:有 feedUrl 时可点,跳转频道主页(随机电台尤其有用)
-        val canOpenChannel = episode.feedUrl.isNotBlank()
-        Text(
-            episode.podcastTitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (canOpenChannel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (canOpenChannel)
-                        Modifier.clickable { onOpenChannel(episode.feedUrl) }
-                    else Modifier
-                )
-        )
+        if (!liveNoTimeline) {
+            Spacer(Modifier.height(6.dp))
+            // 频道名:有 feedUrl 时可点,跳转频道主页(随机电台尤其有用)
+            val canOpenChannel = episode.feedUrl.isNotBlank()
+            Text(
+                episode.podcastTitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (canOpenChannel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (canOpenChannel)
+                            Modifier.clickable { onOpenChannel(episode) }
+                        else Modifier
+                    )
+            )
+        }
 
         /**
          * 播放出错状态行(挂在频道名与进度条之间)。
@@ -446,36 +452,15 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
          * ⚠️ 用屏幕文字而不是 Toast:Toast 对 `uiautomator dump` 不可见,装机验收取不到证据
          * (本仓库的取证口径,见 docs/TROUBLESHOOTING.md 里 H133 那轮)。
          */
-        val err = playbackError?.takeIf { it.episodeId == episode.id }
-        if (err != null) {
-            Spacer(Modifier.height(10.dp))
+        if (!liveNoTimeline && err != null) {
             Text(
-                text = when {
-                    // 直播断流:重连中也给计数,耗尽后换成「点击重连」的明确动作。
-                    err.liveInterrupted && err.retrying ->
-                        stringResource(R.string.player_err_live_reconnecting, err.retriesUsed)
-                    err.liveInterrupted -> stringResource(R.string.player_err_live_interrupted)
-                    err.retrying ->
-                        // retriesUsed 是"第几次重投正在进行",上限 MAX_ERROR_RETRIES 是私有的,不显示分母
-                        stringResource(R.string.player_err_retrying, err.retriesUsed)
-                    else -> stringResource(R.string.player_err_failed)
-                },
-                style = MaterialTheme.typography.bodyMedium,
+                text = if (err.retrying) stringResource(R.string.player_err_retrying, err.retriesUsed)
+                    else stringResource(R.string.player_err_failed),
                 color = MaterialTheme.colorScheme.error,
-                // 两行:法语那句 61 字符要 ~1100 px,而这一列只有 948 px 可用
-                // (10-26 真机量过 —— 同字号同列的「播放失败」那句 42 字符实测 760 px,
-                //  即 ~18 px/字)。写成一行会被省略号截断,而截断掉的正好是"第几次"那个数。
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // 自动重投/重连进行中**不给点**:会清计数并和 handler 上已排的退避撞车;
-                    // 成功时 STATE_READY 自己会清掉这条。耗尽后这一行就是按钮:
-                    // 直播走 reconnectLive(回到直播边缘),点播走 retryNow(按历史位置重选源)。
-                    .then(if (err.retrying) Modifier else Modifier.clickable {
-                        if (err.liveInterrupted) PlayerController.reconnectLive() else PlayerController.retryNow()
-                    })
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+                    .clickable(enabled = !err.retrying) { PlayerController.retryNow() }
             )
         }
 
@@ -502,31 +487,51 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
             }
         }
 
-        Spacer(Modifier.height(if (showChapters) 4.dp else 20.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (!liveNoTimeline) SpeedChip(speed)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                SleepChip(sleepRemaining, sleepEnd && !liveNoTimeline, allowEnd = !liveNoTimeline)
+            }
+            if (!liveNoTimeline) FavoriteButton(
+                favorited = isFavorite,
+                onToggle = { container.favoriteStore.toggle(episode) }
+            )
+        }
         if (liveNoTimeline) {
-            // 直播没有「听到哪了」:一行 LIVE 替掉进度条与两端时间,高度与那两块相当,版面不跳
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.error)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(R.string.live_on_air),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.error
-                )
+            val status = when {
+                err?.liveInterrupted == true && err.retrying -> stringResource(R.string.player_err_live_reconnecting, err.retriesUsed)
+                err?.liveInterrupted == true -> stringResource(R.string.player_err_live_interrupted)
+                buffering -> stringResource(R.string.live_connecting)
+                isPlaying -> stringResource(R.string.live_on_air)
+                else -> stringResource(R.string.live_paused)
+            }
+            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                if (err?.liveInterrupted == true && !reconnecting) {
+                    TextButton(onClick = { PlayerController.reconnectLive() }) { Text(status) }
+                } else {
+                    Text(status, style = MaterialTheme.typography.labelLarge,
+                        color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         } else {
-            Slider(
+            val notes by container.noteStore.notes.collectAsStateWithLifecycle()
+            val marks = remember(notes, chapters, episode.id, duration) {
+                val rows = notes.filter { it.episode.id == episode.id && it.episode.audioUrl == episode.audioUrl }
+                    .map { AudioMark(it.positionMs, it.text, true) }
+                (rows + chapters.map { AudioMark(it.startMs.toLong(), it.title, false) })
+                    .filter { it.ms in 0..duration }.sortedBy { it.ms }
+            }
+            if (marks.isNotEmpty() && duration > 0) {
+                androidx.compose.runtime.key(episode.id) {
+                    MarkedTrack(marks, duration, position) { ms ->
+                        if (PlayerController.current.value?.id == episode.id) PlayerController.seekTo(ms)
+                    }
+                }
+            } else Slider(
                 value = sliderValue.coerceIn(0f, maxValue),
                 onValueChange = { dragging = true; dragValue = it },
                 onValueChangeFinished = {
@@ -558,21 +563,29 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
         }
 
         Spacer(Modifier.height(20.dp))
-        // 主控制行:快退 · 上一集 · 播放 · 下一集 · 快进
+        // 主控制行:上一集 · 快退 · 播放 · 快进 · 下一集
         // 直播流只留中间那颗播放键:它没有可跳的时间轴,也没有"下一集"可去(播完不续播,
         // 见 PlayerController 的 STATE_ENDED 分支)。
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!liveNoTimeline) SkipButton(seconds = backSec, forward = false) { PlayerController.skipBackward() }
-            PrevNextButton(next = false, enabled = hasPrev && !liveNoTimeline) { PlayerController.previous() }
-            Surface(
+            if (!liveNoTimeline) {
+                PrevNextButton(next = false, enabled = hasPrev) { PlayerController.previous() }
+                SkipButton(seconds = backSec, forward = false) { PlayerController.skipBackward() }
+            }
+            if (liveNoTimeline && (reconnecting || buffering)) {
+                androidx.compose.material3.Button(
+                    colors = actionButtonColors(),
+                    onClick = { PlayerController.cancelLiveReconnect() },
+                    modifier = Modifier.padding(vertical = 14.dp).heightIn(min = 48.dp)
+                ) { Text(stringResource(if (reconnecting) R.string.live_cancel_reconnect else R.string.action_cancel)) }
+            } else Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier
                     .size(76.dp)
                     .clip(CircleShape)
@@ -581,22 +594,18 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
                     Icon(
                         if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = stringResource(if (isPlaying) R.string.a11y_pause else R.string.a11y_play),
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(40.dp)
                     )
                 }
             }
-            PrevNextButton(next = true, enabled = hasNext && !liveNoTimeline) { PlayerController.next() }
-            if (!liveNoTimeline) SkipButton(seconds = fwdSec, forward = true) { PlayerController.skipForward() }
+            if (!liveNoTimeline) {
+                SkipButton(seconds = fwdSec, forward = true) { PlayerController.skipForward() }
+                PrevNextButton(next = true, enabled = hasNext) { PlayerController.next() }
+            }
         }
 
-        // 剪藏 · 保存此刻 · 写批注 · 盖章。原先收在顶栏的 ⋮ 溢出菜单里,但顶栏在
-        // 1080px(392.7dp)屏上已经装不下六颗控件(见顶栏注释),⋮ 会被挤到屏幕外 ——
-        // 移到这排常驻,四颗都作用于当前这一集,顺序沿用原菜单:保存 / 剪藏 / 批注 / 盖章。
-        // 必须带文字:第一版只画图标时,「保存此刻」用了下载箭头,与列表行里「下载本集」
-        // 同形,会被读成下载音频。短标签是新增的 action_save / action_clip / action_note /
-        // action_stamp(五语种),完整文案(clip_save 等)太长,四等分放不下。
-        Row(
+        if (!liveNoTimeline) Row(
             Modifier
                 .fillMaxWidth()
                 .padding(bottom = 12.dp),
@@ -604,37 +613,35 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
             verticalAlignment = Alignment.Top
         ) {
             PlayerAction(
-                icon = Icons.Rounded.Download,
-                label = stringResource(R.string.action_save),
-                a11yLabel = stringResource(R.string.clip_save),
-                onClick = {
-                    scope.launch {
-                        val bmp = ShareCards.momentCard(ctx, episode, position)
-                        saveImage(bmp, "reverb-moment-${kotlin.math.abs(episode.id.hashCode())}.png")
-                    }
-                }
-            )
-            PlayerAction(
                 icon = Icons.Rounded.Share,
-                label = stringResource(R.string.action_clip),
-                a11yLabel = stringResource(R.string.clip_moment),
+                label = stringResource(R.string.clip_share),
+                a11yLabel = stringResource(R.string.clip_share),
                 onClick = {
-                    scope.launch {
-                        val bmp = ShareCards.momentCard(ctx, episode, position)
-                        ShareCards.share(ctx, bmp, "reverb-moment-${kotlin.math.abs(episode.id.hashCode())}.png", ctx.getString(R.string.clip_share))
+                    val own = container.noteStore.notes.value.filter {
+                        it.episode.id == episode.id && it.episode.audioUrl == episode.audioUrl
+                    }.map { it.text }
+                    moment = Moment(episode, position, container.subscriptionStore.subscriptions.value, own) {
+                        container.feedAuthStore.headerForUrl(it) != null
                     }
                 }
             )
             PlayerAction(
                 icon = Icons.Rounded.EditNote,
                 label = stringResource(R.string.action_note),
-                a11yLabel = stringResource(R.string.note_add),
+                a11yLabel = stringResource(R.string.action_note),
                 onClick = { noteAtMs = position; noteEpisode = episode; noteDialogOpen = true }
             )
-            PlayerAction(
+            if (!stampShortcut) {
+                PlayerAction(
+                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    label = stringResource(R.string.queue_title),
+                    a11yLabel = stringResource(R.string.a11y_queue),
+                    onClick = onOpenQueue
+                )
+            } else PlayerAction(
                 icon = Icons.Rounded.Verified,
                 label = stringResource(R.string.action_stamp),
-                a11yLabel = stringResource(if (currentSeal != null) R.string.stamp_edit else R.string.stamp_add),
+                a11yLabel = stringResource(if (currentSeal != null) R.string.stamp_edit else R.string.action_stamp),
                 tint = if (currentSeal != null) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = { sealDialogOpen = true }
@@ -642,10 +649,16 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
         }
     }
 
+    moment?.let { snapshot ->
+        MomentPreview(snapshot, onSave = saveImage, onDismiss = { moment = null })
+    }
+
     if (chapterSheetOpen) {
         ChapterSheet(
             episode = episode,
             store = container.chapterStore,
+            arcEnabled = arcEnabled,
+            setArc = { arcEnabled = it; arcPrefs.edit().putBoolean("cover", it).apply() },
             positionMs = position,
             onSeek = { ms ->
                 PlayerController.seekTo(ms.toLong())
@@ -655,14 +668,36 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
         )
     }
 
+    stampChange?.takeIf { !sealDialogOpen && it.saved.seal == currentSeal }?.let { change ->
+        androidx.compose.ui.window.Popup(alignment = Alignment.TopCenter) {
+            Surface(
+                modifier = Modifier.padding(top = 64.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                shadowElevation = 4.dp
+            ) {
+                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.stamp_saved, change.saved.seal))
+                    Spacer(Modifier.width(12.dp))
+                    TextButton(onClick = {
+                        container.stampStore.undo(change)
+                        stampChange = null
+                    }) { Text(stringResource(R.string.action_undo), color = MaterialTheme.colorScheme.inversePrimary) }
+                }
+            }
+        }
+    }
+
     if (sealDialogOpen) {
         SealDialog(
             current = currentSeal,
             onPick = { seal ->
-                container.stampStore.set(episode.id, seal, episode.title, episode.podcastTitle, System.currentTimeMillis())
+                stampChange = container.stampStore.set(
+                    episode.id, seal, episode.title, episode.podcastTitle, System.currentTimeMillis()
+                )
                 sealDialogOpen = false
             },
-            onRemove = { container.stampStore.remove(episode.id); sealDialogOpen = false },
+            onRemove = { stampChange = null; container.stampStore.remove(episode.id); sealDialogOpen = false },
             onDismiss = { sealDialogOpen = false }
         )
     }
@@ -691,6 +726,8 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
 private fun ChapterSheet(
     episode: Episode,
     store: ChapterStore,
+    arcEnabled: Boolean,
+    setArc: (Boolean) -> Unit,
     positionMs: Long,
     onSeek: (Int) -> Unit,
     onDismiss: () -> Unit
@@ -707,6 +744,10 @@ private fun ChapterSheet(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
         )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.arc_switch), Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = arcEnabled, onCheckedChange = setArc)
+        }
         when (val s = state) {
             ChapterStore.State.Idle, ChapterStore.State.Loading -> Box(
                 Modifier
@@ -741,23 +782,25 @@ private fun ChapterSheet(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onSeek(c.startMs) }
-                                .padding(horizontal = 24.dp, vertical = 12.dp),
+                                .selectable(selected = active, role = Role.Button) { onSeek(c.startMs) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.Top
                         ) {
+                            Spacer(Modifier.padding(top = 2.dp, end = 9.dp)
+                                .size(3.dp, 16.dp)
+                                .background(if (active) MaterialTheme.colorScheme.secondary else Color.Transparent, CircleShape))
                             Text(
                                 formatTime(c.startMs.toLong()),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (active) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(52.dp)
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(end = 12.dp)
                             )
                             Text(
                                 c.title,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (active) FontWeight.SemiBold else null,
-                                color = if (active) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -794,113 +837,54 @@ private fun ShownotesPage(episode: Episode) {
 }
 
 @Composable
-private fun PagerDots(current: Int, count: Int) {
+private fun PlayerPageTabs(current: Int, count: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf(R.string.player_cover_tab, R.string.player_notes_tab, R.string.set_transcription)
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        repeat(count) { i ->
-            val active = i == current
+        repeat(count) { page ->
+            val selected = page == current
+            val ink = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             Box(
-                Modifier
-                    .padding(horizontal = 4.dp)
-                    .size(if (active) 8.dp else 6.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (active) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline
-                    )
-            )
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .selectable(selected, role = Role.Tab, onClick = { onSelect(page) }),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    stringResource(labels[page]), style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = ink, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                if (selected) {
+                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
+                        .size(width = 20.dp, height = 3.dp).background(ink, CircleShape))
+                }
+            }
         }
     }
 }
 
-/**
- * 顶栏里芯片与圆形收藏两侧的**透明边**,用来把「布局盒间距」换成「可见边缘间距」。
- *
- * 图标按钮是 38dp 盒 + 24dp 字形,字形两侧合计约 7.4~9.6dp(视图标墨迹宽窄);芯片与收藏的背景
- * 贴着自己的布局边,补上这 8dp 之后,相邻可见边缘的距离落在 16~17.8dp 这一档(真机实测)。
- * 调用处解释为什么不能用 `Arrangement.spacedBy` 来做这件事(会变成四种间距)。
- */
-private val BarEdgeGap = 8.dp
-
-/**
- * 顶栏图标键:38dp 命中盒 + 24dp 字形。
- *
- * 为什么是 38 而不是 48/40:芯片与收藏的背景贴着自己的布局边,图标字形的**墨迹**比 24dp 盒窄
- * (实测投播 22.2dp、队列 18.9dp),墨迹两侧的空当加起来约 7.9+9.6dp。盒子取 38dp 时,
- * 「投播→队列」的可见间距 ≈ 17.5dp,与「队列→芯片」的 17.6、「芯片→芯片」的 16.4 落在同一档;
- * 取 48/40 时这一对会宽出 3~4dp,又是肉眼能看出的不齐。
- *
- * 为什么不用 `IconButton`:Material3 的 IconButton 内部套了 `minimumInteractiveComponentSize()`,
- * 布局盒会被强制撑到 48dp,`Modifier.size(38.dp)` 压不下去 —— 间距会退回四种形状。
- */
+/** 播放器更多菜单。逐字稿导出只出现在有稿件的页面。 */
 @Composable
-private fun BarIconButton(
-    icon: ImageVector,
-    description: String,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(24.dp))
-    }
-}
-
-/** 倍速:点开下拉框选择,替代过去点一下换一档。 */
-/** 「更多」菜单里的一颗图标按钮:短按执行,长按把文字说明交给调用方显示。 */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun MoreActionIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onHint: (String) -> Unit,
-    onClick: () -> Unit
-) {
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(onClick = onClick, onLongClick = { onHint(label) }),
-        contentAlignment = androidx.compose.ui.Alignment.Center
-    ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(22.dp)
-        )
-    }
-}
-
-/**
- * 逐字稿页顶栏的「更多」。展开态/长按提示刻意收在这里,不放在 PlayerScreen:
- * PlayerScreen 每 500ms 跟一次播放位置,再把菜单状态也抬到那一层,
- * 点一次 ⋮ 就会把整个播放页(含逐字稿长列表)一起重组,体感就是"卡一下"。
- */
-@Composable
-private fun TranscriptMoreMenu(
-    castEnabled: Boolean,
+internal fun PlayerMoreMenu(
     episode: Episode,
-    segments: List<TranscribedSegment>,
     onOpenQueue: () -> Unit,
-    openCast: () -> Unit
+    onClose: () -> Unit,
+    segments: List<TranscribedSegment> = emptyList(),
+    stampShortcut: Boolean = false,
+    stamped: Boolean = false,
+    onOpenStamp: (() -> Unit)? = null,
+    onChangeShortcut: ((Boolean) -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var hint by remember { mutableStateOf<String?>(null) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
     fun export(format: TranscriptExport.Format) {
         expanded = false
-        hint = null
         scope.launch {
             shareTranscript(ctx, episode, segments, format) {
                 Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
@@ -908,57 +892,36 @@ private fun TranscriptMoreMenu(
         }
     }
 
-    Box {
-        BarIconButton(
-            icon = Icons.Rounded.MoreVert,
-            description = stringResource(R.string.transcript_export),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            onClick = { expanded = true }
+    @Composable
+    fun action(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+        DropdownMenuItem(
+            text = { Text(stringResource(label)) },
+            leadingIcon = { Icon(icon, null) },
+            onClick = { expanded = false; onClick() }
         )
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false; hint = null }
-        ) {
-            // 只放图标:以前四行文字把菜单撑得很长,逐字稿页顶部又挤;
-            // 长按任一图标在上方显示它的文字说明(短按仍是直接执行)。
-            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                if (hint != null) {
-                    Text(
-                        hint!!,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    MoreActionIcon(
-                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        label = stringResource(R.string.a11y_queue),
-                        onHint = { hint = it },
-                        onClick = { expanded = false; onOpenQueue() }
-                    )
-                    if (castEnabled) {
-                        MoreActionIcon(
-                            icon = Icons.Rounded.Cast,
-                            label = stringResource(R.string.a11y_cast),
-                            onHint = { hint = it },
-                            onClick = { expanded = false; openCast() }
-                        )
-                    }
-                    MoreActionIcon(
-                        icon = Icons.Rounded.Description,
-                        label = stringResource(R.string.transcript_export_text),
-                        onHint = { hint = it },
-                        onClick = { export(TranscriptExport.Format.Text) }
-                    )
-                    MoreActionIcon(
-                        icon = Icons.Rounded.Code,
-                        label = stringResource(R.string.transcript_export_markdown),
-                        onHint = { hint = it },
-                        onClick = { export(TranscriptExport.Format.Markdown) }
-                    )
-                }
+    }
+
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (onOpenStamp == null || stampShortcut) {
+                action(R.string.a11y_queue, Icons.AutoMirrored.Rounded.QueueMusic, onOpenQueue)
+            } else {
+                action(if (stamped) R.string.stamp_edit else R.string.action_stamp, Icons.Rounded.Verified, onOpenStamp)
             }
+            if (onChangeShortcut != null) {
+                action(
+                    if (stampShortcut) R.string.player_pin_queue else R.string.player_pin_stamp,
+                    Icons.Rounded.SwapHoriz
+                ) { onChangeShortcut(!stampShortcut) }
+            }
+            if (segments.isNotEmpty()) {
+                action(R.string.transcript_export_text, Icons.Rounded.Description) { export(TranscriptExport.Format.Text) }
+                action(R.string.transcript_export_markdown, Icons.Rounded.Code) { export(TranscriptExport.Format.Markdown) }
+            }
+            action(R.string.a11y_close_player, Icons.Rounded.Close, onClose)
         }
     }
 }
@@ -1020,14 +983,13 @@ private fun NoteDialog(atMs: Long, onSave: (String) -> Unit, onDismiss: () -> Un
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.note_title)) },
+        title = { Text(stringResource(R.string.note_title, formatTime(atMs))) },
         text = {
             Column {
                 Text(
-                    formatTime(atMs),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    stringResource(R.string.note_multiple),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -1041,7 +1003,7 @@ private fun NoteDialog(atMs: Long, onSave: (String) -> Unit, onDismiss: () -> Un
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text) }) { Text(stringResource(R.string.action_save)) }
+            TextButton(enabled = text.isNotBlank(), onClick = { onSave(text) }) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
@@ -1069,7 +1031,7 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
             )
         },
         text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     stringResource(R.string.stamp_hint),
                     style = MaterialTheme.typography.bodyMedium,
@@ -1078,6 +1040,14 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(14.dp))
+                if (current != null) {
+                    Text(
+                        stringResource(R.string.stamp_current, current),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
                 SEALS.chunked(3).forEach { row ->
                     Row(
                         Modifier.fillMaxWidth(),
@@ -1091,10 +1061,10 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(56.dp)
+                                        .heightIn(min = 56.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable { if (sel) onRemove() else onPick(s) } // 再点同一枚即取消
                                 ) {
@@ -1102,7 +1072,7 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
                                         Text(
                                             s,
                                             style = MaterialTheme.typography.headlineSmall,
-                                            color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }
@@ -1123,13 +1093,106 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
     )
 }
 
-/**
- * 播放页底部的一颗动作:图标 + 短标签。四颗等分排开(SpaceEvenly),都作用于当前这一集。
- *
- * 标签是**可见文字**,不能只靠 contentDescription:这排的第一版只有图标,
- * 「保存此刻」的下载箭头与列表行的「下载本集」同形,肉眼分辨不出来(见调用处注释)。
- * 命中区由 padding 撑到 ~56dp 高,不小于 Material 的 48dp 下限。
- */
+/** 预览与导出使用同一张图。退出预览即取消生成，点保存才进入相册确认。 */
+@Composable
+private fun MomentPreview(
+    moment: Moment,
+    onSave: (android.graphics.Bitmap, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var editing by remember(moment) { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var draft by remember(moment) { mutableStateOf("") }
+    var includeLink by remember(moment) { mutableStateOf(false) }
+    val words = remember(draft) { moment.caption(draft) }
+    val tooLong = words.codePointCount(0, words.length) > 80
+    var image by remember(moment, editing) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var sharing by remember { mutableStateOf(false) }
+    val name = remember(moment) { "reverb-moment-${System.currentTimeMillis()}.png" }
+
+    LaunchedEffect(moment, editing) {
+        if (editing) return@LaunchedEffect
+        try {
+            image = ShareCards.momentCard(context, moment, words, includeLink)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show()
+            onDismiss()
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.clip_share)) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButton(enabled = !sharing && !tooLong, onClick = { editing = !editing }) {
+                    Text(stringResource(if (editing) R.string.post_front else R.string.post_flip))
+                }
+                if (editing) {
+                    if (moment.notes.isNotEmpty()) Box {
+                        TextButton(onClick = { menu = true }) { Text(stringResource(R.string.post_note)) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            moment.notes.forEach { note ->
+                                DropdownMenuItem(text = { Text(note, maxLines = 2) }, onClick = {
+                                    draft = note
+                                    menu = false
+                                })
+                            }
+                        }
+                    }
+                    OutlinedTextField(value = draft, onValueChange = { draft = it }, maxLines = 7,
+                        label = { Text(stringResource(R.string.post_write)) }, isError = tooLong)
+                    if (tooLong) Text(stringResource(R.string.post_excerpt), color = MaterialTheme.colorScheme.error)
+                    if (moment.link != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(checked = includeLink, onCheckedChange = { includeLink = it })
+                            Text(stringResource(R.string.post_link))
+                        }
+                        Text(moment.link, style = MaterialTheme.typography.bodySmall)
+                    } else Text(stringResource(R.string.post_none), modifier = Modifier.padding(top = 16.dp))
+                } else {
+                    val bitmap = image
+                    if (bitmap == null) CircularProgressIndicator()
+                    else Image(
+                        bitmap.asImageBitmap(),
+                        contentDescription = listOf(moment.title, moment.podcastTitle, words, if (includeLink) moment.link.orEmpty() else "",
+                            ShareCards.formatClock(moment.positionMs)).filter { it.isNotBlank() }.joinToString(", "),
+                        modifier = Modifier.heightIn(max = 360.dp).clip(RoundedCornerShape(12.dp))
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (!editing) TextButton(enabled = image != null && !sharing, onClick = {
+                val bitmap = image ?: return@TextButton
+                sharing = true
+                scope.launch {
+                    try {
+                        ShareCards.share(context, bitmap, name, context.getString(R.string.moment_share_image))
+                        onDismiss()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show()
+                        sharing = false
+                    }
+                }
+            }) { Text(stringResource(R.string.moment_share_image)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            if (!editing) TextButton(enabled = image != null && !sharing, onClick = {
+                image?.let { onSave(it, name) }
+                onDismiss()
+            }) { Text(stringResource(R.string.moment_save_image)) }
+        }
+    )
+}
+
 @Composable
 private fun PlayerAction(
     icon: ImageVector,
@@ -1140,18 +1203,20 @@ private fun PlayerAction(
 ) {
     Column(
         Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = a11yLabel, tint = tint, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = a11yLabel.takeUnless { it == label }, tint = tint, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(2.dp))
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
             color = tint,
-            maxLines = 1
+            maxLines = 2,
+            textAlign = TextAlign.Center
         )
     }
 }
@@ -1189,44 +1254,42 @@ private fun formatSpeed(speed: Float): String =
 /** 上一集 / 下一集按钮:不可用时置灰。 */
 @Composable
 private fun PrevNextButton(next: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(52.dp)) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(
             if (next) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious,
             contentDescription = stringResource(if (next) R.string.a11y_next else R.string.a11y_prev),
             tint = if (enabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-            modifier = Modifier.size(34.dp)
+            modifier = Modifier.size(25.dp)
         )
     }
 }
 
 @Composable
 private fun SkipButton(seconds: Int, forward: Boolean, onClick: () -> Unit) {
-    // 图标居中(与播放/上一集/下一集图标对齐),秒数悬在图标下一行、不顶高图标
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.height(76.dp)) {
-        IconButton(onClick = onClick, modifier = Modifier.size(52.dp)) {
+    val label = stringResource(if (forward) R.string.a11y_skip_fwd else R.string.a11y_skip_back, seconds)
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Box(Modifier.clearAndSetSemantics { contentDescription = label }, contentAlignment = Alignment.Center) {
             Icon(
-                Icons.Rounded.Replay,
-                contentDescription = stringResource(if (forward) R.string.a11y_skip_fwd else R.string.a11y_skip_back, seconds),
+                Icons.Rounded.Replay, contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier
-                    .size(32.dp)
-                    .then(if (forward) Modifier.graphicsLayer(scaleX = -1f) else Modifier)
+                modifier = Modifier.size(40.dp).then(if (forward) Modifier.graphicsLayer(scaleX = -1f) else Modifier)
+            )
+            // 数字是图标的一部分，只镜像箭头。放大字号时保持数字在环内。
+            Text(
+                seconds.toString(), color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.SemiBold, fontSize = (11f / LocalDensity.current.fontScale).sp,
+                lineHeight = (13f / LocalDensity.current.fontScale).sp,
+                modifier = Modifier.offset(y = 3.dp)
             )
         }
-        Text(
-            "$seconds",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset(y = 22.dp)
-        )
     }
 }
 
 @Composable
-private fun SleepChip(remainingMs: Long, endOfEpisode: Boolean) {
+private fun SleepChip(remainingMs: Long, endOfEpisode: Boolean, allowEnd: Boolean) {
     var open by remember { mutableStateOf(false) }
+    var night by remember { mutableStateOf(false) }
+    if (night) NightPlayer(remainingMs, endOfEpisode, allowEnd) { night = false }
     val active = remainingMs > 0 || endOfEpisode
     val label = when {
         remainingMs > 0 -> formatTime(remainingMs)
@@ -1246,19 +1309,23 @@ private fun SleepChip(remainingMs: Long, endOfEpisode: Boolean) {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                Icon(Icons.Rounded.Bedtime, contentDescription = stringResource(R.string.sleep), tint = tint, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Bedtime, contentDescription = if (active) stringResource(R.string.sleep) else null, tint = tint, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge, color = tint)
+                Text(label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = if (remainingMs > 0) 1 else 2, textAlign = TextAlign.Center)
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (active) DropdownMenuItem(
+                text = { Text(stringResource(R.string.night_open)) },
+                onClick = { open = false; night = true }
+            )
             listOf(15, 30, 45, 60).forEach { m ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.sleep_minutes, m)) },
                     onClick = { PlayerController.setSleepTimer(m); open = false }
                 )
             }
-            DropdownMenuItem(
+            if (allowEnd) DropdownMenuItem(
                 text = { Text(stringResource(R.string.sleep_end_of_episode)) },
                 onClick = { PlayerController.setSleepEndOfEpisode(); open = false }
             )

@@ -6,7 +6,7 @@ import SwiftUI
 /// 1. **发现**:自动列出同一 Wi-Fi 下的设备;**同时**永远保留手动地址输入 ——
 ///    AP 隔离 / 访客网络会让组播到不了对端,发现失败不是功能坏了。
 /// 2. **配对**:六位数字要人眼比对。这套加密没有证书体系,配对码就是唯一的中间人判据。
-/// 3. **结果**:只报**新增条数**(合并前后之差),不把远端总数当新增混报。
+/// 3. **结果**:逐类报告这台设备新增、更新和移除的条目。
 ///
 /// 打开即监听、关闭即停止(控制器 `start()` / `stop()`)。P0 不做后台常驻,
 /// 这一条是用户定的边界,也顺带避开系统对后台网络的限制。
@@ -14,6 +14,7 @@ struct LanSyncView: View {
     @ObservedObject var controller: LanSyncController
     @Environment(\.dismiss) private var dismiss
     @State private var manual = ""
+    @State private var showChanges = false
 
     /// 配对与传输中不允许关面板:那会把 socket 抽走,另一端看到的是「网络中断」。
     private var locked: Bool {
@@ -25,7 +26,7 @@ struct LanSyncView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("局域网同步")
+            Text("同步与接着听")
                 .font(.title3.weight(.semibold))
 
             ScrollView {
@@ -35,9 +36,16 @@ struct LanSyncView: View {
 
             Divider()
 
-            Text("只同步订阅、收藏、印记、批注、历史与收听统计；下载与设置不参与。取消订阅、取消收藏、删除印记与批注也会同步到另一台设备。")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            if case .confirm = controller.state {
+                Label("删除也会同步", systemImage: "exclamationmark.triangle")
+                    .font(.callout.weight(.semibold))
+                Text("一台设备上的退订、取消收藏、删除印记或批注，也会在另一台设备上生效。")
+                    .font(.callout)
+            } else {
+                Text("只同步订阅、收藏、印记、批注、历史与收听统计；下载与设置不参与。取消订阅、取消收藏、删除印记与批注也会同步到另一台设备。")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
 
             footer
         }
@@ -88,6 +96,11 @@ struct LanSyncView: View {
 
     private func listening(deviceName: String, addresses: [String], peers: [LanSyncPeer]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            Label("两台设备连接同一 Wi-Fi", systemImage: "1.circle")
+            Label("同时打开此页，核对六位配对码", systemImage: "2.circle")
+            Text("关闭页面会断开连接。直播不支持交接。")
+                .font(.footnote).foregroundStyle(.secondary)
+            Divider()
             Text("本机：\(deviceName)")
 
             if addresses.isEmpty {
@@ -177,22 +190,79 @@ struct LanSyncView: View {
         }
     }
 
+    private func changeMetric(_ label: LocalizedStringKey, _ value: Int?) -> some View {
+        VStack(spacing: 4) {
+            if let value {
+                Text(verbatim: String(value)).font(.title2.weight(.semibold).monospacedDigit())
+            } else {
+                Text("未知").font(.headline)
+            }
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
     private func done(_ result: LanSyncResult) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("同步完成")
                 .font(.headline)
             Text("已与 \(result.peerName) 合并")
-            if result.total > 0 {
-                Text("新增：订阅 \(result.subscriptions) · 收藏 \(result.favorites) · 印记 \(result.stamps) · 批注 \(result.notes) · 历史 \(result.history) · 统计 \(result.stats)")
-                    .foregroundStyle(.tint)
-            } else {
-                Text("两端已经一致，没有新增内容。")
-                    .foregroundStyle(.secondary)
+            Text("这台设备的变化").font(.subheadline.weight(.medium)).padding(.top, 6)
+            HStack(alignment: .top, spacing: 8) {
+                changeMetric("新增", result.totals?.added)
+                changeMetric("更新", result.totals?.updated)
+                changeMetric("移除", result.totals?.removed)
+            }
+            .padding(.vertical, 10)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
+            if let subscriptions = result.changes[.subscriptions], subscriptions.removed > 0 {
+                Label("已同步另一台设备的退订", systemImage: "minus.circle")
+                    .font(.callout)
+            }
+            DisclosureGroup("查看详情", isExpanded: $showChanges) {
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                    GridRow {
+                        Color.clear.frame(width: 1, height: 1)
+                        Text("新增")
+                        Text("更新")
+                        Text("移除")
+                    }.foregroundStyle(.secondary)
+                    ForEach(LanSyncCategory.allCases, id: \.self) { category in
+                        GridRow {
+                            Text(LocalizedStringKey(category.rawValue))
+                            if let row = result.changes[category] {
+                                Text(verbatim: String(row.added))
+                                Text(verbatim: String(row.updated))
+                                Text(verbatim: String(row.removed))
+                            } else {
+                                Text("未知").gridCellColumns(3)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .font(.callout.monospacedDigit())
+                .padding(.vertical, 8)
             }
 
+            if let mark = controller.confirmed {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("最后确认的位置", systemImage: "bookmark.fill").font(.caption)
+                    Text(mark.episode.title).font(.headline)
+                    Text(mark.episode.podcastTitle + " · " + clockText(mark.positionMs)).monospacedDigit()
+                    if controller.sentPause && !controller.handoffLive && !controller.localPlayingNow {
+                        Button("确认另一台已停止，在本机恢复") { controller.resumeConfirmed() }
+                    }
+                }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            }
             if controller.handoffLive {
                 Divider().padding(.vertical, 4)
                 handoff
+            } else if let note = controller.handoffNote {
+                Label(LocalizedStringKey(note), systemImage: "wifi.slash")
+                    .font(.callout).foregroundStyle(.secondary)
             }
         }
     }
@@ -201,7 +271,19 @@ struct LanSyncView: View {
     /// 用户点了才发请求,对方先暂停并回最终位置,本机才 seek 起播。
     @ViewBuilder
     private var handoff: some View {
-        if let hint = controller.peerHint {
+        if controller.confirmed == nil, let local = controller.localBookmark {
+            Label("这台设备正在播放", systemImage: "waveform").font(.subheadline)
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                Text(local.episode.title + " · " + clockText(controller.localBookmark?.positionMs ?? local.positionMs))
+                    .monospacedDigit()
+            }
+        }
+        if controller.takingOver { Text("等待对方暂停并确认位置") }
+        switch controller.peerHint {
+        case .broadcast:
+            Label("另一台设备正在收听直播，无法交接。", systemImage: "antenna.radiowaves.left.and.right")
+                .font(.callout)
+        case .podcast(let hint):
             Text(hint.playing ? "另一台设备正在播放" : "另一台设备暂停在这一集")
                 .font(.subheadline.weight(.semibold))
             (Text(verbatim: "《\(hint.episode.title)》 · ")
@@ -209,24 +291,24 @@ struct LanSyncView: View {
                 + Text(verbatim: clockText(hint.positionMs)))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            if !(controller.localPlayingNow && controller.localEpisodeId == hint.episode.id) {
-                Button(controller.takingOver ? "正在接手…" : "在此设备继续") {
+            if controller.canTakePlayback {
+                Button("在这里继续") {
                     controller.takePlayback()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(controller.takingOver)
             }
-        } else {
-            Text("另一台设备还没有在播放任何内容。")
+        case nil:
+            Text("另一台设备暂无可交接的播客。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
         if let note = controller.handoffNote {
-            Text(note)
+            Text(LocalizedStringKey(note))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        Text("交接只在两台设备都停在这个页面、且另一台正在播放时可用；直播流不参与交接。")
+        Text("请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。")
             .font(.caption2)
             .foregroundStyle(.tertiary)
     }

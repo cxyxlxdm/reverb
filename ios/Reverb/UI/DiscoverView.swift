@@ -1,5 +1,7 @@
 import SwiftUI
 
+private enum SearchFocus: Hashable { case input, remove(String) }
+
 /// 发现页分类。genreId 为 nil 表示综合推荐。key 与 macOS / 手机两端同义。
 struct DiscoverCategory: Identifiable, Hashable {
     let key: String
@@ -87,6 +89,7 @@ struct DiscoverView: View {
     @State private var toastToken = 0
     /// 搜索框焦点:只有聚焦且输入为空时展示历史记录。
     @FocusState private var searchFocused: Bool
+    @AccessibilityFocusState private var historyFocus: SearchFocus?
     /// 用户是否主动点过搜索框:冷启动的系统自动聚焦不算,默认仍落在推荐首页(与 macOS 同口径)。
     @State private var searchActivated = false
     /// 语音搜索:录音 → 本机识别 → 回填查询词并直接搜(点一下开始、再点一下结束)。
@@ -126,6 +129,7 @@ struct DiscoverView: View {
         }
         // 1.1.8:页头只写「发现」,与追更 / 音阁同形(原先写「余音」当品牌位)。
         // iOS 没有侧边栏,品牌与标语留在「关于余音」页(AboutView),这里不再占位。
+        .pageSurface()
         .navigationTitle("发现")
         // 标题与右侧按钮同处工具栏一行,不再另起一行大标题(四个 tab 同口径)。
         .toolbarTitleDisplayMode(.inlineLarge)
@@ -270,13 +274,15 @@ struct DiscoverView: View {
 
     private var continueStrip: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("继续收听").font(.headline)
+            HStack {
+                Text("继续收听").font(.headline)
+                Spacer()
+                ResumePreviewToggle()
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(continueItems) { entry in
-                        ContinueCard(entry: entry, accent: accent) {
-                            player.playQueue([entry.episode], startIndex: 0)
-                        }
+                        ContinueCard(entry: entry, accent: accent)
                         .contextMenu {
                             Button {
                                 player.playNext(entry.episode)
@@ -353,7 +359,7 @@ struct DiscoverView: View {
                     else { Text(LocalizedStringKey(c.name)) }
                 }
             }
-            Divider()
+            PageDivider()
             Button {
                 showReorder = true
             } label: {
@@ -390,7 +396,7 @@ struct DiscoverView: View {
     /// 自绘搜索条替代 `.searchable`:.searchable 的搜索框里放不进麦克风按钮,
     /// 也挂不出「最近搜索」面板;这里改为常驻在正文上方,行为与原来一致。
     private var searchBar: some View {
-        SearchBarView(query: $searchText, focus: $searchFocused,
+        SearchBarView(query: $searchText, focus: $searchFocused, historyFocus: $historyFocus,
                       onSubmit: { runSearch() },
                       onClear: { searchText = ""; searchFocused = false; searchActivated = false },
                       onActivate: { searchActivated = true },
@@ -455,22 +461,26 @@ struct DiscoverView: View {
                         }
                         .buttonStyle(.plain)
                         Button {
+                            let next = env.searchHistory.items.drop { $0 != q }.dropFirst().first
                             env.searchHistory.remove(q)
+                            historyFocus = next.map(SearchFocus.remove) ?? .input
                         } label: {
                             Image(systemName: "xmark").font(.caption).foregroundStyle(.secondary)
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("删除"))
+                        .accessibilityLabel(Text("删除搜索记录，\(q)"))
+                        .accessibilityFocused($historyFocus, equals: .remove(q))
                     }
-                    .padding(.vertical, 10)
-                    Divider()
+                    .padding(.vertical, 2)
+                    PageDivider()
                 }
             }
             .padding(.horizontal, Metrics.pagePadding)
             .padding(.top, 4)
         }
         .confirmationDialog("清空搜索历史？", isPresented: $confirmClearHistory, titleVisibility: .visible) {
-            Button("清空全部", role: .destructive) { env.searchHistory.clear() }
+            Button("清空全部", role: .destructive) { env.searchHistory.clear(); historyFocus = .input }
             Button("取消", role: .cancel) {}
         } message: {
             Text("清空后无法恢复。")
@@ -676,7 +686,7 @@ struct DiscoverView: View {
         }
     }
 
-    // MARK: - 电台
+    // MARK: - 发现与随心听
 
     private var refreshButton: some View {
         Button {
@@ -690,31 +700,30 @@ struct DiscoverView: View {
 
     private var radioButton: some View {
         Menu {
-            Button {
-                if player.radioMode { player.next() } else { startRadio() }
-            } label: {
-                Label(player.radioMode ? "下一集" : (settings.contextualRadio ? "情境电台" : "随机电台"),
-                      systemImage: radioIcon)
-            }
             if player.radioMode {
-                Button("停止电台", role: .destructive) { player.stopRadio() }
+                Button { player.next() } label: {
+                    Label("换一集", systemImage: "forward.end.fill")
+                }
+                Button("结束随心听") {
+                    firstMixTask?.cancel()
+                    if player.isPlaying, !player.recentRadioIds().isEmpty { player.togglePlayPause() }
+                    player.stopRadio()
+                }
+            } else {
+                Button { startRadio() } label: {
+                    Label(settings.contextualRadio ? "随心听 · 情境连播" : "随心听 · 随机连播",
+                          systemImage: "play.fill")
+                }
             }
         } label: {
-            Image(systemName: radioIcon)
+            // 系统工具栏会把 Label 收成单独的图标，直接显示功能名。
+            Text("随心听")
         }
-        .accessibilityLabel(Text("电台"))
+        .accessibilityLabel(Text("随心听"))
+        .accessibilityValue(settings.contextualRadio ? Text("情境连播") : Text("随机连播"))
     }
 
-    private var radioIcon: String {
-        guard settings.contextualRadio else { return "shuffle" }
-        let h = Calendar.current.component(.hour, from: Date())
-        switch h {
-        case 5...10: return "sunrise"
-        case 11...16: return "sun.max"
-        case 17...19: return "sunset"
-        default: return "moon.stars"
-        }
-    }
+    @State private var firstMixTask: Task<Void, Never>?
 
     private func contextualGenreIds() -> [Int?] {
         let h = Calendar.current.component(.hour, from: Date())
@@ -739,9 +748,12 @@ struct DiscoverView: View {
             await repo.randomEpisode(region: region, genreIds: genreIds,
                                      exclude: playerRef.recentRadioIds())
         }
-        Task {
-            if let first = await repo.randomEpisode(region: region, genreIds: genreIds,
-                                                    exclude: playerRef.recentRadioIds()) {
+        firstMixTask?.cancel()
+        firstMixTask = Task {
+            let first = await repo.randomEpisode(region: region, genreIds: genreIds,
+                                                 exclude: playerRef.recentRadioIds())
+            guard !Task.isCancelled, playerRef.radioMode, playerRef.recentRadioIds().isEmpty else { return }
+            if let first {
                 playerRef.playRadioEpisode(first)
             } else {
                 playerRef.stopRadio()
@@ -764,6 +776,7 @@ private struct SearchBarView<Trailing: View>: View {
     @Binding var query: String
     /// 父视图持有的焦点绑定,这里是透传端点;父视图不随正文分支重建,焦点得以保留。
     var focus: FocusState<Bool>.Binding
+    var historyFocus: AccessibilityFocusState<SearchFocus?>.Binding
     var onSubmit: () -> Void
     var onClear: () -> Void
     /// 用户主动点击搜索框时回调(区分系统自动聚焦与用户交互,见 DiscoverView.searchActivated)。
@@ -776,7 +789,11 @@ private struct SearchBarView<Trailing: View>: View {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField("搜索播客/视频或粘贴 RSS、直播流、视频链接", text: $query)
                 .focused(focus)
-                .onTapGesture { onActivate() }
+                .accessibilityFocused(historyFocus, equals: .input)
+                .simultaneousGesture(TapGesture().onEnded { onActivate() })
+                .onChange(of: focus.wrappedValue) { _, focused in
+                    if focused && UIAccessibility.isVoiceOverRunning { onActivate() }
+                }
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -819,6 +836,7 @@ private struct CategoryOrderSheet: View {
                 .onMove { from, to in items.move(fromOffsets: from, toOffset: to) }
             }
             .environment(\.editMode, .constant(.active))
+            .pageSurface()
             .navigationTitle("自定义分类排序")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -830,39 +848,5 @@ private struct CategoryOrderSheet: View {
                 }
             }
         }
-    }
-}
-
-/// 「继续收听」横向卡片:封面 + 标题(两行) + 细进度条。点按续播。
-private struct ContinueCard: View {
-    let entry: HistoryEntry
-    var accent: Color
-    var onTap: () -> Void
-    private let width: CGFloat = 122
-
-    private var progress: Double {
-        guard entry.durationMs > 0 else { return 0 }
-        return min(1, max(0, Double(entry.positionMs) / Double(entry.durationMs)))
-    }
-
-    var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 6) {
-                Artwork(url: entry.episode.artworkUrl, size: width, corner: 10)
-                Text(entry.episode.title)
-                    .font(.callout).fontWeight(.medium)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .frame(width: width, height: 38, alignment: .topLeading)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.primary.opacity(0.10))
-                        Capsule().fill(accent).frame(width: geo.size.width * progress)
-                    }
-                }
-                .frame(width: width, height: 3)
-            }
-        }
-        .buttonStyle(.plain)
     }
 }

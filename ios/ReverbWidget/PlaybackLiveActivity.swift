@@ -19,7 +19,8 @@ struct PlaybackLiveActivity: Widget {
                 .activitySystemActionForegroundColor(Palette.of(dark: context.state.dark).text)
                 .widgetURL(WidgetShared.playerURL(id: context.attributes.episodeId))
         } dynamicIsland: { context in
-            let p = Palette.of(dark: context.state.dark)
+            // 灵动岛始终使用深色底，即使应用选择了纯白。
+            let p = Palette.of(dark: true)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     artTile(context.state, palette: p)
@@ -34,6 +35,7 @@ struct PlaybackLiveActivity: Widget {
                             .background(Circle().fill(p.accent))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(context.state.playing ? Text("暂停") : Text("播放"))
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 1) {
@@ -61,28 +63,29 @@ struct PlaybackLiveActivity: Widget {
                         .foregroundStyle(p.accent)
                     } else if context.state.durationMs > 0 {
                         ProgressRow(state: context.state, palette: p, compact: true)
+                            .padding(.horizontal, 12)
                     }
                 }
             } compactLeading: {
-                Image(systemName: context.state.live ? "dot.radiowaves.left.and.right" : "waveform")
+                Image(systemName: context.state.live ? "dot.radiowaves.left.and.right" : "headphones")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(p.accent)
                     .padding(.leading, 2)
+                    .accessibilityHidden(true)
             } compactTrailing: {
                 if context.state.playing && !context.state.live && context.state.durationMs > 0 {
-                    ProgressView(timerInterval: interval(context.state), countsDown: true)
+                    ProgressView(timerInterval: interval(context.state), countsDown: false) {
+                        EmptyView()
+                    } currentValueLabel: { EmptyView() }
                         .progressViewStyle(.circular)
                         .tint(p.accent)
                         .frame(width: 18, height: 18)
+                        .accessibilityLabel(Text("播放进度"))
                 } else {
-                    Image(systemName: context.state.playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(p.accent)
+                    IslandStatus(state: context.state)
                 }
             } minimal: {
-                Image(systemName: context.state.playing ? "waveform" : "play.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(p.accent)
+                IslandStatus(state: context.state)
             }
             .widgetURL(WidgetShared.playerURL(id: context.attributes.episodeId))
             .keylineTint(p.accent)
@@ -100,6 +103,18 @@ struct PlaybackLiveActivity: Widget {
     }
 }
 
+/// 紧凑态和最小态整块打开播放页，图标表达当前状态，只有展开后的按钮表达操作。
+private struct IslandStatus: View {
+    let state: PlaybackActivityAttributes.ContentState
+
+    var body: some View {
+        Image(systemName: state.playing ? "waveform" : "pause.fill")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Palette.of(dark: true).accent)
+            .accessibilityLabel(state.playing ? (state.live ? Text("直播") : Text("正在播放")) : Text("已暂停"))
+    }
+}
+
 // MARK: - 锁屏卡片
 
 private struct LockScreenView: View {
@@ -109,29 +124,42 @@ private struct LockScreenView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                artTile(state, palette: p)
+            HStack(spacing: 8) {
+                // 双向切集时省下装饰图块，短屏仍可显示两行标题。
+                if state.live || state.hasPrevious != true || state.hasNext != true {
+                    artTile(state, palette: p)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.title)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(p.text)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     Text(state.podcast)
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(p.sub)
                         .lineLimit(1)
                 }
-                Spacer(minLength: 8)
-                control(.previous, size: 15, palette: p)
-                Button(intent: ReverbLiveActivityControlIntent(.toggle)) {
-                    Image(systemName: state.playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(p.onAccent)
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(p.accent))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 2) {
+                    if !state.live && state.hasPrevious == true {
+                        control(.previous)
+                    }
+                    Button(intent: ReverbLiveActivityControlIntent(.toggle)) {
+                        Image(systemName: state.playing ? "pause.fill" : "play.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(p.onAccent)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(p.accent))
+                            .frame(width: 48, height: 48)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(state.playing ? Text("暂停") : Text("播放"))
+                    if !state.live && state.hasNext == true {
+                        control(.next)
+                    }
                 }
-                .buttonStyle(.plain)
-                control(.next, size: 15, palette: p)
+                .fixedSize()
             }
             if state.live {
                 HStack(spacing: 6) {
@@ -149,14 +177,16 @@ private struct LockScreenView: View {
         .padding(14)
     }
 
-    private func control(_ command: WidgetCommand, size: CGFloat, palette: Palette) -> some View {
+    private func control(_ command: WidgetCommand) -> some View {
         Button(intent: ReverbLiveActivityControlIntent(command)) {
-            Image(systemName: command == .previous ? "backward.fill" : "forward.fill")
-                .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(palette.text)
-                .frame(width: 28, height: 28)
+            Image(systemName: command == .previous ? "backward.end.fill" : "forward.end.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(p.text)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(command == .previous ? Text("上一集") : Text("下一集"))
     }
 }
 
@@ -167,44 +197,47 @@ private struct ProgressRow: View {
     let palette: Palette
     let compact: Bool
 
-    private var end: Date {
-        let rate = max(state.rate, 0.5)
-        let elapsed = Double(state.positionMs) / 1000 / rate
-        let start = state.anchor.addingTimeInterval(-elapsed)
-        return start.addingTimeInterval(Double(state.durationMs) / 1000 / rate)
-    }
-
     private var fraction: Double {
         guard state.durationMs > 0 else { return 0 }
         return min(max(Double(state.positionMs) / Double(state.durationMs), 0), 1)
     }
 
     var body: some View {
-        VStack(spacing: 3) {
-            if state.playing {
-                ProgressView(timerInterval: state.anchor.addingTimeInterval(-Double(state.positionMs) / 1000 / max(state.rate, 0.5))...max(end, state.anchor.addingTimeInterval(1)), countsDown: false)
-                    .progressViewStyle(.linear)
-                    .tint(palette.accent)
-            } else {
-                ProgressView(value: fraction)
-                    .progressViewStyle(.linear)
-                    .tint(palette.accent)
-            }
-            HStack {
-                Text(Fmt.clock(state.positionMs))
-                    .font(.system(size: compact ? 10 : 11).monospacedDigit())
-                    .foregroundStyle(palette.sub)
-                Spacer()
+        let rate = max(state.rate, 0.5)
+        let start = state.anchor.addingTimeInterval(-Double(state.positionMs) / 1000 / rate)
+        let interval = start...start.addingTimeInterval(max(1, Double(state.durationMs) / 1000 / rate))
+        VStack(spacing: 4) {
+            Group {
                 if state.playing {
-                    Text(timerInterval: Date()...max(end, Date().addingTimeInterval(1)), countsDown: true)
-                        .font(.system(size: compact ? 10 : 11).monospacedDigit())
-                        .foregroundStyle(palette.sub)
+                    // 系统计时条默认另带一份时间，移除它，给下面的两个读数留空间。
+                    ProgressView(timerInterval: interval, countsDown: false) {
+                        EmptyView()
+                    } currentValueLabel: { EmptyView() }
                 } else {
-                    Text("-\(Fmt.clock(max(state.durationMs - state.positionMs, 0)))")
-                        .font(.system(size: compact ? 10 : 11).monospacedDigit())
-                        .foregroundStyle(palette.sub)
+                    ProgressView(value: fraction)
                 }
             }
+            .progressViewStyle(.linear)
+            .tint(palette.accent)
+            .accessibilityLabel(Text("播放进度"))
+            HStack {
+                if state.playing {
+                    if rate == 1 {
+                        Text(timerInterval: interval, countsDown: false)
+                    } else {
+                        Text(verbatim: "\(rate.formatted())×")
+                    }
+                    Text(timerInterval: interval, countsDown: true)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    Text(Fmt.clock(state.positionMs))
+                    Spacer()
+                    Text("-\(Fmt.clock(max(state.durationMs - state.positionMs, 0)))")
+                }
+            }
+            .font(.system(size: compact ? 11 : 12).monospacedDigit())
+            .foregroundStyle(palette.sub)
         }
     }
 }
@@ -225,7 +258,7 @@ private struct Palette {
                       sub: Color(hex: 0x9AA8A6), accent: Color(hex: 0x7FD1C0),
                       onAccent: Color(hex: 0x10181A))
             : Palette(bg: Color(hex: 0xFCFAF4), text: Color(hex: 0x1B2426),
-                      sub: Color(hex: 0x66716F), accent: Color(hex: 0x3F8A7C),
+                      sub: Color(hex: 0x66716F), accent: Color(hex: 0x24695E),
                       onAccent: Color(hex: 0xFFFFFF))
     }
 }

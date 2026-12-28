@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_launcher_name">Reverb · Store</string>
+    <string name="about_update_line">· App updates are delivered by Google Play</string>
+    <string name="privacy_consent_update">Google Play handles the one-time purchase and app updates. Your purchase covers Reverb only. Third-party memberships and paid content are separate.</string>
+    <string name="about_p_philosophy">Reverb draws its colors from ink, celadon and gold. Subscriptions, history and downloads stay on your device and are never automatically sent to the developer. Publishers provide the podcasts. Other services control access to their content.</string>
+</resources>

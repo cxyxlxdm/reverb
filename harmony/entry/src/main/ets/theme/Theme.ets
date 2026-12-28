@@ -2,11 +2,13 @@
 /// 4 组强调色 × 3 套底色(水墨深色 / 宣纸浅色 / 纯白),底色用强调色低比例 lerp 混色,
 /// 使背景随配色微妙变化。ArkTS 无 Compose 的 LocalDensity,字号缩放改为 4 档 token 表。
 
-/// 一组配色方案。primaryDark 用于深色,primaryLight 用于浅色;secondary 为「梁金」。
+/// 一组配色方案。primaryDark 用于深色,primaryLight 保留浅色装饰原色，inkLight 用于文字，fillLight 用于实心按钮;secondary 为「梁金」。
 export interface AccentPalette {
   label: string;
   primaryDark: string;
   primaryLight: string;
+  inkLight: string;
+  fillLight: string;
   secondary: string;
 }
 
@@ -14,6 +16,7 @@ export interface AccentPalette {
 export interface Scheme {
   primary: string;
   onPrimary: string;
+  primaryContainer: string;
   secondary: string;
   onSecondary: string;
   background: string;
@@ -32,10 +35,10 @@ export interface Scheme {
 const GOLD = '#E9C879';
 
 export const ACCENTS: AccentPalette[] = [
-  { label: '青瓷', primaryDark: '#7FD1C0', primaryLight: '#3E8E7E', secondary: GOLD },
-  { label: '黛蓝', primaryDark: '#86B9E0', primaryLight: '#2E6E99', secondary: GOLD },
-  { label: '绯红', primaryDark: '#E3A0A0', primaryLight: '#B0524F', secondary: GOLD },
-  { label: '竹青', primaryDark: '#9FD08A', primaryLight: '#4E8E43', secondary: GOLD }
+  { label: '青瓷', primaryDark: '#7FD1C0', primaryLight: '#3E8E7E', inkLight: '#24695E', fillLight: '#29776A', secondary: GOLD },
+  { label: '黛蓝', primaryDark: '#86B9E0', primaryLight: '#2E6E99', inkLight: '#265C82', fillLight: '#2E6E99', secondary: GOLD },
+  { label: '绯红', primaryDark: '#E3A0A0', primaryLight: '#B0524F', inkLight: '#943D3B', fillLight: '#B0524F', secondary: GOLD },
+  { label: '竹青', primaryDark: '#9FD08A', primaryLight: '#4E8E43', inkLight: '#386832', fillLight: '#366A31', secondary: GOLD }
 ];
 
 // 深色「水墨」底色
@@ -83,6 +86,7 @@ export function withAlpha(color: string, alpha: number): string {
 function darkScheme(a: AccentPalette): Scheme {
   return {
     primary: a.primaryDark,
+    primaryContainer: a.primaryDark,
     onPrimary: '#06201B',
     secondary: a.secondary,
     onSecondary: '#2A2100',
@@ -91,7 +95,7 @@ function darkScheme(a: AccentPalette): Scheme {
     surface: lerpColor(INK_SURFACE, a.primaryDark, 0.06),
     onSurface: '#EAF0EF',
     surfaceVariant: lerpColor(INK_SURFACE_HI, a.primaryDark, 0.12),
-    onSurfaceVariant: '#95A3A0',
+    onSurfaceVariant: '#A2B1AE',
     outline: lerpColor('#33413F', a.primaryDark, 0.15),
     error: '#F2B8B5',
     isDark: true
@@ -100,16 +104,17 @@ function darkScheme(a: AccentPalette): Scheme {
 
 function lightScheme(a: AccentPalette): Scheme {
   return {
-    primary: a.primaryLight,
+    primary: a.inkLight,
+    primaryContainer: a.fillLight,
     onPrimary: '#FFFFFF',
-    secondary: '#9A7A2E',
+    secondary: '#735718',
     onSecondary: '#FFFFFF',
     background: lerpColor(PAPER_BG, a.primaryLight, 0.05),
     onBackground: '#221C12',
     surface: lerpColor(PAPER_SURFACE, a.primaryLight, 0.04),
     onSurface: '#221C12',
     surfaceVariant: lerpColor(PAPER_SURFACE_HI, a.primaryLight, 0.12),
-    onSurfaceVariant: '#6B6255',
+    onSurfaceVariant: '#60574B',
     outline: lerpColor('#CFC6B4', a.primaryLight, 0.2),
     error: '#B3261E',
     isDark: false
@@ -119,9 +124,10 @@ function lightScheme(a: AccentPalette): Scheme {
 /// 纯白:白底 + 冷灰中性色,刻意区别于暖调「宣纸」。
 function whiteScheme(a: AccentPalette): Scheme {
   return {
-    primary: a.primaryLight,
+    primary: a.inkLight,
+    primaryContainer: a.fillLight,
     onPrimary: '#FFFFFF',
-    secondary: '#9A7A2E',
+    secondary: '#735718',
     onSecondary: '#FFFFFF',
     background: '#FFFFFF',
     onBackground: '#1A1C1E',

@@ -6,7 +6,7 @@ import AppIntents
 ///
 /// 三档尺寸共用一套视图,按 `widgetFamily` 换排法 —— 与 Android 的四套 layout、鸿蒙
 /// `WidgetCard` 的三分支同一个取舍:
-///  - 小卡:封面在上、文字在下(方形,别学 Android 的 2×2 竖卡,那套在 iOS 上没有对应)
+///  - 小卡:两行标题优先，保留剩余时间和播放键，空间够时补频道名
 ///  - 中卡:左封面 + 右文字,进度条压在最下面(对应 Android `widget_medium`)
 ///  - 大卡:封面当主视觉,文字在下方(对应 Android `widget_large`)
 ///
@@ -72,7 +72,7 @@ struct ReverbProvider: TimelineProvider {
         var s = WidgetState()
         s.title = NSLocalizedString("余音 · 继续收听", comment: "卡片预览标题")
         s.podcast = NSLocalizedString("上次听到哪一集，会出现在这里", comment: "卡片预览副标题")
-        s.time = "12:34 / 45:00"
+        s.time = String(format: NSLocalizedString("还需 %lld 分钟", comment: ""), Int64(18))
         s.percent = 28.0
         s.hasProgress = true
         s.playing = true
@@ -99,6 +99,7 @@ struct ReverbWidget: Widget {
         }
         .configurationDisplayName(Text("余音 · 继续收听"))
         .description(Text("显示上次听到的节目与进度，点一下接着听"))
+        .contentMarginsDisabled()
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -121,7 +122,7 @@ private struct Palette {
                       sub: Color(hex: 0x9AA8A6), accent: Color(hex: 0x7FD1C0),
                       track: Color(hex: 0x1F2A2E), onAccent: Color(hex: 0x10181A))
             : Palette(bg: Color(hex: 0xFCFAF4), text: Color(hex: 0x1B2426),
-                      sub: Color(hex: 0x66716F), accent: Color(hex: 0x3F8A7C),
+                      sub: Color(hex: 0x66716F), accent: Color(hex: 0x24695E),
                       track: Color(hex: 0xE7E0D1), onAccent: Color(hex: 0xFFFFFF))
     }
 }
@@ -145,84 +146,99 @@ struct ReverbWidgetView: View {
     private var palette: Palette { Palette.of(dark: entry.state.dark) }
 
     var body: some View {
-        Group {
-            switch family {
-            case .systemLarge: largeLayout
-            case .systemMedium: mediumLayout
-            default: smallLayout
-            }
-        }
-        // iOS 17 起卡片背景必须走 containerBackground,否则系统会画自己的白底/黑底
-        .containerBackground(for: .widget) { palette.bg }
-        .widgetURL(WidgetShared.playerURL(id: entry.state.id))
+        layout(for: family)
+            .containerBackground(for: .widget) { palette.bg }
+            .widgetURL(WidgetShared.playerURL(id: entry.state.id))
     }
 
-    // MARK: 三档排法
+    @ViewBuilder
+    func layout(for size: WidgetFamily) -> some View {
+        switch size {
+        case .systemLarge: largeLayout
+        case .systemMedium: mediumLayout
+        default: smallLayout
+        }
+    }
 
-    /// 小卡:封面在上,播放键压在封面右下角(与鸿蒙 2×2 同一档);文字在下。
-    /// 1.0.8 起去掉了「继续收听」小字 —— 它不携带信息,还占掉小卡最缺的那一行。
+    private var compactTitle: some View {
+        Text(entry.state.title)
+            .font(.subheadline.bold())
+            .foregroundStyle(palette.text)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
+    }
+
+    private var channel: some View {
+        Text(entry.state.podcast)
+            .font(.caption)
+            .foregroundStyle(palette.sub)
+            .lineLimit(1)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var remaining: some View {
+        if !entry.state.time.isEmpty {
+            Text(entry.state.time)
+                .font(.caption.weight(.medium).monospacedDigit())
+                .foregroundStyle(palette.text)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private var smallLayout: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .bottomTrailing) {
-                artView(corner: 10)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 74)
-                if !entry.state.empty {
-                    filledControlButton(.toggle, size: 15, dim: 28)
-                        .padding(6)
+        // 只移除可选的频道名。widget 自行留边，避免系统默认边距再次压缩正文。
+        ViewThatFits(in: .vertical) {
+            smallContent(showChannel: true).fixedSize(horizontal: false, vertical: true)
+            smallContent(showChannel: false)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(12)
+        .frame(maxHeight: .infinity, alignment: .center)
+    }
+
+    private func smallContent(showChannel: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            compactTitle
+            if showChannel { channel }
+            if entry.state.hasProgress { progressBar.padding(.top, 3) }
+            if !entry.state.empty {
+                HStack(spacing: 4) {
+                    remaining
+                    Spacer(minLength: 0)
+                    filledControlButton(.toggle, size: 15, dim: 34)
                 }
             }
-            titleText(size: 13, lines: 2)
-                .padding(.top, 8)
-            Text(entry.state.podcast)
-                .font(.system(size: 10))
-                .foregroundStyle(palette.sub)
-                .lineLimit(1)
-                .padding(.top, 2)
+        }
+    }
+
+    private var mediumLayout: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                artView(corner: 9).frame(width: 60, height: 60).clipped()
+                VStack(alignment: .leading, spacing: 3) {
+                    compactTitle
+                    channel
+                }
+            }
             Spacer(minLength: 0)
             if entry.state.hasProgress { progressBar }
-            if !entry.state.time.isEmpty {
-                Text(entry.state.time)
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.sub)
-                    .lineLimit(1)
-                    .padding(.top, 4)
+            if !entry.state.empty {
+                HStack(spacing: 6) {
+                    remaining
+                    Spacer(minLength: 0)
+                    controlButton(.previous, size: 18)
+                    filledControlButton(.toggle, size: 16, dim: 36)
+                    controlButton(.next, size: 18)
+                }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(12)
     }
 
-    /// 中卡:左封面、右文字;三颗键跟文字左对齐(与 Android `widget_medium` /
-    /// 鸿蒙 2×4 的排法一致)。
-    private var mediumLayout: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 12) {
-                artView(corner: 8).frame(width: 74, height: 74)
-                VStack(alignment: .leading, spacing: 2) {
-                    titleText(size: 15, lines: 2)
-                    Text(entry.state.podcast)
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.sub)
-                        .lineLimit(1)
-                        .padding(.top, 2)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if !entry.state.empty { controlRow(size: 17, centered: false).padding(.top, 4) }
-            Spacer(minLength: 0)
-            if entry.state.hasProgress { progressBar }
-            if !entry.state.time.isEmpty {
-                Text(entry.state.time)
-                    .font(.system(size: 10))
-                    .foregroundStyle(palette.sub)
-                    .lineLimit(1)
-                    .padding(.top, 4)
-            }
-        }
-        .padding(13)
-    }
-
-    /// 大卡:封面当主视觉,文字与三颗键压在下面(与 Android `widget_large` 同构)。
     private var largeLayout: some View {
         VStack(alignment: .leading, spacing: 0) {
             artView(corner: 12)
@@ -290,6 +306,14 @@ struct ReverbWidgetView: View {
     }
 
     /// 文字色的裸键(中卡 / 大卡那一行)。
+    private func actionLabel(_ command: WidgetCommand) -> Text {
+        switch command {
+        case .toggle: return entry.state.playing ? Text("暂停") : Text("播放")
+        case .previous: return Text("上一集")
+        case .next: return Text("下一集")
+        }
+    }
+
     private func controlButton(_ command: WidgetCommand, size: CGFloat) -> some View {
         Button(intent: ReverbWidgetControlIntent(command)) {
             Image(systemName: icon(command))
@@ -299,6 +323,7 @@ struct ReverbWidgetView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(actionLabel(command))
     }
 
     /// 压在封面上的圆底键(小卡那一档)。图标色用 `onAccent` 保证深浅两档都读得清。
@@ -312,6 +337,7 @@ struct ReverbWidgetView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(actionLabel(command))
     }
 
     private func titleText(size: CGFloat, lines: Int) -> some View {

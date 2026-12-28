@@ -1,3 +1,6 @@
+import { Episode } from '../model/Models';
+import { EpisodeNote } from '../store/NoteStore';
+import { StampMonth } from '../util/StampMonth';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { appVersionName } from '../util/AppInfo';
@@ -22,6 +25,101 @@ export struct FootprintPage {
   @State hint: string = '';
   private app: AppContainer = AppContainer.get();
 
+  @State monthly: boolean = false;
+  @State month: string = '';
+  @State selected: number = 0;
+  private book: StampMonth = new StampMonth([]);
+
+  private selectMonth(key: string): void {
+    this.month = key;
+    this.selected = this.book.lastDay(key);
+    this.hint = '';
+  }
+
+  private known(id: string): Episode | null {
+    const current = this.app.player.current;
+    if (current && current.id === id) return current;
+    for (const n of this.app.notes.notes) if (n.episode.id === id) return n.episode;
+    for (const h of this.app.history.history) if (h.episode.id === id) return h.episode;
+    for (const e of this.app.favorites.favorites) if (e.id === id) return e;
+    for (const d of this.app.downloads.downloads) if (d.episode.id === id) return d.episode;
+    for (const e of this.app.inbox.episodes) if (e.id === id) return e;
+    return null;
+  }
+
+  @Builder
+  monthGrid(exporting: boolean) {
+    Column({ space: 8 }) {
+      Text(this.month).fontWeight(FontWeight.Medium).fontSize(20).fontColor(this.scheme.onBackground)
+      Row() {
+        ForEach(L.s('stamp_days').split(''), (label: string) => {
+          Text(label).layoutWeight(1).textAlign(TextAlign.Center).fontColor(this.scheme.onSurfaceVariant)
+        }, (label: string, i: number) => i.toString())
+      }.width('100%')
+      Grid() {
+        ForEach(this.book.days(this.month), (n: number) => {
+          GridItem() {
+            Column({ space: 3 }) {
+              Text(n === 0 ? '' : n.toString()).fontSize(12).fontColor(this.scheme.onSurfaceVariant)
+              Text(this.book.marker(this.month, n)).fontSize(15).fontColor(this.scheme.primary)
+            }.width('100%').height(50).borderRadius(9)
+            .backgroundColor(!exporting && n === this.selected ? withAlpha(this.scheme.primary, 0.13) : Color.Transparent)
+            .onClick(() => {
+              if (!exporting && n > 0 && this.book.items(this.month, n).length > 0) this.selected = n;
+            })
+          }
+        }, (n: number, i: number) => this.month + '/' + i.toString())
+      }.columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
+      .height(Math.ceil(this.book.days(this.month).length / 7) * 50).width('100%')
+    }.width('100%')
+  }
+
+  @Builder
+  monthPage() {
+    Scroll() {
+      Column({ space: 12 }) {
+        Scroll() {
+          Row({ space: 8 }) {
+            ForEach(this.book.months, (k: string) => {
+              Button(k.length > 0 ? k : L.s('stamp_unknown'))
+                .backgroundColor(k === this.month ? this.scheme.primary : this.scheme.surface)
+                .fontColor(k === this.month ? this.scheme.onPrimary : this.scheme.onSurfaceVariant)
+                .onClick(() => this.selectMonth(k))
+            }, (k: string) => k)
+          }
+        }.scrollable(ScrollDirection.Horizontal).width('100%')
+        if (this.month.length > 0) { this.monthGrid(false) }
+        ForEach(this.book.items(this.month, this.selected), (s: Stamp) => {
+          Column({ space: 8 }) {
+            Divider()
+            Text(s.seal + '  ' + s.title).fontColor(this.scheme.onBackground).fontWeight(FontWeight.Medium)
+            Text(s.podcastTitle).fontColor(this.scheme.onSurfaceVariant)
+            ForEach(this.app.notes.notes.filter((n: EpisodeNote) => n.episode.id === s.episodeId), (note: EpisodeNote) => {
+              Text(note.text).fontColor(this.scheme.onBackground)
+            }, (note: EpisodeNote) => note.noteId)
+            if (this.known(s.episodeId) !== null) {
+              Button(L.s('stamp_play')).onClick(() => {
+                const ep = this.known(s.episodeId);
+                if (ep && (this.app.player.current?.id !== s.episodeId || !this.app.player.isPlaying)) {
+                  this.app.player.playOrToggle(ep, [ep]);
+                }
+              })
+            } else {
+              Text(L.s('stamp_local_missing')).fontColor(this.scheme.onSurfaceVariant).fontSize(12)
+            }
+          }.width('100%').alignItems(HorizontalAlign.Start)
+        }, (s: Stamp) => s.episodeId)
+      }.width('100%').padding(Metrics.pagePadding)
+    }.width('100%').layoutWeight(1).align(Alignment.Top)
+  }
+
+  @Builder
+  monthPoster() {
+    Column() {
+      this.monthGrid(true)
+    }.width(380).padding(16).backgroundColor(this.scheme.background)
+  }
+
   build() {
     Column() {
       // 页头右侧两个动作,与 Android StampsScreen 一致:保存到相册(Download)、分享(Share)。
@@ -32,12 +130,12 @@ export struct FootprintPage {
           title: L.s('footprint_title'), onBack: () => this.onBack()
         })
           .layoutWeight(1)
-        if (this.stamps.stamps.length > 0) {
+        if (this.stamps.stamps.length > 0 && (!this.monthly || this.month.length > 0)) {
           Row() {
             Glyph({ symbol: Sym.download, dim: 21, color: this.scheme.onSurfaceVariant })
           }
           .width(40).height(40).justifyContent(FlexAlign.Center)
-          .accessibilityText(L.s('footprint_save'))
+          .accessibilityText(L.s(this.monthly ? 'stamp_month_export' : 'footprint_save'))
           .onClick(() => { this.savePoster(); })
           Row() {
             Glyph({ symbol: Sym.share, dim: 21, color: this.scheme.primary })
@@ -57,12 +155,21 @@ export struct FootprintPage {
           .fontColor(this.scheme.primary)
           .padding({ left: Metrics.pagePadding, bottom: 6 })
       }
+      if (this.stamps.stamps.length > 0) {
+        Button(L.s(this.monthly ? 'stamp_grid' : 'stamp_month')).onClick(() => {
+          this.book = new StampMonth(this.stamps.stamps);
+          this.selectMonth(this.book.months[0] ?? '');
+          this.monthly = !this.monthly;
+        })
+      }
       if (this.stamps.stamps.length === 0) {
         EmptyHint({
           scheme: this.scheme, fontScale: this.fontScale,
           text: L.s('footprint_empty')
         })
           .layoutWeight(1)
+      } else if (this.monthly) {
+        this.monthPage()
       } else {
         Scroll() {
           Grid() {
@@ -120,6 +227,7 @@ export struct FootprintPage {
   private async makePoster(): Promise<string | null> {
     const ui = this.getUIContext();
     const ctx = ui.getHostContext() as common.UIAbilityContext;
+    if (this.monthly) return await builderToPng(ui, ctx, () => { this.monthPoster() }, 'reverb-month.png');
     return await builderToPng(ui, ctx, () => { this.poster() }, 'reverb-footprint.png');
   }
 

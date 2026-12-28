@@ -15,6 +15,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.yuyin.reverb.data.local.HistoryStore
 import com.yuyin.reverb.data.local.SettingsStore
+import com.yuyin.reverb.data.model.GuideEpisode
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.remote.BilibiliSource
 import com.yuyin.reverb.data.remote.NeteaseSource
@@ -112,6 +113,8 @@ object PlayerController {
      * 预载(装载到就绪但保持暂停)会让「当前集」先于播放存在,那时进度还不该被回写。
      */
     private var playbackStarted = false
+    private var pendingResumePoint = false
+    private var preloadedHistoryId: String? = null
     /**
      * [playAt] 设的一次性起点覆盖(≥0 生效)。批注「跳回那一秒」用的是它 ——
      * 那条路径不能走默认的「按历史进度续播」，否则点哪一条都落回上次听到的位置。
@@ -208,7 +211,15 @@ object PlayerController {
     private val _hasPrev = MutableStateFlow(false)
     val hasPrev: StateFlow<Boolean> = _hasPrev
 
+    private fun queueContext() = QueueContext(queue, queueIndex, shuffleOrder, shufflePos)
+    private val _continuation = MutableStateFlow(QueueContinuation("", PlayMode.SEQUENTIAL, null))
+    val continuation: StateFlow<QueueContinuation> = _continuation
+
     private fun updateNavFlags() {
+        val mode = _playMode.value
+        val next = if (mode == PlayMode.REPEAT_ONE) _userQueue.value.lastOrNull() ?: queue.getOrNull(queueIndex)
+            else queueContext().following(_userQueue.value)
+        _continuation.value = QueueContinuation(_activeListTag.value, mode, next?.title)
         if (_radioMode.value) {
             _hasPrev.value = radioPos > 0
             _hasNext.value = true // 电台随时可抓下一个
@@ -333,11 +344,21 @@ object PlayerController {
         persistState()
     }
 
+    internal fun undoRemoval(removal: QueueRemoval) {
+        val queue = _userQueue.value
+        val restored = removal.restore(queue)
+        if (queue === restored) return
+        _userQueue.value = restored
+        updateNavFlags()
+        persistState()
+    }
+
     fun move(from: Int, to: Int) {
         val list = _userQueue.value.toMutableList()
         if (from !in list.indices || to !in list.indices || from == to) return
         list.add(to, list.removeAt(from))
         _userQueue.value = list
+        updateNavFlags()
         log.i(TAG, "queue move $from -> $to")
         persistState()
     }
@@ -355,13 +376,20 @@ object PlayerController {
         val head = _userQueue.value.getOrNull(index) ?: return false
         _userQueue.value = _userQueue.value.filterIndexed { i, _ -> i != index }
         log.i(TAG, "play from userQueue id=${head.id} remaining=${_userQueue.value.size}")
-        // 队列上下文改为单曲:清空列表队列,导航标志据剩余用户队列刷新
-        queue = listOf(head)
-        queueIndex = 0
-        if (_playMode.value == PlayMode.SHUFFLE) rebuildShuffleOrder() else clearShuffleOrder()
-        // 上下文队列换成了这一条:此后自动续播按「用户队列优先」走,列表模式暂时管不到它。
-        // **不动 `_activeListTag`** —— 生效的那格模式没变(还是原来那一列存的),
-        // 在这里清成空串会让那一列的按钮当场失去"改了就生效",与用户的感受相反。
+        // 手动项播完后接回原列。直播、音乐和随心听不提供普通播客列表。
+        val cur = _current.value
+        if (cur == null || cur.isMusic || cur.isLive || _radioMode.value) {
+            queue = listOf(head)
+            queueIndex = 0
+            _activeListTag.value = ""
+            applyPlayMode(modeFor(""))
+        } else {
+            val inserted = queueContext().inserting(head)
+            queue = inserted.episodes
+            queueIndex = inserted.index
+            shuffleOrder = inserted.shuffle
+            shufflePos = inserted.cursor
+        }
         updateNavFlags()
         playEpisode(head, isRadio = false)
         return true
@@ -467,6 +495,8 @@ object PlayerController {
     private var liveReconnectEpisodeId = ""
     /** 同一个断流可能先报 onPlayerError 再报 STATE_ENDED;排队中就不再重复计数。 */
     private var liveReconnectPending = false
+    // stop 后仍可能收到已经发出的错误回调。只有明确重新播放才能再排重连。
+    private var liveStoppedByUser = false
 
     /**
      * 直播一律 1×。
@@ -497,6 +527,7 @@ object PlayerController {
      * **live interrupted** 是重连耗尽后的用户可见状态 —— 前者是事实,后者是结论,不能混。
      */
     private fun onLiveEnded(reason: String) {
+        if (liveStoppedByUser) return
         val ep = _current.value?.takeIf { it.isLive } ?: return
         listenStats?.flush()
         if (ep.id != liveReconnectEpisodeId) {
@@ -529,13 +560,32 @@ object PlayerController {
         log.w(TAG, "live ended($reason): 第 $liveReconnects/$MAX_LIVE_RECONNECTS 次重连,${delayMs}ms 后 id=${ep.id}")
     }
 
+    fun cancelLiveReconnect() {
+        val ep = _current.value?.takeIf { it.isLive } ?: return
+        val error = _playbackError.value
+        val reconnecting = error?.episodeId == ep.id && error.liveInterrupted && error.retrying
+        if (!reconnecting && !_buffering.value) return
+        liveStoppedByUser = true
+        handler.removeCallbacks(liveReconnectRunnable)
+        liveReconnectPending = false
+        liveReconnectEpisodeId = ""
+        liveReconnects = 0
+        _playbackError.value = null
+        controller?.apply {
+            pause()
+            stop()
+        }
+        _buffering.value = false
+    }
+
     /** 用户点状态行「直播中断,点击重连」:清零后走同一条退避重连,不按历史进度 seek。 */
     fun reconnectLive() {
         val ep = _current.value?.takeIf { it.isLive } ?: return
         log.i(TAG, "reconnectLive (user) id=${ep.id}")
         handler.removeCallbacks(liveReconnectRunnable)
         liveReconnectPending = false
-        liveReconnectEpisodeId = ""
+        liveStoppedByUser = false
+        liveReconnectEpisodeId = ep.id
         liveReconnects = 0
         _playbackError.value = null
         scheduleLiveReconnect(ep, "user tap")
@@ -549,17 +599,21 @@ object PlayerController {
         liveReconnectPending = false
         val c = controller ?: return@Runnable
         val ep = _current.value
-        if (ep == null || !ep.isLive || ep.id != liveReconnectEpisodeId) return@Runnable
+        if (liveStoppedByUser || ep == null || !ep.isLive || ep.id != liveReconnectEpisodeId) return@Runnable
         runCatching {
             if (c.isCurrentMediaItemLive) {
                 c.seekToDefaultPosition()
+                if (c.playbackState == Player.STATE_IDLE) c.prepare()
             } else {
                 c.setMediaItem(buildMediaItem(ep, Uri.parse(ep.audioUrl)))
                 c.prepare()
             }
             c.setPlaybackSpeed(1.0f)
             c.play()
-        }.onFailure { log.e(TAG, "live reconnect failed id=${ep.id}", it) }
+        }.onFailure {
+            log.e(TAG, "live reconnect failed id=${ep.id}", it)
+            onLiveEnded("prepare")
+        }
         log.w(TAG, "live reconnect #$liveReconnects 已执行 id=${ep.id} state=${c.playbackState} live=${c.isCurrentMediaItemLive}")
     }
 
@@ -785,6 +839,10 @@ object PlayerController {
             _isPlaying.value = isPlaying
             if (isPlaying && !playbackStarted) {
                 val ep = _current.value
+                if (ep != null && ep.id == preloadedHistoryId && controller?.currentMediaItem?.mediaId == ep.id) {
+                    preloadedHistoryId = null
+                    history?.record(ep, System.currentTimeMillis())
+                }
                 if (ep?.isMusic == true && controller?.currentMediaItem?.mediaId == ep.id) {
                     appContext?.let { com.yuyin.reverb.data.local.MusicShelf.get(it).record(ep) }
                 }
@@ -831,7 +889,9 @@ object PlayerController {
                 //  · 明确跳转(点批注)只受「别跳过片尾」约束。若让它也吃那条 10 秒规则，
                 //    写在片尾 8 秒处的批注就永远点不开(点了落回 0:00)，而这是用户**指定**的位置。
                 val ceiling = if (dur > 0) dur - 2_000 else Long.MAX_VALUE
-                val ok = if (pendingSeekExplicit) {
+                val ok = if (pendingResumePoint) {
+                    dur <= 0 || pendingSeekMs < dur
+                } else if (pendingSeekExplicit) {
                     pendingSeekMs < ceiling
                 } else {
                     pendingSeekMs > 3_000 && (dur <= 0 || pendingSeekMs < dur - 10_000)
@@ -856,11 +916,19 @@ object PlayerController {
                     onLiveEnded("STATE_ENDED")
                     return
                 }
+                if (GuideEpisode.isGuide(_current.value?.id)) {
+                    // 只响应本次试听的结束事件，教程不参与循环或消耗已有待播。
+                    if (GuideEpisode.isGuide(c?.currentMediaItem?.mediaId)) {
+                        settings?.completeGuide()
+                        close()
+                    }
+                    return
+                }
                 val stopAfterThis = _sleepEndOfEpisode.value // 睡眠「本集结束」优先于电台/队列续播
                 _sleepEndOfEpisode.value = false
                 // 自然听完:进度归零并标记已播完(引导音频除外 —— 它不进历史)
                 _current.value?.let {
-                    if (!(com.yuyin.reverb.data.model.GuideEpisode.isGuide(it.id) || it.isMusic)) {
+                    if (!it.isMusic) {
                         history?.updatePosition(it.id, 0, c?.duration ?: 0)
                         history?.markPlayed(it.id, true)
                     }
@@ -992,8 +1060,10 @@ object PlayerController {
     fun pauseForHandoff(): Pair<Episode, Long>? {
         val ep = _current.value ?: return null
         if (ep.isLive || ep.isMusic) return null
-        val c = controller
-        if (c?.isPlaying == true) c.pause()
+        val c = controller ?: return null
+        if (!c.isPlaying) return null
+        c.pause()
+        if (c.isPlaying || c.playWhenReady || _current.value?.id != ep.id) return null
         val ms = currentPositionMs()
         _position.value = ms
         log.i(TAG, "交接暂停 id=${ep.id} at=${ms}ms")
@@ -1128,7 +1198,10 @@ object PlayerController {
      * 再解析,解析失败就留下「播放条/播放页是这一集、耳朵里还是上一集」—— 用户读到的是播放器坏了。
      * 现在只在解析**成功之后**才提交,失败就保持原样、提示一句。
      */
-    private fun playEpisode(episode: Episode, isRadio: Boolean = false, autoplay: Boolean = true) {
+    private fun playEpisode(
+        episode: Episode, isRadio: Boolean = false, autoplay: Boolean = true, restoreMs: Long? = null
+    ) {
+        _undoClose.value = null
         log.i(TAG, "play id=${episode.id} title='${episode.title}' radio=$isRadio auto=$autoplay")
         // 作废在途的解析:下面那条 coroutine 回来时若代次已变,说明用户又点了别的集(或关了播放条)
         val seq = ++playSeq
@@ -1176,11 +1249,11 @@ object PlayerController {
                     notifyUnplayable(episode, autoplay)
                     return@launch
                 }
-                commitAndPlay(episode, isRadio, autoplay, downloaded = null, cached = null, resolved)
+                commitAndPlay(episode, isRadio, autoplay, restoreMs, downloaded = null, cached = null, resolved)
             }
             return
         }
-        commitAndPlay(episode, isRadio, autoplay, downloaded, cached, null)
+        commitAndPlay(episode, isRadio, autoplay, restoreMs, downloaded, cached, null)
     }
 
     /**
@@ -1196,6 +1269,7 @@ object PlayerController {
         episode: Episode,
         isRadio: Boolean,
         autoplay: Boolean,
+        restoreMs: Long?,
         downloaded: String?,
         cached: String?,
         resolved: StreamResolution?
@@ -1204,12 +1278,13 @@ object PlayerController {
         // 放在提交这一侧(而不是 [playEpisode] 开头)是为了「解析失败、其实什么都没发生」时
         // 电台继续放着 —— 否则电台被关掉、又没起播,表现成忽然没声了。
         if (!isRadio && _radioMode.value) stopRadio()
+        liveStoppedByUser = false
         _current.value = episode
         updateNavFlags()
         // 起**新一集**才清失败计数与失败态。口径必须是"换集",不能是"调用 playEpisode":
         // [retryNow] 和睡眠/电台路径都会拿**同一集**再走一次这里,若按调用清零就成了
         // 「出错 → 重投 → 计数被自己清掉 → 再出错」的死循环。见 REVIEW-2026-10-25 中-1。
-        if (episode.id != errorRetryEpisodeId) {
+        if (episode.id != errorRetryEpisodeId || episode.isLive) {
             errorRetries = 0
             errorRetryEpisodeId = episode.id
             _playbackError.value = null
@@ -1235,8 +1310,15 @@ object PlayerController {
         val isGuide = (com.yuyin.reverb.data.model.GuideEpisode.isGuide(episode.id) || episode.isMusic)
         // 直播流不是"一集节目":没有起止,也就没有"听到哪了"可记。进度、历史、统计三样全关
         // (见 [saveProgress] / [countListening] / STATE_ENDED 三处同一条闸)。
-        if (!isGuide && !episode.isLive) history?.record(episode, System.currentTimeMillis())
+        // 暂停预载不算播放，否则应用一重启就会重建刚清理的历史。
+        val canRecord = !isGuide && !episode.isLive
+        preloadedHistoryId = episode.id.takeIf { canRecord && !autoplay }
+        pendingResumePoint = canRecord && restoreMs == null && startMsOverride < 0 &&
+            history?.hasSavedPosition(episode.id) == true
+        if (canRecord && autoplay) history?.record(episode, System.currentTimeMillis())
         appContext?.let { WidgetRefresh.request(it, force = true) }
+        // 仅在本次解析成功后应用撤销位置，失败时不影响下一集。
+        if (restoreMs != null) startMsOverride = restoreMs
         pendingSeekMs = if (startMsOverride >= 0) {
             val s = startMsOverride
             startMsOverride = -1L
@@ -1289,7 +1371,7 @@ object PlayerController {
             if (ep !== episode) {
                 // 上面那次 record 写的是旧元数据(h.durationMs 那半本来就来自播放器,是对的;
                 // 错的只有 episode.durationSec)。同 id 再记一次 = 原地换掉那份载荷、进度不动。
-                history?.record(ep, System.currentTimeMillis())
+                if (canRecord && autoplay) history?.record(ep, System.currentTimeMillis())
                 _current.value = ep
                 // **队列里那一份也得换掉**。`persistState` 写的是 `queue`(不可变 List),
                 // 只改 `_current` 会留下「快照里 current=1127s、context=27426s」——
@@ -1437,7 +1519,12 @@ object PlayerController {
         _radioMode.value = true
     }
 
-    fun stopRadio() {
+    fun stopRadio(pauseEpisode: Boolean = false) {
+        // 首集尚在挑选时，播放器可能仍在播用户原先的音频。仅暂停本轮已接管的单集。
+        if (pauseEpisode && _radioMode.value && radioPos >= 0) {
+            playSeq++
+            controller?.pause()
+        }
         log.i(TAG, "radio stop")
         radioGeneration++
         radioAdvanceJob?.cancel()
@@ -1472,7 +1559,37 @@ object PlayerController {
         updateNavFlags()
     }
 
+    // 只在内存中持有一次恢复动作。切集、再关或超时都会使上一次动作失效。
+    private val _undoClose = MutableStateFlow<(() -> Unit)?>(null)
+    val undoClose: StateFlow<(() -> Unit)?> = _undoClose
+
+    fun closeWithUndo() {
+        val episode = _current.value ?: return
+        val position = if (episode.isLive) 0L else currentPositionMs().coerceAtLeast(0)
+        val playing = _isPlaying.value
+        val list = queue
+        val index = queueIndex
+        val next = radioNext
+        close()
+        val generation = playSeq
+        val restore: () -> Unit = {
+            if (playSeq == generation && _current.value == null && _undoClose.value != null) {
+                queue = list
+                queueIndex = index
+                radioNext = next
+                _radioMode.value = next != null
+                playEpisode(episode, isRadio = next != null, autoplay = playing, restoreMs = position)
+            }
+        }
+        _undoClose.value = restore
+        scope.launch {
+            kotlinx.coroutines.delay(6_000)
+            _undoClose.compareAndSet(restore, null)
+        }
+    }
+
     fun close() {
+        _undoClose.value = null
         log.i(TAG, "close id=${_current.value?.id}")
         // 作废在途的直链解析:关掉播放条之后它回来,不该把声音重新拉起来
         playSeq += 1
@@ -1542,6 +1659,17 @@ object PlayerController {
         // 也是中-1 里"永久无法播"的实际手感。所以 IDLE + 暂停态这一路不走 play(),
         // 而是整集重投:重选源(下载 > 缓存 > 流式)、按历史续播、顺带清失败态与重试计数。
         // 这样界面**一个新按钮都不用加**,现有的播放键就是重试入口(playbackError 留给后续做提示)。
+        if (_current.value?.isLive == true) {
+            val error = _playbackError.value
+            if (_buffering.value || (error?.liveInterrupted == true && error.retrying)) {
+                cancelLiveReconnect()
+                return
+            }
+            if (liveStoppedByUser || error?.liveInterrupted == true || c.playbackState == Player.STATE_ENDED) {
+                reconnectLive()
+                return
+            }
+        }
         if (!c.isPlaying && c.playbackState == Player.STATE_IDLE) {
             if (_current.value != null) {
                 log.w(TAG, "IDLE 下按播放 → 整集重投 id=${_current.value?.id}")
@@ -1580,28 +1708,29 @@ object PlayerController {
         return true
     }
 
-    fun seekTo(ms: Long) {
+    fun seekTo(ms: Long): Boolean {
         val target = ms.coerceAtLeast(0)
-        val c = controller ?: return
+        val c = controller ?: return false
         // IDLE(出错后 / 还没装载)时 `seekTo` 不会真的动,而原先这里无条件把 `_position` 改成目标值
         // —— 进度线滑过去、播放器原地不动,读起来就是"进度条被搞坏了",还会让下一次自动重投
         // 拿着这个假位置去 seek(见 errorRetryRunnable)。所以 IDLE 下**不更新 _position**,直接返回。
         // 见 REVIEW-2026-10-25 中-1 ③。
         if (c.playbackState == Player.STATE_IDLE) {
             log.w(TAG, "STATE_IDLE 下忽略拖动 ${target}ms(播放器没装载东西,动了也是假的)")
-            return
+            return false
         }
         log.d(TAG, "seekTo ${target}ms")
         // 直播流没有可跳的时间轴:播放器还没报出时长时,duration 是 C.TIME_UNSET,
         // 拖到任何位置都只会把进度线画到一个假坐标上。有进度(点了播客文件)才放行。
-        if (_current.value?.isLive == true && c.duration <= 0) {
+        if (_current.value?.hasLiveControls(c.duration, c.isCurrentMediaItemLive, _playbackError.value?.liveInterrupted == true) == true) {
             log.i(TAG, "直播流无时间轴,忽略拖动 ${target}ms")
-            return
+            return false
         }
         c.seekTo(target)
         _position.value = target
         // history 的进度写入还在 400ms 去抖窗口里,延后一点再让小组件读。
         appContext?.let { WidgetRefresh.request(it, force = true, delayMs = 900) }
+        return true
     }
 
     fun seekBy(deltaMs: Long) {
@@ -1615,7 +1744,7 @@ object PlayerController {
         val target = (c.currentPosition + deltaMs)
             .coerceIn(0, if (c.duration > 0) c.duration else Long.MAX_VALUE)
         // 同 [seekTo]:直播流没有时间轴,快进/快退没有落点
-        if (_current.value?.isLive == true && c.duration <= 0) {
+        if (_current.value?.hasLiveControls(c.duration, c.isCurrentMediaItemLive, _playbackError.value?.liveInterrupted == true) == true) {
             log.i(TAG, "直播流无时间轴,忽略快进/快退 $deltaMs ms")
             return
         }
@@ -1639,10 +1768,22 @@ object PlayerController {
     }
 
     // ---- 睡眠定时 ----
+    private val sleepDeadline = SleepDeadline()
+
+    fun extendSleep() {
+        val remaining = sleepDeadline.extend(android.os.SystemClock.elapsedRealtime())
+        if (remaining > 0) {
+            _sleepRemainingMs.value = remaining
+            controller?.volume = 1f
+        }
+    }
+
     fun setSleepTimer(minutes: Int) {
         log.i(TAG, "sleep timer set $minutes min")
         _sleepEndOfEpisode.value = false
         _sleepRemainingMs.value = minutes * 60_000L
+        sleepDeadline.start(android.os.SystemClock.elapsedRealtime(), _sleepRemainingMs.value)
+        controller?.volume = 1f
         handler.removeCallbacks(sleepTicker)
         handler.postDelayed(sleepTicker, 1000)
     }
@@ -1652,12 +1793,15 @@ object PlayerController {
         handler.removeCallbacks(sleepTicker)
         _sleepRemainingMs.value = 0
         _sleepEndOfEpisode.value = true
+        sleepDeadline.cancel()
+        controller?.volume = 1f
     }
 
     fun cancelSleep() {
         log.i(TAG, "sleep timer cancel")
         handler.removeCallbacks(sleepTicker)
         handler.removeCallbacks(fadeRunnable)
+        sleepDeadline.cancel()
         _sleepRemainingMs.value = 0
         _sleepEndOfEpisode.value = false
         controller?.volume = 1f // 取消定时后恢复音量,避免停在渐弱中途
@@ -1665,7 +1809,7 @@ object PlayerController {
 
     private val sleepTicker = object : Runnable {
         override fun run() {
-            val remain = _sleepRemainingMs.value - 1000
+            val remain = sleepDeadline.remaining(android.os.SystemClock.elapsedRealtime())
             if (remain <= 0) {
                 log.i(TAG, "sleep timer fired, pausing")
                 _sleepRemainingMs.value = 0
@@ -1683,7 +1827,7 @@ object PlayerController {
         }
     }
 
-    private fun saveProgress() {
+    internal fun saveProgress() {
         val c = controller ?: return
         val ep = _current.value ?: return
         // 引导音频不写历史：playEpisode 已跳过 record，这里若还写就会又建出一条

@@ -47,6 +47,11 @@ final class WidgetBridge {
         player.$isPlaying
             .sink { [weak self] _ in self?.schedule(force: true) }
             .store(in: &bag)
+        // 在本集未切换时加入或移除待播，也要刷新锁屏可操作的方向。
+        player.$hasPrev.combineLatest(player.$hasNext)
+            .removeDuplicates { $0 == $1 }
+            .sink { [weak self] _ in self?.schedule(force: true) }
+            .store(in: &bag)
         player.$positionMs
             .sink { [weak self] ms in self?.positionChanged(ms) }
             .store(in: &bag)
@@ -103,7 +108,7 @@ final class WidgetBridge {
             let duration = (row?.durationMs ?? 0) > 0
                 ? row!.durationMs
                 : max(ep.durationSec * 1000, player.current?.id == ep.id ? player.durationMs : 0)
-            let position = row?.positionMs ?? (player.current?.id == ep.id ? player.positionMs : 0)
+            let position = player.current?.id == ep.id ? player.positionMs : (row?.positionMs ?? 0)
             state.id = ep.id
             state.title = ep.title
             state.podcast = ep.podcastTitle.isEmpty ? NSLocalizedString("未知频道", comment: "频道名缺失时的占位") : ep.podcastTitle
@@ -114,7 +119,17 @@ final class WidgetBridge {
                 // 5 秒推一次时进度条会"定住"(H267)。
                 let raw = (Double(max(0, position)) * 1000 / Double(duration)).rounded() / 10
                 state.percent = min(max(raw, 0), 100)
-                state.time = "\(Fmt.clock(position)) / \(Fmt.clock(duration))"
+                // 用当前进度算剩余内容长度，正数向上取整，避免最后几秒显示 0 分钟。
+                let left = duration - min(duration, max(0, position))
+                if left == 0 {
+                    state.time = NSLocalizedString("已播完", comment: "")
+                } else {
+                    let unit = left < 60_000 ? 1_000 : 60_000
+                    let format = left < 60_000
+                        ? NSLocalizedString("还需 %lld 秒", comment: "")
+                        : NSLocalizedString("还需 %lld 分钟", comment: "")
+                    state.time = String(format: format, Int64(1 + (left - 1) / unit))
+                }
             } else if ep.isLive {
                 state.time = NSLocalizedString("直播", comment: "直播流的时长位置占位")
             }

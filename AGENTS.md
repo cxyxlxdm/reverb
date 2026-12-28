@@ -11,7 +11,9 @@ macOS / iOS 本来就没有模型,不受影响。识别**引擎**(jar / `.so` / 
 **判据方向反转**:解包时 `assets/sensevoice`(鸿蒙 `rawfile/sensevoice`)必须是 **0 命中**,
 而下载器 `ModelStore` 必须在包里。全套口径见 `docs/ON-DEMAND-ASSETS.md`。
 
-⚠️ **分发口径变更（2026-12-04）**：只通过 GitHub Releases 分发,**不再向任何应用商店提交包、不再走 TestFlight**。
+**2026-12-27 分发约定**：Android 官网和 GitHub 版继续免费。另备 Google Play 独立包名付费下载版，购买一次，保留现有内容功能。**第三方内容商用授权确认前不上传 Play**。鸿蒙继续免费，不接内购。详见 [Google Play 准备清单](docs/GOOGLE-PLAY.md)。
+
+⚠️ **历史分发口径（2026-12-04）**：只通过 GitHub Releases 分发,**不再向任何应用商店提交包、不再走 TestFlight**。
 > 下文表格 / 段落里出现的「大陆应用市场」「应用市场」「TestFlight」均为当时记录,`store` flavor
 > 与两份 submission kit 已停止维护,不要按它们规划新的出包动作。
 > **例外（2026-12-19 起）**：HarmonyOS 端重新瞄准华为应用商店上架，走 `Features.CATALOG=false` 商店上架档（见下表）；其余三端不变。
@@ -24,7 +26,7 @@ macOS / iOS 本来就没有模型,不受影响。识别**引擎**(jar / `.so` / 
 
 | 目录 | 端 | 技术栈 | 分发 |
 |---|---|---|---|
-| `android/` | Android | Kotlin / Jetpack Compose | GitHub Releases(完整包 `reverb.apk`) |
+| `android/` | Android | Kotlin / Jetpack Compose | 官网及 GitHub 免费 APK，另备 Google Play 付费 AAB（未上架） |
 | `harmony/` | HarmonyOS | ArkTS / ArkUI | GitHub Releases(`reverb.app`) |
 | `macos/` | macOS | Swift / SwiftUI | GitHub Releases(dmg) |
 | `ios/` | iOS | Swift / SwiftUI | GitHub Releases(开发签名 ipa) |
@@ -41,14 +43,15 @@ iOS 与 macOS **共用同一份 `Data/` + `Playback/` 源码**(路径仍是 `mac
 3. **合规是设计输入。** 隐私同意门与功能隔离在架构层面体现,不是界面上加判断。
 4. **包里有 / 没有,都必须可验证。** 声明某份包包含或不含某功能,验收方式是**解包 grep**。
 
-**2026-12-04 起四端无渠道差异**(H314):只通过 GitHub Releases 分发,不再向任何应用商店提交
+**历史记录，2026-12-04 起四端无渠道差异**(H314):只通过 GitHub Releases 分发,不再向任何应用商店提交
 包、不再走 TestFlight。12-02 为审核拆出的 `full` / `store` flavor 与鸿蒙的
 `Features.CATALOG=false` 均已回滚(历史见 `docs/TROUBLESHOOTING.md` H312)。
 **2026-12-19 更新**:HarmonyOS 端因瞄准华为应用商店上架,重新启用 `Features.CATALOG=false`(见下表),其余三端维持无渠道差异。
 
-| 端 | 唯一产物 | 包里有什么 |
+| 端 | 分发产物 | 包里有什么 |
 |---|---|---|
-| Android | `android/dist/reverb.apk` | 全功能,内置精选清单与随包电台清单在 `src/main/assets/`,`CATALOG` / `SELF_UPDATE` / `CAST` / `HAS_ENGINE` 均 true |
+| Android 免费版 | `android/dist/reverb.apk` | `com.yuyin.reverb.android`，由官网和 GitHub 分发，支持站外自更新 |
+| Android 商店版 | `android/dist/play/<版本>-<构建号>-<摘要>/reverb-play.aab` | `com.yuyin.reverb.android.play`，仅由 Google Play 交付和更新。AAB、安装分包及映射不得放到官网下载目录或 GitHub Releases |
 | HarmonyOS | `harmony/dist/reverb.app` | **2026-12-19 起华为应用商店上架档:`Features.CATALOG=false`**——发现页无分类榜/推荐订阅/电台、不能按关键词搜索节目,只支持手动粘贴 RSS 或 B 站链接(文案只写「粘贴 rss 地址」);音阁无电台入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认 false,勾选后才显示);功能开关含逐字稿/投播/局域网同步/哔哩哔哩/在线音乐 · Audius。在线音乐由独立开关 `audius_enabled` 控制，默认 false，开启后仅提供 Audius。`rawfile/radio_stations.json` 仍随包但界面不提供入口 |
 | macOS | dmg | 自分发,无渠道拆分 |
 | iOS | 开发签名 ipa | GitHub Releases 自分发,无渠道拆分 |
@@ -134,7 +137,7 @@ cd android && export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk
   && ./gradlew :app:compileReleaseKotlin -q; echo "exit=$?"
 ```
 
-`CATALOG` / `SELF_UPDATE` / `CAST` 是 `defaultConfig` 里固定的 true,不再按 flavor 取值。
+`CATALOG` 和 `SPECTRUM` 两端均开启。自更新按构建类型隔离，`src/direct` 仅供 debug 和 release 使用，`src/play` 不包含安装器。
 
 ## 常用命令
 
@@ -142,8 +145,9 @@ cd android && export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk
 
 ```bash
 cd android
-./build-release.sh                 # 唯一那份 → dist/reverb.apk(≈30 MB,模型**不在包里**)
-./build-release.sh --bundle           # 另出 .aab
+./build-release.sh                 # 官网和 GitHub 免费版 → dist/reverb.apk(≈30 MB,模型**不在包里**)
+./build-release.sh --bundle        # 自分发包名的 AAB，禁止用作 Play 上传包
+./build-play.sh                    # 仅生成和校验 Play AAB，不上传
 # 只想过编译(快):
 ./gradlew :app:compileReleaseKotlin -q
 # 备齐离线识别的引擎(jar + 两个 .so,**入包**)+ 模型词表(放 .asr-cache,**不入包**):
@@ -360,7 +364,7 @@ BUILD_NUMBER=2 DEVELOPMENT_TEAM=XXXXXXXXXX \
 ### 1. 包里有 / 没有,以解包 grep 为准
 
 ```bash
-# Android 唯一那份,1.1.2 起判据反转:引擎进包、模型不进包(见 docs/ON-DEMAND-ASSETS.md)
+# Android 自分发版,1.1.2 起判据反转:引擎进包、模型不进包(见 docs/ON-DEMAND-ASSETS.md)
 unzip -l dist/reverb.apk | grep -cE 'lib/'                             # 非 0(2:两个 .so,引擎代码仍在)
 unzip -l dist/reverb.apk | grep -c 'assets/sensevoice'                  # **必须 0**(模型/词表按需下载)
 unzip -p dist/reverb.apk 'classes*.dex' | LC_ALL=C grep -ac 'ModelStore'  # 非 0(下载器在包里;查字符串常量,类名会被 R8 改掉)
@@ -445,7 +449,7 @@ native 库是构建系统按 source set 打进包的,R8 只折叠代码分支。
 
 | 位置 | 说明 |
 |---|---|
-| **App 内关于页**(`about_p_features` / `about_p_philosophy`) | 会被逐字读到;Android 合并成一份包后只有一套(合并前是两套,见 H205) |
+| **App 内关于页**(`about_p_features` / `about_p_philosophy`) | 会被逐字读到;Android 商店版的更新说明与购买范围在 `src/play` 单独提供 |
 | 设置项标题与副标题 | 副标题常含「为什么/代价」,行为一改就不成立 |
 | `docs/PRODUCT.md` + `docs/FEATURES.md` | 同一件事的叙述版与矩阵版,**两份都要改** |
 | `docs/PRIVACY.md` + `site/reverb/privacy.html` + 同意页正文 | 涉及权限/网络/数据用途时 |
@@ -625,7 +629,7 @@ sherpa-onnx 的 `classes.jar` 与两个 `.so` 仍由 Android 的 `tools/build-as
 
 | 端 | 发布物 | 判据 |
 |---|---|---|
-| Android | **唯一一份** `android/dist/reverb.apk`(→ GitHub Releases);不再有商店包(H314) | `./build-release.sh`;脚本里已用 `apksigner` 读证书 DN,**是调试证书就 exit 1**(不是"verify 通过"就算数)。版本再对 `CHANGELOG.md`:`aapt2 dump badging` —— 注意 **aapt2 不在开发机 PATH**(H156),用 `$SDK/build-tools/<ver>/aapt2` 全路径,且"命令没跑成"和"版本不对"要按退出码分开读。⚠️ 重打前按 H204/H205 归档在架那份的 mapping |
+| Android 免费版 | `android/dist/reverb.apk`(→ GitHub Releases);Google Play 包单独构建 | `./build-release.sh`;脚本里已用 `apksigner` 读证书 DN,**是调试证书就 exit 1**(不是"verify 通过"就算数)。版本再对 `CHANGELOG.md`:`aapt2 dump badging` —— 注意 **aapt2 不在开发机 PATH**(H156),用 `$SDK/build-tools/<ver>/aapt2` 全路径,且"命令没跑成"和"版本不对"要按退出码分开读。⚠️ 重打前按 H204/H205 归档在架那份的 mapping |
 | HarmonyOS | `harmony/dist/reverb.app` **+ `reverb-symbol.zip`**(符号包一并传,否则市场侧还原不了崩溃栈) | `build-release.sh` 末尾那条 `debugKey` 断言(命中即 exit 1);`reverb-unsigned.app` **只是备查,别传** |
 | macOS | `macos/dist/余音-Reverb-<版本>-universal.dmg`(架构标记由 `EXPECTED` 推导,不是写死);Release 上的资产名是 **`Reverb.dmg`**(应用内更新按这个名字挑) | `./package.sh` 的架构硬断言(缺一个架构就不出 dmg);**`…-1.0.2-arm64.dmg` 那种单架构历史包不能顶替** —— Intel Mac 装 arm64 没有退路 |
 | iOS | `ios/dist/reverb-ios-<版本>-<构建号>.ipa`(TestFlight 上传的就是它) | `./build-ios.sh --export` 的验收段:版本/构建号与工程设置一致、4 套 `.lproj` 集合相等、后台音频、内置物料、图标、arm64;**ipa 解包后 `embedded.mobileprovision` 必须在、`codesign --verify` 必须过**。⚠️ 构建号每次上传递增,同名/同号会被 TestFlight 拒 |
@@ -667,8 +671,8 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 | `ui/share/` | 剪藏与足迹海报 | 分享图 |
 | `cast/` | 自研 DLNA 投播:`CastController`(应用级状态机)· `SsdpDiscovery`(M-SEARCH + MulticastLock)· `DlnaClient`(SOAP AVTransport)· `CastDevice`;弹层在 `ui/screens/CastDialog.kt` | 投播链路;设备描述用 DOM 解析(JVM 单测里 XmlPullParser 是 stub) |
 | `ui/screens/RadioScreen.kt` + `data/local/StationStore.kt` + `data/remote/RadioBrowserSource.kt` | 直播电台 tab。我的电台 / 热门 / 随包精选与增删改齐全;`radio_full_enabled` 默认开(2026-12-04,H314),用户可手动关到只剩搜索与试听。四端同形态 |
-| `update/` | WorkManager 订阅巡检 + 新集通知 + 应用内更新(`SelfUpdate`)。versionCode 相同不提示不下载(H306);四端只有 Android / macOS 有这套 | 后台刷新、更新检查 |
-| `app/src/main/assets/` | `seed_podcasts.json` 与 `radio_stations.json` | 两份内置清单随唯一那份包分发;种子由 `shared/seed/sync.sh` 同步四端(2026-12-04 起无渠道差异,H314/H317) |
+| `update/` | WorkManager 订阅巡检与新集通知。应用内更新模块单独放在 `app/src/direct`，Play 版不编译 | 后台刷新、更新检查 |
+| `app/src/main/assets/` | `seed_podcasts.json` 与 `radio_stations.json` | 两份内置清单随两个 Android 包分发;种子由 `shared/seed/sync.sh` 同步四端(2026-12-04 起无渠道差异,H314/H317) |
 | `android/tools/` | `build-asr.sh` · `glass-shot.sh` · `play-button-check.sh` | ASR 产物、截图、播放键几何 |
 
 ### HarmonyOS(`harmony/entry/src/main/ets/`)
@@ -714,14 +718,16 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 
 ## 版本与发版
 
+以下 GitHub 发版步骤只适用于自分发。Google Play 走 `docs/GOOGLE-PLAY.md`，不得将测试包、签名材料或 Play AAB 上传到公开仓库。
+
 ### 版本号一共四处,没有单一来源
 
-| 端 | 文件 | 字段 | 1.1.10（2026-12-26 发布） |
+| 端 | 文件 | 字段 | 1.2.0（2026-12-28） |
 |---|---|---|---|
-| Android | `android/app/build.gradle:41-42` | `versionCode` / `versionName` | `26` / `1.1.10` |
-| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000023` / `1.1.10` |
-| macOS | `macos/Info.plist:29-32` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.1.10` / `22` |
-| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.1.10` / `21` |
+| Android | `android/app/build.gradle` | `versionCode` / `versionName` | `27` / `1.2.0` |
+| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000024` / `1.2.0` |
+| macOS | `macos/Info.plist:29-43` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.2.0` / `23` |
+| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.2.0` / `22` |
 
 **四处必须手改,漏一处不会有任何东西报错。** 改完用这条核:
 
@@ -827,7 +833,7 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 
 | 端 | 命令 | 判据 |
 |---|---|---|
-| Android(`app/src/test`) | `cd android && ./gradlew :app:testDebugUnitTest` | `app/build/test-results/testDebugUnitTest/*.xml` 里 failures / errors 都为 0。⚠️ AGP 9 起无 `testReleaseUnitTest`(只建 debug 单测变体),别按旧任务名跑后把"任务不存在"当失败(见 H282) |
+| Android(`app/src/test`) | `cd android && ./gradlew :app:testDebugUnitTest` | `app/build/test-results/testDebugUnitTest/*.xml` 里 failures / errors 都为 0。⚠️ AGP 9 当前只建 debug 单测变体，自更新测试位于 `src/testDirect`,别按旧任务名跑后把"任务不存在"当失败(见 H282) |
 | 鸿蒙(`entry/src/test`) | `export DEVECO_SDK_HOME=/Applications/DevEco-Studio.app/Contents/sdk && /Applications/DevEco-Studio.app/Contents/tools/hvigor/bin/hvigorw test --mode module -p product=default -p buildMode=debug --no-daemon` | `entry/.test/default/intermediates/test/coverage_data/test_result.txt` 末行 `Failure: 0, Error: 0`。⚠️ 断言失败时 hvigor **仍打 BUILD SUCCESSFUL**,别拿退出码当判据 |
 | Swift 共享层(`macos/Tests/ReverbTests`,iOS 直接编译同一批源码) | `cd macos && swift test` | XCTest 汇总 exit 0 |
 
@@ -836,7 +842,7 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 
 | 改了什么 | 最小自证 | 不够的 |
 |---|---|---|
-| Android 任意 Kotlin | `:app:testDebugUnitTest` 全绿 + `./gradlew :app:compileReleaseKotlin -q` exit 0(合并 flavor 后只有一份 release,H205;AGP 9 下 debug 单测与 release 同源码,见 H282) | 只跑编译 |
+| Android 任意 Kotlin | `:app:testDebugUnitTest` 全绿 + `./gradlew :app:compileReleaseKotlin -q` exit 0。改动共享代码或 Play 分发时还要跑 `./build-play.sh` | 只跑编译 |
 | Android 界面 / 播放 / 缓存 | 上面 + **装机跑一遍**对应路径 | 只看编译通过 |
 | 降级档相关(动 `CATALOG` / `SPECTRUM` / `HAS_ENGINE`) | 上面 + **解包 grep**(硬规矩 1)。**合并前这一行写的是「渠道裁剪相关」——渠道没了,但这条自证更严了:降级现在只是一行常量,改完不验包就没人拦得住** | 只改代码不验包 |
 | 鸿蒙任意 `.ets` | `hvigorw test` 全绿 + `assembleHap` BUILD SUCCESSFUL | 只跑 IDE 预览 |
@@ -893,6 +899,7 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 | `docs/HARMONYOS-SIDELoad.md` | **鸿蒙侧载**:网页点击即装为什么在个人主体下不可行、AGC 内部测试的门槛、正式包 hdc 侧载被拒的实测、能用的 debug 包 + hdc 步骤与错误码。**用户问「怎么装鸿蒙版」先看这份** |
 | `docs/research/*.md` | **调研原文 + 顶部提炼的 TODO**(每份 = 提炼结论 + `---` + 照抄原文)。**状态一律是"未开工、等拍板"**,拍板前别按文中的技术方案动手 |
 | `CHANGELOG.md` | 版本变更记录（发版前整理，每次部署后更新，对外版本说明的上游） |
+| `docs/GOOGLE-PLAY.md` | Android 独立包名、付费下载、上传密钥、分包验收和开通要求 |
 | `docs/RELEASE-NOTES.md` | **对外版本说明**(可直接发给用户;每版一段,只写新增功能与修复的 bug,不写验收状态与内部措辞) |
 | `docs/LOCAL-ASSETS.md` | **本地资产与换机迁移**(哪些东西不在 git 里、新机怎么完整重建) |
 | `docs/ROLLBACK.md` | **回滚预案**:什么算该回滚、"用旧代码出更高版本"的口径、各端上一版从哪取、四个渠道的分步动作、回滚包验收与数据兼容、未演练项 |

@@ -1,7 +1,7 @@
 package com.yuyin.reverb.data.local
 
 import com.yuyin.reverb.AppContainer
-import com.yuyin.reverb.playback.DownloadManager
+import com.yuyin.reverb.data.model.HistoryEntry
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -65,7 +65,7 @@ object BackupManager {
         if (Section.DOWNLOADS in include) {
             // 只备份节目元数据/链接，不含音频文件
             val arr = JSONArray()
-            container.downloadStore.downloads.value.forEach { arr.put(EpisodeJson.toJson(it.episode)) }
+            container.downloadStore.backupEpisodes().forEach { arr.put(EpisodeJson.toJson(it)) }
             root.put("downloads", arr)
         }
         if (Section.HISTORY in include) {
@@ -81,6 +81,8 @@ object BackupManager {
                 )
             }
             root.put("history", arr)
+            val points = container.historyStore.points.value
+            if (points.isNotEmpty()) root.put("resumePoints", ResumePoint.encode(points))
         }
         if (Section.LISTEN_STATS in include) {
             // 按设备分账导出;恢复时按设备取 max,故重复恢复不会重复统计
@@ -115,6 +117,7 @@ object BackupManager {
                 .put("skipBackSec", s.skipBackSec.value)
                 .put("skipForwardSec", s.skipForwardSec.value)
                 .put("language", s.language.value)
+                .put("transcriptLanguage", s.transcriptLanguage.value)
                 .put("subsGrid", s.subsGrid.value)
                 .put("contextualRadio", s.contextualRadio.value)
                 .put("regionOverride", container.regionStore.override.value ?: JSONObject.NULL)
@@ -134,27 +137,37 @@ object BackupManager {
         return root.toString(2)
     }
 
-    fun sectionsIn(json: String): Set<Section> = try {
-        val root = JSONObject(json)
-        buildSet {
-            if (root.has("subscriptions")) add(Section.SUBSCRIPTIONS)
-            if (root.has("stations")) add(Section.STATIONS)
-            if (root.has("favorites")) add(Section.FAVORITES)
-            if (root.has("stamps")) add(Section.STAMPS)
-            if (root.has("notes")) add(Section.NOTES)
-            if (root.has("downloads")) add(Section.DOWNLOADS)
-            if (root.has("history")) add(Section.HISTORY)
-            if (root.has("listenStats")) add(Section.LISTEN_STATS)
-            if (root.has("settings")) add(Section.SETTINGS)
+    data class Preview(val sections: Set<Section>, val downloadCount: Int)
+
+    private fun downloadLinks(array: JSONArray): List<com.yuyin.reverb.data.model.Episode> =
+        (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(EpisodeJson::fromJson) }
+            .filter { it.id.isNotBlank() }.distinctBy { it.id }
+
+    fun preview(json: String): Preview = try {
+        val input = org.json.JSONTokener(json.removePrefix("\uFEFF"))
+        val root = input.nextValue() as JSONObject
+        require(input.nextClean() == '\u0000')
+        require(!root.has("version") || root.optInt("version", -1) == 1)
+        val sections = buildSet {
+            if (root.optJSONArray("subscriptions") != null) add(Section.SUBSCRIPTIONS)
+            if (root.optJSONArray("stations") != null) add(Section.STATIONS)
+            if (root.optJSONArray("favorites") != null) add(Section.FAVORITES)
+            if (root.optJSONArray("stamps") != null) add(Section.STAMPS)
+            if (root.optJSONArray("notes") != null) add(Section.NOTES)
+            if (root.optJSONArray("downloads") != null) add(Section.DOWNLOADS)
+            if (root.optJSONArray("history") != null || root.optJSONObject("resumePoints") != null) add(Section.HISTORY)
+            if (root.optJSONArray("listenStats") != null) add(Section.LISTEN_STATS)
+            if (root.optJSONObject("settings") != null) add(Section.SETTINGS)
         }
+        Preview(sections, root.optJSONArray("downloads")?.let { downloadLinks(it).size } ?: 0)
     } catch (e: Exception) {
-        emptySet()
+        Preview(emptySet(), 0)
     }
 
     /** 应用导入。返回 true 表示导入了「设置」(调用方可据此重排更新任务)。 */
     fun apply(container: AppContainer, json: String, include: Set<Section>): Boolean {
         com.yuyin.reverb.util.Logger.i(TAG, "restore sections=${include.joinToString(",")}")
-        val root = JSONObject(json)
+        val root = JSONObject(json.removePrefix("\uFEFF"))
 
         if (Section.SUBSCRIPTIONS in include) root.optJSONArray("subscriptions")?.let { arr ->
             val list = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(PodcastJson::fromJson) }
@@ -205,32 +218,19 @@ object BackupManager {
             if (list.isNotEmpty()) container.noteStore.addAll(list)
         }
         if (Section.DOWNLOADS in include) root.optJSONArray("downloads")?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val ep = EpisodeJson.fromJson(o)
-                if (ep.audioUrl.isNotBlank()) DownloadManager.download(ep) // 按链接重新下载
-            }
+            container.downloadStore.restoreLinks(downloadLinks(arr))
         }
-        if (Section.HISTORY in include) root.optJSONArray("history")?.let { arr ->
-            // 合并策略:同一集在两边都存在时,按 updatedAt 取更新的那条,避免用旧备份把当前进度倒退。
-            // 快照恢复前的状态用于比较(边并入边比较会失真)。
-            val existing = container.historyStore.history.value.associateBy { it.episode.id }
-            // 倒序导入，使原本较新的记录最终位于前列
-            for (i in arr.length() - 1 downTo 0) {
-                val o = arr.optJSONObject(i) ?: continue
-                val epObj = o.optJSONObject("episode") ?: continue
-                val ep = EpisodeJson.fromJson(epObj)
-                // 时间戳口径归一(H86):本端是毫秒,macOS 备份是秒 —— 1e11 以下按秒×1000
-                // (现时秒级时间戳 ~1.8e9,毫秒级 ~1.8e12,阈值两侧都有足够余量)
-                val raw = o.optLong("updatedAt")
-                val updatedAt = if (raw in 1 until 100_000_000_000) raw * 1000 else raw
-                val cur = existing[ep.id]
-                if (cur != null && cur.updatedAt >= updatedAt) continue // 当前记录更新,保留不覆盖
-                container.historyStore.record(ep, updatedAt)
-                container.historyStore.updatePosition(ep.id, o.optLong("positionMs"), o.optLong("durationMs"))
-                // record() 会把 played 重置为 false,备份里带 true 的要补回
-                if (o.optBoolean("played", false)) container.historyStore.markPlayed(ep.id, true)
+        if (Section.HISTORY in include) {
+            val arr = root.optJSONArray("history") ?: JSONArray()
+            val rows = (0 until arr.length()).mapNotNull { index ->
+                val o = arr.optJSONObject(index) ?: return@mapNotNull null
+                val ep = EpisodeJson.fromJson(o.optJSONObject("episode") ?: return@mapNotNull null)
+                // 兼容 Apple 历史的秒时间戳（H86），独立进度始终为毫秒。
+                val raw = o.optDouble("updatedAt", 0.0)
+                val at = if (raw > 0 && raw < 100_000_000_000.0) (raw * 1000).toLong() else raw.toLong()
+                HistoryEntry(ep, o.optLong("positionMs"), o.optLong("durationMs"), at, o.optBoolean("played"))
             }
+            container.historyStore.mergeForRestore(rows, ResumePoint.decode(root.optJSONObject("resumePoints")))
         }
         if (Section.LISTEN_STATS in include) root.optJSONArray("listenStats")?.let { arr ->
             // 按设备取 max 合并(幂等):重复恢复同一份备份不会重复累加,跨设备则自然汇总
@@ -331,6 +331,7 @@ object BackupManager {
                 // 这三项是这次补的消费端。语言标签两端用的是同一套("" = 跟随系统),
                 // 所以对空串要照实写回去 —— 它的意思就是"跟随系统",不是"没值"。
                 strOf("language")?.let { st.setLanguage(it) }
+                strOf("transcriptLanguage")?.let { st.setTranscriptLanguage(it) }
                 boolOf("subsGrid")?.let { st.setSubsGrid(it) }
                 boolOf("contextualRadio")?.let { st.setContextualRadio(it) }
                 // 地区覆盖:**键不存在就不动本端**(原先无条件走 `setOverride(null)`,

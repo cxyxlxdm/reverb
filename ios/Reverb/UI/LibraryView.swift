@@ -14,7 +14,7 @@ enum LibrarySection: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .subscriptions: "play.rectangle.on.rectangle"
+        case .subscriptions: "square.stack.fill"
         case .favorites: "heart"
         case .downloads: "arrow.down.to.line"
         case .queue: "list.bullet"
@@ -30,6 +30,16 @@ struct LibraryView: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var settings: SettingsStore
     @State private var showListenStats = false
+    @State private var queuedCount = 0
+
+    private func count(_ section: LibrarySection) -> Int {
+        switch section {
+        case .downloads: env.downloads.downloads.count
+        case .queue: queuedCount
+        case .notes: env.notes.notes.count
+        default: 0
+        }
+    }
     let scrollTopToken: Int
 
     var body: some View {
@@ -38,8 +48,10 @@ struct LibraryView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 0) {
                     ForEach(LibrarySection.allCases) { section in
-                        if section != .subscriptions {
-                            Divider()
+                        if section == .bilibili {
+                            Color.clear.frame(height: 16).accessibilityHidden(true)
+                        } else if section != .subscriptions {
+                            PageDivider()
                                 .padding(.horizontal, Metrics.pagePadding)
                                 .padding(.leading, 52)
                         }
@@ -53,6 +65,19 @@ struct LibraryView: View {
                                     .accessibilityHidden(true)
                                 Text(LocalizedStringKey(section.rawValue))
                                     .font(.body)
+                                let number = count(section)
+                                Spacer(minLength: 0)
+                                if number > 0 {
+                                    Text(verbatim: String(number))
+                                        .font(.subheadline.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                        .layoutPriority(1)
+                                        .accessibilityHidden(true)
+                                }
+                                Image(systemName: "chevron.forward")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.vertical, 13)
@@ -60,6 +85,7 @@ struct LibraryView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityValue(Text(verbatim: count(section) > 0 ? String(count(section)) : ""))
                         .id(section)
                     }
                 }
@@ -70,6 +96,9 @@ struct LibraryView: View {
                 proxy.scrollTo(LibrarySection.subscriptions, anchor: .top)
             }
         }
+        // 只观察手动队列数量，避免播放进度变化刷新音阁菜单。
+        .onReceive(env.player.$userQueue.map(\.count).removeDuplicates()) { queuedCount = $0 }
+        .pageSurface()
         .navigationTitle("音阁")
         .toolbarTitleDisplayMode(.inlineLarge)
         .sheet(isPresented: $showListenStats) {
@@ -101,8 +130,8 @@ struct LibrarySectionView: View {
 
     @State private var pendingDelete: Episode?
     @State private var pendingNoteDelete: EpisodeNote?
+    @State private var editingNote: EpisodeNote?
     @State private var confirmClearHistory = false
-    @State private var confirmClearQueue = false
     /// 每次推入子页时独立持有多选状态。
     @StateObject private var selection = EpisodeSelection()
 
@@ -148,7 +177,7 @@ struct LibrarySectionView: View {
             case .subscriptions: subscriptionsGrid
             case .favorites: favoritesList
             case .downloads: downloadsList
-            case .queue: queueList
+            case .queue: PlaybackQueueList()
             case .history: historyList
             case .notes: notesList
             case .music: MusicLibraryView()
@@ -171,6 +200,7 @@ struct LibrarySectionView: View {
             }
         }
         .selectionToast(selection)
+        .pageSurface()
         .navigationTitle(Text(LocalizedStringKey(section.rawValue)))
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("删除此单集的离线文件?", isPresented: Binding(
@@ -195,17 +225,13 @@ struct LibrarySectionView: View {
         } message: {
             Text(noteDeleteMessage)
         }
-        .confirmationDialog("清空播放历史?", isPresented: $confirmClearHistory, titleVisibility: .visible) {
-            Button("清空", role: .destructive) { env.history.clear() }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("将清空全部收听记录与续播位置。")
+        .sheet(item: $editingNote) { note in
+            NoteEditor(note: note, accent: accent) { text in
+                env.notes.edit(note.noteId, text: text)
+            }
         }
-        .confirmationDialog("清空播放队列?", isPresented: $confirmClearQueue, titleVisibility: .visible) {
-            Button("清空", role: .destructive) { player.clearQueue() }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("将清空待播队列中的全部单集，无法恢复。")
+        .sheet(isPresented: $confirmClearHistory) {
+            ManageHistorySheet(store: env.history)
         }
         .toolbar {
             if section == .subscriptions {
@@ -224,25 +250,12 @@ struct LibrarySectionView: View {
                     PlayModeButton(tag: section == .favorites ? ListTag.fav : ListTag.dl)
                 }
             }
-            if section == .queue && !player.userQueue.isEmpty {
+            if section == .history && (!env.history.history.isEmpty || !env.history.resumePoints.isEmpty) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    EditButton()
-                }
-            }
-            if section == .queue && !player.userQueue.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .destructive) { confirmClearQueue = true } label: {
-                        Image(systemName: "trash")
+                    Button { confirmClearHistory = true } label: {
+                        Image(systemName: "slider.horizontal.3")
                     }
-                    .accessibilityLabel(Text("清空待播"))
-                }
-            }
-            if section == .history && !env.history.history.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .destructive) { confirmClearHistory = true } label: {
-                        Image(systemName: "trash")
-                    }
-                    .accessibilityLabel(Text("清空播放历史"))
+                    .accessibilityLabel(Text("管理播放历史"))
                 }
             }
         }
@@ -339,14 +352,31 @@ struct LibrarySectionView: View {
     // MARK: - 下载
 
     private var downloadsList: some View {
-        Group {
-            if downloads.downloads.isEmpty {
+        let tasks = downloadManager.transfers.values.sorted { $0.id < $1.id }
+        return Group {
+            if downloads.downloads.isEmpty && tasks.isEmpty {
                 StateView(symbol: "arrow.down.circle", text: "还没有离线下载的单集")
             } else {
                 let items = downloads.downloads.map { $0.episode }
                 ScrollView {
                     Color.clear.frame(height: 0).id(Self.topAnchor)
                     LazyVStack(spacing: 0) {
+                        ForEach(tasks) { task in
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(task.episode.title).lineLimit(2)
+                                    Text(task.episode.podcastTitle).font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                DownloadTaskButton(transfer: task)
+                                if task.failed {
+                                    Button { downloadManager.cancel(task.id) } label: {
+                                        Image(systemName: "xmark").frame(width: 44, height: 44)
+                                    }.accessibilityLabel(Text("移除失败任务"))
+                                }
+                            }.padding(.vertical, 8)
+                            Divider()
+                        }
                         ForEach(items) { ep in
                             HStack(spacing: 10) {
                                 RoomyEpisodeRow(
@@ -378,51 +408,6 @@ struct LibrarySectionView: View {
                     .padding(.horizontal, Metrics.pagePadding)
                     .padding(.vertical, 8)
                 }
-            }
-        }
-    }
-
-    // MARK: - 待播
-
-    private var queueList: some View {
-        Group {
-            if player.userQueue.isEmpty {
-                StateView(symbol: "text.line.first.and.arrowtriangle.forward", text: "播放队列为空")
-            } else {
-                List {
-                    ForEach(Array(player.userQueue.enumerated()), id: \.element.id) { idx, ep in
-                        Button {
-                            player.playFromQueue(id: ep.id)
-                        } label: {
-                            HStack(spacing: 10) {
-                                Text("\(idx + 1)")
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 22)
-                                Artwork(url: ep.artworkUrl, size: 38, corner: 7)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(ep.title).font(.callout).lineLimit(1)
-                                    Text(ep.podcastTitle).font(.caption)
-                                        .foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .swipeActions(edge: .trailing) {
-                            Button(role: .destructive) {
-                                player.removeFromQueue(ep.id)
-                            } label: {
-                                Label("移除", systemImage: "trash")
-                            }
-                        }
-                    }
-                    .onMove { from, to in
-                        guard let f = from.first else { return }
-                        player.moveInQueue(from: f, to: to)
-                    }
-                }
-                .listStyle(.plain)
             }
         }
     }
@@ -475,42 +460,68 @@ struct LibrarySectionView: View {
                 ScrollView {
                     Color.clear.frame(height: 0).id(Self.topAnchor)
                     LazyVStack(spacing: 0) {
+                        NoteReplayEntry()
                         ForEach(env.notes.notes) { n in
-                            HStack(spacing: 12) {
-                                EpisodeArtworkLink(episode: n.episode, size: 54, corner: 10)
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(n.text)
-                                        .font(.headline.weight(.medium))
-                                        .lineSpacing(2)
-                                        .lineLimit(2)
-                                        .foregroundStyle(isNoteCurrent(n) ? accent : .primary)
-                                    Text("\(Fmt.clock(n.positionMs))  ·  \(n.episode.title)")
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 12) {
+                                    Button { playNote(n) } label: {
+                                        Label(Fmt.clock(n.positionMs), systemImage: "play.fill")
+                                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                                            .padding(.horizontal, 12).padding(.vertical, 6)
+                                            .background(accent.opacity(0.12), in: Capsule())
+                                            .frame(minHeight: 44)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(accent)
+                                    .accessibilityLabel(Text("回到那一秒"))
+                                    .accessibilityValue(Text(verbatim: Fmt.spokenClock(n.positionMs)))
+                                    .accessibilityIdentifier("note.play")
+                                    Spacer(minLength: 0)
+                                    Button { pendingNoteDelete = n } label: {
+                                        Image(systemName: "trash")
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 44, height: 44)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(Text("删除批注"))
+                                    .accessibilityIdentifier("note.delete")
+                                }
+
+                                Button { editingNote = n } label: {
+                                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                        Text(n.text)
+                                            .font(.headline.weight(.medium))
+                                            .lineSpacing(2)
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
+                                            .foregroundStyle(isNoteCurrent(n) ? accent : .primary)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        Image(systemName: "pencil")
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 44)
+                                            .accessibilityHidden(true)
+                                    }
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(Text("编辑批注"))
+                                .accessibilityValue(Text(n.text))
+                                .accessibilityIdentifier("note.edit")
+
+                                HStack(spacing: 10) {
+                                    EpisodeArtworkLink(episode: n.episode, size: 44, corner: 8)
+                                    Text([n.episode.podcastTitle, n.episode.title]
+                                        .filter { !$0.isEmpty }.joined(separator: " · "))
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(1)
+                                        .lineLimit(2)
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                                .onTapGesture { playNote(n) }
-
-                                Button { playNote(n) } label: {
-                                    Image(systemName: "play.circle.fill")
-                                        .font(.system(size: 28))
-                                        .foregroundStyle(isNoteCurrent(n) ? accent : Color.secondary)
-                                        .symbolRenderingMode(.hierarchical)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(Text("回到那一秒"))
-
-                                Button { pendingNoteDelete = n } label: {
-                                    Image(systemName: "trash")
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 32, height: 32)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(Text("删除批注"))
                             }
-                            .padding(.vertical, 14)
+                            .padding(.vertical, 10)
+                            PageDivider()
                         }
                     }
                     .padding(.horizontal, Metrics.pagePadding)
@@ -560,5 +571,56 @@ private struct PodcastListRow: View {
         }
         .padding(.vertical, 10)
         .contentShape(Rectangle())
+    }
+}
+
+private struct ManageHistorySheet: View {
+    @ObservedObject var store: HistoryStore
+    @EnvironmentObject private var player: PlayerController
+    @Environment(\.dismiss) private var dismiss
+    @State private var onlyPlayed = false
+    @State private var keepPositions = true
+
+    private var count: Int { onlyPlayed ? store.history.filter(\.played).count : store.history.count }
+    private var canClear: Bool { count > 0 || (!onlyPlayed && !keepPositions && store.unfinishedCount > 0) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("清理范围", selection: $onlyPlayed) {
+                        Text("仅清已听完").tag(true)
+                        Text("清全部历史").tag(false)
+                    }
+                    .pickerStyle(.inline)
+                } footer: {
+                    Text(String(format: NSLocalizedString("将清理 %d 条播放历史。", comment: ""), count))
+                }
+                if !onlyPlayed && store.unfinishedCount > 0 {
+                    Section {
+                        Toggle("保留未听完的播放进度", isOn: $keepPositions)
+                    } footer: {
+                        let format = keepPositions
+                            ? NSLocalizedString("保留 %d 集的进度。再次播放时可从原处继续。", comment: "")
+                            : NSLocalizedString("将同时删除 %d 集的续播位置，无法恢复。", comment: "")
+                        Text(String(format: format, store.unfinishedCount))
+                            .foregroundStyle(keepPositions ? Color.secondary : .red)
+                    }
+                }
+                Button("确认清理", role: .destructive) {
+                    player.saveProgress()
+                    store.clear(onlyPlayed: onlyPlayed, keepPositions: keepPositions)
+                    dismiss()
+                }
+                .disabled(!canClear)
+            }
+            .pageSurface()
+            .navigationTitle("管理播放历史")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }

@@ -1,3 +1,5 @@
+import { navMargin } from '../util/NavGeometry';
+import { Features } from '../Features';
 import { Theme, Scheme, TypeScale, Tracking, Metrics, withAlpha } from '../theme/Theme';
 import { SettingsStore } from '../store/SettingsStore';
 import { SubscriptionStore, FavoriteStore, HistoryStore } from '../store/Stores';
@@ -19,8 +21,8 @@ import { ChapterStore } from '../store/ChapterStore';
 import { PlayerPage } from '../view/PlayerPage';
 import { MiniPlayerBar } from '../view/MiniPlayerBar';
 import {
-  SystemTabItem, barFloating, pickMaterialType, TAB_BAR_H, TAB_KEY, TAB_KIND_KEY, MORPH_KEY, MORPH_SLOPE,
-  MINI_H, MINI_GAP, MINI_SIDE_MARGIN, morphSpring, barReserve, channelMiniBottom
+  SystemTabItem, barFloating, pickMaterialType, measuredTabHeight, TAB_KEY, TAB_KIND_KEY, MORPH_KEY, MORPH_SLOPE,
+  MINI_H, MINI_GAP, morphSpring, barReserve, channelMiniBottom
 } from '../view/BottomBar';
 import { DissolveParticles, DissolveState } from '../view/DissolveParticles';
 import { hdsMaterial, HdsTabs } from '@kit.UIDesignKit';
@@ -112,6 +114,8 @@ struct Index {
    */
   @State discoverTopToken: number = 0;
   @State feedTopToken: number = 0;
+  @State feedSearchRequested: boolean = false;
+  private discoveringForFeed: boolean = false;
   @State libraryTopToken: number = 0;
   /**
    * 双击判据:`[0]` 上一次点栏的时刻、`[1]` 点的是第几格。只在 `onTabBarClick` 里读写,
@@ -652,6 +656,7 @@ struct Index {
           player: this.player,
           favorites: this.favorites,
           stamps: this.stamps,
+          notes: this.notes,
           settings: this.settings,
           chapters: this.chapters,
           onBack: () => { this.closePlayer(); },
@@ -748,6 +753,7 @@ struct Index {
           })
           if (this.player.current !== null) {
             MiniPlayerBar({
+              side: navMargin(this.windowWVp),
               scheme: this.scheme(),
               fontScale: this.fontScale(),
               player: this.player,
@@ -787,7 +793,7 @@ struct Index {
          * 旧写法它自己占一行、底边正好贴在避让区上沿 —— 于是胶囊下半截的两个圆角
          * 吃在屏幕边里,读出来就是"底部一块不透明的长方形板",和三个 tab 页上那颗
          * 悬浮椭圆不是同一个东西。现在两页同一口径:左右同那道 23vp 缝(在组件内部的
-         * [MINI_SIDE_MARGIN])、列表侧用 `contentEndOffset` 让出「落点 + 条高」,
+         * [navMargin(this.windowWVp)])、列表侧用 `contentEndOffset` 让出「落点 + 条高」,
          * 否则末项永远滚不出条子底下。
          * 这一页没有 tab 栏,所以**永不收束**(`collapsed` 用组件默认值 false)。
          *
@@ -822,6 +828,7 @@ struct Index {
           })
           if (this.player.current !== null) {
             MiniPlayerBar({
+              side: navMargin(this.windowWVp),
               scheme: this.scheme(),
               fontScale: this.fontScale(),
               player: this.player,
@@ -988,14 +995,14 @@ struct Index {
   /// tab 外壳那一处播放条的屏幕矩形。2026-11-09 起两态同高([MINI_H] = [MINI_H_COLLAPSED]),
   /// 收束只改落点、不改高度。
   private tabMiniRect(): number[] {
-    return [MINI_SIDE_MARGIN, this.windowHvp - this.miniBottom() - MINI_H,
-      this.windowWVp - MINI_SIDE_MARGIN * 2, MINI_H];
+    return [navMargin(this.windowWVp), this.windowHvp - this.miniBottom() - MINI_H,
+      this.windowWVp - navMargin(this.windowWVp) * 2, MINI_H];
   }
 
   /// 频道详情页那一处(永不收束,恒 [MINI_H],落点走 [detailLanding])。
   private detailMiniRect(): number[] {
-    return [MINI_SIDE_MARGIN, this.windowHvp - this.detailLanding() - MINI_H,
-      this.windowWVp - MINI_SIDE_MARGIN * 2, MINI_H];
+    return [navMargin(this.windowWVp), this.windowHvp - this.detailLanding() - MINI_H,
+      this.windowWVp - navMargin(this.windowWVp) * 2, MINI_H];
   }
 
   /**
@@ -1010,8 +1017,24 @@ struct Index {
    * 栏由 `HdsTabs` 画,它自己按 `barBottomMargin = bottomInset` 浮在避让区上方
    * (见 `BottomBar.barFloating`),所以两种落点都以"屏底往上 bottomInset"为基准,不用自己算栏高。
    */
+  // 三个页签、播放条和滚动余量多次读同一高度，避免每次播放进度变化都重测。
+  private tabMeasureKey: string = '';
+  private measuredHeight: number = 56;
+
+  private tabHeight(): number {
+    const ui = this.getUIContext();
+    const scale = this.fontScale();
+    const key = [this.windowWVp.toString(), ui.vp2px(1).toString(), ui.fp2px(12 * scale).toString(),
+      L.s('nav_discover'), L.s('nav_feed'), L.s('nav_library')].join('|');
+    if (key !== this.tabMeasureKey) {
+      this.measuredHeight = measuredTabHeight(ui, this.windowWVp, scale);
+      this.tabMeasureKey = key;
+    }
+    return this.measuredHeight;
+  }
+
   private miniBottom(): number {
-    return this.collapsed ? this.bottomInset : this.bottomInset + TAB_BAR_H + MINI_GAP;
+    return this.collapsed ? this.bottomInset : this.bottomInset + this.tabHeight() + MINI_GAP;
   }
 
   /**
@@ -1032,7 +1055,7 @@ struct Index {
    * 重排整条列表,而翻转恰恰发生在滚动中。宁可末尾多一条空白。
    */
   private underBarPad(): number {
-    return barReserve(this.bottomInset, this.player.current !== null);
+    return barReserve(this.bottomInset, this.player.current !== null, this.tabHeight());
   }
 
   /// 三个 tab 项的栏内容。@Builder 只负责"挂上组件",**所有会变的量都由组件自己订阅**
@@ -1040,6 +1063,7 @@ struct Index {
   @Builder
   slotDiscover(index: number) {
     SystemTabItem({
+      tabHeight: this.tabHeight(),
       index: index,
       label: $r('app.string.nav_discover'),
       icon: Sym.discover,
@@ -1051,9 +1075,10 @@ struct Index {
   @Builder
   slotFeed(index: number) {
     SystemTabItem({
+      tabHeight: this.tabHeight(),
       index: index,
       label: $r('app.string.nav_feed'),
-      // 追更那枚在 symbol 表里没有实心变体,选中态换色 + 加粗(Sym.feed)
+      // 追更那枚在 symbol 表里没有实心变体,选中用实心圆底(Sym.feed)
       icon: Sym.feed,
       iconFill: Sym.feed,
       hasFill: false,
@@ -1064,6 +1089,7 @@ struct Index {
   @Builder
   slotLibrary(index: number) {
     SystemTabItem({
+      tabHeight: this.tabHeight(),
       index: index,
       label: $r('app.string.nav_library'),
       icon: Sym.library,
@@ -1092,7 +1118,7 @@ struct Index {
               .fontColor(this.scheme().onSurface)
             Text(L.s('app_slogan'))
               .fontSize(TypeScale.body * this.fontScale())
-              .fontColor(this.scheme().secondary)
+              .fontColor(this.scheme().onSurfaceVariant)
           }
           .width('100%')
           .alignItems(HorizontalAlign.Start)
@@ -1195,6 +1221,13 @@ struct Index {
                   onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
                   // 双击底部「发现」回顶(见 [onTabBarClick])
                   scrollTopToken: this.discoverTopToken,
+                  onOpenFeed: () => {
+                    this.discoveringForFeed = false;
+                    this.tabKind = 2;
+                    this.syncTabToVisible();
+                    this.feedTopToken++;
+                  },
+                  feedSearchRequested: $feedSearchRequested,
                   onOpenPodcast: (p: Podcast) => this.openPodcast(p),
                   // 封面/头像单独可点 → 频道页。与上面那颗不同:那颗拿整个 Podcast(发现页
                   // 手上就有),这颗只拿 feedUrl(列表行只有这一集),由 openPodcastByFeed 查/合成种子。
@@ -1207,6 +1240,7 @@ struct Index {
               // 追更回到底栏第二格;电台挪进音阁菜单后,这一格不再受「启用电台」开关影响。
               TabContent() {
                 FeedPage({
+                  active: this.tabKind === 2,
                   scheme: this.scheme(),
                   fontScale: this.fontScale(),
                   player: this.player,
@@ -1216,6 +1250,19 @@ struct Index {
                   bottomPad: this.underBarPad(),
                   onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
                   scrollTopToken: this.feedTopToken,
+                  onDiscover: () => {
+                    this.discoveringForFeed = true;
+                    this.tabKind = 0;
+                    this.syncTabToVisible();
+                    if (Features.CATALOG) this.discoverTopToken++;
+                    else this.feedSearchRequested = true;
+                  },
+                  onSubscribed: () => {
+                    if (!this.discoveringForFeed || this.tabKind !== 0) return;
+                    this.discoveringForFeed = false;
+                    this.tabKind = 2;
+                    this.syncTabToVisible();
+                  },
                   onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
                   onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
                 })
@@ -1262,7 +1309,7 @@ struct Index {
              * **悬浮样式要求三条同时成立**(官方示例的硬条件,少一条就画成普通通栏):
              * `barOverlap(true)` + `vertical(false)` + `barPosition(BarPosition.End)`。
              *
-             * - `barHeight(56)`:系统默认也是 56,显式写出来免得以后有人以为它跟着内容自适应;
+             * - `barHeight`:栏高按最长译名和实际字号测量，至少 56vp;
              * - `barOverlap(true)`:栏**透**——糊的是它背后那行列表内容。这要求页面给底部让出
              *   余量([underBarPad]),否则滚到底末项被栏压住;
              * - `barFloatingStyle`:侧边距 23vp、宽度 = 窗口宽 − 2×23vp、距屏底 = 整个手势避让区,
@@ -1278,7 +1325,7 @@ struct Index {
              *   所以 Tabs 必须铺到屏底,列表才滚得到栏**背后**。系统栏那版在这里压了
              *   `bottom: bottomInset`,那是"栏贴着手势区上沿"的形状,已经不适用。
              */
-            .barHeight(TAB_BAR_H)
+            .barHeight(this.tabHeight())
             .barMode(BarMode.Fixed)
             .vertical(false)
             .scrollable(false)
@@ -1291,6 +1338,7 @@ struct Index {
               this.tab = i;
               // 同时记下页身份:可见下标会随「电台」在场与否变化,后面所有"在哪一页"的判断读它。
               this.tabKind = this.kindAt(i);
+              if (this.tabKind !== 0) this.discoveringForFeed = false;
               // 换格就把双击窗口清掉:先点 A 切过去、紧接着补一下,不该被读成"双击 A"
               this.lastTabTapAt = -1;
               this.lastTabTapIdx = -1;
@@ -1309,6 +1357,7 @@ struct Index {
         if (this.player.current !== null) {
           Column() {
             MiniPlayerBar({
+              side: navMargin(this.windowWVp),
               scheme: this.scheme(),
               fontScale: this.fontScale(),
               player: this.player,
@@ -1382,7 +1431,7 @@ struct Index {
           .width('100%')
           // 底栏那一条的横滑交给 HdsTabs 切页,不能被这里抢成抽屉起手。
           // 栏顶 = 窗口高 − 手势避让区 − TAB_BAR_H。
-          .height(Math.max(0, this.windowHvp - this.bottomInset - TAB_BAR_H))
+          .height(Math.max(0, this.windowHvp - this.bottomInset - this.tabHeight()))
           .position({ x: 0, y: 0 })
           .hitTestBehavior(HitTestMode.Transparent)
           .gesture(

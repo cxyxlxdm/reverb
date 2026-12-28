@@ -11,6 +11,18 @@ import org.junit.Test
  * 两个方向都要测:写进去的字段读得回来;老数据缺 `isLive` / 逐字稿字段时按默认值读。
  */
 class EpisodeJsonTest {
+    @Test
+    fun stationControlsSurviveRestoreAndFiniteWindows() {
+        val link = Episode("live:a", "FM", "", "a", "", "", isLive = true)
+        val station = EpisodeJson.fromJson(EpisodeJson.toJson(link.copy(isStation = true)))
+        assertEquals(true, station.hasLiveControls(60_000, false, false))
+        assertEquals(true, link.hasLiveControls(60_000, true, false))
+        assertEquals(true, link.hasLiveControls(60_000, false, true))
+        assertFalse(link.hasLiveControls(60_000, false, false))
+        assertFalse(link.copy(isLive = false).hasLiveControls(0, true, true))
+        assertFalse(EpisodeJson.fromJson(JSONObject().put("isLive", true)).isStation)
+    }
+
 
     @Test
     fun `全部字段往返一致`() {

@@ -241,6 +241,10 @@
       "value": "Seguir escuchando"
     },
     {
+      "name": "home_all_updates",
+      "value": "Ver todo"
+    },
+    {
       "name": "home_latest",
       "value": "Episodios recientes"
     },
@@ -337,8 +341,48 @@
       "value": "Sin suscripciones"
     },
     {
+      "name": "inbox_start",
+      "value": "Empieza con un pódcast"
+    },
+    {
+      "name": "inbox_discover",
+      "value": "Descubrir pódcasts"
+    },
+    {
+      "name": "inbox_import",
+      "value": "Importar suscripciones"
+    },
+    {
+      "name": "inbox_unheard",
+      "value": "Sin escuchar"
+    },
+    {
+      "name": "inbox_filter",
+      "value": "Por programa"
+    },
+    {
+      "name": "inbox_new_above",
+      "value": "↑ Episodios nuevos · %d"
+    },
+    {
+      "name": "inbox_boundary",
+      "value": "Última visita"
+    },
+    {
+      "name": "inbox_filter_empty",
+      "value": "No hay episodios que coincidan."
+    },
+    {
+      "name": "inbox_show_all",
+      "value": "Mostrar todo"
+    },
+    {
+      "name": "inbox_all",
+      "value": "Todo"
+    },
+    {
       "name": "empty_inbox_nosubs",
-      "value": "Suscríbete para ver todos sus episodios aquí"
+      "value": "Sigue un programa para ver aquí sus nuevos episodios."
     },
     {
       "name": "empty_inbox",
@@ -479,6 +523,46 @@
     {
       "name": "queue_title",
       "value": "A continuación"
+    },
+    {
+      "name": "queue_now",
+      "value": "En reproducción"
+    },
+    {
+      "name": "queue_manual",
+      "value": "Cola manual"
+    },
+    {
+      "name": "queue_after",
+      "value": "A continuación"
+    },
+    {
+      "name": "queue_stop_end",
+      "value": "Parar al terminar este episodio"
+    },
+    {
+      "name": "queue_end",
+      "value": "Parar al terminar"
+    },
+    {
+      "name": "queue_shuffle",
+      "value": "Aleatorio · Episodio por determinar"
+    },
+    {
+      "name": "queue_repeat",
+      "value": "Repetir episodio"
+    },
+    {
+      "name": "queue_smart",
+      "value": "La mezcla de pódcasts continúa. Toca un episodio de la cola para reproducirlo."
+    },
+    {
+      "name": "queue_origin",
+      "value": "Lista de origen"
+    },
+    {
+      "name": "queue_no_manual",
+      "value": "No hay episodios en la cola"
     },
     {
       "name": "queue_empty",
@@ -1254,11 +1338,15 @@
     },
     {
       "name": "note_empty",
-      "value": "Aún no hay anotaciones. En el reproductor toca Más → Escribir una anotación para guardar el segundo que te ha llegado"
+      "value": "Aún no hay notas\nToca «%1$s» en el reproductor para anotar este momento."
     },
     {
       "name": "note_add",
       "value": "Escribir una anotación"
+    },
+    {
+      "name": "note_draft_local",
+      "value": "Los borradores solo se guardan en este dispositivo"
     },
     {
       "name": "note_title",
@@ -1275,6 +1363,10 @@
     {
       "name": "note_delete_message",
       "value": "Esta anotación se eliminará y no podrá recuperarse.\n\n« %1$s »"
+    },
+    {
+      "name": "mini_open_player",
+      "value": "Abrir reproductor"
     },
     {
       "name": "a11y_expand_player",
@@ -1518,7 +1610,11 @@
     },
     {
       "name": "starter_desc_local",
-      "value": "Reverb es una herramienta de RSS para pódcast: pega una dirección RSS arriba para suscribirte. Tus suscripciones se quedan en este dispositivo."
+      "value": "Busca el enlace RSS en la web del pódcast, cópialo y pégalo aquí."
+    },
+    {
+      "name": "recent_addresses",
+      "value": "Enlaces recientes"
     },
     {
       "name": "import_recommended",
@@ -2431,6 +2527,286 @@
     {
       "name": "music_existing_playlist",
       "value": "Esta lista ya existe. Selecciónala abajo."
+    },
+    {
+      "name": "player_pin_queue",
+      "value": "Fijar la cola en la barra inferior"
+    },
+    {
+      "name": "player_pin_stamp",
+      "value": "Fijar el sello en la barra inferior"
+    },
+    {
+      "name": "moment_save_picture",
+      "value": "Guardar imagen"
+    },
+    {
+      "name": "moment_system_share",
+      "value": "Compartir con el sistema"
+    },
+    {
+      "name": "transcript_focus",
+      "value": "Concentración"
+    },
+    {
+      "name": "transcript_focus_exit",
+      "value": "Salir"
+    },
+    {
+      "name": "resume_hide",
+      "value": "Ocultar extractos"
+    },
+    {
+      "name": "resume_show",
+      "value": "Mostrar extractos"
+    },
+    {
+      "name": "resume_back",
+      "value": "Volver 10 s"
+    },
+    {
+      "name": "mark_list",
+      "value": "Capítulos y notas"
+    },
+    {
+      "name": "mark_hint",
+      "value": "Suelta para saltar o desliza hacia abajo para cancelar"
+    },
+    {
+      "name": "mark_note",
+      "value": "Nota"
+    },
+    {
+      "name": "mark_chapter",
+      "value": "Capítulo"
+    },
+    {
+      "name": "post_flip",
+      "value": "Editar reverso"
+    },
+    {
+      "name": "post_front",
+      "value": "Ver anverso"
+    },
+    {
+      "name": "post_note",
+      "value": "Elegir nota"
+    },
+    {
+      "name": "post_write",
+      "value": "Escribe algo (opcional)"
+    },
+    {
+      "name": "post_link",
+      "value": "Incluir enlace público del programa"
+    },
+    {
+      "name": "post_none",
+      "value": "Sin enlace público disponible"
+    },
+    {
+      "name": "post_excerpt",
+      "value": "Reduce a 80 caracteres"
+    },
+    {
+      "name": "stamp_month",
+      "value": "Vista mensual"
+    },
+    {
+      "name": "stamp_unknown",
+      "value": "Fecha desconocida"
+    },
+    {
+      "name": "stamp_book",
+      "value": "Calendario de escucha"
+    },
+    {
+      "name": "stamp_month_export",
+      "value": "Exportar mes"
+    },
+    {
+      "name": "stamp_local_missing",
+      "value": "Episodio no disponible en este dispositivo"
+    },
+    {
+      "name": "stamp_grid",
+      "value": "Todos los sellos"
+    },
+    {
+      "name": "stamp_play",
+      "value": "Reproducir episodio"
+    },
+    {
+      "name": "stamp_days",
+      "value": "LMXJVSD"
+    },
+    {
+      "name": "fit_time",
+      "value": "Según el tiempo disponible"
+    },
+    {
+      "name": "fit_offline",
+      "value": "Solo sin conexión"
+    },
+    {
+      "name": "fit_empty",
+      "value": "No hay episodios que quepan. Prueba con más tiempo."
+    },
+    {
+      "name": "fit_clear",
+      "value": "Quitar filtro"
+    },
+    {
+      "name": "fit_have",
+      "value": "Tengo"
+    },
+    {
+      "name": "fit_mins",
+      "value": "minutos"
+    },
+    {
+      "name": "fit_need",
+      "value": "Tiempo restante"
+    },
+    {
+      "name": "fit_count",
+      "value": "Episodios que caben"
+    },
+    {
+      "name": "night_open",
+      "value": "Modo nocturno"
+    },
+    {
+      "name": "night_exit",
+      "value": "Salir del modo nocturno"
+    },
+    {
+      "name": "night_add",
+      "value": "Añadir 5 minutos"
+    },
+    {
+      "name": "night_back",
+      "value": "Volver 10 segundos"
+    },
+    {
+      "name": "night_stop",
+      "value": "Detenido"
+    },
+    {
+      "name": "night_pause",
+      "value": "Pausar"
+    },
+    {
+      "name": "night_play",
+      "value": "Reanudar"
+    },
+    {
+      "name": "night_end",
+      "value": "Fin del episodio"
+    },
+    {
+      "name": "handoff_mark",
+      "value": "Última posición confirmada"
+    },
+    {
+      "name": "handoff_here",
+      "value": "Continuar aquí"
+    },
+    {
+      "name": "handoff_wait",
+      "value": "Esperando la pausa y la confirmación"
+    },
+    {
+      "name": "handoff_mine",
+      "value": "Reproduciendo aquí"
+    },
+    {
+      "name": "handoff_resume",
+      "value": "El otro dispositivo se detuvo. Reanudar aquí"
+    },
+    {
+      "name": "handoff_lost",
+      "value": "Transferencia sin confirmar. Vuelve a conectar o reanuda en el dispositivo original."
+    },
+    {
+      "name": "handoff_rule",
+      "value": "Mantén esta página abierta en ambos dispositivos. La reproducción comienza aquí tras la pausa y la confirmación de la posición."
+    },
+    {
+      "name": "arc_switch",
+      "value": "Progreso en la portada"
+    },
+    {
+      "name": "arc_left",
+      "value": "Queda del capítulo"
+    },
+    {
+      "name": "arc_chapter",
+      "value": "Capítulo"
+    },
+    {
+      "name": "replay_notes",
+      "value": "Volver a escuchar notas"
+    },
+    {
+      "name": "replay_hint",
+      "value": "En el orden elegido, escucha desde 10 s antes de cada nota hasta 20 s después."
+    },
+    {
+      "name": "replay_local",
+      "value": "Solo audio local"
+    },
+    {
+      "name": "replay_skip",
+      "value": "No disponible · se omitirá"
+    },
+    {
+      "name": "replay_net",
+      "value": "Requiere conexión"
+    },
+    {
+      "name": "replay_start",
+      "value": "Escuchar"
+    },
+    {
+      "name": "replay_whole",
+      "value": "Seguir con el episodio"
+    },
+    {
+      "name": "replay_next",
+      "value": "Saltar nota"
+    },
+    {
+      "name": "replay_done",
+      "value": "Escucha finalizada"
+    },
+    {
+      "name": "replay_return",
+      "value": "Volver al reproductor"
+    },
+    {
+      "name": "replay_saved",
+      "value": "Posición y cola originales conservadas"
+    },
+    {
+      "name": "replay_failed",
+      "value": "Se omitieron notas no disponibles"
+    },
+    {
+      "name": "replay_end",
+      "value": "Finalizar"
+    },
+    {
+      "name": "replay_pause",
+      "value": "Pausa"
+    },
+    {
+      "name": "replay_play",
+      "value": "Continuar"
+    },
+    {
+      "name": "replay_close",
+      "value": "Cerrar"
     }
   ]
 }

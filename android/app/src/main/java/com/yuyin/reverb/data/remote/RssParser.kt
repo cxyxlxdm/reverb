@@ -203,11 +203,14 @@ class RssParser(private val client: OkHttpClient) {
             var textBuf = StringBuilder()
             val textStack = ArrayList<StringBuilder>()
 
+            var hasFeed = false
             var event = parser.eventType
             while (event != XmlPullParser.END_DOCUMENT) {
                 val name = parser.name?.lowercase() ?: ""
                 when (event) {
                     XmlPullParser.START_TAG -> {
+                        if ((parser.depth == 1 && name == "feed") ||
+                            (parser.depth == 2 && name == "channel")) hasFeed = true
                         textStack.add(textBuf)
                         textBuf = StringBuilder()
                         when (name) {
@@ -350,6 +353,8 @@ class RssParser(private val client: OkHttpClient) {
                 event = parser.next()
             }
 
+            // 错误页也可能是合法 XML。只有识别出频道时，零单集才是一次有效刷新。
+            if (!hasFeed && episodes.isEmpty()) return null
             val podcast = Podcast(
                 id = feedUrl,
                 title = channelTitle,

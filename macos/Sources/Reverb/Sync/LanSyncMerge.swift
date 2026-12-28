@@ -37,15 +37,13 @@ enum LanSyncMerge {
         return text
     }
 
-    /// 把远端快照并入本端,返回**各分区新增的条数**。
-    ///
-    /// 新增数按"合并前后集合大小之差"算,不是按远端条数算 —— 远端带 100 条而本端已有 90 条时,
-    /// 界面上写"新增 100"就是在说假话。
-    static func apply(_ env: AppEnvironment, remoteJson: String) throws -> [Int] {
+    /// 取样必须早于 pruneLocal，否则只退订的会话看起来没有变化。
+    static func apply(_ env: AppEnvironment, remoteJson: String) throws -> LanSyncChanges {
         guard let data = remoteJson.data(using: .utf8),
               var root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw LanSyncException(.protocolProblem, "远端快照不是合法 JSON")
         }
+        let before = Snapshot(env)
         // ① 两边墓碑取并集(同时也把过期的剪掉)。
         LanSyncTombstones.merge(root["tombstones"])
         let deadSubs = LanSyncTombstones.ids(LanSyncTombstones.subscriptions)
@@ -70,12 +68,9 @@ enum LanSyncMerge {
               let text = String(data: filtered, encoding: .utf8) else {
             throw LanSyncException(.protocolProblem, "远端快照无法重新编码")
         }
-        // 新增数从"删掉本地复活条目之后"起算,否则会报一个负数再被夹成 0。
-        let before = counts(env)
         let prepared = try dedupeSubscriptions(env, text)
         BackupManager.apply(env, prepared, sections)
-        let after = counts(env)
-        return zip(before, after).map { max(0, $1 - $0) }
+        return before.changes(to: Snapshot(env))
     }
 
     /// 删掉本端仍存在、但两边墓碑已经判死的条目。
@@ -124,15 +119,39 @@ enum LanSyncMerge {
         if kept.isEmpty { root.removeValue(forKey: name) } else { root[name] = kept }
     }
 
-    static func counts(_ env: AppEnvironment) -> [Int] {
-        [
-            env.subscriptions.subscriptions.count,
-            env.favorites.favorites.count,
-            env.stamps.stamps.count,
-            env.notes.notes.count,
-            env.history.history.count,
-            env.listenStats.snapshot().count
-        ]
+    /// 抓取本机值类型快照，不使用远端报数。顺序变化不计更新，增删相抵也分别统计。
+    private struct Snapshot {
+        let subscriptions: [Podcast]
+        let favorites: [Episode]
+        let stamps: [Stamp]
+        let notes: [EpisodeNote]
+        let history: [HistoryEntry]
+        let positions: [String: ResumePoint]
+        let stats: [ChannelListen]
+
+        @MainActor init(_ env: AppEnvironment) {
+            subscriptions = env.subscriptions.subscriptions
+            favorites = env.favorites.favorites
+            stamps = env.stamps.stamps
+            notes = env.notes.notes
+            history = env.history.history
+            positions = env.history.resumePoints
+            stats = env.listenStats.snapshot()
+        }
+
+        @MainActor func changes(to new: Snapshot) -> LanSyncChanges {
+            var rows: LanSyncChanges = [:]
+            rows[.subscriptions] = LanSyncDelta.compare(subscriptions, new.subscriptions) {
+                LanSyncTombstones.subscriptionKey(feedUrl: $0.feedUrl, id: $0.id)
+            }
+            rows[.favorites] = LanSyncDelta.compare(favorites, new.favorites, key: \.id)
+            rows[.stamps] = LanSyncDelta.compare(stamps, new.stamps, key: \.episodeId)
+            rows[.notes] = LanSyncDelta.compare(notes, new.notes, key: \.noteId)
+            rows[.history] = LanSyncDelta.compare(history, new.history, key: \.id)
+            rows[.positions] = LanSyncDelta.compare(positions, new.positions)
+            rows[.stats] = LanSyncDelta.compare(stats, new.stats, key: \.key)
+            return rows
+        }
     }
 
     /// 订阅按 feedUrl 去重。远端 JSON 里**只保留本端没有的源**,以及远端自身第一次出现的源。

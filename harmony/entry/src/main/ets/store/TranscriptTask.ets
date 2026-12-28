@@ -33,7 +33,7 @@ export interface TranscriptCacheOut {
  * (判它们不匹配等于把全部历史稿一次作废,收益只有"更严格")。
  */
 @Concurrent
-export async function loadTranscriptCacheConcurrent(path: string, minVersion: number, expectId: string): Promise<TranscriptCacheOut> {
+export async function loadTranscriptCacheConcurrent(path: string, minVersion: number, expectId: string, audioVersion: string): Promise<TranscriptCacheOut> {
   const empty: TranscriptCacheOut = { segments: [], stale: false };
   try {
     if (!await fs.access(path)) return empty;
@@ -41,6 +41,8 @@ export async function loadTranscriptCacheConcurrent(path: string, minVersion: nu
     const root = JSON.parse(text) as Record<string, Object>;
     if (J.num(root, 'complete') === 0 && root['complete'] !== true) return empty;
     const owner = J.str(root, 'episodeId');
+    if (audioVersion && (owner !== expectId || J.str(root, 'audioVersion') !== audioVersion ||
+      J.num(root, 'version') !== minVersion)) return empty;
     if (owner.length > 0 && owner !== expectId) {
       Log.w('Transcript', `缓存归属不符(文件名撞车),当作没有:期望 ${expectId} 实为 ${owner}`);
       return empty;
@@ -100,7 +102,7 @@ export async function loadTranscriptCacheConcurrent(path: string, minVersion: nu
 @Concurrent
 export async function saveTranscriptCacheConcurrent(
   path: string, localeId: string, complete: boolean, version: number, episodeId: string,
-  segs: TranscribedSegment[]
+  segs: TranscribedSegment[], audioVersion: string
 ): Promise<boolean> {
   const tmp = `${path}.tmp`;
   let file: fs.File | null = null;
@@ -127,7 +129,7 @@ export async function saveTranscriptCacheConcurrent(
       'version': version,
       // 归属自证:文件名 sanitize(id) 会把 `:` 与 `_` 折成同一个字符,读侧要靠这一句分辨是谁的稿
       // (见 loadTranscriptCacheConcurrent 的注释与 REVIEW-2026-10-25 低·族 A 末尾)。
-      'episodeId': episodeId,
+      'episodeId': episodeId, 'audioVersion': audioVersion,
       'segments': arr
     };
     file = await fs.open(tmp, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);

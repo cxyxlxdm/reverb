@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_launcher_name">餘音 · 商店版</string>
+    <string name="about_update_line">· 應用程式更新由 Google Play 提供</string>
+    <string name="privacy_consent_update">Google Play 版為一次購買，由 Google Play 處理付款與更新。購買範圍僅限餘音應用程式，不包含第三方平台的會員或付費內容。</string>
+    <string name="about_p_philosophy">餘音以水墨、青瓷和梁金為主色。訂閱、歷史和下載保存在裝置上，不會自動上傳給開發者。Podcast 由發行者提供，第三方平台的內容以其授權範圍為準。</string>
+</resources>

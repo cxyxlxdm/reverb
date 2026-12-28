@@ -163,8 +163,7 @@ export class LanSyncLive {
   private lastSignature: string = 'none';
   private lastSentAt: number = 0;
   private lastPositionMs: number = 0;
-  /** -1 = 没发过 take;超时后 `takeTimedOut` 置 true,迟到的 taken 不再把播放器拽走。 */
-  private takeSentAt: number = -1;
+  private requestedId: string = '';
   private takeTimedOut: boolean = false;
   private nextPing: number = 0;
   private pingBurst: number = 0;
@@ -212,21 +211,19 @@ export class LanSyncLive {
 
   /** 用户点「在此设备继续」。**只发请求,不先播** —— 等对方的 `taken` 带最终位置回来。 */
   async take(): Promise<void> {
-    if (this.takeSentAt >= 0 || this.takeTimedOut) return;
-    this.takeSentAt = LanPlaybackStatus.nowMs();
+    const peer = this.lastPeerStatus;
+    if (this.stopped || this.requestedId || this.takeTimedOut || !peer?.playing || !peer.episode) return;
+    this.requestedId = peer.episode.id;
     const f: Record<string, Object> = {};
     f['t'] = 'take';
+    f['expected'] = this.requestedId;
     await this.send(f);
   }
 
   /** 超时后取消这次请求:迟到的 `taken` 不再把播放器拽走。 */
   cancelTake(): void {
-    this.takeSentAt = -1;
+    this.requestedId = '';
     this.takeTimedOut = true;
-  }
-
-  allowTakeAgain(): void {
-    this.takeTimedOut = false;
   }
 
   // ---- 帧 ----
@@ -269,7 +266,10 @@ export class LanSyncLive {
       return;
     }
     if (t === 'take') {
-      const status = await this.pauseForTake();
+      if (this.stopped) return;
+      const expected = frame['expected'];
+      const status = typeof expected === 'string' && (await this.provider())?.episode?.id !== expected
+        ? null : await this.pauseForTake();
       if (status !== null) {
         await this.send(status.frame('taken'));
       } else {
@@ -281,17 +281,12 @@ export class LanSyncLive {
       return;
     }
     if (t === 'taken') {
-      const sentAt = this.takeSentAt;
-      this.takeSentAt = -1;
-      if (sentAt < 0) return;
-      if (frame['none'] === true) return;
+      const expected = this.requestedId;
+      this.requestedId = '';
+      if (this.stopped || this.takeTimedOut || !expected || frame['playing'] !== false) return;
       const status = LanPlaybackStatus.parse(frame);
-      if (status === null || status.episode === null) return;
-      const rtt = Math.max(0, LanPlaybackStatus.nowMs() - sentAt);
-      this.onTaken(
-        status.episode,
-        LanSyncLive.handoffPosition(status.positionMs, rtt, status.rate, status.durationMs)
-      );
+      if (!status || !status.episode || status.episode.id !== expected || status.episode.isLive) return;
+      this.onTaken(status.episode, LanSyncLive.handoffPosition(status.positionMs, status.durationMs));
     }
   }
 
@@ -385,16 +380,9 @@ export class LanSyncLive {
     this.send(f).catch((e: Error) => Log.w('LanSync.Live', `发送失败:${e.message}`));
   }
 
-  /**
-   * 交接位置 = 对方暂停时的位置 + 这次 `take` 往返的一半 × 对方速率。
-   * 为什么用往返一半而不是时钟偏差:整条路径里只需要知道「消息在网线里走了多久」,
-   * 两台的墙钟差多少与这件事无关。末尾留 1.5 秒余量,避免刚好落在结尾被判成已播完。
-   */
-  static handoffPosition(positionMs: number, rttMs: number, rate: number, durationMs: number): number {
-    const advance = Math.max(0, rttMs) / 2.0 * Math.max(0.1, rate);
-    let target = Math.max(0, Math.round(positionMs + advance));
-    if (durationMs > 1_500) target = Math.min(target, Math.round(durationMs) - 1_500);
-    return Math.max(0, target);
+  // 确认暂停后不再沿用播放中提示的时间外推。
+  static handoffPosition(positionMs: number, durationMs: number): number {
+    return Math.max(0, durationMs > 0 ? Math.min(positionMs, durationMs) : positionMs);
   }
 
   private static num(f: Record<string, Object>, key: string): number {

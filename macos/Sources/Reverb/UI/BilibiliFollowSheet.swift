@@ -29,6 +29,9 @@ struct BilibiliFollowSheet: View {
     @State private var following: [BiliUser] = []
     @State private var selectedUp: BiliUser?
     @State private var upVideos: [Episode] = []
+    #if os(macOS)
+    @Environment(\.libraryReading) private var reading
+    #endif
     @State private var tab = 0
     @State private var busy = false
     // 1.1.9:动态流与关注列表按页续拉,直到接口说没有更多(或关注列表拉满 total)。
@@ -67,25 +70,30 @@ struct BilibiliFollowSheet: View {
 
     private var source: BilibiliSource { env.repository.bilibili }
 
+    private func signOut() {
+        env.repository.biliAuthStore.clear()
+        feed = []
+        following = []
+        feedOffset = ""
+        feedHasMore = false
+        followingPage = 1
+        followingHasMore = false
+        selectedUp = nil
+        qr = nil
+    }
+
     @ViewBuilder private var accountButton: some View {
+        #if os(iOS)
+        Button("管理账号") { showLoginDialog = true }
+            .accessibilityIdentifier("bilibili.manage")
+        #else
         if auth == nil && selectedUp == nil {
-            Button(NSLocalizedString("关联 B 站账号", comment: "")) {
-                showLoginDialog = true
-            }
+            Button(NSLocalizedString("关联 B 站账号", comment: "")) { showLoginDialog = true }
         }
         if auth != nil && selectedUp == nil {
-            Button(NSLocalizedString("退出登录", comment: "")) {
-                env.repository.biliAuthStore.clear()
-                feed = []
-                following = []
-                feedOffset = ""
-                feedHasMore = false
-                followingPage = 1
-                followingHasMore = false
-                selectedUp = nil
-                qr = nil
-            }
+            Button(NSLocalizedString("退出登录", comment: "")) { signOut() }
         }
+        #endif
     }
 
     private var header: some View {
@@ -116,6 +124,19 @@ struct BilibiliFollowSheet: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        if embedded {
+            content
+        } else {
+            accountPanel
+                .onReceive(env.repository.biliAuthStore.$auth) { auth = $0 }
+        }
+        #else
+        content
+        #endif
+    }
+
+    private var content: some View {
         VStack(spacing: 12) {
             #if os(iOS)
             // 音阁子页已有系统导航栏，弹窗和 UP 主页仍需自己的标题与返回操作。
@@ -143,9 +164,8 @@ struct BilibiliFollowSheet: View {
                     else if tab == 1 { followingList }
                     else { searchPane }
                 }
-                Text("\(auth.uname) · \(auth.mid)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                BiliAccountIdentity(nickname: auth.uname, number: auth.mid)
+                    .id(auth.mid)
             } else {
                 // 登录不再占一格:右上角「关联 B 站账号」弹窗。
                 Picker("", selection: $tab) {
@@ -168,26 +188,83 @@ struct BilibiliFollowSheet: View {
         // sheet 不继承窗口的主题(见 `themedSheet` 注释);内嵌时已在窗口主题里,不重复指定。
         .preferredColorScheme(embedded ? nil : Theme.colorScheme(settings.themeMode))
         .onReceive(env.repository.biliAuthStore.$auth) { auth = $0; if $0 != nil { showLoginDialog = false } }
+        #if os(macOS)
+        .onChange(of: tab) { value in
+            if reading?.videoAccount == auth?.mid { reading?.videoTab = value }
+        }
+        #endif
         .task(id: auth?.mid) {
+            #if os(macOS)
+            tab = reading?.videoSection(account: env.repository.biliAuthStore.auth?.mid) ?? 0
+            #else
             tab = 0
+            #endif
             if auth == nil {
                 if hot.isEmpty { await loadHot() }
+                #if os(macOS)
                 if loginMode == .qr { await generateQr() }
+                #endif
             } else {
                 await reload()
             }
         }
-        .task(id: qr?.qrcodeKey) { await pollLoop() }
         #if os(iOS)
         .toolbar {
             if embedded && selectedUp == nil {
                 ToolbarItem(placement: .topBarTrailing) { accountButton }
             }
         }
-        #endif
+        .sheet(isPresented: $showLoginDialog) { accountPanel }
+        #else
+        .task(id: qr?.qrcodeKey) { await pollLoop() }
         .sheet(isPresented: $showLoginDialog) { loginDialog }
+        #endif
     }
 
+    #if os(iOS)
+    /// 两个入口共用账号管理。单独打开时不加载热门、关注或动态。
+    private var accountPanel: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("关联后可查看哔哩哔哩的关注和投稿。收听播客无需登录。")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    if let auth {
+                        Label("已关联", systemImage: "checkmark.circle")
+                        BiliAccountIdentity(nickname: auth.uname, number: auth.mid)
+                            .id(auth.mid)
+                        Button("退出登录", role: .destructive) { signOut() }
+                    } else {
+                        Picker("", selection: $loginMode) {
+                            Text("短信登录").tag(LoginMode.sms)
+                            Text("扫码登录").tag(LoginMode.qr)
+                        }
+                        .pickerStyle(.segmented)
+                        if loginMode == .qr {
+                            loginPane
+                                .task { await generateQr() }
+                                .task(id: qr?.qrcodeKey) { await pollLoop() }
+                                .onDisappear { qr = nil }
+                        } else {
+                            SmsLoginView { showLoginDialog = false }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+            }
+            .navigationTitle("哔哩哔哩账号")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("完成") {
+                        if embedded { showLoginDialog = false } else { dismiss() }
+                    }
+                }
+            }
+        }
+    }
+    #else
     /// 1.1.6:右上角入口弹的登录对话框,扫码 / 短信两个 tab。
     private var loginDialog: some View {
         VStack(spacing: 12) {
@@ -213,6 +290,8 @@ struct BilibiliFollowSheet: View {
         .frame(minWidth: 360, idealWidth: 420, minHeight: 340, idealHeight: 440)
         .preferredColorScheme(Theme.colorScheme(settings.themeMode))
     }
+
+    #endif
 
     // MARK: - 扫码登录
 
@@ -260,7 +339,7 @@ struct BilibiliFollowSheet: View {
         guard let key = qr?.qrcodeKey else { return }
         while !Task.isCancelled, env.repository.biliAuthStore.cookieHeader() == nil {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            guard let current = qr?.qrcodeKey, current == key else { return }
+            guard !Task.isCancelled, let current = qr?.qrcodeKey, current == key else { return }
             let result = await source.qrcodePoll(key)
             switch result.state {
             case .waiting: qrMessage = NSLocalizedString("等待扫码", comment: "")
@@ -457,6 +536,9 @@ struct BilibiliFollowSheet: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        #if os(macOS)
+                        .libraryRow(ep.id)
+                        #endif
                         Divider()
                     }
                     if let onMore, hasMore || loadingMore || moreFailed {
@@ -465,6 +547,9 @@ struct BilibiliFollowSheet: View {
                     }
                 }
             }
+            #if os(macOS)
+            .libraryList(.videoFeed)
+            #endif
         }
     }
 
@@ -512,6 +597,9 @@ struct BilibiliFollowSheet: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            #if os(macOS)
+                            .libraryRow(up.id)
+                            #endif
                             Divider()
                         }
                         if followingHasMore || followingLoadingMore || followingMoreFailed {
@@ -522,6 +610,9 @@ struct BilibiliFollowSheet: View {
                         }
                     }
                 }
+                #if os(macOS)
+                .libraryList(.following)
+                #endif
             }
         }
     }
@@ -555,5 +646,61 @@ struct BilibiliFollowSheet: View {
         #else
         return Image(uiImage: UIImage(cgImage: cg))
         #endif
+    }
+}
+
+// 身份变动时由父级重建，默认界面与辅助树均不含数字 ID。
+struct BiliAccountIdentity: View {
+    let nickname: String
+    let number: String
+    @State private var showingDetails = false
+    @State private var copied = false
+
+    var body: some View {
+        HStack {
+            Text(verbatim: nickname).lineLimit(1)
+                .accessibilityIdentifier("bilibili.nickname")
+            if !number.isEmpty {
+                Button("账号详情") {
+                    copied = false
+                    showingDetails = true
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("bilibili.details")
+                .popover(isPresented: $showingDetails) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(verbatim: nickname).font(.headline)
+                        Text(verbatim: "ID · " + number).monospacedDigit()
+                            .accessibilityIdentifier("bilibili.number")
+                        HStack {
+                            Button {
+                                #if os(macOS)
+                                let board = NSPasteboard.general
+                                board.clearContents()
+                                copied = board.setString(number, forType: .string)
+                                #else
+                                UIPasteboard.general.string = number
+                                copied = true
+                                #endif
+                            } label: {
+                                Text(copied ? "已复制" : "复制账号 ID")
+                            }
+                            .accessibilityIdentifier("bilibili.copy")
+                            Spacer()
+                            Button("完成") { showingDetails = false }
+                        }
+                    }
+                    .padding(20)
+                    .frame(idealWidth: 300)
+                    #if os(iOS)
+                    .presentationDetents([.medium])
+                    #else
+                    .frame(width: 300)
+                    #endif
+                }
+            }
+        }
+        .font(.callout)
+        .onDisappear { showingDetails = false }
     }
 }

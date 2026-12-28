@@ -4,6 +4,7 @@ import android.content.Context
 import com.yuyin.reverb.data.local.DownloadStore
 import com.yuyin.reverb.data.local.FeedAuthStore
 import com.yuyin.reverb.data.local.SettingsStore
+import com.yuyin.reverb.data.model.DownloadedEpisode
 import com.yuyin.reverb.data.model.DownloadStatus
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.util.ShortHash
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -53,12 +55,13 @@ object DownloadManager {
     private fun blockedByCellular(): Boolean =
         com.yuyin.reverb.util.CellularGate.blocked(settings, if (::appCtx.isInitialized) appCtx else null)
 
-    fun deleteAll() {
-        if (!::store.isInitialized) return
-        com.yuyin.reverb.util.Logger.i(TAG, "deleteAll count=${store.downloads.value.size}")
-        store.downloads.value.forEach { runCatching { File(it.localPath).delete() } }
-        store.clearAll()
-        _states.value = emptyMap()
+    fun deleteFiles(selected: List<DownloadedEpisode>): Boolean {
+        if (!::store.isInitialized) return false
+        val removed = store.deleteFiles(selected)
+        _states.update { states -> states.filterNot { (id, state) ->
+            id in removed && state == DownloadStatus.Completed
+        } }
+        return removed.size == selected.size
     }
 
     fun usageBytes(): Long =
@@ -102,7 +105,10 @@ object DownloadManager {
                 val req = builder.build()
                 client.newCall(req).execute().use { resp ->
                     val body = resp.body
-                    if (!resp.isSuccessful || body == null) {
+                    // 下架后有的链接返回 200 和一页提示，不能把网页当离线音频。
+                    if (!resp.isSuccessful || body == null || body.contentType()?.let {
+                            it.type == "text" || it.subtype == "json" || it.subtype == "xml"
+                        } == true) {
                         com.yuyin.reverb.util.Logger.w(TAG, "download http ${resp.code} id=$id")
                         setState(id, DownloadStatus.Failed)
                         return@launch
@@ -128,6 +134,11 @@ object DownloadManager {
                             }
                         }
                     }
+                    if (read == 0L || (total > 0 && read != total)) {
+                        target.delete()
+                        setState(id, DownloadStatus.Failed)
+                        return@launch
+                    }
                     store.add(episode, target.absolutePath)
                     com.yuyin.reverb.util.Logger.i(TAG, "download complete id=$id path=${target.absolutePath} bytes=$read")
                     setState(id, DownloadStatus.Completed)
@@ -147,11 +158,11 @@ object DownloadManager {
     }
 
     private fun setState(id: String, s: DownloadStatus) {
-        _states.value = _states.value.toMutableMap().apply { put(id, s) }
+        _states.update { it + (id to s) }
     }
 
     private fun removeState(id: String) {
-        _states.value = _states.value.toMutableMap().apply { remove(id) }
+        _states.update { it - id }
     }
 
     private fun fileName(id: String, url: String): String {

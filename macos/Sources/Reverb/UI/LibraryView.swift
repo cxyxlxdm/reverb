@@ -1,19 +1,18 @@
 import SwiftUI
 
-/// 音阁(1.1.8):桌面端用**横向 tab** 切换订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 音乐 / 电台,
-/// 不再像手机那样一行一个入口再推子页 —— 八行菜单在桌面既占地方又不好看。
-/// tab 内容直接铺在下方;电台关掉时那格不出现。
+/// 同一份选择驱动侧栏和窄窗目录，窗口变宽时恢复用户的折叠偏好。
 struct LibraryView: View {
+    @Environment(\.columnActive) private var columnActive
     enum Section: String, CaseIterable, Identifiable, Hashable {
-        case subscriptions = "订阅"
+        case subscriptions = "我的订阅"
         case favorites = "收藏"
         case downloads = "下载"
         case queue = "待播"
-        case history = "历史"
+        case history = "播放历史"
         case notes = "批注"
         case bilibili = "哔哩哔哩"
         case music = "音乐"
-        case radio = "电台"
+        case radio = "直播电台"
         var id: String { rawValue }
 
         var symbol: String {
@@ -31,77 +30,112 @@ struct LibraryView: View {
         }
     }
 
+    struct Directory {
+        static let width: CGFloat = 208
+        let sidebar: Bool
+        let sections: [Section]
+
+        init(compact: Bool, collapsed: Bool, radioEnabled: Bool) {
+            sidebar = !compact && !collapsed
+            sections = Section.allCases.filter { radioEnabled || $0 != .radio }
+        }
+    }
+
+    @Environment(\.desktopLayout) private var layout
+    @SceneStorage("library.sidebar.collapsed") private var collapsed = false
+    @FocusState private var directoryFocused: Bool
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var settings: SettingsStore
-    /// 换 tab 时清掉根栈里的频道/UP 主页 —— 否则停在详情页点别的 tab 看着像没反应
-    /// (与根视图切「发现/追更/音阁」时那条同一口径)。
-    @Binding var path: NavigationPath
+    @Binding var path: [Podcast]
+    @State private var historyRange = LibraryHistoryRange.all
+    @State private var reading = LibraryReading()
     @State private var selected: Section = .subscriptions
     @State private var showListenStats = false
 
-    private var visibleSections: [Section] {
-        settings.radioEnabled ? Section.allCases : Section.allCases.filter { $0 != .radio }
+    private var directory: Directory {
+        Directory(compact: layout.compact, collapsed: collapsed, radioEnabled: settings.radioEnabled)
     }
 
-    private var accent: Color { Theme.accent(settings.accentIndex) }
+    private var sidebar: some View {
+        List(directory.sections, selection: Binding<Section?>(
+            get: { selected }, set: { if let value = $0 { selected = value } }
+        )) { section in
+            Label(LocalizedStringKey(section.rawValue), systemImage: section.symbol)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 4)
+                .tag(section)
+        }
+        .listStyle(.sidebar)
+        .accessibilityLabel(Text("音阁目录"))
+        .frame(width: Directory.width)
+    }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            // 横向 tab:文字 + 当前格下方一道强调色短线。不用 Picker(.segmented):
-            // 八格挤在一个原生分段控件里既窄又糊,文字 tab 桌面上一眼能扫完。
-            // 居中必须从 GeometryReader 拿视口宽:横向 ScrollView 给内容的是无上界宽度提案,
-            // `.frame(maxWidth: .infinity)` 会跟着内容宽走,八格仍然贴左(2026-12-18 修)。
-            // 这里显式把 frame 的 minWidth 钉成视口宽 —— 内容窄时 alignment 生效居中,
-            // 内容宽时 frame 自动跟着内容走,外层照常滚动。
-            GeometryReader { geo in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        ForEach(visibleSections) { s in
-                            Button {
-                                selected = s
-                                path = NavigationPath()
-                            } label: {
-                                Text(LocalizedStringKey(s.rawValue))
-                                    .font(.system(size: 13, weight: selected == s ? .semibold : .regular))
-                                    .foregroundStyle(selected == s ? accent : .secondary)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 10)
-                                    .overlay(alignment: .bottom) {
-                                        Rectangle()
-                                            .frame(height: 2)
-                                            .foregroundStyle(accent)
-                                            .opacity(selected == s ? 1 : 0)
-                                    }
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, Metrics.pagePadding)
-                    .frame(minWidth: geo.size.width, alignment: .center)
+    private var dropdown: some View {
+        HStack {
+            Picker("音阁目录", selection: $selected) {
+                ForEach(directory.sections) { section in
+                    Label(LocalizedStringKey(section.rawValue), systemImage: section.symbol)
+                        .tag(section)
                 }
             }
-            .frame(height: 40)
-            Divider()
-
-            // `.id(selected)` 让每个 tab 各持一份选择态/确认弹窗状态,切回来是干净的一页。
-            LibrarySectionPage(segment: selected)
-                .id(selected)
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(width: Directory.width)
+            Spacer()
         }
-        .navigationTitle("音阁")
-        // 电台开关被关掉时,若当前正停在电台格,退回第一格(与可见 tab 列表保持一致)。
+        .padding(.horizontal, Metrics.pagePadding)
+        .padding(.vertical, 8)
+    }
+
+    private var focusBorder: some View {
+        RoundedRectangle(cornerRadius: 6)
+            .strokeBorder(Color.accentColor, lineWidth: directoryFocused ? 2 : 0)
+            .allowsHitTesting(false)
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if directory.sidebar {
+                sidebar.focused($directoryFocused)
+                    .overlay { focusBorder }
+                Divider()
+            }
+            VStack(spacing: 0) {
+                if !directory.sidebar {
+                    dropdown.focused($directoryFocused)
+                        .overlay { focusBorder }
+                    Divider()
+                }
+                LibrarySectionPage(segment: selected, historyRange: $historyRange)
+                    .environment(\.libraryReading, reading)
+                    .id(selected)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .onChange(of: selected) { _ in path = [] }
         .onChange(of: settings.radioEnabled) { enabled in
             if !enabled && selected == .radio {
                 selected = .subscriptions
-                path = NavigationPath()
+                path = []
             }
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { showListenStats = true } label: {
-                    Label("收听时长", systemImage: "chart.bar.xaxis")
+            if columnActive {
+                if !layout.compact {
+                    ToolbarItem(placement: .navigation) {
+                        Button { collapsed.toggle() } label: {
+                            Label(collapsed ? "显示音阁侧栏" : "隐藏音阁侧栏", systemImage: "sidebar.left")
+                        }
+                        .help(collapsed ? Text("显示音阁侧栏") : Text("隐藏音阁侧栏"))
+                    }
                 }
-                .help("收听时长")
+                ToolbarItem(placement: .primaryAction) {
+                    Button { showListenStats = true } label: {
+                        Label("收听时长", systemImage: "chart.bar.xaxis")
+                    }
+                    .help("收听时长")
+                }
             }
         }
         .sheet(isPresented: $showListenStats) {
@@ -114,9 +148,18 @@ struct LibraryView: View {
 }
 
 /// 音阁某个 tab 的内容:订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台。
-/// 由上方横向 tab 直接切换(不再推子页);工具栏只放当前 tab 自己的动作。
+/// 由侧栏或下拉目录直接切换(不再推子页);工具栏只放当前 tab 自己的动作。
 struct LibrarySectionPage: View {
+    @Environment(\.columnActive) private var columnActive
     let segment: LibraryView.Section
+    @Binding var historyRange: LibraryHistoryRange
+
+    private var historyEpisodes: [Episode] {
+        guard let interval = historyRange.interval(at: Date()) else { return env.history.history.map(\.episode) }
+        let start = interval.start.timeIntervalSince1970
+        let end = interval.end.timeIntervalSince1970
+        return env.history.history.compactMap { (start..<end).contains($0.updatedAt) ? $0.episode : nil }
+    }
 
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
@@ -139,7 +182,7 @@ struct LibrarySectionPage: View {
         switch segment {
         case .favorites: return env.favorites.favorites
         case .downloads: return downloads.downloads.map { $0.episode }
-        case .history: return env.history.history.map { $0.episode }
+        case .history: return historyEpisodes
         case .subscriptions, .queue, .notes, .music, .bilibili, .radio: return []
         }
     }
@@ -226,40 +269,54 @@ struct LibrarySectionPage: View {
         }
         .overlay(alignment: .top) { TopToast(text: selection.toast) }
         .toolbar {
-            if let tag = segmentTag {
-                ToolbarItem(placement: .primaryAction) {
-                    PlayModeButton(tag: tag)
-                }
-            }
-            if segment == .queue && !player.userQueue.isEmpty {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(role: .destructive) { confirmClearQueue = true } label: {
-                        Label("清空", systemImage: "trash")
-                    }
-                    .help("清空待播")
-                }
-            }
-            if segment == .history && !env.history.history.isEmpty {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(role: .destructive) { confirmClearHistory = true } label: {
-                        Label("清空", systemImage: "trash")
-                    }
-                    .help("清空播放历史")
-                }
-            }
-            // 多选只在有单集的三段里出现(订阅是宫格、待播是队列本体、批注不是单集行)。
-            if !selectableEpisodes.isEmpty {
-                if selection.selecting {
-                    EpisodeBatchToolbar(episodes: selectableEpisodes,
-                                        selecting: $selection.selecting, picked: $selection.picked) {
-                        selection.enqueue(from: selectableEpisodes, using: player, log: "列=音阁")
-                    }
-                } else {
+            if columnActive {
+                if let tag = segmentTag {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { selection.selecting = true } label: {
-                            Label("选择", systemImage: "checklist")
+                        PlayModeButton(tag: tag)
+                    }
+                }
+                if segment == .queue && !player.userQueue.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(role: .destructive) { confirmClearQueue = true } label: {
+                            Label("清空", systemImage: "trash")
                         }
-                        .help("选择多集")
+                        .help("清空待播")
+                    }
+                }
+                if segment == .history && !env.history.history.isEmpty && !selection.selecting {
+                    ToolbarItem(placement: .primaryAction) {
+                        Picker("筛选播放历史", selection: $historyRange) {
+                            ForEach(LibraryHistoryRange.allCases, id: \.self) { range in
+                                Text(LocalizedStringKey(range.rawValue)).tag(range)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                    }
+                }
+                // 清空会删除所有续播位置，只在全量历史下提供。
+                if segment == .history && historyRange == .all && !env.history.history.isEmpty && !selection.selecting {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(role: .destructive) { confirmClearHistory = true } label: {
+                            Label("清空", systemImage: "trash")
+                        }
+                        .help("清空播放历史")
+                    }
+                }
+                // 多选只在有单集的三段里出现(订阅是宫格、待播是队列本体、批注不是单集行)。
+                if !selectableEpisodes.isEmpty {
+                    if selection.selecting {
+                        EpisodeBatchToolbar(episodes: selectableEpisodes,
+                                            selecting: $selection.selecting, picked: $selection.picked) {
+                            selection.enqueue(from: selectableEpisodes, using: player, log: "列=音阁")
+                        }
+                    } else {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button { selection.selecting = true } label: {
+                                Label("选择", systemImage: "checklist")
+                            }
+                            .help("选择多集")
+                        }
                     }
                 }
             }
@@ -272,7 +329,7 @@ struct LibrarySectionPage: View {
     /// 一份清单两处显示,不各写一遍。区别只在推频道页的方式 —— 这里就在根栈里,
     /// 走 `NavigationLink`;队列页那张 sheet 交给根视图(见 `QueueList` 的参数注释)。
     private var queueSegment: some View {
-        QueueList()
+        QueueList().libraryList(.section(segment))
     }
 
     // MARK: - 订阅
@@ -287,6 +344,7 @@ struct LibrarySectionPage: View {
                         ForEach(env.subscriptions.subscriptions) { p in
                             NavigationLink(value: p) { PodcastCard(podcast: p) }
                                 .buttonStyle(.plain)
+                                .libraryRow(p.id)
                         }
                     }
                     .frame(maxWidth: Metrics.contentMaxWidth)
@@ -295,6 +353,7 @@ struct LibrarySectionPage: View {
                     .padding(.top, 4)
                     .padding(.bottom, Metrics.sectionSpacing)
                 }
+                .libraryList(.section(segment))
             }
         }
     }
@@ -333,6 +392,7 @@ struct LibrarySectionPage: View {
                                     .help("取消收藏")
                                 }
                             }
+                            .libraryRow(ep.id)
                         }
                     }
                     .frame(maxWidth: Metrics.contentMaxWidth)
@@ -340,6 +400,7 @@ struct LibrarySectionPage: View {
                     .padding(.horizontal, Metrics.pagePadding)
                     .padding(.vertical, 8)
                 }
+                .libraryList(.section(segment))
             }
         }
     }
@@ -354,11 +415,13 @@ struct LibrarySectionPage: View {
     }
 
     private var historyList: some View {
-        Group {
+        let items = historyEpisodes
+        return Group {
             if env.history.history.isEmpty {
                 StateView(symbol: "clock.arrow.circlepath", text: "暂无播放历史")
+            } else if items.isEmpty {
+                StateView(symbol: "clock", text: "这段时间没有播放记录")
             } else {
-                let items = env.history.history.map { $0.episode }
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(items) { ep in
@@ -379,6 +442,7 @@ struct LibrarySectionPage: View {
                                 // 发现页「继续收听」卡还有 —— 见 `EpisodeContextMenu` 注释。
                                 .episodeContextMenu(ep, enabled: !selection.selecting,
                                                     onMarkUnplayed: markUnplayedAction(ep))
+                                .libraryRow(ep.id)
                         }
                     }
                     .frame(maxWidth: Metrics.contentMaxWidth)
@@ -386,6 +450,8 @@ struct LibrarySectionPage: View {
                     .padding(.horizontal, Metrics.pagePadding)
                     .padding(.vertical, 8)
                 }
+                .libraryList(.history(historyRange))
+                .id(historyRange)
             }
         }
     }
@@ -403,6 +469,7 @@ struct LibrarySectionPage: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
+                        NoteReplayEntry()
                         ForEach(env.notes.notes) { n in
                             HStack(spacing: 12) {
                                 EpisodeArtworkLink(episode: n.episode, size: 54, corner: 10)
@@ -442,6 +509,7 @@ struct LibrarySectionPage: View {
                             }
                             .padding(.vertical, 14)
                             .frame(minHeight: 74)
+                            .libraryRow(n.id)
                         }
                     }
                     .frame(maxWidth: Metrics.contentMaxWidth)
@@ -449,6 +517,7 @@ struct LibrarySectionPage: View {
                     .padding(.horizontal, Metrics.pagePadding)
                     .padding(.vertical, 8)
                 }
+                .libraryList(.section(segment))
             }
         }
     }
@@ -510,6 +579,7 @@ struct LibrarySectionPage: View {
                                     .help("删除下载")
                                 }
                             }
+                            .libraryRow(ep.id)
                         }
                     }
                     .frame(maxWidth: Metrics.contentMaxWidth)
@@ -517,6 +587,7 @@ struct LibrarySectionPage: View {
                     .padding(.horizontal, Metrics.pagePadding)
                     .padding(.vertical, 8)
                 }
+                .libraryList(.section(segment))
             }
         }
     }

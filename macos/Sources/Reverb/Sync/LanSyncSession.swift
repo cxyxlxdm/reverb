@@ -8,17 +8,57 @@ enum LanSyncStage: Equatable {
     case merging
 }
 
-/// 一次同步的**增量**读数。`total` 为 0 时界面上不该出现"新增 0 · 0 · 0"。
+/// 只统计这台设备实际改变的内容。缺少映射或重复标识时保留「未知」。
+enum LanSyncCategory: String, CaseIterable {
+    case subscriptions = "订阅", favorites = "收藏", stamps = "听觉印记", notes = "批注"
+    case history = "历史", positions = "续播位置", stats = "收听时长"
+}
+
+struct LanSyncDelta: Equatable {
+    var added = 0
+    var updated = 0
+    var removed = 0
+
+    static func compare<T: Equatable>(_ before: [String: T], _ after: [String: T]) -> Self {
+        var result = Self()
+        for (key, value) in after {
+            if let old = before[key] {
+                if old != value { result.updated += 1 }
+            } else { result.added += 1 }
+        }
+        result.removed = before.keys.filter { after[$0] == nil }.count
+        return result
+    }
+
+    static func compare<T: Equatable>(_ before: [T], _ after: [T], key: (T) -> String) -> Self? {
+        func index(_ rows: [T]) -> [String: T]? {
+            var result: [String: T] = [:]
+            for row in rows {
+                let id = key(row)
+                guard !id.isEmpty, result[id] == nil else { return nil }
+                result[id] = row
+            }
+            return result
+        }
+        guard let old = index(before), let new = index(after) else { return nil }
+        return compare(old, new)
+    }
+}
+
+typealias LanSyncChanges = [LanSyncCategory: LanSyncDelta]
+
 struct LanSyncResult: Equatable {
     let peerName: String
-    let subscriptions: Int
-    let favorites: Int
-    let stamps: Int
-    let notes: Int
-    let history: Int
-    let stats: Int
+    let changes: LanSyncChanges
 
-    var total: Int { subscriptions + favorites + stamps + notes + history + stats }
+    var totals: LanSyncDelta? {
+        guard changes.count == LanSyncCategory.allCases.count else { return nil }
+        return changes.values.reduce(into: LanSyncDelta()) { sum, row in
+            sum.added += row.added
+            sum.updated += row.updated
+            sum.removed += row.removed
+        }
+    }
 }
 
 /// 一次完整的配对 + 合并会话。**两端跑的是同一份代码,只有 initiator 一个布尔量的差别**:
@@ -39,7 +79,7 @@ struct LanSyncResult: Equatable {
 /// 不必起应用容器。整份快照先算 SHA-256 再校验,半截数据不会进 `apply`。
 final class LanSyncSession {
     typealias BuildSnapshot = () async throws -> String
-    typealias ApplySnapshot = (String) async throws -> [Int]
+    typealias ApplySnapshot = (String) async throws -> LanSyncChanges
     typealias Confirm = (_ peerName: String, _ code: String) async -> Bool
     typealias Stage = (_ peerName: String, _ stage: LanSyncStage, _ percent: Int) async -> Void
 
@@ -88,7 +128,9 @@ final class LanSyncSession {
         _ = try await expect("confirm")
 
         let result = initiator ? try await runInitiator() : try await runResponder()
-        Log.i("LanSync.Session", "同步完成 peer=\(peerName) added subs=\(result.subscriptions) favs=\(result.favorites) stamps=\(result.stamps) notes=\(result.notes) history=\(result.history) stats=\(result.stats)")
+        if let counts = result.totals {
+            Log.i("LanSync.Session", "同步完成 added=\(counts.added) updated=\(counts.updated) removed=\(counts.removed)")
+        }
         return result
     }
 
@@ -186,14 +228,14 @@ final class LanSyncSession {
             await self.stage(self.peerName, .receiving, p)
         }
         await stage(peerName, .merging, 0)
-        let added = try await applySnapshot(remote)
+        let changes = try await applySnapshot(remote)
         await stage(peerName, .sending, 0)
         try await sendSnapshot { [weak self] p in
             guard let self else { return }
             await self.stage(self.peerName, .sending, p)
         }
         _ = try await expect("ack")
-        return result(added)
+        return LanSyncResult(peerName: peerName, changes: changes)
     }
 
     private func runResponder() async throws -> LanSyncResult {
@@ -208,9 +250,9 @@ final class LanSyncSession {
             await self.stage(self.peerName, .receiving, p)
         }
         await stage(peerName, .merging, 0)
-        let added = try await applySnapshot(merged)
+        let changes = try await applySnapshot(merged)
         try await channel.send(["t": "ack"])
-        return result(added)
+        return LanSyncResult(peerName: peerName, changes: changes)
     }
 
     // MARK: - 快照
@@ -294,18 +336,5 @@ final class LanSyncSession {
             throw LanSyncException(.protocolProblem, "期待 \(type),收到 \(t)")
         }
         return frame
-    }
-
-    private func result(_ added: [Int]) -> LanSyncResult {
-        func at(_ i: Int) -> Int { i < added.count ? added[i] : 0 }
-        return LanSyncResult(
-            peerName: peerName,
-            subscriptions: at(0),
-            favorites: at(1),
-            stamps: at(2),
-            notes: at(3),
-            history: at(4),
-            stats: at(5)
-        )
     }
 }

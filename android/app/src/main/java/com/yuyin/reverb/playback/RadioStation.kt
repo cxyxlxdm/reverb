@@ -54,7 +54,7 @@ object RadioStation {
     private const val TAG = "Radio"
 
     /** 开台:抓第一首并播放;成功返回 true,抓不到返回 false(不进入电台模式)。 */
-    suspend fun start(mode: Mode): Boolean {
+    suspend fun start(mode: Mode, onEmpty: () -> Unit = {}): Boolean {
         if (!contentEnabled()) return false
         val generation = ++requestGeneration
         com.yuyin.reverb.util.Logger.i(TAG, "start mode=$mode region='$region'")
@@ -67,6 +67,7 @@ object RadioStation {
             com.yuyin.reverb.util.Logger.w(TAG, "start failed, no episode mode=$mode")
             PlayerController.stopRadio()
             _mode.value = null
+            onEmpty()
             return false
         }
         PlayerController.playRadioEpisode(ep)
@@ -76,11 +77,11 @@ object RadioStation {
     /** 换台/下一首:交给 PlayerController(电台会前进历史或抓新随机)。 */
     fun skip() = PlayerController.next()
 
-    fun stop() {
+    fun stop(pauseEpisode: Boolean = false) {
         requestGeneration++
         preparingGeneration = -1
         _preparingMode.value = null
-        PlayerController.stopRadio()
+        PlayerController.stopRadio(pauseEpisode)
         _mode.value = null
     }
 

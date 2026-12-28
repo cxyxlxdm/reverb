@@ -381,7 +381,7 @@ export struct PodcastDetailPage {
                     .fontColor(this.scheme.onSurfaceVariant)
                   Button(L.s('action_retry'))
                     .fontSize(TypeScale.label * this.fontScale)
-                    .backgroundColor(this.scheme.primary)
+                    .backgroundColor(this.scheme.primaryContainer)
                     .fontColor(this.scheme.onPrimary)
                     // 手动重试绕过熔断:熔断只挡自动/同域连续请求,不挡用户明确要求的那一次。
                     .onClick(() => this.load(true))
@@ -505,7 +505,8 @@ export struct PodcastDetailPage {
           if (this.display().isPaid) {
             Text(L.s('paid_show'))
               .fontSize(TypeScale.caption * this.fontScale)
-              .fontColor(this.scheme.secondary)
+              .fontWeight(600)
+              .fontColor(this.scheme.onSurface)
           }
         }
         .alignItems(HorizontalAlign.Start)
@@ -518,7 +519,7 @@ export struct PodcastDetailPage {
       Button(this.isSubscribed() ? L.s('action_subscribed') : L.s('action_subscribe'))
         .fontSize(TypeScale.label * this.fontScale)
         .fontColor(this.isSubscribed() ? this.scheme.primary : this.scheme.onPrimary)
-        .backgroundColor(this.isSubscribed() ? Color.Transparent : this.scheme.primary)
+        .backgroundColor(this.isSubscribed() ? Color.Transparent : this.scheme.primaryContainer)
         .borderWidth(this.isSubscribed() ? 1 : 0)
         .borderColor(this.scheme.primary)
         .borderRadius(18)

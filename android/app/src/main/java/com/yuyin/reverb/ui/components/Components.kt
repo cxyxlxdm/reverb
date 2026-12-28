@@ -1,6 +1,12 @@
 package com.yuyin.reverb.ui.components
 
 import android.widget.Toast
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.runtime.produceState
+import com.yuyin.reverb.util.Bytes
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,10 +25,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -34,6 +40,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Check
@@ -89,18 +97,24 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
 import coil.compose.AsyncImage
-import com.yuyin.reverb.data.local.InboxStore
+import coil.request.CachePolicy
+import coil.request.ImageRequest
+import com.yuyin.reverb.util.PublicationDate
+import androidx.compose.ui.platform.LocalConfiguration
 import com.yuyin.reverb.data.model.DownloadStatus
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.Podcast
@@ -108,9 +122,6 @@ import com.yuyin.reverb.data.remote.BilibiliSource
 import com.yuyin.reverb.playback.PlayMode
 import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.ui.theme.CeladonDim
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -135,15 +146,15 @@ fun PillChip(
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(text) },
+        label = { Text(text, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
         modifier = modifier,
         shape = RoundedCornerShape(percent = 50),
         border = null,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
         )
     )
 }
@@ -180,13 +191,13 @@ val LocalGlassBottomPad = staticCompositionLocalOf { 0.dp }
  * 用 `compositionLocalOf` 而不是 `static`:static 的语义是"值永不变",而这个是导航回调,
  * 一旦哪天改成按页提供,static 会让**所有读者**整体重建,症状还很难归因。
  */
-val LocalOpenPodcastChannel = compositionLocalOf<((String) -> Unit)?> { null }
+val LocalOpenPodcastChannel = compositionLocalOf<((Episode) -> Unit)?> { null }
 
 /// 三方封面总闸由根组合提供;默认 false,避免任何旁路组件在未装配时误联网。
 val LocalThirdPartyContentEnabled = compositionLocalOf { false }
 
 /**
- * 派生「点封面进频道页」的回调,三条门任一不满足就返回 null —— 返回 null 时封面**不加**
+ * 派生「进频道页」回调。单集列表用节目名，待播和迷你条用无播放图标的封面。返回 null 时不加
  * clickable,点击照旧落到整行(起播),不会出现"看着能点、点了没反应"。
  *
  * ① 外壳提供了入口(见 [LocalOpenPodcastChannel]);
@@ -198,26 +209,10 @@ val LocalThirdPartyContentEnabled = compositionLocalOf { false }
 fun coverChannelJump(episode: Episode, allow: Boolean = true): (() -> Unit)? {
     val open = LocalOpenPodcastChannel.current
     if (!allow || open == null || episode.feedUrl.isBlank()) return null
-    return { open(episode.feedUrl) }
+    return { open(episode) }
 }
 
-/**
- * 分类玻璃条:悬浮胶囊条 + 一颗透明胶囊指示器,**随内容 Pager 的拖动 1:1 平移**。
- * 与鸿蒙端 ChipsRow/ChipsCapsule 同一套设计(装机验收基准),但实现简单得多:
- * Compose 的 PagerState 原生给出连续页位置(currentPage + currentPageOffsetFraction),
- * 不需要鸿蒙那种手写回调总线 —— 这也是 H88/H89 两坑存在的根因(Swiper 不暴露进度)。
- *
- * @param progress 连续页位置,如 `{ pagerState.currentPage + pagerState.currentPageOffsetFraction }`。
- *   以 lambda 传入:拖拽期逐帧读它的状态,**只有胶囊这一颗小组件逐帧重建**,
- *   chips 行与调用方(整页)不参与 —— 同鸿蒙 H64 的最小重建面原则。
- * @param selected 高亮项(调用方传 pagerState.currentPage 即可,过半自动预切,
- *   与鸿蒙 dragTarget 语义一致;只在翻页瞬间离散变化,不会拖累整页重建)。
- * @param trailing 跟在最后一枚 chip **后面**、会随 chips 一起横滚的补充项(如「排序」)。
- * @param endAction 钉在**条内右端**、不随 chips 滚的按钮(如「清空」「宫格切换」)。
- *   由条自己摆在末尾 ⇒ 天然垂直居中、且永远贴着条的右缘,调用方不要再补对中偏移。
- *   ⚠️ 传了不等于一定占位:lambda 里若用 `if` 判断显示与否,不显示时它会留 8dp 空档。
- *   鸿蒙 `ChipsRow` 有同名同语义的 `@BuilderParam`,改一处要两端一起改。
- */
+/** 仅选中项有底色。指示器跟随翻页，全部分类入口不参与横向滚动。 */
 @Composable
 fun GlassChipsRow(
     labels: List<String>,
@@ -225,7 +220,6 @@ fun GlassChipsRow(
     progress: () -> Float,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    trailing: (@Composable RowScope.() -> Unit)? = null,
     endAction: (@Composable () -> Unit)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -233,12 +227,13 @@ fun GlassChipsRow(
     val density = LocalDensity.current
     // 各 chip 在滚动内容坐标系里的 x/宽(非 lazy Row:分类 ≤19 个,全量摆的开销可忽略,
     // 换 LazyRow 的话胶囊就得跟着滚动补偿逐项组合,得不偿失)
-    val metrics = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val chipHeight = with(density) { MaterialTheme.typography.labelLarge.lineHeight.toDp() + 14.dp }
+    val metrics = remember(labels, density) { mutableStateMapOf<Int, Pair<Float, Float>>() }
 
     // 横滑切到屏幕外的分类时,把选中 chip 滚进可视区(对齐鸿蒙 revealSelected:x - 80)。
     // 两个方向都要滚:向右换页滚进来,向左换页也滚回来 —— 只防「向后滚」的话,
     // 换到屏幕左侧的分类时 chip 永远停在屏幕外(H90 用户反馈)。
-    LaunchedEffect(selected, labels.size) {
+    LaunchedEffect(selected, labels, metrics[selected] != null) {
         val m = metrics[selected] ?: return@LaunchedEffect
         val revealPad = with(density) { 80.dp.toPx() }
         val target = (m.first - revealPad).roundToInt().coerceAtLeast(0)
@@ -248,95 +243,46 @@ fun GlassChipsRow(
     // 玻璃条原点(窗口坐标):chip 量测要以它为基准,见下
     var boxOriginX by remember { mutableStateOf(0f) }
 
-    Box(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        // 条**恒为通栏**(占满父容器给的可用宽)。中间一度改成"按内容收口"(见 H106),
-        // 装机反馈又改回来了:通栏是**稳定的一条**,收口之后每切一个分段条的右缘就跳一次
-        // (订阅段有按钮、收藏段没有 ⇒ 宽 1213 / 1070 两态),读起来像条在抖。
-        // 收口本来是治"右半截空白"的,而空白的正解是**把该段真正需要的动作放到右端**
-        // (见 LibraryScreen 的 endAction:每段都有按钮之后,通栏不再有死区)。
-        //
-        // 因此这里也不需要"量内容再 setState 改宽"那条路 —— 那是 H106 记录的首帧闪通栏
-        // 的成因,现在连需求都没了。
+    Row(
+        modifier.fillMaxWidth().background(colorScheme.background).padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(
-            Modifier
-                .onGloballyPositioned { boxOriginX = it.positionInWindow().x }
-                .fillMaxWidth()
-                .height(44.dp)
-                // 阴影外形必须用真胶囊(percent=50),不能用与外观同款的 21dp:
-                // 半径小于半高时,RenderNode 高程阴影的上下两条直边投影在形状中央
-                // 留下一条未覆盖的接缝,透过 α0.85 玻璃显形为白线(H92;21dp→6px,
-                // 19dp→17px,真胶囊→≈1px)。视觉裁剪仍用 21dp,观感不变。
-                .shadow(elevation = 6.dp, shape = RoundedCornerShape(percent = 50), clip = false)
-                .clip(RoundedCornerShape(21.dp))
-                .background(colorScheme.surface.copy(alpha = 0.85f))
-                .border(0.8.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(21.dp))
+            Modifier.weight(1f).clipToBounds()
+                .onGloballyPositioned { boxOriginX = it.positionInWindow().x },
+            contentAlignment = Alignment.CenterStart
         ) {
-            ChipsCapsule(metrics = metrics, count = labels.size, progress = progress, scroll = scroll)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // chips 段的宿主:占位仍由这层的 `weight(1f)` 负责(条宽 − 按钮段),
-                // 装得下就不滚、装不下才横滚。为什么多包一层 Box:右端那条渐隐带要贴在
-                // **chips 视口**的右缘,而不是玻璃条的右缘 —— 有按钮的那几段两者差着一个按钮段宽。
-                // Box 的子项是覆盖层、不占位,所以它不会把按钮推走(鸿蒙同处用一个 Stack 达成同一目的)。
-                Box(Modifier.weight(1f)) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(scroll)
-                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        labels.forEachIndexed { i, label ->
-                            val sel = i == selected
-                            // 选中态的底色交给胶囊,chip 自己只换文字色;颜色切换做 200ms 淡入淡出
-                            val bg by animateColorAsState(
-                                targetValue = if (sel) Color.Transparent else colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
-                                animationSpec = tween(200, easing = FastOutSlowInEasing),
-                                label = "chipBg$i"
-                            )
-                            val fg by animateColorAsState(
-                                targetValue = if (sel) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                animationSpec = tween(200, easing = FastOutSlowInEasing),
-                                label = "chipFg$i"
-                            )
-                            Box(
-                                Modifier
-                                    .onGloballyPositioned { c ->
-                                        // 用窗口坐标差换算成「玻璃条内容坐标」:positionInParent
-                                        // 是叶子布局坐标,不含 Row 自己的 padding(h=8dp),直接拿去
-                                        // 减 scroll 会让胶囊恒偏左一个 padding。窗口差天然带上
-                                        // padding、随滚动实时更新,补回 scroll.value 即成滚动
-                                        // 无关的内容坐标(见 ChipsCapsule 的减法)。
-                                        metrics[i] = c.positionInWindow().x - boxOriginX + scroll.value to
-                                            c.size.width.toFloat()
-                                    }
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(bg)
-                                    .clickable { onSelect(i) }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp)
-                            ) {
-                                Text(label, style = MaterialTheme.typography.labelLarge, color = fg)
-                            }
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        trailing?.invoke(this)
-                    }
-                    // `align` 要 BoxScope,所以在**这里**(调用点)传进去,组件内部只用普通 Modifier
-                    ChipsEdgeFade(
-                        scroll = scroll,
-                        color = colorScheme.surface,
-                        modifier = Modifier.align(Alignment.CenterEnd)
+            ChipsCapsule(height = chipHeight, metrics = metrics, count = labels.size, progress = progress, scroll = scroll)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(scroll),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                labels.forEachIndexed { i, label ->
+                    val sel = i == selected
+                    val fg by animateColorAsState(
+                        targetValue = if (sel) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        animationSpec = tween(200, easing = FastOutSlowInEasing),
+                        label = "chipFg$i"
                     )
-                }
-                // 条内右端的固定按钮。之前它是**父容器**的 CenterEnd 子项 —— 条一旦收口
-                // (不再通栏)它就会掉到条外面去,所以连 8dp 端距一起搬进这条 Row 的末尾,
-                // 天然贴着条的右缘、垂直居中。
-                // ⚠️ 也不要退回调用方那套 `.align(TopEnd) + padding(top=2dp)` 的手工对中 ——
-                // 那颗按钮原先浮在条**外面**,和 chips 的基线各算各的,一端改了另一端就漂(H96 同类)。
-                if (endAction != null) {
-                    Box(Modifier.padding(end = 8.dp)) { endAction() }
+                    Box(
+                        Modifier
+                            .onGloballyPositioned { c ->
+                                metrics[i] = c.positionInWindow().x - boxOriginX + scroll.value to c.size.width.toFloat()
+                            }
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .selectable(selected = sel, role = Role.Tab) { onSelect(i) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, style = MaterialTheme.typography.labelLarge, color = fg,
+                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                    }
                 }
             }
+            ChipsEdgeFade(scroll, colorScheme.background, Modifier.align(Alignment.CenterEnd).height(chipHeight))
         }
+        endAction?.invoke()
     }
 }
 
@@ -368,7 +314,6 @@ private fun ChipsEdgeFade(scroll: ScrollState, color: Color, modifier: Modifier 
     if (!moreRight) return
     Box(
         modifier
-            .fillMaxHeight()
             .width(GLASS_CHIPS_EDGE_FADE_W)
             .background(
                 Brush.horizontalGradient(
@@ -384,11 +329,11 @@ private fun ChipsEdgeFade(scroll: ScrollState, color: Color, modifier: Modifier 
  * 玻璃条里的透明胶囊指示器。两种驱动其实是同一条数据:Pager 的连续页位置
  * progress ∈ [0, n-1],整数部分与分数部分分别决定插值对与进度 —— 拖拽跟手与
  * 点击滑移自然统一,不需要鸿蒙端「live 插值 / spring 收尾」两套绘制态。
- * 胶囊滑到两颗 chip 之间的空档时底下只有玻璃 + 页面底色,染色 0.26/描边 0.30
- * 才读得出"在移动"(鸿蒙端实测调出的值,直接沿用)。
+ * 选中分类仅铺一层淡底，位置随翻页移动。
  */
 @Composable
 private fun ChipsCapsule(
+    height: Dp,
     metrics: Map<Int, Pair<Float, Float>>,
     count: Int,
     progress: () -> Float,
@@ -407,12 +352,11 @@ private fun ChipsCapsule(
     Box(
         Modifier
             .offset {
-                IntOffset((x ?: 0f).roundToInt(), 5.dp.roundToPx())
+                IntOffset((x ?: 0f).roundToInt(), 0)
             }
             .width(if (w != null && w > 0f) with(density) { w.toDp() } else 0.dp)
-            .height(34.dp)
-            .background(colorScheme.primary.copy(alpha = 0.26f), RoundedCornerShape(17.dp))
-            .border(0.8.dp, colorScheme.primary.copy(alpha = 0.30f), RoundedCornerShape(17.dp))
+            .height(height)
+            .background(colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(17.dp))
     )
 }
 
@@ -427,29 +371,11 @@ fun formatTime(ms: Long): String {
 
 fun formatDurationSec(sec: Long): String = if (sec <= 0) "" else formatTime(sec * 1000)
 
-/**
- * 单集发布日期的展示形态:中文 `2026年8月21日`,英文 `Aug 21, 2026`。
- *
- * 原先这里是 `episode.pubDate.take(16)` —— 直接把 RSS 里的 pubDate 原始串**截前 16 字符**。
- * 对 RFC-822 的源恰好得到想要的样子,但换成 ISO-8601 的源就会截出 `2026-08-21T10:00`
- * 这种半截货 —— 而 RSS 里两种都常见。取法改成**先解析再格式化**。
- *
- * 2026-12-04 的格式演化:先按 issue reverb-cast#1 固定成中文年月日(用户看不懂英文),
- * 同日用户补充"切到英文要自动变回英文日期",故改为**跟随界面语言**。语言取自
- * `Locale.getDefault()` —— 应用内切换已由 `LocaleUtil` 写进 default(见 SettingsStore.language),
- * 所以这里无需再读设置。格式串与苹果端各 lproj 对齐:zh=`yyyy年M月d日`、
- * en=`MMM d, yyyy`、fr/es=`d MMM yyyy`。解析失败仍退回截前 16 字符。
- */
+/** 直接取当前界面使用的语言，时区独立跟随设备。 */
+@Composable
 fun formatPubDate(raw: String): String {
-    val ms = InboxStore.parsePubMillis(raw)
-    if (ms <= 0L) return raw.trim().take(16)
-    val locale = Locale.getDefault()
-    val pattern = when (locale.language.lowercase(Locale.ROOT)) {
-        "zh" -> "yyyy年M月d日"
-        "fr", "es" -> "d MMM yyyy"
-        else -> "MMM d, yyyy"
-    }
-    return SimpleDateFormat(pattern, locale).format(Date(ms))
+    val locale = LocalConfiguration.current.locales[0]
+    return PublicationDate.display(raw, locale)
 }
 
 /** 人类可读的累计时长:"X 小时 Y 分" / "Y 分钟" / "小于 1 分钟"(用于收听时长展示)。 */
@@ -462,7 +388,7 @@ fun formatListenDuration(sec: Long): String {
 }
 
 @Composable
-fun Artwork(url: String, size: Int, corner: Int = 12) {
+fun Artwork(url: String, size: Int, corner: Int = 12, showPlaceholderIcon: Boolean = true, cacheOnly: Boolean = false) {
     val thirdPartyEnabled = LocalThirdPartyContentEnabled.current
     val shape = RoundedCornerShape(corner.dp)
     // 默认图标垫在底下:地址为空、还在加载、或者地址失效(封面 404)时都露出它。
@@ -474,14 +400,18 @@ fun Artwork(url: String, size: Int, corner: Int = 12) {
             .background(CeladonDim.copy(alpha = 0.18f)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
+        if (showPlaceholderIcon) Icon(
             Icons.Rounded.GraphicEq,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary
         )
         if (thirdPartyEnabled && url.isNotBlank()) {
+            val context = LocalContext.current
+            val model: Any = if (cacheOnly) remember(url, context) {
+                ImageRequest.Builder(context).data(url).networkCachePolicy(CachePolicy.DISABLED).build()
+            } else url
             AsyncImage(
-                model = url,
+                model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -553,12 +483,12 @@ fun PodcastListItem(podcast: Podcast, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Artwork(podcast.artworkUrl, size = 60)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 podcast.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -577,9 +507,10 @@ fun PodcastListItem(podcast: Podcast, onClick: () -> Unit) {
             }
             if (podcast.isPaid) {
                 Text(
-                    "付费",
+                    stringResource(R.string.paid_tag),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
@@ -596,6 +527,7 @@ fun EpisodeListItem(
     downloadStatus: DownloadStatus? = null,
     onDownload: (() -> Unit)? = null,
     onDeleteDownload: (() -> Unit)? = null,
+    downloadedPath: String? = null,
     /**
      * 这颗下载键**置灰但留着**(而不是传 null 让整格消失)。
      *
@@ -656,9 +588,6 @@ fun EpisodeListItem(
     /// 一步入队比长按菜单顺手。Compose 里子 IconButton 消费点击,行 ripple 不会连带亮起
     /// —— 鸿蒙那边要靠 stopPropagation 手工截断的问题,这边的系统行为本来就是对的。
     showQueueAdd: Boolean = false,
-    /// 点封面跳进这一集所属的频道页(判据见 [coverChannelJump])。
-    /// **频道详情页传 false**,其余调用方不用管 —— 是否真的可点还要看外壳有没有提供入口。
-    coverOpensChannel: Boolean = true,
     /// ---- 多选(批量加入待播)----
     /// 选择模式由**调用方的已选集合**驱动(见各列表页的 `picked`),行自身不存这份状态:
     /// 行会被 LazyColumn 回收,状态留在行里就会随滚动丢失(且无法"全选")。
@@ -683,10 +612,13 @@ fun EpisodeListItem(
      * 由 Compose 自己决定往下还是往上、往右还是往左展开(贴边时自动翻转),不用手算。
      */
     var pressPoint by remember { mutableStateOf(Offset.Zero) }
-    val hasMenu = onTogglePlayed != null || onPlayNext != null || onEnqueue != null || onEnterSelection != null
+    val hasMenu = showQueueAdd || onTogglePlayed != null || onPlayNext != null || onEnqueue != null || onEnterSelection != null
     // 封面点击 → 频道页。null 时封面不加点击,整行照旧(起播)。判据见 [coverChannelJump]
-    val jumpToChannel = if (selectionMode) null else coverChannelJump(episode, coverOpensChannel)
+    val jumpToChannel = if (selectionMode || !showPodcastTitle) null else coverChannelJump(episode)
     val openChannelLabel = stringResource(R.string.a11y_open_channel)
+    val playLabel = stringResource(if (isPlaying && isCurrent) R.string.a11y_pause else R.string.a11y_play)
+    // 子按钮会消费按下事件，长按也要打开与整行相同的菜单。
+    val openMenu: (() -> Unit)? = if (hasMenu) ({ menuOpen = true }) else null
     val rowModifier = Modifier
         .fillMaxWidth()
         .then(
@@ -713,73 +645,77 @@ fun EpisodeListItem(
         modifier = rowModifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 封面缩略图 + 播放/暂停轻蒙层:更有色彩,并保留播放态与播放入口(整行可点)
+        // 整张封面可播放。只压暗图标所在的圆形区域，保留封面和空图底色。
         Box(
             Modifier
                 .size(52.dp)
                 .then(
-                    if (jumpToChannel != null)
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            // ⚠️ 这里必须是 combinedClickable 而不是 clickable:
-                            // 子节点的 Main 遍先于父节点且会消费按下,单纯 clickable 会让
-                            // **落在封面上的那一下长按什么都得不到**(整行的长按菜单被截走又没人接),
-                            // 用户按在头像上长按就变成"没反应"。所以封面自己也要接住长按:
-                            // 弹的还是同一个菜单(pressPoint 在整行的 Initial 遍里已经记下了手指位置)。
-                            .combinedClickable(
-                                onClick = jumpToChannel,
-                                onLongClick = { if (hasMenu) menuOpen = true else onToggleSelect?.invoke() }
-                            )
-                            .semantics { contentDescription = openChannelLabel }
-                    else Modifier
+                    if (selectionMode) Modifier else Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .combinedClickable(role = Role.Button, onClick = onPlay, onLongClick = openMenu)
+                        .semantics { contentDescription = "$playLabel · ${episode.title}" }
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Artwork(episode.artworkUrl, size = 52, corner = 10)
+            // 播放或勾选图标已占据中央，封面缺失时只保留底色。
+            Artwork(episode.artworkUrl, size = 52, corner = 10, showPlaceholderIcon = false)
+            // 在纯白封面上也保留足够反差。细边让黑色封面上的圆形轮廓可见。
             Box(
-                Modifier
-                    .matchParentSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.Black.copy(alpha = if (isCurrent) 0.42f else 0.28f))
-            )
-            if (selectionMode) {
-                // 勾选态压在封面上:行里再摆一颗 checkbox 会把 52dp 的封面挤变形,
-                // 而"选中"本来就是这一行唯一要说的话。
-                Icon(
-                    if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                    contentDescription = stringResource(
-                        if (selected) R.string.a11y_selected else R.string.a11y_unselected
-                    ),
-                    tint = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(24.dp)
-                )
-            } else {
-                // 封面已经是「进频道页」的入口时,那颗播放/暂停只作状态显示:
-                // 读屏不能再念「播放」,否则标签说的和点出来的不是同一件事。
-                Icon(
-                    if (isCurrent && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (jumpToChannel != null) null
-                    else stringResource(if (isPlaying && isCurrent) R.string.a11y_pause else R.string.a11y_play),
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
+                Modifier.size(30.dp)
+                    .background(Color.Black.copy(alpha = 0.72f), CircleShape)
+                    .border(0.8.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (selectionMode) {
+                    Icon(
+                        if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = stringResource(
+                            if (selected) R.string.a11y_selected else R.string.a11y_unselected
+                        ),
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Icon(
+                        if (isCurrent && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
             }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // 标题与节目名必须是同级点击区。若标题只由父行响应，节目名扩展的
+            // 最小触摸区域会覆盖上一行标题的下半部，点标题也会进入频道。
+            val titleAction = if (jumpToChannel == null) Modifier else Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    role = Role.Button, onClickLabel = playLabel,
+                    onClick = onPlay, onLongClick = openMenu
+                )
+            val part = remember(episode.title, showQueueAdd) {
+                if (showQueueAdd) episodePartLabel(episode.title) else ""
+            }
+            val titleColor = when {
+                isCurrent -> MaterialTheme.colorScheme.primary
+                played -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                else -> MaterialTheme.colorScheme.onBackground
+            }
+            Row(titleAction, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    episode.title,
+                    episode.title.removeSuffix(part).trimEnd(),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = when {
-                        isCurrent -> MaterialTheme.colorScheme.primary
-                        played -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        else -> MaterialTheme.colorScheme.onBackground
-                    },
+                    color = titleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
+                if (part.isNotEmpty()) {
+                    Text(part, style = MaterialTheme.typography.bodyLarge, color = titleColor,
+                        maxLines = 1, modifier = Modifier.align(Alignment.Bottom))
+                }
                 if (played) {
                     Spacer(Modifier.width(6.dp))
                     Icon(
@@ -796,9 +732,38 @@ fun EpisodeListItem(
             val showTitle = showPodcastTitle && episode.podcastTitle.isNotBlank()
             // 搜索结果：同一行内 频道名靠左（最多 10 字符，超出前 9 字 + 省略号）、时间靠右
             // （时间宽度固定，右缘天然整齐）；其它场景保持时间单独左对齐。
-            if (showTitle) {
-                val name = episode.podcastTitle
-                val shown = if (name.length > 10) name.take(9) + "…" else name
+            if (showQueueAdd && !selectionMode) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        meta, modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    if (downloadStatus is DownloadStatus.Completed) {
+                        OfflineFileButton(downloadedPath, onDeleteDownload)
+                    } else EpisodeDownloadIndicator(downloadStatus)
+                    if (onEnqueue != null) {
+                        IconButton(onClick = {
+                            onEnqueue()
+                            Toast.makeText(context, R.string.queue_added, Toast.LENGTH_SHORT).show()
+                        }) {
+                            Icon(Icons.Rounded.Add, stringResource(R.string.queue_add),
+                                tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.episode_more, episode.title),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else if (showTitle) {
+                val channelAction = if (jumpToChannel == null) Modifier else Modifier
+                    .combinedClickable(
+                        role = Role.Button, onClickLabel = openChannelLabel,
+                        onClick = jumpToChannel, onLongClick = openMenu
+                    )
+                    .padding(vertical = 4.dp, horizontal = 2.dp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     // 来源标签 + 频道名一起占左侧,meta 仍贴右缘 —— 三者同行时先让频道名收缩,
                     // 不给标签换行(标签很短,换行反而把它和名字拆成两行,行高就变了)
@@ -819,13 +784,21 @@ fun EpisodeListItem(
                             )
                             Spacer(Modifier.width(6.dp))
                         }
-                        Text(
-                            shown,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(channelAction, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                episode.podcastTitle,
+                                modifier = Modifier.weight(1f, fill = false),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (jumpToChannel != null) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (jumpToChannel != null) {
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null,
+                                    Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                     }
                     if (meta.isNotBlank()) {
                         Text(
@@ -856,25 +829,8 @@ fun EpisodeListItem(
                 )
             }
         }
-        if (showQueueAdd && onEnqueue != null && !selectionMode) {
-            // 与鸿蒙同位次(收藏心形之后、下载控件之前)。图标是**手抄鸿蒙那枚** `add_songlist`
-            // (列表 + 音符 + 加号)—— Material 没有这一枚,而直接用 QueueMusic 会和
-            // 「打开队列页」的入口同形不同义(两端的注释里都记着这条真机反馈)。
-            // 见 `res/drawable/ic_queue_add.xml`。
-            IconButton(onClick = {
-                onEnqueue()
-                // 入队结果在别页,界面无任何变化,不提示等于没按上
-                Toast.makeText(context, R.string.queue_added, Toast.LENGTH_SHORT).show()
-            }) {
-                Icon(
-                    painterResource(R.drawable.ic_queue_add),
-                    contentDescription = stringResource(R.string.queue_add),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        if (!selectionMode && (onDownload != null || onDeleteDownload != null)) {
-            DownloadControl(downloadStatus, onDownload, onDeleteDownload, downloadDisabled)
+        if (!showQueueAdd && !selectionMode && (onDownload != null || onDeleteDownload != null)) {
+            DownloadControl(downloadStatus, onDownload, onDeleteDownload, downloadedPath, downloadDisabled)
         }
     }
         if (hasMenu) {
@@ -899,6 +855,26 @@ fun EpisodeListItem(
                 }
                 // 「多选」排在「加入队列」之后:这两颗是同一件事的两种规模
                 // (逐条 / 一批),而「标记已播完」是另一路的读法,放在最后。
+                if (showQueueAdd && onDownload != null) {
+                    if (downloadStatus is DownloadStatus.Completed) {
+                        OfflineFileActions(downloadedPath, onDeleteDownload) { menuOpen = false }
+                    } else {
+                        val action = when (downloadStatus) {
+                            is DownloadStatus.Downloading, DownloadStatus.Queued -> null
+                            else -> onDownload.takeUnless { downloadDisabled }
+                        }
+                        val label = when (downloadStatus) {
+                            is DownloadStatus.Downloading -> R.string.episode_downloading
+                            DownloadStatus.Queued -> R.string.episode_queued
+                            is DownloadStatus.Failed -> R.string.episode_retry_download
+                            else -> if (downloadDisabled) R.string.a11y_download_disabled else R.string.action_download
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) }, enabled = action != null,
+                            onClick = { menuOpen = false; action?.invoke() }
+                        )
+                    }
+                }
                 if (onEnterSelection != null) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.batch_select)) },
@@ -973,7 +949,7 @@ fun SelectionBar(
             )
         }
         TextButton(onClick = onEnqueue) {
-            Text(stringResource(R.string.batch_enqueue))
+            Text(stringResource(R.string.queue_add))
         }
         IconButton(onClick = onExit, modifier = Modifier.size(40.dp)) {
             Icon(
@@ -1049,21 +1025,53 @@ fun EpisodeBatchBar(
     )
 }
 
+/** 只在菜单展开时读取文件大小，列表滑动时不访问磁盘。 */
+@Composable
+private fun OfflineFileActions(path: String?, remove: (() -> Unit)?, dismiss: () -> Unit) {
+    val size by produceState<String?>(null, path) {
+        value = withContext(Dispatchers.IO) {
+            path?.let { File(it) }?.takeIf { it.isFile }?.let { Bytes.human(it.length()) }
+        }
+    }
+    Text(
+        size?.let { stringResource(R.string.offline_file_size, it) } ?: stringResource(R.string.offline_file_info),
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.offline_remove), color = MaterialTheme.colorScheme.error) },
+        enabled = remove != null,
+        onClick = { dismiss(); remove?.invoke() }
+    )
+}
+
+@Composable
+private fun OfflineFileButton(path: String?, remove: (() -> Unit)?) {
+    var expanded by remember(path) { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.DownloadDone, stringResource(R.string.a11y_downloaded),
+                    Modifier.size(21.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Rounded.ExpandMore, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            OfflineFileActions(path, remove) { expanded = false }
+        }
+    }
+}
+
 @Composable
 private fun DownloadControl(
     status: DownloadStatus?,
     onDownload: (() -> Unit)?,
     onDelete: (() -> Unit)?,
+    downloadedPath: String?,
     disabled: Boolean = false
 ) {
     when (status) {
-        is DownloadStatus.Completed -> IconButton(onClick = { onDelete?.invoke() }) {
-            Icon(
-                Icons.Rounded.DownloadDone,
-                contentDescription = stringResource(R.string.a11y_downloaded),
-                tint = MaterialTheme.colorScheme.primary
-            )
-        }
+        is DownloadStatus.Completed -> OfflineFileButton(downloadedPath, onDelete)
         is DownloadStatus.Downloading -> Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(
                 progress = { status.progress },
@@ -1162,30 +1170,17 @@ fun PlayModeButton(tag: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * 播放条整块高度 = **栏高** [GLASS_BAR_H](与 [MINI_H_COLLAPSED] 同值)。
- *
- * 历史:鸿蒙参照值 48vp → 本端配成展开 44 / 收束 52 → 2026-11-09 两态各 +4(48 / 56)。
- * ⚠️ **同一天用户第二次反馈「频道页的播放条还是矮,需要每个页面的播放条保持一致」** ——
- * 那一轮实测到差异的形态是:tab 页滚动收束时 56dp,而频道详情 / 待播队列这两页
- * **永不收束**、恒停在展开态那一档,于是同一个组件在两类页面上一高一矮(132px vs 154px,
- * Pixel 3 / 440dpi)。修法不是给那两页单独抬,而是**取消"展开比收束矮"这一档**:
- * 展开也取与栏同高(2026-12-17 起 64 = 12 + 40 封面 + 12),全端所有页面、两个状态都只有这一个块高。
- * 收束 morph 因此只剩三件事:球槽(0 → 栏高 + 8 外缝)、整块垂直落点([MiniPlayer] 的 `lift`)
- * 与栏的淡出;块高本身不再插值。
- * ⚠️ **纵向 padding 必须由封面反推**(块高 − 封面)/ 2:块高是硬约束(收束 = 栏高),
- * 封面一改 padding 不跟着改整块就会漂。所以 64 这一档配 40 封面,上下各 12dp。
+ * 各页展开态共用一个高度，常规为 64dp。大字时给标题和节目名留足两行，
+ * 收束时跟随底栏高度，圆形恢复按钮的槽宽独立，避免挤压播放操作。
  */
-val MINI_H = 64.dp
+val MINI_H: Dp
+    @Composable get() = with(LocalDensity.current) {
+        val type = MaterialTheme.typography
+        maxOf(GLASS_BAR_H, type.bodyMedium.lineHeight.toDp() + type.labelSmall.lineHeight.toDp() + 16.dp)
+    }
 
-/**
- * 收束态整块高度 = **栏高** [GLASS_BAR_H]。
- *
- * 与鸿蒙同一判据:收束那一行只有一层容器(一颗球 + 一条与栏等高的胶囊),
- * 播放条自己就是那一行的容器,而不是嵌在栏里面。
- * ⚠️ 2026-11-09 第二轮起 [MINI_H] 也等于这一档(全部页面两态统一;12-17 随栏抬到 64),这个常量仍单独留着:
- * 它表的是"收束态必须与栏等高"这条约束,不跟着展开态走。
- */
-val MINI_H_COLLAPSED = GLASS_BAR_H
+/** 收束态与导航栏共享底部手势区域。 */
+val MINI_H_COLLAPSED: Dp @Composable get() = GLASS_BAR_H
 
 /** 展开态播放条与底部栏之间的缝(鸿蒙实测 26px = 8vp,本端取同一档)。 */
 val MINI_GAP = 10.dp
@@ -1198,7 +1193,7 @@ val MINI_GAP = 10.dp
  * 宽度只有一个来源,栏改了播放条跟着改,不会各漂各的 —— 鸿蒙那边是同一对常量
  * (`BAR_SIDE_MARGIN` / `MINI_SIDE_MARGIN`)承担同一条约束。
  */
-val MINI_SIDE_PAD = 16.dp
+val MINI_SIDE_PAD: Dp @Composable get() = GLASS_SIDE_PAD
 
 /**
  * 两态的封面边长。**两态同值 40**(= 块高 56 − 上下各 8),与鸿蒙收束档的 40 同数。
@@ -1208,47 +1203,27 @@ val MINI_SIDE_PAD = 16.dp
  * ⚠️ 于是原先那条已知代价("封面在两态间是瞬移,因为 [Artwork] 的边长是它内部 `size: Int`,
  * 父层属性动画管不到")**不再适用**:尺寸不变,只剩圆角在 8dp 与圆之间瞬切。
  *
- * 横向代价是标题区少 4dp(相对 36 那版):411dp 屏、收束态扣掉球槽 60 + 内白 22 +
- * 四枚命中框 136 之后,标题仍有 ≈95dp,「这一条在放什么」还读得出来。
  */
 val MINI_COVER_WIDE = 40
 val MINI_COVER_NARROW = 40
 
-/** 播放/暂停、下一集、队列三枚按钮的**图标**边长(鸿蒙装机三档改判后定在 16,本端同档)。 */
-val MINI_SYMBOL = 16.dp
+/** 图标尺寸独立于触控区域。 */
+val MINI_SYMBOL = 20.dp
 
-/**
- * 三枚按钮的**命中框**边长 = 图标 + 四周各 12 = 40(与 [MINI_SYMBOL] 之差的一半是内缩)。
- *
- * 图标只有 16dp,而拇指目标是 40dp(玻璃栏那三格也是按这一档给的);
- * 这三枚挤在标题与胶囊右缘之间,不外扩就会被左右两个大命中目标夹住点不中。
- * ⚠️ 三枚之间**不留横向缝隙**:40 × 3 = 120dp,再各留 8dp 就把标题区挤没了
- * (411dp 屏宽、侧缝 2×24、收束态还要扣掉球槽 52+8 与内白 14/8,留给标题只剩约 100dp)。
- */
-val MINI_HIT = 40.dp
+/** 播放与待播始终保留完整热区。宽度不足时先让出下一集。 */
+val MINI_HIT = 48.dp
 
 /** 胶囊左内边距:封面左缘对齐页面文字(两态同值,含义不同 —— 收束态它只是头部留白)。 */
 val MINI_PAD_START = 14.dp
 
-/** 胶囊右内边距,**按态两档**:展开 16 / 收束 8(收束态三枚按钮离胶囊右 8dp 装机读着合适)。 */
-val MINI_PAD_END = 16.dp
-val MINI_PAD_END_COLLAPSED = 8.dp
-
-/**
- * 收束态的按钮排几何(2026-10-26 加 X 之后补的第四枚按钮把文字挤成了纯省略号):
- * 胶囊收窄 + 球槽占位后,文字区只剩 ~12dp。收束态把按钮间距 10→2、命中框 40→34
- * (图标恒 16 不动),随收束 morph 同一条弹簧插值 —— 展开态几何与加 X 之前完全一致。
- * 省出的 ~60dp 让文字至少放得下四五个字,「这一条在放什么」仍读得出来。
- */
-val MINI_BTN_GAP = 10.dp
-val MINI_BTN_GAP_COLLAPSED = 2.dp
-val MINI_HIT_COLLAPSED = 34.dp
+/** 待播固定在胶囊右端，收束动画不移动它的横向触控边界。 */
+val MINI_PAD_END = 8.dp
 
 /**
  * 收束态左端那颗球的**槽宽**(与栏等高那一档,参考片是 56×56 的方槽)。
  * 盘比槽小 [MINI_BALL_DIAM] 那点余量是留给"呼吸"的,撑得太满会读成"一个洞"而不是"一颗球"。
  */
-val MINI_BALL_SLOT = MINI_H_COLLAPSED
+val MINI_BALL_SLOT = 64.dp
 
 /** 圆盘直径(槽 56 留上下各 4dp)。 */
 val MINI_BALL_DIAM = 48.dp
@@ -1331,6 +1306,7 @@ const val MINI_MORPH_STIFFNESS = 341f
  * @param coverOpensChannel 封面点击是否跳频道页。**频道详情页传 false**(判据见 [coverChannelJump]):
  *                  在那里点自己这档的头像等于往栈上再压一份同一个页面。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MiniPlayer(
     episode: Episode,
@@ -1341,7 +1317,7 @@ fun MiniPlayer(
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onExpand: () -> Unit,
-    /// 关闭播放条(最右那枚 X):停止播放并清掉「正在播」上下文,整条塌陷消失。
+    /// 长按信息区关闭播放条:停止播放并清掉「正在播」上下文,整条塌陷消失。
     /// 语义见 [com.yuyin.reverb.playback.PlayerController.close]。
     onClose: () -> Unit = {},
     onOpenQueue: () -> Unit = {},
@@ -1350,7 +1326,7 @@ fun MiniPlayer(
     onRestore: () -> Unit = {},
     collapseIntoBar: Boolean = false,
     coverOpensChannel: Boolean = true,
-    /// 挂在**胶囊本体**上的修饰符(点 X 的粒子层要它的根坐标)。
+    /// 挂在**胶囊本体**上的修饰符(关闭时的粒子层要它的根坐标)。
     /// 外层那块盒子带 `padding(bottom = lift)`(展开态 = 栏高 + 8dp),量它会把 64dp 的
     /// 空档也算进去 —— 网格按 330px 摊,单块大 2.5 倍、总数少 2.5 倍,见 H285。
     capsuleModifier: Modifier = Modifier
@@ -1370,7 +1346,8 @@ fun MiniPlayer(
     // 钳在这里而不是逐个量各写一次 coerce:与硬规矩 10 同一条 —— 不变式在出口一次性保证。
     // 弹簧本身不动:0.5% 的过冲正是那点"呼吸感",看不见但摸得到;要的是别让几何吃下它。
     val fc = f.coerceIn(0f, 1f)
-    val blockH = MINI_H + (MINI_H_COLLAPSED - MINI_H) * fc
+    val expandedHeight = MINI_H
+    val blockH = expandedHeight + (MINI_H_COLLAPSED - expandedHeight) * fc
     // 球槽宽 = (槽 + 外缝) 按收束态插值。展开态归零,但**不能用 if 把球摘掉** ——
     // 摘掉会让整行内容一次性左移,而封面/文字正按弹簧滑过来,两种运动叠在一起就是"抖"。
     val slotW = (MINI_BALL_SLOT + MINI_BALL_GAP) * fc
@@ -1380,14 +1357,12 @@ fun MiniPlayer(
     // 在频道详情页由调用方关掉(见 [coverChannelJump] 的第三条门)。
     val coverJump = coverChannelJump(episode, coverOpensChannel)
     val openChannelLabel = stringResource(R.string.a11y_open_channel)
-    val endPad = MINI_PAD_END + (MINI_PAD_END_COLLAPSED - MINI_PAD_END) * fc
-    // 收束态按钮排「收紧」:间距与命中框一起随 fc 插值(理由见 MINI_BTN_GAP_COLLAPSED 注释)。
-    val btnGap = MINI_BTN_GAP + (MINI_BTN_GAP_COLLAPSED - MINI_BTN_GAP) * fc
-    val btnHit = MINI_HIT + (MINI_HIT_COLLAPSED - MINI_HIT) * fc
+    val btnHit = MINI_HIT
+    val titleSpace = 96.dp * LocalDensity.current.fontScale
     // 落点:展开态抬到栏上方再留一道缝,收束态落进栏那一条带里(与 [blockH] 同源同一条曲线)。
     val lift = if (collapseIntoBar) (GLASS_BAR_H + MINI_GAP) * (1f - fc) else 0.dp
 
-    Box(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         // ⚠️ 这里**没有** `modifier` 形参,是有意的:整块的落点(在叠层里贴哪一边)
         // 必须由调用方的外层容器决定。曾经给它传过 `align(BottomCenter)`,而中间隔着
         // `AnimatedVisibility`(它自己包一层 Box)⇒ align 被那层吃掉、整块退化成顶对齐,
@@ -1397,6 +1372,10 @@ fun MiniPlayer(
             .padding(horizontal = MINI_SIDE_PAD)
             .padding(bottom = lift)
     ) {
+        val available = maxWidth - slotW - MINI_PAD_START - MINI_PAD_END - btnHit * 2
+        val showNext = !collapsed && fc == 0f && hasNext && !episode.isLive &&
+            available >= titleSpace + cover.dp + 10.dp + btnHit
+        val showCover = available >= 64.dp + cover.dp + 10.dp
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (ballIcon != null) {
                 Box(
@@ -1450,14 +1429,18 @@ fun MiniPlayer(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = MINI_PAD_START, end = endPad),
+                        .padding(start = MINI_PAD_START, end = MINI_PAD_END),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(btnGap)
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     Row(
                         Modifier
                             .weight(1f)
-                            .clickable(onClick = onExpand),
+                            .heightIn(min = 48.dp)
+                            .combinedClickable(
+                                onClick = onExpand, onLongClick = onClose,
+                                onLongClickLabel = stringResource(R.string.a11y_close_player)
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -1465,14 +1448,17 @@ fun MiniPlayer(
                         // 把它做成 Row 的兄弟节点会多占一格 spacedBy(10dp) 的位置(第一版就是这么写的),
                         // 而 matchParentSize 不参与父测量 —— 胶囊里的排布一格都不动。
                         // Main 遍子节点先于父节点并消费按下 ⇒ 点头像只进频道、不展开播放页。
-                        Box {
+                        if (showCover) Box {
                             Artwork(episode.artworkUrl, size = cover, corner = if (collapsed) cover / 2 else 8)
                             if (coverJump != null) {
                                 Box(
                                     Modifier
                                         .matchParentSize()
                                         .clip(RoundedCornerShape(coverCorner))
-                                        .clickable(onClick = coverJump)
+                                        .combinedClickable(
+                                            onClick = coverJump, onLongClick = onClose,
+                                            onLongClickLabel = stringResource(R.string.a11y_close_player)
+                                        )
                                         .semantics { contentDescription = openChannelLabel }
                                 )
                             }
@@ -1485,7 +1471,8 @@ fun MiniPlayer(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
+                            // 收束时高度只保证一行大字，频道仍可从封面进入。
+                            if (blockH >= expandedHeight) Text(
                                 episode.podcastTitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = scheme.onSurfaceVariant,
@@ -1494,9 +1481,9 @@ fun MiniPlayer(
                             )
                         }
                     }
-                    // 三枚相邻不留缝(理由见 [MINI_HIT])
+                    // 每个按钮占满独立的 48dp 方格，点击区不跟着图标裁圆。
                     Box(
-                        Modifier.size(btnHit).clip(CircleShape).clickable(onClick = onToggle),
+                        Modifier.size(btnHit).clickable(onClick = onToggle),
                         contentAlignment = Alignment.Center
                     ) {
                         if (buffering) {
@@ -1516,23 +1503,22 @@ fun MiniPlayer(
                             )
                         }
                     }
-                    Box(
+                    if (showNext) Box(
                         Modifier
                             .size(btnHit)
-                            .clip(CircleShape)
-                            .clickable(enabled = hasNext, onClick = onNext),
+                            .clickable(onClick = onNext),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Rounded.SkipNext,
                             contentDescription = stringResource(R.string.a11y_next),
-                            tint = if (hasNext) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            tint = scheme.primary,
                             modifier = Modifier.size(MINI_SYMBOL)
                         )
                     }
                     // 队列入口:位次与 macOS 底部条/鸿蒙迷你条一致 —— 都在最右
                     Box(
-                        Modifier.size(btnHit).clip(CircleShape).clickable(onClick = onOpenQueue),
+                        Modifier.size(btnHit).clickable(onClick = onOpenQueue),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -1542,22 +1528,25 @@ fun MiniPlayer(
                             modifier = Modifier.size(MINI_SYMBOL)
                         )
                     }
-                    // 关闭(参考视频的位次:X 在播放条最右端,队列入口之外再一格)。
-                    // 色阶用 onSurfaceVariant 而不是 onBackground:它是这一行的次要动作,
-                    // 亮度和标题副行同档,不与播放键(主色)争视觉权重。
-                    Box(
-                        Modifier.size(btnHit).clip(CircleShape).clickable(onClick = onClose),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.a11y_close_player),
-                            tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(MINI_SYMBOL)
-                        )
-                    }
                 }
             }
         }
+    }
+}
+
+private val partSuffix = Regex("""[（(【\[](?:[上中下]集?|Part\s*\d{1,3})[）)】\]]$""", RegexOption.IGNORE_CASE)
+
+internal fun episodePartLabel(title: String): String = partSuffix.find(title)?.value.orEmpty()
+
+@Composable
+private fun EpisodeDownloadIndicator(status: DownloadStatus?) {
+    when (status) {
+        is DownloadStatus.Downloading -> CircularProgressIndicator(
+            progress = { status.progress }, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+        DownloadStatus.Queued -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        is DownloadStatus.Failed -> Icon(Icons.Rounded.Download,
+            stringResource(R.string.episode_retry_download), Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.error)
+        else -> Unit
     }
 }

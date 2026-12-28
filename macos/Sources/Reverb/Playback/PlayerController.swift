@@ -8,6 +8,41 @@ import AppKit
 import UIKit
 #endif
 
+/// AVFoundation 常把传输错误包装成多层 NSError。只展示已知原因，不暴露地址或系统诊断。
+enum AudioLoadFailure: Equatable {
+    case offline, timeout, unreachable, unsupported, unknown
+
+    init(_ error: Error?) {
+        var cause = error as NSError?
+        for _ in 0..<8 {
+            guard let current = cause else { break }
+            if current.domain == NSURLErrorDomain {
+                switch URLError.Code(rawValue: current.code) {
+                case .notConnectedToInternet, .networkConnectionLost: self = .offline; return
+                case .timedOut: self = .timeout; return
+                case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: self = .unreachable; return
+                case .unsupportedURL, .badURL: self = .unsupported; return
+                default: break
+                }
+            }
+            cause = current.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        self = .unknown
+    }
+
+    #if os(iOS)
+    var message: String {
+        switch self {
+        case .offline: return String(localized: "网络已中断，点按重试")
+        case .timeout: return String(localized: "连接超时，点按重试")
+        case .unreachable: return String(localized: "无法连接音频源，点按重试")
+        case .unsupported: return String(localized: "音频地址不可用")
+        case .unknown: return String(localized: "暂时无法播放")
+        }
+    }
+    #endif
+}
+
 /// 列表播放模式。顺序 = 播到列表末尾即停;单曲循环 = 本集播完原地重播;
 /// 随机 = 把这个列表打乱播一遍(走完表就停)。
 ///
@@ -46,6 +81,44 @@ enum ListTag {
     static let fav = "fav"
     static let dl = "dl"
     static func podcast(_ channelKey: String) -> String { "podcast:\(channelKey)" }
+}
+
+/// 手动待播插在当前集之后。原列表里已经存在的同一集只播放一次。
+struct QueueContext {
+    let episodes: [Episode]
+    let index: Int
+    var shuffle: [Int] = []
+    var cursor: Int = -1
+
+    /// 手动点下一集时，待播优先。随机模式和随心听不预告抽取结果。
+    func predictableNext(manual: Episode?, random: Bool) -> Episode? {
+        if let manual { return manual }
+        guard !random, episodes.indices.contains(index), index < episodes.count - 1 else { return nil }
+        return episodes[index + 1]
+    }
+
+    func inserting(_ episode: Episode) -> QueueContext {
+        let before = episodes.prefix(index + 1).filter { $0.id != episode.id }
+        let after = episodes.dropFirst(index + 1).filter { $0.id != episode.id }
+        let list = before + [episode] + after
+        guard !shuffle.isEmpty else { return QueueContext(episodes: list, index: before.count) }
+        let ordered = shuffle.compactMap { episodes.indices.contains($0) ? episodes[$0] : nil }
+        let order = QueueContext(episodes: ordered, index: cursor).inserting(episode)
+        let indices = Dictionary(list.indices.map { (list[$0].id, $0) }, uniquingKeysWith: { a, _ in a })
+        return QueueContext(episodes: list, index: before.count,
+                            shuffle: order.episodes.compactMap { indices[$0.id] }, cursor: order.index)
+    }
+
+    func following(_ manual: [Episode]) -> Episode? {
+        let reserved = Set(manual.map(\.id))
+        if !shuffle.isEmpty {
+            for i in shuffle.dropFirst(cursor + 1) where episodes.indices.contains(i) {
+                if !reserved.contains(episodes[i].id) { return episodes[i] }
+            }
+            return nil
+        }
+        return episodes.dropFirst(index + 1).first { !reserved.contains($0.id) }
+    }
 }
 
 /// 播放门面:AVPlayer 播放 + 队列上下文(上/下一集)+ 按列的播放模式 + 随机电台 + 睡眠定时 + 音频淡入淡出。
@@ -118,6 +191,8 @@ final class PlayerController: ObservableObject {
     /// 本次起播的起点是**用户明确指定的那一秒**还是一条**续播进度**。
     /// 两者容差不同,见 `playAt(_:startMs:)` 与 `playEpisode` 里取 resumeMs 的那一段。
     private var pendingSeekExplicit = false
+    private var pendingResumePoint = false
+    private var preloadedHistoryID: String?
 
     private var history: HistoryStore?
     private var settings: SettingsStore?
@@ -176,6 +251,7 @@ final class PlayerController: ObservableObject {
     // 淡入淡出 / 睡眠
     private var fadeTimer: Timer?
     private var sleepTimer: Timer?
+    private var sleepDeadline: ContinuousClock.Instant?
     private let sleepFadeMs = 8_000
     private var tickCount = 0
 
@@ -228,6 +304,11 @@ final class PlayerController: ObservableObject {
                 guard let self else { return }
                 self.buffering = (status == .waitingToPlayAtSpecifiedRate)
                 self.isPlaying = (status == .playing)
+                if status == .playing, self.player.timeControlStatus == .playing,
+                   let episode = self.current, episode.id == self.preloadedHistoryID {
+                    self.preloadedHistoryID = nil
+                    self.history?.record(episode, at: Date().timeIntervalSince1970)
+                }
                 if status == .playing, self.player.timeControlStatus == .playing,
                    let song = self.pendingMusicHistory, self.current?.id == song.id {
                     self.pendingMusicHistory = nil
@@ -607,7 +688,12 @@ final class PlayerController: ObservableObject {
     /// 落点 —— `playbackError` 按「当前这一集」挂,当前集恰好就是那一集错的(见 H232)。
     /// 现在起播的一切可见后果(`current` / 历史 / 播放态快照 / 播放器 item)都在**直链到手之后**
     /// 才发生;解析失败只弹一条提示,当前一集与它的声音原样不动。
-    private func playEpisode(_ episode: Episode, isRadio: Bool = false, autoplay: Bool = true) {
+    private func playEpisode(_ episode: Episode, isRadio: Bool = false, autoplay: Bool = true,
+                             restoreMs: Int? = nil) {
+        undoClose = nil
+        let returnPoint = switchingFrom
+        switchingFrom = nil
+        episodeReturn = nil
         // 每次起播都换代号:伪地址要先解析直链,而解析回来时用户可能已经点了别的集。
         // **判据只能是代号** —— 提交已经挪到解析之后,解析期间 `current` 还是上一集,
         // 拿 `current?.id` 比对会把每一次解析结果都判成"作废"。
@@ -674,7 +760,7 @@ final class PlayerController: ObservableObject {
                 }
                 Log.i("Player", "解析直链成功 id=\(episode.id) 时长=\(resolved.durationSec)s")
                 self.commitAndPlay(episode, url: stream, source: "网络", isRadio: isRadio,
-                                   autoplay: autoplay, downloaded: nil, cached: nil, resolved: resolved)
+                                   autoplay: autoplay, restoreMs: restoreMs, downloaded: nil, cached: nil, resolved: resolved, returnPoint: returnPoint)
             }
             return
         }
@@ -686,8 +772,8 @@ final class PlayerController: ObservableObject {
         }
         commitAndPlay(episode, url: url,
                       source: downloaded != nil ? "本地" : (cached != nil ? "缓存" : "网络"),
-                      isRadio: isRadio, autoplay: autoplay,
-                      downloaded: downloaded, cached: cached, resolved: nil)
+                      isRadio: isRadio, autoplay: autoplay, restoreMs: restoreMs,
+                      downloaded: downloaded, cached: cached, resolved: nil, returnPoint: returnPoint)
     }
 
     /// 可播放的地址到手之后**提交这次起播**,再做剩下的装载。
@@ -697,9 +783,9 @@ final class PlayerController: ObservableObject {
     /// - Parameter url: 本地文件地址(下载件 / 缓存件)或流式地址,交给 `attach` 统一成 `AVPlayerItem`
     /// - Parameter resolved: 非空 = 这一集是视频源、地址刚解析出来(时长更正与缓存走这条)
     private func commitAndPlay(_ episode: Episode, url: URL, source: String,
-                               isRadio: Bool, autoplay: Bool,
+                               isRadio: Bool, autoplay: Bool, restoreMs: Int?,
                                downloaded: URL?, cached: URL?,
-                               resolved: StreamResolution?) {
+                               resolved: StreamResolution?, returnPoint: EpisodeReturn?) {
         // 电台的退出放在**提交之后**:解析失败时用户听着的那一台不该被顺手停掉
         if !isRadio && radioMode { stopRadio() }
         lastIsRadio = isRadio
@@ -707,6 +793,7 @@ final class PlayerController: ObservableObject {
         playbackError = nil
         notice = nil   // 新一集真的起播了,上一条「播不了」就该收掉
         current = episode
+        offerReturn(returnPoint, after: episode)
         updateNavFlags()
         // 与 Android 同位置:**换集就落一次盘**,不等播放器就绪 —— 冷启动要恢复的是
         // 「上次在播哪一集」,而那一集恰恰可能是这次没加载成功的那一集。
@@ -719,11 +806,18 @@ final class PlayerController: ObservableObject {
         let isGuide = (GuideEpisode.isGuide(episode.id) || episode.isMusic)
         // 直播流不是"一集节目":没有起止,也就没有"听到哪了"可记。进度、历史、统计三样全关
         // (见 `saveProgress` / `countListening` / `observeEnd` 三处同一条闸)。
-        if !isGuide && !episode.isLive { history?.record(episode, at: Date().timeIntervalSince1970) }
+        // 暂停预载不算一次新的收听。真正播放时才恢复可见历史。
+        let canRecord = !isGuide && !episode.isLive
+        preloadedHistoryID = canRecord && !autoplay ? episode.id : nil
+        // 撤销位置来自刚才真实播放过的时间点，不能套用按 RSS 时长估算的片尾保护。
+        pendingResumePoint = restoreMs != nil || (canRecord && startMsOverride < 0 &&
+            history?.resumePoints[ResumePoint.key(episode.id)] != nil)
+        if canRecord && autoplay { history?.record(episode, at: Date().timeIntervalSince1970) }
         // 起点有三个来源,优先级就按写的这个顺序:
         // ① 调用方明确指定的那一秒(批注)—— 消费掉 override,只生效一次;
         // ② 引导音频与直播流永远从头;③ 否则才是续播进度。
         let resumeMs: Int
+        if let restoreMs { startMsOverride = restoreMs }
         if startMsOverride >= 0 {
             resumeMs = startMsOverride
             startMsOverride = -1
@@ -770,7 +864,7 @@ final class PlayerController: ObservableObject {
                 }
                 // 上面那次 record 写的是旧元数据。同 id 再记一次 = 原地换掉那份载荷、
                 // 进度与顺序都不动(HistoryStore.record 保留既有 position)。
-                if !(GuideEpisode.isGuide(ep.id) || ep.isMusic) {
+                if canRecord && autoplay {
                     history?.record(ep, at: Date().timeIntervalSince1970)
                 }
                 persistState()
@@ -851,7 +945,7 @@ final class PlayerController: ObservableObject {
         itemStatusObserver = item.publisher(for: \.status)
             .receive(on: RunLoop.main)
             .sink { [weak self] status in
-                guard let self else { return }
+                guard let self, self.player.currentItem === item else { return }
                 switch status {
                 case .readyToPlay:
                     let wasReconnect = self.liveRetries > 0
@@ -875,12 +969,17 @@ final class PlayerController: ObservableObject {
                     self.playbackError = nil
                 case .failed:
                     Log.e("Player", "AVPlayerItem failed id=\(episode.id)", error: item.error)
-                    self.handleLoadFailure(episode)
+                    self.handleLoadFailure(episode, error: item.error)
                 default:
                     break
                 }
             }
         pendingMusicHistory = episode.isMusic ? episode : nil
+        // AVPlayer 换 item 会沿用原速率。撤销切集需要在替换之前停下插播项。
+        if !autoplay {
+            fadeTimer?.invalidate()
+            player.pause()
+        }
         player.replaceCurrentItem(with: item)
         observeEnd(of: item)
         // **明确跳转与续播是两套容差,不能共用一个 `if`**:
@@ -893,7 +992,7 @@ final class PlayerController: ObservableObject {
         let ceiling = metaMs > 0 ? metaMs - 2000 : Int.max
         let explicit = pendingSeekExplicit
         pendingSeekExplicit = false
-        let ok = explicit ? resumeMs < ceiling : resumeMs > 3000
+        let ok = pendingResumePoint ? resumeMs > 0 : (explicit ? resumeMs < ceiling : resumeMs > 3000)
         if ok {
             player.seek(to: CMTime(value: Int64(resumeMs), timescale: 1000))
         } else {
@@ -918,20 +1017,25 @@ final class PlayerController: ObservableObject {
     }
 
     /// 加载失败:同一集下自动重试至多 3 次(退避 0.8s),超限则提示,等待用户手动重试。
-    private func handleLoadFailure(_ episode: Episode) {
+    private func handleLoadFailure(_ episode: Episode, error: Error?) {
         guard current?.id == episode.id else { return }
         if loadRetries < 3 {
             loadRetries += 1
             let isRadio = lastIsRadio
             Log.w("Player", "加载失败,自动重试 \(loadRetries)/3 id=\(episode.id)")
+            let generation = playGeneration
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 800_000_000)
-                if self.current?.id == episode.id { self.playEpisode(episode, isRadio: isRadio, autoplay: self.lastAutoplay) }
+                if self.playGeneration == generation && self.current?.id == episode.id { self.playEpisode(episode, isRadio: isRadio, autoplay: self.lastAutoplay) }
             }
         } else {
             loadRetries = 0
             Log.e("Player", "加载失败,重试耗尽,提示用户手动重试 id=\(episode.id)")
+            #if os(iOS)
+            playbackError = AudioLoadFailure(error).message
+            #else
             playbackError = String(localized: "加载失败,请检查网络后重试")
+            #endif
         }
     }
 
@@ -1050,12 +1154,56 @@ final class PlayerController: ObservableObject {
     }
 
     /// 取出并播放指定位置的一集(退出电台,不改动既有上下文队列)。
+    private var queueContext: QueueContext {
+        QueueContext(episodes: queue, index: queueIndex, shuffle: shuffleOrder, cursor: shufflePos)
+    }
+
+    var nextEpisodeTitle: String? {
+        guard hasNext else { return nil }
+        let manual = current?.isMusic == true ? nil : userQueue.first
+        return queueContext.predictableNext(manual: manual, random: radioMode || playMode == .shuffle)?
+            .title.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var canPreviewContinuation: Bool {
+        guard let current else { return false }
+        return !current.isLive && !current.isMusic
+    }
+
+    var continuationLabel: String {
+        if radioMode { return String(localized: "随心听将继续，手动待播需点按播放") }
+        if playMode == .repeatOne, let repeatItem = userQueue.last ?? current {
+            return String(localized: "单集循环") + " · " + repeatItem.title
+        }
+        guard let next = queueContext.following(userQueue) else { return String(localized: "播完后停止") }
+        let source: String
+        switch activeListTag {
+        case ListTag.inbox: source = String(localized: "追更")
+        case ListTag.fav: source = String(localized: "收藏")
+        case ListTag.dl: source = String(localized: "下载")
+        default: source = String(localized: "来源列表")
+        }
+        return source + " · " + (playMode == .shuffle ? String(localized: "随机播放，下一集待定") : next.title)
+    }
+
     private func consumeUserQueue(at index: Int, reason: String) {
         guard userQueue.indices.contains(index) else { return }
         let ep = userQueue.remove(at: index)
         Log.i("Queue", "consume(\(reason)) id=\(ep.id) title=\"\(ep.title)\" 剩余=\(userQueue.count)")
         loadRetries = 0
-        if radioMode { stopRadio() }
+        if radioMode || current == nil || current?.isMusic == true || current?.isLive == true {
+            if radioMode { stopRadio() }
+            queue = [ep]
+            queueIndex = 0
+            activeListTag = ""
+            applyPlayMode(mode(for: ""))
+        } else {
+            let inserted = queueContext.inserting(ep)
+            queue = inserted.episodes
+            queueIndex = inserted.index
+            shuffleOrder = inserted.shuffle
+            shufflePos = inserted.cursor
+        }
         playEpisode(ep)
         updateNavFlags()
     }
@@ -1068,6 +1216,74 @@ final class PlayerController: ObservableObject {
     }
 
     // MARK: - 队列导航
+
+    /// 只由播放器上的切集键发起。系统媒体键、自然播完、列表点播都不创建返回提示。
+    struct EpisodeReturn {
+        let id = UUID()
+        let episode: Episode
+        let positionMs: Int
+        let forward: Bool
+        fileprivate let restore: @MainActor () -> Void
+    }
+    @Published private(set) var episodeReturn: EpisodeReturn?
+    private var switchingFrom: EpisodeReturn?
+
+    func switchEpisode(forward: Bool) {
+        guard let ep = current, !ep.isLive, !ep.isMusic else {
+            if forward { next() } else { previous() }
+            return
+        }
+        let seconds = player.currentTime().seconds
+        let position = seconds.isFinite ? max(0, Int(seconds * 1000)) : positionMs
+        let playing = isPlaying
+        let context = queueContext
+        let tag = activeListTag
+        let mode = playMode
+        let wasMix = radioMode
+        let mixNext = radioNext
+        let mixHistory = radioHistory
+        let mixPosition = radioPos
+        let manual = userQueue
+        let consumed = forward && !manual.isEmpty
+        switchingFrom = EpisodeReturn(episode: ep, positionMs: position, forward: forward) { [weak self] in
+            guard let self else { return }
+            self.queue = context.episodes
+            self.queueIndex = context.index
+            self.activeListTag = tag
+            self.playMode = mode
+            self.shuffleOrder = context.shuffle
+            self.shufflePos = context.cursor
+            if self.mode(for: tag) != mode { self.applyPlayMode(self.mode(for: tag)) }
+            self.radioMode = wasMix
+            self.radioNext = mixNext
+            self.radioHistory = mixHistory
+            self.radioPos = mixPosition
+            // 切集吃掉的手动待播要归位。用户后来编辑过的列表不回滚。
+            if consumed && self.userQueue.map(\.id) == manual.dropFirst().map(\.id) {
+                self.userQueue = manual
+            }
+            self.loadRetries = 0
+            self.playEpisode(ep, isRadio: wasMix, autoplay: playing, restoreMs: position)
+        }
+        defer { switchingFrom = nil }
+        if forward { next() } else { previous() }
+    }
+
+    func returnToEpisode(_ id: UUID) {
+        guard let point = episodeReturn, point.id == id else { return }
+        episodeReturn = nil
+        point.restore()
+    }
+
+    private func offerReturn(_ point: EpisodeReturn?, after episode: Episode) {
+        guard let point, point.episode.id != episode.id else { return }
+        episodeReturn = point
+        let id = point.id
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            if self?.episodeReturn?.id == id { self?.episodeReturn = nil }
+        }
+    }
 
     func next() {
         loadRetries = 0
@@ -1145,7 +1361,38 @@ final class PlayerController: ObservableObject {
         updateNavFlags()
     }
 
+    /// 只保留最近一次手动关闭的上下文。系统关闭和设置切换仍直接调用 close()。
+    @Published private(set) var undoClose: (() -> Void)?
+
+    func closeWithUndo() {
+        guard let episode = current else { return }
+        let seconds = player.currentTime().seconds
+        let position = episode.isLive ? 0 : (seconds.isFinite ? max(0, Int(seconds * 1000)) : positionMs)
+        let playing = isPlaying
+        let list = queue
+        let index = queueIndex
+        let next = radioNext
+        close()
+        let generation = playGeneration
+        undoClose = { [weak self] in
+            guard let self, self.playGeneration == generation, self.current == nil,
+                  self.undoClose != nil else { return }
+            self.queue = list
+            self.queueIndex = index
+            self.radioNext = next
+            self.radioMode = next != nil
+            self.playEpisode(episode, isRadio: next != nil, autoplay: playing, restoreMs: position)
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            guard let self, self.playGeneration == generation else { return }
+            self.undoClose = nil
+        }
+    }
+
     func close() {
+        episodeReturn = nil
+        undoClose = nil
         Log.i("Player", "close id=\(current?.id ?? "-")")
         // 作废在途的直链解析:否则那条 Task 回来时会把用户已经关掉的这一集重新装上(H232)
         playGeneration += 1
@@ -1194,9 +1441,15 @@ final class PlayerController: ObservableObject {
     private func advanceRadio() {
         guard let next = radioNext else { return }
         Log.i("Radio", "advanceRadio 拉取下一集…")
+        let point = switchingFrom
+        let generation = playGeneration
         Task { @MainActor in
             let ep = await next()
-            if let ep, radioMode { playRadioEpisode(ep) } else {
+            guard playGeneration == generation, radioMode else { return }
+            if let ep {
+                switchingFrom = point
+                playRadioEpisode(ep)
+            } else {
                 Log.w("Radio", "advanceRadio 无下一集,停止电台")
                 stopRadio()
             }
@@ -1255,43 +1508,61 @@ final class PlayerController: ObservableObject {
         Log.i("Sleep", "设置睡眠定时 \(minutes) 分钟")
         sleepEndOfEpisode = false
         sleepRemainingMs = minutes * 60_000
+        sleepDeadline = .now.advanced(by: .milliseconds(sleepRemainingMs))
+        player.volume = 1
         startSleepTicker()
     }
 
     func setSleepEndOfEpisode() {
         Log.i("Sleep", "设置睡眠定时:本集结束")
         sleepTimer?.invalidate()
+        sleepDeadline = nil
         sleepRemainingMs = 0
         sleepEndOfEpisode = true
+        player.volume = 1
     }
 
     func cancelSleep() {
         Log.i("Sleep", "取消睡眠定时")
         sleepTimer?.invalidate(); sleepTimer = nil
         fadeTimer?.invalidate(); fadeTimer = nil
+        sleepDeadline = nil
         sleepRemainingMs = 0
         sleepEndOfEpisode = false
         player.volume = 1.0
     }
 
+    func extendSleep(at now: ContinuousClock.Instant = .now) {
+        guard let deadline = sleepDeadline, deadline > now else { return }
+        sleepDeadline = deadline.advanced(by: .seconds(300))
+        player.volume = 1
+        refreshSleep(at: now)
+    }
+
+    func refreshSleep(at now: ContinuousClock.Instant = .now) {
+        guard let deadline = sleepDeadline else { return }
+        let delta = now.duration(to: deadline).components
+        let remaining = max(0, Int(delta.seconds) * 1000 + Int(delta.attoseconds / 1_000_000_000_000_000))
+        if remaining == 0 {
+            Log.i("Sleep", "睡眠定时触发,暂停播放")
+            sleepDeadline = nil
+            sleepRemainingMs = 0
+            player.pause()
+            player.volume = 1
+            sleepTimer?.invalidate()
+            sleepTimer = nil
+        } else {
+            sleepRemainingMs = ((remaining + 999) / 1000) * 1000
+            if remaining <= sleepFadeMs {
+                player.volume = Float(Double(remaining) / Double(sleepFadeMs))
+            }
+        }
+    }
+
     private func startSleepTicker() {
         sleepTimer?.invalidate()
-        sleepTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let remain = self.sleepRemainingMs - 1000
-                if remain <= 0 {
-                    Log.i("Sleep", "睡眠定时触发,暂停播放")
-                    self.sleepRemainingMs = 0
-                    self.player.pause(); self.player.volume = 1.0
-                    self.sleepTimer?.invalidate(); self.sleepTimer = nil
-                } else {
-                    self.sleepRemainingMs = remain
-                    if remain <= self.sleepFadeMs {
-                        self.player.volume = Float(Double(remain) / Double(self.sleepFadeMs))
-                    }
-                }
-            }
+        sleepTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshSleep() }
         }
     }
 
@@ -1374,8 +1645,8 @@ final class PlayerController: ObservableObject {
         }
     }
 
-    private func saveProgress() {
-        guard let ep = current else { return }
+    func saveProgress() {
+        guard let ep = current, ep.id != preloadedHistoryID else { return }
         // 引导音频不写历史:playEpisode 已跳过 record,这里若还写就会又建出一条
         if (GuideEpisode.isGuide(ep.id) || ep.isMusic) { return }
         // 直播流不写进度:它的"位置"是这一路流自己的时间刻度,与用户听没听过无关,

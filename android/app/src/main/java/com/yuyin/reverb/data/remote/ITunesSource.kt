@@ -19,29 +19,29 @@ class ITunesSource(private val client: OkHttpClient) {
 
     private val TAG = "iTunes"
 
-    suspend fun search(term: String, country: String = "", limit: Int = 50): List<Podcast> = withContext(Dispatchers.IO) {
+    suspend fun search(term: String, country: String = "", limit: Int = 50): List<Podcast>? = withContext(Dispatchers.IO) {
         if (term.isBlank()) return@withContext emptyList()
         val c = if (country.isNotBlank()) "&country=$country" else ""
         val url = "https://itunes.apple.com/search?media=podcast&term=${enc(term)}$c&limit=$limit"
         com.yuyin.reverb.util.Logger.d(TAG, "search country='$country'")
-        parsePodcasts(get(url)).also { com.yuyin.reverb.util.Logger.i(TAG, "search count=${it.size}") }
+        parsePodcasts(get(url)).also { com.yuyin.reverb.util.Logger.i(TAG, "search count=${it?.size}") }
     }
 
     /**
      * 单集检索：entity=podcastEpisode，结果直接携带音频直链(episodeUrl)与所属频道，
      * 可直接构造 [Episode] 播放，无需再解析该频道 RSS。
      */
-    suspend fun searchEpisodes(term: String, country: String = "", limit: Int = 50): List<Episode> = withContext(Dispatchers.IO) {
+    suspend fun searchEpisodes(term: String, country: String = "", limit: Int = 50): List<Episode>? = withContext(Dispatchers.IO) {
         if (term.isBlank()) return@withContext emptyList()
         val c = if (country.isNotBlank()) "&country=$country" else ""
         val url = "https://itunes.apple.com/search?media=podcast&entity=podcastEpisode&term=${enc(term)}$c&limit=$limit"
         com.yuyin.reverb.util.Logger.d(TAG, "searchEpisodes country='$country'")
-        parseEpisodes(get(url)).also { com.yuyin.reverb.util.Logger.i(TAG, "searchEpisodes count=${it.size}") }
+        parseEpisodes(get(url)).also { com.yuyin.reverb.util.Logger.i(TAG, "searchEpisodes count=${it?.size}") }
     }
 
     suspend fun lookup(collectionId: String): Podcast? = withContext(Dispatchers.IO) {
         val url = "https://itunes.apple.com/lookup?id=$collectionId&entity=podcast"
-        parsePodcasts(get(url)).firstOrNull()
+        parsePodcasts(get(url))?.firstOrNull()
     }
 
     /** 批量换取详情（含 feedUrl）。country 用于让分类名等本地化到对应地区。 */
@@ -50,7 +50,7 @@ class ITunesSource(private val client: OkHttpClient) {
         val c = if (country.isNotBlank()) "&country=$country" else ""
         val url = "https://itunes.apple.com/lookup?id=${ids.joinToString(",")}&entity=podcast$c"
         com.yuyin.reverb.util.Logger.d(TAG, "lookupBatch ids=${ids.size} country='$country'")
-        parsePodcasts(get(url)).also { com.yuyin.reverb.util.Logger.i(TAG, "lookupBatch count=${it.size}") }
+        parsePodcasts(get(url)).orEmpty().also { com.yuyin.reverb.util.Logger.i(TAG, "lookupBatch count=${it.size}") }
     }
 
     private fun get(url: String): String? = try {
@@ -74,10 +74,10 @@ class ITunesSource(private val client: OkHttpClient) {
         null
     }
 
-    private fun parsePodcasts(json: String?): List<Podcast> {
-        if (json.isNullOrBlank()) return emptyList()
+    private fun parsePodcasts(json: String?): List<Podcast>? {
+        if (json.isNullOrBlank()) return null
         return try {
-            val arr = JSONObject(json).optJSONArray("results") ?: return emptyList()
+            val arr = JSONObject(json).optJSONArray("results") ?: return null
             val out = ArrayList<Podcast>(arr.length())
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
@@ -98,14 +98,14 @@ class ITunesSource(private val client: OkHttpClient) {
             }
             out
         } catch (e: Exception) {
-            emptyList()
+            null
         }
     }
 
-    private fun parseEpisodes(json: String?): List<Episode> {
-        if (json.isNullOrBlank()) return emptyList()
+    private fun parseEpisodes(json: String?): List<Episode>? {
+        if (json.isNullOrBlank()) return null
         return try {
-            val arr = JSONObject(json).optJSONArray("results") ?: return emptyList()
+            val arr = JSONObject(json).optJSONArray("results") ?: return null
             val out = ArrayList<Episode>(arr.length())
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
@@ -127,14 +127,14 @@ class ITunesSource(private val client: OkHttpClient) {
                             .ifBlank { o.optString("artworkUrl100") },
                         podcastTitle = o.optString("collectionName"),
                         durationSec = if (durMs > 0) durMs / 1000 else 0,
-                        pubDate = o.optString("releaseDate").take(10),
+                        pubDate = o.optString("releaseDate"),
                         feedUrl = o.optString("feedUrl", "")
                     )
                 )
             }
             out
         } catch (e: Exception) {
-            emptyList()
+            null
         }
     }
 

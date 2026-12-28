@@ -1,3 +1,9 @@
+import { ChapterArc } from './ChapterArc';
+import { JsonFile } from '../store/JsonFile';
+import { postcardLink, postcardText } from '../util/Postcard';
+import { EpisodeNote, NoteStore } from '../store/NoteStore';
+import { timelineMarks } from '../playback/AudioMarks';
+import { ResumeContext } from '../util/ResumeContext';
 import { isMusic } from '../net/Audius';
 import { MusicNowPlaying } from './MusicLibrary';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
@@ -25,7 +31,6 @@ import { Features } from '../Features';
 import { BilibiliSource } from '../net/BilibiliSource';
 import { Episode } from '../model/Models';
 import { GuideEpisode } from '../store/GuideEpisode';
-import { Log } from '../util/Logger';
 import type common from '@ohos.app.ability.common';
 import AVCastPicker from '@ohos.multimedia.avCastPicker';
 
@@ -40,6 +45,7 @@ export struct PlayerPage {
   /// 原先读 `this.app.favorites` 等裸对象 —— 点收藏心形不会变色。
   @ObjectLink favorites: FavoriteStore;
   @ObjectLink stamps: StampStore;
+  @ObjectLink notes: NoteStore;
   @ObjectLink settings: SettingsStore;
   /// 章节表的状态机(见 `store/ChapterStore`)。只在发布方给了章表时出现入口。
   @ObjectLink chapters: ChapterStore;
@@ -56,17 +62,21 @@ export struct PlayerPage {
   onOpenPodcast: (feedUrl: string) => void = () => {};
 
   @State page: number = 0;
-  /**
-   * 离屏剪藏卡上要写的时间点。
-   *
-   * 为什么要单独存一个:进度已经不再驱动本页重渲(见 `SeekBar` / `PlaybackClock`),
-   * 那张常驻离屏的卡片若还读实时进度,截出来的图会停在**它最后一次重渲时**的时刻。
-   * 所以改成按「剪藏」的那一下取值 —— 这也更贴合「剪藏此刻」的语义:
-   * 用户按下时听到的那一秒,而不是渲染发生的那一秒。
-   */
-  @State momentPosMs: number = 0;
-  @State showSpeed: boolean = false;
-  @State showSleep: boolean = false;
+  @State focusEpisodeId: string = '';
+
+  private focused(): boolean {
+    return this.page === 2 && this.focusEpisodeId.length > 0 && this.player.current !== null &&
+      this.player.current.id === this.focusEpisodeId && this.showTranscript();
+  }
+  @State showMoment: boolean = false;
+  @State exportingMoment: boolean = false;
+  // 预览时冻结单集、印记和进度，切集后仍导出点按那一刻的卡片。
+  private momentEpisode: Episode | null = null;
+  private momentPosMs: number = 0;
+  @State editingPost: boolean = false;
+  @State postLink: boolean = false;
+  @State postDraft: string = '';
+  private publicLink: string = '';
   @State showSeals: boolean = false;
   /**
    * 批注弹层的显位,与 `showSeals` 同一手法(半模态,见 `episodeActions` 的注释)。
@@ -83,10 +93,11 @@ export struct PlayerPage {
    * (那个坑的说明见 `episodeActions` 的长注释)。
    */
   @State showChapters: boolean = false;
+  @State arcEnabled: boolean = JsonFile.readText('chapter-arc.txt') !== 'off';
   /**
    * 批注要记的那一秒 —— **按下「写批注」那一刻的快照,不是跟随播放器的实时值**。
    *
-   * 与离屏剪藏卡的 `momentPosMs` 同因:进度已经不再驱动本页重渲(见 `SeekBar` / `PlaybackClock`),
+   * 与剪藏卡的 `momentPosMs` 同因:进度已经不再驱动本页重渲(见 `SeekBar` / `PlaybackClock`),
    * 所以这里必须显式取一次;而就算能跟随,写一句话要十几秒,期间时间会一路往后走 ——
    * 保存下来的秒与看到的那一秒不是同一秒,而"记下这一秒"正是这个功能唯一的意义(硬规矩 6)。
    */
@@ -94,6 +105,7 @@ export struct PlayerPage {
   /// 批注弹层里的正文草稿。**不叫 `noteText`**:本页已有一个 `noteText()` 方法
   /// (节目笔记那一页的正文),同名会撞成一个标识符 —— 编译器报 duplicate identifier。
   @State noteDraft: string = '';
+  @State pageHeight: number = 640;
   /**
    * 按下那一刻的**集**,与 `notePosMs` 一起冻结。
    *
@@ -107,6 +119,7 @@ export struct PlayerPage {
   @State momentHint: string = '';
 
   private app: AppContainer = AppContainer.get();
+  @State night: boolean = false;
   private sleepMinutes: number[] = [15, 30, 45, 60];
 
   /**
@@ -145,6 +158,12 @@ export struct PlayerPage {
    * 比不摆更让人怀疑是 bug(与 Android 同一条)。
    * 直播流没有时间轴,`liveNoTimeline` 那条分支已经把整块(jump/进度)藏掉了。
    */
+  private previewChapter(ms: number): string {
+    if (this.player.current === null || this.chapters.episodeId !== this.player.current.id) return '';
+    const index = this.chapters.indexAt(ms);
+    return index >= 0 && index < this.chapters.chapterList.length ? this.chapters.chapterList[index].title : '';
+  }
+
   private hasChapters(): boolean {
     const e = this.player.current;
     return e !== null && e.chaptersUrl.length > 0;
@@ -191,54 +210,56 @@ export struct PlayerPage {
   @Builder
   podcastPlayer() {
     Column() {
-      // 顶栏:收起 | 投播 · 队列 · 倍速 · 睡眠 · 收藏
-      // 四颗作用于当前这一集的动作(保存此刻 / 剪藏 / 批注 / 盖章)不在这里 ——
-      // 顶栏在 6.1 那台(逻辑宽约 374vp)上六颗已是上限,再塞一颗「更多」就会被压到
-      // 贴住相邻图标;它们改到播放键下方一排常驻(见 `episodeActions`)。
-      Row() {
-        // 收起播放页:与 Android 一致用「下折角」(KeyboardArrowDown),不是返回箭头 ——
-        // 这是"把全屏播放页收下去"的语义,和二级页返回不同。
-        this.iconAction(() => Sym.down, () => this.scheme.onBackground,
-          L.s('a11y_collapse_player'), 0, 0, () => this.onBack())
-        Blank()
-        // 间距统一由这里决定(各元素的视觉盒都贴紧内容,见 iconAction 注释)
-        Row({ space: 14 }) {
-          // 投播:系统自带的接收端选择器。不引三方 SDK、不自己扫网 —— 列表与动作
-          // 由系统 AVSession 提供,本页已有的会话就是它的输入(见 AvSessionBridge)。
-          // 着色跟主题走:未投放时与其它图标同色,投放中变主色(与 Android 那枚
-          // CastConnected 的判据一致)。
-          if (this.settings.castEnabled) {
-            AVCastPicker({
-              normalColor: this.scheme.onSurfaceVariant,
-              activeColor: this.scheme.primary
-            })
-              .width(24)
-              .height(24)
-              .margin({ left: -4, right: -3 })
-              .responseRegion({ x: -6, y: -10, width: 38, height: 42 })
-              .accessibilityText(L.s('a11y_cast'))
+      if (this.focused()) {
+        Row({ space: 10 }) {
+          Text(this.player.current === null ? '' : this.player.current.podcastTitle || this.player.current.title)
+            .fontSize(TypeScale.body * this.fontScale)
+            .fontColor(this.scheme.onBackground)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+          Text(L.s('transcript_focus_exit')).height(44)
+            .fontColor(this.scheme.primary).fontSize(TypeScale.caption * this.fontScale)
+            .onClick(() => { this.focusEpisodeId = ''; })
+        }.width('100%')
+      } else {
+        Row() {
+          // 收起播放页:与 Android 一致用「下折角」(KeyboardArrowDown),不是返回箭头 ——
+          // 这是"把全屏播放页收下去"的语义,和二级页返回不同。
+          this.iconAction(() => Sym.down, () => this.scheme.onBackground,
+            L.s('a11y_collapse_player'), 0, 0, () => this.onBack())
+          Blank()
+          // 间距统一由这里决定(各元素的视觉盒都贴紧内容,见 iconAction 注释)
+          Row({ space: 14 }) {
+            // 投播:系统自带的接收端选择器。不引三方 SDK、不自己扫网 —— 列表与动作
+            // 由系统 AVSession 提供,本页已有的会话就是它的输入(见 AvSessionBridge)。
+            // 着色跟主题走:未投放时与其它图标同色,投放中变主色(与 Android 那枚
+            // CastConnected 的判据一致)。
+            if (this.settings.castEnabled) {
+              AVCastPicker({
+                normalColor: this.scheme.onSurfaceVariant,
+                activeColor: this.scheme.primary
+              })
+                .width(24)
+                .height(24)
+                .margin({ left: -4, right: -3 })
+                .responseRegion({ x: -6, y: -10, width: 38, height: 42 })
+                .accessibilityText(L.s('a11y_cast'))
+            }
+            Text('•••')
+              .width(44).height(44)
+              .fontColor(this.scheme.onSurfaceVariant)
+              .textAlign(TextAlign.Center)
+              .accessibilityText(L.s('more'))
+              .bindMenu(this.shortcutMenu())
           }
-          // 各图标带一点负边距,把「墨迹内缩」抵掉,可见间距才真正齐平。
-          //
-          // 为什么不是放大图标:图标是**等比缩放**的,放大时内部留白同比例变大 ——
-          // 试过把「更多」从 21 调到 26,间距反而从 18.7vp 涨到 20.0vp。
-          // 内缩量是字形自带的,只能用负边距抵消。数值来自真机像素实测
-          // (队列墨宽 19.7 / 更多 16.0 / 收藏 22.7,字形盒均为 21)。
-          this.iconAction(() => Sym.queue,
-            () => this.player.userQueue.length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant,
-            L.s('queue_title'), 0, -2, () => this.onOpenQueue())
-          // 直播不给倍速:AVPlayer 对直播流回 `Operate Not Permit: The stream is live stream,
-          // not support rate` —— 发出去只会让界面写着 1.5× 而声音不变(见 H239)。
-          // 三端一起藏,L 形与 Android 同构。
-          if (!this.liveNoTimeline()) this.speedChip()
-          this.sleepChip()
-          this.favoriteChip()
+          .alignItems(VerticalAlign.Center)
         }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 10, bottom: 6 })
         .alignItems(VerticalAlign.Center)
+        .bindSheet($$this.showMoment, this.momentPreview(), {
+          height: SheetSize.LARGE, backgroundColor: this.scheme.surface
+        })
       }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 10, bottom: 6 })
-      .alignItems(VerticalAlign.Center)
 
       // 轮播:封面(带水墨)/ shownotes /(逐字稿)
       Swiper() {
@@ -252,6 +273,10 @@ export struct PlayerPage {
             player: this.player,
             translation: this.app.translations,
             active: this.page === 2,
+            focused: this.focused(),
+            onEnterReadingMode: () => {
+              if (this.player.current !== null) this.focusEpisodeId = this.player.current.id;
+            },
             playing: this.player.isPlaying,
             wordHighlight: this.settings.wordHighlight,
             episodeId: this.player.current === null ? '' : this.player.current.id,
@@ -264,83 +289,117 @@ export struct PlayerPage {
       .index(this.page)
       .loop(false)
       .indicator(false)
-      .onChange((i: number) => { this.page = i; })
+      .disableSwipe(this.focused())
+      .onChange((i: number) => {
+        this.page = i;
+        if (i !== 2) this.focusEpisodeId = '';
+      })
       .layoutWeight(1)
 
       // 页码点
-      Row({ space: 7 }) {
-        ForEach(this.pageDots(), (i: number) => {
-          Circle()
-            .width(this.page === i ? 8 : 6)
-            .height(this.page === i ? 8 : 6)
-            .fill(this.page === i ? this.scheme.primary : withAlpha(this.scheme.onSurfaceVariant, 0.45))
-        }, (i: number) => `${i}`)
-      }
-      .justifyContent(FlexAlign.Center)
-      .width('100%')
-      .margin({ bottom: 10 })
-
-      this.titleBlock()
-      if (this.liveNoTimeline()) {
-        this.liveRow()
-      } else {
-        Column() {
-          // 章节入口:显示**当前章标题**而不是"章节"两个字 —— 它本身就是有用的信息,
-          // 也让"点这里能跳章"看得出来(与 Android 播放页同形)。
-          if (this.hasChapters()) {
-            ChapterEntry({
-              scheme: this.scheme,
-              fontScale: this.fontScale,
-              store: this.chapters,
-              episodeId: this.player.current === null ? '' : this.player.current.id,
-              clock: this.player.clock,
-              onOpen: () => { this.showChapters = true; }
-            })
+      if (this.focused()) {
+        Row({ space: 12 }) {
+          Button({ type: ButtonType.Circle }) {
+            Image(this.player.isPlaying ? $r('sys.media.ohos_ic_public_pause') : $r('sys.media.ohos_ic_public_play'))
+              .width(20).height(20).fillColor(this.scheme.onPrimary)
           }
-          // 进度条是独立组件:它自己轮询播放位置,于是进度更新不再重渲整个播放页(H64)
-          SeekBar({
-            scheme: this.scheme,
-            fontScale: this.fontScale,
-            durationMs: this.player.durationMs,
-            playing: this.player.isPlaying,
-            clock: this.player.clock,
-            onSeek: (ms: number) => { this.player.seekTo(ms); }
-          })
+          .width(44).height(44).backgroundColor(this.scheme.primaryContainer)
+          .accessibilityText(L.s(this.player.isPlaying ? 'a11y_pause' : 'a11y_play'))
+          .onClick(() => this.player.togglePlayPause())
+          Column() {
+            SeekBar({
+              episodeId: this.player.current?.id ?? '',
+              marks: timelineMarks(this.player.current, this.notes.notes,
+                this.chapters.episodeId === this.player.current?.id ? this.chapters.chapterList : [], this.player.durationMs),
+              chapterAt: (ms: number) => this.previewChapter(ms),
+              scheme: this.scheme, fontScale: this.fontScale, durationMs: this.player.durationMs,
+              playing: this.player.isPlaying, clock: this.player.clock,
+              onSeek: (ms: number) => { this.player.seekTo(ms); }
+            })
+          }.layoutWeight(1)
+          Stack() {
+            Glyph({ symbol: Sym.up, dim: 20, color: this.scheme.primary })
+          }.width(44).height(44)
+          .accessibilityText(L.s('transcript_focus_exit'))
+          .onClick(() => { this.focusEpisodeId = ''; })
+        }.width('100%').margin({ top: 8 })
+      } else {
+        Row({ space: 7 }) {
+          ForEach(this.pageDots(), (i: number) => {
+            Circle()
+              .width(this.page === i ? 8 : 6)
+              .height(this.page === i ? 8 : 6)
+              .fill(this.page === i ? this.scheme.primary : withAlpha(this.scheme.onSurfaceVariant, 0.45))
+          }, (i: number) => `${i}`)
+        }
+        .justifyContent(FlexAlign.Center)
+        .width('100%')
+        .margin({ bottom: 10 })
+
+        this.titleBlock()
+        Row() {
+          if (!this.liveNoTimeline()) this.speedChip()
+          this.sleepChip()
+          this.favoriteChip()
         }
         .width('100%')
-        // 章节弹层挂在这个 Column 上(见 showChapters 的注释)。高度按「标题 + 约五行 + 边距」给,
-        // 章多的集在列表内部滚动。
-        .bindSheet($$this.showChapters, this.chapterSheet(), {
-          height: 420, backgroundColor: this.scheme.surface
-        })
-      }
-      this.controls()
-      this.episodeActions()
-      if (this.momentHint.length > 0) {
-        Text(this.momentHint)
-          .fontSize(TypeScale.caption * this.fontScale)
-          .fontColor(this.scheme.onSurfaceVariant)
-          .margin({ top: 6 })
-      }
-      // 供 componentSnapshot 截图的剪藏卡:移到可视区外(不能用 visibility.None,那样截不到)
-      if (this.player.current !== null) {
-        MomentCard({
-          scheme: this.scheme, fontScale: this.fontScale,
-          episode: this.player.current, positionMs: this.momentPosMs,
-          seal: this.currentSeal()
-        })
-          .id('reverb-moment-card')
-          .position({ x: -2000, y: 0 })
+        .height(48)
+        .justifyContent(FlexAlign.SpaceAround)
+        if (this.liveNoTimeline()) {
+          this.liveRow()
+        } else {
+          Column() {
+            // 章节入口:显示**当前章标题**而不是"章节"两个字 —— 它本身就是有用的信息,
+            // 也让"点这里能跳章"看得出来(与 Android 播放页同形)。
+            if (this.hasChapters()) {
+              ChapterEntry({
+                scheme: this.scheme,
+                fontScale: this.fontScale,
+                store: this.chapters,
+                episodeId: this.player.current === null ? '' : this.player.current.id,
+                clock: this.player.clock,
+                onOpen: () => { this.showChapters = true; }
+              })
+            }
+            // 进度条是独立组件:它自己轮询播放位置,于是进度更新不再重渲整个播放页(H64)
+            SeekBar({
+              episodeId: this.player.current?.id ?? '',
+              marks: timelineMarks(this.player.current, this.notes.notes,
+                this.chapters.episodeId === this.player.current?.id ? this.chapters.chapterList : [], this.player.durationMs),
+              chapterAt: (ms: number) => this.previewChapter(ms),
+              scheme: this.scheme,
+              fontScale: this.fontScale,
+              durationMs: this.player.durationMs,
+              playing: this.player.isPlaying,
+              clock: this.player.clock,
+              onSeek: (ms: number) => { this.player.seekTo(ms); }
+            })
+          }
+          .width('100%')
+          // 章节弹层挂在这个 Column 上(见 showChapters 的注释)。高度按「标题 + 约五行 + 边距」给,
+          // 章多的集在列表内部滚动。
+          .bindSheet($$this.showChapters, this.chapterSheet(), {
+            height: 420, backgroundColor: this.scheme.surface
+          })
+        }
+        this.controls()
+        this.episodeActions()
+        if (this.momentHint.length > 0) {
+          Text(this.momentHint)
+            .fontSize(TypeScale.caption * this.fontScale)
+            .fontColor(this.scheme.onSurfaceVariant)
+            .margin({ top: 6 })
+        }
       }
     }
     .width('100%')
     .height('100%')
     // 左右 24 与 Android 的 `padding(horizontal = 24.dp)` 对齐 —— 原先 20,标题看着贴边
     .padding({ left: 24, right: 24, bottom: 16 })
-    // 批注弹层。挂在这里而不是动作排那行:那个节点已经被盖章的 sheet 占了
-    // (一个节点只有一个 bindSheet)。高度按「标题 + 时间 + 三行输入 + 按钮」给足,
-    // 键盘弹起时由系统抬升 —— 这条**未真机验过**,装机判据是"输入框不被键盘盖住"。
-    .bindSheet($$this.showNote, this.noteSheet(), { height: 320, backgroundColor: this.scheme.surface })
+    .onAreaChange((_old: Area, area: Area) => { this.pageHeight = Number(area.height); })
+    .bindSheet($$this.showNote, this.noteSheet(), {
+      height: SheetSize.FIT_CONTENT, backgroundColor: this.scheme.surface
+    })
   }
 
   /**
@@ -350,10 +409,12 @@ export struct PlayerPage {
   @Builder
   chapterSheet() {
     ChapterSheetView({
+      arcEnabled: $arcEnabled,
       scheme: this.scheme,
       fontScale: this.fontScale,
       store: this.chapters,
       episodeId: this.player.current === null ? '' : this.player.current.id,
+      audioVersion: this.player.current === null ? '' : ResumeContext.version(this.player.current),
       chaptersUrl: this.player.current === null ? '' : this.player.current.chaptersUrl,
       clock: this.player.clock,
       onSeek: (ms: number) => {
@@ -377,6 +438,13 @@ export struct PlayerPage {
         url: this.player.current === null ? '' : this.player.current.artworkUrl,
         dim: 240, corner: 20
       })
+      if (this.arcEnabled && this.page === 0 && this.player.current !== null &&
+        !this.player.current.isLive && this.player.current.chaptersUrl &&
+        this.chapters.alignedChapters(this.player.current).length > 0) {
+        ChapterArc({ rows: this.chapters.alignedChapters(this.player.current), color: this.scheme.primary,
+          duration: this.player.durationMs > 0 ? this.player.durationMs : this.player.current.durationSec * 1000,
+          clock: this.player.clock })
+      }
     }
     .width('100%').height('100%')
   }
@@ -506,7 +574,7 @@ export struct PlayerPage {
           Button(L.s('action_retry'))
             .fontSize(TypeScale.caption * this.fontScale)
             .height(30)
-            .backgroundColor(this.scheme.primary)
+            .backgroundColor(this.scheme.primaryContainer)
             .fontColor(this.scheme.onPrimary)
             .onClick(() => this.player.retry())
         }
@@ -523,7 +591,7 @@ export struct PlayerPage {
         }
         // 主播放键
         Stack() {
-          Circle().width(72).height(72).fill(this.scheme.primary)
+          Circle().width(72).height(72).fill(this.scheme.primaryContainer)
           if (this.player.loading || this.player.buffering) {
             LoadingProgress().width(30).height(30).color(this.scheme.onPrimary)
           } else {
@@ -639,6 +707,7 @@ export struct PlayerPage {
     .borderRadius(20)
     .alignItems(VerticalAlign.Center)
     .bindMenu(this.sleepMenu())
+    .bindContentCover($$this.night, this.nightPlayer(), { modalTransition: ModalTransition.NONE })
   }
 
   private sleepActive(): boolean {
@@ -650,16 +719,58 @@ export struct PlayerPage {
   }
 
   @Builder
+  nightPlayer() {
+    Stack() {
+      Column().width('100%').height('100%').backgroundColor('#0C0B0A')
+        .onClick(() => { this.night = false; })
+      Scroll() {
+        Column({ space: 24 }) {
+          if (this.player.sleepTimed) {
+            SleepCountdownText({ color: '#EDC58C', fontSize: 58, running: true, clock: this.player.clock })
+          } else {
+            Text(L.s(this.player.sleepEndOfEpisode ? 'night_end' : 'night_stop'))
+              .fontSize(24).fontColor('#EDC58C')
+          }
+          if (this.sleepActive()) {
+            Button(L.s(this.player.isPlaying ? 'night_pause' : 'night_play'))
+              .height(72).fontColor('#EDC58C').backgroundColor('#30281D')
+              .onClick(() => this.player.togglePlayPause())
+            Row({ space: 12 }) {
+              if (this.player.current?.isLive !== true) {
+                Button(L.s('night_back')).height(48).fontColor('#EDC58C').backgroundColor('#30281D')
+                  .onClick(() => this.player.seekBy(-10000))
+              }
+              if (this.player.sleepTimed) {
+                Button(L.s('night_add')).height(48).fontColor('#EDC58C').backgroundColor('#30281D')
+                  .onClick(() => this.player.extendSleep())
+              }
+            }
+          }
+          Button(L.s('night_exit')).height(48).fontColor('#EDC58C').backgroundColor('#0C0B0A')
+            .onClick(() => { this.night = false; })
+        }.padding(18)
+      }.hitTestBehavior(HitTestMode.Transparent)
+    }.width('100%').height('100%').backgroundColor('#0C0B0A')
+  }
+
+  @Builder
   sleepMenu() {
     Menu() {
+      if (this.sleepActive()) {
+        MenuItem({ content: L.s('night_open') })
+          .contentFont(this.menuFont()).contentFontColor(this.scheme.primary)
+          .onClick(() => { this.night = true; })
+      }
       ForEach(this.sleepMinutes, (m: number) => {
         MenuItem({ content: L.f('dur_m', m) })
           .contentFont(this.menuFont()).contentFontColor(this.scheme.onSurface)
           .onClick(() => this.player.setSleepTimer(m))
       }, (m: number) => `${m}`)
-      MenuItem({ content: L.s('sleep_end_of_episode') })
-        .contentFont(this.menuFont()).contentFontColor(this.scheme.onSurface)
-        .onClick(() => this.player.setSleepEndOfEpisode())
+      if (this.player.current?.isLive !== true) {
+        MenuItem({ content: L.s('sleep_end_of_episode') })
+          .contentFont(this.menuFont()).contentFontColor(this.scheme.onSurface)
+          .onClick(() => this.player.setSleepEndOfEpisode())
+      }
       MenuItem({ content: L.s('sleep_off') })
         .contentFont(this.menuFont()).contentFontColor(this.scheme.onSurface)
         .onClick(() => this.player.cancelSleep())
@@ -705,53 +816,66 @@ export struct PlayerPage {
       .onClick(action)
   }
 
-  /**
-   * 播放键下方一排:保存此刻 / 剪藏·分享此刻 / 写批注 / 盖章。
-   *
-   * 这四项原先收在顶栏的「更多」菜单里(与 Android 的 ⋮ 同形),移出来的理由两边一样:
-   * **顶栏装不下**。本机逻辑宽约 374vp,收起 + 投播 + 队列 + 倍速 + 睡眠 + 收藏六颗
-   * 已经把「更多」压到贴住邻居;菜单入口本身在缩小,里面的动作也就越难到达。
-   * 它们都作用于"当前这一集",放在播放键正下方语义上是连贯的(Android 同轮改动同位置)。
-   *
-   * **必须带文字**:纯图标的「保存此刻」在 Android 侧被读成「下载本集」(同一枚下载箭头),
-   * 短标签用新增的 `action_save / action_clip / action_note / action_stamp`(五语种),
-   * 完整文案(`clip_save` 等)一行四等分放不下。
-   *
-   * 盖章的半模态**绑在这排 Row 上、由那一项的 onClick 置位**,不与 onClick 同节点 ——
-   * `$$` 是双向绑定,点空白处关闭时 ArkUI 会置 false,同节点的 onClick 又置回 true,
-   * 表现是「收回去 → 又弹一次」的偶发抖动(这个坑原先记在 `moreMenuChip` 上)。
-   */
+  @Builder
+  shortcutMenu() {
+    Menu() {
+      if (this.settings.stampShortcut) {
+        MenuItem({ content: L.s('queue_title') }).onClick(() => this.onOpenQueue())
+      } else {
+        MenuItem({ content: this.currentSeal().length > 0 ? L.s('stamp_edit') : L.s('stamp_add') })
+          .onClick(() => { this.showSeals = true; })
+      }
+      MenuItem({ content: this.settings.stampShortcut ? L.s('player_pin_queue') : L.s('player_pin_stamp') })
+        .onClick(() => this.settings.setStampShortcut(!this.settings.stampShortcut))
+    }
+  }
+
   @Builder
   episodeActions() {
     Row() {
-      this.actionCol(Sym.download, L.s('action_save'), L.s('clip_save'), () => { this.saveMoment(); })
-      this.actionCol(Sym.share, L.s('action_clip'), L.s('clip_moment'), () => { this.shareMoment(); })
-      this.actionCol(Sym.note, L.s('action_note'), L.s('note_add'), () => {
+      this.actionCol(Sym.share, L.s('clip_share'), L.s('clip_share'), () => {
+        if (this.player.current === null || this.exportingMoment) return;
+        this.momentEpisode = this.player.current;
+        this.momentPosMs = this.player.positionMs;
+        this.postLink = false;
+        this.editingPost = false;
+        this.postDraft = '';
+        this.publicLink = postcardLink(this.momentEpisode, this.app.subscriptions.subscriptions,
+          (url: string) => this.app.repository.authStore.headerForUrl(url) !== null);
+        this.momentHint = '';
+        this.showMoment = true;
+      })
+      this.actionCol(Sym.note, L.s('action_note'), L.s('action_note'), () => {
         // 就在这一行取位置:下面两句都要跨一个异步渲染才落地,晚取就不是"这一秒"了
         const e = this.player.current;
         if (e === null) return;
-        this.notePosMs = this.player.positionMs;
+        const draft = this.app.noteDrafts.open(e.id, this.player.positionMs);
+        this.notePosMs = draft.positionMs;
         this.noteEpisode = e;
-        this.noteDraft = '';
+        this.noteDraft = draft.text;
         this.showNote = true;
       })
-      // 盖章的着色与无障碍文案都随"这一集有没有章"变,所以不能走 `actionCol`
-      // —— `@Builder` 的值参数只求值一次,状态变了也不会重算(见 `iconAction` 的 H29 注)。
-      Column({ space: 3 }) {
-        // 图标必须走 `Glyph`(SymbolGlyph):`GlyphImage` 是给 `sys.media` 位图用的,
-        // 拿它画 `sys.symbol.*` 不报错、也不出图 —— 第一版就这么写,真机上只剩四个字(见 H288)。
-        Glyph({
-          symbol: Sym.seal, dim: 22,
-          color: this.currentSeal().length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant
-        })
-        Text(L.s('action_stamp'))
-          .fontSize(TypeScale.caption * this.fontScale)
-          .fontColor(this.currentSeal().length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant)
+      if (!this.settings.stampShortcut) {
+        this.actionCol(Sym.queue, L.s('queue_title'), L.s('queue_title'), () => this.onOpenQueue())
+      } else {
+        // 盖章的着色与无障碍文案都随"这一集有没有章"变,所以不能走 `actionCol`
+        // —— `@Builder` 的值参数只求值一次,状态变了也不会重算(见 `iconAction` 的 H29 注)。
+        Column({ space: 3 }) {
+          // 图标必须走 `Glyph`(SymbolGlyph):`GlyphImage` 是给 `sys.media` 位图用的,
+          // 拿它画 `sys.symbol.*` 不报错、也不出图 —— 第一版就这么写,真机上只剩四个字(见 H288)。
+          Glyph({
+            symbol: Sym.seal, dim: 22,
+            color: this.currentSeal().length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant
+          })
+          Text(L.s('action_stamp'))
+            .fontSize(TypeScale.caption * this.fontScale)
+            .fontColor(this.currentSeal().length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant)
+        }
+        .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+        .borderRadius(12)
+        .accessibilityText(this.currentSeal().length > 0 ? L.s('stamp_edit') : L.s('stamp_add'))
+        .onClick(() => { this.showSeals = true; })
       }
-      .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-      .borderRadius(12)
-      .accessibilityText(this.currentSeal().length > 0 ? L.s('stamp_edit') : L.s('stamp_add'))
-      .onClick(() => { this.showSeals = true; })
     }
     .width('100%')
     .justifyContent(FlexAlign.SpaceEvenly)
@@ -834,50 +958,40 @@ export struct PlayerPage {
     .backgroundColor(this.scheme.surface)
   }
 
-  /**
-   * 写一条批注:标题带**按下的那一刻**的时间,正文一句话。与 Android `NoteDialog` 同内容,
-   * 只是形态从居中对话框换成半模态(本端已有 `sealSheet` 同形,不必为它新造一个弹层组件)。
-   *
-   * 空文字**直接关掉、不落一条**(store 返回空串)而不是弹「请输入内容」——
-   * 用户点了保存又什么也没写,最自然的意图是"这条不要";
-   * 而列表里出现一条空白批注,以后无从分辨它是不是误触(且删除确认框会显示成空)。
-   */
+  // 工具行固定；输入区按内容增高，达到上限后由 TextArea 内部滚动。
   @Builder
   noteSheet() {
-    Column({ space: 12 }) {
-      Text(L.s('note_title'))
-        .fontSize(TypeScale.titleMedium * this.fontScale)
-        .fontColor(this.scheme.onBackground)
-        .margin({ top: 16 })
-      Text(formatTime(this.notePosMs))
-        .fontSize(TypeScale.titleMedium * this.fontScale)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.scheme.primary)
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Text(L.s('action_back'))
+          .fontSize(TypeScale.labelLarge * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
+          .height(44).onClick(() => { this.showNote = false; })
+        Text(formatTime(this.notePosMs)).layoutWeight(1).textAlign(TextAlign.Center)
+          .fontSize(TypeScale.titleMedium * this.fontScale).fontFeature('"tnum" 1')
+          .fontWeight(FontWeight.Medium).fontColor(this.scheme.primary)
+        Button(L.s('action_save')).enabled(this.noteDraft.trim().length > 0)
+          .fontSize(TypeScale.labelLarge * this.fontScale).fontColor(this.scheme.onPrimary)
+          .backgroundColor(this.scheme.primary).onClick(() => this.saveNote())
+      }.width('100%')
       TextArea({ placeholder: L.s('note_hint'), text: this.noteDraft })
+        .accessibilityText(L.s('note_title'))
         .placeholderColor(this.scheme.onSurfaceVariant)
         .fontColor(this.scheme.onBackground)
         .fontSize(TypeScale.body * this.fontScale)
+        .lineHeight(24 * this.fontScale).padding(12)
         .backgroundColor(withAlpha(this.scheme.onSurfaceVariant, 0.08))
-        .borderRadius(10)
-        .height(96)
-        .onChange((v: string) => { this.noteDraft = v; })
-      Row({ space: 12 }) {
-        Text(L.s('action_cancel'))
-          .fontSize(TypeScale.labelLarge * this.fontScale)
-          .fontColor(this.scheme.onSurfaceVariant)
-          .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-          .onClick(() => { this.showNote = false; })
-        Blank()
-        Text(L.s('action_save'))
-          .fontSize(TypeScale.labelLarge * this.fontScale)
-          .fontColor(this.scheme.primary)
-          .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-          .onClick(() => { this.saveNote(); })
-      }
-      .width('100%')
+        .borderRadius(10).width('100%')
+        .constraintSize({ minHeight: Math.min(72 * this.fontScale + 24, this.pageHeight / 2),
+          maxHeight: this.pageHeight / 2 })
+        .onChange((v: string) => {
+          this.noteDraft = v;
+          if (this.noteEpisode !== null) this.app.updateDraft(this.noteEpisode.id, this.notePosMs, v);
+        })
+      Text(L.s('note_draft_local')).fontSize(TypeScale.caption * this.fontScale)
+        .fontColor(this.scheme.onSurfaceVariant).width('100%')
     }
     .width('100%')
-    .padding({ left: 20, right: 20, bottom: 12 })
+    .padding({ left: 20, right: 20, top: 8, bottom: 16 })
     .backgroundColor(this.scheme.surface)
   }
 
@@ -892,62 +1006,95 @@ export struct PlayerPage {
     // 夹时长、去空白、生成 id 都在 store 里(硬规矩 10);这里只管收摊。
     // **不给成功提示**:与 Android 同一判断 —— 结果就摆在音阁第 6 段的第一行,
     // 而播放页上那条 hint 是给"看不见结果"的动作(存图 / 分享)用的。
-    this.app.notes.add(e, this.notePosMs, this.noteDraft, Date.now());
+    if (this.app.notes.add(e, this.notePosMs, this.noteDraft, Date.now()).length === 0) return;
+    this.app.updateDraft(e.id, this.notePosMs, '');
+    this.noteEpisode = null;
+    this.noteDraft = '';
     this.showNote = false;
   }
 
-  /**
-   * 把「此刻」的时刻写进离屏卡片,并等它真正重渲完再截图。
-   *
-   * 卡片是常驻离屏的(不能用 `visibility.None`,那样截不到),而进度已不再驱动本页重渲,
-   * 所以必须显式赋值 + 让出一帧 —— 状态改完到渲染出来隔一个 vsync,
-   * 立刻截图会拿到**改之前**的那一帧。48ms 给足两帧余量;这条路径本来就是异步的
-   * (写文件 + 拉起分享面板),用户感知不到。
-   */
-  private async armMomentCard(): Promise<void> {
-    this.momentPosMs = this.player.positionMs;
-    await new Promise<void>((resolve: () => void) => setTimeout(resolve, 48));
+  @Builder
+  momentPreview() {
+    Scroll() {
+      Column({ space: 16 }) {
+        Button(L.s(this.editingPost ? 'post_front' : 'post_flip')).width('86%')
+          .enabled(!this.exportingMoment && postcardText(this.postDraft).length <= 80)
+          .onClick(() => { this.editingPost = !this.editingPost; })
+        if (this.editingPost) {
+          TextArea({ text: this.postDraft, placeholder: L.s('post_write') }).width('86%').height(112)
+            .onChange((value: string) => { this.postDraft = value; })
+          if (postcardText(this.postDraft).length > 80) {
+            Text(L.s('post_excerpt')).fontColor(this.scheme.primary)
+          }
+          if (this.publicLink.length > 0) {
+            Row({ space: 12 }) {
+              Text(L.s('post_link')).fontColor(this.scheme.onBackground)
+              Toggle({ type: ToggleType.Switch, isOn: this.postLink })
+                .onChange((value: boolean) => { this.postLink = value; })
+            }
+            Text(this.publicLink).fontSize(12).fontColor(this.scheme.onSurfaceVariant)
+          } else {
+            Text(L.s('post_none')).fontColor(this.scheme.onSurfaceVariant)
+          }
+          if (this.postNotes().length > 0) {
+            Text(L.s('post_note')).fontColor(this.scheme.primary)
+            ForEach(this.postNotes(), (note: EpisodeNote) => {
+              Text(note.text).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+                .width('86%').padding(12).fontColor(this.scheme.onBackground)
+                .onClick(() => { this.postDraft = note.text; })
+            }, (note: EpisodeNote) => note.noteId)
+          }
+        } else if (this.momentEpisode !== null) {
+          MomentCard({
+            scheme: this.scheme, fontScale: this.fontScale,
+            episode: this.momentEpisode, positionMs: this.momentPosMs, words: postcardText(this.postDraft),
+            link: this.postLink ? this.publicLink : ''
+          }).id('reverb-moment-card')
+          Button(L.s('moment_save_picture')).width('86%').enabled(!this.exportingMoment)
+            .onClick(() => { this.exportMoment(true); })
+          Button(L.s('moment_system_share')).width('86%').enabled(!this.exportingMoment)
+            .onClick(() => { this.exportMoment(false); })
+        }
+        Button(L.s('action_cancel')).width('86%').enabled(!this.exportingMoment)
+          .onClick(() => { this.showMoment = false; })
+      }.width('100%').padding({ top: 28, bottom: 28 })
+    }.width('100%')
   }
 
-  /// 剪藏 · 分享此刻:同样截图成 PNG,但交给系统分享面板而不是存相册。
-  /// 对应 Android MoreMenu 的 onClip(那边走 ShareCards.share)。
-  private async shareMoment(): Promise<void> {
-    const e = this.player.current;
-    if (e === null) return;
-    const ui = this.getUIContext();
-    const ctx = ui.getHostContext() as common.UIAbilityContext;
-    const artworkRequested = this.settings.thirdPartyContentEnabled;
-    await this.armMomentCard();
-    const png = await snapshotToPng(ui, ctx, 'reverb-moment-card', 'reverb-moment.png', artworkRequested);
-    if (png === null) {
-      this.momentHint = L.s('moment_failed');
-      return;
-    }
-    const ok = await Files.shareImage(ctx, L.s('clip_share'), png);
-    if (!ok) this.momentHint = L.s('moment_failed');
+  private postNotes(): EpisodeNote[] {
+    const ep = this.momentEpisode;
+    if (!ep) return [];
+    return this.notes.notes.filter((n: EpisodeNote) => n.episode.id === ep.id && n.episode.audioUrl === ep.audioUrl);
   }
 
-  private async saveMoment(): Promise<void> {
-    const e = this.player.current;
-    if (e === null) return;
+  private async exportMoment(save: boolean): Promise<void> {
+    if (this.exportingMoment || !this.showMoment || this.momentEpisode === null) return;
+    this.exportingMoment = true;
     const ui = this.getUIContext();
     const ctx = ui.getHostContext() as common.UIAbilityContext;
-    const artworkRequested = this.settings.thirdPartyContentEnabled;
-    await this.armMomentCard();
-    const png = await snapshotToPng(ui, ctx, 'reverb-moment-card', 'reverb-moment.png', artworkRequested);
-    if (png === null) {
+    try {
+      const png = await snapshotToPng(ui, ctx, 'reverb-moment-card', 'reverb-moment.png',
+        this.settings.thirdPartyContentEnabled);
+      if (!this.showMoment) return;
+      if (png === null) {
+        this.momentHint = L.s('moment_failed');
+      } else if (save) {
+        const ok = await saveToGallery(ctx, png);
+        this.momentHint = ok ? L.s('moment_saved') : L.s('moment_saved_partial');
+      } else if (!await Files.shareImage(ctx, L.s('clip_share'), png)) {
+        this.momentHint = L.s('moment_failed');
+      }
+    } catch {
       this.momentHint = L.s('moment_failed');
-      return;
+    } finally {
+      this.showMoment = false;
+      this.exportingMoment = false;
     }
-    const ok = await saveToGallery(ctx, png);
-    this.momentHint = ok ? L.s('moment_saved') : L.s('moment_saved_partial');
-    Log.i('Moment', this.momentHint);
   }
 
   @Builder
   favoriteChip() {
     // 心形衬一枚 surfaceVariant 圆底(36 见方、心 20),与 Android `FavoriteButton` 同一形态。
-    // 原先是**裸心**:顶栏里倍速与睡眠都是有底色的药丸,收藏却光秃秃一个图标,轻重不一。
     Stack() {
       Circle()
         .width(36).height(36)

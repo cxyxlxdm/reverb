@@ -1,6 +1,10 @@
+import { ChapterProgress } from '../main/ets/util/ChapterArc';
+import { AudioMark, groupMarks, hitMark } from '../main/ets/playback/AudioMarks';
+import { ResumeContext } from '../main/ets/util/ResumeContext';
+import { seekPreviewX } from '../main/ets/playback/SeekPreview';
 import { describe, it, expect } from '@ohos/hypium';
 import { ChaptersFetcher } from '../main/ets/net/ChaptersFetcher';
-import { Chapter } from '../main/ets/model/Models';
+import { Chapter, TranscribedSegment } from '../main/ets/model/Models';
 
 /**
  * 章表解析(纯逻辑,不发请求)。与 Android `ChaptersFetcherTest` 同一组判据:
@@ -9,6 +13,46 @@ import { Chapter } from '../main/ets/model/Models';
  */
 export default function chaptersTest(): void {
   describe('ChaptersFetcher', () => {
+    it('showsCurrentSectionOnlyWithKnownBounds', 0, () => {
+      const times = [0, 600000, 1200000, 1800000, 2100000, 2400000, 2700000, 3000000];
+      const arc = ChapterProgress.at(1560000, 3400000, times);
+      expect(arc?.fraction).assertEqual(0.6);
+      expect(arc?.remaining).assertEqual(240000);
+      expect(ChapterProgress.at(3100000, 0, times) === null).assertTrue();
+      expect(ChapterProgress.at(0, 50, [0, 0]) === null).assertTrue();
+    });
+
+    it('两小时的进度条合并相隔两秒的三条批注，放大后逐条命中', 0, () => {
+      const marks: AudioMark[] = [new AudioMark(3600000, 'A', true), new AudioMark(3602000, 'B', true),
+        new AudioMark(3604000, 'C', true)];
+      expect(groupMarks(marks, 7200000, 280).length).assertEqual(1);
+      const fine = groupMarks(marks, 60000, 560);
+      marks.forEach((m: AudioMark) => {
+        expect(hitMark(fine, m.ms, 60000, 560)[0].title).assertEqual(m.title);
+      });
+    });
+
+    it('续听摘句不越过暂停点', 0, () => {
+      const lines: TranscribedSegment[] = [
+        { text: '船到', startMs: 0, endMs: 1000, words: [] },
+        { text: '岸了。', startMs: 1000, endMs: 2000, words: [] },
+        { text: '未来。', startMs: 2000, endMs: 3000, words: [] }
+      ];
+      expect(ResumeContext.sentence(lines, 1500)).assertEqual('');
+      expect(ResumeContext.sentence(lines, 2200)).assertEqual('船到岸了。');
+      expect(ResumeContext.sentence(lines, 70000)).assertEqual('');
+    });
+
+
+    it('三小时进度条预览在两端和窄屏不越界', 0, () => {
+      const total = 10800000;
+      expect(seekPreviewX(360, 248, 0, total)).assertEqual(0);
+      expect(seekPreviewX(360, 248, total / 2, total)).assertEqual(56);
+      expect(seekPreviewX(360, 248, total, total)).assertEqual(112);
+      expect(seekPreviewX(360, 116, total + 1, total)).assertEqual(244);
+      expect(seekPreviewX(160, 160, total, total)).assertEqual(0);
+      expect(seekPreviewX(160, 116, 0, 0)).assertEqual(0);
+    });
 
     it('包装对象:startTime 秒、排序、去重、夹零、丢无标题', 0, () => {
       const text = '{ "version": "1.2.0", "chapters": ['

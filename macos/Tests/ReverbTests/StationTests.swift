@@ -93,3 +93,12 @@ final class StationTests: XCTestCase {
         XCTAssertTrue(url.absoluteString.hasSuffix("/json/stations/search?name=AT%26T&limit=5"))
     }
 }
+
+extension StationTests {
+    func testDirectorySeparatesEmptyArrayFromUnavailableResponse() {
+        XCTAssertNil(RadioBrowserSource.parseResult(Data("unavailable".utf8)))
+        XCTAssertNil(RadioBrowserSource.parseResult(Data("{}".utf8)))
+        XCTAssertEqual(RadioBrowserSource.parseResult(Data("[]".utf8))?.count, 0)
+        XCTAssertTrue(RadioBrowserSource.parse(Data("unavailable".utf8)).isEmpty)
+    }
+}

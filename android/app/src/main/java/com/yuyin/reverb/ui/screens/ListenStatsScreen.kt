@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
+import com.yuyin.reverb.data.local.ListenStatsStore
 import com.yuyin.reverb.ui.components.Artwork
 import com.yuyin.reverb.ui.components.formatListenDuration
 
@@ -63,15 +64,37 @@ fun ListenStatsScreen(onBack: () -> Unit) {
             )
         }
 
-        if (rows.isEmpty()) {
-            EmptyHint(stringResource(R.string.listen_stats_empty))
-            return
-        }
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier.fillMaxSize()
         ) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.drawer_listen_total),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (rows.isEmpty()) stringResource(R.string.listen_stats_empty)
+                        else formatListenDuration(rows.sumOf { it.listenedMs } / 1000),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    val estimated = rows.any { (it.perDevice[ListenStatsStore.SEED_KEY] ?: 0L) > 0L }
+                    Text(
+                        stringResource(R.string.listen_stats_basis) +
+                            if (estimated) " " + stringResource(R.string.listen_stats_estimate) else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (rows.isNotEmpty()) item {
+                Text(stringResource(R.string.listen_stats_channel),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface)
+            }
             items(rows, key = { it.key }) { c ->
                 val fraction = (c.listenedMs.toFloat() / maxMs.toFloat()).coerceIn(0.02f, 1f)
                 Column {
@@ -90,7 +113,8 @@ fun ListenStatsScreen(onBack: () -> Unit) {
                         Text(
                             formatListenDuration(c.listenedMs / 1000),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                     }
                     Spacer(Modifier.height(8.dp))

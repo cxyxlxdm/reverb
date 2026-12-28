@@ -6,9 +6,6 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- 应用内更新的安装包下载跑在前台服务里(200 MB 级,要跨界面与锁屏继续)。
-         Android 14+ 前台服务按类型授权,dataSync 必须单独声明这一条。 -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- 局域网同步的组播接收(普通权限,无运行时弹窗):2026-11-13 实测,Wi-Fi 驱动在没有
@@ -23,17 +20,9 @@
          投播入口在 PlayerScreen 里按同一条件申请。不申请不会崩,但会静默发现不到设备
          (组播被丢、连接超时),比报错更难查。36 及以下没有这条权限,声明在旧系统上无副作用。 -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- 真实频谱(RECORD_AUDIO + MODIFY_AUDIO_SETTINGS)与应用内更新(REQUEST_INSTALL_PACKAGES)
-         原先只声明在 src/default/AndroidManifest.xml,商店那份没有 —— 2026-10-18 两 flavor 合成
-         一份包之后,这三条进了唯一的 manifest(理由与代价见 H205):
-         · RECORD_AUDIO 只服务于播放页那一个默认关闭的视觉效果,Visualizer(session 0) 读的是
-           本机播放输出的混音,平台要求该能力必须持该权限;不采集麦克风、不落盘、不上传。
-         · REQUEST_INSTALL_PACKAGES 唯一的消费者是应用内更新(见 update/SelfUpdate.kt),声明它
-           不等于授权 —— 真正安装前系统仍会逐次要求放行(见 openInstallPermissionPage)。
-         ⚠️ 大陆市场把这两条都列为敏感权限、需逐次举证,提审口径要跟着这份 manifest 走。 -->
+    <!-- 频谱使用 Visualizer，语音搜索按需申请麦克风权限。 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 保存图片到相册:Android 10+ 用 MediaStore 免权限,仅 9 及以下需要写外存 -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -91,13 +80,6 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
-
-        <!-- 应用内更新的安装包下载(见 update/UpdateDownloadService.kt)。
-             不导出:唯一入口是本应用自己的 startForegroundService。 -->
-        <service
-            android:name=".update.UpdateDownloadService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
 
         <!-- 「继续收听」桌面小组件。导出给系统(APPWIDGET_UPDATE 由 launcher 广播),
              组件本身只读本地快照、不初始化网络组件(见 widget/WidgetState 的注释)。 -->

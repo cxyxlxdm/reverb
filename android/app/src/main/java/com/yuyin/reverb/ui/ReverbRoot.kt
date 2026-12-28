@@ -3,6 +3,8 @@ package com.yuyin.reverb.ui
 import android.Manifest
 import android.app.Activity
 import android.net.Uri
+import com.yuyin.reverb.data.model.Episode
+import com.yuyin.reverb.data.model.Podcast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,11 +41,21 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.LocalActivity
+import androidx.compose.material.icons.rounded.Palette
+import com.yuyin.reverb.ui.screens.ThemeChoiceDialog
+import com.yuyin.reverb.ui.screens.themeLabel
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Settings
@@ -51,6 +63,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Snackbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +81,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.yuyin.reverb.ui.components.MINI_MORPH_SLOPE
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -100,6 +120,8 @@ import com.yuyin.reverb.ui.components.DissolveLayer
 import com.yuyin.reverb.ui.components.DissolveRequest
 import com.yuyin.reverb.ui.components.GlassNavBar
 import com.yuyin.reverb.ui.components.GLASS_BAR_H
+import com.yuyin.reverb.ui.components.LocalNavLayout
+import com.yuyin.reverb.ui.components.rememberNavLayout
 import com.yuyin.reverb.ui.components.GlassTabSpec
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 import com.yuyin.reverb.ui.components.LocalOpenPodcastChannel
@@ -205,11 +227,12 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
 
     // 「点封面/头像进频道页」的入口:在 NavHost 外层提供一次,列表行、待播那一行、
     // 迷你播放条各自按 `episode.feedUrl` 判可点不可点(见 Components.kt coverChannelJump)。
-    val openPodcastChannel: (String) -> Unit = remember(rootNav) {
-        { feed -> rootNav.navigate("podcast/${Uri.encode(feed)}") }
+    val openPodcastChannel: (Episode) -> Unit = remember(rootNav) {
+        { episode -> rootNav.openPodcast(episode.feedUrl, episode.podcastTitle, "", episode.artworkUrl) }
     }
 
     CompositionLocalProvider(
+        LocalNavLayout provides rememberNavLayout(),
         LocalOpenPodcastChannel provides openPodcastChannel,
         LocalThirdPartyContentEnabled provides thirdPartyContentEnabled
     ) {
@@ -232,7 +255,12 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                         onOpenQueue = { rootNav.navigate("queue") },
                         miniCoverOpensChannel = false
                     ) {
-                        PodcastDetailScreen(feedUrl = feed, onBack = { rootNav.popBackStack() })
+                        val preview = remember(entry) {
+                            val saved = entry.savedStateHandle
+                            Podcast(feed, saved["showTitle"] ?: "", saved["showAuthor"] ?: "",
+                                saved["showArtwork"] ?: "", feed)
+                        }
+                        PodcastDetailScreen(preview, onBack = { rootNav.popBackStack() })
                     }
                 }
                 // 深链兼容:外部仍可用 `library/{section}` 直达音阁某一项。这里只做桥接 ——
@@ -254,13 +282,20 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                             .background(MaterialTheme.colorScheme.background)
                     )
                 }
-                composable("player") {
+                composable("player") { playerEntry ->
                     FullScreen {
                         val fromWidgetCard = playerFromWidget &&
                             rootNav.previousBackStackEntry?.destination?.route == "main"
                         BackHandler(enabled = fromWidgetCard) { exitFromWidgetCard() }
                         PlayerScreen(
-                            onBack = {
+                            onClose = {
+                                playerFromWidget = false
+                                rootNav.popBackStack()
+                                PlayerController.closeWithUndo()
+                            },
+                            onBack = back@{
+                                // 试听结束及用户手动关闭可能在同一帧发生。
+                                if (rootNav.currentBackStackEntry != playerEntry) return@back
                                 if (fromWidgetCard) {
                                     exitFromWidgetCard()
                                 } else {
@@ -268,7 +303,7 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                                     rootNav.popBackStack()
                                 }
                             },
-                            onOpenChannel = { feed -> rootNav.navigate("podcast/${Uri.encode(feed)}") },
+                            onOpenChannel = openPodcastChannel,
                             onOpenQueue = { rootNav.navigate("queue") }
                         )
                     }
@@ -292,7 +327,17 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                 composable("about") { FullScreen { AboutScreen(onBack = { rootNav.popBackStack() }) } }
                 composable("licenses") { FullScreen { LicensesScreen(onBack = { rootNav.popBackStack() }) } }
             }
-            // 应用内更新那一个弹窗(Android 只有一份包,它对所有分发都出;合并前商店那份渲染空)。
+            val undoClose by PlayerController.undoClose.collectAsStateWithLifecycle()
+            undoClose?.let { undo ->
+                Snackbar(
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 80.dp),
+                    action = { TextButton(onClick = undo) {
+                        Text(stringResource(R.string.action_undo), color = MaterialTheme.colorScheme.inversePrimary)
+                    } }
+                ) { Text(stringResource(R.string.player_closed)) }
+            }
+            // 只有自分发版显示应用更新弹窗。
             SelfUpdateHost()
             // 卡片冷启动时从「首页」到「播放页」之间那一帧必须盖住。
             if (bootCover) {
@@ -351,8 +396,8 @@ private fun MainShell(
     val tabs = kinds.map { kind ->
         when (kind) {
             2 -> GlassTabSpec(stringResource(R.string.nav_feed), Icons.Rounded.RssFeed)
-            3 -> GlassTabSpec(stringResource(R.string.nav_library), Icons.Rounded.LibraryMusic)
-            else -> GlassTabSpec(stringResource(R.string.nav_discover), Icons.Rounded.Explore)
+            3 -> GlassTabSpec(stringResource(R.string.nav_library), Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic)
+            else -> GlassTabSpec(stringResource(R.string.nav_discover), Icons.Rounded.Explore, Icons.Outlined.Explore)
         }
     }
     var selectedKind by rememberSaveable { mutableIntStateOf(0) }
@@ -389,11 +434,21 @@ private fun MainShell(
         }
     }
 
+    var discoveringForFeed by rememberSaveable { mutableStateOf(false) }
     fun select(i: Int) {
+        discoveringForFeed = false
         val kind = kindAt(i)
         if (kind == 2) seenFeed = true
         if (kind == 3) seenLibrary = true
         selectedKind = kind
+    }
+
+    // 从空追更出发才自动回到追更。手动换页会取消这次返回。
+    if (discoveringForFeed) {
+        val subscriptions by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
+        LaunchedEffect(subscriptions.isNotEmpty()) {
+            if (subscriptions.isNotEmpty()) select(kinds.indexOf(2))
+        }
     }
 
     // ── 侧边抽屉(主界面左侧约 38% 区域往右滑拉出,DeepSeek 式同层推拉)──
@@ -417,14 +472,6 @@ private fun MainShell(
     val listenStats by container.listenStatsStore.stats.collectAsStateWithLifecycle()
     val totalListenMs = listenStats.sumOf { it.listenedMs }
     val systemDark = isSystemInDarkTheme()
-    // 当前生效的是不是深色:跟随系统档(0)按系统深浅判断,纯白(3)算浅色。
-    val drawerIsDark = when (themeMode) {
-        2 -> true
-        3 -> false
-        0 -> systemDark
-        else -> false
-    }
-
     fun slideDrawer(target: Float, onEnd: () -> Unit = {}) {
         drawerScope.launch {
             animate(
@@ -454,11 +501,33 @@ private fun MainShell(
     BackHandler(enabled = openSection != null) { openSection = null }
 
     var overlayPx by remember { mutableIntStateOf(0) }
-    val bottomPad = remember(overlayPx) { with(density) { overlayPx.toFloat().toDp() } + 8.dp }
+    val bottomPad = remember(overlayPx, density) { with(density) { overlayPx.toDp() } + 8.dp }
 
     val currentEpisode by PlayerController.current.collectAsStateWithLifecycle()
     val playing = currentEpisode != null
-    /// 点 X 的粒子消散请求(tab 外壳一份,FloatingMini 自己另有一份 —— 两个外壳互不可见)。
+    var collapsed by remember(playing, selectedKind, openSection) { mutableStateOf(false) }
+    val threshold = with(density) { MINI_MORPH_SLOPE.toPx() }
+    val scroll = remember(threshold, playing, selectedKind, openSection) {
+        object : NestedScrollConnection {
+            private var distance = 0f
+            fun restore() {
+                distance = 0f
+                collapsed = false
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (!playing || openSection != null || source != NestedScrollSource.Drag) return Offset.Zero
+                val dy = -consumed.y
+                if (dy * distance < 0f) distance = 0f
+                distance += dy
+                if (distance >= threshold) {
+                    distance = 0f
+                    collapsed = true
+                } else if (distance <= -threshold) restore()
+                return Offset.Zero
+            }
+        }
+    }
+    /// 关闭播放条的粒子消散请求(tab 外壳一份,FloatingMini 自己另有一份 —— 两个外壳互不可见)。
     val dissolve = remember { DissolveRequest() }
 
     val drawerP = drawerFraction.coerceIn(0f, 1f)
@@ -549,6 +618,7 @@ private fun MainShell(
                         .background(MaterialTheme.colorScheme.background)
                         .statusBarsPadding()
                         .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
                 ) {
                     // 1.1.8:品牌「余音 + 余音绕梁,隽永悠长」从发现页顶部挪到抽屉顶部 ——
                     // 发现页头部只留「发现」二字,与追更 / 音阁同形;侧边栏是全局入口,
@@ -567,7 +637,7 @@ private fun MainShell(
                         Text(
                             stringResource(R.string.slogan),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     // 分割线放在品牌(余音 + 标语)与累计收听之间 —— 品牌是抽屉的抬头,
@@ -576,59 +646,27 @@ private fun MainShell(
                         modifier = Modifier.padding(horizontal = 20.dp),
                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                     )
-                    // 与下面的 DrawerItem / 主题切换同一套图标规格(36dp 圆角底 + 20dp 图标)
-                    // 与同一左边距(20dp):侧边栏里所有图标必须等大、左缘对齐。
-                    Row(
-                        // bottom 与 DrawerItem 的 vertical 同为 12dp:累计收听 → 听觉足迹的间隙
-                        // = 12 + 12 = 24dp,与下面各菜单项之间完全一致(不再另加 Spacer)。
-                        Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    val stamps by container.stampStore.stamps.collectAsStateWithLifecycle()
+                    DrawerItem(
+                        icon = Icons.Rounded.GraphicEq,
+                        label = stringResource(R.string.drawer_listen_total),
+                        summary = if (totalListenMs > 0) formatListenDuration(totalListenMs / 1000)
+                            else stringResource(R.string.library_no_listening)
                     ) {
-                        Box(
-                            Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.GraphicEq,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column {
-                            Text(
-                                stringResource(R.string.drawer_listen_total),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            if (totalListenMs > 0) {
-                                Text(
-                                    formatListenDuration(totalListenMs / 1000),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            } else {
-                                Text(
-                                    stringResource(R.string.listen_stats_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        closeDrawer()
+                        rootNav.navigate("listen_stats")
                     }
                     DrawerItem(
-                        icon = Icons.Rounded.BarChart,
-                        label = stringResource(R.string.footprint_title)
+                        icon = Icons.Rounded.LocalActivity,
+                        label = stringResource(R.string.footprint_title),
+                        summary = if (stamps.isEmpty()) stringResource(R.string.library_no_stamps)
+                            else pluralStringResource(R.plurals.library_stamp_count, stamps.size, stamps.size)
                     ) {
                         closeDrawer()
                         rootNav.navigate("footprint")
                     }
+                    HorizontalDivider(Modifier.padding(horizontal = 20.dp),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = .5f))
                     DrawerItem(
                         icon = Icons.Rounded.Settings,
                         label = stringResource(R.string.nav_settings)
@@ -636,15 +674,7 @@ private fun MainShell(
                         closeDrawer()
                         rootNav.navigate("settings")
                     }
-                    // 关于只在设置里有入口;侧边栏不再重复放。
-                    Spacer(Modifier.weight(1f))
-                    // 底部左侧:一键切换日间 / 夜间模式。
-                    DrawerThemeToggle(
-                        isDark = drawerIsDark,
-                        onClick = {
-                            container.settingsStore.setThemeMode(if (drawerIsDark) 1 else 2)
-                        }
-                    )
+                    DrawerThemeToggle(themeMode, systemDark, container.settingsStore::setThemeMode)
                 }
             }
         }
@@ -672,9 +702,10 @@ private fun MainShell(
                         .fillMaxSize()
                         .zIndex(if (selectedKind == 0) Z_VISIBLE else Z_HIDDEN)
                         .tabKept(selectedKind != 0)
+                        .nestedScroll(scroll)
                 ) {
                     DiscoverScreen(
-                        onOpen = { p -> rootNav.navigate("podcast/${Uri.encode(p.feedUrl)}") },
+                        onOpen = { p -> rootNav.openPodcast(p.feedUrl, p.title, p.author, p.artworkUrl) },
                         scrollTopToken = discoverTopToken,
                         visible = selectedKind == 0
                     )
@@ -685,8 +716,13 @@ private fun MainShell(
                             .fillMaxSize()
                             .zIndex(if (selectedKind == 2) Z_VISIBLE else Z_HIDDEN)
                             .tabKept(selectedKind != 2)
+                            .nestedScroll(scroll)
                     ) {
-                        FeedScreen(scrollTopToken = feedTopToken)
+                        FeedScreen(visible = selectedKind == 2, scrollTopToken = feedTopToken, onDiscover = {
+                            select(0)
+                            discoverTopToken++
+                            discoveringForFeed = true
+                        })
                     }
                 }
                 if (seenLibrary) {
@@ -695,10 +731,14 @@ private fun MainShell(
                             .fillMaxSize()
                             .zIndex(if (selectedKind == 3) Z_VISIBLE else Z_HIDDEN)
                             .tabKept(selectedKind != 3)
+                            .nestedScroll(scroll)
                     ) {
                         LibraryScreen(
                             onOpenSection = { id -> openSection = id },
                             onOpenListenStats = { rootNav.navigate("listen_stats") },
+                            onOpenFootprint = { rootNav.navigate("footprint") },
+                            onOpenSettings = { rootNav.navigate("settings") },
+                            totalListenMs = totalListenMs,
                             scrollTopToken = libraryTopToken
                         )
                     }
@@ -719,7 +759,16 @@ private fun MainShell(
                 )
             }
             // 底部常驻区:玻璃胶囊栏贴底撑满整宽(横滑可切 tab),播放条在它上方留一道缝。
-            // 整体高度注入 LocalGlassBottomPad 让列表让位。
+            // 渐变只占列表末尾已有的 24dp 留白。栏和系统手势区始终实底，
+            // 包括系统禁用模糊时。玻璃的描边、透镜和跟手动画仍由胶囊绘制。
+            val backing = MaterialTheme.colorScheme.background
+            val fade = 24.dp
+            // 让位量恒定，收束时只把底色和遮罩跟随播放条下移。
+            val fadeOffset by animateDpAsState(
+                targetValue = if (collapsed) MINI_GAP + MINI_H else 0.dp,
+                animationSpec = spring(dampingRatio = MINI_MORPH_DAMP, stiffness = MINI_MORPH_STIFFNESS),
+                label = "miniBackdrop"
+            )
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -728,8 +777,14 @@ private fun MainShell(
                     // 抽屉打开时底部栏(含迷你播放条)一起淡出:它是主界面的一部分,
                     // 右移后只会在侧边栏右缘露出一截,看着像压在侧边栏上。
                     .graphicsLayer { alpha = 1f - drawerP }
-                    .navigationBarsPadding()
+                    .background(Brush.verticalGradient(
+                        colors = listOf(backing.copy(alpha = 0f), backing),
+                        startY = with(density) { fadeOffset.toPx() },
+                        endY = with(density) { (fadeOffset + fade).toPx() }
+                    ))
+                    .padding(top = fade)
                     .onSizeChanged { overlayPx = it.height }
+                    .navigationBarsPadding()
             ) {
                 val bandH by animateDpAsState(
                     targetValue = if (playing) GLASS_BAR_H + MINI_GAP + MINI_H else GLASS_BAR_H,
@@ -746,18 +801,19 @@ private fun MainShell(
                         selected = selectedIndex,
                         onSelect = { i -> select(i) },
                         onDoubleTap = { i -> requestScrollTop(i) },
-                        collapsed = false,
+                        collapsed = collapsed,
                         modifier = Modifier.align(Alignment.BottomCenter)
+                            .then(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier)
                     )
                     MiniPlayerBar(
                         onExpand = onOpenPlayer,
                         onOpenQueue = { rootNav.navigate("queue") },
                         onDissolveRequest = { dissolve.burst(it) },
-                        collapsed = false,
-                        collapseIntoBar = false,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = GLASS_BAR_H + MINI_GAP)
+                        collapsed = collapsed,
+                        ballIcon = tabs.getOrNull(selectedIndex)?.icon,
+                        onRestore = { scroll.restore() },
+                        collapseIntoBar = true,
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
             }
@@ -777,7 +833,7 @@ private fun MainShell(
                         LibrarySectionScreen(
                             section = openSection!!,
                             onBack = { openSection = null },
-                            onOpen = { p -> rootNav.navigate("podcast/${Uri.encode(p.feedUrl)}") }
+                            onOpen = { p -> rootNav.openPodcast(p.feedUrl, p.title, p.author, p.artworkUrl) }
                         )
                     }
                 }
@@ -874,11 +930,11 @@ private suspend fun PointerInputScope.awaitHorizontalDrawerGestures(
 
 /** 抽屉里的一行:图标圆角底 + 文字 + 右箭头。 */
 @Composable
-private fun DrawerItem(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun DrawerItem(icon: ImageVector, label: String, summary: String? = null, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -897,47 +953,52 @@ private fun DrawerItem(icon: ImageVector, label: String, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.width(14.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        // 右侧不画 ">" 箭头:菜单项整行可点、图标与文字已表明是入口(与音阁菜单同一口径)。
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** 抽屉底部左侧的日夜切换:当前深色就显示「日间模式」(点一下切浅色),反之亦然。 */
+/** 四种偏好中，只有「跟随系统」的有效明暗由设备决定。 */
+internal fun resolvedTheme(mode: Int, systemDark: Boolean): Int =
+    if (mode == 0) { if (systemDark) 2 else 1 } else mode
+
 @Composable
-private fun DrawerThemeToggle(isDark: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun DrawerThemeToggle(mode: Int, systemDark: Boolean, select: (Int) -> Unit) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var previous by rememberSaveable { mutableIntStateOf(-1) }
+    val current = resolvedTheme(mode, systemDark)
+    val target = if (previous >= 0) previous else if (current == 2) 1 else 2
+    val label = stringResource(themeLabel(mode))
+    DrawerItem(
+        icon = Icons.Rounded.Palette,
+        label = stringResource(R.string.sec_appearance),
+        summary = if (mode == 0) stringResource(R.string.drawer_system_current, label,
+            stringResource(themeLabel(current))) else label
+    ) { picking = true }
+    TextButton(
+        onClick = {
+            previous = if (previous >= 0) -1 else mode
+            select(target)
+        },
+        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = .09f), RoundedCornerShape(14.dp))
     ) {
-        Box(
-            Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Text(
-            stringResource(if (isDark) R.string.drawer_light_mode else R.string.drawer_dark_mode),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Icon(if (resolvedTheme(target, systemDark) == 2) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
+            null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(if (previous >= 0) R.string.drawer_restore else R.string.drawer_switch,
+            stringResource(themeLabel(target))))
     }
+    if (picking) ThemeChoiceDialog(mode, onPick = {
+        previous = -1
+        picking = false
+        select(it)
+    }, onDismiss = { picking = false })
 }
 
 /**
@@ -988,14 +1049,10 @@ private fun MiniPlayerBar(
         exit = fadeOut() + shrinkOut(shrinkTowards = Alignment.BottomCenter)
     ) {
         if (cur != null) {
-            var ghost by remember { mutableStateOf(false) }
             val bounds = remember { mutableStateOf(Rect.Zero) }
             val capsule = remember { mutableStateOf(Rect.Zero) }
-            val scope = rememberCoroutineScope()
             Box(
-                Modifier
-                    .onGloballyPositioned { bounds.value = it.boundsInRoot() }
-                    .graphicsLayer { alpha = if (ghost) 0f else 1f }
+                Modifier.onGloballyPositioned { bounds.value = it.boundsInRoot() }
             ) {
                 val progress = if (duration > 0) position.toFloat() / duration else 0f
                 MiniPlayer(
@@ -1008,12 +1065,8 @@ private fun MiniPlayerBar(
                     onNext = { PlayerController.next() },
                     onExpand = onExpand,
                     onClose = {
-                        ghost = true
                         onDissolveRequest(capsule.value.takeIf { it.width > 0f } ?: bounds.value)
-                        scope.launch {
-                            delay(650)
-                            PlayerController.close()
-                        }
+                        PlayerController.closeWithUndo()
                     },
                     onOpenQueue = onOpenQueue,
                     collapsed = collapsed,
@@ -1067,5 +1120,16 @@ private fun FloatingMini(
                 Modifier.matchParentSize()
             )
         }
+    }
+}
+
+// 头部跟随本次导航项，返回上一个节目时不会被后一个节目的资料覆盖。
+private fun NavHostController.openPodcast(feed: String, title: String, author: String, artwork: String) {
+    if (feed.isBlank()) return
+    navigate("podcast/${Uri.encode(feed)}")
+    currentBackStackEntry?.savedStateHandle?.apply {
+        set("showTitle", title)
+        set("showAuthor", author)
+        set("showArtwork", artwork)
     }
 }

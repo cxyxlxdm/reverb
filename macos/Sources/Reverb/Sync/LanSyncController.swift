@@ -36,9 +36,17 @@ final class LanSyncController: ObservableObject {
     @Published private(set) var peerHint: LanPeerHint?
     @Published private(set) var handoffLive = false
     @Published private(set) var handoffNote: String?
+    @Published private(set) var confirmed: LanEpisodeHint?
+    @Published private(set) var sentPause = false
+    @Published private(set) var timedOut = false
+    private var requestedID: String?
     @Published private(set) var takingOver = false
     @Published private(set) var localEpisodeId: String?
     @Published private(set) var localPlayingNow = false
+
+    var canTakePlayback: Bool {
+        !timedOut && handoffLive && peerHint?.canTake(localPlaying: localPlayingNow, localEpisodeId: localEpisodeId) == true
+    }
 
     private let env: AppEnvironment
     private let identity = LanSyncIdentity()
@@ -103,6 +111,10 @@ final class LanSyncController: ObservableObject {
         confirmContinuation = nil
         peers = []
         currentPeer = nil
+        confirmed = nil
+        timedOut = false
+        sentPause = false
+        requestedID = nil
         peerHint = nil
         handoffLive = false
         handoffNote = nil
@@ -280,6 +292,10 @@ final class LanSyncController: ObservableObject {
                 guard let self, !self.stopping else { s.close(); return }
                 self.state = .done(result)
                 if let live = self.makeLive(s) {
+                    self.confirmed = nil
+                    self.sentPause = false
+                    self.timedOut = false
+                    self.requestedID = nil
                     self.live = live
                     self.handoffLive = true
                     self.handoffNote = nil
@@ -318,8 +334,9 @@ final class LanSyncController: ObservableObject {
             onPeer: { [weak self] hint, _ in
                 guard let self else { return }
                 await MainActor.run {
+                    guard self.handoffLive, !self.stopping else { return }
                     self.peerHint = hint
-                    if hint != nil, !self.takingOver { self.handoffNote = nil }
+                    if self.canTakePlayback, !self.takingOver { self.handoffNote = nil }
                 }
             },
             onTaken: { [weak self] episode, positionMs in
@@ -329,10 +346,12 @@ final class LanSyncController: ObservableObject {
             onEnded: { [weak self] in
                 guard let self else { return }
                 await MainActor.run {
+                    guard !self.stopping else { return }
+                    self.takeTimeout?.cancel()
                     self.handoffLive = false
-                    self.peerHint = nil
+                    self.handoffNote = self.takingOver || self.timedOut ? "未确认交接。请重新连接，或在原设备手动恢复。" : "另一台设备已离开，交接结束。"
                     self.takingOver = false
-                    self.handoffNote = "另一台设备已离开，交接结束。"
+                    self.requestedID = nil
                 }
             }
         )
@@ -341,7 +360,10 @@ final class LanSyncController: ObservableObject {
     /// 用户点「在此设备继续」。**只发请求**;等对方先暂停并回最终位置,再由 `applyTaken` 起播。
     /// 两台同时出声是这类功能最典型的翻车方式(研究文档 §6),所以这里没有"本机先播"的分支。
     func takePlayback() {
-        guard let live, peerHint != nil, !takingOver else { return }
+        guard let live, canTakePlayback, !takingOver, case let .podcast(hint) = peerHint else { return }
+        requestedID = hint.episode.id
+        confirmed = nil
+        sentPause = false
         takingOver = true
         handoffNote = nil
         takeTimeout?.cancel()
@@ -352,12 +374,13 @@ final class LanSyncController: ObservableObject {
             await MainActor.run {
                 guard let self, self.takingOver else { return }
                 self.takingOver = false
-                self.handoffNote = "对方没有回应，可以再试一次。"
+                self.timedOut = true
+                self.requestedID = nil
+                self.handoffNote = "未确认交接。请重新连接，或在原设备手动恢复。"
             }
         }
         Task { [weak live] in
             guard let live else { return }
-            await live.allowTakeAgain()
             do {
                 try await live.take()
             } catch {
@@ -367,7 +390,8 @@ final class LanSyncController: ObservableObject {
     }
 
     private func localPlaybackStatus() -> LanPlaybackStatus? {
-        guard let ep = env.player.current, !ep.isLive, !ep.isMusic else { return nil }
+        guard let ep = env.player.current, !ep.isMusic else { return nil }
+        if ep.isLive { return env.player.isPlaying ? .broadcast : nil }
         return LanPlaybackStatus(
             episode: ep,
             positionMs: env.player.positionMs,
@@ -379,7 +403,9 @@ final class LanSyncController: ObservableObject {
     }
 
     private func pauseForTake() -> LanPlaybackStatus? {
-        guard let (ep, ms) = env.player.pauseForHandoff() else { return nil }
+        guard !stopping, !takingOver, handoffLive, env.player.isPlaying, let (ep, ms) = env.player.pauseForHandoff() else { return nil }
+        confirmed = LanEpisodeHint(episode: ep, positionMs: ms, playing: false, approximate: false)
+        sentPause = true
         return LanPlaybackStatus(
             episode: ep,
             positionMs: ms,
@@ -391,12 +417,28 @@ final class LanSyncController: ObservableObject {
     }
 
     private func applyTaken(_ episode: Episode, positionMs: Int) {
+        guard handoffLive, takingOver, !stopping, !timedOut, requestedID == episode.id,
+              !episode.isLive, !episode.isMusic else { return }
+        requestedID = nil
+        confirmed = LanEpisodeHint(episode: episode, positionMs: positionMs, playing: false, approximate: false)
+        sentPause = false
         takeTimeout?.cancel()
         takeTimeout = nil
         takingOver = false
         handoffNote = "已在这台设备继续。"
         Log.i("LanSync", "交接起播 id=\(episode.id) at=\(positionMs)ms")
         env.player.playAt(episode, startMs: positionMs)
+    }
+
+    var localBookmark: LanEpisodeHint? {
+        guard handoffLive, let status = localPlaybackStatus(), let ep = status.episode, status.playing else { return nil }
+        return LanEpisodeHint(episode: ep, positionMs: status.positionMs, playing: true, approximate: false)
+    }
+
+    func resumeConfirmed() {
+        guard sentPause, !handoffLive, !env.player.isPlaying, let mark = confirmed else { return }
+        sentPause = false
+        env.player.playAt(mark.episode, startMs: mark.positionMs)
     }
 
     private func finishSession() {

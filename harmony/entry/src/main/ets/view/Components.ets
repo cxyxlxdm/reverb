@@ -3,7 +3,7 @@ import { curves } from '@kit.ArkUI';
 import { L } from '../util/L';
 import { Podcast, Episode } from '../model/Models';
 import { Artwork, SquareArtwork, Glyph, Sym } from './Widgets';
-import { formatPubDate } from '../util/DateParse';
+import { formatPubDate, inboxDate } from '../util/DateParse';
 import { TapGuard } from '../util/TapGuard';
 import { DownloadState } from '../playback/DownloadManager';
 import { BilibiliSource } from '../net/BilibiliSource';
@@ -82,7 +82,8 @@ export struct PodcastListItem {
         if (this.podcast.isPaid) {
           Text(L.s('paid'))
             .fontSize(TypeScale.caption * this.fontScale)
-            .fontColor(this.scheme.secondary)
+            .fontWeight(600)
+            .fontColor(this.scheme.onSurface)
         }
         if (this.status.length > 0) {
           Text(this.status)
@@ -163,6 +164,7 @@ export struct EpisodeListItem {
   @Prop isPlaying: boolean = false;
   @Prop played: boolean = false;
   @Prop showPodcastTitle: boolean = false;
+  @Prop compactDate: boolean = false;
   /// 这一条**来自哪个目录**。只有搜索结果传(空串 = 不画)。
   /// 单集搜索是两路结果拼起来的(Apple 在前、视频站在后),一个表头装不下两个来源,
   /// 所以来源落在**行上** —— 滚到哪一条都看得见它来自哪儿。判据由调用方给。
@@ -550,7 +552,28 @@ export struct EpisodeListItem {
           .alignItems(VerticalAlign.Center)
           // 副信息:节目名(强调色)靠左 + 日期·时长(灰)右对齐。
           // 不显示节目名的场景(频道详情页)退化成日期·时长单独居左,与 Android 同。
-          if (this.showsPodcastTitle()) {
+          if (this.compactDate) {
+            Row({ space: 6 }) {
+              Text(this.episode.podcastTitle)
+                .fontSize(TypeScale.caption * this.fontScale)
+                .fontColor(this.scheme.primary)
+                .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
+              if (inboxDate(this.episode.pubDate).length > 0) {
+                Text(inboxDate(this.episode.pubDate))
+                  .fontSize(TypeScale.caption * this.fontScale)
+                  .fontColor(this.scheme.onSurfaceVariant)
+                  .accessibilityText(formatPubDate(this.episode.pubDate))
+                  .maxLines(1).flexShrink(0)
+              }
+              Blank()
+              if (this.episode.durationSec > 0) {
+                Text(formatDurationSec(this.episode.durationSec))
+                  .fontSize(TypeScale.caption * this.fontScale)
+                  .fontColor(this.scheme.onSurfaceVariant)
+                  .maxLines(1).flexShrink(0)
+              }
+            }.width('100%').alignItems(VerticalAlign.Center)
+          } else if (this.showsPodcastTitle()) {
             Row() {
               // 来源标签:与 Android 的 sourceTag 同形(强调色左边一小块灰底)
               if (this.sourceTag.length > 0) {
@@ -1161,7 +1184,8 @@ export struct ChipsRow {
                     // FilterChip 同数值,但两台机器的 1 单位不等长,收小理由与"为什么只收字不收盒子"
                     // 全写在上面的 `CHIP_LABEL_FP`。溢出菜单项仍走 labelLarge,两端一致。
                     .fontSize(CHIP_LABEL_FP * this.fontScale)
-                    // 选中态的底色交给胶囊,chip 自己只换文字色;未选中保持灰底
+                    // 选中态的底色交给胶囊,chip 同时切换字重与文字色;未选中保持灰底
+                    .fontWeight(this.selected === idx ? FontWeight.Bold : FontWeight.Normal)
                     .fontColor(this.selected === idx ? this.scheme.primary : this.scheme.onSurfaceVariant)
                     .backgroundColor(this.selected === idx ? Color.Transparent : withAlpha(this.scheme.onSurfaceVariant, 0.10))
                     // 横向 padding 跟着字号走(14 → 12),竖向保持 7:见 `CHIP_LABEL_FP` 那段
@@ -1331,9 +1355,8 @@ struct ChipsCapsule {
       // 胶囊再一次跟到齐平。圆角始终取自己的一半(全圆)。
       .height(28)
       .borderRadius(14)
-      // 染色比底部药丸(0.15)深:胶囊滑到两颗 chip 之间的空档时,底下只有玻璃条 +
-      // 米色页面,0.15 几乎隐形(实测拖到中途截图基本看不见),加深才能读出"在移动"
-      .backgroundColor(withAlpha(this.scheme.primary, 0.26))
+      // 让描边标示滑动位置，减淡填色以保持选中文字的对比度。
+      .backgroundColor(withAlpha(this.scheme.primary, 0.12))
       .border({ width: 0.8, color: withAlpha(this.scheme.primary, 0.30) })
       .translate({ x: this.live ? this.ix : this.capX })
       .visibility((this.live || this.capW > 0) ? Visibility.Visible : Visibility.None)

@@ -1,3 +1,4 @@
+import { ResumeContext } from '../util/ResumeContext';
 import fs from '@ohos.file.fs';
 import i18n from '@ohos.i18n';
 import taskpool from '@ohos.taskpool';
@@ -258,7 +259,7 @@ export class TranscriptStore implements TranscriptSink {
       if (segs.length > 0) {
         this.segments = segs;
         this.state = TranscriptState.Done;
-        await this.saveCacheAsync(episode.id, loc, segs);
+        await this.saveCacheAsync(episode, loc, segs);
         Log.i(TranscriptStore.TAG, `用官方稿 ${segs.length} 句 id=${episode.id}`);
         return;
       }
@@ -307,7 +308,7 @@ export class TranscriptStore implements TranscriptSink {
     } else {
       this.state = ok ? TranscriptState.Done : TranscriptState.Failed;
       // 半截的稿也存 —— 但标 complete=false,下次不会当成完整稿显示(与另两端一致)
-      await this.saveCacheAsync(episode.id, loc, this.segments, ok);
+      await this.saveCacheAsync(episode, loc, this.segments, ok);
     }
   }
 
@@ -347,28 +348,37 @@ export class TranscriptStore implements TranscriptSink {
    * 上千句 + 上万条词级条目,解析放在 UI 线程上会让打开逐字稿页顿一下。
    * 子线程不可用时回落本线程(宁可顿一下,不能读不出稿)。
    */
-  private async loadCacheAsync(episodeId: string, loc: string): Promise<TranscribedSegment[]> {
+  async resumeSentence(e: Episode, language: string, at: number): Promise<string> {
+    const version = ResumeContext.version(e);
+    if (!version) return '';
+    const lines = await this.loadCacheAsync(e.id, TranscriptStore.localeFor(language), version);
+    return ResumeContext.sentence(lines, at);
+  }
+
+  private async loadCacheAsync(episodeId: string, loc: string, audioVersion: string = ''): Promise<TranscribedSegment[]> {
     if (this.filesDir.length === 0) return [];
     const p = `${this.filesDir}/${this.cacheName(episodeId, loc)}`;
     try {
       const out: Object = await taskpool.execute(
-        loadTranscriptCacheConcurrent, p, TranscriptStore.CACHE_VERSION, episodeId);
+        loadTranscriptCacheConcurrent, p, TranscriptStore.CACHE_VERSION, episodeId, audioVersion);
       const r = out as TranscriptCacheOut;
       if (r.stale) Log.i(TranscriptStore.TAG, '缓存是旧口径,已丢弃,需重转');
       return r.segments;
     } catch (e) {
       Log.w(TranscriptStore.TAG, `子线程读缓存失败,回落本线程:${(e as Error).message}`);
-      return this.loadCache(episodeId, loc);
+      return this.loadCache(episodeId, loc, audioVersion);
     }
   }
 
   /// 只认 `complete = true` 且**时间轴口径没变**的缓存。(本线程版:子线程不可用时的回落)
-  private loadCache(episodeId: string, loc: string): TranscribedSegment[] {
+  private loadCache(episodeId: string, loc: string, audioVersion: string): TranscribedSegment[] {
     if (this.filesDir.length === 0) return [];
     const p = `${this.filesDir}/${this.cacheName(episodeId, loc)}`;
     try {
       if (!fs.accessSync(p)) return [];
       const root = JSON.parse(fs.readTextSync(p)) as Record<string, Object>;
+      if (audioVersion && (J.str(root, 'audioVersion') !== audioVersion || J.str(root, 'episodeId') !== episodeId ||
+        J.num(root, 'version') !== TranscriptStore.CACHE_VERSION)) return [];
       if (J.num(root, 'complete') === 0 && root['complete'] !== true) return [];
       // 归属校验:文件名 sanitize(id) 把 `:` 与 `_` 折成同一个字符,`abc:def` 与 `abc_def` 同名
       // (见 loadCacheAsync 与 TranscriptTask 里的同名校验,REVIEW-2026-10-25 低·族 A 末尾)。
@@ -419,18 +429,20 @@ export class TranscriptStore implements TranscriptSink {
    * 写缓存:同样走子线程 —— 一万多条词级条目的 `JSON.stringify` 不该占 UI 线程。
    * 失败(含子线程不可用)时回落本线程写:缓存写不成只是下次要重转,但不能因此丢稿。
    */
-  private async saveCacheAsync(episodeId: string, loc: string, segs: TranscribedSegment[],
+  private async saveCacheAsync(episode: Episode, loc: string, segs: TranscribedSegment[],
     complete: boolean = true): Promise<void> {
     if (this.filesDir.length === 0) return;
+    const episodeId = episode.id;
+    const audioVersion = ResumeContext.version(episode);
     const p = `${this.filesDir}/${this.cacheName(episodeId, loc)}`;
     try {
       const ok: Object = await taskpool.execute(saveTranscriptCacheConcurrent,
-        p, loc, complete, TranscriptStore.CACHE_VERSION, episodeId, segs);
+        p, loc, complete, TranscriptStore.CACHE_VERSION, episodeId, segs, audioVersion);
       if (ok as boolean) return;
     } catch (e) {
       Log.w(TranscriptStore.TAG, `子线程写缓存失败,回落本线程:${(e as Error).message}`);
     }
-    this.saveCache(episodeId, loc, segs, complete);
+    this.saveCache(episodeId, loc, segs, complete, audioVersion);
   }
 
   /**
@@ -440,7 +452,7 @@ export class TranscriptStore implements TranscriptSink {
    * 见 REVIEW-2026-10-25 高-3(B 项)。原先 `open(target, TRUNC)` + `writeSync`,进程死在写窗口
    * 内就留下一份半截稿 —— 下一次读它解析失败,当"这一集没有稿"。
    */
-  private saveCache(episodeId: string, loc: string, segs: TranscribedSegment[], complete: boolean = true): void {
+  private saveCache(episodeId: string, loc: string, segs: TranscribedSegment[], complete: boolean, audioVersion: string): void {
     if (this.filesDir.length === 0) return;
     const arr: Object[] = [];
     for (let i = 0; i < segs.length; i++) {
@@ -463,7 +475,7 @@ export class TranscriptStore implements TranscriptSink {
       'complete': complete,
       'version': TranscriptStore.CACHE_VERSION,
       // 与 saveTranscriptCacheConcurrent 同一件事:把原始 id 写进内容,读侧才分得出撞名的两份稿是谁的
-      'episodeId': episodeId,
+      'episodeId': episodeId, 'audioVersion': audioVersion,
       'segments': arr
     };
     const p = `${this.filesDir}/${this.cacheName(episodeId, loc)}`;

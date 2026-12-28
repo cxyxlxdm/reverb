@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -133,7 +134,7 @@ fun MusicLibrary(onBack: () -> Unit) {
                             Text(stringResource(R.string.music_hint), Modifier.widthIn(max = 320.dp).padding(top = 8.dp),
                                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(importMusic, Modifier.padding(top = 24.dp).heightIn(min = 48.dp), enabled = !busy) {
+                            Button(importMusic, Modifier.padding(top = 24.dp).heightIn(min = 48.dp), colors = actionButtonColors(), enabled = !busy) {
                                 Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.lib_music_add))
@@ -179,7 +180,7 @@ fun MusicLibrary(onBack: () -> Unit) {
 }
 
 @Composable
-fun MusicNowPlaying(ep: Episode, onBack: () -> Unit) {
+fun MusicNowPlaying(ep: Episode, onBack: () -> Unit, onClose: () -> Unit) {
     var showQueue by remember { mutableStateOf(false) }
     if (showQueue) {
         BackHandler { showQueue = false }
@@ -201,7 +202,9 @@ fun MusicNowPlaying(ep: Episode, onBack: () -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.lib_music), onBack)
+        TopBar(stringResource(R.string.lib_music), onBack) {
+            PlayerMoreMenu(ep, onOpenQueue = { showQueue = true }, onClose = onClose)
+        }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             if (ep.artworkUrl.isNotBlank()) com.yuyin.reverb.ui.components.Artwork(ep.artworkUrl, 172, 20)

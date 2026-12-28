@@ -1,6 +1,7 @@
 package com.yuyin.reverb.ui.screens
 
 import androidx.compose.foundation.background
+import com.yuyin.reverb.data.model.Episode
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,9 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GridView
@@ -36,7 +38,8 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material.icons.rounded.Subscriptions
+import androidx.compose.material.icons.rounded.CollectionsBookmark
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -113,6 +116,9 @@ private data class LibraryEntry(val id: String, val label: String, val icon: Ima
 fun LibraryScreen(
     onOpenSection: (String) -> Unit,
     onOpenListenStats: () -> Unit,
+    onOpenFootprint: () -> Unit,
+    onOpenSettings: () -> Unit,
+    totalListenMs: Long,
     scrollTopToken: Int = 0
 ) {
     val listState = rememberLazyListState()
@@ -122,7 +128,7 @@ fun LibraryScreen(
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
     val entries = buildList {
-        add(LibraryEntry(LIB_SEC_SUBS, stringResource(R.string.lib_subscriptions), Icons.Rounded.Subscriptions))
+        add(LibraryEntry(LIB_SEC_SUBS, stringResource(R.string.lib_subscriptions), Icons.Rounded.CollectionsBookmark))
         add(LibraryEntry(LIB_SEC_FAV, stringResource(R.string.lib_favorites), Icons.Rounded.FavoriteBorder))
         add(LibraryEntry(LIB_SEC_DL, stringResource(R.string.lib_downloads), Icons.Rounded.Download))
         add(LibraryEntry(LIB_SEC_QUEUE, stringResource(R.string.lib_queue), Icons.AutoMirrored.Rounded.QueueMusic))
@@ -140,10 +146,10 @@ fun LibraryScreen(
             title = stringResource(R.string.nav_library),
             titleSizeSp = 24f,
             action = {
-                IconButton(onClick = onOpenListenStats) {
+                IconButton(onClick = onOpenSettings) {
                     Icon(
-                        Icons.Rounded.BarChart,
-                        contentDescription = stringResource(R.string.listen_stats_title),
+                        Icons.Rounded.Settings,
+                        contentDescription = stringResource(R.string.nav_settings),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -154,8 +160,27 @@ fun LibraryScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 24.dp)
         ) {
+            item(key = "library_summary") {
+                val stamps by container.stampStore.stamps.collectAsStateWithLifecycle()
+                LibrarySummary(totalListenMs, stamps.size, onOpenListenStats, onOpenFootprint)
+            }
             items(entries, key = { it.id }) { e ->
+                val count = when (e.id) {
+                    LIB_SEC_DL -> container.downloadStore.downloads.collectAsStateWithLifecycle().value.size
+                    LIB_SEC_QUEUE -> PlayerController.userQueue.collectAsStateWithLifecycle().value.size
+                    LIB_SEC_NOTES -> container.noteStore.notes.collectAsStateWithLifecycle().value.size
+                    else -> 0
+                }
                 Column {
+                    if (e.id == LIB_SEC_BILIBILI) {
+                        Spacer(Modifier.height(16.dp))
+                    } else if (e.id != LIB_SEC_SUBS) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                        )
+                    }
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -184,13 +209,21 @@ fun LibraryScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.weight(1f)
                         )
-                        // 右侧不画 ">" 箭头:整行可点,图标与文字已表明是入口(与侧边栏同一口径)。
+                        if (count > 0) {
+                            Text(
+                                count.toString(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 68.dp, end = 16.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                    )
                 }
             }
         }
@@ -209,11 +242,13 @@ fun LibrarySectionScreen(
 ) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     if (section == LIB_SEC_RADIO) {
-        val radioFullEnabled by container.settingsStore.radioFullEnabled.collectAsStateWithLifecycle()
-        RadioScreen(onBack = onBack, radioFullEnabled = radioFullEnabled)
+        val enabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
+        if (enabled) RadioScreen(onBack = onBack)
+        else LaunchedEffect(Unit) { onBack() }
         return
     }
     val history by container.historyStore.history.collectAsStateWithLifecycle()
+    val points by container.historyStore.points.collectAsStateWithLifecycle()
     val subsGrid by container.settingsStore.subsGrid.collectAsStateWithLifecycle()
     val queue by PlayerController.userQueue.collectAsStateWithLifecycle()
     var pendingClear by remember { mutableStateOf<String?>(null) }
@@ -230,19 +265,15 @@ fun LibrarySectionScreen(
         else -> stringResource(R.string.nav_library)
     }
 
-    pendingClear?.let { which ->
-        val isHistory = which == LIB_SEC_HISTORY
+    if (pendingClear == LIB_SEC_HISTORY) ManageHistoryDialog(container.historyStore) { pendingClear = null }
+    if (pendingClear == LIB_SEC_QUEUE) {
         AlertDialog(
             onDismissRequest = { pendingClear = null },
-            title = {
-                Text(stringResource(if (isHistory) R.string.set_clear_history else R.string.queue_title))
-            },
-            text = {
-                Text(stringResource(if (isHistory) R.string.confirm_clear_history else R.string.confirm_clear_queue))
-            },
+            title = { Text(stringResource(R.string.queue_title)) },
+            text = { Text(stringResource(R.string.confirm_clear_queue)) },
             confirmButton = {
                 TextButton(onClick = {
-                    if (isHistory) container.historyStore.clear() else PlayerController.clearQueue()
+                    PlayerController.clearQueue()
                     pendingClear = null
                 }) { Text(stringResource(R.string.action_clear_confirm)) }
             },
@@ -283,9 +314,9 @@ fun LibrarySectionScreen(
                             Text(stringResource(R.string.action_clear_confirm))
                         }
                     }
-                    LIB_SEC_HISTORY -> if (history.isNotEmpty()) {
-                        TextButton(onClick = { pendingClear = LIB_SEC_HISTORY }) {
-                            Text(stringResource(R.string.action_clear_confirm))
+                    LIB_SEC_HISTORY -> if (history.isNotEmpty() || points.isNotEmpty()) {
+                        IconButton(onClick = { pendingClear = LIB_SEC_HISTORY }) {
+                            Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.set_clear_history))
                         }
                     }
                 }
@@ -406,9 +437,12 @@ private fun FavoritesSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
 }
 
 @Composable
-private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
+internal fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val downloads by container.downloadStore.downloads.collectAsStateWithLifecycle()
+    val links by container.downloadStore.links.collectAsStateWithLifecycle()
+    val statuses by DownloadManager.states.collectAsStateWithLifecycle()
+    var removeLink by remember { mutableStateOf<Episode?>(null) }
     val history by container.historyStore.history.collectAsStateWithLifecycle()
     val current by PlayerController.current.collectAsStateWithLifecycle()
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
@@ -417,7 +451,7 @@ private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
     val listState = rememberLazyListState()
     val episodes = remember(downloads) { downloads.map { it.episode } }
 
-    if (downloads.isEmpty()) {
+    if (downloads.isEmpty() && links.isEmpty()) {
         EmptyHint(stringResource(R.string.empty_downloads))
         return
     }
@@ -431,6 +465,21 @@ private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
                     if (picked.isNotEmpty()) SELECTION_BAR_SLOT else 0.dp
             )
         ) {
+            if (links.isNotEmpty()) {
+                item {
+                    Text(stringResource(R.string.backup_download_count, links.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                }
+                items(links, key = { "link:${it.id}" }) { episode ->
+                    DownloadLinkRow(episode, statuses[episode.id], onRemove = { removeLink = episode })
+                }
+                if (downloads.isNotEmpty()) item {
+                    Text(stringResource(R.string.backup_offline),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                }
+            }
             items(downloads) { d ->
                 val played = history.firstOrNull { it.episode.id == d.episode.id }?.played ?: false
                 EpisodeListItem(
@@ -441,6 +490,7 @@ private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
                     showPodcastTitle = true,
                     downloadStatus = DownloadStatus.Completed,
                     onDeleteDownload = { pendingDelete = d },
+                    downloadedPath = d.localPath,
                     played = played,
                     onPlayNext = { PlayerController.playNext(d.episode) },
                     onEnqueue = { PlayerController.enqueue(d.episode) },
@@ -465,6 +515,23 @@ private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
         )
     }
 
+    removeLink?.let { episode ->
+        AlertDialog(
+            onDismissRequest = { removeLink = null },
+            title = { Text(stringResource(R.string.backup_remove_link)) },
+            text = { Text(episode.title) },
+            confirmButton = {
+                TextButton(onClick = {
+                    container.downloadStore.removeLink(episode.id)
+                    removeLink = null
+                }) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeLink = null }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
+
     pendingDelete?.let { d ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -480,6 +547,32 @@ private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
                 TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
+    }
+}
+
+@Composable
+private fun DownloadLinkRow(episode: Episode, status: DownloadStatus?, onRemove: () -> Unit) {
+    val busy = status is DownloadStatus.Downloading || status == DownloadStatus.Queued
+    val failed = status == DownloadStatus.Failed || episode.audioUrl.isBlank()
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(episode.title.ifBlank { episode.podcastTitle }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (failed) Text(stringResource(R.string.backup_unavailable),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            else if (episode.podcastTitle.isNotBlank()) Text(episode.podcastTitle,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        when {
+            busy -> androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+            episode.audioUrl.isNotBlank() -> TextButton(onClick = { DownloadManager.download(episode) }) {
+                Text(stringResource(if (failed) R.string.action_retry else R.string.action_download))
+            }
+        }
+        IconButton(enabled = !busy, onClick = onRemove) {
+            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.backup_remove_link))
+        }
     }
 }
 
@@ -554,7 +647,7 @@ private fun NotesSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
     val listState = rememberLazyListState()
 
     if (notes.isEmpty()) {
-        EmptyHint(stringResource(R.string.note_empty))
+        EmptyHint(stringResource(R.string.note_empty, stringResource(R.string.action_note)))
         return
     }
     LazyColumn(
@@ -565,6 +658,7 @@ private fun NotesSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
             bottom = 24.dp + LocalGlassBottomPad.current
         )
     ) {
+        item { NoteReplayEntry(notes) }
         items(notes, key = { it.id }) { n ->
             NoteRowItem(
                 note = n,

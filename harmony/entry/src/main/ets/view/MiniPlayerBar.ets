@@ -4,8 +4,8 @@ import { PlayerController } from '../playback/PlayerController';
 import { Artwork, Glyph, Sym } from './Widgets';
 import {
   HomeSlot, morphSpring,
-  MINI_COVER_NARROW, MINI_COVER_WIDE, MINI_PAD_COLLAPSED,
-  MINI_PAD_EXPANDED, MINI_SIDE_MARGIN, MINI_RADIUS, MINI_SYMBOL, MINI_HIT_EXT, MINI_HIT_OFF
+  MINI_COVER_NARROW, MINI_COVER_WIDE, MINI_PAD,
+  MINI_RADIUS, MINI_SYMBOL, MINI_HIT
 } from './BottomBar';
 
 /**
@@ -18,10 +18,10 @@ import {
  *   = 8 + 40(封面)+ 8,坐在 tab 栏**上方** 8vp 处,不透明 surface 底;
  * - 收束(`collapsed=true`):**两个物体,不是一条**,并且**整块与 tab 栏等高**。
  *   左端那颗**小圆球**(盘 52、里面是当前那一格的图标)独立站在栏的左沿,右端是播放条
- *   **自己的胶囊**(封面 + 文字 + 三个按钮,块高 56 = 8 + 40(封面)+ 8 = [MINI_H_COLLAPSED],
+ *   **自己的胶囊**(封面 + 文字 + 两个按钮,块高 56 = 6 + 44 + 6 = [MINI_H_COLLAPSED],
  *   不透明 surface 底 + 半高圆角
  *   28),两者之间是 8vp 的**外缝**([HOME_SLOT_GAP])。
- *   三枚按钮 16vp([MINI_SYMBOL],装机复看连降两档),球上那枚图标 24vp([HOME_SYMBOL])。
+ *   按钮 44vp，图标 20vp,球上那枚图标 24vp([HOME_SYMBOL])。
  *
  * ⚠️ **第五轮把收束态从 44 高抬到 56 高,同时让系统栏那条胶囊淡掉**(`barOpacity: 0`,
  * 见 `BottomBar.barFloating`)。旧口径 44 高的两条后果装机都读得出来:① 我们的胶囊**嵌在**
@@ -55,10 +55,12 @@ import {
 export struct MiniPlayerBar {
   @Prop scheme: Scheme;
   @Prop fontScale: number;
+  @Prop side: number = 12;
   /// 播放状态变化(播放/暂停/换集…)要重渲;**进度不在其中**,见下面的 pct
   @ObjectLink @Watch('onPlayerChange') player: PlayerController;
   /** 播放条是否已收束进 tab 栏。默认 false:频道详情页那一处下面没有栏,永远展开。 */
   @Prop collapsed: boolean = false;
+  @State private barWidth: number = 0;
   onExpand: () => void = () => {};
   onOpenQueue: () => void = () => {};
   /// 关闭播放条(最右那枚 X):停止播放并清掉「正在播」上下文,整条塌陷消失。
@@ -66,15 +68,7 @@ export struct MiniPlayerBar {
   onClose: () => void = () => {};
   /// 收束态点左端那颗小圆球:展开回两行共存(它显示的是当前那一格,动作**不是**切 tab)
   onBallTap: () => void = () => {};
-  /**
-   * 点封面进这一集所属的频道页。**默认关**,由用得到的那一处(Index 的 tab 外壳)显式打开:
-   * ArkTS 没有 Android 那个 CompositionLocal,「外壳有没有提供入口」这重门只能由调用方给,
-   * 默认开就成了"看着能点、点了没反应"的假封面。
-   *
-   * ⚠️ **频道详情页那一处必须保持关**(Index 里 `podcast` 分支的 `MiniPlayerBar`):
-   * 已经在这档的页面里点头像,等于往栈上再压一份同一个页面。与 Android 的
-   * `coverOpensChannel`(`ReverbRoot.kt:507/594`)同一条门。
-   */
+  // 仅能提供频道导航的外壳打开节目名和长按封面的入口，详情页避免重复压栈。
   @Prop coverOpensChannel: boolean = false;
   onOpenChannel: (feedUrl: string) => void = () => {};
 
@@ -138,7 +132,7 @@ export struct MiniPlayerBar {
    */
   private canJumpChannel(): boolean {
     const e = this.player.current;
-    return this.coverOpensChannel && e !== null && e.feedUrl.length > 0;
+    return this.coverOpensChannel && e !== null && !e.isLive && e.feedUrl.length > 0;
   }
 
   private coverFeedUrl(): string {
@@ -148,7 +142,7 @@ export struct MiniPlayerBar {
 
   build() {
     /**
-     * 外层**只做一件事**:把整块内缩到与悬浮胶囊同宽([MINI_SIDE_MARGIN])。
+     * 外层**只做一件事**:把整块内缩到与悬浮胶囊同宽([this.side])。
      * 它不吃底色、不吃圆角 —— 那两样在里面的胶囊本体上,否则圆角会被这道内缩留白切出方角。
      */
     Column() {
@@ -190,106 +184,94 @@ export struct MiniPlayerBar {
          * 不裁的话两个方头会戳出圆角。
          */
         Stack({ alignContent: Alignment.TopStart }) {
-          Row({ space: 10 }) {
-            Row({ space: 10 }) {
-              /**
-               * 封面 + 一层**只吃封面**的点击覆盖层(点它进频道页,这一行其余地方仍是展开播放页)。
-               * 对应 Android `MiniPlayer` 里那个 `matchParentSize` 覆盖层。
-               *
-               * ⚠️ 覆盖层必须写在**包住 Artwork 的 Stack 里**,不能做成这一行的兄弟节点:
-               * Android 第一版那么写过,多占一格 `spacedBy(10dp)` 把胶囊里的排布顶歪
-               * (见 `Components.kt` 那段)。本端 Stack 是叠层、不参与行测量,天生没有那一格,
-               * 但**尺寸要自己按封面给** —— ArkUI 没有 `matchParentSize`,给 `'100%'` 会跟着
-               * Stack 的默认尺寸(= 最大子节点=封面)之外再被行拉宽。
-               *
-               * ⚠️ **必须 `stopPropagation`**:本工程实测「子节点的 onClick 处理完照样冒泡给
-               * 父节点的 onClick」(列表行右侧各图标全靠这条截断)。不截断的话点封面 =
-               * 进频道页**并且**展开播放页 —— 两个页面叠着推上去,回去要按两次返回。
-               *
-               * `backgroundColor(Color.Transparent)` 不是装饰:一块没有任何底色、没有子节点的
-               * `Column` 在 ArkUI 里不参与绘制,给它一个显式透明底是保证这层真的在那里接点击。
-               */
+          Row() {
+            Row() {
               Stack() {
                 Artwork({
                   scheme: this.scheme,
-                  url: this.player.current === null ? '' : this.player.current.artworkUrl,
+                  url: this.player.current?.artworkUrl ?? '',
                   dim: this.coverDim(), corner: 8
                 })
-                if (this.canJumpChannel()) {
-                  Column()
-                    .width(this.coverDim()).height(this.coverDim())
-                    .borderRadius(8)
-                    .backgroundColor(Color.Transparent)
-                    .onClick(() => this.onOpenChannel(this.coverFeedUrl()))
-                    .onTouch((event: TouchEvent) => event.stopPropagation())
-                    .accessibilityText(L.s('a11y_open_channel'))
-                }
               }
-              Column({ space: 2 }) {
-                Text(this.player.current === null ? '' : this.player.current.title)
-                  .fontSize(TypeScale.label * this.fontScale)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(this.scheme.onBackground)
-                  .maxLines(1)
+              .padding({ right: 10 }).height(MINI_HIT)
+              .accessibilityGroup(true).accessibilityText(L.s('mini_open_player'))
+              .gesture(GestureGroup(GestureMode.Exclusive,
+                LongPressGesture({ duration: 500 }).onAction(() => {
+                  if (this.canJumpChannel()) this.onOpenChannel(this.coverFeedUrl());
+                  else this.onExpand();
+                }),
+                TapGesture().onAction(() => this.onExpand())
+              ))
+              Column() {
+                Text(this.player.current?.title ?? '')
+                  .fontSize(TypeScale.label * this.fontScale).fontWeight(FontWeight.Medium)
+                  .fontColor(this.scheme.onBackground).maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
-                Text(this.player.current === null ? '' : this.player.current.podcastTitle)
-                  .fontSize(TypeScale.caption * this.fontScale)
-                  .fontColor(this.scheme.onSurfaceVariant)
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .width('100%').height(23)
+                  .onClick(() => this.onExpand())
+                Row({ space: 4 }) {
+                  Text(this.player.current?.podcastTitle ?? '')
+                    .fontSize(TypeScale.caption * this.fontScale)
+                    .fontColor(this.canJumpChannel() ? this.scheme.primary : this.scheme.onSurfaceVariant)
+                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
+                  if (this.canJumpChannel()) {
+                    Glyph({ symbol: Sym.chevronRight, dim: 12, color: this.scheme.primary })
+                  }
+                }
+                .width('100%').height(21).accessibilityGroup(true)
+                .accessibilityText((this.player.current?.podcastTitle ?? '') + ' ' +
+                  L.s(this.canJumpChannel() ? 'a11y_open_channel' : 'mini_open_player'))
+                .onClick(() => {
+                  if (this.canJumpChannel()) this.onOpenChannel(this.coverFeedUrl());
+                  else this.onExpand();
+                })
               }
               .alignItems(HorizontalAlign.Start)
               .layoutWeight(1)
             }
             .layoutWeight(1)
             .alignItems(VerticalAlign.Center)
-            .onClick(() => this.onExpand())
 
-            /**
-             * 三枚按钮同为 [MINI_SYMBOL]=16(装机复看连降两档:24 → 20 读不出变化,原因写在
-             * 那条常量的改判记录里 —— 实心三角按 bounding box 缩 17% 肉眼几乎不动)。
-             * ⚠️ 别把它当成"被裁"的解法往回抬到 24:第五轮那次改判真正修掉的是**块高 44 → 56**
-             *    (旧值 22/19/20 配 44 那一档时贴着半高圆角那道弧,装机读出来就是"图标被裁了")。
-             * 三枚都要**外扩命中框**到 [MINI_HIT_EXT](偏移 [MINI_HIT_OFF] 与它配套):不外扩会被
-             * 左右两个大命中目标夹住点不中,而图标缩到 16 之后节点本身已经小于拇指目标。
-             */
-            if (this.player.loading || this.player.buffering) {
-              LoadingProgress().width(MINI_SYMBOL).height(MINI_SYMBOL).color(this.scheme.primary)
-            } else {
-              Image(this.player.isPlaying ? $r('sys.media.ohos_ic_public_pause') : $r('sys.media.ohos_ic_public_play'))
-                .width(MINI_SYMBOL).height(MINI_SYMBOL)
-                .fillColor(this.scheme.onBackground)
-                .responseRegion({ x: MINI_HIT_OFF, y: MINI_HIT_OFF, width: MINI_HIT_EXT, height: MINI_HIT_EXT })
-                .accessibilityText(L.s(this.player.isPlaying ? 'a11y_pause' : 'a11y_play'))
-                .onClick(() => this.player.togglePlayPause())
-            }
-            Image($r('sys.media.ohos_ic_public_play_next'))
-              .width(MINI_SYMBOL).height(MINI_SYMBOL)
-              .responseRegion({ x: MINI_HIT_OFF, y: MINI_HIT_OFF, width: MINI_HIT_EXT, height: MINI_HIT_EXT })
-              .fillColor(this.player.hasNext ? this.scheme.onBackground : withAlpha(this.scheme.onSurfaceVariant, 0.35))
-              .accessibilityText(L.s('a11y_next'))
-              .onClick(() => { if (this.player.hasNext) this.player.next(); })
-            Glyph({ symbol: Sym.queue, dim: MINI_SYMBOL, color: this.scheme.onBackground })
-              .responseRegion({ x: MINI_HIT_OFF, y: MINI_HIT_OFF, width: MINI_HIT_EXT, height: MINI_HIT_EXT })
-              .accessibilityText(L.s('queue_title'))
-              .onClick(() => this.onOpenQueue())
-            /**
-             * 关闭(参考视频的位次:X 在播放条最右端,队列入口之外再一枚)。
-             * 色阶用 onSurfaceVariant:次要动作,不与播放键的实色争权重(与 Android/macOS 同判)。
-             * 命中框外扩与前三枚同款 —— 图标缩到 16 之后节点本身小于拇指目标。
-             */
-            Glyph({ symbol: Sym.close, dim: MINI_SYMBOL, color: withAlpha(this.scheme.onSurfaceVariant, 0.8) })
-              .responseRegion({ x: MINI_HIT_OFF, y: MINI_HIT_OFF, width: MINI_HIT_EXT, height: MINI_HIT_EXT })
-              .accessibilityText(L.s('a11y_close_player'))
+            // 收起时只保留播放和待播。待播始终位于最右一格，关闭不会占用它的位置。
+            if (!this.collapsed) {
+              Stack() {
+                Glyph({ symbol: Sym.close, dim: MINI_SYMBOL, color: this.scheme.onSurfaceVariant })
+              }
+              .width(MINI_HIT).height(MINI_HIT)
+              .accessibilityGroup(true).accessibilityText(L.s('a11y_close_player'))
               .onClick(() => this.onClose())
+            }
+            Stack() {
+              if (this.player.loading || this.player.buffering) {
+                LoadingProgress().width(MINI_SYMBOL).height(MINI_SYMBOL).color(this.scheme.primary)
+              } else {
+                Image(this.player.isPlaying ? $r('sys.media.ohos_ic_public_pause') : $r('sys.media.ohos_ic_public_play'))
+                  .width(MINI_SYMBOL).height(MINI_SYMBOL).fillColor(this.scheme.onBackground)
+              }
+            }
+            .width(MINI_HIT).height(MINI_HIT)
+            .accessibilityGroup(true).accessibilityText(L.s(this.player.isPlaying ? 'a11y_pause' : 'a11y_play'))
+            .onClick(() => this.player.togglePlayPause())
+            if (!this.collapsed && this.player.hasNext && !this.player.current?.isLive &&
+              this.barWidth >= 4 * MINI_HIT + MINI_COVER_WIDE + 32 + 72 * this.fontScale) {
+              Stack() {
+                Image($r('sys.media.ohos_ic_public_play_next'))
+                  .width(MINI_SYMBOL).height(MINI_SYMBOL).fillColor(this.scheme.onBackground)
+              }
+              .width(MINI_HIT).height(MINI_HIT)
+              .accessibilityGroup(true).accessibilityText(L.s('a11y_next'))
+              .onClick(() => this.player.next())
+            }
+            Stack() {
+              Glyph({ symbol: Sym.queue, dim: MINI_SYMBOL, color: this.scheme.onBackground })
+            }
+            .width(MINI_HIT).height(MINI_HIT)
+            .accessibilityGroup(true).accessibilityText(L.s('queue_title'))
+            .onClick(() => this.onOpenQueue())
           }
           .width('100%')
-          /**
-           * 内边距**整块随两态换**(见 [MINI_PAD_EXPANDED] / [MINI_PAD_COLLAPSED] 里各边的理由),
-           * 所以 `.animation()` 就挂在这个节点上。2026-11-09 统一之后只剩**右内距 16 ↔ 8** 在动
-           * (左 14 与纵向 8/8 两态相同;"球 → 胶囊"的缝由球槽的外边距给)。
-           */
-          .padding(this.collapsed ? MINI_PAD_COLLAPSED : MINI_PAD_EXPANDED)
+          .onAreaChange((_old: Area, area: Area) => { this.barWidth = Number(area.width); })
+          .padding(MINI_PAD)
           .alignItems(VerticalAlign.Center)
           .animation({ curve: morphSpring() })
 
@@ -308,6 +290,6 @@ export struct MiniPlayerBar {
       .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .padding({ left: MINI_SIDE_MARGIN, right: MINI_SIDE_MARGIN })
+    .padding({ left: this.side, right: this.side })
   }
 }

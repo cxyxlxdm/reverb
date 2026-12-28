@@ -1,5 +1,5 @@
 import { describe, it, expect } from '@ohos/hypium';
-import { parsePubMillis, formatPubDate, formatPubDateWithLang, formatCachedAt } from '../main/ets/util/DateParse';
+import { inboxDate, parsePubMillis, formatPubDate, formatPubDateWithLang, formatCachedAt } from '../main/ets/util/DateParse';
 
 /**
  * RSS 时间解析的三端共享判据。Android 与 macOS 各有同一套断言(`DateParseTest` /
@@ -7,6 +7,19 @@ import { parsePubMillis, formatPubDate, formatPubDateWithLang, formatCachedAt } 
  */
 export default function dateParseTest(): void {
   describe('DateParse', () => {
+
+    it('追更只缩短近期日期，读屏仍有年月日', 0, () => {
+      const raw = new Date(2026, 11, 28, 12).toISOString();
+      const now = new Date(2026, 11, 28, 21).getTime();
+      expect(inboxDate(raw, now, 'zh-CN')).assertEqual('今天');
+      expect(inboxDate(raw, now, 'fr')).assertEqual('Aujourd’hui');
+      expect(inboxDate(raw, now, 'es')).assertEqual('Hoy');
+      expect(inboxDate(raw, new Date(2027, 0, 2).getTime(), 'zh-TW')).assertEqual('週一');
+      expect(inboxDate(raw, new Date(2027, 0, 5).getTime(), 'en')).assertEqual('Dec 28, 2026');
+      expect(inboxDate(new Date(2026, 11, 21, 12).toISOString(), now, 'zh')).assertEqual('12月21日');
+      expect(inboxDate('bad', now, 'zh')).assertEqual('');
+      expect(formatPubDateWithLang(raw, 'zh')).assertEqual('2026年12月28日');
+    });
 
     it('RFC-822 带数字时区', 0, () => {
       // Fri, 21 Aug 2026 12:30:00 +0800 ⇒ UTC 04:30

@@ -1,6 +1,17 @@
 package com.yuyin.reverb.ui.screens
 
 import android.app.Activity
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.alpha
+import com.yuyin.reverb.data.model.GuideEpisode
+import com.yuyin.reverb.ui.screens.Preference.*
+import android.widget.Toast
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -26,6 +37,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,36 +59,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.imageLoader
 import com.yuyin.reverb.AppContainer
 import com.yuyin.reverb.BuildConfig
 import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
+import com.yuyin.reverb.data.assets.ModelCatalog
 import com.yuyin.reverb.data.assets.ModelStore
 import com.yuyin.reverb.playback.translate.TranslationDirection
 import com.yuyin.reverb.data.local.BackupManager
 import com.yuyin.reverb.data.local.SettingsStore
 import com.yuyin.reverb.data.model.Podcast
 import com.yuyin.reverb.data.remote.OpmlSupport
-import com.yuyin.reverb.playback.AudioCacheManager
 import com.yuyin.reverb.playback.DownloadManager
 import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.playback.RadioStation
 import com.yuyin.reverb.widget.ReverbWidgetProvider
 import com.yuyin.reverb.playback.asr.AsrFactory
 import com.yuyin.reverb.ui.REGION_OPTIONS
-import com.yuyin.reverb.update.SelfUpdate
+import com.yuyin.reverb.update.UpdateSettingRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class Dlg { NONE, REGION, THEME, FONT, ACCENT, SPEED, SKIP_BACK, SKIP_FWD, LANGUAGE, RADIO, FEATURES }
+private enum class Dlg { NONE, REGION, THEME, FONT, ACCENT, SPEED, SKIP_BACK, SKIP_FWD, LANGUAGE, SPEECH_LANGUAGE, RADIO }
 
 // 字号的四档**倍率**不在这里了:它下移到了 `SettingsStore.FONT_SCALES`,因为备份读写
 // 也要在同一份表上做「倍率 ↔ 下标」换算(那是数据口径,不该依赖本文件)。下面这张标签表
@@ -83,7 +96,7 @@ private enum class Dlg { NONE, REGION, THEME, FONT, ACCENT, SPEED, SKIP_BACK, SK
 private val FONT_LABEL_RES = listOf(R.string.font_small, R.string.font_normal, R.string.font_large, R.string.font_xlarge)
 private val THEME_LABEL_RES = listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark, R.string.theme_white)
 private val ACCENT_LABEL_RES = listOf(R.string.accent_celadon, R.string.accent_blue, R.string.accent_red, R.string.accent_green)
-private val SPEED_VALUES = listOf(0.8f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
+internal val SPEED_VALUES = listOf(0.8f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 private val SKIP_BACK_OPTIONS = listOf(5, 10, 15, 30)
 private val SKIP_FWD_OPTIONS = listOf(15, 30, 45, 60)
 private val LANG_TAGS = listOf("", "zh-CN", "zh-TW", "en", "fr", "es")
@@ -109,10 +122,9 @@ fun SettingsScreen(
     val skipBack by settings.skipBackSec.collectAsStateWithLifecycle()
     val skipFwd by settings.skipForwardSec.collectAsStateWithLifecycle()
     val language by settings.language.collectAsStateWithLifecycle()
-    val spectrumEnabled by settings.spectrumEnabled.collectAsStateWithLifecycle()
+    val speechLanguage by settings.transcriptLanguage.collectAsStateWithLifecycle()
     val transcriptionEnabled by settings.transcriptionEnabled.collectAsStateWithLifecycle()
     val radioEnabled by settings.radioEnabled.collectAsStateWithLifecycle()
-    val radioFullEnabled by settings.radioFullEnabled.collectAsStateWithLifecycle()
     val castEnabled by settings.castEnabled.collectAsStateWithLifecycle()
     val lanSyncEnabled by settings.lanSyncEnabled.collectAsStateWithLifecycle()
     val thirdPartyContentEnabled by settings.thirdPartyContentEnabled.collectAsStateWithLifecycle()
@@ -129,14 +141,6 @@ fun SettingsScreen(
     // 2026-12-04:不再向商店提交包,「开启三方内容就屏蔽自动/港澳台」的合规妥协取消,
     // 地区选项始终完整、与其它三端一致。thirdPartyContentEnabled 仍用于封面等其它门控。
     val regionChoices = REGION_OPTIONS
-    // 应用内更新的状态机(SelfUpdate.state)。这一行只**读**它,不写:
-    // 需要用户决定的状态由 SelfUpdateHost 的弹窗承担,这里只留「读数」。
-    val updateState by SelfUpdate.state.collectAsStateWithLifecycle()
-
-    // 录音权限申请:仅在用户主动开启「真实频谱」时触发;授权成功才落地开关
-    val recordAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        settings.setSpectrumEnabled(granted)
-    }
 
     // 通知权限同理:**只在用户主动开启「订阅更新提醒」时**申请,授权成功才落地开关并排任务。
     // 原先是在 ReverbRoot 里启动即无条件弹,既与隐私政策的表述不符,也属于
@@ -151,6 +155,11 @@ fun SettingsScreen(
         stringResource(R.string.lang_system), "简体中文", "繁體中文", "English", "Français", "Español"
     )
 
+    val speechLabels = listOf(stringResource(R.string.pref_asr_default), "普通话", "English", "日本語", "한국어", "粵語")
+    val speechIndex = SettingsStore.TRANSCRIPT_LANGUAGES.indexOf(speechLanguage).coerceAtLeast(0)
+    val speechSupported = AsrFactory.supports(
+        com.yuyin.reverb.data.local.TranscriptStore.localeFor(speechLanguage.ifEmpty { language })
+    )
     var dlg by remember { mutableStateOf(Dlg.NONE) }
 
     /**
@@ -176,6 +185,7 @@ fun SettingsScreen(
 
     var confirmCache by remember { mutableStateOf(false) }
     var confirmDownloads by remember { mutableStateOf(false) }
+    var clearingDownloads by remember { mutableStateOf(false) }
     var confirmHistory by remember { mutableStateOf(false) }
     var confirmClearLog by remember { mutableStateOf(false) }
     // 删模型要确认一次:重下是 228 MB,误触的代价太大(而且多半是在蜂窝上误触)
@@ -190,39 +200,27 @@ fun SettingsScreen(
         zhEnStore.refresh()
     }
 
-    var cacheBytes by remember { mutableStateOf(-1L) }
-    var dlBytes by remember { mutableStateOf(-1L) }
+    var cacheUsage by remember { mutableStateOf<CacheUsage?>(null) }
+    var cleaning by remember { mutableStateOf(false) }
     var logBytes by remember { mutableStateOf(-1L) }
     var refreshTick by remember { mutableStateOf(0) }
-    LaunchedEffect(refreshTick) {
-        cacheBytes = withContext(Dispatchers.IO) {
-            container.popularCache.sizeBytes() +
-                container.feedCache.sizeBytes() +
-                container.transcriptStore.usageBytes() +
-                // 播过的整集音频(与下面那条"已下载"是两笔,各占各的目录)
-                AudioCacheManager.usageBytes() +
-                runCatching { context.imageLoader.diskCache?.size ?: 0L }.getOrDefault(0L)
-        }
-        dlBytes = withContext(Dispatchers.IO) { DownloadManager.usageBytes() }
-        logBytes = withContext(Dispatchers.IO) { com.yuyin.reverb.util.Logger.sizeBytes() }
-    }
-
-    var importing by remember { mutableStateOf(false) }
-    var importResult by remember { mutableStateOf<Int?>(null) }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            importing = true
-            scope.launch {
-                val n = importOpml(context, container, uri)
-                importing = false
-                importResult = n
-            }
-        }
-    }
+    var wrongFile by remember { mutableStateOf<List<String>?>(null) }
+    var pendingFeeds by remember { mutableStateOf<List<String>?>(null) }
+    val launchImport = rememberOpmlImport(pendingFeeds) { pendingFeeds = null }
     // 提示条:备份 / OPML / 日志三条导出与恢复共用同一个 AlertDialog(见下面 backupMsg?.let)。
     // 这一行必须排在 exportLauncher **之前** —— Kotlin 的 lambda 只能捕获已声明的局部变量,
     // 原先它声明在下面,是因为那时只有备份那两条回调引用它。
     var backupMsg by remember { mutableStateOf<String?>(null) }
+    var backupDetails by remember { mutableStateOf<String?>(null) }
+    var importDownloadCount by remember { mutableIntStateOf(0) }
+
+    fun showBackupResult(title: Int, sections: Set<BackupManager.Section>) {
+        val names = SECTION_ROWS.filter { it.first in sections }.joinToString(" · ") { context.getString(it.second) }
+        backupDetails = names + "\n\n" + context.getString(
+            if (BackupManager.Section.DOWNLOADS in sections) R.string.backup_scope else R.string.backup_no_downloads
+        )
+        backupMsg = context.getString(title)
+    }
 
     // mime 用 `text/x-opml` 而不是 `application/xml`,是为了文件名。MediaProvider 在 insert 时
     // 会按 mime 的注册扩展名补后缀:传 `application/xml` 时它给 `reverb-subscriptions.opml`
@@ -241,7 +239,7 @@ fun SettingsScreen(
             // 这一格原先成功失败都不出声 —— H142 判据④(失败必须出声)那轮只补了 share/mail 两条,
             // OPML 导出漏了;鸿蒙 SettingsPage.exportOpml 一直是两条提示都有,所以补的是 Android 这一侧,
             // 不是把鸿蒙改成静默。文案取 backup_done / backup_failed:这一行就在 sec_backup 段里,
-            // 与「完整备份」用同一个键(那一行也在 sec_backup 段里),不像 log_export 那样换成 saved_fail。
+            // 与「备份资料与设置」用同一个键(那一行也在 sec_backup 段里),不像 log_export 那样换成 saved_fail。
             backupMsg = context.getString(if (ok) R.string.backup_done else R.string.backup_failed)
         }
     }
@@ -265,8 +263,10 @@ fun SettingsScreen(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) scope.launch {
-            val ok = writeTextViaSaf(context, uri) { BackupManager.build(container, backupExportSel) }
-            backupMsg = context.getString(if (ok) R.string.backup_done else R.string.backup_failed)
+            val selected = backupExportSel
+            val ok = writeTextViaSaf(context, uri) { BackupManager.build(container, selected) }
+            if (ok) showBackupResult(R.string.backup_done, selected)
+            else backupMsg = context.getString(R.string.backup_failed)
         }
     }
     val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -274,10 +274,17 @@ fun SettingsScreen(
             val text = withContext(Dispatchers.IO) {
                 runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
             }
-            val avail = if (text != null) BackupManager.sectionsIn(text) else emptySet()
-            if (text != null && avail.isNotEmpty()) {
+            val preview = withContext(Dispatchers.IO) { text?.let(BackupManager::preview) }
+            if (text != null && preview != null && preview.sections.isNotEmpty()) {
+                val avail = preview.sections
+                importDownloadCount = preview.downloadCount
                 backupImportJson = text; backupImportAvail = avail; backupImportSel = avail
-            } else backupMsg = context.getString(R.string.backup_invalid)
+            } else {
+                wrongFile = withContext(Dispatchers.IO) {
+                    text?.takeIf { it.trimStart().removePrefix("\uFEFF").trimStart().startsWith("<") }
+                        ?.let(OpmlSupport::extractFeedUrls).orEmpty()
+                }
+            }
         }
     }
 
@@ -297,145 +304,62 @@ fun SettingsScreen(
         }
     }
 
-    val cacheStr = if (cacheBytes < 0) stringResource(R.string.size_calculating) else human(cacheBytes)
-    val dlStr = if (dlBytes < 0) stringResource(R.string.size_calculating) else human(dlBytes)
+    val cacheStr = cacheUsage?.let { human(it.bytes.values.sum()) } ?: stringResource(R.string.size_calculating)
 
-    Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.settings), onBack)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-        ) {
-            SectionLabel(stringResource(R.string.sec_content))
-            // 「地区」只作用于分类榜单、关键词检索与电台的取材范围 —— 这三者都受
-            // `BuildConfig.CATALOG` 门控,把它降到 false 时留着就是个改了也没反应的死设置。
-            if (BuildConfig.CATALOG) {
-                SettingRow(
-                    stringResource(R.string.set_region),
-                    value = stringResource(REGION_OPTIONS.firstOrNull { it.code == regionOverride }?.labelRes ?: R.string.region_auto)
-                ) { dlg = Dlg.REGION }
+    var path by rememberSaveable { mutableStateOf(listOf(HOME)) }
+    val page = path.last()
+    fun navigate(destination: Preference) { path = path + destination }
+    fun goBack() {
+        if (path.size == 1) onBack() else path = path.dropLast(1)
+    }
+    val downloads by container.downloadStore.downloads.collectAsStateWithLifecycle()
+    var dlBytes by remember(downloads) { mutableStateOf(if (downloads.isEmpty()) 0L else -1L) }
+    val dlStr = when {
+        dlBytes < 0 -> stringResource(R.string.size_calculating)
+        dlBytes == 0L -> stringResource(R.string.pref_no_downloads)
+        else -> stringResource(R.string.pref_download_size, downloads.size, human(dlBytes))
+    }
+    val canClearDownloads = dlBytes > 0 && downloads.isNotEmpty() && !clearingDownloads
+    LaunchedEffect(downloads) { confirmDownloads = false }
+    var modelBytes by remember { mutableStateOf(-1L) }
+    // 只在模型状态切换时重算目录占用，避免每次下载进度更新都遍历缓存。
+    LaunchedEffect(refreshTick, page, modelStatus::class, enZhStatus::class, zhEnStatus::class, downloads) {
+        withContext(Dispatchers.IO) {
+            val usage = CacheUsage.read(context, container)
+            val downloaded = DownloadManager.usageBytes()
+            val logs = com.yuyin.reverb.util.Logger.sizeBytes()
+            val models = container.modelStore.usageBytes() + enZhStore.usageBytes() + zhEnStore.usageBytes()
+            withContext(Dispatchers.Main) {
+                cacheUsage = usage
+                dlBytes = downloaded
+                logBytes = logs
+                modelBytes = models
             }
-            // 听觉足迹入口只在侧边栏,设置里不再重复放一条。
-            // 「电台模式」管的是首页右上角那个随机 / 情境电台,与底栏「电台」那格(直播流)
-            // 是两件东西 —— 所以功能开关里关掉「电台」时,**这一行不跟着藏**。
-            if (BuildConfig.CATALOG) {
-                SettingRow(
-                    stringResource(R.string.set_radio_mode),
-                    value = stringResource(if (contextualRadio) R.string.radio_contextual else R.string.radio_start)
-                ) { dlg = Dlg.RADIO }
+        }
+    }
+    val storage = cacheUsage?.let { usage ->
+        if (minOf(dlBytes, modelBytes, logBytes) < 0L) null
+        else StorageSummary(dlBytes, usage.bytes.values.sum(), modelBytes + logBytes)
+    }
+    val theme = stringResource(themeLabel(themeMode))
+    val accent = stringResource(ACCENT_LABEL_RES.getOrElse(accentIndex) { ACCENT_LABEL_RES[0] })
+    val enabled = stringResource(R.string.pref_on)
+    val disabled = stringResource(R.string.pref_off)
+    SettingsPanel(
+        page, ::goBack, ::navigate, defaultSpeed, skipBack, skipFwd,
+        selectSpeed = { settings.setDefaultSpeed(it); PlayerController.setSpeed(it) },
+        selectSkip = { dlg = if (it) Dlg.SKIP_BACK else Dlg.SKIP_FWD },
+        storage = storage
+    ) { item ->
+        val title = stringResource(item.title)
+        when (item) {
+            HOME, FIND -> Unit
+            PLAYER -> PreferenceLink(item, Icons.Rounded.GraphicEq, speedLabel(defaultSpeed)) { navigate(item) }
+            TEXT -> PreferenceLink(item, Icons.Rounded.Subtitles, if (transcriptionEnabled) speechLabels[speechIndex] else stringResource(R.string.pref_original)) {
+                navigate(item)
             }
-
-            SectionLabel(stringResource(R.string.sec_appearance))
-            SettingRow(stringResource(R.string.set_theme), value = stringResource(THEME_LABEL_RES.getOrElse(themeMode) { THEME_LABEL_RES[0] })) { dlg = Dlg.THEME }
-            SettingRow(stringResource(R.string.set_font), value = stringResource(FONT_LABEL_RES[SettingsStore.fontIndexFor(fontScale)])) { dlg = Dlg.FONT }
-            SettingRow(
-                stringResource(R.string.set_accent),
-                value = stringResource(ACCENT_LABEL_RES.getOrElse(accentIndex) { ACCENT_LABEL_RES[0] }),
-                trailing = { ColorSwatch(accentColor(accentIndex)) }
-            ) { dlg = Dlg.ACCENT }
-            SettingRow(stringResource(R.string.set_language), value = langLabels[LANG_TAGS.indexOf(language).coerceAtLeast(0)]) { dlg = Dlg.LANGUAGE }
-            // 真实频谱由 `BuildConfig.SPECTRUM` 门控。原先它是渠道差异(商店那份为 false,
-            // 那个市场把录音列为敏感隐私权限、需逐次举证,而这只一个视觉效果,故整块去掉);
-            // 2026-10-18 两 flavor 合成一份包后它是**合规降级的备用闸**,权限声明在 main 的 manifest 里。
-            if (BuildConfig.SPECTRUM) {
-                SettingSwitch(stringResource(R.string.set_spectrum), stringResource(R.string.set_spectrum_sub), checked = spectrumEnabled) { on ->
-                    if (on) {
-                        if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
-                            PackageManager.PERMISSION_GRANTED
-                        ) settings.setSpectrumEnabled(true)
-                        else recordAudioLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-                    } else settings.setSpectrumEnabled(false)
-                }
-            }
-
-            SectionLabel(stringResource(R.string.sec_playback))
-            /**
-             * 段内顺序:**先播放本身的几项,逐字稿相关放最后**,与鸿蒙端一致。
-             *
-             * 原先把逐字高亮放在段首 —— 一进「播放与下载」先看到一个两三行副标题的
-             * 附属开关,倍速/快退这些核心项被挤到下面,而且两端顺序还不一样。
-             */
-            SettingRow(stringResource(R.string.set_default_speed), value = speedLabel(defaultSpeed)) { dlg = Dlg.SPEED }
-            SettingRow(stringResource(R.string.set_skip_back), value = stringResource(R.string.unit_seconds, skipBack)) { dlg = Dlg.SKIP_BACK }
-            SettingRow(stringResource(R.string.set_skip_fwd), value = stringResource(R.string.unit_seconds, skipFwd)) { dlg = Dlg.SKIP_FWD }
-            SettingSwitch(stringResource(R.string.set_wifi_only), stringResource(R.string.set_wifi_only_sub), checked = !allowCellular) {
-                settings.setAllowCellularDownload(!it)
-            }
-            // 逐字稿开关跟着「包里有没有引擎」走(`AsrFactory.HAS_ENGINE`)。合并前商店那份
-            // 是 false,那个开关在那边无意义 —— 而"发布方给了稿的集照样出第三页"不受它管,
-            // 所以不显示也不会少功能。
-            if (AsrFactory.HAS_ENGINE) {
-                SettingSwitch(
-                    stringResource(R.string.set_transcription),
-                    stringResource(R.string.set_transcription_sub),
-                    checked = transcriptionEnabled
-                ) { on -> settings.setTranscriptionEnabled(on) }
-
-                /**
-                 * 离线语音模型(1.1.2 起**按需下载**,见 `docs/ON-DEMAND-ASSETS.md`)。
-                 *
-                 * 为什么要有这一行:模型不再随包,用户就有了一件可以自己管的事 ——
-                 * 已经下过的人要能看见"它占了 228 MB",下过又不想要的人要能删掉。
-                 * 但**默认什么都不问**:不点「生成转录」就永远不下,这一行只是入口与账目。
-                 *
-                 * 副标题复用 `model_downloading`(带百分比)—— 下载中与播放页那屏是同一句话,
-                 * 用户在两处看到的进度不会一个 37% 一个 38%。
-                 */
-                val modelBytes = remember(modelStatus) { container.modelStore.usageBytes() }
-                SettingRow(
-                    stringResource(R.string.model_row_title),
-                    subtitle = when (val ms = modelStatus) {
-                        is ModelStore.Status.Ready -> stringResource(R.string.model_row_ready, human(modelBytes))
-                        is ModelStore.Status.Downloading -> stringResource(
-                            R.string.model_downloading,
-                            ((ms.done * 100) / ms.total.coerceAtLeast(1)).toInt(),
-                            human(ms.done),
-                            human(ms.total)
-                        )
-                        else -> stringResource(R.string.model_row_absent)
-                    },
-                    trailing = {
-                        when (modelStatus) {
-                            is ModelStore.Status.Ready -> TextButton(onClick = { confirmModelDelete = true }) {
-                                Text(stringResource(R.string.action_delete))
-                            }
-                            // 下载中不给按钮:这个下载器没有"暂停"的语义,
-                            // 摆一个点了没用的按钮比不摆更差(见 `Hint` 的同一条理由)
-                            is ModelStore.Status.Downloading -> Unit
-                            else -> TextButton(onClick = { scope.launch { container.modelStore.ensure() } }) {
-                                Text(stringResource(R.string.action_download))
-                            }
-                        }
-                    }
-                )
-            }
-            // 端侧翻译模型(1.1.7):两个方向各一行,管理方式与语音模型一致 ——
-            // 默认什么都不问,下过的人能看见占了多少、不想要的人能删掉。
-            TranslationModelRow(
-                title = stringResource(R.string.translate_model_row_en_zh),
-                status = enZhStatus,
-                bytes = remember(enZhStatus) { enZhStore.usageBytes() },
-                onDelete = { confirmTranslateDelete = TranslationDirection.EN_ZH },
-                onDownload = { scope.launch { enZhStore.ensure() } }
-            )
-            TranslationModelRow(
-                title = stringResource(R.string.translate_model_row_zh_en),
-                status = zhEnStatus,
-                bytes = remember(zhEnStatus) { zhEnStore.usageBytes() },
-                onDelete = { confirmTranslateDelete = TranslationDirection.ZH_EN },
-                onDownload = { scope.launch { zhEnStore.ensure() } }
-            )
-            // 逐字高亮的副标题原先两个渠道各写一份(完整版说"不额外增加转写耗时",国内版说
-            // "依赖发布方的逐字稿且要带逐字时间")。现在只有一份包、一份文案,留的是完整版那句(见 H205)。
-            SettingSwitch(
-                stringResource(R.string.set_word_highlight),
-                stringResource(R.string.set_word_highlight_sub),
-                checked = wordHighlight
-            ) { on -> settings.setWordHighlight(on) }
-
-            SectionLabel(stringResource(R.string.sec_reminder))
-            SettingSwitch(stringResource(R.string.set_updates), stringResource(R.string.set_updates_sub), checked = updatesEnabled) { on ->
+            NOTIFY -> PreferenceLink(item, Icons.Rounded.NotificationsNone, toggle = updatesEnabled) {
+                val on = !updatesEnabled
                 if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
                     PackageManager.PERMISSION_GRANTED
@@ -447,63 +371,142 @@ fun SettingsScreen(
                     if (on) ReverbApp.scheduleFeedUpdates(context) else ReverbApp.cancelFeedUpdates(context)
                 }
             }
-
-            SectionLabel(stringResource(R.string.sec_storage))
-            SettingRow(stringResource(R.string.set_clear_cache), stringResource(R.string.set_clear_cache_sub, cacheStr)) { confirmCache = true }
-            SettingRow(stringResource(R.string.set_clear_downloads), stringResource(R.string.set_clear_downloads_sub, dlStr)) { confirmDownloads = true }
-            SettingRow(stringResource(R.string.set_clear_history)) { confirmHistory = true }
-
-            SectionLabel(stringResource(R.string.sec_backup))
-            SettingRow(stringResource(R.string.set_export_opml), stringResource(R.string.set_export_opml_sub)) {
+            APPEARANCE -> PreferenceLink(item, Icons.Rounded.Palette, "${theme.substringAfterLast(" · ")} · $accent") { navigate(item) }
+            CONTENT -> PreferenceLink(item, Icons.Rounded.Tune) { navigate(item) }
+            STORAGE -> PreferenceLink(item, Icons.Rounded.Download, storage?.let { human(it.total) }) { navigate(item) }
+            MOVE, EXCHANGE -> SettingRow(
+                title, subtitle = stringResource(if (item == MOVE) R.string.pref_move_tip else R.string.pref_opml_tip),
+                trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }
+            ) { navigate(item) }
+            BACKUP -> PreferenceLink(item, Icons.Rounded.Inventory2) { navigate(item) }
+            LAN -> PreferenceLink(item, Icons.Rounded.Sync, if (lanSyncEnabled) enabled else disabled) { navigate(item) }
+            LOG -> PreferenceLink(item, Icons.Rounded.ChatBubbleOutline) { navigate(item) }
+            ABOUT -> PreferenceLink(item, Icons.Rounded.Info, BuildConfig.VERSION_NAME) { navigate(item) }
+            MODELS -> PreferenceLink(item, Icons.Rounded.Memory, if (modelBytes < 0) null else human(modelBytes)) { navigate(item) }
+            FILES -> if (dlBytes > 0) {
+                PreferenceLink(item, Icons.Rounded.FolderOpen, dlStr) { navigate(item) }
+            } else SettingRow(dlStr)
+            PREVIEW -> PreferenceLink(item, Icons.Rounded.Description) { navigate(item) }
+            MIX -> SettingRow(title, subtitle = stringResource(R.string.pref_mix_tip),
+                value = stringResource(if (contextualRadio) R.string.pref_contextual else R.string.pref_random)) {
+                dlg = Dlg.RADIO
+            }
+            GUIDE -> SettingRow(title, stringResource(R.string.guide_card_sub)) {
+                PlayerController.play(GuideEpisode.get(context))
+            }
+            ABOUT_INFO -> SettingRow(title, onClick = onOpenAbout)
+            ENABLE_LAN -> SettingSwitch(title, stringResource(R.string.set_lan_sync_sub), lanSyncEnabled) {
+                settings.setLanSyncEnabled(it)
+                if (!it) showLanSync = false
+            }
+            RADIO -> SettingSwitch(title, stringResource(R.string.radio_station_hint), radioEnabled) {
+                settings.setRadioEnabled(it)
+                if (!it && PlayerController.current.value?.isLive == true) PlayerController.close()
+            }
+            CAST -> SettingSwitch(title, stringResource(R.string.pref_cast_tip), castEnabled) {
+                settings.setCastEnabled(it)
+                if (!it) container.cast.stop()
+            }
+            THIRD_PARTY -> SettingSwitch(title, stringResource(R.string.third_party_content_hint), thirdPartyContentEnabled) { on ->
+                if (on) {
+                    val selected = regionOverride?.lowercase()
+                    if (selected.isNullOrBlank() || selected in setOf("hk", "tw", "mo")) {
+                        // 先落地区再开开关:回调会立刻拉榜,反过来会让第一帧用旧地区发请求。
+                        regionStore.setOverride("us")
+                    }
+                }
+                settings.setThirdPartyContentEnabled(on)
+                if (!on) RadioStation.stop()
+                ReverbWidgetProvider.renderAll(context)
+            }
+            PAIR -> SettingRow(title, enabled = lanSyncEnabled) {
+                val needLanPerm = Build.VERSION.SDK_INT >= 37 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
+                    PackageManager.PERMISSION_GRANTED
+                if (needLanPerm) lanPermLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                else showLanSync = true
+            }
+            REGION -> SettingRow(
+                stringResource(R.string.set_region),
+                value = stringResource(REGION_OPTIONS.firstOrNull { it.code == regionOverride }?.labelRes ?: R.string.region_auto)
+            ) { dlg = Dlg.REGION }
+            THEME -> SettingRow(stringResource(R.string.set_theme), value = stringResource(themeLabel(themeMode))) { dlg = Dlg.THEME }
+            COLOR -> SettingRow(
+                stringResource(R.string.set_accent),
+                value = stringResource(ACCENT_LABEL_RES.getOrElse(accentIndex) { ACCENT_LABEL_RES[0] }),
+                trailing = { ColorSwatch(accentColor(accentIndex)) }
+            ) { dlg = Dlg.ACCENT }
+            FONT -> SettingRow(stringResource(R.string.set_font), value = stringResource(FONT_LABEL_RES[SettingsStore.fontIndexFor(fontScale)])) { dlg = Dlg.FONT }
+            LANGUAGE -> SettingRow(stringResource(R.string.set_language), value = langLabels[LANG_TAGS.indexOf(language).coerceAtLeast(0)]) { dlg = Dlg.LANGUAGE }
+            SPECTRUM -> SpectrumPreference(settings)
+            SPEED -> SettingRow(stringResource(R.string.set_default_speed), value = speedLabel(defaultSpeed)) { dlg = Dlg.SPEED }
+            REWIND -> SettingRow(stringResource(R.string.set_skip_back), value = stringResource(R.string.unit_seconds, skipBack)) { dlg = Dlg.SKIP_BACK }
+            FORWARD -> SettingRow(stringResource(R.string.set_skip_fwd), value = stringResource(R.string.unit_seconds, skipFwd)) { dlg = Dlg.SKIP_FWD }
+            WIFI -> SettingSwitch(stringResource(R.string.set_wifi_only), stringResource(R.string.set_wifi_only_sub), checked = !allowCellular) {
+                settings.setAllowCellularDownload(!it)
+            }
+            TRANSCRIBE -> SettingSwitch(
+                title,
+                stringResource(when {
+                    !transcriptionEnabled -> R.string.pref_only_original
+                    !speechSupported -> R.string.transcript_lang_unsupported
+                    else -> R.string.set_transcription_sub
+                }),
+                checked = transcriptionEnabled
+            ) { on ->
+                container.transcriptStore.resetForPreferenceChange()
+                settings.setTranscriptionEnabled(on)
+            }
+            ORIGINAL -> SettingRow(title, subtitle = stringResource(R.string.pref_original_tip))
+            SPEECH_LANGUAGE -> SettingRow(title, value = speechLabels[speechIndex], enabled = transcriptionEnabled) {
+                dlg = Dlg.SPEECH_LANGUAGE
+            }
+            HIGHLIGHT -> SettingSwitch(
+                stringResource(R.string.set_word_highlight),
+                stringResource(R.string.set_word_highlight_sub),
+                checked = wordHighlight
+            ) { on -> settings.setWordHighlight(on) }
+            EN_ZH -> ModelRow(
+                title = stringResource(R.string.translate_model_row_en_zh),
+                status = enZhStatus,
+                model = ModelCatalog.translateEnZh,
+                bytes = remember(enZhStatus::class) { enZhStore.usageBytes() },
+                onDelete = { confirmTranslateDelete = TranslationDirection.EN_ZH },
+                onDownload = { scope.launch { enZhStore.ensure() } }
+            )
+            ZH_EN -> ModelRow(
+                title = stringResource(R.string.translate_model_row_zh_en),
+                status = zhEnStatus,
+                model = ModelCatalog.translateZhEn,
+                bytes = remember(zhEnStatus::class) { zhEnStore.usageBytes() },
+                onDelete = { confirmTranslateDelete = TranslationDirection.ZH_EN },
+                onDownload = { scope.launch { zhEnStore.ensure() } }
+            )
+            CACHE -> SettingRow(stringResource(R.string.set_clear_cache), stringResource(R.string.set_clear_cache_sub, cacheStr)) { confirmCache = true }
+            CLEAR_FILES -> if (dlBytes > 0) {
+                SettingRow(title, subtitle = dlStr, enabled = canClearDownloads) { confirmDownloads = true }
+            } else SettingRow(dlStr)
+            HISTORY -> SettingRow(stringResource(R.string.set_clear_history)) { confirmHistory = true }
+            EXPORT_OPML -> SettingRow(stringResource(R.string.set_export_opml), stringResource(R.string.set_export_opml_sub)) {
                 exportLauncher.launch("reverb-subscriptions.opml")
             }
-            SettingRow(stringResource(R.string.set_import_opml), stringResource(R.string.set_import_opml_sub)) {
-                importLauncher.launch(arrayOf("*/*"))
+            IMPORT_OPML -> SettingRow(stringResource(R.string.set_import_opml), stringResource(R.string.set_import_opml_sub)) {
+                launchImport()
             }
-            SettingRow(stringResource(R.string.set_full_backup), stringResource(R.string.set_full_backup_sub)) { backupExportOpen = true }
-            SettingRow(stringResource(R.string.set_restore), stringResource(R.string.set_restore_sub)) { backupImportLauncher.launch(arrayOf("*/*")) }
-
-            // 局域网同步单独一段:它既不是"备份文件"也不是"日志",放在备份段里会被读成
-            // "又一种导出格式";而它实际是**两台设备之间实时合并**(协议见 sync/ 目录)。
-            // 聚合开关关掉这一项时整段不出现 —— 不是灰行,是"这个功能不存在"。
-            if (lanSyncEnabled) {
-                SectionLabel(stringResource(R.string.sec_lan))
-                SettingRow(stringResource(R.string.set_lan_sync), stringResource(R.string.set_lan_sync_sub)) {
-                    val needLanPerm = Build.VERSION.SDK_INT >= 37 &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
-                        PackageManager.PERMISSION_GRANTED
-                    if (needLanPerm) lanPermLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                    else showLanSync = true
-                }
-            }
-
-            // 账号关联收在音阁里(哔哩哔哩子页的登录入口),设置里不再单列账号段。
-
-            // 功能聚合开关放在维护区(日志之前),不进页首:它是"改应用形态"的元设置,
-            // 一进设置先看到它会把内容/外观这些高频项压到下面。六项逐项即时生效。
-            SectionLabel(stringResource(R.string.sec_features))
-            SettingRow(
-                stringResource(R.string.set_features),
-                subtitle = stringResource(R.string.set_features_sub)
-            ) { dlg = Dlg.FEATURES }
-
-            SectionLabel(stringResource(R.string.set_logs))
-            SettingRow(stringResource(R.string.set_share_log), stringResource(R.string.set_share_log_sub)) {
+            EXPORT -> SettingRow(stringResource(R.string.set_full_backup), stringResource(R.string.set_full_backup_sub)) { backupExportOpen = true }
+            RESTORE -> SettingRow(stringResource(R.string.set_restore), stringResource(R.string.set_restore_sub)) { backupImportLauncher.launch(arrayOf("*/*")) }
+            SHARE -> SettingRow(stringResource(R.string.set_share_log), stringResource(R.string.set_share_log_sub)) {
                 scope.launch { shareLog(context) { msg -> backupMsg = msg } }
             }
-            SettingRow(stringResource(R.string.set_mail_log), stringResource(R.string.set_mail_log_sub)) {
+            MAIL -> SettingRow(stringResource(R.string.set_mail_log), stringResource(R.string.set_mail_log_sub)) {
                 scope.launch { mailLog(context) { msg -> backupMsg = msg } }
             }
-            SettingRow(stringResource(R.string.log_export), onClick = { logExportLauncher.launch("reverb-log.txt") })
-            SettingRow(
+            SAVE -> SettingRow(stringResource(R.string.log_export), onClick = { logExportLauncher.launch("reverb-log.txt") })
+            CLEAR_LOG -> SettingRow(
                 stringResource(R.string.set_clear_log),
                 stringResource(R.string.log_size, if (logBytes < 0) stringResource(R.string.size_calculating) else human(logBytes))
             ) { confirmClearLog = true }
-
-            SectionLabel(stringResource(R.string.sec_about))
-            SettingRow(stringResource(R.string.set_about), onClick = onOpenAbout)
-            // 隐私政策必须**在应用内随时可查**,不能只在首启弹一次(平台合规指引)
-            SettingRow(
+            PRIVACY -> SettingRow(
                 stringResource(R.string.set_privacy),
                 stringResource(R.string.set_privacy_sub)
             ) {
@@ -516,36 +519,19 @@ fun SettingsScreen(
                     )
                 }
             }
-            SettingRow(stringResource(R.string.set_licenses), onClick = onOpenLicenses)
-            SettingRow(stringResource(R.string.set_version), value = BuildConfig.VERSION_NAME)
-            // 「检查更新」这一行是**主动查**的唯一入口。冷启动那轮自动检测是静默的(问不到东西就什么也不说),
-            // 于是"我到底是不是最新"在界面上一句都读不出来 —— 这一行补的就是那句读数。
-            // 副标题在没结果时写"去哪儿查、什么时候才会下载"(与隐私同意页那段同口径),
-            // 有结果时换成结果本身;弹窗负责所有需要用户决定的状态。见 SelfUpdate.checkNow。
-            SettingRow(
-                stringResource(R.string.set_check_update),
-                subtitle = when (val u = updateState) {
-                    SelfUpdate.UpdateState.Checking -> stringResource(R.string.update_checking)
-                    is SelfUpdate.UpdateState.UpToDate ->
-                        stringResource(R.string.update_is_latest, u.tag)
-                    SelfUpdate.UpdateState.CheckFailed -> stringResource(R.string.update_check_failed)
-                    is SelfUpdate.UpdateState.Downloading -> stringResource(R.string.update_downloading, u.percent)
-                    else -> stringResource(R.string.set_check_update_sub)
-                },
-                trailing = if (updateState is SelfUpdate.UpdateState.Checking) {
-                    { CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp)) }
-                } else null,
-                onClick = {
-                    // 下载收进通知栏之后,这一行也是"把进度弹窗再叫出来"的入口:
-                    // 不然收起弹窗后又想取消,只剩通知栏那一条动作为可走的路
-                    if (updateState is SelfUpdate.UpdateState.Downloading) SelfUpdate.setDialogVisible(true)
-                    else SelfUpdate.checkNow(context)
-                }
+            LICENSES -> SettingRow(stringResource(R.string.set_licenses), onClick = onOpenLicenses)
+            VERSION -> SettingRow(stringResource(R.string.set_version), value = BuildConfig.VERSION_NAME)
+            UPDATE -> UpdateSettingRow()
+            ASR -> ModelRow(
+                title = title, status = modelStatus,
+                model = ModelCatalog.asr,
+                bytes = remember(modelStatus::class) { container.modelStore.usageBytes() },
+                onDelete = { confirmModelDelete = true },
+                onDownload = { scope.launch { container.modelStore.ensure() } },
+                progressLabel = R.string.model_downloading
             )
-            Spacer(Modifier.height(24.dp))
         }
     }
-
     val dismiss = { dlg = Dlg.NONE }
     when (dlg) {
         Dlg.REGION -> ChoiceDialog(
@@ -554,8 +540,7 @@ fun SettingsScreen(
             regionChoices.indexOfFirst { it.code == regionOverride }.coerceAtLeast(0),
             onPick = { i -> regionStore.setOverride(regionChoices[i].code); dlg = Dlg.NONE }, onDismiss = dismiss
         )
-        Dlg.THEME -> ChoiceDialog(
-            stringResource(R.string.dlg_theme_title), THEME_LABEL_RES.map { stringResource(it) }, themeMode,
+        Dlg.THEME -> ThemeChoiceDialog(themeMode,
             onPick = { i -> settings.setThemeMode(i); dlg = Dlg.NONE }, onDismiss = dismiss
         )
         Dlg.FONT -> ChoiceDialog(
@@ -564,7 +549,7 @@ fun SettingsScreen(
         )
         Dlg.RADIO -> ChoiceDialog(
             stringResource(R.string.set_radio_mode),
-            listOf(stringResource(R.string.radio_start), stringResource(R.string.radio_contextual)),
+            listOf(stringResource(R.string.pref_random), stringResource(R.string.pref_contextual)),
             if (contextualRadio) 1 else 0,
             onPick = { i -> settings.setContextualRadio(i == 1); dlg = Dlg.NONE }, onDismiss = dismiss
         )
@@ -586,6 +571,16 @@ fun SettingsScreen(
             SKIP_FWD_OPTIONS.indexOf(skipFwd).coerceAtLeast(0),
             onPick = { i -> settings.setSkipForwardSec(SKIP_FWD_OPTIONS[i]); dlg = Dlg.NONE }, onDismiss = dismiss
         )
+        Dlg.SPEECH_LANGUAGE -> ChoiceDialog(
+            stringResource(R.string.pref_asr_language), speechLabels, speechIndex,
+            onPick = { i ->
+                if (i != speechIndex) {
+                    container.transcriptStore.resetForPreferenceChange()
+                    settings.setTranscriptLanguage(SettingsStore.TRANSCRIPT_LANGUAGES[i])
+                }
+                dlg = Dlg.NONE
+            }, onDismiss = dismiss
+        )
         Dlg.LANGUAGE -> ChoiceDialog(
             stringResource(R.string.dlg_language_title), langLabels,
             LANG_TAGS.indexOf(language).coerceAtLeast(0),
@@ -593,78 +588,48 @@ fun SettingsScreen(
                 settings.setLanguage(LANG_TAGS[i]); dlg = Dlg.NONE; languageRecreate = true
             }, onDismiss = dismiss
         )
-        Dlg.FEATURES -> FeatureSwitchDialog(
-            transcription = transcriptionEnabled,
-            radio = radioEnabled,
-            radioFull = radioFullEnabled,
-            cast = castEnabled,
-            lanSync = lanSyncEnabled,
-            thirdPartyContent = thirdPartyContentEnabled,
-            onTranscription = { settings.setTranscriptionEnabled(it) },
-            onRadio = { on ->
-                settings.setRadioEnabled(on)
-                // 关电台要把正在播的那一路直播停掉:它没有"整段"边界,留在后台只会一直耗流量,
-                // 而用户已经明说不要这个功能了。普通播客/下载音频不动。
-                if (!on && PlayerController.current.value?.isLive == true) PlayerController.close()
-            },
-            onRadioFull = { settings.setRadioFullEnabled(it) },
-            onCast = { on ->
-                settings.setCastEnabled(on)
-                // 已连上的投播会话当场断开;否则界面没了入口、声音却还在那台设备上响。
-                if (!on) container.cast.stop()
-            },
-            onLanSync = { on ->
-                settings.setLanSyncEnabled(on)
-                if (!on) showLanSync = false
-            },
-            onThirdPartyContent = { on ->
-                if (on) {
-                    val selected = regionOverride?.lowercase()
-                    if (selected.isNullOrBlank() || selected in setOf("hk", "tw", "mo")) {
-                        // 先落地区再开开关:回调会立刻拉榜,反过来会让第一帧用旧地区发请求。
-                        regionStore.setOverride("us")
-                    }
-                }
-                settings.setThirdPartyContentEnabled(on)
-                if (!on) RadioStation.stop()
-                ReverbWidgetProvider.renderAll(context)
-            },
-            onDismiss = dismiss
-        )
         Dlg.NONE -> Unit
     }
 
-    if (confirmCache) ConfirmDialog(
-        stringResource(R.string.set_clear_cache), stringResource(R.string.confirm_clear_cache), stringResource(R.string.action_clear),
-        onConfirm = {
-            container.popularCache.clear()
-            container.feedCache.clear()
-            // 逐字稿也算缓存:都能重新取回来,不该占着地方
-            container.transcriptStore.clearAll()
-            // 播过的整集音频同样能重下,所以归在"清除缓存"这一路;
-            // **不碰 DownloadManager** —— 用户点名下载的那份只有"清除下载"能删。
-            AudioCacheManager.clearAll()
-            runCatching {
-                val loader = context.imageLoader
-                loader.memoryCache?.clear(); loader.diskCache?.clear()
+    if (confirmCache) CacheCleanupDialog(
+        usage = cacheUsage, busy = cleaning,
+        onClear = { selected ->
+            cleaning = true
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { CacheUsage.clear(context, container, selected) }.isSuccess
+                }
+                if (!ok) Toast.makeText(context, R.string.cache_failed, Toast.LENGTH_SHORT).show()
+                confirmCache = false
+                cleaning = false
+                cacheUsage = null
+                refreshTick++
             }
-            confirmCache = false; refreshTick++
         },
-        onDismiss = { confirmCache = false }
+        dismiss = { confirmCache = false }
     )
-    if (confirmDownloads) ConfirmDialog(
+    if (confirmDownloads && canClearDownloads) ConfirmDialog(
         stringResource(R.string.set_clear_downloads), stringResource(R.string.confirm_clear_downloads), stringResource(R.string.action_delete),
-        onConfirm = { DownloadManager.deleteAll(); confirmDownloads = false; refreshTick++ },
+        onConfirm = {
+            confirmDownloads = false
+            clearingDownloads = true
+            val selected = downloads
+            scope.launch {
+                try {
+                    val complete = withContext(Dispatchers.IO) { DownloadManager.deleteFiles(selected) }
+                    if (!complete) backupMsg = context.getString(R.string.pref_download_error)
+                    refreshTick++
+                } finally {
+                    clearingDownloads = false
+                }
+            }
+        },
         onDismiss = { confirmDownloads = false }
     )
-    if (confirmHistory) ConfirmDialog(
-        stringResource(R.string.set_clear_history), stringResource(R.string.confirm_clear_history), stringResource(R.string.action_clear_confirm),
-        onConfirm = { container.historyStore.clear(); confirmHistory = false },
-        onDismiss = { confirmHistory = false }
-    )
+    if (confirmHistory) ManageHistoryDialog(container.historyStore) { confirmHistory = false }
     if (confirmModelDelete) ConfirmDialog(
         stringResource(R.string.model_row_title),
-        stringResource(R.string.confirm_delete_model),
+        stringResource(R.string.confirm_delete_model, human(ModelCatalog.asr.totalBytes)),
         stringResource(R.string.action_delete),
         onConfirm = { container.modelStore.delete(); confirmModelDelete = false },
         onDismiss = { confirmModelDelete = false }
@@ -676,7 +641,7 @@ fun SettingsScreen(
                 if (dir == TranslationDirection.EN_ZH) R.string.translate_model_row_en_zh
                 else R.string.translate_model_row_zh_en
             ),
-            stringResource(R.string.confirm_delete_translate_model),
+            stringResource(R.string.confirm_delete_translate_model, human(dir.model.totalBytes)),
             stringResource(R.string.action_delete),
             onConfirm = { store.delete(); confirmTranslateDelete = null },
             onDismiss = { confirmTranslateDelete = null }
@@ -688,6 +653,117 @@ fun SettingsScreen(
         onDismiss = { confirmClearLog = false }
     )
 
+    if (backupExportOpen) BackupSectionDialog(
+        title = stringResource(R.string.backup_export_title), confirmLabel = stringResource(R.string.backup_confirm),
+        available = null, selected = backupExportSel,
+        downloadCount = container.downloadStore.backupEpisodes().size,
+        onToggle = { s, on -> backupExportSel = if (on) backupExportSel + s else backupExportSel - s },
+        onConfirm = { backupExportOpen = false; backupExportLauncher.launch("reverb-backup.json") },
+        onDismiss = { backupExportOpen = false }
+    )
+    backupImportJson?.let { json ->
+        BackupSectionDialog(
+            title = stringResource(R.string.backup_restore_title), confirmLabel = stringResource(R.string.restore_confirm),
+            available = backupImportAvail, selected = backupImportSel,
+            downloadCount = importDownloadCount,
+            onToggle = { s, on -> backupImportSel = if (on) backupImportSel + s else backupImportSel - s },
+            onConfirm = {
+                val sel = backupImportSel
+                backupImportJson = null
+                scope.launch {
+                    val importedSettings = withContext(Dispatchers.IO) { BackupManager.apply(container, json, sel) }
+                    if (importedSettings) {
+                        if (container.settingsStore.updatesEnabled.value) ReverbApp.scheduleFeedUpdates(context)
+                        else ReverbApp.cancelFeedUpdates(context)
+                    }
+                    refreshTick++
+                    showBackupResult(R.string.restore_done, sel)
+                }
+            },
+            onDismiss = { backupImportJson = null }
+        )
+    }
+    wrongFile?.let { urls ->
+        val opml = urls.isNotEmpty()
+        fun chooseAgain() {
+            wrongFile = null
+            backupImportLauncher.launch(arrayOf("*/*"))
+        }
+        AlertDialog(
+            onDismissRequest = { wrongFile = null },
+            title = { Text(stringResource(if (opml) R.string.backup_opml_title else R.string.backup_invalid)) },
+            text = { Text(stringResource(if (opml) R.string.pref_opml_tip else R.string.backup_types)) },
+            confirmButton = {
+                if (opml) TextButton(onClick = {
+                    wrongFile = null
+                    path = path.dropLast(1) + EXCHANGE
+                    pendingFeeds = urls
+                }) { Text(stringResource(R.string.backup_opml_switch)) }
+                else TextButton(onClick = ::chooseAgain) { Text(stringResource(R.string.backup_pick_again)) }
+            },
+            dismissButton = {
+                if (opml) TextButton(onClick = ::chooseAgain) { Text(stringResource(R.string.backup_pick_again)) }
+                else TextButton(onClick = { wrongFile = null }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
+    backupMsg?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { backupMsg = null; backupDetails = null },
+            title = { Text(msg) },
+            text = backupDetails?.let { details -> { Text(details) } },
+            confirmButton = { TextButton(onClick = { backupMsg = null; backupDetails = null }) { Text(stringResource(R.string.action_know)) } }
+        )
+    }
+    if (showLanSync) {
+        LanSyncDialog(controller = container.lanSync, onDismiss = { showLanSync = false })
+    }
+}
+
+/** 设置和空追更页共用系统文件选择、导入进度和结果。 */
+@Composable
+internal fun rememberOpmlImport(
+    pendingFeeds: List<String>? = null, dismiss: () -> Unit = {}
+): () -> Unit {
+    val context = LocalContext.current
+    val container = (context.applicationContext as ReverbApp).container
+    val scope = rememberCoroutineScope()
+    var importing by remember { mutableStateOf(false) }
+    var importResult by remember { mutableStateOf<Int?>(null) }
+    fun startImport(urls: List<String>) {
+        importing = true
+        scope.launch {
+            try {
+                importResult = importOpml(container, urls)
+            } finally {
+                importing = false
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val urls = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { OpmlSupport.extractFeedUrls(it.readText()) }
+                }.getOrNull().orEmpty()
+            }
+            startImport(urls)
+        }
+    }
+    if (pendingFeeds != null) {
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text(stringResource(R.string.set_import_opml)) },
+            text = { Text(stringResource(R.string.opml_confirm_count, pendingFeeds.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    dismiss()
+                    startImport(pendingFeeds)
+                }) { Text(stringResource(R.string.set_import_opml)) }
+            },
+            dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.action_cancel)) } }
+        )
+    }
     if (importing) {
         AlertDialog(
             onDismissRequest = { },
@@ -711,51 +787,10 @@ fun SettingsScreen(
         )
     }
 
-    if (backupExportOpen) BackupSectionDialog(
-        title = stringResource(R.string.backup_export_title), confirmLabel = stringResource(R.string.backup_confirm),
-        available = null, selected = backupExportSel,
-        onToggle = { s, on -> backupExportSel = if (on) backupExportSel + s else backupExportSel - s },
-        onConfirm = { backupExportOpen = false; backupExportLauncher.launch("reverb-backup.json") },
-        onDismiss = { backupExportOpen = false }
-    )
-    backupImportJson?.let { json ->
-        BackupSectionDialog(
-            title = stringResource(R.string.backup_restore_title), confirmLabel = stringResource(R.string.restore_confirm),
-            available = backupImportAvail, selected = backupImportSel,
-            onToggle = { s, on -> backupImportSel = if (on) backupImportSel + s else backupImportSel - s },
-            onConfirm = {
-                val sel = backupImportSel
-                backupImportJson = null
-                scope.launch {
-                    val importedSettings = withContext(Dispatchers.IO) { BackupManager.apply(container, json, sel) }
-                    if (importedSettings) {
-                        if (container.settingsStore.updatesEnabled.value) ReverbApp.scheduleFeedUpdates(context)
-                        else ReverbApp.cancelFeedUpdates(context)
-                    }
-                    refreshTick++
-                    backupMsg = context.getString(R.string.restore_done)
-                }
-            },
-            onDismiss = { backupImportJson = null }
-        )
-    }
-    backupMsg?.let { msg ->
-        AlertDialog(
-            onDismissRequest = { backupMsg = null },
-            title = { Text(msg) },
-            confirmButton = { TextButton(onClick = { backupMsg = null }) { Text(stringResource(R.string.action_know)) } }
-        )
-    }
-    if (showLanSync) {
-        LanSyncDialog(controller = container.lanSync, onDismiss = { showLanSync = false })
-    }
+    return { importLauncher.launch(arrayOf("*/*")) }
 }
 
-private suspend fun importOpml(context: Context, container: AppContainer, uri: Uri): Int {
-    val text = withContext(Dispatchers.IO) {
-        runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
-    } ?: return 0
-    val urls = OpmlSupport.extractFeedUrls(text)
+private suspend fun importOpml(container: AppContainer, urls: List<String>): Int {
     val podcasts = ArrayList<Podcast>()
     for (u in urls) {
         val fr = runCatching { container.repository.feed(u) }.getOrNull()
@@ -863,30 +898,46 @@ private suspend fun mailLog(context: Context, onFailed: (String) -> Unit) {
  * 与 `PlayerScreen.formatSpeed` 同一个坑:`%.2f` 走设备默认 locale,法/西环境里小数点渲染成逗号,
  * 只去 `.` 就留下悬挂逗号(真机 fr/es 通读实测界面上写着 `1,×`,见 H160)。
  */
-private fun speedLabel(v: Float): String = "%.2f".format(v).trimEnd('0').trimEnd('.', ',') + "×"
+internal fun speedLabel(v: Float): String = "%.2f".format(v).trimEnd('0').trimEnd('.', ',') + "×"
 
 private fun human(bytes: Long): String = com.yuyin.reverb.util.Bytes.human(bytes)
 
-/** 设置页的「离线翻译模型」一行。与语音模型那一行同一套副标题与按钮规则。 */
 @Composable
-private fun TranslationModelRow(
+internal fun modelPreview(model: ModelCatalog.Model): String {
+    val purpose = when (model) {
+        ModelCatalog.asr -> R.string.model_purpose_asr
+        ModelCatalog.translateEnZh -> R.string.model_purpose_en_zh
+        else -> R.string.model_purpose_zh_en
+    }
+    return stringResource(purpose) + "\n" + stringResource(
+        R.string.model_estimate, human(model.totalBytes), human(model.recommendedSpaceBytes)
+    )
+}
+
+@Composable
+private fun ModelRow(
     title: String,
     status: ModelStore.Status,
+    model: ModelCatalog.Model,
     bytes: Long,
     onDelete: () -> Unit,
-    onDownload: () -> Unit
+    onDownload: () -> Unit,
+    progressLabel: Int = R.string.translate_downloading
 ) {
     SettingRow(
         title,
         subtitle = when (status) {
             is ModelStore.Status.Ready -> stringResource(R.string.model_row_ready, human(bytes))
             is ModelStore.Status.Downloading -> stringResource(
-                R.string.translate_downloading,
+                progressLabel,
                 ((status.done * 100) / status.total.coerceAtLeast(1)).toInt(),
                 human(status.done),
                 human(status.total)
             )
-            else -> stringResource(R.string.model_row_absent)
+            is ModelStore.Status.Failed -> modelPreview(model) + "\n" + stringResource(
+                if (status.reason == ModelStore.REASON_UNMETERED) R.string.model_wifi else R.string.model_failed
+            )
+            ModelStore.Status.Absent -> modelPreview(model)
         },
         trailing = {
             when (status) {
@@ -895,7 +946,7 @@ private fun TranslationModelRow(
                 }
                 is ModelStore.Status.Downloading -> Unit
                 else -> TextButton(onClick = onDownload) {
-                    Text(stringResource(R.string.action_download))
+                    Text(stringResource(if (status is ModelStore.Status.Failed) R.string.action_retry else R.string.action_download))
                 }
             }
         }
@@ -905,43 +956,24 @@ private fun TranslationModelRow(
 @Composable
 private fun accentColor(index: Int): Color {
     val a = com.yuyin.reverb.ui.theme.ACCENTS.getOrElse(index) { com.yuyin.reverb.ui.theme.ACCENTS[0] }
-    return if (androidx.compose.foundation.isSystemInDarkTheme()) a.primaryDark else a.primaryLight
+    return if (MaterialTheme.colorScheme.onPrimary != Color.White) a.primaryDark else a.primaryLight
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 2.dp)
-    )
-}
-
-/**
- * 设置项的一行。
- *
- * **`value` 与 `subtitle` 是两回事,别混用**:
- *  - `value` = 这一项**当前的取值**(深色 · 水墨 / 标准 / 1× / 10 秒…),**靠右对齐**,
- *    与标题同一行 —— 一列取值右缘对齐,扫一眼就能看完当前配置;
- *  - `subtitle` = 对这一项的**说明**(「关闭后蜂窝网络也允许下载」「当前日志 8 KB」),
- *    留在标题下方换行。
- *
- * 原先取值也是当 `subtitle` 传的,于是每一行都占两行高、取值散在左侧参差不齐。
- * 鸿蒙侧一直是右对齐(见 SettingsPage.choiceRow),这次两端统一到右对齐。
- */
-@Composable
-private fun SettingRow(
+internal fun SettingRow(
     title: String,
     subtitle: String? = null,
     value: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
     onClick: (() -> Unit)? = null
 ) {
-    val base = Modifier.fillMaxWidth()
+    val stackValue = !value.isNullOrBlank() && (value.length > 12 ||
+        LocalDensity.current.fontScale > 1.1f || !subtitle.isNullOrBlank())
+    val base = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .5f)
     Row(
-        modifier = (if (onClick != null) base.clickable(onClick = onClick) else base)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+        modifier = (if (onClick != null) base.clickable(enabled = enabled, onClick = onClick) else base)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 同 SettingSwitch:右侧有取值或 trailing 时,文字栏要留出间距,
@@ -952,11 +984,13 @@ private fun SettingRow(
                 .padding(end = if (!value.isNullOrBlank() || trailing != null) 12.dp else 0.dp)
         ) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
+            if (stackValue) Text(value.orEmpty(), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary)
             if (!subtitle.isNullOrBlank()) {
                 Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (!value.isNullOrBlank()) {
+        if (!stackValue && !value.isNullOrBlank()) {
             Text(
                 value,
                 style = MaterialTheme.typography.labelMedium,
@@ -970,11 +1004,13 @@ private fun SettingRow(
 }
 
 @Composable
-private fun SettingSwitch(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SettingSwitch(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .alpha(if (enabled) 1f else .5f)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // **end 内边距不能省**:文字栏是 weight(1f),会一路吃到开关的左边缘,
@@ -989,74 +1025,8 @@ private fun SettingSwitch(title: String, subtitle: String?, checked: Boolean, on
                 Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, enabled = enabled, onCheckedChange = null)
     }
-}
-
-/**
- * 功能聚合开关:六项各一个复选框,**勾一下即生效**(没有确定/取消)。
- *
- * 为什么不做成"改完点确定":这些开关的效果都是"入口当场出现/消失"——
- * 电台撤的是底栏一格、完整直播电台撤的是页内管理面、投播撤的是播放页一颗控件。
- * 若先攒着等确定,用户勾完看不到变化,反而以为没反应;而"取消"还要把已经写进设置的值回滚一次。
- */
-@Composable
-private fun FeatureSwitchDialog(
-    transcription: Boolean,
-    radio: Boolean,
-    radioFull: Boolean,
-    cast: Boolean,
-    lanSync: Boolean,
-    thirdPartyContent: Boolean,
-    onTranscription: (Boolean) -> Unit,
-    onRadio: (Boolean) -> Unit,
-    onRadioFull: (Boolean) -> Unit,
-    onCast: (Boolean) -> Unit,
-    onLanSync: (Boolean) -> Unit,
-    onThirdPartyContent: (Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val rows: List<Triple<String, Boolean, (Boolean) -> Unit>> = listOf(
-        Triple(stringResource(R.string.set_transcription), transcription, onTranscription),
-        Triple(stringResource(R.string.nav_radio), radio, onRadio),
-        Triple(stringResource(R.string.radio_full_title), radioFull, onRadioFull),
-        Triple(stringResource(R.string.a11y_cast), cast, onCast),
-        Triple(stringResource(R.string.set_lan_sync), lanSync, onLanSync),
-        Triple(stringResource(R.string.third_party_content_title), thirdPartyContent, onThirdPartyContent)
-    )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dlg_features_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                rows.forEach { (label, checked, onChange) ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable { onChange(!checked) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = checked, onCheckedChange = onChange)
-                        Spacer(Modifier.width(8.dp))
-                        Text(label, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.radio_full_hint),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    stringResource(R.string.third_party_content_hint),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } }
-    )
 }
 
 @Composable
@@ -1069,19 +1039,30 @@ private fun ColorSwatch(color: Color) {
     )
 }
 
+internal fun themeLabel(mode: Int) = THEME_LABEL_RES.getOrElse(mode) { THEME_LABEL_RES[0] }
+
 @Composable
-private fun ChoiceDialog(
+internal fun ThemeChoiceDialog(mode: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    ChoiceDialog(stringResource(R.string.dlg_theme_title),
+        THEME_LABEL_RES.map { stringResource(it) }, mode, onPick, onDismiss)
+}
+
+@Composable
+internal fun ChoiceDialog(
     title: String,
     options: List<String>,
     selectedIndex: Int,
     onPick: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    hint: String? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                 options.forEachIndexed { i, o ->
                     Row(
                         Modifier
@@ -1103,7 +1084,7 @@ private fun ChoiceDialog(
 
 @Composable
 private fun AccentDialog(selectedIndex: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val dark = MaterialTheme.colorScheme.onPrimary != Color.White
     val accents = com.yuyin.reverb.ui.theme.ACCENTS
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1167,6 +1148,7 @@ private fun BackupSectionDialog(
     title: String,
     confirmLabel: String,
     available: Set<BackupManager.Section>?,
+    downloadCount: Int,
     selected: Set<BackupManager.Section>,
     onToggle: (BackupManager.Section, Boolean) -> Unit,
     onConfirm: () -> Unit,
@@ -1177,18 +1159,27 @@ private fun BackupSectionDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    stringResource(if (BackupManager.Section.DOWNLOADS in selected)
+                        R.string.backup_scope else R.string.backup_no_downloads),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
                 rows.forEach { (sec, labelRes) ->
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clickable { onToggle(sec, sec !in selected) }
-                            .padding(vertical = 8.dp),
+                            .heightIn(min = 48.dp)
+                            .toggleable(sec in selected, role = Role.Checkbox) { onToggle(sec, it) },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(checked = sec in selected, onCheckedChange = { onToggle(sec, it) })
+                        Checkbox(checked = sec in selected, onCheckedChange = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(labelRes), style = MaterialTheme.typography.bodyLarge)
+                        val label = if (sec == BackupManager.Section.DOWNLOADS)
+                            stringResource(R.string.backup_download_count, downloadCount)
+                        else stringResource(labelRes)
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }

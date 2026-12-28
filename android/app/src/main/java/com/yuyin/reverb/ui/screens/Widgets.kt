@@ -1,5 +1,9 @@
 package com.yuyin.reverb.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
@@ -114,31 +122,50 @@ fun ScreenHeader(
     subtitle: String? = null,
     action: (@Composable () -> Unit)? = null,
     /** 标题字号(sp)。留空走 Material 的 headlineMedium;发现/音阁显式收一档,与电台观感齐。 */
-    titleSizeSp: Float? = null
+    titleSizeSp: Float? = null,
+    startInset: Dp = 20.dp,
+    notice: String? = null,
+    onNotice: () -> Unit = {}
 ) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)
+            .padding(start = startInset, end = 12.dp, top = 12.dp, bottom = 8.dp)
     ) {
         // 动作键只与标题行对中 —— 副标题若参与居中,有无副标题的两页(发现/音阁)
         // 动作键会差出一个副标题的高度,随机电台与设置按钮就不在同一条水平线上了。
         // 标题 weight(1f) 把行撑满、动作键自然贴右缘;不能用 fill=false + Spacer,
         // 那会让整行退成包裹宽度(Row 不再填满,动作键悬在半路)。
-        // 固定标题行高度:三页的 action 槽大小不同(发现 48dp 圆钮、音阁 IconButton、
-        // 电台没有),Row 若按内容自适应,标题会随 action 高低上下跳。48dp 与那颗圆钮同高。
+        // 常规字号保持各页动作键对齐。系统和应用字号叠加时按标题实高撑开。
         Row(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            modifier = Modifier.height(48.dp)
+            modifier = Modifier.heightIn(min = 48.dp)
         ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontSize = titleSizeSp?.sp ?: MaterialTheme.typography.headlineMedium.fontSize,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f)
-            )
+            // 始终按原标题测量，更新提示只占据它的矩形，不能改变第一行的屏幕位置。
+            Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        lineBreak = LineBreak.Heading, hyphens = Hyphens.Auto
+                    ),
+                    fontSize = titleSizeSp?.sp ?: MaterialTheme.typography.headlineMedium.fontSize,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = if (notice == null) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }
+                )
+                if (notice != null) {
+                    Text(
+                        notice,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.matchParentSize()
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onNotice)
+                            .wrapContentHeight()
+                    )
+                }
+            }
             if (action != null) action()
         }
         // 金线紧跟标题行(两页都在标题下 4dp):原来顺序是 标题→标语→金线,
@@ -161,7 +188,7 @@ fun ScreenHeader(
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
         }

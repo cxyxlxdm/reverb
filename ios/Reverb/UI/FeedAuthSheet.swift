@@ -67,6 +67,7 @@ struct FeedAuthSheet: View {
                         .onSubmit { submit() }
                 }
             }
+            .pageSurface()
             .navigationTitle(NSLocalizedString("需要用户名和密码", comment: "私有订阅源登录框标题"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

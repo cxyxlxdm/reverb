@@ -30,7 +30,7 @@ struct DiscoverCategory: Identifiable, Hashable {
         .init(key: "tv", name: "影视", genreId: 1309)
     ]
 
-    /// 全部分类的 genreId(用于随机电台)。
+    /// 全部分类的 genreId(用于播客随心听)。
     static var allGenreIds: [Int?] { all.compactMap { $0.genreId }.map { Optional($0) } }
 
     /// 按用户存下的 key 顺序排列(`SettingsStore.categoryOrder`),口径与 Android
@@ -59,6 +59,8 @@ struct DiscoverCategory: Identifiable, Hashable {
 }
 
 struct DiscoverView: View {
+    @Environment(\.columnActive) private var columnActive
+    @Environment(\.desktopLayout) private var layout
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
@@ -122,7 +124,6 @@ struct DiscoverView: View {
         }
         // 1.1.8:页头只写「发现」,与追更 / 音阁同形(原先写「余音」当品牌位)。
         // macOS 没有侧边栏,品牌与标语留在「关于余音」页(AboutView),这里不再占位。
-        .navigationTitle("发现")
         .onChange(of: searchText) { v in
             if v.trimmingCharacters(in: .whitespaces).isEmpty {
                 submittedQuery = ""
@@ -144,13 +145,30 @@ struct DiscoverView: View {
         .onDisappear { voice.cancel() }
         .overlay(alignment: .top) { TopToast(text: toast) }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { refreshButton }
-            ToolbarItem(placement: .primaryAction) { radioButton }
+            if columnActive {
+                if layout.compact {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            refreshButton
+                            Button { playMix() } label: {
+                                Label(mixAction, systemImage: radioIcon)
+                            }
+                            if player.radioMode { stopMixButton }
+                        } label: {
+                            Label("更多", systemImage: "ellipsis.circle")
+                        }
+                    }
+                } else {
+                    ToolbarItem(placement: .primaryAction) { refreshButton }
+                    ToolbarItem(placement: .primaryAction) { radioButton }
+                }
+            }
         }
         .task { await loadPopular(initial: true) }
         // 只认**用户刚粘的那条地址**:追更的后台巡检也会触发 401,那一路不该在发现页弹框。
         .onReceive(env.repository.authRequired) { challenge in
             guard FeedCredential.splitUrl(submittedQuery).url == challenge.feedUrl else { return }
+            guard columnActive else { return }
             authPrompt = challenge
         }
         .sheet(item: $authPrompt) { challenge in
@@ -245,12 +263,14 @@ struct DiscoverView: View {
 
     private var continueStrip: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("继续收听").font(.title3).fontWeight(.semibold)
+            HStack {
+                Text("继续收听").font(.title3).fontWeight(.semibold)
+                Spacer()
+                ResumePreviewToggle()
+            }
             // macOS 的横向 ScrollView 不响应鼠标滚轮 / 拖动(H321),用带左右箭头的容器补鼠标入口。
-            HScrollRow(items: continueItems, pageSize: 3) { entry in
-                ContinueCard(entry: entry, accent: accent) {
-                    player.playQueue([entry.episode], startIndex: 0)
-                }
+            HScrollRow(items: continueItems, pageSize: 1) { entry in
+                ContinueCard(entry: entry, accent: accent)
                 // 横条卡是全 App **唯一**保留正向「标记为已播完」的地方(H192 / D7):
                 // 它按"未播完"过滤,这颗同时是把条目从横条上拿掉的入口。两端同口径。
                 .episodeContextMenu(entry.episode,
@@ -671,25 +691,33 @@ struct DiscoverView: View {
         Button {
             Task { await loadPopular(initial: false) }
         } label: {
-            Image(systemName: "arrow.clockwise")
+            Label("刷新", systemImage: "arrow.clockwise")
         }
         .help("刷新")
         .disabled(loading || isSearchActive)
         .noFocusRing()
     }
 
+    private var mixAction: LocalizedStringKey {
+        if player.radioMode { return "换一集" }
+        return settings.contextualRadio ? "随心听 · 情境连播" : "随心听 · 随机连播"
+    }
+
+    private func playMix() {
+        if player.radioMode { player.next() } else { startRadio() }
+    }
+
+    private var stopMixButton: some View {
+        Button("结束随心听", role: .destructive) { player.stopRadio() }
+    }
+
     private var radioButton: some View {
-        Button {
-            if player.radioMode { player.next() } else { startRadio() }
-        } label: {
-            Image(systemName: radioIcon)
+        Button(action: playMix) {
+            Label(mixAction, systemImage: radioIcon)
         }
-        .help(player.radioMode ? "下一集(右键停止电台)"
-              : (settings.contextualRadio ? "情境电台" : "随机电台"))
+        .help(Text(player.radioMode ? "换一集（右键结束随心听）" : mixAction))
         .contextMenu {
-            if player.radioMode {
-                Button("停止电台", role: .destructive) { player.stopRadio() }
-            }
+            if player.radioMode { stopMixButton }
         }
     }
 
@@ -873,46 +901,5 @@ private struct CategoryOrderSheet: View {
         let j = i + delta
         guard items.indices.contains(j) else { return }
         withAnimation(.easeOut(duration: 0.15)) { items.swapAt(i, j) }
-    }
-}
-
-/// 「继续收听」横向卡片:封面 + 标题(两行) + 细进度条。点按续播。
-private struct ContinueCard: View {
-    let entry: HistoryEntry
-    var accent: Color
-    var onTap: () -> Void
-    @State private var hover = false
-
-    private let width: CGFloat = 132
-
-    private var progress: Double {
-        guard entry.durationMs > 0 else { return 0 }
-        return min(1, max(0, Double(entry.positionMs) / Double(entry.durationMs)))
-    }
-
-    var body: some View {
-        Button(action: onTap) {
-            VStack(alignment: .leading, spacing: 8) {
-                Artwork(url: entry.episode.artworkUrl, size: width, corner: 12)
-                    .shadow(color: .black.opacity(hover ? 0.20 : 0.10),
-                            radius: hover ? 12 : 6, y: hover ? 5 : 3)
-                Text(entry.episode.title)
-                    .font(.callout).fontWeight(.medium)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .frame(width: width, height: 40, alignment: .topLeading)
-                // 细进度条
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.primary.opacity(0.10))
-                        Capsule().fill(accent).frame(width: geo.size.width * progress)
-                    }
-                }
-                .frame(width: width, height: 3)
-            }
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .animation(.easeOut(duration: 0.18), value: hover)
     }
 }

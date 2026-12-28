@@ -1,12 +1,16 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import android.Manifest
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +24,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -35,7 +41,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Replay10
+import com.yuyin.reverb.ui.components.formatTime
+import com.yuyin.reverb.util.ResumeContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -46,16 +61,13 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.PlayCircleOutline
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -91,6 +103,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -141,6 +154,8 @@ import com.yuyin.reverb.ui.components.PillChip
 import com.yuyin.reverb.ui.components.PodcastListItem
 import com.yuyin.reverb.ui.discoverViewModel
 import java.util.Locale
+import com.yuyin.reverb.data.local.PopularChart
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -156,11 +171,12 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
 
     val regionOverride by container.regionStore.override.collectAsStateWithLifecycle()
     val thirdPartyContentEnabled by container.settingsStore.thirdPartyContentEnabled.collectAsStateWithLifecycle()
-    val region = remember(regionOverride, thirdPartyContentEnabled) {
+    val deviceCountry = android.content.res.Resources.getSystem().configuration.locales[0].country
+    val region = remember(regionOverride, thirdPartyContentEnabled, deviceCountry) {
         PodcastRepository.catalogRegion(
             thirdPartyContentEnabled,
             regionOverride,
-            Locale.getDefault().country
+            deviceCountry
         )
     }
     val showRecommended = BuildConfig.CATALOG && thirdPartyContentEnabled
@@ -189,46 +205,68 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     val voiceLocale = Locale.getDefault().toLanguageTag()
     val voiceSupported = AsrFactory.HAS_ENGINE && AsrFactory.supports(voiceLocale)
 
+    val focusRequester = remember { FocusRequester() }
+    var voiceIssue by remember { mutableStateOf<Int?>(null) }
+    fun editSearch() {
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    fun hasMicrophone() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+
     fun beginVoice() {
-        if (!visible) return
-        when (voice.start()) {
-            VoiceSearchController.StartResult.Started -> Unit
-            VoiceSearchController.StartResult.PermissionDenied ->
-                Toast.makeText(context, R.string.voice_permission_denied, Toast.LENGTH_SHORT).show()
-            VoiceSearchController.StartResult.Unsupported ->
-                Toast.makeText(context, R.string.voice_unsupported, Toast.LENGTH_SHORT).show()
-            VoiceSearchController.StartResult.Failed ->
-                Toast.makeText(context, R.string.voice_failed, Toast.LENGTH_SHORT).show()
+        if (!visible || !searchOpen) return
+        voiceIssue = when (voice.start()) {
+            VoiceSearchController.StartResult.Started -> {
+                keyboard?.hide()
+                focusManager.clearFocus()
+                null
+            }
+            VoiceSearchController.StartResult.PermissionDenied -> R.string.voice_permission_denied
+            VoiceSearchController.StartResult.Unsupported -> R.string.voice_unsupported
+            VoiceSearchController.StartResult.Failed -> R.string.voice_failed
+        }
+    }
+    val settingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        // 从设置返回只更新提示，重新录音仍需用户主动点按。
+        if (hasMicrophone()) {
+            container.settingsStore.microphoneDeclined = false
+            voiceIssue = null
         }
     }
     val micPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (visible && granted) beginVoice()
-        else if (granted) voice.cancel()
-        else Toast.makeText(context, R.string.voice_permission_denied, Toast.LENGTH_SHORT).show()
+        container.settingsStore.microphoneDeclined = !granted
+        if (granted) beginVoice()
+        else if (visible && searchOpen) voiceIssue = R.string.voice_permission_denied
     }
     val onMicTap: () -> Unit = {
         when (voiceState) {
-            is VoiceSearchController.State.Idle -> {
-                keyboard?.hide()
-                focusManager.clearFocus()
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
-                    == PackageManager.PERMISSION_GRANTED
-                ) beginVoice()
-                else micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            is VoiceSearchController.State.Idle -> when {
+                hasMicrophone() -> beginVoice()
+                container.settingsStore.microphoneDeclined -> voiceIssue = R.string.voice_permission_denied
+                else -> micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
             is VoiceSearchController.State.Recording -> scope.launch {
-                val text = voice.stopAndTranscribe(voiceLocale)
-                if (text.isNullOrBlank()) {
-                    Toast.makeText(context, R.string.voice_empty, Toast.LENGTH_SHORT).show()
-                } else {
-                    vm.onQueryChange(text)
-                    vm.search(region)
+                when (val result = voice.stopAndTranscribe(voiceLocale)) {
+                    null -> Unit
+                    VoiceSearchController.Result.Empty -> voiceIssue = R.string.voice_empty
+                    VoiceSearchController.Result.Failed -> voiceIssue = R.string.voice_failed
+                    is VoiceSearchController.Result.Recognized -> {
+                        vm.onQueryChange(result.text)
+                        vm.search(region)
+                    }
                 }
             }
             is VoiceSearchController.State.Transcribing -> Unit
         }
+    }
+    fun switchToText() {
+        if (voice.state.value != VoiceSearchController.State.Idle) voice.cancel()
+        voiceIssue = null
     }
     // 离开发现页就放下麦克风;录到一半的数据不保留、也不识别。
     // 发现页在 tab 外壳里是常驻组合,切 tab 不会走 onDispose,所以可见性也必须驱动取消。
@@ -237,7 +275,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     fun closeSearch() {
         keyboard?.hide()
         focusManager.clearFocus()
-        voice.cancel()
+        switchToText()
         // 清空查询同时把 DiscoverViewModel 的 state 复位到 Idle,
         // 否则首页会残留上一次的搜索结果/加载态,推荐列表回不来。
         vm.clearQuery()
@@ -250,7 +288,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     val history by container.historyStore.history.collectAsStateWithLifecycle()
     val inProgress = remember(history) {
         history.filter {
-            it.durationMs > 0 &&
+            !GuideEpisode.isGuide(it.episode.id) && it.durationMs > 0 &&
                 it.positionMs in 10_000..(it.durationMs * 0.95).toLong() &&
                 !it.played
         }.take(15)
@@ -259,13 +297,15 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     // 全新用户(既没订阅也没听过任何东西)才展示内置引导音频入口。
     // 一旦有任何使用痕迹就不再出现 —— 它是引导,不是常驻功能。
     val subs by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
-    val firstRun = subs.isEmpty() && history.isEmpty()
+    val guideCompleted by container.settingsStore.guideCompleted.collectAsStateWithLifecycle()
+    val firstRun = !guideCompleted && subs.isEmpty() && history.isEmpty()
 
     if (searchOpen) {
         // 独立搜索页:返回 + 输入框(自动聚焦) + 历史/结果占满整页。
         // 进入时输入框为空,有历史就先铺历史面板;提交后原地出结果;清空回到历史面板;
         // 返回(或系统返回键)才关页,首页推荐原样还在下面。
-        val focusRequester = remember { FocusRequester() }
+        var focused by remember { mutableStateOf(false) }
+        val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -283,11 +323,15 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                 Spacer(Modifier.width(4.dp))
                 OutlinedTextField(
                     value = vm.query,
-                    onValueChange = vm::onQueryChange,
-                    modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                    onValueChange = {
+                        switchToText()
+                        vm.onQueryChange(it)
+                    },
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester)
+                        .onFocusChanged { focused = it.isFocused },
                     placeholder = {
                         Text(
-                            stringResource(if (BuildConfig.CATALOG) R.string.search_hint else R.string.search_hint_url),
+                            stringResource(if (BuildConfig.CATALOG) R.string.search_hint_edit else R.string.search_hint_url),
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             softWrap = false,
@@ -299,6 +343,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (vm.query.isNotEmpty()) {
                                 IconButton(onClick = {
+                                    switchToText()
                                     vm.clearQuery()
                                 }) {
                                     Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
@@ -324,6 +369,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     shape = RoundedCornerShape(12.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {
+                        switchToText()
                         keyboard?.hide()
                         val q = vm.query.trim()
                         if (!BuildConfig.CATALOG && !q.startsWith("http://", true) &&
@@ -342,6 +388,61 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                 )
             }
 
+            val issue = voiceIssue
+            if (issue != null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(issue), Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    when (issue) {
+                        R.string.voice_permission_denied -> TextButton(onClick = {
+                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null))
+                            runCatching { settingsLauncher.launch(intent) }
+                                .onFailure { voiceIssue = R.string.voice_settings_manual }
+                        }) { Text(stringResource(R.string.voice_open_settings)) }
+                        R.string.voice_unsupported, R.string.voice_settings_manual ->
+                            TextButton(onClick = { voiceIssue = null; editSearch() }) {
+                                Text(stringResource(R.string.voice_type))
+                            }
+                        else -> TextButton(onClick = onMicTap) {
+                            Text(stringResource(R.string.voice_record_again))
+                        }
+                    }
+                }
+            } else if (focused && vm.query.isEmpty()) {
+                val links = mutableListOf("RSS")
+                if (radioEnabled) links += stringResource(R.string.search_link_live)
+                if (thirdPartyContentEnabled) links += stringResource(R.string.search_link_video)
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        links.joinToString(" · "),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(onClick = {
+                        // 仅在用户点按后读取纯文本。不解析剪贴板 URI，也不自动提交。
+                        val text = runCatching {
+                            context.getSystemService(ClipboardManager::class.java)
+                                ?.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                        }.getOrNull()
+                        if (text.isNullOrBlank()) {
+                            Toast.makeText(context, R.string.search_clip_empty, Toast.LENGTH_SHORT).show()
+                        } else {
+                            switchToText()
+                            vm.onQueryChange(text)
+                        }
+                    }) { Text(stringResource(R.string.action_paste)) }
+                }
+            }
+
             when (val s = vm.state) {
                 DiscoverState.Idle -> {
                     if (vm.query.isBlank() && searchHistory.isNotEmpty()) {
@@ -350,6 +451,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                             onPick = { q ->
                                 focusManager.clearFocus()
                                 keyboard?.hide()
+                                switchToText()
                                 vm.onQueryChange(q)
                                 vm.search(region)
                             },
@@ -359,7 +461,12 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     }
                 }
                 DiscoverState.Loading -> LoadingBox()
-                DiscoverState.Empty -> EmptyHint(stringResource(R.string.load_failed))
+                DiscoverState.Empty -> SearchMessage(R.string.search_no_match, R.string.search_edit_query, ::editSearch)
+                DiscoverState.InvalidAddress -> SearchMessage(R.string.search_bad_link, R.string.search_edit_link, ::editSearch)
+                DiscoverState.Unavailable -> SearchMessage(R.string.search_unavailable, R.string.action_retry) {
+                    keyboard?.hide()
+                    vm.search(region)
+                }
                 is DiscoverState.Success -> SearchResults(s = s, vm = vm, onOpen = onOpen, scrollTopToken = scrollTopToken)
                 is DiscoverState.Live -> LiveResult(s.episode)
             }
@@ -371,57 +478,55 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
             // 「余音 + 余音绕梁,隽永悠长」整块挪到侧边抽屉顶部(见 ReverbRoot 抽屉头)。
             title = stringResource(R.string.nav_discover),
             titleSizeSp = 24f,
+            startInset = 16.dp,
             action = {
-                // 电台受 `BuildConfig.CATALOG` 门控。原先它是渠道差异(商店那份也开着),
-                // 现在是合规降级的备用闸:若被判定为「内容推荐」需许可证,改这一行为 false 即整块隐藏。
-                if (BuildConfig.CATALOG && thirdPartyContentEnabled) {
-                val mode = if (contextualRadio) RadioStation.Mode.CONTEXTUAL else RadioStation.Mode.RANDOM
-                val label = stringResource(if (contextualRadio) R.string.radio_contextual else R.string.radio_start)
-                val stopped = stringResource(R.string.radio_stopped)
-                // 情境模式下图标随时段变化(日出/白日/日落/月亮),随机模式固定为随机图标
-                val icon = if (!contextualRadio) Icons.Rounded.Shuffle else contextualRadioIcon()
-                RadioActionButton(
-                    icon = icon,
-                    desc = stringResource(if (radioMode && radioKind == mode) R.string.radio_next else R.string.radio_start),
-                    active = radioMode,
-                    preparing = radioPreparingMode != null,
-                    onShort = {
-                        RadioStation.configure(
-                            container.repository, region, categories.map { it.genreId },
-                            { container.settingsStore.thirdPartyContentEnabled.value }
-                        )
-                        if (radioMode && radioKind == mode) {
-                            RadioStation.skip() // 已在同模式电台:下一首
-                        } else scope.launch {
-                            if (!RadioStation.start(mode)) Toast.makeText(context, R.string.radio_empty, Toast.LENGTH_SHORT).show()
+                if (showRecommended && !radioMode) {
+                    val mode = if (contextualRadio) RadioStation.Mode.CONTEXTUAL else RadioStation.Mode.RANDOM
+                    val label = stringResource(if (contextualRadio) R.string.radio_contextual else R.string.radio_start)
+                    Button(
+                        colors = actionButtonColors(),
+                        modifier = Modifier.semantics { contentDescription = label },
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        onClick = {
+                            if (!PlayerController.radioMode.value) {
+                                RadioStation.configure(
+                                    container.repository, region, categories.map { it.genreId },
+                                    { container.settingsStore.thirdPartyContentEnabled.value }
+                                )
+                                scope.launch {
+                                    RadioStation.start(mode) {
+                                        Toast.makeText(context, R.string.radio_empty, Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
                         }
-                    },
-                    onLong = {
-                        if (radioMode) {
-                            RadioStation.stop()
-                            Toast.makeText(context, "$label · $stopped", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
-                        }
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.mix_start))
                     }
-                )
                 }
             }
         )
+        if (showRecommended && radioMode) {
+            PodcastMixControls(
+                contextual = radioKind == RadioStation.Mode.CONTEXTUAL,
+                preparing = radioPreparingMode != null
+            )
+        }
 
         // 1.1.8:首页只留一条不可编辑的搜索入口,点击进独立搜索页(输入/历史/结果都在那一页)。
         // 首页自身恒为分类推荐(或降级渠道的订阅首屏),不再被搜索态顶掉。
         Surface(
             onClick = { searchOpen = true },
             shape = RoundedCornerShape(14.dp),
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            color = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             Row(
-                Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                Modifier.padding(all = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -429,13 +534,11 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(
                     stringResource(if (BuildConfig.CATALOG) R.string.search_hint else R.string.search_hint_url),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -451,9 +554,9 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
             )
         } else {
             val selectedIndex = pagerState.currentPage.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
-            // 分类玻璃条悬浮在 pager 之上(内容从条下滚过,玻璃才有得"透");胶囊随拖动
-            // 1:1 平移、选中项滚进可视区都收在 GlassChipsRow 内部 —— 外部不再需要
-            // chipsState 与 reveal 的 LaunchedEffect
+            val categoryPad = with(LocalDensity.current) {
+                maxOf(GLASS_CHIPS_TOP_PAD, MaterialTheme.typography.labelLarge.lineHeight.toDp() + 18.dp)
+            }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 HorizontalPager(
                     state = pagerState,
@@ -466,7 +569,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                         onOpen = onOpen,
                         continueEntries = inProgress,
                         showGuide = firstRun,
-                        topPad = GLASS_CHIPS_TOP_PAD,
+                        topPad = categoryPad,
                         scrollTopToken = scrollTopToken
                     )
                 }
@@ -476,10 +579,10 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     selected = selectedIndex,
                     progress = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                     onSelect = { i -> scope.launch { pagerState.animateScrollToPage(i) } },
-                    trailing = {
+                    endAction = {
                         IconButton(onClick = { showReorder = true }) {
                             Icon(
-                                Icons.Rounded.Tune,
+                                Icons.Rounded.ExpandMore,
                                 contentDescription = stringResource(R.string.reorder_title),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -513,10 +616,13 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     if (showReorder) {
         ReorderCategoriesDialog(
             initial = categories,
+            currentKey = categories[pagerState.currentPage].key,
             onDismiss = { showReorder = false },
-            onSave = {
-                vm.saveOrder(it)
+            onSave = { order, key ->
+                if (order != categories) vm.saveOrder(order)
+                val target = order.indexOfFirst { it.key == key }.coerceAtLeast(0)
                 showReorder = false
+                scope.launch { pagerState.scrollToPage(target) }
             }
         )
     }
@@ -532,52 +638,33 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     }
 }
 
-/** 情境电台按钮图标:按当前时段呈现 日出 / 白日 / 日落 / 月亮。 */
-private fun contextualRadioIcon(): androidx.compose.ui.graphics.vector.ImageVector {
-    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-    return when (hour) {
-        in 5..10 -> Icons.Rounded.WbTwilight   // 日出·晨曦
-        in 11..16 -> Icons.Rounded.WbSunny      // 白日
-        in 17..19 -> Icons.Rounded.WbTwilight   // 日落·黄昏
-        else -> Icons.Rounded.DarkMode          // 夜·月
-    }
-}
-
-/** 电台按钮:关台态灰、在台态高亮,抓取中转圈;短按开台/换台,长按显示名称或停止。 */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RadioActionButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    desc: String,
-    active: Boolean,
-    preparing: Boolean,
-    onShort: () -> Unit,
-    onLong: () -> Unit
-) {
-    Box(
-        Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .combinedClickable(
-                enabled = !preparing,
-                onClickLabel = desc,
-                onClick = onShort,
-                onLongClick = onLong
-            ),
-        contentAlignment = Alignment.Center
+private fun PodcastMixControls(contextual: Boolean, preparing: Boolean) {
+    val current by PlayerController.current.collectAsStateWithLifecycle()
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+            .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        if (preparing) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(22.dp),
-                strokeWidth = 2.dp,
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(if (contextual) R.string.radio_contextual else R.string.radio_start),
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )
-        } else {
-            Icon(
-                icon,
-                contentDescription = desc,
-                tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            Text(
+                if (preparing) stringResource(R.string.mix_loading) else current?.title.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
             )
+        }
+        TextButton(enabled = !preparing, onClick = { RadioStation.skip() }) {
+            Text(stringResource(R.string.radio_next))
+        }
+        TextButton(onClick = { RadioStation.stop(pauseEpisode = true) }) {
+            Text(stringResource(R.string.mix_end))
         }
     }
 }
@@ -595,33 +682,53 @@ private fun CategoryPage(
     topPad: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
     scrollTopToken: Int = 0
 ) {
-    // 先展示缓存（无缓存则用随包内置清单），秒开；再后台刷新，数据回来替换。地区变化时按新地区重载。
-    var list by remember(category.key, region) { mutableStateOf(vm.cachedCategory(category, region)) }
-    // isSeed 决定标题是「每日热门」还是「内置精选」：内置清单是打包时的榜单快照，不是今天的榜，
-    // 标成每日热门会误导。联网刷新成功后置为 false。
-    var isSeed by remember(category.key, region) { mutableStateOf(vm.isSeedCategory(category, region)) }
-    var loading by remember(category.key, region) { mutableStateOf(list.isEmpty()) }
+    val container = (LocalContext.current.applicationContext as ReverbApp).container
+    val override by container.regionStore.override.collectAsStateWithLifecycle()
+    var showRegions by remember { mutableStateOf(false) }
+    // 切换地区时先保留原榜单和原来源，直到新榜单或离线清单就绪。
+    var chart by remember(category.key) { mutableStateOf(vm.cachedCategory(category, region)) }
+    var loading by remember(category.key, region) { mutableStateOf(true) }
     val pullState = rememberPullToRefreshState()
-
-    LaunchedEffect(category.key, region) {
-        val fresh = vm.refreshCategory(category, region)
-        if (fresh.isNotEmpty()) { list = fresh; isSeed = false }
-        loading = false
-    }
-    // 下拉刷新：强制重新拉取最新榜单。分类榜单接口很快（~0.4s），加一个最短可见时长，
-    // 让每个分类都有可感知的“刷新中”过程，而非一闪而过（finally 兜底，异常也收起）。
-    if (pullState.isRefreshing) {
-        LaunchedEffect(true) {
-            try {
-                coroutineScope {
-                    val fetch = async { vm.refreshCategory(category, region) }
-                    delay(600)
-                    val fresh = fetch.await()
-                    if (fresh.isNotEmpty()) { list = fresh; isSeed = false }
-                }
-            } finally {
-                pullState.endRefresh()
+    val pulling = pullState.isRefreshing
+    LaunchedEffect(category.key, region, pulling) {
+        try {
+            val fresh = coroutineScope {
+                val fetch = async { vm.refreshCategory(category, region) }
+                if (pulling) delay(600)
+                fetch.await()
             }
+            ensureActive()
+            val replacement = fresh ?: vm.cachedCategory(category, region)
+            if (replacement.podcasts.isNotEmpty()) chart = replacement
+            loading = false
+        } finally {
+            if (pulling) pullState.endRefresh()
+        }
+    }
+    if (showRegions) {
+        ChoiceDialog(
+            title = stringResource(R.string.dlg_region_title),
+            options = REGION_OPTIONS.map { stringResource(it.labelRes) },
+            selectedIndex = REGION_OPTIONS.indexOfFirst { it.code == override }.coerceAtLeast(0),
+            onPick = { container.regionStore.setOverride(REGION_OPTIONS[it].code); showRegions = false },
+            onDismiss = { showRegions = false },
+            hint = stringResource(R.string.chart_region_hint)
+        )
+    }
+    val label = when (val origin = chart.source) {
+        null -> stringResource(R.string.chart_unknown)
+        PopularChart.FYYD -> "fyyd"
+        else -> REGION_OPTIONS.firstOrNull { it.code == origin }?.let { stringResource(it.labelRes) }
+            ?: Locale("", origin).getDisplayCountry(Locale.getDefault()).ifBlank { origin.uppercase() }
+    }
+    val chooser: @Composable () -> Unit = {
+        TextButton(onClick = { showRegions = true }) {
+            if (loading && chart.podcasts.isNotEmpty()) {
+                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(label)
+            Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp))
         }
     }
 
@@ -632,12 +739,13 @@ private fun CategoryPage(
             .nestedScroll(pullState.nestedScrollConnection)
     ) {
         when {
-            list.isNotEmpty() -> PodcastResultList(
+            chart.podcasts.isNotEmpty() -> PodcastResultList(
                 header = stringResource(
-                    if (isSeed) R.string.discover_seed_list else R.string.discover_daily_hot,
+                    if (chart.bundled) R.string.discover_seed_list else R.string.discover_daily_hot,
                     stringResource(category.labelRes)
                 ),
-                podcasts = list,
+                podcasts = chart.podcasts,
+                headerAction = chooser,
                 onOpen = onOpen,
                 topPad = topPad,
                 scrollTopToken = scrollTopToken,
@@ -648,7 +756,10 @@ private fun CategoryPage(
                 }
             )
             loading -> LoadingBox()
-            else -> EmptyHint(stringResource(R.string.discover_empty_category, stringResource(category.labelRes)))
+            else -> Column(Modifier.padding(top = topPad)) {
+                Box(Modifier.align(Alignment.End)) { chooser() }
+                EmptyHint(stringResource(R.string.discover_empty_category, stringResource(category.labelRes)))
+            }
         }
         // 跟手下拉指示器;下移躲开悬浮的玻璃分类条,否则转圈被玻璃罩着看不清。
         // m3 1.2 的指示器静止态会留下一个半露的圆(恰从玻璃条下缘透出),所以
@@ -665,11 +776,21 @@ private fun CategoryPage(
 @Composable
 private fun ReorderCategoriesDialog(
     initial: List<Category>,
+    currentKey: String,
     onDismiss: () -> Unit,
-    onSave: (List<Category>) -> Unit
+    onSave: (List<Category>, String) -> Unit
 ) {
     val items = remember { initial.toMutableStateList() }
-    val rowHeight = 48.dp
+    fun move(key: String, step: Int) {
+        val index = items.indexOfFirst { it.key == key }
+        val to = index + step
+        if (index in items.indices && to in items.indices) items.add(to, items.removeAt(index))
+    }
+    // 拖动距离与可见高度共用一把尺，放大后仍按整行换位。
+    val rowHeight = with(LocalDensity.current) {
+        maxOf(48.dp, MaterialTheme.typography.bodyLarge.lineHeight.toDp() *
+            (if (fontScale > 1.3f) 2 else 1) + 8.dp)
+    }
     val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
     var dragIndex by remember { mutableIntStateOf(-1) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
@@ -723,23 +844,28 @@ private fun ReorderCategoriesDialog(
                                 .padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val name = stringResource(cat.labelRes)
                             Text(
-                                stringResource(cat.labelRes),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
+                                name, style = MaterialTheme.typography.bodyLarge,
+                                color = if (cat.key == currentKey) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (cat.key == currentKey) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                                    .clickable { onSave(items.toList(), cat.key) }
+                                    .wrapContentHeight(Alignment.CenterVertically)
                             )
-                            Icon(
-                                Icons.Rounded.DragHandle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            IconButton(onClick = { move(cat.key, -1) }, enabled = index > 0) {
+                                Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.category_move_up, name))
+                            }
+                            IconButton(onClick = { move(cat.key, 1) }, enabled = index < items.lastIndex) {
+                                Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.category_move_down, name))
+                            }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(items.toList()) }) { Text(stringResource(R.string.action_done)) } },
+        confirmButton = { TextButton(onClick = { onSave(items.toList(), currentKey) }) { Text(stringResource(R.string.action_done)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }
@@ -811,6 +937,7 @@ private fun StarterOnboarding(
                 Spacer(Modifier.height(14.dp))
                 if (showRecommended) {
                     Button(
+                        colors = actionButtonColors(),
                         onClick = {
                             if (importing) return@Button
                             importing = true
@@ -827,7 +954,7 @@ private fun StarterOnboarding(
                             CircularProgressIndicator(
                                 Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(stringResource(R.string.importing))
@@ -1072,21 +1199,43 @@ private fun GuideCard() {
 private fun ContinueListeningStrip(entries: List<HistoryEntry>) {
     if (entries.isEmpty()) return
     val container = (LocalContext.current.applicationContext as ReverbApp).container
+    val settings = container.settingsStore
+    val preview by settings.resumePreview.collectAsStateWithLifecycle()
+    val speech by settings.transcriptLanguage.collectAsStateWithLifecycle()
+    val language by settings.language.collectAsStateWithLifecycle()
+    val playing by PlayerController.isPlaying.collectAsStateWithLifecycle()
+    val current by PlayerController.current.collectAsStateWithLifecycle()
     Column {
-        Text(
-            stringResource(R.string.continue_listening),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 6.dp)
-        )
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.continue_listening), style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f))
+            IconButton(onClick = { settings.setResumePreview(!preview) }) {
+                Icon(if (preview) Icons.Rounded.FormatQuote else Icons.Rounded.VisibilityOff,
+                    contentDescription = stringResource(if (preview) R.string.resume_hide else R.string.resume_show),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(entries, key = { it.episode.id }) { h ->
+                val ep = h.episode
+                val enabled = preview && !(playing && current?.id == ep.id)
+                val locale = speech.ifEmpty { language }
+                var snippet by remember(h, enabled, locale) { mutableStateOf<String?>(null) }
+                LaunchedEffect(h, enabled, locale) {
+                    if (!enabled) return@LaunchedEffect
+                    snippet = withContext(Dispatchers.IO) {
+                        if (!ResumeContext.permits(ep) { container.feedAuthStore.headerForUrl(it) != null }) return@withContext null
+                        container.transcriptStore.resumeSentence(ep, locale, h.positionMs)?.let { "“$it”" }
+                            ?: container.chapterStore.alignedChapters(ep).lastOrNull { it.startMs <= h.positionMs }?.title
+                    }
+                }
                 ContinueCard(
                     entry = h,
-                    onClick = { PlayerController.play(h.episode) },
+                    snippet = snippet,
+                    onClick = { PlayerController.playAt(ep, h.positionMs) },
                     onPlayNext = { PlayerController.playNext(h.episode) },
                     onEnqueue = { PlayerController.enqueue(h.episode) },
                     // 「删除」这一条就是标记已播完:横条的数据源**是历史列表**
@@ -1104,6 +1253,7 @@ private fun ContinueListeningStrip(entries: List<HistoryEntry>) {
 @Composable
 private fun ContinueCard(
     entry: HistoryEntry,
+    snippet: String?,
     onClick: () -> Unit,
     onPlayNext: () -> Unit,
     onEnqueue: () -> Unit,
@@ -1122,8 +1272,9 @@ private fun ContinueCard(
     Box {
         Column(
             Modifier
-                .width(132.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .width(270.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.07f))
                 .pointerInput(Unit) {
                     // Initial 阶段只「偷看」按下位置、不消费事件 —— 否则和 combinedClickable
                     // 抢同一个指针,点击/长按都会失效。
@@ -1133,27 +1284,43 @@ private fun ContinueCard(
                     }
                 }
                 .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
-                .padding(bottom = 8.dp)
+                .padding(start = 14.dp, end = 14.dp, top = 14.dp)
         ) {
-            com.yuyin.reverb.ui.components.Artwork(entry.episode.artworkUrl, size = 132, corner = 12)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                entry.episode.title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 2.dp)
-            )
-            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.yuyin.reverb.ui.components.Artwork(entry.episode.artworkUrl, size = 52, corner = 10)
+                Spacer(Modifier.width(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(entry.episode.title, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(entry.episode.podcastTitle, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
+            if (!snippet.isNullOrBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Text(snippet, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp),
+                modifier = Modifier.fillMaxWidth().height(3.dp),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant
             )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val clock = formatTime(entry.positionMs)
+                val label = stringResource(R.string.resume_at, clock)
+                Icon(Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Text(clock, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f).semantics { contentDescription = label })
+                TextButton(onClick = { PlayerController.playAt(entry.episode, (entry.positionMs - 10_000L).coerceAtLeast(0)) }) {
+                    Icon(Icons.Rounded.Replay10, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.resume_back), style = MaterialTheme.typography.labelMedium)
+                }
+            }
         }
         // 零尺寸锚点:自身不占布局,只把菜单原点挪到手指按下处(贴边由 Compose 自行翻转)
         Box(Modifier.offset { IntOffset(pressPoint.x.roundToInt(), pressPoint.y.roundToInt()) }) {
@@ -1204,8 +1371,6 @@ private fun LiveResult(ep: Episode) {
             // 直播流没有"整集"可存,下载给了也是一个永远下不完的条目
             downloadDisabled = true,
             sourceTag = stringResource(R.string.live_tag),
-            // feedUrl 是空的:这一条没有频道页可进
-            coverOpensChannel = false
         )
         Text(
             stringResource(R.string.live_result_hint),
@@ -1257,7 +1422,7 @@ private fun SearchResults(
         }
         if (tab == 0) {
             if (s.episodes.isEmpty()) {
-                EmptyHint(stringResource(R.string.search_empty_episodes))
+                SearchMessage(R.string.search_empty_episodes, R.string.search_reset_filter) { tab = 1 }
             } else {
                 LazyColumn(
                     state = episodeListState,
@@ -1303,7 +1468,7 @@ private fun SearchResults(
             }
         } else {
             if (s.podcasts.isEmpty()) {
-                EmptyHint(stringResource(R.string.search_empty_shows))
+                SearchMessage(R.string.search_empty_shows, R.string.search_reset_filter) { tab = 0 }
             } else {
                 PodcastResultList(
                     // 表头也走同一套短名:同一个屏幕上「B 站」与「Bilibili」两种写法会显得像两个源
@@ -1325,6 +1490,19 @@ private fun SearchResults(
 }
 
 @Composable
+private fun SearchMessage(message: Int, action: Int, onAction: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(stringResource(message), style = MaterialTheme.typography.bodyLarge)
+        TextButton(onClick = onAction) { Text(stringResource(action)) }
+    }
+}
+
+@Composable
 private fun SearchTabChip(selected: Boolean, text: String, onClick: () -> Unit) {
     PillChip(selected = selected, text = text, onClick = onClick)
 }
@@ -1334,6 +1512,7 @@ private fun PodcastResultList(
     header: String,
     podcasts: List<Podcast>,
     onOpen: (Podcast) -> Unit,
+    headerAction: (@Composable () -> Unit)? = null,
     topContent: (@Composable () -> Unit)? = null, // 列表首项(如“继续收听”横条),随列表一起滚动
     // 悬浮分类玻璃条的让位:列表视口从条下开始,首项要滚出条上方
     topPad: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
@@ -1356,15 +1535,23 @@ private fun PodcastResultList(
         )
     ) {
         if (topContent != null) {
-            item { topContent() }
+            item {
+                topContent()
+                Spacer(Modifier.height(24.dp))
+            }
         }
         item {
-            Text(
-                header,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp)
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    header, style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp)
+                )
+                headerAction?.invoke()
+            }
         }
         items(podcasts) { p ->
             PodcastListItem(p) { onOpen(p) }

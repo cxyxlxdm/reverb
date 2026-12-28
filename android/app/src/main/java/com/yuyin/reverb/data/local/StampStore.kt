@@ -17,6 +17,17 @@ data class Stamp(
     val createdAt: Long
 )
 
+/** 撤销只还原这次替换，后续改章或删除优先。 */
+data class StampChange(val saved: Stamp, val previous: Stamp?, val index: Int) {
+    fun restore(stamps: List<Stamp>): List<Stamp>? {
+        if (stamps.firstOrNull { it.episodeId == saved.episodeId } != saved) return null
+        return stamps.toMutableList().apply {
+            remove(saved)
+            if (previous != null) add(index.coerceIn(0, size), previous)
+        }
+    }
+}
+
 /** 听觉印记:每集最多一枚,最近置顶,JSON 持久化。 */
 class StampStore(context: Context) {
     private val file = File(context.filesDir, "stamps.json")
@@ -28,15 +39,30 @@ class StampStore(context: Context) {
     fun sealFor(episodeId: String): String? = _stamps.value.firstOrNull { it.episodeId == episodeId }?.seal
 
     /** 盖章 / 改章:为该集写入印记(替换同集旧章),置顶。 */
-    fun set(episodeId: String, seal: String, title: String, podcastTitle: String, now: Long) {
+    fun set(episodeId: String, seal: String, title: String, podcastTitle: String, now: Long): StampChange {
         synchronized(lock) {
-            val list = _stamps.value.filterNot { it.episodeId == episodeId }.toMutableList()
+            val old = _stamps.value
+            val index = old.indexOfFirst { it.episodeId == episodeId }
+            val list = old.filterNot { it.episodeId == episodeId }.toMutableList()
             list.add(0, Stamp(episodeId, seal, title, podcastTitle, now))
             _stamps.value = list
             persist(list)
             com.yuyin.reverb.util.Logger.i("StampStore", "set seal='$seal' id=$episodeId total=${list.size}")
             // 盖章=重新添加:清掉删除墓碑,否则同步时会被另一端的旧删除压回去。
             SyncTombstones.clear(SyncTombstones.STAMPS, episodeId)
+            return StampChange(list.first(), old.getOrNull(index), index)
+        }
+    }
+
+    fun undo(change: StampChange) {
+        synchronized(lock) {
+            val restored = change.restore(_stamps.value) ?: return
+            if (change.previous == null) {
+                remove(change.saved.episodeId)
+                return
+            }
+            _stamps.value = restored
+            persist(restored)
         }
     }
 

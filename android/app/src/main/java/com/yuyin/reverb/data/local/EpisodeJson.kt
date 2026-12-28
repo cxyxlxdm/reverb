@@ -16,6 +16,7 @@ object EpisodeJson {
         .put("pubDate", e.pubDate)
         .put("feedUrl", e.feedUrl)
         .put("isLive", e.isLive)
+        .put("isStation", e.isStation)
         .put("transcriptUrl", e.transcriptUrl)
         .put("transcriptType", e.transcriptType)
         .put("chaptersUrl", e.chaptersUrl)
@@ -39,6 +40,7 @@ object EpisodeJson {
         pubDate = o.optString("pubDate"),
         feedUrl = o.optString("feedUrl"),
         isLive = o.optBoolean("isLive"),
+        isStation = o.optBoolean("isStation"),
         transcriptUrl = o.optString("transcriptUrl"),
         transcriptType = o.optString("transcriptType"),
         chaptersUrl = o.optString("chaptersUrl"),

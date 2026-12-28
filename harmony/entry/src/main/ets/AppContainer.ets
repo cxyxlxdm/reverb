@@ -15,6 +15,7 @@ import { DownloadStore } from './store/DownloadStore';
 import { AudioCacheStore } from './store/AudioCacheStore';
 import { ArtworkCache } from './store/ArtworkCache';
 import { StampStore } from './store/StampStore';
+import { NoteDrafts } from './store/NoteDrafts';
 import { NoteStore } from './store/NoteStore';
 import { PlaybackStateStore } from './store/PlaybackStateStore';
 import { CategoryStore } from './store/CategoryStore';
@@ -61,6 +62,19 @@ export class AppContainer {
   readonly stamps: StampStore = new StampStore();
   /// 听觉批注:「那一秒 + 我那句话」(notes.json,与 Android 同格式)
   readonly notes: NoteStore = new NoteStore();
+  private drafts: NoteDrafts | null = null;
+  private readonly draftFile: string = 'note_drafts.json';
+
+  get noteDrafts(): NoteDrafts {
+    if (this.drafts === null) this.drafts = new NoteDrafts(JsonFile.readArray(this.draftFile));
+    return this.drafts;
+  }
+
+  updateDraft(id: string, positionMs: number, text: string): void {
+    this.noteDrafts.update(id, positionMs, text);
+    JsonFile.writeJsonDebouncedLazy(this.draftFile, () => this.noteDrafts.snapshot());
+  }
+
   /// 会话态:`playback_state.json` —— 排好的队列 + 正在播的那一集 + 它来自哪一列(与 Android 同格式)
   readonly playbackState: PlaybackStateStore = new PlaybackStateStore();
   /// 发现页分类的自定义顺序(与 Android `categoryStore` 同义;备份里叫 `categoryOrder`)

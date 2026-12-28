@@ -70,4 +70,12 @@ class AsrFactoryTest {
         // 合并 flavor 后只有一份包;若哪天出降级档,这条会先红,提醒同步界面与文档
         assertTrue(AsrFactory.HAS_ENGINE)
     }
+
+    @Test fun transcriptChoicesSelectSupportedEngineLanguages() {
+        val tags = com.yuyin.reverb.data.local.SettingsStore.TRANSCRIPT_LANGUAGES
+        val languages = tags.drop(1).map {
+            AsrFactory.engineLanguage(com.yuyin.reverb.data.local.TranscriptStore.localeFor(it))
+        }
+        org.junit.Assert.assertEquals(listOf("zh", "en", "ja", "ko", "yue"), languages)
+    }
 }

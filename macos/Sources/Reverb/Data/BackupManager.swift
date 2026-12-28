@@ -98,6 +98,7 @@ enum BackupManager {
         var notes: [EpisodeNote]?
         var downloads: [Episode]?   // 仅保存单集元信息,恢复时重新下载
         var history: [HistoryEntry]?
+        var resumePoints: [String: ResumePoint]?
         var listenStats: [ChannelListen]?   // 按设备分账,恢复时按设备取 max(幂等)
         var settings: SettingsPayload?
     }
@@ -113,7 +114,10 @@ enum BackupManager {
         if include.contains(.stamps) { p.stamps = env.stamps.stamps }
         if include.contains(.notes) { p.notes = env.notes.notes }
         if include.contains(.downloads) { p.downloads = env.downloads.downloads.map { $0.episode } }
-        if include.contains(.history) { p.history = env.history.history }
+        if include.contains(.history) {
+            p.history = env.history.history
+            if !env.history.resumePoints.isEmpty { p.resumePoints = env.history.resumePoints }
+        }
         if include.contains(.listenStats) { p.listenStats = env.listenStats.snapshot() }
         if include.contains(.settings) {
             let s = env.settings
@@ -148,7 +152,7 @@ enum BackupManager {
         if let v = p.stamps, !v.isEmpty { s.insert(.stamps) }
         if let v = p.notes, !v.isEmpty { s.insert(.notes) }
         if let v = p.downloads, !v.isEmpty { s.insert(.downloads) }
-        if let v = p.history, !v.isEmpty { s.insert(.history) }
+        if p.history?.isEmpty == false || p.resumePoints?.isEmpty == false { s.insert(.history) }
         if let v = p.listenStats, !v.isEmpty { s.insert(.listenStats) }
         if p.settings != nil { s.insert(.settings) }
         return s
@@ -177,7 +181,9 @@ enum BackupManager {
             Log.i("Backup", "恢复下载 需重新下载 \(toDownload.count) 集")
             for ep in toDownload { env.downloadManager.download(ep) }
         }
-        if include.contains(.history), let v = p.history { Log.i("Backup", "恢复历史 \(v.count) 条"); mergeHistory(env, v) }
+        if include.contains(.history) {
+            env.history.mergeForRestore(p.history ?? [], points: p.resumePoints ?? [:])
+        }
         if include.contains(.listenStats), let v = p.listenStats {
             Log.i("Backup", "恢复收听时长 \(v.count) 个频道")
             env.listenStats.merge(v)
@@ -185,17 +191,7 @@ enum BackupManager {
         if include.contains(.settings), let s = p.settings { Log.i("Backup", "恢复设置"); applySettings(env, s) }
     }
 
-    /// 历史合并:同集冲突保留 updatedAt 更新者,不回退进度。
-    @MainActor
-    private static func mergeHistory(_ env: AppEnvironment, _ incoming: [HistoryEntry]) {
-        // 整批交给 `HistoryStore.mergeForRestore`(见 REVIEW-2026-10-25 中-7)。
-        // 原先这里是从旧到新逐条 `record` + `updatePosition` + `markPlayed`,
-        // 而 `record` 每插一条就把整表夹到 100 条并落盘一次 ——
-        // 于是恢复一份 100 条的备份会把本机既有历史**整批顶掉**(与 updatedAt 无关,
-        // 是被"插入即截断"挤出去的),还写盘 100 次。
-        // 合并语义(同 id 取较新、平局留在场那份、来入条目整体覆盖)搬进了那边,注释也在那里。
-        env.history.mergeForRestore(incoming)
-    }
+
 
     @MainActor
     private static func applySettings(_ env: AppEnvironment, _ s: SettingsPayload) {

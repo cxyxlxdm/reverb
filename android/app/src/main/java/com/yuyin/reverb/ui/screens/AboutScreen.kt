@@ -29,7 +29,7 @@ fun AboutScreen(onBack: () -> Unit) {
         ) {
             Text(stringResource(R.string.about_app), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
             Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.slogan), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+            Text(stringResource(R.string.slogan), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(2.dp))
             // 版本号一律取 BuildConfig:写死在字符串资源里,发版不记得同步就会漂移
             Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -44,7 +44,7 @@ fun AboutScreen(onBack: () -> Unit) {
             SectionTitle(stringResource(R.string.about_h_what))
             Body(stringResource(R.string.about_p_what))
             SectionTitle(stringResource(R.string.about_h_features))
-            Body(stringResource(R.string.about_p_features))
+            Body(stringResource(R.string.about_p_features, stringResource(R.string.about_update_line)))
             SectionTitle(stringResource(R.string.about_h_philosophy))
             Body(stringResource(R.string.about_p_philosophy))
             Spacer(Modifier.height(24.dp))

@@ -65,7 +65,7 @@ class VoiceSearchController(context: Context) {
         val minBuf = AudioRecord.getMinBufferSize(
             PcmDecoder.TARGET_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
-        if (minBuf <= 0) return StartResult.Failed
+        if (minBuf <= 0) return StartResult.Unsupported
         val bufferSize = maxOf(minBuf * 2, PcmDecoder.TARGET_RATE)   // 至少半秒
         val ar = try {
             @Suppress("MissingPermission")
@@ -127,8 +127,14 @@ class VoiceSearchController(context: Context) {
         return StartResult.Started
     }
 
-    /** 停止并识别。返回识别文本;nil 表示没录到内容、语言不支持或识别失败。 */
-    suspend fun stopAndTranscribe(localeId: String): String? {
+    sealed interface Result {
+        data class Recognized(val text: String) : Result
+        data object Empty : Result
+        data object Failed : Result
+    }
+
+    /** null 表示录音被取消，离开的页面不应弹出错误或提交查询。 */
+    suspend fun stopAndTranscribe(localeId: String): Result? {
         if (_state.value != State.Recording) return null
         val session = generation.get()
         val job = recordJob
@@ -142,19 +148,25 @@ class VoiceSearchController(context: Context) {
         chunks = ArrayList()
         try {
             val samples = toFloatSamples(captured)
-            if (samples.isEmpty()) return null
-            val engine = AsrFactory.create(appContext) ?: return null
+            if (samples.isEmpty()) return Result.Empty
+            val engine = AsrFactory.create(appContext) ?: return Result.Failed
             try {
                 val text = engine.transcribeSamples(samples, localeId)?.trim()
                 if (session != generation.get()) return null
                 Logger.i("Voice", "识别完成 字=${text?.length ?: 0}")
-                return text?.ifEmpty { null }
+                return when {
+                    text == null -> Result.Failed
+                    text.isEmpty() -> Result.Empty
+                    else -> Result.Recognized(text)
+                }
             } finally {
                 engine.close()
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Logger.w("Voice", "识别失败:${e.message}")
-            return null
+            return if (session == generation.get()) Result.Failed else null
         } finally {
             if (session == generation.get()) {
                 if (recordJob === job) recordJob = null

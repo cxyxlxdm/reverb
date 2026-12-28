@@ -241,6 +241,10 @@
       "value": "Continue listening"
     },
     {
+      "name": "home_all_updates",
+      "value": "All updates"
+    },
+    {
       "name": "home_latest",
       "value": "Latest episodes"
     },
@@ -337,8 +341,48 @@
       "value": "No subscriptions yet"
     },
     {
+      "name": "inbox_start",
+      "value": "Start with a podcast"
+    },
+    {
+      "name": "inbox_discover",
+      "value": "Discover podcasts"
+    },
+    {
+      "name": "inbox_import",
+      "value": "Import subscriptions"
+    },
+    {
+      "name": "inbox_unheard",
+      "value": "Unplayed"
+    },
+    {
+      "name": "inbox_filter",
+      "value": "By show"
+    },
+    {
+      "name": "inbox_new_above",
+      "value": "↑ New episodes · %d"
+    },
+    {
+      "name": "inbox_boundary",
+      "value": "Last visit"
+    },
+    {
+      "name": "inbox_filter_empty",
+      "value": "No episodes match these filters."
+    },
+    {
+      "name": "inbox_show_all",
+      "value": "Show all"
+    },
+    {
+      "name": "inbox_all",
+      "value": "All"
+    },
+    {
       "name": "empty_inbox_nosubs",
-      "value": "Subscribe to shows to see all their episodes here"
+      "value": "Follow a show to see new episodes here."
     },
     {
       "name": "empty_inbox",
@@ -479,6 +523,46 @@
     {
       "name": "queue_title",
       "value": "Up next"
+    },
+    {
+      "name": "queue_now",
+      "value": "Now playing"
+    },
+    {
+      "name": "queue_manual",
+      "value": "Up next"
+    },
+    {
+      "name": "queue_after",
+      "value": "What plays next"
+    },
+    {
+      "name": "queue_stop_end",
+      "value": "Stop after this episode"
+    },
+    {
+      "name": "queue_end",
+      "value": "Stop when finished"
+    },
+    {
+      "name": "queue_shuffle",
+      "value": "Shuffle · Next episode undecided"
+    },
+    {
+      "name": "queue_repeat",
+      "value": "Repeat one"
+    },
+    {
+      "name": "queue_smart",
+      "value": "Podcast mix continues. Tap a queued episode to play it."
+    },
+    {
+      "name": "queue_origin",
+      "value": "Source list"
+    },
+    {
+      "name": "queue_no_manual",
+      "value": "No episodes queued"
     },
     {
       "name": "queue_empty",
@@ -1254,11 +1338,15 @@
     },
     {
       "name": "note_empty",
-      "value": "No notes yet. On the player, tap More → Write a note to keep the second that struck you"
+      "value": "No notes yet\nTap “%1$s” in the player to remember this moment."
     },
     {
       "name": "note_add",
       "value": "Write a note"
+    },
+    {
+      "name": "note_draft_local",
+      "value": "Drafts stay on this device"
     },
     {
       "name": "note_title",
@@ -1275,6 +1363,10 @@
     {
       "name": "note_delete_message",
       "value": "This note will be deleted for good.\n\n\"%1$s\""
+    },
+    {
+      "name": "mini_open_player",
+      "value": "Open player"
     },
     {
       "name": "a11y_expand_player",
@@ -1518,7 +1610,11 @@
     },
     {
       "name": "starter_desc_local",
-      "value": "Reverb is a podcast RSS tool: paste an RSS address above to subscribe. Your subscriptions stay on this device."
+      "value": "Find RSS on the podcast website, copy the link and paste it here."
+    },
+    {
+      "name": "recent_addresses",
+      "value": "Recent links"
     },
     {
       "name": "import_recommended",
@@ -2431,6 +2527,286 @@
     {
       "name": "music_existing_playlist",
       "value": "This playlist already exists. Select it below."
+    },
+    {
+      "name": "player_pin_queue",
+      "value": "Pin queue to bottom bar"
+    },
+    {
+      "name": "player_pin_stamp",
+      "value": "Pin stamp to bottom bar"
+    },
+    {
+      "name": "moment_save_picture",
+      "value": "Save image"
+    },
+    {
+      "name": "moment_system_share",
+      "value": "Share via system"
+    },
+    {
+      "name": "transcript_focus",
+      "value": "Focus"
+    },
+    {
+      "name": "transcript_focus_exit",
+      "value": "Exit focus"
+    },
+    {
+      "name": "resume_hide",
+      "value": "Hide previews"
+    },
+    {
+      "name": "resume_show",
+      "value": "Show previews"
+    },
+    {
+      "name": "resume_back",
+      "value": "Back 10 s"
+    },
+    {
+      "name": "mark_list",
+      "value": "Chapters and notes"
+    },
+    {
+      "name": "mark_hint",
+      "value": "Release to seek · Drag down to cancel"
+    },
+    {
+      "name": "mark_note",
+      "value": "Note"
+    },
+    {
+      "name": "mark_chapter",
+      "value": "Chapter"
+    },
+    {
+      "name": "post_flip",
+      "value": "Edit back"
+    },
+    {
+      "name": "post_front",
+      "value": "Preview front"
+    },
+    {
+      "name": "post_note",
+      "value": "Choose note"
+    },
+    {
+      "name": "post_write",
+      "value": "Add a line (optional)"
+    },
+    {
+      "name": "post_link",
+      "value": "Include public show link"
+    },
+    {
+      "name": "post_none",
+      "value": "No public link available"
+    },
+    {
+      "name": "post_excerpt",
+      "value": "Trim to 80 characters"
+    },
+    {
+      "name": "stamp_month",
+      "value": "Monthly view"
+    },
+    {
+      "name": "stamp_unknown",
+      "value": "Unknown date"
+    },
+    {
+      "name": "stamp_book",
+      "value": "Listening calendar"
+    },
+    {
+      "name": "stamp_month_export",
+      "value": "Export month"
+    },
+    {
+      "name": "stamp_local_missing",
+      "value": "Episode unavailable on this device"
+    },
+    {
+      "name": "stamp_grid",
+      "value": "All stamps"
+    },
+    {
+      "name": "stamp_play",
+      "value": "Play episode"
+    },
+    {
+      "name": "stamp_days",
+      "value": "MTWTFSS"
+    },
+    {
+      "name": "fit_time",
+      "value": "Fit my time"
+    },
+    {
+      "name": "fit_offline",
+      "value": "Offline only"
+    },
+    {
+      "name": "fit_empty",
+      "value": "No episodes fit. Try more time."
+    },
+    {
+      "name": "fit_clear",
+      "value": "Clear filter"
+    },
+    {
+      "name": "fit_have",
+      "value": "I have"
+    },
+    {
+      "name": "fit_mins",
+      "value": "minutes"
+    },
+    {
+      "name": "fit_need",
+      "value": "Time left"
+    },
+    {
+      "name": "fit_count",
+      "value": "Episodes that fit"
+    },
+    {
+      "name": "night_open",
+      "value": "Night player"
+    },
+    {
+      "name": "night_exit",
+      "value": "Exit night player"
+    },
+    {
+      "name": "night_add",
+      "value": "Add 5 minutes"
+    },
+    {
+      "name": "night_back",
+      "value": "Back 10 seconds"
+    },
+    {
+      "name": "night_stop",
+      "value": "Stopped"
+    },
+    {
+      "name": "night_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "night_play",
+      "value": "Resume"
+    },
+    {
+      "name": "night_end",
+      "value": "End of episode"
+    },
+    {
+      "name": "handoff_mark",
+      "value": "Last confirmed position"
+    },
+    {
+      "name": "handoff_here",
+      "value": "Continue here"
+    },
+    {
+      "name": "handoff_wait",
+      "value": "Waiting for the other device to pause and confirm"
+    },
+    {
+      "name": "handoff_mine",
+      "value": "Playing here"
+    },
+    {
+      "name": "handoff_resume",
+      "value": "Other device stopped. Resume here"
+    },
+    {
+      "name": "handoff_lost",
+      "value": "Transfer unconfirmed. Reconnect or resume on the original device."
+    },
+    {
+      "name": "handoff_rule",
+      "value": "Keep this page open on both devices. Playback starts here after the other device pauses and confirms the position."
+    },
+    {
+      "name": "arc_switch",
+      "value": "Chapter progress on cover"
+    },
+    {
+      "name": "arc_left",
+      "value": "Left in chapter"
+    },
+    {
+      "name": "arc_chapter",
+      "value": "Chapter"
+    },
+    {
+      "name": "replay_notes",
+      "value": "Replay notes"
+    },
+    {
+      "name": "replay_hint",
+      "value": "In selection order, play from 10 seconds before each note to 20 seconds after."
+    },
+    {
+      "name": "replay_local",
+      "value": "Local audio only"
+    },
+    {
+      "name": "replay_skip",
+      "value": "Unavailable · will skip"
+    },
+    {
+      "name": "replay_net",
+      "value": "Streaming required"
+    },
+    {
+      "name": "replay_start",
+      "value": "Start replay"
+    },
+    {
+      "name": "replay_whole",
+      "value": "Continue full episode"
+    },
+    {
+      "name": "replay_next",
+      "value": "Skip note"
+    },
+    {
+      "name": "replay_done",
+      "value": "Replay finished"
+    },
+    {
+      "name": "replay_return",
+      "value": "Return to player"
+    },
+    {
+      "name": "replay_saved",
+      "value": "Original position and queue preserved"
+    },
+    {
+      "name": "replay_failed",
+      "value": "Skipped unavailable notes"
+    },
+    {
+      "name": "replay_end",
+      "value": "End replay"
+    },
+    {
+      "name": "replay_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "replay_play",
+      "value": "Resume"
+    },
+    {
+      "name": "replay_close",
+      "value": "Close"
     }
   ]
 }
