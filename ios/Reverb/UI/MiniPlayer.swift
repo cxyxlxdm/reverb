@@ -12,7 +12,7 @@ struct MiniPlayer: View {
     @ScaledMetric(relativeTo: .callout) private var titleWidth: CGFloat = 112
 
     private var accent: Color { Theme.accent(settings.accentIndex) }
-    private var isLive: Bool { player.current?.isLive == true && player.durationMs <= 0 }
+    private var isLive: Bool { player.current?.isLive == true }
 
     private var progress: Double {
         guard player.durationMs > 0 else { return 0 }
@@ -24,17 +24,35 @@ struct MiniPlayer: View {
         return player.isPlaying ? Text("暂停") : Text("播放")
     }
 
+    private var liveStatus: Text {
+        if let reason = player.playbackError { return Text(reason) }
+        if player.liveReconnecting { return Text("直播重连中…") }
+        if player.buffering { return Text("正在连接电台…") }
+        return player.isPlaying ? Text("直播中") : Text("直播已暂停")
+    }
+
+    // 固定状态行，长台名最多两行。重连不插入额外的横条，也不改变按钮占位。
+    private var stationStatus: some View {
+        Button {
+            if player.playbackError != nil { player.retry() } else { onOpen() }
+        } label: {
+            HStack(spacing: 5) {
+                Circle().frame(width: 6, height: 6).accessibilityHidden(true)
+                liveStatus.lineLimit(1)
+            }
+            .font(.caption)
+            .foregroundStyle(player.playbackError != nil ? Color.orange : accent)
+            .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("mini.stationStatus")
+        .accessibilityHint(player.playbackError != nil ? Text("重新加载音频") : Text("打开播放页"))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            if isLive && player.playbackError == nil {
-                HStack(spacing: 4) {
-                    Circle().fill(accent).frame(width: 6, height: 6)
-                    Text("直播中").font(.caption2).foregroundStyle(accent)
-                    Spacer()
-                }
-                .padding(.horizontal, 14)
-                .padding(.top, 7)
-            } else if !isLive {
+            if !isLive {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Rectangle().fill(Color.primary.opacity(0.08))
@@ -71,7 +89,7 @@ struct MiniPlayer: View {
                             .accessibilityIdentifier("mini.cover")
                         VStack(alignment: .leading, spacing: 0) {
                             Button(action: onOpen) {
-                                Text(ep.title).font(.callout).fontWeight(.medium).lineLimit(1)
+                                Text(ep.title).font(.callout).fontWeight(.medium).lineLimit(isLive ? 2 : 1)
                                     .frame(maxWidth: .infinity, minHeight: 25, alignment: .leading)
                                     .contentShape(Rectangle())
                             }
@@ -84,7 +102,9 @@ struct MiniPlayer: View {
                                 }
                             }
                             .accessibilityAction(named: Text("关闭播放器")) { player.closeWithUndo() }
-                            if let reason = player.playbackError {
+                            if isLive {
+                                stationStatus
+                            } else if let reason = player.playbackError {
                                 Button { player.retry() } label: {
                                     Text(reason).font(.caption).foregroundStyle(.primary)
                                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -125,6 +145,7 @@ struct MiniPlayer: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(playbackAction)
+                    .accessibilityIdentifier("mini.playback")
 
                     // 左右内边距 28，封面及间距 55，三个按钮各占 44。
                     if player.hasNext && !ep.isLive && width >= titleWidth + 215 {
@@ -144,6 +165,7 @@ struct MiniPlayer: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("待播"))
+                    .accessibilityIdentifier("mini.queue")
                 }
             }
             .padding(.horizontal, 14)

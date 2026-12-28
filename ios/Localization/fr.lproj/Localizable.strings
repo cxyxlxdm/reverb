@@ -704,3 +704,7 @@
 "换一集" = "Épisode suivant";
 "· 随心听：随机连播播客，或按时段挑选播客" = "· Mix podcasts : écoute aléatoire ou adaptée au moment de la journée";
 "结束随心听" = "Arrêter le mix";
+"直播重连中…" = "Reconnexion…";
+"正在连接电台…" = "Connexion à la station…";
+"直播已暂停" = "Radio en pause";
+"直播中断，点击重连" = "Diffusion interrompue. Touchez pour reconnecter.";
