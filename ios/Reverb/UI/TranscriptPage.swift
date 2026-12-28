@@ -23,6 +23,7 @@ struct TranscriptPage: View {
 
     let episode: Episode
     let accent: Color
+    @Binding var readingLine: Int?
     var active: Bool = true
 
     // 进度每 0.5s 一跳,靠这对锚点在两次采样之间逐帧外推,当前句才会逐字推进。
@@ -112,7 +113,7 @@ struct TranscriptPage: View {
         .padding(.vertical, 16)
         .task(id: episode.id + "|" + localeId) {
             // 换集/换语言:在途翻译与旧译文一并作废(磁盘缓存不动)
-            follow = .automatic
+            follow = readingLine == nil ? .automatic : .reading
             closeSearch()
             translator.reset()
             await transcripts.prepare(episode: episode, localeId: localeId)
@@ -373,9 +374,17 @@ struct TranscriptPage: View {
                         .id("tail")
                     }
                 }
+                .scrollTargetLayout()
                 .padding(.vertical, 4)
                 .textSelection(.enabled)
             }
+            // 只记手动阅读位置。跟播与搜索的程序化滚动仍交给 ScrollViewReader。
+            .scrollPosition(id: Binding(
+                get: { readingLine },
+                set: { line in
+                    if follow == .reading, let line { readingLine = line }
+                }
+            ), anchor: .top)
             // 只响应真实手势，scrollTo 和新增尾句引发的布局变化不算手动阅读。
             .simultaneousGesture(DragGesture(minimumDistance: 5).onChanged { _ in readHere() })
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.24).onEnded { _ in readHere() })
@@ -384,6 +393,7 @@ struct TranscriptPage: View {
                     Button {
                         closeSearch()
                         follow = .playback
+                        readingLine = nil
                         if let index = current ?? transcripts.segments.indices.first {
                             withAnimation(.easeInOut(duration: 0.2)) {
                                 proxy.scrollTo(index, anchor: .center)
@@ -404,7 +414,7 @@ struct TranscriptPage: View {
                 }
             }
             .onChange(of: current, initial: true) { _, new in
-                if follow != .reading, !runningTail || follow == .playback, let new {
+                if readingLine == nil, follow != .reading, !runningTail || follow == .playback, let new {
                     withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(new, anchor: .center) }
                 }
             }

@@ -21,6 +21,8 @@ struct PlayerView: View {
     @State private var noteEpisode: Episode?
     @State private var noteDraft = ""
     @State private var showTranscript = false
+    @State private var transcriptLine: Int?
+    @State private var notesParagraph: Int?
     @State private var showQueue = false
     @State private var showNotes = false
     /// 章表弹层。手机上用一个 sheet(与逐字稿/简介同一种容器),不用 popover。
@@ -65,6 +67,8 @@ struct PlayerView: View {
             }
         }
         .task(id: player.current?.id) {
+            transcriptLine = nil
+            notesParagraph = nil
             // 切集时把章表状态机复位(**不发请求**,见 `ChapterStore.prepare`)
             if let id = player.current?.id { env.chapters.prepare(episodeId: id) }
         }
@@ -177,7 +181,10 @@ struct PlayerView: View {
     private func content(_ ep: Episode) -> some View {
         ScrollView {
             VStack(spacing: 26) {
-                artwork(ep)
+                VStack(spacing: 12) {
+                    artwork(ep)
+                    readingLinks(ep)
+                }
                 titleBlock(ep)
                 VStack(spacing: 2) {
                     if hasChapters(ep) { chapterEntry(ep) }
@@ -189,6 +196,35 @@ struct PlayerView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 28)
         }
+    }
+
+    private func canReadTranscript(_ ep: Episode) -> Bool {
+        !ep.isLive && !BilibiliSource.isPseudo(ep.feedUrl) && !BilibiliSource.isPseudo(ep.audioUrl)
+            && (env.settings.transcriptionEnabled || !ep.transcriptUrl.isEmpty)
+    }
+
+    private func readingLinks(_ ep: Episode) -> some View {
+        HStack(spacing: 0) {
+            Button { showNotes = true } label: {
+                Label("简介", systemImage: "text.alignleft")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("player.notes")
+            if canReadTranscript(ep) {
+                Divider().frame(height: 18)
+                Button { showTranscript = true } label: {
+                    Label("逐字稿", systemImage: "text.viewfinder")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("player.transcript")
+            }
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(accent)
+        .buttonStyle(.plain)
+        .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
     }
 
     // MARK: - 封面
@@ -528,11 +564,10 @@ struct PlayerView: View {
             // 四颗胶囊,末尾的下载按钮会被挤出屏幕 —— 这是排版问题,不该靠截断解决。
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
                 secondaryButton("简介", symbol: "text.alignleft") { showNotes = true }
-                // B 站视频没有可转写的音轨,不给逐字稿入口(与 Android / 鸿蒙 / macOS 同一条)。
-                if !ep.isLive
-                    && !BilibiliSource.isPseudo(ep.feedUrl) && !BilibiliSource.isPseudo(ep.audioUrl)
-                    && (env.settings.transcriptionEnabled || !ep.transcriptUrl.isEmpty) {
+                    .accessibilityIdentifier("player.notes.grid")
+                if canReadTranscript(ep) {
                     secondaryButton("逐字稿", symbol: "text.viewfinder") { showTranscript = true }
+                        .accessibilityIdentifier("player.transcript.grid")
                 }
                 secondaryButton("待播", symbol: "text.line.first.and.arrowtriangle.forward") { showQueue = true }
                 secondaryButton("剪藏", symbol: "bookmark") {
@@ -735,7 +770,8 @@ struct PlayerView: View {
 
     private func transcriptSheet(_ ep: Episode) -> some View {
         NavigationStack {
-            TranscriptPage(episode: ep, accent: accent)
+            TranscriptPage(episode: ep, accent: accent, readingLine: $transcriptLine)
+                .id(ep.id)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("完成") { showTranscript = false }
@@ -747,30 +783,15 @@ struct PlayerView: View {
 
     private func descriptionSheet(_ ep: Episode) -> some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    if noteForEpisode == ep.id && !noteParagraphs.isEmpty {
-                        ForEach(noteParagraphs.indices, id: \.self) { i in
-                            Text(noteParagraphs[i])
-                                .font(.body)
-                                .foregroundStyle(.secondary)
-                                .lineSpacing(3)
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    } else {
-                        Text("暂无简介").font(.callout).foregroundStyle(.secondary)
+            EpisodeNotes(paragraphs: noteForEpisode == ep.id ? noteParagraphs : [], saved: $notesParagraph)
+                .id(ep.id)
+                .navigationTitle("简介")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("完成") { showNotes = false }
                     }
                 }
-                .padding(20)
-            }
-            .navigationTitle("简介")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { showNotes = false }
-                }
-            }
         }
         .tint(accent)
     }
@@ -820,5 +841,38 @@ private struct InkWave: View {
         }
         .allowsHitTesting(false)
         .blur(radius: 6)
+    }
+}
+
+/// 弹层关闭时只保存段落编号，避免导航栏和弹层退出动画重写阅读位置。
+private struct EpisodeNotes: View {
+    let paragraphs: [String]
+    @Binding var saved: Int?
+    @State private var top: Int?
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                ForEach(paragraphs.indices, id: \.self) { i in
+                    Text(paragraphs[i])
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(3)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .id(i)
+                }
+                if paragraphs.isEmpty {
+                    Text("暂无简介").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            .scrollTargetLayout()
+            .padding(20)
+        }
+        .scrollPosition(id: $top, anchor: .top)
+        .onGeometryChange(for: Bool.self) { $0.size.height > 0 } action: { ready in
+            if ready, top == nil, let saved, paragraphs.indices.contains(saved) { top = saved }
+        }
+        .onDisappear { if let top { saved = top } }
     }
 }
