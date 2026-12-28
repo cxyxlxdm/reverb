@@ -342,6 +342,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                         text = o.optString("text"),
                         startMs = o.optInt("startMs"),
                         endMs = o.optInt("endMs"),
+                        paragraphStart = o.optBoolean("paragraphStart"),
                         words = o.optJSONArray("words")?.let { wa ->
                             val ws = ArrayList<TranscribedWord>(wa.length())
                             for (j in 0 until wa.length()) {
@@ -370,6 +371,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
                     .put("text", s.text)
                     .put("startMs", s.startMs)
                     .put("endMs", s.endMs)
+                if (s.paragraphStart) o.put("paragraphStart", true)
                 s.words?.let { ws ->
                     val wa = JSONArray()
                     for (w in ws) {

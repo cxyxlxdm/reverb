@@ -96,6 +96,7 @@ import com.yuyin.reverb.data.assets.ModelCatalog
 import com.yuyin.reverb.data.local.TranslationStore
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.TranscribedSegment
+import com.yuyin.reverb.util.TranscriptLines
 import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.playback.asr.AsrFactory
 import com.yuyin.reverb.playback.translate.TranscriptTranslation
@@ -105,20 +106,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-
-/**
- * 段落 = 连续 3 句(≈3 行),段间比行间多留 [PARA_GAP]。
- *
- * **为什么段落是"排"出来的,不是"量"出来的**:本机识别出的句子之间没有停顿可测 ——
- * 2026-11-13 拿一集 1.5 小时的稿子量过,1753 个间隔里中位数 0ms、最大 840ms,
- * ≥500ms 的只有 5 个;按停顿分段等于整篇一段。所以段落只能是一条确定的排版规则,
- * 三端必须用同一个数(鸿蒙 `TranscriptPane.ets` / Apple `TranscriptPage.swift`)。
- */
-private const val PARA_LINES = 3
-/** 段内行距(与 `Text` 的默认行高相加,不是总行距)。 */
-private const val LINE_GAP = 4
-/** 段间**额外**留白;与段内行距相加才是段距。 */
-private const val PARA_GAP = 16
 
 /**
  * 播放页第三页:逐字稿。对应 macOS `UI/TranscriptPage.swift`。
@@ -562,8 +549,7 @@ private fun TranscriptList(
                     .clickable(interactionSource = interaction, indication = null) {
                         onSeek(i)
                     }
-                    // 段首多留一块(见文件头 PARA_LINES 那条注释);段内只留 LINE_GAP
-                    .transcriptSpacing(i)
+                    .padding(top = transcriptGap(segments.getOrNull(i - 1), seg, showTranslation).dp)
                     .drawBehind {
                         if (jump?.line == i && jump.targetMs == seg.startMs.toLong()) {
                             drawRoundRect(accent.copy(alpha = pulse.value), cornerRadius = CornerRadius(6.dp.toPx()))
@@ -592,25 +578,27 @@ private fun TranscriptList(
                         translated,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = 4.dp)
                     )
                 }
             }
         }
         if (tail.isNotBlank()) {
-            item { PendingLine(tail, segments.size) }
+            item { PendingLine(tail, transcriptGap(segments.lastOrNull(), null, showTranslation)) }
         }
     }
 }
 
-private fun Modifier.transcriptSpacing(index: Int) = padding(
-    top = (if (index > 0 && index % PARA_LINES == 0) PARA_GAP else 0).dp,
-    bottom = LINE_GAP.dp
-)
+internal fun transcriptGap(previous: TranscribedSegment?, current: TranscribedSegment?, bilingual: Boolean): Int = when {
+    previous == null -> 0
+    current != null && (current.paragraphStart || current.startMs - previous.endMs >= TranscriptLines.PARAGRAPH_PAUSE_MS) -> 20
+    bilingual -> 12
+    else -> 4
+}
 
 /// 部分引擎只返回定稿。收到临时文本时，逐行画点线，标记不占正文宽度。
 @Composable
-private fun PendingLine(text: String, index: Int) {
+private fun PendingLine(text: String, gap: Int) {
     val status = stringResource(R.string.transcript_recognizing)
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -619,7 +607,7 @@ private fun PendingLine(text: String, index: Int) {
         style = MaterialTheme.typography.bodyLarge,
         color = ink,
         onTextLayout = { layout = it },
-        modifier = Modifier.fillMaxWidth().transcriptSpacing(index).padding(start = 10.dp)
+        modifier = Modifier.fillMaxWidth().padding(start = 10.dp, top = gap.dp)
             .semantics { stateDescription = status }
             .drawBehind {
                 val lines = layout ?: return@drawBehind

@@ -90,7 +90,8 @@ data class TranscribedSegment(
     val text: String,
     val startMs: Int,
     val endMs: Int,
-    val words: List<TranscribedWord>? = null
+    val words: List<TranscribedWord>? = null,
+    val paragraphStart: Boolean = false
 )
 
 /**

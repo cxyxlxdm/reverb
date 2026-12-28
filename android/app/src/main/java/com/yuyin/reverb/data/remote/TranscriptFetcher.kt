@@ -112,6 +112,7 @@ class TranscriptFetcher(
      */
     private fun parseCues(text: String, vtt: Boolean): List<TranscribedSegment> {
         val out = ArrayList<TranscribedSegment>()
+        var speaker: String? = null
         for (block in text.split(Regex("\\r?\\n[ \\t]*\\r?\\n"))) {
             val lines = block.trim().lines().filter { it.isNotBlank() }
             if (lines.isEmpty()) continue
@@ -131,7 +132,10 @@ class TranscriptFetcher(
             // 时间行之前那行是序号(SRT)或 cue 标识(VTT),都不是正文;之后各行才是
             val body = lines.drop(tIdx + 1).joinToString(" ") { cleanCueText(it) }.trim()
             if (body.isBlank()) continue
-            out.addAll(TranscriptLines.split(body, start, maxOf(end, start)))
+            val voice = VOICE.find(lines[tIdx + 1])?.groupValues?.drop(1)?.firstOrNull { it.isNotBlank() }?.trim()
+            val changed = voice != null && speaker != null && voice != speaker
+            if (voice != null) speaker = voice
+            out.appendGroup(TranscriptLines.split(body, start, maxOf(end, start)), changed)
         }
         // 也要并碎片:切长 cue 会剩下尾巴("…joins me and" / "he's"),而最后一条 cue
         // 本身就可能只有一个词("Review")。实测这份 VTT 两种都出现了。
@@ -189,7 +193,15 @@ class TranscriptFetcher(
             com.yuyin.reverb.util.Logger.w(TAG, "JSON 稿格式不认:${e.message}")
             return null
         }
-        val words = ArrayList<TranscribedWord>(arr.length())
+        val out = ArrayList<TranscribedSegment>()
+        val words = ArrayList<TranscribedWord>()
+        var speaker: String? = null
+        var paragraph: String? = null
+        fun flush() {
+            if (words.isEmpty()) return
+            out.appendGroup(TranscriptLines.mergeWords(words, spaced = true), out.isNotEmpty())
+            words.clear()
+        }
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val body = pickString(o, BODY_KEYS)
@@ -197,11 +209,30 @@ class TranscriptFetcher(
             val s = pickMs(o, START_KEYS)
             val e = pickMs(o, END_KEYS)
             if (s < 0) continue
-            words.add(TranscribedWord(body, s, if (e > s) e else s))
+            val voice = o.marker("speaker", "speakerId", "speaker_id")
+            val group = o.marker("paragraph", "paragraphId", "paragraph_id")
+            val gap = words.lastOrNull()?.let { s - it.endMs } ?: 0
+            if (o.optBoolean("paragraphStart") || (group != null && paragraph != null && group != paragraph) ||
+                (voice != null && speaker != null && voice != speaker) || gap >= TranscriptLines.PARAGRAPH_PAUSE_MS
+            ) flush()
+            if (voice != null) speaker = voice
+            if (group != null) paragraph = group
+            words.add(TranscribedWord(body, s, maxOf(s, e)))
         }
-        // 合并成可读行 + 保留词级时间,与 whisper 那条路共用同一份实现。
-        // 这里的条目**不自带空格**(JSON 稿是纯词),所以 spaced = true
-        return if (words.isEmpty()) null else TranscriptLines.mergeWords(words, spaced = true)
+        flush()
+        return out.ifEmpty { null }
+    }
+
+    private fun JSONObject.marker(vararg keys: String): String? = keys.firstNotNullOfOrNull { key ->
+        when (val value = opt(key)) {
+            is Number, is String -> value.toString().trim().ifEmpty { null }
+            else -> null
+        }
+    }
+
+    // 只标第一行。长 cue 折行后仍属于同一段，合并短句时不能跨过这个边界。
+    private fun MutableList<TranscribedSegment>.appendGroup(lines: List<TranscribedSegment>, starts: Boolean) {
+        lines.forEachIndexed { i, line -> add(if (starts && i == 0) line.copy(paragraphStart = true) else line) }
     }
 
     /**
@@ -242,6 +273,7 @@ class TranscriptFetcher(
         /// 8 MB:再离谱的逐字稿也到不了这个量级,超过就是链接指错了东西
         const val MAX_BYTES = 8L * 1024 * 1024
 
+        val VOICE = Regex("""(?i)^\s*(?:<v(?:\.\S+)?\s+([^>]+)>|(speaker[_ ]?\d+|[\p{L}]+(?: [\p{L}]+){0,2})[:：])""")
         val BODY_KEYS = arrayOf("body", "text", "word")
         val START_KEYS = arrayOf("startTime", "start", "startMs")
         val END_KEYS = arrayOf("endTime", "end", "endMs")
