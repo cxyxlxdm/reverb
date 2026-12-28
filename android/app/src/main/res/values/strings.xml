@@ -930,4 +930,7 @@
     <string name="chart_unknown">地区未知</string>
     <string name="chart_region_hint">地区只影响内容，不改变界面语言。</string>
     <string name="inbox_new_above">↑ 有 %1$d 集更新</string>
+    <string name="queue_move_first">移到最前</string>
+    <string name="queue_drag">拖动排序</string>
+    <string name="queue_removed">已从待播移除</string>
 </resources>

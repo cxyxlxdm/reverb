@@ -906,4 +906,7 @@
     <string name="chart_unknown">Región desconocida</string>
     <string name="chart_region_hint">La región cambia el contenido sin cambiar el idioma de la aplicación.</string>
     <string name="inbox_new_above">↑ Episodios nuevos · %1$d</string>
+    <string name="queue_move_first">Mover al principio</string>
+    <string name="queue_drag">Arrastrar para reordenar</string>
+    <string name="queue_removed">Se quitó de la cola</string>
 </resources>

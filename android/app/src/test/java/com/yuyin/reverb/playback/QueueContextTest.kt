@@ -26,4 +26,13 @@ class QueueContextTest {
         assertEquals(2, played.cursor)
         assertNull(played.inserting(episode("B")).following(emptyList()))
     }
+
+    @Test fun undoHonorsNextNeighborAndDoesNotDuplicate() {
+        val removal = QueueRemoval(episode("B"), 1, "C")
+        val changed = listOf(episode("X"), episode("A"), episode("C"))
+        val restored = removal.restore(changed)
+        assertEquals(listOf("X", "A", "B", "C"), restored.map { it.id })
+        assertEquals(restored, removal.restore(restored))
+        assertEquals(listOf(episode("B")), removal.restore(emptyList()))
+    }
 }

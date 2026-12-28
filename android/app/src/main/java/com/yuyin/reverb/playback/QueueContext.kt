@@ -30,3 +30,13 @@ internal data class QueueContext(
 }
 
 data class QueueContinuation(val source: String, val mode: PlayMode, val title: String?)
+
+/** 撤销时优先插回原后继之前，期间发生跳集或重排时避免覆盖其它操作。 */
+internal data class QueueRemoval(val episode: Episode, val index: Int, val following: String?) {
+    fun restore(queue: List<Episode>): List<Episode> {
+        if (queue.any { it.id == episode.id }) return queue
+        val next = queue.indexOfFirst { it.id == following }
+        val position = if (next >= 0) next else index.coerceIn(0, queue.size)
+        return queue.toMutableList().apply { add(position, episode) }
+    }
+}

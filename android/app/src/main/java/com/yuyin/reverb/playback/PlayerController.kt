@@ -344,6 +344,15 @@ object PlayerController {
         persistState()
     }
 
+    internal fun undoRemoval(removal: QueueRemoval) {
+        val queue = _userQueue.value
+        val restored = removal.restore(queue)
+        if (queue === restored) return
+        _userQueue.value = restored
+        updateNavFlags()
+        persistState()
+    }
+
     fun move(from: Int, to: Int) {
         val list = _userQueue.value.toMutableList()
         if (from !in list.indices || to !in list.indices || from == to) return
