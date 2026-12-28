@@ -386,7 +386,6 @@
 "点击「同意并继续」表示你已阅读并接受本政策。" = "Clicking “Agree and continue” means you have read and accept this policy.";
 "阅读完整隐私政策" = "Read the full privacy policy";
 "同意并继续" = "Agree and continue";
-"不同意并退出" = "Decline and exit";
 "应用内更新（可选）：iOS 版不提供应用内更新，不会请求下载镜像或 GitHub 发布页。" = "In-app updates (optional): the iOS build does not offer in-app updates and never contacts a download mirror or GitHub releases page.";
 
 /* In-app update */
@@ -697,3 +696,8 @@
 "离线语音转文字" = "Offline transcription";
 "搜索历史与语音搜索" = "Search history and voice search";
 "直播电台与投放" = "Live radio and casting";
+"暂不同意" = "Not now";
+"已暂停进入余音" = "Reverb is paused";
+"你可以重新阅读数据说明，再决定是否继续使用。" = "You can review the data policy again before deciding whether to continue.";
+"在你同意前，余音不会加载节目或恢复播放。" = "Until you agree, Reverb will not load podcasts or resume playback.";
+"重新选择" = "Review choices";

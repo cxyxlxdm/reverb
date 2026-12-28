@@ -379,7 +379,6 @@
 "点击「同意并继续」表示你已阅读并接受本政策。" = "Al pulsar «Aceptar y continuar» confirmas que has leído y aceptas esta política.";
 "阅读完整隐私政策" = "Leer la política de privacidad completa";
 "同意并继续" = "Aceptar y continuar";
-"不同意并退出" = "Rechazar y salir";
 "应用内更新（可选）：iOS 版不提供应用内更新，不会请求下载镜像或 GitHub 发布页。" = "Actualizaciones dentro de la app (opcional): la versión para iOS no ofrece actualizaciones dentro de la app y nunca contacta con un espejo de descargas ni con la página de versiones de GitHub.";
 
 /* In-app update */
@@ -690,3 +689,8 @@
 "离线语音转文字" = "Transcripción sin conexión";
 "搜索历史与语音搜索" = "Historial y búsqueda por voz";
 "直播电台与投放" = "Radio en directo y emisión";
+"暂不同意" = "Ahora no";
+"已暂停进入余音" = "Reverb está en pausa";
+"你可以重新阅读数据说明，再决定是否继续使用。" = "Puedes volver a leer la información sobre tus datos antes de decidir si quieres continuar.";
+"在你同意前，余音不会加载节目或恢复播放。" = "Hasta que aceptes, Reverb no cargará pódcasts ni reanudará la reproducción.";
+"重新选择" = "Volver a elegir";

@@ -98,14 +98,20 @@ private struct ConsentBody: View {
 struct PrivacyConsentView: View {
     @EnvironmentObject var settings: SettingsStore
     @Environment(\.colorScheme) private var scheme
+    @State private var paused = false
     @Environment(\.verticalSizeClass) private var height
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                ConsentBody().padding(.vertical, 20)
+                if paused {
+                    pausedMessage
+                } else {
+                    ConsentBody().padding(.vertical, 20)
+                }
                 if height == .compact { actions }
             }
+            .id(paused)
             if height != .compact { actions }
         }
         .padding(.horizontal, 20)
@@ -114,16 +120,41 @@ struct PrivacyConsentView: View {
                               : Color(red: 0.14, green: 0.41, blue: 0.37))
     }
 
+    private var pausedMessage: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Image(systemName: "pause.circle")
+                .font(.largeTitle)
+                .foregroundStyle(.tint)
+                .accessibilityHidden(true)
+            Text("已暂停进入余音")
+                .font(.title.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            Text("你可以重新阅读数据说明，再决定是否继续使用。")
+            Text("在你同意前，余音不会加载节目或恢复播放。")
+                .foregroundStyle(Color.primary.opacity(0.78))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 32)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var actions: some View {
         VStack(spacing: 8) {
             Divider()
             Button("阅读完整隐私政策") { AppInfo.openPrivacyPolicy() }
                 .frame(minHeight: 44)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { choices }.fixedSize(horizontal: true, vertical: true)
-                VStack(spacing: 8) { choices }
+            if paused {
+                Button("重新选择") { paused = false }
+                    .buttonStyle(.borderedProminent)
+                    .foregroundStyle(scheme == .dark ? Color.black : Color.white)
+                    .frame(minHeight: 44)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { choices }.fixedSize(horizontal: true, vertical: true)
+                    VStack(spacing: 8) { choices }
+                }
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
         }
         .font(.body)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -131,7 +162,7 @@ struct PrivacyConsentView: View {
     }
 
     @ViewBuilder private var choices: some View {
-        Button("不同意并退出") { exit(0) }
+        Button("暂不同意") { paused = true }
             .buttonStyle(.bordered)
             .frame(minHeight: 44)
         Button("同意并继续") { settings.acceptPrivacy() }
