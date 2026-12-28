@@ -1,7 +1,6 @@
 package com.yuyin.reverb.data.local
 
 import com.yuyin.reverb.AppContainer
-import com.yuyin.reverb.playback.DownloadManager
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -65,7 +64,7 @@ object BackupManager {
         if (Section.DOWNLOADS in include) {
             // 只备份节目元数据/链接，不含音频文件
             val arr = JSONArray()
-            container.downloadStore.downloads.value.forEach { arr.put(EpisodeJson.toJson(it.episode)) }
+            container.downloadStore.backupEpisodes().forEach { arr.put(EpisodeJson.toJson(it)) }
             root.put("downloads", arr)
         }
         if (Section.HISTORY in include) {
@@ -134,9 +133,15 @@ object BackupManager {
         return root.toString(2)
     }
 
-    fun sectionsIn(json: String): Set<Section> = try {
+    data class Preview(val sections: Set<Section>, val downloadCount: Int)
+
+    private fun downloadLinks(array: JSONArray): List<com.yuyin.reverb.data.model.Episode> =
+        (0 until array.length()).mapNotNull { array.optJSONObject(it)?.let(EpisodeJson::fromJson) }
+            .filter { it.id.isNotBlank() }.distinctBy { it.id }
+
+    fun preview(json: String): Preview = try {
         val root = JSONObject(json)
-        buildSet {
+        val sections = buildSet {
             if (root.has("subscriptions")) add(Section.SUBSCRIPTIONS)
             if (root.has("stations")) add(Section.STATIONS)
             if (root.has("favorites")) add(Section.FAVORITES)
@@ -147,8 +152,9 @@ object BackupManager {
             if (root.has("listenStats")) add(Section.LISTEN_STATS)
             if (root.has("settings")) add(Section.SETTINGS)
         }
+        Preview(sections, root.optJSONArray("downloads")?.let { downloadLinks(it).size } ?: 0)
     } catch (e: Exception) {
-        emptySet()
+        Preview(emptySet(), 0)
     }
 
     /** 应用导入。返回 true 表示导入了「设置」(调用方可据此重排更新任务)。 */
@@ -205,11 +211,7 @@ object BackupManager {
             if (list.isNotEmpty()) container.noteStore.addAll(list)
         }
         if (Section.DOWNLOADS in include) root.optJSONArray("downloads")?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val ep = EpisodeJson.fromJson(o)
-                if (ep.audioUrl.isNotBlank()) DownloadManager.download(ep) // 按链接重新下载
-            }
+            container.downloadStore.restoreLinks(downloadLinks(arr))
         }
         if (Section.HISTORY in include) root.optJSONArray("history")?.let { arr ->
             // 合并策略:同一集在两边都存在时,按 updatedAt 取更新的那条,避免用旧备份把当前进度倒退。

@@ -1,6 +1,7 @@
 package com.yuyin.reverb.ui.screens
 
 import androidx.compose.foundation.background
+import com.yuyin.reverb.data.model.Episode
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -416,6 +417,9 @@ private fun FavoritesSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
 private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val downloads by container.downloadStore.downloads.collectAsStateWithLifecycle()
+    val links by container.downloadStore.links.collectAsStateWithLifecycle()
+    val statuses by DownloadManager.states.collectAsStateWithLifecycle()
+    var removeLink by remember { mutableStateOf<Episode?>(null) }
     val history by container.historyStore.history.collectAsStateWithLifecycle()
     val current by PlayerController.current.collectAsStateWithLifecycle()
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
@@ -424,7 +428,7 @@ private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
     val listState = rememberLazyListState()
     val episodes = remember(downloads) { downloads.map { it.episode } }
 
-    if (downloads.isEmpty()) {
+    if (downloads.isEmpty() && links.isEmpty()) {
         EmptyHint(stringResource(R.string.empty_downloads))
         return
     }
@@ -438,6 +442,21 @@ private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
                     if (picked.isNotEmpty()) SELECTION_BAR_SLOT else 0.dp
             )
         ) {
+            if (links.isNotEmpty()) {
+                item {
+                    Text(stringResource(R.string.backup_download_count, links.size),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                }
+                items(links, key = { "link:${it.id}" }) { episode ->
+                    DownloadLinkRow(episode, statuses[episode.id], onRemove = { removeLink = episode })
+                }
+                if (downloads.isNotEmpty()) item {
+                    Text(stringResource(R.string.backup_offline),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                }
+            }
             items(downloads) { d ->
                 val played = history.firstOrNull { it.episode.id == d.episode.id }?.played ?: false
                 EpisodeListItem(
@@ -472,6 +491,23 @@ private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
         )
     }
 
+    removeLink?.let { episode ->
+        AlertDialog(
+            onDismissRequest = { removeLink = null },
+            title = { Text(stringResource(R.string.backup_remove_link)) },
+            text = { Text(episode.title) },
+            confirmButton = {
+                TextButton(onClick = {
+                    container.downloadStore.removeLink(episode.id)
+                    removeLink = null
+                }) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeLink = null }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
+    }
+
     pendingDelete?.let { d ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -487,6 +523,32 @@ private fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
                 TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
+    }
+}
+
+@Composable
+private fun DownloadLinkRow(episode: Episode, status: DownloadStatus?, onRemove: () -> Unit) {
+    val busy = status is DownloadStatus.Downloading || status == DownloadStatus.Queued
+    val failed = status == DownloadStatus.Failed || episode.audioUrl.isBlank()
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(episode.title.ifBlank { episode.podcastTitle }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (failed) Text(stringResource(R.string.backup_unavailable),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            else if (episode.podcastTitle.isNotBlank()) Text(episode.podcastTitle,
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        when {
+            busy -> androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+            episode.audioUrl.isNotBlank() -> TextButton(onClick = { DownloadManager.download(episode) }) {
+                Text(stringResource(if (failed) R.string.action_retry else R.string.action_download))
+            }
+        }
+        IconButton(enabled = !busy, onClick = onRemove) {
+            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.backup_remove_link))
+        }
     }
 }
 

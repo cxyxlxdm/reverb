@@ -1,6 +1,10 @@
 package com.yuyin.reverb.ui.screens
 
 import android.app.Activity
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -209,6 +213,16 @@ fun SettingsScreen(
     // 这一行必须排在 exportLauncher **之前** —— Kotlin 的 lambda 只能捕获已声明的局部变量,
     // 原先它声明在下面,是因为那时只有备份那两条回调引用它。
     var backupMsg by remember { mutableStateOf<String?>(null) }
+    var backupDetails by remember { mutableStateOf<String?>(null) }
+    var importDownloadCount by remember { mutableIntStateOf(0) }
+
+    fun showBackupResult(title: Int, sections: Set<BackupManager.Section>) {
+        val names = SECTION_ROWS.filter { it.first in sections }.joinToString(" · ") { context.getString(it.second) }
+        backupDetails = names + "\n\n" + context.getString(
+            if (BackupManager.Section.DOWNLOADS in sections) R.string.backup_scope else R.string.backup_no_downloads
+        )
+        backupMsg = context.getString(title)
+    }
 
     // mime 用 `text/x-opml` 而不是 `application/xml`,是为了文件名。MediaProvider 在 insert 时
     // 会按 mime 的注册扩展名补后缀:传 `application/xml` 时它给 `reverb-subscriptions.opml`
@@ -227,7 +241,7 @@ fun SettingsScreen(
             // 这一格原先成功失败都不出声 —— H142 判据④(失败必须出声)那轮只补了 share/mail 两条,
             // OPML 导出漏了;鸿蒙 SettingsPage.exportOpml 一直是两条提示都有,所以补的是 Android 这一侧,
             // 不是把鸿蒙改成静默。文案取 backup_done / backup_failed:这一行就在 sec_backup 段里,
-            // 与「完整备份」用同一个键(那一行也在 sec_backup 段里),不像 log_export 那样换成 saved_fail。
+            // 与「备份资料与设置」用同一个键(那一行也在 sec_backup 段里),不像 log_export 那样换成 saved_fail。
             backupMsg = context.getString(if (ok) R.string.backup_done else R.string.backup_failed)
         }
     }
@@ -251,8 +265,10 @@ fun SettingsScreen(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) scope.launch {
-            val ok = writeTextViaSaf(context, uri) { BackupManager.build(container, backupExportSel) }
-            backupMsg = context.getString(if (ok) R.string.backup_done else R.string.backup_failed)
+            val selected = backupExportSel
+            val ok = writeTextViaSaf(context, uri) { BackupManager.build(container, selected) }
+            if (ok) showBackupResult(R.string.backup_done, selected)
+            else backupMsg = context.getString(R.string.backup_failed)
         }
     }
     val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -260,8 +276,10 @@ fun SettingsScreen(
             val text = withContext(Dispatchers.IO) {
                 runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
             }
-            val avail = if (text != null) BackupManager.sectionsIn(text) else emptySet()
-            if (text != null && avail.isNotEmpty()) {
+            val preview = withContext(Dispatchers.IO) { text?.let(BackupManager::preview) }
+            if (text != null && preview != null && preview.sections.isNotEmpty()) {
+                val avail = preview.sections
+                importDownloadCount = preview.downloadCount
                 backupImportJson = text; backupImportAvail = avail; backupImportSel = avail
             } else backupMsg = context.getString(R.string.backup_invalid)
         }
@@ -654,6 +672,7 @@ fun SettingsScreen(
     if (backupExportOpen) BackupSectionDialog(
         title = stringResource(R.string.backup_export_title), confirmLabel = stringResource(R.string.backup_confirm),
         available = null, selected = backupExportSel,
+        downloadCount = container.downloadStore.backupEpisodes().size,
         onToggle = { s, on -> backupExportSel = if (on) backupExportSel + s else backupExportSel - s },
         onConfirm = { backupExportOpen = false; backupExportLauncher.launch("reverb-backup.json") },
         onDismiss = { backupExportOpen = false }
@@ -662,6 +681,7 @@ fun SettingsScreen(
         BackupSectionDialog(
             title = stringResource(R.string.backup_restore_title), confirmLabel = stringResource(R.string.restore_confirm),
             available = backupImportAvail, selected = backupImportSel,
+            downloadCount = importDownloadCount,
             onToggle = { s, on -> backupImportSel = if (on) backupImportSel + s else backupImportSel - s },
             onConfirm = {
                 val sel = backupImportSel
@@ -673,7 +693,7 @@ fun SettingsScreen(
                         else ReverbApp.cancelFeedUpdates(context)
                     }
                     refreshTick++
-                    backupMsg = context.getString(R.string.restore_done)
+                    showBackupResult(R.string.restore_done, sel)
                 }
             },
             onDismiss = { backupImportJson = null }
@@ -681,9 +701,10 @@ fun SettingsScreen(
     }
     backupMsg?.let { msg ->
         AlertDialog(
-            onDismissRequest = { backupMsg = null },
+            onDismissRequest = { backupMsg = null; backupDetails = null },
             title = { Text(msg) },
-            confirmButton = { TextButton(onClick = { backupMsg = null }) { Text(stringResource(R.string.action_know)) } }
+            text = backupDetails?.let { details -> { Text(details) } },
+            confirmButton = { TextButton(onClick = { backupMsg = null; backupDetails = null }) { Text(stringResource(R.string.action_know)) } }
         )
     }
     if (showLanSync) {
@@ -1151,6 +1172,7 @@ private fun BackupSectionDialog(
     title: String,
     confirmLabel: String,
     available: Set<BackupManager.Section>?,
+    downloadCount: Int,
     selected: Set<BackupManager.Section>,
     onToggle: (BackupManager.Section, Boolean) -> Unit,
     onConfirm: () -> Unit,
@@ -1161,18 +1183,27 @@ private fun BackupSectionDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    stringResource(if (BackupManager.Section.DOWNLOADS in selected)
+                        R.string.backup_scope else R.string.backup_no_downloads),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
                 rows.forEach { (sec, labelRes) ->
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clickable { onToggle(sec, sec !in selected) }
-                            .padding(vertical = 8.dp),
+                            .heightIn(min = 48.dp)
+                            .toggleable(sec in selected, role = Role.Checkbox) { onToggle(sec, it) },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(checked = sec in selected, onCheckedChange = { onToggle(sec, it) })
+                        Checkbox(checked = sec in selected, onCheckedChange = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(labelRes), style = MaterialTheme.typography.bodyLarge)
+                        val label = if (sec == BackupManager.Section.DOWNLOADS)
+                            stringResource(R.string.backup_download_count, downloadCount)
+                        else stringResource(labelRes)
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }

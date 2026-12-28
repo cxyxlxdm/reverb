@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -102,7 +103,10 @@ object DownloadManager {
                 val req = builder.build()
                 client.newCall(req).execute().use { resp ->
                     val body = resp.body
-                    if (!resp.isSuccessful || body == null) {
+                    // 下架后有的链接返回 200 和一页提示，不能把网页当离线音频。
+                    if (!resp.isSuccessful || body == null || body.contentType()?.let {
+                            it.type == "text" || it.subtype == "json" || it.subtype == "xml"
+                        } == true) {
                         com.yuyin.reverb.util.Logger.w(TAG, "download http ${resp.code} id=$id")
                         setState(id, DownloadStatus.Failed)
                         return@launch
@@ -128,6 +132,11 @@ object DownloadManager {
                             }
                         }
                     }
+                    if (read == 0L || (total > 0 && read != total)) {
+                        target.delete()
+                        setState(id, DownloadStatus.Failed)
+                        return@launch
+                    }
                     store.add(episode, target.absolutePath)
                     com.yuyin.reverb.util.Logger.i(TAG, "download complete id=$id path=${target.absolutePath} bytes=$read")
                     setState(id, DownloadStatus.Completed)
@@ -147,11 +156,11 @@ object DownloadManager {
     }
 
     private fun setState(id: String, s: DownloadStatus) {
-        _states.value = _states.value.toMutableMap().apply { put(id, s) }
+        _states.update { it + (id to s) }
     }
 
     private fun removeState(id: String) {
-        _states.value = _states.value.toMutableMap().apply { remove(id) }
+        _states.update { it - id }
     }
 
     private fun fileName(id: String, url: String): String {

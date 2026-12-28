@@ -278,8 +278,8 @@
     <string name="set_export_opml_sub">标准格式，可导入其他播客 App</string>
     <string name="set_import_opml">导入订阅（OPML）</string>
     <string name="set_import_opml_sub">从其他 App 的 OPML 导入</string>
-    <string name="set_full_backup">完整备份</string>
-    <string name="set_full_backup_sub">订阅 · 批注 · 历史等全部本地数据，用于换机 / 备份</string>
+    <string name="set_full_backup">备份资料与设置</string>
+    <string name="set_full_backup_sub">下载记录仅含链接，不含音频文件。</string>
     <string name="set_restore">恢复备份</string>
 
     <!-- 局域网同步：同 Wi-Fi 直连 + 备份分区合并。四端协议常量在 LanSyncCrypto / LanSyncWire。 -->
@@ -336,7 +336,7 @@
     <string name="lan_again">再同步一次</string>
     <string name="lan_retry">重试</string>
     <string name="lan_tip">在任意一台设备上点对方即可，不需要两台都点。</string>
-    <string name="set_restore_sub">从余音备份文件导入</string>
+    <string name="set_restore_sub">从文件恢复。下载仅含链接，不含音频。</string>
 
     <string name="set_theme">主题</string>
     <string name="theme_system">跟随系统</string>
@@ -406,15 +406,21 @@
     <string name="opml_done_none">未找到可导入的订阅</string>
 
     <!-- 备份 -->
-    <string name="backup_export_title">备份数据</string>
+    <string name="backup_export_title">备份资料与设置</string>
     <string name="backup_confirm">备份</string>
     <string name="backup_restore_title">恢复数据</string>
     <string name="restore_confirm">恢复</string>
     <string name="backup_row_subscriptions">订阅</string>
-    <string name="backup_row_downloads">下载（仅节目链接）</string>
+    <string name="backup_row_downloads">下载记录（仅链接）</string>
     <string name="backup_row_history">历史</string>
     <string name="backup_row_listen_stats">收听时长</string>
     <string name="backup_row_settings">设置</string>
+    <string name="backup_download_count">下载记录 %1$d 条 · 仅链接</string>
+    <string name="backup_scope">下载记录仅含链接，不含音频文件。恢复后请在「音阁 → 下载」重新下载，已下架的内容可能无法获取。</string>
+    <string name="backup_no_downloads">不包含下载记录和音频文件。</string>
+    <string name="backup_offline">已下载音频</string>
+    <string name="backup_remove_link">删除下载链接</string>
+    <string name="backup_unavailable">无法重新获取。请检查网络和下载设置，或确认链接是否已失效。</string>
     <string name="backup_done">备份完成</string>
     <string name="backup_failed">备份失败</string>
     <string name="restore_done">恢复完成</string>

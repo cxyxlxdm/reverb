@@ -268,8 +268,8 @@
     <string name="set_export_opml_sub">Formato estándar, importable por otras apps</string>
     <string name="set_import_opml">Importar suscripciones (OPML)</string>
     <string name="set_import_opml_sub">Importar un OPML de otra app</string>
-    <string name="set_full_backup">Copia completa</string>
-    <string name="set_full_backup_sub">Todos tus datos locales — suscripciones, anotaciones, historial — para migración / copia de seguridad</string>
+    <string name="set_full_backup">Guardar datos y ajustes</string>
+    <string name="set_full_backup_sub">Solo se guardan enlaces de descarga, sin archivos de audio.</string>
     <string name="set_restore">Restaurar</string>
 
     <!-- Sincronización en red local (misma Wi-Fi, fusiona las secciones de la copia). -->
@@ -325,7 +325,7 @@
     <string name="lan_again">Sincronizar de nuevo</string>
     <string name="lan_retry">Reintentar</string>
     <string name="lan_tip">Toca el otro dispositivo solo en uno de los dos; no hace falta en ambos.</string>
-    <string name="set_restore_sub">Importar desde un archivo de copia de Reverb</string>
+    <string name="set_restore_sub">Restaurar desde un archivo. Solo enlaces de descarga, sin audio.</string>
 
     <string name="set_theme">Tema</string>
     <string name="theme_system">Sistema</string>
@@ -391,15 +391,21 @@
     <string name="opml_done_n">%d suscripciones importadas</string>
     <string name="opml_done_none">No se encontraron suscripciones</string>
 
-    <string name="backup_export_title">Crear copia</string>
+    <string name="backup_export_title">Guardar datos y ajustes</string>
     <string name="backup_confirm">Copia</string>
     <string name="backup_restore_title">Restaurar</string>
     <string name="restore_confirm">Restaurar</string>
     <string name="backup_row_subscriptions">Suscripciones</string>
-    <string name="backup_row_downloads">Descargas (solo enlaces)</string>
+    <string name="backup_row_downloads">Enlaces de descarga</string>
     <string name="backup_row_history">Historial</string>
     <string name="backup_row_listen_stats">Tiempo de escucha</string>
     <string name="backup_row_settings">Ajustes</string>
+    <string name="backup_download_count">Enlaces de descarga · %1$d</string>
+    <string name="backup_scope">Solo se guardan los enlaces, sin audio. Vuelve a descargar los episodios en Biblioteca → Descargas. Los retirados podrían no estar disponibles.</string>
+    <string name="backup_no_downloads">No se incluyen enlaces de descarga ni archivos de audio.</string>
+    <string name="backup_offline">Audio descargado</string>
+    <string name="backup_remove_link">Eliminar enlace de descarga</string>
+    <string name="backup_unavailable">No se pudo obtener el audio. Comprueba la red y los ajustes de descarga. El enlace podría haber caducado.</string>
     <string name="backup_done">Copia completada</string>
     <string name="backup_failed">Error en la copia</string>
     <string name="restore_done">Restauración completada</string>
