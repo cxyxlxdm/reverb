@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -133,7 +134,7 @@ fun MusicLibrary(onBack: () -> Unit) {
                             Text(stringResource(R.string.music_hint), Modifier.widthIn(max = 320.dp).padding(top = 8.dp),
                                 textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(importMusic, Modifier.padding(top = 24.dp).heightIn(min = 48.dp), enabled = !busy) {
+                            Button(importMusic, Modifier.padding(top = 24.dp).heightIn(min = 48.dp), colors = actionButtonColors(), enabled = !busy) {
                                 Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.lib_music_add))

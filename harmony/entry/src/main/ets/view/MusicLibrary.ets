@@ -312,8 +312,8 @@ export struct MusicLibrary {
             }
           }
         }.width('100%').layoutWeight(1).scrollBar(BarState.Off)
-        Button(L.s('lib_music_done')).enabled(this.canSave()).backgroundColor(this.scheme.primary)
-          .fontColor(this.scheme.onPrimary).width('100%').height(48).onClick(() => { this.saveLists(); })
+        Button(L.s('lib_music_done')).enabled(this.canSave()).backgroundColor(this.canSave() ? this.scheme.primaryContainer : this.scheme.surfaceVariant)
+          .fontColor(this.canSave() ? this.scheme.onPrimary : this.scheme.onSurfaceVariant).width('100%').height(48).onClick(() => { this.saveLists(); })
       }
     }.padding({ left: 22, right: 22, top: 8, bottom: 20 }).width('100%').height('100%')
   }
@@ -423,7 +423,7 @@ export struct MusicLibrary {
             Text(L.s('music_empty')).fontSize(22).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
             Text(L.s('music_hint')).fontSize(14).fontColor(this.scheme.onSurfaceVariant).textAlign(TextAlign.Center)
             Button('+  ' + L.s('lib_music_add')).enabled(!this.busy).onClick(() => { this.pick(); })
-              .backgroundColor(this.scheme.primary).fontColor(this.scheme.onPrimary).height(48)
+              .backgroundColor(!this.busy ? this.scheme.primaryContainer : this.scheme.surfaceVariant).fontColor(!this.busy ? this.scheme.onPrimary : this.scheme.onSurfaceVariant).height(48)
               .padding({ left: 24, right: 24 }).margin({ top: 12 })
             Text('MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV').fontSize(12).fontColor(this.scheme.onSurfaceVariant)
           }.padding({ top: 16, bottom: this.bottomPad + 20 }).width('100%')

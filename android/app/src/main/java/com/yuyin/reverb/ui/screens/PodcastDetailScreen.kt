@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -33,7 +34,6 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
@@ -394,10 +394,7 @@ private fun PodcastDetailHeader(
         } else {
             Button(
                 onClick = onSubscribe,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                colors = actionButtonColors()
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))

@@ -818,7 +818,7 @@ export struct TranscriptPane {
       if (action.length > 0) {
         Button(action)
           .fontSize(TypeScale.body * this.fontScale)
-          .backgroundColor(this.scheme.primary)
+          .backgroundColor(this.scheme.primaryContainer)
           .fontColor(this.scheme.onPrimary)
           .onClick(() => { this.onStart(); })
       }

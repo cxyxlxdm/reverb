@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -303,7 +304,7 @@ fun FeedScreen(visible: Boolean, scrollTopToken: Int, onDiscover: () -> Unit) {
                     textAlign = TextAlign.Center)
                 Text(stringResource(R.string.inbox_empty_no_subs), textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
-                Button(onClick = onDiscover, modifier = Modifier.heightIn(min = 48.dp)) {
+                Button(colors = actionButtonColors(), onClick = onDiscover, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.inbox_discover))
                 }
                 OutlinedButton(onClick = launchImport, modifier = Modifier.heightIn(min = 48.dp)) {

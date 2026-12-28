@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import android.annotation.SuppressLint
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -111,7 +112,7 @@ fun SmsLoginPane(onSuccess: () -> Unit) {
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { fetchCaptcha() }, enabled = tel.length >= 11 && !busy) {
+                Button(colors = actionButtonColors(), onClick = { fetchCaptcha() }, enabled = tel.length >= 11 && !busy) {
                     Text(stringResource(R.string.bili_sms_next))
                 }
             }
@@ -133,11 +134,11 @@ fun SmsLoginPane(onSuccess: () -> Unit) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { fetchCaptcha() }, enabled = !busy) {
+                    Button(colors = actionButtonColors(), onClick = { fetchCaptcha() }, enabled = !busy) {
                         Text(stringResource(R.string.bili_sms_resend))
                     }
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { login() }, enabled = code.length >= 6 && !busy) {
+                    Button(colors = actionButtonColors(), onClick = { login() }, enabled = code.length >= 6 && !busy) {
                         Text(stringResource(R.string.bili_sms_login))
                     }
                 }

@@ -284,7 +284,7 @@ export struct PlayerPage {
             Image(this.player.isPlaying ? $r('sys.media.ohos_ic_public_pause') : $r('sys.media.ohos_ic_public_play'))
               .width(20).height(20).fillColor(this.scheme.onPrimary)
           }
-          .width(44).height(44).backgroundColor(this.scheme.primary)
+          .width(44).height(44).backgroundColor(this.scheme.primaryContainer)
           .accessibilityText(L.s(this.player.isPlaying ? 'a11y_pause' : 'a11y_play'))
           .onClick(() => this.player.togglePlayPause())
           Column() {
@@ -538,7 +538,7 @@ export struct PlayerPage {
           Button(L.s('action_retry'))
             .fontSize(TypeScale.caption * this.fontScale)
             .height(30)
-            .backgroundColor(this.scheme.primary)
+            .backgroundColor(this.scheme.primaryContainer)
             .fontColor(this.scheme.onPrimary)
             .onClick(() => this.player.retry())
         }
@@ -555,7 +555,7 @@ export struct PlayerPage {
         }
         // 主播放键
         Stack() {
-          Circle().width(72).height(72).fill(this.scheme.primary)
+          Circle().width(72).height(72).fill(this.scheme.primaryContainer)
           if (this.player.loading || this.player.buffering) {
             LoadingProgress().width(30).height(30).color(this.scheme.onPrimary)
           } else {

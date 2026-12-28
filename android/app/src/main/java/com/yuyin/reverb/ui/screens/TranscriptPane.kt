@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -941,7 +942,7 @@ private fun Hint(
             modifier = Modifier.padding(top = 12.dp, start = 24.dp, end = 24.dp)
         )
         if (actionLabel != null) {
-            Button(onClick = onAction, modifier = Modifier.padding(top = 14.dp)) { Text(actionLabel) }
+            Button(colors = actionButtonColors(), onClick = onAction, modifier = Modifier.padding(top = 14.dp)) { Text(actionLabel) }
         }
     }
 }

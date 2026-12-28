@@ -126,7 +126,7 @@ export struct PrivacyConsentPage {
         Button(L.s('privacy_accept'))
           .fontSize(TypeScale.label * this.fontScale)
           .fontColor(this.scheme.onPrimary)
-          .backgroundColor(this.scheme.primary)
+          .backgroundColor(this.scheme.primaryContainer)
           .borderRadius(18)
           .height(36)
           .padding({ left: 22, right: 22 })

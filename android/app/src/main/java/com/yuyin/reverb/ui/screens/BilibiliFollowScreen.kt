@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -855,7 +856,7 @@ private fun LoginPane(
             Text(hint, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             TextButton(onClick = onScan) { Text(stringResource(R.string.bili_login_refresh)) }
         } else {
-            Button(onClick = onScan) { Text(stringResource(R.string.bili_login_scan)) }
+            Button(colors = actionButtonColors(), onClick = onScan) { Text(stringResource(R.string.bili_login_scan)) }
             if (qrError) {
                 Spacer(Modifier.height(8.dp))
                 Text(

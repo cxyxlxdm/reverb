@@ -210,15 +210,15 @@ export struct FeedPage {
   filters() {
     Row({ space: 8 }) {
       Button(L.s('inbox_all')).fontSize(14 * this.fontScale)
-        .backgroundColor(!this.unheard && !this.feed ? this.scheme.primary : this.scheme.surfaceVariant)
+        .backgroundColor(!this.unheard && !this.feed ? this.scheme.primaryContainer : this.scheme.surfaceVariant)
         .fontColor(!this.unheard && !this.feed ? this.scheme.onPrimary : this.scheme.onSurfaceVariant)
         .onClick(() => this.filter('', false))
       Button(L.s('inbox_unheard')).fontSize(14 * this.fontScale)
-        .backgroundColor(this.unheard ? this.scheme.primary : this.scheme.surfaceVariant)
+        .backgroundColor(this.unheard ? this.scheme.primaryContainer : this.scheme.surfaceVariant)
         .fontColor(this.unheard ? this.scheme.onPrimary : this.scheme.onSurfaceVariant)
         .onClick(() => this.filter(this.feed, !this.unheard))
       Button(this.filterTitle()).fontSize(14 * this.fontScale).layoutWeight(1)
-        .backgroundColor(this.feed ? this.scheme.primary : this.scheme.surfaceVariant)
+        .backgroundColor(this.feed ? this.scheme.primaryContainer : this.scheme.surfaceVariant)
         .fontColor(this.feed ? this.scheme.onPrimary : this.scheme.onSurfaceVariant)
         .bindMenu(this.showMenu())
     }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
@@ -258,7 +258,7 @@ export struct FeedPage {
                   ListItem() {
                     Column({ space: 12 }) {
                       Text(L.s('inbox_filter_empty')).fontSize(15 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
-                      Button(L.s('inbox_show_all')).fontColor(this.scheme.onPrimary).backgroundColor(this.scheme.primary)
+                      Button(L.s('inbox_show_all')).fontColor(this.scheme.onPrimary).backgroundColor(this.scheme.primaryContainer)
                         .onClick(() => this.filter('', false))
                     }.width('100%').padding(24)
                   }
@@ -381,7 +381,7 @@ export struct FeedPage {
           .textAlign(TextAlign.Center).margin({ bottom: 12 })
         Button(Features.CATALOG ? L.s('inbox_discover') : L.s('search_hint_url'))
           .fontSize(16 * this.fontScale).constraintSize({ minHeight: 48 })
-          .backgroundColor(this.scheme.primary).fontColor(this.scheme.onPrimary)
+          .backgroundColor(this.scheme.primaryContainer).fontColor(this.scheme.onPrimary)
           .onClick(() => this.onDiscover())
         if (Features.CATALOG) {
           Button(L.s('inbox_import')).fontSize(16 * this.fontScale)

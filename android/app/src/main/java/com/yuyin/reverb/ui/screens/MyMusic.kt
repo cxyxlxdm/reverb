@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -199,7 +200,7 @@ private fun PlaylistSheet(ep: Episode, close: () -> Unit, remove: ((Episode) -> 
                 shelf.assign(ep, if (name.isEmpty()) chosen else chosen + name)
                 close()
             }, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                enabled = !duplicate && name != "*" && (name.isNotEmpty() || chosen != original)) {
+                colors = actionButtonColors(), enabled = !duplicate && name != "*" && (name.isNotEmpty() || chosen != original)) {
                 Text(stringResource(R.string.lib_music_done))
             }
         }

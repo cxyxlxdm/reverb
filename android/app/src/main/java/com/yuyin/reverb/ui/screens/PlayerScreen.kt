@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -548,12 +549,13 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             }
             if (liveNoTimeline && (reconnecting || buffering)) {
                 androidx.compose.material3.Button(
+                    colors = actionButtonColors(),
                     onClick = { PlayerController.cancelLiveReconnect() },
                     modifier = Modifier.padding(vertical = 14.dp).heightIn(min = 48.dp)
                 ) { Text(stringResource(if (reconnecting) R.string.live_cancel_reconnect else R.string.action_cancel)) }
             } else Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier
                     .size(76.dp)
                     .clip(CircleShape)
@@ -562,7 +564,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                     Icon(
                         if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = stringResource(if (isPlaying) R.string.a11y_pause else R.string.a11y_play),
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(40.dp)
                     )
                 }
@@ -1012,7 +1014,7 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(56.dp)
@@ -1023,7 +1025,7 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
                                         Text(
                                             s,
                                             style = MaterialTheme.typography.headlineSmall,
-                                            color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }

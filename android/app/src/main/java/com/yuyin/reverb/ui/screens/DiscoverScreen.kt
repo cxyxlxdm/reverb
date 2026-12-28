@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.theme.actionButtonColors
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Intent
@@ -469,6 +470,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     val mode = if (contextualRadio) RadioStation.Mode.CONTEXTUAL else RadioStation.Mode.RANDOM
                     val label = stringResource(if (contextualRadio) R.string.radio_contextual else R.string.radio_start)
                     Button(
+                        colors = actionButtonColors(),
                         modifier = Modifier.semantics { contentDescription = label },
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         onClick = {
@@ -880,6 +882,7 @@ private fun StarterOnboarding(
                 Spacer(Modifier.height(14.dp))
                 if (showRecommended) {
                     Button(
+                        colors = actionButtonColors(),
                         onClick = {
                             if (importing) return@Button
                             importing = true
@@ -896,7 +899,7 @@ private fun StarterOnboarding(
                             CircularProgressIndicator(
                                 Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(stringResource(R.string.importing))

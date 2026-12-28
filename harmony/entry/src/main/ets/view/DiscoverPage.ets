@@ -1740,7 +1740,7 @@ export struct DiscoverPage {
     Text(count > 0 ? `${label} ${count}` : label)
       .fontSize(TypeScale.labelLarge * this.fontScale)
       .fontColor(this.searchTab === idx ? this.scheme.onPrimary : this.scheme.onSurfaceVariant)
-      .backgroundColor(this.searchTab === idx ? this.scheme.primary : withAlpha(this.scheme.onSurfaceVariant, 0.10))
+      .backgroundColor(this.searchTab === idx ? this.scheme.primaryContainer : withAlpha(this.scheme.onSurfaceVariant, 0.10))
       .padding({ left: 12, right: 12, top: 5, bottom: 5 })
       .borderRadius(14)
       .onClick(() => { this.searchTab = idx; })

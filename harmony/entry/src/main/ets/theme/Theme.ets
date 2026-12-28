@@ -2,12 +2,13 @@
 /// 4 组强调色 × 3 套底色(水墨深色 / 宣纸浅色 / 纯白),底色用强调色低比例 lerp 混色,
 /// 使背景随配色微妙变化。ArkTS 无 Compose 的 LocalDensity,字号缩放改为 4 档 token 表。
 
-/// 一组配色方案。primaryDark 用于深色,primaryLight 保留浅色装饰原色，inkLight 用于浅色文字及实心按钮;secondary 为「梁金」。
+/// 一组配色方案。primaryDark 用于深色,primaryLight 保留浅色装饰原色，inkLight 用于文字，fillLight 用于实心按钮;secondary 为「梁金」。
 export interface AccentPalette {
   label: string;
   primaryDark: string;
   primaryLight: string;
   inkLight: string;
+  fillLight: string;
   secondary: string;
 }
 
@@ -15,6 +16,7 @@ export interface AccentPalette {
 export interface Scheme {
   primary: string;
   onPrimary: string;
+  primaryContainer: string;
   secondary: string;
   onSecondary: string;
   background: string;
@@ -33,10 +35,10 @@ export interface Scheme {
 const GOLD = '#E9C879';
 
 export const ACCENTS: AccentPalette[] = [
-  { label: '青瓷', primaryDark: '#7FD1C0', primaryLight: '#3E8E7E', inkLight: '#24695E', secondary: GOLD },
-  { label: '黛蓝', primaryDark: '#86B9E0', primaryLight: '#2E6E99', inkLight: '#265C82', secondary: GOLD },
-  { label: '绯红', primaryDark: '#E3A0A0', primaryLight: '#B0524F', inkLight: '#943D3B', secondary: GOLD },
-  { label: '竹青', primaryDark: '#9FD08A', primaryLight: '#4E8E43', inkLight: '#386832', secondary: GOLD }
+  { label: '青瓷', primaryDark: '#7FD1C0', primaryLight: '#3E8E7E', inkLight: '#24695E', fillLight: '#29776A', secondary: GOLD },
+  { label: '黛蓝', primaryDark: '#86B9E0', primaryLight: '#2E6E99', inkLight: '#265C82', fillLight: '#2E6E99', secondary: GOLD },
+  { label: '绯红', primaryDark: '#E3A0A0', primaryLight: '#B0524F', inkLight: '#943D3B', fillLight: '#B0524F', secondary: GOLD },
+  { label: '竹青', primaryDark: '#9FD08A', primaryLight: '#4E8E43', inkLight: '#386832', fillLight: '#366A31', secondary: GOLD }
 ];
 
 // 深色「水墨」底色
@@ -84,6 +86,7 @@ export function withAlpha(color: string, alpha: number): string {
 function darkScheme(a: AccentPalette): Scheme {
   return {
     primary: a.primaryDark,
+    primaryContainer: a.primaryDark,
     onPrimary: '#06201B',
     secondary: a.secondary,
     onSecondary: '#2A2100',
@@ -102,6 +105,7 @@ function darkScheme(a: AccentPalette): Scheme {
 function lightScheme(a: AccentPalette): Scheme {
   return {
     primary: a.inkLight,
+    primaryContainer: a.fillLight,
     onPrimary: '#FFFFFF',
     secondary: '#735718',
     onSecondary: '#FFFFFF',
@@ -121,6 +125,7 @@ function lightScheme(a: AccentPalette): Scheme {
 function whiteScheme(a: AccentPalette): Scheme {
   return {
     primary: a.inkLight,
+    primaryContainer: a.fillLight,
     onPrimary: '#FFFFFF',
     secondary: '#735718',
     onSecondary: '#FFFFFF',

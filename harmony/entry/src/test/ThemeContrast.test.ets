@@ -27,6 +27,13 @@ export default function themeContrastTest(): void {
             readable(s.secondary, bg);
             readable(s.onSurfaceVariant, bg);
           }
+          readable(s.onPrimary, s.primaryContainer);
+          readable(s.onSurfaceVariant, s.surfaceVariant);
+          if (i === 3 && !s.isDark) {
+            expect(s.primaryContainer).assertEqual('#366A31');
+            expect(s.primary).assertEqual('#386832');
+            expect(ACCENTS[i].primaryLight).assertEqual('#4E8E43');
+          }
           readable(s.onPrimary, s.primary);
           readable(s.onSecondary, s.secondary);
           const strip = lerpColor(s.background, s.surface, 0.6);

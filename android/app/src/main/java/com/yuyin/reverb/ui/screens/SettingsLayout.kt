@@ -264,11 +264,11 @@ private fun PlaybackControls(
                         speeds.forEach { speed ->
                             val active = kotlin.math.abs(speed - current) < .01f
                             Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                .background(if (active) colors.primary else Color.Transparent)
+                                .background(if (active) colors.primaryContainer else Color.Transparent)
                                 .selectable(active, role = Role.RadioButton) { selectSpeed(speed) }
                                 .heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
                                 Text(speedLabel(speed), fontSize = 13.sp,
-                                    color = if (active) colors.onPrimary else colors.onSurface)
+                                    color = if (active) colors.onPrimaryContainer else colors.onSurface)
                             }
                         }
                     }
