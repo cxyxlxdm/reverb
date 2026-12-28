@@ -1037,4 +1037,5 @@
     <string name="mod_rename">Renommer</string>
     <string name="mod_deleted">Raccourcis supprimés</string>
     <string name="mod_switch">Changer de scène</string>
+    <string name="mod_menu">Ouvrir le menu</string>
 </resources>

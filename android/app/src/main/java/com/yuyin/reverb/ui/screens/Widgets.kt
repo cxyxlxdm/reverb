@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -143,6 +144,11 @@ fun ScreenHeader(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             modifier = Modifier.heightIn(min = 48.dp)
         ) {
+            LocalOpenMenu.current?.let { open ->
+                IconButton(onClick = open) {
+                    Icon(Icons.Rounded.Menu, stringResource(R.string.mod_menu))
+                }
+            }
             // 始终按原标题测量，更新提示只占据它的矩形，不能改变第一行的屏幕位置。
             Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                 Text(
@@ -196,3 +202,5 @@ fun ScreenHeader(
         }
     }
 }
+
+internal val LocalOpenMenu = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }

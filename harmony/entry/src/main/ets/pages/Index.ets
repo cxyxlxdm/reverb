@@ -1120,7 +1120,7 @@ struct Index {
   targetPage(id: string) {
     if (id === 'discover') {
       DiscoverPage({
-        onSettings: () => { this.stack.pushPathByName('settings', null); },
+        onMenu: () => this.openDrawer(),
         scheme: this.scheme(),
         fontScale: this.fontScale(),
         active: (this.tabKind === 0 && this.stack.size() === 0) || this.temporary === 'discover',
@@ -1150,7 +1150,7 @@ struct Index {
       })
     } else if (id === 'inbox') {
       FeedPage({
-        onSettings: () => { this.stack.pushPathByName('settings', null); },
+        onMenu: () => this.openDrawer(),
         active: this.tabKind === 2 || this.temporary === 'inbox',
         scheme: this.scheme(),
         fontScale: this.fontScale(),
@@ -1177,7 +1177,7 @@ struct Index {
       })
     } else if (allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) {
       LibraryPage({
-        onSettings: () => { this.stack.pushPathByName('settings', null); },
+        onMenu: () => this.openDrawer(),
         initialSection: this.sectionFor(id),
         onBack: () => { this.stack.pushPathByName('settings', null); },
         scheme: this.scheme(),
@@ -1443,31 +1443,6 @@ struct Index {
           )
       }
 
-      // 左侧起手区:横向整屏都能起手(原先只有屏宽 38%,靠右一点就拉不出来);
-      // 透明且不拦下层点击(HitTestMode.Transparent),只认向右的横向拖动。
-      if (!this.drawerOpen) {
-        Row()
-          .width('100%')
-          // 底栏那一条的横滑交给 HdsTabs 切页,不能被这里抢成抽屉起手。
-          // 栏顶 = 窗口高 − 手势避让区 − TAB_BAR_H。
-          .height(Math.max(0, this.windowHvp - this.bottomInset - this.tabHeight()))
-          .position({ x: 0, y: 0 })
-          .hitTestBehavior(HitTestMode.Transparent)
-          .gesture(
-            PanGesture({ direction: PanDirection.Right, distance: 4 })
-              .onActionStart(() => {
-                this.drawerDragging = true;
-                this.drawerStartFrac = 0;
-                this.drawerOpen = true;
-              })
-              .onActionUpdate((e: GestureEvent) => {
-                if (!this.drawerDragging) return;
-                this.drawerFrac = this.clampFrac(e.offsetX / this.drawerW());
-              })
-              .onActionEnd(() => { this.endDrawerDrag(); })
-              .onActionCancel(() => { this.endDrawerDrag(); })
-          )
-      }
     }
     .width('100%')
     .height('100%')
@@ -1503,12 +1478,18 @@ struct Index {
     }
   }
 
+  // 仅按钮打开，分类条、分类分页和音乐分页拥有完整的左右滑动。
+  private openDrawer(): void {
+    this.drawerOpen = true;
+    this.getUIContext().animateTo({ duration: 240, curve: Curve.EaseOut }, () => { this.drawerFrac = 1; });
+  }
+
   private closeDrawer(): void {
     this.drawerDragging = false;
     this.getUIContext().animateTo({ duration: 260, curve: Curve.Friction }, () => {
       this.drawerFrac = 0;
     });
-    setTimeout(() => { this.drawerOpen = false; }, 280);
+    setTimeout(() => { if (this.drawerFrac < 0.01) this.drawerOpen = false; }, 280);
   }
 
   /// 抽屉里的一行:图标圆角底 + 文字(与 Android DrawerItem 同形)。

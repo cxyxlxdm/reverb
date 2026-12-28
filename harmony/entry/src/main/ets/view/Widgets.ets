@@ -173,7 +173,7 @@ export class Sym {
 /// 顶层页大标题头:标题 + 可选副标 + 右侧动作插槽 + 下方一道「梁金」细线。
 @Component
 export struct ScreenHeader {
-  onSettings?: () => void;
+  onMenu?: () => void;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @Prop notice: string = '';
@@ -192,9 +192,9 @@ export struct ScreenHeader {
       // (发现/音阁)动作键会差出半个副标题的高度,随机电台与设置按钮就不在
       // 同一条水平线上了(与 Android ScreenHeader 同一修法)。
       Row() {
-        if (this.onSettings) {
-          Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
-            .width(44).height(44).accessibilityText(L.s('nav_settings')).onClick(() => this.onSettings?.())
+        if (this.onMenu) {
+          Glyph({ symbol: $r('sys.symbol.line_3_horizontal'), dim: 22, color: this.scheme.primary })
+            .width(44).height(44).accessibilityText(L.s('mod_menu')).onClick(() => this.onMenu?.())
         }
         if (this.notice.length > 0) {
           Button(this.notice).fontColor(this.scheme.primary).backgroundColor(Color.Transparent)

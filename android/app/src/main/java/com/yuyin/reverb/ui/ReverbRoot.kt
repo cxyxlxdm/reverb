@@ -95,13 +95,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerId
-import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -377,7 +371,7 @@ private fun FullScreen(content: @Composable () -> Unit) {
  * 1.1.6 结构调整:
  * - 底栏三格(发现 / 追更 / 音阁):电台挪进音阁菜单「哔哩哔哩」下面,设置挪进左侧抽屉;
  * - 玻璃胶囊栏贴底撑满整宽,横滑切 tab 保留;
- * - 主界面左侧约 38% 区域往右滑拉出侧边抽屉(设置 / 听觉足迹,底部日夜切换);
+ * - 点页头菜单打开侧边抽屉(设置 / 听觉足迹,底部日夜切换);
  *   抽屉在主界面下层、与主界面同层推拉(主界面右移让出抽屉),对齐 DeepSeek 的侧边栏效果。
  */
 @Composable
@@ -469,19 +463,11 @@ private fun MainShell(
         }
     }
 
-    // ── 侧边抽屉(主界面左侧约 38% 区域往右滑拉出,DeepSeek 式同层推拉)──
+    // ── 侧边抽屉(只由菜单按钮打开，页面横向手势由内容消费)──
     val density = LocalDensity.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val screenWidthPx = with(density) { screenWidthDp.dp.toPx() }
     val drawerWidthDp = minOf(300.dp, (screenWidthDp * 0.78f).dp)
     val drawerWidthPx = with(density) { drawerWidthDp.toPx() }
-    // 起手区:与 Harmony 对齐,横向整屏都能起手(原先只到屏宽 38%,靠右一点就拉不出来);
-    // 最靠左那一条仍留给系统返回手势,不跟它抢。
-    val gestureInsetLeftPx = WindowInsets.systemGestures.getLeft(density, LayoutDirection.Ltr).toFloat()
-    // 底部胶囊栏那一条横滑是「切 tab」,不是抽屉起手。起手区只到栏顶为止,
-    // 否则在发现 tab 上按住底栏往旁边拖会被抢成右滑拉抽屉。
-    val bottomBarTopFromBottomPx = with(density) { GLASS_BAR_H.toPx() } +
-        WindowInsets.navigationBars.getBottom(density)
     // 抽屉进度 0..1:拖动时直接跟手写状态,松手/点按后用 animate() 弹簧补齐。
     var drawerFraction by remember { mutableFloatStateOf(0f) }
     var drawerMounted by remember { mutableStateOf(false) }
@@ -554,45 +540,6 @@ private fun MainShell(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            // 主界面横向按下并右滑 → 拉出抽屉;二级页 / 抽屉已打开时不走这里。
-            // 1.1.8.1 的回归:包装器已经 awaitFirstDown 过一次,块内再 awaitFirstDown 会等下一次按下,
-            // 把起手整次吞掉;判轴循环只以 isRejected() 为退出条件,又永远走不到后面的拖动分支。
-            // 现在由包装器把起手事件直接传进来,判轴确认后立刻挂载并跟手。
-            .pointerInput(drawerWidthPx, screenWidthPx, gestureInsetLeftPx) {
-                awaitHorizontalDrawerGestures { down ->
-                    // 二级页打开时不响应抽屉手势(它在最上层,左滑属于它自己)。
-                    if (drawerMounted || openSection != null || selectedKind == "music") return@awaitHorizontalDrawerGestures
-                    // 只让出最左侧系统返回手势边距,其余横向区域都能起手(与 Harmony 对齐)。
-                    if (down.position.x < gestureInsetLeftPx) return@awaitHorizontalDrawerGestures
-                    // 底栏横滑是切 tab:按下点落在胶囊栏(含导航避让区)里就整段放弃,
-                    // 绝不进入抽屉手势。
-                    if (down.position.y > size.height - bottomBarTopFromBottomPx) return@awaitHorizontalDrawerGestures
-                    // 判轴走 Initial 阶段:在横向列表 / 分类条之前观察,确认横向意图后再 consume,
-                    // 这样抽屉不会被横向子组件抢走,而纵向滚动在确认前一直交给列表。
-                    val touchSlop = viewConfiguration.touchSlop
-                    DrawerDragDetector.start(down.position.x, down.position.y, touchSlop)
-                    var dragging = false
-                    while (true) {
-                        val change = awaitNextDrawerChangeOrCancellation(down.id) ?: break
-                        DrawerDragDetector.observe(change.position.x, change.position.y)
-                        if (DrawerDragDetector.isRejected()) break
-                        if (!dragging) {
-                            if (!DrawerDragDetector.isAccepted()) continue
-                            dragging = true
-                            drawerMounted = true
-                        }
-                        change.consume()
-                        drawerFraction = ((change.position.x - down.position.x) / drawerWidthPx).coerceIn(0f, 1f)
-                    }
-                    if (dragging) {
-                        if (drawerFraction > 0.35f) {
-                            slideDrawer(1f)
-                        } else {
-                            slideDrawer(0f) { drawerMounted = false }
-                        }
-                    }
-                }
-            }
     ) {
         // ── 侧边抽屉(在主界面下层,与主界面同一 z 轴高度;主界面整体右移让出抽屉)──
         if (drawerMounted) {
@@ -714,7 +661,11 @@ private fun MainShell(
                 .background(MaterialTheme.colorScheme.background)
                 .statusBarsPadding()
         ) {
-            CompositionLocalProvider(LocalGlassBottomPad provides bottomPad) {
+            CompositionLocalProvider(
+                LocalGlassBottomPad provides bottomPad,
+                com.yuyin.reverb.ui.screens.LocalOpenMenu provides
+                    (if (selectedKind == "discover" || selectedKind == "inbox") ::openDrawer else null)
+            ) {
                 if (seenDiscover || selectedKind == "discover") Box(
                     Modifier
                         .fillMaxSize()
@@ -926,38 +877,6 @@ private fun MainShell(
                             }
                         }
                 )
-            }
-        }
-    }
-}
-
-/** 在 Initial 阶段取被跟踪手指的下一帧;手指抬起或从事件里消失即结束本次手势。 */
-private suspend fun AwaitPointerEventScope.awaitNextDrawerChangeOrCancellation(
-    pointerId: PointerId,
-): PointerInputChange? {
-    while (true) {
-        val event = awaitPointerEvent(pass = PointerEventPass.Initial)
-        val change = event.changes.firstOrNull { it.id == pointerId } ?: continue
-        return change.takeIf { it.pressed }
-    }
-}
-
-/// 一次按下只取一次起手事件并直接交给 [onGesture],结束后等所有手指抬起再接下一次。
-/// 1.1.8.1 在这里先 awaitFirstDown 一次、块内又 awaitFirstDown 一次,导致每次起手都被吞掉。
-private suspend fun PointerInputScope.awaitHorizontalDrawerGestures(
-    onGesture: suspend AwaitPointerEventScope.(PointerInputChange) -> Unit,
-) {
-    awaitPointerEventScope {
-        while (true) {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            try {
-                onGesture(down)
-            } finally {
-                DrawerDragDetector.finish()
-            }
-            // 与 Compose 的 awaitEachGesture 对齐:手指没抬完就不开始下一次,避免把中途加指当成新手势。
-            while (currentEvent.changes.any { it.pressed }) {
-                awaitPointerEvent(PointerEventPass.Initial)
             }
         }
     }
