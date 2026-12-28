@@ -79,6 +79,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.yuyin.reverb.ui.components.MINI_MORPH_SLOPE
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -493,6 +498,28 @@ private fun MainShell(
 
     val currentEpisode by PlayerController.current.collectAsStateWithLifecycle()
     val playing = currentEpisode != null
+    var collapsed by remember(playing, selectedKind, openSection) { mutableStateOf(false) }
+    val threshold = with(density) { MINI_MORPH_SLOPE.toPx() }
+    val scroll = remember(threshold, playing, selectedKind, openSection) {
+        object : NestedScrollConnection {
+            private var distance = 0f
+            fun restore() {
+                distance = 0f
+                collapsed = false
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (!playing || openSection != null || source != NestedScrollSource.Drag) return Offset.Zero
+                val dy = -consumed.y
+                if (dy * distance < 0f) distance = 0f
+                distance += dy
+                if (distance >= threshold) {
+                    distance = 0f
+                    collapsed = true
+                } else if (distance <= -threshold) restore()
+                return Offset.Zero
+            }
+        }
+    }
     /// 关闭播放条的粒子消散请求(tab 外壳一份,FloatingMini 自己另有一份 —— 两个外壳互不可见)。
     val dissolve = remember { DissolveRequest() }
 
@@ -668,6 +695,7 @@ private fun MainShell(
                         .fillMaxSize()
                         .zIndex(if (selectedKind == 0) Z_VISIBLE else Z_HIDDEN)
                         .tabKept(selectedKind != 0)
+                        .nestedScroll(scroll)
                 ) {
                     DiscoverScreen(
                         onOpen = { p -> rootNav.openPodcast(p.feedUrl, p.title, p.author, p.artworkUrl) },
@@ -681,6 +709,7 @@ private fun MainShell(
                             .fillMaxSize()
                             .zIndex(if (selectedKind == 2) Z_VISIBLE else Z_HIDDEN)
                             .tabKept(selectedKind != 2)
+                            .nestedScroll(scroll)
                     ) {
                         FeedScreen(visible = selectedKind == 2, scrollTopToken = feedTopToken, onDiscover = {
                             select(0)
@@ -695,6 +724,7 @@ private fun MainShell(
                             .fillMaxSize()
                             .zIndex(if (selectedKind == 3) Z_VISIBLE else Z_HIDDEN)
                             .tabKept(selectedKind != 3)
+                            .nestedScroll(scroll)
                     ) {
                         LibraryScreen(
                             onOpenSection = { id -> openSection = id },
@@ -726,6 +756,12 @@ private fun MainShell(
             // 包括系统禁用模糊时。玻璃的描边、透镜和跟手动画仍由胶囊绘制。
             val backing = MaterialTheme.colorScheme.background
             val fade = 24.dp
+            // 让位量恒定，收束时只把底色和遮罩跟随播放条下移。
+            val fadeOffset by animateDpAsState(
+                targetValue = if (collapsed) MINI_GAP + MINI_H else 0.dp,
+                animationSpec = spring(dampingRatio = MINI_MORPH_DAMP, stiffness = MINI_MORPH_STIFFNESS),
+                label = "miniBackdrop"
+            )
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -736,7 +772,8 @@ private fun MainShell(
                     .graphicsLayer { alpha = 1f - drawerP }
                     .background(Brush.verticalGradient(
                         colors = listOf(backing.copy(alpha = 0f), backing),
-                        endY = with(density) { fade.toPx() }
+                        startY = with(density) { fadeOffset.toPx() },
+                        endY = with(density) { (fadeOffset + fade).toPx() }
                     ))
                     .padding(top = fade)
                     .onSizeChanged { overlayPx = it.height }
@@ -757,18 +794,19 @@ private fun MainShell(
                         selected = selectedIndex,
                         onSelect = { i -> select(i) },
                         onDoubleTap = { i -> requestScrollTop(i) },
-                        collapsed = false,
+                        collapsed = collapsed,
                         modifier = Modifier.align(Alignment.BottomCenter)
+                            .then(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier)
                     )
                     MiniPlayerBar(
                         onExpand = onOpenPlayer,
                         onOpenQueue = { rootNav.navigate("queue") },
                         onDissolveRequest = { dissolve.burst(it) },
-                        collapsed = false,
-                        collapseIntoBar = false,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = GLASS_BAR_H + MINI_GAP)
+                        collapsed = collapsed,
+                        ballIcon = tabs.getOrNull(selectedIndex)?.icon,
+                        onRestore = { scroll.restore() },
+                        collapseIntoBar = true,
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
             }

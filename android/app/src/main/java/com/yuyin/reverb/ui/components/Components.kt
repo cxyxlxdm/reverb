@@ -1236,14 +1236,12 @@ val MINI_SIDE_PAD = 16.dp
  * ⚠️ 于是原先那条已知代价("封面在两态间是瞬移,因为 [Artwork] 的边长是它内部 `size: Int`,
  * 父层属性动画管不到")**不再适用**:尺寸不变,只剩圆角在 8dp 与圆之间瞬切。
  *
- * 横向代价是标题区少 4dp(相对 36 那版):411dp 屏、收束态扣掉球槽 60 + 内白 22 +
- * 四枚命中框 136 之后,标题仍有 ≈95dp,「这一条在放什么」还读得出来。
  */
 val MINI_COVER_WIDE = 40
 val MINI_COVER_NARROW = 40
 
-/** 播放/暂停、下一集、队列三枚按钮的**图标**边长(鸿蒙装机三档改判后定在 16,本端同档)。 */
-val MINI_SYMBOL = 16.dp
+/** 图标尺寸独立于触控区域。 */
+val MINI_SYMBOL = 20.dp
 
 /** 播放与待播始终保留完整热区。宽度不足时先让出下一集。 */
 val MINI_HIT = 48.dp
@@ -1251,9 +1249,8 @@ val MINI_HIT = 48.dp
 /** 胶囊左内边距:封面左缘对齐页面文字(两态同值,含义不同 —— 收束态它只是头部留白)。 */
 val MINI_PAD_START = 14.dp
 
-/** 胶囊右内边距,**按态两档**:展开 16 / 收束 8(收束态三枚按钮离胶囊右 8dp 装机读着合适)。 */
-val MINI_PAD_END = 16.dp
-val MINI_PAD_END_COLLAPSED = 8.dp
+/** 待播固定在胶囊右端，收束动画不移动它的横向触控边界。 */
+val MINI_PAD_END = 8.dp
 
 /**
  * 收束态左端那颗球的**槽宽**(与栏等高那一档,参考片是 56×56 的方槽)。
@@ -1392,7 +1389,6 @@ fun MiniPlayer(
     // 在频道详情页由调用方关掉(见 [coverChannelJump] 的第三条门)。
     val coverJump = coverChannelJump(episode, coverOpensChannel)
     val openChannelLabel = stringResource(R.string.a11y_open_channel)
-    val endPad = MINI_PAD_END + (MINI_PAD_END_COLLAPSED - MINI_PAD_END) * fc
     val btnHit = MINI_HIT
     val titleSpace = 96.dp * LocalDensity.current.fontScale
     // 落点:展开态抬到栏上方再留一道缝,收束态落进栏那一条带里(与 [blockH] 同源同一条曲线)。
@@ -1408,8 +1404,9 @@ fun MiniPlayer(
             .padding(horizontal = MINI_SIDE_PAD)
             .padding(bottom = lift)
     ) {
-        val available = maxWidth - slotW - MINI_PAD_START - endPad - btnHit * 2
-        val showNext = hasNext && !episode.isLive && available >= titleSpace + cover.dp + 10.dp + btnHit
+        val available = maxWidth - slotW - MINI_PAD_START - MINI_PAD_END - btnHit * 2
+        val showNext = !collapsed && fc == 0f && hasNext && !episode.isLive &&
+            available >= titleSpace + cover.dp + 10.dp + btnHit
         val showCover = available >= 64.dp + cover.dp + 10.dp
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (ballIcon != null) {
@@ -1464,7 +1461,7 @@ fun MiniPlayer(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = MINI_PAD_START, end = endPad),
+                        .padding(start = MINI_PAD_START, end = MINI_PAD_END),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
@@ -1515,9 +1512,9 @@ fun MiniPlayer(
                             )
                         }
                     }
-                    // 三枚相邻不留缝(理由见 [MINI_HIT])
+                    // 每个按钮占满独立的 48dp 方格，点击区不跟着图标裁圆。
                     Box(
-                        Modifier.size(btnHit).clip(CircleShape).clickable(onClick = onToggle),
+                        Modifier.size(btnHit).clickable(onClick = onToggle),
                         contentAlignment = Alignment.Center
                     ) {
                         if (buffering) {
@@ -1540,7 +1537,6 @@ fun MiniPlayer(
                     if (showNext) Box(
                         Modifier
                             .size(btnHit)
-                            .clip(CircleShape)
                             .clickable(onClick = onNext),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1553,7 +1549,7 @@ fun MiniPlayer(
                     }
                     // 队列入口:位次与 macOS 底部条/鸿蒙迷你条一致 —— 都在最右
                     Box(
-                        Modifier.size(btnHit).clip(CircleShape).clickable(onClick = onOpenQueue),
+                        Modifier.size(btnHit).clickable(onClick = onOpenQueue),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
