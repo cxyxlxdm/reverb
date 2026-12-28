@@ -660,3 +660,6 @@
 "随心听将继续，手动待播需点按播放" = "Le mix de podcasts continue. Touchez un épisode de la file pour le lire.";
 "来源列表" = "Liste source";
 "暂无手动待播" = "Aucun épisode ajouté";
+"上一集" = "Épisode précédent";
+"快退 %lld 秒" = "Reculer de %lld secondes";
+"快进 %lld 秒" = "Avancer de %lld secondes";

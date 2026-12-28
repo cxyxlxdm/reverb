@@ -73,6 +73,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -533,18 +537,20 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (String
         }
 
         Spacer(Modifier.height(20.dp))
-        // 主控制行:快退 · 上一集 · 播放 · 下一集 · 快进
+        // 主控制行:上一集 · 快退 · 播放 · 快进 · 下一集
         // 直播流只留中间那颗播放键:它没有可跳的时间轴,也没有"下一集"可去(播完不续播,
         // 见 PlayerController 的 STATE_ENDED 分支)。
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!liveNoTimeline) SkipButton(seconds = backSec, forward = false) { PlayerController.skipBackward() }
-            PrevNextButton(next = false, enabled = hasPrev && !liveNoTimeline) { PlayerController.previous() }
+            if (!liveNoTimeline) {
+                PrevNextButton(next = false, enabled = hasPrev) { PlayerController.previous() }
+                SkipButton(seconds = backSec, forward = false) { PlayerController.skipBackward() }
+            }
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primary,
@@ -561,8 +567,10 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (String
                     )
                 }
             }
-            PrevNextButton(next = true, enabled = hasNext && !liveNoTimeline) { PlayerController.next() }
-            if (!liveNoTimeline) SkipButton(seconds = fwdSec, forward = true) { PlayerController.skipForward() }
+            if (!liveNoTimeline) {
+                SkipButton(seconds = fwdSec, forward = true) { PlayerController.skipForward() }
+                PrevNextButton(next = true, enabled = hasNext) { PlayerController.next() }
+            }
         }
 
         // 剪藏 · 保存此刻 · 写批注 · 盖章。原先收在顶栏的 ⋮ 溢出菜单里,但顶栏在
@@ -1108,38 +1116,34 @@ private fun formatSpeed(speed: Float): String =
 /** 上一集 / 下一集按钮:不可用时置灰。 */
 @Composable
 private fun PrevNextButton(next: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(52.dp)) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(
             if (next) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious,
             contentDescription = stringResource(if (next) R.string.a11y_next else R.string.a11y_prev),
             tint = if (enabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
-            modifier = Modifier.size(34.dp)
+            modifier = Modifier.size(25.dp)
         )
     }
 }
 
 @Composable
 private fun SkipButton(seconds: Int, forward: Boolean, onClick: () -> Unit) {
-    // 图标居中(与播放/上一集/下一集图标对齐),秒数悬在图标下一行、不顶高图标
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.height(76.dp)) {
-        IconButton(onClick = onClick, modifier = Modifier.size(52.dp)) {
+    val label = stringResource(if (forward) R.string.a11y_skip_fwd else R.string.a11y_skip_back, seconds)
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Box(Modifier.clearAndSetSemantics { contentDescription = label }, contentAlignment = Alignment.Center) {
             Icon(
-                Icons.Rounded.Replay,
-                contentDescription = stringResource(if (forward) R.string.a11y_skip_fwd else R.string.a11y_skip_back, seconds),
+                Icons.Rounded.Replay, contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier
-                    .size(32.dp)
-                    .then(if (forward) Modifier.graphicsLayer(scaleX = -1f) else Modifier)
+                modifier = Modifier.size(40.dp).then(if (forward) Modifier.graphicsLayer(scaleX = -1f) else Modifier)
+            )
+            // 数字是图标的一部分，只镜像箭头。放大字号时保持数字在环内。
+            Text(
+                seconds.toString(), color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.SemiBold, fontSize = (11f / LocalDensity.current.fontScale).sp,
+                lineHeight = (13f / LocalDensity.current.fontScale).sp,
+                modifier = Modifier.offset(y = 3.dp)
             )
         }
-        Text(
-            "$seconds",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset(y = 22.dp)
-        )
     }
 }
 

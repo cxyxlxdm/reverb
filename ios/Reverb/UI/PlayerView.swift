@@ -405,27 +405,48 @@ struct PlayerView: View {
     }
 
     private func transportRow(_ ep: Episode) -> some View {
-        HStack(spacing: 26) {
+        HStack(spacing: 0) {
             if !ep.isLive {
-                controlButton("gobackward.\(min(env.settings.skipBackSec, 30))", size: 24) { player.skipBackward() }
-                    .accessibilityLabel(Text("快退"))
+                controlButton("backward.fill", size: 18) { player.previous() }
+                    .accessibilityLabel(Text("上一集"))
+                    .disabled(!player.hasPrev)
+                Spacer(minLength: 0)
+                skipButton(seconds: settings.skipBackSec, forward: false)
+                Spacer(minLength: 0)
             }
-            controlButton("backward.fill", size: 22) { player.previous() }
-                .disabled(!player.hasPrev || ep.isLive)
             Button { player.togglePlayPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                     .font(.system(size: 66))
                     .foregroundStyle(player.buffering && !player.isPlaying ? Color.secondary : accent)
             }
             .accessibilityLabel(player.isPlaying ? Text("暂停") : Text("播放"))
-            controlButton("forward.fill", size: 22) { player.next() }
-                .disabled(!player.hasNext || ep.isLive)
             if !ep.isLive {
-                controlButton("goforward.\(min(env.settings.skipForwardSec, 60))", size: 24) { player.skipForward() }
-                    .accessibilityLabel(Text("快进"))
+                Spacer(minLength: 0)
+                skipButton(seconds: settings.skipForwardSec, forward: true)
+                Spacer(minLength: 0)
+                controlButton("forward.fill", size: 18) { player.next() }
+                    .accessibilityLabel(Text("下一集"))
+                    .disabled(!player.hasNext)
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func skipButton(seconds: Int, forward: Bool) -> some View {
+        Button {
+            if forward { player.skipForward() } else { player.skipBackward() }
+        } label: {
+            ZStack {
+                Image(systemName: forward ? "goforward" : "gobackward").font(.system(size: 29))
+                Text(verbatim: String(seconds))
+                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .offset(y: 2)
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(forward ? Text("快进 \(seconds) 秒") : Text("快退 \(seconds) 秒"))
     }
 
     private func controlButton(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {

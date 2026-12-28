@@ -655,3 +655,6 @@
 "随心听将继续，手动待播需点按播放" = "La mezcla de pódcasts continúa. Toca un episodio de la cola para reproducirlo.";
 "来源列表" = "Lista de origen";
 "暂无手动待播" = "No hay episodios en la cola";
+"上一集" = "Episodio anterior";
+"快退 %lld 秒" = "Retroceder %lld segundos";
+"快进 %lld 秒" = "Avanzar %lld segundos";
