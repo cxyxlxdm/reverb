@@ -2703,6 +2703,34 @@
     {
       "name": "night_end",
       "value": "Fin del episodio"
+    },
+    {
+      "name": "handoff_mark",
+      "value": "Última posición confirmada"
+    },
+    {
+      "name": "handoff_here",
+      "value": "Continuar aquí"
+    },
+    {
+      "name": "handoff_wait",
+      "value": "Esperando la pausa y la confirmación"
+    },
+    {
+      "name": "handoff_mine",
+      "value": "Reproduciendo aquí"
+    },
+    {
+      "name": "handoff_resume",
+      "value": "El otro dispositivo se detuvo. Reanudar aquí"
+    },
+    {
+      "name": "handoff_lost",
+      "value": "Transferencia sin confirmar. Vuelve a conectar o reanuda en el dispositivo original."
+    },
+    {
+      "name": "handoff_rule",
+      "value": "Mantén esta página abierta en ambos dispositivos. La reproducción comienza aquí tras la pausa y la confirmación de la posición."
     }
   ]
 }

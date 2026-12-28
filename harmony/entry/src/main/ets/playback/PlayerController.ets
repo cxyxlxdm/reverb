@@ -1388,14 +1388,17 @@ export class PlayerController {
    * `pausePlayback()` 是 fire-and-forget,这里要等它落地(`playbackActionTask`)才读位置;
    * 否则读到的是 AVPlayer 还在走的那一帧。与 Android `PlayerController.pauseForHandoff` 同构。
    */
-  async pauseForHandoff(): Promise<number> {
+  async pauseForHandoff(): Promise<number | null> {
     if (this.isPlaying || this.playbackDesiredPlaying) {
       this.pausePlayback();
       await this.playbackActionTask.catch((e: Error): void => {
         Log.w('Player', `交接暂停失败 ${e.message}`);
       });
     }
-    return Math.max(0, this.positionMs);
+    const paused = this.player;
+    if (this.playbackDesiredPlaying || !paused || paused.state !== 'paused') return null;
+    const ms = paused.currentTime;
+    return Number.isFinite(ms) && ms >= 0 ? ms : Math.max(0, this.positionMs);
   }
 
   private async pausePlaybackAsync(actionGeneration: number): Promise<void> {

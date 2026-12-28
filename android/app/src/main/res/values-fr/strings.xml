@@ -953,4 +953,11 @@
     <string name="night_pause">Pause</string>
     <string name="night_play">Reprendre</string>
     <string name="night_end">Fin de l’épisode</string>
+    <string name="handoff_mark">Dernière position confirmée</string>
+    <string name="handoff_here">Continuer ici</string>
+    <string name="handoff_wait">En attente de la pause et de la confirmation</string>
+    <string name="handoff_mine">Lecture sur cet appareil</string>
+    <string name="handoff_resume">Autre appareil arrêté. Reprendre ici</string>
+    <string name="handoff_lost">Transfert non confirmé. Reconnectez-vous ou reprenez sur l’appareil initial.</string>
+    <string name="handoff_rule">Gardez cette page ouverte sur les deux appareils. La lecture commence ici après la pause et la confirmation de la position.</string>
 </resources>

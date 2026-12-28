@@ -65,20 +65,18 @@ export default function lanSyncLiveTest(): void {
       expect(e.rttMs).assertEqual(0);
     });
 
-    it('交接位置加的是往返的一半', 0, () => {
-      expect(LanSyncLive.handoffPosition(60000, 400, 1.0, 600000)).assertEqual(60200);
-      // 2 倍速时,同样的往返会多走一倍
-      expect(LanSyncLive.handoffPosition(60000, 400, 2.0, 600000)).assertEqual(60400);
+    it('交接位置沿用确认时刻', 0, () => {
+      expect(LanSyncLive.handoffPosition(60001, 600000)).assertEqual(60001);
     });
 
-    it('交接位置在结尾前留一秒半', 0, () => {
-      expect(LanSyncLive.handoffPosition(599000, 400, 1.0, 600000)).assertEqual(598500);
-      // 时长不足一秒半时不夹
-      expect(LanSyncLive.handoffPosition(0, 0, 1.0, 1000)).assertEqual(0);
+    it('最后一秒也不提前', 0, () => {
+      expect(LanSyncLive.handoffPosition(599999, 600000)).assertEqual(599999);
+      expect(LanSyncLive.handoffPosition(900, 1000)).assertEqual(900);
     });
 
     it('交接位置能容忍异常输入', 0, () => {
-      expect(LanSyncLive.handoffPosition(-1000, -50, 0, 0)).assertEqual(0);
+      expect(LanSyncLive.handoffPosition(-1000, 0)).assertEqual(0);
+      expect(LanSyncLive.handoffPosition(1000, 999)).assertEqual(999);
     });
 
     it('状态帧往返且不带 shownotes', 0, () => {

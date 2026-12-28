@@ -2703,6 +2703,34 @@
     {
       "name": "night_end",
       "value": "Fin de l’épisode"
+    },
+    {
+      "name": "handoff_mark",
+      "value": "Dernière position confirmée"
+    },
+    {
+      "name": "handoff_here",
+      "value": "Continuer ici"
+    },
+    {
+      "name": "handoff_wait",
+      "value": "En attente de la pause et de la confirmation"
+    },
+    {
+      "name": "handoff_mine",
+      "value": "Lecture sur cet appareil"
+    },
+    {
+      "name": "handoff_resume",
+      "value": "Autre appareil arrêté. Reprendre ici"
+    },
+    {
+      "name": "handoff_lost",
+      "value": "Transfert non confirmé. Reconnectez-vous ou reprenez sur l’appareil initial."
+    },
+    {
+      "name": "handoff_rule",
+      "value": "Gardez cette page ouverte sur les deux appareils. La lecture commence ici après la pause et la confirmation de la position."
     }
   ]
 }

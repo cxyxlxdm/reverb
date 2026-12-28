@@ -158,7 +158,7 @@ actor LanSyncLive {
     private var lastSignature = "none"
     private var lastSentAt: Int64 = 0
     private var lastPositionMs = 0
-    private var takeSentAt: Int64?
+    private var requestedID: String?
     private var takeTimedOut = false
 
     init(
@@ -205,20 +205,16 @@ actor LanSyncLive {
 
     /// 用户点「在此设备继续」。**只发请求,不先播** —— 等对方的 `taken` 带最终位置回来。
     func take() async throws {
-        guard !stopped, takeSentAt == nil, !takeTimedOut,
-              lastPeerStatus?.playing == true, lastPeerStatus?.episode != nil else { return }
-        takeSentAt = LanPlaybackStatus.nowMs()
-        try await send(["t": "take"])
+        guard !stopped, requestedID == nil, !takeTimedOut,
+              lastPeerStatus?.playing == true, let id = lastPeerStatus?.episode?.id else { return }
+        requestedID = id
+        try await send(["t": "take", "expected": id])
     }
 
     /// 超时后取消这次请求:迟到的 `taken` 不再把播放器拽走。
     func cancelTake() {
-        takeSentAt = nil
+        requestedID = nil
         takeTimedOut = true
-    }
-
-    func allowTakeAgain() {
-        takeTimedOut = false
     }
 
     // MARK: - 帧
@@ -256,6 +252,11 @@ actor LanSyncLive {
             }
 
         case "take":
+            guard !stopped else { return }
+            if let expected = frame["expected"] as? String, await provider()?.episode?.id != expected {
+                try await send(["t": "taken", "none": true])
+                return
+            }
             if let status = await pauseForTake() {
                 try await send(status.frame("taken"))
             } else {
@@ -263,19 +264,11 @@ actor LanSyncLive {
             }
 
         case "taken":
-            let sentAt = takeSentAt
-            takeSentAt = nil
-            guard !stopped, sentAt != nil else { return }
-            if (frame["none"] as? Bool) == true { return }
-            guard let status = LanPlaybackStatus.parse(frame), let ep = status.episode, !ep.isLive, !ep.isMusic else { return }
-            let rtt = max(0, LanPlaybackStatus.nowMs() - (sentAt ?? 0))
-            let target = Self.handoffPosition(
-                positionMs: status.positionMs,
-                rttMs: Int(rtt),
-                rate: status.rate,
-                durationMs: status.durationMs
-            )
-            await onTaken(ep, target)
+            guard !stopped, !takeTimedOut, let expected = requestedID else { return }
+            requestedID = nil
+            guard frame["playing"] as? Bool == false, let status = LanPlaybackStatus.parse(frame),
+                  let ep = status.episode, ep.id == expected, !ep.isLive, !ep.isMusic else { return }
+            await onTaken(ep, Self.handoffPosition(positionMs: status.positionMs, durationMs: status.durationMs))
 
         default:
             break
@@ -309,14 +302,9 @@ actor LanSyncLive {
         ))
     }
 
-    /// 交接位置 = 对方暂停时的位置 + 这次 `take` 往返的一半 × 对方速率。
-    /// 为什么用往返一半而不是时钟偏差:整条路径里只需要知道「消息在网线里走了多久」,
-    /// 两台的墙钟差多少与这件事无关。末尾留 1.5 秒余量,避免刚好落在结尾被判成已播完。
-    static func handoffPosition(positionMs: Int, rttMs: Int, rate: Double, durationMs: Int) -> Int {
-        let advance = Double(max(0, rttMs)) / 2.0 * max(0.1, rate)
-        var target = max(0, Int(Double(positionMs) + advance))
-        if durationMs > 1_500 { target = min(target, durationMs - 1_500) }
-        return target
+    /// 暂停之后进度不再增长。时钟估算只用于展示播放中的提示。
+    static func handoffPosition(positionMs: Int, durationMs: Int) -> Int {
+        max(0, durationMs > 0 ? min(positionMs, durationMs) : positionMs)
     }
 
     // MARK: - 本机状态推送

@@ -953,4 +953,11 @@
     <string name="night_pause">Pause</string>
     <string name="night_play">Resume</string>
     <string name="night_end">End of episode</string>
+    <string name="handoff_mark">Last confirmed position</string>
+    <string name="handoff_here">Continue here</string>
+    <string name="handoff_wait">Waiting for the other device to pause and confirm</string>
+    <string name="handoff_mine">Playing here</string>
+    <string name="handoff_resume">Other device stopped. Resume here</string>
+    <string name="handoff_lost">Transfer unconfirmed. Reconnect or resume on the original device.</string>
+    <string name="handoff_rule">Keep this page open on both devices. Playback starts here after the other device pauses and confirms the position.</string>
 </resources>

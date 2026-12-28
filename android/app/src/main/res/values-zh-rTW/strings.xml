@@ -953,4 +953,11 @@
     <string name="night_pause">暫停播放</string>
     <string name="night_play">繼續播放</string>
     <string name="night_end">本集結束</string>
+    <string name="handoff_mark">最後確認的位置</string>
+    <string name="handoff_here">在這裡繼續</string>
+    <string name="handoff_wait">等待對方暫停並確認位置</string>
+    <string name="handoff_mine">這台裝置正在播放</string>
+    <string name="handoff_resume">確認另一台已停止，在本機恢復</string>
+    <string name="handoff_lost">未確認交接。請重新連線，或在原裝置手動恢復。</string>
+    <string name="handoff_rule">請讓兩台裝置都停在此頁。對方暫停並確認位置後，這台裝置才會播放。</string>
 </resources>

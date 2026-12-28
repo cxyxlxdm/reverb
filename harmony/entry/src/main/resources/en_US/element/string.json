@@ -2703,6 +2703,34 @@
     {
       "name": "night_end",
       "value": "End of episode"
+    },
+    {
+      "name": "handoff_mark",
+      "value": "Last confirmed position"
+    },
+    {
+      "name": "handoff_here",
+      "value": "Continue here"
+    },
+    {
+      "name": "handoff_wait",
+      "value": "Waiting for the other device to pause and confirm"
+    },
+    {
+      "name": "handoff_mine",
+      "value": "Playing here"
+    },
+    {
+      "name": "handoff_resume",
+      "value": "Other device stopped. Resume here"
+    },
+    {
+      "name": "handoff_lost",
+      "value": "Transfer unconfirmed. Reconnect or resume on the original device."
+    },
+    {
+      "name": "handoff_rule",
+      "value": "Keep this page open on both devices. Playback starts here after the other device pauses and confirms the position."
     }
   ]
 }

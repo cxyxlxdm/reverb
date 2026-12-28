@@ -50,45 +50,42 @@ final class LanSyncLiveTest: XCTestCase {
 
     // MARK: - 纯判据:交接位置
 
-    func testHandoffPositionAddsHalfRoundTrip() {
-        XCTAssertEqual(
-            LanSyncLive.handoffPosition(positionMs: 60_000, rttMs: 0, rate: 1, durationMs: 3_600_000),
-            60_000
-        )
-        XCTAssertEqual(
-            LanSyncLive.handoffPosition(positionMs: 60_000, rttMs: 1_000, rate: 1, durationMs: 3_600_000),
-            60_500
-        )
-        // 倍速播放时,同样的网线时间对应对端走了两倍的内容。
-        XCTAssertEqual(
-            LanSyncLive.handoffPosition(positionMs: 60_000, rttMs: 1_000, rate: 2, durationMs: 3_600_000),
-            61_000
-        )
+    func testHandoffPositionUsesExactPause() {
+        XCTAssertEqual(LanSyncLive.handoffPosition(positionMs: 61001, durationMs: 600000), 61001)
+        XCTAssertEqual(LanSyncLive.handoffPosition(positionMs: 599999, durationMs: 600000), 599999)
+        XCTAssertEqual(LanSyncLive.handoffPosition(positionMs: 12, durationMs: 0), 12)
+        XCTAssertEqual(LanSyncLive.handoffPosition(positionMs: -1, durationMs: 10), 0)
+        XCTAssertEqual(LanSyncLive.handoffPosition(positionMs: 11, durationMs: 10), 10)
     }
 
-    func testHandoffPositionClampsNearTheEnd() {
-        // 落点必须离结尾至少 1.5 秒,否则接手的设备会立刻判「已播完」。
-        XCTAssertEqual(
-            LanSyncLive.handoffPosition(positionMs: 3_599_800, rttMs: 1_000, rate: 1, durationMs: 3_600_000),
-            3_598_500
-        )
-        // 时长本来就不足 1.5 秒(试听片段)时不夹,夹了会得到负数。
-        XCTAssertEqual(
-            LanSyncLive.handoffPosition(positionMs: 900, rttMs: 0, rate: 1, durationMs: 1_000),
-            900
-        )
-    }
-
-    func testHandoffPositionToleratesNegativeInputs() {
-        XCTAssertEqual(
-            LanSyncLive.handoffPosition(positionMs: 10_000, rttMs: -40, rate: 1, durationMs: 3_600_000),
-            10_000
-        )
-        // 速率下限 0.1:0.5× 以下(含负数/0)都按 0.1 算,别把落点算成负的。
-        XCTAssertEqual(
-            LanSyncLive.handoffPosition(positionMs: 10_000, rttMs: 1_000, rate: 0, durationMs: 3_600_000),
-            10_050
-        )
+    func testDisconnectAndLateReplyNeverStartPlayback() async throws {
+        for phase in 0...2 {
+            let inbox = Inbox()
+            let ready = Locked(false)
+            let started = Locked(false)
+            let ep = Self.episode(id: "sender", title: "渡口", description: "")
+            var status = LanPlaybackStatus(episode: ep, positionMs: 1234, durationMs: 60000,
+                                           playing: true, rate: 1, atMs: LanPlaybackStatus.nowMs())
+            let live = LanSyncLive(send: { _ in }, receive: { try await inbox.next() },
+                                   provider: { nil }, pauseForTake: { nil },
+                                   onPeer: { _, _ in ready.set { $0 = true } },
+                                   onTaken: { _, _ in started.set { $0 = true } }, onEnded: {})
+            async let loop: Void = live.run()
+            inbox.put(status.frame("pb"))
+            await Self.waitUntil("peer") { ready.get() }
+            try await live.take()
+            if phase == 1 {
+                status.playing = false
+                await live.cancelTake()
+                inbox.put(status.frame("taken"))
+            } else if phase == 2 {
+                inbox.put(status.frame("taken"))
+            }
+            try await Task.sleep(nanoseconds: 80000000)
+            inbox.close()
+            await loop
+            XCTAssertFalse(started.get())
+        }
     }
 
     // MARK: - 纯判据:线格式
@@ -211,13 +208,7 @@ final class LanSyncLiveTest: XCTestCase {
             XCTAssertLessThan(pauseIdx, playIdx, "B 必须在 A 确认暂停之后才开播")
         }
 
-        // 落点 = A 的最终位置 + 往返的一半(环回往返只有几毫秒,留 200 ms 宽)。
-        if let target = taken.get().first {
-            XCTAssertGreaterThanOrEqual(target, 61_000)
-            XCTAssertLessThanOrEqual(target, 61_200)
-        } else {
-            XCTFail("B 没有拿到交接位置")
-        }
+        XCTAssertEqual(taken.get(), [61000])
     }
 
     func testPeerCloseEndsHandoff() async throws {

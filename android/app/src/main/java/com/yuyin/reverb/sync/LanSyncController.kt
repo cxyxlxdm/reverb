@@ -60,6 +60,10 @@ data class LanHandoffState(
     val takingOver: Boolean = false,
     /** 本机此刻是否正在播这一集:同一集刚接手时不该再摆一颗「在此设备继续」。 */
     val localPlayingNow: Boolean = false,
+    val confirmed: LanPeerHint? = null,
+    val sentPause: Boolean = false,
+    val timedOut: Boolean = false,
+    val requestedId: String? = null,
     val localEpisodeId: String? = null
 )
 
@@ -217,22 +221,23 @@ class LanSyncController(
     fun takePlayback() {
         val live = live ?: return
         val h = _handoff.value
-        if (h.peerHint == null || h.takingOver) return
-        _handoff.value = h.copy(takingOver = true, note = null)
+        if (stopping || !h.available || h.peerHint?.playing != true || h.takingOver || h.timedOut) return
+        _handoff.value = h.copy(takingOver = true, note = null, requestedId = h.peerHint.episode.id,
+            confirmed = null, sentPause = false)
         takeTimeout?.cancel()
         takeTimeout = scope.launch {
             delay(TAKE_TIMEOUT_MS)
-            live.cancelTake()
-            _handoff.update {
-                if (it.takingOver) it.copy(takingOver = false, note = "对方没有回应，可以再试一次。") else it
+            withContext(Dispatchers.Main) {
+                if (live !== this@LanSyncController.live || !_handoff.value.takingOver) return@withContext
+                live.cancelTake()
+                _handoff.update { it.copy(takingOver = false, timedOut = true, requestedId = null,
+                    note = appContext.getString(com.yuyin.reverb.R.string.handoff_lost)) }
             }
         }
         scope.launch {
-            // 上一轮超时过的话 takeTimedOut 还立着;用户再点一次就是「再试」。
-            live.allowTakeAgain()
-            runCatching { live.take() }.onFailure { e ->
-                takeTimeout?.cancel()
-                _handoff.update { it.copy(takingOver = false, note = "交接请求没有发出去:${e.message}") }
+            runCatching { live.take() }.onFailure {
+                // 同一超时处理保留断线提示，不在失败后自动重试。
+                Logger.w(TAG, "交接请求未发送")
             }
         }
     }
@@ -268,10 +273,13 @@ class LanSyncController(
 
     /** 对端要接管:本机先停,再把停下来的那一刻位置交出去(顺序见 [PlayerController.pauseForHandoff])。 */
     private suspend fun pauseForTake(): LanPlaybackStatus? = withContext(Dispatchers.Main) {
+        val state = _handoff.value
+        if (stopping || !state.available || state.takingOver || !PlayerController.isPlaying.value) return@withContext null
         val paused = PlayerController.pauseForHandoff()
         if (paused == null) {
             null
         } else {
+            _handoff.update { it.copy(confirmed = LanPeerHint(paused.first, paused.second, false, false), sentPause = true) }
             LanPlaybackStatus(
                 episode = paused.first,
                 positionMs = paused.second,
@@ -283,17 +291,29 @@ class LanSyncController(
         }
     }
 
-    private suspend fun applyTaken(ep: Episode, positionMs: Long) {
+    private suspend fun applyTaken(ep: Episode, positionMs: Long) = withContext(Dispatchers.Main) {
+        val state = _handoff.value
+        if (stopping || !state.available || !state.takingOver || state.timedOut ||
+            state.requestedId != ep.id || ep.isLive || ep.isMusic) return@withContext
         takeTimeout?.cancel()
         takeTimeout = null
-        _handoff.update { it.copy(takingOver = false, note = "已在这台设备继续。") }
-        withContext(Dispatchers.Main) { PlayerController.playAt(ep, positionMs) }
-        Logger.i(TAG, "接手播放 id=${ep.id} at=${positionMs}ms")
+        _handoff.update { it.copy(takingOver = false, requestedId = null, sentPause = false,
+            confirmed = LanPeerHint(ep, positionMs, false, false),
+            note = appContext.getString(com.yuyin.reverb.R.string.lan_handoff_done)) }
+        PlayerController.playAt(ep, positionMs)
+    }
+
+    fun resumeConfirmed() {
+        val state = _handoff.value
+        val mark = state.confirmed ?: return
+        if (state.available || !state.sentPause || PlayerController.isPlaying.value || stopping) return
+        _handoff.update { it.copy(sentPause = false) }
+        PlayerController.playAt(mark.episode, mark.positionMs)
     }
 
     private fun onPeerHint(hint: LanPeerHint?) {
         _handoff.update { h ->
-            h.copy(peerHint = hint, note = if (hint != null && !h.takingOver) null else h.note)
+            h.copy(peerHint = hint, note = if (hint?.playing == true && !h.takingOver && !h.timedOut) null else h.note)
         }
     }
 
@@ -392,13 +412,17 @@ class LanSyncController(
                 onTaken = { ep, pos -> applyTaken(ep, pos) },
                 onEnded = {
                     if (!stopping) {
-                        _handoff.value = LanHandoffState(note = "另一台设备已离开，交接结束。")
+                        takeTimeout?.cancel()
+                        _handoff.update { h -> h.copy(available = false, takingOver = false, requestedId = null,
+                            peerHint = null, note = appContext.getString(if (h.takingOver || h.timedOut)
+                                com.yuyin.reverb.R.string.handoff_lost else com.yuyin.reverb.R.string.lan_handoff_left)) }
                     }
                 }
             )
             if (channel != null) {
                 live = channel
-                _handoff.value = LanHandoffState(available = true)
+                _handoff.value = LanHandoffState(available = true, localPlayingNow = PlayerController.isPlaying.value,
+                    localEpisodeId = PlayerController.current.value?.id)
                 Logger.i(TAG, "进入播放交接通道 peer=${result.peerName}")
                 channel.run()
                 live = null

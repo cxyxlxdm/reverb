@@ -294,6 +294,7 @@ export struct LanSyncDialog {
       if (this.handoff.available || this.handoff.note.length > 0) {
         HandoffSection({
           handoff: this.handoff,
+          resume: () => { this.controller?.resumeConfirmed(); },
           scheme: this.scheme,
           fontScale: this.fontScale,
           onTake: (): void => {
@@ -443,6 +444,7 @@ struct HandoffSection {
   @ObjectLink handoff: LanHandoffState;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
+  resume: () => void = () => {};
   onTake: () => void = () => {};
 
   private clockText(ms: number): string {
@@ -468,6 +470,21 @@ struct HandoffSection {
       // **停在首次渲染的形态** —— 屏幕上一直写「另一台设备还没有在播放任何内容。」,
       // 而它下面「在此设备继续」是可点的(点下去真的接过去了)。
       // 判据:对方开始播放后,这一行必须在 1~2 秒内变成「正在播放/暂停在这一集 + 集名 · 位置」。
+      if (this.handoff.confirmed !== null) {
+        Text(L.s('handoff_mark')).fontColor(this.scheme.primary)
+        Text(this.handoff.confirmed.episode.title + ' · ' + this.clockText(this.handoff.confirmed.positionMs))
+          .fontColor(this.scheme.onBackground).fontWeight(FontWeight.Medium)
+        if (this.handoff.sentPause && !this.handoff.available) {
+          Button(L.s('handoff_resume')).onClick(() => this.resume())
+        }
+      } else if (this.handoff.available && this.handoff.local !== null) {
+        Text(L.s('handoff_mine')).fontColor(this.scheme.primary)
+        Text(this.handoff.local.episode.title + ' · ' + this.clockText(this.handoff.local.positionMs))
+          .fontColor(this.scheme.onBackground)
+      }
+      if (this.handoff.takingOver) {
+        Text(L.s('handoff_wait')).fontColor(this.scheme.primary)
+      }
       if (this.handoff.peerHint !== null) {
         Text(L.s(this.handoff.peerHint.playing ? 'lan_handoff_playing' : 'lan_handoff_paused'))
           .fontSize(TypeScale.label * this.fontScale)
@@ -499,9 +516,9 @@ struct HandoffSection {
           .width('100%')
           .margin({ top: 4 })
       }
-      if (this.handoff.peerHint !== null && !this.alreadyHere(this.handoff.peerHint)) {
+      if (this.handoff.available && !this.handoff.timedOut && this.handoff.peerHint?.playing && !this.alreadyHere(this.handoff.peerHint)) {
         Row() {
-          Text(this.handoff.takingOver ? L.s('lan_handoff_taking') : L.s('lan_handoff_take'))
+          Text(this.handoff.takingOver ? L.s('lan_handoff_taking') : L.s('handoff_here'))
             .fontSize(TypeScale.label * this.fontScale)
             .fontColor(this.handoff.takingOver
               ? withAlpha(this.scheme.primary, 0.38)
@@ -514,7 +531,7 @@ struct HandoffSection {
         .width('100%')
         .justifyContent(FlexAlign.End)
       }
-      Text(L.s('lan_handoff_boundary'))
+      Text(L.s('handoff_rule'))
         .fontSize(TypeScale.caption * this.fontScale)
         .lineHeight(TypeScale.caption * this.fontScale * LineHeight.label)
         .fontColor(this.scheme.onSurfaceVariant)

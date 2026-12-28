@@ -701,3 +701,10 @@
 "已停止" = "Arrêté";
 "暂停播放" = "Pause";
 "继续播放" = "Reprendre";
+"最后确认的位置" = "Dernière position confirmée";
+"在这里继续" = "Continuer ici";
+"等待对方暂停并确认位置" = "En attente de la pause et de la confirmation";
+"这台设备正在播放" = "Lecture sur cet appareil";
+"确认另一台已停止，在本机恢复" = "Autre appareil arrêté. Reprendre ici";
+"未确认交接。请重新连接，或在原设备手动恢复。" = "Transfert non confirmé. Reconnectez-vous ou reprenez sur l’appareil initial.";
+"请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。" = "Gardez cette page ouverte sur les deux appareils. La lecture commence ici après la pause et la confirmation de la position.";

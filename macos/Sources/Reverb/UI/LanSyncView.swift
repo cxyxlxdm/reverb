@@ -246,6 +246,17 @@ struct LanSyncView: View {
                 .padding(.vertical, 8)
             }
 
+            if let mark = controller.confirmed {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("最后确认的位置", systemImage: "bookmark.fill").font(.caption)
+                    Text(mark.episode.title).font(.headline)
+                    Text(mark.episode.podcastTitle + " · " + clockText(mark.positionMs)).monospacedDigit()
+                    if controller.sentPause && !controller.handoffLive && !controller.localPlayingNow {
+                        Button("确认另一台已停止，在本机恢复") { controller.resumeConfirmed() }
+                    }
+                }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            }
             if controller.handoffLive {
                 Divider().padding(.vertical, 4)
                 handoff
@@ -260,6 +271,14 @@ struct LanSyncView: View {
     /// 用户点了才发请求,对方先暂停并回最终位置,本机才 seek 起播。
     @ViewBuilder
     private var handoff: some View {
+        if controller.confirmed == nil, let local = controller.localBookmark {
+            Label("这台设备正在播放", systemImage: "waveform").font(.subheadline)
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                Text(local.episode.title + " · " + clockText(controller.localBookmark?.positionMs ?? local.positionMs))
+                    .monospacedDigit()
+            }
+        }
+        if controller.takingOver { Text("等待对方暂停并确认位置") }
         switch controller.peerHint {
         case .broadcast:
             Label("另一台设备正在收听直播，无法交接。", systemImage: "antenna.radiowaves.left.and.right")
@@ -273,7 +292,7 @@ struct LanSyncView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             if controller.canTakePlayback {
-                Button(controller.takingOver ? "正在接手…" : "在此设备继续") {
+                Button("在这里继续") {
                     controller.takePlayback()
                 }
                 .buttonStyle(.borderedProminent)
@@ -289,7 +308,7 @@ struct LanSyncView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        Text("两台设备保持此页打开。播放播客后，在接收设备上点「在此设备继续」。")
+        Text("请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。")
             .font(.caption2)
             .foregroundStyle(.tertiary)
     }

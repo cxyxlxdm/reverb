@@ -2703,6 +2703,34 @@
     {
       "name": "night_end",
       "value": "本集結束"
+    },
+    {
+      "name": "handoff_mark",
+      "value": "最後確認的位置"
+    },
+    {
+      "name": "handoff_here",
+      "value": "在這裡繼續"
+    },
+    {
+      "name": "handoff_wait",
+      "value": "等待對方暫停並確認位置"
+    },
+    {
+      "name": "handoff_mine",
+      "value": "這台裝置正在播放"
+    },
+    {
+      "name": "handoff_resume",
+      "value": "確認另一台已停止，在本機恢復"
+    },
+    {
+      "name": "handoff_lost",
+      "value": "未確認交接。請重新連線，或在原裝置手動恢復。"
+    },
+    {
+      "name": "handoff_rule",
+      "value": "請讓兩台裝置都停在此頁。對方暫停並確認位置後，這台裝置才會播放。"
     }
   ]
 }

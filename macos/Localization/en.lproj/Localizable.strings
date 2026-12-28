@@ -703,3 +703,10 @@
 "已停止" = "Stopped";
 "暂停播放" = "Pause";
 "继续播放" = "Resume";
+"最后确认的位置" = "Last confirmed position";
+"在这里继续" = "Continue here";
+"等待对方暂停并确认位置" = "Waiting for the other device to pause and confirm";
+"这台设备正在播放" = "Playing here";
+"确认另一台已停止，在本机恢复" = "Other device stopped. Resume here";
+"未确认交接。请重新连接，或在原设备手动恢复。" = "Transfer unconfirmed. Reconnect or resume on the original device.";
+"请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。" = "Keep this page open on both devices. Playback starts here after the other device pauses and confirms the position.";

@@ -73,26 +73,12 @@ class LanSyncLiveTest {
     // ---- 纯判据:交接位置 ----
 
     @Test
-    fun `交接位置加的是往返的一半`() {
-        assertEquals(60_000L, LanSyncLive.handoffPosition(60_000, 0, 1f, 3_600_000))
-        assertEquals(60_500L, LanSyncLive.handoffPosition(60_000, 1_000, 1f, 3_600_000))
-        // 倍速播放时,同样的网线时间对应对端走了两倍的内容。
-        assertEquals(61_000L, LanSyncLive.handoffPosition(60_000, 1_000, 2f, 3_600_000))
-    }
-
-    @Test
-    fun `交接位置在结尾前留一秒半`() {
-        // 落点必须离结尾至少 1.5 秒,否则接手的设备会立刻判「已播完」。
-        assertEquals(3_598_500L, LanSyncLive.handoffPosition(3_599_800, 1_000, 1f, 3_600_000))
-        // 时长本来就不足 1.5 秒(试听片段)时不夹,夹了会得到负数。
-        assertEquals(900L, LanSyncLive.handoffPosition(900, 0, 1f, 1_000))
-    }
-
-    @Test
-    fun `交接位置能容忍异常输入`() {
-        assertEquals(10_000L, LanSyncLive.handoffPosition(10_000, -40, 1f, 3_600_000))
-        // 速率下限 0.1:0.5× 以下(含 0 / 负数)都按 0.1 算,别把落点算成负的。
-        assertEquals(10_050L, LanSyncLive.handoffPosition(10_000, 1_000, 0f, 3_600_000))
+    fun exactPauseIncludingLastSecond() {
+        assertEquals(61001L, LanSyncLive.handoffPosition(61001, 3600000))
+        assertEquals(599999L, LanSyncLive.handoffPosition(599999, 600000))
+        assertEquals(10L, LanSyncLive.handoffPosition(20, 10))
+        assertEquals(0L, LanSyncLive.handoffPosition(-1, 30))
+        assertEquals(30L, LanSyncLive.handoffPosition(30, 0))
     }
 
     // ---- 纯判据:线格式 ----
@@ -182,9 +168,9 @@ class LanSyncLiveTest {
             assertTrue("B 应该开播", playIdx >= 0)
             assertTrue("B 必须在 A 确认暂停之后才开播", pauseIdx < playIdx)
 
-            // 4) 落点 = A 的最终位置 + 往返的一半(内存通道往返只有几毫秒,留 200ms 宽)。
+            // 4) 落点严格等于 A 的暂停位置。
             val target = taken.get().first()
-            assertTrue("落点 $target 不在 61000..61200", target in 61_000L..61_200L)
+            assertEquals(61000L, target)
         } finally {
             liveB.stop()
             liveA.stop()
@@ -192,6 +178,36 @@ class LanSyncLiveTest {
             b2a.close()
             aJob.cancel()
             bJob.cancel()
+        }
+    }
+
+    @Test
+    fun noPlaybackAfterTimeoutDisconnectOrUnconfirmedPause() = runBlocking {
+        repeat(3) { phase ->
+            val frames = Channel<org.json.JSONObject>(Channel.UNLIMITED)
+            val ready = AtomicReference(false)
+            val started = AtomicReference(false)
+            val ep = episode("a", "渡口", "")
+            val peer = LanPlaybackStatus(ep, 1000, 60000, true, 1f, LanPlaybackStatus.nowMs())
+            val receiver = LanSyncLive(
+                send = {}, receive = { frames.receive() }, provider = { null }, pauseForTake = { null },
+                onPeer = { hint, _ -> ready.set(hint != null) },
+                onTaken = { _, _ -> started.set(true) }, onEnded = {}
+            )
+            val worker = async(Dispatchers.IO) { receiver.run() }
+            frames.send(peer.frame("pb"))
+            waitFor("收到提示") { ready.get() }
+            receiver.take()
+            when (phase) {
+                1 -> {
+                    receiver.cancelTake()
+                    frames.send(LanPlaybackStatus(ep, 1050, 60000, false, 1f, LanPlaybackStatus.nowMs()).frame("taken"))
+                }
+                2 -> frames.send(peer.frame("taken"))
+            }
+            frames.close()
+            worker.await()
+            assertFalse(started.get())
         }
     }
 

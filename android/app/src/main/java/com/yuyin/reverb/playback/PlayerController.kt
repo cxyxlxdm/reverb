@@ -1060,8 +1060,10 @@ object PlayerController {
     fun pauseForHandoff(): Pair<Episode, Long>? {
         val ep = _current.value ?: return null
         if (ep.isLive || ep.isMusic) return null
-        val c = controller
-        if (c?.isPlaying == true) c.pause()
+        val c = controller ?: return null
+        if (!c.isPlaying) return null
+        c.pause()
+        if (c.isPlaying || c.playWhenReady || _current.value?.id != ep.id) return null
         val ms = currentPositionMs()
         _position.value = ms
         log.i(TAG, "交接暂停 id=${ep.id} at=${ms}ms")

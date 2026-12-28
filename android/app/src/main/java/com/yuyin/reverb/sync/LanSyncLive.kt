@@ -145,7 +145,7 @@ class LanSyncLive(
     private var lastSignature = "none"
     private var lastSentAt = 0L
     private var lastPositionMs = 0L
-    private var takeSentAt: Long? = null
+    private var requestedId: String? = null
     private var takeTimedOut = false
 
     /** 读循环。阻塞在对端帧上;对端关面板 / 本端关闭 socket 时返回。 */
@@ -184,23 +184,22 @@ class LanSyncLive(
 
     /** 用户点「在此设备继续」。**只发请求,不先播** —— 等对方的 `taken` 带最终位置回来。 */
     suspend fun take() {
-        synchronized(lock) {
-            if (takeSentAt != null || takeTimedOut) return
-            takeSentAt = LanPlaybackStatus.nowMs()
+        val expected = synchronized(lock) {
+            if (stopped || requestedId != null || takeTimedOut) return
+            val status = lastPeerStatus?.takeIf { it.playing } ?: return
+            val id = status.episode?.id ?: return
+            requestedId = id
+            id
         }
-        send(LanSyncWire.json("t" to "take"))
+        send(LanSyncWire.json("t" to "take", "expected" to expected))
     }
 
-    /** 超时后取消这次请求:迟到的 `taken` 不再把播放器拽走。 */
+    /** 旧端没有请求序号，超时后必须重新连接才能再次请求。 */
     fun cancelTake() {
         synchronized(lock) {
-            takeSentAt = null
+            requestedId = null
             takeTimedOut = true
         }
-    }
-
-    fun allowTakeAgain() {
-        synchronized(lock) { takeTimedOut = false }
     }
 
     // ---- 帧 ----
@@ -246,24 +245,22 @@ class LanSyncLive(
             }
 
             "take" -> {
-                val status = pauseForTake()
+                if (stopped) return
+                val expected = frame.optString("expected")
+                val status = if (expected.isNotEmpty() && provider()?.episode?.id != expected) null else pauseForTake()
                 send(status?.frame("taken") ?: LanSyncWire.json("t" to "taken", "none" to true))
             }
 
             "taken" -> {
-                val sentAt = synchronized(lock) {
-                    val v = takeSentAt
-                    takeSentAt = null
-                    v
+                val expected = synchronized(lock) {
+                    if (stopped || takeTimedOut) return
+                    requestedId.also { requestedId = null }
                 } ?: return
-                if (frame.optBoolean("none", false)) return
+                if (frame.optBoolean("playing", true)) return
                 val status = LanPlaybackStatus.parse(frame) ?: return
                 val ep = status.episode ?: return
-                val rtt = (LanPlaybackStatus.nowMs() - sentAt).coerceAtLeast(0)
-                onTaken(
-                    ep,
-                    handoffPosition(status.positionMs, rtt, status.rate, status.durationMs)
-                )
+                if (ep.isLive || ep.isMusic || ep.id != expected) return
+                onTaken(ep, handoffPosition(status.positionMs, status.durationMs))
             }
         }
     }
@@ -335,16 +332,8 @@ class LanSyncLive(
     companion object {
         private const val TAG = "LanSync.Live"
 
-        /**
-         * 交接位置 = 对方暂停时的位置 + 这次 `take` 往返的一半 × 对方速率。
-         * 为什么用往返一半而不是时钟偏差:整条路径里只需要知道「消息在网线里走了多久」,
-         * 两台的墙钟差多少与这件事无关。末尾留 1.5 秒余量,避免刚好落在结尾被判成已播完。
-         */
-        fun handoffPosition(positionMs: Long, rttMs: Long, rate: Float, durationMs: Long): Long {
-            val advance = rttMs.coerceAtLeast(0) / 2.0 * rate.coerceAtLeast(0.1f)
-            var target = (positionMs.coerceAtLeast(0) + advance).toLong()
-            if (durationMs > 1_500) target = minOf(target, durationMs - 1_500)
-            return target.coerceAtLeast(0)
-        }
+        /** 只在展示时推算进度，暂停确认后用原始位置。 */
+        fun handoffPosition(positionMs: Long, durationMs: Long): Long =
+            positionMs.coerceIn(0, if (durationMs > 0) durationMs else Long.MAX_VALUE)
     }
 }
