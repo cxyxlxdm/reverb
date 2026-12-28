@@ -190,7 +190,7 @@
     <string name="empty_library">Biblioteca vacía — suscríbete desde Descubrir</string>
     <string name="empty_downloads">Sin descargas. Toca el botón de descarga de un episodio para escucharlo sin conexión</string>
     <string name="empty_history">Sin historial aún — reproduce un episodio</string>
-    <string name="note_empty">Aún no hay anotaciones. En el reproductor toca Más → Escribir una anotación para guardar el segundo que te ha llegado</string>
+    <string name="note_empty">Aún no hay notas\nToca «%1$s» en el reproductor para anotar este momento.</string>
     <string name="note_delete_title">Eliminar la anotación</string>
     <string name="note_delete_message">Esta anotación se eliminará y no podrá recuperarse.\n\n« %1$s »</string>
     <string name="a11y_note_delete">Eliminar la anotación</string>

@@ -190,7 +190,7 @@
     <string name="empty_library">Your Library is empty — subscribe to a few shows from Discover</string>
     <string name="empty_downloads">No downloads yet. Tap the download button on an episode to listen offline</string>
     <string name="empty_history">No listening history yet — go play an episode</string>
-    <string name="note_empty">No notes yet. On the player, tap More → Write a note to keep the second that struck you</string>
+    <string name="note_empty">No notes yet\nTap “%1$s” in the player to remember this moment.</string>
     <string name="note_delete_title">Delete note</string>
     <string name="note_delete_message">This note will be deleted for good.\n\n\"%1$s\"</string>
     <string name="a11y_note_delete">Delete note</string>

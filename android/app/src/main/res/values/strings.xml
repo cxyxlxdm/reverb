@@ -196,7 +196,7 @@
     <string name="empty_library">音阁尚空，先去「发现」订阅几档好节目</string>
     <string name="empty_downloads">还没有下载。在节目详情里点下载按钮，即可离线收听</string>
     <string name="empty_history">还没有收听记录，去听一集吧</string>
-    <string name="note_empty">还没有批注。在播放页点「更多」→「写批注」，就能把触动你的那一秒记下来</string>
+    <string name="note_empty">还没有批注\n在播放页点「%1$s」，记下这一秒。</string>
     <string name="note_delete_title">删除批注</string>
     <string name="note_delete_message">将删除这条批注，无法恢复。\n\n「%1$s」</string>
     <string name="a11y_note_delete">删除批注</string>

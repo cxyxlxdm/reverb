@@ -805,7 +805,7 @@ export struct LibraryPage {
   notesSection() {
     Column() {
       if (this.notes.notes.length === 0) {
-        EmptyHint({ scheme: this.scheme, fontScale: this.fontScale, text: L.s('note_empty') })
+        EmptyHint({ scheme: this.scheme, fontScale: this.fontScale, text: L.f('note_empty', L.s('action_note')) })
       } else {
         List({ scroller: this.notesScroller }) {
           ForEach(this.notes.notes, (n: EpisodeNote) => {

@@ -190,7 +190,7 @@
     <string name="empty_library">音閣尚空，先去「發現」訂閱幾檔好節目</string>
     <string name="empty_downloads">還沒有下載。在節目詳情裡點下載按鈕，即可離線收聽</string>
     <string name="empty_history">還沒有收聽記錄，去聽一集吧</string>
-    <string name="note_empty">還沒有批註。在播放頁點「更多」→「寫批註」，就能把觸動你的那一秒記下來</string>
+    <string name="note_empty">還沒有批註\n在播放頁點「%1$s」，記下這一秒。</string>
     <string name="note_delete_title">刪除批註</string>
     <string name="note_delete_message">將刪除這條批註，無法復原。\n\n「%1$s」</string>
     <string name="a11y_note_delete">刪除批註</string>

@@ -1334,7 +1334,7 @@
     },
     {
       "name": "note_empty",
-      "value": "No notes yet. On the player, tap More → Write a note to keep the second that struck you"
+      "value": "No notes yet\nTap “%1$s” in the player to remember this moment."
     },
     {
       "name": "note_add",

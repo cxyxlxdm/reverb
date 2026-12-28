@@ -591,7 +591,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             PlayerAction(
                 icon = Icons.Rounded.EditNote,
                 label = stringResource(R.string.action_note),
-                a11yLabel = stringResource(R.string.note_add),
+                a11yLabel = stringResource(R.string.action_note),
                 onClick = { noteAtMs = position; noteEpisode = episode; noteDialogOpen = true }
             )
             if (!stampShortcut) {

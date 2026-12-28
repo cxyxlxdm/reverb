@@ -1334,7 +1334,7 @@
     },
     {
       "name": "note_empty",
-      "value": "Aún no hay anotaciones. En el reproductor toca Más → Escribir una anotación para guardar el segundo que te ha llegado"
+      "value": "Aún no hay notas\nToca «%1$s» en el reproductor para anotar este momento."
     },
     {
       "name": "note_add",

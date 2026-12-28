@@ -190,7 +190,7 @@
     <string name="empty_library">Bibliothèque vide — abonnez-vous depuis Découvrir</string>
     <string name="empty_downloads">Aucun téléchargement. Touchez le bouton de téléchargement d\'un épisode pour l\'écouter hors ligne</string>
     <string name="empty_history">Pas encore d\'historique — écoutez un épisode</string>
-    <string name="note_empty">Aucune annotation. Dans le lecteur, touchez Plus → Écrire une annotation pour garder la seconde qui vous a touché</string>
+    <string name="note_empty">Aucune note\nDans le lecteur, touchez « %1$s » pour noter ce moment.</string>
     <string name="note_delete_title">Supprimer l\'annotation</string>
     <string name="note_delete_message">Cette annotation sera supprimée, sans récupération possible.\n\n« %1$s »</string>
     <string name="a11y_note_delete">Supprimer l\'annotation</string>

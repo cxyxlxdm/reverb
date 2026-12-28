@@ -762,7 +762,7 @@ export struct PlayerPage {
         this.momentHint = '';
         this.showMoment = true;
       })
-      this.actionCol(Sym.note, L.s('action_note'), L.s('note_add'), () => {
+      this.actionCol(Sym.note, L.s('action_note'), L.s('action_note'), () => {
         // 就在这一行取位置:下面两句都要跨一个异步渲染才落地,晚取就不是"这一秒"了
         const e = this.player.current;
         if (e === null) return;

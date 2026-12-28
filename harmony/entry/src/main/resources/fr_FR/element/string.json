@@ -1334,7 +1334,7 @@
     },
     {
       "name": "note_empty",
-      "value": "Aucune annotation. Dans le lecteur, touchez Plus → Écrire une annotation pour garder la seconde qui vous a touché"
+      "value": "Aucune note\nDans le lecteur, touchez « %1$s » pour noter ce moment."
     },
     {
       "name": "note_add",

@@ -639,7 +639,7 @@ private fun NotesSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
     val listState = rememberLazyListState()
 
     if (notes.isEmpty()) {
-        EmptyHint(stringResource(R.string.note_empty))
+        EmptyHint(stringResource(R.string.note_empty, stringResource(R.string.action_note)))
         return
     }
     LazyColumn(
