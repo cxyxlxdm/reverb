@@ -17,7 +17,7 @@ final class AppEnvironment: ObservableObject {
     let stamps = StampStore()
     let notes = NoteStore()
     let inbox = InboxStore()
-    let settings = SettingsStore()
+    let settings: SettingsStore
     let player = PlayerController()
     /// 网易云账号登录态与只读取流（与 macOS 版同一份本地文件格式）。
     let neteaseAuth = NeteaseAuthStore()
@@ -40,7 +40,8 @@ final class AppEnvironment: ObservableObject {
     /// 全局轻提示。下载被计费链路拦下这类「用户点了但什么都没发生」的事件必须说出来。
     let toast = ToastCenter()
 
-    init() {
+    init(settings: SettingsStore) {
+        self.settings = settings
         updates = UpdateReminders(repository: repository, subscriptions: subscriptions)
         let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?"
         let build = (Bundle.main.infoDictionary?["CFBundleVersion"] as? String) ?? "?"
@@ -137,10 +138,6 @@ final class AppEnvironment: ObservableObject {
 
         let lang = settings.language.isEmpty ? "auto(\(Locale.preferredLanguages.first ?? "?"))" : settings.language
         Log.i("App", "本地数据就绪 region=\(region) language=\(lang) 订阅=\(subscriptions.subscriptions.count) 电台=\(stations.stations.count) 收藏=\(favorites.favorites.count) 历史=\(history.history.count) 印记=\(stamps.stamps.count) 批注=\(notes.notes.count) 下载=\(downloads.downloads.count)")
-
-        // 后台任务注册必须在启动早期完成(Info.plist 里已申报同一个 identifier)。
-        // `updatesEnabled` 关着时它只撤销排期,不发通知。
-        updates.registerBackgroundTask()
     }
 
     /// 当前生效地区:设置覆盖优先,否则跟随系统区域,再退化为 us。

@@ -94,6 +94,8 @@ CCTV 电台等内容,未提供授权证明」(审核指南 9.5)驳回 1.1.0,于�
 
 端与端的真实差距(与分发无关)逐条看 `docs/MACOS-GAPS.md` 与 `docs/IOS.md`。
 
+iOS 使用 `AppStartup`。启动时只载入本地设置并注册系统要求的后台回调，已有同意记录才构建 `AppEnvironment`。重新征求同意时取消旧巡检排期，未就绪的后台回调直接结束。选择同意后仅初始化一次播放器、仓库、网络状态监听和小组件。原有披露按本机、联网和九类服务分组，数据范围与政策版本不变。
+
 **隐私同意门四端一致**:`MainActivity` 里是无条件门控(`if (accepted) … else PrivacyConsentScreen`)。
 同意页正文如实说明麦克风权限那一条(见 `privacy_consent_mic`,只有一份,**恒显示**)。
 

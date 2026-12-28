@@ -677,3 +677,16 @@
 "查看详情" = "Ver detalles";
 "未知" = "Sin datos";
 "续播位置" = "Posiciones de reanudación";
+"哪些数据保存在本机？" = "¿Qué se guarda en este dispositivo?";
+"订阅、历史、收藏和批注保存在本机。系统备份可能包含这些数据。" = "Las suscripciones, el historial, los favoritos y las notas se guardan aquí. Las copias del sistema pueden incluirlos.";
+"什么时候会联网？" = "¿Cuándo se conecta la aplicación?";
+"三方内容默认开启。搜索词会发给节目目录，播放时会连接音频来源。" = "El contenido externo está activado por defecto. Las consultas se envían a directorios y la reproducción se conecta al proveedor de audio.";
+"哪些功能可以选择？" = "¿Qué funciones son opcionales?";
+"提醒、语音搜索和局域网同步等功能按需使用。展开查看各项说明。" = "Elige si quieres usar avisos, búsqueda por voz o sincronización local. Amplía cada apartado para ver los detalles.";
+"私有订阅" = "Fuentes privadas";
+"视频链接" = "Enlaces de vídeo";
+"本地与在线音乐" = "Música local y en línea";
+"账号关联与登录" = "Vinculación de cuentas e inicio de sesión";
+"离线语音转文字" = "Transcripción sin conexión";
+"搜索历史与语音搜索" = "Historial y búsqueda por voz";
+"直播电台与投放" = "Radio en directo y emisión";

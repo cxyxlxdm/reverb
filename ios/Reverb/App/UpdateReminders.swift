@@ -39,23 +39,22 @@ final class UpdateReminders {
     // MARK: - 调度
 
     /// 在 App 启动早期调一次。重复注册没有害处,但只应注册一次。
-    func registerBackgroundTask() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.taskIdentifier, using: nil) { [weak self] task in
+    static func registerBackgroundTask(current: @escaping @MainActor @Sendable () -> UpdateReminders?) {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.taskIdentifier, using: nil) { task in
             guard let refresh = task as? BGAppRefreshTask else {
                 task.setTaskCompleted(success: false)
                 return
             }
             Task { @MainActor in
-                guard let self else { refresh.setTaskCompleted(success: false); return }
+                guard let reminders = current() else { refresh.setTaskCompleted(success: false); return }
                 // 先把下一次排上:本次失败也要继续排,否则一次异常就永久停摆。
-                self.scheduleNext()
-                let work = Task { await self.run() }
+                reminders.scheduleNext()
+                let work = Task { await reminders.run() }
                 refresh.expirationHandler = { work.cancel() }
                 await work.value
                 refresh.setTaskCompleted(success: !work.isCancelled)
             }
         }
-        scheduleNext()
     }
 
     /// 按开关决定是否排下一次。「未开启」时顺手撤销已排的请求。
@@ -75,7 +74,9 @@ final class UpdateReminders {
         }
     }
 
-    func cancelScheduled() {
+    func cancelScheduled() { Self.cancelPending() }
+
+    static func cancelPending() {
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
     }
 

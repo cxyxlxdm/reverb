@@ -684,3 +684,16 @@
 "查看详情" = "View details";
 "未知" = "Unknown";
 "续播位置" = "Resume positions";
+"哪些数据保存在本机？" = "What stays on this device?";
+"订阅、历史、收藏和批注保存在本机。系统备份可能包含这些数据。" = "Subscriptions, history, favorites and notes are stored locally. System backups may include them.";
+"什么时候会联网？" = "When does Reverb go online?";
+"三方内容默认开启。搜索词会发给节目目录，播放时会连接音频来源。" = "Third-party content is on by default. Searches go to podcast directories. Playback connects to the audio provider.";
+"哪些功能可以选择？" = "What is optional?";
+"提醒、语音搜索和局域网同步等功能按需使用。展开查看各项说明。" = "You choose whether to use alerts, voice search and local sync. Expand a service for details.";
+"私有订阅" = "Private feeds";
+"视频链接" = "Video links";
+"本地与在线音乐" = "Local and online music";
+"账号关联与登录" = "Account linking and sign-in";
+"离线语音转文字" = "Offline transcription";
+"搜索历史与语音搜索" = "Search history and voice search";
+"直播电台与投放" = "Live radio and casting";
