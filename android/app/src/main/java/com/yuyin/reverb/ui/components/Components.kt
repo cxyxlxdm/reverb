@@ -700,7 +700,7 @@ fun EpisodeListItem(
         modifier = rowModifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 封面缩略图 + 播放/暂停轻蒙层:更有色彩,并保留播放态与播放入口(整行可点)
+        // 整张封面可播放。只压暗图标所在的圆形区域，保留封面和空图底色。
         Box(
             Modifier
                 .size(52.dp)
@@ -714,32 +714,30 @@ fun EpisodeListItem(
         ) {
             // 播放或勾选图标已占据中央，封面缺失时只保留底色。
             Artwork(episode.artworkUrl, size = 52, corner = 10, showPlaceholderIcon = false)
+            // 在纯白封面上也保留足够反差。细边让黑色封面上的圆形轮廓可见。
             Box(
-                Modifier
-                    .matchParentSize()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.Black.copy(alpha = if (isCurrent) 0.42f else 0.28f))
-            )
-            if (selectionMode) {
-                // 勾选态压在封面上:行里再摆一颗 checkbox 会把 52dp 的封面挤变形,
-                // 而"选中"本来就是这一行唯一要说的话。
-                Icon(
-                    if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                    contentDescription = stringResource(
-                        if (selected) R.string.a11y_selected else R.string.a11y_unselected
-                    ),
-                    tint = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(24.dp)
-                )
-            } else {
-                // 封面已经是「进频道页」的入口时,那颗播放/暂停只作状态显示:
-                // 读屏不能再念「播放」,否则标签说的和点出来的不是同一件事。
-                Icon(
-                    if (isCurrent && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
+                Modifier.size(30.dp)
+                    .background(Color.Black.copy(alpha = 0.72f), CircleShape)
+                    .border(0.8.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (selectionMode) {
+                    Icon(
+                        if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = stringResource(
+                            if (selected) R.string.a11y_selected else R.string.a11y_unselected
+                        ),
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Icon(
+                        if (isCurrent && isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
             }
         }
         Spacer(Modifier.width(14.dp))
