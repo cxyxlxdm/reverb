@@ -774,3 +774,5 @@
 "切换" = "Changer";
 "布局模板" = "Modèles";
 "更多操作" = "Autres actions";
+"“%@”的搜索结果" = "Résultats pour « %@ »";
+"链接解析结果" = "Résultats du lien";

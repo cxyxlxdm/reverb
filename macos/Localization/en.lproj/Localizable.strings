@@ -776,3 +776,5 @@
 "切换" = "Switch";
 "布局模板" = "Templates";
 "更多操作" = "More actions";
+"“%@”的搜索结果" = "Results for “%@”";
+"链接解析结果" = "Results from link";

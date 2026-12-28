@@ -180,7 +180,7 @@ struct MusicPages<Local: View, Mine: View>: View {
     @ObservedObject private var navStore = NavigationStore.shared
     @StateObject private var scroll = MusicScroll()
     @GestureState private var translation: CGFloat = 0
-    @State private var netEase = false
+    @State private var netEase = true
     @State private var audius = MusicSearchState()
     @State private var cloud = MusicSearchState()
     @State private var login = false
@@ -260,8 +260,8 @@ struct MusicPages<Local: View, Mine: View>: View {
             if selected == 0 {
                 Menu {
                     Picker("音乐来源", selection: $netEase) {
-                        Text(verbatim: "Audius").tag(false)
                         Text("网易云").tag(true)
+                        Text(verbatim: "Audius").tag(false)
                     }.pickerStyle(.inline)
                 } label: {
                     HStack(spacing: 4) {
@@ -320,7 +320,6 @@ struct MusicPages<Local: View, Mine: View>: View {
                     }
                 }
             }
-            #if os(iOS)
             Group {
                 if state.query.contains("://") {
                     Text("链接解析结果")
@@ -333,7 +332,6 @@ struct MusicPages<Local: View, Mine: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("music.results.title")
-            #endif
             if state.busy { ProgressView() }
             if let message = state.message {
                 Text(message).foregroundStyle(.secondary)

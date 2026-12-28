@@ -99,12 +99,12 @@ internal class SearchPage<T> {
 internal class MusicBrowseModel : ViewModel() {
     val audius = SearchPage<OnlineSong>()
     val cloud = SearchPage<NeteaseSong>()
-    var netEase by mutableStateOf(false)
+    var netEase by mutableStateOf(true)
 
     fun reset() {
         audius.edit("")
         cloud.edit("")
-        netEase = false
+        netEase = true
     }
 }
 
@@ -156,7 +156,7 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
             DropdownMenu(sourceMenu, { sourceMenu = false }) {
                 Text(stringResource(R.string.music_source), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                for (source in listOf(false, true)) {
+                for (source in listOf(true, false)) {
                     DropdownMenuItem(text = { Text(if (source) cloudName else "Audius") },
                         trailingIcon = { if (netEase == source) Icon(Icons.Rounded.Check, null) },
                         onClick = { sourceMenu = false; focus.clearFocus(); netEase = source })

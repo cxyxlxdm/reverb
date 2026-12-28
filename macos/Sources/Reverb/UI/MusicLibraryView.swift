@@ -238,7 +238,10 @@ struct MusicSearchField: View {
                 Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
             }.accessibilityLabel(Text("搜索音乐")).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             TextField(hint, text: $text).textFieldStyle(.plain).focused(focus)
-                .submitLabel(.search).onSubmit(submit).foregroundStyle(.primary)
+                .submitLabel(.search)
+                .onSubmit(of: [.text, .search], submit)
+                .submitScope()
+                .foregroundStyle(.primary)
             if !text.isEmpty {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
