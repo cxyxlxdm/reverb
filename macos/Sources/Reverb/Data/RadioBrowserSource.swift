@@ -17,10 +17,14 @@ import Foundation
 enum RadioBrowserSource {
     private static let mirrors = ["de1.api.radio-browser.info", "de2.api.radio-browser.info"]
 
-    /// 热门:按中国区的累计点击排序。空列表表示「没结果或全镜像失败」,界面不区分这两种。
+    /// 热门按中国区累计点击排序。iOS 用可选结果区分镜像故障和空目录，桌面保留原接口。
     /// limit 压到 30/20:目录耗时随 limit 超线性增长(2026-11-22 本机实测同一关键词
     /// limit=50 要 31.8 s、20 只要 2.5 s;热门 40 要 9.4 s、30 只要 2.6 s)。
     static func popular(limit: Int = 30) async -> [Station] {
+        await popularResult(limit: limit) ?? []
+    }
+
+    static func popularResult(limit: Int = 30) async -> [Station]? {
         await fetch(params: [
             ("countrycode", "CN"),
             ("limit", String(limit)),
@@ -31,6 +35,10 @@ enum RadioBrowserSource {
     }
 
     static func search(_ query: String, limit: Int = 20) async -> [Station] {
+        await searchResult(query, limit: limit) ?? []
+    }
+
+    static func searchResult(_ query: String, limit: Int = 20) async -> [Station]? {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return [] }
         return await fetch(params: [
@@ -43,8 +51,9 @@ enum RadioBrowserSource {
     }
 
     /// 按序试镜像。成功(HTTP 2xx 且能解析)就返回,不必再试下一个。
-    private static func fetch(params: [(String, String)]) async -> [Station] {
+    private static func fetch(params: [(String, String)]) async -> [Station]? {
         for host in mirrors {
+            guard !Task.isCancelled else { return nil }
             guard let url = endpoint(host: host, params: params) else { continue }
             var req = URLRequest(url: url)
             // 与 limit 压小后的实际耗时留足余量(目录通常 2~6 s;2026-11-22 实测 50 条要 31.8 s)
@@ -56,7 +65,7 @@ enum RadioBrowserSource {
                     Log.w("RadioDir", "mirror http \(http.statusCode) host=\(host)")
                     continue
                 }
-                let parsed = parse(data)
+                guard let parsed = parseResult(data), !Task.isCancelled else { continue }
                 let list = await filterPlayable(parsed)
                 Log.i("RadioDir", "ok host=\(host) n=\(list.count) probed=\(parsed.count)")
                 return list
@@ -64,7 +73,7 @@ enum RadioBrowserSource {
                 Log.w("RadioDir", "mirror failed host=\(host) \(type(of: error))")
             }
         }
-        return []
+        return nil
     }
 
     /// 逐条探活,顺序按原列表保持。按批并发:对端是几十个互不相干的小站,一次全发没有收益。
@@ -73,7 +82,7 @@ enum RadioBrowserSource {
         guard !list.isEmpty else { return [] }
         var kept: [Station] = []
         var start = 0
-        while start < list.count {
+        while start < list.count && !Task.isCancelled {
             let end = min(start + probeConcurrency, list.count)
             let chunk = Array(list[start..<end])
             let flags = await withTaskGroup(of: (Int, Bool).self) { group -> [Int: Bool] in
@@ -110,9 +119,13 @@ enum RadioBrowserSource {
     /// - `lastcheckok == 0` 的条目丢掉 —— 收藏下来也是一个点了没反应的按钮;
     /// - 同一 URL 在结果里重复出现时只留第一条(目录里同名同流的多条记录很常见)。
     static func parse(_ data: Data) -> [Station] {
+        parseResult(data) ?? []
+    }
+
+    static func parseResult(_ data: Data) -> [Station]? {
         guard let raw = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else {
             Log.w("RadioDir", "parse failed bytes=\(data.count)")
-            return []
+            return nil
         }
         var seen = Set<String>()
         var out: [Station] = []

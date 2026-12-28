@@ -751,3 +751,4 @@
 "发送失败，请重试" = "No se pudo enviar el código. Inténtalo de nuevo.";
 "验证码错误或已过期" = "Código incorrecto o caducado";
 "验证码已过期，请重新发送" = "El código ha caducado. Solicita otro.";
+"添加直播地址" = "Añadir URL de emisión";

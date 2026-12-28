@@ -758,3 +758,4 @@
 "发送失败，请重试" = "Could not send the code. Try again.";
 "验证码错误或已过期" = "Code invalid or expired";
 "验证码已过期，请重新发送" = "Code expired. Request a new one.";
+"添加直播地址" = "Add stream URL";
