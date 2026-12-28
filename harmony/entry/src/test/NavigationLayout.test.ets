@@ -1,0 +1,24 @@
+import { describe, it, expect } from '@ohos/hypium';
+import { addTarget, cleanLayout, defaults, moveTarget, scene } from '../main/ets/store/NavigationLayout';
+
+export default function navigationLayoutTest(): void {
+  describe('navigationLayout', () => {
+    it('filtersUnavailableBeforeCapacity', 0, () => {
+      const raw = defaults();
+      raw.scenes['daily'] = scene(['radio','music','bilibili','music','channel:https://a'], 'radio','online');
+      const safe = cleanLayout(raw,false,false);
+      expect(safe.scenes['daily'].items.join()).assertEqual('music');
+      expect(safe.scenes['daily'].musicLanding).assertEqual('local');
+      raw.music = false;
+      expect(cleanLayout(raw,false,true).scenes['daily'].home).assertEqual('library');
+      expect(cleanLayout(raw,true,false).scenes['daily'].home).assertEqual('bilibili');
+    });
+    it('preservesHomeUnlessReplaced', 0, () => {
+      const old = scene(['music','inbox','history','queue','downloads']);
+      expect(addTarget(old,'library').home).assertEqual('music');
+      expect(addTarget(old,'library','music').home).assertEqual('library');
+      expect(moveTarget(old,0,4).items[4]).assertEqual('music');
+      expect(moveTarget(old,0,4).home).assertEqual('music');
+    });
+  });
+}

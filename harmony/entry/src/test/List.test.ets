@@ -1,3 +1,4 @@
+import navigationLayoutTest from './NavigationLayout.test';
 import replayPlanTest from "./ReplayPlan.test";
 import timeBudgetTest from "./TimeBudget.test";
 import noteDraftsTest from './NoteDrafts.test';
@@ -52,7 +53,7 @@ export default function testsuite(): void {
   localMusicTest();
   audiusTest();
   translationTest();
-  navGeometryTest();
+  navigationLayoutTest(); navGeometryTest();
   themeContrastTest();
   queueContextTest();
 }
