@@ -56,7 +56,12 @@ final class NavigationLayoutTests: XCTestCase {
         draft.scenes["daily"] = NavScene(items: [pin], home: pin)
         draft.scenes["commute"] = NavScene(items: [.inbox, pin, .music], home: pin)
         try store.commit(draft)
+        var notices: [[String]] = []
+        let observer = store.removedFromScenes.sink { notices.append($0) }
         store.removed([pin])
+        store.removed([pin])
+        observer.cancel()
+        XCTAssertEqual(notices, [["daily", "commute"]])
         store.reload()
         XCTAssertEqual(store.value.scene.items, [.library])
         XCTAssertEqual(store.value.scenes["commute"]?.home, .inbox)

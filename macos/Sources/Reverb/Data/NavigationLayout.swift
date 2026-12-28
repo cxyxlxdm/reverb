@@ -104,6 +104,7 @@ struct NavigationLayout: Codable, Equatable {
     private var previous: URL { folder.appendingPathComponent("previous.json") }
     @Published private(set) var value = NavigationLayout()
     @Published private(set) var problem: Problem?
+    let removedFromScenes = PassthroughSubject<[String], Never>()
     private var pageByScene: [String: Int] = [:]
     private var lastPages: [String: Int] = [:]
     private var lastFile: URL { folder.appendingPathComponent("last.json") }
@@ -166,7 +167,11 @@ struct NavigationLayout: Codable, Equatable {
             next.scenes[name]?.repair { !targets.contains($0) }
         }
         if next != value {
-            do { try commit(next) } catch { problem = .write }
+            let affected = NavigationLayout.names.filter { next.scenes[$0] != value.scenes[$0] }
+            do {
+                try commit(next)
+                removedFromScenes.send(affected)
+            } catch { problem = .write }
         }
     }
 

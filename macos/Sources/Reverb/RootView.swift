@@ -101,6 +101,7 @@ struct RootView: View {
             activeScene = value.activeScene
         }
         .onChange(of: settings.radioEnabled) { _ in navigation.reconcile(layout, reset: false) }
+        .modifier(NavigationRemovalNotice(active: { windowNumber != nil && windowNumber == NavWindow.frontmost?.windowNumber }))
         .onReceive(NotificationCenter.default.publisher(for: NavigationStore.open)) { note in
             guard let route = note.object as? NavRoute, store.value.choices(settings.radioEnabled).contains(route),
                   let windowNumber, let window = NavWindow.frontmost, window.windowNumber == windowNumber

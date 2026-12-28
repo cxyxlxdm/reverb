@@ -118,6 +118,7 @@ struct RootView: View {
                 }
             }
         }
+        .modifier(NavigationRemovalNotice())
         .onReceive(NotificationCenter.default.publisher(for: NavigationStore.open)) { note in
             guard let route = note.object as? Tab, store.value.choices(settings.radioEnabled).contains(route) else { return }
             if layout.items.contains(route) { modal = nil; tab = route }

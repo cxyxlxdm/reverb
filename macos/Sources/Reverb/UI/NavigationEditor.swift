@@ -64,6 +64,37 @@ extension NavigationStore {
     static let titles = ["日常", "通勤", "睡前"]
 }
 
+// 仅在清理引用成功后反馈受影响的场景。事件不落盘，不在重启时重放。
+struct NavigationRemovalNotice: ViewModifier {
+    var active: () -> Bool = { true }
+    @State private var message = ""
+    @State private var sequence = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NavigationStore.shared.removedFromScenes) { scenes in
+                guard active() else { return }
+                let labels = NavigationLayout.names.enumerated().compactMap { index, key in
+                    scenes.contains(key) ? NSLocalizedString(NavigationStore.titles[index], comment: "") : nil
+                }
+                message = NSLocalizedString("移出导航", comment: "") + " · " + labels.formatted()
+                sequence += 1
+            }
+            .overlay(alignment: .top) {
+                if !message.isEmpty {
+                    Text(verbatim: message).font(.callout)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                        .padding().allowsHitTesting(false)
+                }
+            }
+            .task(id: sequence) {
+                guard !message.isEmpty else { return }
+                do { try await Task.sleep(nanoseconds: 3_000_000_000); message = "" } catch {}
+            }
+    }
+}
+
 struct NavigationPreferences: View {
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var env: AppEnvironment
