@@ -927,4 +927,6 @@
     <string name="guide_help">使用帮助</string>
     <string name="category_move_up">上移%1$s</string>
     <string name="category_move_down">下移%1$s</string>
+    <string name="chart_unknown">地区未知</string>
+    <string name="chart_region_hint">地区只影响内容，不改变界面语言。</string>
 </resources>

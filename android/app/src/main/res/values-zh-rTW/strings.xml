@@ -903,4 +903,6 @@
     <string name="guide_help">使用說明</string>
     <string name="category_move_up">上移%1$s</string>
     <string name="category_move_down">下移%1$s</string>
+    <string name="chart_unknown">地區未知</string>
+    <string name="chart_region_hint">地區只影響內容，不改變介面語言。</string>
 </resources>

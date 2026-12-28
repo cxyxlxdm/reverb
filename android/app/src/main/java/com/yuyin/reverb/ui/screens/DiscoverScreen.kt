@@ -148,6 +148,8 @@ import com.yuyin.reverb.ui.components.PillChip
 import com.yuyin.reverb.ui.components.PodcastListItem
 import com.yuyin.reverb.ui.discoverViewModel
 import java.util.Locale
+import com.yuyin.reverb.data.local.PopularChart
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -163,11 +165,12 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
 
     val regionOverride by container.regionStore.override.collectAsStateWithLifecycle()
     val thirdPartyContentEnabled by container.settingsStore.thirdPartyContentEnabled.collectAsStateWithLifecycle()
-    val region = remember(regionOverride, thirdPartyContentEnabled) {
+    val deviceCountry = android.content.res.Resources.getSystem().configuration.locales[0].country
+    val region = remember(regionOverride, thirdPartyContentEnabled, deviceCountry) {
         PodcastRepository.catalogRegion(
             thirdPartyContentEnabled,
             regionOverride,
-            Locale.getDefault().country
+            deviceCountry
         )
     }
     val showRecommended = BuildConfig.CATALOG && thirdPartyContentEnabled
@@ -673,33 +676,53 @@ private fun CategoryPage(
     topPad: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
     scrollTopToken: Int = 0
 ) {
-    // 先展示缓存（无缓存则用随包内置清单），秒开；再后台刷新，数据回来替换。地区变化时按新地区重载。
-    var list by remember(category.key, region) { mutableStateOf(vm.cachedCategory(category, region)) }
-    // isSeed 决定标题是「每日热门」还是「内置精选」：内置清单是打包时的榜单快照，不是今天的榜，
-    // 标成每日热门会误导。联网刷新成功后置为 false。
-    var isSeed by remember(category.key, region) { mutableStateOf(vm.isSeedCategory(category, region)) }
-    var loading by remember(category.key, region) { mutableStateOf(list.isEmpty()) }
+    val container = (LocalContext.current.applicationContext as ReverbApp).container
+    val override by container.regionStore.override.collectAsStateWithLifecycle()
+    var showRegions by remember { mutableStateOf(false) }
+    // 切换地区时先保留原榜单和原来源，直到新榜单或离线清单就绪。
+    var chart by remember(category.key) { mutableStateOf(vm.cachedCategory(category, region)) }
+    var loading by remember(category.key, region) { mutableStateOf(true) }
     val pullState = rememberPullToRefreshState()
-
-    LaunchedEffect(category.key, region) {
-        val fresh = vm.refreshCategory(category, region)
-        if (fresh.isNotEmpty()) { list = fresh; isSeed = false }
-        loading = false
-    }
-    // 下拉刷新：强制重新拉取最新榜单。分类榜单接口很快（~0.4s），加一个最短可见时长，
-    // 让每个分类都有可感知的“刷新中”过程，而非一闪而过（finally 兜底，异常也收起）。
-    if (pullState.isRefreshing) {
-        LaunchedEffect(true) {
-            try {
-                coroutineScope {
-                    val fetch = async { vm.refreshCategory(category, region) }
-                    delay(600)
-                    val fresh = fetch.await()
-                    if (fresh.isNotEmpty()) { list = fresh; isSeed = false }
-                }
-            } finally {
-                pullState.endRefresh()
+    val pulling = pullState.isRefreshing
+    LaunchedEffect(category.key, region, pulling) {
+        try {
+            val fresh = coroutineScope {
+                val fetch = async { vm.refreshCategory(category, region) }
+                if (pulling) delay(600)
+                fetch.await()
             }
+            ensureActive()
+            val replacement = fresh ?: vm.cachedCategory(category, region)
+            if (replacement.podcasts.isNotEmpty()) chart = replacement
+            loading = false
+        } finally {
+            if (pulling) pullState.endRefresh()
+        }
+    }
+    if (showRegions) {
+        ChoiceDialog(
+            title = stringResource(R.string.dlg_region_title),
+            options = REGION_OPTIONS.map { stringResource(it.labelRes) },
+            selectedIndex = REGION_OPTIONS.indexOfFirst { it.code == override }.coerceAtLeast(0),
+            onPick = { container.regionStore.setOverride(REGION_OPTIONS[it].code); showRegions = false },
+            onDismiss = { showRegions = false },
+            hint = stringResource(R.string.chart_region_hint)
+        )
+    }
+    val label = when (val origin = chart.source) {
+        null -> stringResource(R.string.chart_unknown)
+        PopularChart.FYYD -> "fyyd"
+        else -> REGION_OPTIONS.firstOrNull { it.code == origin }?.let { stringResource(it.labelRes) }
+            ?: Locale("", origin).getDisplayCountry(Locale.getDefault()).ifBlank { origin.uppercase() }
+    }
+    val chooser: @Composable () -> Unit = {
+        TextButton(onClick = { showRegions = true }) {
+            if (loading && chart.podcasts.isNotEmpty()) {
+                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(label)
+            Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp))
         }
     }
 
@@ -710,12 +733,13 @@ private fun CategoryPage(
             .nestedScroll(pullState.nestedScrollConnection)
     ) {
         when {
-            list.isNotEmpty() -> PodcastResultList(
+            chart.podcasts.isNotEmpty() -> PodcastResultList(
                 header = stringResource(
-                    if (isSeed) R.string.discover_seed_list else R.string.discover_daily_hot,
+                    if (chart.bundled) R.string.discover_seed_list else R.string.discover_daily_hot,
                     stringResource(category.labelRes)
                 ),
-                podcasts = list,
+                podcasts = chart.podcasts,
+                headerAction = chooser,
                 onOpen = onOpen,
                 topPad = topPad,
                 scrollTopToken = scrollTopToken,
@@ -726,7 +750,10 @@ private fun CategoryPage(
                 }
             )
             loading -> LoadingBox()
-            else -> EmptyHint(stringResource(R.string.discover_empty_category, stringResource(category.labelRes)))
+            else -> Column(Modifier.padding(top = topPad)) {
+                Box(Modifier.align(Alignment.End)) { chooser() }
+                EmptyHint(stringResource(R.string.discover_empty_category, stringResource(category.labelRes)))
+            }
         }
         // 跟手下拉指示器;下移躲开悬浮的玻璃分类条,否则转圈被玻璃罩着看不清。
         // m3 1.2 的指示器静止态会留下一个半露的圆(恰从玻璃条下缘透出),所以
@@ -1439,6 +1466,7 @@ private fun PodcastResultList(
     header: String,
     podcasts: List<Podcast>,
     onOpen: (Podcast) -> Unit,
+    headerAction: (@Composable () -> Unit)? = null,
     topContent: (@Composable () -> Unit)? = null, // 列表首项(如“继续收听”横条),随列表一起滚动
     // 悬浮分类玻璃条的让位:列表视口从条下开始,首项要滚出条上方
     topPad: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
@@ -1464,12 +1492,17 @@ private fun PodcastResultList(
             item { topContent() }
         }
         item {
-            Text(
-                header,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp)
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    header, style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp)
+                )
+                headerAction?.invoke()
+            }
         }
         items(podcasts) { p ->
             PodcastListItem(p) { onOpen(p) }

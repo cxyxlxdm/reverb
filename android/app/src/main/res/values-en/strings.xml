@@ -903,4 +903,6 @@
     <string name="guide_help">Help</string>
     <string name="category_move_up">Move %1$s up</string>
     <string name="category_move_down">Move %1$s down</string>
+    <string name="chart_unknown">Region unknown</string>
+    <string name="chart_region_hint">Region affects content only, not the app language.</string>
 </resources>

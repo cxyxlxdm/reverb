@@ -1048,18 +1048,21 @@ internal fun ThemeChoiceDialog(mode: Int, onPick: (Int) -> Unit, onDismiss: () -
 }
 
 @Composable
-private fun ChoiceDialog(
+internal fun ChoiceDialog(
     title: String,
     options: List<String>,
     selectedIndex: Int,
     onPick: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    hint: String? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                 options.forEachIndexed { i, o ->
                     Row(
                         Modifier

@@ -903,4 +903,6 @@
     <string name="guide_help">Aide</string>
     <string name="category_move_up">Monter %1$s</string>
     <string name="category_move_down">Descendre %1$s</string>
+    <string name="chart_unknown">Région inconnue</string>
+    <string name="chart_region_hint">La région modifie le contenu sans changer la langue de l’application.</string>
 </resources>
