@@ -833,4 +833,5 @@
     <string name="voice_type">文字搜尋</string>
     <string name="voice_open_settings">打開設定</string>
     <string name="voice_record_again">重新錄音</string>
+    <string name="feed_loading_episodes">正在取得單集…</string>
 </resources>

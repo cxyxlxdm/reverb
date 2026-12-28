@@ -32,6 +32,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -81,7 +82,8 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PodcastDetailScreen(feedUrl: String, onBack: () -> Unit) {
+fun PodcastDetailScreen(preview: Podcast, onBack: () -> Unit) {
+    val feedUrl = preview.feedUrl
     val vm = podcastViewModel()
     LaunchedEffect(feedUrl) { vm.load(feedUrl) }
 
@@ -98,6 +100,11 @@ fun PodcastDetailScreen(feedUrl: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as ReverbApp).container
     val subs by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
+    val identity = remember(preview, subs) {
+        val known = subs.firstOrNull { it.feedUrl == feedUrl }
+            ?: container.feedCache.get(feedUrl)?.result?.podcast
+        preview.withMissingDetails(known)
+    }
     val current by PlayerController.current.collectAsStateWithLifecycle()
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
     val downloadStates by DownloadManager.states.collectAsStateWithLifecycle()
@@ -186,9 +193,28 @@ fun PodcastDetailScreen(feedUrl: String, onBack: () -> Unit) {
                 .nestedScroll(pullState.nestedScrollConnection)
         ) {
             when (val s = state) {
-                PodcastState.Loading -> LoadingBox()
-                // 没缓存又没拿到 = 源这一侧的问题；与下面"这一档没有单集"分开报。
-                PodcastState.Unavailable -> EmptyHint(stringResource(R.string.feed_unavailable))
+                PodcastState.Loading, PodcastState.Unavailable -> {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 24.dp + LocalGlassBottomPad.current)
+                    ) {
+                        item { Box(Modifier.padding(16.dp)) { PodcastIdentity(identity, cacheOnly = true) } }
+                        item {
+                            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (s == PodcastState.Loading) {
+                                    CircularProgressIndicator()
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(stringResource(R.string.feed_loading_episodes))
+                                } else {
+                                    Text(stringResource(R.string.feed_unavailable))
+                                    TextButton(onClick = { vm.load(feedUrl, force = true) }) {
+                                        Text(stringResource(R.string.action_retry))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 is PodcastState.Loaded -> {
                     val subscribed = subs.any { it.feedUrl == s.podcast.feedUrl }
                     // 听歌时长存的是这个 key(既有口径,不能改)
@@ -215,21 +241,22 @@ fun PodcastDetailScreen(feedUrl: String, onBack: () -> Unit) {
                         if (s.staleAt != 0L) {
                             item { OfflineNotice(s.staleAt) }
                         }
-                        // 抓到了 feed 但里面确实一集都没有:说"暂无内容",不要说"加载失败"——
-                        // 这两种提示引导的下一步动作完全不同(等 vs 换行)。
-                        if (s.episodes.isEmpty()) {
-                            item { EmptyHint(stringResource(R.string.feed_empty)) }
-                        }
                         item {
                             val listenedMs = listenStats.firstOrNull { it.key == channelKey }?.listenedMs ?: 0L
                             PodcastDetailHeader(
                                 podcast = s.podcast,
+                                preview = identity,
                                 episodes = s.episodes,
                                 listTag = listTag,
                                 listenedMs = listenedMs,
                                 subscribed = subscribed,
                                 onSubscribe = { container.subscriptionStore.toggle(s.podcast) }
                             )
+                        }
+                        // 抓到了 feed 但里面确实一集都没有:说"暂无内容",不要说"加载失败"——
+                        // 这两种提示引导的下一步动作完全不同(等 vs 换行)。
+                        if (s.episodes.isEmpty()) {
+                            item { EmptyHint(stringResource(R.string.feed_empty)) }
                         }
                         items(s.episodes) { ep ->
                             val played = history.firstOrNull { it.episode.id == ep.id }?.played ?: false
@@ -297,9 +324,48 @@ fun PodcastDetailScreen(feedUrl: String, onBack: () -> Unit) {
     }
 }
 
+// 来源页信息只补展示空缺，不写回 RSS、订阅或分享内容。
+internal fun Podcast.withMissingDetails(fallback: Podcast?): Podcast {
+    if (fallback == null) return this
+    return copy(
+        title = title.ifBlank { fallback.title },
+        author = author.ifBlank { fallback.author },
+        artworkUrl = artworkUrl.ifBlank { fallback.artworkUrl }
+    )
+}
+
+@Composable
+private fun PodcastIdentity(podcast: Podcast, cacheOnly: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Artwork(podcast.artworkUrl, size = 96, corner = 16, cacheOnly = cacheOnly)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                podcast.title.ifBlank { stringResource(R.string.search_tab_shows) },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (podcast.author.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    podcast.author,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun PodcastDetailHeader(
     podcast: Podcast,
+    preview: Podcast,
     /** 这一列的单集:「共 N 集」那一行要显示条数。 */
     episodes: List<Episode>,
     /** 这一列的身份:模式按钮按它读写本列那一格(与行起播传的是同一个串)。 */
@@ -310,30 +376,7 @@ private fun PodcastDetailHeader(
 ) {
     val context = LocalContext.current
     Column(Modifier.padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Artwork(podcast.artworkUrl, size = 96, corner = 16)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    podcast.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (podcast.author.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        podcast.author,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+        PodcastIdentity(podcast.withMissingDetails(preview), cacheOnly = podcast.artworkUrl.isBlank())
 
         if (podcast.isPaid) {
             Spacer(Modifier.height(12.dp))

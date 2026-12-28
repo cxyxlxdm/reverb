@@ -116,7 +116,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpenQueue: () -> Unit = {}) {
+fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episode) -> Unit = {}, onOpenQueue: () -> Unit = {}) {
     val current by PlayerController.current.collectAsStateWithLifecycle()
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
     val position by PlayerController.position.collectAsStateWithLifecycle()
@@ -411,7 +411,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (String
                 .fillMaxWidth()
                 .then(
                     if (canOpenChannel)
-                        Modifier.clickable { onOpenChannel(episode.feedUrl) }
+                        Modifier.clickable { onOpenChannel(episode) }
                     else Modifier
                 )
         )

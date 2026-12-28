@@ -833,4 +833,5 @@
     <string name="voice_type">Saisir du texte</string>
     <string name="voice_open_settings">Réglages</string>
     <string name="voice_record_again">Réenregistrer</string>
+    <string name="feed_loading_episodes">Chargement des épisodes…</string>
 </resources>

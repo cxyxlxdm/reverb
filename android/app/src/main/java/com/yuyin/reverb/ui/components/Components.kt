@@ -102,6 +102,8 @@ import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.yuyin.reverb.data.local.InboxStore
 import com.yuyin.reverb.data.model.DownloadStatus
 import com.yuyin.reverb.data.model.Episode
@@ -182,7 +184,7 @@ val LocalGlassBottomPad = staticCompositionLocalOf { 0.dp }
  * 用 `compositionLocalOf` 而不是 `static`:static 的语义是"值永不变",而这个是导航回调,
  * 一旦哪天改成按页提供,static 会让**所有读者**整体重建,症状还很难归因。
  */
-val LocalOpenPodcastChannel = compositionLocalOf<((String) -> Unit)?> { null }
+val LocalOpenPodcastChannel = compositionLocalOf<((Episode) -> Unit)?> { null }
 
 /// 三方封面总闸由根组合提供;默认 false,避免任何旁路组件在未装配时误联网。
 val LocalThirdPartyContentEnabled = compositionLocalOf { false }
@@ -200,7 +202,7 @@ val LocalThirdPartyContentEnabled = compositionLocalOf { false }
 fun coverChannelJump(episode: Episode, allow: Boolean = true): (() -> Unit)? {
     val open = LocalOpenPodcastChannel.current
     if (!allow || open == null || episode.feedUrl.isBlank()) return null
-    return { open(episode.feedUrl) }
+    return { open(episode) }
 }
 
 /**
@@ -463,7 +465,7 @@ fun formatListenDuration(sec: Long): String {
 }
 
 @Composable
-fun Artwork(url: String, size: Int, corner: Int = 12, showPlaceholderIcon: Boolean = true) {
+fun Artwork(url: String, size: Int, corner: Int = 12, showPlaceholderIcon: Boolean = true, cacheOnly: Boolean = false) {
     val thirdPartyEnabled = LocalThirdPartyContentEnabled.current
     val shape = RoundedCornerShape(corner.dp)
     // 默认图标垫在底下:地址为空、还在加载、或者地址失效(封面 404)时都露出它。
@@ -481,8 +483,12 @@ fun Artwork(url: String, size: Int, corner: Int = 12, showPlaceholderIcon: Boole
             tint = MaterialTheme.colorScheme.primary
         )
         if (thirdPartyEnabled && url.isNotBlank()) {
+            val context = LocalContext.current
+            val model: Any = if (cacheOnly) remember(url, context) {
+                ImageRequest.Builder(context).data(url).networkCachePolicy(CachePolicy.DISABLED).build()
+            } else url
             AsyncImage(
-                model = url,
+                model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier

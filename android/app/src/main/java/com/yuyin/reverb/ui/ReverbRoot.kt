@@ -3,6 +3,8 @@ package com.yuyin.reverb.ui
 import android.Manifest
 import android.app.Activity
 import android.net.Uri
+import com.yuyin.reverb.data.model.Episode
+import com.yuyin.reverb.data.model.Podcast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -216,8 +218,8 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
 
     // 「点封面/头像进频道页」的入口:在 NavHost 外层提供一次,列表行、待播那一行、
     // 迷你播放条各自按 `episode.feedUrl` 判可点不可点(见 Components.kt coverChannelJump)。
-    val openPodcastChannel: (String) -> Unit = remember(rootNav) {
-        { feed -> rootNav.navigate("podcast/${Uri.encode(feed)}") }
+    val openPodcastChannel: (Episode) -> Unit = remember(rootNav) {
+        { episode -> rootNav.openPodcast(episode.feedUrl, episode.podcastTitle, "", episode.artworkUrl) }
     }
 
     CompositionLocalProvider(
@@ -243,7 +245,12 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                         onOpenQueue = { rootNav.navigate("queue") },
                         miniCoverOpensChannel = false
                     ) {
-                        PodcastDetailScreen(feedUrl = feed, onBack = { rootNav.popBackStack() })
+                        val preview = remember(entry) {
+                            val saved = entry.savedStateHandle
+                            Podcast(feed, saved["showTitle"] ?: "", saved["showAuthor"] ?: "",
+                                saved["showArtwork"] ?: "", feed)
+                        }
+                        PodcastDetailScreen(preview, onBack = { rootNav.popBackStack() })
                     }
                 }
                 // 深链兼容:外部仍可用 `library/{section}` 直达音阁某一项。这里只做桥接 ——
@@ -284,7 +291,7 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                                     rootNav.popBackStack()
                                 }
                             },
-                            onOpenChannel = { feed -> rootNav.navigate("podcast/${Uri.encode(feed)}") },
+                            onOpenChannel = openPodcastChannel,
                             onOpenQueue = { rootNav.navigate("queue") }
                         )
                     }
@@ -663,7 +670,7 @@ private fun MainShell(
                         .tabKept(selectedKind != 0)
                 ) {
                     DiscoverScreen(
-                        onOpen = { p -> rootNav.navigate("podcast/${Uri.encode(p.feedUrl)}") },
+                        onOpen = { p -> rootNav.openPodcast(p.feedUrl, p.title, p.author, p.artworkUrl) },
                         scrollTopToken = discoverTopToken,
                         visible = selectedKind == 0
                     )
@@ -781,7 +788,7 @@ private fun MainShell(
                         LibrarySectionScreen(
                             section = openSection!!,
                             onBack = { openSection = null },
-                            onOpen = { p -> rootNav.navigate("podcast/${Uri.encode(p.feedUrl)}") }
+                            onOpen = { p -> rootNav.openPodcast(p.feedUrl, p.title, p.author, p.artworkUrl) }
                         )
                     }
                 }
@@ -1068,5 +1075,16 @@ private fun FloatingMini(
                 Modifier.matchParentSize()
             )
         }
+    }
+}
+
+// 头部跟随本次导航项，返回上一个节目时不会被后一个节目的资料覆盖。
+private fun NavHostController.openPodcast(feed: String, title: String, author: String, artwork: String) {
+    if (feed.isBlank()) return
+    navigate("podcast/${Uri.encode(feed)}")
+    currentBackStackEntry?.savedStateHandle?.apply {
+        set("showTitle", title)
+        set("showAuthor", author)
+        set("showArtwork", artwork)
     }
 }

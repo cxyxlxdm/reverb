@@ -833,4 +833,5 @@
     <string name="voice_type">Type instead</string>
     <string name="voice_open_settings">Open settings</string>
     <string name="voice_record_again">Record again</string>
+    <string name="feed_loading_episodes">Loading episodes…</string>
 </resources>

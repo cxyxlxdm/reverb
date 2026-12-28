@@ -857,4 +857,5 @@
     <string name="voice_type">文字搜索</string>
     <string name="voice_open_settings">打开设置</string>
     <string name="voice_record_again">重新录音</string>
+    <string name="feed_loading_episodes">正在获取单集…</string>
 </resources>
