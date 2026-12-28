@@ -35,6 +35,9 @@ class SettingsStore(context: Context) {
      * (`AsrFactory.HAS_ENGINE`)。合并前大陆商店那份没有引擎,那个渠道的设置页里连这一项都不显示,
      * 于是这个值形同虚设,也不影响"有官方稿的集照样出第三页"(见 H205)。
      */
+    val transcriptLanguage = MutableStateFlow(
+        prefs.getString("transcript_language", "").orEmpty().takeIf { it in TRANSCRIPT_LANGUAGES }.orEmpty()
+    )
     val transcriptionEnabled = MutableStateFlow(prefs.getBoolean("transcription_enabled", true))
     // 沿用旧入口开关，已废弃的精简模式不参与判断。随心听模式独立保存。
     val radioEnabled = MutableStateFlow(prefs.getBoolean("radio_enabled", true))
@@ -155,6 +158,12 @@ class SettingsStore(context: Context) {
     fun setSkipForwardSec(v: Int) { prefs.edit().putInt("skip_fwd", v).apply(); skipForwardSec.value = v }
     fun setLanguage(tag: String) { prefs.edit().putString("language", tag).apply(); language.value = tag }
     fun setSpectrumEnabled(v: Boolean) { prefs.edit().putBoolean("spectrum_enabled", v).apply(); spectrumEnabled.value = v }
+    fun setTranscriptLanguage(tag: String) {
+        if (tag !in TRANSCRIPT_LANGUAGES) return
+        prefs.edit().putString("transcript_language", tag).apply()
+        transcriptLanguage.value = tag
+    }
+
     fun setTranscriptionEnabled(v: Boolean) { prefs.edit().putBoolean("transcription_enabled", v).apply(); transcriptionEnabled.value = v }
     fun setRadioEnabled(v: Boolean) { prefs.edit().putBoolean("radio_enabled", v).apply(); radioEnabled.value = v }
     fun setStampShortcut(v: Boolean) {
@@ -183,6 +192,7 @@ class SettingsStore(context: Context) {
     }
 
     companion object {
+        val TRANSCRIPT_LANGUAGES = listOf("", "zh-CN", "en", "ja", "ko", "yue")
         /** 开关变化时让在途目录请求与封面投播元数据立即失效;由应用容器注入。 */
         var onThirdPartyContentChanged: ((Boolean) -> Unit)? = null
 

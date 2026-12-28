@@ -266,6 +266,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
     val showTranscript = !liveNoTimeline && !isBilibiliVideo &&
         ((AsrFactory.HAS_ENGINE && transcriptEnabled) || episode.transcriptUrl.isNotBlank())
     val pageCount = if (liveNoTimeline) 1 else if (showTranscript) 3 else 2
+    val speechLanguage by container.settingsStore.transcriptLanguage.collectAsStateWithLifecycle()
     val uiLanguage by container.settingsStore.language.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(pageCount = { pageCount })
     val pageScope = rememberCoroutineScope()
@@ -359,7 +360,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                 else -> TranscriptPane(
                     episode = episode,
                     store = container.transcriptStore,
-                    uiLanguage = uiLanguage,
+                    speechLanguage = speechLanguage.ifEmpty { uiLanguage },
                     /**
                      * 本地音频**两级**:下载件优先,其次"播过即缓存"那一份(见 REVIEW-2026-10-25 中-3 ②)。
                      *

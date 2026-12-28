@@ -495,7 +495,7 @@
     <string name="batch_added">%1$d episodios añadidos a la cola</string>
     <string name="batch_added_none">Los episodios elegidos ya están en la cola</string>
     <string name="set_transcription">Transcripción</string>
-    <string name="set_transcription_sub">Toca Transcripción o desliza el dedo en el reproductor. Si el programa no incluye una transcripción, puedes crearla sin conexión en chino, inglés, japonés, coreano o cantonés.</string>
+    <string name="set_transcription_sub">Se usa el texto del programa si está disponible. Si no, se puede transcribir en este dispositivo.</string>
     <string name="transcript_prompt">Convierte este episodio en texto, en tu dispositivo</string>
     <string name="transcript_start">Generar transcripción</string>
     <string name="transcript_fetching">Obteniendo la transcripción del editor…</string>
@@ -523,8 +523,8 @@
     <string name="action_download">Descargar</string>
     <string name="transcript_running">Transcribiendo: la primera línea aparecerá en breve…</string>
     <string name="transcript_failed">La transcripción falló. Toca para reintentar</string>
-    <string name="transcript_none">El editor no ofrece transcripción de este episodio y esta versión no incluye reconocimiento en el dispositivo</string>
-    <string name="transcript_lang_unsupported">La transcripción en el dispositivo solo admite chino, inglés, japonés, coreano y cantonés. Este episodio tampoco tiene transcripción del editor.</string>
+    <string name="transcript_none">La transcripción del programa no está disponible.</string>
+    <string name="transcript_lang_unsupported">Elige un idioma de audio compatible en los ajustes de transcripción.</string>
     <string name="action_retry">Reintentar</string>
     <string name="transcript_prompt_official">El editor ofrece una transcripción de este episodio</string>
     <string name="transcript_show">Ver transcripción</string>
@@ -876,4 +876,10 @@
     <string name="cast_stop_failed">No se pudo confirmar si %1$s se detuvo. Inténtalo de nuevo o comprueba el dispositivo.</string>
     <string name="cast_find_other">Buscar otros dispositivos</string>
     <string name="cast_check_device">Comprobar %1$s</string>
+    <string name="pref_transcribe">Transcripción en el dispositivo</string>
+    <string name="pref_only_original">Solo se muestra la pestaña si el episodio ofrece una transcripción.</string>
+    <string name="pref_asr_language">Idioma del audio</string>
+    <string name="pref_asr_default">Idioma de la aplicación</string>
+    <string name="pref_original">Transcripción del programa</string>
+    <string name="pref_original_tip">Si el programa ofrece una transcripción, ábrela con conexión. No hace falta un modelo de voz. El texto en caché se puede leer sin conexión.</string>
 </resources>

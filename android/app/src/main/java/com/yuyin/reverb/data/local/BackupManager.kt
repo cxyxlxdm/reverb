@@ -117,6 +117,7 @@ object BackupManager {
                 .put("skipBackSec", s.skipBackSec.value)
                 .put("skipForwardSec", s.skipForwardSec.value)
                 .put("language", s.language.value)
+                .put("transcriptLanguage", s.transcriptLanguage.value)
                 .put("subsGrid", s.subsGrid.value)
                 .put("contextualRadio", s.contextualRadio.value)
                 .put("regionOverride", container.regionStore.override.value ?: JSONObject.NULL)
@@ -327,6 +328,7 @@ object BackupManager {
                 // 这三项是这次补的消费端。语言标签两端用的是同一套("" = 跟随系统),
                 // 所以对空串要照实写回去 —— 它的意思就是"跟随系统",不是"没值"。
                 strOf("language")?.let { st.setLanguage(it) }
+                strOf("transcriptLanguage")?.let { st.setTranscriptLanguage(it) }
                 boolOf("subsGrid")?.let { st.setSubsGrid(it) }
                 boolOf("contextualRadio")?.let { st.setContextualRadio(it) }
                 // 地区覆盖:**键不存在就不动本端**(原先无条件走 `setOverride(null)`,

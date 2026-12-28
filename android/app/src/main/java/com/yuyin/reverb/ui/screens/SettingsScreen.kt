@@ -86,7 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class Dlg { NONE, REGION, THEME, FONT, ACCENT, SPEED, SKIP_BACK, SKIP_FWD, LANGUAGE, RADIO }
+private enum class Dlg { NONE, REGION, THEME, FONT, ACCENT, SPEED, SKIP_BACK, SKIP_FWD, LANGUAGE, SPEECH_LANGUAGE, RADIO }
 
 // 字号的四档**倍率**不在这里了:它下移到了 `SettingsStore.FONT_SCALES`,因为备份读写
 // 也要在同一份表上做「倍率 ↔ 下标」换算(那是数据口径,不该依赖本文件)。下面这张标签表
@@ -121,6 +121,7 @@ fun SettingsScreen(
     val skipFwd by settings.skipForwardSec.collectAsStateWithLifecycle()
     val language by settings.language.collectAsStateWithLifecycle()
     val spectrumEnabled by settings.spectrumEnabled.collectAsStateWithLifecycle()
+    val speechLanguage by settings.transcriptLanguage.collectAsStateWithLifecycle()
     val transcriptionEnabled by settings.transcriptionEnabled.collectAsStateWithLifecycle()
     val radioEnabled by settings.radioEnabled.collectAsStateWithLifecycle()
     val castEnabled by settings.castEnabled.collectAsStateWithLifecycle()
@@ -158,6 +159,11 @@ fun SettingsScreen(
         stringResource(R.string.lang_system), "简体中文", "繁體中文", "English", "Français", "Español"
     )
 
+    val speechLabels = listOf(stringResource(R.string.pref_asr_default), "普通话", "English", "日本語", "한국어", "粵語")
+    val speechIndex = SettingsStore.TRANSCRIPT_LANGUAGES.indexOf(speechLanguage).coerceAtLeast(0)
+    val speechSupported = AsrFactory.supports(
+        com.yuyin.reverb.data.local.TranscriptStore.localeFor(speechLanguage.ifEmpty { language })
+    )
     var dlg by remember { mutableStateOf(Dlg.NONE) }
 
     /**
@@ -339,7 +345,7 @@ fun SettingsScreen(
         when (item) {
             HOME, FIND -> Unit
             PLAYER -> PreferenceLink(item, Icons.Rounded.GraphicEq, speedLabel(defaultSpeed)) { navigate(item) }
-            TEXT -> PreferenceLink(item, Icons.Rounded.Subtitles, if (transcriptionEnabled) enabled else disabled) {
+            TEXT -> PreferenceLink(item, Icons.Rounded.Subtitles, if (transcriptionEnabled) speechLabels[speechIndex] else stringResource(R.string.pref_original)) {
                 navigate(item)
             }
             NOTIFY -> PreferenceLink(item, Icons.Rounded.NotificationsNone, toggle = updatesEnabled) {
@@ -431,14 +437,25 @@ fun SettingsScreen(
                 settings.setAllowCellularDownload(!it)
             }
             TRANSCRIBE -> SettingSwitch(
-                stringResource(R.string.set_transcription),
-                stringResource(R.string.set_transcription_sub),
+                title,
+                stringResource(when {
+                    !transcriptionEnabled -> R.string.pref_only_original
+                    !speechSupported -> R.string.transcript_lang_unsupported
+                    else -> R.string.set_transcription_sub
+                }),
                 checked = transcriptionEnabled
-            ) { on -> settings.setTranscriptionEnabled(on) }
+            ) { on ->
+                container.transcriptStore.resetForPreferenceChange()
+                settings.setTranscriptionEnabled(on)
+            }
+            ORIGINAL -> SettingRow(title, subtitle = stringResource(R.string.pref_original_tip))
+            SPEECH_LANGUAGE -> SettingRow(title, value = speechLabels[speechIndex], enabled = transcriptionEnabled) {
+                dlg = Dlg.SPEECH_LANGUAGE
+            }
             HIGHLIGHT -> SettingSwitch(
                 stringResource(R.string.set_word_highlight),
                 stringResource(R.string.set_word_highlight_sub),
-                checked = wordHighlight, enabled = transcriptionEnabled
+                checked = wordHighlight
             ) { on -> settings.setWordHighlight(on) }
             EN_ZH -> ModelRow(
                 title = stringResource(R.string.translate_model_row_en_zh),
@@ -542,6 +559,16 @@ fun SettingsScreen(
             stringResource(R.string.dlg_skip_fwd_title), SKIP_FWD_OPTIONS.map { stringResource(R.string.unit_seconds, it) },
             SKIP_FWD_OPTIONS.indexOf(skipFwd).coerceAtLeast(0),
             onPick = { i -> settings.setSkipForwardSec(SKIP_FWD_OPTIONS[i]); dlg = Dlg.NONE }, onDismiss = dismiss
+        )
+        Dlg.SPEECH_LANGUAGE -> ChoiceDialog(
+            stringResource(R.string.pref_asr_language), speechLabels, speechIndex,
+            onPick = { i ->
+                if (i != speechIndex) {
+                    container.transcriptStore.resetForPreferenceChange()
+                    settings.setTranscriptLanguage(SettingsStore.TRANSCRIPT_LANGUAGES[i])
+                }
+                dlg = Dlg.NONE
+            }, onDismiss = dismiss
         )
         Dlg.LANGUAGE -> ChoiceDialog(
             stringResource(R.string.dlg_language_title), langLabels,

@@ -495,7 +495,7 @@
     <string name="batch_added">%1$d épisodes ajoutés à la file</string>
     <string name="batch_added_none">Ces épisodes sont déjà dans la file</string>
     <string name="set_transcription">Transcription</string>
-    <string name="set_transcription_sub">Touchez Transcription ou balayez le lecteur. Si l’émission ne propose pas de transcription, créez-la hors ligne en chinois, anglais, japonais, coréen ou cantonais.</string>
+    <string name="set_transcription_sub">Utiliser la transcription publiée ou, à défaut, transcrire sur cet appareil.</string>
     <string name="transcript_prompt">Transformez cet épisode en texte, sur votre appareil</string>
     <string name="transcript_start">Générer la transcription</string>
     <string name="transcript_fetching">Récupération de la transcription de l\'éditeur…</string>
@@ -523,8 +523,8 @@
     <string name="action_download">Télécharger</string>
     <string name="transcript_running">Transcription en cours — la première ligne va bientôt apparaître…</string>
     <string name="transcript_failed">Échec de la transcription. Touchez pour réessayer</string>
-    <string name="transcript_none">L\'éditeur ne fournit pas de transcription pour cet épisode et cette version n\'intègre pas la reconnaissance sur l\'appareil</string>
-    <string name="transcript_lang_unsupported">La transcription sur l\'appareil ne prend en charge que le chinois, l\'anglais, le japonais, le coréen et le cantonais. Cet épisode n\'a pas non plus de transcription de l\'éditeur.</string>
+    <string name="transcript_none">Transcription publiée indisponible.</string>
+    <string name="transcript_lang_unsupported">Choisissez une langue parlée prise en charge dans les réglages de transcription.</string>
     <string name="action_retry">Réessayer</string>
     <string name="transcript_prompt_official">L\'éditeur fournit une transcription pour cet épisode</string>
     <string name="transcript_show">Afficher la transcription</string>
@@ -876,4 +876,10 @@
     <string name="cast_stop_failed">Impossible de confirmer l’arrêt sur %1$s. Réessayez ou vérifiez l’appareil.</string>
     <string name="cast_find_other">Chercher d’autres appareils</string>
     <string name="cast_check_device">Vérifier %1$s</string>
+    <string name="pref_transcribe">Transcription sur cet appareil</string>
+    <string name="pref_only_original">Seuls les épisodes avec transcription publiée affichent cet onglet.</string>
+    <string name="pref_asr_language">Langue parlée</string>
+    <string name="pref_asr_default">Langue de l’application</string>
+    <string name="pref_original">Transcription publiée</string>
+    <string name="pref_original_tip">Ouvrez Transcription pour récupérer le texte publié en ligne, si disponible. Aucun modèle requis. Les textes en cache sont lisibles hors ligne.</string>
 </resources>

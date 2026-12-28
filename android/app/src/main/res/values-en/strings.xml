@@ -495,7 +495,7 @@
     <string name="batch_added">Added %1$d episodes to Up next</string>
     <string name="batch_added_none">Those episodes are already in Up next</string>
     <string name="set_transcription">Transcript</string>
-    <string name="set_transcription_sub">Tap Transcript or swipe in the player. If the show has no transcript, transcribe on device in Chinese, English, Japanese, Korean or Cantonese.</string>
+    <string name="set_transcription_sub">Use the publisher’s transcript first. If unavailable, transcribe on this device.</string>
     <string name="transcript_prompt">Turn this episode into text, on your device</string>
     <string name="transcript_start">Generate transcript</string>
     <string name="transcript_fetching">Fetching the publisher\'s transcript…</string>
@@ -523,8 +523,8 @@
     <string name="action_download">Download</string>
     <string name="transcript_running">Transcribing — the first line will appear shortly…</string>
     <string name="transcript_failed">Transcription failed. Tap to retry</string>
-    <string name="transcript_none">The publisher provides no transcript for this episode, and this build has no on-device recognition</string>
-    <string name="transcript_lang_unsupported">On-device transcription currently supports Chinese, English, Japanese, Korean and Cantonese only. The publisher provides no transcript for this episode either.</string>
+    <string name="transcript_none">The publisher’s transcript is unavailable.</string>
+    <string name="transcript_lang_unsupported">Choose a supported spoken language in transcript settings.</string>
     <string name="action_retry">Retry</string>
     <string name="transcript_prompt_official">The publisher provides a transcript for this episode</string>
     <string name="transcript_show">Show transcript</string>
@@ -876,4 +876,10 @@
     <string name="cast_stop_failed">Could not confirm that %1$s stopped. Try again or check the device.</string>
     <string name="cast_find_other">Find other devices</string>
     <string name="cast_check_device">Check %1$s</string>
+    <string name="pref_transcribe">On-device transcription</string>
+    <string name="pref_only_original">Only episodes with a publisher’s transcript show the transcript tab.</string>
+    <string name="pref_asr_language">Spoken language</string>
+    <string name="pref_asr_default">Use app language</string>
+    <string name="pref_original">Publisher’s transcript</string>
+    <string name="pref_original_tip">Open Transcript to fetch the publisher’s text online, if provided. No speech model is needed. Cached text works offline.</string>
 </resources>

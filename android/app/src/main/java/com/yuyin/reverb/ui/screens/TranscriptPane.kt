@@ -120,7 +120,7 @@ private const val PARA_GAP = 16
 fun TranscriptPane(
     episode: Episode,
     store: TranscriptStore,
-    uiLanguage: String,
+    speechLanguage: String,
     localPath: String?,
     engine: com.yuyin.reverb.playback.asr.AsrEngine?,
     active: Boolean,
@@ -136,12 +136,12 @@ fun TranscriptPane(
     val wordHighlight by container.settingsStore.wordHighlight.collectAsStateWithLifecycle()
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
     // 切集/切语言:交给 store 决定是命中缓存秒显,还是等用户点「生成」
-    LaunchedEffect(episode.id, uiLanguage) {
+    LaunchedEffect(episode.id, speechLanguage) {
         store.prepare(
             episode,
-            uiLanguage,
+            speechLanguage,
             AsrFactory.HAS_ENGINE,
-            AsrFactory.supports(TranscriptStore.localeFor(uiLanguage))
+            AsrFactory.supports(TranscriptStore.localeFor(speechLanguage))
         )
     }
 
@@ -191,7 +191,7 @@ fun TranscriptPane(
     val enabled by container.settingsStore.transcriptionEnabled.collectAsStateWithLifecycle()
     val start: () -> Unit = {
         val confirmed = state == TranscriptStore.State.NeedsModel
-        store.start(episode, uiLanguage, localPath, engine.takeIf { enabled }, wordHighlight) {
+        store.start(episode, speechLanguage, localPath, engine.takeIf { enabled }, wordHighlight) {
             confirmed || container.modelStore.availableOffline()
         }
     }
@@ -403,8 +403,8 @@ fun TranscriptPane(
                 icon = Icons.Rounded.Notes,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 text = stringResource(R.string.transcript_none),
-                actionLabel = null,
-                onAction = {}
+                actionLabel = if (episode.transcriptUrl.isNotBlank()) stringResource(R.string.action_retry) else null,
+                onAction = start
             )
 
             // 引擎在,但不认这种语言(法语 / 西语界面),而这一集也没有官方稿 ——

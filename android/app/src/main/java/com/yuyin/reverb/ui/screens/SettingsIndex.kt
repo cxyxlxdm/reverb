@@ -14,7 +14,8 @@ internal enum class Preference(val title: Int, val alias: Int? = null) {
     SPEED(R.string.set_default_speed, R.string.pref_speed_alias),
     REWIND(R.string.set_skip_back), FORWARD(R.string.set_skip_fwd),
     CAST(R.string.a11y_cast), SPECTRUM(R.string.set_spectrum),
-    TRANSCRIBE(R.string.set_transcription), HIGHLIGHT(R.string.set_word_highlight),
+    TRANSCRIBE(R.string.pref_transcribe), SPEECH_LANGUAGE(R.string.pref_asr_language),
+    ORIGINAL(R.string.pref_original), HIGHLIGHT(R.string.set_word_highlight),
     MODELS(R.string.pref_models, R.string.pref_model_alias),
     ASR(R.string.model_row_title), EN_ZH(R.string.translate_model_row_en_zh),
     ZH_EN(R.string.translate_model_row_zh_en),
@@ -34,7 +35,7 @@ internal enum class Preference(val title: Int, val alias: Int? = null) {
 
     val available: Boolean get() = when (this) {
         REGION, MIX -> BuildConfig.CATALOG
-        TRANSCRIBE, ASR -> AsrFactory.HAS_ENGINE
+        TRANSCRIBE, SPEECH_LANGUAGE, ASR -> AsrFactory.HAS_ENGINE
         SPECTRUM -> BuildConfig.SPECTRUM
         UPDATE -> title != 0
         else -> true

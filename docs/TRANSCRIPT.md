@@ -156,8 +156,7 @@ dex 里仍有 sherpa-onnx AAR 自带的 OfflineWhisperModelConfig 等类名 —�
      仍按 token 时刻组行,保证跟读粒度。
 - **「跟随系统」不能原样传给引擎**。要解析成真实语言(`zh-CN` / `en-US` …):
   传空串等于让引擎自己猜;而且缓存 key 会退化成 `auto`,换了系统语言还命中同一份旧稿。
-- **语言闸门在入口处**:`AsrFactory.supports(locale)` 为 false 时(法语、西语),
-  播放页第三页只显示"本机识别不支持这种语言,且这一集没有官方稿",**不摆生成按钮**。
+- **Android 转写语言**默认跟随应用。设置可单独选普通话、英语、日语、韩语、粤语，对应语言会传给识别引擎并用于区分缓存。原稿优先。若转写语言不受支持且未取到原稿，提示更换转写语言。
   这条状态是 `TranscriptStore.State.UnsupportedLocale`,与"包里没有引擎"(`NoEngine`)分开。
 - **缓存带版本号**:`TranscriptStore.CACHE_VERSION = 7`(3 是换引擎,4 是分段尺子 18/38,
   5~7 是第二轮的三种残余形状 —— 先判后加 / 整条上限收到一行 / `fitOneLine`,见第五节)。

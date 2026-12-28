@@ -101,8 +101,8 @@ internal fun SettingsPanel(
                         group(R.string.pref_broadcast, RADIO)
                     }
                     TEXT -> {
-                        group(null, TRANSCRIBE, HIGHLIGHT)
-                        group(null, MODELS)
+                        group(null, TRANSCRIBE, SPEECH_LANGUAGE, MODELS)
+                        group(null, ORIGINAL, HIGHLIGHT)
                     }
                     MODELS -> {
                         group(null, ASR)

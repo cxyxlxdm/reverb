@@ -102,7 +102,7 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
      * 光靠 `job.cancel()` 不够:协程取消是协作式的,回调可能已经在路上,
      * 不带代次判断就会把上一集的句子写进这一集(macOS 侧同样的 `generation` 机制)。
      */
-    private var generation = 0
+    @Volatile private var generation = 0
     private var job: Job? = null
 
     // ── 对外 ──
@@ -175,6 +175,16 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
         job = scope.launch {
             runJob(gen, episode, loc, localPath, engine, wordTimestamps, canTranscribe)
         }
+    }
+
+    /** 设置变化后丢弃未完成的任务状态，保留已落盘的逐字稿。 */
+    fun resetForPreferenceChange() {
+        generation++
+        cancel()
+        episodeId = ""
+        _segments.value = emptyList()
+        _volatileTail.value = ""
+        _state.value = State.Idle
     }
 
     fun cancel() {
@@ -425,6 +435,9 @@ class TranscriptStore(context: Context, private val fetcher: TranscriptFetcher) 
             "zh-Hans", "zh-CN" -> "zh-CN"
             "zh-Hant", "zh-TW" -> "zh-TW"
             "en" -> "en-US"
+            "ja" -> "ja-JP"
+            "ko" -> "ko-KR"
+            "yue" -> "yue-HK"
             "fr" -> "fr-FR"
             "es" -> "es-ES"
             // 「跟随系统」:**要解析成真实语言,不能传空串**。

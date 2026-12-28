@@ -513,7 +513,7 @@
     <string name="batch_added">已加入待播 %1$d 集</string>
     <string name="batch_added_none">所选都已在待播里</string>
     <string name="set_transcription">逐字稿</string>
-    <string name="set_transcription_sub">在播放页点「逐字稿」或横滑查看。节目未提供稿件时，可在本机离线转写中文、英文、日语、韩语或粤语。</string>
+    <string name="set_transcription_sub">优先用节目原稿，没有时可在本机转写。</string>
     <string name="transcript_prompt">把这集音频离线转成文字</string>
     <string name="transcript_start">生成逐字稿</string>
     <string name="transcript_fetching">正在获取发布方提供的逐字稿…</string>
@@ -545,8 +545,8 @@
     <string name="action_download">下载</string>
     <string name="transcript_running">正在识别,第一句稍后出现…</string>
     <string name="transcript_failed">转写失败,点按重试</string>
-    <string name="transcript_none">这一集发布方未提供逐字稿,本版本也不含离线识别</string>
-    <string name="transcript_lang_unsupported">本机离线转写目前只支持中文、英文、日语、韩语与粤语。这一集发布方也没有提供逐字稿。</string>
+    <string name="transcript_none">暂时无法获取节目原稿。</string>
+    <string name="transcript_lang_unsupported">当前语言不支持本机转写。请在「逐字稿与翻译」中选择音频使用的语言。</string>
     <string name="action_retry">重试</string>
     <string name="transcript_prompt_official">这一集发布方提供了逐字稿</string>
     <string name="transcript_show">查看逐字稿</string>
@@ -900,4 +900,10 @@
     <string name="cast_stop_failed">无法确认 %1$s 是否已停止。请重试或在设备上检查。</string>
     <string name="cast_find_other">查找其他设备</string>
     <string name="cast_check_device">检查 %1$s</string>
+    <string name="pref_transcribe">本机转写</string>
+    <string name="pref_only_original">仅显示节目提供的逐字稿入口。</string>
+    <string name="pref_asr_language">转写语言</string>
+    <string name="pref_asr_default">跟随应用语言</string>
+    <string name="pref_original">节目原稿</string>
+    <string name="pref_original_tip">节目提供原稿时，点「逐字稿」联网获取，无需识别模型。已缓存的稿件可离线阅读。</string>
 </resources>
