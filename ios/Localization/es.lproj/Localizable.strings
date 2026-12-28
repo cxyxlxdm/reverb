@@ -703,3 +703,7 @@
 "正在连接电台…" = "Conectando con la emisora…";
 "直播已暂停" = "Radio en pausa";
 "直播中断，点击重连" = "Emisión interrumpida. Toca para reconectar.";
+"清空手动待播？" = "¿Vaciar la cola manual?";
+"仅移除手动添加的单集，当前单集和来源列表不受影响。此操作无法撤销。" = "Solo se quitarán los episodios añadidos manualmente. El episodio actual y la lista de origen no cambiarán. Esta acción no se puede deshacer.";
+"结束排序" = "Terminar de ordenar";
+"调整顺序" = "Cambiar orden";

@@ -710,3 +710,7 @@
 "正在连接电台…" = "Connecting to station…";
 "直播已暂停" = "Live radio paused";
 "直播中断，点击重连" = "Stream interrupted. Tap to reconnect.";
+"清空手动待播？" = "Clear manually queued episodes?";
+"仅移除手动添加的单集，当前单集和来源列表不受影响。此操作无法撤销。" = "Only manually added episodes will be removed. The current episode and source list will stay intact. This cannot be undone.";
+"结束排序" = "Finish reordering";
+"调整顺序" = "Reorder";

@@ -102,7 +102,6 @@ struct LibrarySectionView: View {
     @State private var pendingDelete: Episode?
     @State private var pendingNoteDelete: EpisodeNote?
     @State private var confirmClearHistory = false
-    @State private var confirmClearQueue = false
     /// 每次推入子页时独立持有多选状态。
     @StateObject private var selection = EpisodeSelection()
 
@@ -148,7 +147,7 @@ struct LibrarySectionView: View {
             case .subscriptions: subscriptionsGrid
             case .favorites: favoritesList
             case .downloads: downloadsList
-            case .queue: queueList
+            case .queue: PlaybackQueueList()
             case .history: historyList
             case .notes: notesList
             case .music: MusicLibraryView()
@@ -198,12 +197,6 @@ struct LibrarySectionView: View {
         .sheet(isPresented: $confirmClearHistory) {
             ManageHistorySheet(store: env.history)
         }
-        .confirmationDialog("清空播放队列?", isPresented: $confirmClearQueue, titleVisibility: .visible) {
-            Button("清空", role: .destructive) { player.clearQueue() }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("将清空待播队列中的全部单集，无法恢复。")
-        }
         .toolbar {
             if section == .subscriptions {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -219,19 +212,6 @@ struct LibrarySectionView: View {
             if section == .favorites || section == .downloads {
                 ToolbarItem(placement: .topBarTrailing) {
                     PlayModeButton(tag: section == .favorites ? ListTag.fav : ListTag.dl)
-                }
-            }
-            if section == .queue && !player.userQueue.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    EditButton()
-                }
-            }
-            if section == .queue && !player.userQueue.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .destructive) { confirmClearQueue = true } label: {
-                        Image(systemName: "trash")
-                    }
-                    .accessibilityLabel(Text("清空待播"))
                 }
             }
             if section == .history && (!env.history.history.isEmpty || !env.history.resumePoints.isEmpty) {
@@ -378,10 +358,6 @@ struct LibrarySectionView: View {
             }
         }
     }
-
-    // MARK: - 待播
-
-    private var queueList: some View { PlaybackQueueList() }
 
     // MARK: - 历史
 
