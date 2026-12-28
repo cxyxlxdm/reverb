@@ -415,6 +415,24 @@ extension HistoryEntry {
         return note
     }
 
+    /// 只改正文。保留原时间、排序与跨设备身份，编辑中被删除的批注不复活。
+    @discardableResult
+    func edit(_ noteId: String, text: String) -> Bool {
+        guard let i = notes.firstIndex(where: { $0.noteId == noteId }),
+              let revision = Self.edited(notes[i], text: text) else { return false }
+        notes[i] = revision
+        persist()
+        return true
+    }
+
+    static func edited(_ original: EpisodeNote, text: String) -> EpisodeNote? {
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return nil }
+        var copy = original
+        copy.text = body
+        return copy
+    }
+
     func remove(_ noteId: String) {
         let before = notes.count
         notes.removeAll { $0.noteId == noteId }

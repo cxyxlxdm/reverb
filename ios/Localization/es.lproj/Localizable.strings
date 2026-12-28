@@ -348,7 +348,7 @@
 "· 播放缓存：播过的单集自动留在本机，下次直接本地起播；断网时已加载的列表与封面仍可浏览，可在设置一键清除" = "· Caché de reproducción: los episodios que escuchas se quedan en este Mac y la próxima vez empiezan en local; las listas y portadas ya cargadas siguen visibles sin conexión y se borran desde Ajustes";
 "· 播放：倍速、快进快退、睡眠定时、播放模式（顺序 / 单曲循环 / 随机）、自动续播，以及系统媒体键与「正在播放」" = "· Reproducción: velocidad, retroceso y avance, temporizador, modos (en orden / repetir uno / aleatorio), reproducción automática, teclas multimedia y «Reproduciendo ahora»";
 "· 逐字稿：优先显示发布方提供的逐字稿，没有时在本机转成文字并随进度高亮（本机转写需 macOS 26）" = "· Transcripción: muestra la transcripción del editor cuando existe; si no, convierte el episodio en texto en este Mac con resaltado según el progreso (la transcripción local requiere macOS 26)";
-"· 批注：记下这一秒和此刻的一句话；音阁「批注」栏把它们连成时间线，点一下从那一句接着听" = "· Notas: marca ese segundo con una frase; la sección Notas de la Biblioteca las une en una línea de tiempo: haz clic en una para seguir desde esa frase";
+"· 批注：在音阁的批注时间线上，点时间码回听，点正文编辑。" = "· Notas — En la biblioteca, toca el tiempo para volver a escuchar o el texto para editarlo.";
 "· 节目笔记：播放页横滑查看简介" = "· Notas del programa: desliza en el reproductor para leer la descripción";
 "· 备份：勾选分区导出或恢复备份（与手机端格式互通），也能导入导出 OPML" = "· Copia de seguridad: exporta o restaura las secciones elegidas (compatible con las apps móviles) e importa o exporta OPML";
 "· 局域网同步：在同一 Wi-Fi 下与另一台设备合并订阅、收藏、印记、批注与进度；正在听的一集还能在另一台接着听（由你点，不会自动接管）" = "· Sincronización en red local: fusiona suscripciones, favoritos, sellos, notas y progreso con otro dispositivo en la misma Wi-Fi; también puedes seguir en el otro dispositivo el episodio que escuchas aquí (solo al tocarlo, nunca se hace cargo por sí solo)";
@@ -710,3 +710,5 @@
 "已切到下一集" = "Episodio siguiente";
 "已切到上一集" = "Episodio anterior";
 "取消选择" = "Cancelar selección";
+"编辑批注" = "Editar nota";
+"这条批注已被删除，请先复制正文。" = "Se eliminó esta nota. Copia el texto antes de cerrar.";

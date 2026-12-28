@@ -101,6 +101,7 @@ struct LibrarySectionView: View {
 
     @State private var pendingDelete: Episode?
     @State private var pendingNoteDelete: EpisodeNote?
+    @State private var editingNote: EpisodeNote?
     @State private var confirmClearHistory = false
     /// 每次推入子页时独立持有多选状态。
     @StateObject private var selection = EpisodeSelection()
@@ -193,6 +194,11 @@ struct LibrarySectionView: View {
             Button("取消", role: .cancel) { pendingNoteDelete = nil }
         } message: {
             Text(noteDeleteMessage)
+        }
+        .sheet(item: $editingNote) { note in
+            NoteEditor(note: note, accent: accent) { text in
+                env.notes.edit(note.noteId, text: text)
+            }
         }
         .sheet(isPresented: $confirmClearHistory) {
             ManageHistorySheet(store: env.history)
@@ -408,41 +414,66 @@ struct LibrarySectionView: View {
                     Color.clear.frame(height: 0).id(Self.topAnchor)
                     LazyVStack(spacing: 0) {
                         ForEach(env.notes.notes) { n in
-                            HStack(spacing: 12) {
-                                EpisodeArtworkLink(episode: n.episode, size: 54, corner: 10)
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(n.text)
-                                        .font(.headline.weight(.medium))
-                                        .lineSpacing(2)
-                                        .lineLimit(2)
-                                        .foregroundStyle(isNoteCurrent(n) ? accent : .primary)
-                                    Text("\(Fmt.clock(n.positionMs))  ·  \(n.episode.title)")
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 12) {
+                                    Button { playNote(n) } label: {
+                                        Label(Fmt.clock(n.positionMs), systemImage: "play.fill")
+                                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                                            .padding(.horizontal, 12).padding(.vertical, 6)
+                                            .background(accent.opacity(0.12), in: Capsule())
+                                            .frame(minHeight: 44)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(accent)
+                                    .accessibilityLabel(Text("回到那一秒"))
+                                    .accessibilityValue(Text(Fmt.clock(n.positionMs)))
+                                    .accessibilityIdentifier("note.play")
+                                    Spacer(minLength: 0)
+                                    Button { pendingNoteDelete = n } label: {
+                                        Image(systemName: "trash")
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 44, height: 44)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(Text("删除批注"))
+                                    .accessibilityIdentifier("note.delete")
+                                }
+
+                                Button { editingNote = n } label: {
+                                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                        Text(n.text)
+                                            .font(.headline.weight(.medium))
+                                            .lineSpacing(2)
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
+                                            .foregroundStyle(isNoteCurrent(n) ? accent : .primary)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        Image(systemName: "pencil")
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 44)
+                                            .accessibilityHidden(true)
+                                    }
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(Text("编辑批注"))
+                                .accessibilityValue(Text(n.text))
+                                .accessibilityIdentifier("note.edit")
+
+                                HStack(spacing: 10) {
+                                    EpisodeArtworkLink(episode: n.episode, size: 44, corner: 8)
+                                    Text([n.episode.podcastTitle, n.episode.title]
+                                        .filter { !$0.isEmpty }.joined(separator: " · "))
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(1)
+                                        .lineLimit(2)
                                 }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                                .onTapGesture { playNote(n) }
-
-                                Button { playNote(n) } label: {
-                                    Image(systemName: "play.circle.fill")
-                                        .font(.system(size: 28))
-                                        .foregroundStyle(isNoteCurrent(n) ? accent : Color.secondary)
-                                        .symbolRenderingMode(.hierarchical)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(Text("回到那一秒"))
-
-                                Button { pendingNoteDelete = n } label: {
-                                    Image(systemName: "trash")
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 32, height: 32)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(Text("删除批注"))
                             }
-                            .padding(.vertical, 14)
+                            .padding(.vertical, 10)
+                            Divider()
                         }
                     }
                     .padding(.horizontal, Metrics.pagePadding)

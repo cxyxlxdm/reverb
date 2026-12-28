@@ -355,7 +355,7 @@
 "· 播放缓存：播过的单集自动留在本机，下次直接本地起播；断网时已加载的列表与封面仍可浏览，可在设置一键清除" = "· Playback cache: episodes you play stay on this Mac and start locally next time; loaded lists and artwork remain browsable offline, clearable in Settings";
 "· 播放：倍速、快进快退、睡眠定时、播放模式（顺序 / 单曲循环 / 随机）、自动续播，以及系统媒体键与「正在播放」" = "· Playback: speed, skip back and forward, sleep timer, play modes (in order / repeat one / shuffle), autoplay next, plus media keys and Now Playing";
 "· 逐字稿：优先显示发布方提供的逐字稿，没有时在本机转成文字并随进度高亮（本机转写需 macOS 26）" = "· Transcript: shows the publisher’s transcript when there is one, otherwise turns the episode into text on this Mac, highlighted as it plays (on-device transcription needs macOS 26)";
-"· 批注：记下这一秒和此刻的一句话；音阁「批注」栏把它们连成时间线，点一下从那一句接着听" = "· Notes: mark that second with a sentence; the Library's Notes section strings them into a timeline — click one to resume from that line";
+"· 批注：在音阁的批注时间线上，点时间码回听，点正文编辑。" = "· Notes — In Library, tap the timestamp to listen again or the note text to edit it.";
 "· 节目笔记：播放页横滑查看简介" = "· Show notes: swipe across the player to read the description";
 "· 备份：勾选分区导出或恢复备份（与手机端格式互通），也能导入导出 OPML" = "· Backup: export or restore the sections you pick (compatible with the mobile apps), and import or export OPML";
 "· 局域网同步：在同一 Wi-Fi 下与另一台设备合并订阅、收藏、印记、批注与进度；正在听的一集还能在另一台接着听（由你点，不会自动接管）" = "· Local network sync: merge subscriptions, favourites, stamps, notes and progress with another device on the same Wi-Fi; you can also continue the episode you are listening to on the other device (only when you tap it — it never takes over by itself)";
@@ -717,3 +717,5 @@
 "已切到下一集" = "Next episode";
 "已切到上一集" = "Previous episode";
 "取消选择" = "Clear selection";
+"编辑批注" = "Edit note";
+"这条批注已被删除，请先复制正文。" = "This note was deleted. Copy your text before closing.";
