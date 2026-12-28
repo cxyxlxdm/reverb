@@ -652,7 +652,7 @@
     <string name="search_history_clear_message">清空後無法恢復。</string>
     <string name="voice_search">語音搜尋</string>
     <string name="voice_stop">停止錄音</string>
-    <string name="voice_permission_denied">沒有麥克風權限，請到系統設定裡允許餘音使用麥克風。</string>
+    <string name="voice_permission_denied">未開啟麥克風權限，仍可輸入文字搜尋。</string>
     <string name="voice_unsupported">這台裝置不支援本機語音辨識。</string>
     <string name="voice_failed">語音辨識失敗，請重試。</string>
     <string name="voice_empty">沒聽清，再試一次。</string>
@@ -829,4 +829,8 @@
     <string name="search_edit_link">編輯位址</string>
     <string name="search_edit_query">修改關鍵字</string>
     <string name="search_reset_filter">清除篩選</string>
+    <string name="voice_settings_manual">請在系統設定中允許餘音使用麥克風。</string>
+    <string name="voice_type">文字搜尋</string>
+    <string name="voice_open_settings">打開設定</string>
+    <string name="voice_record_again">重新錄音</string>
 </resources>

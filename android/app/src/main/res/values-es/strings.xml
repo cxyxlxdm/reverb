@@ -652,7 +652,7 @@
     <string name="search_history_clear_message">Esta acción no se puede deshacer.</string>
     <string name="voice_search">Búsqueda por voz</string>
     <string name="voice_stop">Detener la grabación</string>
-    <string name="voice_permission_denied">Sin acceso al micrófono. Permite que Reverb use el micrófono en los ajustes del sistema.</string>
+    <string name="voice_permission_denied">Micrófono desactivado. Puedes escribir tu búsqueda.</string>
     <string name="voice_unsupported">Este dispositivo no admite reconocimiento de voz en el dispositivo.</string>
     <string name="voice_failed">El reconocimiento de voz falló. Inténtalo de nuevo.</string>
     <string name="voice_empty">No se entendió. Inténtalo de nuevo.</string>
@@ -829,4 +829,8 @@
     <string name="search_edit_link">Editar enlace</string>
     <string name="search_edit_query">Editar búsqueda</string>
     <string name="search_reset_filter">Quitar filtro</string>
+    <string name="voice_settings_manual">Permite que Reverb use el micrófono en los ajustes del sistema.</string>
+    <string name="voice_type">Escribir</string>
+    <string name="voice_open_settings">Abrir ajustes</string>
+    <string name="voice_record_again">Grabar de nuevo</string>
 </resources>

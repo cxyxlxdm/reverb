@@ -11,6 +11,11 @@ import kotlinx.coroutines.flow.StateFlow
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("reverb_settings", Context.MODE_PRIVATE)
 
+    // 本机权限决定不随设置备份迁移。系统授权后以实际权限为准。
+    var microphoneDeclined: Boolean
+        get() = prefs.getBoolean("microphone_declined", false)
+        set(value) { prefs.edit().putBoolean("microphone_declined", value).apply() }
+
     val themeMode = MutableStateFlow(prefs.getInt("theme_mode", 2)) // 默认深色（水墨）
     val fontScale = MutableStateFlow(prefs.getFloat("font_scale", 1.0f))
     val accentIndex = MutableStateFlow(prefs.getInt("accent_index", 0))

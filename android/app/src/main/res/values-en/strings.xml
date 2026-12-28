@@ -652,7 +652,7 @@
     <string name="search_history_clear_message">This cannot be undone.</string>
     <string name="voice_search">Voice search</string>
     <string name="voice_stop">Stop recording</string>
-    <string name="voice_permission_denied">No microphone access. Allow Reverb to use the microphone in system settings.</string>
+    <string name="voice_permission_denied">Microphone access is off. You can still type.</string>
     <string name="voice_unsupported">This device does not support on-device speech recognition.</string>
     <string name="voice_failed">Speech recognition failed. Please try again.</string>
     <string name="voice_empty">Did not catch that. Try again.</string>
@@ -829,4 +829,8 @@
     <string name="search_edit_link">Edit link</string>
     <string name="search_edit_query">Edit search</string>
     <string name="search_reset_filter">Clear filter</string>
+    <string name="voice_settings_manual">Allow microphone access for Reverb in system settings.</string>
+    <string name="voice_type">Type instead</string>
+    <string name="voice_open_settings">Open settings</string>
+    <string name="voice_record_again">Record again</string>
 </resources>

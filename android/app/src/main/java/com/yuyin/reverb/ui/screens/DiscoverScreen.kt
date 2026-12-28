@@ -2,6 +2,9 @@ package com.yuyin.reverb.ui.screens
 
 import android.Manifest
 import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -189,46 +192,68 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     val voiceLocale = Locale.getDefault().toLanguageTag()
     val voiceSupported = AsrFactory.HAS_ENGINE && AsrFactory.supports(voiceLocale)
 
+    val focusRequester = remember { FocusRequester() }
+    var voiceIssue by remember { mutableStateOf<Int?>(null) }
+    fun editSearch() {
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    fun hasMicrophone() = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+
     fun beginVoice() {
-        if (!visible) return
-        when (voice.start()) {
-            VoiceSearchController.StartResult.Started -> Unit
-            VoiceSearchController.StartResult.PermissionDenied ->
-                Toast.makeText(context, R.string.voice_permission_denied, Toast.LENGTH_SHORT).show()
-            VoiceSearchController.StartResult.Unsupported ->
-                Toast.makeText(context, R.string.voice_unsupported, Toast.LENGTH_SHORT).show()
-            VoiceSearchController.StartResult.Failed ->
-                Toast.makeText(context, R.string.voice_failed, Toast.LENGTH_SHORT).show()
+        if (!visible || !searchOpen) return
+        voiceIssue = when (voice.start()) {
+            VoiceSearchController.StartResult.Started -> {
+                keyboard?.hide()
+                focusManager.clearFocus()
+                null
+            }
+            VoiceSearchController.StartResult.PermissionDenied -> R.string.voice_permission_denied
+            VoiceSearchController.StartResult.Unsupported -> R.string.voice_unsupported
+            VoiceSearchController.StartResult.Failed -> R.string.voice_failed
+        }
+    }
+    val settingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        // 从设置返回只更新提示，重新录音仍需用户主动点按。
+        if (hasMicrophone()) {
+            container.settingsStore.microphoneDeclined = false
+            voiceIssue = null
         }
     }
     val micPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (visible && granted) beginVoice()
-        else if (granted) voice.cancel()
-        else Toast.makeText(context, R.string.voice_permission_denied, Toast.LENGTH_SHORT).show()
+        container.settingsStore.microphoneDeclined = !granted
+        if (granted) beginVoice()
+        else if (visible && searchOpen) voiceIssue = R.string.voice_permission_denied
     }
     val onMicTap: () -> Unit = {
         when (voiceState) {
-            is VoiceSearchController.State.Idle -> {
-                keyboard?.hide()
-                focusManager.clearFocus()
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
-                    == PackageManager.PERMISSION_GRANTED
-                ) beginVoice()
-                else micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            is VoiceSearchController.State.Idle -> when {
+                hasMicrophone() -> beginVoice()
+                container.settingsStore.microphoneDeclined -> voiceIssue = R.string.voice_permission_denied
+                else -> micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
             is VoiceSearchController.State.Recording -> scope.launch {
-                val text = voice.stopAndTranscribe(voiceLocale)
-                if (text.isNullOrBlank()) {
-                    Toast.makeText(context, R.string.voice_empty, Toast.LENGTH_SHORT).show()
-                } else {
-                    vm.onQueryChange(text)
-                    vm.search(region)
+                when (val result = voice.stopAndTranscribe(voiceLocale)) {
+                    null -> Unit
+                    VoiceSearchController.Result.Empty -> voiceIssue = R.string.voice_empty
+                    VoiceSearchController.Result.Failed -> voiceIssue = R.string.voice_failed
+                    is VoiceSearchController.Result.Recognized -> {
+                        vm.onQueryChange(result.text)
+                        vm.search(region)
+                    }
                 }
             }
             is VoiceSearchController.State.Transcribing -> Unit
         }
+    }
+    fun switchToText() {
+        if (voice.state.value != VoiceSearchController.State.Idle) voice.cancel()
+        voiceIssue = null
     }
     // 离开发现页就放下麦克风;录到一半的数据不保留、也不识别。
     // 发现页在 tab 外壳里是常驻组合,切 tab 不会走 onDispose,所以可见性也必须驱动取消。
@@ -237,7 +262,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     fun closeSearch() {
         keyboard?.hide()
         focusManager.clearFocus()
-        voice.cancel()
+        switchToText()
         // 清空查询同时把 DiscoverViewModel 的 state 复位到 Idle,
         // 否则首页会残留上一次的搜索结果/加载态,推荐列表回不来。
         vm.clearQuery()
@@ -265,13 +290,8 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
         // 独立搜索页:返回 + 输入框(自动聚焦) + 历史/结果占满整页。
         // 进入时输入框为空,有历史就先铺历史面板;提交后原地出结果;清空回到历史面板;
         // 返回(或系统返回键)才关页,首页推荐原样还在下面。
-        val focusRequester = remember { FocusRequester() }
         var focused by remember { mutableStateOf(false) }
         val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
-        fun editSearch() {
-            focusRequester.requestFocus()
-            keyboard?.show()
-        }
         LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -289,7 +309,10 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                 Spacer(Modifier.width(4.dp))
                 OutlinedTextField(
                     value = vm.query,
-                    onValueChange = vm::onQueryChange,
+                    onValueChange = {
+                        switchToText()
+                        vm.onQueryChange(it)
+                    },
                     modifier = Modifier.weight(1f).focusRequester(focusRequester)
                         .onFocusChanged { focused = it.isFocused },
                     placeholder = {
@@ -306,6 +329,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (vm.query.isNotEmpty()) {
                                 IconButton(onClick = {
+                                    switchToText()
                                     vm.clearQuery()
                                 }) {
                                     Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear))
@@ -331,6 +355,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     shape = RoundedCornerShape(12.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {
+                        switchToText()
                         keyboard?.hide()
                         val q = vm.query.trim()
                         if (!BuildConfig.CATALOG && !q.startsWith("http://", true) &&
@@ -349,7 +374,32 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                 )
             }
 
-            if (focused && vm.query.isEmpty()) {
+            val issue = voiceIssue
+            if (issue != null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(issue), Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    when (issue) {
+                        R.string.voice_permission_denied -> TextButton(onClick = {
+                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null))
+                            runCatching { settingsLauncher.launch(intent) }
+                                .onFailure { voiceIssue = R.string.voice_settings_manual }
+                        }) { Text(stringResource(R.string.voice_open_settings)) }
+                        R.string.voice_unsupported, R.string.voice_settings_manual ->
+                            TextButton(onClick = { voiceIssue = null; editSearch() }) {
+                                Text(stringResource(R.string.voice_type))
+                            }
+                        else -> TextButton(onClick = onMicTap) {
+                            Text(stringResource(R.string.voice_record_again))
+                        }
+                    }
+                }
+            } else if (focused && vm.query.isEmpty()) {
                 val links = mutableListOf("RSS")
                 if (radioEnabled) links += stringResource(R.string.search_link_live)
                 if (thirdPartyContentEnabled) links += stringResource(R.string.search_link_video)
@@ -372,6 +422,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                         if (text.isNullOrBlank()) {
                             Toast.makeText(context, R.string.search_clip_empty, Toast.LENGTH_SHORT).show()
                         } else {
+                            switchToText()
                             vm.onQueryChange(text)
                         }
                     }) { Text(stringResource(R.string.action_paste)) }
@@ -386,6 +437,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                             onPick = { q ->
                                 focusManager.clearFocus()
                                 keyboard?.hide()
+                                switchToText()
                                 vm.onQueryChange(q)
                                 vm.search(region)
                             },

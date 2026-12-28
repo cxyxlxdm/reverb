@@ -652,7 +652,7 @@
     <string name="search_history_clear_message">Cette action est irréversible.</string>
     <string name="voice_search">Recherche vocale</string>
     <string name="voice_stop">Arrêter l’enregistrement</string>
-    <string name="voice_permission_denied">Accès au microphone refusé. Autorisez Reverb à utiliser le microphone dans les réglages système.</string>
+    <string name="voice_permission_denied">Micro désactivé. Vous pouvez saisir du texte.</string>
     <string name="voice_unsupported">Cet appareil ne prend pas en charge la reconnaissance vocale hors ligne.</string>
     <string name="voice_failed">La reconnaissance vocale a échoué. Réessayez.</string>
     <string name="voice_empty">Je n’ai pas bien saisi. Réessayez.</string>
@@ -829,4 +829,8 @@
     <string name="search_edit_link">Modifier le lien</string>
     <string name="search_edit_query">Modifier la recherche</string>
     <string name="search_reset_filter">Effacer le filtre</string>
+    <string name="voice_settings_manual">Autorisez le micro pour Reverb dans les réglages système.</string>
+    <string name="voice_type">Saisir du texte</string>
+    <string name="voice_open_settings">Réglages</string>
+    <string name="voice_record_again">Réenregistrer</string>
 </resources>
