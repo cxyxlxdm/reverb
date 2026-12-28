@@ -217,6 +217,8 @@ struct PodcastDetailView: View {
                 .frame(minWidth: 84)
         }
         .buttonStyle(.borderedProminent)
+        .tint(Theme.buttonFill(accent))
+        .foregroundStyle(.white)
         .controlSize(.large)
     }
 

@@ -116,8 +116,7 @@ struct PrivacyConsentView: View {
         }
         .padding(.horizontal, 20)
         .background(Color(.systemBackground))
-        .tint(scheme == .dark ? Color(red: 0.50, green: 0.82, blue: 0.75)
-                              : Color(red: 0.14, green: 0.41, blue: 0.37))
+        .tint(Theme.celadon)
     }
 
     private var pausedMessage: some View {

@@ -8,8 +8,20 @@ struct AccentPalette {
 }
 
 enum Theme {
+    // 按当前呈现环境解析，跟随应用内主题及独立弹层，避免在启动时固定系统外观。
+    static let celadon = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 127/255, green: 209/255, blue: 192/255, alpha: 1)
+            : UIColor(red: 36/255, green: 105/255, blue: 94/255, alpha: 1)
+    })
+
+    /// 实心控件上的白色图标需要深色衬底，尤其在水墨下不能直接使用浅色文字色。
+    static func buttonFill(_ accent: Color) -> Color {
+        accent == celadon ? Color(.sRGB, red: 41/255, green: 119/255, blue: 106/255) : accent
+    }
+
     static let accents: [AccentPalette] = [
-        AccentPalette(name: "青瓷", color: Color(red: 0.30, green: 0.56, blue: 0.49)),
+        AccentPalette(name: "青瓷", color: celadon),
         AccentPalette(name: "黛蓝", color: Color(red: 0.18, green: 0.43, blue: 0.60)),
         AccentPalette(name: "绯红", color: Color(red: 0.69, green: 0.32, blue: 0.31)),
         AccentPalette(name: "竹青", color: Color(red: 0.31, green: 0.56, blue: 0.26))
@@ -306,7 +318,7 @@ struct RoomyEpisodeRow: View {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 18, weight: .bold))
                         .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, selected ? accent : Color.black.opacity(0.35))
+                        .foregroundStyle(.white, selected ? Theme.buttonFill(accent) : Color.black.opacity(0.35))
                         .offset(x: 5, y: -5)
                 }
             }

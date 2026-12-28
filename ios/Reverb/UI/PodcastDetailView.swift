@@ -178,7 +178,8 @@ struct PodcastDetailView: View {
                 .font(.callout.weight(.medium))
         }
         .buttonStyle(.borderedProminent)
-        .tint(accent)
+        .tint(Theme.buttonFill(accent))
+        .foregroundStyle(.white)
         .controlSize(.small)
     }
 
