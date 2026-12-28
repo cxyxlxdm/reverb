@@ -138,6 +138,49 @@ private struct MusicSearchState {
     }
 }
 
+private struct GenreCover: View {
+    let index: Int
+    let title: String
+    let symbol: String
+    private static let palette: [(Int, Int)] = [
+        (0x983551, 0xD36951),
+        (0x125E54, 0x469267),
+        (0x314484, 0x527CB6),
+        (0x67417B, 0xB36992),
+        (0x663367, 0x9160AE),
+        (0x973927, 0xCD7130),
+        (0x235366, 0x438D99),
+        (0x98386D, 0xE0738A)
+    ]
+
+    private func color(_ rgb: Int) -> Color {
+        Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+    }
+
+    var body: some View {
+        let (start, end) = Self.palette[index]
+        HStack(spacing: 4) {
+            Text(verbatim: title).font(.headline).padding(.leading, 16)
+            Spacer(minLength: 0)
+            Image(systemName: symbol).font(.system(size: 18, weight: .medium))
+                .frame(width: 36, height: 36)
+                .background(.white.opacity(0.16), in: Circle())
+                .background {
+                    ZStack {
+                        ForEach(0..<7) { i in
+                            let diameter = CGFloat(40 + 12 * i)
+                            Circle().stroke(.white.opacity(0.13)).frame(width: diameter, height: diameter)
+                        }
+                    }
+                }.padding(.trailing, 10).accessibilityHidden(true)
+        }
+        .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 80)
+        .background(LinearGradient(colors: [color(start), color(end)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .contentShape(Rectangle())
+    }
+}
+
 private struct MusicTabBounds: PreferenceKey {
     static let defaultValue: [Int: Anchor<CGRect>] = [:]
     static func reduce(value: inout [Int: Anchor<CGRect>], nextValue: () -> [Int: Anchor<CGRect>]) {
@@ -279,23 +322,26 @@ struct MusicPages<Local: View, Mine: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("按风格探索").font(.headline)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 12)], spacing: 12) {
-                    ForEach(genres.indices, id: \.self) { index in
-                        Button { submit(genres[index], fromGenre: true) } label: {
-                            HStack {
-                                Text(verbatim: genres[index]).font(.headline)
-                                Spacer()
-                                Image(systemName: symbols[index]).foregroundStyle(Color.accentColor)
-                            }.padding(.horizontal, 16).frame(minHeight: 62)
-                                .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
-                        }.buttonStyle(.plain)
-                    }
+                let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
+                ViewThatFits(in: .horizontal) {
+                    genreGrid(columns).frame(minWidth: 620)
+                    genreGrid([GridItem(.adaptive(minimum: 130), spacing: 12)])
                 }
                 if netEase {
                     MusicAccountHint(auth: env.neteaseAuth)
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }.padding(.top, 8).padding(.bottom, 90)
+        }
+    }
+
+    private func genreGrid(_ columns: [GridItem]) -> some View {
+        LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(genres.indices, id: \.self) { index in
+                Button { submit(genres[index], fromGenre: true) } label: {
+                    GenreCover(index: index, title: genres[index], symbol: symbols[index])
+                }.buttonStyle(.plain)
+            }
         }
     }
 

@@ -4,6 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
@@ -54,6 +59,26 @@ internal fun MusicSearchField(value: String, change: (String) -> Unit, hint: Int
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { search() })
     )
+}
+
+private val genreColors = listOf(
+    listOf(Color(0xFF983551), Color(0xFFD36951)),
+    listOf(Color(0xFF125E54), Color(0xFF469267)),
+    listOf(Color(0xFF314484), Color(0xFF527CB6)),
+    listOf(Color(0xFF67417B), Color(0xFFB36992)),
+    listOf(Color(0xFF663367), Color(0xFF9160AE)),
+    listOf(Color(0xFF973927), Color(0xFFCD7130)),
+    listOf(Color(0xFF235366), Color(0xFF438D99)),
+    listOf(Color(0xFF98386D), Color(0xFFE0738A))
+)
+
+private fun Modifier.genreCover(index: Int) = drawBehind {
+    drawRect(Brush.linearGradient(genreColors[index]))
+    val center = Offset(size.width - 28.dp.toPx(), size.height / 2)
+    for (radius in 20..56 step 6) {
+        drawCircle(Color.White.copy(alpha = .13f), radius.dp.toPx(), center, style = Stroke(1.dp.toPx()))
+    }
+    drawCircle(Color.White.copy(alpha = .16f), 18.dp.toPx(), center)
 }
 
 internal class SearchPage<T> {
@@ -221,11 +246,11 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel) {
                     for (pair in genres.indices.chunked(2)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             for (i in pair) Surface(onClick = { explore(genres[i]) }, modifier = Modifier.weight(1f),
-                                color = colors.primary.copy(alpha = .08f), shape = RoundedCornerShape(16.dp)) {
-                                Row(Modifier.padding(horizontal = 16.dp).heightIn(min = 64.dp),
+                                color = Color.Transparent, contentColor = Color.White, shape = RoundedCornerShape(16.dp)) {
+                                Row(Modifier.genreCover(i).padding(start = 16.dp, end = 17.dp).heightIn(min = 80.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Text(genres[i], Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                    Icon(symbols[i], null, tint = colors.primary.copy(alpha = .75f))
+                                    Icon(symbols[i], null, Modifier.size(22.dp), tint = Color.White)
                                 }
                             }
                         }

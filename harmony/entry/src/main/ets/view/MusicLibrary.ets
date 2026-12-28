@@ -64,6 +64,8 @@ export struct MusicLibrary {
   private request: number = 0;
   private scanId: number = 0;
   private pager: SwiperController = new SwiperController();
+  private genreStart: string[] = ['#983551', '#125E54', '#314484', '#67417B', '#663367', '#973927', '#235366', '#98386D'];
+  private genreEnd: string[] = ['#D36951', '#469267', '#527CB6', '#B36992', '#9160AE', '#CD7130', '#438D99', '#E0738A'];
   private genres: string[] = ['华语', '国风', 'Jazz', 'Indie', 'R&B', 'Rock', 'Piano', 'Pop'];
   private symbols: Resource[] = [Sym.feed, Sym.sun, Sym.playing, Sym.moon, Sym.radio, Sym.shuffle, Sym.queue, Sym.libraryFill];
   @State lists: string[] = [];
@@ -394,12 +396,18 @@ export struct MusicLibrary {
 
   @Builder
   genre(index: number) {
-    Row() {
-      Text(this.genres[index]).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
-      Blank()
-      SymbolGlyph(this.symbols[index]).fontSize(20).fontColor([this.scheme.primary])
-    }.layoutWeight(1).padding(16).height(64).borderRadius(16)
-      .backgroundColor(withAlpha(this.scheme.primary, 0.09))
+    Stack({ alignContent: Alignment.End }) {
+      Stack() {
+        ForEach([40, 52, 64, 76, 88, 100, 112], (diameter: number) => {
+          Circle().width(diameter).height(diameter).fill(Color.Transparent).stroke('#21FFFFFF').strokeWidth(1)
+        })
+        Circle().width(36).height(36).fill('#29FFFFFF')
+        SymbolGlyph(this.symbols[index]).fontSize(18).fontColor(['#FFFFFF'])
+      }.translate({ x: 28 })
+      Text(this.genres[index]).width('100%').padding({ left: 16, right: 50 })
+        .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+    }.layoutWeight(1).height(80).borderRadius(16).clip(true)
+      .linearGradient({ angle: 115, colors: [[this.genreStart[index], 0.0], [this.genreEnd[index], 1.0]] })
       .onClick(() => { this.search(this.genres[index]); })
   }
 
