@@ -1,3 +1,4 @@
+import { NavigationObjects } from '../store/NavigationObjects';
 import { NavStore } from '../store/NavigationLayout';
 import systemDateTime from '@ohos.systemDateTime';
 import { QueueContext } from './QueueContext';
@@ -271,8 +272,8 @@ export class PlayerController {
   }
 
   updateMusicTags(tags: Record<string, string[]>, song: Episode | null = null): void {
+    if (!NavigationObjects.save(tags)) return;
     this.musicTags = tags;
-    JsonFile.writeJson('music_lists.json', tags);
     this.saveSongs(song);
   }
 
@@ -391,7 +392,7 @@ export class PlayerController {
 
   bind(history: HistoryStore, settings: SettingsStore): void {
     this.history = history;
-    this.musicTags = (JsonFile.readObject('music_lists.json') ?? {}) as Record<string, string[]>;
+    this.musicTags = NavigationObjects.load();
     const songs: Record<string, Episode> = {};
     for (const raw of JsonFile.readArray('music_audius.json')) {
       if (!raw) continue;

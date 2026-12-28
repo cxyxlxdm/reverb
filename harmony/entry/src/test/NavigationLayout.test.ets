@@ -1,8 +1,18 @@
+import { reconcileLists } from '../main/ets/store/NavigationObjects';
 import { describe, it, expect } from '@ohos/hypium';
 import { addTarget, cleanLayout, defaults, moveTarget, scene } from '../main/ets/store/NavigationLayout';
 
 export default function navigationLayoutTest(): void {
   describe('navigationLayout', () => {
+    it('renameKeepsPlaylistIdentity', 0, () => {
+      const tags: Record<string, string[]> = {};
+      tags['a.mp3'] = ['*', 'A'];
+      const old = reconcileLists(tags, []);
+      expect(old.length).assertEqual(1);
+      tags['a.mp3'] = ['B'];
+      expect(reconcileLists(tags, old, 'A', 'B')[0].id).assertEqual(old[0].id);
+      expect(reconcileLists({}, old).length).assertEqual(0);
+    });
     it('filtersUnavailableBeforeCapacity', 0, () => {
       const raw = defaults();
       raw.scenes['daily'] = scene(['radio','music','bilibili','music','channel:https://a'], 'radio','online');

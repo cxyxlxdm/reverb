@@ -1,3 +1,5 @@
+import { NavigationObjects, channelKey } from './NavigationObjects';
+import { NavStore } from './NavigationLayout';
 import { Episode, Podcast, HistoryEntry } from '../model/Models';
 import { JsonFile } from './JsonFile';
 import { Codec } from './Codec';
@@ -36,6 +38,7 @@ export class SubscriptionStore {
       out.push(p);
     }
     this.subscriptions = out;
+    NavigationObjects.setChannels(out);
     Log.i('Store', `订阅加载 ${out.length} 条`);
   }
 
@@ -50,6 +53,7 @@ export class SubscriptionStore {
     // 不记的话,另一台设备下一次同步会把它原样带回来,而且永远删不掉。
     const tombKey = SyncTombstones.subscriptionKey(p.feedUrl, p.id);
     if (idx >= 0) {
+      NavStore.removeObjects([channelKey(p.feedUrl)]);
       next.splice(idx, 1);
       SyncTombstones.record(SyncTombstones.SUBSCRIPTIONS, tombKey);
       Log.i('Store', `取消订阅 "${p.title}"`);
@@ -60,6 +64,7 @@ export class SubscriptionStore {
       Log.i('Store', `订阅 "${p.title}"`);
     }
     this.subscriptions = next;
+    NavigationObjects.setChannels(next);
     this.persist();
   }
 
@@ -76,6 +81,7 @@ export class SubscriptionStore {
       }
     }
     this.subscriptions = next;
+    NavigationObjects.setChannels(next);
     this.persist();
   }
 
