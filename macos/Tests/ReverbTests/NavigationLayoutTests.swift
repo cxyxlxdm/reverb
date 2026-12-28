@@ -32,6 +32,26 @@ final class NavigationLayoutTests: XCTestCase {
         XCTAssertTrue(layout.permits(pin))
     }
 
+    @MainActor func testRemovingPinnedObjectAcrossScenesAndResetKeepingModules() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = NavigationStore(folder: dir)
+        let pin = NavRoute.channel("test")
+        var draft = store.value
+        draft.disabled.insert("bilibili")
+        draft.scenes["daily"] = NavScene(items: [pin], home: pin)
+        draft.scenes["commute"] = NavScene(items: [.inbox, pin, .music], home: pin)
+        try store.commit(draft)
+        store.removed([pin])
+        store.reload()
+        XCTAssertEqual(store.value.scene.items, [.library])
+        XCTAssertEqual(store.value.scenes["commute"]?.home, .inbox)
+        XCTAssertEqual(store.value.scenes["commute"]?.items, [.inbox, .music])
+        try store.commit(store.value, reset: true)
+        XCTAssertEqual(store.value.scene.items, NavigationLayout.classic)
+        XCTAssertFalse(store.value.permits(NavRoute("bilibili")))
+    }
+
     func testRepair() throws {
         var layout = NavigationLayout()
         let secret = "https://user:pass@host/feed"

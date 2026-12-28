@@ -7,6 +7,30 @@ final class DesktopNavigationTests: XCTestCase {
         Podcast(id: name, title: name, author: "", artworkUrl: "", feedUrl: "")
     }
 
+    func testTwoWindowsReorderRemovalAndSceneChange() {
+        var left = DesktopNavigation(home: .music)
+        var right = DesktopNavigation(home: .inbox)
+        right.open(channel("右窗"))
+        left.open(channel("左窗"))
+        var layout = NavScene(items: [.inbox, .music, .library], home: .library)
+        layout.move(.music, to: 0)
+        left.reconcile(layout, reset: false)
+        right.reconcile(layout, reset: false)
+        XCTAssertEqual(left.detail?.id, "左窗")
+        XCTAssertEqual(right.detail?.id, "右窗")
+        layout.remove(.inbox)
+        left.reconcile(layout, reset: false)
+        right.reconcile(layout, reset: false)
+        XCTAssertEqual(left.current, .music)
+        XCTAssertEqual(left.detail?.id, "左窗")
+        XCTAssertEqual(right.current, .library)
+        XCTAssertNil(right.detail)
+        XCTAssertFalse(right.visited.contains(.inbox))
+        left.reconcile(layout, reset: true)
+        XCTAssertEqual(left.current, .library)
+        XCTAssertNil(left.detail)
+    }
+
     func testIndependentDestinationsAndReselect() {
         var nav = DesktopNavigation()
         XCTAssertEqual(nav.visited, [.discover])
