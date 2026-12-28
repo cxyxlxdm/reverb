@@ -3,6 +3,7 @@ package com.yuyin.reverb.data.remote
 import com.yuyin.reverb.data.model.MusicArtist
 import com.yuyin.reverb.data.local.NeteaseAuthStore
 import com.yuyin.reverb.data.model.Episode
+import kotlinx.coroutines.ensureActive
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -149,6 +150,22 @@ class NeteaseSource(
 
     // ---------------------------------------------------------------- 账号
 
+    /** 仅限用户在余音内的网易云官网页面完成登录并主动确认后调用。 */
+    suspend fun connect(session: String) {
+        val pairs = LinkedHashMap<String, String>()
+        parseCookiePairs(session, pairs)
+        val header = pairs.filterKeys { it in SESSION_NAMES }.entries.joinToString("; ") { it.key + "=" + it.value }
+        check(!pairs["MUSIC_U"].isNullOrEmpty())
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            JSONObject(form("https://music.163.com/api/nuser/account/get", emptyMap(), header))
+        }
+        val profile = result.optJSONObject("profile")
+        val uid = result.optJSONObject("account")?.optString("id")?.takeIf(TRACK_ID::matches)
+            ?: profile?.optString("userId").orEmpty()
+        check(result.optInt("code") == 200 && TRACK_ID.matches(uid) && auth.auth.value == null)
+        auth.save(header, uid, profile?.optString("nickname").orEmpty())
+    }
+
     fun qrKey(): String? {
         val body = form("https://music.163.com/api/login/qrcode/unikey", linkedMapOf("type" to "3"), auth.identityCookie())
         return JSONObject(body).optString("unikey").takeIf { it.isNotBlank() }
@@ -160,7 +177,7 @@ class NeteaseSource(
      * 轮询扫码状态。800 过期 / 801 等待 / 802 已扫码 / 803 成功。
      * 803 时把服务端下发的 `MUSIC_U` 与 `__csrf` 交给账号账本，之后取流才带会员态。
      */
-    fun qrCheck(key: String): QrState {
+    suspend fun qrCheck(key: String): QrState {
         val request = Request.Builder()
             .url("https://music.163.com/api/login/qrcode/client/login")
             .post(FormBody.Builder().add("key", key).add("type", "3").build())
@@ -180,8 +197,10 @@ class NeteaseSource(
                     val pair = value.substringBefore(';').trim()
                     if (pair.substringBefore('=').isNotBlank()) pairs[pair.substringBefore('=').trim()] = pair.substringAfter('=').trim()
                 }
-                val kept = pairs.filterKeys { it.equals("MUSIC_U", true) || it.equals("__csrf", true) || it.equals("NMTID", true) }
-                if (kept.isNotEmpty()) {
+                val kept = pairs.filterKeys { it in SESSION_NAMES }
+                check(!kept["MUSIC_U"].isNullOrEmpty())
+                kotlin.coroutines.coroutineContext.ensureActive()
+                if (auth.auth.value == null) {
                     auth.save(kept.entries.joinToString("; ") { "${it.key}=${it.value}" },
                         root.opt("userId")?.toString().orEmpty(), root.optString("nickname"))
                 }
@@ -291,6 +310,7 @@ class NeteaseSource(
     }
 
     companion object {
+        internal val SESSION_NAMES = setOf("MUSIC_U", "__csrf", "NMTID")
         const val UA = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Safari/537.36 Chrome/91.0.4472.164 NeteaseMusicDesktop/3.0.6"
         internal fun collection(row: JSONObject, uid: String): Collection? {

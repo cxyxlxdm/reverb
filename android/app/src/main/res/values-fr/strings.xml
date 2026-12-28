@@ -725,7 +725,7 @@
     <string name="online_music_paste">Rechercher ou coller un lien de titre / liste NetEase</string>
     <string name="online_music_stalled">La lecture sur le site n’a pas démarré. Réessayez ou choisissez un autre titre.</string>
     <string name="online_music_error">Connexion impossible. Réessayez plus tard.</string>
-    <string name="online_music_privacy">La source choisie reçoit le genre sélectionné ou les mots-clés envoyés. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour la lecture. Ouvrir Favoris et playlists demande votre identifiant, vos favoris et vos playlists à NetEase sans modifier votre compte.</string>
+    <string name="online_music_privacy">La source choisie reçoit le genre sélectionné ou les mots-clés envoyés. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. NetEase gère la connexion web. Les cookies de connexion restent sur cet appareil et sont envoyés uniquement à NetEase. Une fois connecté, ouvrir NetEase demande votre identifiant, vos playlists et un aperçu de vos favoris. Retrouvez-les dans Ma musique. Les artistes suivis restent sur cet appareil. Sélectionner un artiste lance une recherche par nom.</string>
     <string name="online_music_close">Fermer le lecteur</string>
     <string name="music_mine">Ma musique</string>
     <string name="music_tab_local">Local</string>
@@ -745,7 +745,7 @@
     <string name="music_empty">Aucun morceau local</string>
     <string name="music_paste">Titre, artiste ou lien</string>
     <string name="music_hint">Importez vos morceaux et les paroles LRC du même nom pour une écoute hors ligne.</string>
-    <string name="music_login">Connexion</string>
+    <string name="music_login">Scanner un code QR</string>
     <string name="music_genres">Explorer par genre</string>
     <string name="lib_music_add">Importer</string>
     <string name="lib_music_find">Titre ou artiste</string>
@@ -1059,4 +1059,11 @@
     <string name="mod_recentmusic">Écoutes récentes</string>
     <string name="mod_muchlikes">Dans vos favoris</string>
     <string name="mod_cloudlink">NetEase · Favoris et playlists</string>
+    <string name="mod_signin">Connexion à NetEase</string>
+    <string name="mod_login">Connexion</string>
+    <string name="mod_web">Connexion web</string>
+    <string name="mod_connect">Associer le compte</string>
+    <string name="mod_connect_hint">Connectez-vous sur NetEase puis associez le compte. La session reste sur cet appareil.</string>
+    <string name="mod_connect_fail">Terminez la connexion sur le site et réessayez ou utilisez le code QR.</string>
+    <string name="mod_auth_usage">Connectez-vous pour accéder aux favoris et playlists. NetEase détermine les droits de lecture.</string>
 </resources>

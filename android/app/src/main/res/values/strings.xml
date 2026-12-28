@@ -749,7 +749,7 @@
     <string name="online_music_paste">搜索歌曲，或粘贴网易云单曲 / 歌单链接</string>
     <string name="online_music_stalled">网页未开始播放，请重试或选择其他曲目。</string>
     <string name="online_music_error">连接失败，请稍后重试</string>
-    <string name="online_music_privacy">选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。打开「收藏与歌单」时，余音会向网易云查询账号编号，读取你喜欢的音乐和歌单，不会修改网易云账号。</string>
+    <string name="online_music_privacy">选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。网页登录由网易云官网验证。登录凭证只存本机，仅发送给网易云。登录后打开网易云在线页会查询账号编号、歌单和喜欢的音乐预览。可在「我的音乐」查看收藏与歌单。关注歌手只存本机，点歌手会按姓名搜索。</string>
     <string name="online_music_close">收起在线播放器</string>
     <string name="music_mine">我的音乐</string>
     <string name="music_tab_local">本地</string>
@@ -1083,4 +1083,11 @@
     <string name="mod_recentmusic">最近听过</string>
     <string name="mod_muchlikes">收藏精选</string>
     <string name="mod_cloudlink">网易云 · 收藏与歌单</string>
+    <string name="mod_signin">登录网易云</string>
+    <string name="mod_login">登录</string>
+    <string name="mod_web">网页登录</string>
+    <string name="mod_connect">连接账号</string>
+    <string name="mod_connect_hint">在网易云官网登录后，点「连接账号」。余音仅在本机保留登录凭证。</string>
+    <string name="mod_connect_fail">尚未确认登录，请完成网页登录后重试，或切换扫码登录。</string>
+    <string name="mod_auth_usage">登录后可查看收藏和歌单，播放范围由网易云决定。</string>
 </resources>

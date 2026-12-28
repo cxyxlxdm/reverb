@@ -566,7 +566,7 @@
 "没有匹配的歌曲" = "Aucun titre trouvé";
 "在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Écoutez les titres gratuits d’Audius et de NetEase dans Reverb. La connexion permet de lire les titres auxquels votre compte a déjà accès. La lecture en arrière-plan et les commandes d’écran verrouillé sont prises en charge.";
 "· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Musique en ligne : écoutez les titres gratuits d’Audius et de NetEase dans Reverb ; la connexion permet de lire les titres auxquels votre compte a déjà accès, avec lecture en arrière-plan et commandes d’écran verrouillé";
-"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。打开「收藏与歌单」时，余音会向网易云查询账号编号，读取你喜欢的音乐和歌单，不会修改网易云账号。" = "La source choisie reçoit le genre sélectionné ou les mots-clés envoyés. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. La connexion stocke le cookie uniquement sur cet appareil et l’envoie à NetEase pour la lecture. Ouvrir Favoris et playlists demande votre identifiant, vos favoris et vos playlists à NetEase sans modifier votre compte.";
+"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。网页登录由网易云官网验证。登录凭证只存本机，仅发送给网易云。登录后打开网易云在线页会查询账号编号、歌单和喜欢的音乐预览。可在「我的音乐」查看收藏与歌单。关注歌手只存本机，点歌手会按姓名搜索。" = "La source choisie reçoit le genre sélectionné ou les mots-clés envoyés. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. NetEase gère la connexion web. Les cookies de connexion restent sur cet appareil et sont envoyés uniquement à NetEase. Une fois connecté, ouvrir NetEase demande votre identifiant, vos playlists et un aperçu de vos favoris. Retrouvez-les dans Ma musique. Les artistes suivis restent sur cet appareil. Sélectionner un artiste lance une recherche par nom.";
 "网易云" = "NetEase";
 "退出网易云" = "Se déconnecter de NetEase";
 "扫码登录网易云" = "Scanner pour se connecter à NetEase";
@@ -580,7 +580,7 @@
 "还没有本地歌曲" = "Aucun morceau local";
 "搜索曲名、歌手或粘贴链接" = "Titre, artiste ou lien";
 "导入音频和同名 LRC 歌词，离线也能听。" = "Importez vos morceaux et les paroles LRC du même nom pour une écoute hors ligne.";
-"扫码登录" = "Connexion";
+"扫码登录" = "Scanner un code QR";
 "按风格探索" = "Explorer par genre";
 "我的音乐" = "Ma musique";
 "本地" = "Local";
@@ -790,3 +790,11 @@
 "最近听过" = "Écoutes récentes";
 "收藏精选" = "Dans vos favoris";
 "网易云 · 收藏与歌单" = "NetEase · Favoris et playlists";
+"登录网易云" = "Connexion à NetEase";
+"登录" = "Connexion";
+"网页登录" = "Connexion web";
+"连接账号" = "Associer le compte";
+"在网易云官网登录后，点「连接账号」。余音仅在本机保留登录凭证。" = "Connectez-vous sur NetEase puis associez le compte. La session reste sur cet appareil.";
+"尚未确认登录，请完成网页登录后重试，或切换扫码登录。" = "Terminez la connexion sur le site et réessayez ou utilisez le code QR.";
+"登录后可查看收藏和歌单，播放范围由网易云决定。" = "Connectez-vous pour accéder aux favoris et playlists. NetEase détermine les droits de lecture.";
+"请点官网二维码下方的「选择其他登录模式」，使用手机号或网易邮箱。" = "Sous le code QR, touchez Autres modes de connexion pour utiliser un téléphone ou une adresse NetEase.";

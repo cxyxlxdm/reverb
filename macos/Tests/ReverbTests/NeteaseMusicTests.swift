@@ -2,6 +2,15 @@ import XCTest
 @testable import Reverb
 
 final class NeteaseMusicTests: XCTestCase {
+    func testLoginUsesOfficialHTTPSOrigins() {
+        XCTAssertTrue(LoginBrowser.permitted(URL(string: "https://music.163.com/login")))
+        XCTAssertTrue(LoginBrowser.permitted(URL(string: "https://dl.reg.163.com:443/")))
+        for address in ["http://music.163.com", "https://music.163.com.example.org", "https://x@music.163.com",
+                        "https://music.163.com:8080/", "file:///tmp/login"] {
+            XCTAssertFalse(LoginBrowser.permitted(URL(string: address)), address)
+        }
+    }
+
     func testHomeDeduplicatesAndSeparatesSources() {
         func song(_ n: Int) -> Episode {
             Episode(id: "netease-track:\(n)", title: "track", description: "", audioUrl: "netease://track/\(n)",

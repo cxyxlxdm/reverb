@@ -568,7 +568,7 @@
 "没有匹配的歌曲" = "No matching songs";
 "在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Play free Audius and NetEase tracks in Reverb. Signing in lets you play songs your account already has access to. Background playback and lock screen controls are supported.";
 "· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Online music: play free Audius and NetEase tracks in Reverb; signing in lets you play songs your account already has access to, with background and lock screen controls";
-"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录只把登录 Cookie 保存在本机并发送给网易云，用于取流。打开「收藏与歌单」时，余音会向网易云查询账号编号，读取你喜欢的音乐和歌单，不会修改网易云账号。" = "Choosing a genre or submitting a search sends the term to the selected source. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Signing in stores the login cookie only on this device and sends it to NetEase to fetch streams. Opening Likes and playlists requests your account ID, likes and playlists from NetEase without changing your account.";
+"选择风格或提交搜索时，余音向所选来源发送风格词或关键词。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。网页登录由网易云官网验证。登录凭证只存本机，仅发送给网易云。登录后打开网易云在线页会查询账号编号、歌单和喜欢的音乐预览。可在「我的音乐」查看收藏与歌单。关注歌手只存本机，点歌手会按姓名搜索。" = "Choosing a genre or submitting a search sends the term to the selected source. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. NetEase handles web sign-in. Login cookies stay on this device and go only to NetEase. When signed in, opening NetEase online requests your account ID, playlists and a preview of your likes. See likes and playlists in My music. Artist follows stay on this device. Selecting an artist searches by name.";
 "网易云" = "NetEase";
 "退出网易云" = "Sign out of NetEase";
 "扫码登录网易云" = "Scan to sign in to NetEase";
@@ -582,7 +582,7 @@
 "还没有本地歌曲" = "No local songs yet";
 "搜索曲名、歌手或粘贴链接" = "Song, artist or link";
 "导入音频和同名 LRC 歌词，离线也能听。" = "Import audio and matching LRC lyrics for offline listening.";
-"扫码登录" = "Sign in";
+"扫码登录" = "Scan QR code";
 "按风格探索" = "Explore genres";
 "我的音乐" = "My music";
 "本地" = "Local";
@@ -792,3 +792,11 @@
 "最近听过" = "Recently played";
 "收藏精选" = "From your favorites";
 "网易云 · 收藏与歌单" = "NetEase · Likes and playlists";
+"登录网易云" = "Sign in to NetEase";
+"登录" = "Sign in";
+"网页登录" = "Web sign-in";
+"连接账号" = "Connect account";
+"在网易云官网登录后，点「连接账号」。余音仅在本机保留登录凭证。" = "Sign in on NetEase and choose Connect account. The session stays on this device.";
+"尚未确认登录，请完成网页登录后重试，或切换扫码登录。" = "Finish signing in on the website and retry, or use the QR code.";
+"登录后可查看收藏和歌单，播放范围由网易云决定。" = "Sign in to see likes and playlists. NetEase controls playback access.";
+"请点官网二维码下方的「选择其他登录模式」，使用手机号或网易邮箱。" = "Select Other sign-in options below the QR code for phone or NetEase email sign-in.";

@@ -162,9 +162,9 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
             val account = auth
             if (account == null) {
                 TextButton({ focus.clearFocus(); signIn() }) {
-                    Icon(Icons.Rounded.QrCode, null, Modifier.size(18.dp))
+                    Icon(Icons.Rounded.AccountCircle, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.music_login))
+                    Text(stringResource(R.string.mod_login))
                 }
             } else Box {
                 TextButton({ accountMenu = true }) {
@@ -311,7 +311,7 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
                             }
                         }
                     }
-                    if (netEase && !signedIn) Text(stringResource(R.string.music_guest), style = MaterialTheme.typography.bodySmall,
+                    if (netEase && !signedIn) Text(stringResource(R.string.mod_auth_usage), style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }
                 return
@@ -332,13 +332,19 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
     }
 }
 
-/**
- * 网易云扫码登录。二维码内容只包含官方登录链接与一次性的 key，不读取网页。
- * 扫码成功后服务端下发的登录 Cookie 交给 [NeteaseSource] 对应的本地账本；
- * 这里只轮询状态，不保存密码，也不调用收藏等写接口。
- */
 @Composable
 internal fun NeteaseLogin(netease: NeteaseSource, close: () -> Unit) {
+    var web by remember { mutableStateOf(true) }
+    TopBar(stringResource(R.string.mod_signin), close)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (mode in listOf(true, false)) FilterChip(selected = web == mode, onClick = { web = mode },
+            label = { Text(stringResource(if (mode) R.string.mod_web else R.string.music_login)) })
+    }
+    if (web) NeteaseWebLogin(netease, close) else QrLogin(netease, close)
+}
+
+@Composable
+private fun QrLogin(netease: NeteaseSource, close: () -> Unit) {
     var key by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableIntStateOf(0) }
     var nonce by remember { mutableIntStateOf(0) }
@@ -361,7 +367,6 @@ internal fun NeteaseLogin(netease: NeteaseSource, close: () -> Unit) {
             delay(2500)
         }
     }
-    TopBar(stringResource(R.string.online_music_login), close)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
         .padding(bottom = LocalGlassBottomPad.current + 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(24.dp))
@@ -381,7 +386,7 @@ internal fun NeteaseLogin(netease: NeteaseSource, close: () -> Unit) {
         Text(stringResource(when (status) {
             800 -> R.string.online_music_scan_expired
             802 -> R.string.online_music_scan_done
-            else -> R.string.online_music_login_tip
+            else -> R.string.mod_auth_usage
         }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (status == 800 || failed) {
             TextButton({ nonce++ }) { Text(stringResource(R.string.online_music_login)) }

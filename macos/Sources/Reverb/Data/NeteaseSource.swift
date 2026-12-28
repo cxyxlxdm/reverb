@@ -159,6 +159,24 @@ final class NeteaseSource {
 
     // MARK: - 扫码登录
 
+    /// 本次登录面板的会话经网易云确认有效后再落盘。
+    func connect(_ cookies: [HTTPCookie]) async throws {
+        var fields: [String: String] = [:]
+        for cookie in cookies where ["music.163.com", ".music.163.com"].contains(cookie.domain.lowercased()) &&
+                ["MUSIC_U", "__csrf", "NMTID"].contains(cookie.name) && cookie.path == "/" {
+            fields[cookie.name] = cookie.value
+        }
+        guard fields["MUSIC_U"]?.isEmpty == false else { throw NeteaseError.badJSON }
+        let header = fields.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: "; ")
+        let response = try await formData("https://music.163.com/api/nuser/account/get", [], cookie: header)
+        let root = try json(response)
+        let profile = root["profile"] as? [String: Any]
+        let id = Self.string((root["account"] as? [String: Any])?["id"] ?? profile?["userId"])
+        try Task.checkCancellation()
+        guard Self.int(root["code"]) == 200, Self.trackIdMatches(id), auth.auth == nil else { throw NeteaseError.http }
+        auth.save(cookie: header, userId: id, nickname: profile?["nickname"] as? String ?? "")
+    }
+
     func qrKey() async -> String? {
         guard let data = try? await formData("https://music.163.com/api/login/qrcode/unikey", [("type", "3")], cookie: auth.identityCookie()),
               let root = try? json(data) else { return nil }
@@ -180,7 +198,8 @@ final class NeteaseSource {
                 Self.collectCookies("\(v)", into: &pairs)
             }
             let kept = pairs.filter { ["MUSIC_U", "__csrf", "NMTID"].contains($0.key) }
-            if !kept.isEmpty {
+            guard !Task.isCancelled, kept["MUSIC_U"]?.isEmpty == false else { return nil }
+            if auth.auth == nil {
                 auth.save(cookie: kept.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: "; "),
                           userId: Self.string(root["userId"]),
                           nickname: root["nickname"] as? String ?? "")
