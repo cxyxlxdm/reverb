@@ -1331,9 +1331,8 @@ struct ChipsCapsule {
       // 胶囊再一次跟到齐平。圆角始终取自己的一半(全圆)。
       .height(28)
       .borderRadius(14)
-      // 染色比底部药丸(0.15)深:胶囊滑到两颗 chip 之间的空档时,底下只有玻璃条 +
-      // 米色页面,0.15 几乎隐形(实测拖到中途截图基本看不见),加深才能读出"在移动"
-      .backgroundColor(withAlpha(this.scheme.primary, 0.26))
+      // 让描边标示滑动位置，减淡填色以保持选中文字的对比度。
+      .backgroundColor(withAlpha(this.scheme.primary, 0.12))
       .border({ width: 0.8, color: withAlpha(this.scheme.primary, 0.30) })
       .translate({ x: this.live ? this.ix : this.capX })
       .visibility((this.live || this.capW > 0) ? Visibility.Visible : Visibility.None)

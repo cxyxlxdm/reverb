@@ -384,8 +384,7 @@ private fun ChipsEdgeFade(scroll: ScrollState, color: Color, modifier: Modifier 
  * 玻璃条里的透明胶囊指示器。两种驱动其实是同一条数据:Pager 的连续页位置
  * progress ∈ [0, n-1],整数部分与分数部分分别决定插值对与进度 —— 拖拽跟手与
  * 点击滑移自然统一,不需要鸿蒙端「live 插值 / spring 收尾」两套绘制态。
- * 胶囊滑到两颗 chip 之间的空档时底下只有玻璃 + 页面底色,染色 0.26/描边 0.30
- * 才读得出"在移动"(鸿蒙端实测调出的值,直接沿用)。
+ * 使用描边标示滑动位置，减淡填色以保持选中文字的对比度。
  */
 @Composable
 private fun ChipsCapsule(
@@ -411,7 +410,7 @@ private fun ChipsCapsule(
             }
             .width(if (w != null && w > 0f) with(density) { w.toDp() } else 0.dp)
             .height(34.dp)
-            .background(colorScheme.primary.copy(alpha = 0.26f), RoundedCornerShape(17.dp))
+            .background(colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(17.dp))
             .border(0.8.dp, colorScheme.primary.copy(alpha = 0.30f), RoundedCornerShape(17.dp))
     )
 }

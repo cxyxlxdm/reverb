@@ -898,7 +898,7 @@ private fun TranslationModelRow(
 @Composable
 private fun accentColor(index: Int): Color {
     val a = com.yuyin.reverb.ui.theme.ACCENTS.getOrElse(index) { com.yuyin.reverb.ui.theme.ACCENTS[0] }
-    return if (androidx.compose.foundation.isSystemInDarkTheme()) a.primaryDark else a.primaryLight
+    return if (MaterialTheme.colorScheme.onPrimary != Color.White) a.primaryDark else a.primaryLight
 }
 
 @Composable
@@ -1096,7 +1096,7 @@ private fun ChoiceDialog(
 
 @Composable
 private fun AccentDialog(selectedIndex: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val dark = MaterialTheme.colorScheme.onPrimary != Color.White
     val accents = com.yuyin.reverb.ui.theme.ACCENTS
     AlertDialog(
         onDismissRequest = onDismiss,

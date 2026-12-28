@@ -1,3 +1,4 @@
+import themeContrastTest from './ThemeContrast.test';
 import queueContextTest from './QueueContext.test';
 import audiusTest from './Audius.test';
 import dateParseTest from './DateParse.test';
@@ -42,5 +43,6 @@ export default function testsuite(): void {
   localMusicTest();
   audiusTest();
   translationTest();
+  themeContrastTest();
   queueContextTest();
 }
