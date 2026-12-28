@@ -834,4 +834,9 @@
     <string name="voice_open_settings">Réglages</string>
     <string name="voice_record_again">Réenregistrer</string>
     <string name="feed_loading_episodes">Chargement des épisodes…</string>
+    <string name="episode_downloaded">Téléchargé</string>
+    <string name="episode_downloading">Téléchargement</string>
+    <string name="episode_queued">En attente de téléchargement</string>
+    <string name="episode_retry_download">Réessayer le téléchargement</string>
+    <string name="episode_more">Autres actions · %s</string>
 </resources>

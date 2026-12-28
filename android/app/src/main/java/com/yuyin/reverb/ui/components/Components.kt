@@ -34,6 +34,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Check
@@ -89,7 +91,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -667,7 +668,7 @@ fun EpisodeListItem(
      * 由 Compose 自己决定往下还是往上、往右还是往左展开(贴边时自动翻转),不用手算。
      */
     var pressPoint by remember { mutableStateOf(Offset.Zero) }
-    val hasMenu = onTogglePlayed != null || onPlayNext != null || onEnqueue != null || onEnterSelection != null
+    val hasMenu = showQueueAdd || onTogglePlayed != null || onPlayNext != null || onEnqueue != null || onEnterSelection != null
     // 封面点击 → 频道页。null 时封面不加点击,整行照旧(起播)。判据见 [coverChannelJump]
     val jumpToChannel = if (selectionMode || !showPodcastTitle) null else coverChannelJump(episode)
     val openChannelLabel = stringResource(R.string.a11y_open_channel)
@@ -750,19 +751,27 @@ fun EpisodeListItem(
                     role = Role.Button, onClickLabel = playLabel,
                     onClick = onPlay, onLongClick = openMenu
                 )
+            val part = remember(episode.title, showQueueAdd) {
+                if (showQueueAdd) episodePartLabel(episode.title) else ""
+            }
+            val titleColor = when {
+                isCurrent -> MaterialTheme.colorScheme.primary
+                played -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                else -> MaterialTheme.colorScheme.onBackground
+            }
             Row(titleAction, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    episode.title,
+                    episode.title.removeSuffix(part).trimEnd(),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = when {
-                        isCurrent -> MaterialTheme.colorScheme.primary
-                        played -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        else -> MaterialTheme.colorScheme.onBackground
-                    },
+                    color = titleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
+                if (part.isNotEmpty()) {
+                    Text(part, style = MaterialTheme.typography.bodyLarge, color = titleColor,
+                        maxLines = 1, modifier = Modifier.align(Alignment.Bottom))
+                }
                 if (played) {
                     Spacer(Modifier.width(6.dp))
                     Icon(
@@ -779,7 +788,30 @@ fun EpisodeListItem(
             val showTitle = showPodcastTitle && episode.podcastTitle.isNotBlank()
             // 搜索结果：同一行内 频道名靠左（最多 10 字符，超出前 9 字 + 省略号）、时间靠右
             // （时间宽度固定，右缘天然整齐）；其它场景保持时间单独左对齐。
-            if (showTitle) {
+            if (showQueueAdd && !selectionMode) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        meta, modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    EpisodeDownloadIndicator(downloadStatus)
+                    if (onEnqueue != null) {
+                        IconButton(onClick = {
+                            onEnqueue()
+                            Toast.makeText(context, R.string.queue_added, Toast.LENGTH_SHORT).show()
+                        }) {
+                            Icon(Icons.Rounded.Add, stringResource(R.string.queue_add),
+                                tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.episode_more, episode.title),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else if (showTitle) {
                 val channelAction = if (jumpToChannel == null) Modifier else Modifier
                     .combinedClickable(
                         role = Role.Button, onClickLabel = openChannelLabel,
@@ -851,24 +883,7 @@ fun EpisodeListItem(
                 )
             }
         }
-        if (showQueueAdd && onEnqueue != null && !selectionMode) {
-            // 与鸿蒙同位次(收藏心形之后、下载控件之前)。图标是**手抄鸿蒙那枚** `add_songlist`
-            // (列表 + 音符 + 加号)—— Material 没有这一枚,而直接用 QueueMusic 会和
-            // 「打开队列页」的入口同形不同义(两端的注释里都记着这条真机反馈)。
-            // 见 `res/drawable/ic_queue_add.xml`。
-            IconButton(onClick = {
-                onEnqueue()
-                // 入队结果在别页,界面无任何变化,不提示等于没按上
-                Toast.makeText(context, R.string.queue_added, Toast.LENGTH_SHORT).show()
-            }) {
-                Icon(
-                    painterResource(R.drawable.ic_queue_add),
-                    contentDescription = stringResource(R.string.queue_add),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        if (!selectionMode && (onDownload != null || onDeleteDownload != null)) {
+        if (!showQueueAdd && !selectionMode && (onDownload != null || onDeleteDownload != null)) {
             DownloadControl(downloadStatus, onDownload, onDeleteDownload, downloadDisabled)
         }
     }
@@ -894,6 +909,24 @@ fun EpisodeListItem(
                 }
                 // 「多选」排在「加入队列」之后:这两颗是同一件事的两种规模
                 // (逐条 / 一批),而「标记已播完」是另一路的读法,放在最后。
+                if (showQueueAdd && onDownload != null) {
+                    val action = when (downloadStatus) {
+                        is DownloadStatus.Completed -> onDeleteDownload
+                        is DownloadStatus.Downloading, DownloadStatus.Queued -> null
+                        else -> onDownload.takeUnless { downloadDisabled }
+                    }
+                    val label = when (downloadStatus) {
+                        is DownloadStatus.Completed -> R.string.download_delete_title
+                        is DownloadStatus.Downloading -> R.string.episode_downloading
+                        DownloadStatus.Queued -> R.string.episode_queued
+                        is DownloadStatus.Failed -> R.string.episode_retry_download
+                        else -> if (downloadDisabled) R.string.a11y_download_disabled else R.string.action_download
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) }, enabled = action != null,
+                        onClick = { menuOpen = false; action?.invoke() }
+                    )
+                }
                 if (onEnterSelection != null) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.batch_select)) },
@@ -1533,5 +1566,25 @@ fun MiniPlayer(
                 }
             }
         }
+    }
+}
+
+private val partSuffix = Regex("""[（(【\[](?:[上中下]集?|Part\s*\d{1,3})[）)】\]]$""", RegexOption.IGNORE_CASE)
+
+internal fun episodePartLabel(title: String): String = partSuffix.find(title)?.value.orEmpty()
+
+@Composable
+private fun EpisodeDownloadIndicator(status: DownloadStatus?) {
+    when (status) {
+        is DownloadStatus.Completed -> Icon(Icons.Rounded.DownloadDone,
+            stringResource(R.string.episode_downloaded), Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.primary)
+        is DownloadStatus.Downloading -> CircularProgressIndicator(
+            progress = { status.progress }, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+        DownloadStatus.Queued -> CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        is DownloadStatus.Failed -> Icon(Icons.Rounded.Download,
+            stringResource(R.string.episode_retry_download), Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.error)
+        else -> Unit
     }
 }

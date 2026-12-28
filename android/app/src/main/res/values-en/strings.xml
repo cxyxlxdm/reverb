@@ -834,4 +834,9 @@
     <string name="voice_open_settings">Open settings</string>
     <string name="voice_record_again">Record again</string>
     <string name="feed_loading_episodes">Loading episodes…</string>
+    <string name="episode_downloaded">Downloaded</string>
+    <string name="episode_downloading">Downloading</string>
+    <string name="episode_queued">Queued for download</string>
+    <string name="episode_retry_download">Retry download</string>
+    <string name="episode_more">More actions · %s</string>
 </resources>

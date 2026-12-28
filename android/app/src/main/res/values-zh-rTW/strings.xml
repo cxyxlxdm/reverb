@@ -834,4 +834,9 @@
     <string name="voice_open_settings">打開設定</string>
     <string name="voice_record_again">重新錄音</string>
     <string name="feed_loading_episodes">正在取得單集…</string>
+    <string name="episode_downloaded">已下載</string>
+    <string name="episode_downloading">正在下載</string>
+    <string name="episode_queued">等待下載</string>
+    <string name="episode_retry_download">重試下載</string>
+    <string name="episode_more">更多操作 · %s</string>
 </resources>

@@ -834,4 +834,9 @@
     <string name="voice_open_settings">Abrir ajustes</string>
     <string name="voice_record_again">Grabar de nuevo</string>
     <string name="feed_loading_episodes">Cargando episodios…</string>
+    <string name="episode_downloaded">Descargado</string>
+    <string name="episode_downloading">Descargando</string>
+    <string name="episode_queued">En cola de descarga</string>
+    <string name="episode_retry_download">Reintentar descarga</string>
+    <string name="episode_more">Más acciones · %s</string>
 </resources>
