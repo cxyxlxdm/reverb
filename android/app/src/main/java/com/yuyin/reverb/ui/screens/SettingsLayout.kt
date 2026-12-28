@@ -55,6 +55,7 @@ internal fun SettingsPanel(
     selectSpeed: (Float) -> Unit,
     selectSkip: (Boolean) -> Unit,
     storage: StorageSummary?,
+    openDestination: (String) -> Unit,
     row: @Composable (Preference) -> Unit
 ) {
     val states = rememberSaveableStateHolder()
@@ -81,6 +82,7 @@ internal fun SettingsPanel(
                 }
                 when (page) {
                     HOME -> {
+                        NavigationPreferences(onBack, openDestination)
                         group(R.string.pref_listen, PLAYER, TEXT, NOTIFY)
                         group(R.string.pref_preferences, APPEARANCE, CONTENT)
                         group(R.string.pref_data, STORAGE, BACKUP, LAN)

@@ -52,7 +52,7 @@ import java.io.File
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-fun MusicLibrary(onBack: () -> Unit) {
+fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = (context.applicationContext as com.yuyin.reverb.ReverbApp).container.settingsStore
@@ -60,13 +60,21 @@ fun MusicLibrary(onBack: () -> Unit) {
     val browse = viewModel<MusicBrowseModel>()
     val tabs = if (thirdParty) listOf(R.string.music_tab_online, R.string.music_tab_local, R.string.music_mine)
         else listOf(R.string.music_tab_local, R.string.music_mine)
-    val pager = rememberPagerState { tabs.size }
+    val navigation = com.yuyin.reverb.data.local.NavigationStore.get(context)
+    val active = navigation.state.value.activeScene
+    val keys = if (thirdParty) listOf("online", "local", "mine") else listOf("local", "mine")
+    val pager = rememberPagerState(initialPage = keys.indexOf(navigation.landing(thirdParty)).coerceAtLeast(0)) { tabs.size }
+    LaunchedEffect(pager, active, keys) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect {
+            keys.getOrNull(it)?.let { key -> navigation.rememberPage(active, key) }
+        }
+    }
     var login by remember { mutableStateOf(false) }
     fun close() {
         browse.reset()
         onBack()
     }
-    BackHandler { close() }
+    BackHandler(enabled = !root) { close() }
     val focus = LocalFocusManager.current
     val localList = rememberLazyListState()
     val shelf = MusicShelf.get(context)

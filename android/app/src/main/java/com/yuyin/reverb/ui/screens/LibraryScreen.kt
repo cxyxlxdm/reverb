@@ -238,7 +238,8 @@ fun LibraryScreen(
 fun LibrarySectionScreen(
     section: String,
     onBack: () -> Unit,
-    onOpen: (Podcast) -> Unit
+    onOpen: (Podcast) -> Unit,
+    root: Boolean = false
 ) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     if (section == LIB_SEC_RADIO) {
@@ -284,7 +285,7 @@ fun LibrarySectionScreen(
     }
 
     if (section == LIB_SEC_MUSIC) {
-        MusicLibrary(onBack)
+        MusicLibrary(onBack, root)
         return
     }
     if (section == LIB_SEC_BILIBILI) {

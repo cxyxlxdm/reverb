@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -101,7 +102,8 @@ fun TopBar(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? 
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
+            if (LocalNavSettings.current) Icon(Icons.Rounded.Settings, stringResource(R.string.nav_settings))
+            else Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
         }
         Spacer(Modifier.width(4.dp))
         Text(

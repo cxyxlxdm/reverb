@@ -5,6 +5,11 @@ import android.app.Activity
 import android.net.Uri
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.Podcast
+import com.yuyin.reverb.data.local.NavigationStore
+import com.yuyin.reverb.data.local.Destinations
+import com.yuyin.reverb.ui.screens.navBarState
+import com.yuyin.reverb.ui.screens.navTab
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -232,7 +237,7 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
     }
 
     CompositionLocalProvider(
-        LocalNavLayout provides rememberNavLayout(),
+        LocalNavLayout provides rememberNavLayout(navBarState().first.items.map { navTab(it).label }),
         LocalOpenPodcastChannel provides openPodcastChannel,
         LocalThirdPartyContentEnabled provides thirdPartyContentEnabled
     ) {
@@ -316,6 +321,7 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                 composable("settings") {
                     FullScreen {
                         SettingsScreen(
+                            openDestination = { libSectionRequest = "root:$it"; rootNav.popBackStack() },
                             onBack = { rootNav.popBackStack() },
                             onOpenAbout = { rootNav.navigate("about") },
                             onOpenLicenses = { rootNav.navigate("licenses") }
@@ -392,19 +398,17 @@ private fun MainShell(
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     // 稳定页号:发现 0 / 追更 2 / 音阁 3(电台 1 与设置 4 已从底栏移走,编号不复用)。
     // 电台挪进音阁子页后不再受 radioEnabled 影响底栏格数 —— 三格恒定。
-    val kinds = listOf(0, 2, 3)
-    val tabs = kinds.map { kind ->
-        when (kind) {
-            2 -> GlassTabSpec(stringResource(R.string.nav_feed), Icons.Rounded.RssFeed)
-            3 -> GlassTabSpec(stringResource(R.string.nav_library), Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic)
-            else -> GlassTabSpec(stringResource(R.string.nav_discover), Icons.Rounded.Explore, Icons.Outlined.Explore)
-        }
-    }
-    var selectedKind by rememberSaveable { mutableIntStateOf(0) }
+    val store = NavigationStore.get(LocalContext.current)
+    val state by store.state.collectAsStateWithLifecycle()
+    val (scene, choices) = navBarState()
+    val kinds = scene.items
+    val tabs = kinds.map { navTab(it) }
+    var selectedKind by rememberSaveable { mutableStateOf(scene.home) }
+    var activeScene by rememberSaveable { mutableStateOf(state.activeScene) }
+    var temporary by rememberSaveable { mutableStateOf(false) }
     val selectedIndex = kinds.indexOf(selectedKind).coerceAtLeast(0)
-    LaunchedEffect(kinds) {
-        if (selectedKind !in kinds) selectedKind = 0
-    }
+    val pages = rememberSaveableStateHolder()
+    var seenDiscover by rememberSaveable { mutableStateOf(false) }
     var seenFeed by rememberSaveable { mutableStateOf(false) }
     var seenLibrary by rememberSaveable { mutableStateOf(false) }
     var discoverTopToken by rememberSaveable { mutableIntStateOf(0) }
@@ -417,37 +421,51 @@ private fun MainShell(
      * 发现 / 追更 / 音阁三页始终留在组合里,不重新测量布局。
      */
     var openSection by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(sectionRequest) {
+    LaunchedEffect(state.revision, kinds, choices, sectionRequest) {
+        if (activeScene != state.activeScene || selectedKind !in kinds && (!temporary || selectedKind !in choices)) {
+            selectedKind = scene.home
+            activeScene = state.activeScene
+            temporary = false
+            openSection = null
+        }
+        if (openSection in state.disabled || openSection == "radio" && "radio" !in choices) openSection = null
         if (sectionRequest != null) {
-            openSection = sectionRequest
+            val target = sectionRequest.removePrefix("root:")
+            if (sectionRequest.startsWith("root:") && target in choices) {
+                selectedKind = target
+                temporary = target !in kinds
+                openSection = null
+            } else if (sectionRequest in choices.map(Destinations::section) || sectionRequest == "fav") {
+                openSection = sectionRequest
+            }
             onSectionConsumed()
         }
+        if (selectedKind == "discover") seenDiscover = true
+        if (selectedKind == "inbox") seenFeed = true
+        if (selectedKind == "library") seenLibrary = true
     }
-
-    fun kindAt(i: Int): Int = kinds.getOrElse(i) { kinds.first() }
-
     fun requestScrollTop(i: Int) {
-        when (kindAt(i)) {
-            0 -> discoverTopToken++
-            2 -> feedTopToken++
-            3 -> libraryTopToken++
+        when (kinds.getOrNull(i)) {
+            "discover" -> discoverTopToken++
+            "inbox" -> feedTopToken++
+            "library" -> libraryTopToken++
         }
     }
-
     var discoveringForFeed by rememberSaveable { mutableStateOf(false) }
     fun select(i: Int) {
         discoveringForFeed = false
-        val kind = kindAt(i)
-        if (kind == 2) seenFeed = true
-        if (kind == 3) seenLibrary = true
+        val kind = kinds.getOrNull(i) ?: scene.home
+        temporary = false
+        if (kind == "discover") seenDiscover = true
+        if (kind == "inbox") seenFeed = true
+        if (kind == "library") seenLibrary = true
         selectedKind = kind
     }
 
-    // 从空追更出发才自动回到追更。手动换页会取消这次返回。
     if (discoveringForFeed) {
         val subscriptions by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
         LaunchedEffect(subscriptions.isNotEmpty()) {
-            if (subscriptions.isNotEmpty()) select(kinds.indexOf(2))
+            if (subscriptions.isNotEmpty()) select(kinds.indexOf("inbox"))
         }
     }
 
@@ -497,7 +515,7 @@ private fun MainShell(
 
     // 抽屉打开时系统返回先关抽屉;抽屉关着才走「非首页先回首页」。
     BackHandler(enabled = drawerMounted) { closeDrawer() }
-    BackHandler(enabled = !drawerMounted && openSection == null && selectedKind != 0) { select(0) }
+    BackHandler(enabled = !drawerMounted && openSection == null && selectedKind != scene.home) { select(kinds.indexOf(scene.home)) }
     BackHandler(enabled = openSection != null) { openSection = null }
 
     var overlayPx by remember { mutableIntStateOf(0) }
@@ -543,7 +561,7 @@ private fun MainShell(
             .pointerInput(drawerWidthPx, screenWidthPx, gestureInsetLeftPx) {
                 awaitHorizontalDrawerGestures { down ->
                     // 二级页打开时不响应抽屉手势(它在最上层,左滑属于它自己)。
-                    if (drawerMounted || openSection != null) return@awaitHorizontalDrawerGestures
+                    if (drawerMounted || openSection != null || selectedKind == "music") return@awaitHorizontalDrawerGestures
                     // 只让出最左侧系统返回手势边距,其余横向区域都能起手(与 Harmony 对齐)。
                     if (down.position.x < gestureInsetLeftPx) return@awaitHorizontalDrawerGestures
                     // 底栏横滑是切 tab:按下点落在胶囊栏(含导航避让区)里就整段放弃,
@@ -697,40 +715,42 @@ private fun MainShell(
                 .statusBarsPadding()
         ) {
             CompositionLocalProvider(LocalGlassBottomPad provides bottomPad) {
-                Box(
+                if (seenDiscover || selectedKind == "discover") Box(
                     Modifier
                         .fillMaxSize()
-                        .zIndex(if (selectedKind == 0) Z_VISIBLE else Z_HIDDEN)
-                        .tabKept(selectedKind != 0)
+                        .zIndex(if (selectedKind == "discover") Z_VISIBLE else Z_HIDDEN)
+                        .tabKept(selectedKind != "discover")
                         .nestedScroll(scroll)
                 ) {
                     DiscoverScreen(
                         onOpen = { p -> rootNav.openPodcast(p.feedUrl, p.title, p.author, p.artworkUrl) },
                         scrollTopToken = discoverTopToken,
-                        visible = selectedKind == 0
+                        visible = selectedKind == "discover"
                     )
                 }
-                if (seenFeed) {
+                if (seenFeed || selectedKind == "inbox") {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .zIndex(if (selectedKind == 2) Z_VISIBLE else Z_HIDDEN)
-                            .tabKept(selectedKind != 2)
+                            .zIndex(if (selectedKind == "inbox") Z_VISIBLE else Z_HIDDEN)
+                            .tabKept(selectedKind != "inbox")
                             .nestedScroll(scroll)
                     ) {
-                        FeedScreen(visible = selectedKind == 2, scrollTopToken = feedTopToken, onDiscover = {
-                            select(0)
+                        FeedScreen(visible = selectedKind == "inbox", scrollTopToken = feedTopToken, onDiscover = {
+                            selectedKind = "discover"
+                            seenDiscover = true
+                            temporary = "discover" !in kinds
                             discoverTopToken++
                             discoveringForFeed = true
                         })
                     }
                 }
-                if (seenLibrary) {
+                if (seenLibrary || selectedKind == "library") {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .zIndex(if (selectedKind == 3) Z_VISIBLE else Z_HIDDEN)
-                            .tabKept(selectedKind != 3)
+                            .zIndex(if (selectedKind == "library") Z_VISIBLE else Z_HIDDEN)
+                            .tabKept(selectedKind != "library")
                             .nestedScroll(scroll)
                     ) {
                         LibraryScreen(
@@ -741,6 +761,20 @@ private fun MainShell(
                             totalListenMs = totalListenMs,
                             scrollTopToken = libraryTopToken
                         )
+                    }
+                }
+                if (selectedKind !in Destinations.classic && selectedKind in choices) {
+                    val target = selectedKind
+                    pages.SaveableStateProvider(state.activeScene + "/" + target) {
+                        Box(Modifier.fillMaxSize().zIndex(Z_VISIBLE).nestedScroll(scroll).padding(bottom = bottomPad)) {
+                            CompositionLocalProvider(LocalGlassBottomPad provides 0.dp,
+                                com.yuyin.reverb.ui.screens.LocalNavSettings provides true) {
+                            LibrarySectionScreen(section = Destinations.section(target),
+                                onBack = { rootNav.navigate("settings") },
+                                onOpen = { p -> rootNav.openPodcast(p.feedUrl, p.title, p.author, p.artworkUrl) },
+                                root = true)
+                            }
+                        }
                     }
                 }
                 // 吸收层:挡住隐藏页漏出来的触摸(理由见 2026-09-28 实测记录)。

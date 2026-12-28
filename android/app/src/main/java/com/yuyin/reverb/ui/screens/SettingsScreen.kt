@@ -105,6 +105,7 @@ private val LANG_TAGS = listOf("", "zh-CN", "zh-TW", "en", "fr", "es")
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
+    openDestination: (String) -> Unit,
     onOpenLicenses: () -> Unit
 ) {
     val context = LocalContext.current
@@ -349,6 +350,7 @@ fun SettingsScreen(
         page, ::goBack, ::navigate, defaultSpeed, skipBack, skipFwd,
         selectSpeed = { settings.setDefaultSpeed(it); PlayerController.setSpeed(it) },
         selectSkip = { dlg = if (it) Dlg.SKIP_BACK else Dlg.SKIP_FWD },
+        openDestination = openDestination,
         storage = storage
     ) { item ->
         val title = stringResource(item.title)
