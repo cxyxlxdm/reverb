@@ -94,6 +94,7 @@ export struct PlayerPage {
   /// 批注弹层里的正文草稿。**不叫 `noteText`**:本页已有一个 `noteText()` 方法
   /// (节目笔记那一页的正文),同名会撞成一个标识符 —— 编译器报 duplicate identifier。
   @State noteDraft: string = '';
+  @State pageHeight: number = 640;
   /**
    * 按下那一刻的**集**,与 `notePosMs` 一起冻结。
    *
@@ -377,10 +378,10 @@ export struct PlayerPage {
     .height('100%')
     // 左右 24 与 Android 的 `padding(horizontal = 24.dp)` 对齐 —— 原先 20,标题看着贴边
     .padding({ left: 24, right: 24, bottom: 16 })
-    // 批注弹层。挂在这里而不是动作排那行:那个节点已经被盖章的 sheet 占了
-    // (一个节点只有一个 bindSheet)。高度按「标题 + 时间 + 三行输入 + 按钮」给足,
-    // 键盘弹起时由系统抬升 —— 这条**未真机验过**,装机判据是"输入框不被键盘盖住"。
-    .bindSheet($$this.showNote, this.noteSheet(), { height: 320, backgroundColor: this.scheme.surface })
+    .onAreaChange((_old: Area, area: Area) => { this.pageHeight = Number(area.height); })
+    .bindSheet($$this.showNote, this.noteSheet(), {
+      height: SheetSize.FIT_CONTENT, backgroundColor: this.scheme.surface
+    })
   }
 
   /**
@@ -774,9 +775,10 @@ export struct PlayerPage {
         // 就在这一行取位置:下面两句都要跨一个异步渲染才落地,晚取就不是"这一秒"了
         const e = this.player.current;
         if (e === null) return;
-        this.notePosMs = this.player.positionMs;
+        const draft = this.app.noteDrafts.open(e.id, this.player.positionMs);
+        this.notePosMs = draft.positionMs;
         this.noteEpisode = e;
-        this.noteDraft = '';
+        this.noteDraft = draft.text;
         this.showNote = true;
       })
       if (!this.settings.stampShortcut) {
@@ -882,50 +884,40 @@ export struct PlayerPage {
     .backgroundColor(this.scheme.surface)
   }
 
-  /**
-   * 写一条批注:标题带**按下的那一刻**的时间,正文一句话。与 Android `NoteDialog` 同内容,
-   * 只是形态从居中对话框换成半模态(本端已有 `sealSheet` 同形,不必为它新造一个弹层组件)。
-   *
-   * 空文字**直接关掉、不落一条**(store 返回空串)而不是弹「请输入内容」——
-   * 用户点了保存又什么也没写,最自然的意图是"这条不要";
-   * 而列表里出现一条空白批注,以后无从分辨它是不是误触(且删除确认框会显示成空)。
-   */
+  // 工具行固定；输入区按内容增高，达到上限后由 TextArea 内部滚动。
   @Builder
   noteSheet() {
-    Column({ space: 12 }) {
-      Text(L.s('note_title'))
-        .fontSize(TypeScale.titleMedium * this.fontScale)
-        .fontColor(this.scheme.onBackground)
-        .margin({ top: 16 })
-      Text(formatTime(this.notePosMs))
-        .fontSize(TypeScale.titleMedium * this.fontScale)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.scheme.primary)
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Text(L.s('action_back'))
+          .fontSize(TypeScale.labelLarge * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
+          .height(44).onClick(() => { this.showNote = false; })
+        Text(formatTime(this.notePosMs)).layoutWeight(1).textAlign(TextAlign.Center)
+          .fontSize(TypeScale.titleMedium * this.fontScale).fontFeature('"tnum" 1')
+          .fontWeight(FontWeight.Medium).fontColor(this.scheme.primary)
+        Button(L.s('action_save')).enabled(this.noteDraft.trim().length > 0)
+          .fontSize(TypeScale.labelLarge * this.fontScale).fontColor(this.scheme.onPrimary)
+          .backgroundColor(this.scheme.primary).onClick(() => this.saveNote())
+      }.width('100%')
       TextArea({ placeholder: L.s('note_hint'), text: this.noteDraft })
+        .accessibilityText(L.s('note_title'))
         .placeholderColor(this.scheme.onSurfaceVariant)
         .fontColor(this.scheme.onBackground)
         .fontSize(TypeScale.body * this.fontScale)
+        .lineHeight(24 * this.fontScale).padding(12)
         .backgroundColor(withAlpha(this.scheme.onSurfaceVariant, 0.08))
-        .borderRadius(10)
-        .height(96)
-        .onChange((v: string) => { this.noteDraft = v; })
-      Row({ space: 12 }) {
-        Text(L.s('action_cancel'))
-          .fontSize(TypeScale.labelLarge * this.fontScale)
-          .fontColor(this.scheme.onSurfaceVariant)
-          .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-          .onClick(() => { this.showNote = false; })
-        Blank()
-        Text(L.s('action_save'))
-          .fontSize(TypeScale.labelLarge * this.fontScale)
-          .fontColor(this.scheme.primary)
-          .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-          .onClick(() => { this.saveNote(); })
-      }
-      .width('100%')
+        .borderRadius(10).width('100%')
+        .constraintSize({ minHeight: Math.min(72 * this.fontScale + 24, this.pageHeight / 2),
+          maxHeight: this.pageHeight / 2 })
+        .onChange((v: string) => {
+          this.noteDraft = v;
+          if (this.noteEpisode !== null) this.app.updateDraft(this.noteEpisode.id, this.notePosMs, v);
+        })
+      Text(L.s('note_draft_local')).fontSize(TypeScale.caption * this.fontScale)
+        .fontColor(this.scheme.onSurfaceVariant).width('100%')
     }
     .width('100%')
-    .padding({ left: 20, right: 20, bottom: 12 })
+    .padding({ left: 20, right: 20, top: 8, bottom: 16 })
     .backgroundColor(this.scheme.surface)
   }
 
@@ -940,7 +932,10 @@ export struct PlayerPage {
     // 夹时长、去空白、生成 id 都在 store 里(硬规矩 10);这里只管收摊。
     // **不给成功提示**:与 Android 同一判断 —— 结果就摆在音阁第 6 段的第一行,
     // 而播放页上那条 hint 是给"看不见结果"的动作(存图 / 分享)用的。
-    this.app.notes.add(e, this.notePosMs, this.noteDraft, Date.now());
+    if (this.app.notes.add(e, this.notePosMs, this.noteDraft, Date.now()).length === 0) return;
+    this.app.updateDraft(e.id, this.notePosMs, '');
+    this.noteEpisode = null;
+    this.noteDraft = '';
     this.showNote = false;
   }
 

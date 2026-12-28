@@ -1345,6 +1345,10 @@
       "value": "Écrire une annotation"
     },
     {
+      "name": "note_draft_local",
+      "value": "Brouillons conservés sur cet appareil uniquement"
+    },
+    {
       "name": "note_title",
       "value": "Marquer cette seconde"
     },

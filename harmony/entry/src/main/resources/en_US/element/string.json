@@ -1345,6 +1345,10 @@
       "value": "Write a note"
     },
     {
+      "name": "note_draft_local",
+      "value": "Drafts stay on this device"
+    },
+    {
       "name": "note_title",
       "value": "Mark this second"
     },

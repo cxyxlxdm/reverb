@@ -1345,6 +1345,10 @@
       "value": "寫批註"
     },
     {
+      "name": "note_draft_local",
+      "value": "草稿只儲存在本機"
+    },
+    {
       "name": "note_title",
       "value": "記下這一秒"
     },

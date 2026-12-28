@@ -1345,6 +1345,10 @@
       "value": "Escribir una anotación"
     },
     {
+      "name": "note_draft_local",
+      "value": "Los borradores solo se guardan en este dispositivo"
+    },
+    {
       "name": "note_title",
       "value": "Guardar este segundo"
     },

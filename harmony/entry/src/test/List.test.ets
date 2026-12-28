@@ -1,3 +1,4 @@
+import noteDraftsTest from './NoteDrafts.test';
 import navGeometryTest from './NavGeometry.test';
 import themeContrastTest from './ThemeContrast.test';
 import queueContextTest from './QueueContext.test';
@@ -36,6 +37,7 @@ export default function testsuite(): void {
   transcriptViewportTest();
   transcriptLinesTest();
   chaptersTest();
+  noteDraftsTest();
   transcriptSearchExportTest();
   senseVoiceTextTest();
   lanSyncLiveTest();
