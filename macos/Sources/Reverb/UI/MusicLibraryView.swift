@@ -333,6 +333,14 @@ struct MusicCollection: Codable {
     func name(for route: NavRoute) -> String? {
         listIDs?.first { "playlist:" + $0.value == route.id }?.key
     }
+    // 重试时只接受磁盘中原有的标识，不能用同名新歌单接管旧入口。
+    mutating func recover(_ route: NavRoute, from saved: MusicCollection?) -> Bool {
+        guard var saved, name(for: route) == nil else { return false }
+        saved.reconcileIDs()
+        guard saved.name(for: route) != nil else { return false }
+        self = saved
+        return true
+    }
     var recent: [String] = []
     var online: [String: Track] = [:]
 
@@ -417,6 +425,14 @@ final class MusicShelf: ObservableObject {
             NavigationStore.shared.objectWillChange.send()
         } else { AppSupport.save(Self.file, next, excludeFromBackup: true) }
         data = next
+    }
+    func retry(_ route: NavRoute) {
+        guard !readable || (data.lists.isEmpty && data.recent.isEmpty && data.online.isEmpty) else { return }
+        var recovered = data
+        guard recovered.recover(route, from: AppSupport.load(Self.file, as: MusicCollection.self)) else { return }
+        readable = true
+        data = recovered
+        NavigationStore.shared.objectWillChange.send()
     }
     func persistIDs() throws {
         guard readable else { throw NavigationStore.Problem.write }

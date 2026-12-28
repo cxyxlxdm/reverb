@@ -2,6 +2,20 @@ import XCTest
 @testable import Reverb
 
 final class NavigationLayoutTests: XCTestCase {
+    func testRetryRequiresOriginalPersistedPlaylist() throws {
+        var saved = MusicCollection(legacy: ["A": ["song"]])
+        saved.reconcileIDs()
+        let id = try XCTUnwrap(saved.listIDs?["A"])
+        let route = NavRoute("playlist:" + id)
+        var empty = MusicCollection()
+        XCTAssertFalse(empty.recover(route, from: nil))
+        XCTAssertFalse(empty.recover(route, from: MusicCollection(legacy: ["A": ["new"]])))
+        XCTAssertTrue(empty.lists.isEmpty)
+        XCTAssertTrue(saved.rename("A", to: "B"))
+        XCTAssertTrue(empty.recover(route, from: saved))
+        XCTAssertEqual(empty.name(for: route), "B")
+    }
+
     func testStableIDsAndRecreation() throws {
         var shelf = MusicCollection(legacy: ["A": ["song"], "*": ["other"]])
         shelf.reconcileIDs()

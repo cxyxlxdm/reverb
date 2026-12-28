@@ -76,7 +76,10 @@ struct PinnedDestination: View {
     private var retry: some View {
         VStack {
             Text("暂时无法打开此入口").foregroundStyle(.secondary)
-            Button("重试") { reload += 1 }
+            Button("重试") {
+                if route.id.hasPrefix("playlist:") && shelf.data.name(for: route) == nil { shelf.retry(route) }
+                reload += 1
+            }
         }.padding()
     }
 
