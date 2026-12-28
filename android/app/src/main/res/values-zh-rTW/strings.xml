@@ -114,8 +114,8 @@
     <string name="recommended_opml_url">https://cxyxl.cn/reverb/recommended.opml</string>
     <string name="set_privacy">隱私政策</string>
     <string name="set_privacy_sub">我們如何處理你的資料</string>
-    <string name="reorder_title">自訂分類排序</string>
-    <string name="reorder_hint">長按拖曳排序</string>
+    <string name="reorder_title">全部分類</string>
+    <string name="reorder_hint">點按分類切換，長按拖曳或用箭頭排序。</string>
     <string name="region_short_auto">自動</string>
     <string name="source_rss">RSS 直連</string>
 
@@ -901,4 +901,6 @@
     <string name="offline_file_size">離線檔案 · %1$s</string>
     <string name="offline_file_info">離線檔案</string>
     <string name="guide_help">使用說明</string>
+    <string name="category_move_up">上移%1$s</string>
+    <string name="category_move_down">下移%1$s</string>
 </resources>

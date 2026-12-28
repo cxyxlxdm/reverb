@@ -114,8 +114,8 @@
     <string name="recommended_opml_url">https://cxyxl.cn/reverb/recommended.opml</string>
     <string name="set_privacy">Privacy policy</string>
     <string name="set_privacy_sub">How your data is handled</string>
-    <string name="reorder_title">Reorder categories</string>
-    <string name="reorder_hint">Long-press and drag to reorder</string>
+    <string name="reorder_title">All categories</string>
+    <string name="reorder_hint">Tap to switch. Hold and drag or use the arrows to reorder.</string>
     <string name="region_short_auto">Auto</string>
     <string name="source_rss">Direct RSS</string>
 
@@ -901,4 +901,6 @@
     <string name="offline_file_size">Offline file · %1$s</string>
     <string name="offline_file_info">Offline file</string>
     <string name="guide_help">Help</string>
+    <string name="category_move_up">Move %1$s up</string>
+    <string name="category_move_down">Move %1$s down</string>
 </resources>

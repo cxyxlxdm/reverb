@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
@@ -213,23 +212,7 @@ fun coverChannelJump(episode: Episode, allow: Boolean = true): (() -> Unit)? {
     return { open(episode) }
 }
 
-/**
- * 分类玻璃条:悬浮胶囊条 + 一颗透明胶囊指示器,**随内容 Pager 的拖动 1:1 平移**。
- * 与鸿蒙端 ChipsRow/ChipsCapsule 同一套设计(装机验收基准),但实现简单得多:
- * Compose 的 PagerState 原生给出连续页位置(currentPage + currentPageOffsetFraction),
- * 不需要鸿蒙那种手写回调总线 —— 这也是 H88/H89 两坑存在的根因(Swiper 不暴露进度)。
- *
- * @param progress 连续页位置,如 `{ pagerState.currentPage + pagerState.currentPageOffsetFraction }`。
- *   以 lambda 传入:拖拽期逐帧读它的状态,**只有胶囊这一颗小组件逐帧重建**,
- *   chips 行与调用方(整页)不参与 —— 同鸿蒙 H64 的最小重建面原则。
- * @param selected 高亮项(调用方传 pagerState.currentPage 即可,过半自动预切,
- *   与鸿蒙 dragTarget 语义一致;只在翻页瞬间离散变化,不会拖累整页重建)。
- * @param trailing 跟在最后一枚 chip **后面**、会随 chips 一起横滚的补充项(如「排序」)。
- * @param endAction 钉在**条内右端**、不随 chips 滚的按钮(如「清空」「宫格切换」)。
- *   由条自己摆在末尾 ⇒ 天然垂直居中、且永远贴着条的右缘,调用方不要再补对中偏移。
- *   ⚠️ 传了不等于一定占位:lambda 里若用 `if` 判断显示与否,不显示时它会留 8dp 空档。
- *   鸿蒙 `ChipsRow` 有同名同语义的 `@BuilderParam`,改一处要两端一起改。
- */
+/** 仅选中项有底色。指示器跟随翻页，全部分类入口不参与横向滚动。 */
 @Composable
 fun GlassChipsRow(
     labels: List<String>,
@@ -237,7 +220,6 @@ fun GlassChipsRow(
     progress: () -> Float,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    trailing: (@Composable RowScope.() -> Unit)? = null,
     endAction: (@Composable () -> Unit)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -246,12 +228,12 @@ fun GlassChipsRow(
     // 各 chip 在滚动内容坐标系里的 x/宽(非 lazy Row:分类 ≤19 个,全量摆的开销可忽略,
     // 换 LazyRow 的话胶囊就得跟着滚动补偿逐项组合,得不偿失)
     val chipHeight = with(density) { MaterialTheme.typography.labelLarge.lineHeight.toDp() + 14.dp }
-    val metrics = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val metrics = remember(labels, density) { mutableStateMapOf<Int, Pair<Float, Float>>() }
 
     // 横滑切到屏幕外的分类时,把选中 chip 滚进可视区(对齐鸿蒙 revealSelected:x - 80)。
     // 两个方向都要滚:向右换页滚进来,向左换页也滚回来 —— 只防「向后滚」的话,
     // 换到屏幕左侧的分类时 chip 永远停在屏幕外(H90 用户反馈)。
-    LaunchedEffect(selected, labels.size) {
+    LaunchedEffect(selected, labels, metrics[selected] != null) {
         val m = metrics[selected] ?: return@LaunchedEffect
         val revealPad = with(density) { 80.dp.toPx() }
         val target = (m.first - revealPad).roundToInt().coerceAtLeast(0)
@@ -261,96 +243,46 @@ fun GlassChipsRow(
     // 玻璃条原点(窗口坐标):chip 量测要以它为基准,见下
     var boxOriginX by remember { mutableStateOf(0f) }
 
-    Box(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        // 条**恒为通栏**(占满父容器给的可用宽)。中间一度改成"按内容收口"(见 H106),
-        // 装机反馈又改回来了:通栏是**稳定的一条**,收口之后每切一个分段条的右缘就跳一次
-        // (订阅段有按钮、收藏段没有 ⇒ 宽 1213 / 1070 两态),读起来像条在抖。
-        // 收口本来是治"右半截空白"的,而空白的正解是**把该段真正需要的动作放到右端**
-        // (见 LibraryScreen 的 endAction:每段都有按钮之后,通栏不再有死区)。
-        //
-        // 因此这里也不需要"量内容再 setState 改宽"那条路 —— 那是 H106 记录的首帧闪通栏
-        // 的成因,现在连需求都没了。
+    Row(
+        modifier.fillMaxWidth().background(colorScheme.background).padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(
-            Modifier
-                .onGloballyPositioned { boxOriginX = it.positionInWindow().x }
-                .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                // 阴影外形必须用真胶囊(percent=50),不能用与外观同款的 21dp:
-                // 半径小于半高时,RenderNode 高程阴影的上下两条直边投影在形状中央
-                // 留下一条未覆盖的接缝,透过 α0.85 玻璃显形为白线(H92;21dp→6px,
-                // 19dp→17px,真胶囊→≈1px)。视觉裁剪仍用 21dp,观感不变。
-                .shadow(elevation = 6.dp, shape = RoundedCornerShape(percent = 50), clip = false)
-                .clip(RoundedCornerShape(21.dp))
-                .background(colorScheme.surface.copy(alpha = 0.85f))
-                .border(0.8.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(21.dp))
+            Modifier.weight(1f).clipToBounds()
+                .onGloballyPositioned { boxOriginX = it.positionInWindow().x },
+            contentAlignment = Alignment.CenterStart
         ) {
             ChipsCapsule(height = chipHeight, metrics = metrics, count = labels.size, progress = progress, scroll = scroll)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // chips 段的宿主:占位仍由这层的 `weight(1f)` 负责(条宽 − 按钮段),
-                // 装得下就不滚、装不下才横滚。为什么多包一层 Box:右端那条渐隐带要贴在
-                // **chips 视口**的右缘,而不是玻璃条的右缘 —— 有按钮的那几段两者差着一个按钮段宽。
-                // Box 的子项是覆盖层、不占位,所以它不会把按钮推走(鸿蒙同处用一个 Stack 达成同一目的)。
-                Box(Modifier.weight(1f)) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(scroll)
-                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        labels.forEachIndexed { i, label ->
-                            val sel = i == selected
-                            // 选中态的底色交给胶囊,chip 切换字重与文字色;颜色切换做 200ms 淡入淡出
-                            val bg by animateColorAsState(
-                                targetValue = if (sel) Color.Transparent else colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
-                                animationSpec = tween(200, easing = FastOutSlowInEasing),
-                                label = "chipBg$i"
-                            )
-                            val fg by animateColorAsState(
-                                targetValue = if (sel) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                animationSpec = tween(200, easing = FastOutSlowInEasing),
-                                label = "chipFg$i"
-                            )
-                            Box(
-                                Modifier
-                                    .onGloballyPositioned { c ->
-                                        // 用窗口坐标差换算成「玻璃条内容坐标」:positionInParent
-                                        // 是叶子布局坐标,不含 Row 自己的 padding(h=8dp),直接拿去
-                                        // 减 scroll 会让胶囊恒偏左一个 padding。窗口差天然带上
-                                        // padding、随滚动实时更新,补回 scroll.value 即成滚动
-                                        // 无关的内容坐标(见 ChipsCapsule 的减法)。
-                                        metrics[i] = c.positionInWindow().x - boxOriginX + scroll.value to
-                                            c.size.width.toFloat()
-                                    }
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(bg)
-                                    .selectable(selected = sel, role = Role.Tab) { onSelect(i) }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp)
-                            ) {
-                                Text(label, style = MaterialTheme.typography.labelLarge, color = fg,
-                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
-                            }
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        trailing?.invoke(this)
-                    }
-                    // `align` 要 BoxScope,所以在**这里**(调用点)传进去,组件内部只用普通 Modifier
-                    ChipsEdgeFade(
-                        scroll = scroll,
-                        color = colorScheme.surface,
-                        modifier = Modifier.align(Alignment.CenterEnd).height(chipHeight + 10.dp)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(scroll),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                labels.forEachIndexed { i, label ->
+                    val sel = i == selected
+                    val fg by animateColorAsState(
+                        targetValue = if (sel) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        animationSpec = tween(200, easing = FastOutSlowInEasing),
+                        label = "chipFg$i"
                     )
-                }
-                // 条内右端的固定按钮。之前它是**父容器**的 CenterEnd 子项 —— 条一旦收口
-                // (不再通栏)它就会掉到条外面去,所以连 8dp 端距一起搬进这条 Row 的末尾,
-                // 天然贴着条的右缘、垂直居中。
-                // ⚠️ 也不要退回调用方那套 `.align(TopEnd) + padding(top=2dp)` 的手工对中 ——
-                // 那颗按钮原先浮在条**外面**,和 chips 的基线各算各的,一端改了另一端就漂(H96 同类)。
-                if (endAction != null) {
-                    Box(Modifier.padding(end = 8.dp)) { endAction() }
+                    Box(
+                        Modifier
+                            .onGloballyPositioned { c ->
+                                metrics[i] = c.positionInWindow().x - boxOriginX + scroll.value to c.size.width.toFloat()
+                            }
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .selectable(selected = sel, role = Role.Tab) { onSelect(i) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, style = MaterialTheme.typography.labelLarge, color = fg,
+                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                    }
                 }
             }
+            ChipsEdgeFade(scroll, colorScheme.background, Modifier.align(Alignment.CenterEnd).height(chipHeight))
         }
+        endAction?.invoke()
     }
 }
 
@@ -420,7 +352,7 @@ private fun ChipsCapsule(
     Box(
         Modifier
             .offset {
-                IntOffset((x ?: 0f).roundToInt(), 5.dp.roundToPx())
+                IntOffset((x ?: 0f).roundToInt(), 0)
             }
             .width(if (w != null && w > 0f) with(density) { w.toDp() } else 0.dp)
             .height(height)

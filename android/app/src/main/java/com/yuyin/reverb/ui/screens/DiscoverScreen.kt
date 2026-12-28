@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -53,12 +55,13 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.PlayCircleOutline
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -542,9 +545,9 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
             )
         } else {
             val selectedIndex = pagerState.currentPage.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
-            // 分类玻璃条悬浮在 pager 之上(内容从条下滚过,玻璃才有得"透");胶囊随拖动
-            // 1:1 平移、选中项滚进可视区都收在 GlassChipsRow 内部 —— 外部不再需要
-            // chipsState 与 reveal 的 LaunchedEffect
+            val categoryPad = with(LocalDensity.current) {
+                maxOf(GLASS_CHIPS_TOP_PAD, MaterialTheme.typography.labelLarge.lineHeight.toDp() + 18.dp)
+            }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 HorizontalPager(
                     state = pagerState,
@@ -557,7 +560,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                         onOpen = onOpen,
                         continueEntries = inProgress,
                         showGuide = firstRun,
-                        topPad = GLASS_CHIPS_TOP_PAD,
+                        topPad = categoryPad,
                         scrollTopToken = scrollTopToken
                     )
                 }
@@ -567,10 +570,10 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     selected = selectedIndex,
                     progress = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                     onSelect = { i -> scope.launch { pagerState.animateScrollToPage(i) } },
-                    trailing = {
+                    endAction = {
                         IconButton(onClick = { showReorder = true }) {
                             Icon(
-                                Icons.Rounded.Tune,
+                                Icons.Rounded.ExpandMore,
                                 contentDescription = stringResource(R.string.reorder_title),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -604,10 +607,13 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     if (showReorder) {
         ReorderCategoriesDialog(
             initial = categories,
+            currentKey = categories[pagerState.currentPage].key,
             onDismiss = { showReorder = false },
-            onSave = {
-                vm.saveOrder(it)
+            onSave = { order, key ->
+                if (order != categories) vm.saveOrder(order)
+                val target = order.indexOfFirst { it.key == key }.coerceAtLeast(0)
                 showReorder = false
+                scope.launch { pagerState.scrollToPage(target) }
             }
         )
     }
@@ -737,10 +743,16 @@ private fun CategoryPage(
 @Composable
 private fun ReorderCategoriesDialog(
     initial: List<Category>,
+    currentKey: String,
     onDismiss: () -> Unit,
-    onSave: (List<Category>) -> Unit
+    onSave: (List<Category>, String) -> Unit
 ) {
     val items = remember { initial.toMutableStateList() }
+    fun move(key: String, step: Int) {
+        val index = items.indexOfFirst { it.key == key }
+        val to = index + step
+        if (index in items.indices && to in items.indices) items.add(to, items.removeAt(index))
+    }
     // 拖动距离与可见高度共用一把尺，放大后仍按整行换位。
     val rowHeight = with(LocalDensity.current) {
         maxOf(48.dp, MaterialTheme.typography.bodyLarge.lineHeight.toDp() *
@@ -799,23 +811,28 @@ private fun ReorderCategoriesDialog(
                                 .padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val name = stringResource(cat.labelRes)
                             Text(
-                                stringResource(cat.labelRes),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
+                                name, style = MaterialTheme.typography.bodyLarge,
+                                color = if (cat.key == currentKey) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (cat.key == currentKey) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                                    .clickable { onSave(items.toList(), cat.key) }
+                                    .wrapContentHeight(Alignment.CenterVertically)
                             )
-                            Icon(
-                                Icons.Rounded.DragHandle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            IconButton(onClick = { move(cat.key, -1) }, enabled = index > 0) {
+                                Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.category_move_up, name))
+                            }
+                            IconButton(onClick = { move(cat.key, 1) }, enabled = index < items.lastIndex) {
+                                Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.category_move_down, name))
+                            }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(items.toList()) }) { Text(stringResource(R.string.action_done)) } },
+        confirmButton = { TextButton(onClick = { onSave(items.toList(), currentKey) }) { Text(stringResource(R.string.action_done)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }
