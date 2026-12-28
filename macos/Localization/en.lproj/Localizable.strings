@@ -643,3 +643,5 @@
 "音阁目录" = "Library sections";
 "播放进度" = "Playback position";
 "Esc 取消" = "Esc to cancel";
+"已暂停" = "Paused";
+"已听完" = "Played";

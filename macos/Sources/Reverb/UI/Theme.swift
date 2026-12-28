@@ -330,9 +330,28 @@ struct RoomyEpisodeRow: View {
     var selected: Bool = false
     var onPlay: () -> Void = {}
 
-    private var playing: Bool { isCurrent && isPlaying }
-    /// 已播完且非当前:标题以次要色淡化。
-    private var titleColor: Color { isCurrent || selected ? accent : (played ? .secondary : .primary) }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var playing: Bool { isCurrent && isPlaying }
+    var highlighted: Bool { selecting && selected }
+    func animateWave(reduceMotion: Bool) -> Bool { playing && !reduceMotion }
+
+    private var titleColor: Color { isCurrent ? accent : (played ? .secondary : .primary) }
+
+    private var playbackMarker: some View {
+        let symbol = Image(systemName: playing ? "waveform" : "pause.fill")
+        return Group {
+            if #available(macOS 14, *), animateWave(reduceMotion: reduceMotion) {
+                symbol.symbolEffect(.variableColor.iterative, options: .repeating)
+            } else {
+                symbol
+            }
+        }
+        .font(.headline)
+        .foregroundStyle(accent)
+        .frame(width: 18, height: 18)
+        .accessibilityLabel(playing ? Text("正在播放") : Text("已暂停"))
+        .help(playing ? Text("正在播放") : Text("已暂停"))
+    }
 
     /// 安静的元信息:频道名(如需)· 发布日期(如需/非频道场景默认显示)· 时长。
     private var meta: String {
@@ -345,49 +364,38 @@ struct RoomyEpisodeRow: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            // 封面缩略图:为列表增添色彩,不再单调;当前播放态叠加高亮圈;
-            // 选择模式压一枚勾选环(封面的命中区此时只用于勾选,不跳频道)。
-            Group {
-                if selecting {
-                    Artwork(url: episode.artworkUrl, size: 54, corner: 10)
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: onPlay)
-                } else {
-                    EpisodeArtworkLink(episode: episode, size: 54, corner: 10,
-                                       enabled: coverOpensChannel)
+            if selecting {
+                Toggle(isOn: Binding(get: { selected }, set: { if $0 != selected { onPlay() } })) {
+                    Text(episode.title)
                 }
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(accent, lineWidth: isCurrent ? 2 : 0)
-            )
-            .overlay(alignment: .topTrailing) {
-                if selecting {
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 18, weight: .bold))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, selected ? Theme.buttonFill(accent) : Color.black.opacity(0.35))
-                        .offset(x: 5, y: -5)
-                }
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                Artwork(url: episode.artworkUrl, size: 54, corner: 10)
+                    .accessibilityHidden(true)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: onPlay)
+            } else {
+                EpisodeArtworkLink(episode: episode, size: 54, corner: 10,
+                                   enabled: coverOpensChannel)
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .top, spacing: 6) {
-                    if played {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 3)
-                            .help("已播完")
-                    }
+                    if isCurrent { playbackMarker }
                     Text(episode.title)
                         .font(.headline).fontWeight(.medium)
                         .lineSpacing(2)
                         .lineLimit(2)
                         .foregroundStyle(titleColor)
                 }
-                if sourceTag != nil || !meta.isEmpty {
+                if played || sourceTag != nil || !meta.isEmpty {
                     HStack(spacing: 6) {
+                        if played {
+                            Text("已听完")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .fixedSize()
+                        }
                         if let tag = sourceTag {
                             Text(tag)
                                 .font(.caption2)
@@ -426,6 +434,14 @@ struct RoomyEpisodeRow: View {
         }
         .padding(.vertical, 16)
         .frame(minHeight: 74)
+        .padding(.horizontal, selecting ? 10 : 0)
+        .background {
+            if highlighted {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(accent.opacity(0.11))
+                    .padding(.vertical, 2)
+            }
+        }
     }
 }
 
