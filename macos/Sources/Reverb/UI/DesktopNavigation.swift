@@ -31,6 +31,12 @@ struct DesktopNavigation {
         current = section
     }
 
+    /// 空态的「去发现」应直接落在目录，即使这个窗口之前停在某个节目详情。
+    mutating func showDiscovery() {
+        self[.discover] = []
+        current = .discover
+    }
+
     mutating func open(_ podcast: Podcast) {
         self[current].append(podcast)
     }

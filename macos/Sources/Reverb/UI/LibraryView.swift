@@ -44,7 +44,6 @@ struct LibraryView: View {
 
     @Environment(\.desktopLayout) private var layout
     @SceneStorage("library.sidebar.collapsed") private var collapsed = false
-    @FocusState private var directoryFocused: Bool
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var settings: SettingsStore
     @Binding var path: [Podcast]
@@ -89,19 +88,12 @@ struct LibraryView: View {
         .padding(.vertical, 8)
     }
 
-    private var focusBorder: some View {
-        RoundedRectangle(cornerRadius: 6)
-            .strokeBorder(Color.accentColor, lineWidth: directoryFocused ? 2 : 0)
-            .allowsHitTesting(false)
-    }
-
     var body: some View {
         HStack(spacing: 0) {
             if directory.sidebar {
                 // 隐藏列仍保持详情滚动位置，但原生 List 即使禁用也能被 Tab 选中。
                 if columnActive {
-                    sidebar.focused($directoryFocused)
-                        .overlay { focusBorder }
+                    sidebar
                 } else {
                     Color.clear.frame(width: Directory.width)
                 }
@@ -109,8 +101,7 @@ struct LibraryView: View {
             }
             VStack(spacing: 0) {
                 if !directory.sidebar {
-                    dropdown.focused($directoryFocused)
-                        .overlay { focusBorder }
+                    dropdown
                     Divider()
                 }
                 LibrarySectionPage(segment: selected, historyRange: $historyRange)

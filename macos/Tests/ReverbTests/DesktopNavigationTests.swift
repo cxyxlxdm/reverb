@@ -31,6 +31,23 @@ final class DesktopNavigationTests: XCTestCase {
         XCTAssertNil(left.detail)
     }
 
+    func testEmptyInboxOpensDiscoveryRootEvenWhenUnpinned() {
+        var nav = DesktopNavigation(home: .library)
+        nav.open(channel("音阁"))
+        nav.select(.discover)
+        nav.open(channel("发现详情"))
+        nav.select(.inbox)
+        nav.showDiscovery()
+        XCTAssertEqual(nav.current, .discover)
+        XCTAssertNil(nav.detail)
+        XCTAssertEqual(nav[.library].last?.id, "音阁")
+
+        var custom = DesktopNavigation(home: .inbox)
+        custom.showDiscovery()
+        XCTAssertEqual(custom.current, .discover)
+        XCTAssertTrue(custom.visited.contains(.discover))
+    }
+
     func testIndependentDestinationsAndReselect() {
         var nav = DesktopNavigation()
         XCTAssertEqual(nav.visited, [.discover])

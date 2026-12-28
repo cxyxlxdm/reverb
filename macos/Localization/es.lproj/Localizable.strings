@@ -219,8 +219,6 @@
 "追更" = "Novedades";
 "待播" = "A continuación";
 "清空待播" = "Vaciar la cola";
-"还没有订阅。去「发现」订阅几档，它们播过的单集都会汇到这里" = "Aún no tienes suscripciones. Suscríbete en Descubrir y los episodios aparecerán aquí.";
-"这些频道还没有可播的单集，点工具栏刷新再试" = "Aún no hay episodios reproducibles. Pulsa Actualizar en la barra de herramientas.";
 
 /* Queue, Continue listening, Played (v2 features) */
 "继续收听" = "Seguir escuchando";
@@ -787,3 +785,6 @@
 "网易云 · 收藏与歌单" = "NetEase · Favoritos y listas";
 "登录" = "Iniciar sesión";
 "登录后可查看收藏和歌单，播放范围由网易云决定。" = "Inicia sesión para ver favoritos y listas. NetEase determina los permisos de reproducción.";
+"暂时没有可播的单集" = "Aún no hay episodios disponibles";
+"订阅后，节目的单集会按发布时间显示在这里。" = "Suscríbete a un pódcast para ver sus episodios aquí, empezando por los más recientes.";
+"去发现" = "Ir a Descubrir";

@@ -151,7 +151,7 @@ struct RootView: View {
                 switch section {
                 case .discover:
                     DiscoverView(active: active && navigation[section].isEmpty && !showPlayerFromURL)
-                case .inbox: InboxView()
+                case .inbox: InboxView { navigation.showDiscovery() }
                 case .library: LibraryView(path: path)
                 default: DesktopDestination(route: section)
                 }
