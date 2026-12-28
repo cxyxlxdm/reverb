@@ -5,6 +5,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalConfiguration
+import com.yuyin.reverb.data.local.InboxRefresh
+import java.text.DateFormat
+import java.util.Date
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -43,7 +50,6 @@ import com.yuyin.reverb.ui.components.EpisodeListItem
 import com.yuyin.reverb.ui.components.PlayModeButton
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 import com.yuyin.reverb.ui.components.SELECTION_BAR_SLOT
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -93,31 +99,18 @@ private fun InboxBody(scrollTopToken: Int) {
     // 且「全选」要一次改整列。空集 = 不在选择模式。
     var picked by remember { mutableStateOf(emptySet<String>()) }
 
-    // 首刷标记:仅在「有订阅但缓存为空」时显示有界的「刷新中」,刷新结束(成功/失败)即收起,
-    // 避免无内容时无限转圈。缓存已有时后台静默刷新,不打断浏览。
-    var firstLoading by remember { mutableStateOf(subs.isNotEmpty() && episodes.isEmpty()) }
-
-    // 进入即后台刷新(缓存已先显示);订阅变化时也重刷
-    LaunchedEffect(subs) {
-        if (subs.isNotEmpty() && episodes.isEmpty()) firstLoading = true
-        try {
-            container.inboxStore.refresh(subs, container.repository)
-        } finally {
-            firstLoading = false
-        }
-    }
-    // 下拉刷新:多源刷新可能耗时数秒,不能像「发现」页那样 await 到完成(否则指示器挂很久)。
-    // 故把刷新丢到长生命周期 scope 后台跑,指示器只短暂示意(600ms)即收起;内容就绪后由
-    // InboxStore 原子替换(稳定排序→内容不变不重渲)。clipToBounds 已保证静止态指示器不残留。
+    val status by container.inboxStore.status.collectAsStateWithLifecycle()
+    LaunchedEffect(subs) { container.inboxStore.refresh(subs, container.repository) }
     val scope = rememberCoroutineScope()
     if (pullState.isRefreshing) {
-        LaunchedEffect(true) {
-            scope.launch { container.inboxStore.refresh(subs, container.repository) }
-            delay(600)
-            pullState.endRefresh()
+        LaunchedEffect(subs) {
+            try {
+                container.inboxStore.refresh(subs, container.repository)
+            } finally {
+                pullState.endRefresh()
+            }
         }
     }
-
     Box(
         Modifier
             .fillMaxSize()
@@ -126,7 +119,7 @@ private fun InboxBody(scrollTopToken: Int) {
     ) {
         when {
             subs.isEmpty() -> Unit
-            episodes.isNotEmpty() -> LazyColumn(
+            else -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -134,6 +127,19 @@ private fun InboxBody(scrollTopToken: Int) {
                         if (picked.isNotEmpty()) SELECTION_BAR_SLOT else 0.dp
                 )
             ) {
+                item(key = "inbox:refresh") {
+                    InboxRefreshSummary(status, subs.filter { it.feedUrl in status.failed }.map { it.title }) {
+                        scope.launch { container.inboxStore.refresh(subs, container.repository, retryOnly = true) }
+                    }
+                }
+                if (episodes.isEmpty() && status.failed.isEmpty()) {
+                    item {
+                        Box(Modifier.fillParentMaxHeight(0.65f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (status.running || status.successful == 0) LoadingBox()
+                            else EmptyHint(stringResource(R.string.inbox_empty_no_updates))
+                        }
+                    }
+                }
                 items(episodes, key = { it.id }) { ep ->
                     val played = history.firstOrNull { it.episode.id == ep.id }?.played ?: false
                     EpisodeListItem(
@@ -157,8 +163,6 @@ private fun InboxBody(scrollTopToken: Int) {
                     )
                 }
             }
-            firstLoading -> LoadingBox() // 有订阅但缓存为空:首刷进行中(有界,结束即收起)
-            else -> EmptyHint(stringResource(R.string.inbox_empty_no_updates)) // 刷新完仍无内容
         }
         // 同 CategoryPage:指示器下移躲开玻璃分类条,且不拉不转时不组合,
         // 免得 m3 1.2 静止态的圆从玻璃条下缘半露出来。
@@ -245,6 +249,43 @@ fun FeedScreen(scrollTopToken: Int, onDiscover: () -> Unit) {
             }
         } else {
             InboxBody(scrollTopToken)
+        }
+    }
+}
+
+@Composable
+private fun InboxRefreshSummary(status: InboxRefresh, failedTitles: List<String>, retry: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val last = remember(status.lastSuccess, locale) {
+        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale)
+            .format(Date(status.lastSuccess))
+    }
+    val busy = status.running || (status.successful == 0 && status.failed.isEmpty())
+    val count = stringResource(R.string.inbox_updated, status.successful)
+    val summary = when {
+        busy -> stringResource(R.string.inbox_refreshing)
+        status.failed.isEmpty() -> count
+        else -> count + " · " + stringResource(R.string.inbox_failed, status.failed.size)
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(summary, style = MaterialTheme.typography.labelMedium,
+                color = if (!busy && status.failed.isNotEmpty()) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!busy && failedTitles.isNotEmpty()) {
+                Text(failedTitles.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            if (status.lastSuccess > 0) {
+                Text(stringResource(R.string.inbox_last_success, last),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (!busy && failedTitles.isNotEmpty()) {
+            TextButton(onClick = retry) { Text(stringResource(R.string.inbox_retry_failed)) }
         }
     }
 }

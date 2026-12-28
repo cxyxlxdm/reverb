@@ -478,7 +478,7 @@
     <string name="inbox_empty_no_subs">Abonnez-vous pour voir les nouveaux épisodes ici.</string>
     <string name="inbox_discover">Découvrir des podcasts</string>
     <string name="inbox_import">Importer des abonnements</string>
-    <string name="inbox_empty_no_updates">Aucun épisode jouable pour l’instant. Tirez vers le bas pour actualiser.</string>
+    <string name="inbox_empty_no_updates">Aucun épisode à lire dans vos abonnements pour le moment.</string>
     <string name="a11y_played">Écouté</string>
     <string name="a11y_queue">À suivre</string>
     <string name="a11y_queue_up">Monter</string>
@@ -839,4 +839,9 @@
     <string name="episode_queued">En attente de téléchargement</string>
     <string name="episode_retry_download">Réessayer le téléchargement</string>
     <string name="episode_more">Autres actions · %s</string>
+    <string name="inbox_refreshing">Actualisation des abonnements…</string>
+    <string name="inbox_updated">Abonnements actualisés · %1$d</string>
+    <string name="inbox_failed">Échecs · %1$d</string>
+    <string name="inbox_last_success">Dernière mise à jour réussie · %1$s</string>
+    <string name="inbox_retry_failed">Réessayer les échecs</string>
 </resources>

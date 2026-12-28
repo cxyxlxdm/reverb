@@ -496,7 +496,7 @@
     <string name="inbox_empty_no_subs">订阅后，新的一集会出现在这里。</string>
     <string name="inbox_discover">发现节目</string>
     <string name="inbox_import">导入已有订阅</string>
-    <string name="inbox_empty_no_updates">这些频道还没有可播的单集，下拉再刷新试试</string>
+    <string name="inbox_empty_no_updates">订阅的节目暂无可播放的单集</string>
     <string name="a11y_played">已播完</string>
     <string name="a11y_queue">待播</string>
     <string name="a11y_queue_up">上移</string>
@@ -863,4 +863,9 @@
     <string name="episode_queued">等待下载</string>
     <string name="episode_retry_download">重试下载</string>
     <string name="episode_more">更多操作 · %s</string>
+    <string name="inbox_refreshing">正在刷新订阅…</string>
+    <string name="inbox_updated">已刷新 %1$d 个订阅</string>
+    <string name="inbox_failed">%1$d 个失败</string>
+    <string name="inbox_last_success">上次成功更新 %1$s</string>
+    <string name="inbox_retry_failed">重试失败项</string>
 </resources>

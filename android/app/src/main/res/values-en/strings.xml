@@ -478,7 +478,7 @@
     <string name="inbox_empty_no_subs">Follow a show to see new episodes here.</string>
     <string name="inbox_discover">Discover podcasts</string>
     <string name="inbox_import">Import subscriptions</string>
-    <string name="inbox_empty_no_updates">No playable episodes yet. Pull down to refresh.</string>
+    <string name="inbox_empty_no_updates">Your subscriptions have no playable episodes yet.</string>
     <string name="a11y_played">Played</string>
     <string name="a11y_queue">Up next</string>
     <string name="a11y_queue_up">Move up</string>
@@ -839,4 +839,9 @@
     <string name="episode_queued">Queued for download</string>
     <string name="episode_retry_download">Retry download</string>
     <string name="episode_more">More actions · %s</string>
+    <string name="inbox_refreshing">Refreshing subscriptions…</string>
+    <string name="inbox_updated">Subscriptions updated · %1$d</string>
+    <string name="inbox_failed">Failed · %1$d</string>
+    <string name="inbox_last_success">Last successful update · %1$s</string>
+    <string name="inbox_retry_failed">Retry failed</string>
 </resources>

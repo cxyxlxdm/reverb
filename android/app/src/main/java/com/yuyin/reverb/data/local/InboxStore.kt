@@ -5,7 +5,10 @@ import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.Podcast
 import com.yuyin.reverb.data.remote.PodcastRepository
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -29,7 +32,12 @@ import com.yuyin.reverb.util.PublicationDate
  */
 class InboxStore(context: Context) {
     private val file = File(context.filesDir, "inbox.json")
-    private val lock = Any()
+    private val refreshLock = Mutex()
+    private val prefs = context.getSharedPreferences("inbox_refresh", Context.MODE_PRIVATE)
+    private val _status = MutableStateFlow(InboxRefresh(lastSuccess = prefs.getLong("last_success", 0L)))
+    val status: StateFlow<InboxRefresh> = _status
+    @Volatile private var completed = 0L
+    private var lastFeeds = emptySet<String>()
     private val persistMax = 300 // 落盘只留最新 300 条(内存留全量),理由见 persist
     private val parallelism = 8 // 有限并发,兼顾速度与连接数
     private val perFeedTimeoutMs = 8_000L // 单个 feed 超时:避免一个慢源拖垮整体刷新
@@ -37,89 +45,58 @@ class InboxStore(context: Context) {
     private val _episodes = MutableStateFlow(load())
     val episodes: StateFlow<List<Episode>> = _episodes
 
-    @Volatile private var refreshing = false
-
-    /** 抓取所有订阅的全部单集并合并。并发受限,失败的订阅跳过。 */
-    suspend fun refresh(subs: List<Podcast>, repo: PodcastRepository) {
-        if (subs.isEmpty()) {
-            synchronized(lock) { _episodes.value = emptyList(); persist(emptyList()) }
-            return
-        }
-        if (refreshing) return
-        refreshing = true
-        val log = com.yuyin.reverb.util.Logger
-        log.i(TAG, "refresh start subs=${subs.size}")
-        try {
-            val gate = Semaphore(parallelism)
-            // 有缓存时:刷新期间不做增量替换(否则可见列表会先坍缩到几条再重建,既跳闪,又会把
-            // 下拉刷新的 verticalOffset 顶起、灰色指示器滞留在顶部),后台 build 完在末尾一次性
-            // 原子替换(LazyColumn 按 id diff,已有条目位置稳定不跳)。冷启动无缓存时才逐源增量填充。
-            val hasCache = _episodes.value.isNotEmpty()
-            // 按 id 去重的累积池,每有一个 feed 到位即重排。
-            val accumulated = LinkedHashMap<String, Episode>()
-            // pubDate → 毫秒的**本次刷新**的键表:每集只解析一次,排序比较器只查表。
-            // 不这么写的代价见 sortedStable 那条(七千集 × 十万次比较 × 每次解析时间)。
-            val keys = HashMap<String, Long>()
-            var latest: List<Episode> = emptyList()
-            // 全量之后的两笔成本,打在日志里让装机能读到(这套数字本机造不出来,要真订阅 + 真网络)。
-            // 它们都在 IO 线程 + lock 内,不占主线程;写在这儿是因为**规模刚从 100 条变成几千条**,
-            // 不量就不知道哪天它又变成用户口中的"卡"。
-            var parseMs = 0L
-            var sortMs = 0L
-            coroutineScope {
-                subs.forEach { p ->
-                    launch(Dispatchers.IO) {
+    /** 发现和追更共用一轮刷新。订阅变更时等前一轮结束，再按新清单替换，防止旧请求回填。 */
+    suspend fun refresh(subs: List<Podcast>, repo: PodcastRepository, retryOnly: Boolean = false) {
+        val start = completed
+        val subscribed = subs.mapTo(linkedSetOf()) { it.feedUrl }
+        refreshLock.withLock {
+            if (completed != start && lastFeeds == subscribed) return
+            val before = _status.value
+            val targets = before.targets(subscribed, retryOnly)
+            if (retryOnly && (subscribed != lastFeeds || targets.isEmpty())) return
+            _status.value = before.copy(running = true)
+            val cached = _episodes.value
+            try {
+                val results = LinkedHashMap<String, List<Episode>?>()
+                val gate = Semaphore(parallelism)
+                val keys = HashMap<String, Long>()
+                fun sorted(): List<Episode> {
+                    val merged = mergeInbox(cached, subscribed, results)
+                    for (ep in merged) keys.getOrPut(ep.id) { parsePubMillis(ep.pubDate) }
+                    return sortedStable(merged, keys)
+                }
+                withContext(Dispatchers.IO) {
+                    for (url in targets) launch {
                         gate.withPermit {
-                            val eps = try {
-                                // 单源超时兜底:慢源到点即放弃,不阻塞其余订阅的合并
-                                withTimeoutOrNull(perFeedTimeoutMs) {
-                                    repo.feed(p.feedUrl)?.episodes
-                                } ?: emptyList<Episode>().also {
-                                    log.w(TAG, "feed timeout title='${p.title}' url=${p.feedUrl}")
-                                }
-                            } catch (e: Exception) {
-                                log.w(TAG, "feed failed title='${p.title}' url=${p.feedUrl}")
-                                emptyList()
+                            val fetched = try {
+                                withTimeoutOrNull(perFeedTimeoutMs) { repo.feed(url)?.episodes }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                null
                             }
-                            // 单源**不截断**:这一页要能翻到订阅频道的全部节目(旧口径只留最新 12 集)
-                            if (eps.isEmpty()) return@withPermit
-                            val tParse = System.currentTimeMillis()
-                            val parsed = HashMap<String, Long>(eps.size)
-                            for (e in eps) parsed[e.id] = parsePubMillis(e.pubDate)
-                            val costParse = System.currentTimeMillis() - tParse
-                            // 统一在 lock 内合并 + 更新 StateFlow,保证线程一致
-                            synchronized(lock) {
-                                for (e in eps) {
-                                    accumulated[e.id] = e
-                                    val k = parsed[e.id]
-                                    if (k != null) keys[e.id] = k
-                                }
-                                // 稳定排序:日期倒序 + id 次序。各源并行返回顺序不定,若仅按日期排序,
-                                // 日期相同/无法解析(=0)的单集相对顺序会随刷新变动,导致内容没变却"闪动"
-                                // (StateFlow 判不相等而重排)。加 id 次序使结果确定 → 内容不变即不重渲。
-                                val tSort = System.currentTimeMillis()
-                                latest = sortedStable(accumulated.values, keys)
-                                parseMs += costParse
-                                sortMs += System.currentTimeMillis() - tSort
-                                if (!hasCache) _episodes.value = latest // 冷启动才逐源刷 UI
+                            synchronized(results) {
+                                results[url] = fetched
+                                if (cached.isEmpty() && !fetched.isNullOrEmpty()) _episodes.value = sorted()
                             }
                         }
                     }
                 }
+                val latest = withContext(Dispatchers.Default) { sorted() }
+                val next = if (subscribed.isEmpty()) InboxRefresh()
+                    else before.finish(subscribed, results, System.currentTimeMillis())
+                _episodes.value = latest
+                if (latest != cached) persist(latest)
+                if (next.lastSuccess != before.lastSuccess) {
+                    prefs.edit().putLong("last_success", next.lastSuccess).apply()
+                }
+                lastFeeds = subscribed
+                completed++
+                _status.value = next
+                com.yuyin.reverb.util.Logger.i(TAG, "refresh ok=${next.successful} failed=${next.failed.size} episodes=${latest.size}")
+            } finally {
+                if (_status.value.running) _status.value = before
             }
-            // 全部到位后:一次性原子替换 + 落盘。若全部源失败/超时(latest 为空)且已有缓存,
-            // 则不用空列表覆盖,避免一次刷新失败把「最新」清空。
-            synchronized(lock) {
-                if (latest.isNotEmpty() || !hasCache) _episodes.value = latest
-                if (latest.isNotEmpty()) persist(latest)
-            }
-            log.i(
-                TAG,
-                "refresh done episodes=${latest.size} persisted=${minOf(latest.size, persistMax)} " +
-                    "parse=${parseMs}ms sort=${sortMs}ms"
-            )
-        } finally {
-            refreshing = false
         }
     }
 
@@ -149,8 +126,7 @@ class InboxStore(context: Context) {
             }
             out
         } catch (e: Exception) {
-            // 追更是缓存性质的数据,但空态整份写回会顺手把冷启动可见列表清掉,
-            // 而且刷新那一路在 latest 为空时本来就不覆盖(:114 那条判据)—— 标记 + 留证照旧统一
+            // 读坏的缓存先留证，防止空态回写覆盖。
             JsonWriter.markLoadFailed(file)
             com.yuyin.reverb.util.Logger.w(TAG, "inbox.json 读取失败,按空处理")
             emptyList()
