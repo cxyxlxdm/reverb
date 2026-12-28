@@ -64,7 +64,7 @@
     <string name="loading">正在循聲…</string>
     <string name="size_calculating">計算中…</string>
 
-    <string name="search_hint">搜尋播客/影片或貼上 RSS、直播串流、影片連結</string>
+    <string name="search_hint">搜尋節目或貼上連結</string>
     <string name="search_source_video">B 站</string>
     <string name="search_source_apple">Apple</string>
     <string name="search_tab_episodes">單集</string>
@@ -106,8 +106,8 @@
     <string name="import_none">沒有可匯入的訂閱</string>
     <string name="import_failed">匯入失敗，請檢查網路後重試</string>
     <string name="starter_have_subs">目前已有 %1$d 個訂閱，可在「音閣 · 訂閱」管理</string>
-    <string name="search_hint_url">貼上 RSS 位址、直播串流位址或影片連結</string>
-    <string name="search_url_only">請輸入 RSS 位址、直播串流位址或影片連結</string>
+    <string name="search_hint_url">貼上連結</string>
+    <string name="search_url_only">請輸入連結</string>
     <string name="live_tag">直播</string>
     <string name="live_result_header">直播串流</string>
     <string name="live_result_hint">點一下開始收聽。直播不記錄播放進度，也不能快轉或回看。</string>
@@ -816,4 +816,9 @@
     <string name="drawer_system_current">%1$s · 目前為%2$s</string>
     <string name="drawer_switch">切換至%1$s</string>
     <string name="drawer_restore">切回%1$s</string>
+    <string name="search_hint_edit">搜尋或貼上</string>
+    <string name="search_link_live">直播串流</string>
+    <string name="search_link_video">影片連結</string>
+    <string name="search_clip_empty">剪貼簿裡沒有可貼上的文字</string>
+    <string name="action_paste">貼上</string>
 </resources>

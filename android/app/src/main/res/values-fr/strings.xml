@@ -64,7 +64,7 @@
     <string name="loading">Écoute en cours…</string>
     <string name="size_calculating">Calcul…</string>
 
-    <string name="search_hint">Rechercher podcasts/vidéos ou coller un lien RSS, de flux ou vidéo</string>
+    <string name="search_hint">Rechercher une émission ou coller un lien</string>
     <string name="search_source_video">Bilibili</string>
     <string name="search_source_apple">Apple</string>
     <string name="search_tab_episodes">Épisodes</string>
@@ -106,8 +106,8 @@
     <string name="import_none">Rien à importer</string>
     <string name="import_failed">Échec de l’importation — vérifiez la connexion</string>
     <string name="starter_have_subs">%1$d abonnements — à gérer dans la bibliothèque</string>
-    <string name="search_hint_url">Collez une adresse RSS, une adresse de flux ou un lien vidéo</string>
-    <string name="search_url_only">Saisissez une adresse RSS, une adresse de flux ou un lien vidéo</string>
+    <string name="search_hint_url">Coller un lien</string>
+    <string name="search_url_only">Saisissez un lien</string>
     <string name="live_tag">Direct</string>
     <string name="live_result_header">Flux en direct</string>
     <string name="live_result_hint">Touchez pour écouter. Un direct n\'enregistre pas la position et ne peut pas être avancé.</string>
@@ -816,4 +816,9 @@
     <string name="drawer_system_current">%1$s · Actuellement %2$s</string>
     <string name="drawer_switch">Passer à %1$s</string>
     <string name="drawer_restore">Revenir à %1$s</string>
+    <string name="search_hint_edit">Chercher ou coller</string>
+    <string name="search_link_live">Flux en direct</string>
+    <string name="search_link_video">Lien vidéo</string>
+    <string name="search_clip_empty">Aucun texte à coller</string>
+    <string name="action_paste">Coller</string>
 </resources>

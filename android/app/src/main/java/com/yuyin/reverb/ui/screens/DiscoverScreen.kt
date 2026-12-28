@@ -1,6 +1,7 @@
 package com.yuyin.reverb.ui.screens
 
 import android.Manifest
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -91,6 +92,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -266,6 +268,8 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
         // 进入时输入框为空,有历史就先铺历史面板;提交后原地出结果;清空回到历史面板;
         // 返回(或系统返回键)才关页,首页推荐原样还在下面。
         val focusRequester = remember { FocusRequester() }
+        var focused by remember { mutableStateOf(false) }
+        val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -284,10 +288,11 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                 OutlinedTextField(
                     value = vm.query,
                     onValueChange = vm::onQueryChange,
-                    modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester)
+                        .onFocusChanged { focused = it.isFocused },
                     placeholder = {
                         Text(
-                            stringResource(if (BuildConfig.CATALOG) R.string.search_hint else R.string.search_hint_url),
+                            stringResource(if (BuildConfig.CATALOG) R.string.search_hint_edit else R.string.search_hint_url),
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             softWrap = false,
@@ -340,6 +345,35 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                         cursorColor = MaterialTheme.colorScheme.primary
                     )
                 )
+            }
+
+            if (focused && vm.query.isEmpty()) {
+                val links = mutableListOf("RSS")
+                if (radioEnabled) links += stringResource(R.string.search_link_live)
+                if (thirdPartyContentEnabled) links += stringResource(R.string.search_link_video)
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        links.joinToString(" · "),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(onClick = {
+                        // 仅在用户点按后读取纯文本。不解析剪贴板 URI，也不自动提交。
+                        val text = runCatching {
+                            context.getSystemService(ClipboardManager::class.java)
+                                ?.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                        }.getOrNull()
+                        if (text.isNullOrBlank()) {
+                            Toast.makeText(context, R.string.search_clip_empty, Toast.LENGTH_SHORT).show()
+                        } else {
+                            vm.onQueryChange(text)
+                        }
+                    }) { Text(stringResource(R.string.action_paste)) }
+                }
             }
 
             when (val s = vm.state) {
@@ -434,8 +468,6 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     stringResource(if (BuildConfig.CATALOG) R.string.search_hint else R.string.search_hint_url),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
             }

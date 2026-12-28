@@ -64,7 +64,7 @@
     <string name="loading">Listening in…</string>
     <string name="size_calculating">Calculating…</string>
 
-    <string name="search_hint">Search podcasts/videos or paste an RSS, stream or video link</string>
+    <string name="search_hint">Search shows or paste a link</string>
     <string name="search_source_video">Bilibili</string>
     <string name="search_source_apple">Apple</string>
     <string name="search_tab_episodes">Episodes</string>
@@ -106,8 +106,8 @@
     <string name="import_none">Nothing to import</string>
     <string name="import_failed">Import failed — check your connection</string>
     <string name="starter_have_subs">%1$d subscriptions — manage them in Library</string>
-    <string name="search_hint_url">Paste an RSS address, a stream address or a video link</string>
-    <string name="search_url_only">Enter an RSS address, a stream address or a video link</string>
+    <string name="search_hint_url">Paste a link</string>
+    <string name="search_url_only">Enter a link</string>
     <string name="live_tag">Live</string>
     <string name="live_result_header">Live stream</string>
     <string name="live_result_hint">Tap to start listening. A live stream keeps no position and cannot be skipped.</string>
@@ -816,4 +816,9 @@
     <string name="drawer_system_current">%1$s · Now %2$s</string>
     <string name="drawer_switch">Switch to %1$s</string>
     <string name="drawer_restore">Return to %1$s</string>
+    <string name="search_hint_edit">Search or paste</string>
+    <string name="search_link_live">Live stream</string>
+    <string name="search_link_video">Video link</string>
+    <string name="search_clip_empty">No text to paste</string>
+    <string name="action_paste">Paste</string>
 </resources>
