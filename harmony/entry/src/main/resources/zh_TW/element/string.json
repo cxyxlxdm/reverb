@@ -2743,6 +2743,70 @@
     {
       "name": "arc_chapter",
       "value": "章節"
+    },
+    {
+      "name": "replay_notes",
+      "value": "批註回聽"
+    },
+    {
+      "name": "replay_hint",
+      "value": "按選取順序播放每則批註前 10 秒和後 20 秒。"
+    },
+    {
+      "name": "replay_local",
+      "value": "僅回聽本機音訊"
+    },
+    {
+      "name": "replay_skip",
+      "value": "無法使用，將略過"
+    },
+    {
+      "name": "replay_net",
+      "value": "未下載，需要連線"
+    },
+    {
+      "name": "replay_start",
+      "value": "開始回聽"
+    },
+    {
+      "name": "replay_whole",
+      "value": "切到整集"
+    },
+    {
+      "name": "replay_next",
+      "value": "略過這則"
+    },
+    {
+      "name": "replay_done",
+      "value": "回聽結束"
+    },
+    {
+      "name": "replay_return",
+      "value": "恢復原播放"
+    },
+    {
+      "name": "replay_saved",
+      "value": "已保留原播放位置和佇列"
+    },
+    {
+      "name": "replay_failed",
+      "value": "部分批註無法播放，已略過"
+    },
+    {
+      "name": "replay_end",
+      "value": "結束回聽"
+    },
+    {
+      "name": "replay_pause",
+      "value": "暫停"
+    },
+    {
+      "name": "replay_play",
+      "value": "繼續播放"
+    },
+    {
+      "name": "replay_close",
+      "value": "關閉"
     }
   ]
 }

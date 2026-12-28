@@ -658,6 +658,7 @@ private fun NotesSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
             bottom = 24.dp + LocalGlassBottomPad.current
         )
     ) {
+        item { NoteReplayEntry(notes) }
         items(notes, key = { it.id }) { n ->
             NoteRowItem(
                 note = n,

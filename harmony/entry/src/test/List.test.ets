@@ -1,3 +1,4 @@
+import replayPlanTest from "./ReplayPlan.test";
 import timeBudgetTest from "./TimeBudget.test";
 import noteDraftsTest from './NoteDrafts.test';
 import navGeometryTest from './NavGeometry.test';
@@ -39,6 +40,7 @@ export default function testsuite(): void {
   transcriptLinesTest();
   chaptersTest();
   noteDraftsTest();
+  replayPlanTest();
   timeBudgetTest();
   transcriptSearchExportTest();
   senseVoiceTextTest();

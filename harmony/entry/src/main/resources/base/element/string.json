@@ -2743,6 +2743,70 @@
     {
       "name": "arc_chapter",
       "value": "章节"
+    },
+    {
+      "name": "replay_notes",
+      "value": "批注回听"
+    },
+    {
+      "name": "replay_hint",
+      "value": "按选择顺序播放每条批注前 10 秒和后 20 秒。"
+    },
+    {
+      "name": "replay_local",
+      "value": "仅回听本地音频"
+    },
+    {
+      "name": "replay_skip",
+      "value": "不可用，将跳过"
+    },
+    {
+      "name": "replay_net",
+      "value": "未下载，需联网"
+    },
+    {
+      "name": "replay_start",
+      "value": "开始回听"
+    },
+    {
+      "name": "replay_whole",
+      "value": "切到整集"
+    },
+    {
+      "name": "replay_next",
+      "value": "跳过这条"
+    },
+    {
+      "name": "replay_done",
+      "value": "回听结束"
+    },
+    {
+      "name": "replay_return",
+      "value": "恢复原播放"
+    },
+    {
+      "name": "replay_saved",
+      "value": "已保留原播放位置和队列"
+    },
+    {
+      "name": "replay_failed",
+      "value": "部分批注无法播放，已跳过"
+    },
+    {
+      "name": "replay_end",
+      "value": "结束回听"
+    },
+    {
+      "name": "replay_pause",
+      "value": "暂停"
+    },
+    {
+      "name": "replay_play",
+      "value": "继续播放"
+    },
+    {
+      "name": "replay_close",
+      "value": "关闭"
     }
   ]
 }

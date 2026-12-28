@@ -714,3 +714,16 @@
 "选择导出的笔记" = "Seleccionar notas para exportar";
 "封面章节进度" = "Progreso en la portada";
 "本章还剩" = "Queda del capítulo";
+"批注回听" = "Volver a escuchar notas";
+"按选择顺序播放每条批注前 10 秒和后 20 秒。" = "En el orden elegido, escucha desde 10 s antes de cada nota hasta 20 s después.";
+"仅回听本地音频" = "Solo audio local";
+"不可用，将跳过" = "No disponible · se omitirá";
+"未下载，需联网" = "Requiere conexión";
+"开始回听" = "Escuchar";
+"切到整集" = "Seguir con el episodio";
+"跳过这条" = "Saltar nota";
+"回听结束" = "Escucha finalizada";
+"恢复原播放" = "Volver al reproductor";
+"已保留原播放位置和队列" = "Posición y cola originales conservadas";
+"部分批注无法播放，已跳过" = "Se omitieron notas no disponibles";
+"结束回听" = "Finalizar";

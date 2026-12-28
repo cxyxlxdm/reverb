@@ -460,6 +460,7 @@ struct LibrarySectionView: View {
                 ScrollView {
                     Color.clear.frame(height: 0).id(Self.topAnchor)
                     LazyVStack(spacing: 0) {
+                        NoteReplayEntry()
                         ForEach(env.notes.notes) { n in
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(spacing: 12) {

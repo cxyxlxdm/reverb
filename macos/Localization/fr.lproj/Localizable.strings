@@ -719,3 +719,16 @@
 "选择导出的笔记" = "Sélectionner les notes à exporter";
 "封面章节进度" = "Progression sur la pochette";
 "本章还剩" = "Reste du chapitre";
+"批注回听" = "Réécouter les notes";
+"按选择顺序播放每条批注前 10 秒和后 20 秒。" = "Dans l’ordre choisi, écouter de 10 s avant chaque note à 20 s après.";
+"仅回听本地音频" = "Audio local uniquement";
+"不可用，将跳过" = "Indisponible · sera ignoré";
+"未下载，需联网" = "Connexion requise";
+"开始回听" = "Réécouter";
+"切到整集" = "Continuer l’épisode";
+"跳过这条" = "Passer cette note";
+"回听结束" = "Réécoute terminée";
+"恢复原播放" = "Revenir au lecteur";
+"已保留原播放位置和队列" = "Position et file d’origine conservées";
+"部分批注无法播放，已跳过" = "Notes indisponibles ignorées";
+"结束回听" = "Terminer";

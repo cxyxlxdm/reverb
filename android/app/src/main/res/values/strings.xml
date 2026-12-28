@@ -987,4 +987,20 @@
     <string name="arc_switch">封面章节进度</string>
     <string name="arc_left">本章还剩</string>
     <string name="arc_chapter">章节</string>
+    <string name="replay_notes">批注回听</string>
+    <string name="replay_hint">按选择顺序播放每条批注前 10 秒和后 20 秒。</string>
+    <string name="replay_local">仅回听本地音频</string>
+    <string name="replay_skip">不可用，将跳过</string>
+    <string name="replay_net">未下载，需联网</string>
+    <string name="replay_start">开始回听</string>
+    <string name="replay_whole">切到整集</string>
+    <string name="replay_next">跳过这条</string>
+    <string name="replay_done">回听结束</string>
+    <string name="replay_return">恢复原播放</string>
+    <string name="replay_saved">已保留原播放位置和队列</string>
+    <string name="replay_failed">部分批注无法播放，已跳过</string>
+    <string name="replay_end">结束回听</string>
+    <string name="replay_pause">暂停</string>
+    <string name="replay_play">继续播放</string>
+    <string name="replay_close">关闭</string>
 </resources>

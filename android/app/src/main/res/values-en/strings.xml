@@ -963,4 +963,20 @@
     <string name="arc_switch">Chapter progress on cover</string>
     <string name="arc_left">Left in chapter</string>
     <string name="arc_chapter">Chapter</string>
+    <string name="replay_notes">Replay notes</string>
+    <string name="replay_hint">In selection order, play from 10 seconds before each note to 20 seconds after.</string>
+    <string name="replay_local">Local audio only</string>
+    <string name="replay_skip">Unavailable · will skip</string>
+    <string name="replay_net">Streaming required</string>
+    <string name="replay_start">Start replay</string>
+    <string name="replay_whole">Continue full episode</string>
+    <string name="replay_next">Skip note</string>
+    <string name="replay_done">Replay finished</string>
+    <string name="replay_return">Return to player</string>
+    <string name="replay_saved">Original position and queue preserved</string>
+    <string name="replay_failed">Skipped unavailable notes</string>
+    <string name="replay_end">End replay</string>
+    <string name="replay_pause">Pause</string>
+    <string name="replay_play">Resume</string>
+    <string name="replay_close">Close</string>
 </resources>

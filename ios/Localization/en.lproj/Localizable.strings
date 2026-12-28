@@ -861,3 +861,16 @@
 "请让两台设备都停在此页。对方暂停并确认位置后，这台设备才会播放。" = "Keep this page open on both devices. Playback starts here after the other device pauses and confirms the position.";
 "封面章节进度" = "Chapter progress on cover";
 "本章还剩" = "Left in chapter";
+"批注回听" = "Replay notes";
+"按选择顺序播放每条批注前 10 秒和后 20 秒。" = "In selection order, play from 10 seconds before each note to 20 seconds after.";
+"仅回听本地音频" = "Local audio only";
+"不可用，将跳过" = "Unavailable · will skip";
+"未下载，需联网" = "Streaming required";
+"开始回听" = "Start replay";
+"切到整集" = "Continue full episode";
+"跳过这条" = "Skip note";
+"回听结束" = "Replay finished";
+"恢复原播放" = "Return to player";
+"已保留原播放位置和队列" = "Original position and queue preserved";
+"部分批注无法播放，已跳过" = "Skipped unavailable notes";
+"结束回听" = "End replay";

@@ -1,3 +1,4 @@
+import { NoteReplayEntry } from "./NoteReplay";
 import { Scheme, TypeScale, Metrics, Tracking, LineHeight, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { Podcast, Episode } from '../model/Models';
@@ -808,6 +809,9 @@ export struct LibraryPage {
         EmptyHint({ scheme: this.scheme, fontScale: this.fontScale, text: L.f('note_empty', L.s('action_note')) })
       } else {
         List({ scroller: this.notesScroller }) {
+          ListItem() {
+            NoteReplayEntry({ player: this.player, notes: this.notes, settings: this.settings, scheme: this.scheme })
+          }
           ForEach(this.notes.notes, (n: EpisodeNote) => {
             ListItem() {
               this.noteRowItem(n)

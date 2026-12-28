@@ -2743,6 +2743,70 @@
     {
       "name": "arc_chapter",
       "value": "Chapter"
+    },
+    {
+      "name": "replay_notes",
+      "value": "Replay notes"
+    },
+    {
+      "name": "replay_hint",
+      "value": "In selection order, play from 10 seconds before each note to 20 seconds after."
+    },
+    {
+      "name": "replay_local",
+      "value": "Local audio only"
+    },
+    {
+      "name": "replay_skip",
+      "value": "Unavailable · will skip"
+    },
+    {
+      "name": "replay_net",
+      "value": "Streaming required"
+    },
+    {
+      "name": "replay_start",
+      "value": "Start replay"
+    },
+    {
+      "name": "replay_whole",
+      "value": "Continue full episode"
+    },
+    {
+      "name": "replay_next",
+      "value": "Skip note"
+    },
+    {
+      "name": "replay_done",
+      "value": "Replay finished"
+    },
+    {
+      "name": "replay_return",
+      "value": "Return to player"
+    },
+    {
+      "name": "replay_saved",
+      "value": "Original position and queue preserved"
+    },
+    {
+      "name": "replay_failed",
+      "value": "Skipped unavailable notes"
+    },
+    {
+      "name": "replay_end",
+      "value": "End replay"
+    },
+    {
+      "name": "replay_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "replay_play",
+      "value": "Resume"
+    },
+    {
+      "name": "replay_close",
+      "value": "Close"
     }
   ]
 }

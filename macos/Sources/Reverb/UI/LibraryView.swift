@@ -469,6 +469,7 @@ struct LibrarySectionPage: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
+                        NoteReplayEntry()
                         ForEach(env.notes.notes) { n in
                             HStack(spacing: 12) {
                                 EpisodeArtworkLink(episode: n.episode, size: 54, corner: 10)

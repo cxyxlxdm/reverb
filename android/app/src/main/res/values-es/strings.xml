@@ -963,4 +963,20 @@
     <string name="arc_switch">Progreso en la portada</string>
     <string name="arc_left">Queda del capítulo</string>
     <string name="arc_chapter">Capítulo</string>
+    <string name="replay_notes">Volver a escuchar notas</string>
+    <string name="replay_hint">En el orden elegido, escucha desde 10 s antes de cada nota hasta 20 s después.</string>
+    <string name="replay_local">Solo audio local</string>
+    <string name="replay_skip">No disponible · se omitirá</string>
+    <string name="replay_net">Requiere conexión</string>
+    <string name="replay_start">Escuchar</string>
+    <string name="replay_whole">Seguir con el episodio</string>
+    <string name="replay_next">Saltar nota</string>
+    <string name="replay_done">Escucha finalizada</string>
+    <string name="replay_return">Volver al reproductor</string>
+    <string name="replay_saved">Posición y cola originales conservadas</string>
+    <string name="replay_failed">Se omitieron notas no disponibles</string>
+    <string name="replay_end">Finalizar</string>
+    <string name="replay_pause">Pausa</string>
+    <string name="replay_play">Continuar</string>
+    <string name="replay_close">Cerrar</string>
 </resources>

@@ -2743,6 +2743,70 @@
     {
       "name": "arc_chapter",
       "value": "Chapitre"
+    },
+    {
+      "name": "replay_notes",
+      "value": "Réécouter les notes"
+    },
+    {
+      "name": "replay_hint",
+      "value": "Dans l’ordre choisi, écouter de 10 s avant chaque note à 20 s après."
+    },
+    {
+      "name": "replay_local",
+      "value": "Audio local uniquement"
+    },
+    {
+      "name": "replay_skip",
+      "value": "Indisponible · sera ignoré"
+    },
+    {
+      "name": "replay_net",
+      "value": "Connexion requise"
+    },
+    {
+      "name": "replay_start",
+      "value": "Réécouter"
+    },
+    {
+      "name": "replay_whole",
+      "value": "Continuer l’épisode"
+    },
+    {
+      "name": "replay_next",
+      "value": "Passer cette note"
+    },
+    {
+      "name": "replay_done",
+      "value": "Réécoute terminée"
+    },
+    {
+      "name": "replay_return",
+      "value": "Revenir au lecteur"
+    },
+    {
+      "name": "replay_saved",
+      "value": "Position et file d’origine conservées"
+    },
+    {
+      "name": "replay_failed",
+      "value": "Notes indisponibles ignorées"
+    },
+    {
+      "name": "replay_end",
+      "value": "Terminer"
+    },
+    {
+      "name": "replay_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "replay_play",
+      "value": "Reprendre"
+    },
+    {
+      "name": "replay_close",
+      "value": "Fermer"
     }
   ]
 }
