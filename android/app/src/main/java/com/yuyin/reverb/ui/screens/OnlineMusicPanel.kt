@@ -218,6 +218,7 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
     val library by MusicShelf.get(LocalContext.current).items.collectAsState()
     val signedIn = netEase && auth != null
     var preview by remember(auth?.savedAt) { mutableStateOf<List<Episode>?>(null) }
+    var previewFailed by remember(auth?.savedAt) { mutableStateOf(false) }
     val home = !page.busy && page.results.isEmpty() && page.message == 0
     LaunchedEffect(signedIn, visible, home, auth?.savedAt) {
         if (!signedIn || !visible || !home || preview != null) return@LaunchedEffect
@@ -228,7 +229,7 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
                 if (liked == null) emptyList() else netease.playlist(liked.id, 6).map(netease::episode)
             }
         } catch (cancel: CancellationException) { throw cancel }
-        catch (_: Exception) { /* 离线时仍可用本机历史、收藏和风格入口。 */ }
+        catch (_: Exception) { previewFailed = true }
     }
     fun submit(input: String, artist: MusicArtist? = null) {
         val term = input.trim()
@@ -291,8 +292,10 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
                     val personal = recent.isNotEmpty() || likes.isNotEmpty() || library.artists.any {
                         it.id.startsWith(if (netEase) "netease:" else "audius:")
                     }
-                    var expanded by remember { mutableStateOf<Boolean?>(null) }
-                    val show = expanded ?: !personal
+                    var expanded by remember(auth?.savedAt) { mutableStateOf<Boolean?>(null) }
+                    val waiting = signedIn && preview == null && !previewFailed && !personal
+                    val show = expanded ?: (!personal && !waiting)
+                    if (waiting && !show) LinearProgressIndicator(Modifier.fillMaxWidth())
                     Surface(onClick = { expanded = !show }, color = Color.Transparent) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.music_genres), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)

@@ -546,6 +546,7 @@ private struct MusicHome<Genres: View>: View {
     @ViewBuilder let genres: () -> Genres
     @State private var preview: [Episode]?
     @State private var previewSession: Date?
+    @State private var failedSession: Date?
     @State private var expanded: Bool?
     #if os(macOS)
     @Environment(\.columnActive) private var columnActive
@@ -573,9 +574,12 @@ private struct MusicHome<Genres: View>: View {
         let cloud = auth.auth?.savedAt == previewSession && netEase ? preview ?? [] : []
         let (recent, likes) = shelf.data.home(netEase: netEase, preview: cloud)
         let followed = (shelf.data.artists ?? []).contains { $0.id.hasPrefix(netEase ? "netease:" : "audius:") }
-        let show = expanded ?? (recent.isEmpty && likes.isEmpty && !followed)
+        let personal = !recent.isEmpty || !likes.isEmpty || followed
+        let waiting = session != nil && previewSession != session && failedSession != session && !personal
+        let show = expanded ?? (!personal && !waiting)
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if waiting && !show { ProgressView().controlSize(.small).frame(maxWidth: .infinity) }
                 section("最近听过", recent)
                 section("收藏精选", likes)
                 FollowedArtists(netEase: netEase, select: selectArtist)
@@ -593,19 +597,26 @@ private struct MusicHome<Genres: View>: View {
                 }
             }.padding(.top, 8).padding(.bottom, 90)
         }
+        .onChange(of: auth.auth?.savedAt) { _ in expanded = nil }
         .task(id: session) {
             if auth.auth?.savedAt != previewSession { preview = nil; previewSession = nil }
             guard let session, preview == nil else { return }
             do {
                 let lists = try await env.netease.collections(preview: true)
                 try Task.checkCancellation()
-                guard let liked = lists.first(where: \.liked) else { return }
-                let tracks = try await env.netease.playlist(liked.id, limit: 6)
+                let tracks: [NeteaseSong]
+                if let liked = lists.first(where: \.liked) {
+                    tracks = try await env.netease.playlist(liked.id, limit: 6)
+                } else {
+                    tracks = []
+                }
                 try Task.checkCancellation()
                 guard session == auth.auth?.savedAt else { return }
                 preview = tracks.map(env.netease.episode)
                 previewSession = session
-            } catch { /* 离线时保留本机历史、收藏和风格入口。 */ }
+            } catch {
+                if !Task.isCancelled { failedSession = session }
+            }
         }
     }
 }
