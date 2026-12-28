@@ -15,6 +15,7 @@ struct PlayerView: View {
     @State private var dragging = false
     @State private var dragValue: Double = 0
     @State private var stampTarget: Episode?
+    @State private var showFootprint = false
     @State private var stampChange: StampStore.Change?
     /// 按下「写批注」那一下冻结的时间与那一集:弹层开着时播放器还在走、也可能换集,
     /// 用实时值会把批注挂到错误的位置或错误的一集上(与 macOS 同一条门)。
@@ -93,6 +94,9 @@ struct PlayerView: View {
             }
         }
         #endif
+        .sheet(isPresented: $showFootprint) {
+            FootprintView().environmentObject(env).environmentObject(settings)
+        }
         .sheet(item: $stampTarget) { stampSheet($0) }
         .sheet(item: $noteTarget) { target in
             noteComposer(target.episode, positionMs: target.positionMs)
@@ -728,17 +732,31 @@ struct PlayerView: View {
     // MARK: - 弹层
 
     private func stampNotice(_ change: StampStore.Change) -> some View {
-        HStack(spacing: 16) {
-            Text("已盖章「\(change.saved.seal)」").font(.subheadline)
-            Button("撤销") {
-                env.stamps.undo(change)
-                stampChange = nil
+        VStack(alignment: .leading, spacing: 2) {
+            Text("已盖章「\(change.saved.seal)」")
+                .font(.subheadline.weight(.semibold))
+            Text(change.saved.title)
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            HStack(spacing: 18) {
+                Button { showFootprint = true } label: {
+                    Text("查看足迹").frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("stamp.footprint")
+                Button {
+                    env.stamps.undo(change)
+                    stampChange = nil
+                } label: {
+                    Text("撤销").frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("stamp.undo")
             }
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("stamp.undo")
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(accent)
         }
-        .padding(.horizontal, 20)
-        .background(.regularMaterial, in: Capsule())
+        .padding(.horizontal, 16).padding(.top, 12)
+        .frame(maxWidth: 290, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .padding(.horizontal, 16)
         .shadow(color: .black.opacity(0.1), radius: 6, y: 2)
         .task(id: change.saved) {
             try? await Task.sleep(for: .seconds(6))
