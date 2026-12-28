@@ -1056,4 +1056,7 @@
     <string name="mod_artists">關注的歌手</string>
     <string name="mod_artist_hint">僅在本機關注，不影響平台帳號。</string>
     <string name="mod_artist_options">歌手與歌單</string>
+    <string name="mod_recentmusic">最近聽過</string>
+    <string name="mod_muchlikes">收藏精選</string>
+    <string name="mod_cloudlink">網易雲 · 收藏與歌單</string>
 </resources>

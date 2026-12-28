@@ -1056,4 +1056,7 @@
     <string name="mod_artists">Artistes suivis</string>
     <string name="mod_artist_hint">Enregistré sur cet appareil sans modifier votre compte.</string>
     <string name="mod_artist_options">Artistes et playlists</string>
+    <string name="mod_recentmusic">Écoutes récentes</string>
+    <string name="mod_muchlikes">Dans vos favoris</string>
+    <string name="mod_cloudlink">NetEase · Favoris et playlists</string>
 </resources>

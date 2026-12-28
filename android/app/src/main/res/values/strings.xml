@@ -1080,4 +1080,7 @@
     <string name="mod_artists">关注的歌手</string>
     <string name="mod_artist_hint">仅在本机关注，不影响平台账号。</string>
     <string name="mod_artist_options">歌手与歌单</string>
+    <string name="mod_recentmusic">最近听过</string>
+    <string name="mod_muchlikes">收藏精选</string>
+    <string name="mod_cloudlink">网易云 · 收藏与歌单</string>
 </resources>

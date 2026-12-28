@@ -323,25 +323,14 @@ struct MusicPages<Local: View, Mine: View>: View {
     }
 
     private var explore: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                FollowedArtists(netEase: netEase) { submit($0.name, artist: $0) }
-                HStack {
-                    Text("按风格探索").font(.headline)
-                    Spacer()
-                    if netEase { CloudLibraryLink(auth: env.neteaseAuth) }
-                }
-                let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
-                ViewThatFits(in: .horizontal) {
-                    genreGrid(columns).frame(minWidth: 620)
-                    genreGrid([GridItem(.adaptive(minimum: 130), spacing: 12)])
-                }
-                if netEase {
-                    MusicAccountHint(auth: env.neteaseAuth)
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }.padding(.top, 8).padding(.bottom, 90)
-        }
+        MusicHome(auth: env.neteaseAuth, netEase: netEase, active: selected == 0,
+                  selectArtist: { submit($0.name, artist: $0) }) {
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
+            ViewThatFits(in: .horizontal) {
+                genreGrid(columns).frame(minWidth: 620)
+                genreGrid([GridItem(.adaptive(minimum: 130), spacing: 12)])
+            }
+        }.id(netEase)
     }
 
     private func genreGrid(_ columns: [GridItem]) -> some View {
@@ -546,14 +535,76 @@ struct MusicPages<Local: View, Mine: View>: View {
     }
 }
 
-private struct MusicAccountHint: View {
+private struct MusicHome<Genres: View>: View {
+    @EnvironmentObject private var env: AppEnvironment
+    @ObservedObject private var shelf = MusicShelf.shared
     @ObservedObject var auth: NeteaseAuthStore
+    let netEase: Bool
+    let active: Bool
+    let selectArtist: (MusicArtist) -> Void
+    @ViewBuilder let genres: () -> Genres
+    @State private var preview: [Episode]?
+    @State private var previewSession: Date?
+    @State private var expanded: Bool?
+    #if os(macOS)
+    @Environment(\.columnActive) private var columnActive
+    #endif
+
+    private var session: Date? {
+        #if os(macOS)
+        guard columnActive else { return nil }
+        #endif
+        return active && netEase ? auth.auth?.savedAt : nil
+    }
+
+    @ViewBuilder private func section(_ title: LocalizedStringKey, _ songs: [Episode]) -> some View {
+        if !songs.isEmpty {
+            Text(title).font(.headline)
+            VStack(spacing: 0) {
+                ForEach(Array(songs.enumerated()), id: \.element.id) { index, _ in
+                    MusicTrackRow(index: index, items: songs)
+                }
+            }
+        }
+    }
 
     var body: some View {
-        if auth.auth == nil {
-            Text("未登录网易云。可播放免费整曲，扫码登录后可使用账号已有权益。")
-        } else {
-            Text("已登录网易云。可播放当前账号有权收听的歌曲，实际可播范围由网易云决定。")
+        let cloud = auth.auth?.savedAt == previewSession && netEase ? preview ?? [] : []
+        let (recent, likes) = shelf.data.home(netEase: netEase, preview: cloud)
+        let followed = (shelf.data.artists ?? []).contains { $0.id.hasPrefix(netEase ? "netease:" : "audius:") }
+        let show = expanded ?? (recent.isEmpty && likes.isEmpty && !followed)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                section("最近听过", recent)
+                section("收藏精选", likes)
+                FollowedArtists(netEase: netEase, select: selectArtist)
+                Button { expanded = !show } label: {
+                    HStack {
+                        Text("按风格探索").font(.headline)
+                        Spacer()
+                        Image(systemName: show ? "chevron.up" : "chevron.down").foregroundStyle(.secondary)
+                    }.frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                if show { genres() }
+                if netEase && auth.auth == nil {
+                    Text("未登录网易云。可播放免费整曲，扫码登录后可使用账号已有权益。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }.padding(.top, 8).padding(.bottom, 90)
+        }
+        .task(id: session) {
+            if auth.auth?.savedAt != previewSession { preview = nil; previewSession = nil }
+            guard let session, preview == nil else { return }
+            do {
+                let lists = try await env.netease.collections(preview: true)
+                try Task.checkCancellation()
+                guard let liked = lists.first(where: \.liked) else { return }
+                let tracks = try await env.netease.playlist(liked.id, limit: 6)
+                try Task.checkCancellation()
+                guard session == auth.auth?.savedAt else { return }
+                preview = tracks.map(env.netease.episode)
+                previewSession = session
+            } catch { /* 离线时保留本机历史、收藏和风格入口。 */ }
         }
     }
 }
@@ -647,15 +698,22 @@ private struct NeteaseLoginView: View {
     }
 }
 
-private struct CloudLibraryLink: View {
+struct CloudLibraryLink: View {
     @ObservedObject var auth: NeteaseAuthStore
     @State private var showing = false
 
     var body: some View {
         if let session = auth.auth {
             Button { showing = true } label: {
-                Label("收藏与歌单", systemImage: "music.note.list").frame(minHeight: 44)
-            }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                HStack(spacing: 10) {
+                    Image(systemName: "music.note.list").foregroundStyle(Color.accentColor)
+                    Text("网易云 · 收藏与歌单")
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                }.padding(.horizontal, 14).frame(minHeight: 52)
+                    .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain)
                 .sheet(isPresented: $showing) { CloudLibrary().id(session.savedAt) }
         }
     }

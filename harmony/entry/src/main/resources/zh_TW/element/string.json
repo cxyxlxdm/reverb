@@ -2874,6 +2874,8 @@
     {"name": "mod_unfollow_artist", "value": "取消關注"},
     {"name": "mod_artists", "value": "關注的歌手"},
     {"name": "mod_artist_hint", "value": "僅在本機關注，不影響平台帳號。"},
-    {"name": "mod_artist_options", "value": "歌手與歌單"}
+    {"name": "mod_artist_options", "value": "歌手與歌單"},
+    {"name": "mod_recentmusic", "value": "最近聽過"},
+    {"name": "mod_muchlikes", "value": "收藏精選"}
   ]
 }

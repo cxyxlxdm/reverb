@@ -65,6 +65,7 @@ export struct MusicLibrary {
   private byName: Map<string, Episode> = new Map<string, Episode>();
   @State results: Episode[] = [];
   @State artists: FollowedArtist[] = [];
+  @State expandedGenres: boolean | undefined = undefined;
   private selectedArtist: string = '';
 
   private toggleArtist(id: string, name: string): void {
@@ -197,7 +198,27 @@ export struct MusicLibrary {
     this.refresh();
   }
 
+  private showGenres(): boolean {
+    return this.expandedGenres ?? (this.artists.length === 0 &&
+      this.visible('recent').length === 0 && this.visible('likes').length === 0);
+  }
+
   private visible(page: string): Episode[] {
+    if (page === 'recent' || page === 'likes') {
+      if (!this.online) return [];
+      const seen = new Set<string>();
+      const recent = page === 'recent';
+      if (!recent) this.visible('recent').forEach((song: Episode) => { seen.add(song.id); });
+      const keys = recent ? this.player.musicRecent :
+        Object.keys(this.player.musicTags).filter((key: string) => this.members(key).includes('*'));
+      const rows: Episode[] = [];
+      for (const key of keys) {
+        const track = this.player.onlineSongs[key];
+        if (track && Audius.valid(key) && !seen.has(key)) { rows.push(track); seen.add(key); }
+        if (rows.length >= (recent ? 3 : 4)) break;
+      }
+      return rows;
+    }
     if (page === 'online') return this.online ? this.results : [];
     if (page === 'local') {
       const term = this.query.trim().toLowerCase();
@@ -466,6 +487,15 @@ export struct MusicLibrary {
       if (this.stage === 'idle') {
         Scroll() {
           Column({ space: 12 }) {
+            ForEach(['recent', 'likes'], (section: string) => {
+              if (this.visible(section).length > 0) {
+                Text(L.s(section === 'recent' ? 'mod_recentmusic' : 'mod_muchlikes')).fontSize(16)
+                  .fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground).alignSelf(ItemAlign.Start)
+                ForEach(this.visible(section), (track: Episode, i: number) => {
+                  this.song(track, musicKey(track), i, section)
+                }, (track: Episode, i: number) => i.toString() + ':' + track.id)
+              }
+            }, (section: string) => section)
             if (this.artists.length > 0) {
               Text(L.s('mod_artists')).fontSize(16).fontWeight(FontWeight.Medium)
                 .fontColor(this.scheme.onBackground).alignSelf(ItemAlign.Start)
@@ -483,11 +513,16 @@ export struct MusicLibrary {
                 }
               }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%').align(Alignment.Start)
             }
-            Text(L.s('music_genres')).fontSize(16).fontWeight(FontWeight.Medium)
-              .fontColor(this.scheme.onBackground).alignSelf(ItemAlign.Start).padding({ top: 10, bottom: 4 })
-            ForEach([0, 2, 4, 6], (index: number) => {
-              Row({ space: 12 }) { this.genre(index); this.genre(index + 1) }.width('100%')
-            }, (index: number) => index.toString())
+            Row() {
+              Text(L.s('music_genres')).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
+              Blank()
+              Text(this.showGenres() ? '−' : '+').fontSize(20).fontColor(this.scheme.onSurfaceVariant)
+            }.width('100%').height(44).onClick(() => { this.expandedGenres = !this.showGenres(); })
+            if (this.showGenres()) {
+              ForEach([0, 2, 4, 6], (index: number) => {
+                Row({ space: 12 }) { this.genre(index); this.genre(index + 1) }.width('100%')
+              }, (index: number) => index.toString())
+            }
           }.width('100%').padding({ bottom: this.bottomPad + 16 })
         }.layoutWeight(1).width('100%').align(Alignment.Top)
       } else {

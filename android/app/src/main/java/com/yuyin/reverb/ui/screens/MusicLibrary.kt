@@ -130,7 +130,7 @@ fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
             beyondBoundsPageCount = tabs.lastIndex, key = { tabs[it] }) { index ->
             when (tabs[index]) {
                 R.string.music_tab_online -> OnlineMusicPanel(browse, pager.currentPage == index)
-                R.string.music_mine -> MyMusic(local, thirdParty)
+                R.string.music_mine -> MyMusic(local, thirdParty, pager.currentPage == index)
                 else -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (failed) Text(stringResource(R.string.lib_music_failed), color = MaterialTheme.colorScheme.error)

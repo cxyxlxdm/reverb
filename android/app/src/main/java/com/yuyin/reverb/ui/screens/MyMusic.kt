@@ -26,7 +26,15 @@ import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 
 @Composable
-internal fun MyMusic(local: List<Episode>, allowOnline: Boolean) {
+internal fun MyMusic(local: List<Episode>, allowOnline: Boolean, visible: Boolean) {
+    val container = (LocalContext.current.applicationContext as com.yuyin.reverb.ReverbApp).container
+    val auth by container.neteaseAuthStore.auth.collectAsState()
+    val connected = auth != null && allowOnline
+    var cloud by remember(connected, auth?.savedAt) { mutableStateOf(false) }
+    if (cloud && connected) {
+        CloudLibrary(container.neteaseSource, visible) { cloud = false }
+        return
+    }
     val shelf = MusicShelf.get(LocalContext.current)
     val data by shelf.items.collectAsState()
     val queue by PlayerController.musicQueue.collectAsState()
@@ -46,6 +54,17 @@ internal fun MyMusic(local: List<Episode>, allowOnline: Boolean) {
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        if (connected) {
+            Surface(onClick = { cloud = true }, color = MaterialTheme.colorScheme.primary.copy(alpha = .08f),
+                shape = MaterialTheme.shapes.medium, modifier = Modifier.padding(bottom = 10.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.LibraryMusic, null, tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.mod_cloudlink), Modifier.weight(1f))
+                    Icon(Icons.Rounded.ChevronRight, null)
+                }
+            }
+        }
         MusicFilters(options, tab, label = {
             when (it) {
                 "*" -> stringResource(R.string.music_favorites)
@@ -109,39 +128,44 @@ internal fun MusicHeart(ep: Episode) {
 }
 
 @Composable
-internal fun MusicRows(songs: List<Episode>, scroll: LazyListState, source: Boolean = false, remove: ((Episode) -> Unit)? = null) {
+internal fun MusicRows(songs: List<Episode>, scroll: LazyListState?, source: Boolean = false, remove: ((Episode) -> Unit)? = null) {
     val current by PlayerController.current.collectAsState()
     val playing by PlayerController.isPlaying.collectAsState()
     var adding by remember { mutableStateOf<Episode?>(null) }
     val colors = MaterialTheme.colorScheme
-    LazyColumn(Modifier.fillMaxWidth(), state = scroll,
-        contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 24.dp)) {
-        itemsIndexed(songs, key = { _, song -> song.id }) { index, ep ->
-            val active = current?.id == ep.id
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).clickable { PlayerController.playOrToggle(ep, songs, "music") }
-                    .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MusicIndex(index, active, playing)
-                    Column(Modifier.weight(1f)) {
-                        Text(ep.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (active) colors.primary else colors.onSurface)
-                        val provider = when {
-                            !source -> ""
-                            ep.isNeteaseMusic -> stringResource(R.string.online_music_net)
-                            ep.isOnlineMusic -> "Audius"
-                            else -> stringResource(R.string.music_tab_local)
-                        }
-                        val time = if (ep.durationSec <= 0) "" else "%d:%02d".format(ep.durationSec / 60, ep.durationSec % 60)
-                        Text(listOf(provider, ep.podcastTitle, time).filter(String::isNotBlank).joinToString(" · "),
-                            color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val row: @Composable (Int, Episode) -> Unit = { index, ep ->
+        val active = current?.id == ep.id
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clickable { PlayerController.playOrToggle(ep, songs, "music") }
+                .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                MusicIndex(index, active, playing)
+                Column(Modifier.weight(1f)) {
+                    Text(ep.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = if (active) colors.primary else colors.onSurface)
+                    val provider = when {
+                        !source -> ""
+                        ep.isNeteaseMusic -> stringResource(R.string.online_music_net)
+                        ep.isOnlineMusic -> "Audius"
+                        else -> stringResource(R.string.music_tab_local)
                     }
-                }
-                MusicHeart(ep)
-                IconButton({ adding = ep }) {
-                    Icon(Icons.Rounded.MoreVert, stringResource(if (ep.artists.isEmpty()) R.string.music_add_playlist else R.string.mod_artist_options))
+                    val time = if (ep.durationSec <= 0) "" else "%d:%02d".format(ep.durationSec / 60, ep.durationSec % 60)
+                    Text(listOf(provider, ep.podcastTitle, time).filter(String::isNotBlank).joinToString(" · "),
+                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            MusicHeart(ep)
+            IconButton({ adding = ep }) {
+                Icon(Icons.Rounded.MoreVert, stringResource(if (ep.artists.isEmpty()) R.string.music_add_playlist else R.string.mod_artist_options))
+            }
+        }
+    }
+    if (scroll == null) {
+        Column { songs.forEachIndexed { index, song -> key(song.id) { row(index, song) } } }
+    } else {
+        LazyColumn(Modifier.fillMaxWidth(), state = scroll,
+            contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 24.dp)) {
+            itemsIndexed(songs, key = { _, song -> song.id }) { index, song -> row(index, song) }
         }
     }
     adding?.let { ep -> PlaylistSheet(ep, { adding = null }, remove) }

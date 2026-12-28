@@ -360,6 +360,14 @@ struct MusicCollection: Codable {
         lists = legacy.mapValues { $0.map { "local-music:" + $0 } }
     }
 
+    func home(netEase: Bool, preview: [Episode]) -> ([Episode], [Episode]) {
+        let history = recent.lazy.compactMap(episode).filter { $0.isNeteaseMusic == netEase }
+        let played = Array(history.prefix(3))
+        var seen = Set(played.map(\.id))
+        let likes = (lists["*"] ?? []).compactMap(episode) + preview
+        return (played, Array(likes.filter { $0.isNeteaseMusic == netEase && seen.insert($0.id).inserted }.prefix(4)))
+    }
+
     func episode(_ id: String) -> Episode? {
         guard let track = online[id] else { return nil }
         if id.hasPrefix("audius-track:") {
@@ -749,6 +757,7 @@ struct MusicQueueSheet: View {
 }
 
 private struct MyMusic: View {
+    @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @ObservedObject private var shelf = MusicShelf.shared
     let local: [Episode]
@@ -783,6 +792,7 @@ private struct MyMusic: View {
     var body: some View {
         let items = songs
         VStack(spacing: 12) {
+            CloudLibraryLink(auth: env.neteaseAuth)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     ForEach(options, id: \.self) { key in

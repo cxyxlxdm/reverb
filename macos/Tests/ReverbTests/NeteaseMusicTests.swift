@@ -2,6 +2,20 @@ import XCTest
 @testable import Reverb
 
 final class NeteaseMusicTests: XCTestCase {
+    func testHomeDeduplicatesAndSeparatesSources() {
+        func song(_ n: Int) -> Episode {
+            Episode(id: "netease-track:\(n)", title: "track", description: "", audioUrl: "netease://track/\(n)",
+                    artworkUrl: "", podcastTitle: "Artist")
+        }
+        var data = MusicCollection()
+        data.record(song(1))
+        data.toggle(song(2), "*")
+        let (recent, picks) = data.home(netEase: true, preview: [song(1), song(2), song(3)])
+        XCTAssertEqual(recent.map(\.id), [song(1).id])
+        XCTAssertEqual(picks.map(\.id), [song(2).id, song(3).id])
+        XCTAssertTrue(data.home(netEase: false, preview: [song(1)]).1.isEmpty)
+    }
+
     func testArtistCreditsAndFollowsSurviveReload() throws {
         let songs = NeteaseSource.parseSongs([["id": 12, "name": "One", "ar": [
             ["id": 1, "name": "Alex"], ["id": 2, "name": "Alex"], ["id": 1, "name": "Alex"]]]])

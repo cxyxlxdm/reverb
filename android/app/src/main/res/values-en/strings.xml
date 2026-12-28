@@ -1056,4 +1056,7 @@
     <string name="mod_artists">Following</string>
     <string name="mod_artist_hint">Saved on this device only. Your account is unchanged.</string>
     <string name="mod_artist_options">Artists and playlists</string>
+    <string name="mod_recentmusic">Recently played</string>
+    <string name="mod_muchlikes">From your favorites</string>
+    <string name="mod_cloudlink">NetEase · Likes and playlists</string>
 </resources>

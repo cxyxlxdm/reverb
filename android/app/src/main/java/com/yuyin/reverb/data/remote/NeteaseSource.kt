@@ -42,7 +42,7 @@ class NeteaseSource(
     data class Collection(val id: String, val name: String, val liked: Boolean, val subscribed: Boolean)
 
     /** 仅在用户主动打开账号歌单时读取。旧二维码响应可能缺少 userId，先向当前会话核实身份。 */
-    fun collections(): List<Collection> {
+    fun collections(preview: Boolean = false): List<Collection> {
         val session = checkNotNull(auth.auth.value)
         val headers = cookie()
         fun request(path: String, params: Map<String, String>): JSONObject {
@@ -58,7 +58,7 @@ class NeteaseSource(
         val result = LinkedHashMap<String, Collection>()
         var offset = 0
         do {
-            val response = request("user/playlist", mapOf("uid" to uid, "limit" to "200", "offset" to offset.toString()))
+            val response = request("user/playlist", mapOf("uid" to uid, "limit" to (if (preview) "8" else "200"), "offset" to offset.toString()))
             val rows = response.getJSONArray("playlist")
             val count = result.size
             for (i in 0 until rows.length()) {
@@ -67,7 +67,7 @@ class NeteaseSource(
                 result.putIfAbsent(item.id, item)
             }
             offset += rows.length()
-        } while (response.optBoolean("more") && count < result.size && offset < 10000)
+        } while (!preview && response.optBoolean("more") && count < result.size && offset < 10000)
         return result.values.sortedByDescending { it.liked }
     }
 
@@ -85,7 +85,8 @@ class NeteaseSource(
     }
 
     /** 读取歌单顺序里的前 500 首；歌单本身含大量曲目时只取前 500。 */
-    fun playlist(id: String): List<NeteaseSong> {
+    fun playlist(id: String, limit: Int = MAX_PLAYLIST): List<NeteaseSong> {
+        val bound = limit.coerceIn(1, MAX_PLAYLIST)
         if (!TRACK_ID.matches(id)) return emptyList()
         val body = form("https://music.163.com/api/v6/playlist/detail", linkedMapOf("id" to id, "n" to "0"), cookie())
         val playlist = JSONObject(body).optJSONObject("playlist") ?: return emptyList()
@@ -95,9 +96,9 @@ class NeteaseSource(
             val row = trackIds.optJSONObject(i) ?: continue
             val trackId = row.opt("id")?.toString() ?: continue
             if (TRACK_ID.matches(trackId)) ids.add(trackId)
-            if (ids.size >= MAX_PLAYLIST) break
+            if (ids.size >= bound) break
         }
-        if (ids.isEmpty()) return songs(playlist.optJSONArray("tracks")).take(MAX_PLAYLIST)
+        if (ids.isEmpty()) return songs(playlist.optJSONArray("tracks")).take(bound)
         return details(ids)
     }
 

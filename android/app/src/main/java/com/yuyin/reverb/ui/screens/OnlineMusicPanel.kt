@@ -1,6 +1,7 @@
 package com.yuyin.reverb.ui.screens
 
 import com.yuyin.reverb.data.model.MusicArtist
+import com.yuyin.reverb.data.model.Episode
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -155,7 +156,7 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
     var netEase by model::netEase
     var accountMenu by remember { mutableStateOf(false) }
     var sourceMenu by remember { mutableStateOf(false) }
-    TopBar(stringResource(R.string.lib_music), onBack) {
+    val controls: @Composable () -> Unit = {
         if (tabs.getOrNull(selected) == R.string.music_tab_local) localAction()
         if (online && netEase) {
             val account = auth
@@ -180,6 +181,9 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
             }
         }
     }
+    val title = stringResource(R.string.lib_music)
+    if (LocalNavSettings.current) ScreenHeader(title, action = controls, titleSizeSp = 26f)
+    else TopBar(title, onBack, controls)
     val cloudName = stringResource(R.string.online_music_net)
     MusicTabs(tabs, selected, { pager.currentPage + pager.currentPageOffsetFraction }, select) {
         if (online) Box {
@@ -211,12 +215,21 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
     val scope = model.viewModelScope
     val focus = LocalFocusManager.current
     val page = if (netEase) cloud else audius
-    var open by remember(netEase, auth?.savedAt) { mutableStateOf(false) }
-    if (open && netEase && auth != null) {
-        CloudLibrary(netease, visible) { open = false }
-        return
+    val library by MusicShelf.get(LocalContext.current).items.collectAsState()
+    val signedIn = netEase && auth != null
+    var preview by remember(auth?.savedAt) { mutableStateOf<List<Episode>?>(null) }
+    val home = !page.busy && page.results.isEmpty() && page.message == 0
+    LaunchedEffect(signedIn, visible, home, auth?.savedAt) {
+        if (!signedIn || !visible || !home || preview != null) return@LaunchedEffect
+        try {
+            preview = withContext(Dispatchers.IO) {
+                val liked = netease.collections(preview = true).firstOrNull { it.liked }
+                ensureActive()
+                if (liked == null) emptyList() else netease.playlist(liked.id, 6).map(netease::episode)
+            }
+        } catch (cancel: CancellationException) { throw cancel }
+        catch (_: Exception) { /* 离线时仍可用本机历史、收藏和风格入口。 */ }
     }
-
     fun submit(input: String, artist: MusicArtist? = null) {
         val term = input.trim()
         if (term.isEmpty()) return
@@ -252,29 +265,41 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
         val genres = listOf("华语", "国风", "Jazz", "Indie", "R&B", "Rock", "Piano", "Pop")
         fun explore(term: String) { page.edit(term); submit(term) }
         key(netEase) {
-            if (!page.busy && page.results.isEmpty() && page.message == 0) {
+            if (home) {
                 val colors = MaterialTheme.colorScheme
                 val symbols = listOf(Icons.Rounded.Mic, Icons.Rounded.Spa, Icons.Rounded.GraphicEq,
                     Icons.Rounded.Headphones, Icons.Rounded.Equalizer, Icons.Rounded.Bolt,
                     Icons.Rounded.Piano, Icons.Rounded.MusicNote)
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = LocalGlassBottomPad.current + 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val recent = library.recent.mapNotNull(library.online::get)
+                        .filter { it.isNeteaseMusic == netEase }.take(3)
+                    val likes = (library.favorites.mapNotNull(library.online::get) +
+                        if (signedIn) preview.orEmpty() else emptyList()).distinctBy { it.id }
+                        .filter { it.isNeteaseMusic == netEase && recent.none { row -> row.id == it.id } }.take(4)
+                    for ((title, rows) in listOf(R.string.mod_recentmusic to recent, R.string.mod_muchlikes to likes)) {
+                        if (rows.isNotEmpty()) key(title) {
+                            Text(stringResource(title), style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(top = 10.dp))
+                            MusicRows(rows, scroll = null)
+                        }
+                    }
                     FollowedArtists(netEase) { artist ->
                         page.edit(artist.name)
                         submit(artist.name, artist)
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.music_genres), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        if (netEase && auth != null) {
-                            TextButton({ focus.clearFocus(); open = true }) {
-                                Icon(Icons.Rounded.LibraryMusic, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text(stringResource(R.string.mod_cloud))
-                            }
+                    val personal = recent.isNotEmpty() || likes.isNotEmpty() || library.artists.any {
+                        it.id.startsWith(if (netEase) "netease:" else "audius:")
+                    }
+                    var expanded by remember { mutableStateOf<Boolean?>(null) }
+                    val show = expanded ?: !personal
+                    Surface(onClick = { expanded = !show }, color = Color.Transparent) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.music_genres), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Icon(if (show) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
                         }
                     }
-                    for (pair in genres.indices.chunked(2)) {
+                    if (show) for (pair in genres.indices.chunked(2)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             for (i in pair) Surface(onClick = { explore(genres[i]) }, modifier = Modifier.weight(1f),
                                 color = Color.Transparent, contentColor = Color.White, shape = RoundedCornerShape(16.dp)) {
@@ -286,7 +311,7 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
                             }
                         }
                     }
-                    if (netEase) Text(stringResource(if (auth == null) R.string.music_guest else R.string.music_signed), style = MaterialTheme.typography.bodySmall,
+                    if (netEase && !signedIn) Text(stringResource(R.string.music_guest), style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }
                 return
@@ -389,7 +414,7 @@ private fun qrBitmap(text: String, px: Int): Bitmap? {
 }
 
 @Composable
-private fun CloudLibrary(source: NeteaseSource, visible: Boolean, close: () -> Unit) {
+internal fun CloudLibrary(source: NeteaseSource, visible: Boolean, close: () -> Unit) {
     var lists by remember { mutableStateOf<List<NeteaseSource.Collection>?>(null) }
     var selection by remember { mutableStateOf<NeteaseSource.Collection?>(null) }
     var retry by remember { mutableIntStateOf(0) }
@@ -411,7 +436,7 @@ private fun CloudLibrary(source: NeteaseSource, visible: Boolean, close: () -> U
             IconButton(close) { Icon(Icons.Rounded.Close, stringResource(R.string.mod_cancel)) }
         }
         key(selected?.id, retry) {
-            var songs by remember { mutableStateOf<List<com.yuyin.reverb.data.model.Episode>?>(null) }
+            var songs by remember { mutableStateOf<List<Episode>?>(null) }
             var failed by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 try {

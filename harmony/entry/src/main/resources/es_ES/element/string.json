@@ -2874,6 +2874,8 @@
     {"name": "mod_unfollow_artist", "value": "Dejar de seguir"},
     {"name": "mod_artists", "value": "Artistas que sigues"},
     {"name": "mod_artist_hint", "value": "Solo se guarda en este dispositivo sin modificar tu cuenta."},
-    {"name": "mod_artist_options", "value": "Artistas y listas"}
+    {"name": "mod_artist_options", "value": "Artistas y listas"},
+    {"name": "mod_recentmusic", "value": "Escuchado recientemente"},
+    {"name": "mod_muchlikes", "value": "De tus favoritos"}
   ]
 }
