@@ -90,11 +90,11 @@ internal fun SettingsPanel(
                     PLAYER -> {
                         PlaybackControls(speed, skipBack, skipForward, selectSpeed, selectSkip)
                         group(R.string.pref_output, CAST)
-                        group(R.string.pref_related, TEXT, SPECTRUM)
+                        group(R.string.pref_related, TEXT)
                     }
                     APPEARANCE -> {
                         group(null, THEME, COLOR, FONT, LANGUAGE)
-                        group(R.string.pref_player, SPECTRUM)
+                        group(R.string.pref_player_appearance, SPECTRUM)
                     }
                     CONTENT -> {
                         group(R.string.pref_podcast, THIRD_PARTY, REGION, MIX)

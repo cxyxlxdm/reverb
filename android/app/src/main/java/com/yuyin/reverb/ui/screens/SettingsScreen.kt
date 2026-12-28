@@ -120,7 +120,6 @@ fun SettingsScreen(
     val skipBack by settings.skipBackSec.collectAsStateWithLifecycle()
     val skipFwd by settings.skipForwardSec.collectAsStateWithLifecycle()
     val language by settings.language.collectAsStateWithLifecycle()
-    val spectrumEnabled by settings.spectrumEnabled.collectAsStateWithLifecycle()
     val speechLanguage by settings.transcriptLanguage.collectAsStateWithLifecycle()
     val transcriptionEnabled by settings.transcriptionEnabled.collectAsStateWithLifecycle()
     val radioEnabled by settings.radioEnabled.collectAsStateWithLifecycle()
@@ -140,11 +139,6 @@ fun SettingsScreen(
     // 2026-12-04:不再向商店提交包,「开启三方内容就屏蔽自动/港澳台」的合规妥协取消,
     // 地区选项始终完整、与其它三端一致。thirdPartyContentEnabled 仍用于封面等其它门控。
     val regionChoices = REGION_OPTIONS
-
-    // 录音权限申请:仅在用户主动开启「真实频谱」时触发;授权成功才落地开关
-    val recordAudioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        settings.setSpectrumEnabled(granted)
-    }
 
     // 通知权限同理:**只在用户主动开启「订阅更新提醒」时**申请,授权成功才落地开关并排任务。
     // 原先是在 ReverbRoot 里启动即无条件弹,既与隐私政策的表述不符,也属于
@@ -422,14 +416,7 @@ fun SettingsScreen(
             ) { dlg = Dlg.ACCENT }
             FONT -> SettingRow(stringResource(R.string.set_font), value = stringResource(FONT_LABEL_RES[SettingsStore.fontIndexFor(fontScale)])) { dlg = Dlg.FONT }
             LANGUAGE -> SettingRow(stringResource(R.string.set_language), value = langLabels[LANG_TAGS.indexOf(language).coerceAtLeast(0)]) { dlg = Dlg.LANGUAGE }
-            SPECTRUM -> SettingSwitch(stringResource(R.string.set_spectrum), stringResource(R.string.set_spectrum_sub), checked = spectrumEnabled) { on ->
-                if (on) {
-                    if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
-                        PackageManager.PERMISSION_GRANTED
-                    ) settings.setSpectrumEnabled(true)
-                    else recordAudioLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-                } else settings.setSpectrumEnabled(false)
-            }
+            SPECTRUM -> SpectrumPreference(settings)
             SPEED -> SettingRow(stringResource(R.string.set_default_speed), value = speedLabel(defaultSpeed)) { dlg = Dlg.SPEED }
             REWIND -> SettingRow(stringResource(R.string.set_skip_back), value = stringResource(R.string.unit_seconds, skipBack)) { dlg = Dlg.SKIP_BACK }
             FORWARD -> SettingRow(stringResource(R.string.set_skip_fwd), value = stringResource(R.string.unit_seconds, skipFwd)) { dlg = Dlg.SKIP_FWD }
@@ -934,7 +921,7 @@ internal fun SettingRow(
 }
 
 @Composable
-private fun SettingSwitch(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+internal fun SettingSwitch(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

@@ -357,7 +357,7 @@
     <string name="accent_green">竹青</string>
     <string name="set_language">语言</string>
     <string name="set_spectrum">真实频谱</string>
-    <string name="set_spectrum_sub">播放页封面随真实声音起伏，需录音权限；关闭则用水墨动效</string>
+    <string name="set_spectrum_sub">让播放页的水墨波形随声音起伏。</string>
     <string name="lang_system">跟随系统</string>
 
     <string name="set_default_speed">默认倍速</string>
@@ -906,4 +906,9 @@
     <string name="pref_asr_default">跟随应用语言</string>
     <string name="pref_original">节目原稿</string>
     <string name="pref_original_tip">节目提供原稿时，点「逐字稿」联网获取，无需识别模型。已缓存的稿件可离线阅读。</string>
+    <string name="spectrum_privacy">波形跟随播放声音变化，需要录音权限。频谱只在本机计算，不保存音频。</string>
+    <string name="spectrum_keep">保留默认波形</string>
+    <string name="spectrum_enable">继续开启</string>
+    <string name="spectrum_denied">未授权录音，正在使用默认波形。可在系统设置中允许。</string>
+    <string name="pref_player_appearance">播放页外观</string>
 </resources>

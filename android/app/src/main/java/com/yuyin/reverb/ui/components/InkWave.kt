@@ -64,6 +64,21 @@ fun InkWave(playing: Boolean, color: Color, modifier: Modifier = Modifier, ampli
         animationSpec = tween(1200), label = "amp"
     )
 
+    WaveCanvas(color, modifier, amplitudes, amp, phaseA, phaseB)
+}
+
+/** 固定样本，不创建动画、音频会话或权限请求。 */
+@Composable
+internal fun SpectrumPreview(modifier: Modifier, color: Color) {
+    val sample = floatArrayOf(.12f, .28f, .94f, .38f, .72f, .18f, 1f, .36f, .62f, .22f, .1f)
+    WaveCanvas(color, modifier, sample, 1f, .6f, 2.2f)
+}
+
+@Composable
+private fun WaveCanvas(
+    color: Color, modifier: Modifier, amplitudes: FloatArray?, amp: Float, phaseA: Float, phaseB: Float
+) {
+    val twoPi = (2 * PI).toFloat()
     Canvas(modifier) {
         val w = size.width
         val h = size.height

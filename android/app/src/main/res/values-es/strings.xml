@@ -346,7 +346,7 @@
     <string name="accent_green">Bambú</string>
     <string name="set_language">Idioma</string>
     <string name="set_spectrum">Espectro real</string>
-    <string name="set_spectrum_sub">La portada reacciona al audio real; requiere permiso de micrófono. Desactivado usa la animación de tinta</string>
+    <string name="set_spectrum_sub">Las ondas del reproductor siguen el sonido.</string>
     <string name="lang_system">Sistema</string>
 
     <string name="set_default_speed">Velocidad predeterminada</string>
@@ -882,4 +882,9 @@
     <string name="pref_asr_default">Idioma de la aplicación</string>
     <string name="pref_original">Transcripción del programa</string>
     <string name="pref_original_tip">Si el programa ofrece una transcripción, ábrela con conexión. No hace falta un modelo de voz. El texto en caché se puede leer sin conexión.</string>
+    <string name="spectrum_privacy">Para seguir el sonido se necesita permiso de micrófono. El espectro se calcula en el dispositivo y no se guarda el audio.</string>
+    <string name="spectrum_keep">Mantener ondas predeterminadas</string>
+    <string name="spectrum_enable">Continuar</string>
+    <string name="spectrum_denied">Se usan las ondas predeterminadas. Permite el acceso al micrófono en los ajustes del sistema para activar el espectro.</string>
+    <string name="pref_player_appearance">Aspecto del reproductor</string>
 </resources>

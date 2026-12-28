@@ -346,7 +346,7 @@
     <string name="accent_green">Bamboo</string>
     <string name="set_language">Language</string>
     <string name="set_spectrum">Live spectrum</string>
-    <string name="set_spectrum_sub">Player artwork reacts to real audio; needs mic permission. Off uses the ink animation</string>
+    <string name="set_spectrum_sub">Let the player’s ink waves follow the sound.</string>
     <string name="lang_system">Follow system</string>
 
     <string name="set_default_speed">Default speed</string>
@@ -882,4 +882,9 @@
     <string name="pref_asr_default">Use app language</string>
     <string name="pref_original">Publisher’s transcript</string>
     <string name="pref_original_tip">Open Transcript to fetch the publisher’s text online, if provided. No speech model is needed. Cached text works offline.</string>
+    <string name="spectrum_privacy">To follow playback, the wave needs microphone permission. The spectrum is calculated on this device. No audio is saved.</string>
+    <string name="spectrum_keep">Keep default wave</string>
+    <string name="spectrum_enable">Continue</string>
+    <string name="spectrum_denied">Using the default wave. Allow microphone access in system settings to enable the spectrum.</string>
+    <string name="pref_player_appearance">Player appearance</string>
 </resources>

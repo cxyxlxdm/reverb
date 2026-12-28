@@ -346,7 +346,7 @@
     <string name="accent_green">Bambou</string>
     <string name="set_language">Langue</string>
     <string name="set_spectrum">Spectre réel</string>
-    <string name="set_spectrum_sub">La pochette réagit au son réel ; nécessite l\'autorisation micro. Désactivé, l\'animation à l\'encre est utilisée</string>
+    <string name="set_spectrum_sub">Les vagues du lecteur suivent le son.</string>
     <string name="lang_system">Système</string>
 
     <string name="set_default_speed">Vitesse par défaut</string>
@@ -882,4 +882,9 @@
     <string name="pref_asr_default">Langue de l’application</string>
     <string name="pref_original">Transcription publiée</string>
     <string name="pref_original_tip">Ouvrez Transcription pour récupérer le texte publié en ligne, si disponible. Aucun modèle requis. Les textes en cache sont lisibles hors ligne.</string>
+    <string name="spectrum_privacy">Pour suivre le son, les vagues nécessitent l’accès au micro. Le spectre est calculé sur cet appareil, sans enregistrer le son.</string>
+    <string name="spectrum_keep">Garder les vagues par défaut</string>
+    <string name="spectrum_enable">Continuer</string>
+    <string name="spectrum_denied">Vagues par défaut. Autorisez l’accès au micro dans les réglages système pour activer le spectre.</string>
+    <string name="pref_player_appearance">Apparence du lecteur</string>
 </resources>
