@@ -410,7 +410,7 @@
     <string name="cache_failed">部分缓存未能清理，请重试</string>
     <string name="confirm_clear_cache">清理所选内容会删除逐字稿和译文，并停止相关任务。离线时将无法查看，重新转写和翻译需要时间。</string>
     <string name="confirm_clear_downloads">将删除全部已下载的音频文件，无法恢复。</string>
-    <string name="confirm_clear_queue">将清空待播队列中的全部单集，无法恢复。</string>
+    <string name="confirm_clear_queue">只清空手动待播，当前单集和来源列表不受影响。此操作无法撤销。</string>
 
     <!-- OPML -->
     <string name="opml_importing_title">正在导入</string>
@@ -477,9 +477,9 @@
     <string name="home_latest">最新更新</string>
     <string name="mark_played">标记为已播完</string>
     <string name="mark_unplayed">标记为未播完</string>
-    <string name="queue_play_next">下一个播放</string>
-    <string name="queue_add">加入队列</string>
-    <string name="queue_added">已加入播放队列</string>
+    <string name="queue_play_next">下一集播放</string>
+    <string name="queue_add">加入待播</string>
+    <string name="queue_added">已加入待播</string>
     <string name="queue_title">待播</string>
     <string name="queue_now">正在播放</string>
     <string name="queue_manual">手动待播</string>
@@ -490,8 +490,8 @@
     <string name="queue_repeat">单集循环</string>
     <string name="queue_smart">随心听将继续，手动待播需点按播放</string>
     <string name="queue_origin">来源列表</string>
-    <string name="queue_no_manual">暂无手动待播</string>
-    <string name="queue_empty">队列是空的。长按单集「加入队列」，排着慢慢听</string>
+    <string name="queue_no_manual">还没有手动待播</string>
+    <string name="queue_empty">点节目详情页单集旁的加号「%1$s」，也可以长按单集选择「%2$s」。</string>
     <string name="inbox_start">从一档节目开始</string>
     <string name="inbox_empty_no_subs">订阅后，新的一集会出现在这里。</string>
     <string name="inbox_discover">发现节目</string>
@@ -501,7 +501,7 @@
     <string name="a11y_queue">待播</string>
     <string name="a11y_queue_up">上移</string>
     <string name="a11y_queue_down">下移</string>
-    <string name="a11y_queue_remove">移出队列</string>
+    <string name="a11y_queue_remove">移出待播</string>
     <!-- 封面进频道 + 批量加入待播(多选) -->
     <string name="a11y_open_channel">进入频道页</string>
     <string name="a11y_selected">已选</string>
@@ -509,7 +509,6 @@
     <string name="batch_select">多选</string>
     <string name="batch_select_all">全选</string>
     <string name="batch_selected">已选 %1$d</string>
-    <string name="batch_enqueue">加入待播</string>
     <string name="batch_exit">退出多选</string>
     <string name="batch_added">已加入待播 %1$d 集</string>
     <string name="batch_added_none">所选都已在待播里</string>

@@ -1001,7 +1001,7 @@ fun SelectionBar(
             )
         }
         TextButton(onClick = onEnqueue) {
-            Text(stringResource(R.string.batch_enqueue))
+            Text(stringResource(R.string.queue_add))
         }
         IconButton(onClick = onExit, modifier = Modifier.size(40.dp)) {
             Icon(

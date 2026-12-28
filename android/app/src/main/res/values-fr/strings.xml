@@ -397,7 +397,7 @@
     <string name="cache_failed">Certains éléments n’ont pas pu être effacés. Réessayez.</string>
     <string name="confirm_clear_cache">Les transcriptions et traductions seront supprimées et les tâches en cours arrêtées. Elles ne seront plus accessibles hors ligne. Les recréer prend du temps.</string>
     <string name="confirm_clear_downloads">Supprime tous les fichiers audio téléchargés. Irréversible.</string>
-    <string name="confirm_clear_queue">Efface tous les épisodes de la file « À suivre ». Cette action est définitive.</string>
+    <string name="confirm_clear_queue">Seuls les épisodes ajoutés manuellement seront retirés. L’épisode en cours et la liste d’origine restent inchangés. Cette action est irréversible.</string>
 
     <string name="opml_importing_title">Importation</string>
     <string name="opml_importing_msg">Analyse de l\'OPML et récupération des abonnements…</string>
@@ -472,8 +472,8 @@
     <string name="queue_repeat">Répéter cet épisode</string>
     <string name="queue_smart">Le mix de podcasts continue. Touchez un épisode de la file pour le lire.</string>
     <string name="queue_origin">Liste source</string>
-    <string name="queue_no_manual">Aucun épisode ajouté</string>
-    <string name="queue_empty">Votre file est vide. Appuyez longuement sur un épisode pour l’ajouter ici.</string>
+    <string name="queue_no_manual">Aucun épisode dans la file manuelle</string>
+    <string name="queue_empty">Sur la page de l’émission, touchez le bouton plus (%1$s) à côté d’un épisode, ou appuyez longuement sur un épisode et choisissez « %2$s ».</string>
     <string name="inbox_start">Choisissez un podcast</string>
     <string name="inbox_empty_no_subs">Abonnez-vous pour voir les nouveaux épisodes ici.</string>
     <string name="inbox_discover">Découvrir des podcasts</string>
@@ -491,7 +491,6 @@
     <string name="batch_select">Sélectionner plusieurs</string>
     <string name="batch_select_all">Tout sélectionner</string>
     <string name="batch_selected">%1$d sélectionnés</string>
-    <string name="batch_enqueue">Ajouter à la file</string>
     <string name="batch_exit">Quitter la sélection</string>
     <string name="batch_added">%1$d épisodes ajoutés à la file</string>
     <string name="batch_added_none">Ces épisodes sont déjà dans la file</string>

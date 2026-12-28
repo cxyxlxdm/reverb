@@ -397,7 +397,7 @@
     <string name="cache_failed">Some items could not be cleared. Try again.</string>
     <string name="confirm_clear_cache">This deletes transcripts and translations and stops related tasks. Offline access will be lost. Transcribing and translating again takes time.</string>
     <string name="confirm_clear_downloads">This deletes all downloaded audio files and cannot be undone.</string>
-    <string name="confirm_clear_queue">This clears every episode in the up next queue. It cannot be undone.</string>
+    <string name="confirm_clear_queue">Only episodes you added to Up next will be removed. The current episode and source list will stay intact. This cannot be undone.</string>
 
     <string name="opml_importing_title">Importing</string>
     <string name="opml_importing_msg">Parsing OPML and fetching subscriptions…</string>
@@ -460,8 +460,8 @@
     <string name="mark_played">Mark as played</string>
     <string name="mark_unplayed">Mark as unplayed</string>
     <string name="queue_play_next">Play next</string>
-    <string name="queue_add">Add to queue</string>
-    <string name="queue_added">Added to queue</string>
+    <string name="queue_add">Add to Up next</string>
+    <string name="queue_added">Added to Up next</string>
     <string name="queue_title">Up next</string>
     <string name="queue_now">Now playing</string>
     <string name="queue_manual">Up next</string>
@@ -472,8 +472,8 @@
     <string name="queue_repeat">Repeat one</string>
     <string name="queue_smart">Podcast mix continues. Tap a queued episode to play it.</string>
     <string name="queue_origin">Source list</string>
-    <string name="queue_no_manual">No episodes queued</string>
-    <string name="queue_empty">Your queue is empty. Long-press an episode to add it here.</string>
+    <string name="queue_no_manual">No episodes added to Up next</string>
+    <string name="queue_empty">On a show page, tap the plus button (%1$s) beside an episode, or touch and hold an episode and choose “%2$s”.</string>
     <string name="inbox_start">Start with a podcast</string>
     <string name="inbox_empty_no_subs">Follow a show to see new episodes here.</string>
     <string name="inbox_discover">Discover podcasts</string>
@@ -483,7 +483,7 @@
     <string name="a11y_queue">Up next</string>
     <string name="a11y_queue_up">Move up</string>
     <string name="a11y_queue_down">Move down</string>
-    <string name="a11y_queue_remove">Remove from queue</string>
+    <string name="a11y_queue_remove">Remove from Up next</string>
     <!-- Cover opens the channel page; batch "add to Up next" (multi-select) -->
     <string name="a11y_open_channel">Open channel</string>
     <string name="a11y_selected">Selected</string>
@@ -491,7 +491,6 @@
     <string name="batch_select">Select multiple</string>
     <string name="batch_select_all">Select all</string>
     <string name="batch_selected">Selected %1$d</string>
-    <string name="batch_enqueue">Add to Up next</string>
     <string name="batch_exit">Exit selection</string>
     <string name="batch_added">Added %1$d episodes to Up next</string>
     <string name="batch_added_none">Those episodes are already in Up next</string>

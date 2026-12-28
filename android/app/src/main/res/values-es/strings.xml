@@ -397,7 +397,7 @@
     <string name="cache_failed">Algunos elementos no se borraron. Inténtalo de nuevo.</string>
     <string name="confirm_clear_cache">Se eliminarán transcripciones y traducciones y se detendrán sus tareas. Perderás el acceso sin conexión. Volver a generarlas lleva tiempo.</string>
     <string name="confirm_clear_downloads">Elimina todos los audios descargados. No se puede deshacer.</string>
-    <string name="confirm_clear_queue">Borra todos los episodios de la cola «A continuación». No se puede deshacer.</string>
+    <string name="confirm_clear_queue">Solo se quitarán los episodios añadidos manualmente. El episodio actual y la lista de origen no cambiarán. Esta acción no se puede deshacer.</string>
 
     <string name="opml_importing_title">Importando</string>
     <string name="opml_importing_msg">Analizando OPML y obteniendo suscripciones…</string>
@@ -472,8 +472,8 @@
     <string name="queue_repeat">Repetir episodio</string>
     <string name="queue_smart">La mezcla de pódcasts continúa. Toca un episodio de la cola para reproducirlo.</string>
     <string name="queue_origin">Lista de origen</string>
-    <string name="queue_no_manual">No hay episodios en la cola</string>
-    <string name="queue_empty">Tu cola está vacía. Mantén pulsado un episodio para añadirlo aquí.</string>
+    <string name="queue_no_manual">No hay episodios en la cola manual</string>
+    <string name="queue_empty">En la página del programa, toca el signo más (%1$s) junto a un episodio o mantén pulsado un episodio y elige «%2$s».</string>
     <string name="inbox_start">Empieza con un pódcast</string>
     <string name="inbox_empty_no_subs">Sigue un programa para ver aquí sus nuevos episodios.</string>
     <string name="inbox_discover">Descubrir pódcasts</string>
@@ -491,7 +491,6 @@
     <string name="batch_select">Seleccionar varios</string>
     <string name="batch_select_all">Seleccionar todo</string>
     <string name="batch_selected">%1$d seleccionados</string>
-    <string name="batch_enqueue">Añadir a la cola</string>
     <string name="batch_exit">Salir de la selección</string>
     <string name="batch_added">%1$d episodios añadidos a la cola</string>
     <string name="batch_added_none">Los episodios elegidos ya están en la cola</string>

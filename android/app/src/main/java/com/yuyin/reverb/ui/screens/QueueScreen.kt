@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -166,8 +167,22 @@ fun QueueBody(topPad: Dp = Dp(0f), scrollTopToken: Int = 0) {
                     }
                 }
             }
-            QueueHeading(stringResource(R.string.queue_manual) + " · " + queue.size)
-            if (queue.isEmpty()) QueueTitle(stringResource(R.string.queue_no_manual))
+            if (queue.isEmpty()) {
+                QueueHeading(stringResource(R.string.queue_no_manual))
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Icon(Icons.Rounded.Add, contentDescription = null,
+                        modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(
+                        stringResource(R.string.queue_empty, stringResource(R.string.queue_add),
+                            stringResource(R.string.queue_play_next)),
+                        modifier = Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                QueueHeading(stringResource(R.string.queue_manual) + " · " + queue.size)
+            }
         }
         itemsIndexed(queue, key = { _, ep -> ep.id }) { index, ep ->
             // 封面单独可点 → 这一集所属频道页(判据与列表行同一条,见 Components.kt coverChannelJump)。
