@@ -1,12 +1,23 @@
 import Foundation
 
+struct DownloadTransfer: Identifiable {
+    let episode: Episode
+    var id: String { episode.id }
+    var received: Int64 = 0
+    var expected: Int64 = 0
+    var failed = false
+
+    var fraction: Double? {
+        guard !failed, expected > 0, received >= 0, received <= expected else { return nil }
+        return Double(received) / Double(expected)
+    }
+}
+
 /// 离线下载管理:URLSession 下载任务 + 进度上报,完成后写入 DownloadStore。
 /// @MainActor 隔离,委托回调在后台线程触发后跳回主线程更新 @Published 状态。
 @MainActor final class DownloadManager: NSObject, ObservableObject {
-    /// episodeId -> 0…1 进度。
-    @Published private(set) var progress: [String: Double] = [:]
-    /// 正在下载的 episodeId 集合。
-    @Published private(set) var active: Set<String> = []
+    @Published private(set) var transfers: [String: DownloadTransfer] = [:]
+    private var tasks: [String: URLSessionDownloadTask] = [:]
 
     private let store: DownloadStore
     /// 私有订阅源的凭据:下载请求与 feed 请求带着同一份(仅同主机 / 互为子域,见 H253)。
@@ -36,11 +47,11 @@ import Foundation
         super.init()
     }
 
-    func isDownloading(_ id: String) -> Bool { active.contains(id) }
+    func isDownloading(_ id: String) -> Bool { tasks[id] != nil }
 
     /// 开始下载。已下载或正在下载则忽略;被计费链路闸门拦下则回调界面、不建任务。
     func download(_ ep: Episode) {
-        guard !store.contains(ep.id), !active.contains(ep.id),
+        guard !store.contains(ep.id), !isDownloading(ep.id),
               let url = URL(string: ep.audioUrl) else {
             Log.d("Download", "download 跳过 id=\(ep.id)(已下载/进行中/URL 无效)")
             return
@@ -50,9 +61,7 @@ import Foundation
             onBlocked?(ep)
             return
         }
-        Log.i("Download", "开始下载 id=\(ep.id) title=\"\(ep.title)\" url=\(ep.audioUrl)")
-        active.insert(ep.id)
-        progress[ep.id] = 0
+        Log.i("Download", "开始下载 id=\(ep.id) title=\"\(ep.title)\"")
         loggedMilestone[ep.id] = 0
         var req = URLRequest(url: url)
         // 直链与 feed 不同主机时不带凭据(见 `FeedAuthStore.headerForUrl`)。
@@ -61,7 +70,19 @@ import Foundation
         }
         let task = session.downloadTask(with: req)
         episodesByTask[task.taskIdentifier] = ep
+        tasks[ep.id] = task
+        transfers[ep.id] = DownloadTransfer(episode: ep)
         task.resume()
+    }
+
+    /// 先断开旧任务的映射，再取消。迟到的失败和文件回调都不能覆盖同一集的新任务。
+    func cancel(_ id: String) {
+        if let task = tasks.removeValue(forKey: id) {
+            episodesByTask[task.taskIdentifier] = nil
+            task.cancel()
+        }
+        loggedMilestone[id] = nil
+        transfers[id] = nil
     }
 
     /// 删除本地文件 + 清单条目。
@@ -69,9 +90,7 @@ import Foundation
         Log.i("Download", "删除下载 id=\(id)")
         if let url = store.localURL(id) { try? FileManager.default.removeItem(at: url) }
         store.remove(id)
-        progress[id] = nil
-        active.remove(id)
-        loggedMilestone[id] = nil
+        cancel(id)
     }
 
     /// 已下载文件占用的总字节数。
@@ -86,9 +105,13 @@ import Foundation
 
     // MARK: - 内部(主线程)
 
-    private func updateProgress(taskId: Int, value: Double) {
-        guard let ep = episodesByTask[taskId] else { return }
-        progress[ep.id] = value
+    private func updateProgress(taskId: Int, received: Int64, expected: Int64) {
+        guard let ep = episodesByTask[taskId], var state = transfers[ep.id],
+              received >= state.received else { return }
+        state.received = received
+        state.expected = expected
+        transfers[ep.id] = state
+        guard let value = state.fraction else { return }
         // 在 25/50/75 里程碑各记录一次。
         let pct = Int(value * 100)
         let milestone = (pct / 25) * 25
@@ -103,10 +126,10 @@ import Foundation
             try? FileManager.default.removeItem(at: staging)
             return
         }
-        active.remove(ep.id)
-        progress[ep.id] = nil
+        tasks[ep.id] = nil
         loggedMilestone[ep.id] = nil
         guard moved else {
+            transfers[ep.id]?.failed = true
             Log.e("Download", "完成但暂存文件缺失 id=\(ep.id)")
             return
         }
@@ -117,8 +140,10 @@ import Foundation
             try FileManager.default.moveItem(at: staging, to: final)
             let bytes = (try? final.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             store.add(ep, localPath: final.path)
+            transfers[ep.id] = nil
             Log.i("Download", "完成 id=\(ep.id) bytes=\(bytes) path=\(final.path)")
         } catch {
+            transfers[ep.id]?.failed = true
             try? FileManager.default.removeItem(at: staging)
             Log.e("Download", "归档失败 id=\(ep.id)", error: error)
         }
@@ -126,9 +151,9 @@ import Foundation
 
     private func fail(taskId: Int, errorText: String) {
         guard let ep = episodesByTask.removeValue(forKey: taskId) else { return }
-        active.remove(ep.id)
-        progress[ep.id] = nil
+        tasks[ep.id] = nil
         loggedMilestone[ep.id] = nil
+        transfers[ep.id]?.failed = true
         Log.e("Download", "下载失败 id=\(ep.id) error=\(errorText)")
     }
 
@@ -155,6 +180,11 @@ extension DownloadManager: URLSessionDownloadDelegate {
                                 didFinishDownloadingTo location: URL) {
         // 临时文件在回调返回后即被删除,必须同步搬到暂存文件,再回主线程归档。
         let taskId = downloadTask.taskIdentifier
+        // URLSession 将 404、503 的响应体也交给完成委托，不能将错误页存成音频。
+        if let http = downloadTask.response as? HTTPURLResponse, !(200...299).contains(http.statusCode) || http.statusCode == 204 {
+            Task { @MainActor in self.fail(taskId: taskId, errorText: "HTTP \(http.statusCode)") }
+            return
+        }
         let raw = downloadTask.originalRequest?.url?.pathExtension ?? ""
         let ext = raw.isEmpty ? "m4a" : raw
         let dir = Self.downloadsDirectory()
@@ -167,10 +197,10 @@ extension DownloadManager: URLSessionDownloadDelegate {
     nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                                 didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
                                 totalBytesExpectedToWrite: Int64) {
-        guard totalBytesExpectedToWrite > 0 else { return }
-        let p = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
         let taskId = downloadTask.taskIdentifier
-        Task { @MainActor in self.updateProgress(taskId: taskId, value: p) }
+        Task { @MainActor in
+            self.updateProgress(taskId: taskId, received: totalBytesWritten, expected: totalBytesExpectedToWrite)
+        }
     }
 
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask,

@@ -806,3 +806,8 @@
 "存入文件" = "Enregistrer dans Fichiers";
 "未配置邮件账户。可选择系统分享或存入文件。" = "Aucun compte de messagerie configuré. Partagez le journal ou enregistrez-le dans Fichiers.";
 "保存日志失败，请重试" = "Impossible d’enregistrer le journal. Réessayez.";
+"已接收 %@" = "%@ reçus";
+"下载失败" = "Échec du téléchargement";
+"重试下载" = "Réessayer le téléchargement";
+"取消下载" = "Annuler le téléchargement";
+"移除失败任务" = "Retirer le téléchargement en échec";

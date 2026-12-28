@@ -303,7 +303,7 @@ struct EpisodeDownloadButton: View {
                     Button("取消", role: .cancel) {}
                 }
             } else if downloadManager.isDownloading(episode.id) {
-                ProgressView(value: downloadManager.progress[episode.id] ?? 0)
+                ProgressView(value: downloadManager.transfers[episode.id]?.fraction)
                     .progressViewStyle(.circular)
                     .controlSize(.small)
                     .help("下载中")

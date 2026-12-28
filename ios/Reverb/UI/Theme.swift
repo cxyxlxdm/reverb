@@ -482,7 +482,11 @@ struct EpisodeActionMenu: View {
                     } label: {
                         Label("删除离线文件", systemImage: "trash")
                     }
-                } else if !downloadManager.isDownloading(episode.id) {
+                } else if downloadManager.isDownloading(episode.id) {
+                    Button { downloadManager.cancel(episode.id) } label: {
+                        Label("取消下载", systemImage: "xmark.circle")
+                    }
+                } else {
                     Button {
                         downloadManager.download(episode)
                     } label: {
@@ -694,10 +698,8 @@ struct EpisodeDownloadButton: View {
                     Button("删除", role: .destructive) { downloadManager.delete(episode.id) }
                     Button("取消", role: .cancel) {}
                 }
-            } else if downloadManager.isDownloading(episode.id) {
-                ProgressView(value: downloadManager.progress[episode.id] ?? 0)
-                    .progressViewStyle(.circular)
-                    .controlSize(.small)
+            } else if let transfer = downloadManager.transfers[episode.id] {
+                DownloadTaskButton(transfer: transfer).frame(maxWidth: 98)
             } else {
                 Button { downloadManager.download(episode) } label: {
                     Image(systemName: "arrow.down.circle").foregroundStyle(.secondary)
@@ -708,7 +710,7 @@ struct EpisodeDownloadButton: View {
             }
         }
         .font(.system(size: 20))
-        .frame(width: 30, height: 30)
+        .frame(minWidth: 44, minHeight: 44)
     }
 }
 

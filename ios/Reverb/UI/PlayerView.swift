@@ -41,6 +41,8 @@ struct PlayerView: View {
     @State private var clipPosMs = 0
     @State private var clipImage: UIImage?
     @State private var showClip = false
+    @EnvironmentObject private var downloads: DownloadStore
+    @EnvironmentObject private var downloadManager: DownloadManager
     @State private var confirmDeleteDownload = false
     /// 确认框开着时播放器可能已自动续播到下一集,删除的必须是按下那一下的那一集。
     @State private var pendingDeleteDownload: String?
@@ -707,7 +709,7 @@ struct PlayerView: View {
     /// 下载的四种状态收进同一颗胶囊。删掉离线文件仍要确认一次(与列表里的下载钮同一口径)。
     @ViewBuilder
     private func downloadPill(_ ep: Episode) -> some View {
-        if let file = env.downloads.downloads.first(where: { $0.id == ep.id }) {
+        if let file = downloads.downloads.first(where: { $0.id == ep.id }) {
             OfflineFileMenu(file: file, requestRemoval: {
                 pendingDeleteDownload = file.id
                 confirmDeleteDownload = true
@@ -718,16 +720,14 @@ struct PlayerView: View {
                 }
                 .foregroundStyle(accent)
             }
-        } else if env.downloadManager.isDownloading(ep.id) {
-            pill {
-                ProgressView().controlSize(.mini)
-                Text("下载中")
-            }
+        } else if let transfer = downloadManager.transfers[ep.id] {
+            DownloadTaskButton(transfer: transfer)
         } else {
             Button { env.downloadManager.download(ep) } label: {
                 pill { Label("下载", systemImage: "arrow.down.circle") }
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("download.start")
             .disabled(ep.audioUrl.isEmpty)
         }
     }

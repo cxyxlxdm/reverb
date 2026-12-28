@@ -352,14 +352,31 @@ struct LibrarySectionView: View {
     // MARK: - 下载
 
     private var downloadsList: some View {
-        Group {
-            if downloads.downloads.isEmpty {
+        let tasks = downloadManager.transfers.values.sorted { $0.id < $1.id }
+        return Group {
+            if downloads.downloads.isEmpty && tasks.isEmpty {
                 StateView(symbol: "arrow.down.circle", text: "还没有离线下载的单集")
             } else {
                 let items = downloads.downloads.map { $0.episode }
                 ScrollView {
                     Color.clear.frame(height: 0).id(Self.topAnchor)
                     LazyVStack(spacing: 0) {
+                        ForEach(tasks) { task in
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(task.episode.title).lineLimit(2)
+                                    Text(task.episode.podcastTitle).font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                DownloadTaskButton(transfer: task)
+                                if task.failed {
+                                    Button { downloadManager.cancel(task.id) } label: {
+                                        Image(systemName: "xmark").frame(width: 44, height: 44)
+                                    }.accessibilityLabel(Text("移除失败任务"))
+                                }
+                            }.padding(.vertical, 8)
+                            Divider()
+                        }
                         ForEach(items) { ep in
                             HStack(spacing: 10) {
                                 RoomyEpisodeRow(
