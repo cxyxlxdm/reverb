@@ -44,10 +44,17 @@ enum Metrics {
 enum Fmt {
     static func duration(_ sec: Int) -> String {
         guard sec > 0 else { return "" }
+        if sec < 60 { return String(localized: "不足 1 分钟") }
         let m = sec / 60
         return m >= 60
             ? String(format: NSLocalizedString("%lld 小时 %lld 分", comment: ""), Int64(m / 60), Int64(m % 60))
             : String(format: NSLocalizedString("%lld 分钟", comment: ""), Int64(m))
+    }
+
+    /// 毫秒精度的累计时间在判零后才转为秒，避免不足一秒的记录显示空白。
+    static func listeningDuration(_ ms: Int) -> String {
+        guard ms > 0 else { return "" }
+        return duration(max(1, ms / 1000))
     }
 
     static func clock(_ ms: Int) -> String {

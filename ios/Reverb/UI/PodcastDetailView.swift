@@ -145,9 +145,9 @@ struct PodcastDetailView: View {
                             .lineLimit(2)
                     }
                     subscribeButton
-                    let listenedSec = env.listenedSeconds(for: channelKey)
-                    if listenedSec > 0 {
-                        Label("已收听 \(Fmt.duration(listenedSec))", systemImage: "headphones")
+                    let listenedMs = env.listenStats.listenedMs(for: channelKey)
+                    if listenedMs > 0 {
+                        Label("已收听 \(Fmt.listeningDuration(listenedMs))", systemImage: "headphones")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -259,12 +259,5 @@ struct PodcastDetailView: View {
             }
         }
         loading = false
-    }
-}
-
-private extension AppEnvironment {
-    /// 频道累计收听秒数。key 口径与 ListenStatsStore 一致。
-    func listenedSeconds(for key: String) -> Int {
-        listenStats.listenedMs(for: key) / 1000
     }
 }

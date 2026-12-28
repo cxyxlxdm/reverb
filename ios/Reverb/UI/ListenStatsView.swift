@@ -50,8 +50,9 @@ struct ListenStatsView: View {
                     .font(.callout).fontWeight(.medium)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                Text(Fmt.duration(c.listenedMs / 1000))
+                Text(Fmt.listeningDuration(c.listenedMs))
                     .font(.footnote.monospacedDigit())
+                    .layoutPriority(1)
                     .foregroundStyle(.secondary)
             }
             GeometryReader { geo in
