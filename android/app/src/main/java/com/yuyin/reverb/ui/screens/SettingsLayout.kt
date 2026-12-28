@@ -257,7 +257,11 @@ private fun PlaybackControls(
         }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(6.dp)) {
             val scale = LocalDensity.current.fontScale
-            val columns = if (maxWidth >= 312.dp * maxOf(1f, scale)) 6 else 3
+            val columns = when {
+                maxWidth >= 312.dp * maxOf(1f, scale) -> 6
+                maxWidth >= 126.dp * scale -> 3
+                else -> 2
+            }
             Column(Modifier.selectableGroup()) {
                 SPEED_VALUES.chunked(columns).forEach { speeds ->
                     Row(Modifier.fillMaxWidth()) {

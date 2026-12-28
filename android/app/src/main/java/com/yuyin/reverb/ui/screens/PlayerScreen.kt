@@ -1019,7 +1019,7 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
                                     color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(56.dp)
+                                        .heightIn(min = 56.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable { if (sel) onRemove() else onPick(s) } // 再点同一枚即取消
                                 ) {

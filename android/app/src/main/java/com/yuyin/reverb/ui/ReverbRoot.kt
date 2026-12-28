@@ -118,6 +118,8 @@ import com.yuyin.reverb.ui.components.DissolveLayer
 import com.yuyin.reverb.ui.components.DissolveRequest
 import com.yuyin.reverb.ui.components.GlassNavBar
 import com.yuyin.reverb.ui.components.GLASS_BAR_H
+import com.yuyin.reverb.ui.components.LocalNavLayout
+import com.yuyin.reverb.ui.components.rememberNavLayout
 import com.yuyin.reverb.ui.components.GlassTabSpec
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 import com.yuyin.reverb.ui.components.LocalOpenPodcastChannel
@@ -228,6 +230,7 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
     }
 
     CompositionLocalProvider(
+        LocalNavLayout provides rememberNavLayout(),
         LocalOpenPodcastChannel provides openPodcastChannel,
         LocalThirdPartyContentEnabled provides thirdPartyContentEnabled
     ) {

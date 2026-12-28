@@ -740,7 +740,11 @@ private fun ReorderCategoriesDialog(
     onSave: (List<Category>) -> Unit
 ) {
     val items = remember { initial.toMutableStateList() }
-    val rowHeight = 48.dp
+    // 拖动距离与可见高度共用一把尺，放大后仍按整行换位。
+    val rowHeight = with(LocalDensity.current) {
+        maxOf(48.dp, MaterialTheme.typography.bodyLarge.lineHeight.toDp() *
+            (if (fontScale > 1.3f) 2 else 1) + 8.dp)
+    }
     val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
     var dragIndex by remember { mutableIntStateOf(-1) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }

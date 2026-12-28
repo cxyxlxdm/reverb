@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalConfiguration
@@ -354,18 +356,18 @@ private fun InboxRefreshSummary(status: InboxRefresh, failedTitles: List<String>
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun InboxFilters(subs: List<Podcast>, feed: String, unheard: Boolean, change: (String, Boolean) -> Unit) {
     var selecting by remember { mutableStateOf(false) }
     val selected = subs.firstOrNull { it.feedUrl == feed }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(!unheard && selected == null, { change("", false) }, { Text(stringResource(R.string.filter_all)) })
         FilterChip(unheard, { change(feed, !unheard) }, { Text(stringResource(R.string.inbox_unheard)) })
         FilterChip(selected != null, { selecting = true }, {
-            Text(selected?.title ?: stringResource(R.string.inbox_filter), maxLines = 1,
+            Text(selected?.title ?: stringResource(R.string.inbox_filter), maxLines = if (selected == null) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis)
-        }, modifier = Modifier.weight(1f, fill = false))
+        })
     }
     if (selecting) AlertDialog(
         onDismissRequest = { selecting = false },

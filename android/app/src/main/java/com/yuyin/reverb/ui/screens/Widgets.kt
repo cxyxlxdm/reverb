@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,15 +128,16 @@ fun ScreenHeader(
         // 动作键会差出一个副标题的高度,随机电台与设置按钮就不在同一条水平线上了。
         // 标题 weight(1f) 把行撑满、动作键自然贴右缘;不能用 fill=false + Spacer,
         // 那会让整行退成包裹宽度(Row 不再填满,动作键悬在半路)。
-        // 固定标题行高度:三页的 action 槽大小不同(发现 48dp 圆钮、音阁 IconButton、
-        // 电台没有),Row 若按内容自适应,标题会随 action 高低上下跳。48dp 与那颗圆钮同高。
+        // 常规字号保持各页动作键对齐。系统和应用字号叠加时按标题实高撑开。
         Row(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            modifier = Modifier.height(48.dp)
+            modifier = Modifier.heightIn(min = 48.dp)
         ) {
             Text(
                 title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    lineBreak = LineBreak.Heading, hyphens = Hyphens.Auto
+                ),
                 fontSize = titleSizeSp?.sp ?: MaterialTheme.typography.headlineMedium.fontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,

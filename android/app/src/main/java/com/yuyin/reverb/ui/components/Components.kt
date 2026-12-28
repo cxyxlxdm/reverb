@@ -22,7 +22,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -238,6 +239,7 @@ fun GlassChipsRow(
     val density = LocalDensity.current
     // 各 chip 在滚动内容坐标系里的 x/宽(非 lazy Row:分类 ≤19 个,全量摆的开销可忽略,
     // 换 LazyRow 的话胶囊就得跟着滚动补偿逐项组合,得不偿失)
+    val chipHeight = with(density) { MaterialTheme.typography.labelLarge.lineHeight.toDp() + 14.dp }
     val metrics = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
 
     // 横滑切到屏幕外的分类时,把选中 chip 滚进可视区(对齐鸿蒙 revealSelected:x - 80)。
@@ -266,7 +268,7 @@ fun GlassChipsRow(
             Modifier
                 .onGloballyPositioned { boxOriginX = it.positionInWindow().x }
                 .fillMaxWidth()
-                .height(44.dp)
+                .heightIn(min = 44.dp)
                 // 阴影外形必须用真胶囊(percent=50),不能用与外观同款的 21dp:
                 // 半径小于半高时,RenderNode 高程阴影的上下两条直边投影在形状中央
                 // 留下一条未覆盖的接缝,透过 α0.85 玻璃显形为白线(H92;21dp→6px,
@@ -276,7 +278,7 @@ fun GlassChipsRow(
                 .background(colorScheme.surface.copy(alpha = 0.85f))
                 .border(0.8.dp, colorScheme.outline.copy(alpha = 0.45f), RoundedCornerShape(21.dp))
         ) {
-            ChipsCapsule(metrics = metrics, count = labels.size, progress = progress, scroll = scroll)
+            ChipsCapsule(height = chipHeight, metrics = metrics, count = labels.size, progress = progress, scroll = scroll)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // chips 段的宿主:占位仍由这层的 `weight(1f)` 负责(条宽 − 按钮段),
                 // 装得下就不滚、装不下才横滚。为什么多包一层 Box:右端那条渐隐带要贴在
@@ -330,7 +332,7 @@ fun GlassChipsRow(
                     ChipsEdgeFade(
                         scroll = scroll,
                         color = colorScheme.surface,
-                        modifier = Modifier.align(Alignment.CenterEnd)
+                        modifier = Modifier.align(Alignment.CenterEnd).height(chipHeight + 10.dp)
                     )
                 }
                 // 条内右端的固定按钮。之前它是**父容器**的 CenterEnd 子项 —— 条一旦收口
@@ -374,7 +376,6 @@ private fun ChipsEdgeFade(scroll: ScrollState, color: Color, modifier: Modifier 
     if (!moreRight) return
     Box(
         modifier
-            .fillMaxHeight()
             .width(GLASS_CHIPS_EDGE_FADE_W)
             .background(
                 Brush.horizontalGradient(
@@ -394,6 +395,7 @@ private fun ChipsEdgeFade(scroll: ScrollState, color: Color, modifier: Modifier 
  */
 @Composable
 private fun ChipsCapsule(
+    height: Dp,
     metrics: Map<Int, Pair<Float, Float>>,
     count: Int,
     progress: () -> Float,
@@ -415,7 +417,7 @@ private fun ChipsCapsule(
                 IntOffset((x ?: 0f).roundToInt(), 5.dp.roundToPx())
             }
             .width(if (w != null && w > 0f) with(density) { w.toDp() } else 0.dp)
-            .height(34.dp)
+            .height(height)
             .background(colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(17.dp))
             .border(0.8.dp, colorScheme.primary.copy(alpha = 0.30f), RoundedCornerShape(17.dp))
     )
@@ -1194,30 +1196,17 @@ fun PlayModeButton(tag: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * 播放条整块高度 = **栏高** [GLASS_BAR_H](与 [MINI_H_COLLAPSED] 同值)。
- *
- * 历史:鸿蒙参照值 48vp → 本端配成展开 44 / 收束 52 → 2026-11-09 两态各 +4(48 / 56)。
- * ⚠️ **同一天用户第二次反馈「频道页的播放条还是矮,需要每个页面的播放条保持一致」** ——
- * 那一轮实测到差异的形态是:tab 页滚动收束时 56dp,而频道详情 / 待播队列这两页
- * **永不收束**、恒停在展开态那一档,于是同一个组件在两类页面上一高一矮(132px vs 154px,
- * Pixel 3 / 440dpi)。修法不是给那两页单独抬,而是**取消"展开比收束矮"这一档**:
- * 展开也取与栏同高(2026-12-17 起 64 = 12 + 40 封面 + 12),全端所有页面、两个状态都只有这一个块高。
- * 收束 morph 因此只剩三件事:球槽(0 → 栏高 + 8 外缝)、整块垂直落点([MiniPlayer] 的 `lift`)
- * 与栏的淡出;块高本身不再插值。
- * ⚠️ **纵向 padding 必须由封面反推**(块高 − 封面)/ 2:块高是硬约束(收束 = 栏高),
- * 封面一改 padding 不跟着改整块就会漂。所以 64 这一档配 40 封面,上下各 12dp。
+ * 各页展开态共用一个高度，常规为 64dp。大字时给标题和节目名留足两行，
+ * 收束时跟随底栏高度，圆形恢复按钮的槽宽独立，避免挤压播放操作。
  */
-val MINI_H = 64.dp
+val MINI_H: Dp
+    @Composable get() = with(LocalDensity.current) {
+        val type = MaterialTheme.typography
+        maxOf(GLASS_BAR_H, type.bodyMedium.lineHeight.toDp() + type.labelSmall.lineHeight.toDp() + 16.dp)
+    }
 
-/**
- * 收束态整块高度 = **栏高** [GLASS_BAR_H]。
- *
- * 与鸿蒙同一判据:收束那一行只有一层容器(一颗球 + 一条与栏等高的胶囊),
- * 播放条自己就是那一行的容器,而不是嵌在栏里面。
- * ⚠️ 2026-11-09 第二轮起 [MINI_H] 也等于这一档(全部页面两态统一;12-17 随栏抬到 64),这个常量仍单独留着:
- * 它表的是"收束态必须与栏等高"这条约束,不跟着展开态走。
- */
-val MINI_H_COLLAPSED = GLASS_BAR_H
+/** 收束态与导航栏共享底部手势区域。 */
+val MINI_H_COLLAPSED: Dp @Composable get() = GLASS_BAR_H
 
 /** 展开态播放条与底部栏之间的缝(鸿蒙实测 26px = 8vp,本端取同一档)。 */
 val MINI_GAP = 10.dp
@@ -1260,7 +1249,7 @@ val MINI_PAD_END = 8.dp
  * 收束态左端那颗球的**槽宽**(与栏等高那一档,参考片是 56×56 的方槽)。
  * 盘比槽小 [MINI_BALL_DIAM] 那点余量是留给"呼吸"的,撑得太满会读成"一个洞"而不是"一颗球"。
  */
-val MINI_BALL_SLOT = MINI_H_COLLAPSED
+val MINI_BALL_SLOT = 64.dp
 
 /** 圆盘直径(槽 56 留上下各 4dp)。 */
 val MINI_BALL_DIAM = 48.dp
@@ -1383,7 +1372,8 @@ fun MiniPlayer(
     // 钳在这里而不是逐个量各写一次 coerce:与硬规矩 10 同一条 —— 不变式在出口一次性保证。
     // 弹簧本身不动:0.5% 的过冲正是那点"呼吸感",看不见但摸得到;要的是别让几何吃下它。
     val fc = f.coerceIn(0f, 1f)
-    val blockH = MINI_H + (MINI_H_COLLAPSED - MINI_H) * fc
+    val expandedHeight = MINI_H
+    val blockH = expandedHeight + (MINI_H_COLLAPSED - expandedHeight) * fc
     // 球槽宽 = (槽 + 外缝) 按收束态插值。展开态归零,但**不能用 if 把球摘掉** ——
     // 摘掉会让整行内容一次性左移,而封面/文字正按弹簧滑过来,两种运动叠在一起就是"抖"。
     val slotW = (MINI_BALL_SLOT + MINI_BALL_GAP) * fc
@@ -1472,7 +1462,7 @@ fun MiniPlayer(
                     Row(
                         Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .combinedClickable(
                                 onClick = onExpand, onLongClick = onClose,
                                 onLongClickLabel = stringResource(R.string.a11y_close_player)
@@ -1507,7 +1497,8 @@ fun MiniPlayer(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
+                            // 收束时高度只保证一行大字，频道仍可从封面进入。
+                            if (blockH >= expandedHeight) Text(
                                 episode.podcastTitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = scheme.onSurfaceVariant,
