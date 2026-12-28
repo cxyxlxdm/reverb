@@ -16,7 +16,6 @@ import androidx.core.content.FileProvider
 import coil.imageLoader
 import coil.request.ImageRequest
 import com.yuyin.reverb.data.local.SettingsStore
-import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.model.Podcast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -50,7 +49,7 @@ object ShareCards {
     }
 
     /** 剪藏卡片:封面 + 标题 + 频道 + 时间点 + 水墨波纹,记录「此刻听到的这一段」。 */
-    suspend fun momentCard(context: Context, episode: Episode, positionMs: Long): Bitmap =
+    internal suspend fun momentCard(context: Context, moment: Moment): Bitmap =
         withContext(Dispatchers.IO) {
             val w = 1080
             val h = 1500
@@ -59,7 +58,7 @@ object ShareCards {
             drawInkBackground(c, w, h)
 
             // 封面
-            val art = loadArtwork(context, episode.artworkUrl)
+            val art = loadArtwork(context, moment.artworkUrl)
             val artSize = 560
             val artLeft = (w - artSize) / 2f
             val artTop = 150f
@@ -71,14 +70,14 @@ object ShareCards {
 
             var y = artTop + artSize + 90f
             // 标题(最多两行,居中)
-            y = drawWrappedCentered(c, episode.title, w, y, textSize = 56f, color = TEXT, bold = true, maxLines = 2, sidePad = 90)
+            y = drawWrappedCentered(c, moment.title, w, y, textSize = 56f, color = TEXT, bold = true, maxLines = 2, sidePad = 90)
             y += 18f
             // 频道
-            if (episode.podcastTitle.isNotBlank())
-                y = drawWrappedCentered(c, episode.podcastTitle, w, y, textSize = 38f, color = CELADON, bold = false, maxLines = 1, sidePad = 120)
+            if (moment.podcastTitle.isNotBlank())
+                y = drawWrappedCentered(c, moment.podcastTitle, w, y, textSize = 38f, color = CELADON, bold = false, maxLines = 1, sidePad = 120)
             y += 40f
             // 时间点徽标
-            val badge = "剪藏 · ${formatClock(positionMs)}"
+            val badge = "剪藏 · ${formatClock(moment.positionMs)}"
             drawCenteredText(c, badge, w / 2f, y + 30f, 40f, GOLD, bold = false)
 
             // 底部落款
@@ -191,10 +190,13 @@ object ShareCards {
     }
 
     /** 保存位图到 cacheDir/shares 并弹出系统分享。 */
-    fun share(context: Context, bitmap: Bitmap, fileName: String, chooserTitle: String) {
-        val dir = File(context.cacheDir, "shares").apply { mkdirs() }
-        val f = File(dir, fileName)
-        f.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    suspend fun share(context: Context, bitmap: Bitmap, fileName: String, chooserTitle: String) {
+        val f = withContext(Dispatchers.IO) {
+            val dir = File(context.cacheDir, "shares").apply { mkdirs() }
+            File(dir, fileName).also { file ->
+                file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            }
+        }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", f)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
@@ -271,7 +273,7 @@ object ShareCards {
         return top + layout.height
     }
 
-    private fun formatClock(ms: Long): String {
+    internal fun formatClock(ms: Long): String {
         val total = (ms / 1000).coerceAtLeast(0)
         val h = total / 3600
         val m = (total % 3600) / 60

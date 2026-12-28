@@ -1,5 +1,9 @@
 package com.yuyin.reverb.ui.screens
 
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +69,7 @@ fun StampsScreen(onBack: () -> Unit) {
                 modifier = Modifier.weight(1f).padding(start = 4.dp)
             )
             if (stamps.isNotEmpty()) {
+                val scope = rememberCoroutineScope()
                 val saveImage = rememberImageSaver()
                 IconButton(onClick = {
                     val seals = stamps.map { Triple(it.seal, it.title, it.podcastTitle) }
@@ -75,7 +80,15 @@ fun StampsScreen(onBack: () -> Unit) {
                 IconButton(onClick = {
                     val seals = stamps.map { Triple(it.seal, it.title, it.podcastTitle) }
                     val bmp = ShareCards.footprintPoster(seals)
-                    ShareCards.share(context, bmp, "reverb-footprint.png", context.getString(R.string.footprint_share))
+                    scope.launch {
+                        try {
+                            ShareCards.share(context, bmp, "reverb-footprint.png", context.getString(R.string.footprint_share))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }) {
                     Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.footprint_share), tint = MaterialTheme.colorScheme.primary)
                 }

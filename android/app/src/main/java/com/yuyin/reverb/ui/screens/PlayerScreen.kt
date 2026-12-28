@@ -34,7 +34,12 @@ import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Download
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.graphics.asImageBitmap
+import com.yuyin.reverb.ui.share.Moment
+import kotlinx.coroutines.CancellationException
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
@@ -163,7 +168,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (String
 
     val stamps by container.stampStore.stamps.collectAsStateWithLifecycle()
     val currentSeal = stamps.firstOrNull { it.episodeId == episode.id }?.seal
-    val scope = rememberCoroutineScope()
+    var moment by remember { mutableStateOf<Moment?>(null) }
     val ctx = LocalContext.current
     /**
      * 投播(DLNA)。状态在应用级 [CastController] 里:弹层关掉、播放页收起,
@@ -573,12 +578,6 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (String
             }
         }
 
-        // 剪藏 · 保存此刻 · 写批注 · 盖章。原先收在顶栏的 ⋮ 溢出菜单里,但顶栏在
-        // 1080px(392.7dp)屏上已经装不下六颗控件(见顶栏注释),⋮ 会被挤到屏幕外 ——
-        // 移到这排常驻,四颗都作用于当前这一集,顺序沿用原菜单:保存 / 剪藏 / 批注 / 盖章。
-        // 必须带文字:第一版只画图标时,「保存此刻」用了下载箭头,与列表行里「下载本集」
-        // 同形,会被读成下载音频。短标签是新增的 action_save / action_clip / action_note /
-        // action_stamp(五语种),完整文案(clip_save 等)太长,四等分放不下。
         Row(
             Modifier
                 .fillMaxWidth()
@@ -587,26 +586,10 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (String
             verticalAlignment = Alignment.Top
         ) {
             PlayerAction(
-                icon = Icons.Rounded.Download,
-                label = stringResource(R.string.action_save),
-                a11yLabel = stringResource(R.string.clip_save),
-                onClick = {
-                    scope.launch {
-                        val bmp = ShareCards.momentCard(ctx, episode, position)
-                        saveImage(bmp, "reverb-moment-${kotlin.math.abs(episode.id.hashCode())}.png")
-                    }
-                }
-            )
-            PlayerAction(
                 icon = Icons.Rounded.Share,
-                label = stringResource(R.string.action_clip),
-                a11yLabel = stringResource(R.string.clip_moment),
-                onClick = {
-                    scope.launch {
-                        val bmp = ShareCards.momentCard(ctx, episode, position)
-                        ShareCards.share(ctx, bmp, "reverb-moment-${kotlin.math.abs(episode.id.hashCode())}.png", ctx.getString(R.string.clip_share))
-                    }
-                }
+                label = stringResource(R.string.clip_share),
+                a11yLabel = stringResource(R.string.clip_share),
+                onClick = { moment = Moment(episode, position) }
             )
             PlayerAction(
                 icon = Icons.Rounded.EditNote,
@@ -623,6 +606,10 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (String
                 onClick = { sealDialogOpen = true }
             )
         }
+    }
+
+    moment?.let { snapshot ->
+        MomentPreview(snapshot, onSave = saveImage, onDismiss = { moment = null })
     }
 
     if (chapterSheetOpen) {
@@ -1050,13 +1037,72 @@ private fun SealDialog(current: String?, onPick: (String) -> Unit, onRemove: () 
     )
 }
 
-/**
- * 播放页底部的一颗动作:图标 + 短标签。四颗等分排开(SpaceEvenly),都作用于当前这一集。
- *
- * 标签是**可见文字**,不能只靠 contentDescription:这排的第一版只有图标,
- * 「保存此刻」的下载箭头与列表行的「下载本集」同形,肉眼分辨不出来(见调用处注释)。
- * 命中区由 padding 撑到 ~56dp 高,不小于 Material 的 48dp 下限。
- */
+/** 预览与导出使用同一张图。退出预览即取消生成，点保存才进入相册确认。 */
+@Composable
+private fun MomentPreview(
+    moment: Moment,
+    onSave: (android.graphics.Bitmap, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var image by remember(moment) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var sharing by remember { mutableStateOf(false) }
+    val name = remember(moment) { "reverb-moment-${System.currentTimeMillis()}.png" }
+
+    LaunchedEffect(moment) {
+        try {
+            image = ShareCards.momentCard(context, moment)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show()
+            onDismiss()
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.clip_share)) },
+        text = {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val bitmap = image
+                if (bitmap == null) CircularProgressIndicator()
+                else Image(
+                    bitmap.asImageBitmap(),
+                    contentDescription = listOf(moment.title, moment.podcastTitle,
+                        ShareCards.formatClock(moment.positionMs)).filter { it.isNotBlank() }.joinToString(", "),
+                    modifier = Modifier.heightIn(max = 360.dp).clip(RoundedCornerShape(12.dp))
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = image != null && !sharing, onClick = {
+                val bitmap = image ?: return@TextButton
+                sharing = true
+                scope.launch {
+                    try {
+                        ShareCards.share(context, bitmap, name, context.getString(R.string.moment_share_image))
+                        onDismiss()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show()
+                        sharing = false
+                    }
+                }
+            }) { Text(stringResource(R.string.moment_share_image)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(enabled = image != null && !sharing, onClick = {
+                image?.let { onSave(it, name) }
+                onDismiss()
+            }) { Text(stringResource(R.string.moment_save_image)) }
+        }
+    )
+}
+
 @Composable
 private fun PlayerAction(
     icon: ImageVector,
@@ -1067,18 +1113,20 @@ private fun PlayerAction(
 ) {
     Column(
         Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = a11yLabel, tint = tint, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = a11yLabel.takeUnless { it == label }, tint = tint, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(2.dp))
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
             color = tint,
-            maxLines = 1
+            maxLines = 2,
+            textAlign = TextAlign.Center
         )
     }
 }
