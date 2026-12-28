@@ -645,3 +645,9 @@
 "歌单已存在，请直接勾选" = "Cette playlist existe déjà. Sélectionnez-la ci-dessous.";
 "已关闭播放器" = "Lecteur fermé";
 "撤销" = "Annuler";
+"网络已中断，点按重试" = "Réseau indisponible. Touchez pour réessayer.";
+"连接超时，点按重试" = "Délai dépassé. Touchez pour réessayer.";
+"无法连接音频源，点按重试" = "Source audio inaccessible. Touchez pour réessayer.";
+"音频地址不可用" = "Adresse audio indisponible";
+"暂时无法播放" = "Lecture momentanément impossible";
+"重新加载音频" = "Recharger l’audio";

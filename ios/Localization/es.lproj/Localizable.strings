@@ -640,3 +640,9 @@
 "歌单已存在，请直接勾选" = "Esta lista ya existe. Selecciónala abajo.";
 "已关闭播放器" = "Reproductor cerrado";
 "撤销" = "Deshacer";
+"网络已中断，点按重试" = "Sin conexión. Toca para reintentar.";
+"连接超时，点按重试" = "Tiempo de espera agotado. Toca para reintentar.";
+"无法连接音频源，点按重试" = "No se puede conectar al audio. Toca para reintentar.";
+"音频地址不可用" = "Dirección de audio no disponible";
+"暂时无法播放" = "No se puede reproducir ahora";
+"重新加载音频" = "Volver a cargar el audio";

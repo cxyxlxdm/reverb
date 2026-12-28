@@ -647,3 +647,9 @@
 "歌单已存在，请直接勾选" = "This playlist already exists. Select it below.";
 "已关闭播放器" = "Player closed";
 "撤销" = "Undo";
+"网络已中断，点按重试" = "Network disconnected. Tap to retry.";
+"连接超时，点按重试" = "Connection timed out. Tap to retry.";
+"无法连接音频源，点按重试" = "Can’t reach the audio source. Tap to retry.";
+"音频地址不可用" = "Audio address unavailable";
+"暂时无法播放" = "Unable to play right now";
+"重新加载音频" = "Reload audio";

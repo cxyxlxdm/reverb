@@ -8,6 +8,41 @@ import AppKit
 import UIKit
 #endif
 
+/// AVFoundation 常把传输错误包装成多层 NSError。只展示已知原因，不暴露地址或系统诊断。
+enum AudioLoadFailure: Equatable {
+    case offline, timeout, unreachable, unsupported, unknown
+
+    init(_ error: Error?) {
+        var cause = error as NSError?
+        for _ in 0..<8 {
+            guard let current = cause else { break }
+            if current.domain == NSURLErrorDomain {
+                switch URLError.Code(rawValue: current.code) {
+                case .notConnectedToInternet, .networkConnectionLost: self = .offline; return
+                case .timedOut: self = .timeout; return
+                case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: self = .unreachable; return
+                case .unsupportedURL, .badURL: self = .unsupported; return
+                default: break
+                }
+            }
+            cause = current.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        self = .unknown
+    }
+
+    #if os(iOS)
+    var message: String {
+        switch self {
+        case .offline: return String(localized: "网络已中断，点按重试")
+        case .timeout: return String(localized: "连接超时，点按重试")
+        case .unreachable: return String(localized: "无法连接音频源，点按重试")
+        case .unsupported: return String(localized: "音频地址不可用")
+        case .unknown: return String(localized: "暂时无法播放")
+        }
+    }
+    #endif
+}
+
 /// 列表播放模式。顺序 = 播到列表末尾即停;单曲循环 = 本集播完原地重播;
 /// 随机 = 把这个列表打乱播一遍(走完表就停)。
 ///
@@ -854,7 +889,7 @@ final class PlayerController: ObservableObject {
         itemStatusObserver = item.publisher(for: \.status)
             .receive(on: RunLoop.main)
             .sink { [weak self] status in
-                guard let self else { return }
+                guard let self, self.player.currentItem === item else { return }
                 switch status {
                 case .readyToPlay:
                     let wasReconnect = self.liveRetries > 0
@@ -878,7 +913,7 @@ final class PlayerController: ObservableObject {
                     self.playbackError = nil
                 case .failed:
                     Log.e("Player", "AVPlayerItem failed id=\(episode.id)", error: item.error)
-                    self.handleLoadFailure(episode)
+                    self.handleLoadFailure(episode, error: item.error)
                 default:
                     break
                 }
@@ -921,20 +956,25 @@ final class PlayerController: ObservableObject {
     }
 
     /// 加载失败:同一集下自动重试至多 3 次(退避 0.8s),超限则提示,等待用户手动重试。
-    private func handleLoadFailure(_ episode: Episode) {
+    private func handleLoadFailure(_ episode: Episode, error: Error?) {
         guard current?.id == episode.id else { return }
         if loadRetries < 3 {
             loadRetries += 1
             let isRadio = lastIsRadio
             Log.w("Player", "加载失败,自动重试 \(loadRetries)/3 id=\(episode.id)")
+            let generation = playGeneration
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 800_000_000)
-                if self.current?.id == episode.id { self.playEpisode(episode, isRadio: isRadio, autoplay: self.lastAutoplay) }
+                if self.playGeneration == generation && self.current?.id == episode.id { self.playEpisode(episode, isRadio: isRadio, autoplay: self.lastAutoplay) }
             }
         } else {
             loadRetries = 0
             Log.e("Player", "加载失败,重试耗尽,提示用户手动重试 id=\(episode.id)")
+            #if os(iOS)
+            playbackError = AudioLoadFailure(error).message
+            #else
             playbackError = String(localized: "加载失败,请检查网络后重试")
+            #endif
         }
     }
 

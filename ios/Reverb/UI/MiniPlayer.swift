@@ -18,9 +18,14 @@ struct MiniPlayer: View {
         return min(1, max(0, Double(player.positionMs) / Double(player.durationMs)))
     }
 
+    private var playbackAction: Text {
+        if player.playbackError != nil { return Text("重新加载音频") }
+        return player.isPlaying ? Text("暂停") : Text("播放")
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            if isLive {
+            if isLive && player.playbackError == nil {
                 HStack(spacing: 4) {
                     Circle().fill(accent).frame(width: 6, height: 6)
                     Text("直播中").font(.caption2).foregroundStyle(accent)
@@ -28,7 +33,7 @@ struct MiniPlayer: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.top, 7)
-            } else {
+            } else if !isLive {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Rectangle().fill(Color.primary.opacity(0.08))
@@ -56,11 +61,18 @@ struct MiniPlayer: View {
                         } else {
                             Artwork(url: ep.artworkUrl, size: 42, corner: 8)
                         }
-                        Button(action: onOpen) {
+                        Button {
+                            if player.playbackError != nil { player.retry() } else { onOpen() }
+                        } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ep.title).font(.callout).fontWeight(.medium).lineLimit(1)
-                                Text(ep.podcastTitle).font(.caption)
-                                    .foregroundStyle(.secondary).lineLimit(1)
+                                if let reason = player.playbackError {
+                                    Text(reason).font(.caption).foregroundStyle(.primary)
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                } else {
+                                    Text(ep.podcastTitle).font(.caption)
+                                        .foregroundStyle(.secondary).lineLimit(1)
+                                }
                             }
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
@@ -83,7 +95,7 @@ struct MiniPlayer: View {
                             .foregroundStyle(player.playbackError != nil ? .orange : .primary)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(player.isPlaying ? Text("暂停") : Text("播放"))
+                    .accessibilityLabel(playbackAction)
 
                     // 左右内边距 28，封面及间距 55，三个按钮各占 44。
                     if player.hasNext && !ep.isLive && width >= titleWidth + 215 {
