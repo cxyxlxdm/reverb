@@ -95,51 +95,125 @@ struct NavigationRemovalNotice: ViewModifier {
     }
 }
 
+private extension NavigationLayout {
+    @MainActor var sceneTitle: String {
+        let index = Self.names.firstIndex(of: activeScene) ?? 0
+        return NSLocalizedString(NavigationStore.titles[index], comment: "")
+    }
+}
+
+private extension View {
+    @ViewBuilder func navigationMenuStyle() -> some View {
+        #if os(macOS)
+        self.menuStyle(.borderlessButton).menuIndicator(.hidden)
+        #else
+        self.buttonStyle(.plain)
+        #endif
+    }
+}
+
 struct NavigationPreferences: View {
     @EnvironmentObject var settings: SettingsStore
     @EnvironmentObject var env: AppEnvironment
     @ObservedObject private var store = NavigationStore.shared
     @State private var editor = false
+    @State private var showAll = false
     @State private var confirmReset = false
+    @State private var proposed: NavigationLayout?
     @State private var failed = false
 
+    @ViewBuilder private var destinations: some View {
+        ForEach(store.value.choices(settings.radioEnabled)) { route in
+            Button {
+                showAll = false
+                NotificationCenter.default.post(name: NavigationStore.open, object: route)
+            } label: {
+                Label(route.title(env), systemImage: route.symbol)
+                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).contentShape(Rectangle())
+            }
+        }
+        Divider().padding(.vertical, 6)
+        Button("重置全部布局", role: .destructive) { showAll = false; confirmReset = true }
+            .frame(minHeight: 30)
+    }
+
+    private var accent: Color { Theme.accent(settings.accentIndex) }
+
+    private var scenes: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(NavigationLayout.names.enumerated()), id: \.element) { index, key in
+                let selected = key == store.value.activeScene
+                Button {
+                    guard !selected else { return }
+                    var next = store.value
+                    next.activeScene = key
+                    proposed = next
+                } label: {
+                    Text(LocalizedStringKey(NavigationStore.titles[index]))
+                        .font(.subheadline.weight(selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? accent : Color.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(accent.opacity(selected ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 10))
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                #if os(macOS)
+                .noFocusRing()
+                #endif
+            }
+        }.padding(3).background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
+    }
+
+    private func row(_ title: LocalizedStringKey, _ symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).frame(width: 24).foregroundStyle(accent)
+            Text(title).foregroundStyle(.primary).multilineTextAlignment(.leading)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+        }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+    }
+
     var body: some View {
-        Section("自定义导航") {
-            HStack {
-                ForEach(Array(NavigationLayout.names.enumerated()), id: \.element) { index, key in
-                    Button {
-                        var draft = store.value
-                        guard key != draft.activeScene else { return }
-                        draft.activeScene = key
-                        do { try store.commit(draft) } catch { failed = true }
-                    } label: {
-                        Text(LocalizedStringKey(NavigationStore.titles[index]))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Color.accentColor.opacity(key == store.value.activeScene ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 12))
-                    }.buttonStyle(.borderless).accessibilityAddTraits(key == store.value.activeScene ? .isSelected : [])
+        Section("使用场景") {
+            VStack(spacing: 0) {
+                scenes.padding(.bottom, 6)
+                Button { editor = true } label: { row("自定义导航", "slider.horizontal.3") }
+                    .buttonStyle(.plain).accessibilityIdentifier("navigation.editor")
+                    .sheet(isPresented: $editor) { NavigationEditor(layout: store.value, radio: settings.radioEnabled) }
+                Divider().padding(.leading, 36)
+                #if os(macOS)
+                Button { showAll = true } label: { row("全部入口", "square.grid.2x2") }
+                    .buttonStyle(.plain)
+                    .popover(isPresented: $showAll) {
+                        VStack(alignment: .leading, spacing: 0) { destinations }
+                            .buttonStyle(.plain).padding(12).frame(width: 240)
+                    }
+                #else
+                Menu { destinations } label: { row("全部入口", "square.grid.2x2") }
+                    .navigationMenuStyle()
+                #endif
+            }
+            .alert("切换场景", isPresented: Binding(get: { proposed != nil }, set: { if !$0 { proposed = nil } }),
+                   presenting: proposed) { next in
+                Button("取消", role: .cancel) {}
+                Button("切换") {
+                    do { try store.commit(next); failed = false } catch { failed = true }
+                }
+            } message: { next in
+                let target = next.visible(settings.radioEnabled).home.title(env)
+                Text(verbatim: store.value.sceneTitle + "  →  " + next.sceneTitle + "\n" +
+                    NSLocalizedString("启动页", comment: "") + " · " + target)
+            }
+            .alert("重置全部布局", isPresented: $confirmReset) {
+                Button("取消", role: .cancel) {}
+                Button("重置全部布局", role: .destructive) {
+                    do { try store.commit(store.value, reset: true); failed = false } catch { failed = true }
                 }
             }
-            Button { editor = true } label: { Label("自定义导航", systemImage: "slider.horizontal.3") }
-                .accessibilityIdentifier("navigation.editor")
-                .sheet(isPresented: $editor) { NavigationEditor(layout: store.value, radio: settings.radioEnabled) }
-            Menu {
-                ForEach(store.value.choices(settings.radioEnabled)) { route in
-                    Button { NotificationCenter.default.post(name: NavigationStore.open, object: route) } label: {
-                        Label(route.title(env), systemImage: route.symbol)
-                    }
-                }
-            } label: { Label("全部入口", systemImage: "square.grid.2x2") }
             if store.problem != nil {
                 Text("布局无法读取，正在使用备用布局")
                 Button("重新载入") { store.reload() }
             }
             if failed { Text("布局未保存").foregroundStyle(.red) }
-            Button("重置全部布局") { confirmReset = true }
-                .confirmationDialog("重置全部布局", isPresented: $confirmReset) {
-                    Button("重置全部布局", role: .destructive) {
-                        do { try store.commit(store.value, reset: true); failed = false } catch { failed = true }
-                    }
-                }
         }
     }
 }
@@ -179,35 +253,76 @@ struct NavigationEditor: View {
         catch NavigationStore.Problem.newer { conflict = true }
         catch { failed = true }
     }
+    private var accent: Color { Theme.accent(env.settings.accentIndex) }
+
     private var presets: [[NavRoute]] {
         [[.music, .inbox, .discover, .library], [.inbox, .discover, .library], [.inbox, .music], NavigationLayout.classic]
     }
     private var templates: some View {
         HStack {
-            ForEach(0..<4, id: \.self) { i in
-                Button(LocalizedStringKey(["音乐优先","播客优先","极简","经典"][i])) {
-                    change { scene in
-                        let list = presets[i].filter { baseline.choices(radio).contains($0) }
-                        scene = NavScene(items: list, home: list[0], musicLanding: i == 0 ? "mine" : "last")
+            Text(verbatim: baseline.sceneTitle + "  ·  \(draft.items.count) / 5")
+                .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+            Spacer()
+            Menu {
+                ForEach(0..<4, id: \.self) { i in
+                    Button(LocalizedStringKey(["音乐优先","播客优先","极简","经典"][i])) {
+                        change { scene in
+                            let list = presets[i].filter { baseline.choices(radio).contains($0) }
+                            guard let home = list.first else { return }
+                            scene = NavScene(items: list, home: home, musicLanding: i == 0 ? "mine" : "last")
+                        }
                     }
+                    .disabled(i == 0 && !baseline.permits(.music))
+                    .accessibilityIdentifier("template.\(i)")
                 }
-                .accessibilityIdentifier("template.\(i)")
+            } label: {
+                HStack(spacing: 5) {
+                    Text("布局模板")
+                    Image(systemName: "chevron.down").font(.caption)
+                }.font(.subheadline).foregroundStyle(accent).frame(minHeight: touch)
+            }.navigationMenuStyle().fixedSize()
+        }
+    }
+
+    private var preview: some View {
+        HStack(spacing: 2) {
+            ForEach(draft.items) { route in
+                let selected = route == draft.home
+                Button { change { $0.home = route } } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: route.symbol).frame(height: 21)
+                        Text(verbatim: route.title(env)).font(.caption).lineLimit(2).multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(selected ? accent : Color.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(accent.opacity(selected ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 15))
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                #if os(macOS)
+                .noFocusRing()
+                #endif
             }
-        }.buttonStyle(.bordered)
+        }.padding(3).background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 18))
     }
 
     @ViewBuilder private func item(_ target: NavRoute, index: Int) -> some View {
         HStack(spacing: 0) {
-            Image(systemName: "line.3.horizontal")
+            Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
                 .frame(width: touch, height: touch).contentShape(Rectangle())
                 .draggable(dragSession + "/" + String(index)).accessibilityLabel(Text("拖动排序"))
             Text(verbatim: target.title(env)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityValue("\(index + 1) / \(draft.items.count)")
             action("设为启动页", draft.home == target ? "house.fill" : "house") { change { $0.home = target } }
                 .accessibilityAddTraits(draft.home == target ? .isSelected : [])
-            action("上移", "chevron.up") { change { $0.move(target, to: index - 1) } }.disabled(index == 0)
-            action("下移", "chevron.down") { change { $0.move(target, to: index + 1) } }.disabled(index == draft.items.count - 1)
-            action("移出导航", "minus.circle") { change { $0.remove(target) } }.disabled(draft.items.count == 1)
+            Menu {
+                Button("上移") { change { $0.move(target, to: index - 1) } }.disabled(index == 0)
+                Button("下移") { change { $0.move(target, to: index + 1) } }.disabled(index == draft.items.count - 1)
+                Divider()
+                Button("移出导航", role: .destructive) { change { $0.remove(target) } }.disabled(draft.items.count == 1)
+            } label: {
+                Image(systemName: "ellipsis").foregroundStyle(.secondary)
+                    .frame(width: touch, height: touch).contentShape(Rectangle())
+            }.navigationMenuStyle().frame(width: touch).accessibilityLabel(Text("更多操作"))
         }
         .contentShape(Rectangle())
         .dropDestination(for: String.self) { ids, _ in
@@ -228,54 +343,75 @@ struct NavigationEditor: View {
     private func action(_ label: LocalizedStringKey, _ symbol: String, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             Image(systemName: symbol).frame(width: touch, height: touch).contentShape(Rectangle())
-        }.buttonStyle(.borderless).accessibilityLabel(Text(label)).help(Text(label))
+                .foregroundStyle(symbol == "house.fill" ? accent : Color.secondary)
+        }.buttonStyle(.plain).accessibilityLabel(Text(label)).help(Text(label))
     }
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Button("取消") { if draft != original { discarding = true } else { dismiss() } }
-                Spacer()
-                Text("自定义导航").font(.headline)
-                Spacer()
-                Button("撤销") { if let last = undo.popLast() { draft = last } }.disabled(undo.isEmpty)
+    private var additions: some View {
+        let available = baseline.choices(radio).filter { !draft.items.contains($0) }
+        return VStack(alignment: .leading, spacing: 12) {
+            if !available.isEmpty {
+                Text("添加入口").font(.headline)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 10)], spacing: 10) {
+                    ForEach(available) { route in
+                        Button {
+                            if draft.items.count == 5 { replacing = route }
+                            else { change { $0.add(route) } }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: route.symbol).frame(width: 20).foregroundStyle(accent)
+                                Text(verbatim: route.title(env)).font(.subheadline).multilineTextAlignment(.leading)
+                                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                                Image(systemName: "plus").font(.caption).foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: max(44, touch + 6))
+                            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                }
             }
-            Divider()
-            ScrollView {
-                VStack(spacing: 12) {
-                    templates
-                    HStack {
-                        ForEach(draft.items) { route in
-                            Button { change { $0.home = route } } label: {
-                                VStack {
-                                    Image(systemName: route.symbol)
-                                    Text(verbatim: route.title(env)).font(.caption).lineLimit(2)
-                                }.frame(maxWidth: .infinity, minHeight: 58)
-                            }.buttonStyle(.plain)
-                            .background(Color.accentColor.opacity(route == draft.home ? 0.17 : 0), in: Capsule())
-                        }
-                    }
-                    ForEach(Array(draft.items.enumerated()), id: \.element) { index, route in
-                        item(route, index: index)
-                    }
-                    Divider()
+        }
+    }
+
+    private var editorContents: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            templates
+            preview
+            VStack(spacing: 2) {
+                ForEach(Array(draft.items.enumerated()), id: \.element) { index, route in
+                    item(route, index: index)
+                }
+            }
+            if draft.items.contains(.music) {
+                Divider()
+                HStack {
+                    Text("音乐首选页").font(.subheadline)
+                    Spacer()
                     Picker("音乐首选页", selection: Binding(get: { draft.musicLanding }, set: { value in change { $0.musicLanding = value } })) {
                         Text("上次停留").tag("last")
                         Text("在线").tag("online")
                         Text("本地").tag("local")
                         Text("我的音乐").tag("mine")
-                    }.disabled(!baseline.permits(.music))
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))]) {
-                        ForEach(baseline.choices(radio).filter { !draft.items.contains($0) }) { route in
-                            Button {
-                                if draft.items.count == 5 { replacing = route }
-                                else { change { $0.add(route) } }
-                            } label: {
-                                Label(route.title(env), systemImage: "plus").frame(minHeight: touch)
-                            }.buttonStyle(.bordered)
-                        }
-                    }
-                }.padding(.horizontal, 2)
+                    }.pickerStyle(.menu).labelsHidden().fixedSize()
+                }.frame(minHeight: touch)
             }
+            additions.padding(.vertical, 6)
+        }.padding(.horizontal, 2)
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                action("取消", "xmark") { if draft != original { discarding = true } else { dismiss() } }
+                    #if os(macOS)
+                    .noFocusRing().keyboardShortcut(.cancelAction)
+                    #endif
+                Text("自定义导航").font(.headline).frame(maxWidth: .infinity)
+                action("撤销", "arrow.uturn.backward") { if let last = undo.popLast() { draft = last } }
+                    .disabled(undo.isEmpty).opacity(undo.isEmpty ? 0.35 : 1)
+            }
+            ScrollView { editorContents }
             Divider()
             if conflict {
                 Text("布局已更新，请重新载入")
@@ -290,15 +426,18 @@ struct NavigationEditor: View {
             }
             if failed { Text("布局未保存").foregroundStyle(.red) }
             HStack {
-                Label("启动页", systemImage: "house.fill")
+                Text("启动页").foregroundStyle(.secondary)
                 Text(verbatim: draft.home.title(env)).lineLimit(1)
                 Spacer()
-                Button(action: save) { Text(failed ? "重试" : "保存布局").frame(minHeight: touch) }
-                    .buttonStyle(.borderedProminent).accessibilityIdentifier("navigation.save")
+                Button(action: save) {
+                    Text(failed ? "重试" : "保存布局").font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 20).frame(minHeight: touch)
+                        .foregroundStyle(.white).background(Theme.buttonFill(accent), in: Capsule())
+                }.buttonStyle(.plain).accessibilityIdentifier("navigation.save")
             }
         }.padding()
         #if os(macOS)
-        .frame(width: 510, height: 510)
+        .frame(width: 532, height: 570)
         #endif
         #if os(iOS)
         .background(NavigationDismissGuard(dirty: draft != original) { discarding = true })
