@@ -110,12 +110,7 @@ fun ReverbTheme(
     accentIndex: Int,
     content: @Composable () -> Unit
 ) {
-    val dark = when (mode) {
-        1 -> false
-        2 -> true
-        3 -> false
-        else -> isSystemInDarkTheme()
-    }
+    val dark = resolvedTheme(mode, isSystemInDarkTheme()) == 2
     val accent = ACCENTS.getOrElse(accentIndex) { ACCENTS[0] }
     val scheme = when {
         mode == 3 -> whiteScheme(accent)
@@ -171,3 +166,6 @@ internal fun actionButtonColors() = with(MaterialTheme.colorScheme) {
         disabledContentColor = onSurfaceVariant
     )
 }
+
+internal fun resolvedTheme(mode: Int, systemDark: Boolean): Int =
+    if (mode in 1..3) mode else if (systemDark) 2 else 1

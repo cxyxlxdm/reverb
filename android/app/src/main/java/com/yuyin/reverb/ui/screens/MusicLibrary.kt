@@ -115,7 +115,7 @@ fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
     Column(Modifier.fillMaxSize()) {
         if (login && thirdParty) {
             BackHandler { login = false }
-            androidx.compose.runtime.CompositionLocalProvider(LocalRootMenu provides false) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalNavSettings provides false) {
                 NeteaseLogin((context.applicationContext as com.yuyin.reverb.ReverbApp).container.neteaseSource) { login = false }
             }
             return@Column

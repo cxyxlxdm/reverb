@@ -25,7 +25,7 @@ class SettingsStore(context: Context) {
         _guideCompleted.value = true
     }
 
-    val themeMode = MutableStateFlow(prefs.getInt("theme_mode", 2)) // 默认深色（水墨）
+    val themeMode = MutableStateFlow(prefs.getInt("theme_mode", 0)) // 未手选主题时随系统明暗切换
     val fontScale = MutableStateFlow(prefs.getFloat("font_scale", 1.0f))
     val accentIndex = MutableStateFlow(prefs.getInt("accent_index", 0))
     val allowCellularDownload = MutableStateFlow(prefs.getBoolean("cellular_dl", false))

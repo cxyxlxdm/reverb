@@ -79,7 +79,7 @@ import kotlinx.coroutines.withContext
     }
 }
 
-@Composable internal fun PinnedPage(id: String, openMenu: () -> Unit) {
+@Composable internal fun PinnedPage(id: String, openSettings: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as ReverbApp).container
     var retry by remember { mutableIntStateOf(0) }
@@ -87,7 +87,7 @@ import kotlinx.coroutines.withContext
         val subs by container.subscriptionStore.subscriptions.collectAsState()
         val channel = remember(subs, id, retry) { subs.firstOrNull { Destinations.channel(it.id) == id } }
         if (channel != null) {
-            PodcastDetailScreen(channel, openMenu)
+            PodcastDetailScreen(channel, openSettings)
             return
         }
     }
@@ -106,7 +106,7 @@ import kotlinx.coroutines.withContext
         ids.mapNotNull { local?.get(it) ?: data.online[it]?.takeIf { online } }
     }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TopBar(name ?: navTab(id).label, openMenu) { if (name != null) NavigationPin(id) { shelf.rename(name, it) } }
+        TopBar(name ?: navTab(id).label, openSettings) { if (name != null) NavigationPin(id) { shelf.rename(name, it) } }
         if (name != null && local == null) CircularProgressIndicator()
         else if (name == null || songs.size != ids.size) {
             Text(stringResource(R.string.mod_unavailable))

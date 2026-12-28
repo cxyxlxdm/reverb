@@ -219,4 +219,4 @@ import kotlin.math.roundToInt
         dismissButton = { TextButton({ discard = false }) { Text(stringResource(R.string.mod_keep)) } })
 }
 
-internal val LocalRootMenu = staticCompositionLocalOf { false }
+internal val LocalNavSettings = staticCompositionLocalOf { false }

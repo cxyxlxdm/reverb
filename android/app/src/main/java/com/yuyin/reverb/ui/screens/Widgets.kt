@@ -18,8 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -102,16 +101,18 @@ fun TopBar(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? 
             .padding(start = 4.dp, top = 24.dp, end = 12.dp, bottom = 8.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
-        if (LocalRootMenu.current) {
-            Box(Modifier.weight(1f).padding(start = 16.dp)) { MenuTitle(title, onBack) }
-        } else {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
-            }
-            Spacer(Modifier.width(4.dp))
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+        IconButton(onClick = onBack) {
+            if (LocalNavSettings.current) Icon(Icons.Rounded.Settings, stringResource(R.string.nav_settings))
+            else Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
         }
+        Spacer(Modifier.width(4.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f)
+        )
         if (action != null) action()
     }
 }
@@ -142,10 +143,12 @@ fun ScreenHeader(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             modifier = Modifier.heightIn(min = 48.dp)
         ) {
+            LocalSettingsShortcut.current?.let { open ->
+                IconButton(onClick = open) { Icon(Icons.Rounded.Settings, stringResource(R.string.nav_settings)) }
+            }
+            // 始终按原标题测量，更新提示只占据它的矩形，不能改变第一行的屏幕位置。
             Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                val open = LocalOpenMenu.current
-                if (open != null && notice == null) MenuTitle(title, open, titleSizeSp)
-                else Text(
+                Text(
                     title,
                     style = MaterialTheme.typography.headlineMedium.copy(
                         lineBreak = LineBreak.Heading, hyphens = Hyphens.Auto
@@ -197,23 +200,4 @@ fun ScreenHeader(
     }
 }
 
-internal val LocalOpenMenu = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
-
-@Composable
-internal fun MenuTitle(title: String, open: () -> Unit, titleSizeSp: Float? = null) {
-    Row(
-        Modifier.heightIn(min = 48.dp).clickable(
-            role = androidx.compose.ui.semantics.Role.Button,
-            onClickLabel = stringResource(R.string.mod_menu), onClick = open
-        ).padding(end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, Modifier.weight(1f, fill = false), maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleLarge, fontSize = titleSizeSp?.sp ?: 22.sp,
-            fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
-        Spacer(Modifier.width(4.dp))
-        Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
+internal val LocalSettingsShortcut = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
