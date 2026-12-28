@@ -2865,7 +2865,6 @@
     {"name": "mod_channel", "value": "Chaîne"},
     {"name": "mod_rename", "value": "Renommer"},
     {"name": "mod_deleted", "value": "Raccourcis supprimés"},
-    {"name": "mod_switch", "value": "Changer de scène"},
-    {"name": "mod_menu", "value": "Ouvrir le menu"}
+    {"name": "mod_switch", "value": "Changer de scène"}
   ]
 }

@@ -125,9 +125,7 @@ export class SettingsStore {
   }
 
   /// 0 跟随系统 / 1 浅色(宣纸) / 2 深色(水墨) / 3 纯白
-  /// **默认 2(水墨)**,与 Android `theme_mode` 的默认值一致 —— 品牌主观感是水墨,
-  /// 不是"跟随系统"。原先本端默认 0,两端首启是两套界面;而 0 这条路本身在 H126 之前是坏的。
-  themeMode: number = 2;
+  themeMode: number = 0;
   /// ACCENTS 索引:0 青瓷 / 1 黛蓝 / 2 绯红 / 3 竹青
   accentIndex: number = 0;
   /// FONT_SCALES 索引(4 档)
@@ -239,7 +237,7 @@ export class SettingsStore {
   privacyAccepted: boolean = false;
 
   load(): void {
-    this.themeMode = Prefs.getNumber('theme_mode', 2);
+    this.themeMode = Prefs.getNumber('theme_mode', 0);
     this.accentIndex = Prefs.getNumber('accent_index', 0);
     this.fontIndex = Prefs.getNumber('font_index', 1);
     // 老版本(1.0.x)存的是 zh-Hans / zh-Hant,不归一的话升级后设置页会显示「跟随系统」。

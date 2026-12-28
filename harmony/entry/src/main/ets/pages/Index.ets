@@ -37,7 +37,7 @@ import { FootprintPage } from '../view/FootprintPage';
 import { AboutPage } from '../view/AboutPage';
 import { LicensesPage } from '../view/LicensesPage';
 import { PlayerController } from '../playback/PlayerController';
-import { Podcast, Episode, emptyPodcast, listenedMsOf } from '../model/Models';
+import { Podcast, Episode, emptyPodcast } from '../model/Models';
 import { Log } from '../util/Logger';
 import { L } from '../util/L';
 import { WidgetRoute } from '../widget/WidgetRoute';
@@ -45,7 +45,6 @@ import type common from '@ohos.app.ability.common';
 import ConfigurationConstant from '@ohos.app.ability.ConfigurationConstant';
 import window from '@ohos.window';
 import { TapGuard } from '../util/TapGuard';
-import { formatListenDuration } from '../view/Components';
 
 /**
  * 双击底部 tab 的时间窗(毫秒)。与 Android `GlassNavBar.DOUBLE_TAP_MS` **同值** ——
@@ -175,17 +174,9 @@ struct Index {
   /// 当前要展示的频道(进详情页前设置;ArkTS 的 NavPathStack 传参用 param,这里用状态更直观)
   @State detailSeed: Podcast = emptyPodcast();
   /// 音阁子页要展示的段 id。普通字段就够:只在 push 前写一次、由 NavDestination builder 读一次,
-  /// 不参与渲染。之前用 @State,每次进出子页都额外触发 Index 整页重渲(三 tab + 抽屉 + 播放条),
+  /// 不参与渲染。之前用 @State,每次进出子页都额外触发 Index 整页重渲(导航 + 播放条),
   /// 返回时明显发卡 —— 见 2026-12-17 的性能记录。
   private libSection: string = '';
-  /// 左侧抽屉(设置 / 听觉足迹 / 关于余音):drawerOpen 决定挂不挂,drawerFrac 是 0..1 的进度。
-  @State drawerOpen: boolean = false;
-  @State drawerFrac: number = 0;
-  /// 抽屉拖动是否已起手(只在手势回调里读写,不进状态)。
-  private drawerDragging: boolean = false;
-  /// 本次拖动起手时的抽屉进度(0 = 从关闭态拉开,1 = 从打开态收起),
-  /// 用来区分「拉开阈值」与「收起阈值」—— 收起只需要滑一小段。
-  private drawerStartFrac: number = 0;
   /// 状态栏 / 导航条避让高度(px→vp)。窗口设了全屏布局,故需自行避让。
   @State topInset: number = 0;
   @State bottomInset: number = 0;
@@ -535,12 +526,8 @@ struct Index {
     this.player.playAt(n.episode, n.positionMs);
   }
 
-  /// 系统返回:抽屉开着先关抽屉(与 Android BackHandler 同一条)。
+  /// 子页交给 Navigation，其他根页先回到场景启动页。
   onBackPress(): boolean {
-    if (this.drawerOpen) {
-      this.closeDrawer();
-      return true;
-    }
     if (this.stack.size() === 0 && this.tabKind !== this.kindOf(NavStore.current().home)) {
       this.selectTarget(NavStore.current().home);
       return true;
@@ -749,6 +736,7 @@ struct Index {
             scheme: this.scheme(),
             fontScale: this.fontScale(),
             initialSection: this.libSection,
+            stamps: this.stamps, listenStats: this.listenStats,
             onBack: () => { this.stack.pop(); },
             player: this.player,
             settings: this.settings,
@@ -955,7 +943,7 @@ struct Index {
 
   /// 底栏可见页的稳定页号序列。三格恒定,不再随「启用电台」设置增减。
   private visibleKinds(): number[] {
-    // 1.1.6:发现 0 / 追更 2 / 音阁 3;电台挪进音阁菜单「哔哩哔哩」下面,设置移入左侧抽屉。
+
     return this.routes.map((id: string) => this.kindOf(id));
   }
 
@@ -1120,7 +1108,8 @@ struct Index {
   targetPage(id: string) {
     if (id === 'discover') {
       DiscoverPage({
-        onMenu: () => this.openDrawer(),
+        onSettings: () => { this.stack.pushPathByName('settings', null); },
+        shortcut: !this.routes.includes('library'),
         scheme: this.scheme(),
         fontScale: this.fontScale(),
         active: (this.tabKind === 0 && this.stack.size() === 0) || this.temporary === 'discover',
@@ -1150,7 +1139,8 @@ struct Index {
       })
     } else if (id === 'inbox') {
       FeedPage({
-        onMenu: () => this.openDrawer(),
+        onSettings: () => { this.stack.pushPathByName('settings', null); },
+        shortcut: !this.routes.includes('library'),
         active: this.tabKind === 2 || this.temporary === 'inbox',
         scheme: this.scheme(),
         fontScale: this.fontScale(),
@@ -1177,9 +1167,12 @@ struct Index {
       })
     } else if (allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) {
       LibraryPage({
-        onMenu: () => this.openDrawer(),
+        root: true,
+        stamps: this.stamps, listenStats: this.listenStats,
+        onOpenFootprint: () => { this.stack.pushPathByName('footprint', null); },
+        onOpenSettings: () => { this.stack.pushPathByName('settings', null); },
         initialSection: this.sectionFor(id),
-        onBack: () => this.openDrawer(),
+        onBack: () => { this.stack.pushPathByName('settings', null); },
         scheme: this.scheme(),
         fontScale: this.fontScale(),
         player: this.player,
@@ -1216,119 +1209,6 @@ struct Index {
     // 之所以还要这层 Stack:播放条要能**落进**栏那 56vp 里(收束态),而栏是悬浮胶囊、
     // 压在页面内容之上,页面内容进不去 —— 只能盖在上面。
     Stack({ alignContent: Alignment.Bottom }) {
-      // ── 侧边抽屉(位于主界面下层,与主界面同一 z 轴高度;主界面整体右移让出抽屉)──
-      if (this.drawerOpen) {
-        Column() {
-          // 1.1.8:品牌「余音 + 余音绕梁,隽永悠长」从发现页顶部挪到抽屉顶部 ——
-          // 发现页头部只留「发现」二字,与追更 / 音阁同形;侧边栏是全局入口,
-          // 品牌放这里比放在某一页的页头更站得住。
-          // 下面那行声波徽标 + 累计收听时长是原有小统计头(与听觉足迹呼应),保留。
-          Column({ space: 2 }) {
-            Text(L.s('app_title'))
-              .fontSize(TypeScale.headlineMedium * this.fontScale())
-              .fontWeight(600)
-              .fontColor(this.scheme().onSurface)
-            Text(L.s('app_slogan'))
-              .fontSize(TypeScale.body * this.fontScale())
-              .fontColor(this.scheme().onSurfaceVariant)
-          }
-          .width('100%')
-          .alignItems(HorizontalAlign.Start)
-          .padding({ left: 24, right: 24, top: 28, bottom: 14 })
-
-          // 分割线放在品牌(余音 + 标语)与累计收听之间 —— 品牌是抽屉的抬头,
-          // 统计头与下面的菜单项同属功能区。
-          Divider()
-            .strokeWidth(0.5)
-            .color(withAlpha(this.scheme().outline, 0.5))
-            .margin({ left: 20, right: 20 })
-
-          // 与下面的 drawerItem / 主题切换同一套图标规格(36vp 圆角底 + 20vp 图标)
-          // 与同一左边距(20vp):侧边栏里所有图标必须等大、左缘对齐。
-          Row({ space: 14 }) {
-            Row() {
-              Glyph({ symbol: Sym.playing, dim: 20, color: this.scheme().primary })
-            }
-            .width(36)
-            .height(36)
-            .justifyContent(FlexAlign.Center)
-            .backgroundColor(withAlpha(this.scheme().primary, 0.12))
-            .borderRadius(10)
-
-            Column({ space: 2 }) {
-              Text(L.s('drawer_listen_total'))
-                .fontSize(TypeScale.label * this.fontScale())
-                .fontColor(this.scheme().onSurfaceVariant)
-              if (this.listenTotalMs() > 0) {
-                Text(formatListenDuration(Math.floor(this.listenTotalMs() / 1000)))
-                  .fontSize(TypeScale.titleMedium * this.fontScale())
-                  .fontWeight(600)
-                  .fontColor(this.scheme().onSurface)
-              } else {
-                Text(L.s('listen_stats_empty'))
-                  .fontSize(TypeScale.body * this.fontScale())
-                  .fontColor(this.scheme().onSurfaceVariant)
-              }
-            }
-            .alignItems(HorizontalAlign.Start)
-          }
-          .width('100%')
-          // bottom 与 drawerItem 的 vertical 同为 12vp:累计收听 → 听觉足迹的间隙
-          // = 12 + 12 = 24vp,与下面各菜单项之间完全一致(不再另加间隔)。
-          .padding({ left: 20, right: 20, top: 14, bottom: 12 })
-          .alignItems(VerticalAlign.Center)
-
-          this.drawerItem(Sym.footprint, L.s('footprint_title'), () => {
-            this.closeDrawer();
-            this.stack.pushPathByName('footprint', null);
-          })
-          this.drawerItem(Sym.settings, L.s('nav_settings'), () => {
-            this.closeDrawer();
-            this.stack.pushPathByName('settings', null);
-          })
-          // 关于只在设置里有入口;侧边栏不再重复放。
-
-          Blank()
-          // 底部左侧:一键切换日间 / 夜间模式。
-          this.drawerItem(Sym.sun, L.s('set_theme'), () => {
-            this.getUIContext().getPromptAction().showActionMenu({
-              title: L.s('set_theme'),
-              buttons: [
-                { text: L.s('theme_system'), color: this.scheme().primary },
-                { text: L.s('theme_light'), color: this.scheme().primary },
-                { text: L.s('theme_dark'), color: this.scheme().primary },
-                { text: L.s('theme_white'), color: this.scheme().primary }
-              ]
-            }).then((result) => {
-              this.settings.setThemeMode(result.index);
-              this.applyColorMode();
-              this.applySystemBar();
-            }).catch(() => {});
-          })
-          this.drawerThemeToggle(this.settings.themeMode === 2 ||
-            (this.settings.themeMode === 0 && this.systemDark))
-        }
-        .width(this.drawerW())
-        .height('100%')
-        .position({ x: 0, y: 0 })
-        .translate({ x: -this.drawerW() * (1 - this.drawerFrac) })
-        // 与主界面同用 background(浅色宣纸 / 深色水墨),不用更白的 surface。
-        .backgroundColor(this.scheme().background)
-        .padding({ top: this.topInset, bottom: this.bottomInset })
-        .gesture(
-          PanGesture({ direction: PanDirection.Horizontal, distance: 8 })
-            .onActionStart(() => { this.drawerDragging = true; this.drawerStartFrac = 1; })
-            .onActionUpdate((e: GestureEvent) => {
-              if (!this.drawerDragging || e.offsetX >= 0) return;
-              this.drawerFrac = this.clampFrac(1 + e.offsetX / this.drawerW());
-            })
-            .onActionEnd(() => { this.endDrawerDrag(); })
-            .onActionCancel(() => { this.endDrawerDrag(); })
-        )
-      }
-
-      // ── 主界面(随抽屉进度整体右移,左侧圆角露出下层抽屉;不缩小/不模糊/不盖遮罩)──
-      Stack({ alignContent: Alignment.Bottom }) {
           Column() {
             HdsTabs({ barPosition: BarPosition.End, index: this.visibleIndexOf(this.tabKind) }) {
               ForEach(this.routes, (id: string) => {
@@ -1364,7 +1244,7 @@ struct Index {
             .vertical(false)
             .scrollable(false)
             .barOverlap(true)
-            .barFloatingStyle(barFloating(this.bottomInset, this.windowWVp, this.materialType, this.collapsed, this.drawerFrac))
+            .barFloatingStyle(barFloating(this.bottomInset, this.windowWVp, this.materialType, this.collapsed))
             // 双击回顶的判定(见 [onTabBarClick])。⚠️ 它与 `onChange` **不是一回事**:
             // 点当前那一格不换页、不走 `onChange`,但这里照样回调 —— 双击的第一下只能在这儿数到。
             .onTabBarClick((i: number) => { this.onTabBarClick(i); })
@@ -1405,7 +1285,7 @@ struct Index {
               onBallTap: () => this.expandMini(),
               onClose: () => this.closeMini(this.tabMiniRect())
             })
-            .opacity((this.barGhost ? 0 : 1) * (1 - this.drawerFrac))
+            .opacity((this.barGhost ? 0 : 1))
           }
           .width('100%')
           /**
@@ -1431,147 +1311,5 @@ struct Index {
       .width('100%')
       .height('100%')
       .backgroundColor(this.scheme().background)
-      .translate({ x: this.drawerW() * this.drawerFrac })
-      .borderRadius({
-        topLeft: 24 * this.drawerFrac,
-        bottomLeft: 24 * this.drawerFrac
-      })
-      .clip(true)
-
-      // 抽屉打开时罩住主界面:轻点收起,向左拖动跟手收起(不让触摸穿透到列表)。
-      if (this.drawerOpen) {
-        Row()
-          .width(Math.max(0, this.windowWVp - this.drawerW() * this.drawerFrac))
-          .height('100%')
-          .position({ x: this.drawerW() * this.drawerFrac, y: 0 })
-          // 不压暗主界面:主界面与抽屉同用 background 底色,压暗会让抽屉显得更白。
-          .onClick(() => { this.closeDrawer(); })
-          .gesture(
-            PanGesture({ direction: PanDirection.Left, distance: 4 })
-              .onActionStart(() => { this.drawerDragging = true; this.drawerStartFrac = 1; })
-              .onActionUpdate((e: GestureEvent) => {
-                if (!this.drawerDragging) return;
-                this.drawerFrac = this.clampFrac(1 + e.offsetX / this.drawerW());
-              })
-              .onActionEnd(() => { this.endDrawerDrag(); })
-              .onActionCancel(() => { this.endDrawerDrag(); })
-          )
-      }
-
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(this.scheme().background)
-  }
-
-  /// 抽屉宽度:300vp 与屏宽 78% 取小(与 Android 侧同式)。
-  private drawerW(): number {
-    const w = this.windowWVp > 0 ? this.windowWVp * 0.78 : 300;
-    return Math.min(300, w);
-  }
-
-  private clampFrac(v: number): number {
-    if (v < 0) return 0;
-    if (v > 1) return 1;
-    return v;
-  }
-
-  /// 松手:从关闭态拉开仍要过半(阈值 0.35,与 Android 一致);
-  /// 从打开态收起只要滑一小段 —— 拖过抽屉宽度的 12%(约 36~45vp)就收起。
-  private endDrawerDrag(): void {
-    if (!this.drawerDragging) return;
-    this.drawerDragging = false;
-    const wasOpen = this.drawerStartFrac > 0.5;
-    const open = wasOpen ? this.drawerFrac > 0.88 : this.drawerFrac > 0.35;
-    this.getUIContext().animateTo({ duration: 300, curve: Curve.Friction }, () => {
-      this.drawerFrac = open ? 1 : 0;
-    });
-    if (!open) {
-      setTimeout(() => {
-        if (!this.drawerDragging && this.drawerFrac < 0.01) this.drawerOpen = false;
-      }, 320);
-    }
-  }
-
-  // 仅按钮打开，分类条、分类分页和音乐分页拥有完整的左右滑动。
-  private openDrawer(): void {
-    this.drawerOpen = true;
-    this.getUIContext().animateTo({ duration: 240, curve: Curve.EaseOut }, () => { this.drawerFrac = 1; });
-  }
-
-  private closeDrawer(): void {
-    this.drawerDragging = false;
-    this.getUIContext().animateTo({ duration: 260, curve: Curve.Friction }, () => {
-      this.drawerFrac = 0;
-    });
-    setTimeout(() => { if (this.drawerFrac < 0.01) this.drawerOpen = false; }, 280);
-  }
-
-  /// 抽屉里的一行:图标圆角底 + 文字(与 Android DrawerItem 同形)。
-  /// 右侧不画 ">" 箭头:整行可点,图标与文字已表明是入口(与音阁菜单同一口径)。
-  @Builder
-  drawerItem(icon: Resource, label: string, act: () => void) {
-    Row() {
-      Row() {
-        Glyph({ symbol: icon, dim: 20, color: this.scheme().primary })
-      }
-      .width(36)
-      .height(36)
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor(withAlpha(this.scheme().primary, 0.12))
-      .borderRadius(10)
-
-      Text(label)
-        .fontSize(TypeScale.body * this.fontScale())
-        .fontColor(this.scheme().onSurface)
-        .margin({ left: 14 })
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .padding({ left: 20, right: 20, top: 12, bottom: 12 })
-    .alignItems(VerticalAlign.Center)
-    .onClick(act)
-  }
-
-  /// 抽屉底部左侧的日夜切换:当前深色就显示「日间模式」(点一下切浅色),反之亦然。
-  @Builder
-  drawerThemeToggle(dark: boolean) {
-    Row() {
-      Row() {
-        Glyph({ symbol: dark ? Sym.sun : Sym.moon, dim: 20, color: this.scheme().primary })
-      }
-      .width(36)
-      .height(36)
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor(withAlpha(this.scheme().primary, 0.12))
-      .borderRadius(10)
-
-      Text(L.s(dark ? 'drawer_light_mode' : 'drawer_dark_mode'))
-        .fontSize(TypeScale.body * this.fontScale())
-        .fontColor(this.scheme().onSurface)
-        .margin({ left: 14 })
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .padding({ left: 20, right: 20, top: 12, bottom: 12 })
-    .alignItems(VerticalAlign.Center)
-    .onClick(() => { this.toggleTheme(); })
-  }
-
-  /// 抽屉顶部「累计收听」:所有频道累计时长之和。
-  private listenTotalMs(): number {
-    const arr = this.listenStats.stats;
-    let total = 0;
-    for (let i = 0; i < arr.length; i++) total += listenedMsOf(arr[i]);
-    return total;
-  }
-
-  private toggleTheme(): void {
-    const mode: number = this.settings.themeMode;
-    const dark: boolean = mode === 2 || (mode === 0 && this.systemDark);
-    this.settings.setThemeMode(dark ? 1 : 2);
-    this.tick = this.tick + 1;
-    this.applySystemBar();
-    this.applyColorMode();
   }
 }

@@ -40,7 +40,8 @@ interface FitEntry {
 /// 0 先例的 `LazyForEach`;真机若在这页量出与节点数不符的成本,再按那一页重算(判据写进 ROADMAP)。
 @Component
 export struct FeedPage {
-  onMenu?: () => void;
+  @Prop shortcut: boolean = false;
+  onSettings?: () => void;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   onDiscover: () => void = () => {};
@@ -332,7 +333,7 @@ export struct FeedPage {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
         if (!this.subPage) {
-          ScreenHeader({ onMenu: this.onMenu,
+          ScreenHeader({ onSettings: this.onSettings, shortcut: this.shortcut,
             scheme: this.scheme,
             fontScale: this.fontScale,
             title: L.s('nav_feed'),

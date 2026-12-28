@@ -2865,7 +2865,6 @@
     {"name": "mod_channel", "value": "Canal"},
     {"name": "mod_rename", "value": "Cambiar nombre"},
     {"name": "mod_deleted", "value": "Se quitaron los accesos"},
-    {"name": "mod_switch", "value": "Cambiar escena"},
-    {"name": "mod_menu", "value": "Abrir menú"}
+    {"name": "mod_switch", "value": "Cambiar escena"}
   ]
 }

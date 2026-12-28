@@ -335,12 +335,12 @@ export function channelMiniBottom(inset: number): number {
  *   装机若读不出悬浮感,**一条一条加** —— 一次全开就不知道是哪一项起了作用。
  */
 export function barFloating(inset: number, windowWidthVp: number,
-  materialType: hdsMaterial.MaterialType, collapsed: boolean, drawerFrac: number = 0): HdsTabsFloatingStyle {
+  materialType: hdsMaterial.MaterialType, collapsed: boolean): HdsTabsFloatingStyle {
   const side = navMargin(windowWidthVp);
   const style: HdsTabsFloatingStyle = {
     barSideMargin: side,
     barBottomMargin: inset,
-    barOpacity: collapsed ? 0 : Math.max(0, 1 - drawerFrac),
+    barOpacity: collapsed ? 0 : 1,
     systemMaterialEffect: {
       materialType: materialType,
       materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE

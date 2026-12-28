@@ -173,7 +173,8 @@ export class Sym {
 /// 顶层页大标题头:标题 + 可选副标 + 右侧动作插槽 + 下方一道「梁金」细线。
 @Component
 export struct ScreenHeader {
-  onMenu?: () => void;
+  @Prop shortcut: boolean = false;
+  onSettings?: () => void;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @Prop notice: string = '';
@@ -192,17 +193,25 @@ export struct ScreenHeader {
       // (发现/音阁)动作键会差出半个副标题的高度,随机电台与设置按钮就不在
       // 同一条水平线上了(与 Android ScreenHeader 同一修法)。
       Row() {
+        if (this.shortcut && this.onSettings) {
+          Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
+            .width(44).height(44).accessibilityText(L.s('nav_settings')).onClick(() => this.onSettings?.())
+        }
         if (this.notice.length > 0) {
           Button(this.notice).fontColor(this.scheme.primary).backgroundColor(Color.Transparent)
             .fontSize(17 * this.fontScale).fontWeight(600).layoutWeight(1).height(48)
             .onClick(() => this.onNotice())
-        } else if (this.onMenu) {
-          MenuTitle({ title: this.title, scheme: this.scheme, fontScale: this.fontScale,
-            titleSize: this.titleSize || TypeScale.headlineMedium, open: this.onMenu })
-            .layoutWeight(1)
         } else {
-          Text(this.title).fontSize((this.titleSize || TypeScale.headlineMedium) * this.fontScale)
-            .fontWeight(600).fontColor(this.scheme.onBackground).layoutWeight(1)
+          Text(this.title)
+            .fontSize((this.titleSize > 0 ? this.titleSize : TypeScale.headlineMedium) * this.fontScale)
+            // **SemiBold,对齐 Android**:`ui/screens/Widgets.kt` 的 ScreenHeader
+            // 显式写了 `fontWeight = FontWeight.SemiBold`。这里原先是 Bold(700),
+            // 同一档字号下粗一档就读成"大一号"——用户反馈的"鸿蒙字体有些大",
+            // 实测两端字号表同值,字重与行数才是来源(另一处见 Components.PodcastListItem)。
+            // 写数值不写枚举:本 SDK 的 FontWeight 枚举里没有 SemiBold 这一档。
+            .fontWeight(600)
+            .fontColor(this.scheme.onBackground)
+            .layoutWeight(1)
         }
         this.action()
       }
@@ -245,7 +254,7 @@ export struct ScreenHeader {
 /// 二级页返回顶栏:返回箭头 + 标题。
 @Component
 export struct TopBar {
-  @Prop rootMenu: boolean = false;
+  @Prop rootSettings: boolean = false;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @Prop title: string;
@@ -257,22 +266,33 @@ export struct TopBar {
 
   build() {
     Row({ space: 4 }) {
-      if (this.rootMenu) {
-        MenuTitle({ title: this.title, scheme: this.scheme, fontScale: this.fontScale, titleSize: 22, open: this.onBack })
-          .layoutWeight(1)
-      } else {
-        Button() {
-          Image($r('sys.media.ohos_ic_back')).width(22).height(22).fillColor(this.scheme.onBackground)
-        }.type(ButtonType.Circle).backgroundColor(Color.Transparent).width(40).height(40)
-          .accessibilityText(L.s('action_back')).onClick(() => this.onBack())
-        Text(this.title).fontSize(TypeScale.titleLarge * this.fontScale).fontWeight(FontWeight.Medium)
-          .fontColor(this.scheme.onBackground).layoutWeight(1).maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      Button() {
+        if (this.rootSettings) {
+          Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
+        } else {
+        Image($r('sys.media.ohos_ic_back'))
+          .width(22).height(22)
+          .fillColor(this.scheme.onBackground)
+        }
       }
+      .type(ButtonType.Circle)
+      .backgroundColor(Color.Transparent)
+      .width(40).height(40)
+      .accessibilityText(L.s(this.rootSettings ? 'nav_settings' : 'action_back'))
+      .onClick(() => this.onBack())
+
+      Text(this.title)
+        .fontSize(TypeScale.titleLarge * this.fontScale)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.scheme.onBackground)
+        .layoutWeight(1)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+
       this.action()
     }
     .width('100%')
-    .padding({ left: this.rootMenu ? Metrics.pagePadding : 4, right: 12, top: 6, bottom: 6 })
+    .padding({ left: 4, right: 12, top: 6, bottom: 6 })
     .alignItems(VerticalAlign.Center)
   }
 }
@@ -465,25 +485,5 @@ export struct SquareArtwork {
     .aspectRatio(1)
     .borderRadius(this.corner)
     .clip(true)
-  }
-}
-
-@Component
-struct MenuTitle {
-  @Prop scheme: Scheme;
-  @Prop title: string;
-  @Prop fontScale: number;
-  @Prop titleSize: number;
-  open: () => void = () => {};
-
-  build() {
-    Row() {
-      Row({ space: 6 }) {
-        Text(this.title).fontSize(this.titleSize * this.fontScale).fontWeight(600).fontColor(this.scheme.onBackground)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
-        Glyph({ symbol: Sym.down, dim: 13, color: this.scheme.onSurfaceVariant })
-      }.height(48).padding({ right: 8 }).accessibilityGroup(true)
-        .accessibilityText(this.title + ' · ' + L.s('mod_menu')).onClick(() => this.open())
-    }.justifyContent(FlexAlign.Start)
   }
 }

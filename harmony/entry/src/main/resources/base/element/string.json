@@ -2865,7 +2865,6 @@
     {"name": "mod_channel", "value": "频道"},
     {"name": "mod_rename", "value": "重命名"},
     {"name": "mod_deleted", "value": "已移出失效入口"},
-    {"name": "mod_switch", "value": "切换场景"},
-    {"name": "mod_menu", "value": "打开菜单"}
+    {"name": "mod_switch", "value": "切换场景"}
   ]
 }

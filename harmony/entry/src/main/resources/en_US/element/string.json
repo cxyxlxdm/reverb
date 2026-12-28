@@ -2865,7 +2865,6 @@
     {"name": "mod_channel", "value": "Channel"},
     {"name": "mod_rename", "value": "Rename"},
     {"name": "mod_deleted", "value": "Removed unavailable shortcuts"},
-    {"name": "mod_switch", "value": "Switch scene"},
-    {"name": "mod_menu", "value": "Open menu"}
+    {"name": "mod_switch", "value": "Switch scene"}
   ]
 }
