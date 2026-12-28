@@ -823,4 +823,10 @@
     <string name="mix_start">Podcast mix</string>
     <string name="mix_loading">Finding an episode…</string>
     <string name="mix_end">End</string>
+    <string name="search_no_match">No matching shows or episodes</string>
+    <string name="search_unavailable">Can’t reach the directory right now</string>
+    <string name="search_bad_link">Unrecognized link</string>
+    <string name="search_edit_link">Edit link</string>
+    <string name="search_edit_query">Edit search</string>
+    <string name="search_reset_filter">Clear filter</string>
 </resources>

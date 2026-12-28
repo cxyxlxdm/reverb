@@ -196,12 +196,16 @@ class PodcastRepository(
             // 凭据要从 URL 里拆出来:它不该进订阅、备份与日志,只该进本机凭据账本。
             // 走 feed() 而不是直接 rss.fetch():凭据拆分、平台拦截换源(H320)与缓存兜底
             // 都只有这一处实现。搜索粘进来的小宇宙地址因此也能自动换出可访问的 RSS。
+            if (!LiveStreamSource.looksLikeStream(q)) return SearchOutcome(emptyList(), "", failed = true)
             val fetched = feed(q)
             if (fetched != null) {
                 log.i(TAG, "search via RSS ok title='${fetched.podcast.title}'")
                 return SearchOutcome(listOf(fetched.podcast), "RSS")
             }
         }
+
+        // 直链只请求用户指定的来源。失败时允许编辑，避免把地址作为关键词发往公开目录。
+        if (isSearchAddress(q)) return SearchOutcome(emptyList(), "", failed = true)
 
         // 关掉内容目录(`CATALOG=false`)的那份包到此为止:关键词检索返回的是节目列表,
         // 同样构成动态目录。用 BuildConfig 这个**编译期常量**做门,R8 会把下面整段连同
@@ -211,41 +215,24 @@ class PodcastRepository(
             return SearchOutcome(emptyList(), "", failed = true)
         }
 
-        // 1) 默认源 Apple（按地区）
-        itunes.search(q, region).let {
-            if (it.isNotEmpty()) { log.i(TAG, "search via Apple count=${it.size}"); return SearchOutcome(it, "Apple Podcasts") }
-        }
-
-        // 2) 兜底 fyyd.de（无需 Key）
-        fyyd.search(q).let {
-            if (it.isNotEmpty()) { log.i(TAG, "search via fyyd count=${it.size}"); return SearchOutcome(it, "fyyd.de") }
-        }
-
-        // 3) 兜底 gpodder.net（无需 Key）
-        gpodder.search(q).let {
-            if (it.isNotEmpty()) { log.i(TAG, "search via gpodder count=${it.size}"); return SearchOutcome(it, "gpodder.net") }
-        }
-
-        log.w(TAG, "search failed, no result (queryWords=$words)")
-        return SearchOutcome(emptyList(), "", failed = true)
+        // null 代表请求或解析失败。拿到有效的空列表才算目录应答。
+        val apple = itunes.search(q, region)
+        if (!apple.isNullOrEmpty()) return SearchOutcome(apple, "Apple Podcasts")
+        val fyydResult = fyyd.search(q)
+        if (!fyydResult.isNullOrEmpty()) return SearchOutcome(fyydResult, "fyyd.de")
+        val gpodderResult = gpodder.search(q)
+        if (!gpodderResult.isNullOrEmpty()) return SearchOutcome(gpodderResult, "gpodder.net")
+        return SearchOutcome(emptyList(), "", failed = apple == null && fyydResult == null && gpodderResult == null)
     }
 
-    /** 按关键字检索单集（可直接播放）。URL 输入直接指向频道，不参与单集检索。 */
-    suspend fun searchEpisodes(query: String, region: String = ""): List<Episode> {
-        // 关掉内容目录那一档不做单集检索(同 search 的理由);编译期常量门 → R8 剔掉 ITunesSource
-        if (!com.yuyin.reverb.BuildConfig.CATALOG) return emptyList()
+    /** 直链无需单集检索。两个单集来源都失败时返回 null，保留网络失败与合法空结果的区别。 */
+    suspend fun searchEpisodes(query: String, region: String = ""): List<Episode>? {
         val q = query.trim()
-        if (q.isBlank() || q.startsWith("http", true)) return emptyList()
-        log.i(TAG, "searchEpisodes queryWords=${q.split(Regex("\\s+")).count { it.isNotEmpty() }} region='$region'")
-        val out = ArrayList<Episode>(itunes.searchEpisodes(q, region))
-        // B 站的视频粒度和「单集」是同一件事,直接并进这一路。**受 CATALOG 闸管**:
-        // 关键词检索拿到的是动态目录,与 Apple/fyyd/gpodder 同一口径(见 search() 里的那段注释)。
-        // 搜索失败不拖垮整列 —— 上面的 Apple 结果照常返回。
-        runCatching { bilibili.searchEpisodes(q) }
-            .onSuccess { out.addAll(it) }
-            .onFailure { log.w(TAG, "bilibili searchEpisodes failed") }
-        log.i(TAG, "searchEpisodes count=${out.size}")
-        return out
+        if (!com.yuyin.reverb.BuildConfig.CATALOG || q.isBlank() || isSearchAddress(q)) return null
+        val apple = itunes.searchEpisodes(q, region)
+        val video = runCatching { bilibili.searchPage(q) }
+            .onFailure { log.w(TAG, "bilibili searchEpisodes failed") }.getOrNull()
+        return if (apple == null && video == null) null else apple.orEmpty() + video.orEmpty()
     }
 
     /**
@@ -470,3 +457,9 @@ class PodcastRepository(
         }
     }
 }
+
+// 格式有误的地址也应留在直连路径，不能转发给关键词目录。
+private val addressPrefix = Regex("^(?:[a-z][a-z0-9+.-]*://|https?[:/]|www\\.)", RegexOption.IGNORE_CASE)
+
+internal fun isSearchAddress(input: String): Boolean =
+    addressPrefix.containsMatchIn(input.trim()) || BilibiliSource.looksLikeVideo(input)

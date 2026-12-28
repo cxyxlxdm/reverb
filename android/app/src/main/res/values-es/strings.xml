@@ -823,4 +823,10 @@
     <string name="mix_start">Mix de pódcasts</string>
     <string name="mix_loading">Buscando un episodio…</string>
     <string name="mix_end">Terminar</string>
+    <string name="search_no_match">No hay programas ni episodios que coincidan</string>
+    <string name="search_unavailable">No se puede acceder al catálogo ahora</string>
+    <string name="search_bad_link">Enlace no reconocido</string>
+    <string name="search_edit_link">Editar enlace</string>
+    <string name="search_edit_query">Editar búsqueda</string>
+    <string name="search_reset_filter">Quitar filtro</string>
 </resources>

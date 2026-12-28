@@ -823,4 +823,10 @@
     <string name="mix_start">Mix podcasts</string>
     <string name="mix_loading">Recherche d’un épisode…</string>
     <string name="mix_end">Terminer</string>
+    <string name="search_no_match">Aucune émission ni aucun épisode correspondant</string>
+    <string name="search_unavailable">Catalogue momentanément inaccessible</string>
+    <string name="search_bad_link">Lien non reconnu</string>
+    <string name="search_edit_link">Modifier le lien</string>
+    <string name="search_edit_query">Modifier la recherche</string>
+    <string name="search_reset_filter">Effacer le filtre</string>
 </resources>

@@ -268,6 +268,10 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
         val focusRequester = remember { FocusRequester() }
         var focused by remember { mutableStateOf(false) }
         val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
+        fun editSearch() {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
         LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -391,7 +395,12 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
                     }
                 }
                 DiscoverState.Loading -> LoadingBox()
-                DiscoverState.Empty -> EmptyHint(stringResource(R.string.load_failed))
+                DiscoverState.Empty -> SearchMessage(R.string.search_no_match, R.string.search_edit_query, ::editSearch)
+                DiscoverState.InvalidAddress -> SearchMessage(R.string.search_bad_link, R.string.search_edit_link, ::editSearch)
+                DiscoverState.Unavailable -> SearchMessage(R.string.search_unavailable, R.string.action_retry) {
+                    keyboard?.hide()
+                    vm.search(region)
+                }
                 is DiscoverState.Success -> SearchResults(s = s, vm = vm, onOpen = onOpen, scrollTopToken = scrollTopToken)
                 is DiscoverState.Live -> LiveResult(s.episode)
             }
@@ -1263,7 +1272,7 @@ private fun SearchResults(
         }
         if (tab == 0) {
             if (s.episodes.isEmpty()) {
-                EmptyHint(stringResource(R.string.search_empty_episodes))
+                SearchMessage(R.string.search_empty_episodes, R.string.search_reset_filter) { tab = 1 }
             } else {
                 LazyColumn(
                     state = episodeListState,
@@ -1309,7 +1318,7 @@ private fun SearchResults(
             }
         } else {
             if (s.podcasts.isEmpty()) {
-                EmptyHint(stringResource(R.string.search_empty_shows))
+                SearchMessage(R.string.search_empty_shows, R.string.search_reset_filter) { tab = 0 }
             } else {
                 PodcastResultList(
                     // 表头也走同一套短名:同一个屏幕上「B 站」与「Bilibili」两种写法会显得像两个源
@@ -1327,6 +1336,19 @@ private fun SearchResults(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SearchMessage(message: Int, action: Int, onAction: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(stringResource(message), style = MaterialTheme.typography.bodyLarge)
+        TextButton(onClick = onAction) { Text(stringResource(action)) }
     }
 }
 

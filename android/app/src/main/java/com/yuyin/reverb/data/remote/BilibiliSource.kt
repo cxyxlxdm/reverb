@@ -440,7 +440,10 @@ class BilibiliSource(
      * 结果天然是视频粒度,正好对上「单集」这个语义;每个视频各自成一个
      * `bilibili://video/<bvid>` 频道,点进频道页会重新取一次元信息(见 [PodcastRepository.feed])。
      */
-    suspend fun searchEpisodes(keyword: String, page: Int = 1): List<Episode> = withContext(Dispatchers.IO) {
+    suspend fun searchEpisodes(keyword: String, page: Int = 1): List<Episode> =
+        searchPage(keyword, page).orEmpty()
+
+    internal suspend fun searchPage(keyword: String, page: Int = 1): List<Episode>? = withContext(Dispatchers.IO) {
         val kw = keyword.trim()
         if (kw.isEmpty()) return@withContext emptyList()
         // 1.1.6:page_size 20 → 50(实测接口接受 50,返回仍是完整字段)。原先一页 20 条再经
@@ -456,7 +459,7 @@ class BilibiliSource(
             } else {
                 com.yuyin.reverb.util.Logger.w(TAG, "search failed")
             }
-            return@withContext emptyList()
+            return@withContext null
         }
         val out = ArrayList<Episode>(arr.length())
         val bvids = ArrayList<String>(arr.length())

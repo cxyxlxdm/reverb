@@ -847,4 +847,10 @@
     <string name="mix_start">随心听</string>
     <string name="mix_loading">正在挑选播客…</string>
     <string name="mix_end">结束</string>
+    <string name="search_no_match">没有匹配的节目或单集</string>
+    <string name="search_unavailable">暂时连不上目录</string>
+    <string name="search_bad_link">无法识别这个地址</string>
+    <string name="search_edit_link">编辑地址</string>
+    <string name="search_edit_query">修改关键词</string>
+    <string name="search_reset_filter">清除筛选</string>
 </resources>

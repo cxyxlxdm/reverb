@@ -823,4 +823,10 @@
     <string name="mix_start">隨心聽</string>
     <string name="mix_loading">正在挑選 Podcast…</string>
     <string name="mix_end">結束</string>
+    <string name="search_no_match">沒有符合的節目或單集</string>
+    <string name="search_unavailable">暫時連不上目錄</string>
+    <string name="search_bad_link">無法辨識這個位址</string>
+    <string name="search_edit_link">編輯位址</string>
+    <string name="search_edit_query">修改關鍵字</string>
+    <string name="search_reset_filter">清除篩選</string>
 </resources>
