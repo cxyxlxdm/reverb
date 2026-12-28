@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -155,11 +154,14 @@ fun PodcastDetailScreen(preview: Podcast, onBack: () -> Unit) {
                 .padding(start = 4.dp, top = 12.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                if (LocalRootMenu.current) Icon(Icons.Rounded.Menu, stringResource(R.string.mod_menu))
-                else Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
+            if (LocalRootMenu.current) {
+                Box(Modifier.weight(1f).padding(start = 16.dp)) { MenuTitle(identity.title, onBack) }
+            } else {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
+                }
+                Spacer(Modifier.weight(1f))
             }
-            Spacer(Modifier.weight(1f))
             if (state is PodcastState.Loaded) {
                 IconButton(
                     enabled = !sharing,
