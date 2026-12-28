@@ -39,6 +39,7 @@ class SettingsStore(context: Context) {
     // 沿用旧入口开关，已废弃的精简模式不参与判断。随心听模式独立保存。
     val radioEnabled = MutableStateFlow(prefs.getBoolean("radio_enabled", true))
     /** 投播(默认**开**):播放页顶栏那颗接收端选择器。关掉即隐藏入口,已连上的会话当场断开。 */
+    val stampShortcut = MutableStateFlow(prefs.getBoolean("player_stamp_shortcut", false))
     val castEnabled = MutableStateFlow(prefs.getBoolean("cast_enabled", true))
     /** 局域网同步(默认**开**):设置里的「局域网同步」入口。关掉即隐藏入口并收起已打开的面板。 */
     val lanSyncEnabled = MutableStateFlow(prefs.getBoolean("lan_sync_enabled", true))
@@ -156,6 +157,10 @@ class SettingsStore(context: Context) {
     fun setSpectrumEnabled(v: Boolean) { prefs.edit().putBoolean("spectrum_enabled", v).apply(); spectrumEnabled.value = v }
     fun setTranscriptionEnabled(v: Boolean) { prefs.edit().putBoolean("transcription_enabled", v).apply(); transcriptionEnabled.value = v }
     fun setRadioEnabled(v: Boolean) { prefs.edit().putBoolean("radio_enabled", v).apply(); radioEnabled.value = v }
+    fun setStampShortcut(v: Boolean) {
+        prefs.edit().putBoolean("player_stamp_shortcut", v).apply()
+        stampShortcut.value = v
+    }
     fun setCastEnabled(v: Boolean) { prefs.edit().putBoolean("cast_enabled", v).apply(); castEnabled.value = v }
     fun setLanSyncEnabled(v: Boolean) { prefs.edit().putBoolean("lan_sync_enabled", v).apply(); lanSyncEnabled.value = v }
     fun setThirdPartyContentEnabled(v: Boolean) {

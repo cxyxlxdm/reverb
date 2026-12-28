@@ -2519,6 +2519,22 @@
     {
       "name": "music_existing_playlist",
       "value": "Esta lista ya existe. Selecciónala abajo."
+    },
+    {
+      "name": "player_pin_queue",
+      "value": "Fijar la cola en la barra inferior"
+    },
+    {
+      "name": "player_pin_stamp",
+      "value": "Fijar el sello en la barra inferior"
+    },
+    {
+      "name": "moment_save_picture",
+      "value": "Guardar imagen"
+    },
+    {
+      "name": "moment_system_share",
+      "value": "Compartir con el sistema"
     }
   ]
 }

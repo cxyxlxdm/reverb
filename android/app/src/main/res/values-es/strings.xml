@@ -851,4 +851,6 @@
     <string name="player_cover_tab">Portada</string>
     <string name="player_notes_tab">Resumen</string>
     <string name="player_local_output">Este dispositivo</string>
+    <string name="player_pin_queue">Fijar la cola en la barra inferior</string>
+    <string name="player_pin_stamp">Fijar el sello en la barra inferior</string>
 </resources>

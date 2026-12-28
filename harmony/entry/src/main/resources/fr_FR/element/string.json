@@ -2519,6 +2519,22 @@
     {
       "name": "music_existing_playlist",
       "value": "Cette playlist existe déjà. Sélectionnez-la ci-dessous."
+    },
+    {
+      "name": "player_pin_queue",
+      "value": "Épingler la file en bas"
+    },
+    {
+      "name": "player_pin_stamp",
+      "value": "Épingler le tampon en bas"
+    },
+    {
+      "name": "moment_save_picture",
+      "value": "Enregistrer l’image"
+    },
+    {
+      "name": "moment_system_share",
+      "value": "Partager via le système"
     }
   ]
 }

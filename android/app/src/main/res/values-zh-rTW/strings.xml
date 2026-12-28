@@ -851,4 +851,6 @@
     <string name="player_cover_tab">封面</string>
     <string name="player_notes_tab">簡介</string>
     <string name="player_local_output">本機播放</string>
+    <string name="player_pin_queue">底欄換成待播</string>
+    <string name="player_pin_stamp">底欄換成蓋章</string>
 </resources>

@@ -2519,6 +2519,22 @@
     {
       "name": "music_existing_playlist",
       "value": "This playlist already exists. Select it below."
+    },
+    {
+      "name": "player_pin_queue",
+      "value": "Pin queue to bottom bar"
+    },
+    {
+      "name": "player_pin_stamp",
+      "value": "Pin stamp to bottom bar"
+    },
+    {
+      "name": "moment_save_picture",
+      "value": "Save image"
+    },
+    {
+      "name": "moment_system_share",
+      "value": "Share via system"
     }
   ]
 }

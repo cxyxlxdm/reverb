@@ -198,6 +198,7 @@ export class SettingsStore {
   radioFullEnabled: boolean = true;
   /// 投播(默认开):播放页顶栏的系统接收端选择器。关闭即隐藏入口。
   castEnabled: boolean = true;
+  stampShortcut: boolean = false;
   /// 局域网同步(默认开):设置里的入口。关闭即隐藏入口并收起已打开的面板。
   lanSyncEnabled: boolean = true;
   /**
@@ -257,6 +258,7 @@ export class SettingsStore {
     this.transcriptionEnabled = Prefs.getBool('transcription_enabled', true);
     this.radioEnabled = Prefs.getBool('radio_enabled', true);
     this.radioFullEnabled = Prefs.getBool('radio_full_enabled', true);
+    this.stampShortcut = Prefs.getBool('player_stamp_shortcut', false);
     this.castEnabled = Prefs.getBool('cast_enabled', true);
     this.lanSyncEnabled = Prefs.getBool('lan_sync_enabled', true);
     this.audiusEnabled = Prefs.getBool('audius_enabled', false);
@@ -419,6 +421,11 @@ export class SettingsStore {
     this.radioFullEnabled = v;
     Prefs.put('radio_full_enabled', v);
   }
+  setStampShortcut(v: boolean): void {
+    this.stampShortcut = v;
+    Prefs.put('player_stamp_shortcut', v);
+  }
+
   setCastEnabled(v: boolean): void {
     this.castEnabled = v;
     Prefs.put('cast_enabled', v);

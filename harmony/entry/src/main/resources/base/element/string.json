@@ -2519,6 +2519,22 @@
     {
       "name": "music_existing_playlist",
       "value": "歌单已存在，请直接勾选"
+    },
+    {
+      "name": "player_pin_queue",
+      "value": "底栏换成待播"
+    },
+    {
+      "name": "player_pin_stamp",
+      "value": "底栏换成盖章"
+    },
+    {
+      "name": "moment_save_picture",
+      "value": "保存图片"
+    },
+    {
+      "name": "moment_system_share",
+      "value": "系统分享"
     }
   ]
 }

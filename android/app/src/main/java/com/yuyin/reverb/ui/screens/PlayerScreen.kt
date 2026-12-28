@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -167,6 +168,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
     }
     val isFavorite = favorites.any { it.id == episode.id }
 
+    val stampShortcut by container.settingsStore.stampShortcut.collectAsStateWithLifecycle()
     val stamps by container.stampStore.stamps.collectAsStateWithLifecycle()
     val currentSeal = stamps.firstOrNull { it.episodeId == episode.id }?.seal
     var moment by remember { mutableStateOf<Moment?>(null) }
@@ -312,7 +314,10 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             key(episode.id) {
                 PlayerMoreMenu(
                     episode = episode, onOpenQueue = onOpenQueue, onClose = onClose,
-                    segments = if (transcriptActions) transcriptSegments else emptyList()
+                    segments = if (transcriptActions) transcriptSegments else emptyList(),
+                    stampShortcut = stampShortcut, stamped = currentSeal != null,
+                    onOpenStamp = { sealDialogOpen = true },
+                    onChangeShortcut = container.settingsStore::setStampShortcut
                 )
             }
         }
@@ -590,7 +595,14 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                 a11yLabel = stringResource(R.string.note_add),
                 onClick = { noteAtMs = position; noteEpisode = episode; noteDialogOpen = true }
             )
-            PlayerAction(
+            if (!stampShortcut) {
+                PlayerAction(
+                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    label = stringResource(R.string.queue_title),
+                    a11yLabel = stringResource(R.string.a11y_queue),
+                    onClick = onOpenQueue
+                )
+            } else PlayerAction(
                 icon = Icons.Rounded.Verified,
                 label = stringResource(R.string.action_stamp),
                 a11yLabel = stringResource(if (currentSeal != null) R.string.stamp_edit else R.string.stamp_add),
@@ -793,7 +805,11 @@ internal fun PlayerMoreMenu(
     episode: Episode,
     onOpenQueue: () -> Unit,
     onClose: () -> Unit,
-    segments: List<TranscribedSegment> = emptyList()
+    segments: List<TranscribedSegment> = emptyList(),
+    stampShortcut: Boolean = false,
+    stamped: Boolean = false,
+    onOpenStamp: (() -> Unit)? = null,
+    onChangeShortcut: ((Boolean) -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -822,7 +838,17 @@ internal fun PlayerMoreMenu(
             Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            action(R.string.a11y_queue, Icons.AutoMirrored.Rounded.QueueMusic, onOpenQueue)
+            if (onOpenStamp == null || stampShortcut) {
+                action(R.string.a11y_queue, Icons.AutoMirrored.Rounded.QueueMusic, onOpenQueue)
+            } else {
+                action(if (stamped) R.string.stamp_edit else R.string.stamp_add, Icons.Rounded.Verified, onOpenStamp)
+            }
+            if (onChangeShortcut != null) {
+                action(
+                    if (stampShortcut) R.string.player_pin_queue else R.string.player_pin_stamp,
+                    Icons.Rounded.SwapHoriz
+                ) { onChangeShortcut(!stampShortcut) }
+            }
             if (segments.isNotEmpty()) {
                 action(R.string.transcript_export_text, Icons.Rounded.Description) { export(TranscriptExport.Format.Text) }
                 action(R.string.transcript_export_markdown, Icons.Rounded.Code) { export(TranscriptExport.Format.Markdown) }

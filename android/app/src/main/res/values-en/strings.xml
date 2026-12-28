@@ -851,4 +851,6 @@
     <string name="player_cover_tab">Cover</string>
     <string name="player_notes_tab">About</string>
     <string name="player_local_output">This device</string>
+    <string name="player_pin_queue">Pin queue to bottom bar</string>
+    <string name="player_pin_stamp">Pin stamp to bottom bar</string>
 </resources>

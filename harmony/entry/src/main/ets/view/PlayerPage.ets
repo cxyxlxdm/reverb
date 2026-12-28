@@ -25,7 +25,6 @@ import { Features } from '../Features';
 import { BilibiliSource } from '../net/BilibiliSource';
 import { Episode } from '../model/Models';
 import { GuideEpisode } from '../store/GuideEpisode';
-import { Log } from '../util/Logger';
 import type common from '@ohos.app.ability.common';
 import AVCastPicker from '@ohos.multimedia.avCastPicker';
 
@@ -56,17 +55,12 @@ export struct PlayerPage {
   onOpenPodcast: (feedUrl: string) => void = () => {};
 
   @State page: number = 0;
-  /**
-   * 离屏剪藏卡上要写的时间点。
-   *
-   * 为什么要单独存一个:进度已经不再驱动本页重渲(见 `SeekBar` / `PlaybackClock`),
-   * 那张常驻离屏的卡片若还读实时进度,截出来的图会停在**它最后一次重渲时**的时刻。
-   * 所以改成按「剪藏」的那一下取值 —— 这也更贴合「剪藏此刻」的语义:
-   * 用户按下时听到的那一秒,而不是渲染发生的那一秒。
-   */
-  @State momentPosMs: number = 0;
-  @State showSpeed: boolean = false;
-  @State showSleep: boolean = false;
+  @State showMoment: boolean = false;
+  @State exportingMoment: boolean = false;
+  // 预览时冻结单集、印记和进度，切集后仍导出点按那一刻的卡片。
+  private momentEpisode: Episode | null = null;
+  private momentPosMs: number = 0;
+  private momentSeal: string = '';
   @State showSeals: boolean = false;
   /**
    * 批注弹层的显位,与 `showSeals` 同一手法(半模态,见 `episodeActions` 的注释)。
@@ -86,7 +80,7 @@ export struct PlayerPage {
   /**
    * 批注要记的那一秒 —— **按下「写批注」那一刻的快照,不是跟随播放器的实时值**。
    *
-   * 与离屏剪藏卡的 `momentPosMs` 同因:进度已经不再驱动本页重渲(见 `SeekBar` / `PlaybackClock`),
+   * 与剪藏卡的 `momentPosMs` 同因:进度已经不再驱动本页重渲(见 `SeekBar` / `PlaybackClock`),
    * 所以这里必须显式取一次;而就算能跟随,写一句话要十几秒,期间时间会一路往后走 ——
    * 保存下来的秒与看到的那一秒不是同一秒,而"记下这一秒"正是这个功能唯一的意义(硬规矩 6)。
    */
@@ -191,10 +185,6 @@ export struct PlayerPage {
   @Builder
   podcastPlayer() {
     Column() {
-      // 顶栏:收起 | 投播 · 队列 · 倍速 · 睡眠 · 收藏
-      // 四颗作用于当前这一集的动作(保存此刻 / 剪藏 / 批注 / 盖章)不在这里 ——
-      // 顶栏在 6.1 那台(逻辑宽约 374vp)上六颗已是上限,再塞一颗「更多」就会被压到
-      // 贴住相邻图标;它们改到播放键下方一排常驻(见 `episodeActions`)。
       Row() {
         // 收起播放页:与 Android 一致用「下折角」(KeyboardArrowDown),不是返回箭头 ——
         // 这是"把全屏播放页收下去"的语义,和二级页返回不同。
@@ -218,27 +208,22 @@ export struct PlayerPage {
               .responseRegion({ x: -6, y: -10, width: 38, height: 42 })
               .accessibilityText(L.s('a11y_cast'))
           }
-          // 各图标带一点负边距,把「墨迹内缩」抵掉,可见间距才真正齐平。
-          //
-          // 为什么不是放大图标:图标是**等比缩放**的,放大时内部留白同比例变大 ——
-          // 试过把「更多」从 21 调到 26,间距反而从 18.7vp 涨到 20.0vp。
-          // 内缩量是字形自带的,只能用负边距抵消。数值来自真机像素实测
-          // (队列墨宽 19.7 / 更多 16.0 / 收藏 22.7,字形盒均为 21)。
-          this.iconAction(() => Sym.queue,
-            () => this.player.userQueue.length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant,
-            L.s('queue_title'), 0, -2, () => this.onOpenQueue())
-          // 直播不给倍速:AVPlayer 对直播流回 `Operate Not Permit: The stream is live stream,
-          // not support rate` —— 发出去只会让界面写着 1.5× 而声音不变(见 H239)。
-          // 三端一起藏,L 形与 Android 同构。
-          if (!this.liveNoTimeline()) this.speedChip()
-          this.sleepChip()
-          this.favoriteChip()
+          Text('•••')
+            .width(44).height(44)
+            .fontColor(this.scheme.onSurfaceVariant)
+            .textAlign(TextAlign.Center)
+            .accessibilityText(L.s('more'))
+            .bindMenu(this.shortcutMenu())
         }
         .alignItems(VerticalAlign.Center)
       }
       .width('100%')
       .padding({ left: 16, right: 16, top: 10, bottom: 6 })
       .alignItems(VerticalAlign.Center)
+
+      .bindSheet($$this.showMoment, this.momentPreview(), {
+        height: SheetSize.LARGE, backgroundColor: this.scheme.surface
+      })
 
       // 轮播:封面(带水墨)/ shownotes /(逐字稿)
       Swiper() {
@@ -281,6 +266,14 @@ export struct PlayerPage {
       .margin({ bottom: 10 })
 
       this.titleBlock()
+      Row() {
+        if (!this.liveNoTimeline()) this.speedChip()
+        this.sleepChip()
+        this.favoriteChip()
+      }
+      .width('100%')
+      .height(48)
+      .justifyContent(FlexAlign.SpaceAround)
       if (this.liveNoTimeline()) {
         this.liveRow()
       } else {
@@ -321,16 +314,6 @@ export struct PlayerPage {
           .fontSize(TypeScale.caption * this.fontScale)
           .fontColor(this.scheme.onSurfaceVariant)
           .margin({ top: 6 })
-      }
-      // 供 componentSnapshot 截图的剪藏卡:移到可视区外(不能用 visibility.None,那样截不到)
-      if (this.player.current !== null) {
-        MomentCard({
-          scheme: this.scheme, fontScale: this.fontScale,
-          episode: this.player.current, positionMs: this.momentPosMs,
-          seal: this.currentSeal()
-        })
-          .id('reverb-moment-card')
-          .position({ x: -2000, y: 0 })
       }
     }
     .width('100%')
@@ -705,27 +688,31 @@ export struct PlayerPage {
       .onClick(action)
   }
 
-  /**
-   * 播放键下方一排:保存此刻 / 剪藏·分享此刻 / 写批注 / 盖章。
-   *
-   * 这四项原先收在顶栏的「更多」菜单里(与 Android 的 ⋮ 同形),移出来的理由两边一样:
-   * **顶栏装不下**。本机逻辑宽约 374vp,收起 + 投播 + 队列 + 倍速 + 睡眠 + 收藏六颗
-   * 已经把「更多」压到贴住邻居;菜单入口本身在缩小,里面的动作也就越难到达。
-   * 它们都作用于"当前这一集",放在播放键正下方语义上是连贯的(Android 同轮改动同位置)。
-   *
-   * **必须带文字**:纯图标的「保存此刻」在 Android 侧被读成「下载本集」(同一枚下载箭头),
-   * 短标签用新增的 `action_save / action_clip / action_note / action_stamp`(五语种),
-   * 完整文案(`clip_save` 等)一行四等分放不下。
-   *
-   * 盖章的半模态**绑在这排 Row 上、由那一项的 onClick 置位**,不与 onClick 同节点 ——
-   * `$$` 是双向绑定,点空白处关闭时 ArkUI 会置 false,同节点的 onClick 又置回 true,
-   * 表现是「收回去 → 又弹一次」的偶发抖动(这个坑原先记在 `moreMenuChip` 上)。
-   */
+  @Builder
+  shortcutMenu() {
+    Menu() {
+      if (this.settings.stampShortcut) {
+        MenuItem({ content: L.s('queue_title') }).onClick(() => this.onOpenQueue())
+      } else {
+        MenuItem({ content: this.currentSeal().length > 0 ? L.s('stamp_edit') : L.s('stamp_add') })
+          .onClick(() => { this.showSeals = true; })
+      }
+      MenuItem({ content: this.settings.stampShortcut ? L.s('player_pin_queue') : L.s('player_pin_stamp') })
+        .onClick(() => this.settings.setStampShortcut(!this.settings.stampShortcut))
+    }
+  }
+
   @Builder
   episodeActions() {
     Row() {
-      this.actionCol(Sym.download, L.s('action_save'), L.s('clip_save'), () => { this.saveMoment(); })
-      this.actionCol(Sym.share, L.s('action_clip'), L.s('clip_moment'), () => { this.shareMoment(); })
+      this.actionCol(Sym.share, L.s('clip_share'), L.s('clip_share'), () => {
+        if (this.player.current === null || this.exportingMoment) return;
+        this.momentEpisode = this.player.current;
+        this.momentPosMs = this.player.positionMs;
+        this.momentSeal = this.currentSeal();
+        this.momentHint = '';
+        this.showMoment = true;
+      })
       this.actionCol(Sym.note, L.s('action_note'), L.s('note_add'), () => {
         // 就在这一行取位置:下面两句都要跨一个异步渲染才落地,晚取就不是"这一秒"了
         const e = this.player.current;
@@ -735,23 +722,27 @@ export struct PlayerPage {
         this.noteDraft = '';
         this.showNote = true;
       })
-      // 盖章的着色与无障碍文案都随"这一集有没有章"变,所以不能走 `actionCol`
-      // —— `@Builder` 的值参数只求值一次,状态变了也不会重算(见 `iconAction` 的 H29 注)。
-      Column({ space: 3 }) {
-        // 图标必须走 `Glyph`(SymbolGlyph):`GlyphImage` 是给 `sys.media` 位图用的,
-        // 拿它画 `sys.symbol.*` 不报错、也不出图 —— 第一版就这么写,真机上只剩四个字(见 H288)。
-        Glyph({
-          symbol: Sym.seal, dim: 22,
-          color: this.currentSeal().length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant
-        })
-        Text(L.s('action_stamp'))
-          .fontSize(TypeScale.caption * this.fontScale)
-          .fontColor(this.currentSeal().length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant)
+      if (!this.settings.stampShortcut) {
+        this.actionCol(Sym.queue, L.s('queue_title'), L.s('queue_title'), () => this.onOpenQueue())
+      } else {
+        // 盖章的着色与无障碍文案都随"这一集有没有章"变,所以不能走 `actionCol`
+        // —— `@Builder` 的值参数只求值一次,状态变了也不会重算(见 `iconAction` 的 H29 注)。
+        Column({ space: 3 }) {
+          // 图标必须走 `Glyph`(SymbolGlyph):`GlyphImage` 是给 `sys.media` 位图用的,
+          // 拿它画 `sys.symbol.*` 不报错、也不出图 —— 第一版就这么写,真机上只剩四个字(见 H288)。
+          Glyph({
+            symbol: Sym.seal, dim: 22,
+            color: this.currentSeal().length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant
+          })
+          Text(L.s('action_stamp'))
+            .fontSize(TypeScale.caption * this.fontScale)
+            .fontColor(this.currentSeal().length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant)
+        }
+        .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+        .borderRadius(12)
+        .accessibilityText(this.currentSeal().length > 0 ? L.s('stamp_edit') : L.s('stamp_add'))
+        .onClick(() => { this.showSeals = true; })
       }
-      .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-      .borderRadius(12)
-      .accessibilityText(this.currentSeal().length > 0 ? L.s('stamp_edit') : L.s('stamp_add'))
-      .onClick(() => { this.showSeals = true; })
     }
     .width('100%')
     .justifyContent(FlexAlign.SpaceEvenly)
@@ -896,58 +887,54 @@ export struct PlayerPage {
     this.showNote = false;
   }
 
-  /**
-   * 把「此刻」的时刻写进离屏卡片,并等它真正重渲完再截图。
-   *
-   * 卡片是常驻离屏的(不能用 `visibility.None`,那样截不到),而进度已不再驱动本页重渲,
-   * 所以必须显式赋值 + 让出一帧 —— 状态改完到渲染出来隔一个 vsync,
-   * 立刻截图会拿到**改之前**的那一帧。48ms 给足两帧余量;这条路径本来就是异步的
-   * (写文件 + 拉起分享面板),用户感知不到。
-   */
-  private async armMomentCard(): Promise<void> {
-    this.momentPosMs = this.player.positionMs;
-    await new Promise<void>((resolve: () => void) => setTimeout(resolve, 48));
+  @Builder
+  momentPreview() {
+    Scroll() {
+      Column({ space: 16 }) {
+        if (this.momentEpisode !== null) {
+          MomentCard({
+            scheme: this.scheme, fontScale: this.fontScale,
+            episode: this.momentEpisode, positionMs: this.momentPosMs, seal: this.momentSeal
+          }).id('reverb-moment-card')
+        }
+        Button(L.s('moment_save_picture')).width('86%').enabled(!this.exportingMoment)
+          .onClick(() => { this.exportMoment(true); })
+        Button(L.s('moment_system_share')).width('86%').enabled(!this.exportingMoment)
+          .onClick(() => { this.exportMoment(false); })
+        Button(L.s('action_cancel')).width('86%').enabled(!this.exportingMoment)
+          .onClick(() => { this.showMoment = false; })
+      }.width('100%').padding({ top: 28, bottom: 28 })
+    }.width('100%')
   }
 
-  /// 剪藏 · 分享此刻:同样截图成 PNG,但交给系统分享面板而不是存相册。
-  /// 对应 Android MoreMenu 的 onClip(那边走 ShareCards.share)。
-  private async shareMoment(): Promise<void> {
-    const e = this.player.current;
-    if (e === null) return;
+  private async exportMoment(save: boolean): Promise<void> {
+    if (this.exportingMoment || !this.showMoment || this.momentEpisode === null) return;
+    this.exportingMoment = true;
     const ui = this.getUIContext();
     const ctx = ui.getHostContext() as common.UIAbilityContext;
-    const artworkRequested = this.settings.thirdPartyContentEnabled;
-    await this.armMomentCard();
-    const png = await snapshotToPng(ui, ctx, 'reverb-moment-card', 'reverb-moment.png', artworkRequested);
-    if (png === null) {
+    try {
+      const png = await snapshotToPng(ui, ctx, 'reverb-moment-card', 'reverb-moment.png',
+        this.settings.thirdPartyContentEnabled);
+      if (!this.showMoment) return;
+      if (png === null) {
+        this.momentHint = L.s('moment_failed');
+      } else if (save) {
+        const ok = await saveToGallery(ctx, png);
+        this.momentHint = ok ? L.s('moment_saved') : L.s('moment_saved_partial');
+      } else if (!await Files.shareImage(ctx, L.s('clip_share'), png)) {
+        this.momentHint = L.s('moment_failed');
+      }
+    } catch {
       this.momentHint = L.s('moment_failed');
-      return;
+    } finally {
+      this.showMoment = false;
+      this.exportingMoment = false;
     }
-    const ok = await Files.shareImage(ctx, L.s('clip_share'), png);
-    if (!ok) this.momentHint = L.s('moment_failed');
-  }
-
-  private async saveMoment(): Promise<void> {
-    const e = this.player.current;
-    if (e === null) return;
-    const ui = this.getUIContext();
-    const ctx = ui.getHostContext() as common.UIAbilityContext;
-    const artworkRequested = this.settings.thirdPartyContentEnabled;
-    await this.armMomentCard();
-    const png = await snapshotToPng(ui, ctx, 'reverb-moment-card', 'reverb-moment.png', artworkRequested);
-    if (png === null) {
-      this.momentHint = L.s('moment_failed');
-      return;
-    }
-    const ok = await saveToGallery(ctx, png);
-    this.momentHint = ok ? L.s('moment_saved') : L.s('moment_saved_partial');
-    Log.i('Moment', this.momentHint);
   }
 
   @Builder
   favoriteChip() {
     // 心形衬一枚 surfaceVariant 圆底(36 见方、心 20),与 Android `FavoriteButton` 同一形态。
-    // 原先是**裸心**:顶栏里倍速与睡眠都是有底色的药丸,收藏却光秃秃一个图标,轻重不一。
     Stack() {
       Circle()
         .width(36).height(36)

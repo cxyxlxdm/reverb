@@ -851,4 +851,6 @@
     <string name="player_cover_tab">Pochette</string>
     <string name="player_notes_tab">Résumé</string>
     <string name="player_local_output">Cet appareil</string>
+    <string name="player_pin_queue">Épingler la file en bas</string>
+    <string name="player_pin_stamp">Épingler le tampon en bas</string>
 </resources>
