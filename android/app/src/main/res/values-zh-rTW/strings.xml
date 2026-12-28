@@ -866,4 +866,7 @@
     <string name="note_multiple">一集可以寫多條批註</string>
     <string name="stamp_current">目前「%1$s」· 再點一次移除</string>
     <string name="stamp_saved">已蓋章「%1$s」</string>
+    <string name="listen_stats_basis">按播放過的內容時長累計，倍速不折算。包含已合併的裝置記錄。</string>
+    <string name="listen_stats_estimate">部分時長由早期播放記錄估算。</string>
+    <string name="listen_stats_channel">按頻道</string>
 </resources>

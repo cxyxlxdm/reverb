@@ -866,4 +866,7 @@
     <string name="note_multiple">Puedes añadir varias notas por episodio.</string>
     <string name="stamp_current">Actual «%1$s» · Toca otra vez para quitarlo</string>
     <string name="stamp_saved">Sello «%1$s» aplicado</string>
+    <string name="listen_stats_basis">Se suma la duración del contenido reproducido, sin ajustar por velocidad. Se incluyen los registros combinados de otros dispositivos.</string>
+    <string name="listen_stats_estimate">Una parte se estima a partir del historial anterior.</string>
+    <string name="listen_stats_channel">Por canal</string>
 </resources>
