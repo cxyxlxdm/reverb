@@ -1037,4 +1037,8 @@
     <string name="mod_rename">Renommer</string>
     <string name="mod_deleted">Raccourcis supprimés</string>
     <string name="mod_switch">Changer de scène</string>
+    <string name="mod_scenes">Scènes</string>
+    <string name="mod_applyscene">Changer</string>
+    <string name="mod_presets">Modèles</string>
+    <string name="mod_more">Autres actions</string>
 </resources>

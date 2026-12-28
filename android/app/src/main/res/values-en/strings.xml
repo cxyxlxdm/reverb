@@ -1037,4 +1037,8 @@
     <string name="mod_rename">Rename</string>
     <string name="mod_deleted">Removed unavailable shortcuts</string>
     <string name="mod_switch">Switch scene</string>
+    <string name="mod_scenes">Scenes</string>
+    <string name="mod_applyscene">Switch</string>
+    <string name="mod_presets">Templates</string>
+    <string name="mod_more">More actions</string>
 </resources>

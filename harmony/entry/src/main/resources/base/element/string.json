@@ -2865,6 +2865,10 @@
     {"name": "mod_channel", "value": "频道"},
     {"name": "mod_rename", "value": "重命名"},
     {"name": "mod_deleted", "value": "已移出失效入口"},
-    {"name": "mod_switch", "value": "切换场景"}
+    {"name": "mod_switch", "value": "切换场景"},
+    {"name": "mod_scenes", "value": "使用场景"},
+    {"name": "mod_applyscene", "value": "切换"},
+    {"name": "mod_presets", "value": "布局模板"},
+    {"name": "mod_more", "value": "更多操作"}
   ]
 }

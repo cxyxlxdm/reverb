@@ -1037,4 +1037,8 @@
     <string name="mod_rename">重新命名</string>
     <string name="mod_deleted">已移除失效入口</string>
     <string name="mod_switch">切換場景</string>
+    <string name="mod_scenes">使用情境</string>
+    <string name="mod_applyscene">切換</string>
+    <string name="mod_presets">版面範本</string>
+    <string name="mod_more">更多操作</string>
 </resources>

@@ -1061,4 +1061,8 @@
     <string name="mod_rename">重命名</string>
     <string name="mod_deleted">已移出失效入口</string>
     <string name="mod_switch">切换场景</string>
+    <string name="mod_scenes">使用场景</string>
+    <string name="mod_applyscene">切换</string>
+    <string name="mod_presets">布局模板</string>
+    <string name="mod_more">更多操作</string>
 </resources>

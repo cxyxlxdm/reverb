@@ -1037,4 +1037,8 @@
     <string name="mod_rename">Cambiar nombre</string>
     <string name="mod_deleted">Se quitaron los accesos</string>
     <string name="mod_switch">Cambiar escena</string>
+    <string name="mod_scenes">Escenas</string>
+    <string name="mod_applyscene">Cambiar</string>
+    <string name="mod_presets">Plantillas</string>
+    <string name="mod_more">Más acciones</string>
 </resources>
