@@ -1,3 +1,4 @@
+import { seekPreviewX } from '../main/ets/playback/SeekPreview';
 import { describe, it, expect } from '@ohos/hypium';
 import { ChaptersFetcher } from '../main/ets/net/ChaptersFetcher';
 import { Chapter } from '../main/ets/model/Models';
@@ -9,6 +10,16 @@ import { Chapter } from '../main/ets/model/Models';
  */
 export default function chaptersTest(): void {
   describe('ChaptersFetcher', () => {
+
+    it('三小时进度条预览在两端和窄屏不越界', 0, () => {
+      const total = 10800000;
+      expect(seekPreviewX(360, 248, 0, total)).assertEqual(0);
+      expect(seekPreviewX(360, 248, total / 2, total)).assertEqual(56);
+      expect(seekPreviewX(360, 248, total, total)).assertEqual(112);
+      expect(seekPreviewX(360, 116, total + 1, total)).assertEqual(244);
+      expect(seekPreviewX(160, 160, total, total)).assertEqual(0);
+      expect(seekPreviewX(160, 116, 0, 0)).assertEqual(0);
+    });
 
     it('包装对象:startTime 秒、排序、去重、夹零、丢无标题', 0, () => {
       const text = '{ "version": "1.2.0", "chapters": ['

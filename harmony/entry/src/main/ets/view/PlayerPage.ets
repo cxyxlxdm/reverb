@@ -145,6 +145,12 @@ export struct PlayerPage {
    * 比不摆更让人怀疑是 bug(与 Android 同一条)。
    * 直播流没有时间轴,`liveNoTimeline` 那条分支已经把整块(jump/进度)藏掉了。
    */
+  private previewChapter(ms: number): string {
+    if (this.player.current === null || this.chapters.episodeId !== this.player.current.id) return '';
+    const index = this.chapters.indexAt(ms);
+    return index >= 0 && index < this.chapters.chapterList.length ? this.chapters.chapterList[index].title : '';
+  }
+
   private hasChapters(): boolean {
     const e = this.player.current;
     return e !== null && e.chaptersUrl.length > 0;
@@ -289,6 +295,7 @@ export struct PlayerPage {
           .onClick(() => this.player.togglePlayPause())
           Column() {
             SeekBar({
+              chapterAt: (ms: number) => this.previewChapter(ms),
               scheme: this.scheme, fontScale: this.fontScale, durationMs: this.player.durationMs,
               playing: this.player.isPlaying, clock: this.player.clock,
               onSeek: (ms: number) => { this.player.seekTo(ms); }
@@ -340,6 +347,7 @@ export struct PlayerPage {
             }
             // 进度条是独立组件:它自己轮询播放位置,于是进度更新不再重渲整个播放页(H64)
             SeekBar({
+              chapterAt: (ms: number) => this.previewChapter(ms),
               scheme: this.scheme,
               fontScale: this.fontScale,
               durationMs: this.player.durationMs,

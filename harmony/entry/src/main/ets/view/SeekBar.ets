@@ -1,4 +1,5 @@
-import { Scheme, TypeScale, withAlpha } from '../theme/Theme';
+import { Scheme, withAlpha } from '../theme/Theme';
+import { seekPreviewX } from '../playback/SeekPreview';
 import { PlaybackClock } from '../playback/PlaybackClock';
 import { formatTime } from './Components';
 
@@ -24,6 +25,8 @@ export struct SeekBar {
   clock: PlaybackClock | null = null;
   onSeek: (ms: number) => void = () => {};
 
+  chapterAt: (ms: number) => string = () => '';
+  @State trackWidth: number = 0;
   @State posMs: number = 0;
   /// 拖动期间显示手指位置,不被播放位置回写
   @State dragging: boolean = false;
@@ -64,6 +67,32 @@ export struct SeekBar {
 
   private shown(): number {
     return this.dragging ? this.dragValue : this.posMs;
+  }
+
+  private previewWidth(): number {
+    return Math.min(this.trackWidth, this.chapterAt(this.dragValue).length > 0 ? 248 : 116);
+  }
+
+  @Builder
+  preview() {
+    Row({ space: 8 }) {
+      Text(formatTime(this.dragValue))
+        .fontSize(14 * this.fontScale).fontWeight(FontWeight.Medium)
+        .fontFeature('"tnum" 1').fontColor(this.scheme.onPrimary).maxLines(1)
+      if (this.chapterAt(this.dragValue).length > 0) {
+        Text(this.chapterAt(this.dragValue)).layoutWeight(1)
+          .fontSize(13 * this.fontScale).fontColor(this.scheme.onPrimary)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+    }
+    .justifyContent(FlexAlign.Center)
+    .width(this.previewWidth()).height(40)
+    .padding({ left: 10, right: 10 }).backgroundColor(this.scheme.primary).borderRadius(14)
+    .position({
+      x: seekPreviewX(this.trackWidth, this.previewWidth(), this.dragValue, this.durationMs),
+      y: -48
+    })
+    .hitTestBehavior(HitTestMode.None)
   }
 
   build() {
@@ -107,15 +136,19 @@ export struct SeekBar {
         })
       Row() {
         Text(formatTime(this.shown()))
-          .fontSize(TypeScale.caption * this.fontScale)
+          .fontSize(13 * this.fontScale).fontFeature('"tnum" 1')
           .fontColor(this.scheme.onSurfaceVariant)
         Blank()
         Text(formatTime(this.durationMs))
-          .fontSize(TypeScale.caption * this.fontScale)
+          .fontSize(13 * this.fontScale).fontFeature('"tnum" 1')
           .fontColor(this.scheme.onSurfaceVariant)
       }
       .width('100%')
+      if (this.dragging && this.durationMs > 0 && this.trackWidth > 0) {
+        this.preview()
+      }
     }
     .width('100%')
+    .onAreaChange((_old: Area, area: Area) => { this.trackWidth = Number(area.width); })
   }
 }
