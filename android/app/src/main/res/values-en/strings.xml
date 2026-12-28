@@ -510,6 +510,9 @@
     <string name="action_retry">Retry</string>
     <string name="transcript_prompt_official">The publisher provides a transcript for this episode</string>
     <string name="transcript_show">Show transcript</string>
+    <string name="transcript_resume">Back to playback %1$s</string>
+    <string name="transcript_jumped">Jumped to %1$s</string>
+    <string name="transcript_return">Return to %1$s</string>
     <string name="transcript_search">Search transcript</string>
     <string name="transcript_search_none">No matching lines</string>
     <string name="transcript_search_position">%1$d / %2$d</string>

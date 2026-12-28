@@ -1632,28 +1632,29 @@ object PlayerController {
         return true
     }
 
-    fun seekTo(ms: Long) {
+    fun seekTo(ms: Long): Boolean {
         val target = ms.coerceAtLeast(0)
-        val c = controller ?: return
+        val c = controller ?: return false
         // IDLE(出错后 / 还没装载)时 `seekTo` 不会真的动,而原先这里无条件把 `_position` 改成目标值
         // —— 进度线滑过去、播放器原地不动,读起来就是"进度条被搞坏了",还会让下一次自动重投
         // 拿着这个假位置去 seek(见 errorRetryRunnable)。所以 IDLE 下**不更新 _position**,直接返回。
         // 见 REVIEW-2026-10-25 中-1 ③。
         if (c.playbackState == Player.STATE_IDLE) {
             log.w(TAG, "STATE_IDLE 下忽略拖动 ${target}ms(播放器没装载东西,动了也是假的)")
-            return
+            return false
         }
         log.d(TAG, "seekTo ${target}ms")
         // 直播流没有可跳的时间轴:播放器还没报出时长时,duration 是 C.TIME_UNSET,
         // 拖到任何位置都只会把进度线画到一个假坐标上。有进度(点了播客文件)才放行。
         if (_current.value?.isLive == true && c.duration <= 0) {
             log.i(TAG, "直播流无时间轴,忽略拖动 ${target}ms")
-            return
+            return false
         }
         c.seekTo(target)
         _position.value = target
         // history 的进度写入还在 400ms 去抖窗口里,延后一点再让小组件读。
         appContext?.let { WidgetRefresh.request(it, force = true, delayMs = 900) }
+        return true
     }
 
     fun seekBy(deltaMs: Long) {

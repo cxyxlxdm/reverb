@@ -5,7 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import android.os.SystemClock
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.yuyin.reverb.ui.components.formatTime
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -183,7 +187,37 @@ fun TranscriptPane(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    var query by remember { mutableStateOf("") }
+    var reading by rememberSaveable(episode.id) { mutableStateOf(false) }
+    var jump by remember(episode.id) { mutableStateOf<TranscriptJump?>(null) }
+    var query by remember(episode.id) { mutableStateOf("") }
+    LaunchedEffect(searching, episode.id) {
+        if (searching) reading = true else query = ""
+    }
+    // animateScrollToItem 也产生滚动，只用手指拖动判断用户正在翻阅。
+    LaunchedEffect(listState, episode.id) {
+        listState.interactionSource.interactions.collect {
+            if (it is DragInteraction.Start) reading = true
+        }
+    }
+    LaunchedEffect(jump) {
+        val pending = jump ?: return@LaunchedEffect
+        delay((pending.expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+        if (jump == pending) jump = null
+    }
+
+    fun seekLine(target: Long) {
+        val before = PlayerController.position.value
+        if (PlayerController.current.value?.id == episode.id && PlayerController.seekTo(target)) {
+            jump = TranscriptJump.record(jump, before, target, SystemClock.elapsedRealtime())
+        }
+    }
+
+    fun resumeFollow() {
+        onSearchingChange(false)
+        query = ""
+        reading = false
+    }
+
     var cursor by remember { mutableIntStateOf(0) }
     val trimmedQuery = query.trim()
     val search = remember(segments, trimmedQuery) { TranscriptSearch.find(segments, trimmedQuery) }
@@ -192,7 +226,7 @@ fun TranscriptPane(
 
     fun showLine(index: Int, seek: Boolean) {
         val seg = segments.getOrNull(index) ?: return
-        if (seek) PlayerController.seekTo(seg.startMs.toLong())
+        if (seek) seekLine(seg.startMs.toLong())
         scope.launch { runCatching { listState.animateScrollToItem((index - 2).coerceAtLeast(0)) } }
     }
 
@@ -245,14 +279,40 @@ fun TranscriptPane(
                         }
                         TranscriptList(
                             segments, tail, currentIndex, nowMs,
-                            // 搜索开着的时候别跟着播放位置滚 —— 用户正在看的是搜到的那一行
-                            autoScroll = active && !(searching && trimmedQuery.isNotEmpty()),
+                            autoScroll = active && !reading && !searching,
                             wordHighlight,
                             listState,
                             search.rangesByIndex,
                             translations = translationLines,
-                            showTranslation = translationShows
+                            showTranslation = translationShows,
+                            onSeek = ::seekLine,
+                            modifier = Modifier.weight(1f)
                         )
+                        val pending = jump
+                        if (pending != null) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    stringResource(R.string.transcript_jumped, formatTime(pending.targetMs)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = {
+                                    if (PlayerController.current.value?.id == episode.id &&
+                                        PlayerController.seekTo(pending.originMs)) {
+                                        jump = null
+                                        resumeFollow()
+                                    }
+                                }) { Text(stringResource(R.string.transcript_return, formatTime(pending.originMs))) }
+                            }
+                        } else if (reading || searching) {
+                            TextButton(
+                                onClick = ::resumeFollow,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) { Text(stringResource(R.string.transcript_resume, formatTime(position))) }
+                        }
                     }
                 }
 
@@ -373,30 +433,12 @@ private fun TranscriptList(
     listState: LazyListState,
     searchRanges: Map<Int, List<IntRange>>,
     translations: List<String>,
-    showTranslation: Boolean
+    showTranslation: Boolean,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-
-    /**
-     * 当前句滚进视线。**只在用户没有手动滚动时**才自动跟随 ——
-     * 否则往上翻看前文会被一次次拽回来。手指一碰就停,4 秒后恢复跟随。
-     *
-     * **必须只认真正的手指拖动**(`DragInteraction`),不能用 `isScrollInProgress`:
-     * 下面那次 `animateScrollToItem` 自己也会把 `isScrollInProgress` 置真,于是
-     * "自动滚动"把自己判成了"用户在滚",接着 4 秒内不再跟随;4 秒后滚一次、又把自己
-     * 禁言 4 秒 …… 净效果是**每 4 秒才跳一下**,看上去就是高亮压根不跟着念。
-     * 这是用户报的"高亮根本不会跟随语音播放切换"的另一半原因。
-     */
-    var userScrolledAt by remember { mutableStateOf(0L) }
-    LaunchedEffect(listState.interactionSource) {
-        listState.interactionSource.interactions.collect { i ->
-            if (i is DragInteraction.Start || i is DragInteraction.Stop) {
-                userScrolledAt = System.currentTimeMillis()
-            }
-        }
-    }
     LaunchedEffect(currentIndex, autoScroll) {
         if (!autoScroll || currentIndex < 0) return@LaunchedEffect
-        if (System.currentTimeMillis() - userScrolledAt < 4000) return@LaunchedEffect
         // 往上留两行:当前句落在偏上的位置,下面还没读到的文字能多看见几行
         runCatching { listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0)) }
     }
@@ -404,7 +446,7 @@ private fun TranscriptList(
     // 搜索命中的底色。半透明强调色叠在正文之上:词级高亮那层仍在,两种信息不互相盖掉
     val mark = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
 
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxWidth()) {
         itemsIndexed(segments) { i, seg ->
             val isCurrent = i == currentIndex
             // 点一句跳到那儿 —— 逐字稿最实用的一点。不要涟漪:密排文字上那一片水波很吵
@@ -431,7 +473,7 @@ private fun TranscriptList(
                 Modifier
                     .fillMaxWidth()
                     .clickable(interactionSource = interaction, indication = null) {
-                        PlayerController.seekTo(seg.startMs.toLong())
+                        onSeek(seg.startMs.toLong())
                     }
                     // 段首多留一块(见文件头 PARA_LINES 那条注释);段内只留 LINE_GAP
                     .padding(top = (if (i > 0 && i % PARA_LINES == 0) PARA_GAP else 0).dp, bottom = LINE_GAP.dp)

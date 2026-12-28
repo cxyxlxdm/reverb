@@ -510,6 +510,9 @@
     <string name="action_retry">Reintentar</string>
     <string name="transcript_prompt_official">El editor ofrece una transcripción de este episodio</string>
     <string name="transcript_show">Ver transcripción</string>
+    <string name="transcript_resume">Volver a la reproducción %1$s</string>
+    <string name="transcript_jumped">Posición %1$s</string>
+    <string name="transcript_return">Volver a %1$s</string>
     <string name="transcript_search">Buscar en la transcripción</string>
     <string name="transcript_search_none">Ninguna línea coincide</string>
     <string name="transcript_search_position">%1$d / %2$d</string>

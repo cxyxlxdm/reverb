@@ -510,6 +510,9 @@
     <string name="action_retry">重試</string>
     <string name="transcript_prompt_official">這一集發布方提供了逐字稿</string>
     <string name="transcript_show">檢視逐字稿</string>
+    <string name="transcript_resume">回到正在聽 %1$s</string>
+    <string name="transcript_jumped">已跳到 %1$s</string>
+    <string name="transcript_return">返回 %1$s</string>
     <string name="transcript_search">搜尋逐字稿</string>
     <string name="transcript_search_none">沒有符合的句子</string>
     <string name="transcript_search_position">%1$d / %2$d</string>
