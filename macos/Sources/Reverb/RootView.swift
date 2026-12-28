@@ -31,6 +31,10 @@ struct RootView: View {
     private var visibleSections: [Section] { Section.allCases }
 
     var body: some View {
+        DesktopFrame { windowContent }
+    }
+
+    private var windowContent: some View {
         ZStack {
         VStack(spacing: 0) {
             NavigationStack(path: $path) {
@@ -97,7 +101,6 @@ struct RootView: View {
         DissolveParticles(tick: dissolveTick, rect: dissolveRect,
                           primary: Theme.accent(settings.accentIndex))
         }
-        .frame(minWidth: 1100, minHeight: 760)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // 「这一集暂时播不了」的一次性提示(H232)。挂在外壳而不是播放页:解析失败时
         // 播放页显示的仍是**上一集**,那条提示根本不该随它出现;桌面也没有 Toast 可用。

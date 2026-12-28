@@ -625,3 +625,13 @@
 "另一台设备正在收听直播，无法交接。" = "The other device is playing a live stream. It cannot be transferred.";
 "另一台设备暂无可交接的播客。" = "No podcast is available to transfer from the other device.";
 "两台设备保持此页打开。播放播客后，在接收设备上点「在此设备继续」。" = "Keep this page open on both devices. Start a podcast, then tap “Continue on this device” on the receiving device.";
+"更多" = "More";
+"随心听" = "Podcast mix";
+"随机连播" = "Shuffle";
+"情境连播" = "Contextual";
+"随心听 · 随机连播" = "Podcast mix · Shuffle";
+"随心听 · 情境连播" = "Podcast mix · Contextual";
+"换一集" = "Another episode";
+"结束随心听" = "Stop podcast mix";
+"换一集（右键结束随心听）" = "Another episode (right-click to stop the mix)";
+"· 随心听：随机连播播客，或按时段与情境推荐" = "· Podcast mix: shuffle episodes or choose by time of day and context";

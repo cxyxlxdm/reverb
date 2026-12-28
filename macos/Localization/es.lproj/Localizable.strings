@@ -618,3 +618,13 @@
 "另一台设备正在收听直播，无法交接。" = "El otro dispositivo reproduce una emisión en directo que no se puede transferir.";
 "另一台设备暂无可交接的播客。" = "El otro dispositivo no tiene ningún pódcast para transferir.";
 "两台设备保持此页打开。播放播客后，在接收设备上点「在此设备继续」。" = "Mantén esta página abierta en ambos dispositivos. Reproduce un pódcast y elige continuar en el dispositivo receptor.";
+"更多" = "Más";
+"随心听" = "Mezcla de pódcasts";
+"随机连播" = "Aleatorio";
+"情境连播" = "Según el momento";
+"随心听 · 随机连播" = "Mezcla de pódcasts · Aleatoria";
+"随心听 · 情境连播" = "Mezcla de pódcasts · Según el momento";
+"换一集" = "Otro episodio";
+"结束随心听" = "Detener la mezcla";
+"换一集（右键结束随心听）" = "Otro episodio (clic derecho para detener la mezcla)";
+"· 随心听：随机连播播客，或按时段与情境推荐" = "· Mezcla de pódcasts: aleatoria o según el momento del día";

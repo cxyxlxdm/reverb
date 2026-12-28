@@ -529,21 +529,30 @@ struct PlayModeButton: View {
 /// 行会被 Lazy 容器回收,状态留在行里会随滚动丢失,而且「全选」要能一次改整列
 /// (与 Android `EpisodeBatchBar` 同一条理由)。
 struct EpisodeBatchToolbar: ToolbarContent {
+    @Environment(\.desktopLayout) private var layout
     /// 这一列**当前显示的**全部单集(全选按它算,调用方必须传显示的那一份)。
     let episodes: [Episode]
     @Binding var selecting: Bool
     @Binding var picked: Set<String>
     var enqueue: () -> Void
 
+    @ViewBuilder private var actions: some View {
+        Button("全选") { picked = Set(episodes.map(\.id)) }
+            .disabled(picked.count >= episodes.count)
+        Button("加入待播") { enqueue() }
+            .disabled(picked.isEmpty)
+    }
+
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Text("已选 \(picked.count)")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Button("全选") { picked = Set(episodes.map(\.id)) }
-                .disabled(picked.count >= episodes.count)
-            Button("加入待播") { enqueue() }
-                .disabled(picked.isEmpty)
+            if layout.compact {
+                Menu { actions } label: {
+                    Text("已选 \(picked.count)")
+                }
+            } else {
+                Text("已选 \(picked.count)").font(.callout).foregroundStyle(.secondary)
+                actions
+            }
             Button("完成") {
                 selecting = false
                 picked.removeAll()

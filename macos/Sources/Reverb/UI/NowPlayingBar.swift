@@ -3,6 +3,7 @@ import SwiftUI
 /// 底部常驻播放条:细进度线 + 封面 + 标题/节目 + 上一集/播放暂停/下一集;
 /// 点击信息区打开全屏播放页。纤细、优雅。
 struct NowPlayingBar: View {
+    @Environment(\.desktopLayout) private var layout
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
@@ -62,14 +63,14 @@ struct NowPlayingBar: View {
                     // 由根视图把频道压进导航栈 —— 这里不能用 `NavigationLink(value:)`。
                     if let channel = ep.channelRef {
                         Button { onOpenChannel(channel) } label: {
-                            Artwork(url: ep.artworkUrl, size: 46, corner: 8)
+                            Artwork(url: ep.artworkUrl, size: layout.artSize, corner: 8)
                         }
                         .buttonStyle(.plain)
                         .help("进入频道页")
                         .accessibilityLabel(Text("进入频道页"))
                         .pointingHandCursor()
                     } else {
-                        Artwork(url: ep.artworkUrl, size: 46, corner: 8)
+                        Artwork(url: ep.artworkUrl, size: layout.artSize, corner: 8)
                     }
                     Button { showPlayer = true } label: {
                         HStack(spacing: 0) {
@@ -135,7 +136,7 @@ struct NowPlayingBar: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .padding(.vertical, layout.barPadding)
         }
         .frame(maxWidth: .infinity)
         .background(.regularMaterial)

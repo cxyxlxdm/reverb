@@ -118,9 +118,9 @@ private struct SettingsForm: View {
                 Picker("地区", selection: $settings.regionOverride) {
                     ForEach(regions, id: \.code) { Text(LocalizedStringKey($0.name)).tag($0.code) }
                 }
-                Picker("电台模式", selection: $settings.contextualRadio) {
-                    Text("随机").tag(false)
-                    Text("情境").tag(true)
+                Picker("随心听", selection: $settings.contextualRadio) {
+                    Text("随机连播").tag(false)
+                    Text("情境连播").tag(true)
                 }
             }
 

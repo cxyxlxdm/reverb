@@ -59,6 +59,7 @@ struct DiscoverCategory: Identifiable, Hashable {
 }
 
 struct DiscoverView: View {
+    @Environment(\.desktopLayout) private var layout
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
@@ -144,8 +145,22 @@ struct DiscoverView: View {
         .onDisappear { voice.cancel() }
         .overlay(alignment: .top) { TopToast(text: toast) }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { refreshButton }
-            ToolbarItem(placement: .primaryAction) { radioButton }
+            if layout.compact {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        refreshButton
+                        Button { playMix() } label: {
+                            Label(mixAction, systemImage: radioIcon)
+                        }
+                        if player.radioMode { stopMixButton }
+                    } label: {
+                        Label("更多", systemImage: "ellipsis.circle")
+                    }
+                }
+            } else {
+                ToolbarItem(placement: .primaryAction) { refreshButton }
+                ToolbarItem(placement: .primaryAction) { radioButton }
+            }
         }
         .task { await loadPopular(initial: true) }
         // 只认**用户刚粘的那条地址**:追更的后台巡检也会触发 401,那一路不该在发现页弹框。
@@ -671,25 +686,33 @@ struct DiscoverView: View {
         Button {
             Task { await loadPopular(initial: false) }
         } label: {
-            Image(systemName: "arrow.clockwise")
+            Label("刷新", systemImage: "arrow.clockwise")
         }
         .help("刷新")
         .disabled(loading || isSearchActive)
         .noFocusRing()
     }
 
+    private var mixAction: LocalizedStringKey {
+        if player.radioMode { return "换一集" }
+        return settings.contextualRadio ? "随心听 · 情境连播" : "随心听 · 随机连播"
+    }
+
+    private func playMix() {
+        if player.radioMode { player.next() } else { startRadio() }
+    }
+
+    private var stopMixButton: some View {
+        Button("结束随心听", role: .destructive) { player.stopRadio() }
+    }
+
     private var radioButton: some View {
-        Button {
-            if player.radioMode { player.next() } else { startRadio() }
-        } label: {
-            Image(systemName: radioIcon)
+        Button(action: playMix) {
+            Label(mixAction, systemImage: radioIcon)
         }
-        .help(player.radioMode ? "下一集(右键停止电台)"
-              : (settings.contextualRadio ? "情境电台" : "随机电台"))
+        .help(Text(player.radioMode ? "换一集（右键结束随心听）" : mixAction))
         .contextMenu {
-            if player.radioMode {
-                Button("停止电台", role: .destructive) { player.stopRadio() }
-            }
+            if player.radioMode { stopMixButton }
         }
     }
 
