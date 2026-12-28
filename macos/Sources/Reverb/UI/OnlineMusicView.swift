@@ -175,7 +175,9 @@ struct MusicPages<Local: View, Mine: View>: View {
     #if os(macOS)
     @Environment(\.libraryReading) private var reading
     #endif
-    @State private var selected = 0
+    @State private var selected = NavigationStore.shared.musicPage()
+    @State private var activeScene = NavigationStore.shared.value.activeScene
+    @ObservedObject private var navStore = NavigationStore.shared
     @StateObject private var scroll = MusicScroll()
     @GestureState private var translation: CGFloat = 0
     @State private var netEase = false
@@ -406,7 +408,11 @@ struct MusicPages<Local: View, Mine: View>: View {
             // 某些鼠标/触控板横滚没有惯性结束事件，.paging 会停在半页。
             // 等实际位移停止再校正，点击或系统已对齐时不再触发第二次动画。
             ScrollViewReader { reader in
-                pager.onReceive(scroll.$page.debounce(for: .milliseconds(160), scheduler: RunLoop.main)) { page in
+                pager.task {
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    reader.scrollTo(selected, anchor: .center)
+                }.onReceive(scroll.$page.debounce(for: .milliseconds(160), scheduler: RunLoop.main)) { page in
                     let target = min(2, max(0, page.rounded()))
                     // AppKit 偶尔仍把前一页报给 scrollPosition，标题和来源菜单都要以实际落点为准。
                     guard abs(page - target) > 0.001 || selected != Int(target) else { return }
@@ -417,7 +423,14 @@ struct MusicPages<Local: View, Mine: View>: View {
                 }
             }
             #else
-            pager
+            ScrollViewReader { reader in
+                // 首次布局时 scrollPosition 可能已有目标值但没有产生位移。
+                pager.task {
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    reader.scrollTo(selected, anchor: .center)
+                }
+            }
             #endif
         } else {
             GeometryReader { proxy in
@@ -429,6 +442,7 @@ struct MusicPages<Local: View, Mine: View>: View {
                     mine().frame(width: width)
                 }.offset(x: -width * page)
                     .frame(width: width, alignment: .leading).clipped().contentShape(Rectangle())
+                    .onAppear { scroll.page = page }
                     .onChange(of: page) { scroll.page = $0 }
                     .simultaneousGesture(DragGesture(minimumDistance: 18)
                         .updating($translation) { gesture, delta, _ in
@@ -452,12 +466,18 @@ struct MusicPages<Local: View, Mine: View>: View {
         #if os(macOS)
         .onAppear {
             guard let reading else { return }
-            selected = reading.musicPage
+            if let previous = reading.musicPage { selected = previous }
             netEase = reading.netEase
         }
         .onChange(of: selected) { reading?.musicPage = $0 }
         .onChange(of: netEase) { reading?.netEase = $0 }
         #endif
+        .onAppear { navStore.remember(selected, scene: activeScene) }
+        .onChange(of: selected) { navStore.remember($0, scene: activeScene) }
+        .onChange(of: navStore.value.activeScene) { scene in
+            activeScene = scene
+            selected = navStore.musicPage()
+        }
         .task(id: selected) { editing = false }
         .sheet(isPresented: $login) { NeteaseLoginView().environmentObject(env) }
         .onDisappear {
