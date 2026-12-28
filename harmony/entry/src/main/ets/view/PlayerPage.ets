@@ -55,6 +55,12 @@ export struct PlayerPage {
   onOpenPodcast: (feedUrl: string) => void = () => {};
 
   @State page: number = 0;
+  @State focusEpisodeId: string = '';
+
+  private focused(): boolean {
+    return this.page === 2 && this.focusEpisodeId.length > 0 && this.player.current !== null &&
+      this.player.current.id === this.focusEpisodeId && this.showTranscript();
+  }
   @State showMoment: boolean = false;
   @State exportingMoment: boolean = false;
   // 预览时冻结单集、印记和进度，切集后仍导出点按那一刻的卡片。
@@ -185,45 +191,56 @@ export struct PlayerPage {
   @Builder
   podcastPlayer() {
     Column() {
-      Row() {
-        // 收起播放页:与 Android 一致用「下折角」(KeyboardArrowDown),不是返回箭头 ——
-        // 这是"把全屏播放页收下去"的语义,和二级页返回不同。
-        this.iconAction(() => Sym.down, () => this.scheme.onBackground,
-          L.s('a11y_collapse_player'), 0, 0, () => this.onBack())
-        Blank()
-        // 间距统一由这里决定(各元素的视觉盒都贴紧内容,见 iconAction 注释)
-        Row({ space: 14 }) {
-          // 投播:系统自带的接收端选择器。不引三方 SDK、不自己扫网 —— 列表与动作
-          // 由系统 AVSession 提供,本页已有的会话就是它的输入(见 AvSessionBridge)。
-          // 着色跟主题走:未投放时与其它图标同色,投放中变主色(与 Android 那枚
-          // CastConnected 的判据一致)。
-          if (this.settings.castEnabled) {
-            AVCastPicker({
-              normalColor: this.scheme.onSurfaceVariant,
-              activeColor: this.scheme.primary
-            })
-              .width(24)
-              .height(24)
-              .margin({ left: -4, right: -3 })
-              .responseRegion({ x: -6, y: -10, width: 38, height: 42 })
-              .accessibilityText(L.s('a11y_cast'))
+      if (this.focused()) {
+        Row({ space: 10 }) {
+          Text(this.player.current === null ? '' : this.player.current.podcastTitle || this.player.current.title)
+            .fontSize(TypeScale.body * this.fontScale)
+            .fontColor(this.scheme.onBackground)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+          Text(L.s('transcript_focus_exit')).height(44)
+            .fontColor(this.scheme.primary).fontSize(TypeScale.caption * this.fontScale)
+            .onClick(() => { this.focusEpisodeId = ''; })
+        }.width('100%')
+      } else {
+        Row() {
+          // 收起播放页:与 Android 一致用「下折角」(KeyboardArrowDown),不是返回箭头 ——
+          // 这是"把全屏播放页收下去"的语义,和二级页返回不同。
+          this.iconAction(() => Sym.down, () => this.scheme.onBackground,
+            L.s('a11y_collapse_player'), 0, 0, () => this.onBack())
+          Blank()
+          // 间距统一由这里决定(各元素的视觉盒都贴紧内容,见 iconAction 注释)
+          Row({ space: 14 }) {
+            // 投播:系统自带的接收端选择器。不引三方 SDK、不自己扫网 —— 列表与动作
+            // 由系统 AVSession 提供,本页已有的会话就是它的输入(见 AvSessionBridge)。
+            // 着色跟主题走:未投放时与其它图标同色,投放中变主色(与 Android 那枚
+            // CastConnected 的判据一致)。
+            if (this.settings.castEnabled) {
+              AVCastPicker({
+                normalColor: this.scheme.onSurfaceVariant,
+                activeColor: this.scheme.primary
+              })
+                .width(24)
+                .height(24)
+                .margin({ left: -4, right: -3 })
+                .responseRegion({ x: -6, y: -10, width: 38, height: 42 })
+                .accessibilityText(L.s('a11y_cast'))
+            }
+            Text('•••')
+              .width(44).height(44)
+              .fontColor(this.scheme.onSurfaceVariant)
+              .textAlign(TextAlign.Center)
+              .accessibilityText(L.s('more'))
+              .bindMenu(this.shortcutMenu())
           }
-          Text('•••')
-            .width(44).height(44)
-            .fontColor(this.scheme.onSurfaceVariant)
-            .textAlign(TextAlign.Center)
-            .accessibilityText(L.s('more'))
-            .bindMenu(this.shortcutMenu())
+          .alignItems(VerticalAlign.Center)
         }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 10, bottom: 6 })
         .alignItems(VerticalAlign.Center)
+        .bindSheet($$this.showMoment, this.momentPreview(), {
+          height: SheetSize.LARGE, backgroundColor: this.scheme.surface
+        })
       }
-      .width('100%')
-      .padding({ left: 16, right: 16, top: 10, bottom: 6 })
-      .alignItems(VerticalAlign.Center)
-
-      .bindSheet($$this.showMoment, this.momentPreview(), {
-        height: SheetSize.LARGE, backgroundColor: this.scheme.surface
-      })
 
       // 轮播:封面(带水墨)/ shownotes /(逐字稿)
       Swiper() {
@@ -237,6 +254,10 @@ export struct PlayerPage {
             player: this.player,
             translation: this.app.translations,
             active: this.page === 2,
+            focused: this.focused(),
+            onEnterReadingMode: () => {
+              if (this.player.current !== null) this.focusEpisodeId = this.player.current.id;
+            },
             playing: this.player.isPlaying,
             wordHighlight: this.settings.wordHighlight,
             episodeId: this.player.current === null ? '' : this.player.current.id,
@@ -249,71 +270,99 @@ export struct PlayerPage {
       .index(this.page)
       .loop(false)
       .indicator(false)
-      .onChange((i: number) => { this.page = i; })
+      .disableSwipe(this.focused())
+      .onChange((i: number) => {
+        this.page = i;
+        if (i !== 2) this.focusEpisodeId = '';
+      })
       .layoutWeight(1)
 
       // 页码点
-      Row({ space: 7 }) {
-        ForEach(this.pageDots(), (i: number) => {
-          Circle()
-            .width(this.page === i ? 8 : 6)
-            .height(this.page === i ? 8 : 6)
-            .fill(this.page === i ? this.scheme.primary : withAlpha(this.scheme.onSurfaceVariant, 0.45))
-        }, (i: number) => `${i}`)
-      }
-      .justifyContent(FlexAlign.Center)
-      .width('100%')
-      .margin({ bottom: 10 })
-
-      this.titleBlock()
-      Row() {
-        if (!this.liveNoTimeline()) this.speedChip()
-        this.sleepChip()
-        this.favoriteChip()
-      }
-      .width('100%')
-      .height(48)
-      .justifyContent(FlexAlign.SpaceAround)
-      if (this.liveNoTimeline()) {
-        this.liveRow()
-      } else {
-        Column() {
-          // 章节入口:显示**当前章标题**而不是"章节"两个字 —— 它本身就是有用的信息,
-          // 也让"点这里能跳章"看得出来(与 Android 播放页同形)。
-          if (this.hasChapters()) {
-            ChapterEntry({
-              scheme: this.scheme,
-              fontScale: this.fontScale,
-              store: this.chapters,
-              episodeId: this.player.current === null ? '' : this.player.current.id,
-              clock: this.player.clock,
-              onOpen: () => { this.showChapters = true; }
-            })
+      if (this.focused()) {
+        Row({ space: 12 }) {
+          Button({ type: ButtonType.Circle }) {
+            Image(this.player.isPlaying ? $r('sys.media.ohos_ic_public_pause') : $r('sys.media.ohos_ic_public_play'))
+              .width(20).height(20).fillColor(this.scheme.onPrimary)
           }
-          // 进度条是独立组件:它自己轮询播放位置,于是进度更新不再重渲整个播放页(H64)
-          SeekBar({
-            scheme: this.scheme,
-            fontScale: this.fontScale,
-            durationMs: this.player.durationMs,
-            playing: this.player.isPlaying,
-            clock: this.player.clock,
-            onSeek: (ms: number) => { this.player.seekTo(ms); }
-          })
+          .width(44).height(44).backgroundColor(this.scheme.primary)
+          .accessibilityText(L.s(this.player.isPlaying ? 'a11y_pause' : 'a11y_play'))
+          .onClick(() => this.player.togglePlayPause())
+          Column() {
+            SeekBar({
+              scheme: this.scheme, fontScale: this.fontScale, durationMs: this.player.durationMs,
+              playing: this.player.isPlaying, clock: this.player.clock,
+              onSeek: (ms: number) => { this.player.seekTo(ms); }
+            })
+          }.layoutWeight(1)
+          Stack() {
+            Glyph({ symbol: Sym.up, dim: 20, color: this.scheme.primary })
+          }.width(44).height(44)
+          .accessibilityText(L.s('transcript_focus_exit'))
+          .onClick(() => { this.focusEpisodeId = ''; })
+        }.width('100%').margin({ top: 8 })
+      } else {
+        Row({ space: 7 }) {
+          ForEach(this.pageDots(), (i: number) => {
+            Circle()
+              .width(this.page === i ? 8 : 6)
+              .height(this.page === i ? 8 : 6)
+              .fill(this.page === i ? this.scheme.primary : withAlpha(this.scheme.onSurfaceVariant, 0.45))
+          }, (i: number) => `${i}`)
+        }
+        .justifyContent(FlexAlign.Center)
+        .width('100%')
+        .margin({ bottom: 10 })
+
+        this.titleBlock()
+        Row() {
+          if (!this.liveNoTimeline()) this.speedChip()
+          this.sleepChip()
+          this.favoriteChip()
         }
         .width('100%')
-        // 章节弹层挂在这个 Column 上(见 showChapters 的注释)。高度按「标题 + 约五行 + 边距」给,
-        // 章多的集在列表内部滚动。
-        .bindSheet($$this.showChapters, this.chapterSheet(), {
-          height: 420, backgroundColor: this.scheme.surface
-        })
-      }
-      this.controls()
-      this.episodeActions()
-      if (this.momentHint.length > 0) {
-        Text(this.momentHint)
-          .fontSize(TypeScale.caption * this.fontScale)
-          .fontColor(this.scheme.onSurfaceVariant)
-          .margin({ top: 6 })
+        .height(48)
+        .justifyContent(FlexAlign.SpaceAround)
+        if (this.liveNoTimeline()) {
+          this.liveRow()
+        } else {
+          Column() {
+            // 章节入口:显示**当前章标题**而不是"章节"两个字 —— 它本身就是有用的信息,
+            // 也让"点这里能跳章"看得出来(与 Android 播放页同形)。
+            if (this.hasChapters()) {
+              ChapterEntry({
+                scheme: this.scheme,
+                fontScale: this.fontScale,
+                store: this.chapters,
+                episodeId: this.player.current === null ? '' : this.player.current.id,
+                clock: this.player.clock,
+                onOpen: () => { this.showChapters = true; }
+              })
+            }
+            // 进度条是独立组件:它自己轮询播放位置,于是进度更新不再重渲整个播放页(H64)
+            SeekBar({
+              scheme: this.scheme,
+              fontScale: this.fontScale,
+              durationMs: this.player.durationMs,
+              playing: this.player.isPlaying,
+              clock: this.player.clock,
+              onSeek: (ms: number) => { this.player.seekTo(ms); }
+            })
+          }
+          .width('100%')
+          // 章节弹层挂在这个 Column 上(见 showChapters 的注释)。高度按「标题 + 约五行 + 边距」给,
+          // 章多的集在列表内部滚动。
+          .bindSheet($$this.showChapters, this.chapterSheet(), {
+            height: 420, backgroundColor: this.scheme.surface
+          })
+        }
+        this.controls()
+        this.episodeActions()
+        if (this.momentHint.length > 0) {
+          Text(this.momentHint)
+            .fontSize(TypeScale.caption * this.fontScale)
+            .fontColor(this.scheme.onSurfaceVariant)
+            .margin({ top: 6 })
+        }
       }
     }
     .width('100%')

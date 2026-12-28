@@ -2535,6 +2535,14 @@
     {
       "name": "moment_system_share",
       "value": "系统分享"
+    },
+    {
+      "name": "transcript_focus",
+      "value": "专注阅读"
+    },
+    {
+      "name": "transcript_focus_exit",
+      "value": "退出专注"
     }
   ]
 }

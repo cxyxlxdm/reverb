@@ -2535,6 +2535,14 @@
     {
       "name": "moment_system_share",
       "value": "Share via system"
+    },
+    {
+      "name": "transcript_focus",
+      "value": "Focus"
+    },
+    {
+      "name": "transcript_focus_exit",
+      "value": "Exit focus"
     }
   ]
 }

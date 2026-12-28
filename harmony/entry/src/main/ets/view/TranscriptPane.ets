@@ -1,3 +1,4 @@
+import { TranscriptViewport } from '../util/TranscriptViewport';
 import { Scheme, TypeScale, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { PlayerController } from '../playback/PlayerController';
@@ -80,6 +81,19 @@ export struct TranscriptPane {
    * `@ObjectLink` 的嵌套属性变化没法直接 watch。
    */
   @Prop @Watch('onGate') active: boolean;
+  @Prop @Watch('onReadingModeChange') focused: boolean = false;
+  onEnterReadingMode: () => void = () => {};
+  private viewport: TranscriptViewport = new TranscriptViewport();
+
+  private onReadingModeChange(): void {
+    this.touchedAt = Date.now();
+    if (!this.active || this.store.segments.length === 0) return;
+    try {
+      this.viewport.resize(this.focused, this.scroller.currentOffset().yOffset);
+    } catch {
+      this.viewport.moved();
+    }
+  }
   @Prop @Watch('onGate') playing: boolean;
   @Prop wordHighlight: boolean;
   /**
@@ -146,6 +160,7 @@ export struct TranscriptPane {
     const e = this.player.current;
     if (e === null) return;
     this.scrolledTo = -1;
+    this.viewport.moved();
     this.closeSearch();
     this.store.prepare(e, this.uiLanguage);
     // 换集 / 换语言:在途翻译与旧译文一并作废(磁盘缓存不动,与 Apple 端 reset 同口径)
@@ -366,12 +381,12 @@ export struct TranscriptPane {
 
   build() {
     Column() {
-      if (this.store.segments.length > 0) {
+      if (!this.focused && this.store.segments.length > 0) {
         this.headBar()
       }
       // 译稿入口只在稿子齐了之后出现:流式识别期间每来一句都要重译,那是把几分钟的计算
       // 浪费在还在变的正文上(与 Android / Apple 同一条门槛)。
-      if (this.store.state === TranscriptState.Done && this.store.segments.length > 0) {
+      if (!this.focused && this.store.state === TranscriptState.Done && this.store.segments.length > 0) {
         this.translateBar()
       }
       if (this.store.state === TranscriptState.Done || this.store.state === TranscriptState.Running) {
@@ -466,6 +481,10 @@ export struct TranscriptPane {
       .padding({ left: 4, right: 4, bottom: 10 })
     } else {
       Row({ space: 14 }) {
+        Text(L.s('transcript_focus')).height(44)
+          .fontSize(TypeScale.caption * this.fontScale)
+          .fontColor(this.scheme.primary)
+          .onClick(this.onEnterReadingMode)
         Blank()
         Glyph({ symbol: Sym.search, dim: 19, color: this.scheme.onSurfaceVariant })
           .accessibilityText(L.s('transcript_search'))
@@ -569,7 +588,7 @@ export struct TranscriptPane {
               Text(this.translation.lines[index])
                 .fontSize(TypeScale.caption * this.fontScale)
                 .fontColor(this.scheme.onSurfaceVariant)
-                .lineHeight(20)
+                .lineHeight(20 * this.fontScale)
                 .width('100%')
                 .padding({ top: 2 })
             }
@@ -589,7 +608,7 @@ export struct TranscriptPane {
           Text(this.store.volatileTail)
             .fontSize(TypeScale.bodyLarge * this.fontScale)
             .fontColor(withAlpha(this.scheme.onSurfaceVariant, 0.55))
-            .lineHeight(24)
+            .lineHeight(24 * this.fontScale)
             .width('100%')
         }
       }
@@ -604,7 +623,15 @@ export struct TranscriptPane {
      * 于是自动滚动把自己判成"用户在滚",接着几秒内不再跟随,再滚一次又把自己禁言……
      * 净效果是每几秒才跳一下,看上去就是高亮压根不跟着念。这是 Android 端踩过的坑(H60)。
      */
-    .onTouch(() => { this.touchedAt = Date.now(); })
+    .onTouch(() => {
+      this.touchedAt = Date.now();
+      this.viewport.moved();
+    })
+    .onAreaChange((_old: Area, area: Area) => {
+      if (Number(area.height) <= 0) return;
+      const y = this.viewport.consume();
+      if (y >= 0) this.scroller.scrollTo({ xOffset: 0, yOffset: y, animation: false });
+    })
   }
 
   /**
@@ -612,7 +639,7 @@ export struct TranscriptPane {
    * 手指碰过之后 4 秒内不自动滚。
    */
   private autoScroll(): void {
-    if (!this.active) return;
+    if (!this.active || this.focused) return;
     // 搜索期间不跟读:用户正停在某一处命中上,播放每两句就把他拽走等于搜不了
     if (this.searchOpen && this.query.trim().length > 0) return;
     const i = this.currentIndex();
@@ -657,7 +684,7 @@ export struct TranscriptPane {
           }, (p: TextSlice, k?: number) => `${k}-${p.text}`)
         }
         .fontSize(TypeScale.bodyLarge * this.fontScale)
-        .lineHeight(24)
+        .lineHeight(24 * this.fontScale)
         .width('100%')
       } else {
         Text() {
@@ -671,7 +698,7 @@ export struct TranscriptPane {
           }, (w: TranscribedWord, k?: number) => `${k}-${w.startMs}`)
         }
         .fontSize(TypeScale.bodyLarge * this.fontScale)
-        .lineHeight(24)
+        .lineHeight(24 * this.fontScale)
         .width('100%')
       }
     } else if (this.hasMarks(index)) {
@@ -687,14 +714,14 @@ export struct TranscriptPane {
         }, (p: TextSlice, k?: number) => `${k}-${p.text}`)
       }
       .fontSize(TypeScale.bodyLarge * this.fontScale)
-      .lineHeight(24)
+      .lineHeight(24 * this.fontScale)
       .width('100%')
     } else {
       Text(seg.text)
         .fontSize(TypeScale.bodyLarge * this.fontScale)
         .fontColor(isCurrent ? this.scheme.primary : this.scheme.onSurfaceVariant)
         .fontWeight(isCurrent ? FontWeight.Medium : FontWeight.Normal)
-        .lineHeight(24)
+        .lineHeight(24 * this.fontScale)
         .width('100%')
     }
   }

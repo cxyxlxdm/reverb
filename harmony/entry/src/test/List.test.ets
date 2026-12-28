@@ -6,6 +6,7 @@ import htmlTextTest from './HtmlText.test';
 import feedGuardTest from './FeedGuard.test';
 import liveStreamTest from './LiveStream.test';
 import feedAliasResolverTest from './FeedAliasResolver.test';
+import transcriptViewportTest from './TranscriptViewport.test';
 import transcriptLinesTest from './TranscriptLines.test';
 import chaptersTest from './Chapters.test';
 import transcriptSearchExportTest from './TranscriptSearchExport.test';
@@ -31,6 +32,7 @@ export default function testsuite(): void {
   feedGuardTest();
   liveStreamTest();
   feedAliasResolverTest();
+  transcriptViewportTest();
   transcriptLinesTest();
   chaptersTest();
   transcriptSearchExportTest();
