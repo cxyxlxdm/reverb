@@ -14,8 +14,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Locale
+import com.yuyin.reverb.util.PublicationDate
 
 /**
  * 「追更」收件箱:合并**所有订阅的全部单集**,按发布时间倒序,持久化到 inbox.json。
@@ -59,7 +58,7 @@ class InboxStore(context: Context) {
             // 按 id 去重的累积池,每有一个 feed 到位即重排。
             val accumulated = LinkedHashMap<String, Episode>()
             // pubDate → 毫秒的**本次刷新**的键表:每集只解析一次,排序比较器只查表。
-            // 不这么写的代价见 sortedStable 那条(七千集 × 十万次比较 × 每次构造 SimpleDateFormat)。
+            // 不这么写的代价见 sortedStable 那条(七千集 × 十万次比较 × 每次解析时间)。
             val keys = HashMap<String, Long>()
             var latest: List<Episode> = emptyList()
             // 全量之后的两笔成本,打在日志里让装机能读到(这套数字本机造不出来,要真订阅 + 真网络)。
@@ -128,8 +127,7 @@ class InboxStore(context: Context) {
      * 稳定全序:发布时间倒序,同值按 id 升序(消闪动,理由见调用处)。
      *
      * 毫秒从 [keys] 查,**不在比较器里调 [parsePubMillis]**:全量之后一轮约七千集,
-     * 一次排序的比较次数是十万量级,而 `parsePubMillis` 每次都要 new 一个 `SimpleDateFormat`
-     * 再逐个模板试 —— 那是硬规矩 6 那条乘法(调用次数 × 每次成本)炸掉的形状,
+     * 一次排序的比较次数是十万量级,而解析组合可能要处理多种格式和时区 —— 那是硬规矩 6 那条乘法(调用次数 × 每次成本)炸掉的形状,
      * 原先 100 条时看不出来。查表是 O(1) 且无分配。
      */
     private fun sortedStable(src: Collection<Episode>, keys: Map<String, Long>): List<Episode> {
@@ -187,47 +185,9 @@ class InboxStore(context: Context) {
         }
     }
 
-    // 非 private:`parsePubDate` 的展示格式化(ui/components/Components.kt)要用这里的
-    // parsePubMillis —— 解析 RSS 日期的模板表只该有一份,不要在 UI 层再抄一遍。
     internal companion object {
         const val TAG = "InboxStore"
 
-        // RSS 发布时间常见 RFC-822,iTunes 走 ISO/日期;逐个尝试解析,失败按 0(排最后)。
-        //
-        // ⚠️ **`XXX` 那两条排在同形状的 `Z` 之前,顺序是有意的**(REVIEW-2026-10-25 低·族 B-2):
-        // SimpleDateFormat 里 `Z` 只认 `+0800` 这种**不带冒号**的偏移,而 Atom / RSS 2.0 的现代源
-        // 大量写 `+08:00`。少了 XXX 会怎样:带冒号那条对 `Z` 解析失败后,一路掉到
-        // `yyyy-MM-dd'T'HH:mm:ss`(无时区那条),而 SimpleDateFormat **允许尾部有多余文本不消费** ——
-        // 于是 `+08:00` 被**静默丢掉**,时间按**本机时区**解释。症状不是"排最后"而是"差几个小时":
-        // 国内设备上偏移正好等于本机时区时看不出来,一旦源写的是 `-05:00` 这类偏移,
-        // 单集时间就错 13 小时,追更页与"新集"判断跟着错。
-        // 两条 XXX 都排在同形状最前,先按带冒号解,解不出来再退回老格式。
-        private val patterns = listOf(
-            "EEE, dd MMM yyyy HH:mm:ss XXX",
-            "EEE, dd MMM yyyy HH:mm:ss Z",
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "EEE, dd MMM yyyy HH:mm XXX",
-            "EEE, dd MMM yyyy HH:mm Z",
-            "dd MMM yyyy HH:mm:ss Z",
-            "yyyy-MM-dd'T'HH:mm:ssXXX",
-            "yyyy-MM-dd'T'HH:mm:ssZ",
-            "yyyy-MM-dd'T'HH:mm:ss'Z'",
-            "yyyy-MM-dd'T'HH:mm:ss",
-            "yyyy-MM-dd"
-        )
-
-        fun parsePubMillis(raw: String): Long {
-            val s = raw.trim()
-            if (s.isBlank()) return 0
-            for (p in patterns) {
-                try {
-                    val fmt = SimpleDateFormat(p, Locale.ENGLISH)
-                    return fmt.parse(s)?.time ?: continue
-                } catch (e: Exception) {
-                    // 尝试下一个格式
-                }
-            }
-            return 0
-        }
+        fun parsePubMillis(raw: String): Long = PublicationDate.instant(raw)?.toEpochMilli() ?: 0L
     }
 }

@@ -18,7 +18,6 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.time.Instant
-import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -1250,7 +1249,7 @@ class BilibiliSource(
 
     private fun date(epochSec: Long): String {
         if (epochSec <= 0) return ""
-        return Instant.ofEpochSecond(epochSec).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+        return Instant.ofEpochSecond(epochSec).toString()
     }
 
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
