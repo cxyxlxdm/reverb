@@ -591,7 +591,7 @@
 "加载更多视频" = "Load more videos";
 
 /* 1.1.4 Bilibili account consent */
-"B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Bilibili account link (optional). Open Settings → Linked accounts and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous.";
+"B 站账号关联（可选）。你可以在设置 → 第三方服务 → 哔哩哔哩里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Bilibili account link (optional). Open Settings → Third-party services → Bilibili and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous.";
 
 "导入音乐" = "Import music";
 "搜索曲名或歌手" = "Song or artist";
@@ -620,7 +620,7 @@
 "还没有本地歌曲" = "No local songs yet";
 "搜索曲名、歌手或粘贴链接" = "Song, artist or link";
 "导入音频和同名 LRC 歌词，离线也能听。" = "Import audio and matching LRC lyrics for offline listening.";
-"扫码登录" = "Sign in";
+"扫码登录" = "Scan QR code";
 "按风格探索" = "Explore genres";
 "我的音乐" = "My music";
 "本地" = "Local";
@@ -736,3 +736,25 @@
 "歌单已存在，选用此歌单" = "Playlist exists. Select it";
 "“%@”的搜索结果" = "Results for “%@”";
 "链接解析结果" = "Results from link";
+"第三方服务" = "Third-party services";
+"哔哩哔哩" = "Bilibili";
+"未关联" = "Not linked";
+"已关联" = "Linked";
+"管理账号" = "Manage account";
+"哔哩哔哩账号" = "Bilibili account";
+"关联后可查看哔哩哔哩的关注和投稿。收听播客无需登录。" = "Link Bilibili to see who you follow and their posts. Podcasts require no sign-in.";
+"短信登录" = "SMS";
+"短信验证码登录" = "Sign in with an SMS code";
+"手机号" = "Phone number";
+"下一步" = "Next";
+"验证加载失败，请重试" = "Could not load verification. Try again.";
+"验证码已发送，请查收短信" = "Check your messages for the code.";
+"6 位验证码" = "6-digit code";
+"重新发送" = "Resend";
+"登录" = "Sign in";
+"获取验证失败，请重试" = "Could not start verification. Try again.";
+"验证未通过，请重试" = "Verification failed. Try again.";
+"发送太频繁，请稍后再试" = "Too many requests. Try again later.";
+"发送失败，请重试" = "Could not send the code. Try again.";
+"验证码错误或已过期" = "Code invalid or expired";
+"验证码已过期，请重新发送" = "Code expired. Request a new one.";

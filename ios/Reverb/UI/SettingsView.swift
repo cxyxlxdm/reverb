@@ -89,17 +89,6 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            // 1.1.5:第三方账号关联集中在此;B 站节目在「音阁 · 哔哩哔哩」段。
-            Section("账号关联") {
-                Button { showBiliAccount = true } label: {
-                    HStack {
-                        Label("关联 B 站账号", systemImage: "link")
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                    }
-                }
-            }
-
             Section("内容") {
                 Picker("地区", selection: $settings.regionOverride) {
                     ForEach(regions, id: \.code) { Text(LocalizedStringKey($0.name)).tag($0.code) }
@@ -159,6 +148,24 @@ struct SettingsView: View {
                 Text("在播放页查看逐字稿,完全离线转录当前单集(需 iOS 26,首次按语言下载模型)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Button { showBiliAccount = true } label: {
+                    HStack(spacing: 12) {
+                        Label("哔哩哔哩", systemImage: "link")
+                        Spacer()
+                        BiliLinkStatus(store: env.repository.biliAuthStore)
+                        Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings.bilibili")
+            } header: {
+                Text("第三方服务")
+            } footer: {
+                Text("关联后可查看哔哩哔哩的关注和投稿。收听播客无需登录。")
             }
 
             Section("提醒") {
@@ -731,5 +738,13 @@ struct FeatureSwitchSheet: View {
         .onChange(of: settings.radioEnabled) { on in
             if !on && player.current?.isLive == true { player.close() }
         }
+    }
+}
+
+private struct BiliLinkStatus: View {
+    @ObservedObject var store: BilibiliAuthStore
+    var body: some View {
+        Text(store.auth == nil ? "未关联" : "已关联")
+            .foregroundStyle(.secondary)
     }
 }

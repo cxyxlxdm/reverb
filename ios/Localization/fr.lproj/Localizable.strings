@@ -589,7 +589,7 @@
 "加载更多视频" = "Charger plus de vidéos";
 
 /* 1.1.4 Bilibili account consent */
-"B 站账号关联（可选）。你可以在设置 → 账号关联里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Liaison avec Bilibili (facultative). Ouvrez Réglages → Comptes liés et connectez-vous par QR code ou SMS pour lire les comptes suivis et leurs dernières publications, et écouter les vidéos comme des épisodes. Sans connexion, vous pouvez tout de même voir les vidéos populaires et rechercher des émissions dans la section Bilibili de la Médiathèque. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n'est envoyé qu'aux endpoints de Bilibili ; la recherche par mot-clé et la lecture restent anonymes.";
+"B 站账号关联（可选）。你可以在设置 → 第三方服务 → 哔哩哔哩里用扫码或短信验证码登录，读取你关注的账号与最新投稿，把视频当单集收听；不登录也能在音阁的哔哩哔哩段看公开热门并搜索节目。登录凭证只保存在本机 bilibili_auth.json，不进入备份、导出或日志，退出登录即删除；它只发给该视频站自己的接口，关键词搜索与播放仍不带账号信息。" = "Liaison avec Bilibili (facultative). Ouvrez Réglages → Services tiers → Bilibili et connectez-vous par QR code ou SMS pour lire les comptes suivis et leurs dernières publications, et écouter les vidéos comme des épisodes. Sans connexion, vous pouvez tout de même voir les vidéos populaires et rechercher des émissions dans la section Bilibili de la Médiathèque. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n'est envoyé qu'aux endpoints de Bilibili ; la recherche par mot-clé et la lecture restent anonymes.";
 
 "导入音乐" = "Importer";
 "搜索曲名或歌手" = "Titre ou artiste";
@@ -618,7 +618,7 @@
 "还没有本地歌曲" = "Aucun morceau local";
 "搜索曲名、歌手或粘贴链接" = "Titre, artiste ou lien";
 "导入音频和同名 LRC 歌词，离线也能听。" = "Importez vos morceaux et les paroles LRC du même nom pour une écoute hors ligne.";
-"扫码登录" = "Connexion";
+"扫码登录" = "Scanner un code QR";
 "按风格探索" = "Explorer par genre";
 "我的音乐" = "Ma musique";
 "本地" = "Local";
@@ -734,3 +734,25 @@
 "歌单已存在，选用此歌单" = "Playlist existante. La sélectionner";
 "“%@”的搜索结果" = "Résultats pour « %@ »";
 "链接解析结果" = "Résultats du lien";
+"第三方服务" = "Services tiers";
+"哔哩哔哩" = "Bilibili";
+"未关联" = "Non lié";
+"已关联" = "Lié";
+"管理账号" = "Gérer le compte";
+"哔哩哔哩账号" = "Compte Bilibili";
+"关联后可查看哔哩哔哩的关注和投稿。收听播客无需登录。" = "Liez Bilibili pour voir les comptes suivis et leurs publications. Les podcasts sont accessibles sans connexion à un compte.";
+"短信登录" = "SMS";
+"短信验证码登录" = "Connexion par code SMS";
+"手机号" = "Numéro de téléphone";
+"下一步" = "Suivant";
+"验证加载失败，请重试" = "Chargement de la vérification impossible. Réessayez.";
+"验证码已发送，请查收短信" = "Consultez vos SMS pour obtenir le code.";
+"6 位验证码" = "Code à 6 chiffres";
+"重新发送" = "Renvoyer";
+"登录" = "Se connecter";
+"获取验证失败，请重试" = "Vérification indisponible. Réessayez.";
+"验证未通过，请重试" = "Échec de la vérification. Réessayez.";
+"发送太频繁，请稍后再试" = "Trop de demandes. Réessayez plus tard.";
+"发送失败，请重试" = "Échec de l’envoi du code. Réessayez.";
+"验证码错误或已过期" = "Code incorrect ou expiré";
+"验证码已过期，请重新发送" = "Code expiré. Demandez un nouveau code.";

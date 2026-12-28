@@ -67,25 +67,30 @@ struct BilibiliFollowSheet: View {
 
     private var source: BilibiliSource { env.repository.bilibili }
 
+    private func signOut() {
+        env.repository.biliAuthStore.clear()
+        feed = []
+        following = []
+        feedOffset = ""
+        feedHasMore = false
+        followingPage = 1
+        followingHasMore = false
+        selectedUp = nil
+        qr = nil
+    }
+
     @ViewBuilder private var accountButton: some View {
+        #if os(iOS)
+        Button("管理账号") { showLoginDialog = true }
+            .accessibilityIdentifier("bilibili.manage")
+        #else
         if auth == nil && selectedUp == nil {
-            Button(NSLocalizedString("关联 B 站账号", comment: "")) {
-                showLoginDialog = true
-            }
+            Button(NSLocalizedString("关联 B 站账号", comment: "")) { showLoginDialog = true }
         }
         if auth != nil && selectedUp == nil {
-            Button(NSLocalizedString("退出登录", comment: "")) {
-                env.repository.biliAuthStore.clear()
-                feed = []
-                following = []
-                feedOffset = ""
-                feedHasMore = false
-                followingPage = 1
-                followingHasMore = false
-                selectedUp = nil
-                qr = nil
-            }
+            Button(NSLocalizedString("退出登录", comment: "")) { signOut() }
         }
+        #endif
     }
 
     private var header: some View {
@@ -116,6 +121,19 @@ struct BilibiliFollowSheet: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        if embedded {
+            content
+        } else {
+            accountPanel
+                .onReceive(env.repository.biliAuthStore.$auth) { auth = $0 }
+        }
+        #else
+        content
+        #endif
+    }
+
+    private var content: some View {
         VStack(spacing: 12) {
             #if os(iOS)
             // 音阁子页已有系统导航栏，弹窗和 UP 主页仍需自己的标题与返回操作。
@@ -172,22 +190,69 @@ struct BilibiliFollowSheet: View {
             tab = 0
             if auth == nil {
                 if hot.isEmpty { await loadHot() }
+                #if os(macOS)
                 if loginMode == .qr { await generateQr() }
+                #endif
             } else {
                 await reload()
             }
         }
-        .task(id: qr?.qrcodeKey) { await pollLoop() }
         #if os(iOS)
         .toolbar {
             if embedded && selectedUp == nil {
                 ToolbarItem(placement: .topBarTrailing) { accountButton }
             }
         }
-        #endif
+        .sheet(isPresented: $showLoginDialog) { accountPanel }
+        #else
+        .task(id: qr?.qrcodeKey) { await pollLoop() }
         .sheet(isPresented: $showLoginDialog) { loginDialog }
+        #endif
     }
 
+    #if os(iOS)
+    /// 两个入口共用账号管理。单独打开时不加载热门、关注或动态。
+    private var accountPanel: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("关联后可查看哔哩哔哩的关注和投稿。收听播客无需登录。")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    if let auth {
+                        Label("已关联", systemImage: "checkmark.circle")
+                        Text(verbatim: auth.uname).font(.headline)
+                        Button("退出登录", role: .destructive) { signOut() }
+                    } else {
+                        Picker("", selection: $loginMode) {
+                            Text("短信登录").tag(LoginMode.sms)
+                            Text("扫码登录").tag(LoginMode.qr)
+                        }
+                        .pickerStyle(.segmented)
+                        if loginMode == .qr {
+                            loginPane
+                                .task { await generateQr() }
+                                .task(id: qr?.qrcodeKey) { await pollLoop() }
+                                .onDisappear { qr = nil }
+                        } else {
+                            SmsLoginView { showLoginDialog = false }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+            }
+            .navigationTitle("哔哩哔哩账号")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("完成") {
+                        if embedded { showLoginDialog = false } else { dismiss() }
+                    }
+                }
+            }
+        }
+    }
+    #else
     /// 1.1.6:右上角入口弹的登录对话框,扫码 / 短信两个 tab。
     private var loginDialog: some View {
         VStack(spacing: 12) {
@@ -213,6 +278,8 @@ struct BilibiliFollowSheet: View {
         .frame(minWidth: 360, idealWidth: 420, minHeight: 340, idealHeight: 440)
         .preferredColorScheme(Theme.colorScheme(settings.themeMode))
     }
+
+    #endif
 
     // MARK: - 扫码登录
 
@@ -260,7 +327,7 @@ struct BilibiliFollowSheet: View {
         guard let key = qr?.qrcodeKey else { return }
         while !Task.isCancelled, env.repository.biliAuthStore.cookieHeader() == nil {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
-            guard let current = qr?.qrcodeKey, current == key else { return }
+            guard !Task.isCancelled, let current = qr?.qrcodeKey, current == key else { return }
             let result = await source.qrcodePoll(key)
             switch result.state {
             case .waiting: qrMessage = NSLocalizedString("等待扫码", comment: "")
