@@ -682,7 +682,7 @@ private fun MainShell(
                             .zIndex(if (selectedKind == 2) Z_VISIBLE else Z_HIDDEN)
                             .tabKept(selectedKind != 2)
                     ) {
-                        FeedScreen(scrollTopToken = feedTopToken, onDiscover = {
+                        FeedScreen(visible = selectedKind == 2, scrollTopToken = feedTopToken, onDiscover = {
                             select(0)
                             discoverTopToken++
                             discoveringForFeed = true

@@ -353,6 +353,30 @@
       "value": "Import subscriptions"
     },
     {
+      "name": "inbox_unheard",
+      "value": "Unplayed"
+    },
+    {
+      "name": "inbox_filter",
+      "value": "By show"
+    },
+    {
+      "name": "inbox_boundary",
+      "value": "Last visit"
+    },
+    {
+      "name": "inbox_filter_empty",
+      "value": "No episodes match these filters."
+    },
+    {
+      "name": "inbox_show_all",
+      "value": "Show all"
+    },
+    {
+      "name": "inbox_all",
+      "value": "All"
+    },
+    {
       "name": "empty_inbox_nosubs",
       "value": "Follow a show to see new episodes here."
     },

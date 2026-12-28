@@ -844,4 +844,9 @@
     <string name="inbox_failed">Échecs · %1$d</string>
     <string name="inbox_last_success">Dernière mise à jour réussie · %1$s</string>
     <string name="inbox_retry_failed">Réessayer les échecs</string>
+    <string name="inbox_unheard">Non écoutés</string>
+    <string name="inbox_filter">Par émission</string>
+    <string name="inbox_boundary">Dernière visite</string>
+    <string name="inbox_filter_empty">Aucun épisode ne correspond aux filtres.</string>
+    <string name="inbox_show_all">Tout afficher</string>
 </resources>

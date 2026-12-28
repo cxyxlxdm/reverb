@@ -353,6 +353,30 @@
       "value": "导入已有订阅"
     },
     {
+      "name": "inbox_unheard",
+      "value": "未听"
+    },
+    {
+      "name": "inbox_filter",
+      "value": "按节目筛选"
+    },
+    {
+      "name": "inbox_boundary",
+      "value": "上次读到这里"
+    },
+    {
+      "name": "inbox_filter_empty",
+      "value": "没有符合筛选条件的单集"
+    },
+    {
+      "name": "inbox_show_all",
+      "value": "显示全部"
+    },
+    {
+      "name": "inbox_all",
+      "value": "全部"
+    },
+    {
       "name": "empty_inbox_nosubs",
       "value": "订阅后，新的一集会出现在这里。"
     },

@@ -5,7 +5,9 @@ import { BackupManager } from '../store/BackupManager';
 import type common from '@ohos.app.ability.common';
 import { Scheme } from '../theme/Theme';
 import { L } from '../util/L';
-import { Episode } from '../model/Models';
+import { InboxReading, readingKey } from '../store/InboxReading';
+import { JsonFile } from '../store/JsonFile';
+import { Episode, Podcast } from '../model/Models';
 import { AppContainer } from '../AppContainer';
 import { SubscriptionStore, HistoryStore } from '../store/Stores';
 import { InboxStore } from '../store/InboxStore';
@@ -64,7 +66,15 @@ export struct FeedPage {
    * 装机实测就是这么摆着的(2026-11-09)。`refreshIfStale` 自带签名判断与防重入,重复触发无害。
    */
   @ObjectLink @Watch('onSubscriptionsChanged') subscriptions: SubscriptionStore;
-  @ObjectLink history: HistoryStore;
+  @ObjectLink @Watch('onHistoryChanged') history: HistoryStore;
+  @Prop @Watch('readSession') active: boolean = false;
+  @State rows: Episode[] = [];
+  @State boundary: number = 0;
+  @State unheard: boolean = false;
+  @State feed: string = '';
+  private previous: Record<string, string> = {};
+  private saved: Record<string, string> = {};
+  private readonly readingFile: string = 'inbox_reading.json';
   onPlayEpisode: (e: Episode, queue: Episode[], tag: string) => void = () => {};
   /**
    * 点封面进这一集所属的频道页。外壳(Index 的三个 tab 那一支)传 `openPodcastByFeed`。
@@ -94,7 +104,47 @@ export struct FeedPage {
    */
   private lastHeadId: string = '';
 
+  readSession(): void {
+    if (!this.active) return;
+    this.previous = this.saved;
+    this.updateRows(true);
+  }
+
+  onHistoryChanged(): void {
+    if (this.unheard && this.active) this.updateRows(false);
+  }
+
+  private updateRows(save: boolean): void {
+    const heard = new Set<string>();
+    if (this.unheard) {
+      for (const h of this.history.history) {
+        if (h.played || h.positionMs > 0) heard.add(h.episode.id);
+      }
+    }
+    const reading = new InboxReading(this.inbox.episodes, this.previous, this.feed, heard);
+    this.rows = reading.rows;
+    this.boundary = reading.boundary;
+    if (!save || !this.active) return;
+    const next: Record<string, string> = {};
+    for (const p of this.subscriptions.subscriptions) {
+      const key = readingKey(p.feedUrl);
+      const head = reading.heads[key] ?? this.saved[key];
+      if (head) next[key] = head;
+    }
+    this.saved = next;
+    JsonFile.writeJsonDebounced(this.readingFile, next);
+  }
+
+  private filter(url: string, unheard: boolean): void {
+    this.feed = url;
+    this.unheard = unheard;
+    this.updateRows(false);
+    this.scroller.scrollEdge(Edge.Top);
+  }
+
   aboutToAppear(): void {
+    this.saved = (JsonFile.readObject(this.readingFile) ?? {}) as Record<string, string>;
+    this.readSession();
     this.lastHeadId = this.inbox.episodes.length > 0 ? this.inbox.episodes[0].id : '';
     // 进页即按需刷新(订阅集未变则跳过,避免切 tab 反复全量刷)。
     // 原先这笔刷新挂在**音阁**的 aboutToAppear 上,因为那时「最新」是音阁的第 2 段;
@@ -110,6 +160,7 @@ export struct FeedPage {
    * `refreshing` 翻转也会进来,但那时 id 没变,自然不动。
    */
   onInboxChanged(): void {
+    if (this.active) this.updateRows(true);
     const head: string = this.inbox.episodes.length > 0 ? this.inbox.episodes[0].id : '';
     if (this.lastHeadId.length > 0 && head.length > 0 && head !== this.lastHeadId) {
       this.scroller.scrollEdge(Edge.Top);
@@ -119,6 +170,8 @@ export struct FeedPage {
 
   /// 订阅集变了 → 重聚合(理由见 [subscriptions] 字段注释)。
   onSubscriptionsChanged(): void {
+    if (!this.subscriptions.subscriptions.some((p: Podcast) => p.feedUrl === this.feed)) this.feed = '';
+    if (this.active) this.updateRows(true);
     if (this.subscriptions.subscriptions.length > 0) this.onSubscribed();
     else this.picked = new Set<string>();
     this.refreshInbox(false);
@@ -137,6 +190,38 @@ export struct FeedPage {
   /// 双击底部「追更」→ 回顶(见 [scrollTopToken])。
   onScrollTopToken(): void {
     this.scroller.scrollEdge(Edge.Top);
+  }
+
+  @Builder
+  showMenu() {
+    Menu() {
+      MenuItem({ content: L.s('inbox_show_all') }).onClick(() => this.filter('', false))
+      ForEach(this.subscriptions.subscriptions, (p: Podcast) => {
+        MenuItem({ content: p.title }).onClick(() => this.filter(p.feedUrl, this.unheard))
+      }, (p: Podcast) => p.feedUrl)
+    }
+  }
+
+  private filterTitle(): string {
+    return this.subscriptions.subscriptions.find((p: Podcast) => p.feedUrl === this.feed)?.title ?? L.s('inbox_filter');
+  }
+
+  @Builder
+  filters() {
+    Row({ space: 8 }) {
+      Button(L.s('inbox_all')).fontSize(14 * this.fontScale)
+        .backgroundColor(!this.unheard && !this.feed ? this.scheme.primary : this.scheme.surfaceVariant)
+        .fontColor(!this.unheard && !this.feed ? this.scheme.onPrimary : this.scheme.onSurfaceVariant)
+        .onClick(() => this.filter('', false))
+      Button(L.s('inbox_unheard')).fontSize(14 * this.fontScale)
+        .backgroundColor(this.unheard ? this.scheme.primary : this.scheme.surfaceVariant)
+        .fontColor(this.unheard ? this.scheme.onPrimary : this.scheme.onSurfaceVariant)
+        .onClick(() => this.filter(this.feed, !this.unheard))
+      Button(this.filterTitle()).fontSize(14 * this.fontScale).layoutWeight(1)
+        .backgroundColor(this.feed ? this.scheme.primary : this.scheme.surfaceVariant)
+        .fontColor(this.feed ? this.scheme.onPrimary : this.scheme.onSurfaceVariant)
+        .bindMenu(this.showMenu())
+    }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
   }
 
   build() {
@@ -166,26 +251,47 @@ export struct FeedPage {
               }
             } else {
               List({ scroller: this.scroller }) {
-                ForEach(this.inbox.episodes, (e: Episode) => {
+                if (this.picked.size === 0) {
+                  ListItem() { this.filters() }
+                }
+                if (this.rows.length === 0) {
                   ListItem() {
-                    EpisodeListItem({
-                      scheme: this.scheme, fontScale: this.fontScale, episode: e,
-                      showPodcastTitle: true,
-                      isCurrent: this.player.current !== null && this.player.current.id === e.id,
-                      isPlaying: this.player.isPlaying,
-                      played: this.history.isPlayed(e.id),
-                      onPlay: () => playInboxEpisode(e, this.inbox.episodes, this.onPlayEpisode),
-                      onPlayNext: () => { this.player.playNext(e); },
-                      onEnqueue: () => { this.player.enqueue(e); },
-                      showChannelJump: true, onOpenChannel: this.onOpenChannel,
-                      showBatch: true,
-                      onEnterSelection: () => { this.picked = new Set<string>([e.id]); },
-                      selectionMode: this.picked.size > 0,
-                      selected: this.picked.has(e.id),
-                      onToggleSelect: () => this.togglePick(e.id)
-                    })
+                    Column({ space: 12 }) {
+                      Text(L.s('inbox_filter_empty')).fontSize(15 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
+                      Button(L.s('inbox_show_all')).fontColor(this.scheme.onPrimary).backgroundColor(this.scheme.primary)
+                        .onClick(() => this.filter('', false))
+                    }.width('100%').padding(24)
                   }
-                }, (e: Episode) => this.rowKey(e.id))
+                }
+                ForEach(this.rows, (e: Episode, index: number) => {
+                  ListItem() {
+                    Column() {
+                      EpisodeListItem({
+                        scheme: this.scheme, fontScale: this.fontScale, episode: e,
+                        showPodcastTitle: true,
+                        isCurrent: this.player.current !== null && this.player.current.id === e.id,
+                        isPlaying: this.player.isPlaying,
+                        played: this.history.isPlayed(e.id),
+                        onPlay: () => playInboxEpisode(e, this.rows, this.onPlayEpisode),
+                        onPlayNext: () => { this.player.playNext(e); },
+                        onEnqueue: () => { this.player.enqueue(e); },
+                        showChannelJump: true, onOpenChannel: this.onOpenChannel,
+                        showBatch: true,
+                        onEnterSelection: () => { this.picked = new Set<string>([e.id]); },
+                        selectionMode: this.picked.size > 0,
+                        selected: this.picked.has(e.id),
+                        onToggleSelect: () => this.togglePick(e.id)
+                      })
+                      if (index + 1 === this.boundary) {
+                        Row({ space: 12 }) {
+                          Divider().layoutWeight(1).color(this.scheme.outline)
+                          Text(L.s('inbox_boundary')).fontSize(13 * this.fontScale).fontColor(this.scheme.primary)
+                          Divider().layoutWeight(1).color(this.scheme.outline)
+                        }.width('100%').padding(16)
+                      }
+                    }
+                  }
+                }, (e: Episode, index: number) => this.rowKey(e.id) + (index + 1 === this.boundary ? "|b" : ""))
               }
               .scrollBar(BarState.Off)
               // 顶部不再需要 CHIPS_RESERVE_H 占位行:那一层是给悬浮的**分段条**让位的,
@@ -207,7 +313,7 @@ export struct FeedPage {
       if (this.picked.size > 0) {
         EpisodeBatchBar({
           scheme: this.scheme, fontScale: this.fontScale,
-          picked: this.picked.size, total: this.inbox.episodes.length,
+          picked: this.picked.size, total: this.rows.length,
           onSelectAll: () => this.pickAll(),
           onEnqueue: () => this.enqueuePicked(),
           onExit: () => { this.picked = new Set<string>(); }
@@ -227,13 +333,13 @@ export struct FeedPage {
 
   private pickAll(): void {
     const next = new Set<string>();
-    this.inbox.episodes.forEach((e: Episode) => next.add(e.id));
+    this.rows.forEach((e: Episode) => next.add(e.id));
     this.picked = next;
   }
 
   /// 批量入队 → 提示 → 退出选择态。三步收在 `batchEnqueueAndToast` 里,四个列共用一份口径。
   private enqueuePicked(): void {
-    batchEnqueueAndToast(this.getUIContext(), this.inbox.episodes, this.picked);
+    batchEnqueueAndToast(this.getUIContext(), this.rows, this.picked);
     this.picked = new Set<string>();
   }
 

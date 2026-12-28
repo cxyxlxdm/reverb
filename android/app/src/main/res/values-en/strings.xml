@@ -844,4 +844,9 @@
     <string name="inbox_failed">Failed · %1$d</string>
     <string name="inbox_last_success">Last successful update · %1$s</string>
     <string name="inbox_retry_failed">Retry failed</string>
+    <string name="inbox_unheard">Unplayed</string>
+    <string name="inbox_filter">By show</string>
+    <string name="inbox_boundary">Last visit</string>
+    <string name="inbox_filter_empty">No episodes match these filters.</string>
+    <string name="inbox_show_all">Show all</string>
 </resources>

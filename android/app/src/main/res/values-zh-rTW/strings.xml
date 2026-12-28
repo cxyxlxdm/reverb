@@ -844,4 +844,9 @@
     <string name="inbox_failed">%1$d 個失敗</string>
     <string name="inbox_last_success">上次成功更新 %1$s</string>
     <string name="inbox_retry_failed">重試失敗項目</string>
+    <string name="inbox_unheard">未聽</string>
+    <string name="inbox_filter">依節目篩選</string>
+    <string name="inbox_boundary">上次讀到這裡</string>
+    <string name="inbox_filter_empty">沒有符合篩選條件的單集</string>
+    <string name="inbox_show_all">顯示全部</string>
 </resources>

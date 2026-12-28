@@ -1217,6 +1217,7 @@ struct Index {
               // 追更回到底栏第二格;电台挪进音阁菜单后,这一格不再受「启用电台」开关影响。
               TabContent() {
                 FeedPage({
+                  active: this.tabKind === 2,
                   scheme: this.scheme(),
                   fontScale: this.fontScale(),
                   player: this.player,

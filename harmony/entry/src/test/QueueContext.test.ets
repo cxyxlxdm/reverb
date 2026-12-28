@@ -1,3 +1,4 @@
+import { InboxReading } from '../main/ets/store/InboxReading';
 import { HOME_LATEST_MAX, playInboxEpisode } from '../main/ets/playback/InboxPlayback';
 import { describe, it, expect } from '@ohos/hypium';
 import { Episode } from '../main/ets/model/Models';
@@ -10,6 +11,25 @@ function episode(id: string): Episode {
 
 export default function queueContextTest(): void {
   describe('QueueContext', () => {
+    it('只把已订阅节目上次首集之前的单集算作新增', 0, () => {
+      const old = episode('old');
+      old.feedUrl = 'A';
+      const update = episode('update');
+      update.feedUrl = 'A';
+      const archive = episode('archive');
+      archive.feedUrl = 'B';
+      const previous = new InboxReading([old], {}, '', new Set<string>());
+      const all = [archive, update, old];
+      const now = new InboxReading(all, previous.heads, '', new Set<string>());
+      expect(now.boundary).assertEqual(1);
+      expect(now.rows[0].id).assertEqual('update');
+      const visible = new InboxReading(all, previous.heads, 'A', new Set<string>(['update']));
+      expect(visible.rows.length).assertEqual(1);
+      expect(visible.rows[0].id).assertEqual('old');
+      expect(new InboxReading([update], previous.heads, '', new Set<string>()).boundary).assertEqual(0);
+      expect(new InboxReading(all, now.heads, '', new Set<string>()).boundary).assertEqual(0);
+    });
+
     it('首页第三集仍能按追更模式续播第四集', 0, () => {
       const all = [episode('A'), episode('B'), episode('C'), episode('D')];
       const preview = all.slice(0, HOME_LATEST_MAX);

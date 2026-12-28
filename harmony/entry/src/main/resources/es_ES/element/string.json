@@ -353,6 +353,30 @@
       "value": "Importar suscripciones"
     },
     {
+      "name": "inbox_unheard",
+      "value": "Sin escuchar"
+    },
+    {
+      "name": "inbox_filter",
+      "value": "Por programa"
+    },
+    {
+      "name": "inbox_boundary",
+      "value": "Última visita"
+    },
+    {
+      "name": "inbox_filter_empty",
+      "value": "No hay episodios que coincidan."
+    },
+    {
+      "name": "inbox_show_all",
+      "value": "Mostrar todo"
+    },
+    {
+      "name": "inbox_all",
+      "value": "Todo"
+    },
+    {
       "name": "empty_inbox_nosubs",
       "value": "Sigue un programa para ver aquí sus nuevos episodios."
     },

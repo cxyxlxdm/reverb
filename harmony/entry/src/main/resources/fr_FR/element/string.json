@@ -353,6 +353,30 @@
       "value": "Importer des abonnements"
     },
     {
+      "name": "inbox_unheard",
+      "value": "Non écoutés"
+    },
+    {
+      "name": "inbox_filter",
+      "value": "Par émission"
+    },
+    {
+      "name": "inbox_boundary",
+      "value": "Dernière visite"
+    },
+    {
+      "name": "inbox_filter_empty",
+      "value": "Aucun épisode ne correspond aux filtres."
+    },
+    {
+      "name": "inbox_show_all",
+      "value": "Tout afficher"
+    },
+    {
+      "name": "inbox_all",
+      "value": "Tout"
+    },
+    {
       "name": "empty_inbox_nosubs",
       "value": "Abonnez-vous pour voir les nouveaux épisodes ici."
     },

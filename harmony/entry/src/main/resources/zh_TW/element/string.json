@@ -353,6 +353,30 @@
       "value": "匯入已有訂閱"
     },
     {
+      "name": "inbox_unheard",
+      "value": "未聽"
+    },
+    {
+      "name": "inbox_filter",
+      "value": "依節目篩選"
+    },
+    {
+      "name": "inbox_boundary",
+      "value": "上次讀到這裡"
+    },
+    {
+      "name": "inbox_filter_empty",
+      "value": "沒有符合篩選條件的單集"
+    },
+    {
+      "name": "inbox_show_all",
+      "value": "顯示全部"
+    },
+    {
+      "name": "inbox_all",
+      "value": "全部"
+    },
+    {
       "name": "empty_inbox_nosubs",
       "value": "訂閱後，新的一集會出現在這裡。"
     },

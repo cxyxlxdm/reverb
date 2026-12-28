@@ -844,4 +844,9 @@
     <string name="inbox_failed">Errores · %1$d</string>
     <string name="inbox_last_success">Última actualización correcta · %1$s</string>
     <string name="inbox_retry_failed">Reintentar fallidas</string>
+    <string name="inbox_unheard">Sin escuchar</string>
+    <string name="inbox_filter">Por programa</string>
+    <string name="inbox_boundary">Última visita</string>
+    <string name="inbox_filter_empty">No hay episodios que coincidan.</string>
+    <string name="inbox_show_all">Mostrar todo</string>
 </resources>
