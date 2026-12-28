@@ -5,7 +5,8 @@ import { BackupManager } from '../store/BackupManager';
 import type common from '@ohos.app.ability.common';
 import { Scheme } from '../theme/Theme';
 import { L } from '../util/L';
-import { InboxReading, readingKey } from '../store/InboxReading';
+import { LengthMetrics } from '@kit.ArkUI';
+import { InboxReading, readingKey, inboxPrefixCount } from '../store/InboxReading';
 import { JsonFile } from '../store/JsonFile';
 import { Episode, Podcast } from '../model/Models';
 import { AppContainer } from '../AppContainer';
@@ -51,14 +52,7 @@ export struct FeedPage {
    * 裸对象字段变了界面不重渲(这条坑记在 H26 / H27,音阁那四处交互就是它)。
    */
   @ObjectLink player: PlayerController;
-  /**
-   * 头条一变就回顶。**必须挂在这层 store 上,不能只写在刷新方法里** ——
-   * 鸿蒙的页签内容一旦建好就常驻(`aboutToAppear` 只跑一次),所以在别页改了订阅、
-   * 或别处刷新了同一个 InboxStore 时,本页没有任何"重新进来"的时机。
-   * Android 用 `LaunchedEffect(episodes.firstOrNull()?.id)`、iOS 用 `onChange(of: items.first?.id)`,
-   * 两端都是**对 store 变化反应**;这里原先只在 `refreshInbox` 末尾比对,换成别的入口改数据就不回顶
-   * (2026-11-09 装机发现:退订后回追更,列表既没去掉那一档、也没回顶)。
-   */
+  // 也接收页面外发起的刷新，浏览中不主动回顶。
   @ObjectLink @Watch('onInboxChanged') inbox: InboxStore;
   /**
    * 订阅集变了就重聚合(与 Android `LaunchedEffect(subs)` 同一口径)。
@@ -95,26 +89,26 @@ export struct FeedPage {
   @State picked: Set<string> = new Set();
 
   private app: AppContainer = AppContainer.get();
-  /// 这一页列表的滚动控制器。双击回顶([onScrollTopToken])与「更新了就从顶部看起」
-  /// ([onInboxChanged])都靠它,所以必须是字段而不是每次 build 新建。
   private scroller: Scroller = new Scroller();
-  /**
-   * 上一次看到的头条 id。**在 [aboutToAppear] 里先记基线**,首趟比对才不会把"进页"当"更新":
-   * 与 Android 的 `prev == null 时只记不跳` 同一条规矩(那边靠 effect 的初始调用,这边靠显式赋值)。
-   */
-  private lastHeadId: string = '';
+  private firstIndex: number = 0;
+  @State pendingCount: number = 0;
+
+  private reveal(): void {
+    this.updateRows(true, true);
+    this.scroller.scrollEdge(Edge.Top);
+  }
 
   readSession(): void {
     if (!this.active) return;
     this.previous = this.saved;
-    this.updateRows(true);
+    this.updateRows(true, true);
   }
 
   onHistoryChanged(): void {
     if (this.unheard && this.active) this.updateRows(false);
   }
 
-  private updateRows(save: boolean): void {
+  private updateRows(save: boolean, reveal: boolean = false): void {
     const heard = new Set<string>();
     if (this.unheard) {
       for (const h of this.history.history) {
@@ -122,9 +116,23 @@ export struct FeedPage {
       }
     }
     const reading = new InboxReading(this.inbox.episodes, this.previous, this.feed, heard);
-    this.rows = reading.rows;
-    this.boundary = reading.boundary;
-    if (!save || !this.active) return;
+    const leading = this.picked.size === 0 ? 1 : 0;
+    const index = this.firstIndex - leading;
+    const anchor = !reveal && index >= 0 && index < this.rows.length ? this.rows[index].id : '';
+    const count = !reveal && (anchor.length > 0 || this.pendingCount > 0)
+      ? inboxPrefixCount(this.rows, reading.rows) : 0;
+    const rows = count > 0 ? reading.rows.slice(count) : reading.rows;
+    const target = anchor ? rows.findIndex((e: Episode) => e.id === anchor) : -1;
+    const rect = target >= 0 && target !== index ? this.scroller.getItemRect(this.firstIndex) : null;
+    this.pendingCount = count;
+    this.rows = rows;
+    this.boundary = Math.max(0, reading.boundary - count);
+    if (rect !== null && rect.height > 0) {
+      this.scroller.scrollToIndex(target + leading, false, ScrollAlign.START, {
+        extraOffset: LengthMetrics.vp(-rect.y)
+      });
+    }
+    if (!save || !this.active || count > 0) return;
     const next: Record<string, string> = {};
     for (const p of this.subscriptions.subscriptions) {
       const key = readingKey(p.feedUrl);
@@ -138,34 +146,21 @@ export struct FeedPage {
   private filter(url: string, unheard: boolean): void {
     this.feed = url;
     this.unheard = unheard;
-    this.updateRows(false);
+    this.updateRows(true, true);
     this.scroller.scrollEdge(Edge.Top);
   }
 
   aboutToAppear(): void {
     this.saved = (JsonFile.readObject(this.readingFile) ?? {}) as Record<string, string>;
     this.readSession();
-    this.lastHeadId = this.inbox.episodes.length > 0 ? this.inbox.episodes[0].id : '';
     // 进页即按需刷新(订阅集未变则跳过,避免切 tab 反复全量刷)。
     // 原先这笔刷新挂在**音阁**的 aboutToAppear 上,因为那时「最新」是音阁的第 2 段;
     // 段搬成页之后,刷新跟着这一页走 —— 冷启动不建这页就不会发请求。
     this.refreshInbox(false);
   }
 
-  /**
-   * 头条 id 变了 = 真的有新集插到头上 → 回顶,不要把用户晾在"上次打开的位置"
-   * (用户 2026-11-09 的反馈)。判据取 id 不取条数:换源/排序变化也可能条数不变而内容全换。
-   *
-   * 挂 `@Watch` 的理由见 [inbox] 字段注释:清理入口不能只认本页自己发起的那次刷新。
-   * `refreshing` 翻转也会进来,但那时 id 没变,自然不动。
-   */
   onInboxChanged(): void {
     if (this.active) this.updateRows(true);
-    const head: string = this.inbox.episodes.length > 0 ? this.inbox.episodes[0].id : '';
-    if (this.lastHeadId.length > 0 && head.length > 0 && head !== this.lastHeadId) {
-      this.scroller.scrollEdge(Edge.Top);
-    }
-    this.lastHeadId = head;
   }
 
   /// 订阅集变了 → 重聚合(理由见 [subscriptions] 字段注释)。
@@ -189,7 +184,7 @@ export struct FeedPage {
 
   /// 双击底部「追更」→ 回顶(见 [scrollTopToken])。
   onScrollTopToken(): void {
-    this.scroller.scrollEdge(Edge.Top);
+    this.reveal();
   }
 
   @Builder
@@ -235,6 +230,8 @@ export struct FeedPage {
             scheme: this.scheme,
             fontScale: this.fontScale,
             title: L.s('nav_feed'),
+            notice: this.pendingCount > 0 && this.picked.size === 0 ? L.f('inbox_new_above', this.pendingCount) : '',
+            onNotice: () => this.reveal(),
             // 标题栏右端这颗是**本列的播放模式按钮**。它原先挂在音阁分段条的右端,
             // 搬家不能把功能搬丢:三态图标与点击口径与频道主页、收藏、下载共用同一颗
             // (`Components.PlayModeButton`)。
@@ -296,6 +293,7 @@ export struct FeedPage {
                   }
                 }, (e: Episode, index: number) => this.rowKey(e.id) + (index + 1 === this.boundary ? "|b" : ""))
               }
+              .onScrollIndex((first: number) => { this.firstIndex = first; })
               .scrollBar(BarState.Off)
               // 顶部不再需要 CHIPS_RESERVE_H 占位行:那一层是给悬浮的**分段条**让位的,
               // 这一页没有分段条,页头已经把它压在下面。底部照旧让给玻璃栏。

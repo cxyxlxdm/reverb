@@ -361,6 +361,10 @@
       "value": "Por programa"
     },
     {
+      "name": "inbox_new_above",
+      "value": "↑ Episodios nuevos · %d"
+    },
+    {
       "name": "inbox_boundary",
       "value": "Última visita"
     },

@@ -361,6 +361,10 @@
       "value": "Par émission"
     },
     {
+      "name": "inbox_new_above",
+      "value": "↑ Nouveaux épisodes · %d"
+    },
+    {
       "name": "inbox_boundary",
       "value": "Dernière visite"
     },

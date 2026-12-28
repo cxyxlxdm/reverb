@@ -1,5 +1,9 @@
 package com.yuyin.reverb.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -117,7 +121,9 @@ fun ScreenHeader(
     subtitle: String? = null,
     action: (@Composable () -> Unit)? = null,
     /** 标题字号(sp)。留空走 Material 的 headlineMedium;发现/音阁显式收一档,与电台观感齐。 */
-    titleSizeSp: Float? = null
+    titleSizeSp: Float? = null,
+    notice: String? = null,
+    onNotice: () -> Unit = {}
 ) {
     Column(
         Modifier
@@ -133,16 +139,31 @@ fun ScreenHeader(
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             modifier = Modifier.heightIn(min = 48.dp)
         ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    lineBreak = LineBreak.Heading, hyphens = Hyphens.Auto
-                ),
-                fontSize = titleSizeSp?.sp ?: MaterialTheme.typography.headlineMedium.fontSize,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f)
-            )
+            // 始终按原标题测量，更新提示只占据它的矩形，不能改变第一行的屏幕位置。
+            Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        lineBreak = LineBreak.Heading, hyphens = Hyphens.Auto
+                    ),
+                    fontSize = titleSizeSp?.sp ?: MaterialTheme.typography.headlineMedium.fontSize,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = if (notice == null) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }
+                )
+                if (notice != null) {
+                    Text(
+                        notice,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.matchParentSize()
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onNotice)
+                            .wrapContentHeight()
+                    )
+                }
+            }
             if (action != null) action()
         }
         // 金线紧跟标题行(两页都在标题下 4dp):原来顺序是 标题→标语→金线,

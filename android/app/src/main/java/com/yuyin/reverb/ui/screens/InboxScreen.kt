@@ -33,6 +33,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.text.style.TextOverflow
 import com.yuyin.reverb.data.local.InboxReading
+import com.yuyin.reverb.data.local.inboxPrefixCount
 import com.yuyin.reverb.data.model.Podcast
 import com.yuyin.reverb.util.ShortHash
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -97,10 +98,20 @@ private fun InboxBody(scrollTopToken: Int, visible: Boolean) {
         else emptySet()
     }
     val saved = if (unheard) points.keys else emptySet()
-    val episodes = remember(reading, feed, heard, saved) { reading.filter(all, feed, heard, saved) }
+    val incoming = remember(reading, feed, heard, saved) { reading.filter(all, feed, heard, saved) }
+    // 只在数据到达时采样滚动位置，不在每帧滚动时改列表。LazyColumn 的单集 id
+    // 让首个可见项连同像素偏移一起保留。补齐尾部历史不计入顶部提示。
+    var accepted by remember(visible, feed, unheard) { mutableStateOf(incoming) }
+    val pending = remember(incoming, accepted) {
+        if (visible && listState.canScrollBackward) inboxPrefixCount(accepted, incoming) else 0
+    }
+    val episodes = remember(incoming, pending) { if (pending == 0) incoming else incoming.drop(pending) }
+    LaunchedEffect(incoming, pending) {
+        if (pending == 0) accepted = incoming
+    }
     val boundary = remember(episodes, reading) { episodes.takeWhile { it.id in reading.added }.size }
-    LaunchedEffect(visible, reading, subs) {
-        if (!visible) return@LaunchedEffect
+    LaunchedEffect(visible, reading, subs, pending) {
+        if (!visible || pending > 0) return@LaunchedEffect
         val keys = subs.mapTo(hashSetOf()) { ShortHash.hex16(it.feedUrl) }
         val edit = prefs.edit()
         (prefs.all.keys - keys).forEach { edit.remove(it) }
@@ -110,25 +121,10 @@ private fun InboxBody(scrollTopToken: Int, visible: Boolean) {
     LaunchedEffect(subs) { if (subs.none { it.feedUrl == feed }) feed = "" }
 
     LaunchedEffect(scrollTopToken) {
-        if (scrollTopToken > 0) listState.animateScrollToItem(0)
-    }
-    /**
-     * **内容更新了就从顶部看起**,不要把用户晾在"上次打开的位置"。
-     *
-     * 判据是**列表头那条的 id 变了** —— 也就是刷新真的插进了新集。`LazyColumn` 带 key 时
-     * 会按 key 锚定当前可见项,不处理的话新集插在头上、视口仍钉着旧的那条,
-     * 用户看到的是"更新了但也看不到新内容"。判 id 而不是判列表长度:换源/排序变化也可能
-     * 让长度不变而内容全换,那种情况同样该回顶。
-     *
-     * 首次为 null 时只记不跳(`prev == null`):进页时列表本来就该停在它该停的地方
-     * (冷启动就是顶部),而**这一趟刷新如果带来新头**,下一次 effect 就会跳 —— 两条分开。
-     */
-    var lastHeadId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(episodes.firstOrNull()?.id) {
-        val head = episodes.firstOrNull()?.id
-        val prev = lastHeadId
-        lastHeadId = head
-        if (prev != null && head != null && head != prev) listState.animateScrollToItem(0)
+        if (scrollTopToken > 0) {
+            accepted = incoming
+            listState.scrollToItem(0)
+        }
     }
 
     // 多选(批量加入待播)的已选集合。放在这一层而不是行里:行会被 LazyColumn 回收,
@@ -147,6 +143,15 @@ private fun InboxBody(scrollTopToken: Int, visible: Boolean) {
             }
         }
     }
+    ScreenHeader(
+        title = stringResource(R.string.nav_feed),
+        notice = if (pending > 0 && picked.isEmpty()) stringResource(R.string.inbox_new_above, pending) else null,
+        onNotice = {
+            accepted = incoming
+            scope.launch { listState.scrollToItem(0) }
+        },
+        action = if (all.isEmpty()) null else ({ PlayModeButton(TAG_INBOX) })
+    )
     Box(
         Modifier
             .fillMaxSize()
@@ -168,6 +173,7 @@ private fun InboxBody(scrollTopToken: Int, visible: Boolean) {
                         InboxFilters(subs, feed, unheard) { url, onlyUnheard ->
                             feed = url
                             unheard = onlyUnheard
+                            scope.launch { listState.scrollToItem(0) }
                         }
                     }
                 }
@@ -282,11 +288,8 @@ fun FeedScreen(visible: Boolean, scrollTopToken: Int, onDiscover: () -> Unit) {
     val context = LocalContext.current
     val launchImport = rememberOpmlImport()
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(
-            title = stringResource(R.string.nav_feed),
-            action = if (subs.isEmpty() || episodes.isEmpty()) null else ({ PlayModeButton(TAG_INBOX) })
-        )
         if (subs.isEmpty()) {
+            ScreenHeader(title = stringResource(R.string.nav_feed))
             LaunchedEffect(Unit) {
                 context.getSharedPreferences("inbox_reading", 0).edit().clear().apply()
             }

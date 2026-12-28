@@ -361,6 +361,10 @@
       "value": "按节目筛选"
     },
     {
+      "name": "inbox_new_above",
+      "value": "↑ 有 %d 集更新"
+    },
+    {
       "name": "inbox_boundary",
       "value": "上次读到这里"
     },

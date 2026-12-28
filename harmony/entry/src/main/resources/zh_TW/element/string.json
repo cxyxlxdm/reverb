@@ -361,6 +361,10 @@
       "value": "依節目篩選"
     },
     {
+      "name": "inbox_new_above",
+      "value": "↑ 有 %d 集更新"
+    },
+    {
       "name": "inbox_boundary",
       "value": "上次讀到這裡"
     },

@@ -26,4 +26,15 @@ class InboxReadingTest {
         assertEquals(listOf(archive), now.filter(episodes, "", setOf("head"), setOf(ShortHash.hex16("new"))))
         assertEquals(listOf(update, archive, head), now.filter(episodes, "", emptySet(), emptySet()))
     }
+
+    @Test fun onlyNewPrefixCountsAndReadingPositionIsStable() {
+        val cache = (1..100).map { ep(it.toString(), "A") }
+        val full = (-9..130).map { ep(it.toString(), "A") }
+        val added = inboxPrefixCount(cache, full)
+        assertEquals(10, added)
+        assertEquals(cache[79].id, full.drop(added)[79].id)
+        assertEquals(0, inboxPrefixCount(cache, full.drop(10)))
+        assertEquals(0, inboxPrefixCount(cache, listOf(update)))
+        assertEquals(0, inboxPrefixCount(emptyList(), full))
+    }
 }

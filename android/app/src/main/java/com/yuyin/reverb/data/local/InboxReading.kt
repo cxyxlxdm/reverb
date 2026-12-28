@@ -30,3 +30,10 @@ internal class InboxReading(episodes: List<Episode>, previous: Map<String, Strin
         return recent + older
     }
 }
+
+/** 缓存恢复后，尾部补齐的往期节目不计入顶部更新。没有交集时不能推断新增数量。 */
+internal fun inboxPrefixCount(before: List<Episode>, after: List<Episode>): Int {
+    if (before.isEmpty() || after.firstOrNull()?.id == before.first().id) return 0
+    val ids = before.mapTo(hashSetOf()) { it.id }
+    return after.indexOfFirst { it.id in ids }.coerceAtLeast(0)
+}

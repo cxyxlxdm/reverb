@@ -47,3 +47,10 @@ export class InboxReading {
     this.rows = this.rows.concat(older);
   }
 }
+
+// 只计算可见筛选结果前端插入的行，尾部补齐和不存在共同锚点的列表不推算。
+export function inboxPrefixCount(before: Episode[], after: Episode[]): number {
+  if (before.length === 0 || after.length === 0 || before[0].id === after[0].id) return 0;
+  const ids = new Set<string>(before.map((e: Episode) => e.id));
+  return Math.max(0, after.findIndex((e: Episode) => ids.has(e.id)));
+}

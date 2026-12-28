@@ -361,6 +361,10 @@
       "value": "By show"
     },
     {
+      "name": "inbox_new_above",
+      "value": "↑ New episodes · %d"
+    },
+    {
       "name": "inbox_boundary",
       "value": "Last visit"
     },

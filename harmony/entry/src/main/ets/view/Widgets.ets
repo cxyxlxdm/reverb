@@ -175,6 +175,8 @@ export class Sym {
 export struct ScreenHeader {
   @Prop scheme: Scheme;
   @Prop fontScale: number;
+  @Prop notice: string = '';
+  onNotice: () => void = () => {};
   @Prop title: string;
   @Prop subtitle: string = '';
   /// 标题字号(vp)。0 = 用 headlineMedium(24);发现/音阁传 22,与电台观感齐。
@@ -189,17 +191,22 @@ export struct ScreenHeader {
       // (发现/音阁)动作键会差出半个副标题的高度,随机电台与设置按钮就不在
       // 同一条水平线上了(与 Android ScreenHeader 同一修法)。
       Row() {
-        Text(this.title)
-          .fontSize((this.titleSize > 0 ? this.titleSize : TypeScale.headlineMedium) * this.fontScale)
-          // **SemiBold,对齐 Android**:`ui/screens/Widgets.kt` 的 ScreenHeader
-          // 显式写了 `fontWeight = FontWeight.SemiBold`。这里原先是 Bold(700),
-          // 同一档字号下粗一档就读成"大一号"——用户反馈的"鸿蒙字体有些大",
-          // 实测两端字号表同值,字重与行数才是来源(另一处见 Components.PodcastListItem)。
-          // 写数值不写枚举:本 SDK 的 FontWeight 枚举里没有 SemiBold 这一档。
-          .fontWeight(600)
-          .fontColor(this.scheme.onBackground)
-          .layoutWeight(1)
-
+        if (this.notice.length > 0) {
+          Button(this.notice).fontColor(this.scheme.primary).backgroundColor(Color.Transparent)
+            .fontSize(17 * this.fontScale).fontWeight(600).layoutWeight(1).height(48)
+            .onClick(() => this.onNotice())
+        } else {
+          Text(this.title)
+            .fontSize((this.titleSize > 0 ? this.titleSize : TypeScale.headlineMedium) * this.fontScale)
+            // **SemiBold,对齐 Android**:`ui/screens/Widgets.kt` 的 ScreenHeader
+            // 显式写了 `fontWeight = FontWeight.SemiBold`。这里原先是 Bold(700),
+            // 同一档字号下粗一档就读成"大一号"——用户反馈的"鸿蒙字体有些大",
+            // 实测两端字号表同值,字重与行数才是来源(另一处见 Components.PodcastListItem)。
+            // 写数值不写枚举:本 SDK 的 FontWeight 枚举里没有 SemiBold 这一档。
+            .fontWeight(600)
+            .fontColor(this.scheme.onBackground)
+            .layoutWeight(1)
+        }
         this.action()
       }
       .width('100%')

@@ -905,4 +905,5 @@
     <string name="category_move_down">Bajar %1$s</string>
     <string name="chart_unknown">Región desconocida</string>
     <string name="chart_region_hint">La región cambia el contenido sin cambiar el idioma de la aplicación.</string>
+    <string name="inbox_new_above">↑ Episodios nuevos · %1$d</string>
 </resources>

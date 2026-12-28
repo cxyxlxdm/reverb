@@ -1,4 +1,4 @@
-import { InboxReading } from '../main/ets/store/InboxReading';
+import { InboxReading, inboxPrefixCount } from '../main/ets/store/InboxReading';
 import { HOME_LATEST_MAX, playInboxEpisode } from '../main/ets/playback/InboxPlayback';
 import { describe, it, expect } from '@ohos/hypium';
 import { Episode } from '../main/ets/model/Models';
@@ -11,6 +11,16 @@ function episode(id: string): Episode {
 
 export default function queueContextTest(): void {
   describe('QueueContext', () => {
+    it('缓存第八十行在头部新增十集时保持原位，往期补齐不算更新', 0, () => {
+      const full: Episode[] = [];
+      for (let i = -9; i <= 130; i++) full.push(episode(String(i)));
+      const cache = full.slice(10, 110);
+      const n = inboxPrefixCount(cache, full);
+      expect(n).assertEqual(10);
+      expect(full.slice(n)[79].id).assertEqual(cache[79].id);
+      expect(inboxPrefixCount(cache, full.slice(10))).assertEqual(0);
+      expect(inboxPrefixCount(cache, [episode('other')])).assertEqual(0);
+    });
     it('只把已订阅节目上次首集之前的单集算作新增', 0, () => {
       const old = episode('old');
       old.feedUrl = 'A';
