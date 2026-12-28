@@ -6,6 +6,8 @@
 """
 import json, subprocess, hashlib, os, tempfile, re
 
+from mirror_publish import publish
+
 REPO = "cxyxlxdm/reverb"
 KEEP = 5
 WEBROOT = "/var/www/cxyxl.cn/html/reverb/downloads"
@@ -98,13 +100,6 @@ for rel in keep:
                                 "url": f"https://cxyxl.cn/reverb/downloads/{tag}/{name}"})
     manifest["versions"].append(entry)
 
-# 删除服务器上不在最近 5 个之列的旧版本目录
-existing = remote(f"sudo ls -1 {WEBROOT}").split()
-for old in existing:
-    if old not in keep_tags:
-        remote(f"sudo rm -rf {WEBROOT}/{old}")
-        print(f"  - 删除旧版本目录 {old}", flush=True)
-
 # 写 manifest 到服务器
 mp = os.path.join(tmp, "manifest.json")
 with open(mp, "w") as f:
@@ -112,7 +107,6 @@ with open(mp, "w") as f:
 remote_tmp = "/tmp/mirror-manifest.json"
 run(["scp", "-i", key, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
      mp, f"{user}@{host}:{remote_tmp}"])
-remote(f"sudo install -m 644 {remote_tmp} {WEBROOT}/manifest.json && rm -f {remote_tmp}")
 
 # 生成与 GitHub Releases API 同构的 releases.json,供客户端更新检测直接读取。
 # asset 不带 id —— 客户端见到 id>0 会去拼 api.github.com/assets/<id>,阿里云没有那个端点。
@@ -133,5 +127,9 @@ with open(cp, "w") as f:
 remote_tmp2 = "/tmp/mirror-releases.json"
 run(["scp", "-i", key, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
      cp, f"{user}@{host}:{remote_tmp2}"])
-remote(f"sudo install -m 644 {remote_tmp2} {WEBROOT}/releases.json && rm -f {remote_tmp2}")
+publish(remote, WEBROOT, {
+    "manifest.json": (remote_tmp, sha256(mp)),
+    "releases.json": (remote_tmp2, sha256(cp)),
+}, keep_tags)
+remote(f"rm -f {remote_tmp} {remote_tmp2}")
 print(f"\n✓ 镜像完成: {len(keep)} 个版本,manifest 与 releases.json 已更新", flush=True)

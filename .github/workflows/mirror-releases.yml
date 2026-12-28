@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   release:
     types: [published]
+concurrency:
+  group: reverb-release-mirror
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
