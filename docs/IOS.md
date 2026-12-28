@@ -136,7 +136,7 @@ macOS 用 `swift build -c release`(或 typecheck 差分),iOS 用 `ios/build-ios.
 - **契约在共享层**:`../macos/Sources/WidgetContract/PlaybackActivity.swift`(`PlaybackActivityAttributes`
   + `LiveActivityIntent` 控制意图),App 与扩展编译同一份(与小组件同一种做法)。
 - **扩展 UI**:`ios/ReverbWidget/PlaybackLiveActivity.swift`,锁屏行 + 灵动岛三形态
-  (compactLeading 波形 / compactTrailing 倒计时进度圈 / minimal)。控制键(播放暂停、上一集、下一集)
+  （紧凑态左侧为耳机或电台，右侧为进度、波形或暂停标记，最小态仅保留波形或暂停标记）。点按进入播放页，展开后提供播放暂停按钮。锁屏及灵动岛的控制键
   走 `LiveActivityIntent`,由 `WidgetCommandCenter` 交回 App,不打开界面。
 - **进度用绝对时间锚点外推**:`ProgressView(timerInterval:)` / `Text(timerInterval:)` 按
   `anchor - position/rate` 算区间,App 被挂起时系统自己走;**稳态播放 0 次 update**,
@@ -563,7 +563,7 @@ Team 并等 Signing & Capabilities 生成描述文件,命令行才认。生成�
 | iOS 模拟器运行时 | ✅ 已装 iOS 27.2;iPhone 17 模拟器上跑过(见上节) |
 | 真机 | ✅ iPhone 16 Pro(`00008140-000425693A7B001C`)`pairingState=paired`;Debug 与 Release 都装过、都能启动。**2026-11-09**:1.0.7(1) 在机上,截图与 App 日志都取得到;但重新拉起被 `FBSOpenApplicationErrorDomain error 3` 拒(当时锁屏;免费 7 天描述文件 11-02 装、可能到期),WDA runner 仍 `host_command_failed` ⇒ 点击类验收仍缺 |
 | 界面与播放实跑 | ✅ 真机:首启隐私门 / 四个 tab 标题行 / 首页网络榜单 / 播放页 / 迷你播放条 / 后台音频(进度持续推进);**2026-11-04 功能对齐后**在模拟器复跑:追更真实列表 / 音阁订阅列表 / 设置四行新控件 / 播放页下载胶囊;同日**真机**复跑:设置三段 / 追更与音阁空态 / 英文界面 / 权限说明本地化 / 后台音频 / 冷启动暂停态时长(H247);**11-08 真机**补验音阁历史多选浮条;**11-09 模拟器**补验 B 站过滤读数、直播流结果行与播放页直播态(无进度条 / 无倍速 / 上下集置灰)、直播不记历史;**2026-11-15 模拟器**内置引导音频与远程 mp3 都能 `readyToPlay` 并出声(此前那轮 `-12746` 是模拟器媒体服务卡死,重启设备即恢复) |
-| 锁屏 / 灵动岛实时活动 | ◐ 2026-11-15 编译门 + 模拟器系统侧实跑:活动注册、扩展被 chronod 拉起、锁屏与灵动岛三形态都 `LIVE`、稳态 0 次 update、结束/换集各一拍。**没看实际画面、没点过键**(本机无 Simulator 图形界面),真机未跑(见下行) |
+| 锁屏 / 灵动岛实时活动 | ◐ 2026-11-15 编译门 + 模拟器系统侧实跑:活动注册、扩展被 chronod 拉起、锁屏与灵动岛三形态都 `LIVE`、稳态 0 次 update、结束/换集各一拍。iPhone 18 Pro 模拟器补验灵动岛展开暂停和点按进入播放页，真机未跑(见下行) |
 | 真机签名重装(1.0.8) | ❌ **2026-11-15 复跑被签名挡住**:`xcodebuild … -allowProvisioningUpdates DEVELOPMENT_TEAM=J4YCBW8ZG7 build` → exit 65,报 `No Accounts: Add a new account in Accounts settings.` 与 `No profiles for 'com.yuyin.reverb'` / `'com.yuyin.reverb.widget'`。机上现有的仍是较早安装的那份,**不代表当前源码**;要让真机跑上本轮代码,先由维护者在 Xcode 登录任意 Apple 账号 |
 | 局域网同步 | ◐ 三端编译门与共享层单测通过(KAT、回环握手);**2026-11-11 用探针补了跨端协议互通** —— Android 真机与 Apple 共享层双向各一次,SAS 一致、订阅导入与去重成立;当晚又用**真实 Wi-Fi** 由 Mac 直连手机(手动地址、无端口转发)跑了两轮,配对码一致、订阅导入、二次同步去重成立;**2026-11-12 补了删除墓碑**(共享层 `Sync/LanSyncTombstones.swift`,随快照传 `tombstones` 段),iOS 编译门 7 条全过、`swift test` 61 条 0 失败;**iOS 面板、mDNS 发现仍未跑**(模拟器无点击注入、真机 WDA 装不上),Apple 侧跑的是探针而不是 App 面板 |
 | 仍未验 | ◐ 订阅刷新(定时)、逐字稿(需 iOS 26 语音模型)、下载、备份导出、锁屏与控制中心信息(真机没看)、**2026-11-04 新增能力的运行侧**:后台巡检与本地通知(BGTask 需真机跨 6 小时)、通知权限拒绝分支、相册保存、邮件草稿、蜂窝闸门(要在真机上切 Wi-Fi / 蜂窝);**2026-11-09 补记**:401 弹框、朋友圈海报生成、双击回顶、追更自动回顶、继续收听卡片点开,在 iOS 上**仍没有任何运行时读数**(模拟器无点击注入、真机 WDA 装不上);直播流的 UI 已由模拟器补上,**出声**仍只有真机可证(11-09 那轮模拟器连内置引导音频都加载失败,11-15 重启模拟器后已能出声,见上一行) |

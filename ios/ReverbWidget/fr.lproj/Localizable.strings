@@ -9,3 +9,6 @@
 "暂停" = "Pause";
 "上一集" = "Épisode précédent";
 "下一集" = "Épisode suivant";
+"正在播放" = "Lecture en cours";
+"已暂停" = "En pause";
+"播放进度" = "Progression de la lecture";
