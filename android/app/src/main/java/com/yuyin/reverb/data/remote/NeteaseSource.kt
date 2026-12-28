@@ -150,22 +150,6 @@ class NeteaseSource(
 
     // ---------------------------------------------------------------- 账号
 
-    /** 仅限用户在余音内的网易云官网页面完成登录并主动确认后调用。 */
-    suspend fun connect(session: String) {
-        val pairs = LinkedHashMap<String, String>()
-        parseCookiePairs(session, pairs)
-        val header = pairs.filterKeys { it in SESSION_NAMES }.entries.joinToString("; ") { it.key + "=" + it.value }
-        check(!pairs["MUSIC_U"].isNullOrEmpty())
-        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            JSONObject(form("https://music.163.com/api/nuser/account/get", emptyMap(), header))
-        }
-        val profile = result.optJSONObject("profile")
-        val uid = result.optJSONObject("account")?.optString("id")?.takeIf(TRACK_ID::matches)
-            ?: profile?.optString("userId").orEmpty()
-        check(result.optInt("code") == 200 && TRACK_ID.matches(uid) && auth.auth.value == null)
-        auth.save(header, uid, profile?.optString("nickname").orEmpty())
-    }
-
     fun qrKey(): String? {
         val body = form("https://music.163.com/api/login/qrcode/unikey", linkedMapOf("type" to "3"), auth.identityCookie())
         return JSONObject(body).optString("unikey").takeIf { it.isNotBlank() }
@@ -310,7 +294,7 @@ class NeteaseSource(
     }
 
     companion object {
-        internal val SESSION_NAMES = setOf("MUSIC_U", "__csrf", "NMTID")
+        private val SESSION_NAMES = setOf("MUSIC_U", "__csrf", "NMTID")
         const val UA = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Safari/537.36 Chrome/91.0.4472.164 NeteaseMusicDesktop/3.0.6"
         internal fun collection(row: JSONObject, uid: String): Collection? {

@@ -660,6 +660,7 @@
     <string name="bili_login_desc">掃碼登入後可以收聽關注 UP 主的更新。登入憑證只保存在本機，不會上傳。</string>
     <string name="bili_login_scan">掃碼登入</string>
     <string name="bili_login_refresh">重新整理 QR Code</string>
+    <string name="online_music_refresh_qr">重新整理 QR Code</string>
     <string name="bili_login_waiting">請用 B 站 App 掃碼</string>
     <string name="bili_login_scanned">已掃碼，請在手機上確認</string>
     <string name="bili_login_expired">QR Code 已過期，點「重新整理」重試</string>
@@ -725,7 +726,7 @@
     <string name="online_music_paste">搜尋歌曲，或貼上網易雲單曲 / 歌單連結</string>
     <string name="online_music_stalled">網頁尚未開始播放，請重試或選擇其他曲目。</string>
     <string name="online_music_error">連線失敗，請稍後重試</string>
-    <string name="online_music_privacy">選擇風格或送出搜尋時，餘音會向所選來源傳送風格詞或關鍵字。送出網易雲連結時，餘音會向網易雲傳送曲目或歌單編號。點播後，Audius 或網易雲及其服務方會收到曲目編號、IP 位址和用戶端資訊，可能記錄播放。網頁登入由網易雲官網驗證。登入憑證只存本機，僅傳送給網易雲。登入後開啟網易雲線上頁會查詢帳號編號、歌單和喜歡的音樂預覽。可在「我的音樂」查看收藏與歌單。關注歌手只存本機，點歌手會按姓名搜尋。</string>
+    <string name="online_music_privacy">選擇風格或送出搜尋時，餘音會向所選來源傳送風格詞或關鍵字。送出網易雲連結時，餘音會向網易雲傳送曲目或歌單編號。點播後，Audius 或網易雲及其服務方會收到曲目編號、IP 位址和用戶端資訊，可能記錄播放。掃碼登入在網易雲音樂 App 內授權。登入憑證只存本機，僅傳送給網易雲。登入後開啟網易雲線上頁會查詢帳號編號、歌單和喜歡的音樂預覽。可在「我的音樂」查看收藏與歌單。關注歌手只存本機，點歌手會按姓名搜尋。</string>
     <string name="online_music_close">收起線上播放器</string>
     <string name="music_mine">我的音樂</string>
     <string name="music_tab_local">本機</string>
@@ -1059,11 +1060,5 @@
     <string name="mod_recentmusic">最近聽過</string>
     <string name="mod_muchlikes">收藏精選</string>
     <string name="mod_cloudlink">網易雲 · 收藏與歌單</string>
-    <string name="mod_signin">登入網易雲</string>
-    <string name="mod_login">登入</string>
-    <string name="mod_web">網頁登入</string>
-    <string name="mod_connect">連接帳號</string>
-    <string name="mod_connect_hint">在網易雲官網登入後，點「連接帳號」。餘音僅在本機保留登入憑證。</string>
-    <string name="mod_connect_fail">尚未確認登入，請完成網頁登入後重試，或切換掃碼登入。</string>
     <string name="mod_auth_usage">登入後可查看收藏和歌單，播放範圍由網易雲決定。</string>
 </resources>

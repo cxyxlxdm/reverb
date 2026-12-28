@@ -614,7 +614,7 @@ extension HistoryEntry {
     /// `__csrf` 存进本机 `netease_auth.json`(不进备份 / 导出 / 日志),只发给网易云。
     /// 同轮 Android 18 → 19。
     /// 20 增加本机音乐播放历史，最近 200 首，可单独清空。
-    /// 21 网易云网页登录、登录后预览收藏与歌单、本机关注歌手。
+    /// 21 网易云登录后预览收藏与歌单、本机关注歌手。
     static let privacyVersion = 21
     @Published private(set) var privacyAccepted: Bool
     /// 界面语言。"" = 跟随系统;否则为语言代码(zh-Hans/zh-Hant/en/fr/es)。写入 AppleLanguages,重启后生效。

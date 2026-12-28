@@ -2,7 +2,6 @@ import Combine
 import CoreImage
 import Foundation
 import SwiftUI
-import WebKit
 
 struct OnlineSong: Identifiable {
     let id: String
@@ -635,7 +634,7 @@ private struct MusicAccount: View {
             }.menuIndicator(.hidden).menuStyle(.borderlessButton).fixedSize().accessibilityLabel(Text("网易云"))
         } else {
             Button { login = true } label: {
-                Label("登录", systemImage: "person.crop.circle").font(.callout)
+                Label("扫码登录", systemImage: "qrcode").font(.callout)
             }.buttonStyle(.plain).foregroundStyle(Color.accentColor).fixedSize()
         }
     }
@@ -643,124 +642,23 @@ private struct MusicAccount: View {
 
 private struct NeteaseLoginView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var web = true
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Text("登录网易云").font(.headline)
+                Text("扫码登录网易云").font(.headline)
                 Spacer()
                 Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            Picker("登录网易云", selection: $web) {
-                Text("网页登录").tag(true)
-                Text("扫码登录").tag(false)
-            }.labelsHidden().pickerStyle(.segmented)
-            if web { WebLogin() }
-            else { ScrollView { QRLogin() } }
+            #if os(macOS)
+            QRLogin()
+            #else
+            ScrollView { QRLogin() }
+            #endif
         }
         .padding(20)
         #if os(macOS)
-        .frame(width: 610, height: 650).neutralInitialFocus()
+        .frame(width: 360).neutralInitialFocus()
         #endif
-    }
-}
-
-/// 独立的临时网站数据仓库。不注入脚本或读取网页表单。
-@MainActor final class LoginBrowser: NSObject, ObservableObject, WKNavigationDelegate {
-    let page: WKWebView
-    @Published var failed = false
-
-    override init() {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        #if os(iOS)
-        config.defaultWebpagePreferences.preferredContentMode = .mobile
-        #endif
-        page = WKWebView(frame: .zero, configuration: config)
-        super.init()
-        #if os(macOS)
-        page.pageZoom = 0.54
-        page.allowsMagnification = true
-        #endif
-        page.navigationDelegate = self
-        start()
-    }
-    func start() {
-        failed = false
-        #if os(iOS)
-        let address = "https://music.163.com/m/login"
-        #else
-        let address = "https://music.163.com/login"
-        #endif
-        page.load(URLRequest(url: URL(string: address)!))
-    }
-    nonisolated static func permitted(_ url: URL?) -> Bool {
-        guard let url, url.scheme == "https", let host = url.host?.lowercased(),
-              url.user == nil, url.password == nil, url.port == nil || url.port == 443 else { return false }
-        return ["music.163.com", "y.music.163.com", "reg.163.com", "dl.reg.163.com"].contains(host)
-    }
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        let frame = action.targetFrame
-        let url = action.request.url
-        let allowed = frame?.isMainFrame == false ?
-            (url?.scheme == "https" || url?.absoluteString == "about:blank") : Self.permitted(url)
-        decisionHandler(allowed && frame != nil ? .allow : .cancel)
-    }
-    func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if (error as NSError).code != NSURLErrorCancelled { failed = true }
-    }
-}
-
-#if os(macOS)
-private struct LoginPage: NSViewRepresentable {
-    let page: WKWebView
-    func makeNSView(context: Context) -> WKWebView { page }
-    func updateNSView(_ view: WKWebView, context: Context) {}
-}
-#else
-private struct LoginPage: UIViewRepresentable {
-    let page: WKWebView
-    func makeUIView(context: Context) -> WKWebView { page }
-    func updateUIView(_ view: WKWebView, context: Context) {}
-}
-#endif
-
-private struct WebLogin: View {
-    @EnvironmentObject var env: AppEnvironment
-    @Environment(\.dismiss) private var dismiss
-    @StateObject private var browser = LoginBrowser()
-    @State private var checking = false
-    @State private var failed = false
-
-    var body: some View {
-        if browser.failed {
-            Spacer()
-            Text("连接失败，请稍后重试")
-            Button("重试") { browser.start() }
-            Spacer()
-        } else {
-            #if os(macOS)
-            Text("请点官网二维码下方的「选择其他登录模式」，使用手机号或网易邮箱。")
-                .font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-            #endif
-            Text(verbatim: "music.163.com").font(.caption.monospaced()).foregroundStyle(.secondary)
-            LoginPage(page: browser.page).clipShape(RoundedRectangle(cornerRadius: 12))
-            Text(LocalizedStringKey(failed ? "尚未确认登录，请完成网页登录后重试，或切换扫码登录。" :
-                "在网易云官网登录后，点「连接账号」。余音仅在本机保留登录凭证。"))
-                .font(.caption).foregroundStyle(.secondary)
-            Button("连接账号") { checking = true }.buttonStyle(.borderedProminent).disabled(checking)
-                .task(id: checking) {
-                    guard checking else { return }
-                    defer { checking = false }
-                    do {
-                        let cookies = await browser.page.configuration.websiteDataStore.httpCookieStore.allCookies()
-                        try Task.checkCancellation()
-                        try await env.netease.connect(cookies)
-                        dismiss()
-                    } catch { if !Task.isCancelled { failed = true } }
-                }
-        }
     }
 }
 

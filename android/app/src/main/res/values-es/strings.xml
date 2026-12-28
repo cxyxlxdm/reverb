@@ -660,6 +660,7 @@
     <string name="bili_login_desc">Escanea para iniciar sesión y escuchar las novedades de los creadores que sigues. Las credenciales se quedan en este dispositivo y nunca se suben.</string>
     <string name="bili_login_scan">Escanear para iniciar sesión</string>
     <string name="bili_login_refresh">Actualizar código QR</string>
+    <string name="online_music_refresh_qr">Actualizar código QR</string>
     <string name="bili_login_waiting">Escanea con la app de Bilibili</string>
     <string name="bili_login_scanned">Escaneado: confirma en tu teléfono</string>
     <string name="bili_login_expired">El código QR caducó: pulsa Actualizar para reintentar</string>
@@ -725,7 +726,7 @@
     <string name="online_music_paste">Buscar, o pegar un enlace de canción / lista de NetEase</string>
     <string name="online_music_stalled">La reproducción en la web no ha comenzado. Inténtalo de nuevo o elige otra canción.</string>
     <string name="online_music_error">Error de conexión. Inténtalo más tarde.</string>
-    <string name="online_music_privacy">La fuente seleccionada recibe el género elegido o las palabras de búsqueda al enviarlas. Al enviar un enlace de NetEase, NetEase recibe el identificador de la canción o de la lista. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. NetEase gestiona el acceso web. Las cookies de inicio de sesión se guardan aquí y solo se envían a NetEase. Con la sesión iniciada, abrir NetEase solicita tu ID, listas y una muestra de tus favoritos. Consúltalos en Mi música. Los artistas seguidos se guardan en este dispositivo. Elegir un artista busca por nombre.</string>
+    <string name="online_music_privacy">La fuente seleccionada recibe el género elegido o las palabras de búsqueda al enviarlas. Al enviar un enlace de NetEase, NetEase recibe el identificador de la canción o de la lista. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Escanea el código QR y confirma el acceso en la aplicación NetEase Cloud Music. Las cookies de inicio de sesión se guardan aquí y solo se envían a NetEase. Con la sesión iniciada, abrir NetEase solicita tu ID, listas y una muestra de tus favoritos. Consúltalos en Mi música. Los artistas seguidos se guardan en este dispositivo. Elegir un artista busca por nombre.</string>
     <string name="online_music_close">Cerrar reproductor</string>
     <string name="music_mine">Mi música</string>
     <string name="music_tab_local">Local</string>
@@ -1059,11 +1060,5 @@
     <string name="mod_recentmusic">Escuchado recientemente</string>
     <string name="mod_muchlikes">De tus favoritos</string>
     <string name="mod_cloudlink">NetEase · Favoritos y listas</string>
-    <string name="mod_signin">Iniciar sesión en NetEase</string>
-    <string name="mod_login">Iniciar sesión</string>
-    <string name="mod_web">Acceso web</string>
-    <string name="mod_connect">Conectar cuenta</string>
-    <string name="mod_connect_hint">Inicia sesión en NetEase y conecta tu cuenta. La sesión se guarda solo en este dispositivo.</string>
-    <string name="mod_connect_fail">Completa el acceso web y reintenta o usa el código QR.</string>
     <string name="mod_auth_usage">Inicia sesión para ver favoritos y listas. NetEase determina los permisos de reproducción.</string>
 </resources>

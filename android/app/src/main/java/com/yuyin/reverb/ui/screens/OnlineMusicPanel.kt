@@ -162,9 +162,9 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
             val account = auth
             if (account == null) {
                 TextButton({ focus.clearFocus(); signIn() }) {
-                    Icon(Icons.Rounded.AccountCircle, null, Modifier.size(18.dp))
+                    Icon(Icons.Rounded.QrCode, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.mod_login))
+                    Text(stringResource(R.string.music_login))
                 }
             } else Box {
                 TextButton({ accountMenu = true }) {
@@ -337,17 +337,7 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
 
 @Composable
 internal fun NeteaseLogin(netease: NeteaseSource, close: () -> Unit) {
-    var web by remember { mutableStateOf(true) }
-    TopBar(stringResource(R.string.mod_signin), close)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (mode in listOf(true, false)) FilterChip(selected = web == mode, onClick = { web = mode },
-            label = { Text(stringResource(if (mode) R.string.mod_web else R.string.music_login)) })
-    }
-    if (web) NeteaseWebLogin(netease, close) else QrLogin(netease, close)
-}
-
-@Composable
-private fun QrLogin(netease: NeteaseSource, close: () -> Unit) {
+    TopBar(stringResource(R.string.online_music_login), close)
     var key by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableIntStateOf(0) }
     var nonce by remember { mutableIntStateOf(0) }
@@ -392,7 +382,7 @@ private fun QrLogin(netease: NeteaseSource, close: () -> Unit) {
             else -> R.string.mod_auth_usage
         }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (status == 800 || failed) {
-            TextButton({ nonce++ }) { Text(stringResource(R.string.online_music_login)) }
+            TextButton({ nonce++ }) { Text(stringResource(R.string.online_music_refresh_qr)) }
         }
     }
 }

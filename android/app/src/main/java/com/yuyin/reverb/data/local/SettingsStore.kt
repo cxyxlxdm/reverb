@@ -338,7 +338,7 @@ class SettingsStore(context: Context) {
          * 改这个数之后**必须重新打包**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
          */
         // 20 增加本机音乐播放历史，最近 200 首，可单独清空。
-        // 21 网易云网页登录、登录后预览收藏与歌单、本机关注歌手。
+        // 21 网易云登录后预览收藏与歌单、本机关注歌手。
         const val PRIVACY_VERSION = 21
     }
 }
