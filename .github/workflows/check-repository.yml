@@ -19,3 +19,5 @@ jobs:
           python-version: '3.12'
       - name: Check translation keys, script and encoding
         run: python3 tools/check-l10n.py
+      - name: Check mirror manifest replacement and retention
+        run: python3 tools/test-mirror-publish.py
