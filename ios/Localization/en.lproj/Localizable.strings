@@ -727,3 +727,10 @@
 "已盖章「%@」" = "Stamped “%@”";
 "查看足迹" = "View footprints";
 "不足 1 分钟" = "Under 1 min";
+"歌单名" = "Playlist name";
+"例如，清晨散步" = "e.g. Morning walk";
+"请输入歌单名" = "Enter a playlist name";
+"请换一个歌单名" = "Choose a different name";
+"创建并添加" = "Create and add";
+"取消新建" = "Cancel creation";
+"歌单已存在，选用此歌单" = "Playlist exists. Select it";

@@ -426,9 +426,65 @@ private struct PlaylistSheet: View {
     private var name: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var duplicate: Bool { names.contains(name) }
 
+    #if os(iOS)
+    private var primaryLabel: LocalizedStringKey { creating ? "创建并添加" : "完成" }
+    private var canSave: Bool {
+        creating ? !name.isEmpty && name != "*" && !duplicate : original != chosen
+    }
+
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("歌单名").font(.subheadline.weight(.medium))
+            HStack(spacing: 4) {
+                TextField("例如，清晨散步", text: $draft)
+                    .textFieldStyle(.plain)
+                    .focused($focused)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 46)
+                    .overlay(RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(focused ? Color.accentColor : Color.secondary, lineWidth: focused ? 2 : 1))
+                    .accessibilityLabel(Text("歌单名"))
+                    .accessibilityIdentifier("playlist.name")
+                    .onChange(of: draft) { _, value in
+                        if value.count > 80 { draft = String(value.prefix(80)) }
+                    }
+                    .task { focused = true }
+                if !names.isEmpty {
+                    Button { draft = ""; creating = false } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel(Text("取消新建"))
+                }
+            }
+            if name.isEmpty {
+                Text("请输入歌单名").font(.footnote).foregroundStyle(.secondary)
+            } else if name == "*" {
+                Text("请换一个歌单名").font(.footnote).foregroundStyle(.red)
+            } else if duplicate {
+                Button {
+                    chosen.insert(name)
+                    draft = ""
+                    creating = false
+                } label: {
+                    Label("歌单已存在，选用此歌单", systemImage: "checkmark.circle")
+                        .font(.subheadline).frame(minHeight: 44)
+                }.buttonStyle(.borderless)
+            }
+        }
+    }
+    #else
+    private var primaryLabel: LocalizedStringKey { "完成" }
+    private var canSave: Bool { !duplicate && name != "*" && (!name.isEmpty || original != chosen) }
+    #endif
+
     private var newPlaylist: some View {
         VStack(alignment: .leading, spacing: 6) {
             if creating {
+                #if os(iOS)
+                nameField
+                #else
                 HStack {
                     TextField("新建歌单", text: $draft).focused($focused)
                         .textFieldStyle(.roundedBorder)
@@ -442,6 +498,7 @@ private struct PlaylistSheet: View {
                     }
                 }.frame(minHeight: 44)
                 if duplicate { Text("歌单已存在，请直接勾选").font(.caption).foregroundStyle(.red) }
+                #endif
             } else {
                 Button { creating = true; focused = true } label: {
                     Label("新建歌单", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
@@ -489,14 +546,16 @@ private struct PlaylistSheet: View {
                 shelf.assign(ep, to: name.isEmpty ? chosen : chosen.union([name]))
                 dismiss()
             } label: {
-                Text("完成").frame(maxWidth: .infinity, minHeight: 30)
+                Text(primaryLabel).frame(maxWidth: .infinity, minHeight: 30)
             }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                .disabled(duplicate || name == "*" || (name.isEmpty && original == chosen))
+                .disabled(!canSave)
+                .accessibilityIdentifier("playlist.save")
         }.padding(20)
         #if os(macOS)
         .frame(width: 410, height: 420)
         #else
-        .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        .presentationDetents(creating ? [.large] : [.medium, .large])
+        .presentationDragIndicator(.visible)
         #endif
     }
 }

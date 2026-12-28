@@ -725,3 +725,10 @@
 "已盖章「%@」" = "Sceau « %@ » apposé";
 "查看足迹" = "Voir les empreintes";
 "不足 1 分钟" = "Moins de 1 min";
+"歌单名" = "Nom de la playlist";
+"例如，清晨散步" = "Ex. Promenade matinale";
+"请输入歌单名" = "Saisissez un nom de playlist";
+"请换一个歌单名" = "Choisissez un autre nom";
+"创建并添加" = "Créer et ajouter";
+"取消新建" = "Annuler la création";
+"歌单已存在，选用此歌单" = "Playlist existante. La sélectionner";
