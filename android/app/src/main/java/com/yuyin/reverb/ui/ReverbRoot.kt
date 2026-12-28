@@ -51,6 +51,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Snackbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -260,6 +262,11 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                             rootNav.previousBackStackEntry?.destination?.route == "main"
                         BackHandler(enabled = fromWidgetCard) { exitFromWidgetCard() }
                         PlayerScreen(
+                            onClose = {
+                                playerFromWidget = false
+                                rootNav.popBackStack()
+                                PlayerController.closeWithUndo()
+                            },
                             onBack = {
                                 if (fromWidgetCard) {
                                     exitFromWidgetCard()
@@ -291,6 +298,16 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                 composable("listen_stats") { FullScreen { ListenStatsScreen(onBack = { rootNav.popBackStack() }) } }
                 composable("about") { FullScreen { AboutScreen(onBack = { rootNav.popBackStack() }) } }
                 composable("licenses") { FullScreen { LicensesScreen(onBack = { rootNav.popBackStack() }) } }
+            }
+            val undoClose by PlayerController.undoClose.collectAsStateWithLifecycle()
+            undoClose?.let { undo ->
+                Snackbar(
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 80.dp),
+                    action = { TextButton(onClick = undo) {
+                        Text(stringResource(R.string.action_undo), color = MaterialTheme.colorScheme.inversePrimary)
+                    } }
+                ) { Text(stringResource(R.string.player_closed)) }
             }
             // 只有自分发版显示应用更新弹窗。
             SelfUpdateHost()
@@ -468,7 +485,7 @@ private fun MainShell(
 
     val currentEpisode by PlayerController.current.collectAsStateWithLifecycle()
     val playing = currentEpisode != null
-    /// 点 X 的粒子消散请求(tab 外壳一份,FloatingMini 自己另有一份 —— 两个外壳互不可见)。
+    /// 关闭播放条的粒子消散请求(tab 外壳一份,FloatingMini 自己另有一份 —— 两个外壳互不可见)。
     val dissolve = remember { DissolveRequest() }
 
     val drawerP = drawerFraction.coerceIn(0f, 1f)
@@ -1005,14 +1022,10 @@ private fun MiniPlayerBar(
         exit = fadeOut() + shrinkOut(shrinkTowards = Alignment.BottomCenter)
     ) {
         if (cur != null) {
-            var ghost by remember { mutableStateOf(false) }
             val bounds = remember { mutableStateOf(Rect.Zero) }
             val capsule = remember { mutableStateOf(Rect.Zero) }
-            val scope = rememberCoroutineScope()
             Box(
-                Modifier
-                    .onGloballyPositioned { bounds.value = it.boundsInRoot() }
-                    .graphicsLayer { alpha = if (ghost) 0f else 1f }
+                Modifier.onGloballyPositioned { bounds.value = it.boundsInRoot() }
             ) {
                 val progress = if (duration > 0) position.toFloat() / duration else 0f
                 MiniPlayer(
@@ -1025,12 +1038,8 @@ private fun MiniPlayerBar(
                     onNext = { PlayerController.next() },
                     onExpand = onExpand,
                     onClose = {
-                        ghost = true
                         onDissolveRequest(capsule.value.takeIf { it.width > 0f } ?: bounds.value)
-                        scope.launch {
-                            delay(650)
-                            PlayerController.close()
-                        }
+                        PlayerController.closeWithUndo()
                     },
                     onOpenQueue = onOpenQueue,
                     collapsed = collapsed,

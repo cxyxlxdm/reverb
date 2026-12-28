@@ -7,6 +7,8 @@ struct MiniPlayer: View {
     @EnvironmentObject var settings: SettingsStore
     var onOpen: () -> Void
     @State private var showQueue = false
+    @State private var width: CGFloat = 0
+    @ScaledMetric(relativeTo: .callout) private var titleWidth: CGFloat = 112
 
     private var accent: Color { Theme.accent(settings.accentIndex) }
     private var isLive: Bool { player.current?.isLive == true && player.durationMs <= 0 }
@@ -37,7 +39,7 @@ struct MiniPlayer: View {
                 .frame(height: 2)
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: 0) {
                 if let ep = player.current {
                     HStack(spacing: 11) {
                         // 封面的第二重语义与列表行同一条(Android `MiniPlayer` 的
@@ -47,6 +49,7 @@ struct MiniPlayer: View {
                         if let channel = ep.channelRef {
                             NavigationLink(value: channel) {
                                 Artwork(url: ep.artworkUrl, size: 42, corner: 8)
+                                    .frame(width: 44, height: 44).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text("进入频道页"))
@@ -59,54 +62,53 @@ struct MiniPlayer: View {
                                 Text(ep.podcastTitle).font(.caption)
                                     .foregroundStyle(.secondary).lineLimit(1)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
+                    .contextMenu {
+                        Button(role: .destructive) { player.closeWithUndo() } label: {
+                            Label("关闭播放器", systemImage: "xmark")
+                        }
+                    }
+                    .accessibilityAction(named: Text("关闭播放器")) { player.closeWithUndo() }
 
                     Button {
                         if player.playbackError != nil { player.retry() } else { player.togglePlayPause() }
                     } label: {
                         Image(systemName: player.playbackError != nil ? "arrow.clockwise" : (player.isPlaying ? "pause.fill" : "play.fill"))
                             .font(.system(size: 20))
-                            .frame(width: 34, height: 34)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
                             .foregroundStyle(player.playbackError != nil ? .orange : .primary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(player.isPlaying ? Text("暂停") : Text("播放"))
 
-                    Button { player.next() } label: {
-                        Image(systemName: "forward.fill")
-                            .font(.system(size: 15))
-                            .frame(width: 30, height: 34)
+                    // 左右内边距 28，封面及间距 55，三个按钮各占 44。
+                    if player.hasNext && !ep.isLive && width >= titleWidth + 215 {
+                        Button { player.next() } label: {
+                            Image(systemName: "forward.fill")
+                                .font(.system(size: 15))
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("下一集"))
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!player.hasNext || ep.isLive)
-                    .opacity(ep.isLive ? 0.3 : 1)
 
-                    // 队列入口与关闭:位次与 Android 底条一致 —— 队列在前、X 在最右。
                     Button { showQueue = true } label: {
                         Image(systemName: "list.bullet")
                             .font(.system(size: 16))
-                            .frame(width: 30, height: 34)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("待播"))
-
-                    Button { player.close() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 30, height: 34)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("关闭播放器"))
                 }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(.regularMaterial)
         .overlay(alignment: .top) { Divider() }
         .sheet(isPresented: $showQueue) {

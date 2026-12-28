@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,7 +107,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpenQueue: () -> Unit = {}) {
+fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpenQueue: () -> Unit = {}) {
     val current by PlayerController.current.collectAsStateWithLifecycle()
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
     val position by PlayerController.position.collectAsStateWithLifecycle()
@@ -124,7 +123,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     // 顶栏与页内容同属这一屏,谁持有都行,但只能在一个人手里。
     val transcriptSegments by container.transcriptStore.segments.collectAsStateWithLifecycle()
     var transcriptSearchOpen by remember { mutableStateOf(false) }
-    // 「更多」菜单的展开态与长按提示已收进 TranscriptMoreMenu 自己:
+    // 「更多」菜单的展开态与长按提示已收进 PlayerMoreMenu 自己:
     // 放在这一层会让每次开菜单都重组整个播放页(含逐字稿的长列表),点开明显卡一下。
     val backSec by container.settingsStore.skipBackSec.collectAsStateWithLifecycle()
     val fwdSec by container.settingsStore.skipForwardSec.collectAsStateWithLifecycle()
@@ -153,7 +152,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     }
 
     if (episode.isMusic) {
-        MusicNowPlaying(episode, onBack)
+        MusicNowPlaying(episode, onBack, onClose)
         return
     }
     val isFavorite = favorites.any { it.id == episode.id }
@@ -249,7 +248,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
     val pagerState = rememberPagerState(pageCount = { pageCount })
     // 切集或滑离第三页都要收掉搜索:搜索态归顶栏与页内输入条两处共用,
     // 若在别的页还留着,键盘不会收、滑回来又凭空展开,像卡住了一样。
-    // 菜单态由 TranscriptMoreMenu 自己持有,离页时组件被移除自然收起。
+    // 菜单态由 PlayerMoreMenu 自己持有,离页时组件被移除自然收起。
     LaunchedEffect(current?.id, pagerState.currentPage) {
         if (pagerState.currentPage != 2) transcriptSearchOpen = false
     }
@@ -294,23 +293,7 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
                     if (needPerm) castPermLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
                     else castOpen = true
                 }
-                if (castEnabled && !transcriptActions) {
-                    BarIconButton(
-                        icon = if (isCasting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
-                        description = stringResource(R.string.a11y_cast),
-                        tint = if (isCasting) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = openCast
-                    )
-                }
-                if (!transcriptActions) {
-                    BarIconButton(
-                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        description = stringResource(R.string.a11y_queue),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = onOpenQueue
-                    )
-                }
+                // 逐字稿页要留出搜索位置，投播和待播统一收进更多菜单。
                 if (transcriptActions) {
                     // 搜索展开时这颗变成关闭键;正文里那条输入行仍归 TranscriptPane 画
                     BarIconButton(
@@ -337,20 +320,12 @@ fun PlayerScreen(onBack: () -> Unit, onOpenChannel: (String) -> Unit = {}, onOpe
                         onToggle = { container.favoriteStore.toggle(episode) }
                     )
                 }
-                // 溢出菜单固定在最右端:这是 Material 的惯例,也是用户扫视顶栏的预期落点。
-                // 早先把它夹在搜索与倍速之间,等于放在中间,既反直觉又和别页不一致。
-                // 展开态与长按提示都收在 TranscriptMoreMenu 里:点开菜单只重组这几颗图标,
-                // 不再让整页(尤其逐字稿的长列表)跟着重组,这就是原来"点一下卡一下"的来源。
-                if (transcriptActions) {
-                    key(episode.id) {
-                        TranscriptMoreMenu(
-                            castEnabled = castEnabled,
-                            episode = episode,
-                            segments = transcriptSegments,
-                            onOpenQueue = onOpenQueue,
-                            openCast = openCast
-                        )
-                    }
+                key(episode.id) {
+                    PlayerMoreMenu(
+                        episode = episode, onOpenQueue = onOpenQueue, onClose = onClose,
+                        segments = if (transcriptActions) transcriptSegments else emptyList(),
+                        openCast = if (castEnabled) openCast else null, isCasting = isCasting
+                    )
                 }
             }
         }
@@ -854,53 +829,22 @@ private fun BarIconButton(
     }
 }
 
-/** 倍速:点开下拉框选择,替代过去点一下换一档。 */
-/** 「更多」菜单里的一颗图标按钮:短按执行,长按把文字说明交给调用方显示。 */
-@OptIn(ExperimentalFoundationApi::class)
+/** 播放器更多菜单。逐字稿导出只出现在有稿件的页面。 */
 @Composable
-private fun MoreActionIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onHint: (String) -> Unit,
-    onClick: () -> Unit
-) {
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(onClick = onClick, onLongClick = { onHint(label) }),
-        contentAlignment = androidx.compose.ui.Alignment.Center
-    ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(22.dp)
-        )
-    }
-}
-
-/**
- * 逐字稿页顶栏的「更多」。展开态/长按提示刻意收在这里,不放在 PlayerScreen:
- * PlayerScreen 每 500ms 跟一次播放位置,再把菜单状态也抬到那一层,
- * 点一次 ⋮ 就会把整个播放页(含逐字稿长列表)一起重组,体感就是"卡一下"。
- */
-@Composable
-private fun TranscriptMoreMenu(
-    castEnabled: Boolean,
+internal fun PlayerMoreMenu(
     episode: Episode,
-    segments: List<TranscribedSegment>,
     onOpenQueue: () -> Unit,
-    openCast: () -> Unit
+    onClose: () -> Unit,
+    segments: List<TranscribedSegment> = emptyList(),
+    openCast: (() -> Unit)? = null,
+    isCasting: Boolean = false
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var hint by remember { mutableStateOf<String?>(null) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
     fun export(format: TranscriptExport.Format) {
         expanded = false
-        hint = null
         scope.launch {
             shareTranscript(ctx, episode, segments, format) {
                 Toast.makeText(ctx, R.string.transcript_export_failed, Toast.LENGTH_SHORT).show()
@@ -908,57 +852,32 @@ private fun TranscriptMoreMenu(
         }
     }
 
+    @Composable
+    fun action(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+        DropdownMenuItem(
+            text = { Text(stringResource(label)) },
+            leadingIcon = { Icon(icon, null) },
+            onClick = { expanded = false; onClick() }
+        )
+    }
+
     Box {
         BarIconButton(
             icon = Icons.Rounded.MoreVert,
-            description = stringResource(R.string.transcript_export),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            description = stringResource(R.string.more),
+            tint = if (isCasting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             onClick = { expanded = true }
         )
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false; hint = null }
-        ) {
-            // 只放图标:以前四行文字把菜单撑得很长,逐字稿页顶部又挤;
-            // 长按任一图标在上方显示它的文字说明(短按仍是直接执行)。
-            Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                if (hint != null) {
-                    Text(
-                        hint!!,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    MoreActionIcon(
-                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        label = stringResource(R.string.a11y_queue),
-                        onHint = { hint = it },
-                        onClick = { expanded = false; onOpenQueue() }
-                    )
-                    if (castEnabled) {
-                        MoreActionIcon(
-                            icon = Icons.Rounded.Cast,
-                            label = stringResource(R.string.a11y_cast),
-                            onHint = { hint = it },
-                            onClick = { expanded = false; openCast() }
-                        )
-                    }
-                    MoreActionIcon(
-                        icon = Icons.Rounded.Description,
-                        label = stringResource(R.string.transcript_export_text),
-                        onHint = { hint = it },
-                        onClick = { export(TranscriptExport.Format.Text) }
-                    )
-                    MoreActionIcon(
-                        icon = Icons.Rounded.Code,
-                        label = stringResource(R.string.transcript_export_markdown),
-                        onHint = { hint = it },
-                        onClick = { export(TranscriptExport.Format.Markdown) }
-                    )
-                }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            action(R.string.a11y_queue, Icons.AutoMirrored.Rounded.QueueMusic, onOpenQueue)
+            if (openCast != null) {
+                action(R.string.a11y_cast, if (isCasting) Icons.Rounded.CastConnected else Icons.Rounded.Cast, openCast)
             }
+            if (segments.isNotEmpty()) {
+                action(R.string.transcript_export_text, Icons.Rounded.Description) { export(TranscriptExport.Format.Text) }
+                action(R.string.transcript_export_markdown, Icons.Rounded.Code) { export(TranscriptExport.Format.Markdown) }
+            }
+            action(R.string.a11y_close_player, Icons.Rounded.Close, onClose)
         }
     }
 }

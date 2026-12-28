@@ -114,6 +114,21 @@ struct RootView: View {
             TopToast(text: env.toast.text)
                 .animation(.spring(response: 0.3, dampingFraction: 0.85), value: env.toast.text)
         }
+        .overlay(alignment: .bottom) {
+            if let undo = player.undoClose {
+                HStack(spacing: 16) {
+                    Text("已关闭播放器")
+                    Button(action: undo) {
+                        Text("撤销").fontWeight(.semibold).underline()
+                            .foregroundStyle(.primary)
+                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 18).background(.regularMaterial, in: Capsule())
+                .padding(.bottom, 76)
+            }
+        }
         .fullScreenCover(isPresented: $showPlayer) {
             PlayerView()
                 .environmentObject(settings)

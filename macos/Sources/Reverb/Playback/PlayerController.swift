@@ -607,7 +607,9 @@ final class PlayerController: ObservableObject {
     /// 落点 —— `playbackError` 按「当前这一集」挂,当前集恰好就是那一集错的(见 H232)。
     /// 现在起播的一切可见后果(`current` / 历史 / 播放态快照 / 播放器 item)都在**直链到手之后**
     /// 才发生;解析失败只弹一条提示,当前一集与它的声音原样不动。
-    private func playEpisode(_ episode: Episode, isRadio: Bool = false, autoplay: Bool = true) {
+    private func playEpisode(_ episode: Episode, isRadio: Bool = false, autoplay: Bool = true,
+                             restoreMs: Int? = nil) {
+        undoClose = nil
         // 每次起播都换代号:伪地址要先解析直链,而解析回来时用户可能已经点了别的集。
         // **判据只能是代号** —— 提交已经挪到解析之后,解析期间 `current` 还是上一集,
         // 拿 `current?.id` 比对会把每一次解析结果都判成"作废"。
@@ -674,7 +676,7 @@ final class PlayerController: ObservableObject {
                 }
                 Log.i("Player", "解析直链成功 id=\(episode.id) 时长=\(resolved.durationSec)s")
                 self.commitAndPlay(episode, url: stream, source: "网络", isRadio: isRadio,
-                                   autoplay: autoplay, downloaded: nil, cached: nil, resolved: resolved)
+                                   autoplay: autoplay, restoreMs: restoreMs, downloaded: nil, cached: nil, resolved: resolved)
             }
             return
         }
@@ -686,7 +688,7 @@ final class PlayerController: ObservableObject {
         }
         commitAndPlay(episode, url: url,
                       source: downloaded != nil ? "本地" : (cached != nil ? "缓存" : "网络"),
-                      isRadio: isRadio, autoplay: autoplay,
+                      isRadio: isRadio, autoplay: autoplay, restoreMs: restoreMs,
                       downloaded: downloaded, cached: cached, resolved: nil)
     }
 
@@ -697,7 +699,7 @@ final class PlayerController: ObservableObject {
     /// - Parameter url: 本地文件地址(下载件 / 缓存件)或流式地址,交给 `attach` 统一成 `AVPlayerItem`
     /// - Parameter resolved: 非空 = 这一集是视频源、地址刚解析出来(时长更正与缓存走这条)
     private func commitAndPlay(_ episode: Episode, url: URL, source: String,
-                               isRadio: Bool, autoplay: Bool,
+                               isRadio: Bool, autoplay: Bool, restoreMs: Int?,
                                downloaded: URL?, cached: URL?,
                                resolved: StreamResolution?) {
         // 电台的退出放在**提交之后**:解析失败时用户听着的那一台不该被顺手停掉
@@ -724,6 +726,7 @@ final class PlayerController: ObservableObject {
         // ① 调用方明确指定的那一秒(批注)—— 消费掉 override,只生效一次;
         // ② 引导音频与直播流永远从头;③ 否则才是续播进度。
         let resumeMs: Int
+        if let restoreMs { startMsOverride = restoreMs }
         if startMsOverride >= 0 {
             resumeMs = startMsOverride
             startMsOverride = -1
@@ -1145,7 +1148,37 @@ final class PlayerController: ObservableObject {
         updateNavFlags()
     }
 
+    /// 只保留最近一次手动关闭的上下文。系统关闭和设置切换仍直接调用 close()。
+    @Published private(set) var undoClose: (() -> Void)?
+
+    func closeWithUndo() {
+        guard let episode = current else { return }
+        let seconds = player.currentTime().seconds
+        let position = episode.isLive ? 0 : (seconds.isFinite ? max(0, Int(seconds * 1000)) : positionMs)
+        let playing = isPlaying
+        let list = queue
+        let index = queueIndex
+        let next = radioNext
+        close()
+        let generation = playGeneration
+        undoClose = { [weak self] in
+            guard let self, self.playGeneration == generation, self.current == nil,
+                  self.undoClose != nil else { return }
+            self.queue = list
+            self.queueIndex = index
+            self.radioNext = next
+            self.radioMode = next != nil
+            self.playEpisode(episode, isRadio: next != nil, autoplay: playing, restoreMs: position)
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            guard let self, self.playGeneration == generation else { return }
+            self.undoClose = nil
+        }
+    }
+
     func close() {
+        undoClose = nil
         Log.i("Player", "close id=\(current?.id ?? "-")")
         // 作废在途的直链解析:否则那条 Task 回来时会把用户已经关掉的这一集重新装上(H232)
         playGeneration += 1

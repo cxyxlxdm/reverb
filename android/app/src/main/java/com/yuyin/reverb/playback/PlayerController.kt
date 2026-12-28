@@ -1128,7 +1128,10 @@ object PlayerController {
      * 再解析,解析失败就留下「播放条/播放页是这一集、耳朵里还是上一集」—— 用户读到的是播放器坏了。
      * 现在只在解析**成功之后**才提交,失败就保持原样、提示一句。
      */
-    private fun playEpisode(episode: Episode, isRadio: Boolean = false, autoplay: Boolean = true) {
+    private fun playEpisode(
+        episode: Episode, isRadio: Boolean = false, autoplay: Boolean = true, restoreMs: Long? = null
+    ) {
+        _undoClose.value = null
         log.i(TAG, "play id=${episode.id} title='${episode.title}' radio=$isRadio auto=$autoplay")
         // 作废在途的解析:下面那条 coroutine 回来时若代次已变,说明用户又点了别的集(或关了播放条)
         val seq = ++playSeq
@@ -1176,11 +1179,11 @@ object PlayerController {
                     notifyUnplayable(episode, autoplay)
                     return@launch
                 }
-                commitAndPlay(episode, isRadio, autoplay, downloaded = null, cached = null, resolved)
+                commitAndPlay(episode, isRadio, autoplay, restoreMs, downloaded = null, cached = null, resolved)
             }
             return
         }
-        commitAndPlay(episode, isRadio, autoplay, downloaded, cached, null)
+        commitAndPlay(episode, isRadio, autoplay, restoreMs, downloaded, cached, null)
     }
 
     /**
@@ -1196,6 +1199,7 @@ object PlayerController {
         episode: Episode,
         isRadio: Boolean,
         autoplay: Boolean,
+        restoreMs: Long?,
         downloaded: String?,
         cached: String?,
         resolved: StreamResolution?
@@ -1237,6 +1241,8 @@ object PlayerController {
         // (见 [saveProgress] / [countListening] / STATE_ENDED 三处同一条闸)。
         if (!isGuide && !episode.isLive) history?.record(episode, System.currentTimeMillis())
         appContext?.let { WidgetRefresh.request(it, force = true) }
+        // 仅在本次解析成功后应用撤销位置，失败时不影响下一集。
+        if (restoreMs != null) startMsOverride = restoreMs
         pendingSeekMs = if (startMsOverride >= 0) {
             val s = startMsOverride
             startMsOverride = -1L
@@ -1472,7 +1478,37 @@ object PlayerController {
         updateNavFlags()
     }
 
+    // 只在内存中持有一次恢复动作。切集、再关或超时都会使上一次动作失效。
+    private val _undoClose = MutableStateFlow<(() -> Unit)?>(null)
+    val undoClose: StateFlow<(() -> Unit)?> = _undoClose
+
+    fun closeWithUndo() {
+        val episode = _current.value ?: return
+        val position = if (episode.isLive) 0L else currentPositionMs().coerceAtLeast(0)
+        val playing = _isPlaying.value
+        val list = queue
+        val index = queueIndex
+        val next = radioNext
+        close()
+        val generation = playSeq
+        val restore: () -> Unit = {
+            if (playSeq == generation && _current.value == null && _undoClose.value != null) {
+                queue = list
+                queueIndex = index
+                radioNext = next
+                _radioMode.value = next != null
+                playEpisode(episode, isRadio = next != null, autoplay = playing, restoreMs = position)
+            }
+        }
+        _undoClose.value = restore
+        scope.launch {
+            kotlinx.coroutines.delay(6_000)
+            _undoClose.compareAndSet(restore, null)
+        }
+    }
+
     fun close() {
+        _undoClose.value = null
         log.i(TAG, "close id=${_current.value?.id}")
         // 作废在途的直链解析:关掉播放条之后它回来,不该把声音重新拉起来
         playSeq += 1

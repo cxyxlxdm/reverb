@@ -154,6 +154,17 @@ struct PlayerView: View {
                     .frame(width: 44, height: 44)
                     .accessibilityLabel(Text("投放"))
             }
+            Menu {
+                Button(role: .destructive) {
+                    dismiss()
+                    player.closeWithUndo()
+                } label: {
+                    Label("关闭播放器", systemImage: "xmark")
+                }
+            } label: {
+                Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text("更多"))
         }
         .padding(.horizontal, 4)
     }

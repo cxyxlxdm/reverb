@@ -238,7 +238,9 @@
     <string name="a11y_pause">暂停</string>
     <string name="a11y_collapse_player">收起</string>
     <string name="a11y_expand_player">展开播放条</string>
-    <string name="a11y_close_player">关闭播放条</string>
+    <string name="player_closed">已关闭播放器</string>
+    <string name="action_undo">撤销</string>
+    <string name="a11y_close_player">关闭播放器</string>
     <string name="a11y_skip_back">快退 %d 秒</string>
     <string name="a11y_skip_fwd">快进 %d 秒</string>
     <string name="a11y_downloaded">已下载，点击删除</string>

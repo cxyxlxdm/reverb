@@ -24,7 +24,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * 播放条点 X 的**粒子消散**层(2026-10-25,参考用户视频的第二版形态;第一版做成了
+ * 长按关闭播放条的**粒子消散**层(2026-10-25,参考用户视频的第二版形态;第一版做成了
  * 高度塌陷,被用户否掉 —— 视频里是整条同时化成小方块碎片,以向上抛射为主四散,
  * 无重力、先快后慢,0.6~1.0s 内淡出散尽,**散完之后**下方内容才上移补位)。
  *
@@ -37,8 +37,7 @@ import kotlin.random.Random
  * primary,顶部 2dp(进度线)整条 primary。装机读的是"整条碎成它自己颜色的渣",
  * 分区粒度足够。
  *
- * ⚠️ 这一层只画粒子,不管布局:条子本体在 X 点击时被置成透明但**占位保留**,
- * 由调用方在约 430ms 后才 `PlayerController.close()` 收布局(对应视频"散完才补位")。
+ * 这一层只画粒子，关闭由播放器立即执行，撤销提示由根页面承载。
  *
  * ⚠️ 调用方给的矩形必须是**胶囊本体**(`MiniPlayer` 里那个圆角 Box 的 `boundsInRoot()`),
  * 不能是外面那层带 `padding(bottom = lift)` 的盒子 —— 2026-11-16 装机反馈"变成小方块、
@@ -105,7 +104,7 @@ fun DissolveLayer(request: DissolveRequest, primary: Color, modifier: Modifier =
     }
     val tick = request.tick
     // ⚠️ 撒粒子必须在**组合期**(remember)完成,不能放进 LaunchedEffect:
-    // 点 X 那一下同时置 ghost(条子 alpha=0)与 tick++,LaunchedEffect 要等这一帧组合+布局
+    // 关闭时播放条消失并触发 tick++,LaunchedEffect 要等这一帧组合+布局
     // 之后才跑,粒子再等下一帧才画出 —— 中间会闪一帧"条子没了、什么都没有"
     // (2026-11-16 录屏逐帧读到过这一帧)。放在 remember 里,两者同一帧生效。
     val shards = remember(tick, primary) {
@@ -162,7 +161,7 @@ private fun DrawScope.drawShard(s: Shard, elapsedMs: Long, origin: Offset) {
 
 /**
  * 胶囊矩形按 8.5 行网格撒碎片。分区比例对应 [MiniPlayer] 的内部布局
- * (左端封面 / 中段两行字 / 右端三枚按钮+X)。
+ * (左端封面 / 中段两行字 / 右端播放控制)。
  *
  * 尺寸与配色**照抄鸿蒙那边**(`DissolveParticles.ets` spawn):中段 0.35~0.70 × 步长、
  * 封面 0.55~1.0,出生带 0~60ms 延迟。关键在"碎片小于格距" —— 第一帧读成一把碎屑,

@@ -179,7 +179,7 @@ fun MusicLibrary(onBack: () -> Unit) {
 }
 
 @Composable
-fun MusicNowPlaying(ep: Episode, onBack: () -> Unit) {
+fun MusicNowPlaying(ep: Episode, onBack: () -> Unit, onClose: () -> Unit) {
     var showQueue by remember { mutableStateOf(false) }
     if (showQueue) {
         BackHandler { showQueue = false }
@@ -201,7 +201,9 @@ fun MusicNowPlaying(ep: Episode, onBack: () -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.lib_music), onBack)
+        TopBar(stringResource(R.string.lib_music), onBack) {
+            PlayerMoreMenu(ep, onOpenQueue = { showQueue = true }, onClose = onClose)
+        }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             if (ep.artworkUrl.isNotBlank()) com.yuyin.reverb.ui.components.Artwork(ep.artworkUrl, 172, 20)

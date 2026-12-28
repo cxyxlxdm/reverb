@@ -1217,15 +1217,8 @@ val MINI_COVER_NARROW = 40
 /** 播放/暂停、下一集、队列三枚按钮的**图标**边长(鸿蒙装机三档改判后定在 16,本端同档)。 */
 val MINI_SYMBOL = 16.dp
 
-/**
- * 三枚按钮的**命中框**边长 = 图标 + 四周各 12 = 40(与 [MINI_SYMBOL] 之差的一半是内缩)。
- *
- * 图标只有 16dp,而拇指目标是 40dp(玻璃栏那三格也是按这一档给的);
- * 这三枚挤在标题与胶囊右缘之间,不外扩就会被左右两个大命中目标夹住点不中。
- * ⚠️ 三枚之间**不留横向缝隙**:40 × 3 = 120dp,再各留 8dp 就把标题区挤没了
- * (411dp 屏宽、侧缝 2×24、收束态还要扣掉球槽 52+8 与内白 14/8,留给标题只剩约 100dp)。
- */
-val MINI_HIT = 40.dp
+/** 播放与待播始终保留完整热区。宽度不足时先让出下一集。 */
+val MINI_HIT = 48.dp
 
 /** 胶囊左内边距:封面左缘对齐页面文字(两态同值,含义不同 —— 收束态它只是头部留白)。 */
 val MINI_PAD_START = 14.dp
@@ -1233,16 +1226,6 @@ val MINI_PAD_START = 14.dp
 /** 胶囊右内边距,**按态两档**:展开 16 / 收束 8(收束态三枚按钮离胶囊右 8dp 装机读着合适)。 */
 val MINI_PAD_END = 16.dp
 val MINI_PAD_END_COLLAPSED = 8.dp
-
-/**
- * 收束态的按钮排几何(2026-10-26 加 X 之后补的第四枚按钮把文字挤成了纯省略号):
- * 胶囊收窄 + 球槽占位后,文字区只剩 ~12dp。收束态把按钮间距 10→2、命中框 40→34
- * (图标恒 16 不动),随收束 morph 同一条弹簧插值 —— 展开态几何与加 X 之前完全一致。
- * 省出的 ~60dp 让文字至少放得下四五个字,「这一条在放什么」仍读得出来。
- */
-val MINI_BTN_GAP = 10.dp
-val MINI_BTN_GAP_COLLAPSED = 2.dp
-val MINI_HIT_COLLAPSED = 34.dp
 
 /**
  * 收束态左端那颗球的**槽宽**(与栏等高那一档,参考片是 56×56 的方槽)。
@@ -1331,6 +1314,7 @@ const val MINI_MORPH_STIFFNESS = 341f
  * @param coverOpensChannel 封面点击是否跳频道页。**频道详情页传 false**(判据见 [coverChannelJump]):
  *                  在那里点自己这档的头像等于往栈上再压一份同一个页面。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MiniPlayer(
     episode: Episode,
@@ -1341,7 +1325,7 @@ fun MiniPlayer(
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onExpand: () -> Unit,
-    /// 关闭播放条(最右那枚 X):停止播放并清掉「正在播」上下文,整条塌陷消失。
+    /// 长按信息区关闭播放条:停止播放并清掉「正在播」上下文,整条塌陷消失。
     /// 语义见 [com.yuyin.reverb.playback.PlayerController.close]。
     onClose: () -> Unit = {},
     onOpenQueue: () -> Unit = {},
@@ -1350,7 +1334,7 @@ fun MiniPlayer(
     onRestore: () -> Unit = {},
     collapseIntoBar: Boolean = false,
     coverOpensChannel: Boolean = true,
-    /// 挂在**胶囊本体**上的修饰符(点 X 的粒子层要它的根坐标)。
+    /// 挂在**胶囊本体**上的修饰符(关闭时的粒子层要它的根坐标)。
     /// 外层那块盒子带 `padding(bottom = lift)`(展开态 = 栏高 + 8dp),量它会把 64dp 的
     /// 空档也算进去 —— 网格按 330px 摊,单块大 2.5 倍、总数少 2.5 倍,见 H285。
     capsuleModifier: Modifier = Modifier
@@ -1381,13 +1365,12 @@ fun MiniPlayer(
     val coverJump = coverChannelJump(episode, coverOpensChannel)
     val openChannelLabel = stringResource(R.string.a11y_open_channel)
     val endPad = MINI_PAD_END + (MINI_PAD_END_COLLAPSED - MINI_PAD_END) * fc
-    // 收束态按钮排「收紧」:间距与命中框一起随 fc 插值(理由见 MINI_BTN_GAP_COLLAPSED 注释)。
-    val btnGap = MINI_BTN_GAP + (MINI_BTN_GAP_COLLAPSED - MINI_BTN_GAP) * fc
-    val btnHit = MINI_HIT + (MINI_HIT_COLLAPSED - MINI_HIT) * fc
+    val btnHit = MINI_HIT
+    val titleSpace = 96.dp * LocalDensity.current.fontScale
     // 落点:展开态抬到栏上方再留一道缝,收束态落进栏那一条带里(与 [blockH] 同源同一条曲线)。
     val lift = if (collapseIntoBar) (GLASS_BAR_H + MINI_GAP) * (1f - fc) else 0.dp
 
-    Box(
+    androidx.compose.foundation.layout.BoxWithConstraints(
         // ⚠️ 这里**没有** `modifier` 形参,是有意的:整块的落点(在叠层里贴哪一边)
         // 必须由调用方的外层容器决定。曾经给它传过 `align(BottomCenter)`,而中间隔着
         // `AnimatedVisibility`(它自己包一层 Box)⇒ align 被那层吃掉、整块退化成顶对齐,
@@ -1397,6 +1380,9 @@ fun MiniPlayer(
             .padding(horizontal = MINI_SIDE_PAD)
             .padding(bottom = lift)
     ) {
+        val available = maxWidth - slotW - MINI_PAD_START - endPad - btnHit * 2
+        val showNext = hasNext && !episode.isLive && available >= titleSpace + cover.dp + 10.dp + btnHit
+        val showCover = available >= 64.dp + cover.dp + 10.dp
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (ballIcon != null) {
                 Box(
@@ -1452,12 +1438,16 @@ fun MiniPlayer(
                         .fillMaxWidth()
                         .padding(start = MINI_PAD_START, end = endPad),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(btnGap)
+                    horizontalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     Row(
                         Modifier
                             .weight(1f)
-                            .clickable(onClick = onExpand),
+                            .height(48.dp)
+                            .combinedClickable(
+                                onClick = onExpand, onLongClick = onClose,
+                                onLongClickLabel = stringResource(R.string.a11y_close_player)
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -1465,14 +1455,17 @@ fun MiniPlayer(
                         // 把它做成 Row 的兄弟节点会多占一格 spacedBy(10dp) 的位置(第一版就是这么写的),
                         // 而 matchParentSize 不参与父测量 —— 胶囊里的排布一格都不动。
                         // Main 遍子节点先于父节点并消费按下 ⇒ 点头像只进频道、不展开播放页。
-                        Box {
+                        if (showCover) Box {
                             Artwork(episode.artworkUrl, size = cover, corner = if (collapsed) cover / 2 else 8)
                             if (coverJump != null) {
                                 Box(
                                     Modifier
                                         .matchParentSize()
                                         .clip(RoundedCornerShape(coverCorner))
-                                        .clickable(onClick = coverJump)
+                                        .combinedClickable(
+                                            onClick = coverJump, onLongClick = onClose,
+                                            onLongClickLabel = stringResource(R.string.a11y_close_player)
+                                        )
                                         .semantics { contentDescription = openChannelLabel }
                                 )
                             }
@@ -1516,17 +1509,17 @@ fun MiniPlayer(
                             )
                         }
                     }
-                    Box(
+                    if (showNext) Box(
                         Modifier
                             .size(btnHit)
                             .clip(CircleShape)
-                            .clickable(enabled = hasNext, onClick = onNext),
+                            .clickable(onClick = onNext),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Rounded.SkipNext,
                             contentDescription = stringResource(R.string.a11y_next),
-                            tint = if (hasNext) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            tint = scheme.primary,
                             modifier = Modifier.size(MINI_SYMBOL)
                         )
                     }
@@ -1539,20 +1532,6 @@ fun MiniPlayer(
                             Icons.AutoMirrored.Rounded.QueueMusic,
                             contentDescription = stringResource(R.string.queue_title),
                             tint = scheme.onBackground,
-                            modifier = Modifier.size(MINI_SYMBOL)
-                        )
-                    }
-                    // 关闭(参考视频的位次:X 在播放条最右端,队列入口之外再一格)。
-                    // 色阶用 onSurfaceVariant 而不是 onBackground:它是这一行的次要动作,
-                    // 亮度和标题副行同档,不与播放键(主色)争视觉权重。
-                    Box(
-                        Modifier.size(btnHit).clip(CircleShape).clickable(onClick = onClose),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.a11y_close_player),
-                            tint = scheme.onSurfaceVariant,
                             modifier = Modifier.size(MINI_SYMBOL)
                         )
                     }
