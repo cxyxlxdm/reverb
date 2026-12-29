@@ -110,7 +110,9 @@ final class NeteaseSource {
     }
 
     func categories() async throws -> [Category] {
-        try Self.parseCategories(await discover("playlist/catalogue"))
+        let root = try json(await formData("https://music.163.com/api/playlist/catalogue", [], cookie: ""))
+        guard Self.int(root["code"]) == 200 else { throw NeteaseError.http }
+        return try Self.parseCategories(root)
     }
 
     nonisolated static func parseCategories(_ root: [String: Any]) throws -> [Category] {
@@ -148,7 +150,7 @@ final class NeteaseSource {
             let id = string(row["id"])
             guard trackIdMatches(id), let name = (row["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !name.isEmpty, seen.insert(id).inserted else { return nil }
-            let url = string(row["coverImgUrl"] ?? row["picUrl"])
+            let url = string(row["coverImgUrl"] ?? row["picUrl"]).components(separatedBy: "?")[0]
             let cover = url.wholeMatch(of: #/https?://p[0-9]+\.music\.126\.net/[^?#\s]+/#) != nil
                 ? url.replacingOccurrences(of: "http://", with: "https://") + "?param=200y200" : ""
             return Selection(id: id, title: name, cover: cover, count: max(0, int(row["trackCount"])))

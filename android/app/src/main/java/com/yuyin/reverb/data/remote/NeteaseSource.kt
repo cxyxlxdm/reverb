@@ -83,7 +83,11 @@ class NeteaseSource(
     fun daily(): List<NeteaseSong> = songs(discover("v3/discovery/recommend/songs")
         .getJSONObject("data").getJSONArray("dailySongs"))
 
-    fun categories() = parseCategories(discover("playlist/catalogue"))
+    fun categories(): Map<String, List<String>> {
+        val root = JSONObject(form("https://music.163.com/api/playlist/catalogue", emptyMap()))
+        check(root.optInt("code") == 200)
+        return parseCategories(root)
+    }
 
     fun selections(category: String?): List<Selection> {
         val root = if (category == null) discover("personalized/playlist", mapOf("limit" to "30", "total" to "true", "n" to "1000"))
@@ -338,7 +342,7 @@ class NeteaseSource(
                     val id = row.optString("id")
                     val name = (row.opt("name") as? String)?.trim() ?: continue
                     if (name.isEmpty() || !TRACK_ID.matches(id) || !seen.add(id)) continue
-                    val url = row.optString("coverImgUrl", row.optString("picUrl"))
+                    val url = row.optString("coverImgUrl", row.optString("picUrl")).substringBefore('?')
                     val cover = url.replaceFirst("http://", "https://").takeIf {
                         it.matches(Regex("""https://p[0-9]+\.music\.126\.net/[^?#\s]+"""))
                     }?.plus("?param=200y200").orEmpty()

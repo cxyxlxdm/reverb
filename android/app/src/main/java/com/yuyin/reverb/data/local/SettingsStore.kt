@@ -339,6 +339,7 @@ class SettingsStore(context: Context) {
          */
         // 20 增加本机音乐播放历史，最近 200 首，可单独清空。
         // 21 网易云登录后预览收藏与歌单、本机关注歌手。
-        const val PRIVACY_VERSION = 21
+        // 22 网易云展开时读取公开分类，按需使用登录凭证获取推荐。
+        const val PRIVACY_VERSION = 22
     }
 }

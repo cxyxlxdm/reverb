@@ -2474,7 +2474,7 @@
     },
     {
       "name": "lib_music_privacy",
-      "value": "Les copies audio et les paroles, les favoris, les playlists et les 200 derniers titres écoutés restent sur cet appareil. Effacez l’historique dans Ma musique. Retirer une copie conserve l’original.\n\nAudius est désactivé par défaut. Une fois activé, le genre ou les mots recherchés sont envoyés à api.audius.co. Lors de la lecture, Audius et ses diffuseurs reçoivent l’identifiant du titre, l’adresse IP et les informations du client et peuvent enregistrer l’écoute."
+      "value": "Les copies audio et les paroles, les favoris, les playlists et les 200 derniers titres écoutés restent sur cet appareil. Effacez l’historique dans Ma musique. Retirer une copie conserve l’original.\n\nAudius est désactivé par défaut. Les tendances et les genres demandent le classement de la semaine à Audius. Une fois activé, le genre ou les mots recherchés sont envoyés à api.audius.co. Lors de la lecture, Audius et ses diffuseurs reçoivent l’identifiant du titre, l’adresse IP et les informations du client et peuvent enregistrer l’écoute."
     },
     {
       "name": "lib_music_done",
@@ -2845,6 +2845,7 @@
     {"name": "mod_stop", "value": "Désactiver"},
     {"name": "mod_impact", "value": "Raccourcis retirés, données conservées. Scènes concernées"},
     {"name": "mod_audio", "value": "La lecture va s’arrêter"},
+    {"name": "rec_week", "value": "Tendances de la semaine"},
     {"name": "mod_fallback", "value": "Bibliothèque si vide"},
     {"name": "mod_drag", "value": "Faire glisser pour réorganiser"},
     {"name": "mod_retry", "value": "Réessayer"},

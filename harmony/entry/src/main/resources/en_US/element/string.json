@@ -2474,7 +2474,7 @@
     },
     {
       "name": "lib_music_privacy",
-      "value": "Audio and lyric copies, favorites, playlists and the last 200 songs played stay on this device. Clear history in My music. Removing copies keeps the originals.\n\nAudius is off by default. When enabled, selecting a genre or submitting a search sends the genre or keywords to api.audius.co. During playback, Audius and its delivery services receive the track ID, IP address and client information and may log playback."
+      "value": "Audio and lyric copies, favorites, playlists and the last 200 songs played stay on this device. Clear history in My music. Removing copies keeps the originals.\n\nAudius is off by default. Selecting weekly trends or a genre requests the weekly chart from Audius. When enabled, selecting a genre or submitting a search sends the genre or keywords to api.audius.co. During playback, Audius and its delivery services receive the track ID, IP address and client information and may log playback."
     },
     {
       "name": "lib_music_done",
@@ -2845,6 +2845,7 @@
     {"name": "mod_stop", "value": "Disable"},
     {"name": "mod_impact", "value": "Shortcuts will be removed. Your data stays. Scenes affected"},
     {"name": "mod_audio", "value": "Current audio will stop"},
+    {"name": "rec_week", "value": "Trending this week"},
     {"name": "mod_fallback", "value": "Library fills empty layouts"},
     {"name": "mod_drag", "value": "Drag to reorder"},
     {"name": "mod_retry", "value": "Retry"},

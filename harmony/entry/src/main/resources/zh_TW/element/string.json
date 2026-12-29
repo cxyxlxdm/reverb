@@ -2474,7 +2474,7 @@
     },
     {
       "name": "lib_music_privacy",
-      "value": "音訊和歌詞副本、收藏、歌單及最近播放的 200 首歌曲記錄僅儲存在本機。可在「我的音樂」清空記錄。移除副本不影響原始檔。\n\nAudius 預設關閉。開啟後，選風格或搜尋會向 api.audius.co 傳送風格或關鍵字。點播時，Audius 及其內容傳遞服務會收到曲目編號、IP 位址和用戶端資訊，可能記錄播放。"
+      "value": "音訊和歌詞副本、收藏、歌單及最近播放的 200 首歌曲記錄僅儲存在本機。可在「我的音樂」清空記錄。移除副本不影響原始檔。\n\nAudius 預設關閉。點選「本週熱門」或曲風時會向 Audius 查詢週榜。開啟後，選風格或搜尋會向 api.audius.co 傳送風格或關鍵字。點播時，Audius 及其內容傳遞服務會收到曲目編號、IP 位址和用戶端資訊，可能記錄播放。"
     },
     {
       "name": "lib_music_done",
@@ -2845,6 +2845,7 @@
     {"name": "mod_stop", "value": "確認停用"},
     {"name": "mod_impact", "value": "將移除相關入口，保留資料。影響場景數"},
     {"name": "mod_audio", "value": "將停止目前的音訊"},
+    {"name": "rec_week", "value": "本週熱門"},
     {"name": "mod_fallback", "value": "空佈局將補入音閣"},
     {"name": "mod_drag", "value": "拖動排序"},
     {"name": "mod_retry", "value": "重試"},

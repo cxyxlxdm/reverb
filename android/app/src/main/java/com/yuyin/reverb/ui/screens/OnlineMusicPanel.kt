@@ -7,10 +7,15 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import com.yuyin.reverb.ui.components.Artwork
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -81,7 +86,7 @@ private val genreColors = listOf(
 )
 
 private fun Modifier.genreCover(index: Int) = drawBehind {
-    drawRect(Brush.linearGradient(genreColors[index]))
+    drawRect(Brush.linearGradient(genreColors[index % genreColors.size]))
     val center = Offset(size.width - 28.dp.toPx(), size.height / 2)
     for (radius in 20..56 step 6) {
         drawCircle(Color.White.copy(alpha = .13f), radius.dp.toPx(), center, style = Stroke(1.dp.toPx()))
@@ -263,16 +268,30 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
     Column(Modifier.padding(horizontal = 20.dp).imePadding()) {
         MusicSearchField(page.query, { page.edit(it) },
             if (netEase) R.string.music_paste else R.string.lib_music_find) { submit(page.query) }
-        val genres = listOf("华语", "国风", "Jazz", "Indie", "R&B", "Rock", "Piano", "Pop")
-        fun explore(term: String) { page.edit(term); submit(term) }
-        key(netEase) {
+        key(netEase, auth?.savedAt) {
             if (home) {
                 val colors = MaterialTheme.colorScheme
-                val symbols = listOf(Icons.Rounded.Mic, Icons.Rounded.Spa, Icons.Rounded.GraphicEq,
-                    Icons.Rounded.Headphones, Icons.Rounded.Equalizer, Icons.Rounded.Bolt,
-                    Icons.Rounded.Piano, Icons.Rounded.MusicNote)
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = LocalGlassBottomPad.current + 16.dp),
+                var destination by remember { mutableStateOf<Discovery?>(null) }
+                val homeScroll = rememberScrollState()
+                var expanded by remember { mutableStateOf<Boolean?>(null) }
+                var groups by remember { mutableStateOf<Map<String, List<String>>?>(null) }
+                var group by remember { mutableStateOf<String?>(null) }
+                var retry by remember { mutableIntStateOf(0) }
+                var failed by remember { mutableStateOf(false) }
+                val route = destination
+                if (route != null) {
+                    DiscoveryPage(route, netease, visible) { destination = null }
+                    return
+                }
+                fun open(next: Discovery) { focus.clearFocus(); destination = next }
+                Column(Modifier.padding(top = 12.dp).verticalScroll(homeScroll).padding(bottom = LocalGlassBottomPad.current + 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (netEase) {
+                            DiscoverCard(stringResource(R.string.rec_daily), 0, Modifier.weight(1f), Icons.Rounded.CalendarToday) { open(Discovery.Daily) }
+                            DiscoverCard(stringResource(R.string.rec_lists), 1, Modifier.weight(1f), Icons.Rounded.LibraryMusic) { open(Discovery.Lists) }
+                        } else DiscoverCard(stringResource(R.string.rec_week), 2, Modifier.weight(1f)) { open(Discovery.Week()) }
+                    }
                     val recent = library.recent.mapNotNull(library.online::get)
                         .filter { it.isNeteaseMusic == netEase }.take(3)
                     val likes = (library.favorites.mapNotNull(library.online::get) +
@@ -292,34 +311,43 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
                     val personal = recent.isNotEmpty() || likes.isNotEmpty() || library.artists.any {
                         it.id.startsWith(if (netEase) "netease:" else "audius:")
                     }
-                    var expanded by remember(auth?.savedAt) { mutableStateOf<Boolean?>(null) }
-                    val waiting = signedIn && preview == null && !previewFailed && !personal
-                    val show = expanded ?: (!personal && !waiting)
-                    if (waiting && !show) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (signedIn && preview == null && !previewFailed && !personal) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    val show = expanded ?: (!personal && !(signedIn && preview == null && !previewFailed))
                     Surface(onClick = { expanded = !show }, color = Color.Transparent) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.music_genres), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(if (netEase) R.string.rec_tags else R.string.music_genres),
+                                Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             Icon(if (show) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
                         }
                     }
-                    if (show) for (pair in genres.indices.chunked(2)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            for (i in pair) Surface(onClick = { explore(genres[i]) }, modifier = Modifier.weight(1f),
-                                color = Color.Transparent, contentColor = Color.White, shape = RoundedCornerShape(16.dp)) {
-                                Row(Modifier.genreCover(i).padding(start = 16.dp, end = 17.dp).heightIn(min = 70.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Text(genres[i], Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                    Icon(symbols[i], null, Modifier.size(22.dp), tint = Color.White)
-                                }
+                    if (show && netEase) {
+                        LaunchedEffect(visible, retry) {
+                            if (!visible || groups != null) return@LaunchedEffect
+                            failed = false
+                            try { groups = withContext(Dispatchers.IO) { netease.categories() } }
+                            catch (cancel: CancellationException) { throw cancel }
+                            catch (_: Exception) { failed = true }
+                        }
+                        val choices = groups.orEmpty()
+                        when {
+                            failed -> {
+                                Text(stringResource(R.string.online_music_error))
+                                TextButton({ retry++ }) { Text(stringResource(R.string.action_retry)) }
+                            }
+                            groups == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                            choices.isEmpty() -> Text(stringResource(R.string.rec_empty))
+                            else -> {
+                                val active = group ?: choices.keys.firstOrNull { it == "风格" } ?: choices.keys.first()
+                                MusicFilters(choices.keys.toList(), active) { group = it }
+                                GenreGrid(choices[active].orEmpty()) { open(Discovery.Category(it)) }
                             }
                         }
-                    }
+                    } else if (show) GenreGrid(OnlineMusic.genres) { open(Discovery.Week(it)) }
                     if (netEase && !signedIn) Text(stringResource(R.string.mod_auth_usage), style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }
                 return
             }
-            MusicFilters(genres, page.query, choose = ::explore)
         }
         if (page.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (page.message != 0) {
@@ -332,6 +360,107 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
             if (netEase) cloud.results.map(netease::episode) else audius.results.map(OnlineMusic::episode)
         }
         MusicRows(songs, page.scroll)
+    }
+}
+
+private sealed interface Discovery {
+    data object Daily : Discovery
+    data object Lists : Discovery
+    data class Category(val name: String) : Discovery
+    data class Week(val genre: String? = null) : Discovery
+}
+
+@Composable
+private fun DiscoverCard(title: String, index: Int, modifier: Modifier, icon: ImageVector? = null, select: () -> Unit) {
+    val icons = listOf(Icons.Rounded.Mic, Icons.Rounded.Spa, Icons.Rounded.GraphicEq,
+        Icons.Rounded.Headphones, Icons.Rounded.Equalizer, Icons.Rounded.Bolt, Icons.Rounded.Piano, Icons.Rounded.MusicNote)
+    Surface(onClick = select, modifier = modifier, color = Color.Transparent,
+        contentColor = Color.White, shape = RoundedCornerShape(16.dp)) {
+        Row(Modifier.genreCover(index).padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Icon(icon ?: icons[index % icons.size], null, Modifier.size(22.dp))
+        }
+    }
+}
+
+@Composable
+private fun GenreGrid(tags: List<String>, choose: (String) -> Unit) {
+    tags.chunked(2).forEachIndexed { row, pair ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            pair.forEachIndexed { column, tag ->
+                DiscoverCard(tag, row * 2 + column, Modifier.weight(1f)) { choose(tag) }
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun DiscoveryPage(root: Discovery, source: NeteaseSource, visible: Boolean, close: () -> Unit) {
+    var lists by remember { mutableStateOf<List<NeteaseSource.Selection>>(emptyList()) }
+    var selected by remember { mutableStateOf<NeteaseSource.Selection?>(null) }
+    val listScroll = rememberLazyListState()
+    val item = selected
+    val tag = (root as? Discovery.Category)?.name
+    val playlists = root == Discovery.Lists || tag != null
+    fun back() {
+        if (item != null) selected = null else close()
+    }
+    BackHandler(enabled = visible) { back() }
+    val title = item?.title ?: when (root) {
+        Discovery.Daily -> stringResource(R.string.rec_daily)
+        Discovery.Lists -> stringResource(R.string.rec_lists)
+        is Discovery.Category -> root.name
+        is Discovery.Week -> root.genre ?: stringResource(R.string.rec_week)
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton({ back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.a11y_back)) }
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    key(item?.id) {
+        var songs by remember { mutableStateOf<List<Episode>>(emptyList()) }
+        var loading by remember { mutableStateOf(true) }
+        var failed by remember { mutableStateOf(false) }
+        var retry by remember { mutableIntStateOf(0) }
+        LaunchedEffect(retry, visible) {
+            if (!visible || !loading) return@LaunchedEffect
+            try {
+                when {
+                    item != null -> songs = withContext(Dispatchers.IO) { source.playlist(item.id).map(source::episode) }
+                    root == Discovery.Daily -> songs = withContext(Dispatchers.IO) { source.daily().map(source::episode) }
+                    root is Discovery.Week -> songs = withContext(Dispatchers.IO) { OnlineMusic.trending(root.genre).map(OnlineMusic::episode) }
+                    lists.isEmpty() -> lists = withContext(Dispatchers.IO) { source.selections(tag) }
+                }
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) { failed = true }
+            loading = false
+        }
+        when {
+            loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            failed -> {
+                Text(stringResource(R.string.online_music_error))
+                TextButton({ failed = false; loading = true; retry++ }) { Text(stringResource(R.string.action_retry)) }
+            }
+            playlists && item == null && lists.isNotEmpty() -> {
+                LazyColumn(state = listScroll, contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 24.dp)) {
+                    items(lists, key = { it.id }) { list ->
+                        Row(Modifier.fillMaxWidth().clickable { selected = list }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Artwork(list.cover, 60, 10)
+                            Text(list.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (list.count > 0) Text(list.count.toString(), style = MaterialTheme.typography.labelMedium)
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                        }
+                    }
+                }
+            }
+            songs.isNotEmpty() -> {
+                if (item != null && songs.size == 500) Text(stringResource(R.string.rec_limit))
+                MusicRows(songs, rememberLazyListState())
+            }
+            else -> Text(stringResource(R.string.rec_empty))
+        }
     }
 }
 

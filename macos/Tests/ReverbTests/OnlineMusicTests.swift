@@ -6,7 +6,7 @@ final class OnlineMusicTests: XCTestCase {
         let groups = try NeteaseSource.parseCategories(["categories": ["1": "风格"],
             "sub": [["category": 1, "name": "Jazz"], ["category": 1, "name": "Jazz"], ["category": 9, "name": "bad"]]])
         XCTAssertEqual(groups.first?.tags, ["Jazz"])
-        let rows: [[String: Any]] = [["id": 4, "name": "A", "coverImgUrl": "http://p1.music.126.net/a"],
+        let rows: [[String: Any]] = [["id": 4, "name": "A", "coverImgUrl": "http://p1.music.126.net/a?thumbnail=140y140&"],
                                     ["id": 4, "name": "B"], ["id": 7, "name": "C", "picUrl": "https://example.org/"],
                                     ["id": "bad", "name": "X"]]
         let items = try NeteaseSource.parseSelections(["cat": "Jazz", "playlists": rows], category: "Jazz")

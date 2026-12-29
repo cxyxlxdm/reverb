@@ -82,7 +82,9 @@ export struct MusicLibrary {
   private pager: SwiperController = new SwiperController();
   private genreStart: string[] = ['#983551', '#125E54', '#314484', '#67417B', '#663367', '#973927', '#235366', '#98386D'];
   private genreEnd: string[] = ['#D36951', '#469267', '#527CB6', '#B36992', '#9160AE', '#CD7130', '#438D99', '#E0738A'];
-  private genres: string[] = ['华语', '国风', 'Jazz', 'Indie', 'R&B', 'Rock', 'Piano', 'Pop'];
+  private genres: string[] = Audius.genres;
+  private genreRows: number[] = Audius.genres.map((name: string, index: number) => index).filter((index: number) => index % 2 === 0);
+  @State private trendingGenre: string | undefined = undefined;
   private symbols: Resource[] = [Sym.feed, Sym.sun, Sym.playing, Sym.moon, Sym.radio, Sym.shuffle, Sym.queue, Sym.libraryFill];
   @State lists: string[] = [];
   @State tab: number = 0;
@@ -148,21 +150,24 @@ export struct MusicLibrary {
   private edit(value: string): void {
     this.request++;
     this.selectedArtist = '';
+    this.trendingGenre = undefined;
     this.term = value;
     this.stage = 'idle';
     this.results = [];
   }
 
-  private async search(value: string, artist: string = ''): Promise<void> {
+  private async search(value: string, artist: string = '', genre?: string): Promise<void> {
     const query = value.trim();
-    if (!this.online || !query || (this.stage === 'loading' && query === this.term)) return;
+    if (!this.online || (!query && genre === undefined) ||
+      (this.stage === 'loading' && query === this.term && genre === this.trendingGenre)) return;
     this.getUIContext().getFocusController().clearFocus();
     this.edit(query);
     this.selectedArtist = artist;
+    this.trendingGenre = genre;
     const request = this.request;
     this.stage = 'loading';
     try {
-      const songs = await Audius.search(query);
+      const songs = genre === undefined ? await Audius.search(query) : await Audius.trending(genre);
       if (request !== this.request || !this.online) return;
       this.results = artist ? songs.filter((e: Episode) => e.musicArtistId === artist) : songs;
       this.stage = 'ready';
@@ -458,13 +463,13 @@ export struct MusicLibrary {
           Circle().width(diameter).height(diameter).fill(Color.Transparent).stroke('#21FFFFFF').strokeWidth(1)
         })
         Circle().width(36).height(36).fill('#29FFFFFF')
-        SymbolGlyph(this.symbols[index]).fontSize(18).fontColor(['#FFFFFF'])
+        SymbolGlyph(this.symbols[index % this.symbols.length]).fontSize(18).fontColor(['#FFFFFF'])
       }.translate({ x: 28 })
       Text(this.genres[index]).width('100%').padding({ left: 16, right: 50 })
         .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
     }.layoutWeight(1).height(80).borderRadius(16).clip(true)
-      .linearGradient({ angle: 115, colors: [[this.genreStart[index], 0.0], [this.genreEnd[index], 1.0]] })
-      .onClick(() => { this.search(this.genres[index]); })
+      .linearGradient({ angle: 115, colors: [[this.genreStart[index % this.genreStart.length], 0.0], [this.genreEnd[index % this.genreEnd.length], 1.0]] })
+      .onClick(() => { this.search('', '', this.genres[index]); })
   }
 
   @Builder
@@ -487,6 +492,12 @@ export struct MusicLibrary {
       if (this.stage === 'idle') {
         Scroll() {
           Column({ space: 12 }) {
+            Row({ space: 10 }) {
+              SymbolGlyph(Sym.playing).fontSize(20).fontColor(['#FFFFFF'])
+              Text(L.s('rec_week')).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+            }.width('100%').height(68).padding({ left: 18 }).borderRadius(16)
+              .linearGradient({ angle: 115, colors: [[this.genreStart[2], 0.0], [this.genreEnd[2], 1.0]] })
+              .onClick(() => { this.search('', '', ''); })
             ForEach(['recent', 'likes'], (section: string) => {
               if (this.visible(section).length > 0) {
                 Text(L.s(section === 'recent' ? 'mod_recentmusic' : 'mod_muchlikes')).fontSize(16)
@@ -519,30 +530,31 @@ export struct MusicLibrary {
               Text(this.showGenres() ? '−' : '+').fontSize(20).fontColor(this.scheme.onSurfaceVariant)
             }.width('100%').height(44).onClick(() => { this.expandedGenres = !this.showGenres(); })
             if (this.showGenres()) {
-              ForEach([0, 2, 4, 6], (index: number) => {
-                Row({ space: 12 }) { this.genre(index); this.genre(index + 1) }.width('100%')
+              ForEach(this.genreRows, (index: number) => {
+                Row({ space: 12 }) {
+                  this.genre(index)
+                  if (index + 1 < this.genres.length) { this.genre(index + 1) }
+                  else { Blank().layoutWeight(1) }
+                }.width('100%')
               }, (index: number) => index.toString())
             }
           }.width('100%').padding({ bottom: this.bottomPad + 16 })
         }.layoutWeight(1).width('100%').align(Alignment.Top)
       } else {
-        GridRow({ columns: { xs: 4, sm: 4, md: 8, lg: 8 }, gutter: 8,
-          breakpoints: { value: ['360vp', '600vp', '840vp'], reference: BreakpointsReference.ComponentSize } }) {
-          ForEach(this.genres, (genre: string) => {
-            GridCol() {
-              Text(genre).width('100%').height(36).textAlign(TextAlign.Center).fontSize(14).borderRadius(18)
-                .fontWeight(genre === this.term ? FontWeight.Medium : FontWeight.Regular)
-                .fontColor(genre === this.term ? this.scheme.primary : this.scheme.onSurfaceVariant)
-                .backgroundColor(withAlpha(this.scheme.primary, genre === this.term ? 0.16 : 0.06))
-                .onClick(() => { this.search(genre); })
-            }
-          }, (genre: string) => genre)
-        }.width('100%')
+        if (this.trendingGenre !== undefined) {
+          Row({ space: 12 }) {
+            Button(L.s('action_back')).type(ButtonType.Normal).borderRadius(14)
+              .backgroundColor(withAlpha(this.scheme.primary, 0.10)).fontColor(this.scheme.primary)
+              .onClick(() => { this.edit(''); })
+            Text(this.trendingGenre || L.s('rec_week')).fontSize(17).fontWeight(FontWeight.Medium)
+              .fontColor(this.scheme.onBackground)
+          }.width('100%').height(44)
+        }
         if (this.stage === 'loading') {
           LoadingProgress().width(36).height(36).color(this.scheme.primary)
         } else if (this.stage === 'error') {
           Text(L.s('online_music_error')).fontColor(this.scheme.onSurfaceVariant)
-          Button(L.s('action_retry')).onClick(() => { this.search(this.term, this.selectedArtist); })
+          Button(L.s('action_retry')).onClick(() => { this.search(this.term, this.selectedArtist, this.trendingGenre); })
         } else {
           this.tracks('online')
         }

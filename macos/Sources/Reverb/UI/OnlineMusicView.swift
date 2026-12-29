@@ -131,16 +131,8 @@ enum OnlineMusic {
 
 private struct MusicSearchState {
     var query = ""
-    var fromGenre = false
     var artist: MusicArtist?
 
-    var highlightedGenre: String? {
-        #if os(iOS)
-        return fromGenre ? query : nil
-        #else
-        return query
-        #endif
-    }
     var items: [Episode] = []
     var anchor: String?
     var busy = false
@@ -173,9 +165,9 @@ private struct GenreCover: View {
     }
 
     var body: some View {
-        let (start, end) = Self.palette[index]
+        let (start, end) = Self.palette[index % Self.palette.count]
         HStack(spacing: 4) {
-            Text(verbatim: title).font(.headline).padding(.leading, 16)
+            Text(verbatim: title).font(.headline).lineLimit(2).minimumScaleFactor(0.78).padding(.leading, 14)
             Spacer(minLength: 0)
             Image(systemName: symbol).font(.system(size: 18, weight: .medium))
                 .frame(width: 36, height: 36)
@@ -244,13 +236,10 @@ struct MusicPages<Local: View, Mine: View>: View {
     @State private var login = false
     @FocusState private var editing: Bool
 
-    private let genres = ["华语", "国风", "Jazz", "Indie", "R&B", "Rock", "Piano", "Pop"]
-    private let symbols = ["mic.fill", "leaf.fill", "waveform", "headphones",
-                           "chart.bar.fill", "bolt.fill", "pianokeys", "music.note"]
     private var page: Binding<MusicSearchState> { netEase ? $cloud : $audius }
     private var source: String { netEase ? NSLocalizedString("网易云", comment: "") : "Audius" }
 
-    private func submit(_ input: String, fromGenre: Bool = false, artist: MusicArtist? = nil) {
+    private func submit(_ input: String, artist: MusicArtist? = nil) {
         let term = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return }
         editing = false
@@ -263,7 +252,6 @@ struct MusicPages<Local: View, Mine: View>: View {
         let target = page
         let useCloud = netEase
         target.wrappedValue.edit(term)
-        target.wrappedValue.fromGenre = fromGenre
         target.wrappedValue.artist = artist
         let links = link ? OnlineMusic.netEaseLinks(term) : []
         if link && links.isEmpty {
@@ -337,46 +325,12 @@ struct MusicPages<Local: View, Mine: View>: View {
 
     private var explore: some View {
         MusicHome(auth: env.neteaseAuth, netEase: netEase, active: selected == 0,
-                  selectArtist: { submit($0.name, artist: $0) }) {
-            let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
-            ViewThatFits(in: .horizontal) {
-                genreGrid(columns).frame(minWidth: 620)
-                genreGrid([GridItem(.adaptive(minimum: 130), spacing: 12)])
-            }
-        }.id(netEase)
-    }
-
-    private func genreGrid(_ columns: [GridItem]) -> some View {
-        LazyVGrid(columns: columns, spacing: 12) {
-            ForEach(genres.indices, id: \.self) { index in
-                Button { submit(genres[index], fromGenre: true) } label: {
-                    GenreCover(index: index, title: genres[index], symbol: symbols[index])
-                }.buttonStyle(.plain)
-            }
-        }
+                  selectArtist: { submit($0.name, artist: $0) }, open: { editing = false })
+            .id(netEase)
     }
 
     private func results(_ state: MusicSearchState) -> some View {
         VStack(spacing: 8) {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(genres, id: \.self) { term in
-                            Button { submit(term, fromGenre: true) } label: {
-                                Text(verbatim: term).padding(.horizontal, 14).padding(.vertical, 8)
-                                    .foregroundStyle(state.highlightedGenre == term ? Color.accentColor : Color.primary)
-                                    .background((state.highlightedGenre == term ? Color.accentColor : Color.secondary).opacity(0.12), in: Capsule())
-                            }.buttonStyle(.plain)
-                                .accessibilityAddTraits(state.highlightedGenre == term ? .isSelected : [])
-                        }
-                    }
-                }.fixedSize(horizontal: false, vertical: true)
-                .task(id: state.highlightedGenre) {
-                    if let term = state.highlightedGenre, genres.contains(term) {
-                        proxy.scrollTo(term, anchor: .center)
-                    }
-                }
-            }
             Group {
                 if state.query.contains("://") {
                     Text("链接解析结果")
@@ -393,7 +347,7 @@ struct MusicPages<Local: View, Mine: View>: View {
             if let message = state.message {
                 Text(message).foregroundStyle(.secondary)
                 if message == NSLocalizedString("连接失败，请稍后重试", comment: "") {
-                    Button("重试") { submit(state.query, fromGenre: state.fromGenre, artist: state.artist) }
+                    Button("重试") { submit(state.query, artist: state.artist) }
                 }
             }
             let rows = LazyVStack(spacing: 0) {
@@ -548,14 +502,27 @@ struct MusicPages<Local: View, Mine: View>: View {
     }
 }
 
-private struct MusicHome<Genres: View>: View {
+private struct MusicHome: View {
     @EnvironmentObject private var env: AppEnvironment
     @ObservedObject private var shelf = MusicShelf.shared
     @ObservedObject var auth: NeteaseAuthStore
     let netEase: Bool
     let active: Bool
     let selectArtist: (MusicArtist) -> Void
-    @ViewBuilder let genres: () -> Genres
+    let open: () -> Void
+    @State private var destination: MusicDestination?
+    @State private var categories: [NeteaseSource.Category]?
+    @State private var group: String?
+    @State private var failedTags = false
+    @State private var retryTags = 0
+
+    private var visible: Bool {
+        #if os(macOS)
+        return active && columnActive
+        #else
+        return active
+        #endif
+    }
     @State private var preview: [Episode]?
     @State private var previewSession: Date?
     @State private var failedSession: Date?
@@ -589,47 +556,243 @@ private struct MusicHome<Genres: View>: View {
         let personal = !recent.isEmpty || !likes.isEmpty || followed
         let waiting = session != nil && previewSession != session && failedSession != session && !personal
         let show = expanded ?? (!personal && !waiting)
+        Group {
+            if let destination {
+                MusicDiscovery(root: destination, active: visible) { self.destination = nil }
+                    .id(auth.auth?.savedAt)
+            } else {
+                homeSections(recent, likes, show, waiting)
+            }
+        }
+        .onChange(of: auth.auth?.savedAt) { _ in expanded = nil; destination = nil }
+        .task(id: session) { await loadPreview() }
+    }
+
+    private func choose(_ next: MusicDestination) {
+        open()
+        destination = next
+    }
+
+    private func homeSections(_ recent: [Episode], _ likes: [Episode], _ show: Bool, _ waiting: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if waiting && !show { ProgressView().controlSize(.small).frame(maxWidth: .infinity) }
+                HStack(spacing: 12) {
+                    if netEase {
+                        card(.daily, 0, "calendar")
+                        card(.lists, 1, "music.note.list")
+                    } else { card(.week(nil), 2, "chart.bar.fill") }
+                }
+                if waiting { ProgressView().controlSize(.small).frame(maxWidth: .infinity) }
                 section("最近听过", recent)
                 section("收藏精选", likes)
                 FollowedArtists(netEase: netEase, select: selectArtist)
                 Button { expanded = !show } label: {
                     HStack {
-                        Text("按风格探索").font(.headline)
+                        Text(netEase ? LocalizedStringKey("歌单分类") : LocalizedStringKey("按风格探索")).font(.headline)
                         Spacer()
                         Image(systemName: show ? "chevron.up" : "chevron.down").foregroundStyle(.secondary)
                     }.frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                if show { genres() }
+                if show && netEase {
+                    categoryPicker.task(id: visible ? retryTags : nil) {
+                        guard visible, categories == nil else { return }
+                        failedTags = false
+                        do {
+                            let items = try await env.netease.categories()
+                            try Task.checkCancellation()
+                            categories = items
+                        } catch { if !Task.isCancelled { failedTags = true } }
+                    }
+                } else if show {
+                    MusicGenreGrid(tags: OnlineMusic.genres) { choose(.week($0)) }
+                }
                 if netEase && auth.auth == nil {
                     Text("登录后可查看收藏和歌单，播放范围由网易云决定。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }.padding(.top, 8).padding(.bottom, 90)
         }
-        .onChange(of: auth.auth?.savedAt) { _ in expanded = nil }
-        .task(id: session) {
-            if auth.auth?.savedAt != previewSession { preview = nil; previewSession = nil }
-            guard let session, preview == nil else { return }
-            do {
-                let lists = try await env.netease.collections(preview: true)
-                try Task.checkCancellation()
-                let tracks: [NeteaseSong]
-                if let liked = lists.first(where: \.liked) {
-                    tracks = try await env.netease.playlist(liked.id, limit: 6)
-                } else {
-                    tracks = []
-                }
-                try Task.checkCancellation()
-                guard session == auth.auth?.savedAt else { return }
-                preview = tracks.map(env.netease.episode)
-                previewSession = session
-            } catch {
-                if !Task.isCancelled { failedSession = session }
+    }
+
+    private var categoryPicker: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let categories, !categories.isEmpty {
+                let current = categories.first { $0.id == (group ?? "风格") } ?? categories.first
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(categories) { item in
+                            Button { group = item.id } label: {
+                                Text(verbatim: item.id).padding(.horizontal, 14).padding(.vertical, 9)
+                                    .foregroundStyle(current?.id == item.id ? Color.accentColor : Color.primary)
+                                    .background((current?.id == item.id ? Color.accentColor : Color.secondary).opacity(0.12), in: Capsule())
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }.fixedSize(horizontal: false, vertical: true)
+                MusicGenreGrid(tags: current?.tags ?? []) { choose(.category($0)) }
+            } else if failedTags {
+                Text("连接失败，请稍后重试").foregroundStyle(.secondary)
+                Button("重试") { retryTags += 1 }
+            } else if categories != nil { Text("暂时没有可显示的内容") }
+            else { ProgressView().frame(maxWidth: .infinity) }
+        }
+    }
+
+    private func card(_ destination: MusicDestination, _ index: Int, _ symbol: String) -> some View {
+        Button { choose(destination) } label: {
+            GenreCover(index: index, title: destination.title, symbol: symbol)
+        }.buttonStyle(.plain)
+    }
+
+    private func loadPreview() async {
+        if auth.auth?.savedAt != previewSession { preview = nil; previewSession = nil }
+        guard let session, preview == nil else { return }
+        do {
+            let lists = try await env.netease.collections(preview: true)
+            try Task.checkCancellation()
+            let tracks: [NeteaseSong]
+            if let liked = lists.first(where: \.liked) {
+                tracks = try await env.netease.playlist(liked.id, limit: 6)
+            } else {
+                tracks = []
+            }
+            try Task.checkCancellation()
+            guard session == auth.auth?.savedAt else { return }
+            preview = tracks.map(env.netease.episode)
+            previewSession = session
+        } catch {
+            if !Task.isCancelled { failedSession = session }
+        }
+    }
+}
+
+private enum MusicDestination: Equatable {
+    case daily, lists, category(String), week(String?)
+
+    var title: String {
+        switch self {
+        case .daily: return NSLocalizedString("每日推荐", comment: "")
+        case .lists: return NSLocalizedString("推荐歌单", comment: "")
+        case .category(let tag): return tag
+        case .week(let genre): return genre ?? NSLocalizedString("本周热门", comment: "")
+        }
+    }
+}
+
+private struct MusicGenreGrid: View {
+    let tags: [String]
+    let select: (String) -> Void
+    private let icons = ["mic.fill", "leaf.fill", "waveform", "headphones",
+                         "chart.bar.fill", "bolt.fill", "pianokeys", "music.note"]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 12)], spacing: 12) {
+            ForEach(tags.indices, id: \.self) { index in
+                Button { select(tags[index]) } label: {
+                    GenreCover(index: index, title: tags[index], symbol: icons[index % icons.count])
+                }.buttonStyle(.plain)
             }
         }
+    }
+}
+
+/// 推荐与搜索互不写入。返回时复用已读的目录和歌单，离开当前来源即释放。
+private struct MusicDiscovery: View {
+    @EnvironmentObject private var env: AppEnvironment
+    let root: MusicDestination
+    let active: Bool
+    let close: () -> Void
+    @State private var lists: [NeteaseSource.Selection] = []
+    @State private var selected: NeteaseSource.Selection?
+    @State private var songs: [Episode] = []
+    @State private var loading = true
+    @State private var failed = false
+    @State private var generation = 0
+
+    private func refresh() {
+        loading = true
+        failed = false
+        songs = []
+        generation += 1
+    }
+
+    private func back() {
+        if selected != nil { selected = nil }
+        else { close(); return }
+        refresh()
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Button(action: back) { Image(systemName: "chevron.left").frame(width: 40, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityLabel(Text("返回"))
+                Text(verbatim: selected?.title ?? root.title).font(.headline).lineLimit(1)
+                Spacer()
+            }
+            if loading { ProgressView().frame(maxHeight: .infinity) }
+            else if failed {
+                Text("连接失败，请稍后重试").foregroundStyle(.secondary)
+                Button("重试", action: refresh)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        if selected == nil && !lists.isEmpty {
+                            ForEach(lists) { list in playlistRow(list) }
+                        } else if !songs.isEmpty {
+                            if selected != nil && songs.count == 500 { Text("仅显示前 500 首").font(.caption) }
+                            ForEach(songs.indices, id: \.self) { index in
+                                MusicTrackRow(index: index, items: songs)
+                            }
+                        } else { Text("暂时没有可显示的内容").foregroundStyle(.secondary) }
+                    }.padding(.bottom, 90)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .task(id: active ? generation : nil) {
+            if active && loading { await load(generation) }
+        }
+    }
+
+    private func playlistRow(_ list: NeteaseSource.Selection) -> some View {
+        Button { selected = list; refresh() } label: {
+            HStack(spacing: 12) {
+                Artwork(url: list.cover, size: 60, corner: 10)
+                Text(verbatim: list.title).lineLimit(2).multilineTextAlignment(.leading)
+                Spacer()
+                if list.count > 0 { Text(verbatim: String(list.count)).font(.caption).foregroundStyle(.secondary) }
+                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }.padding(.vertical, 8).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
+    @MainActor private func load(_ request: Int) async {
+        do {
+            var tracks: [Episode] = []
+            var choices = lists
+            if let selected {
+                tracks = try await env.netease.playlist(selected.id).map(env.netease.episode)
+            } else {
+                switch root {
+                case .daily:
+                    tracks = try await env.netease.daily().map(env.netease.episode)
+                case .week(let genre):
+                    tracks = try await OnlineMusic.trending(genre).compactMap(OnlineMusic.episode)
+                case .category(let tag):
+                    if choices.isEmpty { choices = try await env.netease.selections(tag) }
+                case .lists:
+                    if choices.isEmpty { choices = try await env.netease.selections(nil) }
+                }
+            }
+            guard !Task.isCancelled, generation == request else { return }
+            songs = tracks
+            lists = choices
+        } catch {
+            guard !Task.isCancelled, generation == request else { return }
+            failed = true
+        }
+        loading = false
     }
 }
 
