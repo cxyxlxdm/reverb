@@ -27,6 +27,8 @@ import i18n from '@ohos.i18n';
 /// + RSS 地址直接导入。对应 Android `DiscoverScreen.kt`。
 @Component
 export struct DiscoverPage {
+  @Prop shortcut: boolean = false;
+  onSettings?: () => void;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   /// Tab 内容与详情页会盖住本页;不可见时立即放下麦克风并作废在途识别。
@@ -777,7 +779,7 @@ export struct DiscoverPage {
         if (this.searchOpen) {
           this.searchPage()
         } else {
-          ScreenHeader({
+          ScreenHeader({ onSettings: this.onSettings, shortcut: this.shortcut,
             scheme: this.scheme,
             fontScale: this.fontScale,
             // 1.1.8:发现页顶部只留「发现」二字,与追更 / 音阁同形(无副标);

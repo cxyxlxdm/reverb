@@ -13,6 +13,7 @@ import java.io.File
 class SubscriptionStore(context: Context) {
 
     private val file = File(context.filesDir, "subscriptions.json")
+    private val navigation by lazy { NavigationStore.get(context) }
     private val lock = Any()
 
     private val _subscriptions = MutableStateFlow(load())
@@ -36,7 +37,10 @@ class SubscriptionStore(context: Context) {
             _subscriptions.value = current
             persist(current)
             com.yuyin.reverb.util.Logger.i("SubStore", "${if (removed) "remove" else "add"} id=${podcast.id} total=${current.size}")
-            if (removed) onRemoved?.invoke(podcast)
+            if (removed) {
+                navigation.removed(setOf(Destinations.channel(podcast.id)))
+                onRemoved?.invoke(podcast)
+            }
             // 删除墓碑:下一次同步时对端不能把这条再带回来;重新订阅则清掉墓碑。
             val tombKey = SyncTombstones.subscriptionKey(podcast.feedUrl, podcast.id)
             if (removed) SyncTombstones.record(SyncTombstones.SUBSCRIPTIONS, tombKey)

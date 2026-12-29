@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 山水余音 · shared/brand/reverb.svg，居中映射到自适应图标的 72dp 可见区。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt" name="android:fillColor">
-            <gradient
-                android:startX="0" android:startY="0"
-                android:endX="108" android:endY="108"
-                android:type="linear">
-                <item android:offset="0.0" android:color="#FF12303A" />
-                <item android:offset="1.0" android:color="#FF0B1618" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1500" android:viewportHeight="1500">
+    <path android:pathData="M0 0H1500V1500H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="250.00" android:startY="250.00"
+                android:endX="1090.00" android:endY="1250.00">
+                <item android:offset="0" android:color="#123C43"/>
+                <item android:offset=".56" android:color="#092D35"/>
+                <item android:offset="1" android:color="#071F27"/>
             </gradient>
         </aapt:attr>
     </path>

@@ -12,20 +12,47 @@ struct InboxView: View {
     @EnvironmentObject var settings: SettingsStore
     /// 这份多选只属于这一列(见 `EpisodeSelection`:同一个 id 也出现在收藏/下载里)。
     @StateObject private var selection = EpisodeSelection()
+    let onDiscover: () -> Void
+    private var hasSubscriptions: Bool { !env.subscriptions.subscriptions.isEmpty }
+
+    private func refresh() {
+        Task {
+            await env.inbox.refresh(subscriptions: env.subscriptions.subscriptions, repository: env.repository)
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "tray").font(.system(size: 40)).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            if hasSubscriptions {
+                Text("暂时没有可播的单集").font(.headline)
+                Button("刷新", action: refresh)
+            } else {
+                Text("还没有订阅任何节目").font(.headline)
+                Text("订阅后，节目的单集会按发布时间显示在这里。")
+                    .font(.callout).foregroundStyle(.secondary)
+                Button("去发现", action: onDiscover)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 
     private var accent: Color { Theme.accent(settings.accentIndex) }
     private var items: [Episode] { env.inbox.episodes }
 
     var body: some View {
         VStack(spacing: 0) {
-            if !selection.selecting { TimeBudgetButton() }
+            if !items.isEmpty && !selection.selecting { TimeBudgetButton() }
             if items.isEmpty {
                 if env.inbox.refreshing {
                     StateView(loading: true, text: "")
-                } else if env.subscriptions.subscriptions.isEmpty {
-                    StateView(symbol: "tray", text: "还没有订阅。去「发现」订阅几档，它们播过的单集都会汇到这里")
                 } else {
-                    StateView(symbol: "tray", text: "这些频道还没有可播的单集，点工具栏刷新再试")
+                    emptyState
                 }
             } else {
                 ScrollView {
@@ -56,34 +83,26 @@ struct InboxView: View {
             }
         }
         .toolbar {
-            if columnActive {
-                // 手动刷新:桌面没有下拉手势(与发现页 / 频道页同一条),所以放工具栏。
+            if columnActive && !items.isEmpty {
                 ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        Task {
-                            await env.inbox.refresh(subscriptions: env.subscriptions.subscriptions,
-                                                    repository: env.repository)
-                        }
-                    } label: {
+                    Button(action: refresh) {
                         if env.inbox.refreshing { ProgressView().controlSize(.small) }
                         else { Image(systemName: "arrow.clockwise") }
                     }
                     .disabled(env.inbox.refreshing)
                     .help("刷新")
                 }
-                if !items.isEmpty {
-                    if selection.selecting {
-                        EpisodeBatchToolbar(episodes: items,
-                                            selecting: $selection.selecting, picked: $selection.picked) {
-                            selection.enqueue(from: items, using: player, log: "列=追更")
+                if selection.selecting {
+                    EpisodeBatchToolbar(episodes: items,
+                                        selecting: $selection.selecting, picked: $selection.picked) {
+                        selection.enqueue(from: items, using: player, log: "列=追更")
+                    }
+                } else {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { selection.selecting = true } label: {
+                            Label("选择", systemImage: "checklist")
                         }
-                    } else {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button { selection.selecting = true } label: {
-                                Label("选择", systemImage: "checklist")
-                            }
-                            .help("选择多集")
-                        }
+                        .help("选择多集")
                     }
                 }
             }

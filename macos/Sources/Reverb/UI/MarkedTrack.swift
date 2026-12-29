@@ -257,6 +257,7 @@ struct MarkedTrack: View {
             }
             #if os(macOS)
             .frame(minWidth: 420, minHeight: 330)
+            .neutralInitialFocus()
             #else
             .presentationDetents([.medium, .large])
             #endif

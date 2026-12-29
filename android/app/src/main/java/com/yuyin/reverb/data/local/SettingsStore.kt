@@ -25,7 +25,7 @@ class SettingsStore(context: Context) {
         _guideCompleted.value = true
     }
 
-    val themeMode = MutableStateFlow(prefs.getInt("theme_mode", 2)) // 默认深色（水墨）
+    val themeMode = MutableStateFlow(prefs.getInt("theme_mode", 0)) // 未手选主题时随系统明暗切换
     val fontScale = MutableStateFlow(prefs.getFloat("font_scale", 1.0f))
     val accentIndex = MutableStateFlow(prefs.getInt("accent_index", 0))
     val allowCellularDownload = MutableStateFlow(prefs.getBoolean("cellular_dl", false))
@@ -338,6 +338,8 @@ class SettingsStore(context: Context) {
          * 改这个数之后**必须重新打包**,并同步更新 docs/PRIVACY.md 与 reverb/privacy.html。
          */
         // 20 增加本机音乐播放历史，最近 200 首，可单独清空。
-        const val PRIVACY_VERSION = 20
+        // 21 网易云登录后预览收藏与歌单、本机关注歌手。
+        // 22 网易云展开时读取公开分类，按需使用登录凭证获取推荐。
+        const val PRIVACY_VERSION = 22
     }
 }

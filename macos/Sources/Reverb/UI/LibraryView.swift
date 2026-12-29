@@ -30,20 +30,20 @@ struct LibraryView: View {
         }
     }
 
+    @ObservedObject private var navigation = NavigationStore.shared
     struct Directory {
         static let width: CGFloat = 208
         let sidebar: Bool
         let sections: [Section]
 
-        init(compact: Bool, collapsed: Bool, radioEnabled: Bool) {
+        init(compact: Bool, collapsed: Bool, radioEnabled: Bool, disabled: Set<String> = []) {
             sidebar = !compact && !collapsed
-            sections = Section.allCases.filter { radioEnabled || $0 != .radio }
+            sections = Section.allCases.filter { (radioEnabled || $0 != .radio) && !disabled.contains(String(describing: $0)) }
         }
     }
 
     @Environment(\.desktopLayout) private var layout
     @SceneStorage("library.sidebar.collapsed") private var collapsed = false
-    @FocusState private var directoryFocused: Bool
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var settings: SettingsStore
     @Binding var path: [Podcast]
@@ -53,7 +53,7 @@ struct LibraryView: View {
     @State private var showListenStats = false
 
     private var directory: Directory {
-        Directory(compact: layout.compact, collapsed: collapsed, radioEnabled: settings.radioEnabled)
+        Directory(compact: layout.compact, collapsed: collapsed, radioEnabled: settings.radioEnabled, disabled: navigation.value.disabled)
     }
 
     private var sidebar: some View {
@@ -88,23 +88,20 @@ struct LibraryView: View {
         .padding(.vertical, 8)
     }
 
-    private var focusBorder: some View {
-        RoundedRectangle(cornerRadius: 6)
-            .strokeBorder(Color.accentColor, lineWidth: directoryFocused ? 2 : 0)
-            .allowsHitTesting(false)
-    }
-
     var body: some View {
         HStack(spacing: 0) {
             if directory.sidebar {
-                sidebar.focused($directoryFocused)
-                    .overlay { focusBorder }
+                // 隐藏列仍保持详情滚动位置，但原生 List 即使禁用也能被 Tab 选中。
+                if columnActive {
+                    sidebar
+                } else {
+                    Color.clear.frame(width: Directory.width)
+                }
                 Divider()
             }
             VStack(spacing: 0) {
                 if !directory.sidebar {
-                    dropdown.focused($directoryFocused)
-                        .overlay { focusBorder }
+                    dropdown
                     Divider()
                 }
                 LibrarySectionPage(segment: selected, historyRange: $historyRange)
@@ -114,6 +111,9 @@ struct LibraryView: View {
             }
         }
         .onChange(of: selected) { _ in path = [] }
+        .onChange(of: directory.sections) { sections in
+            if !sections.contains(selected) { selected = .subscriptions; path = [] }
+        }
         .onChange(of: settings.radioEnabled) { enabled in
             if !enabled && selected == .radio {
                 selected = .subscriptions
@@ -143,6 +143,7 @@ struct LibraryView: View {
                 .environmentObject(env.listenStats)
                 .environmentObject(settings)
                 .themedSheet(settings)
+                .neutralInitialFocus()
         }
     }
 }

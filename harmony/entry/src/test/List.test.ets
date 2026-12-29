@@ -1,3 +1,5 @@
+import postcardTest from './Postcard.test';
+import navigationLayoutTest from './NavigationLayout.test';
 import replayPlanTest from "./ReplayPlan.test";
 import timeBudgetTest from "./TimeBudget.test";
 import noteDraftsTest from './NoteDrafts.test';
@@ -19,6 +21,7 @@ import lanSyncLiveTest from './LanSyncLive.test';
 import radioStationsTest from './RadioStations.test';
 import catalogRegionTest from './CatalogRegion.test';
 import contentGateTest from './ContentGate.test';
+import bilibiliFollowingTest from './BilibiliFollowing.test';
 import bilibiliWbiTest from './BilibiliWbi.test';
 import localMusicTest from './LocalMusic.test';
 import translationTest from './Translation.test';
@@ -48,11 +51,13 @@ export default function testsuite(): void {
   radioStationsTest();
   catalogRegionTest();
   contentGateTest();
+  bilibiliFollowingTest();
   bilibiliWbiTest();
   localMusicTest();
   audiusTest();
   translationTest();
-  navGeometryTest();
+  postcardTest();
+  navigationLayoutTest(); navGeometryTest();
   themeContrastTest();
   queueContextTest();
 }

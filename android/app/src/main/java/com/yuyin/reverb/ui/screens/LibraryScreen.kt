@@ -127,6 +127,7 @@ fun LibraryScreen(
     }
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
+    val navigation by com.yuyin.reverb.data.local.NavigationStore.get(LocalContext.current).state.collectAsStateWithLifecycle()
     val entries = buildList {
         add(LibraryEntry(LIB_SEC_SUBS, stringResource(R.string.lib_subscriptions), Icons.Rounded.CollectionsBookmark))
         add(LibraryEntry(LIB_SEC_FAV, stringResource(R.string.lib_favorites), Icons.Rounded.FavoriteBorder))
@@ -134,8 +135,8 @@ fun LibraryScreen(
         add(LibraryEntry(LIB_SEC_QUEUE, stringResource(R.string.lib_queue), Icons.AutoMirrored.Rounded.QueueMusic))
         add(LibraryEntry(LIB_SEC_HISTORY, stringResource(R.string.lib_history), Icons.Rounded.History))
         add(LibraryEntry(LIB_SEC_NOTES, stringResource(R.string.lib_notes), Icons.Rounded.EditNote))
-        add(LibraryEntry(LIB_SEC_BILIBILI, stringResource(R.string.lib_bilibili), Icons.Rounded.SmartDisplay))
-        add(LibraryEntry(LIB_SEC_MUSIC, stringResource(R.string.lib_music), Icons.AutoMirrored.Rounded.QueueMusic))
+        if ("bilibili" !in navigation.disabled) add(LibraryEntry(LIB_SEC_BILIBILI, stringResource(R.string.lib_bilibili), Icons.Rounded.SmartDisplay))
+        if ("music" !in navigation.disabled) add(LibraryEntry(LIB_SEC_MUSIC, stringResource(R.string.lib_music), Icons.AutoMirrored.Rounded.QueueMusic))
         // 电台从底栏搬进来后仍受「启用电台」设置控制:关掉时整行不出现(原来也是整格消失)。
         if (radioEnabled) {
             add(LibraryEntry(LIB_SEC_RADIO, stringResource(R.string.nav_radio), Icons.Rounded.Radio))
@@ -238,7 +239,8 @@ fun LibraryScreen(
 fun LibrarySectionScreen(
     section: String,
     onBack: () -> Unit,
-    onOpen: (Podcast) -> Unit
+    onOpen: (Podcast) -> Unit,
+    root: Boolean = false
 ) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     if (section == LIB_SEC_RADIO) {
@@ -284,7 +286,7 @@ fun LibrarySectionScreen(
     }
 
     if (section == LIB_SEC_MUSIC) {
-        MusicLibrary(onBack)
+        MusicLibrary(onBack, root)
         return
     }
     if (section == LIB_SEC_BILIBILI) {

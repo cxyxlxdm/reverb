@@ -19,7 +19,7 @@
         android:layout_gravity="center_vertical"
         android:contentDescription="@null"
         android:scaleType="centerCrop"
-        tools:src="@mipmap/ic_launcher" />
+        tools:src="@drawable/mountain_echo" />
 
     <LinearLayout
         android:layout_width="0dp"

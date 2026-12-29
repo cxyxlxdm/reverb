@@ -75,6 +75,20 @@ enum AppSupport {
     }
 
     /// 立刻把待写内容落盘(同步)。退出前必须调,否则会丢最后一次进度。
+    // 固定对象前必须先落盘对象标识，队列中更旧的延迟写不得覆盖新标识。
+    static func persistShelf<T: Encodable>(_ file: String, _ value: T) throws {
+        try ioQueue.sync {
+            lock.lock()
+            let prior = pending.removeValue(forKey: file)
+            lock.unlock()
+            let url = dir.appendingPathComponent(file)
+            do {
+                try JSONEncoder().encode(value).write(to: url, options: .atomic)
+                excludeFromBackup(url)
+            } catch { prior?(); throw error }
+        }
+    }
+
     static func flushPending() {
         lock.lock()
         let all = pending
@@ -105,6 +119,7 @@ enum AppSupport {
         if let i = subscriptions.firstIndex(where: { $0.id == p.id }) {
             subscriptions.remove(at: i)
             Log.i("Store", "取消订阅 id=\(p.id) title=\"\(p.title)\"")
+            NavigationStore.shared.removed([.channel(p.id)])
             onRemoved?(p)
             // 删除墓碑:下一次同步时对端不能把这条再带回来;重新订阅则清掉墓碑。
             LanSyncTombstones.record(LanSyncTombstones.subscriptions, tombKey)
@@ -599,7 +614,9 @@ extension HistoryEntry {
     /// `__csrf` 存进本机 `netease_auth.json`(不进备份 / 导出 / 日志),只发给网易云。
     /// 同轮 Android 18 → 19。
     /// 20 增加本机音乐播放历史，最近 200 首，可单独清空。
-    static let privacyVersion = 20
+    /// 21 网易云登录后预览收藏与歌单、本机关注歌手。
+    /// 22 网易云展开时读取公开分类，按需使用登录凭证获取推荐。
+    static let privacyVersion = 22
     @Published private(set) var privacyAccepted: Bool
     /// 界面语言。"" = 跟随系统;否则为语言代码(zh-Hans/zh-Hant/en/fr/es)。写入 AppleLanguages,重启后生效。
     @Published var language: String {

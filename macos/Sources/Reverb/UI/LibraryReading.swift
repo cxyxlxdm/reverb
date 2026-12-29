@@ -22,10 +22,10 @@ final class LibraryReading {
         case localMusic, myMusic, videoFeed, following
     }
     var anchors: [ListKey: String] = [:]
-    var musicPage = 0
+    var musicPage: Int?
     var musicFilter = "*"
     var localQuery = ""
-    var netEase = false
+    var netEase = true
     var videoTab = 0
     var videoAccount: String?
     var radioQuery = ""

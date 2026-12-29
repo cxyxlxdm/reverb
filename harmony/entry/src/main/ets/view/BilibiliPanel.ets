@@ -3,7 +3,7 @@ import { L } from '../util/L';
 import { Log } from '../util/Logger';
 import { AppContainer } from '../AppContainer';
 import {
-  BilibiliSource, BiliUser, FollowingFeedPage, QrLogin, QrPoll, QrPollState,
+  BilibiliSource, BiliUser, BiliFollowingList, FollowingFeedPage, QrLogin, QrPoll, QrPollState,
   SmsCaptcha, SmsSendState, SmsLoginState
 } from '../net/BilibiliSource';
 import { BilibiliAuthStore, BiliAuth } from '../store/BilibiliAuthStore';
@@ -66,7 +66,11 @@ export struct BilibiliPanel {
   @State qrState: QrPollState = QrPollState.WAITING;
   @State qrFailed: boolean = false;
   @State feed: Episode[] = [];
-  @State following: BiliUser[] = [];
+  @State following: BiliFollowingList = new BiliFollowingList();
+  @State followQuery: string = '';
+  private followTimer: number = -1;
+  private followGeneration: number = 0;
+  private followScroll: Scroller = new Scroller();
   @State upVideos: Episode[] = [];
   @State selectedUp: BiliUser | null = null;
   @State loading: boolean = false;
@@ -75,9 +79,6 @@ export struct BilibiliPanel {
   @State feedHasMore: boolean = false;
   @State feedLoadingMore: boolean = false;
   @State feedMoreFailed: boolean = false;
-  @State followingPage: number = 1;
-  @State followingTotal: number = 0;
-  @State followingHasMore: boolean = false;
   @State followingLoadingMore: boolean = false;
   @State followingMoreFailed: boolean = false;
   @State upPage: number = 1;
@@ -132,6 +133,8 @@ export struct BilibiliPanel {
 
   aboutToDisappear(): void {
     this.alive = false;
+    this.followGeneration++;
+    clearTimeout(this.followTimer);
   }
 
   private async reload(): Promise<void> {
@@ -139,30 +142,26 @@ export struct BilibiliPanel {
     this.feedOffset = '';
     this.feedHasMore = false;
     this.feedMoreFailed = false;
-    this.followingPage = 1;
-    this.followingTotal = 0;
-    this.followingHasMore = false;
+    clearTimeout(this.followTimer);
+    const generation = ++this.followGeneration;
+    this.following = new BiliFollowingList();
+    this.followQuery = '';
+    this.followingLoadingMore = false;
     this.followingMoreFailed = false;
     this.upPage = 1;
     this.upHasMore = false;
     this.upMoreFailed = false;
     if (this.auth === null) {
       this.feed = [];
-      this.following = [];
       this.loading = false;
       return;
     }
     try {
       const first: FollowingFeedPage | null = await this.source().fetchFollowingFeedPage();
+      if (generation !== this.followGeneration) return;
       this.feed = first === null ? [] : first.items;
       this.feedOffset = first === null ? '' : first.offset;
       this.feedHasMore = first === null ? false : first.hasMore;
-      const p = await this.source().fetchFollowings(1, 50);
-      this.following = p === null ? [] : p.users;
-      this.followingTotal = p === null ? 0 : p.total;
-      this.followingHasMore = p !== null &&
-        (this.followingTotal > this.following.length ||
-          (this.followingTotal <= 0 && this.following.length >= 50));
     } catch (e) {
       Log.w('Bilibili', `reload failed ${(e as Error).message}`);
     }
@@ -189,28 +188,38 @@ export struct BilibiliPanel {
     this.feedLoadingMore = false;
   }
 
-  private async loadMoreFollowing(force: boolean = false): Promise<void> {
-    if (this.followingLoadingMore || !this.followingHasMore) return;
-    if (this.followingMoreFailed && !force) return;
-    this.followingLoadingMore = true;
-    try {
-      const next = this.followingPage + 1;
-      const p = await this.source().fetchFollowings(next, 50);
-      if (p !== null) {
-        this.following = BilibiliSource.appendUniqueUsers(this.following, p.users);
-        this.followingPage = next;
-        if (p.total > 0) this.followingTotal = p.total;
-        this.followingHasMore = p.users.length > 0 &&
-          (this.followingTotal > this.following.length ||
-            (this.followingTotal <= 0 && p.users.length >= 50));
-        this.followingMoreFailed = false;
-      } else {
-        this.followingMoreFailed = true;
-      }
-    } catch (e) {
-      this.followingMoreFailed = true;
+  private canLoadFollowing(): boolean {
+    return this.alive && this.auth !== null && this.pane === 1 && this.selectedUp === null &&
+      !this.followingLoadingMore && this.following.hasMore;
+  }
+
+  private scheduleFollowing(): void {
+    clearTimeout(this.followTimer);
+    if (!this.canLoadFollowing() || this.followingMoreFailed) return;
+    if (this.following.page === 0) {
+      this.loadMoreFollowing();
+    } else if (this.followQuery.trim()) {
+      this.followTimer = setTimeout(() => { this.loadMoreFollowing(); }, 300);
     }
+  }
+
+  private async loadMoreFollowing(force: boolean = false): Promise<void> {
+    if (!this.canLoadFollowing() || (this.followingMoreFailed && !force)) return;
+    const generation = this.followGeneration;
+    this.followingLoadingMore = true;
+    this.followingMoreFailed = false;
+    let updated: BiliFollowingList | null = null;
+    try {
+      const page = await this.source().fetchFollowings(this.following.page + 1, 50);
+      if (page !== null) updated = this.following.appending(page);
+    } catch (e) {
+      updated = null;
+    }
+    if (generation !== this.followGeneration || !this.alive) return;
+    if (updated !== null) this.following = updated;
+    this.followingMoreFailed = updated === null;
     this.followingLoadingMore = false;
+    this.scheduleFollowing();
   }
 
   private async loadMoreUp(force: boolean = false): Promise<void> {
@@ -291,6 +300,7 @@ export struct BilibiliPanel {
   }
 
   private async openUp(up: BiliUser): Promise<void> {
+    this.getUIContext().getFocusController().clearFocus();
     this.selectedUp = up;
     this.upPage = 1;
     this.upHasMore = false;
@@ -509,6 +519,7 @@ export struct BilibiliPanel {
           .fontColor(this.pane === i ? this.scheme.primary : this.scheme.onSurfaceVariant)
           .onClick(() => {
             this.pane = i;
+            this.scheduleFollowing();
             if (i === 0) this.loadHot();
           })
       }, (label: string) => label)
@@ -773,15 +784,24 @@ export struct BilibiliPanel {
 
   @Builder
   followingPane() {
-    if (this.loading) {
-      LoadingProgress().width(28).height(28).color(this.scheme.primary)
-    } else if (this.following.length === 0) {
-      Text(L.s('bili_following_empty'))
+    Search({ value: this.followQuery, placeholder: L.s('bili_follow_hint') })
+      .width('100%').height(44).fontColor(this.scheme.onBackground)
+      .placeholderColor(this.scheme.onSurfaceVariant)
+      .margin({ top: 8, bottom: 8 })
+      .onChange((text: string) => {
+        this.followQuery = text;
+        this.followScroll.scrollEdge(Edge.Top);
+        this.scheduleFollowing();
+      })
+      .onSubmit(() => { this.getUIContext().getFocusController().clearFocus(); })
+      .onAppear(() => { this.scheduleFollowing(); })
+    if (this.following.matching(this.followQuery).length === 0 && !this.following.hasMore) {
+      Text(L.s(this.followQuery.trim() ? 'bili_follow_none' : 'bili_following_empty'))
         .fontSize(TypeScale.caption * this.fontScale)
         .fontColor(this.scheme.onSurfaceVariant)
     } else {
-      List({ space: 0 }) {
-        ForEach(this.following, (u: BiliUser) => {
+      List({ space: 0, scroller: this.followScroll }) {
+        ForEach(this.following.matching(this.followQuery), (u: BiliUser) => {
           ListItem() {
             Column({ space: 2 }) {
               Text(u.uname)
@@ -801,10 +821,10 @@ export struct BilibiliPanel {
             .onClick(() => this.openUp(u))
           }
         }, (u: BiliUser) => u.mid)
-        if (this.followingLoadingMore || this.followingMoreFailed || this.followingHasMore) {
+        if (this.following.hasMore) {
           ListItem() {
             Column() {
-              if (this.followingLoadingMore) {
+              if (this.followingLoadingMore || (this.followQuery.trim().length > 0 && !this.followingMoreFailed)) {
                 LoadingProgress().width(22).height(22).color(this.scheme.primary)
               } else if (this.followingMoreFailed) {
                 Text(L.s('action_retry'))
@@ -825,7 +845,9 @@ export struct BilibiliPanel {
       }
       .scrollBar(BarState.Off)
       .contentEndOffset(this.bottomPad)
-      .onReachEnd(() => { this.loadMoreFollowing(); })
+      .onReachEnd(() => {
+        if (!this.followQuery.trim()) this.loadMoreFollowing();
+      })
       .layoutWeight(1)
       .width('100%')
     }
@@ -927,6 +949,7 @@ export struct BilibiliPanel {
     .cachedCount(1)
     .onChange((i: number) => {
       this.pane = i;
+      this.scheduleFollowing();
       if (i === 0) this.loadHot();
     })
     .width('100%')

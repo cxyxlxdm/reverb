@@ -22,6 +22,7 @@ internal enum class Preference(val title: Int, val alias: Int? = null) {
     THEME(R.string.set_theme), COLOR(R.string.set_accent), FONT(R.string.set_font),
     LANGUAGE(R.string.set_language), THIRD_PARTY(R.string.third_party_content_title),
     REGION(R.string.set_region), MIX(R.string.set_radio_mode, R.string.pref_mode_alias),
+    MUSIC_MODULE(R.string.mod_music), BILI_MODULE(R.string.mod_bilibili),
     RADIO(R.string.nav_radio, R.string.pref_radio_alias),
     WIFI(R.string.set_wifi_only), FILES(R.string.pref_offline, R.string.set_clear_downloads), CACHE(R.string.set_clear_cache),
     CLEAR_FILES(R.string.set_clear_downloads), HISTORY(R.string.set_clear_history),

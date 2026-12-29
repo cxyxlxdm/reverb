@@ -1518,7 +1518,7 @@
     },
     {
       "name": "about_p_philosophy",
-      "value": "La estética toma la tinta china, el celadón y el dorado de las vigas; el nombre y el icono evocan el «sonido que perdura».\n\nEl origen del contenido es gratuito, sin inicio de sesión ni claves de API: el contenido solo procede de las direcciones RSS que añadas tú mismo, y la reproducción siempre transmite el audio original desde la dirección del editor.\n\nPrivacidad: suscripciones, historial y descargas permanecen en tu dispositivo, no se suben automáticamente al desarrollador ni se usan para seguimiento entre aplicaciones."
+      "value": "En el icono, las montañas de color celadón ondulan como el sonido. El sol dorado se refleja en el agua. El sonido se apaga y su eco permanece.\n\nEl origen del contenido es gratuito, sin inicio de sesión ni claves de API: el contenido solo procede de las direcciones RSS que añadas tú mismo, y la reproducción siempre transmite el audio original desde la dirección del editor.\n\nPrivacidad: suscripciones, historial y descargas permanecen en tu dispositivo, no se suben automáticamente al desarrollador ni se usan para seguimiento entre aplicaciones."
     },
     {
       "name": "queue_play_next",
@@ -2196,6 +2196,8 @@
       "name": "bili_feed_empty",
       "value": "No hay novedades de tus seguidos"
     },
+    {"name": "bili_follow_hint", "value": "Buscar por nombre o UID"},
+    {"name": "bili_follow_none", "value": "No hay coincidencias entre las cuentas que sigues"},
     {
       "name": "bili_following_empty",
       "value": "Aún no sigues a ningún creador"
@@ -2474,7 +2476,7 @@
     },
     {
       "name": "lib_music_privacy",
-      "value": "Las copias de audio y letras, los favoritos, las listas y las últimas 200 canciones se guardan solo en este dispositivo. Borra el historial en Mi música. Quitar una copia conserva el original.\n\nAudius está desactivado por defecto. Al activarlo, elegir un género o buscar envía el género o las palabras clave a api.audius.co. Al reproducir, Audius y sus proveedores reciben el identificador de la canción, la dirección IP y los datos del cliente y pueden registrar la reproducción."
+      "value": "Las copias de audio y letras, los favoritos, las listas y las últimas 200 canciones se guardan solo en este dispositivo. Borra el historial en Mi música. Quitar una copia conserva el original.\n\nAudius está desactivado por defecto. Al elegir las tendencias o un género, se solicita la lista semanal a Audius. Al activarlo, elegir un género o buscar envía el género o las palabras clave a api.audius.co. Al reproducir, Audius y sus proveedores reciben el identificador de la canción, la dirección IP y los datos del cliente y pueden registrar la reproducción."
     },
     {
       "name": "lib_music_done",
@@ -2807,6 +2809,80 @@
     {
       "name": "replay_close",
       "value": "Cerrar"
-    }
+    },
+    {"name": "mod_edit", "value": "Personalizar navegación"},
+    {"name": "mod_home", "value": "Página de inicio"},
+    {"name": "mod_save", "value": "Guardar diseño"},
+    {"name": "mod_daily", "value": "Diario"},
+    {"name": "mod_commute", "value": "Trayecto"},
+    {"name": "mod_sleep", "value": "Antes de dormir"},
+    {"name": "mod_musicfirst", "value": "Música primero"},
+    {"name": "mod_podfirst", "value": "Pódcasts primero"},
+    {"name": "mod_minimal", "value": "Mínimo"},
+    {"name": "mod_classic", "value": "Clásico"},
+    {"name": "mod_landing", "value": "Inicio de música"},
+    {"name": "mod_last", "value": "Última página"},
+    {"name": "mod_online", "value": "En línea"},
+    {"name": "mod_local", "value": "Local"},
+    {"name": "mod_mine", "value": "Mi música"},
+    {"name": "mod_all", "value": "Todas las páginas"},
+    {"name": "mod_modules", "value": "Gestionar módulos"},
+    {"name": "mod_replace", "value": "Elige qué reemplazar"},
+    {"name": "mod_cancel", "value": "Cancelar"},
+    {"name": "mod_undo", "value": "Deshacer"},
+    {"name": "mod_up", "value": "Subir"},
+    {"name": "mod_down", "value": "Bajar"},
+    {"name": "mod_remove", "value": "Quitar de la navegación"},
+    {"name": "mod_discard", "value": "Descartar cambios"},
+    {"name": "mod_keep", "value": "Seguir editando"},
+    {"name": "mod_fail", "value": "Diseño sin guardar"},
+    {"name": "mod_conflict", "value": "El diseño cambió. Vuelve a cargarlo."},
+    {"name": "mod_reload", "value": "Recargar"},
+    {"name": "mod_reset", "value": "Restablecer todos los diseños"},
+    {"name": "mod_recover", "value": "No se pudo leer el diseño. Se usa otro."},
+    {"name": "mod_pin", "value": "Fijar en navegación"},
+    {"name": "mod_pinned", "value": "Fijado en navegación"},
+    {"name": "mod_sethome", "value": "Usar como inicio"},
+    {"name": "mod_unavailable", "value": "Destino no disponible"},
+    {"name": "mod_stop", "value": "Desactivar"},
+    {"name": "mod_impact", "value": "Se quitarán los accesos y se conservarán los datos. Escenas afectadas"},
+    {"name": "mod_audio", "value": "Se detendrá el audio actual"},
+    {"name": "rec_week", "value": "Tendencias de la semana"},
+    {"name": "mod_fallback", "value": "Biblioteca si queda vacío"},
+    {"name": "mod_drag", "value": "Arrastra para ordenar"},
+    {"name": "mod_retry", "value": "Reintentar"},
+    {"name": "mod_add", "value": "Añadir destino"},
+    {"name": "mod_settings", "value": "Ajustes"},
+    {"name": "mod_discover", "value": "Descubrir"},
+    {"name": "mod_inbox", "value": "Novedades"},
+    {"name": "mod_library", "value": "Biblioteca"},
+    {"name": "mod_music", "value": "Música"},
+    {"name": "mod_radio", "value": "Radio en vivo"},
+    {"name": "mod_bilibili", "value": "Bilibili"},
+    {"name": "mod_queue", "value": "Cola"},
+    {"name": "mod_notes", "value": "Notas"},
+    {"name": "mod_history", "value": "Historial"},
+    {"name": "mod_downloads", "value": "Descargas"},
+    {"name": "mod_subscriptions", "value": "Suscripciones"},
+    {"name": "mod_playlist", "value": "Lista"},
+    {"name": "mod_channel", "value": "Canal"},
+    {"name": "mod_rename", "value": "Cambiar nombre"},
+    {"name": "mod_deleted", "value": "Se quitaron los accesos"},
+    {"name": "mod_switch", "value": "Cambiar escena"},
+    {"name": "mod_scenes", "value": "Escenas"},
+    {"name": "mod_applyscene", "value": "Cambiar"},
+    {"name": "mod_presets", "value": "Plantillas"},
+    {"name": "mod_more", "value": "Más acciones"},
+    {"name": "mod_follow_artist", "value": "Seguir artista"},
+    {"name": "mod_unfollow_artist", "value": "Dejar de seguir"},
+    {"name": "mod_artists", "value": "Artistas que sigues"},
+    {"name": "mod_artist_hint", "value": "Solo se guarda en este dispositivo sin modificar tu cuenta."},
+    {"name": "mod_artist_options", "value": "Artistas y listas"},
+    {"name": "mod_recentmusic", "value": "Escuchado recientemente"},
+    {"name": "share_credit", "value": "Incluir QR y firma de Reverb"},
+    {"name": "share_scan", "value": "Escanea para descargar Reverb"},
+    {"name": "share_from", "value": "Desde Reverb"},
+    {"name": "share_caption", "value": "Compartir texto"},
+    {"name": "moment_share_image", "value": "Compartir imagen"}
   ]
 }

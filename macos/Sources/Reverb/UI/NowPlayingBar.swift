@@ -185,6 +185,7 @@ struct NowPlayingBar: View {
                 .environmentObject(env.transcripts)
                 .environmentObject(env.translator)
                 .themedSheet(settings)
+                .neutralInitialFocus()
         }
         .sheet(isPresented: $showQueue) {
             if player.current?.isMusic == true {
@@ -200,6 +201,7 @@ struct NowPlayingBar: View {
                     .environmentObject(player)
                     .environmentObject(settings)
                     .themedSheet(settings)
+                    .neutralInitialFocus()
             }
         }
     }

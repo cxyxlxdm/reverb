@@ -83,6 +83,7 @@ private struct SettingsForm: View {
 
     var body: some View {
         Form {
+            NavigationPreferences().environmentObject(settings)
             Section("外观") {
                 Picker("主题", selection: $settings.themeMode) {
                     ForEach(0..<themeNames.count, id: \.self) { Text(LocalizedStringKey(themeNames[$0])).tag($0) }
@@ -355,6 +356,7 @@ private struct SettingsForm: View {
                 .environmentObject(env)
                 .environmentObject(settings)
                 .themedSheet(settings)
+                .neutralInitialFocus()
         }
         .sheet(isPresented: $showBiliAccount) {
             BilibiliFollowSheet()
@@ -362,6 +364,7 @@ private struct SettingsForm: View {
                 .environmentObject(player)
                 .environmentObject(settings)
                 .themedSheet(settings)
+                .neutralInitialFocus()
         }
         // 关于页与许可页都做成 sheet(设置窗口本身是 Form,推不出新页):
         // 与「听觉足迹」同一种呈现,尺寸由内容自己声明。
@@ -370,20 +373,24 @@ private struct SettingsForm: View {
                 .environmentObject(settings)
                 .tint(Theme.accent(settings.accentIndex))
                 .themedSheet(settings)
+                .neutralInitialFocus()
         }
         .sheet(isPresented: $showLanSync) {
             LanSyncSheet(env: env)
+                .neutralInitialFocus()
         }
         .sheet(isPresented: $showFeatures) {
             FeatureSwitchSheet(settings: settings, player: player)
                 .tint(Theme.accent(settings.accentIndex))
                 .themedSheet(settings)
+                .neutralInitialFocus()
         }
         .sheet(isPresented: $showLicenses) {
             LicensesView()
                 .environmentObject(settings)
                 .tint(Theme.accent(settings.accentIndex))
                 .themedSheet(settings)
+                .neutralInitialFocus()
         }
         // 导出分区勾选。选择集由弹窗自持(初值全勾,与另两端一致),不进外部状态 ——
         // 与恢复弹窗同一个理由:sheet 闭包首开会拿到外部状态的旧快照。
@@ -398,6 +405,7 @@ private struct SettingsForm: View {
                 onCancel: { showExportPicker = false })
             .tint(Theme.accent(settings.accentIndex))
             .themedSheet(settings)
+            .neutralInitialFocus()
         }
         // 弹窗用 item 驱动而非 isPresented + 外部状态:sections/selection 与弹出
         // 写在同一事务时,sheet 内容闭包首开会拿到旧快照 —— 选项区整块空白,
@@ -413,6 +421,7 @@ private struct SettingsForm: View {
                 onCancel: { restorePayload = nil })
             .tint(Theme.accent(settings.accentIndex))
             .themedSheet(settings)
+            .neutralInitialFocus()
         }
         .alert("无法恢复备份", isPresented: $restoreUnreadable) {
             Button("好", role: .cancel) {}
@@ -848,7 +857,7 @@ struct FeatureSwitchSheet: View {
 
                 Toggle("逐字稿", isOn: $settings.transcriptionEnabled)
                     .toggleStyle(.checkbox)
-                Toggle("电台", isOn: $settings.radioEnabled)
+                ModuleSwitches(settings: settings, player: player)
                     .toggleStyle(.checkbox)
                 Toggle("投放", isOn: $settings.castEnabled)
                     .toggleStyle(.checkbox)
@@ -867,10 +876,6 @@ struct FeatureSwitchSheet: View {
             .padding(20)
         }
         .frame(width: 400)
-        // 直播流没有"整段"边界,关掉入口后留着只会持续耗流量;普通播客/下载音频不动。
-        .onChange(of: settings.radioEnabled) { on in
-            if !on && player.current?.isLive == true { player.close() }
-        }
     }
 }
 

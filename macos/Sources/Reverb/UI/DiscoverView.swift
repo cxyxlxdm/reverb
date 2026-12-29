@@ -196,6 +196,7 @@ struct DiscoverView: View {
             // sheet 是独立呈现,不继承窗口的 preferredColorScheme(见 `themedSheet` 注释);
             // 漏掉的症状是深色主题下这份白底表格里的黑字看不见。
             .themedSheet(settings)
+            .neutralInitialFocus()
         }
     }
 
@@ -356,7 +357,6 @@ struct DiscoverView: View {
         .accessibilityLabel(Text("分类：\(Text(LocalizedStringKey(selected.name)))"))
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .noFocusRing()
     }
 
     private func loadPopular(initial: Bool) async {
@@ -695,7 +695,6 @@ struct DiscoverView: View {
         }
         .help("刷新")
         .disabled(loading || isSearchActive)
-        .noFocusRing()
     }
 
     private var mixAction: LocalizedStringKey {

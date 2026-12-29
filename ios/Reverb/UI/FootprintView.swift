@@ -8,11 +8,7 @@ struct FootprintView: View {
     @EnvironmentObject var settings: SettingsStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var image: UIImage?
-    @State private var shareURL: URL?
-    @State private var saveFailed = false
-    @State private var savedOK = false
-
+    @State private var preview = false
     @State private var calendarOpen = false
     private var accent: Color { Theme.accent(settings.accentIndex) }
     private let columns = [GridItem(.adaptive(minimum: 110, maximum: 160), spacing: 14)]
@@ -45,43 +41,22 @@ struct FootprintView: View {
                 }
                 if !env.stamps.stamps.isEmpty {
                     ToolbarItem(placement: .primaryAction) {
-                        if let shareURL {
-                            ShareLink(item: shareURL) {
-                                Label("分享", systemImage: "square.and.arrow.up")
-                            }
+                        Button { preview = true } label: {
+                            Label("分享", systemImage: "square.and.arrow.up")
                         }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            guard let image else { return }
-                            Task {
-                                if await saveToPhotoLibrary(image) { savedOK = true } else { saveFailed = true }
-                            }
-                        } label: {
-                            Label("保存", systemImage: "square.and.arrow.down")
-                        }
-                        .disabled(image == nil)
                     }
                 }
             }
         }
         .tint(accent)
-        .alert("已保存到相册", isPresented: $savedOK) {
-            Button("好", role: .cancel) {}
-        }
-        .alert("分享图片生成失败", isPresented: $saveFailed) {
-            Button("好", role: .cancel) {}
-        }
         .sheet(isPresented: $calendarOpen) { StampMonthView(store: env.stamps) }
-        .task(id: env.stamps.stamps) {
-            guard !env.stamps.stamps.isEmpty else {
-                image = nil
-                shareURL = nil
-                return
+        .sheet(isPresented: $preview) {
+            let stamps = env.stamps.stamps
+            let count = String(format: NSLocalizedString("共 %lld 枚印记", comment: ""), Int64(stamps.count))
+            SharePosterPreview(title: "听觉足迹", name: "reverb-footprint.png",
+                               caption: NSLocalizedString("听觉足迹", comment: "") + " · " + count) { branded in
+                FootprintPoster(stamps: stamps, branded: branded, accent: accent)
             }
-            let rendered = renderImage(FootprintPoster(stamps: env.stamps.stamps, accent: accent))
-            image = rendered
-            shareURL = rendered.flatMap { writeTempPNG($0, name: "reverb-footprint.png") }
         }
     }
 

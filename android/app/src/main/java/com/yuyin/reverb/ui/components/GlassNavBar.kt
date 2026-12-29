@@ -171,9 +171,7 @@ private fun tabLabelStyle(): androidx.compose.ui.text.TextStyle {
 
 /** 长译名换行时按最高标签增高底栏，按钮仍占整格，手势和列表让位共用测量结果。 */
 @Composable
-internal fun rememberNavLayout(): NavLayout {
-    val labels = listOf(stringResource(R.string.nav_discover), stringResource(R.string.nav_feed),
-        stringResource(R.string.nav_library))
+internal fun rememberNavLayout(labels: List<String>): NavLayout {
     val screen = LocalConfiguration.current.screenWidthDp.dp
     val side = GLASS_SIDE_PAD
     val style = tabLabelStyle()
@@ -183,7 +181,7 @@ internal fun rememberNavLayout(): NavLayout {
         with(density) {
             val width = ((screen - side * 2 - ITEM_INSET * 2) / labels.size - 8.dp).roundToPx().coerceAtLeast(1)
             val layouts = labels.map { measurer.measure(it, style, constraints = Constraints(maxWidth = width)) }
-            val height = layouts.maxOf { it.size.height }.toDp() + 1.dp
+            val height = layouts.maxOf { it.size.height }.toDp().coerceAtMost(60.dp) + 1.dp
             NavLayout(maxOf(64.dp, height + 37.dp), height)
         }
     }

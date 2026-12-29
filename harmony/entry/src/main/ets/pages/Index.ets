@@ -1,3 +1,8 @@
+import { MusicLibrary } from '../view/MusicLibrary';
+import { NavigationObjects } from '../store/NavigationObjects';
+import { TopBar } from '../view/Widgets';
+import { NavStore, NAV_CHANGED, allowed, CLASSIC, MODULES } from '../store/NavigationLayout';
+import { navLabel } from '../view/NavigationEditor';
 import { navMargin } from '../util/NavGeometry';
 import { Features } from '../Features';
 import { Theme, Scheme, TypeScale, Tracking, Metrics, withAlpha } from '../theme/Theme';
@@ -21,7 +26,7 @@ import { ChapterStore } from '../store/ChapterStore';
 import { PlayerPage } from '../view/PlayerPage';
 import { MiniPlayerBar } from '../view/MiniPlayerBar';
 import {
-  SystemTabItem, barFloating, pickMaterialType, measuredTabHeight, TAB_KEY, TAB_KIND_KEY, MORPH_KEY, MORPH_SLOPE,
+  BALL_ICONS, SystemTabItem, barFloating, pickMaterialType, measuredTabHeight, TAB_KEY, TAB_KIND_KEY, MORPH_KEY, MORPH_SLOPE,
   MINI_H, MINI_GAP, morphSpring, barReserve, channelMiniBottom
 } from '../view/BottomBar';
 import { DissolveParticles, DissolveState } from '../view/DissolveParticles';
@@ -35,7 +40,7 @@ import { FootprintPage } from '../view/FootprintPage';
 import { AboutPage } from '../view/AboutPage';
 import { LicensesPage } from '../view/LicensesPage';
 import { PlayerController } from '../playback/PlayerController';
-import { Podcast, Episode, emptyPodcast, listenedMsOf } from '../model/Models';
+import { Podcast, Episode, emptyPodcast } from '../model/Models';
 import { Log } from '../util/Logger';
 import { L } from '../util/L';
 import { WidgetRoute } from '../widget/WidgetRoute';
@@ -43,7 +48,6 @@ import type common from '@ohos.app.ability.common';
 import ConfigurationConstant from '@ohos.app.ability.ConfigurationConstant';
 import window from '@ohos.window';
 import { TapGuard } from '../util/TapGuard';
-import { formatListenDuration } from '../view/Components';
 
 /**
  * 双击底部 tab 的时间窗(毫秒)。与 Android `GlassNavBar.DOUBLE_TAP_MS` **同值** ——
@@ -173,17 +177,9 @@ struct Index {
   /// 当前要展示的频道(进详情页前设置;ArkTS 的 NavPathStack 传参用 param,这里用状态更直观)
   @State detailSeed: Podcast = emptyPodcast();
   /// 音阁子页要展示的段 id。普通字段就够:只在 push 前写一次、由 NavDestination builder 读一次,
-  /// 不参与渲染。之前用 @State,每次进出子页都额外触发 Index 整页重渲(三 tab + 抽屉 + 播放条),
+  /// 不参与渲染。之前用 @State,每次进出子页都额外触发 Index 整页重渲(导航 + 播放条),
   /// 返回时明显发卡 —— 见 2026-12-17 的性能记录。
   private libSection: string = '';
-  /// 左侧抽屉(设置 / 听觉足迹 / 关于余音):drawerOpen 决定挂不挂,drawerFrac 是 0..1 的进度。
-  @State drawerOpen: boolean = false;
-  @State drawerFrac: number = 0;
-  /// 抽屉拖动是否已起手(只在手势回调里读写,不进状态)。
-  private drawerDragging: boolean = false;
-  /// 本次拖动起手时的抽屉进度(0 = 从关闭态拉开,1 = 从打开态收起),
-  /// 用来区分「拉开阈值」与「收起阈值」—— 收起只需要滑一小段。
-  private drawerStartFrac: number = 0;
   /// 状态栏 / 导航条避让高度(px→vp)。窗口设了全屏布局,故需自行避让。
   @State topInset: number = 0;
   @State bottomInset: number = 0;
@@ -228,6 +224,11 @@ struct Index {
     const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
     const app = AppContainer.get();
     app.boot(ctx);
+    if (!NavStore.loaded) {
+      NavStore.read(this.settings.bilibiliEnabled, this.settings.audiusEnabled);
+      this.tabKind = this.kindOf(NavStore.current().home);
+    }
+    this.refreshLayout();
     this.player = app.player;
     // 播放状态变化时驱动界面刷新。挂法见 [myStateHandler]:这一层必须能在 aboutToDisappear 里退掉。
     const prev = app.player.onStateChanged;
@@ -528,10 +529,10 @@ struct Index {
     this.player.playAt(n.episode, n.positionMs);
   }
 
-  /// 系统返回:抽屉开着先关抽屉(与 Android BackHandler 同一条)。
+  /// 子页交给 Navigation，其他根页先回到场景启动页。
   onBackPress(): boolean {
-    if (this.drawerOpen) {
-      this.closeDrawer();
+    if (this.stack.size() === 0 && this.tabKind !== this.kindOf(NavStore.current().home)) {
+      this.selectTarget(NavStore.current().home);
       return true;
     }
     return false;
@@ -623,7 +624,11 @@ struct Index {
 
   @Builder
   destination(name: string, _param: object) {
-    if (name === 'settings') {
+    if (name === 'temporary') {
+      NavDestination() { this.targetPage(this.temporary) }.onDisAppear(() => { this.temporary = ''; })
+        .hideTitleBar(true).padding({ top: this.topInset, bottom: this.bottomInset })
+        .backgroundColor(this.scheme().background)
+    } else if (name === 'settings') {
       NavDestination() {
         SettingsPage({
           scheme: this.scheme(),
@@ -640,6 +645,7 @@ struct Index {
             // 聚合开关里可能刚撤掉/加回「电台」这一格;可见下标与页身份要重新对齐。
             this.syncTabToVisible();
           },
+          onOpenTarget: (id: string) => { this.stack.pop(); this.selectTarget(id); },
           onOpenAbout: () => { this.stack.pushPathByName('about', null); },
           onOpenLicenses: () => { this.stack.pushPathByName('licenses', null); }
         })
@@ -733,6 +739,7 @@ struct Index {
             scheme: this.scheme(),
             fontScale: this.fontScale(),
             initialSection: this.libSection,
+            stamps: this.stamps, listenStats: this.listenStats,
             onBack: () => { this.stack.pop(); },
             player: this.player,
             settings: this.settings,
@@ -930,7 +937,7 @@ struct Index {
       const kind = this.kindAt(i);
       if (kind === 0) this.discoverTopToken++;
       else if (kind === 2) this.feedTopToken++;
-      else if (kind === 3) this.libraryTopToken++;
+      else this.libraryTopToken++;
     } else {
       this.lastTabTapAt = now;
       this.lastTabTapIdx = i;
@@ -939,8 +946,8 @@ struct Index {
 
   /// 底栏可见页的稳定页号序列。三格恒定,不再随「启用电台」设置增减。
   private visibleKinds(): number[] {
-    // 1.1.6:发现 0 / 追更 2 / 音阁 3;电台挪进音阁菜单「哔哩哔哩」下面,设置移入左侧抽屉。
-    return [0, 2, 3];
+
+    return this.routes.map((id: string) => this.kindOf(id));
   }
 
   /// 稳定页号 → 可见下标;页不可见时落回 0(调用方只会在可见页上问)。
@@ -959,7 +966,7 @@ struct Index {
   private syncTabToVisible(): void {
     const kinds = this.visibleKinds();
     let kind = this.tabKind;
-    if (kinds.indexOf(kind) < 0) kind = 0;
+    if (kinds.indexOf(kind) < 0) kind = this.kindOf(NavStore.current().home);
     this.tabKind = kind;
     this.tab = kinds.indexOf(kind);
   }
@@ -1060,42 +1067,180 @@ struct Index {
 
   /// 三个 tab 项的栏内容。@Builder 只负责"挂上组件",**所有会变的量都由组件自己订阅**
   /// (见 `BottomBar.SystemTabItem` 的注释),这里不按值传选中态。
+  @State routes: string[] = CLASSIC.slice();
+  @State temporary: string = '';
+  @StorageProp(NAV_CHANGED) @Watch('refreshLayout') navVersion: number = 0;
+  private kinds: string[] = ['discover', '', 'inbox', 'library', ''].concat(MODULES.slice(3));
+  private kindOf(id: string): number {
+    if (!this.kinds.includes(id)) this.kinds.push(id);
+    return this.kinds.indexOf(id);
+  }
+  private refreshLayout(): void {
+    if (!NavStore.loaded) return;
+    const affected = NavStore.takeRemovals();
+    if (affected.length) {
+      const labels = affected.map((key: string) => navLabel(key)).join(' · ');
+      this.getUIContext().getPromptAction().showToast({ message: L.s('mod_remove') + ' · ' + labels });
+    }
+    this.routes = NavStore.current().items.slice();
+    this.lastTabTapIdx = -1;
+    this.syncTabToVisible();
+  }
+  private selectTarget(id: string): void {
+    if (!allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) return;
+    if (this.temporary) { this.stack.pop(); this.temporary = ''; }
+    if (this.routes.includes(id)) {
+      this.tabKind = this.kindOf(id);
+      this.syncTabToVisible();
+    } else {
+      this.temporary = id;
+      this.stack.pushPathByName('temporary', null);
+    }
+  }
+  private sectionFor(id: string): string {
+    if (id === 'library') return '';
+    if (id === 'subscriptions') return 'subs';
+    if (id === 'downloads') return 'dl';
+    return id;
+  }
   @Builder
-  slotDiscover(index: number) {
+  navSlot(id: string) {
     SystemTabItem({
-      tabHeight: this.tabHeight(),
-      index: index,
-      label: $r('app.string.nav_discover'),
-      icon: Sym.discover,
-      iconFill: Sym.discoverFill,
-      settings: this.settings
+      tabHeight: this.tabHeight(), index: this.routes.indexOf(id), label: navLabel(id),
+      icon: id === 'discover' ? Sym.discover : id === 'library' ? Sym.library : BALL_ICONS[this.kindOf(id)] ?? Sym.library,
+      iconFill: BALL_ICONS[this.kindOf(id)] ?? Sym.libraryFill,
+      hasFill: id === 'discover' || id === 'library', settings: this.settings
     })
+  }
+  @Builder
+  objectPage(id: string) {
+    if (id.startsWith('channel:') && NavigationObjects.channels.has(id)) {
+      PodcastDetailPage({
+        scheme: this.scheme(), fontScale: this.fontScale(), root: true,
+        seed: NavigationObjects.channels.get(id)!, subscriptions: this.subscriptions,
+        downloadManager: this.downloadManager, history: this.history, listenStats: this.listenStats,
+        player: this.player, bottomPad: this.underBarPad(),
+        onBack: () => { this.stack.pushPathByName('settings', null); },
+        onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
+      })
+    } else {
+      Column() {
+        TopBar({ title: navLabel(id), scheme: this.scheme(), fontScale: this.fontScale(), rootSettings: true,
+          onBack: () => { this.stack.pushPathByName('settings', null); } })
+        if (NavigationObjects.playlistName(id)) {
+          MusicLibrary({ pinned: id, online: this.settings.audiusEnabled, player: this.player,
+            scheme: this.scheme(), bottomPad: this.underBarPad() })
+        } else {
+          Text(L.s('mod_unavailable')).fontColor(this.scheme().onSurfaceVariant)
+          Button(L.s('mod_retry')).onClick(() => {
+            NavigationObjects.setChannels(this.subscriptions.subscriptions);
+            if (id.startsWith('playlist:')) this.player.musicTags = NavigationObjects.load();
+            NavStore.notify();
+          })
+        }
+      }.width('100%').height('100%')
+    }
   }
 
   @Builder
-  slotFeed(index: number) {
-    SystemTabItem({
-      tabHeight: this.tabHeight(),
-      index: index,
-      label: $r('app.string.nav_feed'),
-      // 追更那枚在 symbol 表里没有实心变体,选中用实心圆底(Sym.feed)
-      icon: Sym.feed,
-      iconFill: Sym.feed,
-      hasFill: false,
-      settings: this.settings
-    })
-  }
-
-  @Builder
-  slotLibrary(index: number) {
-    SystemTabItem({
-      tabHeight: this.tabHeight(),
-      index: index,
-      label: $r('app.string.nav_library'),
-      icon: Sym.library,
-      iconFill: Sym.libraryFill,
-      settings: this.settings
-    })
+  targetPage(id: string) {
+    if (id === 'discover') {
+      DiscoverPage({
+        onSettings: () => { this.stack.pushPathByName('settings', null); },
+        shortcut: !this.routes.includes('library'),
+        scheme: this.scheme(),
+        fontScale: this.fontScale(),
+        active: (this.tabKind === 0 && this.stack.size() === 0) || this.temporary === 'discover',
+        settings: this.settings,
+        history: this.history,
+        subscriptions: this.subscriptions,
+        searchHistory: this.searchHistory,
+        radio: this.radio,
+        // `CATALOG=false` 的降级渠道下,有订阅的人首屏主体就是「最新」+ 播放态高亮(见 subscribeStarter)
+        inbox: this.inbox,
+        player: this.player,
+        bottomPad: this.underBarPad(),
+        onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
+        // 双击底部「发现」回顶(见 [onTabBarClick])
+        scrollTopToken: this.discoverTopToken,
+        onOpenFeed: () => {
+          this.discoveringForFeed = false;
+          this.selectTarget('inbox');
+          this.feedTopToken++;
+        },
+        feedSearchRequested: $feedSearchRequested,
+        onOpenPodcast: (p: Podcast) => this.openPodcast(p),
+        // 封面/头像单独可点 → 频道页。与上面那颗不同:那颗拿整个 Podcast(发现页
+        // 手上就有),这颗只拿 feedUrl(列表行只有这一集),由 openPodcastByFeed 查/合成种子。
+        onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+        onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
+      })
+    } else if (id === 'inbox') {
+      FeedPage({
+        onSettings: () => { this.stack.pushPathByName('settings', null); },
+        shortcut: !this.routes.includes('library'),
+        active: this.tabKind === 2 || this.temporary === 'inbox',
+        scheme: this.scheme(),
+        fontScale: this.fontScale(),
+        player: this.player,
+        inbox: this.inbox,
+        subscriptions: this.subscriptions,
+        history: this.history,
+        bottomPad: this.underBarPad(),
+        onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
+        scrollTopToken: this.feedTopToken,
+        onDiscover: () => {
+          this.discoveringForFeed = true;
+          this.selectTarget('discover');
+          if (Features.CATALOG) this.discoverTopToken++;
+          else this.feedSearchRequested = true;
+        },
+        onSubscribed: () => {
+          if (!this.discoveringForFeed || this.tabKind !== 0) return;
+          this.discoveringForFeed = false;
+          this.selectTarget('inbox');
+        },
+        onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+        onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
+      })
+    } else if (id.includes(':') && this.navVersion >= 0 && allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) {
+      this.objectPage(id)
+    } else if (allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) {
+      LibraryPage({
+        root: true,
+        stamps: this.stamps, listenStats: this.listenStats,
+        onOpenFootprint: () => { this.stack.pushPathByName('footprint', null); },
+        onOpenSettings: () => { this.stack.pushPathByName('settings', null); },
+        initialSection: this.sectionFor(id),
+        onBack: () => { this.stack.pushPathByName('settings', null); },
+        scheme: this.scheme(),
+        fontScale: this.fontScale(),
+        player: this.player,
+        settings: this.settings,
+        subscriptions: this.subscriptions,
+        favorites: this.favorites,
+        downloads: this.downloads,
+        history: this.history,
+        downloadManager: this.downloadManager,
+        bottomPad: this.underBarPad(),
+        onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
+        scrollTopToken: this.libraryTopToken,
+        onOpenPodcast: (p: Podcast) => this.openPodcast(p),
+        onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+        notes: this.notes,
+        inbox: this.inbox,
+        // 电台作为音阁子页需要电台 store(原来它自己占底栏那一格时由 Index 直传)
+        stations: this.stations,
+        onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
+        onPlayNote: (n: EpisodeNote) => this.playNote(n),
+        onOpenListenStats: () => { this.stack.pushPathByName('listen_stats', null); },
+        // 菜单某一行 → 全屏子页(底栏收起,悬浮迷你条常驻,与 Android `library/{section}` 同形)
+        onOpenSection: (id: string) => {
+          this.libSection = id;
+          this.stack.pushPathByName('library_section', null);
+        }
+      })
+    }
   }
 
   @Builder
@@ -1104,202 +1249,11 @@ struct Index {
     // 之所以还要这层 Stack:播放条要能**落进**栏那 56vp 里(收束态),而栏是悬浮胶囊、
     // 压在页面内容之上,页面内容进不去 —— 只能盖在上面。
     Stack({ alignContent: Alignment.Bottom }) {
-      // ── 侧边抽屉(位于主界面下层,与主界面同一 z 轴高度;主界面整体右移让出抽屉)──
-      if (this.drawerOpen) {
-        Column() {
-          // 1.1.8:品牌「余音 + 余音绕梁,隽永悠长」从发现页顶部挪到抽屉顶部 ——
-          // 发现页头部只留「发现」二字,与追更 / 音阁同形;侧边栏是全局入口,
-          // 品牌放这里比放在某一页的页头更站得住。
-          // 下面那行声波徽标 + 累计收听时长是原有小统计头(与听觉足迹呼应),保留。
-          Column({ space: 2 }) {
-            Text(L.s('app_title'))
-              .fontSize(TypeScale.headlineMedium * this.fontScale())
-              .fontWeight(600)
-              .fontColor(this.scheme().onSurface)
-            Text(L.s('app_slogan'))
-              .fontSize(TypeScale.body * this.fontScale())
-              .fontColor(this.scheme().onSurfaceVariant)
-          }
-          .width('100%')
-          .alignItems(HorizontalAlign.Start)
-          .padding({ left: 24, right: 24, top: 28, bottom: 14 })
-
-          // 分割线放在品牌(余音 + 标语)与累计收听之间 —— 品牌是抽屉的抬头,
-          // 统计头与下面的菜单项同属功能区。
-          Divider()
-            .strokeWidth(0.5)
-            .color(withAlpha(this.scheme().outline, 0.5))
-            .margin({ left: 20, right: 20 })
-
-          // 与下面的 drawerItem / 主题切换同一套图标规格(36vp 圆角底 + 20vp 图标)
-          // 与同一左边距(20vp):侧边栏里所有图标必须等大、左缘对齐。
-          Row({ space: 14 }) {
-            Row() {
-              Glyph({ symbol: Sym.playing, dim: 20, color: this.scheme().primary })
-            }
-            .width(36)
-            .height(36)
-            .justifyContent(FlexAlign.Center)
-            .backgroundColor(withAlpha(this.scheme().primary, 0.12))
-            .borderRadius(10)
-
-            Column({ space: 2 }) {
-              Text(L.s('drawer_listen_total'))
-                .fontSize(TypeScale.label * this.fontScale())
-                .fontColor(this.scheme().onSurfaceVariant)
-              if (this.listenTotalMs() > 0) {
-                Text(formatListenDuration(Math.floor(this.listenTotalMs() / 1000)))
-                  .fontSize(TypeScale.titleMedium * this.fontScale())
-                  .fontWeight(600)
-                  .fontColor(this.scheme().onSurface)
-              } else {
-                Text(L.s('listen_stats_empty'))
-                  .fontSize(TypeScale.body * this.fontScale())
-                  .fontColor(this.scheme().onSurfaceVariant)
-              }
-            }
-            .alignItems(HorizontalAlign.Start)
-          }
-          .width('100%')
-          // bottom 与 drawerItem 的 vertical 同为 12vp:累计收听 → 听觉足迹的间隙
-          // = 12 + 12 = 24vp,与下面各菜单项之间完全一致(不再另加间隔)。
-          .padding({ left: 20, right: 20, top: 14, bottom: 12 })
-          .alignItems(VerticalAlign.Center)
-
-          this.drawerItem(Sym.footprint, L.s('footprint_title'), () => {
-            this.closeDrawer();
-            this.stack.pushPathByName('footprint', null);
-          })
-          this.drawerItem(Sym.settings, L.s('nav_settings'), () => {
-            this.closeDrawer();
-            this.stack.pushPathByName('settings', null);
-          })
-          // 关于只在设置里有入口;侧边栏不再重复放。
-
-          Blank()
-          // 底部左侧:一键切换日间 / 夜间模式。
-          this.drawerThemeToggle(this.settings.themeMode === 2 ||
-            (this.settings.themeMode === 0 && this.systemDark))
-        }
-        .width(this.drawerW())
-        .height('100%')
-        .position({ x: 0, y: 0 })
-        .translate({ x: -this.drawerW() * (1 - this.drawerFrac) })
-        // 与主界面同用 background(浅色宣纸 / 深色水墨),不用更白的 surface。
-        .backgroundColor(this.scheme().background)
-        .padding({ top: this.topInset, bottom: this.bottomInset })
-        .gesture(
-          PanGesture({ direction: PanDirection.Horizontal, distance: 8 })
-            .onActionStart(() => { this.drawerDragging = true; this.drawerStartFrac = 1; })
-            .onActionUpdate((e: GestureEvent) => {
-              if (!this.drawerDragging || e.offsetX >= 0) return;
-              this.drawerFrac = this.clampFrac(1 + e.offsetX / this.drawerW());
-            })
-            .onActionEnd(() => { this.endDrawerDrag(); })
-            .onActionCancel(() => { this.endDrawerDrag(); })
-        )
-      }
-
-      // ── 主界面(随抽屉进度整体右移,左侧圆角露出下层抽屉;不缩小/不模糊/不盖遮罩)──
-      Stack({ alignContent: Alignment.Bottom }) {
           Column() {
             HdsTabs({ barPosition: BarPosition.End, index: this.visibleIndexOf(this.tabKind) }) {
-              TabContent() {
-                DiscoverPage({
-                  scheme: this.scheme(),
-                  fontScale: this.fontScale(),
-                  active: this.tabKind === 0 && this.stack.size() === 0,
-                  settings: this.settings,
-                  history: this.history,
-                  subscriptions: this.subscriptions,
-                  searchHistory: this.searchHistory,
-                  radio: this.radio,
-                  // `CATALOG=false` 的降级渠道下,有订阅的人首屏主体就是「最新」+ 播放态高亮(见 subscribeStarter)
-                  inbox: this.inbox,
-                  player: this.player,
-                  bottomPad: this.underBarPad(),
-                  onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-                  // 双击底部「发现」回顶(见 [onTabBarClick])
-                  scrollTopToken: this.discoverTopToken,
-                  onOpenFeed: () => {
-                    this.discoveringForFeed = false;
-                    this.tabKind = 2;
-                    this.syncTabToVisible();
-                    this.feedTopToken++;
-                  },
-                  feedSearchRequested: $feedSearchRequested,
-                  onOpenPodcast: (p: Podcast) => this.openPodcast(p),
-                  // 封面/头像单独可点 → 频道页。与上面那颗不同:那颗拿整个 Podcast(发现页
-                  // 手上就有),这颗只拿 feedUrl(列表行只有这一集),由 openPodcastByFeed 查/合成种子。
-                  onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-                  onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
-                })
-              }
-              .tabBar(this.slotDiscover(this.visibleIndexOf(0)))
-
-              // 追更回到底栏第二格;电台挪进音阁菜单后,这一格不再受「启用电台」开关影响。
-              TabContent() {
-                FeedPage({
-                  active: this.tabKind === 2,
-                  scheme: this.scheme(),
-                  fontScale: this.fontScale(),
-                  player: this.player,
-                  inbox: this.inbox,
-                  subscriptions: this.subscriptions,
-                  history: this.history,
-                  bottomPad: this.underBarPad(),
-                  onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-                  scrollTopToken: this.feedTopToken,
-                  onDiscover: () => {
-                    this.discoveringForFeed = true;
-                    this.tabKind = 0;
-                    this.syncTabToVisible();
-                    if (Features.CATALOG) this.discoverTopToken++;
-                    else this.feedSearchRequested = true;
-                  },
-                  onSubscribed: () => {
-                    if (!this.discoveringForFeed || this.tabKind !== 0) return;
-                    this.discoveringForFeed = false;
-                    this.tabKind = 2;
-                    this.syncTabToVisible();
-                  },
-                  onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-                  onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
-                })
-              }
-              .tabBar(this.slotFeed(this.visibleIndexOf(2)))
-
-              TabContent() {
-                LibraryPage({
-                  scheme: this.scheme(),
-                  fontScale: this.fontScale(),
-                  player: this.player,
-                  settings: this.settings,
-                  subscriptions: this.subscriptions,
-                  favorites: this.favorites,
-                  downloads: this.downloads,
-                  history: this.history,
-                  downloadManager: this.downloadManager,
-                  bottomPad: this.underBarPad(),
-                  onScrollDy: (dy: number, st: ScrollState) => this.feedScroll(dy, st),
-                  scrollTopToken: this.libraryTopToken,
-                  onOpenPodcast: (p: Podcast) => this.openPodcast(p),
-                  onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-                  notes: this.notes,
-                  inbox: this.inbox,
-                  // 电台作为音阁子页需要电台 store(原来它自己占底栏那一格时由 Index 直传)
-                  stations: this.stations,
-                  onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
-                  onPlayNote: (n: EpisodeNote) => this.playNote(n),
-                  onOpenListenStats: () => { this.stack.pushPathByName('listen_stats', null); },
-                  // 菜单某一行 → 全屏子页(底栏收起,悬浮迷你条常驻,与 Android `library/{section}` 同形)
-                  onOpenSection: (id: string) => {
-                    this.libSection = id;
-                    this.stack.pushPathByName('library_section', null);
-                  }
-                })
-              }
-              .tabBar(this.slotLibrary(this.visibleIndexOf(3)))
+              ForEach(this.routes, (id: string) => {
+                TabContent() { this.targetPage(id) }.tabBar(this.navSlot(id))
+              }, (id: string) => id)
 
             }
             /**
@@ -1330,7 +1284,7 @@ struct Index {
             .vertical(false)
             .scrollable(false)
             .barOverlap(true)
-            .barFloatingStyle(barFloating(this.bottomInset, this.windowWVp, this.materialType, this.collapsed, this.drawerFrac))
+            .barFloatingStyle(barFloating(this.bottomInset, this.windowWVp, this.materialType, this.collapsed))
             // 双击回顶的判定(见 [onTabBarClick])。⚠️ 它与 `onChange` **不是一回事**:
             // 点当前那一格不换页、不走 `onChange`,但这里照样回调 —— 双击的第一下只能在这儿数到。
             .onTabBarClick((i: number) => { this.onTabBarClick(i); })
@@ -1371,7 +1325,7 @@ struct Index {
               onBallTap: () => this.expandMini(),
               onClose: () => this.closeMini(this.tabMiniRect())
             })
-            .opacity((this.barGhost ? 0 : 1) * (1 - this.drawerFrac))
+            .opacity((this.barGhost ? 0 : 1))
           }
           .width('100%')
           /**
@@ -1397,166 +1351,5 @@ struct Index {
       .width('100%')
       .height('100%')
       .backgroundColor(this.scheme().background)
-      .translate({ x: this.drawerW() * this.drawerFrac })
-      .borderRadius({
-        topLeft: 24 * this.drawerFrac,
-        bottomLeft: 24 * this.drawerFrac
-      })
-      .clip(true)
-
-      // 抽屉打开时罩住主界面:轻点收起,向左拖动跟手收起(不让触摸穿透到列表)。
-      if (this.drawerOpen) {
-        Row()
-          .width(Math.max(0, this.windowWVp - this.drawerW() * this.drawerFrac))
-          .height('100%')
-          .position({ x: this.drawerW() * this.drawerFrac, y: 0 })
-          // 不压暗主界面:主界面与抽屉同用 background 底色,压暗会让抽屉显得更白。
-          .onClick(() => { this.closeDrawer(); })
-          .gesture(
-            PanGesture({ direction: PanDirection.Left, distance: 4 })
-              .onActionStart(() => { this.drawerDragging = true; this.drawerStartFrac = 1; })
-              .onActionUpdate((e: GestureEvent) => {
-                if (!this.drawerDragging) return;
-                this.drawerFrac = this.clampFrac(1 + e.offsetX / this.drawerW());
-              })
-              .onActionEnd(() => { this.endDrawerDrag(); })
-              .onActionCancel(() => { this.endDrawerDrag(); })
-          )
-      }
-
-      // 左侧起手区:横向整屏都能起手(原先只有屏宽 38%,靠右一点就拉不出来);
-      // 透明且不拦下层点击(HitTestMode.Transparent),只认向右的横向拖动。
-      if (!this.drawerOpen) {
-        Row()
-          .width('100%')
-          // 底栏那一条的横滑交给 HdsTabs 切页,不能被这里抢成抽屉起手。
-          // 栏顶 = 窗口高 − 手势避让区 − TAB_BAR_H。
-          .height(Math.max(0, this.windowHvp - this.bottomInset - this.tabHeight()))
-          .position({ x: 0, y: 0 })
-          .hitTestBehavior(HitTestMode.Transparent)
-          .gesture(
-            PanGesture({ direction: PanDirection.Right, distance: 4 })
-              .onActionStart(() => {
-                this.drawerDragging = true;
-                this.drawerStartFrac = 0;
-                this.drawerOpen = true;
-              })
-              .onActionUpdate((e: GestureEvent) => {
-                if (!this.drawerDragging) return;
-                this.drawerFrac = this.clampFrac(e.offsetX / this.drawerW());
-              })
-              .onActionEnd(() => { this.endDrawerDrag(); })
-              .onActionCancel(() => { this.endDrawerDrag(); })
-          )
-      }
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(this.scheme().background)
-  }
-
-  /// 抽屉宽度:300vp 与屏宽 78% 取小(与 Android 侧同式)。
-  private drawerW(): number {
-    const w = this.windowWVp > 0 ? this.windowWVp * 0.78 : 300;
-    return Math.min(300, w);
-  }
-
-  private clampFrac(v: number): number {
-    if (v < 0) return 0;
-    if (v > 1) return 1;
-    return v;
-  }
-
-  /// 松手:从关闭态拉开仍要过半(阈值 0.35,与 Android 一致);
-  /// 从打开态收起只要滑一小段 —— 拖过抽屉宽度的 12%(约 36~45vp)就收起。
-  private endDrawerDrag(): void {
-    if (!this.drawerDragging) return;
-    this.drawerDragging = false;
-    const wasOpen = this.drawerStartFrac > 0.5;
-    const open = wasOpen ? this.drawerFrac > 0.88 : this.drawerFrac > 0.35;
-    this.getUIContext().animateTo({ duration: 300, curve: Curve.Friction }, () => {
-      this.drawerFrac = open ? 1 : 0;
-    });
-    if (!open) {
-      setTimeout(() => {
-        if (!this.drawerDragging && this.drawerFrac < 0.01) this.drawerOpen = false;
-      }, 320);
-    }
-  }
-
-  private closeDrawer(): void {
-    this.drawerDragging = false;
-    this.getUIContext().animateTo({ duration: 260, curve: Curve.Friction }, () => {
-      this.drawerFrac = 0;
-    });
-    setTimeout(() => { this.drawerOpen = false; }, 280);
-  }
-
-  /// 抽屉里的一行:图标圆角底 + 文字(与 Android DrawerItem 同形)。
-  /// 右侧不画 ">" 箭头:整行可点,图标与文字已表明是入口(与音阁菜单同一口径)。
-  @Builder
-  drawerItem(icon: Resource, label: string, act: () => void) {
-    Row() {
-      Row() {
-        Glyph({ symbol: icon, dim: 20, color: this.scheme().primary })
-      }
-      .width(36)
-      .height(36)
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor(withAlpha(this.scheme().primary, 0.12))
-      .borderRadius(10)
-
-      Text(label)
-        .fontSize(TypeScale.body * this.fontScale())
-        .fontColor(this.scheme().onSurface)
-        .margin({ left: 14 })
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .padding({ left: 20, right: 20, top: 12, bottom: 12 })
-    .alignItems(VerticalAlign.Center)
-    .onClick(act)
-  }
-
-  /// 抽屉底部左侧的日夜切换:当前深色就显示「日间模式」(点一下切浅色),反之亦然。
-  @Builder
-  drawerThemeToggle(dark: boolean) {
-    Row() {
-      Row() {
-        Glyph({ symbol: dark ? Sym.sun : Sym.moon, dim: 20, color: this.scheme().primary })
-      }
-      .width(36)
-      .height(36)
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor(withAlpha(this.scheme().primary, 0.12))
-      .borderRadius(10)
-
-      Text(L.s(dark ? 'drawer_light_mode' : 'drawer_dark_mode'))
-        .fontSize(TypeScale.body * this.fontScale())
-        .fontColor(this.scheme().onSurface)
-        .margin({ left: 14 })
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .padding({ left: 20, right: 20, top: 12, bottom: 12 })
-    .alignItems(VerticalAlign.Center)
-    .onClick(() => { this.toggleTheme(); })
-  }
-
-  /// 抽屉顶部「累计收听」:所有频道累计时长之和。
-  private listenTotalMs(): number {
-    const arr = this.listenStats.stats;
-    let total = 0;
-    for (let i = 0; i < arr.length; i++) total += listenedMsOf(arr[i]);
-    return total;
-  }
-
-  private toggleTheme(): void {
-    const mode: number = this.settings.themeMode;
-    const dark: boolean = mode === 2 || (mode === 0 && this.systemDark);
-    this.settings.setThemeMode(dark ? 1 : 2);
-    this.tick = this.tick + 1;
-    this.applySystemBar();
-    this.applyColorMode();
   }
 }

@@ -132,7 +132,7 @@ cat <<'EOF'
   · 只过类型:**一帧都没跑起来**,界面与行为没有任何证据(实跑清单见 docs/ROADMAP.md 三-A)。
   · Transcriber 换成同签名桩、TranscriptStore.run 换成一句赋值(中性化 ⑧⑨):
     26-only 的转录实现本体**不在本次检查范围内**。
-  · 轮播四个 modifier / SettingsLink / focusEffectDisabled / 双参 onChange / assumeIsolated /
+  · 轮播四个 modifier / SettingsLink / 双参 onChange / assumeIsolated /
     nonisolated(unsafe) 都被换成本机能解析的形状:这些 14+ API 的**用法对不对,本机验不了**。
   · 资源侧不检查:.strings 的键集与译值要靠人工对照(五语种口径见 AGENTS.md 硬规矩 5)。
   · 链接期与运行时(.app、签名、universal 架构、dmg)一概不覆盖 —— 那要在构建机上跑 package.sh。

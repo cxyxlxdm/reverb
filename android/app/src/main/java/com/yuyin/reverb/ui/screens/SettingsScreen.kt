@@ -105,6 +105,8 @@ private val LANG_TAGS = listOf("", "zh-CN", "zh-TW", "en", "fr", "es")
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
+    openDestination: (String) -> Unit,
+    editNavigation: () -> Unit,
     onOpenLicenses: () -> Unit
 ) {
     val context = LocalContext.current
@@ -124,7 +126,6 @@ fun SettingsScreen(
     val language by settings.language.collectAsStateWithLifecycle()
     val speechLanguage by settings.transcriptLanguage.collectAsStateWithLifecycle()
     val transcriptionEnabled by settings.transcriptionEnabled.collectAsStateWithLifecycle()
-    val radioEnabled by settings.radioEnabled.collectAsStateWithLifecycle()
     val castEnabled by settings.castEnabled.collectAsStateWithLifecycle()
     val lanSyncEnabled by settings.lanSyncEnabled.collectAsStateWithLifecycle()
     val thirdPartyContentEnabled by settings.thirdPartyContentEnabled.collectAsStateWithLifecycle()
@@ -349,6 +350,8 @@ fun SettingsScreen(
         page, ::goBack, ::navigate, defaultSpeed, skipBack, skipFwd,
         selectSpeed = { settings.setDefaultSpeed(it); PlayerController.setSpeed(it) },
         selectSkip = { dlg = if (it) Dlg.SKIP_BACK else Dlg.SKIP_FWD },
+        openDestination = openDestination,
+        editNavigation = editNavigation,
         storage = storage
     ) { item ->
         val title = stringResource(item.title)
@@ -399,10 +402,9 @@ fun SettingsScreen(
                 settings.setLanSyncEnabled(it)
                 if (!it) showLanSync = false
             }
-            RADIO -> SettingSwitch(title, stringResource(R.string.radio_station_hint), radioEnabled) {
-                settings.setRadioEnabled(it)
-                if (!it && PlayerController.current.value?.isLive == true) PlayerController.close()
-            }
+            RADIO -> ModuleSwitch(title, "radio", stringResource(R.string.radio_station_hint))
+            MUSIC_MODULE -> ModuleSwitch(title, "music")
+            BILI_MODULE -> ModuleSwitch(title, "bilibili")
             CAST -> SettingSwitch(title, stringResource(R.string.pref_cast_tip), castEnabled) {
                 settings.setCastEnabled(it)
                 if (!it) container.cast.stop()
@@ -416,7 +418,10 @@ fun SettingsScreen(
                     }
                 }
                 settings.setThirdPartyContentEnabled(on)
-                if (!on) RadioStation.stop()
+                if (!on) {
+                    RadioStation.stop()
+                    if (PlayerController.current.value?.isOnlineMusic == true) PlayerController.close()
+                }
                 ReverbWidgetProvider.renderAll(context)
             }
             PAIR -> SettingRow(title, enabled = lanSyncEnabled) {

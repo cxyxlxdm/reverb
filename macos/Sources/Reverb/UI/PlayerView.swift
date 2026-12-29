@@ -12,6 +12,7 @@ struct PlayerView: View {
     @State private var dragValue: Double = 0
     @State private var showStamps = false
     @State private var showNote = false
+    @FocusState private var writingNote: Bool
     /// 章表弹层。与「印记」「批注」同一种容器(popover),点空白处关闭。
     @AppStorage("chapterArc") private var chapterArc = true
     @State private var showChapters = false
@@ -56,7 +57,6 @@ struct PlayerView: View {
             }
         }
         .frame(minWidth: 420, minHeight: 560)
-        .noFocusRing()
         // 切集时把章表状态机复位(**不发请求**,见 `ChapterStore.prepare`)。挂在根上而不是
         // 播放页里:轮播的另外两页也在同一棵树上,换集时都会重建,不该各挂一份。
         .task(id: player.current?.id) {
@@ -89,11 +89,11 @@ struct PlayerView: View {
         return VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 0) {
-                    playerPage(ep).containerRelativeFrame(.horizontal).id(0)
-                    showNotePage(ep).containerRelativeFrame(.horizontal).id(1)
+                    playerPage(ep).pagerFocus(active: (page ?? 0) == 0).containerRelativeFrame(.horizontal).id(0)
+                    showNotePage(ep).pagerFocus(active: (page ?? 0) == 1).containerRelativeFrame(.horizontal).id(1)
                     if showTranscript {
                         TranscriptPage(episode: ep, accent: accent, active: (page ?? 0) == 2)
-                            .containerRelativeFrame(.horizontal).id(2)
+                            .pagerFocus(active: (page ?? 0) == 2).containerRelativeFrame(.horizontal).id(2)
                     }
                 }
                 .scrollTargetLayout()
@@ -179,7 +179,6 @@ struct PlayerView: View {
                 Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold))
             }
             .buttonStyle(.plain)
-            .noFocusRing()
             Spacer()
             Text("正在播放").font(.headline)
             Spacer()
@@ -201,7 +200,8 @@ struct PlayerView: View {
             // 仅在播放页(第 0 页)可见且播放时才让波纹流动,避免后台/横滑时空跑
             InkWave(color: accent, animating: player.isPlaying && (page ?? 0) == 0)
                 .frame(height: 300)
-            Artwork(url: ep.artworkUrl, size: 240, corner: 18)
+            Artwork(url: ep.artworkUrl, size: 240, corner: 18,
+                channel: CoverArt.channel(for: ep, in: env.subscriptions.subscriptions))
                 .overlay {
                     ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,
                                duration: player.durationMs, tint: accent)
@@ -227,7 +227,6 @@ struct PlayerView: View {
                         .lineLimit(1)
                 }
                 .buttonStyle(.plain)
-                .noFocusRing()
                 .help("查看频道")
             }
         }
@@ -310,10 +309,9 @@ struct PlayerView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .noFocusRing()
         .help("章节")
         .popover(isPresented: $showChapters, arrowEdge: .bottom) {
-            chapterPopover(ep)
+            chapterPopover(ep).neutralInitialFocus()
         }
     }
 
@@ -366,7 +364,6 @@ struct PlayerView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .noFocusRing()
         case .done:
             let idx = store.index(atMs: player.positionMs)
             ScrollView {
@@ -405,7 +402,6 @@ struct PlayerView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .noFocusRing()
     }
 
     // MARK: - 传输控制
@@ -528,7 +524,9 @@ struct PlayerView: View {
             }
             .buttonStyle(.plain)
             .help("听觉印记")
-            .popover(isPresented: $showStamps, arrowEdge: .bottom) { stampGrid(ep) }
+            .popover(isPresented: $showStamps, arrowEdge: .bottom) {
+                stampGrid(ep).neutralInitialFocus()
+            }
 
             // 批注:写下这一秒(与剪藏并列的"记下来"动作,不是分享动作)
             Button {
@@ -624,6 +622,8 @@ struct PlayerView: View {
             // (本机 SDK 13.1 的 typecheck 直接把这条挡下来了:报 `extra argument 'prompt' in call`。)
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $noteDraft)
+                    .focused($writingNote)
+                    .onAppear { writingNote = true }
                     .font(.body)
                     .frame(width: 300, height: 96)
                 if noteDraft.isEmpty {

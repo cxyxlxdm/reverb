@@ -1,3 +1,5 @@
+import { NavigationObjects } from '../store/NavigationObjects';
+import { NavStore } from '../store/NavigationLayout';
 import systemDateTime from '@ohos.systemDateTime';
 import { QueueContext } from './QueueContext';
 import { assignPlaylists } from '../store/MusicPlaylists';
@@ -270,8 +272,8 @@ export class PlayerController {
   }
 
   updateMusicTags(tags: Record<string, string[]>, song: Episode | null = null): void {
+    if (!NavigationObjects.save(tags)) return;
     this.musicTags = tags;
-    JsonFile.writeJson('music_lists.json', tags);
     this.saveSongs(song);
   }
 
@@ -390,13 +392,16 @@ export class PlayerController {
 
   bind(history: HistoryStore, settings: SettingsStore): void {
     this.history = history;
-    this.musicTags = (JsonFile.readObject('music_lists.json') ?? {}) as Record<string, string[]>;
+    this.musicTags = NavigationObjects.load();
     const songs: Record<string, Episode> = {};
     for (const raw of JsonFile.readArray('music_audius.json')) {
       if (!raw) continue;
       const e = raw as Episode;
       if (typeof e.id === 'string' && Audius.valid(e.id) && typeof e.title === 'string' && typeof e.podcastTitle === 'string') {
         songs[e.id] = Audius.episode(e.id, e.title, e.podcastTitle, e.durationSec);
+        if (typeof e.musicArtistId === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(e.musicArtistId)) {
+          songs[e.id].musicArtistId = e.musicArtistId;
+        }
       }
     }
     this.onlineSongs = songs;
@@ -560,7 +565,17 @@ export class PlayerController {
    *   ③ `setPlayModeFor` 判断"改的是不是正在播那一列"。
    *   不属于任何可见列表的入口(「下一个播放」摘出来单播、迷你条)传空串 ⇒ 走回落值。
    */
+  private permitsModule(e: Episode): boolean {
+    if (isMusic(e)) return NavStore.value.music && Audius.allowed(e, this.settings?.audiusEnabled === true);
+    if (BilibiliSource.isPseudo(e.audioUrl)) return this.settings?.bilibiliEnabled === true;
+    return !e.isLive;
+  }
+
   playQueue(list: Episode[], startIndex: number, tag: string = ''): void {
+    if (list.length && !this.permitsModule(list[Math.max(0, Math.min(startIndex, list.length - 1))])) {
+      if (this.onPlayRefused) this.onPlayRefused();
+      return;
+    }
     if (!list.length || list.some((e: Episode) => !Audius.allowed(e, this.settings?.audiusEnabled === true))) return;
     if (this.radioMode) this.stopRadio();   // 手动播放即退出电台
     this.queue = list;
@@ -658,7 +673,7 @@ export class PlayerController {
    */
   private async playEpisode(e: Episode, generation: number): Promise<void> {
     if (generation !== this.loadGeneration) return;
-    if (!Audius.allowed(e, this.settings?.audiusEnabled === true)) return;
+    if (!this.permitsModule(e)) return;
     const localSong = e.id.startsWith('local-music:');
     const online = Audius.valid(e.id);
     const local = localSong ? LocalMusic.path(e) :
@@ -697,7 +712,7 @@ export class PlayerController {
   private async commitAndPlay(e: Episode, generation: number, useLocal: boolean,
                               local: string | null, streamUrl: string,
                               resolvedDuration: number): Promise<void> {
-    if (generation !== this.loadGeneration) return;
+    if (generation !== this.loadGeneration || !this.permitsModule(e)) return;
     this.current = e;
     // 换集即重新计数:见 `playbackStarted` 那道地闸的注释
     this.playbackStarted = false;

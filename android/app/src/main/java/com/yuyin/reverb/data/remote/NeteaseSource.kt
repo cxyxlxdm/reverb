@@ -1,7 +1,9 @@
 package com.yuyin.reverb.data.remote
 
+import com.yuyin.reverb.data.model.MusicArtist
 import com.yuyin.reverb.data.local.NeteaseAuthStore
 import com.yuyin.reverb.data.model.Episode
+import kotlinx.coroutines.ensureActive
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -15,7 +17,8 @@ data class NeteaseSong(
     val artist: String,
     val seconds: Int,
     val artwork: String,
-    val fee: Int
+    val fee: Int,
+    val artists: List<MusicArtist> = emptyList()
 )
 
 /**
@@ -37,6 +40,63 @@ class NeteaseSource(
     // 登录状态会随扫码变化，不能把首次请求时的 Cookie 缓存在对象里。
     private fun cookie(): String = auth.cookieHeader()
 
+    data class Collection(val id: String, val name: String, val liked: Boolean, val subscribed: Boolean)
+
+    /** 仅在用户主动打开账号歌单时读取。旧二维码响应可能缺少 userId，先向当前会话核实身份。 */
+    fun collections(): List<Collection> {
+        val session = checkNotNull(auth.auth.value)
+        val headers = cookie()
+        fun request(path: String, params: Map<String, String>): JSONObject {
+            check(auth.auth.value == session)
+            val response = JSONObject(form("https://music.163.com/api/$path", params, headers))
+            check(auth.auth.value == session && response.optInt("code") == 200)
+            return response
+        }
+        val profile = request("nuser/account/get", emptyMap())
+        val uid = profile.optJSONObject("account")?.optString("id")?.takeIf(TRACK_ID::matches)
+            ?: profile.optJSONObject("profile")?.optString("userId").orEmpty()
+        check(TRACK_ID.matches(uid))
+        val result = LinkedHashMap<String, Collection>()
+        var offset = 0
+        do {
+            val response = request("user/playlist", mapOf("uid" to uid, "limit" to "200", "offset" to offset.toString()))
+            val rows = response.getJSONArray("playlist")
+            val count = result.size
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val item = collection(row, uid) ?: continue
+                result.putIfAbsent(item.id, item)
+            }
+            offset += rows.length()
+        } while (response.optBoolean("more") && count < result.size && offset < 10000)
+        return result.values.sortedByDescending { it.liked }
+    }
+
+    /** 仅在用户打开推荐或分类时查询。分类是平台歌单标签，不能当作曲名搜索。 */
+    private fun discover(path: String, fields: Map<String, String> = emptyMap()): JSONObject {
+        val session = auth.auth.value
+        val root = JSONObject(form("https://music.163.com/api/" + path, fields, cookie()))
+        check(auth.auth.value == session && root.optInt("code") == 200)
+        return root
+    }
+
+    fun daily(): List<NeteaseSong> = songs(discover("v3/discovery/recommend/songs")
+        .getJSONObject("data").getJSONArray("dailySongs"))
+
+    fun categories(): Map<String, List<String>> {
+        val root = JSONObject(form("https://music.163.com/api/playlist/catalogue", emptyMap()))
+        check(root.optInt("code") == 200)
+        return parseCategories(root)
+    }
+
+    fun selections(category: String?): List<Selection> {
+        val root = if (category == null) discover("personalized/playlist", mapOf("limit" to "30", "total" to "true", "n" to "1000"))
+        else discover("playlist/list", mapOf("cat" to category, "limit" to "30", "order" to "hot", "offset" to "0", "total" to "true"))
+        return parseSelections(root, category)
+    }
+
+    data class Selection(val id: String, val title: String, val cover: String, val count: Int)
+
     fun search(term: String, limit: Int = 30): List<NeteaseSong> {
         val body = form("https://music.163.com/api/cloudsearch/pc", linkedMapOf(
             "s" to term, "type" to "1", "limit" to limit.coerceIn(1, 100).toString(), "offset" to "0"
@@ -51,7 +111,8 @@ class NeteaseSource(
     }
 
     /** 读取歌单顺序里的前 500 首；歌单本身含大量曲目时只取前 500。 */
-    fun playlist(id: String): List<NeteaseSong> {
+    fun playlist(id: String, limit: Int = MAX_PLAYLIST): List<NeteaseSong> {
+        val bound = limit.coerceIn(1, MAX_PLAYLIST)
         if (!TRACK_ID.matches(id)) return emptyList()
         val body = form("https://music.163.com/api/v6/playlist/detail", linkedMapOf("id" to id, "n" to "0"), cookie())
         val playlist = JSONObject(body).optJSONObject("playlist") ?: return emptyList()
@@ -61,9 +122,9 @@ class NeteaseSource(
             val row = trackIds.optJSONObject(i) ?: continue
             val trackId = row.opt("id")?.toString() ?: continue
             if (TRACK_ID.matches(trackId)) ids.add(trackId)
-            if (ids.size >= MAX_PLAYLIST) break
+            if (ids.size >= bound) break
         }
-        if (ids.isEmpty()) return songs(playlist.optJSONArray("tracks")).take(MAX_PLAYLIST)
+        if (ids.isEmpty()) return songs(playlist.optJSONArray("tracks")).take(bound)
         return details(ids)
     }
 
@@ -125,7 +186,7 @@ class NeteaseSource(
      * 轮询扫码状态。800 过期 / 801 等待 / 802 已扫码 / 803 成功。
      * 803 时把服务端下发的 `MUSIC_U` 与 `__csrf` 交给账号账本，之后取流才带会员态。
      */
-    fun qrCheck(key: String): QrState {
+    suspend fun qrCheck(key: String): QrState {
         val request = Request.Builder()
             .url("https://music.163.com/api/login/qrcode/client/login")
             .post(FormBody.Builder().add("key", key).add("type", "3").build())
@@ -145,8 +206,10 @@ class NeteaseSource(
                     val pair = value.substringBefore(';').trim()
                     if (pair.substringBefore('=').isNotBlank()) pairs[pair.substringBefore('=').trim()] = pair.substringAfter('=').trim()
                 }
-                val kept = pairs.filterKeys { it.equals("MUSIC_U", true) || it.equals("__csrf", true) || it.equals("NMTID", true) }
-                if (kept.isNotEmpty()) {
+                val kept = pairs.filterKeys { it in SESSION_NAMES }
+                check(!kept["MUSIC_U"].isNullOrEmpty())
+                kotlin.coroutines.coroutineContext.ensureActive()
+                if (auth.auth.value == null) {
                     auth.save(kept.entries.joinToString("; ") { "${it.key}=${it.value}" },
                         root.opt("userId")?.toString().orEmpty(), root.optString("nickname"))
                 }
@@ -165,7 +228,7 @@ class NeteaseSource(
         audioUrl = pseudo(song.id),
         artworkUrl = song.artwork,
         podcastTitle = song.artist,
-        durationSec = song.seconds.toLong()
+        durationSec = song.seconds.toLong(), artists = song.artists
     )
 
     private fun details(ids: List<String>): List<NeteaseSong> {
@@ -192,8 +255,12 @@ class NeteaseSource(
             if (title.isEmpty()) continue
             val artists = row.optJSONArray("ar") ?: row.optJSONArray("artists")
             val artist = ArrayList<String>()
+            val credits = linkedMapOf<String, MusicArtist>()
             if (artists != null) for (j in 0 until artists.length()) {
-                artists.optJSONObject(j)?.optString("name")?.takeIf { it.isNotBlank() }?.let { artist.add(it) }
+                val person = artists.optJSONObject(j) ?: continue
+                val label = person.optString("name").trim()
+                if (label.isNotEmpty()) artist.add(label)
+                MusicArtist.parse("netease:" + person.optString("id"), label)?.let { credits[it.id] = it }
             }
             val album = row.optJSONObject("al") ?: row.optJSONObject("album")
             val milliseconds = row.optLong("dt", row.optLong("duration", 0L))
@@ -203,7 +270,7 @@ class NeteaseSource(
                 artist = artist.joinToString(" / "),
                 seconds = (milliseconds / 1000).toInt().coerceAtLeast(0),
                 artwork = album?.optString("picUrl").orEmpty(),
-                fee = row.optInt("fee", 0)
+                fee = row.optInt("fee", 0), artists = credits.values.toList()
             )
         }
         return songs.values.toList()
@@ -252,8 +319,50 @@ class NeteaseSource(
     }
 
     companion object {
+        internal fun parseCategories(root: JSONObject): Map<String, List<String>> {
+            val groups = root.getJSONObject("categories")
+            val rows = root.getJSONArray("sub")
+            val result = sortedMapOf<Int, MutableSet<String>>()
+            for (i in 0 until rows.length()) {
+                val row = rows.optJSONObject(i) ?: continue
+                val group = row.optInt("category", -1)
+                val tag = (row.opt("name") as? String)?.trim() ?: continue
+                if (tag.length in 1..64 && groups.has(group.toString())) result.getOrPut(group) { linkedSetOf() }.add(tag)
+            }
+            return result.entries.associate { groups.getString(it.key.toString()) to it.value.toList() }
+        }
+
+        internal fun parseSelections(root: JSONObject, category: String?): List<Selection> {
+            if (category != null) check(root.optString("cat") == category)
+            val rows = root.getJSONArray(if (category == null) "result" else "playlists")
+            val seen = mutableSetOf<String>()
+            return buildList {
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val id = row.optString("id")
+                    val name = (row.opt("name") as? String)?.trim() ?: continue
+                    if (name.isEmpty() || !TRACK_ID.matches(id) || !seen.add(id)) continue
+                    val url = row.optString("coverImgUrl", row.optString("picUrl")).substringBefore('?')
+                    val cover = url.replaceFirst("http://", "https://").takeIf {
+                        it.matches(Regex("""https://p[0-9]+\.music\.126\.net/[^?#\s]+"""))
+                    }?.plus("?param=200y200").orEmpty()
+                    add(Selection(id, name, cover, row.optInt("trackCount").coerceAtLeast(0)))
+                }
+            }
+        }
+
+        private val SESSION_NAMES = setOf("MUSIC_U", "__csrf", "NMTID")
         const val UA = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Safari/537.36 Chrome/91.0.4472.164 NeteaseMusicDesktop/3.0.6"
+        internal fun collection(row: JSONObject, uid: String): Collection? {
+            val id = row.optString("id")
+            val title = if (row.isNull("name")) "" else row.optString("name").trim()
+            if (!TRACK_ID.matches(id) || title.isEmpty()) return null
+            val owner = row.optString("userId").ifBlank { row.optJSONObject("creator")?.optString("userId").orEmpty() }
+            val saved = row.optBoolean("subscribed") || (owner.isNotEmpty() && owner != uid)
+            return Collection(id, title, !saved && row.optInt("specialType") == 5, saved)
+        }
+
         private const val SCHEME = "netease"
         private const val MAX_PLAYLIST = 500
         private const val MAX_RESPONSE = 4L * 1024 * 1024

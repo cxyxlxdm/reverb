@@ -4,6 +4,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OnlineMusicTest {
+    @Test fun browseUsesCategoryAndValidatesCovers() {
+        val groups = org.json.JSONObject("""{"categories":{"1":"风格"},"sub":[{"category":1,"name":"Jazz"},{"category":1,"name":"Jazz"},{"category":9,"name":"bad"}]}""")
+        assertEquals(mapOf("风格" to listOf("Jazz")), NeteaseSource.parseCategories(groups))
+        val lists = org.json.JSONObject("""{"cat":"Jazz","playlists":[{"id":4,"name":"A","coverImgUrl":"http://p1.music.126.net/a?thumbnail=140y140&"},{"id":4,"name":"B"},{"id":7,"name":"C","picUrl":"https://example.org/"},{"id":"bad","name":"X"}]}""")
+        val items = NeteaseSource.parseSelections(lists, "Jazz")
+        assertEquals(listOf("4","7"), items.map { it.id })
+        assertEquals("https://p1.music.126.net/a?param=200y200", items.first().cover)
+        assertEquals("", items.last().cover)
+        assertThrows(IllegalStateException::class.java) { NeteaseSource.parseSelections(lists, "Pop") }
+        assertEquals(items, NeteaseSource.parseSelections(org.json.JSONObject().put("result", lists.getJSONArray("playlists")), null))
+    }
+
+    @Test fun trendingIsNotTitleSearch() {
+        val json = """{"data":[{"id":"Ab1","genre":"Jazz","title":"Pop","is_available":true,"is_unlisted":false,"is_streamable":true,"is_stream_gated":false,"access":{"stream":true}}]}"""
+        assertEquals(1, OnlineMusic.parse(json, "Jazz").size)
+        assertTrue(OnlineMusic.parse(json, "Pop").isEmpty())
+    }
+
     @Test fun shareLinks() {
         assertEquals("https://music.163.com/m/outchain/player?type=2&id=123&auto=0&height=66",
             OnlineMusic.netEaseURL("https://music.163.com/#/song?id=123&userid=9"))

@@ -13,7 +13,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,7 +54,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -212,6 +214,8 @@ fun coverChannelJump(episode: Episode, allow: Boolean = true): (() -> Unit)? {
     return { open(episode) }
 }
 
+private val categoryShape = RoundedCornerShape(17.dp)
+
 /** 仅选中项有底色。指示器跟随翻页，全部分类入口不参与横向滚动。 */
 @Composable
 fun GlassChipsRow(
@@ -258,6 +262,7 @@ fun GlassChipsRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 labels.forEachIndexed { i, label ->
+                    val press = remember { MutableInteractionSource() }
                     val sel = i == selected
                     val fg by animateColorAsState(
                         targetValue = if (sel) colorScheme.primary else colorScheme.onSurfaceVariant,
@@ -270,13 +275,17 @@ fun GlassChipsRow(
                                 metrics[i] = c.positionInWindow().x - boxOriginX + scroll.value to c.size.width.toFloat()
                             }
                             .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .selectable(selected = sel, role = Role.Tab) { onSelect(i) }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                            .selectable(selected = sel, role = Role.Tab, interactionSource = press,
+                                indication = null) { onSelect(i) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(label, style = MaterialTheme.typography.labelLarge, color = fg,
-                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                        // 外层保留 48dp 触控区，反馈与滑动指示器共用同一胶囊边界。
+                        Box(Modifier.height(chipHeight).clip(categoryShape)
+                            .indication(press, LocalIndication.current).padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center) {
+                            Text(label, style = MaterialTheme.typography.labelLarge, color = fg,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                        }
                     }
                 }
             }
@@ -356,7 +365,7 @@ private fun ChipsCapsule(
             }
             .width(if (w != null && w > 0f) with(density) { w.toDp() } else 0.dp)
             .height(height)
-            .background(colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(17.dp))
+            .background(colorScheme.primary.copy(alpha = 0.12f), categoryShape)
     )
 }
 
@@ -388,68 +397,39 @@ fun formatListenDuration(sec: Long): String {
 }
 
 @Composable
-fun Artwork(url: String, size: Int, corner: Int = 12, showPlaceholderIcon: Boolean = true, cacheOnly: Boolean = false) {
-    val thirdPartyEnabled = LocalThirdPartyContentEnabled.current
-    val shape = RoundedCornerShape(corner.dp)
-    // 默认图标垫在底下:地址为空、还在加载、或者地址失效(封面 404)时都露出它。
-    // 图片成功加载后会盖住 —— 不给 AsyncImage 设 error/placeholder,正是为了失败时不留空白。
-    Box(
-        modifier = Modifier
-            .size(size.dp)
-            .clip(shape)
-            .background(CeladonDim.copy(alpha = 0.18f)),
-        contentAlignment = Alignment.Center
-    ) {
-        if (showPlaceholderIcon) Icon(
-            Icons.Rounded.GraphicEq,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary
-        )
-        if (thirdPartyEnabled && url.isNotBlank()) {
-            val context = LocalContext.current
-            val model: Any = if (cacheOnly) remember(url, context) {
-                ImageRequest.Builder(context).data(url).networkCachePolicy(CachePolicy.DISABLED).build()
-            } else url
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(size.dp)
-                    .clip(shape)
-            )
-        }
-    }
+fun Artwork(url: String, size: Int, corner: Int = 12, cacheOnly: Boolean = false, channelUrl: String = "") {
+    CoverImage(url, Modifier.size(size.dp), corner, cacheOnly, channelUrl)
 }
 
-/** 填满单元格宽度的方形封面(宫格用)。无封面时以主色频谱图标占位。 */
 @Composable
 fun SquareArtwork(url: String, corner: Int = 14) {
-    val thirdPartyEnabled = LocalThirdPartyContentEnabled.current
-    val shape = RoundedCornerShape(corner.dp)
-    if (!thirdPartyEnabled || url.isBlank()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(shape)
-                .background(CeladonDim.copy(alpha = 0.18f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        }
-    } else {
-        AsyncImage(
-            model = url,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-        )
+    CoverImage(url, Modifier.fillMaxWidth().aspectRatio(1f), corner)
+}
+
+@Composable
+private fun CoverImage(url: String, modifier: Modifier, corner: Int, cacheOnly: Boolean = false, channelUrl: String = "") {
+    val enabled = LocalThirdPartyContentEnabled.current
+    val context = LocalContext.current
+    val sources = remember(url, channelUrl, enabled) {
+        if (enabled) listOf(url, channelUrl).filter { it.isNotBlank() }.distinct() else emptyList()
     }
+    // 把本地图也交给 Coil 按实际尺寸解码、缓存，避免列表中每一行都加载大图。
+    var index by remember(sources, cacheOnly) { mutableStateOf(0) }
+    val source = sources.getOrNull(index)
+    val model: Any = remember(context, source, cacheOnly) {
+        when {
+            source == null -> R.drawable.mountain_echo
+            cacheOnly -> ImageRequest.Builder(context).data(source).networkCachePolicy(CachePolicy.DISABLED).build()
+            else -> source
+        }
+    }
+    AsyncImage(
+        model = model,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.clip(RoundedCornerShape(corner.dp)).background(CeladonDim.copy(alpha = 0.18f)),
+        onError = { if (source != null && sources.getOrNull(index) == source) index++ }
+    )
 }
 
 /** 宫格卡片:方形封面 + 标题 + 作者,与 macOS PodcastCard 对齐。 */
@@ -657,8 +637,7 @@ fun EpisodeListItem(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            // 播放或勾选图标已占据中央，封面缺失时只保留底色。
-            Artwork(episode.artworkUrl, size = 52, corner = 10, showPlaceholderIcon = false)
+            Artwork(episode.artworkUrl, size = 52, corner = 10)
             // 在纯白封面上也保留足够反差。细边让黑色封面上的圆形轮廓可见。
             Box(
                 Modifier.size(30.dp)

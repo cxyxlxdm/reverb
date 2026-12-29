@@ -803,7 +803,7 @@ export class BilibiliSource {
     const url = `${BilibiliSource.API}/relation/followings?vmid=${mid}&pn=${pn}&ps=${ps}&order=desc`;
     const root = await this.getJson(url, false, true);
     const data = J.obj(root, 'data');
-    if (data === null) return null;
+    if (data === null || !Array.isArray(data['list'])) return null;
     const arr = J.arr(data, 'list');
     const users: BiliUser[] = [];
     for (let i = 0; i < arr.length; i++) {
@@ -1193,6 +1193,35 @@ export class FollowingFeedPage {
     this.items = items;
     this.offset = offset;
     this.hasMore = hasMore;
+  }
+}
+
+/** 搜索仅匹配本机已取回的关注。和正常浏览共用页码及去重结果。 */
+export class BiliFollowingList {
+  readonly users: BiliUser[];
+  readonly page: number;
+  private readonly total: number;
+  readonly hasMore: boolean;
+
+  constructor(users: BiliUser[] = [], page: number = 0, total: number = 0, hasMore: boolean = true) {
+    this.users = users;
+    this.page = page;
+    this.total = total;
+    this.hasMore = hasMore;
+  }
+
+  matching(query: string): BiliUser[] {
+    const term = query.trim().toLowerCase();
+    if (!term) return this.users;
+    return this.users.filter((user: BiliUser) => user.uname.toLowerCase().includes(term) || user.mid.includes(term));
+  }
+
+  appending(next: FollowingsPage): BiliFollowingList | null {
+    const merged = BilibiliSource.appendUniqueUsers(this.users, next.users);
+    const count = next.total > 0 ? next.total : this.total;
+    const more = count > 0 ? merged.length < count : next.users.length >= 50;
+    if (merged.length === this.users.length && (more || next.users.length > 0)) return null;
+    return new BiliFollowingList(merged, this.page + 1, count, more);
   }
 }
 

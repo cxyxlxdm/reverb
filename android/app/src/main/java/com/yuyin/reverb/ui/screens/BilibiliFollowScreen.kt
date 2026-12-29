@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -77,6 +79,8 @@ import com.yuyin.reverb.data.remote.BilibiliSource
 import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 import com.yuyin.reverb.util.QrCode
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -131,18 +135,16 @@ private fun BilibiliFollowBody(
     var qrState by remember { mutableStateOf<BilibiliSource.QrPoll.State?>(null) }
     var qrError by remember { mutableStateOf(false) }
     var feed by remember { mutableStateOf<List<Episode>>(emptyList()) }
-    var following by remember { mutableStateOf<List<BilibiliSource.BiliUser>>(emptyList()) }
+    var following by remember(a) { mutableStateOf(BilibiliSource.FollowingList()) }
+    var followQuery by remember(a) { mutableStateOf("") }
+    var followingBusy by remember(a) { mutableStateOf(false) }
+    var followingFailed by remember(a) { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     // 1.1.9:动态流与关注列表都按页续拉。动态流用不透明 offset,关注列表用 pn(每页 50)。
     var feedOffset by remember { mutableStateOf("") }
     var feedHasMore by remember { mutableStateOf(false) }
     var feedLoadingMore by remember { mutableStateOf(false) }
     var feedMoreFailed by remember { mutableStateOf(false) }
-    var followingPage by remember { mutableIntStateOf(1) }
-    var followingTotal by remember { mutableIntStateOf(0) }
-    var followingHasMore by remember { mutableStateOf(false) }
-    var followingLoadingMore by remember { mutableStateOf(false) }
-    var followingMoreFailed by remember { mutableStateOf(false) }
     // 0=动态/热门,1=关注/搜索,2=登录/搜索(按登录态解释为三组标签)。
     var pane by remember { mutableIntStateOf(0) }
     // 标题栏那颗「关联 B 站账号」点一下就弹登录对话框(扫码 / 短信两个 tab),
@@ -189,24 +191,14 @@ private fun BilibiliFollowBody(
         feedOffset = ""
         feedHasMore = false
         feedMoreFailed = false
-        followingPage = 1
-        followingTotal = 0
-        followingHasMore = false
-        followingMoreFailed = false
-        if (a == null) {
-            feed = emptyList()
-            following = emptyList()
-        } else {
+        feed = emptyList()
+        if (a != null) {
             loading = true
             val firstFeed = runCatching { container.repository.bilibili.fetchFollowingFeedPage() }.getOrNull()
+            currentCoroutineContext().ensureActive()
             feed = firstFeed?.items ?: emptyList()
             feedOffset = firstFeed?.offset ?: ""
             feedHasMore = firstFeed?.hasMore ?: false
-            val firstFollowing = runCatching { container.repository.bilibili.fetchFollowings(1, 50) }.getOrNull()
-            following = firstFollowing?.users ?: emptyList()
-            followingTotal = firstFollowing?.total ?: 0
-            followingHasMore = firstFollowing != null &&
-                (followingTotal > following.size || (followingTotal <= 0 && following.size >= 50))
             loading = false
         }
     }
@@ -233,26 +225,19 @@ private fun BilibiliFollowBody(
         }
     }
 
-    fun loadMoreFollowing(force: Boolean = false) {
-        if (followingLoadingMore || !followingHasMore) return
-        if (followingMoreFailed && !force) return
+    fun loadFollowing(retry: Boolean = false) {
+        if (a == null || followingBusy || !following.hasMore || (followingFailed && !retry)) return
+        followingBusy = true
+        followingFailed = false
         scope.launch {
-            followingLoadingMore = true
-            val next = followingPage + 1
-            val p = runCatching {
-                container.repository.bilibili.fetchFollowings(next, 50)
+            val next = runCatching {
+                container.repository.bilibili.fetchFollowings(following.page + 1, 50)
             }.getOrNull()
-            if (p != null) {
-                following = BilibiliSource.appendUniqueUsers(following, p.users)
-                followingPage = next
-                if (p.total > 0) followingTotal = p.total
-                followingHasMore = p.users.isNotEmpty() &&
-                    (followingTotal > following.size || (followingTotal <= 0 && p.users.size >= 50))
-                followingMoreFailed = false
-            } else {
-                followingMoreFailed = true
-            }
-            followingLoadingMore = false
+            currentCoroutineContext().ensureActive()
+            if (a != container.bilibiliAuthStore.auth.value) return@launch
+            val updated = next?.let(following::appending)
+            if (updated == null) followingFailed = true else following = updated
+            followingBusy = false
         }
     }
 
@@ -546,7 +531,7 @@ private fun BilibiliFollowBody(
                                         else EpisodeList(hot)
                                     }
 
-                                    loading -> CenterSpinner()
+                                    loading && pagerPage == 0 -> CenterSpinner()
 
                                     pagerPage == 0 -> {
                                         if (feed.isEmpty()) EmptyText(stringResource(R.string.bili_feed_empty))
@@ -560,43 +545,12 @@ private fun BilibiliFollowBody(
                                         )
                                     }
 
-                                    else -> {
-                                        if (following.isEmpty()) EmptyText(stringResource(R.string.bili_following_empty))
-                                        else LazyColumn(
-                                            Modifier.fillMaxSize(),
-                                            contentPadding = PaddingValues(bottom = 24.dp + LocalGlassBottomPad.current)
-                                        ) {
-                                            items(following, key = { it.mid }) { u ->
-                                                Column(
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .clickable { selectedUp = u }
-                                                        .padding(vertical = 10.dp)
-                                                ) {
-                                                    Text(u.uname, style = MaterialTheme.typography.bodyMedium)
-                                                    if (u.sign.isNotBlank()) {
-                                                        Text(
-                                                            u.sign,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            if (followingHasMore || followingLoadingMore || followingMoreFailed) {
-                                                item(key = "following-footer") {
-                                                    LoadMoreFooter(
-                                                        hasMore = followingHasMore,
-                                                        loading = followingLoadingMore,
-                                                        failed = followingMoreFailed,
-                                                        onLoadMore = { loadMoreFollowing() },
-                                                        onRetry = { loadMoreFollowing(force = true) }
-                                                    )
-                                                }
-                                            }
-                                        }
+                                    else -> Column(Modifier.fillMaxSize().imePadding()) {
+                                        FollowingPane(
+                                            following, followQuery, followingBusy, followingFailed,
+                                            active = pane == 1, onQuery = { followQuery = it },
+                                            load = { loadFollowing(it) }, select = { selectedUp = it }
+                                        )
                                     }
                                 }
                             }
@@ -657,6 +611,87 @@ private fun BilibiliFollowBody(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FollowingPane(
+    following: BilibiliSource.FollowingList,
+    query: String,
+    busy: Boolean,
+    failed: Boolean,
+    active: Boolean,
+    onQuery: (String) -> Unit,
+    load: (Boolean) -> Unit,
+    select: (BilibiliSource.BiliUser) -> Unit
+) {
+    val term = query.trim()
+    val matches = remember(following, term) { following.matching(term) }
+    val focus = LocalFocusManager.current
+    val browse = rememberLazyListState()
+    val filtered = rememberLazyListState()
+    LaunchedEffect(term) { if (term.isNotEmpty()) filtered.scrollToItem(0) }
+    // 搜索时续页与列表是否滚到底无关。清空、离开分页或失败即停止。
+    LaunchedEffect(active, term, following.page, busy, failed) {
+        if (!active || failed || busy || !following.hasMore) return@LaunchedEffect
+        if (following.page == 0) load(false)
+        else if (term.isNotEmpty()) {
+            delay(300)
+            load(false)
+        }
+    }
+    OutlinedTextField(
+        value = query, onValueChange = onQuery,
+        placeholder = { Text(stringResource(R.string.bili_follow_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+        trailingIcon = if (query.isEmpty()) null else ({
+            IconButton(onClick = { onQuery("") }) {
+                Icon(Icons.Rounded.Close, stringResource(R.string.action_clear))
+            }
+        }),
+        singleLine = true, shape = RoundedCornerShape(12.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+    )
+    when {
+        matches.isEmpty() && !following.hasMore -> EmptyText(stringResource(
+            if (term.isEmpty()) R.string.bili_following_empty else R.string.bili_follow_none
+        ))
+        matches.isEmpty() && !failed -> CenterSpinner()
+        else -> LazyColumn(
+            Modifier.fillMaxSize(),
+            state = if (term.isEmpty()) browse else filtered,
+            contentPadding = PaddingValues(bottom = 24.dp + LocalGlassBottomPad.current)
+        ) {
+            items(matches, key = { it.mid }) { u ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { focus.clearFocus(); select(u) }
+                        .padding(vertical = 10.dp)
+                ) {
+                    Text(u.uname, style = MaterialTheme.typography.bodyMedium)
+                    if (u.sign.isNotBlank()) {
+                        Text(
+                            u.sign,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            if (following.hasMore) {
+                item(key = "following-footer") {
+                    LoadMoreFooter(
+                        hasMore = active, loading = busy || (term.isNotEmpty() && !failed),
+                        failed = failed, onLoadMore = { load(false) }, onRetry = { load(true) }
+                    )
                 }
             }
         }

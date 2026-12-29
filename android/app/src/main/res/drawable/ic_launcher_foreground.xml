@@ -1,54 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  余音绕梁:金色横梁 + 环绕向上的青瓷色声波,中心一点为声源。
-
-  几何按 macOS 版图标的比例对齐(那版观感最匀):
-  · 自适应图标的**可见区只有中心 72/108**,故图案宽度取 48dp(占可见区 ~67%),
-    横向 x 30..78、留出足够留白 —— 旧版是 20..88(68dp),几乎顶满可见区,显得"撑满"。
-  · 金色横梁宽 38.6dp = 外圈弧直径(48dp)的 **80%**,居中且略短于半圆直径 —— 旧版横梁 68dp
-    比声波还宽,是最刺眼的地方。
-  · 竖向:图案总高约 28dp,在 108 画布内居中(横梁顶 39.9,弧心 65.3)。
--->
+<!-- 山水余音 · shared/brand/reverb.svg，居中映射到自适应图标的 72dp 可见区。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-
-    <!-- 梁 · 横梁主体(圆角矩形,居中,略短于外圈弧直径) -->
-    <path
-        android:fillColor="#E9C879"
-        android:pathData="M36.5,39.9 h35 a1.8,1.8 0 0 1 1.8,1.8 v4.8 a1.8,1.8 0 0 1 -1.8,1.8 h-35 a1.8,1.8 0 0 1 -1.8,-1.8 v-4.8 a1.8,1.8 0 0 1 1.8,-1.8 z" />
-    <!-- 斗拱两端支点 -->
-    <path
-        android:fillColor="#D8B45E"
-        android:pathData="M38.2,48.3 h4.9 v5.3 h-4.9 z M65.3,48.3 h4.9 v5.3 h-4.9 z" />
-
-    <!-- 余音 · 三道环绕横梁的声波(越外越淡) -->
-    <path
-        android:strokeColor="#8FE0CE"
-        android:strokeWidth="3.2"
-        android:strokeLineCap="round"
-        android:strokeAlpha="1.0"
-        android:fillColor="#00000000"
-        android:pathData="M43.2,65.3 A10.8,10.8 0 0 1 64.8,65.3" />
-    <path
-        android:strokeColor="#6FCBB8"
-        android:strokeWidth="3.2"
-        android:strokeLineCap="round"
-        android:strokeAlpha="0.72"
-        android:fillColor="#00000000"
-        android:pathData="M36.6,65.3 A17.4,17.4 0 0 1 71.4,65.3" />
-    <path
-        android:strokeColor="#57B6A4"
-        android:strokeWidth="3.2"
-        android:strokeLineCap="round"
-        android:strokeAlpha="0.46"
-        android:fillColor="#00000000"
-        android:pathData="M30,65.3 A24,24 0 0 1 78,65.3" />
-
-    <!-- 声源 -->
-    <path
-        android:fillColor="#F4E7C4"
-        android:pathData="M54,65.3 m-2.9,0 a2.9,2.9 0 1 0 5.8,0 a2.9,2.9 0 1 0 -5.8,0" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1500" android:viewportHeight="1500">
+    <group android:translateX="250" android:translateY="250" android:scaleX="1" android:scaleY="1">
+        <path android:pathData="M514 329 A111 111 0 1 1 736 329 A111 111 0 1 1 514 329Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="598.36" android:startY="218.00"
+                    android:endX="647.20" android:endY="440.00">
+                    <item android:offset="0" android:color="#FFE4A3"/>
+                    <item android:offset="1" android:color="#FFB35D"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M153 618 C222 600 253 304 364 304 C472 304 485 577 658 577 C735 577 797 542 863 494 C802 609 707 687 577 657 C462 630 415 463 354 463 C295 463 258 619 153 618Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="153.00" android:startY="354.32"
+                    android:endX="461.09" android:endY="820.87">
+                    <item android:offset="0" android:color="#9DF4D8"/>
+                    <item android:offset=".43" android:color="#54D2BC"/>
+                    <item android:offset="1" android:color="#138979"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M153 618 C231 628 300 513 355 513 C428 513 472 697 642 709 C573 755 446 755 345 704 C286 675 220 651 153 618Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="275.25" android:startY="513.00"
+                    android:endX="349.17" android:endY="748.85">
+                    <item android:offset="0" android:color="#1D9D8B"/>
+                    <item android:offset="1" android:color="#98EECF"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M528 483 C645 560 741 412 863 494 C733 480 647 621 528 483Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="528.00" android:startY="528.94"
+                    android:endX="550.78" android:endY="428.12">
+                    <item android:offset="0" android:color="#258F81"/>
+                    <item android:offset="1" android:color="#79E5C6"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#F6BE6C" android:pathData="M420 770 Q570 796 674 717 Q565 840 420 770Z"/>
+    </group>
 </vector>

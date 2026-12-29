@@ -3,7 +3,7 @@ import Foundation
 /// 网易云账号登录态（只存本机，不进备份、不进局域网同步）。
 ///
 /// 与 B 站账号账本同一套边界：Cookie 只发给网易云自己的接口域，日志不写 Cookie。
-/// 没有登录也能搜索和播放免费曲目；登录只用于取得账号本来就有权播放的曲目地址。
+/// 没有登录也能搜索和播放免费曲目；登录用于查看自己的歌单、取得已有权益的曲目地址。
 @MainActor
 final class NeteaseAuthStore: ObservableObject {
     struct Auth: Codable, Equatable {
@@ -69,7 +69,7 @@ final class NeteaseAuthStore: ObservableObject {
             try? data.write(to: url, options: .atomic)
             AppSupport.excludeFromBackup(url)
         }
-        Log.i("NeteaseAuth", "登录成功 user=\(auth.userId) nickname=\(auth.nickname)")
+        Log.i("NeteaseAuth", "登录成功")
     }
 
     func clear() {

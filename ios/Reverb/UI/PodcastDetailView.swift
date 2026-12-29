@@ -16,7 +16,6 @@ struct PodcastDetailView: View {
     @State private var staleAt: Date?
     /// 源被平台限制时,空态写「数据源暂不可用」而不是「暂无单集」(见 H308)。
     @State private var sourceUnavailable = false
-    @State private var shareImage: UIImage?
     @State private var showShare = false
     @StateObject private var selection = EpisodeSelection()
     /// 私有订阅源的 401 挑战(见 `FeedAuthChallenge` / H253)。
@@ -74,7 +73,6 @@ struct PodcastDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    shareImage = nil
                     showShare = true
                 } label: {
                     Image(systemName: "square.and.arrow.up")
@@ -91,23 +89,7 @@ struct PodcastDetailView: View {
             }
         }
         .sheet(isPresented: $showShare) {
-            Group {
-                if let image = shareImage {
-                    ShareCardPreview(
-                        title: "朋友圈海报",
-                        image: image,
-                        fileName: "reverb-moments-\(abs(display.feedUrl.hashValue)).png",
-                        accent: accent)
-                } else {
-                    VStack(spacing: 12) {
-                        ProgressView()
-                        Text("正在生成…").font(.callout).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .presentationDetents([.medium])
-                }
-            }
-            .task { await renderShareCard() }
+            ChannelSharePreview(podcast: display)
         }
         .task(id: podcast.id) { await load() }
         // 只有**本页这个源**的 401 才弹框:同一时刻别处(发现页、追更巡检)也可能在拉 feed。
@@ -145,7 +127,12 @@ struct PodcastDetailView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
+                    HStack {
                     subscribeButton
+                    if env.subscriptions.isSubscribed(display.id) {
+                        NavigationPin(route: .channel(display.id))
+                    }
+                }
                     let listenedMs = env.listenStats.listenedMs(for: channelKey)
                     if listenedMs > 0 {
                         Label("已收听 \(Fmt.listeningDuration(listenedMs))", systemImage: "headphones")
@@ -224,11 +211,6 @@ struct PodcastDetailView: View {
                 }
             }
         }
-    }
-
-    private func renderShareCard() async {
-        let art = await loadUIImage(display.artworkUrl)
-        shareImage = renderImage(ChannelShareCard(podcast: display, accent: accent, artwork: art))
     }
 
     private func load(force: Bool = false) async {

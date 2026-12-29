@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1000 1000">
+<defs>
+<linearGradient id="base" x1="0" y1="0" x2=".84" y2="1"><stop stop-color="#123C43"/><stop offset=".56" stop-color="#092D35"/><stop offset="1" stop-color="#071F27"/></linearGradient>
+<linearGradient id="gold" x1=".38" y1="0" x2=".6" y2="1"><stop stop-color="#FFE4A3"/><stop offset="1" stop-color="#FFB35D"/></linearGradient>
+<linearGradient id="sea" x1="0" y1=".14" x2=".9" y2=".83"><stop stop-color="#9DF4D8"/><stop offset=".43" stop-color="#54D2BC"/><stop offset="1" stop-color="#138979"/></linearGradient>
+<linearGradient id="mist" x1=".25" y1="0" x2=".77" y2=".78"><stop stop-color="#1D9D8B"/><stop offset="1" stop-color="#98EECF"/></linearGradient>
+<linearGradient id="front" x1="0" y1=".8" x2=".7" y2=".1"><stop stop-color="#258F81"/><stop offset="1" stop-color="#79E5C6"/></linearGradient>
+</defs>
+<path fill="url(#base)" d="M0 0H1000V1000H0Z"/>
+<circle cx="625" cy="329" r="111" fill="url(#gold)"/>
+<path d="M153 618 C222 600 253 304 364 304 C472 304 485 577 658 577 C735 577 797 542 863 494 C802 609 707 687 577 657 C462 630 415 463 354 463 C295 463 258 619 153 618Z" fill="url(#sea)"/>
+<path d="M153 618 C231 628 300 513 355 513 C428 513 472 697 642 709 C573 755 446 755 345 704 C286 675 220 651 153 618Z" fill="url(#mist)"/>
+<path d="M528 483 C645 560 741 412 863 494 C733 480 647 621 528 483Z" fill="url(#front)"/>
+<path d="M420 770 Q570 796 674 717 Q565 840 420 770Z" fill="#F6BE6C"/>
+</svg>

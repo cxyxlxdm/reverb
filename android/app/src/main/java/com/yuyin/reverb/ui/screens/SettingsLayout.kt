@@ -55,6 +55,8 @@ internal fun SettingsPanel(
     selectSpeed: (Float) -> Unit,
     selectSkip: (Boolean) -> Unit,
     storage: StorageSummary?,
+    openDestination: (String) -> Unit,
+    editNavigation: () -> Unit,
     row: @Composable (Preference) -> Unit
 ) {
     val states = rememberSaveableStateHolder()
@@ -81,6 +83,7 @@ internal fun SettingsPanel(
                 }
                 when (page) {
                     HOME -> {
+                        NavigationPreferences(onBack, openDestination, editNavigation)
                         group(R.string.pref_listen, PLAYER, TEXT, NOTIFY)
                         group(R.string.pref_preferences, APPEARANCE, CONTENT)
                         group(R.string.pref_data, STORAGE, BACKUP, LAN)
@@ -98,7 +101,7 @@ internal fun SettingsPanel(
                     }
                     CONTENT -> {
                         group(R.string.pref_podcast, THIRD_PARTY, REGION, MIX)
-                        group(R.string.pref_broadcast, RADIO)
+                        group(R.string.mod_modules, MUSIC_MODULE, RADIO, BILI_MODULE)
                     }
                     TEXT -> {
                         group(null, TRANSCRIBE, SPEECH_LANGUAGE, MODELS)

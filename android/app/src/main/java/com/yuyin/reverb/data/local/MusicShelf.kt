@@ -1,5 +1,6 @@
 package com.yuyin.reverb.data.local
 
+import com.yuyin.reverb.data.model.MusicArtist
 import android.content.Context
 import com.yuyin.reverb.data.model.Episode
 import com.yuyin.reverb.data.remote.NeteaseSource
@@ -13,8 +14,27 @@ import org.json.JSONObject
 internal data class MusicCollection(
     val lists: Map<String, List<String>> = emptyMap(),
     val recent: List<String> = emptyList(),
-    val online: Map<String, Episode> = emptyMap()
+    val online: Map<String, Episode> = emptyMap(),
+    val listIDs: Map<String, String> = emptyMap(),
+    val artists: List<MusicArtist> = emptyList()
 ) {
+    fun toggleArtist(artist: MusicArtist) = copy(artists =
+        if (artists.any { it.id == artist.id }) artists.filterNot { it.id == artist.id } else listOf(artist) + artists)
+
+    fun reconcile(): MusicCollection {
+        val seen = mutableSetOf<String>()
+        return copy(listIDs = names.associateWith { name ->
+            listIDs[name]?.takeIf { Destinations.valid("playlist:$it") && seen.add(it) }
+                ?: java.util.UUID.randomUUID().toString()
+        })
+    }
+    fun rename(old: String, name: String): MusicCollection {
+        if (old !in names || name in lists || name.isBlank() || name == "*" || name.length > 80) return this
+        val id = reconcile().listIDs.getValue(old)
+        return copy(lists = lists - old + (name to lists.getValue(old)), listIDs = listIDs - old + (name to id))
+    }
+    fun title(id: String) = listIDs.entries.firstOrNull { "playlist:" + it.value == id }?.key
+
     val favorites get() = lists["*"].orEmpty()
     val names get() = lists.keys.filterNot { it == "*" }.sorted()
 
@@ -56,17 +76,34 @@ internal data class MusicCollection(
 
     // 不存播放地址、封面链接或登录态。读取时只用来源校验过的编号重建播放项。
     fun encode(): String = JSONObject().apply {
+        put("listIDs", JSONObject(listIDs))
         put("lists", JSONObject().apply { lists.forEach { (name, ids) -> put(name, JSONArray(ids)) } })
         put("recent", JSONArray(recent))
+        put("artists", encodeArtists(artists))
         put("tracks", JSONArray().apply {
             online.values.forEach { ep ->
                 put(JSONObject().put("id", ep.id).put("title", ep.title)
-                    .put("artist", ep.podcastTitle).put("seconds", ep.durationSec))
+                    .put("artist", ep.podcastTitle).put("seconds", ep.durationSec).put("artists", encodeArtists(ep.artists)))
             }
         })
     }.toString()
 
     companion object {
+        // 从当前偏好重新读取时只认持久标识，不能按歌单名匹配。
+        fun recover(id: String, raw: String?): MusicCollection? =
+            raw?.let { runCatching { decode(it).reconcile() }.getOrNull() }?.takeIf { it.title(id) != null }
+
+        private fun encodeArtists(artists: List<MusicArtist>) = JSONArray().apply {
+            artists.forEach { put(JSONObject().put("id", it.id).put("name", it.name)) }
+        }
+
+        private fun decodeArtists(data: JSONObject) = data.optJSONArray("artists")?.let { rows ->
+            (0 until rows.length()).mapNotNull { i ->
+                val row = rows.optJSONObject(i) ?: return@mapNotNull null
+                MusicArtist.parse(row.optString("id"), row.optString("name"))
+            }.distinctBy { it.id }
+        }.orEmpty()
+
         fun decode(raw: String): MusicCollection {
             val data = JSONObject(raw)
             fun ids(a: JSONArray) = List(a.length()) { a.getString(it) }.distinct()
@@ -83,11 +120,13 @@ internal data class MusicCollection(
                             else -> null
                         }
                     }.getOrNull() ?: continue
-                    put(id, Episode(id, row.getString("title"), "", url, "", row.getString("artist"), row.optLong("seconds")))
+                    put(id, Episode(id, row.getString("title"), "", url, "", row.getString("artist"), row.optLong("seconds"), artists = decodeArtists(row)))
                 }
             }
             return MusicCollection(groups.keys().asSequence().associateWith { ids(groups.getJSONArray(it)) },
-                ids(data.getJSONArray("recent")).take(200), online)
+                ids(data.getJSONArray("recent")).take(200), online, data.optJSONObject("listIDs")?.let { values ->
+                    values.keys().asSequence().associateWith { values.getString(it) }
+                }.orEmpty(), decodeArtists(data))
         }
 
         fun migrate(legacy: Map<String, *>): MusicCollection {
@@ -103,15 +142,39 @@ internal data class MusicCollection(
 
 internal class MusicShelf private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("music_lists", Context.MODE_PRIVATE)
-    private val state = MutableStateFlow(prefs.getString(KEY, null)?.let {
-        runCatching { MusicCollection.decode(it) }.getOrNull()
-    } ?: MusicCollection.migrate(prefs.all))
+    private val navigation by lazy { NavigationStore.get(context) }
+    private val initial = runCatching {
+        (prefs.getString(KEY, null)?.let { MusicCollection.decode(it) } ?: MusicCollection.migrate(prefs.all)).reconcile()
+    }
+    private val state = MutableStateFlow(initial.getOrDefault(MusicCollection()))
     val items = state.asStateFlow()
+    private var readable = initial.isSuccess
 
-    private fun save(next: MusicCollection) {
-        if (next == state.value) return
-        prefs.edit().clear().putString(KEY, next.encode()).apply()
+    @Synchronized fun retry(id: String) {
+        if (readable && state.value != MusicCollection()) return
+        val raw = runCatching { prefs.getString(KEY, null) }.getOrNull()
+        val saved = MusicCollection.recover(id, raw) ?: return
+        readable = true
+        state.value = saved
+    }
+
+    @Synchronized private fun save(input: MusicCollection): Boolean {
+        if (!readable) return false
+        val old = state.value
+        if (input == old) return true
+        val next = if (old.lists.keys != input.lists.keys) input.reconcile() else input
+        val editor = prefs.edit().clear().putString(KEY, next.encode())
+        if (old.listIDs == next.listIDs) editor.apply() else if (!editor.commit()) return false
         state.value = next
+        val deleted = old.listIDs.values.toSet() - next.listIDs.values.toSet()
+        if (deleted.isNotEmpty()) navigation.removed(deleted.map { "playlist:$it" }.toSet())
+        return true
+    }
+    @Synchronized fun follow(artist: MusicArtist) = save(state.value.toggleArtist(artist))
+    @Synchronized fun persistIDs() = readable && prefs.edit().putString(KEY, state.value.encode()).commit()
+    fun rename(old: String, name: String): Boolean {
+        val next = state.value.rename(old, name.trim())
+        return next != state.value && save(next)
     }
 
     fun toggle(ep: Episode, name: String = "*") = save(state.value.toggle(ep, name))

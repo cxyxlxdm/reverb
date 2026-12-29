@@ -173,6 +173,8 @@ export class Sym {
 /// 顶层页大标题头:标题 + 可选副标 + 右侧动作插槽 + 下方一道「梁金」细线。
 @Component
 export struct ScreenHeader {
+  @Prop shortcut: boolean = false;
+  onSettings?: () => void;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @Prop notice: string = '';
@@ -191,6 +193,10 @@ export struct ScreenHeader {
       // (发现/音阁)动作键会差出半个副标题的高度,随机电台与设置按钮就不在
       // 同一条水平线上了(与 Android ScreenHeader 同一修法)。
       Row() {
+        if (this.shortcut && this.onSettings) {
+          Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
+            .width(44).height(44).accessibilityText(L.s('nav_settings')).onClick(() => this.onSettings?.())
+        }
         if (this.notice.length > 0) {
           Button(this.notice).fontColor(this.scheme.primary).backgroundColor(Color.Transparent)
             .fontSize(17 * this.fontScale).fontWeight(600).layoutWeight(1).height(48)
@@ -248,6 +254,7 @@ export struct ScreenHeader {
 /// 二级页返回顶栏:返回箭头 + 标题。
 @Component
 export struct TopBar {
+  @Prop rootSettings: boolean = false;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @Prop title: string;
@@ -260,14 +267,18 @@ export struct TopBar {
   build() {
     Row({ space: 4 }) {
       Button() {
+        if (this.rootSettings) {
+          Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
+        } else {
         Image($r('sys.media.ohos_ic_back'))
           .width(22).height(22)
           .fillColor(this.scheme.onBackground)
+        }
       }
       .type(ButtonType.Circle)
       .backgroundColor(Color.Transparent)
       .width(40).height(40)
-      .accessibilityText(L.s('action_back'))
+      .accessibilityText(L.s(this.rootSettings ? 'nav_settings' : 'action_back'))
       .onClick(() => this.onBack())
 
       Text(this.title)
@@ -345,134 +356,83 @@ function artworkSource(url: string, onHit: (uri: string) => void): string {
   return have === null ? '' : have;
 }
 
-/// 固定尺寸封面。空 url 用低饱和底 + 波形图标占位(对齐 Android Artwork)。
+/// 固定尺寸与宫格共用，换集和切换内容开关时重新选择图片。
 @Component
 export struct Artwork {
   @Prop scheme: Scheme;
-  /** `@Watch`:列表复用 / 换台时 url 会变,本地副本必须跟着重解,否则显示的是上一张的本地图。 */
-  @Prop @Watch('onUrlChange') url: string;
-  @StorageLink(SettingsStore.THIRD_PARTY_KEY) @Watch('onArtworkPolicyChanged')
+  @Prop @Watch('reset') url: string;
+  @Prop @Watch('reset') channelUrl: string = '';
+  @StorageLink(SettingsStore.THIRD_PARTY_KEY) @Watch('reset')
   thirdPartyContentEnabled: boolean = false;
-  @Prop dim: number = 56;
+  @Prop dim: Length = 56;
   @Prop corner: number = 12;
-  /**
-   * 这一张封面的**本地副本 uri**(空串表示还没有,直接用远程 URL)。
-   * 断网时「已加载过的列表」还能看到图,靠的就是这一格 —— 见 `store/ArtworkCache`。
-   */
-  @State localUri: string = '';
+  @Prop forSnapshot: boolean = false;
+  @State private loaded: boolean = false;
+  @State private source: string = '';
+  @State private localUri: string = '';
 
   aboutToAppear(): void {
-    this.resolveLocal();
+    this.reset();
   }
 
-  onUrlChange(): void {
-    this.resolveLocal();
+  private reset(): void {
+    this.selectSource(this.url.trim().length > 0 ? this.url : this.channelUrl);
   }
 
-  onArtworkPolicyChanged(): void {
-    this.localUri = '';
-    this.resolveLocal();
+  private selectSource(url: string): void {
+    this.loaded = false;
+    this.source = this.thirdPartyContentEnabled ? url : '';
+    this.localUri = artworkSource(this.source, (uri: string) => {
+      if (this.source === url && this.thirdPartyContentEnabled) this.localUri = uri;
+    });
   }
 
-  private resolveLocal(): void {
-    this.localUri = artworkSource(this.url, (uri: string) => { this.localUri = uri; });
-  }
-
-  /**
-   * 本地副本读不出来就回落远程源。
-   *
-   * 会出现这一手的场合是「清除缓存」按下去时,别的页还在页面栈里、它 holding 的 uri 已经指向
-   * 被删掉的文件 —— 不兜这一下,那些封面会**一直空白**,而不是退回联网重取。
-   * 判据是"此刻用的是本地图":置空后这一张走远程,远程也失败时再进来是 no-op,不会来回切。
-   */
-  private dropLocalCopy(): void {
-    if (this.localUri.length > 0) this.localUri = '';
+  private useNextSource(): void {
+    if (this.localUri.length > 0) {
+      // 缓存被清除时先重试原地址。
+      this.localUri = '';
+    } else if (this.source === this.url && this.channelUrl !== this.url) {
+      this.selectSource(this.channelUrl);
+    } else {
+      this.selectSource('');
+    }
   }
 
   build() {
     Stack() {
-      // 占位色块垫底:加载中/失败都显示低饱和底,不露出应用图标
-      Row()
-        .width(this.dim).height(this.dim)
-        .backgroundColor(withAlpha(this.scheme.primary, 0.18))
-      // 无封面时叠一枚波形图标(对齐 Android Artwork 的 GraphicEq 占位)。
-      // 图标**不按 url 是否为空来分支**:地址失效时 Image 是透明的,垫在底下的图标正好顶上来,
-      // 不会留下一个空色块。图片加载成功后整张盖住它。
-      Glyph({ symbol: Sym.playing, dim: Math.max(14, this.dim * 0.42), color: this.scheme.primary })
-      if (this.thirdPartyContentEnabled && this.url.length > 0) {
-        Image(this.localUri.length > 0 ? this.localUri : this.url)
-          .width(this.dim).height(this.dim)
+      // 离屏海报可能在远程图返回前就被截取，预先铺好本地封面。普通列表仍异步解码。
+      if (!this.thirdPartyContentEnabled || this.source.length === 0 || (this.forSnapshot && !this.loaded)) {
+        Image($r('app.media.mountain_echo'))
+          .syncLoad(this.forSnapshot)
+          .width('100%').aspectRatio(1)
           .objectFit(ImageFit.Cover)
-          .onError(() => { this.dropLocalCopy(); })
+          .draggable(false)
+      }
+      if (this.thirdPartyContentEnabled && this.source.length > 0) {
+        Image(this.localUri.length > 0 ? this.localUri : this.source)
+          .width('100%').aspectRatio(1)
+          .objectFit(ImageFit.Cover)
+          // 禁用图片拖拽，保留外层卡片的长按菜单（H100）。
+          .draggable(false)
+          .onComplete(() => { if (this.forSnapshot) this.loaded = true; })
+          .onError(() => { this.useNextSource(); })
       }
     }
-    .width(this.dim).height(this.dim)
+    .width(this.dim)
+    .aspectRatio(1)
+    .backgroundColor(withAlpha(this.scheme.primary, 0.18))
     .borderRadius(this.corner)
     .clip(true)
   }
 }
 
-/// 自适应方形封面(宫格用):铺满容器宽度,保持 1:1。
 @Component
 export struct SquareArtwork {
   @Prop scheme: Scheme;
-  @Prop @Watch('onUrlChange') url: string;
-  @StorageLink(SettingsStore.THIRD_PARTY_KEY) @Watch('onArtworkPolicyChanged')
-  thirdPartyContentEnabled: boolean = false;
+  @Prop url: string;
   @Prop corner: number = Metrics.cardCorner;
-  /// 同 `Artwork.localUri`:宫格是「已加载过的列表」断网后最主要的受害界面,必须走本地副本
-  @State localUri: string = '';
-
-  aboutToAppear(): void {
-    this.resolveLocal();
-  }
-
-  onUrlChange(): void {
-    this.resolveLocal();
-  }
-
-  onArtworkPolicyChanged(): void {
-    this.localUri = '';
-    this.resolveLocal();
-  }
-
-  private resolveLocal(): void {
-    this.localUri = artworkSource(this.url, (uri: string) => { this.localUri = uri; });
-  }
-
-  /// 同 `Artwork.dropLocalCopy`
-  private dropLocalCopy(): void {
-    if (this.localUri.length > 0) this.localUri = '';
-  }
 
   build() {
-    Stack() {
-      Row()
-        .width('100%')
-        .aspectRatio(1)
-        .backgroundColor(withAlpha(this.scheme.primary, 0.18))
-      if (!this.thirdPartyContentEnabled || this.url.length === 0) {
-        Glyph({ symbol: Sym.playing, dim: 30, color: this.scheme.primary })
-      }
-      if (this.thirdPartyContentEnabled && this.url.length > 0) {
-        /**
-         * `draggable(false)` 不是防"拖出去",是**把外层卡片的长按让回来**。
-         * Image 自带一注册就是开着的长按-拖拽识别器(约 350ms 起缩略图),
-         * 它在这条命中链上比外层卡片更深,于是长按封面的那一下被它吃掉,
-         * 卡片上的 `bindContextMenu` 根本不弹 —— 而长按同一张卡的标题文字却正常。
-         * 症状是"菜单在图的区域失灵",极易误判成菜单本身的问题(见 H100)。
-         */
-        Image(this.localUri.length > 0 ? this.localUri : this.url)
-          .width('100%')
-          .aspectRatio(1)
-          .objectFit(ImageFit.Cover)
-          .draggable(false)
-          .onError(() => { this.dropLocalCopy(); })
-      }
-    }
-    .width('100%')
-    .aspectRatio(1)
-    .borderRadius(this.corner)
-    .clip(true)
+    Artwork({ scheme: this.scheme, url: this.url, dim: '100%', corner: this.corner })
   }
 }

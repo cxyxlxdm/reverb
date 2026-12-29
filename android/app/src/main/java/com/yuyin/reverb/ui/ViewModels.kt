@@ -411,7 +411,8 @@ fun discoverViewModel(): DiscoverViewModel = viewModel(
 )
 
 @Composable
-fun podcastViewModel(): PodcastViewModel = viewModel(
+fun podcastViewModel(key: String? = null): PodcastViewModel = viewModel(
+    key = key,
     factory = viewModelFactory {
         initializer {
             val app = this[APPLICATION_KEY] as ReverbApp

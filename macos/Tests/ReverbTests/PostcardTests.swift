@@ -2,6 +2,16 @@ import XCTest
 @testable import Reverb
 
 final class PostcardTests: XCTestCase {
+    func testArtworkPrefersEpisodeThenMatchingChannel() {
+        let ep = Episode(id: "a", title: "a", description: "", audioUrl: "", artworkUrl: "episode", podcastTitle: "b", feedUrl: "rss")
+        let p = Podcast(id: "123", title: "b", author: "", artworkUrl: "channel", feedUrl: ep.feedUrl)
+        let channel = CoverArt.channel(for: ep, in: [p])
+        XCTAssertEqual(CoverArt.sources(ep.artworkUrl, channel: channel), ["episode", "channel"])
+        XCTAssertEqual(CoverArt.sources("  ", channel: channel), ["channel"])
+        XCTAssertEqual(CoverArt.sources(channel, channel: channel), ["channel"])
+        XCTAssertEqual(CoverArt.sources(""), [])
+    }
+
     func testOptInLinkOnlyForPublicCatalog() {
         let ep = Episode(id: "a", title: "a", description: "", audioUrl: "https://a.example/a", artworkUrl: "", podcastTitle: "b", feedUrl: "https://a.example/rss")
         var p = Podcast(id: "123", title: "b", author: "", artworkUrl: "", feedUrl: ep.feedUrl)

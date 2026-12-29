@@ -1,3 +1,6 @@
+import { NavStore, NAV_CHANGED, moduleId } from '../store/NavigationLayout';
+import { Audius, isMusic } from '../net/Audius';
+import { BilibiliSource } from '../net/BilibiliSource';
 import { Scheme, TypeScale, Metrics, withAlpha, ACCENTS, AccentPalette, Theme } from '../theme/Theme';
 import { L } from '../util/L';
 import { appVersionName } from '../util/AppInfo';
@@ -5,6 +8,7 @@ import { Features } from '../Features';
 import { REGIONS, RegionOption, regionLabel } from '../model/Genres';
 import { AppContainer } from '../AppContainer';
 import { SettingsStore } from '../store/SettingsStore';
+import { NavigationPreferences } from './NavigationEditor';
 import { TopBar } from './Widgets';
 import { ConfirmDialog, ConfirmSpec } from './Components';
 import { LanSyncDialog } from './LanSyncDialog';
@@ -151,6 +155,7 @@ export struct SettingsPage {
   onBack: () => void = () => {};
   /// 设置变更后通知外层重渲(主题/字号即时生效)
   onChanged: () => void = () => {};
+  onOpenTarget: (id: string) => void = () => {};
   onOpenAbout: () => void = () => {};
   onOpenLicenses: () => void = () => {};
 
@@ -219,6 +224,7 @@ export struct SettingsPage {
         // 内容 → 外观 → 播放 → 提醒 → 存储 → 备份 → 功能 → 日志 → 关于。
         // (原先是 外观 → 内容 → 播放 → 备份 → 其他,自成一套。)
         Column({ space: 0 }) {
+          NavigationPreferences({ scheme: this.scheme, settings: this.settings, onOpen: this.onOpenTarget })
           // 「内容」分区整段受 CATALOG 门控:华为应用商店档没有地区与电台模式两项,
           // 连分区标题一起收掉,避免留下一个空标题。
           if (Features.CATALOG) {
@@ -488,7 +494,51 @@ export struct SettingsPage {
    *
    * 华为应用商店档已去掉电台、完整直播电台、三方内容三项(首页/音阁不再有对应功能)。
    */
+  private matches(idx: number): boolean {
+    const e = this.app.player.current;
+    if (e === null) return false;
+    if (idx === 3) return BilibiliSource.isPseudo(e.audioUrl);
+    if (idx === 4) return Audius.valid(e.id);
+    return idx === 5 && isMusic(e);
+  }
+
   private applyFeature(idx: number, on: boolean): void {
+    if (idx < 3 || on) { this.setFeature(idx, on); return; }
+    const next = NavStore.copy();
+    const module = idx === 3 ? 'bilibili' : 'music';
+    let count = 0;
+    let fallback = false;
+    Object.keys(next.scenes).forEach((key: string) => {
+      const scene = next.scenes[key];
+      if (idx === 4) {
+        if (scene.musicLanding === 'online') count++;
+      } else if (scene.items.some((id: string) => moduleId(id) === module)) {
+        count++;
+        if (scene.items.every((id: string) => moduleId(id) === module)) fallback = true;
+      }
+    });
+    const lines = [idx === 4 ? L.s('set_audius') : L.s('mod_impact') + ' ' + count];
+    if (fallback) lines.push(L.s('mod_fallback'));
+    if (this.matches(idx)) lines.push(L.s('mod_audio'));
+    this.getUIContext().showAlertDialog({
+      title: L.s(idx === 3 ? 'set_bilibili' : idx === 4 ? 'set_audius' : 'lib_music'),
+      message: lines.join('\n'),
+      primaryButton: { value: L.s('mod_cancel'), action: () => {} },
+      secondaryButton: { value: L.s('mod_stop'), action: () => this.setFeature(idx, false) }
+    });
+  }
+
+  private setFeature(idx: number, on: boolean): void {
+    if (idx >= 3) {
+      const next = NavStore.copy();
+      if (idx === 5) next.music = on;
+      if (!NavStore.commit(next, idx === 3 ? on : this.settings.bilibiliEnabled,
+        idx === 4 ? on : this.settings.audiusEnabled)) {
+        this.getUIContext().getPromptAction().showToast({ message: L.s('mod_fail') });
+        return;
+      }
+      if (!on && this.matches(idx) && idx !== 4) this.app.player.close();
+    }
     if (idx === 0) {
       this.settings.setTranscriptionEnabled(on);
     } else if (idx === 1) {
@@ -1241,6 +1291,7 @@ struct BackupSectionDialog {
  */
 @Component
 struct FeatureSwitchDialog {
+  @StorageProp(NAV_CHANGED) navVersion: number = 0;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @ObjectLink settings: SettingsStore;
@@ -1256,7 +1307,8 @@ struct FeatureSwitchDialog {
       new FeatureRow(L.s('a11y_cast'), this.settings.castEnabled),
       new FeatureRow(L.s('set_lan_sync'), this.settings.lanSyncEnabled),
       new FeatureRow(L.s('set_bilibili'), this.settings.bilibiliEnabled),
-      new FeatureRow(L.s('set_audius'), this.settings.audiusEnabled)
+      new FeatureRow(L.s('set_audius'), this.settings.audiusEnabled),
+      new FeatureRow(L.s('lib_music'), this.navVersion >= 0 && NavStore.value.music)
     ];
   }
 

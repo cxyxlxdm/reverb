@@ -1,3 +1,5 @@
+import { NavigationPin } from './NavigationPin';
+import { channelKey } from '../store/NavigationObjects';
 import { Scheme, TypeScale, Metrics } from '../theme/Theme';
 import { L } from '../util/L';
 import { Podcast, Episode, FeedResult } from '../model/Models';
@@ -15,7 +17,8 @@ import {
 } from './Components';
 import { formatCachedAt } from '../util/DateParse';
 import { Log } from '../util/Logger';
-import { Files } from '../util/Files';
+import { SharePreview } from './SharePreview';
+import { postcardText } from '../util/Postcard';
 import { ChannelShareCard, snapshotToPng } from './MomentCard';
 import type common from '@ohos.app.ability.common';
 
@@ -36,6 +39,7 @@ export struct PodcastDetailPage {
    * 与三个 tab 页的 `bottomPad` 同一条口径(那边见 `DiscoverPage.contentEndOffset`)。
    */
   @Prop bottomPad: number = 0;
+  @Prop root: boolean = false;
   onBack: () => void = () => {};
   onPlayEpisode: (e: Episode, queue: Episode[], tag: string) => void = () => {};
 
@@ -57,6 +61,7 @@ export struct PodcastDetailPage {
   private installedChallenge: ((feedUrl: string, failed: boolean) => void) | null = null;
   @State descExpanded: boolean = false;
   @State sharing: boolean = false;
+  @State branded: boolean = true;
   @State pulling: boolean = false;   // 下拉刷新指示器(Refresh 容器)
   /**
    * 多选(批量加入待播)的已选集合。**放在页面这一层而不是行里** —— 「全选」要能一次改整列,
@@ -308,22 +313,22 @@ export struct PodcastDetailPage {
     return this.bottomPad + (this.picked.size > 0 ? BATCH_AVOID : 0);
   }
 
-  private async shareChannel(): Promise<void> {
-    if (this.sharing) return;
-    this.sharing = true;
-    try {
-      // 卡片常驻离屏;让出两帧,确保刚刷新的频道标题与封面已落到组件树再截图。
-      await new Promise<void>((resolve: () => void) => setTimeout(resolve, 48));
-      const artworkRequested = this.app.settings.thirdPartyContentEnabled;
-      const ui = this.getUIContext();
-      const ctx = ui.getHostContext() as common.UIAbilityContext;
-      const png = await snapshotToPng(ui, ctx, 'reverb-moments-card', 'reverb-moments.png', artworkRequested);
-      if (png === null || !await Files.shareImage(ctx, L.s('moments_poster'), png)) {
-        this.showToast(L.s('share_failed'));
-      }
-    } finally {
-      this.sharing = false;
-    }
+  @Builder
+  sharePanel() {
+    SharePreview({ scheme: this.scheme, title: L.s('moments_poster'),
+      caption: postcardText(this.display().title),
+      render: (branded: boolean) => this.channelPNG(branded), close: () => { this.sharing = false; } })
+  }
+
+  private async channelPNG(branded: boolean): Promise<string | null> {
+    this.branded = branded;
+    // 等待常驻离屏卡片完成本次落款的布局。
+    await new Promise<void>((resolve: () => void) => setTimeout(resolve, 64));
+    if (!this.sharing) return null;
+    const ui = this.getUIContext();
+    const ctx = ui.getHostContext() as common.UIAbilityContext;
+    return await snapshotToPng(ui, ctx, branded ? 'reverb-moments-credit' : 'reverb-moments-card', 'reverb-moments.png',
+      this.app.settings.thirdPartyContentEnabled);
   }
 
   build() {
@@ -335,7 +340,7 @@ export struct PodcastDetailPage {
         Row() {
           TopBar({
             scheme: this.scheme, fontScale: this.fontScale,
-            title: this.display().title,
+            title: this.display().title, rootSettings: this.root,
             onBack: () => this.onBack()
           })
             .layoutWeight(1)
@@ -345,7 +350,8 @@ export struct PodcastDetailPage {
           }
           .width(40).height(40).justifyContent(FlexAlign.Center)
           .accessibilityText(L.s('moments_poster'))
-          .onClick(() => { this.shareChannel(); })
+          .onClick(() => { this.sharing = true; })
+          .bindSheet($$this.sharing, this.sharePanel(), { height: SheetSize.LARGE, backgroundColor: this.scheme.surface })
         }
         .width('100%')
         .padding({ right: 8 })
@@ -437,9 +443,9 @@ export struct PodcastDetailPage {
 
       // 与播放页剪藏相同:组件必须实际参与渲染才能被 componentSnapshot 捕获。
       ChannelShareCard({
-        scheme: this.scheme, podcast: this.display()
+        scheme: this.scheme, podcast: this.display(), branded: this.branded
       })
-        .id('reverb-moments-card')
+        .id(this.branded ? 'reverb-moments-credit' : 'reverb-moments-card')
         .position({ x: -2000, y: 0 })
 
       // 多选浮条:只在有勾选时组合(与各列"没内容就不摆动作"同一条规矩)。
@@ -515,6 +521,7 @@ export struct PodcastDetailPage {
       .width('100%')
       .alignItems(VerticalAlign.Top)
 
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
       // 订阅 / 已订阅
       Button(this.isSubscribed() ? L.s('action_subscribed') : L.s('action_subscribe'))
         .fontSize(TypeScale.label * this.fontScale)
@@ -526,6 +533,10 @@ export struct PodcastDetailPage {
         .height(36)
         .padding({ left: 22, right: 22 })
         .onClick(() => { this.subscriptions.toggle(this.display()); })
+        if (this.isSubscribed() && channelKey(this.display().feedUrl)) {
+          NavigationPin({ target: channelKey(this.display().feedUrl), scheme: this.scheme })
+        }
+      }
 
       if (this.display().description.length > 0) {
         Column({ space: 4 }) {

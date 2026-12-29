@@ -38,6 +38,20 @@ extension Podcast {
     }
 }
 
+struct MusicArtist: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+
+    init?(provider: String, number: String, name: String) {
+        let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, value.count <= 120,
+              provider == "netease" ? number.wholeMatch(of: #/[1-9][0-9]{0,18}/#) != nil :
+                  provider == "audius" && number.wholeMatch(of: #/[A-Za-z0-9_-]{1,64}/#) != nil else { return nil }
+        id = provider + ":" + number
+        self.name = value
+    }
+}
+
 /// 播客中的一集。audioUrl 为 RSS enclosure 中发布方的原始直链。
 struct Episode: Codable, Identifiable, Hashable {
     var id: String            // guid,缺失时回退为 audioUrl
@@ -70,6 +84,8 @@ struct Episode: Codable, Identifiable, Hashable {
     var chaptersUrl: String = ""
     /// 章表的 MIME,目前只认 JSON(`application/json+chapters` / `application/json`)
     var chaptersType: String = ""
+    // 仅在在线结果和歌单视图中使用，不把歌手元数据写进播客备份。
+    var artists: [MusicArtist] = []
 
     enum CodingKeys: String, CodingKey {
         case id, title, description, audioUrl, artworkUrl, podcastTitle

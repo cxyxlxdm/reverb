@@ -2,16 +2,23 @@ import SwiftUI
 
 /// 保留已访问栏目的视图身份，避免重建列表，首次访问前不触发网络任务。
 struct DesktopNavigation {
-    enum Section: String, CaseIterable, Identifiable {
-        case discover = "发现"
-        case inbox = "追更"
-        case library = "音阁"
-        var id: String { rawValue }
+    typealias Section = NavRoute
+    private(set) var current: Section
+    private var paths: [Section: [Podcast]]
+    init(home: Section = .discover) {
+        current = home
+        paths = [home: []]
     }
-
-    private(set) var current: Section = .discover
-    private var paths: [Section: [Podcast]] = [.discover: []]
-    var visited: [Section] { Section.allCases.filter { paths[$0] != nil } }
+    var visited: [Section] {
+        Section.classic.filter { paths[$0] != nil } + paths.keys.filter { !Section.classic.contains($0) }.sorted { $0.id < $1.id }
+    }
+    mutating func reconcile(_ layout: NavScene, reset: Bool) {
+        paths = paths.filter { layout.items.contains($0.key) }
+        if reset || !layout.items.contains(current) {
+            current = layout.home
+            paths[current] = []
+        }
+    }
     var detail: Podcast? { self[current].last }
 
     subscript(section: Section) -> [Podcast] {
@@ -22,6 +29,12 @@ struct DesktopNavigation {
     mutating func select(_ section: Section) {
         if section == current || paths[section] == nil { paths[section] = [] }
         current = section
+    }
+
+    /// 空态的「去发现」应直接落在目录，即使这个窗口之前停在某个节目详情。
+    mutating func showDiscovery() {
+        self[.discover] = []
+        current = .discover
     }
 
     mutating func open(_ podcast: Podcast) {
@@ -43,25 +56,28 @@ extension EnvironmentValues {
 /// 原生分段控件对重复点击也发送 action。Picker 的 onChange 只能观察值变化。
 struct DesktopSectionPicker: NSViewRepresentable {
     typealias Section = DesktopNavigation.Section
+    let routes: [Section]
+    let titles: [String]
     let current: Section
     let select: (Section) -> Void
 
     final class Coordinator: NSObject {
+        var routes = Section.classic
         var select: (Section) -> Void
         init(_ select: @escaping (Section) -> Void) { self.select = select }
 
         @objc func changed(_ control: NSSegmentedControl) {
             let index = control.selectedSegment
-            guard Section.allCases.indices.contains(index) else { return }
+            guard routes.indices.contains(index) else { return }
             if control.window?.firstResponder is NSTextView { control.window?.makeFirstResponder(nil) }
-            select(Section.allCases[index])
+            select(routes[index])
         }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(select) }
 
     func makeNSView(context: Context) -> NSSegmentedControl {
-        let control = NSSegmentedControl(labels: Section.allCases.map { NSLocalizedString($0.rawValue, comment: "") },
+        let control = NSSegmentedControl(labels: titles,
                                          trackingMode: .selectOne, target: context.coordinator,
                                          action: #selector(Coordinator.changed))
         control.segmentDistribution = .fillEqually
@@ -70,6 +86,9 @@ struct DesktopSectionPicker: NSViewRepresentable {
 
     func updateNSView(_ control: NSSegmentedControl, context: Context) {
         context.coordinator.select = select
-        control.selectedSegment = Section.allCases.firstIndex(of: current) ?? 0
+        context.coordinator.routes = routes
+        control.segmentCount = routes.count
+        for (index, title) in titles.enumerated() { control.setLabel(title, forSegment: index) }
+        control.selectedSegment = routes.firstIndex(of: current) ?? -1
     }
 }

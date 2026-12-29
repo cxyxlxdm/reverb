@@ -1518,7 +1518,7 @@
     },
     {
       "name": "about_p_philosophy",
-      "value": "美學上取「水墨 + 青瓷 + 梁金」的底色，名稱與圖示呼應「餘音繞梁」——聲波環繞橫梁，餘韻不散。\n\n取源上堅持全鏈路免費、無需登入、無需任何 API Key：內容只來自使用者自行貼上的 RSS 位址，音訊始終回到發布方自己的原始位址，直接串流播放——版權乾淨、成本為零。\n\n隱私上，訂閱、歷史和下載儲存在裝置本機，不會自動上傳給開發者，也不用於跨應用程式追蹤。"
+      "value": "圖示裡的青瓷色山脊像起伏的聲波，金色落日映在水面上。聲音漸遠，餘韻仍在。\n\n取源上堅持全鏈路免費、無需登入、無需任何 API Key：內容只來自使用者自行貼上的 RSS 位址，音訊始終回到發布方自己的原始位址，直接串流播放——版權乾淨、成本為零。\n\n隱私上，訂閱、歷史和下載儲存在裝置本機，不會自動上傳給開發者，也不用於跨應用程式追蹤。"
     },
     {
       "name": "queue_play_next",
@@ -2196,6 +2196,8 @@
       "name": "bili_feed_empty",
       "value": "關注的人暫時沒有更新"
     },
+    {"name": "bili_follow_hint", "value": "搜尋已追蹤的 UP 主或 UID"},
+    {"name": "bili_follow_none", "value": "追蹤名單中沒有符合的 UP 主"},
     {
       "name": "bili_following_empty",
       "value": "還沒有關注任何 UP 主"
@@ -2474,7 +2476,7 @@
     },
     {
       "name": "lib_music_privacy",
-      "value": "音訊和歌詞副本、收藏、歌單及最近播放的 200 首歌曲記錄僅儲存在本機。可在「我的音樂」清空記錄。移除副本不影響原始檔。\n\nAudius 預設關閉。開啟後，選風格或搜尋會向 api.audius.co 傳送風格或關鍵字。點播時，Audius 及其內容傳遞服務會收到曲目編號、IP 位址和用戶端資訊，可能記錄播放。"
+      "value": "音訊和歌詞副本、收藏、歌單及最近播放的 200 首歌曲記錄僅儲存在本機。可在「我的音樂」清空記錄。移除副本不影響原始檔。\n\nAudius 預設關閉。點選「本週熱門」或曲風時會向 Audius 查詢週榜。開啟後，選風格或搜尋會向 api.audius.co 傳送風格或關鍵字。點播時，Audius 及其內容傳遞服務會收到曲目編號、IP 位址和用戶端資訊，可能記錄播放。"
     },
     {
       "name": "lib_music_done",
@@ -2807,6 +2809,80 @@
     {
       "name": "replay_close",
       "value": "關閉"
-    }
+    },
+    {"name": "mod_edit", "value": "自訂導覽"},
+    {"name": "mod_home", "value": "啟動頁"},
+    {"name": "mod_save", "value": "儲存佈局"},
+    {"name": "mod_daily", "value": "日常"},
+    {"name": "mod_commute", "value": "通勤"},
+    {"name": "mod_sleep", "value": "睡前"},
+    {"name": "mod_musicfirst", "value": "音樂優先"},
+    {"name": "mod_podfirst", "value": "Podcast 優先"},
+    {"name": "mod_minimal", "value": "極簡"},
+    {"name": "mod_classic", "value": "經典"},
+    {"name": "mod_landing", "value": "音樂首選頁"},
+    {"name": "mod_last", "value": "上次停留"},
+    {"name": "mod_online", "value": "線上"},
+    {"name": "mod_local", "value": "本機"},
+    {"name": "mod_mine", "value": "我的音樂"},
+    {"name": "mod_all", "value": "所有入口"},
+    {"name": "mod_modules", "value": "管理模組"},
+    {"name": "mod_replace", "value": "選擇要替換的入口"},
+    {"name": "mod_cancel", "value": "取消"},
+    {"name": "mod_undo", "value": "復原"},
+    {"name": "mod_up", "value": "上移"},
+    {"name": "mod_down", "value": "下移"},
+    {"name": "mod_remove", "value": "從導覽移除"},
+    {"name": "mod_discard", "value": "放棄修改"},
+    {"name": "mod_keep", "value": "繼續編輯"},
+    {"name": "mod_fail", "value": "佈局未儲存"},
+    {"name": "mod_conflict", "value": "佈局已更新，請重新載入"},
+    {"name": "mod_reload", "value": "重新載入"},
+    {"name": "mod_reset", "value": "重設所有佈局"},
+    {"name": "mod_recover", "value": "無法讀取佈局，正在使用備用佈局"},
+    {"name": "mod_pin", "value": "固定到主導覽"},
+    {"name": "mod_pinned", "value": "已固定到主導覽"},
+    {"name": "mod_sethome", "value": "設為啟動頁"},
+    {"name": "mod_unavailable", "value": "暫時無法開啟此入口"},
+    {"name": "mod_stop", "value": "確認停用"},
+    {"name": "mod_impact", "value": "將移除相關入口，保留資料。影響場景數"},
+    {"name": "mod_audio", "value": "將停止目前的音訊"},
+    {"name": "rec_week", "value": "本週熱門"},
+    {"name": "mod_fallback", "value": "空佈局將補入音閣"},
+    {"name": "mod_drag", "value": "拖動排序"},
+    {"name": "mod_retry", "value": "重試"},
+    {"name": "mod_add", "value": "新增入口"},
+    {"name": "mod_settings", "value": "設定"},
+    {"name": "mod_discover", "value": "探索"},
+    {"name": "mod_inbox", "value": "追更"},
+    {"name": "mod_library", "value": "音閣"},
+    {"name": "mod_music", "value": "音樂"},
+    {"name": "mod_radio", "value": "直播電台"},
+    {"name": "mod_bilibili", "value": "嗶哩嗶哩"},
+    {"name": "mod_queue", "value": "待播"},
+    {"name": "mod_notes", "value": "批註"},
+    {"name": "mod_history", "value": "歷史"},
+    {"name": "mod_downloads", "value": "下載"},
+    {"name": "mod_subscriptions", "value": "訂閱"},
+    {"name": "mod_playlist", "value": "歌單"},
+    {"name": "mod_channel", "value": "頻道"},
+    {"name": "mod_rename", "value": "重新命名"},
+    {"name": "mod_deleted", "value": "已移除失效入口"},
+    {"name": "mod_switch", "value": "切換場景"},
+    {"name": "mod_scenes", "value": "使用情境"},
+    {"name": "mod_applyscene", "value": "切換"},
+    {"name": "mod_presets", "value": "版面範本"},
+    {"name": "mod_more", "value": "更多操作"},
+    {"name": "mod_follow_artist", "value": "關注歌手"},
+    {"name": "mod_unfollow_artist", "value": "取消關注"},
+    {"name": "mod_artists", "value": "關注的歌手"},
+    {"name": "mod_artist_hint", "value": "僅在本機關注，不影響平台帳號。"},
+    {"name": "mod_artist_options", "value": "歌手與歌單"},
+    {"name": "mod_recentmusic", "value": "最近聽過"},
+    {"name": "share_credit", "value": "附餘音 QR Code 和文字署名"},
+    {"name": "share_scan", "value": "掃碼下載餘音"},
+    {"name": "share_from", "value": "來自餘音 · Reverb"},
+    {"name": "share_caption", "value": "分享文字"},
+    {"name": "moment_share_image", "value": "分享圖片"}
   ]
 }

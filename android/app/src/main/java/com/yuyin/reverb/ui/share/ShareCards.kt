@@ -13,6 +13,8 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.content.FileProvider
+import com.yuyin.reverb.R
+import com.yuyin.reverb.util.QrCode
 import coil.imageLoader
 import coil.request.ImageRequest
 import com.yuyin.reverb.data.local.SettingsStore
@@ -30,11 +32,14 @@ object ShareCards {
 
     // 水墨调色(与 App 深色主题一致)
     private const val INK = 0xFF0E1416.toInt()
-    private const val INK2 = 0xFF161D20.toInt()
     private const val CELADON = 0xFF7FD1C0.toInt()
     private const val GOLD = 0xFFE9C879.toInt()
     private const val TEXT = 0xFFEAF0EF.toInt()
     private const val DIM = 0xFF95A3A0.toInt()
+
+    private suspend fun cover(context: Context, url: String, channel: String = ""): Bitmap =
+        loadArtwork(context, url) ?: loadArtwork(context, channel)
+            ?: android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.mountain_echo)
 
     private suspend fun loadArtwork(context: Context, url: String): Bitmap? {
         if (url.isBlank() || !SettingsStore(context).thirdPartyContentEnabled.value) return null
@@ -49,24 +54,26 @@ object ShareCards {
     }
 
     /** 剪藏卡片:封面 + 标题 + 频道 + 时间点 + 水墨波纹,记录「此刻听到的这一段」。 */
-    internal suspend fun momentCard(context: Context, moment: Moment, words: String, includeLink: Boolean): Bitmap =
+    internal suspend fun momentCard(context: Context, moment: Moment, words: String, includeLink: Boolean, branded: Boolean): Bitmap =
         withContext(Dispatchers.IO) {
             val w = 1080
-            val h = 1500
+            val showLink = includeLink && moment.link != null
+            val h = when {
+                !branded -> 1500
+                showLink -> 1730
+                words.length > 45 -> 1630
+                else -> 1460
+            }
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
             drawInkBackground(c, w, h)
 
             // 封面
-            val art = loadArtwork(context, moment.artworkUrl)
+            val art = cover(context, moment.artworkUrl, moment.channelArtworkUrl)
             val artSize = if (words.isEmpty()) 560 else 430
             val artLeft = (w - artSize) / 2f
-            val artTop = if (words.isEmpty()) 150f else 100f
-            if (art != null) drawRoundedBitmap(c, art, RectF(artLeft, artTop, artLeft + artSize, artTop + artSize), 40f)
-            else {
-                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK2 }
-                c.drawRoundRect(RectF(artLeft, artTop, artLeft + artSize, artTop + artSize), 40f, 40f, p)
-            }
+            val artTop = if (words.isEmpty()) 140f else 90f
+            drawRoundedBitmap(c, art, RectF(artLeft, artTop, artLeft + artSize, artTop + artSize), 40f)
 
             var y = artTop + artSize + 90f
             // 标题(最多两行,居中)
@@ -83,7 +90,8 @@ object ShareCards {
                     bold = false, maxLines = 7, sidePad = 110)
             }
             if (includeLink && moment.link != null)
-                drawCenteredText(c, moment.link, w / 2f, h - 82f, 29f, CELADON, bold = false)
+                drawCenteredText(c, moment.link, w / 2f, 1418f, 29f, CELADON, bold = false)
+            if (branded) drawCredit(context, c)
             bmp
         }
 
@@ -92,10 +100,9 @@ object ShareCards {
      * 不携带可能含私有凭据的 RSS 地址。
      *
      * 3:4(1080×1440)而不是原来的 1080×1500:微信朋友圈的单图预览按 3:4 收,
-     * 原来的比例在信息流里会先被裁掉上下两头。改矮 60px 之后标题三行 + 简介四行
-     * 的最坏情形仍离落款 50px 以上,不再需要原先为 1350 加的余量。
+     * 带码时缩小封面，给三行标题、四行简介与独立落款留出空间。
      */
-    suspend fun channelCard(context: Context, podcast: Podcast): Bitmap =
+    suspend fun channelCard(context: Context, podcast: Podcast, branded: Boolean): Bitmap =
         withContext(Dispatchers.IO) {
             val w = 1080
             val h = 1440
@@ -103,52 +110,49 @@ object ShareCards {
             val c = Canvas(bmp)
             drawInkBackground(c, w, h)
 
-            val art = loadArtwork(context, podcast.artworkUrl)
-            val artSize = 620
+            val art = cover(context, podcast.artworkUrl)
+            val artSize = if (branded) 530 else 620
             val artLeft = (w - artSize) / 2f
-            val artTop = 170f
-            val artRect = RectF(artLeft, artTop, artLeft + artSize, artTop + artSize)
-            if (art != null) {
-                drawRoundedBitmap(c, art, artRect, 48f)
-            } else {
-                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK2 }
-                c.drawRoundRect(artRect, 48f, 48f, p)
-                drawCenteredText(c, "余", w / 2f, artTop + artSize / 2f + 55f, 150f, CELADON, bold = true)
+            val artTop = when {
+                !branded -> 170f
+                podcast.title.length <= 12 && podcast.description.length <= 40 -> 175f
+                else -> 90f
             }
+            val artRect = RectF(artLeft, artTop, artLeft + artSize, artTop + artSize)
+            drawRoundedBitmap(c, art, artRect, 48f)
 
             var y = drawWrappedCentered(
-                c, podcast.title, w, artTop + artSize + 90f,
+                c, Moment.clean(podcast.title), w, artTop + artSize + 90f,
                 textSize = 62f, color = TEXT, bold = true, maxLines = 3, sidePad = 90
             )
             if (podcast.description.isNotBlank()) {
                 y += 34f
                 y = drawWrappedCentered(
-                    c, podcast.description, w, y,
+                    c, Moment.clean(podcast.description), w, y,
                     textSize = 36f, color = DIM, bold = false, maxLines = 4, sidePad = 110
                 )
             }
-            drawCenteredText(c, "余音 · Reverb", w / 2f, h - 78f, 38f, DIM, bold = false)
+            if (branded) drawCredit(context, c)
             bmp
         }
 
     /** 听觉足迹海报:把已盖的印章排成网格,标题化为一张可分享的年度足迹图。 */
-    fun footprintPoster(seals: List<Triple<String, String, String>>): Bitmap {
-        // 每项:Triple(印章字, 单集标题, 频道)
+    fun footprintPoster(context: Context, seals: List<String>, branded: Boolean): Bitmap {
         val w = 1080
         val cols = 3
         val cell = 300
         val gridTop = 240
         val rows = (seals.size + cols - 1) / cols
-        val h = (gridTop + rows.coerceAtLeast(1) * cell + 160).coerceAtLeast(900)
+        val h = (gridTop + rows.coerceAtLeast(1) * cell + (if (branded) 260 else 120)).coerceAtLeast(900)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         drawInkBackground(c, w, h)
 
-        drawCenteredText(c, "听觉足迹", w / 2f, 130f, 64f, TEXT, bold = true)
-        drawCenteredText(c, "共 ${seals.size} 枚印记", w / 2f, 185f, 36f, GOLD, bold = false)
+        drawCenteredText(c, context.getString(R.string.footprint_title), w / 2f, 130f, 64f, TEXT, bold = true)
+        drawCenteredText(c, context.resources.getQuantityString(R.plurals.library_stamp_count, seals.size, seals.size), w / 2f, 185f, 36f, GOLD, bold = false)
 
         val gridLeft = (w - cols * cell) / 2f
-        seals.forEachIndexed { i, (seal, _, _) ->
+        seals.forEachIndexed { i, seal ->
             val cx = gridLeft + (i % cols) * cell + cell / 2f
             val cy = gridTop + (i / cols) * cell + cell / 2f - 20f
             // 印章:圆角方框 + 中心印字
@@ -159,7 +163,7 @@ object ShareCards {
             c.drawRoundRect(RectF(cx - box / 2, cy - box / 2, cx + box / 2, cy + box / 2), 24f, 24f, stroke)
             drawCenteredText(c, seal, cx, cy + 30f, 84f, GOLD, bold = true)
         }
-        drawCenteredText(c, "余音 · Reverb", w / 2f, h - 60f, 34f, DIM, bold = false)
+        if (branded) drawCredit(context, c)
         return bmp
     }
 
@@ -195,7 +199,7 @@ object ShareCards {
     suspend fun share(context: Context, bitmap: Bitmap, fileName: String, chooserTitle: String) {
         val f = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "shares").apply { mkdirs() }
-            File(dir, fileName).also { file ->
+            File.createTempFile(fileName.removeSuffix(".png"), ".png", dir).also { file ->
                 file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             }
         }
@@ -210,6 +214,42 @@ object ShareCards {
         context.startActivity(
             Intent.createChooser(send, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+    }
+
+    internal const val WEBSITE = "https://cxyxl.cn/reverb/"
+
+    internal fun shareText(caption: String, credit: String, branded: Boolean) =
+        if (branded) "$caption\n\n$credit\n$WEBSITE" else caption
+
+    // 所有输出图宽 1080。整像素绘制，四周保留四格纯白静区。
+    internal fun drawCredit(context: Context, canvas: Canvas, light: Boolean = false) {
+        val qr = QrCode.encode(WEBSITE)
+        val cell = 6
+        val size = (qr.size + 8) * cell
+        val left = canvas.width - size - 64
+        val top = canvas.height - size - 54
+        val ink = if (light) 0xff234740.toInt() else TEXT
+        val p = Paint().apply { color = android.graphics.Color.WHITE }
+        canvas.save()
+        canvas.translate(left.toFloat(), top.toFloat())
+        canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), p)
+        p.color = android.graphics.Color.BLACK
+        for (y in 0 until qr.size) for (x in 0 until qr.size) {
+            if (!qr.at(x, y)) continue
+            val dx = (x + 4) * cell.toFloat()
+            val dy = (y + 4) * cell.toFloat()
+            canvas.drawRect(dx, dy, dx + cell, dy + cell, p)
+        }
+        canvas.restore()
+        val mid = top + size / 2
+        // 分享图固定使用方形母图，避免桌面启动器的圆形遮罩改变落款。
+        val mark = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.share_mark)
+        drawRoundedBitmap(canvas, mark, RectF(64f, mid - 56f, 176f, mid + 56f), 25f)
+        canvas.drawText("余音 · Reverb", 200f, mid - 4f, paint(44f, ink, true))
+        val label = context.getString(R.string.share_scan)
+        val style = paint(34f, if (light) ink else DIM, false)
+        if (style.measureText(label) > left - 224) style.textSize *= (left - 224) / style.measureText(label)
+        canvas.drawText(label, 200f, mid + 48f, style)
     }
 
     // ---- 绘制辅助 ----

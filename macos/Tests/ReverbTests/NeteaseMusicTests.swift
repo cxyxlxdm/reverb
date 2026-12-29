@@ -2,6 +2,56 @@ import XCTest
 @testable import Reverb
 
 final class NeteaseMusicTests: XCTestCase {
+    func testHomeUsesOnlyRecentTracksFromSelectedSource() {
+        func song(_ n: Int) -> Episode {
+            Episode(id: "netease-track:\(n)", title: "track", description: "", audioUrl: "netease://track/\(n)",
+                    artworkUrl: "", podcastTitle: "Artist")
+        }
+        var data = MusicCollection()
+        data.record(song(1))
+        data.toggle(song(2), "*")
+        XCTAssertEqual(data.recentOnline(netEase: true).map(\.id), [song(1).id])
+        XCTAssertTrue(data.recentOnline(netEase: false).isEmpty)
+        XCTAssertEqual(data.lists["*"], [song(2).id])
+        for n in 3...5 { data.record(song(n)) }
+        XCTAssertEqual(data.recentOnline(netEase: true).map(\.id), [5, 4, 3].map { song($0).id })
+    }
+
+    func testArtistCreditsAndFollowsSurviveReload() throws {
+        let songs = NeteaseSource.parseSongs([["id": 12, "name": "One", "ar": [
+            ["id": 1, "name": "Alex"], ["id": 2, "name": "Alex"], ["id": 1, "name": "Alex"]]]])
+        let song = try XCTUnwrap(songs.first)
+        XCTAssertEqual(song.artists.map(\.id), ["netease:1", "netease:2"])
+        let a = try XCTUnwrap(song.artists.first)
+        let b = try XCTUnwrap(MusicArtist(provider: "audius", number: "1", name: "Alex"))
+        var library = MusicCollection()
+        library.toggleArtist(a)
+        library.toggleArtist(b)
+        let ep = Episode(id: "netease-track:12", title: song.title, description: "", audioUrl: "netease://track/12",
+                         artworkUrl: "", podcastTitle: song.artist, artists: song.artists)
+        library.record(ep)
+        var decoded = try JSONDecoder().decode(MusicCollection.self, from: JSONEncoder().encode(library))
+        XCTAssertEqual(decoded.artists, [b, a])
+        XCTAssertEqual(decoded.episode(ep.id)?.artists, song.artists)
+        decoded.toggleArtist(a)
+        XCTAssertEqual(decoded.artists, [b])
+    }
+
+    func testLibraryUsesOwnershipAndSpecialType() {
+        var row: [String: Any] = ["id": 13, "name": " set ", "userId": 7, "specialType": 5]
+        XCTAssertEqual(NeteaseSource.collection(row, uid: "7"),
+                       .init(id: "13", name: "set", liked: true, subscribed: false))
+        XCTAssertEqual(NeteaseSource.collection(row, uid: "9"),
+                       .init(id: "13", name: "set", liked: false, subscribed: true))
+        row["specialType"] = 0
+        XCTAssertEqual(NeteaseSource.collection(row, uid: "7")?.liked, false)
+        row["id"] = "0"
+        XCTAssertNil(NeteaseSource.collection(row, uid: "7"))
+        row["id"] = "13"
+        row["name"] = "  "
+        XCTAssertNil(NeteaseSource.collection(row, uid: "7"))
+    }
+
     func testEapiVector() {
         XCTAssertEqual(
             NeteaseCrypto.encryptParams(

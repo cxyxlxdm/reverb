@@ -1,9 +1,10 @@
 package com.yuyin.reverb.ui
 
+import com.yuyin.reverb.ui.theme.resolvedTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class DrawerThemeTest {
+class SystemThemeTest {
     @Test fun onlySystemThemeFollowsDevice() {
         assertEquals(2, resolvedTheme(0, true))
         assertEquals(1, resolvedTheme(0, false))

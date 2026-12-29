@@ -238,7 +238,10 @@ struct MusicSearchField: View {
                 Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
             }.accessibilityLabel(Text("搜索音乐")).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             TextField(hint, text: $text).textFieldStyle(.plain).focused(focus)
-                .submitLabel(.search).onSubmit(submit).foregroundStyle(.primary)
+                .submitLabel(.search)
+                .onSubmit(of: [.text, .search], submit)
+                .submitScope()
+                .foregroundStyle(.primary)
             if !text.isEmpty {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
@@ -306,8 +309,50 @@ struct MusicCollection: Codable {
         let title: String
         let artist: String
         let seconds: Int
+        var artists: [MusicArtist]?
     }
     var lists: [String: [String]] = [:]
+    private(set) var listIDs: [String: String]?
+    var artists: [MusicArtist]?
+
+    mutating func toggleArtist(_ artist: MusicArtist) {
+        var next = artists ?? []
+        if next.contains(where: { $0.id == artist.id }) { next.removeAll { $0.id == artist.id } }
+        else { next.insert(artist, at: 0) }
+        artists = next
+    }
+
+    mutating func reconcileIDs() {
+        var ids: [String: String] = [:]
+        for name in lists.keys where name != "*" {
+            if let value = listIDs?[name], let uuid = UUID(uuidString: value), !ids.values.contains(uuid.uuidString) {
+                ids[name] = uuid.uuidString
+            } else { ids[name] = UUID().uuidString }
+        }
+        listIDs = ids
+    }
+    mutating func rename(_ from: String, to name: String) -> Bool {
+        guard from != "*", let songs = lists[from],
+              PlaylistName(name, existing: Array(lists.keys)).canCreate else { return false }
+        reconcileIDs()
+        let id = listIDs?[from]
+        lists[from] = nil
+        lists[name] = songs
+        listIDs?[from] = nil
+        listIDs?[name] = id
+        return true
+    }
+    func name(for route: NavRoute) -> String? {
+        listIDs?.first { "playlist:" + $0.value == route.id }?.key
+    }
+    // 重试时只接受磁盘中原有的标识，不能用同名新歌单接管旧入口。
+    mutating func recover(_ route: NavRoute, from saved: MusicCollection?) -> Bool {
+        guard var saved, name(for: route) == nil else { return false }
+        saved.reconcileIDs()
+        guard saved.name(for: route) != nil else { return false }
+        self = saved
+        return true
+    }
     var recent: [String] = []
     var online: [String: Track] = [:]
 
@@ -315,17 +360,23 @@ struct MusicCollection: Codable {
         lists = legacy.mapValues { $0.map { "local-music:" + $0 } }
     }
 
+    func recentOnline(netEase: Bool) -> [Episode] {
+        let history = recent.lazy.compactMap(episode).filter { $0.isNeteaseMusic == netEase }
+        return Array(history.prefix(3))
+    }
+
     func episode(_ id: String) -> Episode? {
         guard let track = online[id] else { return nil }
         if id.hasPrefix("audius-track:") {
             return OnlineMusic.episode(OnlineSong(id: String(id.dropFirst("audius-track:".count)),
-                title: track.title, artist: track.artist, seconds: track.seconds))
+                title: track.title, artist: track.artist, seconds: track.seconds,
+                artistId: track.artists?.first?.id.split(separator: ":").last.map(String.init)))
         }
         guard id.hasPrefix("netease-track:") else { return nil }
         let url = "netease://track/" + id.dropFirst("netease-track:".count)
         guard NeteaseSource.trackId(url) != nil else { return nil }
         return Episode(id: id, title: track.title, description: "", audioUrl: url, artworkUrl: "",
-                       podcastTitle: track.artist, durationSec: track.seconds)
+                       podcastTitle: track.artist, durationSec: track.seconds, artists: track.artists ?? [])
     }
 
     mutating func toggle(_ ep: Episode, _ name: String) {
@@ -366,7 +417,7 @@ struct MusicCollection: Codable {
 
     private mutating func prune(_ ep: Episode?) {
         if let ep, ep.isOnlineMusic {
-            online[ep.id] = Track(title: ep.title, artist: ep.podcastTitle, seconds: ep.durationSec)
+            online[ep.id] = Track(title: ep.title, artist: ep.podcastTitle, seconds: ep.durationSec, artists: ep.artists)
         }
         let keep = Set(recent + lists.values.flatMap { $0 })
         online = online.filter { keep.contains($0.key) }
@@ -377,20 +428,53 @@ struct MusicCollection: Codable {
 final class MusicShelf: ObservableObject {
     static let shared = MusicShelf()
     private static let file = "music_shelf_v1.json"
-    @Published private(set) var data: MusicCollection {
-        didSet { AppSupport.save(Self.file, data, excludeFromBackup: true) }
+    @Published private(set) var data: MusicCollection
+    @Published var failed = false
+    private var readable = true
+    private func update(_ edit: (inout MusicCollection) -> Void) {
+        guard readable else { failed = true; return }
+        var next = data
+        edit(&next)
+        if next.lists.keys != data.lists.keys {
+            next.reconcileIDs()
+            do { try AppSupport.persistShelf(Self.file, next) } catch { failed = true; return }
+            let removed = Set((data.listIDs ?? [:]).values).subtracting((next.listIDs ?? [:]).values)
+            NavigationStore.shared.removed(Set(removed.map { NavRoute("playlist:" + $0) }))
+            NavigationStore.shared.objectWillChange.send()
+        } else { AppSupport.save(Self.file, next, excludeFromBackup: true) }
+        data = next
+    }
+    func retry(_ route: NavRoute) {
+        guard !readable || (data.lists.isEmpty && data.recent.isEmpty && data.online.isEmpty) else { return }
+        var recovered = data
+        guard recovered.recover(route, from: AppSupport.load(Self.file, as: MusicCollection.self)) else { return }
+        readable = true
+        data = recovered
+        NavigationStore.shared.objectWillChange.send()
+    }
+    func persistIDs() throws {
+        guard readable else { throw NavigationStore.Problem.write }
+        try AppSupport.persistShelf(Self.file, data)
+    }
+    func rename(_ old: String, to name: String) {
+        update { if !$0.rename(old, to: name) { failed = true } }
     }
     private init() {
         let legacy = UserDefaults.standard.dictionary(forKey: "music_lists") as? [String: [String]] ?? [:]
-        data = AppSupport.load(Self.file, as: MusicCollection.self) ?? MusicCollection(legacy: legacy)
+        let saved = AppSupport.load(Self.file, as: MusicCollection.self)
+        readable = saved != nil || !FileManager.default.fileExists(atPath: AppSupport.dir.appendingPathComponent(Self.file).path)
+        var initial = saved ?? MusicCollection(legacy: readable ? legacy : [:])
+        initial.reconcileIDs()
+        data = initial
     }
-    func toggle(_ ep: Episode, _ list: String = "*") { data.toggle(ep, list) }
-    func assign(_ ep: Episode, to selected: Set<String>) { data.assign(ep, to: selected) }
+    func toggle(_ ep: Episode, _ list: String = "*") { update { $0.toggle(ep, list) } }
+    func follow(_ artist: MusicArtist) { update { $0.toggleArtist(artist) } }
+    func assign(_ ep: Episode, to selected: Set<String>) { update { $0.assign(ep, to: selected) } }
     func record(_ ep: Episode) {
-        if ep.isMusic && data.recent.first != ep.id { data.record(ep) }
+        if ep.isMusic && data.recent.first != ep.id { update { $0.record(ep) } }
     }
-    func forget(_ id: String) { data.forget(id) }
-    func clearHistory() { data.clearHistory() }
+    func forget(_ id: String) { update { $0.forget(id) } }
+    func clearHistory() { update { $0.clearHistory() } }
 }
 
 struct MusicHeart: View {
@@ -443,7 +527,7 @@ private struct PlaylistSheet: View {
         let selected = Set(keys.filter { lists[$0]?.contains(ep.id) == true })
         original = selected
         _chosen = State(initialValue: selected)
-        _creating = State(initialValue: keys.isEmpty)
+        _creating = State(initialValue: keys.isEmpty && ep.artists.isEmpty)
     }
 
     private var input: PlaylistName { PlaylistName(draft, existing: names) }
@@ -484,7 +568,7 @@ private struct PlaylistSheet: View {
     #if os(iOS)
     private var primaryLabel: LocalizedStringKey { creating ? "创建并添加" : "完成" }
     private var canSave: Bool {
-        creating ? input.canCreate : original != chosen
+        creating ? input.canCreate : !ep.artists.isEmpty || original != chosen
     }
 
     private var nameField: some View {
@@ -503,7 +587,7 @@ private struct PlaylistSheet: View {
                     .accessibilityLabel(Text("歌单名"))
                     .accessibilityIdentifier("playlist.name")
                     .task { focused = true }
-                if !names.isEmpty {
+                if !names.isEmpty || !ep.artists.isEmpty {
                     Button { draft = ""; creating = false } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -515,7 +599,7 @@ private struct PlaylistSheet: View {
     }
     #else
     private var primaryLabel: LocalizedStringKey { "完成" }
-    private var canSave: Bool { input.canCreate || (name.isEmpty && input.remaining >= 0 && original != chosen) }
+    private var canSave: Bool { input.canCreate || (name.isEmpty && input.remaining >= 0 && (original != chosen || !ep.artists.isEmpty && !creating)) }
     #endif
 
     private var newPlaylist: some View {
@@ -527,7 +611,7 @@ private struct PlaylistSheet: View {
                 HStack {
                     TextField("新建歌单", text: $draft).focused($focused)
                         .textFieldStyle(.roundedBorder)
-                    if !names.isEmpty {
+                    if !names.isEmpty || !ep.artists.isEmpty {
                         Button { draft = ""; creating = false } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                         }.buttonStyle(.plain).accessibilityLabel(Text("取消"))
@@ -547,7 +631,7 @@ private struct PlaylistSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("添加到歌单").font(.title2.bold())
+                Text(LocalizedStringKey(ep.artists.isEmpty ? "添加到歌单" : "歌手与歌单")).font(.title2.bold())
                 Spacer()
                 Button { dismiss() } label: {
                     Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary)
@@ -556,6 +640,7 @@ private struct PlaylistSheet: View {
             Text(verbatim: ep.title).lineLimit(1).foregroundStyle(.secondary)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    if !ep.artists.isEmpty { ArtistActions(artists: ep.artists) }
                     newPlaylist
                     ForEach(names, id: \.self) { key in
                         Button {
@@ -580,7 +665,9 @@ private struct PlaylistSheet: View {
             }
             Button {
                 guard canSave else { return }
-                shelf.assign(ep, to: name.isEmpty ? chosen : chosen.union([name]))
+                if !name.isEmpty || chosen != original {
+                    shelf.assign(ep, to: name.isEmpty ? chosen : chosen.union([name]))
+                }
                 dismiss()
             } label: {
                 Text(primaryLabel).frame(maxWidth: .infinity, minHeight: 30)
@@ -590,6 +677,7 @@ private struct PlaylistSheet: View {
         }.padding(20)
         #if os(macOS)
         .frame(width: 410, height: 420)
+        .neutralInitialFocus()
         #else
         .presentationDetents(creating ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
@@ -616,7 +704,7 @@ struct MusicTrackRow: View {
             Button { adding = true } label: {
                 Image(systemName: "ellipsis").rotationEffect(.degrees(90)).frame(width: 40, height: 44)
                     .contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel(Text("添加到歌单"))
+            }.buttonStyle(.plain).accessibilityLabel(Text(LocalizedStringKey(ep.artists.isEmpty ? "添加到歌单" : "歌手与歌单")))
         }
         .sheet(isPresented: $adding, onDismiss: {
             if pendingRemoval { pendingRemoval = false; remove?() }
@@ -660,17 +748,21 @@ struct MusicQueueSheet: View {
         }.padding()
         #if os(macOS)
         .frame(width: 480, height: 540)
+        .neutralInitialFocus()
         #endif
     }
 }
 
 private struct MyMusic: View {
+    @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @ObservedObject private var shelf = MusicShelf.shared
     let local: [Episode]
     #if os(macOS)
     @Environment(\.libraryReading) private var reading
     #endif
+    @State private var renaming = false
+    @State private var newName = ""
     @State private var filter = "*"
     @State private var clear = false
 
@@ -697,6 +789,7 @@ private struct MyMusic: View {
     var body: some View {
         let items = songs
         VStack(spacing: 12) {
+            CloudLibraryLink(auth: env.neteaseAuth)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     ForEach(options, id: \.self) { key in
@@ -708,6 +801,26 @@ private struct MyMusic: View {
                     }
                 }
             }.fixedSize(horizontal: false, vertical: true)
+            if selected.hasPrefix("list/"), let id = shelf.data.listIDs?[String(selected.dropFirst(5))] {
+                HStack {
+                    Text(verbatim: String(selected.dropFirst(5))).lineLimit(1)
+                    Spacer()
+                    NavigationPin(route: NavRoute("playlist:" + id)) {
+                        newName = String(selected.dropFirst(5))
+                        renaming = true
+                    }
+                }
+                .alert("重命名", isPresented: $renaming) {
+                    TextField("歌单", text: $newName)
+                    let value = PlaylistName(newName, existing: Array(shelf.data.lists.keys))
+                    Button("重命名") {
+                        shelf.rename(String(selected.dropFirst(5)), to: value.name)
+                        if !shelf.failed { filter = "list/" + value.name }
+                    }.disabled(!value.canCreate)
+                    Button("取消", role: .cancel) {}
+                }
+                .alert("布局未保存", isPresented: $shelf.failed) { Button("取消", role: .cancel) {} }
+            }
             if selected == "history" && !items.isEmpty {
                 Button("清空播放历史") { clear = true }.frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -730,6 +843,56 @@ private struct MyMusic: View {
         .alert("清空音乐播放历史？", isPresented: $clear) {
             Button("清空播放历史", role: .destructive) { shelf.clearHistory() }
             Button("取消", role: .cancel) {}
+        }
+    }
+}
+
+private struct ArtistActions: View {
+    let artists: [MusicArtist]
+    @ObservedObject private var shelf = MusicShelf.shared
+
+    var body: some View {
+        ForEach(artists) { artist in
+            let following = shelf.data.artists?.contains { $0.id == artist.id } == true
+            Button { shelf.follow(artist) } label: {
+                HStack {
+                    Text(verbatim: artist.name).lineLimit(2)
+                    Spacer()
+                    Label(LocalizedStringKey(following ? "取消关注" : "关注歌手"),
+                          systemImage: following ? "checkmark" : "plus").foregroundStyle(Color.accentColor)
+                }.frame(minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
+        Text("仅在本机关注，不影响平台账号。").font(.caption).foregroundStyle(.secondary)
+        Divider().padding(.vertical, 12)
+    }
+}
+
+struct FollowedArtists: View {
+    let netEase: Bool
+    let select: (MusicArtist) -> Void
+    @ObservedObject private var shelf = MusicShelf.shared
+
+    var body: some View {
+        let artists = (shelf.data.artists ?? []).filter { $0.id.hasPrefix(netEase ? "netease:" : "audius:") }
+        if !artists.isEmpty {
+            Text("关注的歌手").font(.headline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(artists) { artist in
+                        HStack(spacing: 0) {
+                            Button { select(artist) } label: {
+                                Text(verbatim: artist.name).lineLimit(1).padding(.leading, 16).frame(minHeight: 44)
+                            }
+                            Menu {
+                                Button("取消关注", role: .destructive) { shelf.follow(artist) }
+                            } label: {
+                                Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                            }.menuIndicator(.hidden).fixedSize().accessibilityLabel(Text("取消关注"))
+                        }.buttonStyle(.plain).background(Color.accentColor.opacity(0.10), in: Capsule())
+                    }
+                }
+            }
         }
     }
 }

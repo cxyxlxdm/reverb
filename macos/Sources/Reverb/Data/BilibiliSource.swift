@@ -761,6 +761,32 @@ struct FollowingsPage {
     let total: Int
 }
 
+/// 列表和筛选共用分页进度。搜索词仅在本机使用。
+struct BiliFollowingList {
+    private(set) var users: [BiliUser] = []
+    private(set) var page = 0
+    private var total = 0
+    private(set) var hasMore = true
+
+    func matching(_ query: String) -> [BiliUser] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return users }
+        return users.filter { $0.uname.localizedCaseInsensitiveContains(term) || $0.mid.contains(term) }
+    }
+
+    @MainActor mutating func append(_ next: FollowingsPage) -> Bool {
+        let merged = BilibiliSource.appendUniqueUsers(users, next.users)
+        let count = next.total > 0 ? next.total : total
+        let more = count > 0 ? merged.count < count : next.users.count >= 50
+        guard merged.count > users.count || (!more && next.users.isEmpty) else { return false }
+        users = merged
+        page += 1
+        total = count
+        hasMore = more
+        return true
+    }
+}
+
 /// 关注动态流一页:条目 + 下一页游标 + 是否还有下一页。
 struct FollowingFeedPage {
     let items: [Episode]
@@ -927,6 +953,7 @@ extension BilibiliSource {
         guard let mid = authStore.currentMid() else { return nil }
         let url = "\(Self.api)/relation/followings?vmid=\(mid)&pn=\(pn)&ps=\(ps)&order=desc"
         guard let data = Self.obj(await getJson(url, withAuth: true), "data") else { return nil }
+        guard data["list"] is [Any] else { return nil }
         let page = Self.parseFollowings(data)
         Log.i("Bilibili", "followings pn=\(pn) count=\(page.users.count) total=\(page.total)")
         return page
@@ -946,7 +973,7 @@ extension BilibiliSource {
                                   sign: Self.str(o, "sign")))
         }
         let total = Self.num(data, "total")
-        return FollowingsPage(users: users, total: total > 0 ? total : users.count)
+        return FollowingsPage(users: users, total: total)
     }
 
     /// 某位 UP 的一页投稿(按发布时间倒序,每页 30)。**必须带 WBI 签名**;

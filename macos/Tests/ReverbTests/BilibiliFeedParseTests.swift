@@ -6,6 +6,23 @@ import XCTest
 /// (只保留解析用到的字段),用来钉住 `module_dynamic.major.archive` 这一层 ——
 /// Apple 端曾少读 major,导致动态流永远 0 条。
 final class BilibiliFeedParseTests: XCTestCase {
+    @MainActor func testSearchAcrossFollowingPages() {
+        let first = (1...50).map { BiliUser(mid: String($0), uname: "作者\($0)", face: "", sign: "Tim") }
+        let last = BiliUser(mid: "912345", uname: "Tim潘子", face: "", sign: "")
+        var list = BiliFollowingList()
+        XCTAssertTrue(list.append(FollowingsPage(users: first, total: 0)))
+        XCTAssertTrue(list.hasMore)
+        XCTAssertTrue(list.matching("tim").isEmpty)
+        XCTAssertFalse(list.append(FollowingsPage(users: first, total: 51)))
+        XCTAssertFalse(list.append(FollowingsPage(users: [], total: 51)))
+        XCTAssertTrue(list.append(FollowingsPage(users: [first[49], last], total: 51)))
+        XCTAssertFalse(list.hasMore)
+        XCTAssertEqual(list.page, 2)
+        XCTAssertEqual(list.matching("  tIM潘 "), [last])
+        XCTAssertEqual(list.matching("912345"), [last])
+        XCTAssertEqual(list.matching(" "), first + [last])
+    }
+
     @MainActor func testVideoDynamicFromMajorIsParsed() throws {
         let items: [Any] = [Self.videoItem(
             bvid: "BV1oMCozLEPz", title: "测试投稿", desc: "游戏：RATUZ",

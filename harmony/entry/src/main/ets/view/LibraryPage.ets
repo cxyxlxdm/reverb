@@ -1,3 +1,8 @@
+import { NavStore, NAV_CHANGED } from '../store/NavigationLayout';
+import { ListenStatsStore } from '../store/ListenStatsStore';
+import { StampStore } from '../store/StampStore';
+import { listenedMsOf } from '../model/Models';
+import { formatListenDuration } from './Components';
 import { NoteReplayEntry } from "./NoteReplay";
 import { Scheme, TypeScale, Metrics, Tracking, LineHeight, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
@@ -55,6 +60,11 @@ const LIB_SEC_BILIBILI: string = 'bilibili';
 /// 对应 Android `LibraryScreen.kt`。分段用 chips + Swiper 双向联动。
 @Component
 export struct LibraryPage {
+  @Prop root: boolean = false;
+  @StorageProp(NAV_CHANGED) navVersion: number = 0;
+  @ObjectLink stamps: StampStore;
+  @ObjectLink listenStats: ListenStatsStore;
+  onOpenFootprint: () => void = () => {};
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   /// 底部栏悬浮后,滚动内容需让出的底部空间(栏 + 手势区 + 播放条,Index 算好传入)。
@@ -168,7 +178,7 @@ export struct LibraryPage {
     if (this.settings.bilibiliEnabled) {
       items.push({ id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo });
     }
-    items.push({ id: 'music', label: L.s('lib_music'), icon: Sym.library });
+    if (this.navVersion >= 0 && NavStore.value.music) items.push({ id: 'music', label: L.s('lib_music'), icon: Sym.library });
     return items;
   }
 
@@ -188,7 +198,7 @@ export struct LibraryPage {
     // 弹确认框时要连页头一起遮住(与 Android 的 AlertDialog 同范围),所以确认框挂在
     // 整页的 Stack 上。
     Stack() {
-      if (this.section.length === 0 ||
+      if (this.section.length === 0 || (this.section === 'music' && this.navVersion >= 0 && !NavStore.value.music) ||
         (this.section === LIB_SEC_BILIBILI && !this.settings.bilibiliEnabled)) {
         this.libraryMenu()
       } else if (this.section === LIB_SEC_BILIBILI) {
@@ -237,6 +247,12 @@ export struct LibraryPage {
       })
 
       List() {
+        ListItem() {
+          Row({ space: 10 }) {
+            this.statTile(L.s('drawer_listen_total'), this.durationText(), this.onOpenListenStats)
+            this.statTile(L.s('footprint_title'), this.stamps.stamps.length.toString(), this.onOpenFootprint)
+          }.width('100%').padding({ left: 16, right: 16, top: 4, bottom: 12 })
+        }
         ForEach(this.menuItems(), (it: LibMenuItem) => {
           ListItem() {
             this.menuRow(it)
@@ -257,6 +273,22 @@ export struct LibraryPage {
     }
     .width('100%')
     .height('100%')
+  }
+
+  private durationText(): string {
+    let total = 0;
+    for (let i = 0; i < this.listenStats.stats.length; i++) total += listenedMsOf(this.listenStats.stats[i]);
+    return total > 0 ? formatListenDuration(Math.floor(total / 1000)) : L.s('listen_stats_empty');
+  }
+
+  @Builder
+  statTile(label: string, value: string, open: () => void) {
+    Column({ space: 6 }) {
+      Text(label).fontSize(14 * this.fontScale).fontColor(this.scheme.primary)
+      Text(value).fontSize(16 * this.fontScale).fontWeight(600).fontColor(this.scheme.onBackground)
+    }.alignItems(HorizontalAlign.Start).padding(14).layoutWeight(1)
+      .backgroundColor(withAlpha(this.scheme.primary, 0.09)).borderRadius(16)
+      .accessibilityGroup(true).accessibilityText(label + ' ' + value).onClick(open)
   }
 
   @Builder
@@ -291,7 +323,7 @@ export struct LibraryPage {
       TopBar({
         scheme: this.scheme,
         fontScale: this.fontScale,
-        title: this.sectionTitle(),
+        title: this.sectionTitle(), rootSettings: this.root,
         onBack: () => this.onBack(),
         action: () => { this.barActions() }
       })
@@ -409,9 +441,9 @@ export struct LibraryPage {
   @Builder
   headerActions() {
     Row({ space: 18 }) {
-      Glyph({ symbol: Sym.listenStats, dim: 22, color: this.scheme.onSurfaceVariant })
-        .accessibilityText(L.s('listen_stats_title'))
-        .onClick(() => this.onOpenListenStats())
+      Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.onSurfaceVariant })
+        .width(44).height(44).accessibilityText(L.s('nav_settings'))
+        .onClick(() => this.onOpenSettings())
     }
   }
 
