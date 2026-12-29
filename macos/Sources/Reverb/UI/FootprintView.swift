@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// 听觉足迹画廊:印章格网 + 分享 / 保存海报。以 sheet 形式呈现。
+/// 听觉足迹画廊:印章格网 + 分享 / 保存海报。
 struct FootprintView: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var settings: SettingsStore
-    @Environment(\.dismiss) private var dismiss
 
     @State private var preview = false
     @State private var calendarOpen = false
@@ -12,35 +11,30 @@ struct FootprintView: View {
     private let columns = [GridItem(.adaptive(minimum: 120, maximum: 160), spacing: 16)]
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if env.stamps.stamps.isEmpty {
-                    StateView(symbol: "seal", text: "还没有留下听觉印记")
-                } else {
-                    ScrollView {
-                        Button { calendarOpen = true } label: {
-                            Label("月视图", systemImage: "calendar")
-                        }
-                        .buttonStyle(.bordered).padding(.top, 8)
-                        .accessibilityIdentifier("stamp.month")
-                        LazyVGrid(columns: columns, spacing: 16) {
-                            ForEach(env.stamps.stamps) { s in chip(s) }
-                        }
-                        .padding(24)
+        Group {
+            if env.stamps.stamps.isEmpty {
+                StateView(symbol: "seal", text: "还没有留下听觉印记")
+            } else {
+                ScrollView {
+                    Button { calendarOpen = true } label: {
+                        Label("月视图", systemImage: "calendar")
                     }
+                    .buttonStyle(.bordered).padding(.top, 8)
+                    .accessibilityIdentifier("stamp.month")
+                    LazyVGrid(columns: columns, spacing: 16) {
+                        ForEach(env.stamps.stamps) { s in chip(s) }
+                    }
+                    .padding(24)
                 }
             }
-            .navigationTitle("听觉足迹")
-            .frame(minWidth: 560, minHeight: 520)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { dismiss() }
-                }
-                if !env.stamps.stamps.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { preview = true } label: {
-                            Label("分享", systemImage: "square.and.arrow.up")
-                        }
+        }
+        .navigationTitle("听觉足迹")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .toolbar {
+            if !env.stamps.stamps.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { preview = true } label: {
+                        Label("分享", systemImage: "square.and.arrow.up")
                     }
                 }
             }
