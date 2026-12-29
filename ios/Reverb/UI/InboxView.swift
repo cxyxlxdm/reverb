@@ -17,6 +17,7 @@ struct InboxView: View {
     @StateObject private var selection = EpisodeSelection()
 
     private var accent: Color { Theme.accent(settings.accentIndex) }
+    private var hasSubscriptions: Bool { !env.subscriptions.subscriptions.isEmpty }
     private var items: [Episode] { env.inbox.episodes }
 
     var body: some View {
@@ -43,12 +44,23 @@ struct InboxView: View {
 
     private var page: some View {
         VStack(spacing: 0) {
-            if !selection.selecting { TimeBudgetButton() }
+            if !items.isEmpty && !selection.selecting { TimeBudgetButton() }
             if items.isEmpty {
                 if env.inbox.refreshing {
                     StateView(loading: true, text: "")
                 } else if env.subscriptions.subscriptions.isEmpty {
-                    StateView(symbol: "tray", text: "还没有订阅。去「发现」订阅几档，它们播过的单集都会汇到这里")
+                    VStack(spacing: 16) {
+                        Image(systemName: "tray").font(.system(size: 40)).foregroundStyle(.tertiary)
+                        Text("订阅后，新节目会出现在这里").foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button("去发现") {
+                            NotificationCenter.default.post(name: NavigationStore.open, object: NavRoute.discover)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                    }
+                    .padding(.horizontal, 24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     StateView(symbol: "tray", text: "这些频道还没有可播的单集，点工具栏刷新再试")
                 }
@@ -101,21 +113,25 @@ struct InboxView: View {
         }
         .selectionToast(selection)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                PlayModeButton(tag: ListTag.inbox)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    Task {
-                        await env.inbox.refresh(subscriptions: env.subscriptions.subscriptions,
-                                                repository: env.repository)
-                    }
-                } label: {
-                    if env.inbox.refreshing { ProgressView().controlSize(.small) }
-                    else { Image(systemName: "arrow.clockwise") }
+            if !items.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    PlayModeButton(tag: ListTag.inbox)
                 }
-                .disabled(env.inbox.refreshing)
-                .accessibilityLabel(Text("刷新"))
+            }
+            if hasSubscriptions {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        Task {
+                            await env.inbox.refresh(subscriptions: env.subscriptions.subscriptions,
+                                                    repository: env.repository)
+                        }
+                    } label: {
+                        if env.inbox.refreshing { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "arrow.clockwise") }
+                    }
+                    .disabled(env.inbox.refreshing)
+                    .accessibilityLabel(Text("刷新"))
+                }
             }
         }
         .task {

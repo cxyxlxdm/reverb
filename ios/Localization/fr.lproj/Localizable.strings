@@ -212,7 +212,8 @@
 "追更" = "Nouveautés";
 "待播" = "À suivre";
 "清空待播" = "Vider la file";
-"还没有订阅。去「发现」订阅几档，它们播过的单集都会汇到这里" = "Aucun abonnement pour l’instant. Abonnez-vous dans Découvrir et leurs épisodes arriveront ici.";
+"订阅后，新节目会出现在这里" = "Les nouveaux épisodes de vos abonnements apparaîtront ici.";
+"去发现" = "Découvrir";
 "这些频道还没有可播的单集，点工具栏刷新再试" = "Aucun épisode jouable pour l’instant. Cliquez sur Actualiser dans la barre d’outils.";
 
 /* Queue, Continue listening, Played (v2 features) */
