@@ -930,3 +930,5 @@
 "歌单分类" = "Playlist categories";
 "本周热门" = "Trending this week";
 "暂时没有可显示的内容" = "Nothing available yet";
+"搜索已关注的 UP 主或 UID" = "Search following by name or UID";
+"关注列表中没有匹配的 UP 主" = "No matching creators in your following list";

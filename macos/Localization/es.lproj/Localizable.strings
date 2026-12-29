@@ -792,3 +792,5 @@
 "暂时没有可播的单集" = "Aún no hay episodios disponibles";
 "订阅后，节目的单集会按发布时间显示在这里。" = "Suscríbete a un pódcast para ver sus episodios aquí, empezando por los más recientes.";
 "去发现" = "Ir a Descubrir";
+"搜索已关注的 UP 主或 UID" = "Buscar por nombre o UID";
+"关注列表中没有匹配的 UP 主" = "No hay coincidencias entre las cuentas que sigues";

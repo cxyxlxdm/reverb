@@ -2196,6 +2196,8 @@
       "name": "bili_feed_empty",
       "value": "关注的人暂时没有更新"
     },
+    {"name": "bili_follow_hint", "value": "搜索已关注的 UP 主或 UID"},
+    {"name": "bili_follow_none", "value": "关注列表中没有匹配的 UP 主"},
     {
       "name": "bili_following_empty",
       "value": "还没有关注任何 UP 主"

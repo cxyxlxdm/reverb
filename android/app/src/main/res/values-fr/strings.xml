@@ -669,6 +669,8 @@
     <string name="bili_tab_feed">Dernières</string>
     <string name="bili_tab_following">Abonnements</string>
     <string name="bili_feed_empty">Aucune nouveauté de vos abonnements</string>
+    <string name="bili_follow_hint">Rechercher par nom ou UID</string>
+    <string name="bili_follow_none">Aucun créateur correspondant dans vos abonnements</string>
     <string name="bili_following_empty">Vous ne suivez encore aucun créateur</string>
     <string name="bili_up_empty">Ce créateur n\'a encore rien publié</string>
     <string name="bili_back">Retour</string>

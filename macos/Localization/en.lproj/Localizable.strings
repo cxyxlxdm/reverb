@@ -799,3 +799,5 @@
 "暂时没有可播的单集" = "No playable episodes yet";
 "订阅后，节目的单集会按发布时间显示在这里。" = "Subscribe to a podcast to see its episodes here, newest first.";
 "去发现" = "Go to Discover";
+"搜索已关注的 UP 主或 UID" = "Search following by name or UID";
+"关注列表中没有匹配的 UP 主" = "No matching creators in your following list";

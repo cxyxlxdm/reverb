@@ -669,6 +669,8 @@
     <string name="bili_tab_feed">最新動態</string>
     <string name="bili_tab_following">我的關注</string>
     <string name="bili_feed_empty">關注的人暫時沒有更新</string>
+    <string name="bili_follow_hint">搜尋已追蹤的 UP 主或 UID</string>
+    <string name="bili_follow_none">追蹤名單中沒有符合的 UP 主</string>
     <string name="bili_following_empty">還沒有關注任何 UP 主</string>
     <string name="bili_up_empty">這個 UP 主暫時沒有投稿</string>
     <string name="bili_back">返回</string>

@@ -587,6 +587,29 @@ class BilibiliSource(
     /** 关注列表一页。 */
     data class FollowingsPage(val users: List<BiliUser>, val total: Int)
 
+    /** 浏览和搜索共用已加载的页。缺少 total 时按页长判断，重复页不推进游标。 */
+    internal class FollowingList(
+        val users: List<BiliUser> = emptyList(),
+        val page: Int = 0,
+        private val total: Int = 0,
+        val hasMore: Boolean = true
+    ) {
+        fun matching(query: String): List<BiliUser> {
+            val term = query.trim()
+            return if (term.isEmpty()) users else users.filter {
+                it.uname.contains(term, ignoreCase = true) || it.mid.contains(term)
+            }
+        }
+
+        fun appending(next: FollowingsPage): FollowingList? {
+            val merged = appendUniqueUsers(users, next.users)
+            val count = if (next.total > 0) next.total else total
+            val more = if (count > 0) merged.size < count else next.users.size >= 50
+            if (merged.size == users.size && (more || next.users.isNotEmpty())) return null
+            return FollowingList(merged, page + 1, count, more)
+        }
+    }
+
     /**
      * 关注动态流一页。
      *
@@ -779,7 +802,7 @@ class BilibiliSource(
             users.add(BiliUser(m, o.optString("uname"), https(o.optString("face")), o.optString("sign")))
         }
         Logger.i(TAG, "followings pn=$pn count=${users.size} total=${data.optInt("total", users.size)}")
-        FollowingsPage(users, data.optInt("total", users.size))
+        FollowingsPage(users, data.optInt("total", 0))
     }
 
     /**

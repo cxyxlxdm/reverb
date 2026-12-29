@@ -16,6 +16,22 @@ import org.junit.Test
  * 这里把"留下 / 剔掉"两侧都钉住 —— 只测留下会掩盖"什么都留"的实现错误。
  */
 class BilibiliSourceTest {
+    @Test fun searchAcrossFollowingPages() {
+        val first = (1..50).map { BilibiliSource.BiliUser("$it", "作者$it", "", "Tim") }
+        val last = BilibiliSource.BiliUser("912345", "Tim潘子", "", "")
+        val partial = BilibiliSource.FollowingList().appending(BilibiliSource.FollowingsPage(first, 0))!!
+        assertTrue(partial.hasMore)
+        assertTrue(partial.matching("tim").isEmpty())
+        assertNull(partial.appending(BilibiliSource.FollowingsPage(first, 51)))
+        assertNull(partial.appending(BilibiliSource.FollowingsPage(emptyList(), 51)))
+        val full = partial.appending(BilibiliSource.FollowingsPage(listOf(first.last(), last), 51))!!
+        assertFalse(full.hasMore)
+        assertEquals(2, full.page)
+        assertEquals(listOf(last), full.matching("  tIM潘 "))
+        assertEquals(listOf(last), full.matching("912345"))
+        assertEquals(first + last, full.matching(" "))
+    }
+
 
     @Test
     fun `标题整词包含关键词就留下`() {

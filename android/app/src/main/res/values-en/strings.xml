@@ -669,6 +669,8 @@
     <string name="bili_tab_feed">Latest</string>
     <string name="bili_tab_following">Following</string>
     <string name="bili_feed_empty">Nothing new from people you follow</string>
+    <string name="bili_follow_hint">Search following by name or UID</string>
+    <string name="bili_follow_none">No matching creators in your following list</string>
     <string name="bili_following_empty">You don\'t follow any creators yet</string>
     <string name="bili_up_empty">This creator has no uploads yet</string>
     <string name="bili_back">Back</string>

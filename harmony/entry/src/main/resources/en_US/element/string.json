@@ -2196,6 +2196,8 @@
       "name": "bili_feed_empty",
       "value": "Nothing new from people you follow"
     },
+    {"name": "bili_follow_hint", "value": "Search following by name or UID"},
+    {"name": "bili_follow_none", "value": "No matching creators in your following list"},
     {
       "name": "bili_following_empty",
       "value": "You don't follow any creators yet"

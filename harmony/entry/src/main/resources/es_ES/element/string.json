@@ -2196,6 +2196,8 @@
       "name": "bili_feed_empty",
       "value": "No hay novedades de tus seguidos"
     },
+    {"name": "bili_follow_hint", "value": "Buscar por nombre o UID"},
+    {"name": "bili_follow_none", "value": "No hay coincidencias entre las cuentas que sigues"},
     {
       "name": "bili_following_empty",
       "value": "Aún no sigues a ningún creador"

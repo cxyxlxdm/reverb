@@ -20,6 +20,7 @@ import lanSyncLiveTest from './LanSyncLive.test';
 import radioStationsTest from './RadioStations.test';
 import catalogRegionTest from './CatalogRegion.test';
 import contentGateTest from './ContentGate.test';
+import bilibiliFollowingTest from './BilibiliFollowing.test';
 import bilibiliWbiTest from './BilibiliWbi.test';
 import localMusicTest from './LocalMusic.test';
 import translationTest from './Translation.test';
@@ -49,6 +50,7 @@ export default function testsuite(): void {
   radioStationsTest();
   catalogRegionTest();
   contentGateTest();
+  bilibiliFollowingTest();
   bilibiliWbiTest();
   localMusicTest();
   audiusTest();

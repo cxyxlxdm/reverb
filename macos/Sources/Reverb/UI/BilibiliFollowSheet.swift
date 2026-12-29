@@ -26,7 +26,8 @@ struct BilibiliFollowSheet: View {
     @State private var qr: QrLogin?
     @State private var qrMessage = ""
     @State private var feed: [Episode] = []
-    @State private var following: [BiliUser] = []
+    @State private var following = BiliFollowingList()
+    @State private var followQuery = ""
     @State private var selectedUp: BiliUser?
     @State private var upVideos: [Episode] = []
     #if os(macOS)
@@ -39,9 +40,6 @@ struct BilibiliFollowSheet: View {
     @State private var feedHasMore = false
     @State private var feedLoadingMore = false
     @State private var feedMoreFailed = false
-    @State private var followingPage = 1
-    @State private var followingTotal = 0
-    @State private var followingHasMore = false
     @State private var followingLoadingMore = false
     @State private var followingMoreFailed = false
     @State private var upPage = 1
@@ -73,11 +71,8 @@ struct BilibiliFollowSheet: View {
     private func signOut() {
         env.repository.biliAuthStore.clear()
         feed = []
-        following = []
         feedOffset = ""
         feedHasMore = false
-        followingPage = 1
-        followingHasMore = false
         selectedUp = nil
         qr = nil
     }
@@ -187,7 +182,17 @@ struct BilibiliFollowSheet: View {
                maxHeight: embedded ? .infinity : nil)
         // sheet 不继承窗口的主题(见 `themedSheet` 注释);内嵌时已在窗口主题里,不重复指定。
         .preferredColorScheme(embedded ? nil : Theme.colorScheme(settings.themeMode))
-        .onReceive(env.repository.biliAuthStore.$auth) { auth = $0; if $0 != nil { showLoginDialog = false } }
+        .onReceive(env.repository.biliAuthStore.$auth) { account in
+            if auth != account {
+                following = BiliFollowingList()
+                followQuery = ""
+                followingLoadingMore = false
+                followingMoreFailed = false
+                selectedUp = nil
+            }
+            auth = account
+            if account != nil { showLoginDialog = false }
+        }
         #if os(macOS)
         .onChange(of: tab) { value in
             if reading?.videoAccount == auth?.mid { reading?.videoTab = value }
@@ -359,25 +364,30 @@ struct BilibiliFollowSheet: View {
 
     // MARK: - 公开热门 / 搜索
 
+    private func searchField(_ placeholder: String, text: Binding<String>, submit: @escaping () -> Void = {}) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(placeholder, text: text)
+                .textFieldStyle(.plain)
+                .onSubmit(submit)
+            if !text.wrappedValue.isEmpty {
+                Button { text.wrappedValue = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("清除"))
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 8).stroke(.secondary.opacity(0.35)))
+    }
+
     private var searchPane: some View {
         VStack(spacing: 8) {
-            // 首页搜索条同形:放大镜在前、回车即搜,尾端只留清除键不是搜索按钮。
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField(NSLocalizedString("搜索 B 站节目", comment: ""), text: $query)
-                    .textFieldStyle(.plain)
-                    .onSubmit { Task { await doSearch(page: 1) } }
-                if !query.isEmpty {
-                    Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text("清除"))
-                }
+            searchField(NSLocalizedString("搜索 B 站节目", comment: ""), text: $query) {
+                Task { await doSearch(page: 1) }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 8).stroke(.secondary.opacity(0.35)))
             episodeList(results, empty: searched
                 ? NSLocalizedString("没有找到节目，换个关键词试试", comment: "")
                 : NSLocalizedString("输入关键词搜索节目", comment: ""))
@@ -422,24 +432,14 @@ struct BilibiliFollowSheet: View {
         feedOffset = ""
         feedHasMore = false
         feedMoreFailed = false
-        followingPage = 1
-        followingTotal = 0
-        followingHasMore = false
-        followingMoreFailed = false
         upPage = 1
         upHasMore = false
         upMoreFailed = false
-        async let f = source.fetchFollowingFeedPage()
-        async let u = source.fetchFollowings()
-        let a = await f
-        let b = await u
+        let a = await source.fetchFollowingFeedPage()
+        guard !Task.isCancelled else { return }
         feed = a?.items ?? []
         feedOffset = a?.offset ?? ""
         feedHasMore = a?.hasMore ?? false
-        following = b?.users ?? []
-        followingTotal = b?.total ?? 0
-        followingHasMore = b != nil &&
-            (followingTotal > following.count || (followingTotal <= 0 && following.count >= 50))
         busy = false
     }
 
@@ -458,22 +458,17 @@ struct BilibiliFollowSheet: View {
         feedLoadingMore = false
     }
 
-    private func loadMoreFollowing(force: Bool = false) async {
-        guard !followingLoadingMore, followingHasMore else { return }
-        if followingMoreFailed && !force { return }
+    @MainActor private func loadMoreFollowing(retry: Bool = false) async {
+        guard let auth, env.repository.biliAuthStore.auth == auth,
+              !followingLoadingMore, following.hasMore, retry || !followingMoreFailed else { return }
         followingLoadingMore = true
-        let next = followingPage + 1
-        if let p = await source.fetchFollowings(pn: next, ps: 50) {
-            following = BilibiliSource.appendUniqueUsers(following, p.users)
-            followingPage = next
-            if p.total > 0 { followingTotal = p.total }
-            followingHasMore = !p.users.isEmpty &&
-                (followingTotal > following.count || (followingTotal <= 0 && p.users.count >= 50))
-            followingMoreFailed = false
-        } else {
-            followingMoreFailed = true
-        }
+        followingMoreFailed = false
+        let next = await source.fetchFollowings(pn: following.page + 1)
+        guard env.repository.biliAuthStore.auth == auth else { return }
         followingLoadingMore = false
+        guard !Task.isCancelled else { return }
+        if let next, following.append(next) { return }
+        followingMoreFailed = true
     }
 
     private func loadMoreUp(force: Bool = false) async {
@@ -578,42 +573,61 @@ struct BilibiliFollowSheet: View {
     }
 
     private var followingList: some View {
-        Group {
-            if busy && following.isEmpty {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if following.isEmpty {
-                Text(NSLocalizedString("还没有关注任何账号", comment: ""))
+        let term = followQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = following.matching(term)
+        return VStack(spacing: 8) {
+            searchField(NSLocalizedString("搜索已关注的 UP 主或 UID", comment: ""), text: $followQuery)
+                .accessibilityIdentifier("bilibili.followSearch")
+            if matches.isEmpty && !following.hasMore {
+                Text(term.isEmpty ? NSLocalizedString("还没有关注任何账号", comment: "")
+                                  : NSLocalizedString("关注列表中没有匹配的 UP 主", comment: ""))
                     .font(.subheadline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 8) {
-                        ForEach(following) { up in
-                            Button { Task { await openUp(up) } } label: {
-                                HStack(spacing: 10) {
-                                    Text(up.uname).font(.subheadline).lineLimit(1)
-                                    Spacer()
-                                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            #if os(macOS)
-                            .libraryRow(up.id)
-                            #endif
-                            Divider()
+                let list = followingRows(matches, filtering: !term.isEmpty)
+                #if os(macOS)
+                if term.isEmpty { list.libraryList(.following) } else { list.id(term) }
+                #else
+                list.id(term)
+                #endif
+            }
+        }
+        .task(id: followingMoreFailed ? nil : term) {
+            // 搜索不依赖页脚可见性。更换关键词、切走或退出时停止续页。
+            guard !term.isEmpty, !followingMoreFailed else { return }
+            while following.hasMore && !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: 300_000_000) } catch { return }
+                if followingMoreFailed || auth == nil { return }
+                await loadMoreFollowing()
+            }
+        }
+    }
+
+    private func followingRows(_ matches: [BiliUser], filtering: Bool) -> some View {
+        ScrollView {
+            LazyVStack(spacing: 8) {
+                ForEach(matches) { up in
+                    Button { Task { await openUp(up) } } label: {
+                        HStack(spacing: 10) {
+                            Text(up.uname).font(.subheadline).lineLimit(1)
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(.secondary)
                         }
-                        if followingHasMore || followingLoadingMore || followingMoreFailed {
-                            moreFooter(hasMore: followingHasMore, loading: followingLoadingMore,
-                                       failed: followingMoreFailed, token: following.count) {
-                                Task { await loadMoreFollowing(force: true) }
-                            }
-                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    #if os(macOS)
+                    .libraryRow(up.id)
+                    #endif
+                    Divider()
+                }
+                if following.hasMore {
+                    moreFooter(hasMore: true,
+                               loading: followingLoadingMore || (filtering && !followingMoreFailed),
+                               failed: followingMoreFailed, token: following.page) {
+                        Task { await loadMoreFollowing(retry: true) }
                     }
                 }
-                #if os(macOS)
-                .libraryList(.following)
-                #endif
             }
         }
     }

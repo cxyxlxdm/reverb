@@ -669,6 +669,8 @@
     <string name="bili_tab_feed">Novedades</string>
     <string name="bili_tab_following">Siguiendo</string>
     <string name="bili_feed_empty">No hay novedades de tus seguidos</string>
+    <string name="bili_follow_hint">Buscar por nombre o UID</string>
+    <string name="bili_follow_none">No hay coincidencias entre las cuentas que sigues</string>
     <string name="bili_following_empty">Aún no sigues a ningún creador</string>
     <string name="bili_up_empty">Este creador aún no tiene publicaciones</string>
     <string name="bili_back">Volver</string>
