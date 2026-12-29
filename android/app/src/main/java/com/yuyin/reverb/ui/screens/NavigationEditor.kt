@@ -19,6 +19,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -172,7 +173,6 @@ import kotlin.math.roundToInt
         } }, confirmButton = { TextButton(close) { Text(stringResource(R.string.mod_cancel)) } })
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 // 只保存入口 ID 和小量编辑历史，避免将频道、歌单实体写进 Activity 状态。
 private fun NavScene.snapshot() = arrayListOf(home, musicLanding).apply { addAll(items) }
 private fun restoredScene(fields: List<String>) = NavScene(fields.drop(2), fields[0], fields[1])
@@ -182,6 +182,7 @@ private val historySaver = listSaver<androidx.compose.runtime.snapshots.Snapshot
     restore = { entries -> entries.map(::restoredScene).toMutableStateList() }
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun LayoutEditor(dismiss: () -> Unit) {
     val store = NavigationStore.get(LocalContext.current)
     val (current, choices) = navBarState()
@@ -211,6 +212,8 @@ private val historySaver = listSaver<androidx.compose.runtime.snapshots.Snapshot
     BackHandler { leave() }
     val colors = MaterialTheme.colorScheme
     val title = MaterialTheme.typography.titleMedium
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
     val captions = listOf(R.string.mod_daily, R.string.mod_commute, R.string.mod_sleep)
     val active = stringResource(captions[Destinations.scenes.indexOf(base.activeScene)])
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().padding(horizontal = 16.dp)) {
@@ -318,22 +321,30 @@ private val historySaver = listSaver<androidx.compose.runtime.snapshots.Snapshot
             if (available.isNotEmpty()) {
                 Text(stringResource(R.string.mod_add), Modifier.padding(top = 8.dp, bottom = 4.dp),
                     style = title, fontWeight = FontWeight.SemiBold)
-                val columns = if (LocalDensity.current.fontScale > 1.35f) 1 else 2
-                available.chunked(columns).forEach { row ->
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { id ->
-                            val tab = navTab(id)
-                            Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
-                                .background(colors.onSurface.copy(alpha = .055f)).clickable {
-                                    if (draft.items.size == 5) replace = id else change(draft.add(id))
-                                }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(tab.icon, null, Modifier.size(20.dp), tint = colors.primary)
-                                Text(tab.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                val options = available.map { it to navTab(it) }
+                val style = MaterialTheme.typography.bodyMedium
+                val longest = options.maxOf { measurer.measure(it.second.label, style, softWrap = false).size.width }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    // 每格预留两侧内边距、两个图标和两段间隔，整组保持等宽。
+                    val cell = with(density) { longest.toDp() } + 24.dp + 20.dp + 18.dp + 16.dp
+                    val columns = if (cell * 2 + 10.dp <= maxWidth) 2 else 1
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        options.chunked(columns).forEach { row ->
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                row.forEach { (id, tab) ->
+                                    Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
+                                        .background(colors.onSurface.copy(alpha = .055f)).clickable {
+                                            if (draft.items.size == 5) replace = id else change(draft.add(id))
+                                        }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Icon(tab.icon, null, Modifier.size(20.dp), tint = colors.primary)
+                                        Text(tab.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                                    }
+                                }
+                                if (row.size < columns) Spacer(Modifier.weight(1f))
                             }
                         }
-                        if (row.size < columns) Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -342,14 +353,16 @@ private val historySaver = listSaver<androidx.compose.runtime.snapshots.Snapshot
             }
         }
         HorizontalDivider(color = colors.onSurface.copy(alpha = .10f))
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.mod_home) + " · " + navTab(draft.home).label,
-                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Button({ if (store.commit(base.editing(draft))) dismiss() else failed = true }, Modifier.heightIn(min = 48.dp), enabled = !conflict) {
-                Text(stringResource(if (failed) R.string.mod_retry else R.string.mod_save))
-            }
+        val summary = stringResource(R.string.mod_home) + " · " + navTab(draft.home).label
+        val save = stringResource(if (failed) R.string.mod_retry else R.string.mod_save)
+        // 先按自然宽度排版，窄屏将保存按钮移到下一行，保留完整启动页名称。
+        FlowRow(Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(summary, Modifier.align(Alignment.CenterVertically).padding(end = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }, color = colors.onSurfaceVariant)
+            Button({ if (store.commit(base.editing(draft))) dismiss() else failed = true },
+                Modifier.heightIn(min = 48.dp), enabled = !conflict) { Text(save) }
         }
     }
     replace?.let { item -> ReplaceDestination(draft, { replace = null }) { change(draft.add(item, it)); replace = null } }
