@@ -15,6 +15,7 @@ struct RootView: View {
     @ObservedObject private var store = NavigationStore.shared
     @State private var paths: [Tab: NavigationPath] = [:]
     @State private var modal: Tab?
+    @State private var temporaryPlayer = false
     @State private var temporaryPath = NavigationPath()
     @Environment(\.horizontalSizeClass) private var widthClass
     private var layout: NavScene { store.value.visible(settings.radioEnabled) }
@@ -50,7 +51,7 @@ struct RootView: View {
         #endif
     }
 
-    @ViewBuilder private func page(_ route: Tab) -> some View {
+    @ViewBuilder private func page(_ route: Tab, playerSheet: Binding<Bool>) -> some View {
         switch route {
         case .discover:
             DiscoverView(scrollTopToken: discoverTopToken, active: tab == .discover && path(route).wrappedValue.isEmpty && !showPlayer)
@@ -60,7 +61,7 @@ struct RootView: View {
             LibraryView(scrollTopToken: libraryTopToken)
                 .navigationDestination(for: LibrarySection.self) { section in
                     LibrarySectionView(section: section, scrollTopToken: libraryTopToken)
-                        .miniPlayerInset(player: player, showPlayer: $showPlayer)
+                        .miniPlayerInset(player: player, showPlayer: playerSheet)
                 }
         case .settings: SettingsView()
         default:
@@ -82,7 +83,7 @@ struct RootView: View {
         TabView(selection: $tab) {
             ForEach(layout.items) { route in
                 TabRoot(path: path(route), showPlayer: $showPlayer) {
-                    page(route)
+                    page(route, playerSheet: $showPlayer)
                         .toolbar {
                             if !layout.items.contains(.settings) {
                                 ToolbarItem(placement: .topBarLeading) {
@@ -109,14 +110,16 @@ struct RootView: View {
                 }
             }
         }
-        .sheet(item: $modal, onDismiss: { temporaryPath = NavigationPath() }) { route in
-            TabRoot(path: $temporaryPath, showPlayer: $showPlayer) {
-                page(route).toolbar {
+        .sheet(item: $modal, onDismiss: { temporaryPath = NavigationPath(); temporaryPlayer = false }) { route in
+            TabRoot(path: $temporaryPath, showPlayer: $temporaryPlayer) {
+                page(route, playerSheet: $temporaryPlayer).toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("完成") { modal = nil }
                     }
                 }
             }
+            // 临时入口已经占用根视图的呈现层，播放器须从该入口展开。
+            .fullScreenCover(isPresented: $temporaryPlayer) { PlayerView() }
         }
         .modifier(NavigationRemovalNotice())
         .onReceive(NotificationCenter.default.publisher(for: NavigationStore.open)) { note in
@@ -189,7 +192,7 @@ struct RootView: View {
            let ep = env.history.history.first(where: { $0.episode.id == id })?.episode {
             player.prepare(ep)
         }
-        showPlayer = true
+        if modal != nil { temporaryPlayer = true } else { showPlayer = true }
     }
 }
 
