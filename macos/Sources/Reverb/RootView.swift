@@ -156,9 +156,14 @@ struct RootView: View {
                 default: DesktopDestination(route: section)
                 }
             }
-            .navigationDestination(for: Podcast.self) { podcast in
-                PodcastDetailView(podcast: podcast)
-                    .navigationBarBackButtonHidden(!active)
+            .navigationDestination(for: DesktopPage.self) { page in
+                Group {
+                    switch page {
+                    case .podcast(let podcast): PodcastDetailView(podcast: podcast)
+                    case .listenStats: ListenStatsView()
+                    }
+                }
+                .navigationBarBackButtonHidden(!active)
             }
         }
         .environment(\.columnActive, active)

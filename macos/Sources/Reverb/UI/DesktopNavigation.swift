@@ -1,10 +1,22 @@
 import SwiftUI
 
+enum DesktopPage: Hashable {
+    case podcast(Podcast)
+    case listenStats
+
+    var title: String {
+        switch self {
+        case .podcast(let podcast): return podcast.title
+        case .listenStats: return NSLocalizedString("收听时长", comment: "")
+        }
+    }
+}
+
 /// 保留已访问栏目的视图身份，避免重建列表，首次访问前不触发网络任务。
 struct DesktopNavigation {
     typealias Section = NavRoute
     private(set) var current: Section
-    private var paths: [Section: [Podcast]]
+    private var paths: [Section: [DesktopPage]]
     init(home: Section = .discover) {
         current = home
         paths = [home: []]
@@ -19,9 +31,9 @@ struct DesktopNavigation {
             paths[current] = []
         }
     }
-    var detail: Podcast? { self[current].last }
+    var detail: DesktopPage? { self[current].last }
 
-    subscript(section: Section) -> [Podcast] {
+    subscript(section: Section) -> [DesktopPage] {
         get { paths[section] ?? [] }
         set { paths[section] = newValue }
     }
@@ -38,7 +50,7 @@ struct DesktopNavigation {
     }
 
     mutating func open(_ podcast: Podcast) {
-        self[current].append(podcast)
+        self[current].append(.podcast(podcast))
     }
 }
 

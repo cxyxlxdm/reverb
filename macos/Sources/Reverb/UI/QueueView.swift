@@ -88,8 +88,8 @@ struct QueueList: View {
                 .accessibilityLabel(Text("进入频道页"))
                 .pointingHandCursor()
             } else {
-                // 音阁「待播」段走这条:根 `RootView` 已注册 `Podcast.self` 的 destination。
-                NavigationLink(value: channel) {
+                // 音阁「待播」段走这条:根 `RootView` 已注册 `DesktopPage.self` 的 destination。
+                NavigationLink(value: DesktopPage.podcast(channel)) {
                     Artwork(url: ep.artworkUrl, size: 44, corner: 8)
                 }
                 .buttonStyle(.plain)

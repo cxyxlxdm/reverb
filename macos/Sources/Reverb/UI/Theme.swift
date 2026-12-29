@@ -229,7 +229,7 @@ extension Episode {
 /// 否则点一下会在栈上再压一份同一个频道);②`feedUrl` 非空 —— 老数据可能缺,不判就塞空串进路由。
 /// 另加一条本端约束:选择模式下必须关掉(那一格点击被勾选占用),由调用方传 `enabled: false`。
 ///
-/// 用 `NavigationLink(value:)` 而不是回调:根 `RootView` 已注册 `Podcast.self` 的 destination,
+/// 用 `NavigationLink(value:)` 而不是回调:根 `RootView` 已注册 `DesktopPage.self` 的 destination,
 /// 任何一层的列表都能直接把目标塞进栈,不必把 path 一路透传下来。
 struct EpisodeArtworkLink: View {
     let episode: Episode
@@ -241,7 +241,7 @@ struct EpisodeArtworkLink: View {
 
     var body: some View {
         if let channel {
-            NavigationLink(value: channel) {
+            NavigationLink(value: DesktopPage.podcast(channel)) {
                 Artwork(url: episode.artworkUrl, size: size, corner: corner)
             }
             .buttonStyle(.plain)
