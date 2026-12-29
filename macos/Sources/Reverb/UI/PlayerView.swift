@@ -209,7 +209,7 @@ struct PlayerView: View {
             InkWave(color: accent, animating: player.isPlaying && (ep.isMusic || (page ?? 0) == 0))
                 .frame(height: side)
             if ep.isMusic && ep.artworkUrl.isEmpty {
-                MusicRecord(size: side * 0.8)
+                MusicRecord(size: side * 0.8, label: accent.opacity(0.86))
             } else {
                 Artwork(url: ep.artworkUrl, size: side * 0.8, corner: 18,
                     channel: CoverArt.channel(for: ep, in: env.subscriptions.subscriptions))

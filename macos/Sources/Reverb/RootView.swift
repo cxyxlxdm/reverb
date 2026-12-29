@@ -89,6 +89,7 @@ struct RootView: View {
                     })
                     .environmentObject(env.transcripts)
                     .environmentObject(env.translator)
+                    .accentColor(Theme.accent(settings.accentIndex))
                     .frame(width: 440)
                     .frame(maxHeight: 700)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))

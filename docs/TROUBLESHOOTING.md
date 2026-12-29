@@ -719,3 +719,4 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H349 | [H-15](TROUBLESHOOTING-H-15.md) | 为 Android 当前歌曲补充可操作的读屏播放状态 |
 | H350 | [H-15](TROUBLESHOOTING-H-15.md) | 统一鸿蒙关闭、下滑与系统返回的导航替换层级 |
 | H351 | [H-15](TROUBLESHOOTING-H-15.md) | 让 Android 导航编辑器按实测文字宽度排版 |
+| H352 | [H-15](TROUBLESHOOTING-H-15.md) | 让 macOS 播放器唱片与操作控件跟随应用主题 |
