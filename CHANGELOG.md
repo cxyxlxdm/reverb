@@ -14,6 +14,12 @@
 - 在歌词页点「摘词」或长按一句，选中喜欢的歌词自动生成分享图，可保存图片、分享图片或分享文字。
 - Android、iOS 和 macOS 打开网易云歌词页时按需读取同步歌词。首次使用新版会重新确认隐私说明。
 
+### 部署记录
+
+- 2026-12-29 合并 [PR #50](https://github.com/cxyxlxdm/reverb/pull/50)，发布 [1.2.2](https://github.com/cxyxlxdm/reverb/releases/tag/1.2.2)。Android 构建 29、HarmonyOS 构建 1000026、macOS 通用构建 25、iOS 构建 24 已在 GitHub Releases 和[官网下载页](https://cxyxl.cn/reverb/download.html)上线。
+- 官网更新功能介绍、隐私说明、六张截图和下载校验值。[更新镜像](https://github.com/cxyxlxdm/reverb/actions/runs/52441589965)保留最近五版。四端安装包、Android 映射表与鸿蒙符号包均已从官网回下载，逐字节比对通过。
+- iOS 个人团队签名仅限描述文件中的设备，北京时间 2026-12-30 23:19 到期，未启用 App Group。鸿蒙已通过签名和包内资源检查，真机走查待补。未提交应用商店或 TestFlight。
+
 ## 1.2.1（2026-12-29 · 自定义导航与在线音乐）
 
 把常听的歌单、频道或音乐放到首页。日常、通勤和睡前各有一套布局，切换时不用中断播放。
