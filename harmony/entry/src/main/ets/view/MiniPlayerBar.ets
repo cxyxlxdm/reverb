@@ -97,7 +97,8 @@ export struct MiniPlayerBar {
     const want = this.player.isPlaying && this.player.current !== null;
     if (want && this.timer < 0) {
       this.timer = setInterval(() => this.sample(), 1000);
-    } else if (!want && this.timer >= 0) {
+    } else if (!want) {
+      // 暂停预载完成时没有播放状态变化，时长到达后也要补采进度。
       this.stopTimer();
       this.sample();
     }
@@ -111,8 +112,9 @@ export struct MiniPlayerBar {
   }
 
   private sample(): void {
-    const dur = this.player.durationMs;
-    const p = dur <= 0 ? 0 : Math.min(100, Math.max(0, Math.floor(this.player.positionMs / dur * 100)));
+    const dur = this.player.displayDurationMs;
+    const pos = this.player.pendingDisplayMs >= 0 ? this.player.pendingDisplayMs : this.player.positionMs;
+    const p = dur <= 0 ? 0 : Math.min(100, Math.max(0, Math.floor(pos / dur * 100)));
     if (p !== this.pct) this.pct = p;
   }
 

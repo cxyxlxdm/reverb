@@ -1,3 +1,4 @@
+import { pendingPreviewMs } from './SeekPreview';
 import { NavigationObjects } from '../store/NavigationObjects';
 import { NavStore } from '../store/NavigationLayout';
 import systemDateTime from '@ohos.systemDateTime';
@@ -175,6 +176,16 @@ export class PlayerController {
 
   get positionMs(): number {
     return this.clock.positionMs;
+  }
+
+  get displayDurationMs(): number {
+    if (!this.loading || this.current === null || this.current.isLive || this.durationMs > 0) return this.durationMs;
+    return Math.max(0, this.current.durationSec * 1000);
+  }
+
+  get pendingDisplayMs(): number {
+    if (!this.loading || this.current === null || this.current.isLive) return -1;
+    return pendingPreviewMs(this.pendingSeekMs, this.displayDurationMs, this.pendingSeekExplicit);
   }
 
   // ── 内部 ──
@@ -725,6 +736,8 @@ export class PlayerController {
     this.current = e;
     // 换集即重新计数:见 `playbackStarted` 那道地闸的注释
     this.playbackStarted = false;
+    this.pendingSeekMs = 0;
+    this.pendingSeekExplicit = false;
     this.clock.positionMs = 0;
     this.durationMs = 0;
     this.loading = true;
@@ -1078,8 +1091,6 @@ export class PlayerController {
       const ok = explicit
         ? seekMs < ceiling
         : (seekMs > 3000 && (this.durationMs <= 0 || seekMs < this.durationMs - 10000));
-      this.pendingSeekExplicit = false;
-      this.pendingSeekMs = 0;
       if (ok) {
         p.seek(seekMs, media.SeekMode.SEEK_PREV_SYNC);
         this.clock.positionMs = seekMs;
@@ -1088,6 +1099,8 @@ export class PlayerController {
         // 而界面上两种情况都表现为"从开头播",无从分辨。
         Log.i('Player', `跳点落空 seek=${seekMs} dur=${this.durationMs} explicit=${explicit}`);
       }
+      this.pendingSeekExplicit = false;
+      this.pendingSeekMs = 0;
       // 用户可能在 prepare 或 AudioSession 激活期间按了暂停。prepared 不能把旧的自动起播意图复活。
       // 冷启动的**预载**也走这一格:装载到就绪、不激活 AudioSession、不出声,按播放即刻继续。
       if (!this.playbackDesiredPlaying) {
@@ -1847,7 +1860,7 @@ export class PlayerController {
     const item = this.current;
     const source = item === null ? null : this.queueContext().snapshot(item);
     const tag = this.activeListTag;
-    const position = this.positionMs;
+    const position = this.pendingDisplayMs >= 0 ? this.pendingDisplayMs : this.positionMs;
     const playing = this.isPlaying;
     this.close();
     const generation = this.loadGeneration;

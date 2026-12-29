@@ -1,7 +1,7 @@
 import { ChapterProgress } from '../main/ets/util/ChapterArc';
 import { AudioMark, groupMarks, hitMark } from '../main/ets/playback/AudioMarks';
 import { ResumeContext } from '../main/ets/util/ResumeContext';
-import { seekPreviewX } from '../main/ets/playback/SeekPreview';
+import { pendingPreviewMs, seekPreviewX } from '../main/ets/playback/SeekPreview';
 import { describe, it, expect } from '@ohos/hypium';
 import { ChaptersFetcher } from '../main/ets/net/ChaptersFetcher';
 import { Chapter, TranscribedSegment } from '../main/ets/model/Models';
@@ -13,6 +13,14 @@ import { Chapter, TranscribedSegment } from '../main/ets/model/Models';
  */
 export default function chaptersTest(): void {
   describe('ChaptersFetcher', () => {
+    it('加载时展示撤销进度，忽略无效和接近片尾的普通续播', 0, () => {
+      expect(pendingPreviewMs(688000, 1177000, true)).assertEqual(688000);
+      expect(pendingPreviewMs(688000, 0, true)).assertEqual(688000);
+      expect(pendingPreviewMs(94000, 100000, false)).assertEqual(-1);
+      expect(pendingPreviewMs(94000, 100000, true)).assertEqual(94000);
+      expect(pendingPreviewMs(99000, 100000, true)).assertEqual(-1);
+      expect(pendingPreviewMs(0, 100000, true)).assertEqual(-1);
+    });
     it('showsCurrentSectionOnlyWithKnownBounds', 0, () => {
       const times = [0, 600000, 1200000, 1800000, 2100000, 2400000, 2700000, 3000000];
       const arc = ChapterProgress.at(1560000, 3400000, times);

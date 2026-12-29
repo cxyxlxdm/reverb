@@ -321,7 +321,8 @@ export struct PlayerPage {
               marks: timelineMarks(this.player.current, this.notes.notes,
                 this.chapters.episodeId === this.player.current?.id ? this.chapters.chapterList : [], this.player.durationMs),
               chapterAt: (ms: number) => this.previewChapter(ms),
-              scheme: this.scheme, fontScale: this.fontScale, durationMs: this.player.durationMs,
+              scheme: this.scheme, fontScale: this.fontScale, durationMs: this.player.displayDurationMs,
+              pendingMs: this.player.pendingDisplayMs,
               playing: this.player.isPlaying, clock: this.player.clock,
               onSeek: (ms: number) => { this.player.seekTo(ms); }
             })
@@ -398,7 +399,8 @@ export struct PlayerPage {
               chapterAt: (ms: number) => this.previewChapter(ms),
               scheme: this.scheme,
               fontScale: this.fontScale,
-              durationMs: this.player.durationMs,
+              durationMs: this.player.displayDurationMs,
+              pendingMs: this.player.pendingDisplayMs,
               playing: this.player.isPlaying,
               clock: this.player.clock,
               onSeek: (ms: number) => { this.player.seekTo(ms); }

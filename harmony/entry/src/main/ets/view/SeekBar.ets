@@ -22,7 +22,8 @@ export struct SeekBar {
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   /// 时长是异步到达的,要能跟着更新
-  @Prop durationMs: number;
+  @Prop @Watch('sample') durationMs: number;
+  @Prop @Watch('sample') pendingMs: number = -1;
   /// 播放中才需要轮询;暂停后停表,但仍补采一次(seek 后松手要归位)
   @Prop @Watch('onGate') playing: boolean;
   /// 普通成员(不是 @Prop):clock 是稳定对象,且**刻意不参与依赖收集**
@@ -65,7 +66,7 @@ export struct SeekBar {
   private sample(): void {
     if (this.dragging) return;
     const c = this.clock;
-    const v = c === null ? 0 : c.positionMs;
+    const v = this.pendingMs >= 0 ? this.pendingMs : c === null ? 0 : c.positionMs;
     if (v !== this.posMs) this.posMs = v;
   }
 
