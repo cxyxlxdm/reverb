@@ -264,7 +264,7 @@ export struct PlayerPage {
       Swiper() {
         this.coverPage()
         if (isMusic(this.player.current)) {
-          MusicLyrics({ player: this.player, scheme: this.scheme, clock: this.player.clock,
+          MusicLyrics({ fontScale: this.fontScale, player: this.player, scheme: this.scheme, clock: this.player.clock,
             songId: this.player.current?.id ?? '', active: this.page === 1,
             onShare: (lines: string[]) => {
               this.sharedSong = new MusicShare(this.player.current, lines);

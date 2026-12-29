@@ -341,7 +341,7 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_SUBS) {
       this.subscriptionsSection()
     } else if (this.section === 'music') {
-      MusicLibrary({ online: this.settings.audiusEnabled, player: this.player, scheme: this.scheme,
+      MusicLibrary({ fontScale: this.fontScale, online: this.settings.audiusEnabled, player: this.player, scheme: this.scheme,
         bottomPad: this.bottomPad, onOpenChart: this.onOpenChart, scrollTopToken: this.scrollTopToken })
     } else if (this.section === LIB_SEC_FAV) {
       this.favoritesSection()

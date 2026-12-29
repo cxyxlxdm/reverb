@@ -40,6 +40,7 @@ export struct MusicRecord {
 
 @Component
 export struct MusicLibrary {
+  @Prop fontScale: number;
   @Prop pinned: string = '';
   // undefined 为音乐首页，空串为本周热门，其他值为风格榜。
   @Prop chartGenre: string | undefined = undefined;
@@ -300,7 +301,7 @@ export struct MusicLibrary {
 
   @Builder
   chip(key: string, title: string) {
-    Text(title).fontSize(15).fontColor(this.filter === key ? this.scheme.primary : this.scheme.onSurfaceVariant)
+    Text(title).fontSize(15 * this.fontScale).fontColor(this.filter === key ? this.scheme.primary : this.scheme.onSurfaceVariant)
       .padding(10).onClick(() => { this.filter = key; this.confirmClear = false; })
   }
 
@@ -308,12 +309,12 @@ export struct MusicLibrary {
   song(song: Episode, name: string, index: number, page: string) {
     Row({ space: 12 }) {
       Text(index < 9 ? '0' + (index + 1).toString() : (index + 1).toString())
-        .fontColor(this.scheme.onSurfaceVariant).fontSize(13).constraintSize({ minWidth: 24 })
+        .fontColor(this.scheme.onSurfaceVariant).fontSize(13 * this.fontScale).constraintSize({ minWidth: 24 })
       Column({ space: 4 }) {
-        Text(song.title)
+        Text(song.title).fontSize(16 * this.fontScale)
           .fontColor(this.player.current?.id === song.id ? this.scheme.primary : this.scheme.onBackground)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text(song.podcastTitle).fontColor(this.scheme.onSurfaceVariant).fontSize(13).maxLines(1)
+        Text(song.podcastTitle).fontColor(this.scheme.onSurfaceVariant).fontSize(13 * this.fontScale).maxLines(1)
       }.alignItems(HorizontalAlign.Start).layoutWeight(1).onClick(() => {
         this.player.playOrToggle(song, this.visible(page), 'music');
       })
@@ -370,28 +371,28 @@ export struct MusicLibrary {
   playlistSheet() {
     Column({ space: 10 }) {
       Row() {
-        Text(L.s(this.editingSong?.musicArtistId ? 'mod_artist_options' : 'music_add_playlist')).fontSize(21).fontWeight(FontWeight.Bold)
+        Text(L.s(this.editingSong?.musicArtistId ? 'mod_artist_options' : 'music_add_playlist')).fontSize(21 * this.fontScale).fontWeight(FontWeight.Bold)
           .fontColor(this.scheme.onBackground).layoutWeight(1)
         SymbolGlyph(Sym.close).fontSize(19).fontColor([this.scheme.onSurfaceVariant])
           .width(40).height(40).accessibilityText(L.s('lib_music_cancel')).onClick(() => { this.showLists = false; })
       }.width('100%')
-      Text(this.editingSong?.title ?? '').fontSize(14).fontColor(this.scheme.onSurfaceVariant)
+      Text(this.editingSong?.title ?? '').fontSize(14 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
         .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).alignSelf(ItemAlign.Start)
       if (this.editingSong?.musicArtistId && this.online) {
         Row() {
-          Text(this.editingSong?.podcastTitle ?? '').fontColor(this.scheme.onBackground).layoutWeight(1).maxLines(1)
+          Text(this.editingSong?.podcastTitle ?? '').fontSize(16 * this.fontScale).fontColor(this.scheme.onBackground).layoutWeight(1).maxLines(1)
           Button(L.s(this.artists.some((a: FollowedArtist) => a.id === this.editingSong?.musicArtistId)
             ? 'mod_unfollow_artist' : 'mod_follow_artist'))
             .backgroundColor(withAlpha(this.scheme.primary, 0.12)).fontColor(this.scheme.primary)
             .onClick(() => { this.toggleArtist(this.editingSong?.musicArtistId ?? '', this.editingSong?.podcastTitle ?? ''); })
         }.width('100%')
-        Text(L.s('mod_artist_hint')).fontSize(12).fontColor(this.scheme.onSurfaceVariant).alignSelf(ItemAlign.Start)
+        Text(L.s('mod_artist_hint')).fontSize(12 * this.fontScale).fontColor(this.scheme.onSurfaceVariant).alignSelf(ItemAlign.Start)
       }
       if (this.removing) {
-        Text(L.s('lib_music_confirm')).fontColor(this.scheme.onBackground).padding(12)
+        Text(L.s('lib_music_confirm')).fontSize(16 * this.fontScale).fontColor(this.scheme.onBackground).padding(12)
         Row({ space: 12 }) {
-          Button(L.s('lib_music_cancel')).onClick(() => { this.removing = ''; })
-          Button(L.s('lib_music_remove')).onClick(() => { this.showLists = false; this.remove(); })
+          Button(L.s('lib_music_cancel')).fontSize(15 * this.fontScale).onClick(() => { this.removing = ''; })
+          Button(L.s('lib_music_remove')).fontSize(15 * this.fontScale).onClick(() => { this.showLists = false; this.remove(); })
         }
       } else {
         List() {
@@ -399,7 +400,7 @@ export struct MusicLibrary {
             if (this.creating) {
               Column() {
                 Row() {
-                  TextInput({ text: this.draft, placeholder: L.s('lib_music_new') }).layoutWeight(1).maxLength(80)
+                  TextInput({ text: this.draft, placeholder: L.s('lib_music_new') }).fontSize(16 * this.fontScale).layoutWeight(1).maxLength(80)
                     .backgroundColor(withAlpha(this.scheme.onSurfaceVariant, 0.10))
                     .fontColor(this.scheme.onBackground).placeholderColor(this.scheme.onSurfaceVariant)
                     .onFocus(() => { this.sheetSize = SheetSize.LARGE; })
@@ -410,21 +411,21 @@ export struct MusicLibrary {
                   }
                 }.width('100%').height(56)
                 if (this.lists.includes(this.draft.trim())) {
-                  Text(L.s('music_existing_playlist')).fontSize(13).fontColor(this.scheme.error)
+                  Text(L.s('music_existing_playlist')).fontSize(13 * this.fontScale).fontColor(this.scheme.error)
                 }
               }
             } else {
-              Text('+  ' + L.s('lib_music_new')).fontColor(this.scheme.primary).fontWeight(FontWeight.Medium)
-                .height(52).width('100%').onClick(() => { this.creating = true; })
+              Text('+  ' + L.s('lib_music_new')).fontSize(16 * this.fontScale).fontColor(this.scheme.primary).fontWeight(FontWeight.Medium)
+                .constraintSize({ minHeight: 52 }).width('100%').onClick(() => { this.creating = true; })
             }
           }
           ForEach(this.lists, (key: string) => {
             ListItem() {
               Row({ space: 12 }) {
                 SymbolGlyph(Sym.queue).fontSize(21).fontColor([this.scheme.onSurfaceVariant])
-                Text(key).fontSize(16).fontColor(this.scheme.onBackground).layoutWeight(1)
+                Text(key).fontSize(16 * this.fontScale).fontColor(this.scheme.onBackground).layoutWeight(1)
                   .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-                Text((this.counts.get(key) ?? 0).toString()).fontSize(14).fontColor(this.scheme.onSurfaceVariant)
+                Text((this.counts.get(key) ?? 0).toString()).fontSize(14 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
                 Toggle({ type: ToggleType.Checkbox, isOn: this.checked.includes(key) })
                   .selectedColor(this.scheme.primary).hitTestBehavior(HitTestMode.None)
               }.width('100%').constraintSize({ minHeight: 54 }).onClick(() => {
@@ -436,12 +437,12 @@ export struct MusicLibrary {
           }, (key: string) => key)
           if (this.allowRemove) {
             ListItem() {
-              Text(L.s('lib_music_remove')).fontColor(this.scheme.error).height(52).width('100%')
+              Text(L.s('lib_music_remove')).fontSize(16 * this.fontScale).fontColor(this.scheme.error).constraintSize({ minHeight: 52 }).width('100%')
                 .onClick(() => { this.removing = musicKey(this.editingSong); })
             }
           }
         }.width('100%').layoutWeight(1).scrollBar(BarState.Off)
-        Button(L.s('lib_music_done')).enabled(this.canFinish()).backgroundColor(this.canFinish() ? this.scheme.primaryContainer : this.scheme.surfaceVariant)
+        Button(L.s('lib_music_done')).fontSize(15 * this.fontScale).enabled(this.canFinish()).backgroundColor(this.canFinish() ? this.scheme.primaryContainer : this.scheme.surfaceVariant)
           .fontColor(this.canFinish() ? this.scheme.onPrimary : this.scheme.onSurfaceVariant).width('100%').height(48).onClick(() => { this.saveLists(); })
       }
     }.padding({ left: 22, right: 22, top: 8, bottom: 20 }).width('100%').height('100%')
@@ -450,10 +451,10 @@ export struct MusicLibrary {
   @Builder
   tabButton(index: number, title: string) {
     Column({ space: 6 }) {
-      Text(title).fontSize(17).fontWeight(FontWeight.Medium)
+      Text(title).fontSize(17 * this.fontScale).maxLines(2).fontWeight(FontWeight.Medium)
         .fontColor(this.tab === index ? this.scheme.primary : this.scheme.onSurfaceVariant)
       Row() {}.width(28).height(3).borderRadius(2)
-    }.padding({ top: 10, bottom: 10 })
+    }.flexShrink(1).padding({ top: 10, bottom: 10 })
       .onAreaChange((_old: Area, area: Area) => {
         this.centers[index] = Number(area.position.x) + Number(area.width) / 2;
       })
@@ -469,7 +470,7 @@ export struct MusicLibrary {
     if (this.visible(page).length === 0) {
       Text(L.s(page !== 'mine' ? 'lib_music_empty' : this.filter === '*' ? 'music_no_favorites' :
         this.filter === 'history' ? 'music_no_history' : this.filter === 'queue' ? 'music_no_queue' : 'lib_music_empty'))
-        .fontColor(this.scheme.onSurfaceVariant).padding(18)
+        .fontSize(16 * this.fontScale).fontColor(this.scheme.onSurfaceVariant).padding(18)
     }
     List({ scroller: page === 'online' ? this.onlineScroller : page === 'mine' ? this.mineScroller : this.localScroller }) {
       ForEach(this.visible(page), (song: Episode, index: number) => {
@@ -489,8 +490,8 @@ export struct MusicLibrary {
         SymbolGlyph(this.symbols[index % this.symbols.length]).fontSize(18).fontColor(['#FFFFFF'])
       }.translate({ x: 28 })
       Text(this.genres[index]).width('100%').padding({ left: 16, right: 50 })
-        .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
-    }.layoutWeight(1).height(80).borderRadius(16).clip(true)
+        .fontSize(16 * this.fontScale).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+    }.layoutWeight(1).height(80 * Math.max(1, this.fontScale)).borderRadius(16).clip(true)
       .linearGradient({ angle: 115, colors: [[this.genreStart[index % this.genreStart.length], 0.0], [this.genreEnd[index % this.genreEnd.length], 1.0]] })
       .onClick(() => { this.openChart(this.genres[index]); })
   }
@@ -502,7 +503,7 @@ export struct MusicLibrary {
         Image($r('sys.media.ohos_ic_public_search_filled')).width(44).height(44).padding(12)
           .fillColor(this.scheme.primary).accessibilityText(L.s('online_music_search'))
           .onClick(() => { this.search(this.term); })
-        TextInput({ text: this.term, placeholder: L.s('lib_music_find') })
+        TextInput({ text: this.term, placeholder: L.s('lib_music_find') }).fontSize(16 * this.fontScale)
           .placeholderColor(this.scheme.onSurfaceVariant).fontColor(this.scheme.onBackground)
           .backgroundColor(Color.Transparent).padding(0).layoutWeight(1).enterKeyType(EnterKeyType.Search)
           .maxLength(120).onChange((s: string) => { if (s !== this.term) this.edit(s); }).onSubmit(() => { this.search(this.term); })
@@ -517,15 +518,15 @@ export struct MusicLibrary {
           Column({ space: 12 }) {
             Row({ space: 10 }) {
               SymbolGlyph(Sym.playing).fontSize(20).fontColor(['#FFFFFF'])
-              Text(L.s('rec_week')).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
-            }.width('100%').height(68).padding({ left: 18 }).borderRadius(16)
+              Text(L.s('rec_week')).fontSize(17 * this.fontScale).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
+            }.width('100%').constraintSize({ minHeight: 68 }).padding({ left: 18 }).borderRadius(16)
               .linearGradient({ angle: 115, colors: [[this.genreStart[2], 0.0], [this.genreEnd[2], 1.0]] })
               .onClick(() => { this.openChart(''); })
             Row() {
-              Text(L.s('music_genres')).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
+              Text(L.s('music_genres')).fontSize(16 * this.fontScale).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
               Blank()
-              Text(this.showGenres() ? '−' : '+').fontSize(20).fontColor(this.scheme.onSurfaceVariant)
-            }.width('100%').height(44).onClick(() => { this.expandedGenres = !this.showGenres(); })
+              Text(this.showGenres() ? '−' : '+').fontSize(20 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
+            }.width('100%').constraintSize({ minHeight: 44 }).onClick(() => { this.expandedGenres = !this.showGenres(); })
             if (this.showGenres()) {
               ForEach(this.genreRows, (index: number) => {
                 Row({ space: 12 }) {
@@ -536,20 +537,20 @@ export struct MusicLibrary {
               }, (index: number) => index.toString())
             }
             if (this.visible('recent').length > 0) {
-              Text(L.s('mod_recentmusic')).fontSize(16).fontWeight(FontWeight.Medium)
+              Text(L.s('mod_recentmusic')).fontSize(16 * this.fontScale).fontWeight(FontWeight.Medium)
                 .fontColor(this.scheme.onBackground).alignSelf(ItemAlign.Start)
               ForEach(this.visible('recent'), (track: Episode, i: number) => {
                 this.song(track, musicKey(track), i, 'recent')
               }, (track: Episode, i: number) => i.toString() + ':' + track.id)
             }
             if (this.artists.length > 0) {
-              Text(L.s('mod_artists')).fontSize(16).fontWeight(FontWeight.Medium)
+              Text(L.s('mod_artists')).fontSize(16 * this.fontScale).fontWeight(FontWeight.Medium)
                 .fontColor(this.scheme.onBackground).alignSelf(ItemAlign.Start)
               Scroll() {
                 Row({ space: 8 }) {
                   ForEach(this.artists, (artist: FollowedArtist) => {
                     Row() {
-                      Text(artist.name).fontColor(this.scheme.primary).padding({ left: 14 }).height(44)
+                      Text(artist.name).fontSize(16 * this.fontScale).fontColor(this.scheme.primary).padding({ left: 14 }).height(44)
                         .onClick(() => { this.search(artist.name, artist.id); })
                       SymbolGlyph(Sym.close).fontColor([this.scheme.primary]).fontSize(14).width(44).height(44)
                         .accessibilityText(L.s('mod_unfollow_artist'))
@@ -572,8 +573,8 @@ export struct MusicLibrary {
     if (this.stage === 'loading') {
       LoadingProgress().width(36).height(36).color(this.scheme.primary)
     } else if (this.stage === 'error') {
-      Text(L.s('online_music_error')).fontColor(this.scheme.onSurfaceVariant)
-      Button(L.s('action_retry')).onClick(() => { this.search(this.term, this.selectedArtist); })
+      Text(L.s('online_music_error')).fontSize(16 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
+      Button(L.s('action_retry')).fontSize(15 * this.fontScale).onClick(() => { this.search(this.term, this.selectedArtist); })
     } else {
       this.tracks('online')
     }
@@ -582,23 +583,23 @@ export struct MusicLibrary {
   @Builder
   localPage() {
     Column({ space: 12 }) {
-      if (this.failed) { Text(L.s('lib_music_failed')).fontColor(this.scheme.onSurfaceVariant) }
+      if (this.failed) { Text(L.s('lib_music_failed')).fontSize(16 * this.fontScale).fontColor(this.scheme.onSurfaceVariant) }
       if (this.local.length === 0) {
         Scroll() {
           Column({ space: 12 }) {
             MusicRecord({ scheme: this.scheme }).margin({ bottom: 12 })
-            Text(L.s('music_empty')).fontSize(22).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
-            Text(L.s('music_hint')).fontSize(14).fontColor(this.scheme.onSurfaceVariant).textAlign(TextAlign.Center)
-            Button('+  ' + L.s('lib_music_add')).enabled(!this.busy).onClick(() => { this.pick(); })
+            Text(L.s('music_empty')).fontSize(22 * this.fontScale).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
+            Text(L.s('music_hint')).fontSize(14 * this.fontScale).fontColor(this.scheme.onSurfaceVariant).textAlign(TextAlign.Center)
+            Button('+  ' + L.s('lib_music_add')).fontSize(15 * this.fontScale).enabled(!this.busy).onClick(() => { this.pick(); })
               .backgroundColor(!this.busy ? this.scheme.primaryContainer : this.scheme.surfaceVariant).fontColor(!this.busy ? this.scheme.onPrimary : this.scheme.onSurfaceVariant).height(48)
               .padding({ left: 24, right: 24 }).margin({ top: 12 })
-            Text('MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV').fontSize(12).fontColor(this.scheme.onSurfaceVariant)
+            Text('MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV').fontSize(12 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
           }.padding({ top: 16, bottom: this.bottomPad + 20 }).width('100%')
         }.layoutWeight(1).width('100%').align(Alignment.Center)
       } else {
         Row({ space: 12 }) {
           Image($r('sys.media.ohos_ic_public_search_filled')).width(20).height(20).fillColor(this.scheme.onSurfaceVariant)
-          TextInput({ text: this.query, placeholder: L.s('lib_music_find') })
+          TextInput({ text: this.query, placeholder: L.s('lib_music_find') }).fontSize(16 * this.fontScale)
             .placeholderColor(this.scheme.onSurfaceVariant).fontColor(this.scheme.onBackground)
             .backgroundColor(Color.Transparent).padding(0).layoutWeight(1).enterKeyType(EnterKeyType.Search)
             .onChange((v: string) => { this.query = v; })
@@ -608,7 +609,7 @@ export struct MusicLibrary {
           }
         }.width('100%').padding({ left: 14, right: 14, top: 10, bottom: 10 })
           .backgroundColor(withAlpha(this.scheme.onSurfaceVariant, 0.10)).borderRadius(24)
-        Text('+  ' + L.s('lib_music_add')).fontColor(this.scheme.primary).fontSize(15).padding(10)
+        Text('+  ' + L.s('lib_music_add')).fontColor(this.scheme.primary).fontSize(15 * this.fontScale).padding(10)
           .alignSelf(ItemAlign.End).enabled(!this.busy).onClick(() => { this.pick(); })
         this.tracks('local')
       }
@@ -619,15 +620,15 @@ export struct MusicLibrary {
   listActions() {
     if (this.renaming) {
       Row() {
-        TextInput({ text: this.listName }).layoutWeight(1).maxLength(80)
+        TextInput({ text: this.listName }).fontSize(16 * this.fontScale).layoutWeight(1).maxLength(80)
           .onChange((value: string) => { this.listName = value; })
-        Button(L.s('mod_rename')).onClick(() => this.renameList())
-        Button(L.s('mod_cancel')).onClick(() => { this.renaming = false; })
+        Button(L.s('mod_rename')).fontSize(15 * this.fontScale).onClick(() => this.renameList())
+        Button(L.s('mod_cancel')).fontSize(15 * this.fontScale).onClick(() => { this.renaming = false; })
       }
     } else {
       Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
         NavigationPin({ target: NavigationObjects.id(this.filter.substring(5)), scheme: this.scheme })
-        Button(L.s('mod_rename')).height(44).backgroundColor(Color.Transparent).fontColor(this.scheme.primary)
+        Button(L.s('mod_rename')).fontSize(15 * this.fontScale).height(44).backgroundColor(Color.Transparent).fontColor(this.scheme.primary)
           .onClick(() => { this.listName = this.filter.substring(5); this.renaming = true; })
       }
     }
@@ -647,16 +648,16 @@ export struct MusicLibrary {
       if (this.filter.startsWith('list:')) { this.listActions() }
       if (this.filter === 'history' && this.player.musicRecent.length > 0) {
         if (this.confirmClear) {
-          Text(L.s('music_clear')).fontColor(this.scheme.onBackground)
+          Text(L.s('music_clear')).fontSize(16 * this.fontScale).fontColor(this.scheme.onBackground)
           Row({ space: 18 }) {
-            Button(L.s('lib_music_cancel')).onClick(() => { this.confirmClear = false; })
-            Button(L.s('action_clear_confirm')).onClick(() => {
+            Button(L.s('lib_music_cancel')).fontSize(15 * this.fontScale).onClick(() => { this.confirmClear = false; })
+            Button(L.s('action_clear_confirm')).fontSize(15 * this.fontScale).onClick(() => {
               this.player.clearMusicHistory();
               this.confirmClear = false;
             })
           }
         } else {
-          Text(L.s('action_clear_confirm')).fontColor(this.scheme.primary).padding(10).alignSelf(ItemAlign.End)
+          Text(L.s('action_clear_confirm')).fontSize(16 * this.fontScale).fontColor(this.scheme.primary).padding(10).alignSelf(ItemAlign.End)
             .onClick(() => { this.confirmClear = true; })
         }
       }
@@ -671,18 +672,18 @@ export struct MusicLibrary {
       } else if (this.pinned) {
         this.listActions()
         if (!this.visible('mine').length) {
-          Text(L.s('mod_unavailable')).fontColor(this.scheme.onSurfaceVariant)
-          Button(L.s('mod_retry')).onClick(() => { this.scanLocal(); })
+          Text(L.s('mod_unavailable')).fontSize(16 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
+          Button(L.s('mod_retry')).fontSize(15 * this.fontScale).onClick(() => { this.scanLocal(); })
         } else { this.tracks('mine') }
       } else {
       Stack({ alignContent: Alignment.BottomStart }) {
-        Row({ space: 20 }) {
+        Row({ space: this.fontScale > 1 ? 12 : 20 }) {
           if (this.online) { this.tabButton(0, L.s('music_tab_online')) }
           this.tabButton(this.online ? 1 : 0, L.s('music_tab_local'))
           this.tabButton(this.online ? 2 : 1, L.s('music_mine'))
           if (this.online && this.tab === 0) {
             Blank()
-            Text('Audius').fontColor(this.scheme.primary).fontWeight(FontWeight.Medium).fontSize(15)
+            Text('Audius').fontColor(this.scheme.primary).fontWeight(FontWeight.Medium).fontSize(15 * this.fontScale)
           }
         }.width('100%')
         Row() {}.width(28).height(3).borderRadius(2).backgroundColor(this.scheme.primary)
@@ -719,6 +720,7 @@ export struct MusicLibrary {
 
 @Component
 export struct MusicLyrics {
+  @Prop fontScale: number;
   @ObjectLink player: PlayerController;
   @Prop scheme: Scheme;
   @Prop @Watch('load') songId: string;
@@ -798,16 +800,16 @@ export struct MusicLyrics {
   build() {
     Column() {
       if (this.lines.length === 0) {
-        Text(L.s(Audius.valid(this.songId) ? 'music_no_lyrics' : 'music_lyrics_hint'))
+        Text(L.s(Audius.valid(this.songId) ? 'music_no_lyrics' : 'music_lyrics_hint')).fontSize(16 * this.fontScale)
           .textAlign(TextAlign.Center).fontColor(this.scheme.onSurfaceVariant).padding(20)
       } else {
         Row() {
           if (this.selecting) {
-            Text(L.s('action_cancel')).height(44).fontColor(this.scheme.primary).onClick(() => this.cancel())
+            Text(L.s('action_cancel')).fontSize(16 * this.fontScale).height(44).fontColor(this.scheme.primary).onClick(() => this.cancel())
             Blank()
-            Text(this.selected.length.toString() + '/6').fontSize(12).fontColor(this.scheme.onSurfaceVariant)
+            Text(this.selected.length.toString() + '/6').fontSize(12 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
             Blank()
-            Text(L.s('music_share_lyrics')).height(44).fontColor(this.scheme.primary)
+            Text(L.s('music_share_lyrics')).fontSize(16 * this.fontScale).height(44).fontColor(this.scheme.primary)
               .enabled(this.selected.length > 0).opacity(this.selected.length > 0 ? 1 : 0.4)
               .onClick(() => {
                 if (this.player.current?.id !== this.songId || this.selected.length === 0) return;
@@ -816,21 +818,21 @@ export struct MusicLyrics {
               })
           } else {
             Blank()
-            Text(L.s('music_pick_lyrics')).height(44).fontColor(this.scheme.primary)
+            Text(L.s('music_pick_lyrics')).fontSize(16 * this.fontScale).height(44).fontColor(this.scheme.primary)
               .onClick(() => { this.selecting = true; })
           }
         }.width('100%').padding({ left: 22, right: 22 })
         if (this.limit) {
-          Text(L.s('music_lyrics_limit')).fontColor(this.scheme.onSurfaceVariant).fontSize(12)
+          Text(L.s('music_lyrics_limit')).fontColor(this.scheme.onSurfaceVariant).fontSize(12 * this.fontScale)
         }
         List({ scroller: this.scroller }) {
           ForEach(this.lines, (line: MusicLine, index: number) => {
             ListItem() {
               Row() {
                 if (this.selecting) {
-                  Text(this.selected.includes(index) ? '✓' : '○').fontColor(this.scheme.primary).width(24)
+                  Text(this.selected.includes(index) ? '✓' : '○').fontSize(16 * this.fontScale).fontColor(this.scheme.primary).width(24)
                 }
-                Text(line.words).layoutWeight(1).textAlign(TextAlign.Center)
+                Text(line.words).fontSize(16 * this.fontScale).layoutWeight(1).textAlign(TextAlign.Center)
                   .fontWeight(this.highlight(index) ? FontWeight.Bold : FontWeight.Normal)
                   .fontColor(this.highlight(index) ? this.scheme.primary : this.scheme.onSurfaceVariant)
               }.width('100%').constraintSize({ minHeight: 48 }).padding(8)

@@ -755,7 +755,7 @@ struct Index {
             Column() {
               TopBar({ title: (_param as MusicChart).genre || L.s('rec_week'), scheme: this.scheme(),
                 fontScale: this.fontScale(), onBack: () => { this.stack.pop(); } })
-              MusicLibrary({ chartGenre: (_param as MusicChart).genre, online: this.settings.audiusEnabled,
+              MusicLibrary({ fontScale: this.fontScale(), chartGenre: (_param as MusicChart).genre, online: this.settings.audiusEnabled,
                 player: this.player, scheme: this.scheme(),
                 bottomPad: this.player.current === null ? this.bottomInset : this.detailLanding() + MINI_H })
             }.height('100%').width('100%')
@@ -1156,7 +1156,7 @@ struct Index {
         TopBar({ title: navLabel(id), scheme: this.scheme(), fontScale: this.fontScale(), rootSettings: true,
           onBack: () => { this.stack.pushPathByName('settings', null); } })
         if (NavigationObjects.playlistName(id)) {
-          MusicLibrary({ pinned: id, online: this.settings.audiusEnabled, player: this.player,
+          MusicLibrary({ fontScale: this.fontScale(), pinned: id, online: this.settings.audiusEnabled, player: this.player,
             scheme: this.scheme(), bottomPad: this.underBarPad() })
         } else {
           Text(L.s('mod_unavailable')).fontColor(this.scheme().onSurfaceVariant)
