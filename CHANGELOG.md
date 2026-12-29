@@ -12,6 +12,12 @@
 
 把常听的歌单、频道或音乐放到首页。日常、通勤和睡前各有一套布局，切换时不用中断播放。
 
+### 部署记录
+
+- 2026-12-29 合并 [PR #48](https://github.com/cxyxlxdm/reverb/pull/48)，发布 [1.2.1](https://github.com/cxyxlxdm/reverb/releases/tag/1.2.1)。Android 构建 28、HarmonyOS 构建 1000025、macOS 通用构建 24、iOS 构建 23 已在 GitHub Releases 和[官网下载页](https://cxyxl.cn/reverb/download.html)上线。
+- 官网更新图标、六张截图、功能介绍和隐私说明。[更新镜像](https://github.com/cxyxlxdm/reverb/actions/runs/52429422281)保留最近五版。四个安装包、Android 映射表和鸿蒙符号包均已从官网下载并与本地发布文件逐字节核对。
+- iOS 个人团队开发签名仅限描述文件内的设备，北京时间 2026-12-30 23:19 到期，未启用 App Group。鸿蒙已验证签名及包内资源，真机走查待补。未提交应用商店或 TestFlight。
+
 ### 自定义导航与主题
 
 - 在「设置 → 自定义导航」选择 1 到 5 个常用入口，调整顺序、指定启动页。从「布局模板」选择「音乐优先」后，可以直接从「我的音乐」开始。打开歌单或频道不会自动播放。
