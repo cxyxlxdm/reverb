@@ -2895,6 +2895,8 @@
     {"name": "music_lyrics_hint", "value": "匯入與音訊同名的 LRC 檔案，即可查看同步歌詞。"},
     {"name": "music_cover", "value": "封面"},
     {"name": "share_caption", "value": "分享文字"},
-    {"name": "moment_share_image", "value": "分享圖片"}
+    {"name": "moment_share_image", "value": "分享圖片"},
+    {"name": "mini_close_hint", "value": "長按關閉播放器"},
+    {"name": "player_closed", "value": "已關閉播放器"}
   ]
 }

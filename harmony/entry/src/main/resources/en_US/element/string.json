@@ -2895,6 +2895,8 @@
     {"name": "music_lyrics_hint", "value": "Import an LRC file with the same name as the audio file to see synced lyrics."},
     {"name": "music_cover", "value": "Cover"},
     {"name": "share_caption", "value": "Share text"},
-    {"name": "moment_share_image", "value": "Share image"}
+    {"name": "moment_share_image", "value": "Share image"},
+    {"name": "mini_close_hint", "value": "Hold to close the player"},
+    {"name": "player_closed", "value": "Player closed"}
   ]
 }

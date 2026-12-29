@@ -52,6 +52,7 @@ export struct PlayerPage {
   /// 章节表的状态机(见 `store/ChapterStore`)。只在发布方给了章表时出现入口。
   @ObjectLink chapters: ChapterStore;
   onBack: () => void = () => {};
+  onClose: () => void = () => {};
   onOpenQueue: () => void = () => {};
   /**
    * 频道名点击 → 跳该频道主页。
@@ -241,21 +242,21 @@ export struct PlayerPage {
                 .responseRegion({ x: -6, y: -10, width: 38, height: 42 })
                 .accessibilityText(L.s('a11y_cast'))
             }
-            if (!isMusic(this.player.current)) {
-              Text('•••')
-              .width(44).height(44)
-              .fontColor(this.scheme.onSurfaceVariant)
-              .textAlign(TextAlign.Center)
-              .accessibilityText(L.s('more'))
-              .bindMenu(this.shortcutMenu())
+            Column({ space: 3 }) {
+              ForEach([0, 1, 2], (index: number) => {
+                Circle().width(4).height(4).fill(this.scheme.onBackground)
+              }, (index: number) => index.toString())
             }
+            .width(44).height(44).justifyContent(FlexAlign.Center)
+            .accessibilityGroup(true).accessibilityText(L.s('more'))
+            .bindMenu(this.shortcutMenu())
           }
           .alignItems(VerticalAlign.Center)
         }
         .width('100%')
         .padding({ left: 16, right: 16, top: 10, bottom: 6 })
         .alignItems(VerticalAlign.Center)
-        .bindSheet($$this.showMoment, this.momentPreview(), {
+        .bindSheet($$this.showMoment, this.momentPreview(), { showClose: false,
           height: SheetSize.LARGE, backgroundColor: this.scheme.surface
         })
       }
@@ -789,7 +790,7 @@ export struct PlayerPage {
           Button(L.s('night_exit')).height(48).fontColor('#EDC58C').backgroundColor('#0C0B0A')
             .onClick(() => { this.night = false; })
         }.padding(18)
-      }.hitTestBehavior(HitTestMode.Transparent)
+      }.scrollBar(BarState.Off).hitTestBehavior(HitTestMode.Transparent)
     }.width('100%').height('100%').backgroundColor('#0C0B0A')
   }
 
@@ -859,14 +860,17 @@ export struct PlayerPage {
   @Builder
   shortcutMenu() {
     Menu() {
-      if (this.settings.stampShortcut) {
-        MenuItem({ content: L.s('queue_title') }).onClick(() => this.onOpenQueue())
-      } else {
-        MenuItem({ content: this.currentSeal().length > 0 ? L.s('stamp_edit') : L.s('stamp_add') })
-          .onClick(() => { this.showSeals = true; })
+      if (!isMusic(this.player.current)) {
+        if (this.settings.stampShortcut) {
+          MenuItem({ content: L.s('queue_title') }).onClick(() => this.onOpenQueue())
+        } else {
+          MenuItem({ content: this.currentSeal().length > 0 ? L.s('stamp_edit') : L.s('stamp_add') })
+            .onClick(() => { this.showSeals = true; })
+        }
+        MenuItem({ content: this.settings.stampShortcut ? L.s('player_pin_queue') : L.s('player_pin_stamp') })
+          .onClick(() => this.settings.setStampShortcut(!this.settings.stampShortcut))
       }
-      MenuItem({ content: this.settings.stampShortcut ? L.s('player_pin_queue') : L.s('player_pin_stamp') })
-        .onClick(() => this.settings.setStampShortcut(!this.settings.stampShortcut))
+      MenuItem({ content: L.s('a11y_close_player') }).onClick(() => this.onClose())
     }
   }
 
@@ -879,7 +883,7 @@ export struct PlayerPage {
       })
       this.actionCol(Sym.queue, L.s('music_queue'), L.s('music_queue'), () => this.onOpenQueue())
     }.width('100%').justifyContent(FlexAlign.SpaceEvenly).margin({ top: 10 })
-      .bindSheet($$this.showMusicShare, this.musicPreview(), {
+      .bindSheet($$this.showMusicShare, this.musicPreview(), { showClose: false,
         height: SheetSize.LARGE, backgroundColor: this.scheme.surface
       })
   }
@@ -1023,7 +1027,7 @@ export struct PlayerPage {
             })
           }
         }, (o: SealOption) => o.seal)
-      }
+      }.scrollBar(BarState.Off)
       .columnsTemplate('1fr 1fr 1fr')
       .columnsGap(10)
       .rowsGap(10)
@@ -1094,6 +1098,7 @@ export struct PlayerPage {
     Scroll() {
       Column({ space: 16 }) {
         Button(L.s(this.editingPost ? 'post_front' : 'post_flip')).width('86%')
+          .backgroundColor(this.scheme.surfaceVariant).fontColor(this.scheme.primary)
           .enabled(!this.exportingMoment && postcardText(this.postDraft).length <= 80)
           .onClick(() => { this.editingPost = !this.editingPost; })
         if (this.editingPost) {
@@ -1132,10 +1137,10 @@ export struct PlayerPage {
             onChange: (value: boolean) => { this.postBranded = value; },
             onImage: (save: boolean) => { this.exportMoment(save); } })
         }
-        Button(L.s('action_cancel')).width('86%').enabled(!this.exportingMoment)
+        Button(L.s('action_cancel')).width('86%').backgroundColor(this.scheme.surfaceVariant).fontColor(this.scheme.primary).enabled(!this.exportingMoment)
           .onClick(() => { this.showMoment = false; })
       }.width('100%').padding({ top: 28, bottom: 28 })
-    }.width('100%')
+    }.scrollBar(BarState.Off).width('100%')
   }
 
   private postCaption(ep: Episode): string {

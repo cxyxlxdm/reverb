@@ -1833,6 +1833,28 @@ export class PlayerController {
     this.updateNavFlags();
   }
 
+  // 捕获完整来源列表，保留曲目原来的位置。新起播会递增代次，旧撤销不能覆盖新播放。
+  closeWithUndo(): () => void {
+    const item = this.current;
+    const source = this.queue.slice();
+    const index = this.queueIndex;
+    const tag = this.activeListTag;
+    const position = this.positionMs;
+    const playing = this.isPlaying;
+    this.close();
+    const generation = this.loadGeneration;
+    return (): void => {
+      if (this.released || item === null || this.current !== null || generation !== this.loadGeneration) return;
+      this.queue = source.length > 0 ? source : [item];
+      this.queueIndex = source.length > 0 ? index : 0;
+      this.activeListTag = tag;
+      this.applyPlayMode(this.modeFor(tag));
+      this.updateNavFlags();
+      if (!item.isLive) this.startMsOverride = position;
+      this.startEpisode(item, true, playing);
+    };
+  }
+
   close(): void {
     Log.i('Player', `close id=${this.current === null ? '-' : this.current.id}`);
     if (this.radioMode) this.stopRadio();

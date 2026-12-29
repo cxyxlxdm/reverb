@@ -1360,7 +1360,7 @@ struct FeatureSwitchDialog {
         .padding({ left: 22, right: 22, top: 22, bottom: 16 })
         .backgroundColor(this.scheme.surface)
         .borderRadius(18)
-      }
+      }.scrollBar(BarState.Off)
       .width('78%')
       .height('86%')
     }

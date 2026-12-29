@@ -235,7 +235,7 @@ struct ReplayPanel {
           ForEach(this.notes.notes, (n: EpisodeNote) => {
             ListItem() { this.row(n) }
           }, (n: EpisodeNote) => n.noteId)
-        }.layoutWeight(1)
+        }.scrollBar(BarState.Off).layoutWeight(1)
         Button(L.s('replay_start')).backgroundColor(this.scheme.primary).fontColor(this.scheme.onPrimary)
           .enabled(!this.player.loading && this.selected().length > 0).onClick(() => { this.begin(); })
       } else {

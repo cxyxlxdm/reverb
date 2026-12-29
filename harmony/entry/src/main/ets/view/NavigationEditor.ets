@@ -184,7 +184,13 @@ export struct NavigationPreferences {
       }.width(44).height(44).padding(0)
         .accessibilityText(navLabel('sethome') + ' ' + navLabel(id)).backgroundColor(Color.Transparent)
         .onClick(() => this.change(scene(this.draft.items, id, this.draft.musicLanding)))
-      Button('•••').padding(0).width(44).height(44).fontColor(this.scheme.onSurfaceVariant)
+      Button() {
+        Column({ space: 3 }) {
+          Circle().width(3.5).height(3.5).fill(this.scheme.onSurfaceVariant)
+          Circle().width(3.5).height(3.5).fill(this.scheme.onSurfaceVariant)
+          Circle().width(3.5).height(3.5).fill(this.scheme.onSurfaceVariant)
+        }
+      }.padding(0).width(44).height(44)
         .backgroundColor(Color.Transparent).accessibilityText(navLabel('more') + ' ' + navLabel(id))
         .bindMenu(this.actions(id, index))
     }.width('100%').height(52).backgroundColor(this.dragging === index ? this.scheme.surface : Color.Transparent)
@@ -276,7 +282,7 @@ export struct NavigationPreferences {
               .fontColor(this.scheme.onSurfaceVariant).onClick(() => this.resetAll())
           }
         }.width('100%').padding({ bottom: 16 })
-      }.layoutWeight(1)
+      }.scrollBar(BarState.Off).layoutWeight(1)
       if (!this.adding) {
         Divider().color(this.scheme.outline)
         Row({ space: 12 }) {

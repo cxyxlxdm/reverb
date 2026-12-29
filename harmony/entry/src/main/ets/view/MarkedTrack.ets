@@ -108,7 +108,7 @@ export struct MarkedTrack {
             .onClick(() => { this.showList = false; this.onSeek(item.ms); })
           }
         }, (item: AudioMark, i: number) => i + ':' + item.ms + ':' + item.title)
-      }.layoutWeight(1)
+      }.scrollBar(BarState.Off).layoutWeight(1)
     }.width('100%').height('100%')
   }
 

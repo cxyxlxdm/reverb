@@ -196,13 +196,10 @@ struct Index {
    * 和避让区同一次异步读取带回来,所以首帧是 0(那一帧不给 barWidth)。
    */
   @State windowWVp: number = 0;
-  /// 窗口高是给点 X 的粒子消散算条子屏幕坐标用的(见 [closeMini])。
+  /// 窗口高是给长按标题 的粒子消散算条子屏幕坐标用的(见 [closeMini])。
   @State windowHvp: number = 0;
-  /// 点 X 的粒子消散:tick 变化触发一轮;rect 四分量是条子在**屏幕坐标系**的位置。
-  /// barGhost 让条子在粒子期间隐身但**占位保留** —— 430ms 后才 close() 收布局
-  /// (参考视频的次序:粒子散尽,内容才上移)。
+  /// 长按标题 的粒子消散:tick 变化触发一轮;rect 四分量是条子在**屏幕坐标系**的位置。
   @State dissolve: DissolveState = new DissolveState();
-  @State barGhost: boolean = false;
   @State player: PlayerController = PlayerController.get();
   /// 播放状态变化触发重渲的计数(PlayerController 非 @Observed 字段级追踪,用它兜底刷新)
   @State tick: number = 0;
@@ -245,6 +242,7 @@ struct Index {
       this.tick = this.tick + 1;
       // 已经没有播放条了,收束标志必须跟着清:否则下次起播时栏项一上来就是淡没状态,
       // 界面上看就是"底部栏空了半条"
+      if (this.canUndoClose && this.player.current !== null) this.clearCloseUndo();
       if (this.collapsed && this.player.current === null) this.collapsed = false;
     };
     this.myStateHandler = handler;
@@ -278,6 +276,7 @@ struct Index {
    * (锁屏 / 控制中心的播控同步靠它),清空会连带把它关掉。
    */
   aboutToDisappear(): void {
+    this.clearCloseUndo();
     const p = this.player;
     if (this.myStateHandler !== null && p.onStateChanged === this.myStateHandler) {
       p.onStateChanged = this.chainedStateHandler;
@@ -568,7 +567,7 @@ struct Index {
     } else {
       // Stack 的作用只有一个:让「误触盾」盖在 Navigation **之上** ——
       // 这样连 NavDestination(频道详情、播放页、队列)一起罩住,盾只需这一处。
-      Stack() {
+      Stack({ alignContent: Alignment.Bottom }) {
         Navigation(this.stack) {
           this.shell()
         }
@@ -578,6 +577,20 @@ struct Index {
         .width('100%')
         .height('100%')
         .backgroundColor(this.scheme().background)
+
+        if (this.canUndoClose && this.player.current === null) {
+          Row({ space: 12 }) {
+            Text(L.s('player_closed')).fontColor(this.scheme().onBackground).layoutWeight(1)
+            Button(L.s('mod_undo')).fontColor(this.scheme().primary).backgroundColor(Color.Transparent)
+              .height(44).onClick(() => {
+                const restore = this.restorePlayback;
+                this.clearCloseUndo();
+                if (restore !== null) restore();
+              })
+          }.width('90%').padding({ left: 18, right: 6, top: 4, bottom: 4 })
+            .borderRadius(20).backgroundColor(this.scheme().surfaceVariant)
+            .margin({ bottom: this.bottomInset + 82 })
+        }
 
         if (this.tapShield) {
           // 全透明、只吃事件。`HitTestMode.Block` = 自己响应,兄弟节点(Navigation)不响应。
@@ -589,9 +602,9 @@ struct Index {
         }
 
         /**
-         * 粒子消散层(点 X):必须挂在**这个根 Stack** —— 第一版挂在 shell() 的 Stack
+         * 粒子消散层(长按标题):必须挂在**这个根 Stack** —— 第一版挂在 shell() 的 Stack
          * (Navigation 的内容区)里,频道详情页的 NavDestination 一打开就把它整个盖住,
-         * 详情页点 X 粒子全画在了页面背后(2026-10-26 装机像素比对定位)。
+         * 详情页长按标题 粒子全画在了页面背后(2026-10-26 装机像素比对定位)。
          * 这里在 Navigation 与误触盾之后 ⇒ 压过一切页面;碎片飞出条子上方几百 vp 不被裁,
          * 平时只是个零绘制的 Canvas 节点。rect 用屏幕绝对 vp,与 [closeMini] 同坐标系。
          */
@@ -639,10 +652,22 @@ struct Index {
   @Builder
   destination(name: string, _param: object) {
     if (name === 'temporary') {
-      NavDestination() { this.targetPage(this.temporary) }
+      NavDestination() {
+        Stack({ alignContent: Alignment.Bottom }) {
+          this.targetPage(this.temporary)
+          if (this.player.current !== null) {
+            MiniPlayerBar({
+              side: navMargin(this.windowWVp), scheme: this.scheme(), fontScale: this.fontScale(),
+              player: this.player, onExpand: () => this.stack.pushPathByName('player', null),
+              onOpenQueue: () => this.stack.pushPathByName('queue', null),
+              onClose: () => this.closeMini(this.detailMiniRect())
+            }).margin({ bottom: this.detailLanding() })
+          }
+        }.width('100%').height('100%')
+      }
         .onBackPressed(() => this.temporary === 'bilibili' && this.mainBiliBack.handle())
         .onDisAppear(() => { this.temporary = ''; })
-        .hideTitleBar(true).padding({ top: this.topInset, bottom: this.bottomInset })
+        .hideTitleBar(true).padding({ top: this.topInset })
         .backgroundColor(this.scheme().background)
     } else if (name === 'settings') {
       NavDestination() {
@@ -682,6 +707,10 @@ struct Index {
           settings: this.settings,
           chapters: this.chapters,
           onBack: () => { this.closePlayer(); },
+          onClose: () => {
+            this.dismissPlayback();
+            this.closePlayer();
+          },
           onOpenQueue: () => { this.stack.pushPathByName('queue', null); },
           onOpenPodcast: (feedUrl: string) => { this.openPodcastByFeed(feedUrl); }
         })
@@ -796,7 +825,6 @@ struct Index {
               onClose: () => this.closeMini(this.detailMiniRect())
             })
               .margin({ bottom: this.detailLanding() })
-              .opacity(this.barGhost ? 0 : 1)
           }
         }
         .width('100%')
@@ -872,7 +900,6 @@ struct Index {
               onClose: () => this.closeMini(this.detailMiniRect())
             })
               .margin({ bottom: this.detailLanding() })
-              .opacity(this.barGhost ? 0 : 1)
               /**
                * 塌陷退场:纵向压扁到 0 + 淡出(参考视频里播放条被压成细缝后消失,
                * 不是横滑也不是纯淡出)。出现时同一形状反向弹出。
@@ -1006,25 +1033,29 @@ struct Index {
     this.collapsed = false;
   }
 
-  /**
-   * 点 X 关掉播放条 —— **粒子消散版**(2026-10-25 第二版形态,参考用户视频):
-   * 条子立即隐身但占位保留,同屏炸出碎片;430ms(粒子散尽)后才在 animateTo 里
-   * `close()` 收布局 —— 于是"内容上移补位"落在散尽之后,与视频次序一致。
-   * 若直接 close(),布局收拢和粒子飞散同时发生,读起来是"边散边塌"。
-   *
-   * rect 来自两处组装点(tab 外壳/频道页),坐标系是**屏幕绝对 vp** —— 粒子层
-   * 是根 Stack 里的全屏 Canvas,两边必须同一坐标系。
-   */
+  @State canUndoClose: boolean = false;
+  private restorePlayback: (() => void) | null = null;
+  private undoTimer: number = -1;
+
+  private dismissPlayback(): void {
+    if (this.player.current === null) return;
+    this.clearCloseUndo();
+    this.restorePlayback = this.player.closeWithUndo();
+    this.canUndoClose = true;
+    this.undoTimer = setTimeout(() => this.clearCloseUndo(), 6000);
+  }
+
+  private clearCloseUndo(): void {
+    if (this.undoTimer >= 0) clearTimeout(this.undoTimer);
+    this.undoTimer = -1;
+    this.canUndoClose = false;
+    this.restorePlayback = null;
+  }
+
   private closeMini(rect: number[]): void {
+    if (this.player.current === null) return;
     this.dissolve.burst(rect[0], rect[1], rect[2], rect[3]);
-    this.barGhost = true;
-    setTimeout((): void => {
-      this.getUIContext().animateTo({ curve: morphSpring() }, () => {
-        this.player.close();
-      });
-      // 条子已随 current=null 摘除,ghost 复位只影响"下一次起播"的初始透明度
-      this.barGhost = false;
-    }, 650);
+    this.getUIContext().animateTo({ curve: morphSpring() }, () => this.dismissPlayback());
   }
 
   /// tab 外壳那一处播放条的屏幕矩形。2026-11-09 起两态同高([MINI_H] = [MINI_H_COLLAPSED]),
@@ -1090,6 +1121,9 @@ struct Index {
    * 重排整条列表,而翻转恰恰发生在滚动中。宁可末尾多一条空白。
    */
   private underBarPad(): number {
+    if (this.temporary.length > 0) {
+      return this.player.current === null ? this.bottomInset : this.detailLanding() + MINI_H;
+    }
     return barReserve(this.bottomInset, this.player.current !== null, this.tabHeight());
   }
 
@@ -1354,7 +1388,6 @@ struct Index {
               onBallTap: () => this.expandMini(),
               onClose: () => this.closeMini(this.tabMiniRect())
             })
-            .opacity((this.barGhost ? 0 : 1))
           }
           .width('100%')
           /**

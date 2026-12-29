@@ -208,7 +208,11 @@ export struct MiniPlayerBar {
                   .fontColor(this.scheme.onBackground).maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .width('100%').height(23)
-                  .onClick(() => this.onExpand())
+                  .accessibilityDescription(L.s('mini_close_hint'))
+                  .gesture(GestureGroup(GestureMode.Exclusive,
+                    LongPressGesture({ duration: 500 }).onAction(() => this.onClose()),
+                    TapGesture().onAction(() => this.onExpand())
+                  ))
                 Row({ space: 4 }) {
                   Text(this.player.current?.podcastTitle ?? '')
                     .fontSize(TypeScale.caption * this.fontScale)
@@ -232,15 +236,7 @@ export struct MiniPlayerBar {
             .layoutWeight(1)
             .alignItems(VerticalAlign.Center)
 
-            // 收起时只保留播放和待播。待播始终位于最右一格，关闭不会占用它的位置。
-            if (!this.collapsed) {
-              Stack() {
-                Glyph({ symbol: Sym.close, dim: MINI_SYMBOL, color: this.scheme.onSurfaceVariant })
-              }
-              .width(MINI_HIT).height(MINI_HIT)
-              .accessibilityGroup(true).accessibilityText(L.s('a11y_close_player'))
-              .onClick(() => this.onClose())
-            }
+            // 长按标题或在播放页更多菜单中关闭，避免误触播放键旁的关闭按钮。
             Stack() {
               if (this.player.loading || this.player.buffering) {
                 LoadingProgress().width(MINI_SYMBOL).height(MINI_SYMBOL).color(this.scheme.primary)
@@ -253,7 +249,7 @@ export struct MiniPlayerBar {
             .accessibilityGroup(true).accessibilityText(L.s(this.player.isPlaying ? 'a11y_pause' : 'a11y_play'))
             .onClick(() => this.player.togglePlayPause())
             if (!this.collapsed && this.player.hasNext && !this.player.current?.isLive &&
-              this.barWidth >= 4 * MINI_HIT + MINI_COVER_WIDE + 32 + 72 * this.fontScale) {
+              this.barWidth >= 3 * MINI_HIT + MINI_COVER_WIDE + 32 + 72 * this.fontScale) {
               Stack() {
                 Image($r('sys.media.ohos_ic_public_play_next'))
                   .width(MINI_SYMBOL).height(MINI_SYMBOL).fillColor(this.scheme.onBackground)

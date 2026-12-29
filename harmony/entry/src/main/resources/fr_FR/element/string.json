@@ -2895,6 +2895,8 @@
     {"name": "music_lyrics_hint", "value": "Importez un fichier LRC portant le même nom que le fichier audio pour afficher les paroles synchronisées."},
     {"name": "music_cover", "value": "Pochette"},
     {"name": "share_caption", "value": "Partager le texte"},
-    {"name": "moment_share_image", "value": "Partager l’image"}
+    {"name": "moment_share_image", "value": "Partager l’image"},
+    {"name": "mini_close_hint", "value": "Appui long pour fermer le lecteur"},
+    {"name": "player_closed", "value": "Lecteur fermé"}
   ]
 }

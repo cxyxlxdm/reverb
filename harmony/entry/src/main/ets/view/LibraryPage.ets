@@ -149,6 +149,7 @@ export struct LibraryPage {
    * 是空操作(它没绑到任何 Scrollable 上),不会有副作用。其余五段各一个(待播段那一份
    * 在 `QueueBody` 内部,由它自己的 token 通道管)。
    */
+  private menuScroller: Scroller = new Scroller();
   private subsGridScroller: Scroller = new Scroller();
   private subsListScroller: Scroller = new Scroller();
   private favScroller: Scroller = new Scroller();
@@ -248,7 +249,7 @@ export struct LibraryPage {
         action: () => { this.headerActions() }
       })
 
-      List() {
+      List({ scroller: this.menuScroller }) {
         ListItem() {
           Row({ space: 10 }) {
             this.statTile(L.s('drawer_listen_total'), this.durationText(), this.onOpenListenStats)
@@ -675,7 +676,9 @@ export struct LibraryPage {
    * 订阅段按当前布局选 scroller:行 / 宫格两套容器同时存在,只有挂上的那个能动。
    */
   onScrollTopToken(): void {
-    if (this.section === LIB_SEC_SUBS) {
+    if (this.section.length === 0) {
+      this.menuScroller.scrollEdge(Edge.Top);
+    } else if (this.section === LIB_SEC_SUBS) {
       if (this.settings.subsGrid) this.subsGridScroller.scrollEdge(Edge.Top);
       else this.subsListScroller.scrollEdge(Edge.Top);
     } else if (this.section === LIB_SEC_FAV) {

@@ -61,7 +61,7 @@ export struct QueuePage {
                   .onClick(() => { this.player.playOrToggle(song, this.player.musicQueue(), 'music'); })
               }
             }, (song: Episode) => song.id)
-          }.width('100%').layoutWeight(1)
+          }.scrollBar(BarState.Off).width('100%').layoutWeight(1)
         } else {
           QueueBody({
             scheme: this.scheme, fontScale: this.fontScale, player: this.player,

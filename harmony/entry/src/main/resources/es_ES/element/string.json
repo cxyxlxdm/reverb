@@ -2895,6 +2895,8 @@
     {"name": "music_lyrics_hint", "value": "Importa un archivo LRC con el mismo nombre que el audio para ver la letra sincronizada."},
     {"name": "music_cover", "value": "Portada"},
     {"name": "share_caption", "value": "Compartir texto"},
-    {"name": "moment_share_image", "value": "Compartir imagen"}
+    {"name": "moment_share_image", "value": "Compartir imagen"},
+    {"name": "mini_close_hint", "value": "Mantén pulsado para cerrar el reproductor"},
+    {"name": "player_closed", "value": "Reproductor cerrado"}
   ]
 }

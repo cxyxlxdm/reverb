@@ -284,7 +284,7 @@ export struct FeedPage {
     Column({ space: 12 }) {
       Row() {
         Text(L.s('fit_time')).layoutWeight(1).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
-        Button(L.s('fit_clear')).onClick(() => { this.showBudget = false; })
+        Button(L.s('fit_clear')).backgroundColor(this.scheme.surfaceVariant).fontColor(this.scheme.primary).onClick(() => { this.showBudget = false; })
       }
       Row({ space: 10 }) {
         Text(L.s('fit_have') + ' ' + this.minutes.toString() + ' ' + L.s('fit_mins'))
@@ -326,7 +326,7 @@ export struct FeedPage {
           })
         }
       }, (row: FitEntry) => row.episode.id + '/' + row.minutes.toString() + '/' + row.rate.toString())
-    }.layoutWeight(1).width('100%')
+    }.scrollBar(BarState.Off).layoutWeight(1).width('100%')
   }
 
   build() {
@@ -349,7 +349,7 @@ export struct FeedPage {
         if (this.picked.size === 0) {
           Button(L.s('fit_time')).fontColor(this.scheme.primary).backgroundColor(this.scheme.surface)
             .margin({ bottom: 6 }).onClick(() => this.openBudget())
-            .bindSheet($$this.showBudget, this.fitPanel(), {
+            .bindSheet($$this.showBudget, this.fitPanel(), { showClose: false,
               height: SheetSize.LARGE, backgroundColor: this.scheme.surface
             })
         }
@@ -509,7 +509,7 @@ export struct FeedPage {
           }
         }
       }.width('100%').padding(24)
-    }.width('100%').height('100%').padding({ bottom: this.bottomPad })
+    }.scrollBar(BarState.Off).width('100%').height('100%').padding({ bottom: this.bottomPad })
   }
 
   @Builder
