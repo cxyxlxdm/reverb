@@ -1,9 +1,18 @@
 import { reconcileLists } from '../main/ets/store/NavigationObjects';
 import { describe, it, expect } from '@ohos/hypium';
-import { addTarget, cleanLayout, defaults, moveTarget, scene } from '../main/ets/store/NavigationLayout';
+import { editorBack, addTarget, cleanLayout, defaults, moveTarget, scene } from '../main/ets/store/NavigationLayout';
 
 export default function navigationLayoutTest(): void {
   describe('navigationLayout', () => {
+    it('backCancelsReplacementBeforeCheckingDraft', 0, () => {
+      const original = scene(['discover', 'inbox', 'music', 'library', 'downloads']);
+      const moved = moveTarget(original, 2, 0);
+      expect(editorBack('history', original, [])).assertEqual('cancelReplacement');
+      expect(editorBack('history', moved, [original])).assertEqual('cancelReplacement');
+      expect(editorBack('', moved, [original])).assertEqual('confirmDiscard');
+      expect(editorBack('', original, [original])).assertEqual('close');
+      expect(editorBack('', original, [])).assertEqual('close');
+    });
     it('commuteUpgradesOnlyOriginalDefaultOnce', 0, () => {
       const raw = defaults();
       const expected = 'discover,inbox,music,library';

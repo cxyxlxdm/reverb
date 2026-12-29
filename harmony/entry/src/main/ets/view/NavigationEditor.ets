@@ -4,7 +4,7 @@ import { Scheme } from '../theme/Theme';
 import { L } from '../util/L';
 import { SettingsStore } from '../store/SettingsStore';
 import { NavScene, NavStore, MODULES, SCENES, TEMPLATES, LANDINGS, scene, repair, allowed,
-  moveTarget, addTarget, defaults, NAV_CHANGED } from '../store/NavigationLayout';
+  moveTarget, editorBack, addTarget, defaults, NAV_CHANGED } from '../store/NavigationLayout';
 
 export function navLabel(id: string): string {
   if (id.startsWith('playlist:')) return NavigationObjects.playlistName(id) || L.s('mod_playlist');
@@ -41,7 +41,10 @@ export struct NavigationPreferences {
     });
   }
   private close(): void {
-    if (this.history.length && JSON.stringify(this.draft) !== JSON.stringify(this.history[0])) {
+    const action = editorBack(this.adding, this.draft, this.history);
+    if (action === 'cancelReplacement') {
+      this.adding = '';
+    } else if (action === 'confirmDiscard') {
       this.confirm('discard', () => { this.editor = false; });
     } else this.editor = false;
   }
@@ -207,7 +210,7 @@ export struct NavigationPreferences {
           Glyph({ symbol: Sym.close, dim: 18, color: this.scheme.onSurfaceVariant })
         }.width(48).height(48).padding(0)
           .backgroundColor(Color.Transparent).accessibilityText(navLabel('cancel'))
-          .onClick(() => { if (this.adding) this.adding = ''; else this.close(); })
+          .onClick(() => this.close())
         Text(navLabel(this.adding ? 'replace' : 'edit')).fontSize(17).fontWeight(FontWeight.Medium)
           .layoutWeight(1).textAlign(TextAlign.Center).fontColor(this.scheme.onBackground)
         Button() {
@@ -299,6 +302,6 @@ export struct NavigationPreferences {
       }
     }.padding(12).width('100%').borderRadius(18).backgroundColor(this.scheme.surface)
       .bindSheet($$this.editor, this.panel(), { height: SheetSize.LARGE, showClose: false,
-        backgroundColor: this.scheme.background, shouldDismiss: () => this.close() })
+        backgroundColor: this.scheme.background, onWillDismiss: () => this.close() })
   }
 }
