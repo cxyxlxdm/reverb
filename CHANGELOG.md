@@ -18,6 +18,12 @@
 - 苹果双端打开播放列表时定位到当前曲目。Android 补充歌曲播放状态的读屏提示，鸿蒙音乐页和歌词跟随应用字号。
 - [四端体验审查与验证记录](docs/REVIEW-1.2.3.md)
 
+### 部署记录
+
+- 2026-12-29 合并 [PR #52](https://github.com/cxyxlxdm/reverb/pull/52)，发布 [余音 1.2.3](https://github.com/cxyxlxdm/reverb/releases/tag/1.2.3)。Android 构建 30、HarmonyOS 构建 1000027、macOS 通用构建 26、iOS 构建 25 已在 GitHub Releases 和[官网下载页](https://cxyxl.cn/reverb/download.html)上线。
+- 官网更新快捷打开说明、六张正式版截图和下载校验值。[更新镜像](https://github.com/cxyxlxdm/reverb/actions/runs/52519728779)保留最近五版。四端安装包、Android 混淆映射和鸿蒙符号包已从官网回下载，逐字节比对通过。
+- Android 模拟器验证了推荐歌单、歌单详情和逐级返回。鸿蒙通过签名与解包检查，真机走查待补。iOS 个人团队签名仅限描述文件内的一台设备，北京时间 2026-12-30 23:19 到期，未启用 App Group。未提交应用商店或 TestFlight。
+
 ---
 
 ## 1.2.2（2026-12-29 · 同步歌词与摘词分享）
