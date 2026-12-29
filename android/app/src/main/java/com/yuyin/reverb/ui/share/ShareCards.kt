@@ -53,6 +53,70 @@ object ShareCards {
         }
     }
 
+    internal suspend fun musicCard(context: Context, song: MusicShare, branded: Boolean): Bitmap =
+        withContext(Dispatchers.IO) {
+            if (song.lyrics.isNotEmpty()) return@withContext lyricCard(context, song, branded)
+            val result = Bitmap.createBitmap(1080, 1440, Bitmap.Config.ARGB_8888)
+            val c = Canvas(result)
+            drawInkBackground(c, 1080, 1440)
+            val top = if (branded) 128f else 238f
+            val record = Paint(Paint.ANTI_ALIAS_FLAG)
+            record.color = 0xff1b282a.toInt()
+            c.drawCircle(680f, top + 300, 285f, record)
+            record.style = Paint.Style.STROKE
+            record.color = 0x405bbdb2
+            record.strokeWidth = 3f
+            for (r in 130..274 step 18) c.drawCircle(680f, top + 300, r.toFloat(), record)
+            record.style = Paint.Style.FILL
+            record.color = GOLD
+            c.drawCircle(680f, top + 300, 101f, record)
+            drawRoundedBitmap(c, cover(context, song.artwork), RectF(115f, top, 715f, top + 600), 40f)
+            val bottom = drawWrappedCentered(c, song.title, 1080, top + 680, 62f, TEXT, true, 2, 86)
+            drawWrappedCentered(c, song.artist, 1080, bottom + 20, 42f, CELADON, false, 2, 86)
+            if (branded) drawCredit(context, c)
+            result
+        }
+
+    /** 摘词按实际换行测量高度，二维码区域独立留白，不截断所选句子。 */
+    private suspend fun lyricCard(context: Context, song: MusicShare, branded: Boolean): Bitmap {
+        fun block(text: String, size: Float, color: Int, maxLines: Int = Int.MAX_VALUE): StaticLayout {
+            val style = paint(size, color, false)
+            if (maxLines == Int.MAX_VALUE) style.typeface = Typeface.SERIF
+            return StaticLayout.Builder.obtain(text, 0, text.length, style, 900)
+                .setLineSpacing(0f, 1.42f).setIncludePad(false)
+                .apply { if (maxLines != Int.MAX_VALUE) setMaxLines(maxLines).setEllipsize(TextUtils.TruncateAt.END) }
+                .build()
+        }
+        val lyrics = block(song.lyrics, if (song.lyrics.length > 72) 54f else 64f, TEXT)
+        val title = block(song.title, 44f, CELADON, 2)
+        val artist = block(song.artist, 38f, DIM, 1)
+        val body = maxOf(320, lyrics.height)
+        val height = 546 + body + 116 + title.height + artist.height + if (branded) 354 else 124
+        val result = Bitmap.createBitmap(1080, height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(result)
+        c.drawColor(INK)
+        drawRoundedBitmap(c, cover(context, song.artwork), RectF(0f, 0f, 1080f, 480f), 0f)
+        c.drawRect(0f, 155f, 1080f, 480f, Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 155f, 0f, 480f, INK and 0xffffff, INK,
+                android.graphics.Shader.TileMode.CLAMP)
+        })
+        c.drawText("“", 78f, 566f, paint(174f, GOLD, true).apply { typeface = Typeface.SERIF })
+        c.save()
+        c.translate(90f, 546f + (body - lyrics.height) / 2f)
+        lyrics.draw(c)
+        c.restore()
+        c.save()
+        c.translate(90f, 546f + body + 40f)
+        c.drawRect(0f, 0f, 84f, 5f, paint(1f, GOLD, false))
+        c.translate(0f, 46f)
+        title.draw(c)
+        c.translate(0f, title.height + 16f)
+        artist.draw(c)
+        c.restore()
+        if (branded) drawCredit(context, c)
+        return result
+    }
+
     /** 剪藏卡片:封面 + 标题 + 频道 + 时间点 + 水墨波纹,记录「此刻听到的这一段」。 */
     internal suspend fun momentCard(context: Context, moment: Moment, words: String, includeLink: Boolean, branded: Boolean): Bitmap =
         withContext(Dispatchers.IO) {

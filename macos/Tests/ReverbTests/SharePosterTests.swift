@@ -4,6 +4,23 @@ import Vision
 @testable import Reverb
 
 final class SharePosterTests: XCTestCase {
+    func testMusicShareAndLyrics() {
+        func caption(_ key: String, _ audio: String) -> String {
+            MusicShare(Episode(id: key, title: "Demo", description: "", audioUrl: audio,
+                               artworkUrl: "", podcastTitle: "QA")).caption
+        }
+        XCTAssertEqual(caption("local-music:secret.wav", "file:///private/secret.wav"), "Demo — QA")
+        XCTAssertEqual(caption("netease-track:42", "netease://track/42"), "Demo — QA\nhttps://music.163.com/song?id=42")
+        XCTAssertEqual(caption("netease-track:42", "netease://track/43"), "Demo — QA")
+        XCTAssertEqual(caption("audius-track:a9", "https://api.audius.co/v1/tracks/a9/stream"),
+                       "Demo — QA\nhttps://audius.co/embed/track/a9")
+        let fixture = ["lyric": "[00:04.20]B\n[00:01]A"]
+        XCTAssertEqual(LocalMusic.lyrics(NeteaseSource.lyricText(["lrc": fixture])).map(\.0), [1000, 4200])
+        for key in ["uncollected", "nolyric"] {
+            XCTAssertEqual(NeteaseSource.lyricText([key: true, "lrc": fixture]), "")
+        }
+    }
+
     func testTextCreditIsOptionalAndIndependentOfPublicLink() {
         let caption = "夜航船\nhttps://podcasts.apple.com/podcast/id123"
         XCTAssertEqual(ShareCredit.text(caption, branded: false), caption)
@@ -51,6 +68,10 @@ final class SharePosterTests: XCTestCase {
             try check("footprint", enabled, FootprintPoster(stamps: stamps, branded: enabled))
             try check("moment", enabled, SoundPostcardFace(moment: SoundMoment(ep: ep, ms: 80000),
                 artwork: nil, words: "风穿过桥洞，有点像一声很长的告别。", link: nil, branded: enabled))
+            let excerpt = MusicShare(ep, excerpt: ["A", "file:///private/a", "B", "A"])
+            XCTAssertEqual(excerpt.caption, "A\nB\nA\n夜航船 — 城市的另一面")
+            try check("lyrics", enabled, LyricPoster(song: excerpt, artwork: nil, branded: enabled))
+            try check("music", enabled, MusicPoster(song: MusicShare(ep), artwork: nil, branded: enabled))
             try check("month", enabled, StampMonthPoster(book: book, month: 202608, title: "2026 · 08", branded: enabled))
         }
     }

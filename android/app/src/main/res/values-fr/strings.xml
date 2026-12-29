@@ -728,7 +728,7 @@
     <string name="online_music_paste">Rechercher ou coller un lien de titre / liste NetEase</string>
     <string name="online_music_stalled">La lecture sur le site n’a pas démarré. Réessayez ou choisissez un autre titre.</string>
     <string name="online_music_error">Connexion impossible. Réessayez plus tard.</string>
-    <string name="online_music_privacy">Afficher les catégories de playlists NetEase charge les tags publics sans identifiants. La source choisie reçoit les demandes de recommandations, de classements, de catégories et de recherches. NetEase utilise votre compte pour les recommandations si vous êtes connecté. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. Scannez le code QR et confirmez la connexion dans l’appli NetEase Cloud Music. Les cookies de connexion restent sur cet appareil et sont envoyés uniquement à NetEase. Après connexion, votre identifiant NetEase et vos playlists ne sont demandés qu’à l’ouverture de votre bibliothèque NetEase dans Ma musique. Les artistes suivis restent sur cet appareil. Sélectionner un artiste lance une recherche par nom.</string>
+    <string name="online_music_privacy">À l’ouverture des paroles, seul l’identifiant du titre est envoyé à NetEase, sans identifiants de connexion. Les paroles synchronisées ne sont pas enregistrées. Afficher les catégories de playlists NetEase charge les tags publics sans identifiants. La source choisie reçoit les demandes de recommandations, de classements, de catégories et de recherches. NetEase utilise votre compte pour les recommandations si vous êtes connecté. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. Scannez le code QR et confirmez la connexion dans l’appli NetEase Cloud Music. Les cookies de connexion restent sur cet appareil et sont envoyés uniquement à NetEase. Après connexion, votre identifiant NetEase et vos playlists ne sont demandés qu’à l’ouverture de votre bibliothèque NetEase dans Ma musique. Les artistes suivis restent sur cet appareil. Sélectionner un artiste lance une recherche par nom.</string>
     <string name="online_music_close">Fermer le lecteur</string>
     <string name="music_mine">Ma musique</string>
     <string name="music_tab_local">Local</string>
@@ -1071,5 +1071,14 @@
     <string name="share_credit">Inclure le code QR et la signature Reverb</string>
     <string name="share_scan">Scannez pour télécharger Reverb</string>
     <string name="share_from">Depuis Reverb</string>
+    <string name="music_pick_lyrics">Sélectionner</string>
+    <string name="music_share_lyrics">Partager les paroles</string>
+    <string name="music_lyrics_limit">6 lignes et 180 caractères maximum</string>
+    <string name="music_prev_track">Titre précédent</string>
+    <string name="music_next_track">Titre suivant</string>
+    <string name="music_share">Partager le morceau</string>
+    <string name="music_lyrics">Paroles</string>
+    <string name="music_no_lyrics">Paroles indisponibles</string>
+    <string name="music_lyrics_hint">Importez un fichier LRC portant le même nom que le fichier audio pour afficher les paroles synchronisées.</string>
     <string name="share_caption">Partager le texte</string>
 </resources>

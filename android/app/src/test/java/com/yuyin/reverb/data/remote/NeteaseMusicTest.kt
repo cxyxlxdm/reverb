@@ -9,6 +9,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NeteaseMusicTest {
+    @Test fun lyricsIgnoreProviderPlaceholders() {
+        val text = "[00:04.20]B\n[00:01]A"
+        val response = org.json.JSONObject().put("lrc", org.json.JSONObject().put("lyric", text))
+        assertEquals(text, NeteaseSource.lyricText(response))
+        assertEquals("", NeteaseSource.lyricText(response.put("nolyric", true)))
+        assertEquals("", NeteaseSource.lyricText(response.put("nolyric", false).put("uncollected", true)))
+        assertEquals("", NeteaseSource.lyricText(org.json.JSONObject()))
+    }
+
     @Test fun collectionsUseOwnershipAndSpecialType() {
         val row = org.json.JSONObject("""{"id":13,"name":" set ","userId":7,"specialType":5}""")
         assertEquals(NeteaseSource.Collection("13", "set", true, false), NeteaseSource.collection(row, "7"))

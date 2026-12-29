@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.share.MusicShare
 import com.yuyin.reverb.ui.theme.actionButtonColors
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.HorizontalPager
@@ -14,6 +15,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -22,12 +26,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -190,71 +196,132 @@ fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
 }
 
 @Composable
-fun MusicNowPlaying(ep: Episode, onBack: () -> Unit, onClose: () -> Unit) {
-    var showQueue by remember { mutableStateOf(false) }
-    if (showQueue) {
-        BackHandler { showQueue = false }
-        MusicQueuePage { showQueue = false }
+internal fun MusicModeButton() {
+    val modes by PlayerController.playModes.collectAsState()
+    TextButton({ PlayerController.cyclePlayMode("music") }) {
+        Text(stringResource(when (modes["music"] ?: modes[""]) {
+            PlayMode.SHUFFLE -> R.string.lib_music_shuffle
+            PlayMode.REPEAT_ONE -> R.string.lib_music_repeat
+            else -> R.string.lib_music_seq
+        }))
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun MusicLyrics(ep: Episode, position: Long, active: Boolean, onShare: (MusicShare) -> Unit) {
+    val context = LocalContext.current
+    val container = (context.applicationContext as com.yuyin.reverb.ReverbApp).container
+    val enabled by container.settingsStore.thirdPartyContentEnabled.collectAsState()
+    val allowed = !ep.isOnlineMusic || (enabled && container.settingsStore.privacyAccepted.value)
+    var lines by remember(ep.id, allowed) { mutableStateOf<List<Pair<Long, String>>?>(null) }
+    var failed by remember(ep.id, allowed) { mutableStateOf(false) }
+    var attempt by remember(ep.id) { mutableIntStateOf(0) }
+    LaunchedEffect(ep.id, active, allowed, attempt) {
+        if (!active || lines != null || failed) return@LaunchedEffect
+        try {
+            lines = withContext(Dispatchers.IO) {
+                val name = ep.id.removePrefix("local-music:")
+                val source = when {
+                    !allowed -> ""
+                    ep.isNeteaseMusic -> container.neteaseSource.lyrics(ep)
+                    ep.isOnlineMusic || ep.audioUrl != ep.id || !LocalMusic.audio(name) -> ""
+                    else -> {
+                        val file = File(LocalMusic.folder(context), LocalMusic.lyrics(name))
+                        if (file.isFile) file.readText() else ""
+                    }
+                }
+                LocalMusic.parse(source).filter { it.second.isNotBlank() }
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+    val lyrics = lines
+    if (lyrics == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (failed) TextButton(onClick = { failed = false; attempt++ }) { Text(stringResource(R.string.action_retry)) }
+            else CircularProgressIndicator()
+        }
         return
     }
-    val player = PlayerController
-    val playing by player.isPlaying.collectAsState()
-    val position by player.position.collectAsState()
-    val duration by player.duration.collectAsState()
-    val modes by player.playModes.collectAsState()
-    val context = LocalContext.current
-    var lines by remember(ep.id) { mutableStateOf(emptyList<Pair<Long,String>>()) }
-    LaunchedEffect(ep.id) {
-        lines = withContext(Dispatchers.IO) {
-            if (ep.isOnlineMusic) return@withContext emptyList<Pair<Long, String>>()
-            val file = File(LocalMusic.folder(context), LocalMusic.lyrics(ep.id.removePrefix("local-music:")))
-            runCatching { LocalMusic.parse(file.readText()) }.getOrDefault(emptyList())
+    if (lyrics.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(if (ep.isOnlineMusic) R.string.music_no_lyrics else R.string.music_lyrics_hint),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
+        return
+    }
+    val current = lyrics.indexOfLast { it.first <= position }
+    val scroll = rememberLazyListState()
+    var selecting by remember(ep.id) { mutableStateOf(false) }
+    var selected by remember(ep.id) { mutableStateOf(emptySet<Int>()) }
+    var limit by remember(ep.id) { mutableStateOf(false) }
+    fun cancel() {
+        selecting = false
+        selected = emptySet()
+        limit = false
+    }
+    fun toggle(index: Int) {
+        selecting = true
+        val next = if (index in selected) selected - index else selected + index
+        limit = next.size > 6 || next.sumOf { lyrics[it].second.length } > 180
+        if (!limit) selected = next
+    }
+    BackHandler(active && selecting) { cancel() }
+    LaunchedEffect(current, active, selecting) {
+        if (!active) cancel()
+        else if (!selecting) scroll.animateScrollToItem(current.coerceAtLeast(0))
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.lib_music), onBack) {
-            PlayerMoreMenu(ep, onOpenQueue = { showQueue = true }, onClose = onClose)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (selecting) {
+                TextButton(onClick = { cancel() }) { Text(stringResource(R.string.action_cancel)) }
+                Text("${selected.size}/6", modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelMedium)
+                TextButton(enabled = selected.isNotEmpty(), onClick = {
+                    onShare(MusicShare(ep, selected.sorted().map { lyrics[it].second }))
+                }) { Text(stringResource(R.string.music_share_lyrics)) }
+            } else {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { selecting = true }) {
+                    Icon(Icons.Rounded.FormatQuote, null, Modifier.size(18.dp))
+                    Text(stringResource(R.string.music_pick_lyrics))
+                }
+            }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            if (ep.artworkUrl.isNotBlank()) com.yuyin.reverb.ui.components.Artwork(ep.artworkUrl, 172, 20)
-            else RecordArt(172)
-            Spacer(Modifier.height(20.dp))
-            Text(ep.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(ep.podcastTitle, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (ep.isOnlineMusic) {
-                val error by player.playbackError.collectAsState()
-                if (error?.episodeId == ep.id) {
-                    TextButton({ player.retryNow() }) { Text(stringResource(R.string.online_music_error)) }
-                } else {
-                    Text(if (ep.isNeteaseMusic) stringResource(R.string.online_music_net) else "Audius",
-                        color = MaterialTheme.colorScheme.primary)
-                }
-            }
-            if (lines.isNotEmpty()) Text(lines.lastOrNull { it.first <= position }?.second.orEmpty(), Modifier.padding(vertical = 24.dp), maxLines = 3)
-            Spacer(Modifier.height(12.dp))
-            Slider(position.coerceIn(0, duration.coerceAtLeast(1)).toFloat(), { player.seekTo(it.toLong()) }, valueRange = 0f..duration.coerceAtLeast(1).toFloat())
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                for (time in listOf(position, duration)) Text("%d:%02d".format(time.coerceAtLeast(0)/60000, time.coerceAtLeast(0)/1000%60),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ player.previous() }) { Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.a11y_prev)) }
-                FilledIconButton({ player.togglePlayPause() }, Modifier.size(60.dp)) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (playing) R.string.a11y_pause else R.string.a11y_play)) }
-                IconButton({ player.next() }) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.a11y_next)) }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                MusicHeart(ep)
-                TextButton({ player.cyclePlayMode("music") }) {
-                    Text(stringResource(when (modes["music"] ?: modes[""]) {
-                        PlayMode.SHUFFLE -> R.string.lib_music_shuffle
-                        PlayMode.REPEAT_ONE -> R.string.lib_music_repeat
-                        else -> R.string.lib_music_seq
-                    }))
-                }
-                IconButton({ showQueue = true }) {
-                    Icon(Icons.Rounded.PlaylistPlay, stringResource(R.string.music_queue))
+        if (limit) Text(stringResource(R.string.music_lyrics_limit), color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterHorizontally))
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            LazyColumn(state = scroll, modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = ((maxHeight - 48.dp) / 2).coerceAtLeast(0.dp))) {
+                itemsIndexed(lyrics) { index, line ->
+                    val picked = index in selected
+                    val highlight = if (selecting) picked else index == current
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 2.dp)
+                        .semantics { if (selecting) this.selected = picked }
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        .background(if (picked) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else Color.Transparent)
+                        .combinedClickable(
+                            onLongClickLabel = stringResource(R.string.music_pick_lyrics),
+                            onLongClick = { toggle(index) },
+                            onClick = {
+                                if (selecting) toggle(index)
+                                else if (PlayerController.current.value?.id == ep.id) PlayerController.seekTo(line.first)
+                            }
+                        ).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (selecting) Checkbox(checked = picked, onCheckedChange = null)
+                        Text(line.second, modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                            textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium,
+                            color = when {
+                                picked -> MaterialTheme.colorScheme.onSurface
+                                highlight -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            fontWeight = if (highlight) FontWeight.Bold else FontWeight.Normal)
+                    }
                 }
             }
         }
@@ -262,7 +329,7 @@ fun MusicNowPlaying(ep: Episode, onBack: () -> Unit, onClose: () -> Unit) {
 }
 
 @Composable
-private fun RecordArt(size: Int) {
+internal fun RecordArt(size: Int) {
     val colors = MaterialTheme.colorScheme
     Canvas(Modifier.size(size.dp)) {
         val r = this.size.minDimension / 2

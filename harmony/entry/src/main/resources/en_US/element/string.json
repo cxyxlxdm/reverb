@@ -2882,6 +2882,16 @@
     {"name": "share_credit", "value": "Include Reverb QR code and credit"},
     {"name": "share_scan", "value": "Scan to download Reverb"},
     {"name": "share_from", "value": "Shared from Reverb"},
+    {"name": "music_pick_lyrics", "value": "Select lines"},
+    {"name": "music_share_lyrics", "value": "Share lyrics"},
+    {"name": "music_lyrics_limit", "value": "Up to 6 lines and 180 characters"},
+    {"name": "music_prev_track", "value": "Previous track"},
+    {"name": "music_next_track", "value": "Next track"},
+    {"name": "music_share", "value": "Share song"},
+    {"name": "music_lyrics", "value": "Lyrics"},
+    {"name": "music_no_lyrics", "value": "No lyrics available"},
+    {"name": "music_lyrics_hint", "value": "Import an LRC file with the same name as the audio file to see synced lyrics."},
+    {"name": "music_cover", "value": "Cover"},
     {"name": "share_caption", "value": "Share text"},
     {"name": "moment_share_image", "value": "Share image"}
   ]

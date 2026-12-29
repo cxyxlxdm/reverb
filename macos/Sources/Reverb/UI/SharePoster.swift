@@ -1,6 +1,126 @@
 import SwiftUI
 import CoreImage
 
+/// 只保留展示字段。链接从校验过的歌曲 ID 生成，绝不透传播放地址。
+struct MusicShare: Identifiable {
+    let id = UUID()
+    let title: String
+    let artist: String
+    let artworkUrl: String
+    let caption: String
+
+    let lyrics: String
+
+    init(_ ep: Episode, excerpt: [String] = []) {
+        lyrics = excerpt.map(SoundMoment.clean).filter { !$0.isEmpty }.joined(separator: "\n")
+        title = SoundMoment.clean(ep.title)
+        artist = SoundMoment.clean(ep.podcastTitle)
+        artworkUrl = ep.isOnlineMusic ? ep.artworkUrl : ""
+        var url: String?
+        if ep.isNeteaseMusic, let number = NeteaseSource.trackId(ep.audioUrl), ep.id == "netease-track:" + number {
+            url = OnlineMusic.NetEaseLink(song: true, number: number, title: nil).id
+        } else if ep.id.hasPrefix("audius-track:") {
+            let track = String(ep.id.dropFirst("audius-track:".count))
+            if OnlineMusic.playerURL(track)?.absoluteString == ep.audioUrl {
+                url = "https://audius.co/embed/track/" + track
+            }
+        }
+        let label = [title, artist].filter { !$0.isEmpty }.joined(separator: " — ")
+        caption = [lyrics, label, url].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+}
+
+struct MusicPoster: View {
+    let song: MusicShare
+    let artwork: Image?
+    let branded: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            ZStack(alignment: .leading) {
+                MusicRecord(size: 218, label: Color(red: 0.91, green: 0.78, blue: 0.47)).offset(x: 74)
+                (artwork ?? CoverArt.fallback).resizable().scaledToFill()
+                    .frame(width: 200, height: 200).clipShape(RoundedRectangle(cornerRadius: 14))
+                    .shadow(color: .black.opacity(0.35), radius: 10, y: 6)
+            }.frame(width: 292, alignment: .leading)
+            Text(verbatim: song.title).font(.system(size: 20, weight: .bold))
+                .padding(.top, 14)
+            Text(verbatim: song.artist).font(.system(size: 15))
+                .foregroundStyle(Color(red: 0.65, green: 0.84, blue: 0.8)).padding(.top, 8)
+            Spacer()
+            if branded { ShareFooter(compact: true).fixedSize(horizontal: false, vertical: true) }
+        }
+        .lineLimit(2).multilineTextAlignment(.center).foregroundStyle(.white)
+        .padding(20).frame(width: 360, height: 480)
+        .background(LinearGradient(colors: [Color(red: 0.10, green: 0.22, blue: 0.22),
+                                           Color(red: 0.05, green: 0.08, blue: 0.09)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+}
+
+struct LyricPoster: View {
+    let song: MusicShare
+    let artwork: Image?
+    let branded: Bool
+    private let ink = Color(red: 0.055, green: 0.078, blue: 0.086)
+    private let gold = Color(red: 0.91, green: 0.78, blue: 0.47)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            (artwork ?? CoverArt.fallback).resizable().scaledToFill()
+                .frame(width: 360, height: 160).clipped()
+                .overlay(LinearGradient(colors: [.clear, .clear, ink], startPoint: .top, endPoint: .bottom))
+                .overlay(alignment: .bottomLeading) {
+                    Text(verbatim: "“").font(.system(size: 62, weight: .bold, design: .serif))
+                        .foregroundStyle(gold).offset(x: 26, y: 45)
+                }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: song.lyrics)
+                    .font(.system(size: song.lyrics.count > 72 ? 18 : 21, weight: .medium, design: .serif))
+                    .lineSpacing(9).fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 108, alignment: .leading)
+                Rectangle().fill(gold).frame(width: 28, height: 1.5).padding(.vertical, 15)
+                Text(verbatim: song.title).font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.5, green: 0.82, blue: 0.75)).lineLimit(2)
+                Text(verbatim: song.artist).font(.system(size: 13)).lineLimit(1)
+                    .foregroundStyle(.white.opacity(0.7)).padding(.top, 6)
+            }.padding(.horizontal, 30).padding(.top, 26).padding(.bottom, 36)
+            if branded {
+                ShareFooter(compact: true).padding(.horizontal, 20).padding(.bottom, 20)
+            }
+        }.frame(width: 360, alignment: .leading).foregroundStyle(.white).background(ink)
+    }
+}
+
+struct MusicSharePreview: View {
+    let song: MusicShare
+    @State private var artwork: Image?
+    @State private var ready = false
+
+    var body: some View {
+        Group {
+            if ready {
+                if song.lyrics.isEmpty {
+                    SharePosterPreview(title: "分享歌曲", name: "reverb-song.png", caption: song.caption) { branded in
+                        MusicPoster(song: song, artwork: artwork, branded: branded)
+                    }
+                } else {
+                    SharePosterPreview(title: "分享歌词", name: "reverb-lyrics.png", caption: song.caption) { branded in
+                        LyricPoster(song: song, artwork: artwork, branded: branded)
+                    }
+                }
+            } else {
+                ProgressView().frame(minWidth: 220, minHeight: 200)
+            }
+        }
+        .task {
+            artwork = await CoverArt.load(CoverArt.sources(song.artworkUrl))
+            ready = true
+        }
+    }
+}
+
 struct ChannelShareCard: View {
     let podcast: Podcast
     var artwork: Image? = nil

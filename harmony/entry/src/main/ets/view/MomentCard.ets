@@ -1,4 +1,5 @@
-import { postcardText } from '../util/Postcard';
+import { MusicRecord } from './MusicLibrary';
+import { MusicShare, postcardText } from '../util/Postcard';
 import image from '@ohos.multimedia.image';
 import fs from '@ohos.file.fs';
 import photoAccessHelper from '@ohos.file.photoAccessHelper';
@@ -125,6 +126,58 @@ export struct ChannelShareCard {
     .border({ width: 1, color: withAlpha(this.scheme.primary, 0.18) })
     .borderRadius(20)
     .alignItems(HorizontalAlign.Center)
+  }
+}
+
+@Component
+export struct MusicShareCard {
+  @Prop scheme: Scheme;
+  @Prop song: MusicShare;
+  @Prop branded: boolean;
+
+  build() {
+    if (this.song.lyrics.length > 0) {
+      Column() {
+        Stack({ alignContent: Alignment.BottomStart }) {
+          Image($r('app.media.mountain_echo')).syncLoad(true).objectFit(ImageFit.Cover).width(360).height(160)
+          Row().width(360).height(100).linearGradient({ direction: GradientDirection.Bottom,
+            colors: [[withAlpha(this.scheme.surface, 0), 0], [this.scheme.surface, 1]] })
+        }
+        Column() {
+          Text('“').fontSize(60).height(42).fontColor('#E9C879')
+          Text(this.song.lyrics).width('100%').constraintSize({ minHeight: 108 })
+            .fontSize(this.song.lyrics.length > 72 ? 18 : 21).lineHeight(30).fontColor(this.scheme.onBackground)
+          Row().width(28).height(2).backgroundColor('#E9C879').margin({ top: 14, bottom: 14 })
+          Text(this.song.title).fontSize(15).fontWeight(FontWeight.Bold).fontColor(this.scheme.primary)
+            .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text(this.song.artist).fontSize(13).fontColor(this.scheme.onSurfaceVariant).margin({ top: 6 })
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        }.alignItems(HorizontalAlign.Start).width(360).padding({ left: 30, right: 30, bottom: 36 })
+        if (this.branded) {
+          ShareFooter({ scheme: this.scheme }).padding({ left: 20, right: 20, bottom: 20 })
+        }
+      }.width(360).constraintSize({ maxHeight: 1400 }).backgroundColor(this.scheme.surface)
+    } else {
+      this.album()
+    }
+  }
+
+  @Builder
+  album() {
+    Column() {
+      Blank()
+      Stack({ alignContent: Alignment.Start }) {
+        MusicRecord({ scheme: this.scheme }).scale({ x: 1.5, y: 1.5 }).translate({ x: 110 })
+        Image($r('app.media.mountain_echo')).syncLoad(true).objectFit(ImageFit.Cover)
+          .width(200).height(200).borderRadius(14).clip(true)
+      }.width(292).height(218)
+      Text(this.song.title).fontSize(20).fontWeight(FontWeight.Bold).fontColor(this.scheme.onBackground)
+        .margin({ top: 14 }).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).textAlign(TextAlign.Center)
+      Text(this.song.artist).fontSize(15).fontColor(this.scheme.onSurfaceVariant)
+        .margin({ top: 8 }).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).textAlign(TextAlign.Center)
+      Blank()
+      if (this.branded) { ShareFooter({ scheme: this.scheme }) }
+    }.width(360).height(480).padding(20).backgroundColor(this.scheme.surface)
   }
 }
 
