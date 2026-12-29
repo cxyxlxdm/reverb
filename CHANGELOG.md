@@ -29,6 +29,13 @@
 
 ### 部署记录
 
+- 2026-12-29 合并 [PR #54](https://github.com/cxyxlxdm/reverb/pull/54)，将 [GitHub 1.2.3](https://github.com/cxyxlxdm/reverb/releases/tag/1.2.3) 与[官网镜像](https://cxyxl.cn/reverb/download.html)的鸿蒙安装包和符号更新到构建 1000028。保留现有版本标签、文件名和下载地址。其他三端安装包与 Android 映射保持不变。
+- 鸿蒙安装包 17,217,405 字节，SHA-256 `0044ec8d05bca2be88c1156940f5c88534916c118be2844fd4aca3caccc33355`。符号包 15,201,167 字节，SHA-256 `933c7a4f0c6ea16aaf91f82df9d67cddad5753204573ee97034d11b36d186320`。GitHub 资产摘要、两份镜像清单、源站和官网回下载校验均一致。原有四个历史版本清单不变。
+- 更新官网首页、下载页和隐私说明中的设置路径。375 和 1280 像素宽度下均验证了实时清单和静态回退。鸿蒙手机同源调试包的[复测记录](docs/REVIEW-1.2.3.md)与正式签名包验收已补齐。
+
+#### 首次发布
+
+
 - 2026-12-29 合并 [PR #52](https://github.com/cxyxlxdm/reverb/pull/52)，发布 [余音 1.2.3](https://github.com/cxyxlxdm/reverb/releases/tag/1.2.3)。Android 构建 30、HarmonyOS 构建 1000027、macOS 通用构建 26、iOS 构建 25 已在 GitHub Releases 和[官网下载页](https://cxyxl.cn/reverb/download.html)上线。
 - 官网更新快捷打开说明、六张正式版截图和下载校验值。[更新镜像](https://github.com/cxyxlxdm/reverb/actions/runs/52519728779)保留最近五版。四端安装包、Android 混淆映射和鸿蒙符号包已从官网回下载，逐字节比对通过。
 - Android 模拟器验证了推荐歌单、歌单详情和逐级返回。鸿蒙通过签名与解包检查，真机走查待补。iOS 个人团队签名仅限描述文件内的一台设备，北京时间 2026-12-30 23:19 到期，未启用 App Group。未提交应用商店或 TestFlight。
