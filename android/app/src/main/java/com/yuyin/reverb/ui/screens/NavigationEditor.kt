@@ -365,6 +365,18 @@ private val historySaver = listSaver<androidx.compose.runtime.snapshots.Snapshot
         dismissButton = { TextButton({ discard = false }) { Text(stringResource(R.string.mod_keep)) } })
 }
 
+// 无重放。只在固定入口当前可见的列表上消费，切回缓存页不会再次回顶。
+internal val LocalNavReselect = staticCompositionLocalOf<kotlinx.coroutines.flow.SharedFlow<Unit>?> { null }
+
+@Composable
+internal fun OnNavReselect(active: Boolean = true, scroll: suspend () -> Unit) {
+    val events = LocalNavReselect.current ?: return
+    val latest by rememberUpdatedState(scroll)
+    LaunchedEffect(events, active) {
+        if (active) events.collect { latest() }
+    }
+}
+
 internal val LocalNavSettings = staticCompositionLocalOf { false }
 
 @Composable internal fun ModuleSwitch(title: String, id: String, hint: String? = null) {

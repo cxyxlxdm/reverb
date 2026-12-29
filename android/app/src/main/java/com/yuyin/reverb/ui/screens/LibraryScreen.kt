@@ -345,6 +345,7 @@ private fun SubscriptionsSection(
     val subs by container.subscriptionStore.subscriptions.collectAsStateWithLifecycle()
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
+    OnNavReselect { listState.scrollToItem(0) }
 
     if (subs.isEmpty()) {
         EmptyHint(stringResource(R.string.empty_library))
@@ -388,6 +389,7 @@ private fun FavoritesSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
     val history by container.historyStore.history.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
+    OnNavReselect { listState.scrollToItem(0) }
     var picked by remember { mutableStateOf(emptySet<String>()) }
 
     if (favorites.isEmpty()) {
@@ -451,6 +453,7 @@ internal fun DownloadsSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
     var pendingDelete by remember { mutableStateOf<DownloadedEpisode?>(null) }
     var picked by remember { mutableStateOf(emptySet<String>()) }
     val listState = rememberLazyListState()
+    OnNavReselect { listState.scrollToItem(0) }
     val episodes = remember(downloads) { downloads.map { it.episode } }
 
     if (downloads.isEmpty() && links.isEmpty()) {
@@ -589,6 +592,7 @@ private fun HistorySection(
     var picked by remember { mutableStateOf(emptySet<String>()) }
     val episodes = remember(history) { history.map { it.episode } }
     val listState = rememberLazyListState()
+    OnNavReselect { listState.scrollToItem(0) }
 
     if (history.isEmpty()) {
         EmptyHint(stringResource(R.string.empty_history))
@@ -647,6 +651,7 @@ private fun NotesSection(topPad: Dp = GLASS_CHIPS_TOP_PAD) {
     val isPlaying by PlayerController.isPlaying.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<EpisodeNote?>(null) }
     val listState = rememberLazyListState()
+    OnNavReselect { listState.scrollToItem(0) }
 
     if (notes.isEmpty()) {
         EmptyHint(stringResource(R.string.note_empty, stringResource(R.string.action_note)))

@@ -28,6 +28,7 @@ struct RootView: View {
     @State private var discoverTopToken = 0
     @State private var inboxTopToken = 0
     @State private var libraryTopToken = 0
+    @State private var moduleTopTokens: [Tab: Int] = [:]
 
     init() {
         let radio = UserDefaults.standard.object(forKey: "radio_enabled") as? Bool ?? true
@@ -67,7 +68,7 @@ struct RootView: View {
         default:
             if route.validObject { PinnedDestination(route: route) }
             else if let section = LibrarySection.allCases.first(where: { String(describing: $0) == route.id }) {
-                LibrarySectionView(section: section, scrollTopToken: libraryTopToken)
+                LibrarySectionView(section: section, scrollTopToken: moduleTopTokens[route, default: 0])
             } else { Text("暂时无法打开此入口") }
         }
     }
@@ -76,7 +77,8 @@ struct RootView: View {
         switch route {
         case .discover: discoverTopToken += 1
         case .inbox: inboxTopToken += 1
-        default: libraryTopToken += 1
+        case .library: libraryTopToken += 1
+        default: moduleTopTokens[route, default: 0] += 1
         }
     }
     private var tabs: some View {

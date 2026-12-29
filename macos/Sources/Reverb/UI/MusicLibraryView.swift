@@ -59,6 +59,46 @@ enum LocalMusic {
     }
 }
 
+#if os(iOS)
+private enum ModuleTopKey: EnvironmentKey { static let defaultValue = 0 }
+private enum ModuleVisibleKey: EnvironmentKey { static let defaultValue = true }
+extension EnvironmentValues {
+    var moduleTopToken: Int {
+        get { self[ModuleTopKey.self] }
+        set { self[ModuleTopKey.self] = newValue }
+    }
+    var modulePageVisible: Bool {
+        get { self[ModuleVisibleKey.self] }
+        set { self[ModuleVisibleKey.self] = newValue }
+    }
+}
+#endif
+
+/// 回顶只交给当前纵向列表。横向分页器及离屏列表保持原来的阅读位置。
+struct ModuleScrollView<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    #if os(iOS)
+    @Environment(\.moduleTopToken) private var token
+    @Environment(\.modulePageVisible) private var active
+    #endif
+
+    var body: some View {
+        #if os(iOS)
+        ScrollViewReader { reader in
+            ScrollView {
+                Color.clear.frame(height: 0).id("module-top")
+                content()
+            }
+            .onChange(of: token) { _, _ in
+                if active { reader.scrollTo("module-top", anchor: .top) }
+            }
+        }
+        #else
+        ScrollView { content() }
+        #endif
+    }
+}
+
 struct MusicLibraryView: View {
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
@@ -883,7 +923,7 @@ struct MusicTrackList: View {
     let items: [Episode]
     var remove: ((Episode) -> Void)?
     var body: some View {
-        ScrollView {
+        ModuleScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, ep in
                     MusicTrackRow(index: index, items: items, showSource: remove == nil, remove: remove.map { action in { action(ep) } })

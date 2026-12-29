@@ -554,7 +554,7 @@ struct BilibiliFollowSheet: View {
             Text(empty).font(.subheadline).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
+            ModuleScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(list) { ep in
                         Button { player.playOrToggle(ep, queue: list) } label: {
@@ -657,7 +657,7 @@ struct BilibiliFollowSheet: View {
     }
 
     private func followingRows(_ matches: [BiliUser], filtering: Bool) -> some View {
-        ScrollView {
+        ModuleScrollView {
             LazyVStack(spacing: 8) {
                 ForEach(matches) { up in
                     creatorLink(up)

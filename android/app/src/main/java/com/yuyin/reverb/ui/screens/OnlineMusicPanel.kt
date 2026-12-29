@@ -261,6 +261,7 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean, navigat
             if (home) {
                 val colors = MaterialTheme.colorScheme
                 val homeScroll = rememberScrollState()
+                OnNavReselect(visible) { homeScroll.scrollTo(0) }
                 var expanded by rememberSaveable { mutableStateOf<Boolean?>(null) }
                 var groups by model::categories
                 var group by rememberSaveable { mutableStateOf<String?>(null) }
@@ -337,6 +338,7 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean, navigat
         val songs = remember(netEase, page.results) {
             if (netEase) cloud.results.map(netease::episode) else audius.results.map(OnlineMusic::episode)
         }
+        OnNavReselect(visible) { page.scroll.scrollToItem(0) }
         MusicRows(songs, page.scroll)
     }
 }

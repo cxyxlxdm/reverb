@@ -26,7 +26,7 @@ import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 
 @Composable
-internal fun MyMusic(local: List<Episode>, allowOnline: Boolean, connected: Boolean, openCloud: () -> Unit) {
+internal fun MyMusic(local: List<Episode>, allowOnline: Boolean, connected: Boolean, active: Boolean, openCloud: () -> Unit) {
     val shelf = MusicShelf.get(LocalContext.current)
     val data by shelf.items.collectAsState()
     val queue by PlayerController.musicQueue.collectAsState()
@@ -88,7 +88,11 @@ internal fun MyMusic(local: List<Episode>, allowOnline: Boolean, connected: Bool
             }
             Text(stringResource(message), Modifier.padding(top = 24.dp).align(Alignment.CenterHorizontally),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else key(tab) { MusicRows(songs, rememberLazyListState(), source = true) }
+        } else key(tab) {
+            val state = rememberLazyListState()
+            OnNavReselect(active) { state.scrollToItem(0) }
+            MusicRows(songs, state, source = true)
+        }
     }
     if (clear) AlertDialog(onDismissRequest = { clear = false }, title = { Text(stringResource(R.string.music_clear)) },
         confirmButton = { TextButton({ shelf.clearHistory(); clear = false }) { Text(stringResource(R.string.action_clear_confirm)) } },

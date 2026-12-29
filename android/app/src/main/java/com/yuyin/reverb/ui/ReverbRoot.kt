@@ -399,11 +399,13 @@ private fun MainShell(
         if (selectedKind == "inbox") seenFeed = true
         if (selectedKind == "library") seenLibrary = true
     }
+    val moduleReselect = remember { kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     fun requestScrollTop(i: Int) {
         when (kinds.getOrNull(i)) {
             "discover" -> discoverTopToken++
             "inbox" -> feedTopToken++
             "library" -> libraryTopToken++
+            selectedKind -> moduleReselect.tryEmit(Unit)
         }
     }
     var discoveringForFeed by rememberSaveable { mutableStateOf(false) }
@@ -520,6 +522,7 @@ private fun MainShell(
                 pages.SaveableStateProvider(state.activeScene + "/" + target) {
                     Box(Modifier.fillMaxSize().zIndex(Z_VISIBLE).nestedScroll(scroll).padding(bottom = bottomPad)) {
                         CompositionLocalProvider(LocalGlassBottomPad provides 0.dp,
+                            com.yuyin.reverb.ui.screens.LocalNavReselect provides moduleReselect,
                             com.yuyin.reverb.ui.screens.LocalNavSettings provides true) {
                         if (':' in target) com.yuyin.reverb.ui.screens.PinnedPage(target, ::openSettings)
                         else LibrarySectionScreen(section = Destinations.section(target),

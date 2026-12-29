@@ -527,7 +527,7 @@ private fun BilibiliFollowBody(
                                                 Text(stringResource(R.string.action_retry))
                                             }
                                         }
-                                        else EpisodeList(hot)
+                                        else EpisodeList(hot, active = pane == pagerPage)
                                     }
 
                                     loading && pagerPage == 0 -> CenterSpinner()
@@ -536,6 +536,7 @@ private fun BilibiliFollowBody(
                                         if (feed.isEmpty()) EmptyText(stringResource(R.string.bili_feed_empty))
                                         else EpisodeList(
                                             feed,
+                                            active = pane == pagerPage,
                                             hasMore = feedHasMore,
                                             loadingMore = feedLoadingMore,
                                             moreFailed = feedMoreFailed,
@@ -632,6 +633,7 @@ private fun FollowingPane(
     val focus = LocalFocusManager.current
     val browse = rememberLazyListState()
     val filtered = rememberLazyListState()
+    OnNavReselect(active) { (if (term.isEmpty()) browse else filtered).scrollToItem(0) }
     LaunchedEffect(term) { if (term.isNotEmpty()) filtered.scrollToItem(0) }
     // 搜索时续页与列表是否滚到底无关。清空、离开分页或失败即停止。
     LaunchedEffect(active, term, following.page, busy, failed) {
@@ -911,10 +913,13 @@ private fun EpisodeList(
     loadingMore: Boolean = false,
     moreFailed: Boolean = false,
     onLoadMore: (() -> Unit)? = null,
-    onRetry: (() -> Unit)? = null
+    onRetry: (() -> Unit)? = null,
+    active: Boolean = true
 ) {
+    val scroll = rememberLazyListState()
+    OnNavReselect(active) { scroll.scrollToItem(0) }
     LazyColumn(
-        modifier.fillMaxSize(),
+        modifier.fillMaxSize(), state = scroll,
         contentPadding = PaddingValues(bottom = 24.dp + LocalGlassBottomPad.current)
     ) {
         // 不用 id 做 key:动态流里同一条视频可能被不同 UP 转发,id 会重复,重复 key 会崩。

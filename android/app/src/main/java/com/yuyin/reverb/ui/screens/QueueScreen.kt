@@ -176,6 +176,7 @@ private fun QueueList(topPad: Dp, scrollTopToken: Int, remove: (QueueRemoval) ->
     val toFront = stringResource(R.string.queue_move_first)
     val openChannelLabel = stringResource(R.string.a11y_open_channel)
     val listState = rememberLazyListState()
+    OnNavReselect { listState.scrollToItem(0) }
 
     // 双击底部 tab 回顶(音阁「待播」段传进来;独立队列页走默认 0,不参与)。
     LaunchedEffect(scrollTopToken) {

@@ -356,10 +356,10 @@ struct MusicPages<Local: View, Mine: View>: View {
                 }
             }
             if #available(macOS 14, iOS 17, *) {
-                ScrollView { rows.scrollTargetLayout().padding(.bottom, 90) }
+                ModuleScrollView { rows.scrollTargetLayout().padding(.bottom, 90) }
                     .scrollPosition(id: page.anchor, anchor: .top)
             } else {
-                ScrollView { rows.padding(.bottom, 90) }
+                ModuleScrollView { rows.padding(.bottom, 90) }
             }
         }
     }
@@ -394,7 +394,7 @@ struct MusicPages<Local: View, Mine: View>: View {
         #if os(macOS)
         content.pagerFocus(active: selected == index)
         #else
-        content
+        content.environment(\.modulePageVisible, selected == index)
         #endif
     }
 
@@ -536,7 +536,7 @@ private struct MusicHome: View {
     }
 
     private func homeSections(_ recent: [Episode], _ show: Bool) -> some View {
-        ScrollView {
+        ModuleScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
                     if netEase {
