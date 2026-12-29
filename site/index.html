@@ -6,14 +6,6 @@
 <title>cxyxl</title>
 <meta name="description" content="cxyxl 的个人应用、作品与博客。">
 <style>
-:root{
-  --bg:#F6F2E9; --surface:#FCFAF4; --fg:#22201C; --sub:#6B6459;
-  --line:#DFD8C8; --accent:#3E8E7E; --gold:#B9913C;
-}
-@media (prefers-color-scheme:dark){
-  :root{ --bg:#0E1416; --surface:#161D20; --fg:#E7ECEA; --sub:#9BA6A3;
-         --line:#2A3538; --accent:#7FD1C0; --gold:#E9C879; }
-}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);
   font:16px/1.75 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
@@ -22,49 +14,37 @@ body{margin:0;background:var(--bg);color:var(--fg);
 a{text-decoration:none;color:inherit}
 a:hover{color:var(--ink)}
 a:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
-.intro{position:relative;isolation:isolate;overflow:hidden;background:#e9ebdc;color:#173f38;
-  border-radius:22px;display:flex;flex-direction:column;justify-content:center;
-  padding:32px clamp(24px,5vw,58px);min-height:264px;margin:20px 0 46px}
-.intro img{position:absolute;inset:0 0 0 auto;height:100%;z-index:-1;mask-image:linear-gradient(to right,transparent 10%,#000 55%)}
-h1{font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,4vw,42px);letter-spacing:.01em;line-height:1.4;margin:0}
-.intro p{margin:10px 0 0;font-size:16px;letter-spacing:.05em}
+.intro{display:block;width:100%;height:clamp(174px,30vw,310px);margin:16px 0 44px;
+  border-radius:22px;object-fit:cover;object-position:73% 50%}
+.dark .intro{filter:brightness(.72) saturate(.88)}
 .columns{display:grid;grid-template-columns:1.12fr 1fr;gap:clamp(32px,7vw,88px)}
-.section-title,.project,.work,.story{display:flex;align-items:center}
-.section-title{justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--line);min-height:56px}
+.section-title,.work,.story{display:flex;align-items:center}
+.section-title{justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--line);min-height:58px}
 .section-title a{font-size:14px;color:var(--ink);padding:10px 0}
 .section-title a:hover{text-decoration:underline;text-underline-offset:4px}
 h2{font-size:22px;margin:0;letter-spacing:.03em}
-.story,.project{min-height:90px;border-bottom:1px solid var(--line);gap:14px;padding:15px 0}
+.story,.work{min-height:90px;border-bottom:1px solid var(--line);padding:15px 0}
 .story{flex-direction:column;align-items:start;justify-content:center;gap:3px;font-size:17px;font-weight:550;line-height:1.6}
 .story small,.work small{font-size:13.5px;color:var(--sub);font-weight:400;display:block}
-.work{flex:1;gap:14px;font-weight:550;font-size:17px;line-height:1.7}
+.work{gap:14px;font-weight:550;font-size:17px;line-height:1.7}
 .work img,.work svg{width:46px;height:46px;border-radius:12px;flex:none}
-.action{padding:9px 15px;border-radius:999px;color:var(--ink);font-size:14px;
-  background:var(--surface);border:1px solid var(--line)}
-.action:hover{border-color:currentColor}
-.work:only-child::after{content:"→";margin-left:auto;color:var(--ink);font-weight:400}
+.work::after{content:"→";margin-left:auto;color:var(--ink);font-weight:400}
 footer{padding:36px 0;text-align:center;color:var(--sub);font-size:13.5px}
 footer a{display:inline-block;padding:6px 10px}
 footer p{margin:0}
-@media(prefers-color-scheme:dark){
-  .intro{background:#182f2e;color:#f4efe0}
-  .intro img{filter:brightness(.68) saturate(.78)}
-}
 @media(max-width:780px){
   .columns{grid-template-columns:1fr;gap:34px}
-  .intro{justify-content:start;min-height:252px;padding:25px 24px;margin:12px 0 30px}
-  .intro img{height:80%;min-width:100%;object-fit:cover;object-position:80% center;inset:auto 0 0 auto;mask-image:linear-gradient(transparent,#000 46%)}
-  .story,.project{min-height:82px}
+  .intro{margin:10px 0 28px;border-radius:16px}
+  .story,.work{min-height:82px}
 }
 @media(max-width:480px){
   .wrap{width:calc(100% - 36px)}
-  .intro img{height:68%;right:-20px}
-  .intro p{font-size:14px;margin-top:4px;letter-spacing:0}
   .work{gap:10px}
   .work small{font-size:13px}
 }
 </style>
-<link rel="stylesheet" href="/navigation.css">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/navigation.css?v=3">
 </head>
 <body>
 <nav class="site-nav" aria-label="站点导航">
@@ -72,30 +52,28 @@ footer p{margin:0}
   <a href="/" aria-current="page">主页</a>
   <a href="https://blog.cxyxl.cn/">博客</a>
   <a href="/reverb/" aria-label="余音首页">余音</a>
-  <a href="/reverb/download.html" aria-label="下载余音">下载</a>
-  <a class="tool" href="mailto:ailurus@foxmail.com" aria-label="邮件联系我" title="邮件联系我">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-      <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>
+  <button type="button" class="theme-toggle" aria-label="切换明暗模式">
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <path d="M20.8 15.2A9 9 0 0 1 8.8 3.2a9 9 0 1 0 12 12Z"/>
     </svg>
-  </a>
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/>
+    </svg>
+  </button>
 </nav>
-<main class="wrap">
-  <header class="intro">
-    <img src="/hills.svg" alt="">
-    <h1>你好，我是 cxyxl</h1>
-    <p>写些文章，也做些自己常用的应用。</p>
-  </header>
+<main class="wrap" aria-label="cxyxl 的文章与作品">
+  <img class="intro" src="/hills.svg" width="730" height="264" alt="">
   <div class="columns">
     <section aria-labelledby="reading">
       <div class="section-title">
         <h2 id="reading">文章选读</h2>
         <a href="https://blog.cxyxl.cn/">全部文章 →</a>
       </div>
-      <a class="story" href="https://blog.cxyxl.cn/articles/about-zhengzhou/">
-        <small>随笔</small>关于郑州的记忆
+      <a class="story" href="https://blog.cxyxl.cn/articles/the-price-of-silence/">
+        <small>评论</small>沉默的代价
       </a>
-      <a class="story" href="https://blog.cxyxl.cn/articles/claude-code-codex-design/">
-        <small>技术</small>谈谈 Claude Code 与 Codex 的设计差异
+      <a class="story" href="https://blog.cxyxl.cn/articles/lao-qiang/">
+        <small>随笔</small>老墙
       </a>
       <a class="story" href="https://blog.cxyxl.cn/articles/heroes-in-dark-times/">
         <small>读书</small>「英雄志」：在黑暗时代里坚持做正确的事
@@ -103,37 +81,30 @@ footer p{margin:0}
     </section>
     <section id="works" aria-labelledby="projects">
       <div class="section-title"><h2 id="projects">作品</h2></div>
-      <div class="project">
-        <a class="work" href="/reverb/">
-          <img src="/reverb/icon.png" alt="" width="46" height="46">
-          <span>余音 Reverb<small>听播客、音乐和广播电台</small></span>
-        </a>
-        <a class="action" href="/reverb/download.html" aria-label="下载余音">下载</a>
-      </div>
-      <div class="project">
-        <a class="work" href="/tothemoon/">
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <rect width="48" height="48" fill="#27354b"/>
-            <circle cx="29" cy="17" r="10" fill="#ffd68c"/>
-            <circle cx="33" cy="13" r="9" fill="#27354b"/>
-            <path fill="#8391ad" d="M0 42h9v-5h8v-5h8v-5h8v21H0z"/>
-            <path fill="#485573" d="M41 48V32l-8-5v21z"/>
-            <path fill="#fff" d="m12 12 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
-          </svg>
-          <span>去月球 To The Moon<small>用气压计记录爬楼层数 · Android</small></span>
-        </a>
-      </div>
-      <div class="project">
-        <a class="work" href="/christmas/">
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <rect width="48" height="48" fill="#d9e7dc"/>
-            <path d="M24 9 12 26h5L8 38h32L31 26h5Z" fill="#286557"/>
-            <path d="m24 4 2 4 5 .6-3.5 3 .8 5L24 14l-4.3 2.6.8-5-3.5-3 5-.6Z" fill="#dfac48"/>
-            <circle cx="22" cy="23" r="2" fill="white"/><circle cx="29" cy="29" r="2" fill="#f6b145"/>
-          </svg>
-          <span>3D 圣诞树<small>用 Three.js 搭建的互动小景</small></span>
-        </a>
-      </div>
+      <a class="work" href="/reverb/">
+        <img src="/reverb/icon.png" alt="" width="46" height="46">
+        <span>余音 Reverb<small>听播客、音乐和广播电台</small></span>
+      </a>
+      <a class="work" href="/tothemoon/">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <rect width="48" height="48" fill="#27354b"/>
+          <circle cx="29" cy="17" r="10" fill="#ffd68c"/>
+          <circle cx="33" cy="13" r="9" fill="#27354b"/>
+          <path fill="#8391ad" d="M0 42h9v-5h8v-5h8v-5h8v21H0z"/>
+          <path fill="#485573" d="M41 48V32l-8-5v21z"/>
+          <path fill="#fff" d="m12 12 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
+        </svg>
+        <span>去月球 To The Moon<small>用气压计记录爬楼层数 · Android</small></span>
+      </a>
+      <a class="work" href="/christmas/">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <rect width="48" height="48" fill="#d9e7dc"/>
+          <path d="M24 9 12 26h5L8 38h32L31 26h5Z" fill="#286557"/>
+          <path d="m24 4 2 4 5 .6-3.5 3 .8 5L24 14l-4.3 2.6.8-5-3.5-3 5-.6Z" fill="#dfac48"/>
+          <circle cx="22" cy="23" r="2" fill="white"/><circle cx="29" cy="29" r="2" fill="#f6b145"/>
+        </svg>
+        <span>3D 圣诞树<small>用 Three.js 搭建的互动小景</small></span>
+      </a>
     </section>
   </div>
 </main>
