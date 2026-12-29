@@ -27,7 +27,7 @@ body{margin:0;background:var(--bg);color:var(--fg);
 a{color:var(--accent)}
 
 /* ── 首屏 ── */
-header{padding:84px 0 64px;text-align:center}
+header{padding:40px 0 44px;text-align:center}
 header img.logo{width:108px;height:108px;border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.16)}
 h1{font-size:40px;letter-spacing:.04em;margin:22px 0 6px;font-weight:700}
 .slogan{color:var(--gold);font-size:17px;letter-spacing:.22em;margin:0 0 18px}
@@ -36,7 +36,12 @@ h1{font-size:40px;letter-spacing:.04em;margin:22px 0 6px;font-weight:700}
 .badge{border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-size:14px;color:var(--sub);background:var(--surface)}
 .cta{display:inline-block;margin-top:24px;padding:11px 30px;border-radius:999px;background:var(--accent);color:var(--bg);font-weight:600;text-decoration:none}
 .cta:hover{filter:brightness(1.08)}
-.rule{width:44px;height:3px;border-radius:2px;background:var(--gold);margin:30px auto 0}
+@media(max-width:540px){
+  header{padding:24px 0}
+  header img.logo{width:88px;height:88px;border-radius:20px}
+  h1{font-size:32px;margin-top:12px}
+  .pitch{font-size:17px}
+}
 
 /* ── 通用区块 ── */
 section{padding:56px 0}
@@ -71,26 +76,24 @@ h2{font-size:23px;margin:0 0 8px}
 
 footer{border-top:1px solid var(--line);margin-top:40px;padding:32px 0 60px;color:var(--sub);font-size:14.5px;text-align:center}
 footer a{margin:0 8px}
-/* 右上角 GitHub 导流：三角形贴角，不占正文宽度；深色底 + 白色图标在浅/深主题下都能认出来。 */
-.gh-corner{position:fixed;top:0;right:0;width:96px;height:96px;z-index:60;
-  color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.16))}
-.gh-corner svg{display:block;width:100%;height:100%}
-.gh-corner .gh-fold{fill:#24292f}
-.gh-corner:hover .gh-fold{fill:#3a4149}
-.gh-corner:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
-@media(max-width:640px){.gh-corner{width:72px;height:72px}}
-@media(prefers-reduced-motion:no-preference){.gh-corner{transition:filter .15s}}
 </style>
+<link rel="stylesheet" href="/navigation.css">
 <link rel="stylesheet" href="author.css">
 <script src="author.js" defer></script>
 </head>
 <body>
-<a class="gh-corner" href="https://github.com/cxyxlxdm/reverb" target="_blank" rel="noopener" aria-label="在 GitHub 查看余音源码" title="在 GitHub 查看源码">
-<svg viewBox="0 0 100 100" aria-hidden="true">
-<path class="gh-fold" d="M0 0h100v100z"/>
-<path fill="currentColor" transform="translate(58 8) scale(1.25)" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+<nav class="site-nav" aria-label="站点导航">
+  <a class="wordmark" href="/">cxyxl</a>
+  <a href="/" aria-label="返回主页" title="返回主页">主页</a>
+  <a href="https://blog.cxyxl.cn/">博客</a>
+  <a href="/reverb/" aria-label="余音首页" aria-current="page">余音</a>
+  <a href="/reverb/download.html" aria-label="下载余音">下载</a>
+  <a class="tool" href="https://github.com/cxyxlxdm/reverb" target="_blank" rel="noopener" aria-label="在 GitHub 查看余音源码" title="在 GitHub 查看源码">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
 </svg>
 </a>
+</nav>
 
 <header>
   <div class="wrap">
@@ -98,6 +101,7 @@ footer a{margin:0 8px}
     <h1>余音 Reverb</h1>
     <p class="slogan">余音绕梁 · 隽永悠长</p>
     <p class="pitch">一款安静的播客客户端。常听的播客、音乐和歌单都能放到首页。无需注册，无广告，收听记录留在本机。</p>
+    <a class="cta" href="download.html">下载余音</a>
     <div class="badges">
       <span class="badge">HarmonyOS NEXT</span>
       <span class="badge">Android</span>
@@ -105,8 +109,6 @@ footer a{margin:0 8px}
       <span class="badge">macOS</span>
       <span class="badge">零后端 · 无账号 · 无广告</span>
     </div>
-    <div class="rule"></div>
-    <a class="cta" href="download.html">下载余音</a>
   </div>
 </header>
 

@@ -7,6 +7,9 @@ App 包里写死的 URL 依赖这个路径,不能改(见下方「目录结构不
 【网站】上传到 cxyxl.cn/reverb/  ← 域名已定为 cxyxl.cn(登记主体域名)
   index.html          官网首页(图标已内联，截图见 shots/)
   download.html       全平台下载页(镜像优先、GitHub 兜底;不通过应用市场分发)
+  ../hills.svg        站点主页插图，发布在域名根目录
+  ../navigation.css   站点主页与余音页面共用的导航，发布在域名根目录
+  icon.png            站点主页作品列表的余音图标
   author.css / author.js  首页与下载页共用的作者入口样式和二维码弹窗
   wechat.png          微信公众号二维码原图
   xiaohongshu.jpg     小红书个人名片原图

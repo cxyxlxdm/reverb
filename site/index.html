@@ -18,73 +18,131 @@
 body{margin:0;background:var(--bg);color:var(--fg);
   font:16px/1.75 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
-.wrap{max-width:760px;margin:0 auto;padding:72px 22px 60px}
-a{color:var(--accent)}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
-h1{font-size:30px;line-height:1.3;margin:0}
-.blog{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 18px;
-  background:var(--surface);border:1px solid var(--line);border-radius:999px;
-  color:var(--fg);font-size:15px;font-weight:500;text-decoration:none}
-.blog svg{color:var(--accent)}
-.blog:hover{border-color:var(--accent)}
-.blog:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.tag{color:var(--sub);font-size:15px;margin:0 0 44px}
-.rule{width:40px;height:3px;background:var(--gold);border-radius:2px;margin:0 0 40px}
-h2{font-size:15px;color:var(--sub);font-weight:600;letter-spacing:.04em;margin:0 0 14px}
-.card{display:block;background:var(--surface);border:1px solid var(--line);
-  border-radius:16px;padding:22px 24px;text-decoration:none;color:inherit;
-  transition:border-color .15s, transform .15s}
-.card:hover{border-color:var(--accent);transform:translateY(-1px)}
-.card h3{margin:0 0 4px;font-size:19px}
-.card p{margin:0;color:var(--sub);font-size:14.5px}
-footer{border-top:1px solid var(--line);margin-top:56px;padding-top:26px;
-  color:var(--sub);font-size:14px;text-align:center}
-footer a{display:inline-block;margin:0 8px}
+.wrap{width:min(960px,calc(100% - 44px));margin:auto}
+a{text-decoration:none;color:inherit}
+a:hover{color:var(--ink)}
+a:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.intro{position:relative;isolation:isolate;overflow:hidden;background:#e9ebdc;color:#173f38;
+  border-radius:22px;display:flex;flex-direction:column;justify-content:center;
+  padding:32px clamp(24px,5vw,58px);min-height:264px;margin:20px 0 46px}
+.intro img{position:absolute;inset:0 0 0 auto;height:100%;z-index:-1;mask-image:linear-gradient(to right,transparent 10%,#000 55%)}
+h1{font-family:Georgia,"Songti SC",serif;font-size:clamp(32px,4vw,42px);letter-spacing:.01em;line-height:1.4;margin:0}
+.intro p{margin:10px 0 0;font-size:16px;letter-spacing:.05em}
+.columns{display:grid;grid-template-columns:1.12fr 1fr;gap:clamp(32px,7vw,88px)}
+.section-title,.project,.work,.story{display:flex;align-items:center}
+.section-title{justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--line);min-height:56px}
+.section-title a{font-size:14px;color:var(--ink);padding:10px 0}
+.section-title a:hover{text-decoration:underline;text-underline-offset:4px}
+h2{font-size:22px;margin:0;letter-spacing:.03em}
+.story,.project{min-height:90px;border-bottom:1px solid var(--line);gap:14px;padding:15px 0}
+.story{flex-direction:column;align-items:start;justify-content:center;gap:3px;font-size:17px;font-weight:550;line-height:1.6}
+.story small,.work small{font-size:13.5px;color:var(--sub);font-weight:400;display:block}
+.work{flex:1;gap:14px;font-weight:550;font-size:17px;line-height:1.7}
+.work img,.work svg{width:46px;height:46px;border-radius:12px;flex:none}
+.action{padding:9px 15px;border-radius:999px;color:var(--ink);font-size:14px;
+  background:var(--surface);border:1px solid var(--line)}
+.action:hover{border-color:currentColor}
+.work:only-child::after{content:"→";margin-left:auto;color:var(--ink);font-weight:400}
+footer{padding:36px 0;text-align:center;color:var(--sub);font-size:13.5px}
+footer a{display:inline-block;padding:6px 10px}
+footer p{margin:0}
+@media(prefers-color-scheme:dark){
+  .intro{background:#182f2e;color:#f4efe0}
+  .intro img{filter:brightness(.68) saturate(.78)}
+}
+@media(max-width:780px){
+  .columns{grid-template-columns:1fr;gap:34px}
+  .intro{justify-content:start;min-height:252px;padding:25px 24px;margin:12px 0 30px}
+  .intro img{height:80%;min-width:100%;object-fit:cover;object-position:80% center;inset:auto 0 0 auto;mask-image:linear-gradient(transparent,#000 46%)}
+  .story,.project{min-height:82px}
+}
+@media(max-width:480px){
+  .wrap{width:calc(100% - 36px)}
+  .intro img{height:68%;right:-20px}
+  .intro p{font-size:14px;margin-top:4px;letter-spacing:0}
+  .work{gap:10px}
+  .work small{font-size:13px}
+}
 </style>
+<link rel="stylesheet" href="/navigation.css">
 </head>
 <body>
-<div class="wrap">
-
-  <header>
-    <h1>cxyxl</h1>
-    <a class="blog" href="https://blog.cxyxl.cn/">
-      博客
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 13 13 3M4 3h9v9"/>
-      </svg>
-    </a>
+<nav class="site-nav" aria-label="站点导航">
+  <a class="wordmark" href="/">cxyxl</a>
+  <a href="/" aria-current="page">主页</a>
+  <a href="https://blog.cxyxl.cn/">博客</a>
+  <a href="/reverb/" aria-label="余音首页">余音</a>
+  <a href="/reverb/download.html" aria-label="下载余音">下载</a>
+  <a class="tool" href="mailto:ailurus@foxmail.com" aria-label="邮件联系我" title="邮件联系我">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+      <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>
+    </svg>
+  </a>
+</nav>
+<main class="wrap">
+  <header class="intro">
+    <img src="/hills.svg" alt="">
+    <h1>你好，我是 cxyxl</h1>
+    <p>写些文章，也做些自己常用的应用。</p>
   </header>
-  <p class="tag">个人开发的应用与作品。</p>
-  <div class="rule"></div>
-
-  <h2>应用</h2>
-
-  <a class="card" href="/reverb/">
-    <h3>余音 Reverb</h3>
-    <p>播客客户端 · Android / macOS / HarmonyOS · 纯客户端，无后端、无账号、无广告</p>
-  </a>
-
-  <a class="card" href="/tothemoon/" style="margin-top:14px">
-    <h3>去月球 To The Moon</h3>
-    <p>Android · 气压计计层 · 每次爬楼一句金句 · 无账号、无社交、数据只存本机</p>
-  </a>
-
-  <h2 style="margin-top:38px">小玩意</h2>
-
-  <a class="card" href="/christmas/">
-    <h3>3D 圣诞树</h3>
-    <p>Three.js 实时渲染 · 场景代码由本地部署的 <b style="color:var(--gold);font-weight:600">Qwen4-35B-A3B</b> 生成，未调用云端 API</p>
-  </a>
-
+  <div class="columns">
+    <section aria-labelledby="reading">
+      <div class="section-title">
+        <h2 id="reading">文章选读</h2>
+        <a href="https://blog.cxyxl.cn/">全部文章 →</a>
+      </div>
+      <a class="story" href="https://blog.cxyxl.cn/articles/about-zhengzhou/">
+        <small>随笔</small>关于郑州的记忆
+      </a>
+      <a class="story" href="https://blog.cxyxl.cn/articles/claude-code-codex-design/">
+        <small>技术</small>谈谈 Claude Code 与 Codex 的设计差异
+      </a>
+      <a class="story" href="https://blog.cxyxl.cn/articles/heroes-in-dark-times/">
+        <small>读书</small>「英雄志」：在黑暗时代里坚持做正确的事
+      </a>
+    </section>
+    <section id="works" aria-labelledby="projects">
+      <div class="section-title"><h2 id="projects">作品</h2></div>
+      <div class="project">
+        <a class="work" href="/reverb/">
+          <img src="/reverb/icon.png" alt="" width="46" height="46">
+          <span>余音 Reverb<small>听播客、音乐和广播电台</small></span>
+        </a>
+        <a class="action" href="/reverb/download.html" aria-label="下载余音">下载</a>
+      </div>
+      <div class="project">
+        <a class="work" href="/tothemoon/">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <rect width="48" height="48" fill="#27354b"/>
+            <circle cx="29" cy="17" r="10" fill="#ffd68c"/>
+            <circle cx="33" cy="13" r="9" fill="#27354b"/>
+            <path fill="#8391ad" d="M0 42h9v-5h8v-5h8v-5h8v21H0z"/>
+            <path fill="#485573" d="M41 48V32l-8-5v21z"/>
+            <path fill="#fff" d="m12 12 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
+          </svg>
+          <span>去月球 To The Moon<small>用气压计记录爬楼层数 · Android</small></span>
+        </a>
+      </div>
+      <div class="project">
+        <a class="work" href="/christmas/">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <rect width="48" height="48" fill="#d9e7dc"/>
+            <path d="M24 9 12 26h5L8 38h32L31 26h5Z" fill="#286557"/>
+            <path d="m24 4 2 4 5 .6-3.5 3 .8 5L24 14l-4.3 2.6.8-5-3.5-3 5-.6Z" fill="#dfac48"/>
+            <circle cx="22" cy="23" r="2" fill="white"/><circle cx="29" cy="29" r="2" fill="#f6b145"/>
+          </svg>
+          <span>3D 圣诞树<small>用 Three.js 搭建的互动小景</small></span>
+        </a>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="wrap">
   <footer>
     <p>
-      <a href="/reverb/">余音 Reverb</a>·
-      <a href="/tothemoon/">去月球 To The Moon</a>·
-      <a href="/christmas/">3D 圣诞树</a>·
-      <a href="/reverb/privacy.html">隐私政策</a>·
       <a href="mailto:ailurus@foxmail.com">ailurus@foxmail.com</a>
+      <a href="/reverb/privacy.html">余音隐私政策</a>
     </p>
-
     <!-- 网站备案号。与 App 关于页的 APP备案号(…号-1A)是**两套序列**,别互相沿用 ——
          这次实际下发的是 -2,而不是当初预写的 -1。
          监管要求网站底部展示备案号并链到 beian.miit.gov.cn;登记平台复核看的就是这个首页。 -->
