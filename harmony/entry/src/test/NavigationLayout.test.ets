@@ -1,9 +1,22 @@
 import { reconcileLists } from '../main/ets/store/NavigationObjects';
 import { describe, it, expect } from '@ohos/hypium';
-import { editorBack, addTarget, cleanLayout, defaults, moveTarget, scene } from '../main/ets/store/NavigationLayout';
+import { removalImpact, editorBack, addTarget, cleanLayout, defaults, moveTarget, scene } from '../main/ets/store/NavigationLayout';
 
 export default function navigationLayoutTest(): void {
   describe('navigationLayout', () => {
+    it('closingSourcePreviewsAllScenesWithoutMutation', 0, () => {
+      const layout = defaults();
+      layout.scenes['daily'] = scene(['bilibili']);
+      layout.scenes['sleep'] = scene(['playlist:12345678-1234-1234-1234-123456789abc'], '', 'online');
+      const before = JSON.stringify(layout);
+      expect(removalImpact(layout, 'bilibili').count).assertEqual(1);
+      expect(removalImpact(layout, 'bilibili').fallback).assertTrue();
+      expect(removalImpact(layout, 'music').count).assertEqual(2);
+      expect(removalImpact(layout, 'music').fallback).assertTrue();
+      expect(removalImpact(layout, 'audius').count).assertEqual(1);
+      expect(removalImpact(layout, 'audius').fallback).assertFalse();
+      expect(JSON.stringify(layout)).assertEqual(before);
+    });
     it('backCancelsReplacementBeforeCheckingDraft', 0, () => {
       const original = scene(['discover', 'inbox', 'music', 'library', 'downloads']);
       const moved = moveTarget(original, 2, 0);

@@ -1510,7 +1510,7 @@
     },
     {
       "name": "about_p_features",
-      "value": "· Discover: paste an RSS feed URL above to subscribe\n· Search: the search box is for pasting RSS feed URLs; recent links stay in a local history (delete one or clear all)\n· Share shows: create an image with the show artwork, title, description and Reverb branding\n· Updates: every episode from the shows you follow, newest first, on its own tab\n· Library: subscriptions, favorites, downloads, up next, history, notes and music. Import audio and matching LRC lyrics. Swipe to My music for favorites, the play queue, listening history and playlists.\n· Batch and shortcuts: tap an episode cover to open its channel; in Updates, Favorites, Downloads, History or a channel page, long-press a row and pick \"Select multiple\" to add the whole batch to Up next\n· Offline: download episodes to this device, optionally Wi-Fi only\n· Playback cache: episodes you play stay on this device and replay offline; loaded lists and artwork stay browsable without a connection, clearable in Settings\n· Playback: speed, skip, sleep timer, play modes (sequential / repeat one / shuffle), resume, background and lock screen controls; cast from the player to a TV or speaker on the same Wi-Fi\n· Transcript: on-device transcription (Chinese, English, Japanese, Korean and Cantonese), or read the publisher’s transcript when provided; full-text search and export as text or Markdown to share\n· Notes: mark the second a line lands on you and write a word about it; the Notes shelf turns them into a timeline you can tap back into\n· Show notes: swipe on the player page\n· Chapters: for episodes whose publisher ships a chapter list, the current chapter appears above the seek bar; tap to jump. The list is cached once fetched, so it works offline\n· Update reminders: get notified when a new episode lands\n· System backup: subscriptions, favorites, history, download records (links only), stamps, notes, listening stats and settings are backed up by the OS and migrate with device changes; audio and transcripts are not included\n· Appearance: dark/light/system, text size, accent colour, multiple languages\n· Enable Audius in Feature switches for online music."
+      "value": "· Discover: paste an RSS feed URL above to subscribe\n· Search: the search box is for pasting RSS feed URLs; recent links stay in a local history (delete one or clear all)\n· Share shows: create an image with the show artwork, title, description and Reverb branding\n· Updates: every episode from the shows you follow, newest first, on its own tab\n· Library: subscriptions, favorites, downloads, up next, history, notes and music. Import audio and matching LRC lyrics. Swipe to My music for favorites, the play queue, listening history and playlists.\n· Batch and shortcuts: tap an episode cover to open its channel; in Updates, Favorites, Downloads, History or a channel page, long-press a row and pick \"Select multiple\" to add the whole batch to Up next\n· Offline: download episodes to this device, optionally Wi-Fi only\n· Playback cache: episodes you play stay on this device and replay offline; loaded lists and artwork stay browsable without a connection, clearable in Settings\n· Playback: speed, skip, sleep timer, play modes (sequential / repeat one / shuffle), resume, background and lock screen controls; cast from the player to a TV or speaker on the same Wi-Fi\n· Transcript: on-device transcription (Chinese, English, Japanese, Korean and Cantonese), or read the publisher’s transcript when provided; full-text search and export as text or Markdown to share\n· Notes: mark the second a line lands on you and write a word about it; the Notes shelf turns them into a timeline you can tap back into\n· Show notes: swipe on the player page\n· Chapters: for episodes whose publisher ships a chapter list, the current chapter appears above the seek bar; tap to jump. The list is cached once fetched, so it works offline\n· Update reminders: get notified when a new episode lands\n· System backup: subscriptions, favorites, history, download records (links only), stamps, notes, listening stats and settings are backed up by the OS and migrate with device changes; audio and transcripts are not included\n· Appearance: dark/light/system, text size, accent colour, multiple languages\n· Enable Audius in Content and features for online music."
     },
     {
       "name": "about_h_philosophy",
@@ -2324,7 +2324,7 @@
     },
     {
       "name": "privacy_consent_bili",
-      "value": "Bilibili account link (optional). Open Settings → Linked accounts and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous."
+      "value": "Bilibili account link (optional). Open Library → Bilibili → Link account and sign in with a QR code or SMS code to read the accounts you follow and their latest posts, and listen to videos as episodes. Without signing in you can still browse public popular videos and search shows in the Bilibili section of Library. The sign-in cookie is stored only on this device in bilibili_auth.json, never in backups, exports or logs, and is deleted when you sign out. It is sent only to Bilibili own endpoints; keyword search and playback remain anonymous."
     },
     {
       "name": "translate_button",
@@ -2901,6 +2901,29 @@
     {"name": "library_no_listening", "value": "No listening yet"},
     {"name": "library_no_stamps", "value": "No stamps yet"},
     {"name": "library_stamps_one", "value": "%d stamp"},
-    {"name": "library_stamps_other", "value": "%d stamps"}
+    {"name": "library_stamps_other", "value": "%d stamps"},
+    {"name": "pref_listen", "value": "Listening"},
+    {"name": "pref_player", "value": "Playback controls"},
+    {"name": "pref_text", "value": "Transcripts and translation"},
+    {"name": "pref_preferences", "value": "Preferences"},
+    {"name": "pref_look", "value": "Appearance and language"},
+    {"name": "pref_content", "value": "Content and features"},
+    {"name": "pref_data", "value": "Data"},
+    {"name": "pref_storage", "value": "Downloads and storage"},
+    {"name": "pref_backup", "value": "Backup and transfer"},
+    {"name": "pref_support", "value": "Support"},
+    {"name": "pref_log", "value": "Logs and feedback"},
+    {"name": "pref_find", "value": "Search settings"},
+    {"name": "pref_hint", "value": "Search speed, cache, backup…"},
+    {"name": "pref_no_result", "value": "No matching settings"},
+    {"name": "pref_models", "value": "Offline models"},
+    {"name": "pref_speed_alias", "value": "Playback rate"},
+    {"name": "pref_model_alias", "value": "Recognition speech models translation"},
+    {"name": "pref_move", "value": "Move to a new phone · Reverb backup"},
+    {"name": "pref_opml", "value": "Transfer subscriptions · OPML"},
+    {"name": "pref_pair", "value": "Find nearby devices"},
+    {"name": "pref_lan_tip", "value": "Open sync on both devices and compare the codes. Deletions also sync."},
+    {"name": "pref_on", "value": "On"},
+    {"name": "pref_off", "value": "Off"}
   ]
 }

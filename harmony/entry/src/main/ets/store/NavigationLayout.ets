@@ -36,6 +36,26 @@ export function moduleId(id: string): string {
   if (/^channel:[a-f0-9]{64}$/.test(id)) return 'subscriptions';
   return id;
 }
+export interface RemovalImpact {
+  count: number;
+  fallback: boolean;
+}
+
+// 只计算确认框里的影响范围，确认前不能改用户场景。歌单固定入口也属于音乐模块。
+export function removalImpact(layout: Layout, source: string): RemovalImpact {
+  const impact: RemovalImpact = { count: 0, fallback: false };
+  Object.keys(layout.scenes).forEach((key: string) => {
+    const item = layout.scenes[key];
+    if (source === 'audius') {
+      if (item.musicLanding === 'online') impact.count++;
+    } else if (item.items.some((id: string) => moduleId(id) === source)) {
+      impact.count++;
+      if (item.items.every((id: string) => moduleId(id) === source)) impact.fallback = true;
+    }
+  });
+  return impact;
+}
+
 // 本端只注册商店档允许的目标。导入、模板和页面跳转共用此检查。
 export function allowed(id: string, music: boolean, bili: boolean): boolean {
   const key = moduleId(id);

@@ -57,6 +57,10 @@ import { TapGuard } from '../util/TapGuard';
  */
 const TAB_DOUBLE_TAP_MS: number = 380;
 
+interface SettingsRoute {
+  section: string;
+}
+
 interface MusicChart {
   genre: string;
 }
@@ -669,9 +673,14 @@ struct Index {
         .onDisAppear(() => { this.temporary = ''; })
         .hideTitleBar(true).padding({ top: this.topInset })
         .backgroundColor(this.scheme().background)
-    } else if (name === 'settings') {
+    } else if (name === 'settings' || name === 'settingSection') {
       NavDestination() {
         SettingsPage({
+          section: name === 'settings' ? '' : (_param as SettingsRoute).section,
+          onSection: (key: string) => {
+            const route: SettingsRoute = { section: key };
+            this.stack.pushPathByName('settingSection', route);
+          },
           scheme: this.scheme(),
           fontScale: this.fontScale(),
           // 传对象本体:设置页以 @ObjectLink 观察它,改了字段本页才会重渲(见 SettingsPage 注释)
@@ -686,7 +695,11 @@ struct Index {
             // 聚合开关里可能刚撤掉/加回「电台」这一格;可见下标与页身份要重新对齐。
             this.syncTabToVisible();
           },
-          onOpenTarget: (id: string) => { this.stack.pop(); this.selectTarget(id); },
+          onOpenTarget: (id: string) => {
+            if (name === 'settingSection') this.stack.pop(false);
+            this.stack.pop();
+            this.selectTarget(id);
+          },
           onOpenAbout: () => { this.stack.pushPathByName('about', null); },
           onOpenLicenses: () => { this.stack.pushPathByName('licenses', null); }
         })
