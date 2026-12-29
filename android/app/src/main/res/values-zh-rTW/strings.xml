@@ -1071,6 +1071,11 @@
     <string name="share_credit">附餘音 QR Code 和文字署名</string>
     <string name="share_scan">掃碼下載餘音</string>
     <string name="share_from">來自餘音 · Reverb</string>
+    <string name="music_pick_lyrics">摘詞</string>
+    <string name="music_share_lyrics">分享歌詞</string>
+    <string name="music_lyrics_limit">最多選 6 句，共 180 字</string>
+    <string name="music_prev_track">上一首</string>
+    <string name="music_next_track">下一首</string>
     <string name="music_share">分享歌曲</string>
     <string name="music_lyrics">歌詞</string>
     <string name="music_no_lyrics">暫無歌詞</string>

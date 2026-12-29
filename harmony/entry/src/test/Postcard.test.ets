@@ -8,6 +8,7 @@ export default function postcardTest(): void {
     it('sharesOnlyPublicSongLinks', 0, () => {
       const ep = Audius.episode('audius-track:a9', 'Demo', 'QA', 60);
       expect(new MusicShare(ep).caption).assertEqual('Demo — QA\nhttps://audius.co/embed/track/a9');
+      expect(new MusicShare(ep, ['A', 'B', 'A']).caption).assertEqual('A\nB\nA\nDemo — QA\nhttps://audius.co/embed/track/a9');
       ep.audioUrl = 'file:///private/test.wav';
       expect(new MusicShare(ep).caption).assertEqual('Demo — QA');
       ep.id = 'local-music:test.wav';

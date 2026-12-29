@@ -1071,6 +1071,11 @@
     <string name="share_credit">Include Reverb QR code and credit</string>
     <string name="share_scan">Scan to download Reverb</string>
     <string name="share_from">Shared from Reverb</string>
+    <string name="music_pick_lyrics">Select lines</string>
+    <string name="music_share_lyrics">Share lyrics</string>
+    <string name="music_lyrics_limit">Up to 6 lines and 180 characters</string>
+    <string name="music_prev_track">Previous track</string>
+    <string name="music_next_track">Next track</string>
     <string name="music_share">Share song</string>
     <string name="music_lyrics">Lyrics</string>
     <string name="music_no_lyrics">No lyrics available</string>

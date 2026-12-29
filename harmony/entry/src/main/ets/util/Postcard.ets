@@ -11,11 +11,15 @@ export class MusicShare {
   artist: string = '';
   caption: string = '';
 
-  constructor(ep: Episode | null) {
+  lyrics: string = '';
+
+  constructor(ep: Episode | null, excerpt: string[] = []) {
     if (ep === null) return;
     this.title = postcardText(ep.title);
     this.artist = postcardText(ep.podcastTitle);
+    this.lyrics = excerpt.map((s: string) => postcardText(s)).filter((s: string) => s.length > 0).join('\n');
     this.caption = [this.title, this.artist].filter((item: string) => item.length > 0).join(' — ');
+    if (this.lyrics.length > 0) this.caption = this.lyrics + '\n' + this.caption;
     if (Audius.valid(ep.id) && ep.audioUrl === ep.id) {
       this.caption += '\nhttps://audius.co/embed/track/' + ep.id.substring('audius-track:'.length);
     }

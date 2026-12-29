@@ -5,6 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MomentTest {
+    @Test fun selectedLyricsPreserveOrderWithoutHiddenAddresses() {
+        val ep = Episode("local-music:private.wav", "Demo", "", "", "", "QA")
+        val song = MusicShare(ep, listOf("A", "file:///private/x", "B", "A"))
+        assertEquals("A\nB\nA", song.lyrics)
+        assertEquals("A\nB\nA\nDemo — QA", song.caption)
+    }
+
     @Test fun shareMusicWithoutExposingStreamFileOrPrivateFields() {
         val song = Episode("netease-track:18", "夜航 https://private.invalid/key", "private", "netease://track/18", "", "山海")
         assertEquals("夜航 — 山海\nhttps://music.163.com/song?id=18", MusicShare(song).caption)

@@ -377,7 +377,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                         }
                     }
                 }
-                1 -> if (music) MusicLyrics(episode, position, pagerState.currentPage == 1) else ShownotesPage(episode)
+                1 -> if (music) MusicLyrics(episode, position, pagerState.currentPage == 1) { sharedSong = it } else ShownotesPage(episode)
                 else -> TranscriptPane(
                     episode = episode,
                     store = container.transcriptStore,
@@ -579,7 +579,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (!liveNoTimeline) {
-                PrevNextButton(next = false, enabled = hasPrev) { PlayerController.previous() }
+                PrevNextButton(music = music, next = false, enabled = hasPrev) { PlayerController.previous() }
                 if (!music) SkipButton(seconds = backSec, forward = false) { PlayerController.skipBackward() }
             }
             if (liveNoTimeline && (reconnecting || buffering)) {
@@ -606,7 +606,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             }
             if (!liveNoTimeline) {
                 if (!music) SkipButton(seconds = fwdSec, forward = true) { PlayerController.skipForward() }
-                PrevNextButton(next = true, enabled = hasNext) { PlayerController.next() }
+                PrevNextButton(music = music, next = true, enabled = hasNext) { PlayerController.next() }
             }
         }
 
@@ -660,7 +660,9 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
     }
 
     sharedSong?.let { song ->
-        SharePreview(stringResource(R.string.music_share), "reverb-song.png", song.caption,
+        val isLyrics = song.lyrics.isNotEmpty()
+        SharePreview(stringResource(if (isLyrics) R.string.music_share_lyrics else R.string.music_share),
+            if (isLyrics) "reverb-lyrics.png" else "reverb-song.png", song.caption,
             onDismiss = { sharedSong = null }) { branded ->
             ShareCards.musicCard(ctx, song, branded)
         }
@@ -1218,11 +1220,16 @@ private fun formatSpeed(speed: Float): String =
 
 /** 上一集 / 下一集按钮:不可用时置灰。 */
 @Composable
-private fun PrevNextButton(next: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun PrevNextButton(music: Boolean, next: Boolean, enabled: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(
             if (next) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious,
-            contentDescription = stringResource(if (next) R.string.a11y_next else R.string.a11y_prev),
+            contentDescription = stringResource(when {
+                music && next -> R.string.music_next_track
+                music -> R.string.music_prev_track
+                next -> R.string.a11y_next
+                else -> R.string.a11y_prev
+            }),
             tint = if (enabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
             modifier = Modifier.size(25.dp)
         )

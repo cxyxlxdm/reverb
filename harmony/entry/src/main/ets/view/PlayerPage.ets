@@ -7,7 +7,7 @@ import { ResumeContext } from '../util/ResumeContext';
 import { Audius, isMusic, musicKey } from '../net/Audius';
 import { PlayModeButton } from './Components';
 import { MusicRecord, MusicLyrics } from './MusicLibrary';
-import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
+import { Theme, Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { PlayerController } from '../playback/PlayerController';
 import { AppContainer } from '../AppContainer';
@@ -265,7 +265,11 @@ export struct PlayerPage {
         this.coverPage()
         if (isMusic(this.player.current)) {
           MusicLyrics({ player: this.player, scheme: this.scheme, clock: this.player.clock,
-            songId: this.player.current?.id ?? '', active: this.page === 1 })
+            songId: this.player.current?.id ?? '', active: this.page === 1,
+            onShare: (lines: string[]) => {
+              this.sharedSong = new MusicShare(this.player.current, lines);
+              this.showMusicShare = true;
+            } })
         } else {
           this.shownotePage()
         }
@@ -621,7 +625,7 @@ export struct PlayerPage {
         // 直播没有上一集/下一集,也没有可跳的时间轴:四颗键里只留主播放键
         this.iconBtn($r('sys.media.ohos_ic_public_play_last'), 22,
           () => !this.liveNoTimeline() && this.player.hasPrev,
-          L.s('a11y_prev'), () => this.player.previous())
+          L.s(isMusic(this.player.current) ? 'music_prev_track' : 'a11y_prev'), () => this.player.previous())
         if (!this.liveNoTimeline() && !isMusic(this.player.current)) {
           this.skipBtn(false)
         }
@@ -643,7 +647,7 @@ export struct PlayerPage {
         }
         this.iconBtn($r('sys.media.ohos_ic_public_play_next'), 22,
           () => !this.liveNoTimeline() && this.player.hasNext,
-          L.s('a11y_next'), () => this.player.next())
+          L.s(isMusic(this.player.current) ? 'music_next_track' : 'a11y_next'), () => this.player.next())
       }
       .justifyContent(FlexAlign.Center)
       .width('100%')
@@ -883,9 +887,10 @@ export struct PlayerPage {
   @Builder
   musicPreview() {
     Stack() {
-      MusicShareCard({ scheme: this.scheme, song: this.sharedSong, branded: this.musicBranded })
+      MusicShareCard({ scheme: Theme.scheme(2, 0, true), song: this.sharedSong, branded: this.musicBranded })
         .id(this.musicBranded ? 'song-credit' : 'song-card').position({ x: -2000, y: 0 })
-      SharePreview({ scheme: this.scheme, title: L.s('music_share'), caption: this.sharedSong.caption,
+      SharePreview({ scheme: this.scheme, title: L.s(this.sharedSong.lyrics.length > 0 ? 'music_share_lyrics' : 'music_share'),
+        caption: this.sharedSong.caption,
         render: (branded: boolean) => this.musicPNG(branded), close: () => { this.showMusicShare = false; } })
     }.width('100%').height('100%')
   }
@@ -896,7 +901,8 @@ export struct PlayerPage {
     if (!this.showMusicShare) return null;
     const ui = this.getUIContext();
     const ctx = ui.getHostContext() as common.UIAbilityContext;
-    return await snapshotToPng(ui, ctx, branded ? 'song-credit' : 'song-card', 'reverb-song.png');
+    return await snapshotToPng(ui, ctx, branded ? 'song-credit' : 'song-card',
+      this.sharedSong.lyrics.length > 0 ? 'reverb-lyrics.png' : 'reverb-song.png');
   }
 
   @Builder

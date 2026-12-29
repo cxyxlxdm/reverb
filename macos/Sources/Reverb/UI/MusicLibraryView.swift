@@ -166,28 +166,31 @@ struct MusicPlaybackPages<Cover: View>: View {
     let side: CGFloat
     @ViewBuilder let cover: () -> Cover
     @State private var page = 0
+    @State private var excerpt: MusicShare?
 
     var body: some View {
         VStack(spacing: 10) {
             #if os(iOS)
             TabView(selection: $page) {
                 cover().tag(0)
-                MusicLyrics(ep: ep, active: page == 1).id(ep.id).tag(1)
+                MusicLyrics(ep: ep, active: page == 1) { excerpt = $0 }.id(ep.id).tag(1)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: side + 10)
             #else
-            if page == 0 {
-                cover()
-            } else {
-                MusicLyrics(ep: ep, active: true).id(ep.id).frame(height: side)
-            }
+            ZStack {
+                if page == 0 { cover() }
+                MusicLyrics(ep: ep, active: page == 1) { excerpt = $0 }
+                    .id(ep.id).opacity(page == 1 ? 1 : 0)
+                    .allowsHitTesting(page == 1).accessibilityHidden(page != 1)
+            }.frame(height: side)
             #endif
             Picker("音乐", selection: $page) {
                 Text("封面").tag(0)
                 Text("歌词").tag(1)
             }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 200)
         }
+        .sheet(item: $excerpt) { MusicSharePreview(song: $0) }
     }
 }
 
@@ -195,6 +198,10 @@ private struct MusicLyrics: View {
     @EnvironmentObject var player: PlayerController
     let ep: Episode
     let active: Bool
+    let onShare: (MusicShare) -> Void
+    @State private var selecting = false
+    @State private var selected = Set<Int>()
+    @State private var limit = false
     @State private var lines: [(Int, String)] = []
     @EnvironmentObject private var env: AppEnvironment
     @State private var loading = true
@@ -216,36 +223,17 @@ private struct MusicLyrics: View {
                     }
                 }.foregroundStyle(.secondary).multilineTextAlignment(.center)
             } else {
-                let current = active ? lines.lastIndex { $0.0 <= player.positionMs } : nil
-                GeometryReader { proxy in
-                    ScrollViewReader { scroll in
-                        ScrollView {
-                            LazyVStack(spacing: 0) {
-                                ForEach(lines.indices, id: \.self) { index in
-                                    let line = lines[index]
-                                    Button {
-                                        if player.current?.id == ep.id { player.seek(toMs: line.0) }
-                                    } label: {
-                                        Text(verbatim: line.1)
-                                            .font(current == index ? .headline : .body)
-                                            .foregroundStyle(current == index ? Color.accentColor : Color.secondary)
-                                            .multilineTextAlignment(.center)
-                                            .frame(maxWidth: .infinity, minHeight: 44)
-                                            .contentShape(Rectangle())
-                                    }.buttonStyle(.plain).id(index)
-                                }
-                            }.padding(.vertical, max(0, (proxy.size.height - 44) / 2))
-                        }
-                        .task(id: current) {
-                            guard active else { return }
-                            await Task.yield()
-                            if !Task.isCancelled {
-                                withAnimation { scroll.scrollTo(current ?? 0, anchor: .center) }
-                            }
-                        }
+                VStack(spacing: 0) {
+                    selectionBar
+                    if limit {
+                        Text("最多选 6 句，共 180 字").font(.caption).foregroundStyle(.secondary)
                     }
+                    lyricList
                 }
             }
+        }
+        .onChange(of: active) { visible in
+            if !visible { cancel() }
         }
         .task(id: active ? attempt : -1) {
             guard active, loading else { return }
@@ -269,6 +257,97 @@ private struct MusicLyrics: View {
                 loading = false
             } catch {
                 if !Task.isCancelled { failed = true }
+            }
+        }
+    }
+
+    private func cancel() {
+        selecting = false
+        selected = []
+        limit = false
+    }
+
+    private func toggle(_ index: Int) {
+        selecting = true
+        var next = selected
+        if !next.insert(index).inserted { next.remove(index) }
+        limit = next.count > 6 || next.reduce(0) { $0 + lines[$1].1.count } > 180
+        if !limit { selected = next }
+    }
+
+    private func tap(_ index: Int) {
+        if selecting { toggle(index) }
+        else if player.current?.id == ep.id { player.seek(toMs: lines[index].0) }
+    }
+
+    private var selectionBar: some View {
+        HStack {
+            if selecting {
+                Button("取消", action: cancel)
+                Spacer()
+                Text(verbatim: "\(selected.count)/6").monospacedDigit().foregroundStyle(.secondary)
+                Spacer()
+                Button("分享歌词") {
+                    onShare(MusicShare(ep, excerpt: selected.sorted().map { lines[$0].1 }))
+                }.disabled(selected.isEmpty).accessibilityIdentifier("lyrics.share")
+            } else {
+                Spacer()
+                Button { selecting = true } label: {
+                    Label("摘词", systemImage: "quote.opening")
+                }.accessibilityIdentifier("lyrics.select")
+            }
+        }.buttonStyle(.borderless).font(.callout).frame(minHeight: 40)
+    }
+
+    private func row(_ index: Int, current: Int?) -> some View {
+        let picked = selected.contains(index)
+        let highlighted = selecting ? picked : index == current
+        return HStack {
+            if selecting {
+                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(picked ? Color.accentColor : Color.secondary)
+            }
+            Text(verbatim: lines[index].1)
+                .font(highlighted ? .headline : .body)
+                .foregroundStyle(highlighted ? Color.accentColor : Color.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .padding(.horizontal, 8)
+        .background(Color.accentColor.opacity(picked ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .gesture(LongPressGesture().exclusively(before: TapGesture()).onEnded { value in
+            switch value {
+            case .first: toggle(index)
+            case .second: tap(index)
+            }
+        })
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: lines[index].1))
+        .accessibilityAddTraits(picked ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { tap(index) }
+        .accessibilityAction(named: Text("摘词")) { toggle(index) }
+    }
+
+    private var lyricList: some View {
+        let current = active && !selecting ? lines.lastIndex { $0.0 <= player.positionMs } : nil
+        return GeometryReader { proxy in
+            ScrollViewReader { scroll in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(lines.indices, id: \.self) { index in
+                            row(index, current: current).id(index)
+                        }
+                    }.padding(.vertical, max(0, (proxy.size.height - 44) / 2))
+                }
+                .task(id: current) {
+                    guard active, !selecting else { return }
+                    await Task.yield()
+                    if !Task.isCancelled {
+                        withAnimation { scroll.scrollTo(current ?? 0, anchor: .center) }
+                    }
+                }
             }
         }
     }

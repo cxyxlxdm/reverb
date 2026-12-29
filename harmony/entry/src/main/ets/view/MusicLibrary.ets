@@ -697,6 +697,10 @@ export struct MusicLyrics {
   @Prop @Watch('load') songId: string;
   @Prop @Watch('visibilityChanged') active: boolean;
   clock: PlaybackClock = new PlaybackClock();
+  onShare: (lines: string[]) => void = () => {};
+  @State private selecting: boolean = false;
+  @State private selected: number[] = [];
+  @State private limit: boolean = false;
   @State private lines: MusicLine[] = [];
   @State private current: number = -1;
   private scroller: Scroller = new Scroller();
@@ -714,6 +718,7 @@ export struct MusicLyrics {
   }
 
   private load(): void {
+    this.cancel();
     const generation = ++this.generation;
     this.lines = [];
     this.current = -1;
@@ -729,10 +734,33 @@ export struct MusicLyrics {
   private visibilityChanged(): void {
     clearInterval(this.timer);
     this.current = -1;
+    this.cancel();
     if (this.active) this.timer = setInterval(() => { this.tick(); }, 250);
   }
 
+  private cancel(): void {
+    this.selecting = false;
+    this.selected = [];
+    this.limit = false;
+    this.current = -1;
+  }
+
+  private highlight(index: number): boolean {
+    return this.selecting ? this.selected.includes(index) : index === this.current;
+  }
+
+  private toggle(index: number): void {
+    this.selecting = true;
+    const next = this.selected.includes(index)
+      ? this.selected.filter((i: number) => i !== index) : this.selected.concat([index]);
+    let size: number = 0;
+    for (const i of next) size += this.lines[i].words.length;
+    this.limit = next.length > 6 || size > 180;
+    if (!this.limit) this.selected = next;
+  }
+
   private tick(): void {
+    if (this.selecting) return;
     let index = -1;
     for (let i = 0; i < this.lines.length && this.lines[i].time <= this.clock.positionMs; i++) index = i;
     if (this.current === index) return;
@@ -746,18 +774,51 @@ export struct MusicLyrics {
         Text(L.s(Audius.valid(this.songId) ? 'music_no_lyrics' : 'music_lyrics_hint'))
           .textAlign(TextAlign.Center).fontColor(this.scheme.onSurfaceVariant).padding(20)
       } else {
+        Row() {
+          if (this.selecting) {
+            Text(L.s('action_cancel')).height(44).fontColor(this.scheme.primary).onClick(() => this.cancel())
+            Blank()
+            Text(this.selected.length.toString() + '/6').fontSize(12).fontColor(this.scheme.onSurfaceVariant)
+            Blank()
+            Text(L.s('music_share_lyrics')).height(44).fontColor(this.scheme.primary)
+              .enabled(this.selected.length > 0).opacity(this.selected.length > 0 ? 1 : 0.4)
+              .onClick(() => {
+                if (this.player.current?.id !== this.songId || this.selected.length === 0) return;
+                this.onShare(this.lines.filter((line: MusicLine, index: number) => this.selected.includes(index))
+                  .map((line: MusicLine) => line.words));
+              })
+          } else {
+            Blank()
+            Text(L.s('music_pick_lyrics')).height(44).fontColor(this.scheme.primary)
+              .onClick(() => { this.selecting = true; })
+          }
+        }.width('100%').padding({ left: 22, right: 22 })
+        if (this.limit) {
+          Text(L.s('music_lyrics_limit')).fontColor(this.scheme.onSurfaceVariant).fontSize(12)
+        }
         List({ scroller: this.scroller }) {
           ForEach(this.lines, (line: MusicLine, index: number) => {
             ListItem() {
-              Text(line.words).width('100%').constraintSize({ minHeight: 48 }).padding(8)
-                .textAlign(TextAlign.Center).fontWeight(index === this.current ? FontWeight.Bold : FontWeight.Normal)
-                .fontColor(index === this.current ? this.scheme.primary : this.scheme.onSurfaceVariant)
-                .onClick(() => {
-                  if (this.player.current?.id === this.songId) this.player.seekTo(line.time);
-                })
+              Row() {
+                if (this.selecting) {
+                  Text(this.selected.includes(index) ? '✓' : '○').fontColor(this.scheme.primary).width(24)
+                }
+                Text(line.words).layoutWeight(1).textAlign(TextAlign.Center)
+                  .fontWeight(this.highlight(index) ? FontWeight.Bold : FontWeight.Normal)
+                  .fontColor(this.highlight(index) ? this.scheme.primary : this.scheme.onSurfaceVariant)
+              }.width('100%').constraintSize({ minHeight: 48 }).padding(8)
+                .margin({ top: 2, bottom: 2 }).borderRadius(12).backgroundColor(this.selected.includes(index)
+                  ? withAlpha(this.scheme.primary, 0.12) : Color.Transparent)
+                .gesture(GestureGroup(GestureMode.Exclusive,
+                  LongPressGesture({ duration: 500 }).onAction(() => this.toggle(index)),
+                  TapGesture().onAction(() => {
+                    if (this.selecting) this.toggle(index);
+                    else if (this.player.current?.id === this.songId) this.player.seekTo(line.time);
+                  })
+                ))
             }
           }, (line: MusicLine, index: number) => this.songId + ':' + index.toString())
-        }.width('100%').height('100%').scrollBar(BarState.Off)
+        }.width('100%').layoutWeight(1).scrollBar(BarState.Off)
       }
     }.width('100%').height('100%').justifyContent(FlexAlign.Center)
   }

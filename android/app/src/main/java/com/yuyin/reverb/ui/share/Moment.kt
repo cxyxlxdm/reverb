@@ -33,7 +33,8 @@ internal class Moment(
 }
 
 /** 打开预览时冻结曲目信息。只从通过校验的歌曲编号重建公开页面。 */
-internal class MusicShare(ep: Episode) {
+internal class MusicShare(ep: Episode, excerpt: List<String> = emptyList()) {
+    val lyrics = excerpt.map(Moment::clean).filter(String::isNotEmpty).joinToString("\n")
     val title = Moment.clean(ep.title)
     val artist = Moment.clean(ep.podcastTitle)
     val artwork = if (ep.isOnlineMusic) ep.artworkUrl else ""
@@ -46,6 +47,6 @@ internal class MusicShare(ep: Episode) {
             ?.let { "https://audius.co/embed/track/" + it }
         else -> null
     }
-    val caption = listOfNotNull(listOf(title, artist).filter { it.isNotEmpty() }.joinToString(" — "), page)
+    val caption = listOfNotNull(lyrics, listOf(title, artist).filter { it.isNotEmpty() }.joinToString(" — "), page)
         .filter { it.isNotEmpty() }.joinToString("\n")
 }

@@ -9,7 +9,10 @@ struct MusicShare: Identifiable {
     let artworkUrl: String
     let caption: String
 
-    init(_ ep: Episode) {
+    let lyrics: String
+
+    init(_ ep: Episode, excerpt: [String] = []) {
+        lyrics = excerpt.map(SoundMoment.clean).filter { !$0.isEmpty }.joined(separator: "\n")
         title = SoundMoment.clean(ep.title)
         artist = SoundMoment.clean(ep.podcastTitle)
         artworkUrl = ep.isOnlineMusic ? ep.artworkUrl : ""
@@ -23,7 +26,7 @@ struct MusicShare: Identifiable {
             }
         }
         let label = [title, artist].filter { !$0.isEmpty }.joined(separator: " — ")
-        caption = [label, url].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+        caption = [lyrics, label, url].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }
 
@@ -56,6 +59,40 @@ struct MusicPoster: View {
     }
 }
 
+struct LyricPoster: View {
+    let song: MusicShare
+    let artwork: Image?
+    let branded: Bool
+    private let ink = Color(red: 0.055, green: 0.078, blue: 0.086)
+    private let gold = Color(red: 0.91, green: 0.78, blue: 0.47)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            (artwork ?? CoverArt.fallback).resizable().scaledToFill()
+                .frame(width: 360, height: 160).clipped()
+                .overlay(LinearGradient(colors: [.clear, .clear, ink], startPoint: .top, endPoint: .bottom))
+                .overlay(alignment: .bottomLeading) {
+                    Text(verbatim: "“").font(.system(size: 62, weight: .bold, design: .serif))
+                        .foregroundStyle(gold).offset(x: 26, y: 45)
+                }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: song.lyrics)
+                    .font(.system(size: song.lyrics.count > 72 ? 18 : 21, weight: .medium, design: .serif))
+                    .lineSpacing(9).fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 108, alignment: .leading)
+                Rectangle().fill(gold).frame(width: 28, height: 1.5).padding(.vertical, 15)
+                Text(verbatim: song.title).font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.5, green: 0.82, blue: 0.75)).lineLimit(2)
+                Text(verbatim: song.artist).font(.system(size: 13)).lineLimit(1)
+                    .foregroundStyle(.white.opacity(0.7)).padding(.top, 6)
+            }.padding(.horizontal, 30).padding(.top, 26).padding(.bottom, 36)
+            if branded {
+                ShareFooter(compact: true).padding(.horizontal, 20).padding(.bottom, 20)
+            }
+        }.frame(width: 360, alignment: .leading).foregroundStyle(.white).background(ink)
+    }
+}
+
 struct MusicSharePreview: View {
     let song: MusicShare
     @State private var artwork: Image?
@@ -64,8 +101,14 @@ struct MusicSharePreview: View {
     var body: some View {
         Group {
             if ready {
-                SharePosterPreview(title: "分享歌曲", name: "reverb-song.png", caption: song.caption) { branded in
-                    MusicPoster(song: song, artwork: artwork, branded: branded)
+                if song.lyrics.isEmpty {
+                    SharePosterPreview(title: "分享歌曲", name: "reverb-song.png", caption: song.caption) { branded in
+                        MusicPoster(song: song, artwork: artwork, branded: branded)
+                    }
+                } else {
+                    SharePosterPreview(title: "分享歌词", name: "reverb-lyrics.png", caption: song.caption) { branded in
+                        LyricPoster(song: song, artwork: artwork, branded: branded)
+                    }
                 }
             } else {
                 ProgressView().frame(minWidth: 220, minHeight: 200)

@@ -68,6 +68,9 @@ final class SharePosterTests: XCTestCase {
             try check("footprint", enabled, FootprintPoster(stamps: stamps, branded: enabled))
             try check("moment", enabled, SoundPostcardFace(moment: SoundMoment(ep: ep, ms: 80000),
                 artwork: nil, words: "风穿过桥洞，有点像一声很长的告别。", link: nil, branded: enabled))
+            let excerpt = MusicShare(ep, excerpt: ["A", "file:///private/a", "B", "A"])
+            XCTAssertEqual(excerpt.caption, "A\nB\nA\n夜航船 — 城市的另一面")
+            try check("lyrics", enabled, LyricPoster(song: excerpt, artwork: nil, branded: enabled))
             try check("music", enabled, MusicPoster(song: MusicShare(ep), artwork: nil, branded: enabled))
             try check("month", enabled, StampMonthPoster(book: book, month: 202608, title: "2026 · 08", branded: enabled))
         }

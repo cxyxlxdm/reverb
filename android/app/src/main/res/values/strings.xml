@@ -1095,6 +1095,11 @@
     <string name="share_credit">附余音二维码和文字落款</string>
     <string name="share_scan">扫码下载余音</string>
     <string name="share_from">来自余音 · Reverb</string>
+    <string name="music_pick_lyrics">摘词</string>
+    <string name="music_share_lyrics">分享歌词</string>
+    <string name="music_lyrics_limit">最多选 6 句，共 180 字</string>
+    <string name="music_prev_track">上一首</string>
+    <string name="music_next_track">下一首</string>
     <string name="music_share">分享歌曲</string>
     <string name="music_lyrics">歌词</string>
     <string name="music_no_lyrics">暂无歌词</string>

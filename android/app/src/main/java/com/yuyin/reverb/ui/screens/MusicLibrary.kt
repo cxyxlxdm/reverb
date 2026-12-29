@@ -1,5 +1,6 @@
 package com.yuyin.reverb.ui.screens
 
+import com.yuyin.reverb.ui.share.MusicShare
 import com.yuyin.reverb.ui.theme.actionButtonColors
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.HorizontalPager
@@ -14,6 +15,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -203,8 +207,9 @@ internal fun MusicModeButton() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun MusicLyrics(ep: Episode, position: Long, active: Boolean) {
+internal fun MusicLyrics(ep: Episode, position: Long, active: Boolean, onShare: (MusicShare) -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as com.yuyin.reverb.ReverbApp).container
     val enabled by container.settingsStore.thirdPartyContentEnabled.collectAsState()
@@ -251,19 +256,72 @@ internal fun MusicLyrics(ep: Episode, position: Long, active: Boolean) {
     }
     val current = lyrics.indexOfLast { it.first <= position }
     val scroll = rememberLazyListState()
-    LaunchedEffect(current, active) {
-        if (active) scroll.animateScrollToItem(current.coerceAtLeast(0))
+    var selecting by remember(ep.id) { mutableStateOf(false) }
+    var selected by remember(ep.id) { mutableStateOf(emptySet<Int>()) }
+    var limit by remember(ep.id) { mutableStateOf(false) }
+    fun cancel() {
+        selecting = false
+        selected = emptySet()
+        limit = false
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        LazyColumn(state = scroll, modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = ((maxHeight - 48.dp) / 2).coerceAtLeast(0.dp))) {
-            itemsIndexed(lyrics) { index, line ->
-                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(index == current) {
-                    if (PlayerController.current.value?.id == ep.id) PlayerController.seekTo(line.first)
-                }.padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                    Text(line.second, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium,
-                        color = if (index == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (index == current) FontWeight.Bold else FontWeight.Normal)
+    fun toggle(index: Int) {
+        selecting = true
+        val next = if (index in selected) selected - index else selected + index
+        limit = next.size > 6 || next.sumOf { lyrics[it].second.length } > 180
+        if (!limit) selected = next
+    }
+    BackHandler(active && selecting) { cancel() }
+    LaunchedEffect(current, active, selecting) {
+        if (!active) cancel()
+        else if (!selecting) scroll.animateScrollToItem(current.coerceAtLeast(0))
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (selecting) {
+                TextButton(onClick = { cancel() }) { Text(stringResource(R.string.action_cancel)) }
+                Text("${selected.size}/6", modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelMedium)
+                TextButton(enabled = selected.isNotEmpty(), onClick = {
+                    onShare(MusicShare(ep, selected.sorted().map { lyrics[it].second }))
+                }) { Text(stringResource(R.string.music_share_lyrics)) }
+            } else {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { selecting = true }) {
+                    Icon(Icons.Rounded.FormatQuote, null, Modifier.size(18.dp))
+                    Text(stringResource(R.string.music_pick_lyrics))
+                }
+            }
+        }
+        if (limit) Text(stringResource(R.string.music_lyrics_limit), color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterHorizontally))
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            LazyColumn(state = scroll, modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = ((maxHeight - 48.dp) / 2).coerceAtLeast(0.dp))) {
+                itemsIndexed(lyrics) { index, line ->
+                    val picked = index in selected
+                    val highlight = if (selecting) picked else index == current
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 2.dp)
+                        .semantics { if (selecting) this.selected = picked }
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        .background(if (picked) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else Color.Transparent)
+                        .combinedClickable(
+                            onLongClickLabel = stringResource(R.string.music_pick_lyrics),
+                            onLongClick = { toggle(index) },
+                            onClick = {
+                                if (selecting) toggle(index)
+                                else if (PlayerController.current.value?.id == ep.id) PlayerController.seekTo(line.first)
+                            }
+                        ).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (selecting) Checkbox(checked = picked, onCheckedChange = null)
+                        Text(line.second, modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                            textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium,
+                            color = when {
+                                picked -> MaterialTheme.colorScheme.onSurface
+                                highlight -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            fontWeight = if (highlight) FontWeight.Bold else FontWeight.Normal)
+                    }
                 }
             }
         }
