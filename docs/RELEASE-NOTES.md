@@ -8,6 +8,35 @@
 > 文中提到的「商店包」是 2026-12-02 为审核临时拆出的历史渠道，已不再提交，也不代表当前下载到的是哪一版。
 > **例外（2026-12-19 起）**：HarmonyOS 端按华为应用商店上架要求做减法（发现页无推荐/关键词搜索、音阁无电台、功能开关去电台与三方内容），目标重新上架华为应用商店；其余三端分发方式不变。
 
+## 1.2.2 — 2026-12-29（Android / HarmonyOS / macOS / iOS）
+
+[官网下载](https://cxyxl.cn/reverb/download.html) · [完整更新日志](https://github.com/cxyxlxdm/reverb/blob/1.2.2/CHANGELOG.md)
+
+### 边听边看歌词
+
+- 音乐与播客共用播放页。听歌时切换「封面」和「歌词」，歌词随进度高亮。点一句就能从那里听起。
+- 四端支持导入同名 LRC 歌词。Android、iOS 和 macOS 打开网易云歌曲的歌词页时，按曲目编号请求同步歌词，不附带登录凭证。首次使用新版需要重新确认隐私说明。
+
+### 分享一首歌，或其中几句
+
+- 点「摘词」或长按一句，最多选 6 句、共 180 字。选词时暂停自动滚动，分享图按歌词原顺序排版。
+- 分享歌曲时优先展示歌曲封面，无封面时使用「山水回声」。可以保存图片、分享图片或文字，也可以关掉余音二维码和落款。在线歌曲的文字分享可附公开链接，本地歌曲不会附带音频和路径。
+
+### 下载与校验
+
+| 平台 | 文件 | 字节数 | SHA-256 |
+|---|---|---:|---|
+| Android | `reverb.apk` | 33,005,098 | `8afaeb5514c939306d0d237522ea6d0a27da24f2e56b5cb8bb6b4c0b86c4b959` |
+| HarmonyOS | `reverb-harmony-1.2.2.app.zip` | 17,183,391 | `e2107f59f11bbc5ffce7f884ef285a93e97a59a9cdad15029e98ff6da7b57e93` |
+| macOS | `Reverb.dmg` | 11,126,665 | `9e7080c7db7e7ff6a25426309400b2df7b87db2bf877dc36e562581b60590b1e` |
+| iOS | `reverb-ios-1.2.2-24-development-signed.ipa` | 4,015,730 | `4fc200aedcab73730121ddb611ef58a6e499e7e279e0be6f1d3b656d22a84791` |
+
+- macOS 提供 Apple Silicon 和 Intel 通用包。
+- 鸿蒙商店配置保留手动添加 RSS。ZIP 内是正式签名 APP，部分设备限制侧载。
+- iOS 个人团队开发签名仅适用于描述文件包含的设备，2026 年 12 月 30 日 23:19（北京时间）到期，届时需重新签名。此签名不含 App Group，小组件无法读取主应用的播放数据。
+
+---
+
 ## 1.2.1 — 2026-12-29（Android / HarmonyOS / macOS / iOS）
 
 [官网下载](https://cxyxl.cn/reverb/download.html) · [完整更新日志](https://github.com/cxyxlxdm/reverb/blob/1.2.1/CHANGELOG.md)
