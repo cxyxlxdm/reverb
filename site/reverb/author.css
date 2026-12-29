@@ -1,0 +1,34 @@
+.author-links{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
+  max-width:564px;margin:0 auto 26px
+}
+.author-links a{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  margin:0;min-height:46px;padding:8px 14px;border-radius:14px;
+  border:1px solid var(--line);background:var(--surface);
+  text-decoration:none;color:var(--fg);font-weight:500
+}
+.author-links svg{width:19px;height:19px;color:var(--accent);flex:none}
+.author-links a:hover{border-color:var(--accent)}
+.author-links a:focus-visible,.wechat-card button:focus-visible{
+  outline:2px solid var(--accent);outline-offset:3px
+}
+@media(max-width:600px){
+  .author-links{grid-template-columns:1fr;max-width:320px;gap:8px}
+  .author-links a{justify-content:flex-start;padding-inline:18px;gap:14px}
+}
+html:has(.wechat-card[open]){overflow:hidden}
+.wechat-card{
+  padding:0;border:0;border-radius:20px;background:white;
+  width:min(400px,calc(100vw - 32px),calc(75vh - 24px));
+  max-height:calc(100vh - 32px)
+}
+.wechat-card::backdrop{background:rgba(5,16,15,.66)}
+.wechat-card img{display:block;width:100%;height:auto}
+.wechat-card button{
+  position:absolute;right:0;top:0;width:44px;height:44px;
+  border:0;border-radius:50%;background:transparent;color:#555;
+  font-size:24px;cursor:pointer
+}
+.wechat-card button:focus-visible{outline-offset:-6px}
+.wechat-card:not([open]){display:none}
