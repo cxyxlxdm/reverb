@@ -56,6 +56,10 @@ import { TapGuard } from '../util/TapGuard';
  */
 const TAB_DOUBLE_TAP_MS: number = 380;
 
+interface MusicChart {
+  genre: string;
+}
+
 /// 顶层外壳:Navigation 承载全屏页(频道详情等),内页是「发现 / 电台 / 追更 / 音阁」四 tab。
 /// 与 Android 一致的取舍:全屏页整体转场,底部栏不产生占位跳动。
 @Entry
@@ -530,6 +534,12 @@ struct Index {
   }
 
   /// 子页交给 Navigation，其他根页先回到场景启动页。
+  private openChart(genre: string, done: () => void): void {
+    if (!this.settings.audiusEnabled) return;
+    const chart: MusicChart = { genre: genre };
+    this.stack.pushPathByName('music_chart', chart, () => done());
+  }
+
   onBackPress(): boolean {
     if (this.stack.size() === 0 && this.tabKind !== this.kindOf(NavStore.current().home)) {
       this.selectTarget(NavStore.current().home);
@@ -730,34 +740,45 @@ struct Index {
       .padding({ top: this.topInset, bottom: this.bottomInset })
       .backgroundColor(this.scheme().background)
     }
-    else if (name === 'library_section') {
+    else if (name === 'library_section' || name === 'music_chart') {
       // 音阁子页(订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台):
       // 全屏页,底栏收起,悬浮迷你条常驻 —— 与 Android `library/{section}` 路由同形。
       NavDestination() {
         Stack({ alignContent: Alignment.Bottom }) {
-          LibraryPage({
-            scheme: this.scheme(),
-            fontScale: this.fontScale(),
-            initialSection: this.libSection,
-            stamps: this.stamps, listenStats: this.listenStats,
-            onBack: () => { this.stack.pop(); },
-            player: this.player,
-            settings: this.settings,
-            subscriptions: this.subscriptions,
-            inbox: this.inbox,
-            stations: this.stations,
-            favorites: this.favorites,
-            downloads: this.downloads,
-            history: this.history,
-            notes: this.notes,
-            downloadManager: this.downloadManager,
-            bottomPad: this.player.current === null
-              ? this.bottomInset : this.detailLanding() + MINI_H,
-            onOpenPodcast: (p: Podcast) => this.openPodcast(p),
-            onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-            onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
-            onPlayNote: (n: EpisodeNote) => this.playNote(n)
-          })
+          if (name === 'music_chart') {
+            Column() {
+              TopBar({ title: (_param as MusicChart).genre || L.s('rec_week'), scheme: this.scheme(),
+                fontScale: this.fontScale(), onBack: () => { this.stack.pop(); } })
+              MusicLibrary({ chartGenre: (_param as MusicChart).genre, online: this.settings.audiusEnabled,
+                player: this.player, scheme: this.scheme(),
+                bottomPad: this.player.current === null ? this.bottomInset : this.detailLanding() + MINI_H })
+            }.height('100%').width('100%')
+          } else {
+            LibraryPage({
+              scheme: this.scheme(),
+              fontScale: this.fontScale(),
+              initialSection: this.libSection,
+              onOpenChart: (genre: string, done: () => void) => this.openChart(genre, done),
+              stamps: this.stamps, listenStats: this.listenStats,
+              onBack: () => { this.stack.pop(); },
+              player: this.player,
+              settings: this.settings,
+              subscriptions: this.subscriptions,
+              inbox: this.inbox,
+              stations: this.stations,
+              favorites: this.favorites,
+              downloads: this.downloads,
+              history: this.history,
+              notes: this.notes,
+              downloadManager: this.downloadManager,
+              bottomPad: this.player.current === null
+                ? this.bottomInset : this.detailLanding() + MINI_H,
+              onOpenPodcast: (p: Podcast) => this.openPodcast(p),
+              onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+              onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
+              onPlayNote: (n: EpisodeNote) => this.playNote(n)
+            })
+          }
           if (this.player.current !== null) {
             MiniPlayerBar({
               side: navMargin(this.windowWVp),
@@ -1212,6 +1233,7 @@ struct Index {
         onOpenFootprint: () => { this.stack.pushPathByName('footprint', null); },
         onOpenSettings: () => { this.stack.pushPathByName('settings', null); },
         initialSection: this.sectionFor(id),
+        onOpenChart: (genre: string, done: () => void) => this.openChart(genre, done),
         onBack: () => { this.stack.pushPathByName('settings', null); },
         scheme: this.scheme(),
         fontScale: this.fontScale(),

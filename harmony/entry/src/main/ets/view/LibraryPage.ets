@@ -112,6 +112,7 @@ export struct LibraryPage {
   onOpenSettings: () => void = () => {};
   onOpenListenStats: () => void = () => {};
   /// 点菜单某一行 → 由外壳 push 一个子页(Android 侧是 `library/{section}` 路由)。
+  onOpenChart: (genre: string, onReturn: () => void) => void = () => {};
   onOpenSection: (id: string) => void = () => {};
   /// 子页模式:初始段 id 与返回动作(空串 = 菜单页)。
   @Prop initialSection: string = '';
@@ -339,7 +340,8 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_SUBS) {
       this.subscriptionsSection()
     } else if (this.section === 'music') {
-      MusicLibrary({ online: this.settings.audiusEnabled, player: this.player, scheme: this.scheme, bottomPad: this.bottomPad })
+      MusicLibrary({ online: this.settings.audiusEnabled, player: this.player, scheme: this.scheme,
+        bottomPad: this.bottomPad, onOpenChart: this.onOpenChart, scrollTopToken: this.scrollTopToken })
     } else if (this.section === LIB_SEC_FAV) {
       this.favoritesSection()
     } else if (this.section === LIB_SEC_DL) {
@@ -675,8 +677,6 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_SUBS) {
       if (this.settings.subsGrid) this.subsGridScroller.scrollEdge(Edge.Top);
       else this.subsListScroller.scrollEdge(Edge.Top);
-    } else if (this.section === 'music') {
-      MusicLibrary({ online: this.settings.audiusEnabled, player: this.player, scheme: this.scheme, bottomPad: this.bottomPad })
     } else if (this.section === LIB_SEC_FAV) {
       this.favScroller.scrollEdge(Edge.Top);
     } else if (this.section === LIB_SEC_DL) {

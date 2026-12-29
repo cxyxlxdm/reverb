@@ -41,6 +41,23 @@ export struct MusicRecord {
 @Component
 export struct MusicLibrary {
   @Prop pinned: string = '';
+  // undefined 为音乐首页，空串为本周热门，其他值为风格榜。
+  @Prop chartGenre: string | undefined = undefined;
+  onOpenChart: (genre: string, onReturn: () => void) => void = () => {};
+  @Prop @Watch('scrollToTop') scrollTopToken: number = 0;
+  private homeScroller: Scroller = new Scroller();
+  private onlineScroller: Scroller = new Scroller();
+  private localScroller: Scroller = new Scroller();
+  private mineScroller: Scroller = new Scroller();
+
+  private scrollToTop(): void {
+    if (this.online && this.tab === 0) {
+      if (this.stage === 'idle') this.homeScroller.scrollEdge(Edge.Top);
+      else if (this.stage === 'ready') this.onlineScroller.scrollEdge(Edge.Top);
+    } else if (this.tab === (this.online ? 2 : 1)) this.mineScroller.scrollEdge(Edge.Top);
+    else if (this.local.length) this.localScroller.scrollEdge(Edge.Top);
+  }
+
   @State renaming: boolean = false;
   @State listName: string = '';
   private renameList(): void {
@@ -82,7 +99,6 @@ export struct MusicLibrary {
   private genreEnd: string[] = ['#D36951', '#469267', '#527CB6', '#B36992', '#9160AE', '#CD7130', '#438D99', '#E0738A'];
   private genres: string[] = Audius.genres;
   private genreRows: number[] = Audius.genres.map((name: string, index: number) => index).filter((index: number) => index % 2 === 0);
-  @State private trendingGenre: string | undefined = undefined;
   private symbols: Resource[] = [Sym.feed, Sym.sun, Sym.playing, Sym.moon, Sym.radio, Sym.shuffle, Sym.queue, Sym.libraryFill];
   @State lists: string[] = [];
   @State tab: number = 0;
@@ -108,6 +124,7 @@ export struct MusicLibrary {
   private landing: string = '';
   private previousOnline: boolean = false;
   private restoreTab(): void {
+    if (this.chartGenre !== undefined) return;
     if (this.pinned) {
       this.filter = 'list:' + NavigationObjects.playlistName(this.pinned);
       return;
@@ -123,13 +140,26 @@ export struct MusicLibrary {
     this.tab = page === 'mine' ? (this.online ? 2 : 1) : page === 'local' && this.online ? 1 : 0;
     this.progress = this.tab;
   }
-  aboutToAppear(): void {
+  private openChart(genre: string): void {
+    this.getUIContext().getFocusController().clearFocus();
+    this.onOpenChart(genre, () => this.reloadShelf());
+  }
+
+  private reloadShelf(): void {
     this.artists = (JsonFile.readArray('audius-artists.json') as FollowedArtist[])
       .filter((a: FollowedArtist) => !!a && typeof a.id === 'string' && typeof a.name === 'string' &&
         /^[a-zA-Z0-9_-]{1,64}$/.test(a.id) && a.name.length > 0);
+    this.refresh();
+  }
+
+  aboutToAppear(): void {
+    this.reloadShelf();
+    if (this.chartGenre !== undefined) {
+      this.search('');
+      return;
+    }
     this.restoreTab();
     this.scanLocal();
-    this.refresh();
   }
 
   aboutToDisappear(): void { this.request++; this.scanId++; }
@@ -148,20 +178,19 @@ export struct MusicLibrary {
   private edit(value: string): void {
     this.request++;
     this.selectedArtist = '';
-    this.trendingGenre = undefined;
     this.term = value;
     this.stage = 'idle';
     this.results = [];
   }
 
-  private async search(value: string, artist: string = '', genre?: string): Promise<void> {
+  private async search(value: string, artist: string = ''): Promise<void> {
+    const genre = this.chartGenre;
     const query = value.trim();
     if (!this.online || (!query && genre === undefined) ||
-      (this.stage === 'loading' && query === this.term && genre === this.trendingGenre)) return;
-    this.getUIContext().getFocusController().clearFocus();
+      (this.stage === 'loading' && query === this.term)) return;
+    if (genre === undefined) this.getUIContext().getFocusController().clearFocus();
     this.edit(query);
     this.selectedArtist = artist;
-    this.trendingGenre = genre;
     const request = this.request;
     this.stage = 'loading';
     try {
@@ -442,7 +471,7 @@ export struct MusicLibrary {
         this.filter === 'history' ? 'music_no_history' : this.filter === 'queue' ? 'music_no_queue' : 'lib_music_empty'))
         .fontColor(this.scheme.onSurfaceVariant).padding(18)
     }
-    List() {
+    List({ scroller: page === 'online' ? this.onlineScroller : page === 'mine' ? this.mineScroller : this.localScroller }) {
       ForEach(this.visible(page), (song: Episode, index: number) => {
         ListItem() { Column() { this.song(song, musicKey(song), index, page) } }
       }, (song: Episode, index: number) => index.toString() + ':' + song.id)
@@ -463,7 +492,7 @@ export struct MusicLibrary {
         .fontSize(16).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
     }.layoutWeight(1).height(80).borderRadius(16).clip(true)
       .linearGradient({ angle: 115, colors: [[this.genreStart[index % this.genreStart.length], 0.0], [this.genreEnd[index % this.genreEnd.length], 1.0]] })
-      .onClick(() => { this.search('', '', this.genres[index]); })
+      .onClick(() => { this.openChart(this.genres[index]); })
   }
 
   @Builder
@@ -484,14 +513,14 @@ export struct MusicLibrary {
       }.width('100%').height(52).padding({ left: 2, right: 8 })
         .backgroundColor(withAlpha(this.scheme.onSurfaceVariant, 0.10)).borderRadius(24)
       if (this.stage === 'idle') {
-        Scroll() {
+        Scroll(this.homeScroller) {
           Column({ space: 12 }) {
             Row({ space: 10 }) {
               SymbolGlyph(Sym.playing).fontSize(20).fontColor(['#FFFFFF'])
               Text(L.s('rec_week')).fontSize(17).fontWeight(FontWeight.Medium).fontColor('#FFFFFF')
             }.width('100%').height(68).padding({ left: 18 }).borderRadius(16)
               .linearGradient({ angle: 115, colors: [[this.genreStart[2], 0.0], [this.genreEnd[2], 1.0]] })
-              .onClick(() => { this.search('', '', ''); })
+              .onClick(() => { this.openChart(''); })
             Row() {
               Text(L.s('music_genres')).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
               Blank()
@@ -533,25 +562,21 @@ export struct MusicLibrary {
           }.width('100%').padding({ bottom: this.bottomPad + 16 })
         }.layoutWeight(1).width('100%').align(Alignment.Top)
       } else {
-        if (this.trendingGenre !== undefined) {
-          Row({ space: 12 }) {
-            Button(L.s('action_back')).type(ButtonType.Normal).borderRadius(14)
-              .backgroundColor(withAlpha(this.scheme.primary, 0.10)).fontColor(this.scheme.primary)
-              .onClick(() => { this.edit(''); })
-            Text(this.trendingGenre || L.s('rec_week')).fontSize(17).fontWeight(FontWeight.Medium)
-              .fontColor(this.scheme.onBackground)
-          }.width('100%').height(44)
-        }
-        if (this.stage === 'loading') {
-          LoadingProgress().width(36).height(36).color(this.scheme.primary)
-        } else if (this.stage === 'error') {
-          Text(L.s('online_music_error')).fontColor(this.scheme.onSurfaceVariant)
-          Button(L.s('action_retry')).onClick(() => { this.search(this.term, this.selectedArtist, this.trendingGenre); })
-        } else {
-          this.tracks('online')
-        }
+        this.onlineResults()
       }
     }.height('100%').width('100%')
+  }
+
+  @Builder
+  onlineResults() {
+    if (this.stage === 'loading') {
+      LoadingProgress().width(36).height(36).color(this.scheme.primary)
+    } else if (this.stage === 'error') {
+      Text(L.s('online_music_error')).fontColor(this.scheme.onSurfaceVariant)
+      Button(L.s('action_retry')).onClick(() => { this.search(this.term, this.selectedArtist); })
+    } else {
+      this.tracks('online')
+    }
   }
 
   @Builder
@@ -641,7 +666,9 @@ export struct MusicLibrary {
 
   build() {
     Column({ space: 10 }) {
-      if (this.pinned) {
+      if (this.chartGenre !== undefined) {
+        this.onlineResults()
+      } else if (this.pinned) {
         this.listActions()
         if (!this.visible('mine').length) {
           Text(L.s('mod_unavailable')).fontColor(this.scheme.onSurfaceVariant)
