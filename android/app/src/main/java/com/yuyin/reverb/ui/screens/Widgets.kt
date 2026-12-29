@@ -94,7 +94,7 @@ fun OfflineNotice(cachedAt: Long) {
 
 /** 二级页面返回顶栏(可带右侧动作,如音阁子页的布局切换 / 播放模式 / 清空)。 */
 @Composable
-fun TopBar(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? = null) {
+fun TopBar(title: String, onBack: () -> Unit, maxLines: Int = Int.MAX_VALUE, action: (@Composable () -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -108,6 +108,8 @@ fun TopBar(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? 
         Spacer(Modifier.width(4.dp))
         Text(
             title,
+            maxLines = maxLines,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
