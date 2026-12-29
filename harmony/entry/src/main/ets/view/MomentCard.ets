@@ -39,6 +39,7 @@ export struct MomentCard {
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @Prop episode: Episode;
+  @Prop channelUrl: string = '';
   @Prop positionMs: number;
   @Prop words: string = '';
   @Prop link: string = '';
@@ -46,7 +47,8 @@ export struct MomentCard {
 
   build() {
     Column({ space: 14 }) {
-      Artwork({ scheme: this.scheme, url: this.episode.artworkUrl, dim: 150, corner: 16 })
+      Artwork({ scheme: this.scheme, url: this.episode.artworkUrl, channelUrl: this.channelUrl,
+        dim: 150, corner: 16, forSnapshot: true })
       if (this.words.length > 0) {
         Text(this.words).width('100%').fontSize(17 * this.fontScale).fontColor(this.scheme.primary)
         Row().width(40).height(2).backgroundColor(this.scheme.secondary).borderRadius(2)
@@ -93,7 +95,8 @@ export struct ChannelShareCard {
 
   build() {
     Column({ space: this.branded ? 10 : 14 }) {
-      Artwork({ scheme: this.scheme, url: this.podcast.artworkUrl, dim: this.branded ? 148 : 170, corner: 20 })
+      Artwork({ scheme: this.scheme, url: this.podcast.artworkUrl,
+        dim: this.branded ? 148 : 170, corner: 20, forSnapshot: true })
       Text(postcardText(this.podcast.title))
         .fontSize(22)
         .fontWeight(FontWeight.Bold)

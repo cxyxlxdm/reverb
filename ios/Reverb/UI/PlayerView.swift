@@ -260,7 +260,8 @@ struct PlayerView: View {
         ZStack {
             InkWave(color: accent, animating: player.isPlaying)
                 .frame(height: side)
-            SquareArtwork(url: ep.artworkUrl, corner: 18)
+            SquareArtwork(url: ep.artworkUrl, corner: 18,
+                channel: CoverArt.channel(for: ep, in: env.subscriptions.subscriptions))
                 .frame(maxWidth: side)
                 .overlay {
                     ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,

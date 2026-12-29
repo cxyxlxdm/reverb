@@ -87,11 +87,8 @@ struct SoundPostcard: View {
         .neutralInitialFocus()
         #endif
         .task {
-            #if os(iOS)
-            if let art = await loadUIImage(moment.ep.artworkUrl) { artwork = Image(uiImage: art) }
-            #else
-            if let art = await loadNSImage(moment.ep.artworkUrl) { artwork = Image(nsImage: art) }
-            #endif
+            let channel = CoverArt.channel(for: moment.ep, in: env.subscriptions.subscriptions)
+            artwork = await CoverArt.load(CoverArt.sources(moment.ep.artworkUrl, channel: channel))
             ready = true
         }
     }
@@ -113,11 +110,8 @@ struct SoundPostcardFace: View {
                 Spacer()
                 Text(String(format: "%02d:%02d:%02d", t/3600, t/60%60, t%60)).monospacedDigit()
             }.font(.system(size: 14, weight: .medium))
-            ZStack {
-                ink.opacity(0.12)
-                if let artwork { artwork.resizable().scaledToFill() }
-                else { Image(systemName: "waveform.circle").font(.system(size: 58)) }
-            }.frame(width: 248, height: 180).clipShape(RoundedRectangle(cornerRadius: 10))
+            (artwork ?? CoverArt.fallback).resizable().scaledToFill()
+                .frame(width: 248, height: 180).clipShape(RoundedRectangle(cornerRadius: 10))
             if !words.isEmpty {
                 Text(words).font(.system(size: 17, design: .serif)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 Rectangle().frame(width: 32, height: 1)

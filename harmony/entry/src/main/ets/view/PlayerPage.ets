@@ -1,6 +1,6 @@
 import { ChapterArc } from './ChapterArc';
 import { JsonFile } from '../store/JsonFile';
-import { postcardLink, postcardText } from '../util/Postcard';
+import { channelArtwork, postcardLink, postcardText } from '../util/Postcard';
 import { EpisodeNote, NoteStore } from '../store/NoteStore';
 import { timelineMarks } from '../playback/AudioMarks';
 import { ResumeContext } from '../util/ResumeContext';
@@ -438,6 +438,8 @@ export struct PlayerPage {
       Artwork({
         scheme: this.scheme,
         url: this.player.current === null ? '' : this.player.current.artworkUrl,
+        channelUrl: this.player.current === null ? '' :
+          channelArtwork(this.player.current.feedUrl, this.app.subscriptions.subscriptions),
         dim: 240, corner: 20
       })
       if (this.arcEnabled && this.page === 0 && this.player.current !== null &&
@@ -1050,6 +1052,7 @@ export struct PlayerPage {
         } else if (this.momentEpisode !== null) {
           MomentCard({
             scheme: this.scheme, fontScale: this.fontScale,
+            channelUrl: channelArtwork(this.momentEpisode.feedUrl, this.app.subscriptions.subscriptions),
             episode: this.momentEpisode, positionMs: this.momentPosMs, words: postcardText(this.postDraft),
             branded: this.postBranded, link: this.postLink ? this.publicLink : ''
           }).id(this.postBranded ? 'reverb-moment-credit' : 'reverb-moment-card')

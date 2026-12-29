@@ -155,7 +155,7 @@ struct PodcastDetailView: View {
             )
         }
         .sheet(isPresented: $showShare) {
-            ChannelSharePreview(podcast: display, accent: accent)
+            ChannelSharePreview(podcast: display)
         }
     }
 

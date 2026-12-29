@@ -365,7 +365,10 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                         amplitudes = spectrum
                     )
                     Box(Modifier.size(260.dp)) {
-                        Artwork(episode.artworkUrl, size = 260, corner = 24)
+                        Artwork(episode.artworkUrl, size = 260, corner = 24,
+                            channelUrl = container.subscriptionStore.subscriptions.value.firstOrNull {
+                                episode.feedUrl.isNotBlank() && it.feedUrl == episode.feedUrl
+                            }?.artworkUrl.orEmpty())
                         if (arcEnabled && !liveNoTimeline && episode.chaptersUrl.isNotBlank()) {
                             ChapterArc(episode, container.chapterStore, chapterState, position, duration)
                         }

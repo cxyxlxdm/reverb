@@ -3,7 +3,6 @@ import CoreImage
 
 struct ChannelShareCard: View {
     let podcast: Podcast
-    var accent: Color = .accentColor
     var artwork: Image? = nil
     let branded: Bool
 
@@ -47,17 +46,8 @@ struct ChannelShareCard: View {
         )
     }
 
-    @ViewBuilder private var artworkView: some View {
-        if let artwork {
-            artwork.resizable().aspectRatio(contentMode: .fill)
-        } else {
-            ZStack {
-                Rectangle().fill(accent.opacity(0.25))
-                Text("余")
-                    .font(.system(size: 72, weight: .bold))
-                    .foregroundStyle(accent)
-            }
-        }
+    private var artworkView: some View {
+        (artwork ?? CoverArt.fallback).resizable().scaledToFill()
     }
 }
 
@@ -161,7 +151,6 @@ struct ShareFooter: View {
 
 struct ChannelSharePreview: View {
     let podcast: Podcast
-    let accent: Color
     @State private var artwork: Image?
     @State private var ready = false
 
@@ -170,18 +159,14 @@ struct ChannelSharePreview: View {
             if ready {
                 SharePosterPreview(title: "朋友圈海报", name: "reverb-channel.png",
                                    caption: SoundMoment.clean(podcast.title)) { branded in
-                    ChannelShareCard(podcast: podcast, accent: accent, artwork: artwork, branded: branded)
+                    ChannelShareCard(podcast: podcast, artwork: artwork, branded: branded)
                 }
             } else {
                 ProgressView().frame(minWidth: 220, minHeight: 200)
             }
         }
         .task {
-            #if os(iOS)
-            if let art = await loadUIImage(podcast.artworkUrl) { artwork = Image(uiImage: art) }
-            #else
-            if let art = await loadNSImage(podcast.artworkUrl) { artwork = Image(nsImage: art) }
-            #endif
+            artwork = await CoverArt.load(CoverArt.sources(podcast.artworkUrl))
             ready = true
         }
     }

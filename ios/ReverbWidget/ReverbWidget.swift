@@ -275,8 +275,7 @@ struct ReverbWidgetView: View {
 
     // MARK: 零件
 
-    /// 封面。空态(或封面没落盘)时退回一个波形符号 —— 与 Android 空态拿应用图标占位同一用意:
-    /// 空卡也要是一张"完整的设计",不能让文字浮在一片空白上。
+    /// 封面。空态或封面没落盘时显示山水回声。
     @ViewBuilder
     private func artView(corner: CGFloat) -> some View {
         if let art = entry.art {
@@ -285,13 +284,8 @@ struct ReverbWidgetView: View {
                 .aspectRatio(contentMode: .fill)
                 .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         } else {
-            RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .fill(palette.track)
-                .overlay {
-                    Image(systemName: "waveform")
-                        .font(.system(size: 26, weight: .medium))
-                        .foregroundStyle(palette.accent)
-                }
+            MountainEcho.image.resizable().scaledToFill()
+                .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
         }
     }
 

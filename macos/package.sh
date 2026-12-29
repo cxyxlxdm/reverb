@@ -69,6 +69,7 @@ cp Info.plist "$BUNDLE/Contents/Info.plist"
 
 # 本地化资源:各语言 .lproj 拷入 Resources(zh-Hans 为基础语言,键即简体中文原文)
 cp ../shared/webplayer/reverb-player.js "$BUNDLE/Contents/Resources/"
+cp Resources/mountain_echo.jpg "$BUNDLE/Contents/Resources/"
 cp -R Localization/*.lproj "$BUNDLE/Contents/Resources/"
 
 # 内置精选清单:发现页在无缓存/无网时的兜底内容(规范副本在 shared/seed/,由 sync.sh 分发)。
@@ -105,6 +106,7 @@ rm -rf "$APPEX"
 mkdir -p "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources"
 cp "$BINDIR/ReverbWidget" "$APPEX/Contents/MacOS/ReverbWidget"
 cp Widget/Info.plist "$APPEX/Contents/Info.plist"
+cp Resources/mountain_echo.jpg "$APPEX/Contents/Resources/"
 cp -R Widget/Localization/*.lproj "$APPEX/Contents/Resources/"
 APP_VER="$(plutil -extract CFBundleShortVersionString raw "$BUNDLE/Contents/Info.plist")"
 APP_BUILD="$(plutil -extract CFBundleVersion raw "$BUNDLE/Contents/Info.plist")"

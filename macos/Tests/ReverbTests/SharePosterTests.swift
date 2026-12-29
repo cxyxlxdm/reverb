@@ -16,6 +16,19 @@ final class SharePosterTests: XCTestCase {
         func check(_ name: String, _ enabled: Bool, _ poster: some View) throws {
             let file = try XCTUnwrap(renderPNG(poster.dynamicTypeSize(.medium), scale: 3))
             defer { try? FileManager.default.removeItem(at: file) }
+            if name == "channel" || name == "moment" {
+                // 即使图片资源丢失，二维码仍可识别。单独检查上半区是否有「山水回声」的橙色日轮。
+                let bitmap = try XCTUnwrap(NSBitmapImageRep(data: Data(contentsOf: file)))
+                var sun = 0
+                for y in stride(from: 0, to: bitmap.pixelsHigh / 2, by: 16) {
+                    for x in stride(from: bitmap.pixelsWide / 3, to: bitmap.pixelsWide * 2 / 3, by: 16) {
+                        guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                        if color.redComponent > 0.9 && (0.55...0.85).contains(color.greenComponent)
+                            && color.blueComponent < 0.55 { sun += 1 }
+                    }
+                }
+                XCTAssertGreaterThan(sun, 10, name)
+            }
             let request = VNDetectBarcodesRequest()
             request.symbologies = [.qr]
             try VNImageRequestHandler(url: file).perform([request])

@@ -171,58 +171,16 @@ enum Fmt {
     }
 }
 
-/// 远程图片:先查封面磁盘缓存,没有再联网取一份顺手落盘。
-/// 与 macOS 版同一条缓存(同一套文件格式),失败按 0.4s 退避重试至多 3 次。
-struct RemoteImage<Placeholder: View>: View {
-    let url: String
-    @ViewBuilder var placeholder: () -> Placeholder
-    @State private var image: UIImage?
-
-    var body: some View {
-        Group {
-            if let image {
-                // scaledToFill 按较短边铺满,非方形封面(16:9 / 4:3 / 竖图)必然溢出视图边界。
-                // 不 clipped 时溢出的像素会沿视图树把 intrinsic size 报给网格,
-                // 于是首行那张宽封面的列被顶宽,后面各行才等宽(见 H307)。
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .clipped()
-            } else {
-                placeholder()
-            }
-        }
-        .task(id: url) {
-            image = nil
-            guard !url.isEmpty, URL(string: url) != nil else { return }
-            var attempt = 0
-            while attempt < 3 {
-                if let data = await ArtworkCache.shared.data(for: url),
-                   let img = UIImage(data: data) {
-                    if Task.isCancelled { return }
-                    image = img
-                    return
-                }
-                attempt += 1
-                try? await Task.sleep(nanoseconds: 400_000_000)
-            }
-        }
-    }
-}
-
 /// 封面图:圆角 + 占位。固定尺寸,用于播放条 / 详情头部 / 单集行。
 struct Artwork: View {
     let url: String
     var size: CGFloat = 56
     var corner: CGFloat = 8
 
+    var channel: String = ""
+
     var body: some View {
-        RemoteImage(url: url) {
-            ZStack {
-                Rectangle().fill(Color(.tertiarySystemFill))
-                Image(systemName: "waveform").foregroundStyle(.tertiary)
-            }
-        }
+        CoverImage(url: url, channel: channel)
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
     }
@@ -235,13 +193,10 @@ struct SquareArtwork: View {
     let url: String
     var corner: CGFloat = 14
 
+    var channel: String = ""
+
     var body: some View {
-        RemoteImage(url: url) {
-            ZStack {
-                Rectangle().fill(Color(.tertiarySystemFill))
-                Image(systemName: "waveform").font(.system(size: 26)).foregroundStyle(.tertiary)
-            }
-        }
+        CoverImage(url: url, channel: channel)
         // 原先是 .fit:方形边长由封面的 intrinsic size 决定,16:9 那张把首行列宽顶宽约 36%。
         // 改 .fill 后由容器边决定取景,宽度交给 frame(maxWidth:.infinity) 铺满列,
         // 高度由 1:1 推出 —— 16:9 / 4:3 / 竖图都不会改变列宽,也不会被拉伸。

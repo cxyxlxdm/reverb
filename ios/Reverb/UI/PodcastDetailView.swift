@@ -89,7 +89,7 @@ struct PodcastDetailView: View {
             }
         }
         .sheet(isPresented: $showShare) {
-            ChannelSharePreview(podcast: display, accent: accent)
+            ChannelSharePreview(podcast: display)
         }
         .task(id: podcast.id) { await load() }
         // 只有**本页这个源**的 401 才弹框:同一时刻别处(发现页、追更巡检)也可能在拉 feed。

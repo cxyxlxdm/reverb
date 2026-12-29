@@ -5,6 +5,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MomentTest {
+    @Test fun artworkOnlyFallsBackToADistinctMatchingSubscription() {
+        val ep = Episode("e", "title", "", "", "episode", "show", feedUrl = "rss")
+        val show = com.yuyin.reverb.data.model.Podcast("1", "show", "", "channel", "rss")
+        assertEquals("channel", Moment(ep, 0, listOf(show)).channelArtworkUrl)
+        assertEquals("", Moment(ep, 0, listOf(show.copy(artworkUrl = "episode"))).channelArtworkUrl)
+        assertEquals("", Moment(ep, 0, listOf(show.copy(feedUrl = "other"))).channelArtworkUrl)
+        assertEquals("", Moment(ep.copy(feedUrl = ""), 0, listOf(show.copy(feedUrl = ""))).channelArtworkUrl)
+    }
+
     @Test fun creditIsOptionalAndOnlyContainsTheWebsite() {
         val name = Moment.clean("夜航船 https://example.org/rss?token=test")
         assertEquals("夜航船", ShareCards.shareText(name, "来自余音 · Reverb", false))

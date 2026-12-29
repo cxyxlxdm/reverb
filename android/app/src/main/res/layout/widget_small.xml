@@ -32,7 +32,7 @@
                 android:layout_height="match_parent"
                 android:contentDescription="@null"
                 android:scaleType="centerCrop"
-                tools:src="@mipmap/ic_launcher" />
+                tools:src="@drawable/mountain_echo" />
 
             <ImageButton
                 android:id="@+id/widget_toggle"

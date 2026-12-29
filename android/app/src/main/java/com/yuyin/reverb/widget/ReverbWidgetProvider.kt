@@ -186,7 +186,7 @@ class ReverbWidgetProvider : AppWidgetProvider() {
                 val (layout, artDp) = choose(w, h)
                 Logger.i("Widget", "id=$id ${w}x${h}dp layout=$layout")
                 if (!artTried && artKey.isNotEmpty()) {
-                    // 只试一次:缓存里没有就退回应用图标,别为同一张图逐个 id 重跑解码。
+                    // 只试一次:缓存里没有就退回山水回声,别为同一张图逐个 id 重跑解码。
                     artTried = true
                     val px = (artDp * app.resources.displayMetrics.density).toInt()
                     art = WidgetArtwork.load(app, artKey, px)
@@ -254,9 +254,9 @@ class ReverbWidgetProvider : AppWidgetProvider() {
                 rv.setViewVisibility(R.id.widget_progress, View.GONE)
                 rv.setViewVisibility(R.id.widget_time, View.GONE)
                 // 空态不藏封面:大卡与竖卡里它是 weight=1 的主区域,藏掉会让文字全挤到顶上、
-                // 下面空半张卡片。放应用图标当占位,卡片才像一个完整的设计。
+                // 下面空半张卡片。用内置插画保留相同的封面区域。
                 rv.setViewVisibility(R.id.widget_art, View.VISIBLE)
-                rv.setImageViewResource(R.id.widget_art, R.mipmap.ic_launcher)
+                rv.setImageViewResource(R.id.widget_art, R.drawable.mountain_echo)
                 // 空态三颗键全部藏掉:没有可播放 / 可切换的对象,亮着只会被当成坏键。
                 if (rowControls) {
                     rv.setViewVisibility(R.id.widget_prev, View.GONE)
@@ -303,7 +303,7 @@ class ReverbWidgetProvider : AppWidgetProvider() {
                     rv.setImageViewBitmap(R.id.widget_art, art)
                 } else {
                     rv.setViewVisibility(R.id.widget_art, View.VISIBLE)
-                    rv.setImageViewResource(R.id.widget_art, R.mipmap.ic_launcher)
+                    rv.setImageViewResource(R.id.widget_art, R.drawable.mountain_echo)
                 }
                 // 播放 / 暂停图标由 `widget_state.json` 决定;上一首 / 下一首在本集没有队列时
                 // 仍可点(PlayerController 会按频道缓存补上下文,见 expandContextFromFeed)——

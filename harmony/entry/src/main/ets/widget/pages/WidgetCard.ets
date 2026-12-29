@@ -80,7 +80,7 @@ struct WidgetCard {
   /// 4×4:封面吃满顶部,文字与那行键压在下面。
   @Builder
   posterLayout() {
-    Image(this.art.length > 0 ? this.art : $r('app.media.startIcon'))
+    Image(this.art.length > 0 ? this.art : $r('app.media.mountain_echo'))
       .width('100%')
       .layoutWeight(1)
       .objectFit(ImageFit.Cover)
@@ -117,7 +117,7 @@ struct WidgetCard {
   sideLayout(artSize: number) {
     Row() {
       Stack({ alignContent: Alignment.Center }) {
-        Image(this.art.length > 0 ? this.art : $r('app.media.startIcon'))
+        Image(this.art.length > 0 ? this.art : $r('app.media.mountain_echo'))
           .width(artSize)
           .height(artSize)
           .objectFit(ImageFit.Cover)

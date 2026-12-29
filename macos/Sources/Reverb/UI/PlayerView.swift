@@ -200,7 +200,8 @@ struct PlayerView: View {
             // 仅在播放页(第 0 页)可见且播放时才让波纹流动,避免后台/横滑时空跑
             InkWave(color: accent, animating: player.isPlaying && (page ?? 0) == 0)
                 .frame(height: 300)
-            Artwork(url: ep.artworkUrl, size: 240, corner: 18)
+            Artwork(url: ep.artworkUrl, size: 240, corner: 18,
+                channel: CoverArt.channel(for: ep, in: env.subscriptions.subscriptions))
                 .overlay {
                     ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,
                                duration: player.durationMs, tint: accent)

@@ -12,10 +12,12 @@ internal class Moment(
     val notes: List<String> = emptyList(),
     hasAuth: (String) -> Boolean = { true }
 ) {
-    val link = subscriptions.firstOrNull { it.feedUrl == episode.feedUrl }
+    private val channel = subscriptions.firstOrNull { episode.feedUrl.isNotBlank() && it.feedUrl == episode.feedUrl }
+    val link = channel
         ?.takeIf { !it.isPaid && it.id.matches(Regex("[1-9][0-9]{0,14}")) && ResumeContext.permits(episode, hasAuth) }
         ?.let { "https://podcasts.apple.com/podcast/id${it.id}" }
     val artworkUrl = episode.artworkUrl
+    val channelArtworkUrl = channel?.artworkUrl.orEmpty().takeUnless { it == artworkUrl }.orEmpty()
     val title = caption(episode.title)
     val podcastTitle = caption(episode.podcastTitle)
 

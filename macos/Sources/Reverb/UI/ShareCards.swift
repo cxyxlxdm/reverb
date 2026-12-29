@@ -43,10 +43,3 @@ func saveWithPanel(_ file: URL, defaultName: String) -> ShareCardOutcome {
     }
     return .saved
 }
-
-/// 异步加载远程封面为 NSImage(供 ImageRenderer 同步渲染使用)。
-func loadNSImage(_ urlString: String) async -> NSImage? {
-    guard let u = URL(string: urlString),
-          let (data, _) = try? await URLSession.shared.data(from: u) else { return nil }
-    return NSImage(data: data)
-}

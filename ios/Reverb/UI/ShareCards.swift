@@ -54,10 +54,3 @@ func saveToPhotoLibrary(_ image: UIImage) async -> Bool {
         return false
     }
 }
-
-/// 异步取封面并解码为 UIImage(海报是同步渲染的,`AsyncImage` 那条异步链等不到结果)。
-func loadUIImage(_ urlString: String) async -> UIImage? {
-    guard !urlString.isEmpty else { return nil }
-    guard let data = await ArtworkCache.shared.data(for: urlString) else { return nil }
-    return UIImage(data: data)
-}

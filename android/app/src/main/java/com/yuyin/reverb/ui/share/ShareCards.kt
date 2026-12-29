@@ -32,11 +32,14 @@ object ShareCards {
 
     // 水墨调色(与 App 深色主题一致)
     private const val INK = 0xFF0E1416.toInt()
-    private const val INK2 = 0xFF161D20.toInt()
     private const val CELADON = 0xFF7FD1C0.toInt()
     private const val GOLD = 0xFFE9C879.toInt()
     private const val TEXT = 0xFFEAF0EF.toInt()
     private const val DIM = 0xFF95A3A0.toInt()
+
+    private suspend fun cover(context: Context, url: String, channel: String = ""): Bitmap =
+        loadArtwork(context, url) ?: loadArtwork(context, channel)
+            ?: android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.mountain_echo)
 
     private suspend fun loadArtwork(context: Context, url: String): Bitmap? {
         if (url.isBlank() || !SettingsStore(context).thirdPartyContentEnabled.value) return null
@@ -66,15 +69,11 @@ object ShareCards {
             drawInkBackground(c, w, h)
 
             // 封面
-            val art = loadArtwork(context, moment.artworkUrl)
+            val art = cover(context, moment.artworkUrl, moment.channelArtworkUrl)
             val artSize = if (words.isEmpty()) 560 else 430
             val artLeft = (w - artSize) / 2f
             val artTop = if (words.isEmpty()) 140f else 90f
-            if (art != null) drawRoundedBitmap(c, art, RectF(artLeft, artTop, artLeft + artSize, artTop + artSize), 40f)
-            else {
-                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK2 }
-                c.drawRoundRect(RectF(artLeft, artTop, artLeft + artSize, artTop + artSize), 40f, 40f, p)
-            }
+            drawRoundedBitmap(c, art, RectF(artLeft, artTop, artLeft + artSize, artTop + artSize), 40f)
 
             var y = artTop + artSize + 90f
             // 标题(最多两行,居中)
@@ -111,7 +110,7 @@ object ShareCards {
             val c = Canvas(bmp)
             drawInkBackground(c, w, h)
 
-            val art = loadArtwork(context, podcast.artworkUrl)
+            val art = cover(context, podcast.artworkUrl)
             val artSize = if (branded) 530 else 620
             val artLeft = (w - artSize) / 2f
             val artTop = when {
@@ -120,13 +119,7 @@ object ShareCards {
                 else -> 90f
             }
             val artRect = RectF(artLeft, artTop, artLeft + artSize, artTop + artSize)
-            if (art != null) {
-                drawRoundedBitmap(c, art, artRect, 48f)
-            } else {
-                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK2 }
-                c.drawRoundRect(artRect, 48f, 48f, p)
-                drawCenteredText(c, "余", w / 2f, artTop + artSize / 2f + 55f, 150f, CELADON, bold = true)
-            }
+            drawRoundedBitmap(c, art, artRect, 48f)
 
             var y = drawWrappedCentered(
                 c, Moment.clean(podcast.title), w, artTop + artSize + 90f,

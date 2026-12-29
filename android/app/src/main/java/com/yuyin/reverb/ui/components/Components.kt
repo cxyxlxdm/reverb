@@ -54,7 +54,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -398,68 +397,39 @@ fun formatListenDuration(sec: Long): String {
 }
 
 @Composable
-fun Artwork(url: String, size: Int, corner: Int = 12, showPlaceholderIcon: Boolean = true, cacheOnly: Boolean = false) {
-    val thirdPartyEnabled = LocalThirdPartyContentEnabled.current
-    val shape = RoundedCornerShape(corner.dp)
-    // 默认图标垫在底下:地址为空、还在加载、或者地址失效(封面 404)时都露出它。
-    // 图片成功加载后会盖住 —— 不给 AsyncImage 设 error/placeholder,正是为了失败时不留空白。
-    Box(
-        modifier = Modifier
-            .size(size.dp)
-            .clip(shape)
-            .background(CeladonDim.copy(alpha = 0.18f)),
-        contentAlignment = Alignment.Center
-    ) {
-        if (showPlaceholderIcon) Icon(
-            Icons.Rounded.GraphicEq,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary
-        )
-        if (thirdPartyEnabled && url.isNotBlank()) {
-            val context = LocalContext.current
-            val model: Any = if (cacheOnly) remember(url, context) {
-                ImageRequest.Builder(context).data(url).networkCachePolicy(CachePolicy.DISABLED).build()
-            } else url
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(size.dp)
-                    .clip(shape)
-            )
-        }
-    }
+fun Artwork(url: String, size: Int, corner: Int = 12, cacheOnly: Boolean = false, channelUrl: String = "") {
+    CoverImage(url, Modifier.size(size.dp), corner, cacheOnly, channelUrl)
 }
 
-/** 填满单元格宽度的方形封面(宫格用)。无封面时以主色频谱图标占位。 */
 @Composable
 fun SquareArtwork(url: String, corner: Int = 14) {
-    val thirdPartyEnabled = LocalThirdPartyContentEnabled.current
-    val shape = RoundedCornerShape(corner.dp)
-    if (!thirdPartyEnabled || url.isBlank()) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(shape)
-                .background(CeladonDim.copy(alpha = 0.18f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        }
-    } else {
-        AsyncImage(
-            model = url,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-        )
+    CoverImage(url, Modifier.fillMaxWidth().aspectRatio(1f), corner)
+}
+
+@Composable
+private fun CoverImage(url: String, modifier: Modifier, corner: Int, cacheOnly: Boolean = false, channelUrl: String = "") {
+    val enabled = LocalThirdPartyContentEnabled.current
+    val context = LocalContext.current
+    val sources = remember(url, channelUrl, enabled) {
+        if (enabled) listOf(url, channelUrl).filter { it.isNotBlank() }.distinct() else emptyList()
     }
+    // 把本地图也交给 Coil 按实际尺寸解码、缓存，避免列表中每一行都加载大图。
+    var index by remember(sources, cacheOnly) { mutableStateOf(0) }
+    val source = sources.getOrNull(index)
+    val model: Any = remember(context, source, cacheOnly) {
+        when {
+            source == null -> R.drawable.mountain_echo
+            cacheOnly -> ImageRequest.Builder(context).data(source).networkCachePolicy(CachePolicy.DISABLED).build()
+            else -> source
+        }
+    }
+    AsyncImage(
+        model = model,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.clip(RoundedCornerShape(corner.dp)).background(CeladonDim.copy(alpha = 0.18f)),
+        onError = { if (source != null && sources.getOrNull(index) == source) index++ }
+    )
 }
 
 /** 宫格卡片:方形封面 + 标题 + 作者,与 macOS PodcastCard 对齐。 */
@@ -667,8 +637,7 @@ fun EpisodeListItem(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            // 播放或勾选图标已占据中央，封面缺失时只保留底色。
-            Artwork(episode.artworkUrl, size = 52, corner = 10, showPlaceholderIcon = false)
+            Artwork(episode.artworkUrl, size = 52, corner = 10)
             // 在纯白封面上也保留足够反差。细边让黑色封面上的圆形轮廓可见。
             Box(
                 Modifier.size(30.dp)

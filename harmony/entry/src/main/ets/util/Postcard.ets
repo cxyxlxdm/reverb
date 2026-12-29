@@ -10,6 +10,12 @@ export function shareCaption(caption: string, credit: string, branded: boolean):
   return branded ? caption + '\n\n' + credit + '\nhttps://cxyxl.cn/reverb/' : caption;
 }
 
+export function channelArtwork(feedUrl: string, subs: Podcast[]): string {
+  if (feedUrl.trim().length === 0) return '';
+  const show = subs.find((p: Podcast) => p.feedUrl === feedUrl);
+  return show?.artworkUrl ?? '';
+}
+
 export function postcardLink(ep: Episode, subs: Podcast[], hasAuth: (url: string) => boolean): string {
   const show = subs.find((p: Podcast) => p.feedUrl === ep.feedUrl);
   if (!show || show.isPaid || !/^[1-9][0-9]{0,14}$/.test(show.id) || !ResumeContext.permits(ep, hasAuth)) return '';
