@@ -44,7 +44,7 @@ struct PlayerView: View {
         VStack(spacing: 0) {
             header
             if let ep = player.current {
-                if ep.isMusic { MusicNowPlaying(ep: ep) }
+                if ep.isMusic { playerPage(ep) }
                 else if #available(macOS 14, *) {
                     carousel(ep)
                 } else {
@@ -106,15 +106,19 @@ struct PlayerView: View {
 
     private func playerPage(_ ep: Episode) -> some View {
         ScrollView {
-            VStack(spacing: 28) {
-                artwork(ep)
+            VStack(spacing: ep.isMusic ? 16 : 28) {
+                if ep.isMusic {
+                    MusicPlaybackPages(ep: ep, side: 300) { artwork(ep) }
+                } else {
+                    artwork(ep)
+                }
                 titleBlock(ep)
                 VStack(spacing: 8) {
-                    if hasChapters(ep) { chapterEntry(ep) }
+                    if !ep.isMusic && hasChapters(ep) { chapterEntry(ep) }
                     seekBar(ep)
                 }
                 controls(ep)
-                actionRow(ep)
+                if ep.isMusic { MusicActions(ep: ep) } else { actionRow(ep) }
             }
             .padding(.horizontal, 36)
             .padding(.vertical, 32)
@@ -198,15 +202,19 @@ struct PlayerView: View {
     private func artwork(_ ep: Episode) -> some View {
         ZStack {
             // 仅在播放页(第 0 页)可见且播放时才让波纹流动,避免后台/横滑时空跑
-            InkWave(color: accent, animating: player.isPlaying && (page ?? 0) == 0)
+            InkWave(color: accent, animating: player.isPlaying && (ep.isMusic || (page ?? 0) == 0))
                 .frame(height: 300)
-            Artwork(url: ep.artworkUrl, size: 240, corner: 18,
-                channel: CoverArt.channel(for: ep, in: env.subscriptions.subscriptions))
-                .overlay {
-                    ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,
-                               duration: player.durationMs, tint: accent)
-                }
-                .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
+            if ep.isMusic && ep.artworkUrl.isEmpty {
+                MusicRecord(size: 240)
+            } else {
+                Artwork(url: ep.artworkUrl, size: 240, corner: 18,
+                    channel: CoverArt.channel(for: ep, in: env.subscriptions.subscriptions))
+                    .overlay {
+                        ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,
+                                   duration: player.durationMs, tint: accent)
+                    }
+                    .shadow(color: .black.opacity(0.25), radius: 18, y: 8)
+            }
         }
     }
 
@@ -214,7 +222,11 @@ struct PlayerView: View {
         VStack(spacing: 6) {
             Text(ep.title).font(.title3.bold()).multilineTextAlignment(.center).lineLimit(3)
             // 频道名:有 feedUrl 时可点,跳转频道主页(随机电台尤其有用)
-            if ep.feedUrl.isEmpty {
+            if ep.isOnlineMusic {
+                let source = ep.isNeteaseMusic ? NSLocalizedString("网易云", comment: "") : "Audius"
+                Text(verbatim: [ep.podcastTitle, source].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            } else if ep.isMusic || ep.feedUrl.isEmpty {
                 Text(ep.podcastTitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
             } else {
                 Button {
@@ -250,7 +262,7 @@ struct PlayerView: View {
                 VStack(spacing: 4) {
                     let totalMs = player.durationMs > 0 ? player.durationMs : max(0, ep.durationSec * 1000)
                     let sections = env.chapters.episodeId == ep.id ? env.chapters.chapters : []
-                    let marks = AudioMark.sorted(episode: ep, duration: totalMs, notes: env.notes.notes, chapters: sections)
+                    let marks = ep.isMusic ? [] : AudioMark.sorted(episode: ep, duration: totalMs, notes: env.notes.notes, chapters: sections)
                     if !marks.isEmpty && totalMs > 0 {
                         MarkedTrack(marks: marks, duration: totalMs, position: player.positionMs, accent: accent) { ms in
                             if player.current?.id == ep.id { player.seek(toMs: ms) }
@@ -429,7 +441,7 @@ struct PlayerView: View {
     /// (播完不续播,见 `PlayerController.observeEnd` 的直播分支)。
     private func transportRow(_ ep: Episode) -> some View {
         HStack(spacing: 26) {
-            if !ep.isLive {
+            if !ep.isLive && !ep.isMusic {
                 controlButton("gobackward.\(min(env.settings.skipBackSec, 30))", size: 22) { player.skipBackward() }
                     .help("快退")
             }
@@ -443,7 +455,7 @@ struct PlayerView: View {
             .buttonStyle(.plain)
             controlButton("forward.fill", size: 20) { player.next() }
                 .disabled(!player.hasNext || ep.isLive)
-            if !ep.isLive {
+            if !ep.isLive && !ep.isMusic {
                 controlButton("goforward.\(min(env.settings.skipForwardSec, 60))", size: 22) { player.skipForward() }
                     .help("快进")
             }

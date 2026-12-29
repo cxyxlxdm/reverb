@@ -2882,6 +2882,11 @@
     {"name": "share_credit", "value": "Incluir QR y firma de Reverb"},
     {"name": "share_scan", "value": "Escanea para descargar Reverb"},
     {"name": "share_from", "value": "Desde Reverb"},
+    {"name": "music_share", "value": "Compartir canción"},
+    {"name": "music_lyrics", "value": "Letra"},
+    {"name": "music_no_lyrics", "value": "Letra no disponible"},
+    {"name": "music_lyrics_hint", "value": "Importa un archivo LRC con el mismo nombre que el audio para ver la letra sincronizada."},
+    {"name": "music_cover", "value": "Portada"},
     {"name": "share_caption", "value": "Compartir texto"},
     {"name": "moment_share_image", "value": "Compartir imagen"}
   ]

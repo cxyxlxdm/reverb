@@ -13,8 +13,6 @@ import { PlaybackClock } from '../playback/PlaybackClock';
 import { Scheme, withAlpha } from '../theme/Theme';
 import { Episode } from '../model/Models';
 import { L } from '../util/L';
-import { PlayModeButton } from './Components';
-import { SeekBar } from './SeekBar';
 import { Sym } from './Widgets';
 
 
@@ -24,7 +22,7 @@ interface FollowedArtist {
 }
 
 @Component
-struct MusicRecord {
+export struct MusicRecord {
   @Prop scheme: Scheme;
 
   build() {
@@ -693,82 +691,74 @@ export struct MusicLibrary {
 }
 
 @Component
-export struct MusicNowPlaying {
+export struct MusicLyrics {
   @ObjectLink player: PlayerController;
   @Prop scheme: Scheme;
+  @Prop @Watch('load') songId: string;
+  @Prop @Watch('visibilityChanged') active: boolean;
   clock: PlaybackClock = new PlaybackClock();
-  onBack: () => void = () => {};
-  onOpenQueue: () => void = () => {};
-  @State words: string = '';
-  private lines: MusicLine[] = [];
-  private track: string = '';
+  @State private lines: MusicLine[] = [];
+  @State private current: number = -1;
+  private scroller: Scroller = new Scroller();
   private timer: number = -1;
+  private generation: number = 0;
 
   aboutToAppear(): void {
-    this.timer = setInterval(() => { this.tick(); }, 250);
+    this.load();
+    this.visibilityChanged();
   }
-  aboutToDisappear(): void { clearInterval(this.timer); }
+
+  aboutToDisappear(): void {
+    ++this.generation;
+    clearInterval(this.timer);
+  }
+
+  private load(): void {
+    const generation = ++this.generation;
+    this.lines = [];
+    this.current = -1;
+    const ep = this.player.current;
+    if (ep === null || ep.id !== this.songId || LocalMusic.path(ep) === null) return;
+    const path = LocalMusic.dir() + '/' + LocalMusic.lyrics(musicKey(ep));
+    fs.readText(path).then((text: string) => {
+      if (generation !== this.generation) return;
+      this.lines = LocalMusic.parse(text).filter((line: MusicLine) => line.words.trim().length > 0);
+    }).catch(() => {});
+  }
+
+  private visibilityChanged(): void {
+    clearInterval(this.timer);
+    this.current = -1;
+    if (this.active) this.timer = setInterval(() => { this.tick(); }, 250);
+  }
 
   private tick(): void {
-    const ep = this.player.current;
-    if (ep === null || !ep.id.startsWith('local-music:')) {
-      if (this.words) this.words = '';
-      return;
-    }
-    if (this.track !== ep.id) {
-      this.track = ep.id;
-      this.lines = [];
-      if (LocalMusic.path(ep) !== null) {
-        const path = LocalMusic.dir() + '/' + LocalMusic.lyrics(ep.id.substring(12));
-        try { this.lines = LocalMusic.parse(fs.readTextSync(path)); } catch (_) {}
-      }
-    }
-    let value = '';
-    for (const line of this.lines) {
-      if (line.time > this.clock.positionMs) break;
-      value = line.words;
-    }
-    if (this.words !== value) this.words = value;
+    let index = -1;
+    for (let i = 0; i < this.lines.length && this.lines[i].time <= this.clock.positionMs; i++) index = i;
+    if (this.current === index) return;
+    this.current = index;
+    this.scroller.scrollToIndex(Math.max(0, index), true, ScrollAlign.CENTER);
   }
 
   build() {
-    Column({ space: 18 }) {
-      Row() {
-        SymbolGlyph(Sym.down).fontColor([this.scheme.onBackground]).padding(10).onClick(() => { this.onBack(); })
-        Blank()
-        SymbolGlyph((this.player.musicTags[musicKey(this.player.current)] ?? []).includes('*')
-          ? Sym.favorite : Sym.favoriteOff).fontColor([this.scheme.primary]).padding(10)
-          .accessibilityText(L.s((this.player.musicTags[musicKey(this.player.current)] ?? []).includes('*')
-            ? 'music_unlike' : 'music_favorites'))
-          .onClick(() => {
-            if (this.player.current !== null) this.player.toggleMusicTag(this.player.current, '*');
-          })
-        SymbolGlyph(Sym.queue).fontColor([this.scheme.primary]).padding(10)
-          .accessibilityText(L.s('music_queue')).onClick(() => { this.onOpenQueue(); })
-        PlayModeButton({ scheme: this.scheme, player: this.player, tag: 'music' })
-      }.width('100%')
-      Blank()
-      MusicRecord({ scheme: this.scheme })
-      Text(this.player.current?.title ?? '').fontSize(24).maxLines(2).fontColor(this.scheme.onBackground)
-      Text((this.player.current?.podcastTitle ?? '') + (Audius.valid(musicKey(this.player.current)) ? ' · Audius' : ''))
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).fontColor(this.scheme.onSurfaceVariant)
-      if (this.player.playbackError.length > 0) {
-        Text(this.player.playbackError).fontColor(this.scheme.onSurfaceVariant).textAlign(TextAlign.Center)
+    Column() {
+      if (this.lines.length === 0) {
+        Text(L.s(Audius.valid(this.songId) ? 'music_no_lyrics' : 'music_lyrics_hint'))
+          .textAlign(TextAlign.Center).fontColor(this.scheme.onSurfaceVariant).padding(20)
+      } else {
+        List({ scroller: this.scroller }) {
+          ForEach(this.lines, (line: MusicLine, index: number) => {
+            ListItem() {
+              Text(line.words).width('100%').constraintSize({ minHeight: 48 }).padding(8)
+                .textAlign(TextAlign.Center).fontWeight(index === this.current ? FontWeight.Bold : FontWeight.Normal)
+                .fontColor(index === this.current ? this.scheme.primary : this.scheme.onSurfaceVariant)
+                .onClick(() => {
+                  if (this.player.current?.id === this.songId) this.player.seekTo(line.time);
+                })
+            }
+          }, (line: MusicLine, index: number) => this.songId + ':' + index.toString())
+        }.width('100%').height('100%').scrollBar(BarState.Off)
       }
-      if (this.words.length > 0) {
-        Text(this.words).maxLines(3).textAlign(TextAlign.Center).fontColor(this.scheme.primary)
-      }
-      SeekBar({ scheme: this.scheme, fontScale: 1, durationMs: this.player.durationMs,
-        playing: this.player.isPlaying, clock: this.clock, onSeek: (ms: number) => { this.player.seekTo(ms); } })
-      Row({ space: 36 }) {
-        Image($r('sys.media.ohos_ic_public_play_last')).width(24).height(24).fillColor(this.scheme.onBackground)
-          .accessibilityText(L.s('a11y_prev')).onClick(() => { this.player.previous(); })
-        SymbolGlyph(this.player.isPlaying ? Sym.pauseFill : Sym.playFill).fontSize(42)
-          .fontColor([this.scheme.onBackground]).onClick(() => { this.player.togglePlayPause(); })
-        Image($r('sys.media.ohos_ic_public_play_next')).width(24).height(24).fillColor(this.scheme.onBackground)
-          .accessibilityText(L.s('a11y_next')).onClick(() => { this.player.next(); })
-      }
-      Blank()
-    }.padding(24).width('100%').height('100%')
+    }.width('100%').height('100%').justifyContent(FlexAlign.Center)
   }
 }

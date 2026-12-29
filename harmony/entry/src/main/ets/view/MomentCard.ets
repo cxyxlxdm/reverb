@@ -1,4 +1,5 @@
-import { postcardText } from '../util/Postcard';
+import { MusicRecord } from './MusicLibrary';
+import { MusicShare, postcardText } from '../util/Postcard';
 import image from '@ohos.multimedia.image';
 import fs from '@ohos.file.fs';
 import photoAccessHelper from '@ohos.file.photoAccessHelper';
@@ -125,6 +126,30 @@ export struct ChannelShareCard {
     .border({ width: 1, color: withAlpha(this.scheme.primary, 0.18) })
     .borderRadius(20)
     .alignItems(HorizontalAlign.Center)
+  }
+}
+
+@Component
+export struct MusicShareCard {
+  @Prop scheme: Scheme;
+  @Prop song: MusicShare;
+  @Prop branded: boolean;
+
+  build() {
+    Column() {
+      Blank()
+      Stack({ alignContent: Alignment.Start }) {
+        MusicRecord({ scheme: this.scheme }).scale({ x: 1.5, y: 1.5 }).translate({ x: 110 })
+        Image($r('app.media.mountain_echo')).syncLoad(true).objectFit(ImageFit.Cover)
+          .width(200).height(200).borderRadius(14).clip(true)
+      }.width(292).height(218)
+      Text(this.song.title).fontSize(20).fontWeight(FontWeight.Bold).fontColor(this.scheme.onBackground)
+        .margin({ top: 14 }).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).textAlign(TextAlign.Center)
+      Text(this.song.artist).fontSize(15).fontColor(this.scheme.onSurfaceVariant)
+        .margin({ top: 8 }).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).textAlign(TextAlign.Center)
+      Blank()
+      if (this.branded) { ShareFooter({ scheme: this.scheme }) }
+    }.width(360).height(480).padding(20).backgroundColor(this.scheme.surface)
   }
 }
 

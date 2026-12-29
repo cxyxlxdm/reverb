@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.sizeIn
 import com.yuyin.reverb.ui.share.Moment
+import com.yuyin.reverb.ui.share.MusicShare
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
@@ -170,10 +171,8 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
         return
     }
 
-    if (episode.isMusic) {
-        MusicNowPlaying(episode, onBack, onClose)
-        return
-    }
+    val music = episode.isMusic
+    var sharedSong by remember { mutableStateOf<MusicShare?>(null) }
     val isFavorite = favorites.any { it.id == episode.id }
 
     val stampShortcut by container.settingsStore.stampShortcut.collectAsStateWithLifecycle()
@@ -190,7 +189,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
     // 已连上的会话由设置页那边断开,这里不用再停一次。
     val castEnabled by container.settingsStore.castEnabled.collectAsStateWithLifecycle()
     var castOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(castEnabled) { if (!castEnabled) castOpen = false }
+    LaunchedEffect(castEnabled, music) { if (music || !castEnabled) castOpen = false }
     val castPermMessage = stringResource(R.string.cast_need_network)
     // Android 17 起「本地网络」是运行时权限(与局域网同步同一条):不申请不会崩,
     // 但组播会被丢、设备一个都发现不到 —— 比报错更难查(见 manifest 那段注释)。
@@ -226,7 +225,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
      */
     var noteEpisode by remember { mutableStateOf<Episode?>(null) }
 
-    var dragging by remember { mutableStateOf(false) }
+    var dragging by remember(episode.id) { mutableStateOf(false) }
     var dragValue by remember { mutableStateOf(0f) }
     /**
      * 章节(podcast:chapters)。只有发布方给了章表才出现入口 —— 这一集没有章节时
@@ -258,7 +257,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
      */
     val buffering by PlayerController.buffering.collectAsStateWithLifecycle()
     val err = playbackError?.takeIf { it.episodeId == episode.id }
-    val liveNoTimeline = episode.hasLiveControls(duration, liveStream, err?.liveInterrupted == true)
+    val liveNoTimeline = !music && episode.hasLiveControls(duration, liveStream, err?.liveInterrupted == true)
     val reconnecting = liveNoTimeline && err?.liveInterrupted == true && err.retrying
 
     /**
@@ -273,7 +272,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
     // 用户点进去只会一直转不出来;播放页只保留封面与节目笔记两页。
     val isBilibiliVideo = com.yuyin.reverb.data.remote.BilibiliSource.isPseudo(episode.feedUrl) ||
         com.yuyin.reverb.data.remote.BilibiliSource.isPseudo(episode.audioUrl)
-    val showTranscript = !liveNoTimeline && !isBilibiliVideo &&
+    val showTranscript = !music && !liveNoTimeline && !isBilibiliVideo &&
         ((AsrFactory.HAS_ENGINE && transcriptEnabled) || episode.transcriptUrl.isNotBlank())
     val pageCount = if (liveNoTimeline) 1 else if (showTranscript) 3 else 2
     val speechLanguage by container.settingsStore.transcriptLanguage.collectAsStateWithLifecycle()
@@ -302,7 +301,10 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                 Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.a11y_collapse_player))
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                if (castEnabled) {
+                if (music) {
+                    Text(stringResource(if (episode.isOnlineMusic) R.string.lib_music else R.string.music_local),
+                        style = MaterialTheme.typography.labelLarge)
+                } else if (castEnabled) {
                     val openCast: () -> Unit = {
                         val needPerm = Build.VERSION.SDK_INT >= 37 &&
                             ContextCompat.checkSelfPermission(ctx.applicationContext, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
@@ -343,8 +345,8 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                     episode = episode, onOpenQueue = onOpenQueue, onClose = onClose,
                     segments = if (transcriptActions) transcriptSegments else emptyList(),
                     stampShortcut = stampShortcut, stamped = currentSeal != null,
-                    onOpenStamp = if (liveNoTimeline) null else ({ sealDialogOpen = true }),
-                    onChangeShortcut = if (liveNoTimeline) null else container.settingsStore::setStampShortcut
+                    onOpenStamp = if (music || liveNoTimeline) null else ({ sealDialogOpen = true }),
+                    onChangeShortcut = if (music || liveNoTimeline) null else container.settingsStore::setStampShortcut
                 )
             }
         }
@@ -364,17 +366,18 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                         modifier = Modifier.fillMaxSize(),
                         amplitudes = spectrum
                     )
-                    Box(Modifier.size(260.dp)) {
+                    if (music && episode.artworkUrl.isBlank()) RecordArt(240)
+                    else Box(Modifier.size(260.dp)) {
                         Artwork(episode.artworkUrl, size = 260, corner = 24,
                             channelUrl = container.subscriptionStore.subscriptions.value.firstOrNull {
                                 episode.feedUrl.isNotBlank() && it.feedUrl == episode.feedUrl
                             }?.artworkUrl.orEmpty())
-                        if (arcEnabled && !liveNoTimeline && episode.chaptersUrl.isNotBlank()) {
+                        if (arcEnabled && !music && !liveNoTimeline && episode.chaptersUrl.isNotBlank()) {
                             ChapterArc(episode, container.chapterStore, chapterState, position, duration)
                         }
                     }
                 }
-                1 -> ShownotesPage(episode)
+                1 -> if (music) MusicLyrics(episode, position, pagerState.currentPage == 1) else ShownotesPage(episode)
                 else -> TranscriptPane(
                     episode = episode,
                     store = container.transcriptStore,
@@ -401,7 +404,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             }
         }
 
-        if (!liveNoTimeline) PlayerPageTabs(current = pagerState.currentPage, count = pageCount) { page ->
+        if (!liveNoTimeline) PlayerPageTabs(current = pagerState.currentPage, count = pageCount, music = music) { page ->
             pageScope.launch {
                 if (page < pagerState.pageCount) pagerState.animateScrollToPage(page)
             }
@@ -420,9 +423,11 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
         if (!liveNoTimeline) {
             Spacer(Modifier.height(6.dp))
             // 频道名:有 feedUrl 时可点,跳转频道主页(随机电台尤其有用)
-            val canOpenChannel = episode.feedUrl.isNotBlank()
+            val canOpenChannel = !music && episode.feedUrl.isNotBlank()
             Text(
-                episode.podcastTitle,
+                if (episode.isOnlineMusic) listOf(episode.podcastTitle,
+                    if (episode.isNeteaseMusic) stringResource(R.string.online_music_net) else "Audius")
+                    .filter { it.isNotBlank() }.distinct().joinToString(" · ") else episode.podcastTitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (canOpenChannel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -470,7 +475,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
          * 显示**当前章标题**而不是"章节"两个字:它在播放时本身就是有用的信息,
          * 也让"点这里能跳章"这件事看得出来(主色可点样式)。
          */
-        val showChapters = !liveNoTimeline && episode.chaptersUrl.isNotBlank()
+        val showChapters = !music && !liveNoTimeline && episode.chaptersUrl.isNotBlank()
         if (showChapters) {
             Spacer(Modifier.height(4.dp))
             TextButton(
@@ -492,11 +497,11 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (!liveNoTimeline) SpeedChip(speed)
+            if (music) MusicModeButton() else if (!liveNoTimeline) SpeedChip(speed)
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                SleepChip(sleepRemaining, sleepEnd && !liveNoTimeline, allowEnd = !liveNoTimeline)
+                SleepChip(sleepRemaining, sleepEnd && !liveNoTimeline, allowEnd = !music && !liveNoTimeline)
             }
-            if (!liveNoTimeline) FavoriteButton(
+            if (music) MusicHeart(episode) else if (!liveNoTimeline) FavoriteButton(
                 favorited = isFavorite,
                 onToggle = { container.favoriteStore.toggle(episode) }
             )
@@ -525,7 +530,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                 (rows + chapters.map { AudioMark(it.startMs.toLong(), it.title, false) })
                     .filter { it.ms in 0..duration }.sortedBy { it.ms }
             }
-            if (marks.isNotEmpty() && duration > 0) {
+            if (!music && marks.isNotEmpty() && duration > 0) {
                 androidx.compose.runtime.key(episode.id) {
                     MarkedTrack(marks, duration, position) { ms ->
                         if (PlayerController.current.value?.id == episode.id) PlayerController.seekTo(ms)
@@ -575,7 +580,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
         ) {
             if (!liveNoTimeline) {
                 PrevNextButton(next = false, enabled = hasPrev) { PlayerController.previous() }
-                SkipButton(seconds = backSec, forward = false) { PlayerController.skipBackward() }
+                if (!music) SkipButton(seconds = backSec, forward = false) { PlayerController.skipBackward() }
             }
             if (liveNoTimeline && (reconnecting || buffering)) {
                 androidx.compose.material3.Button(
@@ -600,7 +605,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
                 }
             }
             if (!liveNoTimeline) {
-                SkipButton(seconds = fwdSec, forward = true) { PlayerController.skipForward() }
+                if (!music) SkipButton(seconds = fwdSec, forward = true) { PlayerController.skipForward() }
                 PrevNextButton(next = true, enabled = hasNext) { PlayerController.next() }
             }
         }
@@ -612,30 +617,35 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.Top
         ) {
-            PlayerAction(
-                icon = Icons.Rounded.Share,
-                label = stringResource(R.string.clip_share),
-                a11yLabel = stringResource(R.string.clip_share),
-                onClick = {
-                    val own = container.noteStore.notes.value.filter {
-                        it.episode.id == episode.id && it.episode.audioUrl == episode.audioUrl
-                    }.map { it.text }
-                    moment = Moment(episode, position, container.subscriptionStore.subscriptions.value, own) {
-                        container.feedAuthStore.headerForUrl(it) != null
+            if (music) {
+                PlayerAction(Icons.Rounded.Share, stringResource(R.string.music_share),
+                    stringResource(R.string.music_share), onClick = { sharedSong = MusicShare(episode) })
+            } else {
+                PlayerAction(
+                    icon = Icons.Rounded.Share,
+                    label = stringResource(R.string.clip_share),
+                    a11yLabel = stringResource(R.string.clip_share),
+                    onClick = {
+                        val own = container.noteStore.notes.value.filter {
+                            it.episode.id == episode.id && it.episode.audioUrl == episode.audioUrl
+                        }.map { it.text }
+                        moment = Moment(episode, position, container.subscriptionStore.subscriptions.value, own) {
+                            container.feedAuthStore.headerForUrl(it) != null
+                        }
                     }
-                }
-            )
-            PlayerAction(
-                icon = Icons.Rounded.EditNote,
-                label = stringResource(R.string.action_note),
-                a11yLabel = stringResource(R.string.action_note),
-                onClick = { noteAtMs = position; noteEpisode = episode; noteDialogOpen = true }
-            )
-            if (!stampShortcut) {
+                )
+                PlayerAction(
+                    icon = Icons.Rounded.EditNote,
+                    label = stringResource(R.string.action_note),
+                    a11yLabel = stringResource(R.string.action_note),
+                    onClick = { noteAtMs = position; noteEpisode = episode; noteDialogOpen = true }
+                )
+            }
+            if (music || !stampShortcut) {
                 PlayerAction(
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                    label = stringResource(R.string.queue_title),
-                    a11yLabel = stringResource(R.string.a11y_queue),
+                    label = stringResource(if (music) R.string.music_queue else R.string.queue_title),
+                    a11yLabel = stringResource(if (music) R.string.music_queue else R.string.a11y_queue),
                     onClick = onOpenQueue
                 )
             } else PlayerAction(
@@ -649,6 +659,12 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
         }
     }
 
+    sharedSong?.let { song ->
+        SharePreview(stringResource(R.string.music_share), "reverb-song.png", song.caption,
+            onDismiss = { sharedSong = null }) { branded ->
+            ShareCards.musicCard(ctx, song, branded)
+        }
+    }
     moment?.let { snapshot ->
         MomentPreview(snapshot, onSave = saveImage, onDismiss = { moment = null })
     }
@@ -716,7 +732,7 @@ fun PlayerScreen(onBack: () -> Unit, onClose: () -> Unit, onOpenChannel: (Episod
         )
     }
 
-    if (castOpen && castEnabled) {
+    if (castOpen && castEnabled && !music) {
         CastDialog(cast = container.cast, episode = episode, onDismiss = { castOpen = false })
     }
 }
@@ -837,8 +853,8 @@ private fun ShownotesPage(episode: Episode) {
 }
 
 @Composable
-private fun PlayerPageTabs(current: Int, count: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf(R.string.player_cover_tab, R.string.player_notes_tab, R.string.set_transcription)
+private fun PlayerPageTabs(current: Int, count: Int, music: Boolean, onSelect: (Int) -> Unit) {
+    val labels = listOf(R.string.player_cover_tab, if (music) R.string.music_lyrics else R.string.player_notes_tab, R.string.set_transcription)
     Row(
         Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.Center,
@@ -906,9 +922,9 @@ internal fun PlayerMoreMenu(
             Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.more))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            if (onOpenStamp == null || stampShortcut) {
+            if (!episode.isMusic && (onOpenStamp == null || stampShortcut)) {
                 action(R.string.a11y_queue, Icons.AutoMirrored.Rounded.QueueMusic, onOpenQueue)
-            } else {
+            } else if (onOpenStamp != null) {
                 action(if (stamped) R.string.stamp_edit else R.string.action_stamp, Icons.Rounded.Verified, onOpenStamp)
             }
             if (onChangeShortcut != null) {

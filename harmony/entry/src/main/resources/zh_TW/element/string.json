@@ -2882,6 +2882,11 @@
     {"name": "share_credit", "value": "附餘音 QR Code 和文字署名"},
     {"name": "share_scan", "value": "掃碼下載餘音"},
     {"name": "share_from", "value": "來自餘音 · Reverb"},
+    {"name": "music_share", "value": "分享歌曲"},
+    {"name": "music_lyrics", "value": "歌詞"},
+    {"name": "music_no_lyrics", "value": "暫無歌詞"},
+    {"name": "music_lyrics_hint", "value": "匯入與音訊同名的 LRC 檔案，即可查看同步歌詞。"},
+    {"name": "music_cover", "value": "封面"},
     {"name": "share_caption", "value": "分享文字"},
     {"name": "moment_share_image", "value": "分享圖片"}
   ]

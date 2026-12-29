@@ -5,6 +5,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MomentTest {
+    @Test fun shareMusicWithoutExposingStreamFileOrPrivateFields() {
+        val song = Episode("netease-track:18", "夜航 https://private.invalid/key", "private", "netease://track/18", "", "山海")
+        assertEquals("夜航 — 山海\nhttps://music.163.com/song?id=18", MusicShare(song).caption)
+        val local = song.copy(id = "local-music:secret.mp3", audioUrl = "file:///private/song.mp3")
+        assertEquals("夜航 — 山海", MusicShare(local).caption)
+        assertEquals("夜航 — 山海", MusicShare(song.copy(id = "netease-track:19")).caption)
+        val audius = song.copy(id = "audius-track:X42", audioUrl = "https://api.audius.co/v1/tracks/X42/stream")
+        assertEquals("夜航 — 山海\nhttps://audius.co/embed/track/X42", MusicShare(audius).caption)
+        assertEquals("夜航 — 山海", MusicShare(audius.copy(id = "audius-track:X42?key=x")).caption)
+    }
+
     @Test fun artworkOnlyFallsBackToADistinctMatchingSubscription() {
         val ep = Episode("e", "title", "", "", "episode", "show", feedUrl = "rss")
         val show = com.yuyin.reverb.data.model.Podcast("1", "show", "", "channel", "rss")

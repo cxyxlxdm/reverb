@@ -161,68 +161,146 @@ struct MusicLibraryView: View {
     }
 }
 
-struct MusicNowPlaying: View {
+struct MusicPlaybackPages<Cover: View>: View {
+    let ep: Episode
+    let side: CGFloat
+    @ViewBuilder let cover: () -> Cover
+    @State private var page = 0
+
+    var body: some View {
+        VStack(spacing: 10) {
+            #if os(iOS)
+            TabView(selection: $page) {
+                cover().tag(0)
+                MusicLyrics(ep: ep, active: page == 1).id(ep.id).tag(1)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: side + 10)
+            #else
+            if page == 0 {
+                cover()
+            } else {
+                MusicLyrics(ep: ep, active: true).id(ep.id).frame(height: side)
+            }
+            #endif
+            Picker("音乐", selection: $page) {
+                Text("封面").tag(0)
+                Text("歌词").tag(1)
+            }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 200)
+        }
+    }
+}
+
+private struct MusicLyrics: View {
+    @EnvironmentObject var player: PlayerController
+    let ep: Episode
+    let active: Bool
+    @State private var lines: [(Int, String)] = []
+    @EnvironmentObject private var env: AppEnvironment
+    @State private var loading = true
+    @State private var failed = false
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            if failed {
+                Button("重试") { failed = false; attempt += 1 }
+            } else if loading {
+                ProgressView()
+            } else if lines.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "text.quote").font(.title)
+                    Text("暂无歌词")
+                    if !ep.isOnlineMusic {
+                        Text("导入与音频同名的 LRC 文件，即可查看同步歌词。").font(.caption)
+                    }
+                }.foregroundStyle(.secondary).multilineTextAlignment(.center)
+            } else {
+                let current = active ? lines.lastIndex { $0.0 <= player.positionMs } : nil
+                GeometryReader { proxy in
+                    ScrollViewReader { scroll in
+                        ScrollView {
+                            LazyVStack(spacing: 0) {
+                                ForEach(lines.indices, id: \.self) { index in
+                                    let line = lines[index]
+                                    Button {
+                                        if player.current?.id == ep.id { player.seek(toMs: line.0) }
+                                    } label: {
+                                        Text(verbatim: line.1)
+                                            .font(current == index ? .headline : .body)
+                                            .foregroundStyle(current == index ? Color.accentColor : Color.secondary)
+                                            .multilineTextAlignment(.center)
+                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                            .contentShape(Rectangle())
+                                    }.buttonStyle(.plain).id(index)
+                                }
+                            }.padding(.vertical, max(0, (proxy.size.height - 44) / 2))
+                        }
+                        .task(id: current) {
+                            guard active else { return }
+                            await Task.yield()
+                            if !Task.isCancelled {
+                                withAnimation { scroll.scrollTo(current ?? 0, anchor: .center) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .task(id: active ? attempt : -1) {
+            guard active, loading else { return }
+            do {
+                var remote = ""
+                if ep.isNeteaseMusic && env.settings.privacyAccepted {
+                    remote = try await env.netease.lyrics(for: ep)
+                }
+                let text = remote
+                let result = await Task.detached {
+                    var source = text
+                    if !ep.isOnlineMusic, ep.audioUrl == ep.id,
+                       let url = LocalMusic.file(String(ep.id.dropFirst("local-music:".count))) {
+                        let file = url.deletingPathExtension().appendingPathExtension("lrc")
+                        source = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+                    }
+                    return LocalMusic.lyrics(source).filter { !$0.1.trimmingCharacters(in: .whitespaces).isEmpty }
+                }.value
+                try Task.checkCancellation()
+                lines = result
+                loading = false
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
+    }
+}
+
+struct MusicActions: View {
     @EnvironmentObject var player: PlayerController
     let ep: Episode
     @State private var showQueue = false
-    @State private var lines: [(Int, String)] = []
+    @State private var sharedSong: MusicShare?
+
     var body: some View {
-        GeometryReader { proxy in
-            ScrollView {
-                VStack(spacing: 14) {
-                    let size = min(212, max(112, proxy.size.height * 0.31))
-                    if ep.artworkUrl.isEmpty { MusicRecord(size: size) }
-                    else { Artwork(url: ep.artworkUrl, size: size, corner: 20) }
-                    Text(ep.title).font(.title2.bold()).lineLimit(2)
-                    Text(ep.podcastTitle).foregroundStyle(.secondary)
-                    if ep.isOnlineMusic {
-                        if let error = player.playbackError {
-                            Button(error) { player.retry() }
-                        } else {
-                            Text(verbatim: ep.isNeteaseMusic ? NSLocalizedString("网易云", comment: "") : "Audius")
-                                .foregroundStyle(Color.accentColor)
-                        }
+        HStack(spacing: 12) {
+            MusicHeart(ep: ep)
+            Button { player.cyclePlayMode("music") } label: {
+                Group {
+                    switch player.mode(for: "music") {
+                    case .sequential: Text("顺序播放")
+                    case .repeatOne: Text("单曲循环")
+                    case .shuffle: Text("随机播放")
                     }
-                    if !lines.isEmpty {
-                        Text(lines.last(where: { $0.0 <= player.positionMs })?.1 ?? "")
-                            .foregroundStyle(Color.accentColor).lineLimit(3).frame(minHeight: 54)
-                    }
-                    Slider(value: Binding(get: { Double(player.positionMs) }, set: { player.seek(toMs: Int($0)) }),
-                           in: 0...Double(max(1,player.durationMs)))
-                    HStack {
-                        Text(Fmt.clock(player.positionMs))
-                        Spacer()
-                        Text(Fmt.clock(player.durationMs))
-                    }.monospacedDigit().font(.caption).foregroundStyle(.secondary)
-                    HStack(spacing: 36) {
-                        Button { player.previous() } label: { Image(systemName: "backward.end.fill") }.disabled(!player.hasPrev)
-                        Button { player.togglePlayPause() } label: { Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 58)).foregroundStyle(Color.accentColor) }
-                        Button { player.next() } label: { Image(systemName: "forward.end.fill") }.disabled(!player.hasNext)
-                    }.font(.title2).buttonStyle(.plain)
-                    HStack(spacing: 20) {
-                        MusicHeart(ep: ep)
-                        Button { player.cyclePlayMode("music") } label: {
-                            switch player.mode(for: "music") {
-                            case .sequential: Text("顺序播放")
-                            case .repeatOne: Text("单曲循环")
-                            case .shuffle: Text("随机播放")
-                            }
-                        }
-                        Button { showQueue = true } label: {
-                            Image(systemName: "music.note.list").frame(width: 40, height: 44)
-                        }.accessibilityLabel(Text("播放列表"))
-                    }.buttonStyle(.plain).sheet(isPresented: $showQueue) { MusicQueueSheet() }
-                }.multilineTextAlignment(.center).padding(24).frame(maxWidth: 520, minHeight: proxy.size.height)
-            }.frame(maxWidth: .infinity)
-        }
-        .task(id: ep.id) {
-            lines = []
-            guard !ep.isOnlineMusic, let url = LocalMusic.file(String(ep.id.dropFirst(12))) else { return }
-            let result = await Task.detached {
-                LocalMusic.lyrics((try? String(contentsOf: url.deletingPathExtension().appendingPathExtension("lrc"), encoding: .utf8)) ?? "")
-            }.value
-            if !Task.isCancelled { lines = result }
-        }
+                }.font(.callout).frame(minHeight: 44)
+            }
+            Button { sharedSong = MusicShare(ep) } label: {
+                Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44).contentShape(Rectangle())
+            }.accessibilityLabel(Text("分享歌曲")).help("分享歌曲")
+            Button { showQueue = true } label: {
+                Image(systemName: "music.note.list").frame(width: 44, height: 44).contentShape(Rectangle())
+            }.accessibilityLabel(Text("播放列表")).help("播放列表")
+        }.buttonStyle(.plain).font(.title3)
+        .sheet(isPresented: $showQueue) { MusicQueueSheet() }
+        .sheet(item: $sharedSong) { song in MusicSharePreview(song: song) }
     }
 }
 
@@ -285,19 +363,20 @@ struct MusicRow: View {
     }
 }
 
-private struct MusicRecord: View {
+struct MusicRecord: View {
     let size: CGFloat
+    var label: Color = .accentColor
     var body: some View {
         let dark = Color(white: 0.09)
         let sheen = Color(white: 0.27)
         ZStack {
-            Circle().fill(Color.accentColor.opacity(0.08))
+            Circle().fill(label.opacity(0.08))
             Circle().fill(AngularGradient(colors: [dark, sheen, dark, dark, sheen, dark, dark], center: .center))
                 .padding(size * 0.065)
             ForEach(4...9, id: \.self) { i in
                 Circle().stroke(Color.white.opacity(0.12)).padding(size * (0.44 - 0.0375 * CGFloat(i)))
             }
-            Circle().fill(Color.accentColor).padding(size * 0.325)
+            Circle().fill(label).padding(size * 0.325)
             Circle().fill(dark).padding(size * 0.4625)
         }.frame(width: size, height: size).accessibilityHidden(true)
     }

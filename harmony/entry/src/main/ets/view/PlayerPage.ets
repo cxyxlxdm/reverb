@@ -1,11 +1,12 @@
 import { ChapterArc } from './ChapterArc';
 import { JsonFile } from '../store/JsonFile';
-import { channelArtwork, postcardLink, postcardText } from '../util/Postcard';
+import { MusicShare, channelArtwork, postcardLink, postcardText } from '../util/Postcard';
 import { EpisodeNote, NoteStore } from '../store/NoteStore';
 import { timelineMarks } from '../playback/AudioMarks';
 import { ResumeContext } from '../util/ResumeContext';
-import { isMusic } from '../net/Audius';
-import { MusicNowPlaying } from './MusicLibrary';
+import { Audius, isMusic, musicKey } from '../net/Audius';
+import { PlayModeButton } from './Components';
+import { MusicRecord, MusicLyrics } from './MusicLibrary';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
 import { PlayerController } from '../playback/PlayerController';
@@ -20,8 +21,8 @@ import { formatTime } from './Components';
 import { formatDecimal } from '../util/NumberFmt';
 import { htmlToText } from '../util/HtmlText';
 import { sealOptions, SealOption } from '../store/StampStore';
-import { ShareActions } from './SharePreview';
-import { MomentCard, snapshotToPng, saveToGallery } from './MomentCard';
+import { ShareActions, SharePreview } from './SharePreview';
+import { MusicShareCard, MomentCard, snapshotToPng, saveToGallery } from './MomentCard';
 import { SeekBar } from './SeekBar';
 import { SleepCountdownText } from './SleepCountdownText';
 import { TranscriptPane } from './TranscriptPane';
@@ -69,6 +70,9 @@ export struct PlayerPage {
     return this.page === 2 && this.focusEpisodeId.length > 0 && this.player.current !== null &&
       this.player.current.id === this.focusEpisodeId && this.showTranscript();
   }
+  @State private sharedSong: MusicShare = new MusicShare(null);
+  @State private showMusicShare: boolean = false;
+  @State private musicBranded: boolean = true;
   @State showMoment: boolean = false;
   @State exportingMoment: boolean = false;
   // 预览时冻结单集、印记和进度，切集后仍导出点按那一刻的卡片。
@@ -137,7 +141,7 @@ export struct PlayerPage {
     if (e === null) return false;
     // 直播流不给第三页:逐字稿要么下载整段、要么转写整段,而直播没有"整段"这个边界 ——
     // 挂上去就是一个永远转不完、也永远不落盘的任务(与 Android / macOS 同一条)。
-    if (e.isLive === true) return false;
+    if (e.isLive === true || isMusic(e)) return false;
     // B 站视频没有可转写的音轨(播放靠解析出来的视频流),不给第三页:
     // 摆一个永远转不出东西的空页只会让人以为卡住了(与 Android / macOS 同一条)。
     if (BilibiliSource.isPseudo(e.feedUrl) || BilibiliSource.isPseudo(e.audioUrl)) return false;
@@ -168,7 +172,7 @@ export struct PlayerPage {
 
   private hasChapters(): boolean {
     const e = this.player.current;
-    return e !== null && e.chaptersUrl.length > 0;
+    return e !== null && !isMusic(e) && e.chaptersUrl.length > 0;
   }
 
   private pageDots(): number[] {
@@ -202,15 +206,6 @@ export struct PlayerPage {
   }
 
   build() {
-    if (isMusic(this.player.current)) {
-      MusicNowPlaying({ player: this.player, scheme: this.scheme, clock: this.player.clock, onBack: this.onBack, onOpenQueue: this.onOpenQueue })
-    } else {
-      this.podcastPlayer()
-    }
-  }
-
-  @Builder
-  podcastPlayer() {
     Column() {
       if (this.focused()) {
         Row({ space: 10 }) {
@@ -235,7 +230,7 @@ export struct PlayerPage {
             // 由系统 AVSession 提供,本页已有的会话就是它的输入(见 AvSessionBridge)。
             // 着色跟主题走:未投放时与其它图标同色,投放中变主色(与 Android 那枚
             // CastConnected 的判据一致)。
-            if (this.settings.castEnabled) {
+            if (this.settings.castEnabled && !isMusic(this.player.current)) {
               AVCastPicker({
                 normalColor: this.scheme.onSurfaceVariant,
                 activeColor: this.scheme.primary
@@ -246,12 +241,14 @@ export struct PlayerPage {
                 .responseRegion({ x: -6, y: -10, width: 38, height: 42 })
                 .accessibilityText(L.s('a11y_cast'))
             }
-            Text('•••')
+            if (!isMusic(this.player.current)) {
+              Text('•••')
               .width(44).height(44)
               .fontColor(this.scheme.onSurfaceVariant)
               .textAlign(TextAlign.Center)
               .accessibilityText(L.s('more'))
               .bindMenu(this.shortcutMenu())
+            }
           }
           .alignItems(VerticalAlign.Center)
         }
@@ -266,7 +263,12 @@ export struct PlayerPage {
       // 轮播:封面(带水墨)/ shownotes /(逐字稿)
       Swiper() {
         this.coverPage()
-        this.shownotePage()
+        if (isMusic(this.player.current)) {
+          MusicLyrics({ player: this.player, scheme: this.scheme, clock: this.player.clock,
+            songId: this.player.current?.id ?? '', active: this.page === 1 })
+        } else {
+          this.shownotePage()
+        }
         if (this.showTranscript()) {
           TranscriptPane({
             scheme: this.scheme,
@@ -288,7 +290,7 @@ export struct PlayerPage {
           })
         }
       }
-      .index(this.page)
+      .index(this.page === 2 && !this.showTranscript() ? 0 : this.page)
       .loop(false)
       .indicator(false)
       .disableSwipe(this.focused())
@@ -328,10 +330,18 @@ export struct PlayerPage {
       } else {
         Row({ space: 7 }) {
           ForEach(this.pageDots(), (i: number) => {
-            Circle()
+            if (isMusic(this.player.current)) {
+              Text(L.s(i === 0 ? 'music_cover' : 'music_lyrics'))
+                .fontColor(this.page === i ? this.scheme.primary : this.scheme.onSurfaceVariant)
+                .fontWeight(this.page === i ? FontWeight.Bold : FontWeight.Normal)
+                .fontSize(14).height(40).padding({ left: 12, right: 12 })
+                .onClick(() => { this.page = i; })
+            } else {
+              Circle()
               .width(this.page === i ? 8 : 6)
               .height(this.page === i ? 8 : 6)
               .fill(this.page === i ? this.scheme.primary : withAlpha(this.scheme.onSurfaceVariant, 0.45))
+            }
           }, (i: number) => `${i}`)
         }
         .justifyContent(FlexAlign.Center)
@@ -340,9 +350,21 @@ export struct PlayerPage {
 
         this.titleBlock()
         Row() {
-          if (!this.liveNoTimeline()) this.speedChip()
+          if (isMusic(this.player.current)) {
+            PlayModeButton({ scheme: this.scheme, player: this.player, tag: 'music' })
+          } else if (!this.liveNoTimeline()) this.speedChip()
           this.sleepChip()
-          this.favoriteChip()
+          if (isMusic(this.player.current)) {
+            SymbolGlyph((this.player.musicTags[musicKey(this.player.current)] ?? []).includes('*')
+              ? Sym.favorite : Sym.favoriteOff).fontColor([this.scheme.primary]).padding(10)
+              .accessibilityText(L.s((this.player.musicTags[musicKey(this.player.current)] ?? []).includes('*')
+                ? 'music_unlike' : 'music_favorites'))
+              .onClick(() => {
+                if (this.player.current !== null) this.player.toggleMusicTag(this.player.current, '*');
+              })
+          } else {
+            this.favoriteChip()
+          }
         }
         .width('100%')
         .height(48)
@@ -385,7 +407,11 @@ export struct PlayerPage {
           })
         }
         this.controls()
-        this.episodeActions()
+        if (isMusic(this.player.current)) {
+          this.musicActions()
+        } else {
+          this.episodeActions()
+        }
         if (this.momentHint.length > 0) {
           Text(this.momentHint)
             .fontSize(TypeScale.caption * this.fontScale)
@@ -435,14 +461,18 @@ export struct PlayerPage {
         animating: this.player.isPlaying && this.page === 0
       })
         .width('100%').height(300)
-      Artwork({
+      if (isMusic(this.player.current)) {
+        MusicRecord({ scheme: this.scheme }).scale({ x: 1.5, y: 1.5 })
+      } else {
+        Artwork({
         scheme: this.scheme,
         url: this.player.current === null ? '' : this.player.current.artworkUrl,
         channelUrl: this.player.current === null ? '' :
           channelArtwork(this.player.current.feedUrl, this.app.subscriptions.subscriptions),
         dim: 240, corner: 20
       })
-      if (this.arcEnabled && this.page === 0 && this.player.current !== null &&
+      }
+      if (!isMusic(this.player.current) && this.arcEnabled && this.page === 0 && this.player.current !== null &&
         !this.player.current.isLive && this.player.current.chaptersUrl &&
         this.chapters.alignedChapters(this.player.current).length > 0) {
         ChapterArc({ rows: this.chapters.alignedChapters(this.player.current), color: this.scheme.primary,
@@ -503,6 +533,7 @@ export struct PlayerPage {
   /// 当前单集所属频道的 RSS 地址;没在播或该集没带 feedUrl 时是空串。
   /// 空串意味着到不了频道页(例如引导音频),此时频道名不可点。
   private currentFeedUrl(): string {
+    if (isMusic(this.player.current)) return '';
     return this.player.current === null ? '' : this.player.current.feedUrl;
   }
 
@@ -534,7 +565,8 @@ export struct PlayerPage {
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .textAlign(TextAlign.Center)
         .width('100%')
-      Text(this.player.current === null ? '' : this.player.current.podcastTitle)
+      Text(this.player.current === null ? '' : this.player.current.podcastTitle +
+        (Audius.valid(this.player.current.id) ? ' · Audius' : ''))
         .fontSize(TypeScale.body * this.fontScale)
         .fontColor(this.currentFeedUrl().length > 0 ? this.scheme.primary : this.scheme.onSurfaceVariant)
         .maxLines(1)
@@ -590,7 +622,7 @@ export struct PlayerPage {
         this.iconBtn($r('sys.media.ohos_ic_public_play_last'), 22,
           () => !this.liveNoTimeline() && this.player.hasPrev,
           L.s('a11y_prev'), () => this.player.previous())
-        if (!this.liveNoTimeline()) {
+        if (!this.liveNoTimeline() && !isMusic(this.player.current)) {
           this.skipBtn(false)
         }
         // 主播放键
@@ -606,7 +638,7 @@ export struct PlayerPage {
         .width(72).height(72)
         .accessibilityText(L.s(this.player.isPlaying ? 'a11y_pause' : 'a11y_play'))
         .onClick(() => this.player.togglePlayPause())
-        if (!this.liveNoTimeline()) {
+        if (!this.liveNoTimeline() && !isMusic(this.player.current)) {
           this.skipBtn(true)
         }
         this.iconBtn($r('sys.media.ohos_ic_public_play_next'), 22,
@@ -770,7 +802,7 @@ export struct PlayerPage {
           .contentFont(this.menuFont()).contentFontColor(this.scheme.onSurface)
           .onClick(() => this.player.setSleepTimer(m))
       }, (m: number) => `${m}`)
-      if (this.player.current?.isLive !== true) {
+      if (this.player.current?.isLive !== true && !isMusic(this.player.current)) {
         MenuItem({ content: L.s('sleep_end_of_episode') })
           .contentFont(this.menuFont()).contentFontColor(this.scheme.onSurface)
           .onClick(() => this.player.setSleepEndOfEpisode())
@@ -832,6 +864,39 @@ export struct PlayerPage {
       MenuItem({ content: this.settings.stampShortcut ? L.s('player_pin_queue') : L.s('player_pin_stamp') })
         .onClick(() => this.settings.setStampShortcut(!this.settings.stampShortcut))
     }
+  }
+
+  @Builder
+  musicActions() {
+    Row() {
+      this.actionCol(Sym.share, L.s('music_share'), L.s('music_share'), () => {
+        this.sharedSong = new MusicShare(this.player.current);
+        this.showMusicShare = true;
+      })
+      this.actionCol(Sym.queue, L.s('music_queue'), L.s('music_queue'), () => this.onOpenQueue())
+    }.width('100%').justifyContent(FlexAlign.SpaceEvenly).margin({ top: 10 })
+      .bindSheet($$this.showMusicShare, this.musicPreview(), {
+        height: SheetSize.LARGE, backgroundColor: this.scheme.surface
+      })
+  }
+
+  @Builder
+  musicPreview() {
+    Stack() {
+      MusicShareCard({ scheme: this.scheme, song: this.sharedSong, branded: this.musicBranded })
+        .id(this.musicBranded ? 'song-credit' : 'song-card').position({ x: -2000, y: 0 })
+      SharePreview({ scheme: this.scheme, title: L.s('music_share'), caption: this.sharedSong.caption,
+        render: (branded: boolean) => this.musicPNG(branded), close: () => { this.showMusicShare = false; } })
+    }.width('100%').height('100%')
+  }
+
+  private async musicPNG(branded: boolean): Promise<string | null> {
+    this.musicBranded = branded;
+    await new Promise<void>((resolve: () => void) => setTimeout(resolve, 64));
+    if (!this.showMusicShare) return null;
+    const ui = this.getUIContext();
+    const ctx = ui.getHostContext() as common.UIAbilityContext;
+    return await snapshotToPng(ui, ctx, branded ? 'song-credit' : 'song-card', 'reverb-song.png');
   }
 
   @Builder

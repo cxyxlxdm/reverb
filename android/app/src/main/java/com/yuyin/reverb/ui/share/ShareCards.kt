@@ -53,6 +53,29 @@ object ShareCards {
         }
     }
 
+    internal suspend fun musicCard(context: Context, song: MusicShare, branded: Boolean): Bitmap =
+        withContext(Dispatchers.IO) {
+            val result = Bitmap.createBitmap(1080, 1440, Bitmap.Config.ARGB_8888)
+            val c = Canvas(result)
+            drawInkBackground(c, 1080, 1440)
+            val top = if (branded) 128f else 238f
+            val record = Paint(Paint.ANTI_ALIAS_FLAG)
+            record.color = 0xff1b282a.toInt()
+            c.drawCircle(680f, top + 300, 285f, record)
+            record.style = Paint.Style.STROKE
+            record.color = 0x405bbdb2
+            record.strokeWidth = 3f
+            for (r in 130..274 step 18) c.drawCircle(680f, top + 300, r.toFloat(), record)
+            record.style = Paint.Style.FILL
+            record.color = GOLD
+            c.drawCircle(680f, top + 300, 101f, record)
+            drawRoundedBitmap(c, cover(context, song.artwork), RectF(115f, top, 715f, top + 600), 40f)
+            val bottom = drawWrappedCentered(c, song.title, 1080, top + 680, 62f, TEXT, true, 2, 86)
+            drawWrappedCentered(c, song.artist, 1080, bottom + 20, 42f, CELADON, false, 2, 86)
+            if (branded) drawCredit(context, c)
+            result
+        }
+
     /** 剪藏卡片:封面 + 标题 + 频道 + 时间点 + 水墨波纹,记录「此刻听到的这一段」。 */
     internal suspend fun momentCard(context: Context, moment: Moment, words: String, includeLink: Boolean, branded: Boolean): Bitmap =
         withContext(Dispatchers.IO) {

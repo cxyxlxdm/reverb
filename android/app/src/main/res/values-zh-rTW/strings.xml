@@ -728,7 +728,7 @@
     <string name="online_music_paste">搜尋歌曲，或貼上網易雲單曲 / 歌單連結</string>
     <string name="online_music_stalled">網頁尚未開始播放，請重試或選擇其他曲目。</string>
     <string name="online_music_error">連線失敗，請稍後重試</string>
-    <string name="online_music_privacy">展開網易雲歌單分類時會讀取公開標籤，不附帶登入憑證。推薦、排行榜、分類和搜尋按需向所選來源請求。已登入時，網易雲會使用目前帳號提供推薦。送出網易雲連結時，餘音會向網易雲傳送曲目或歌單編號。點播後，Audius 或網易雲及其服務方會收到曲目編號、IP 位址和用戶端資訊，可能記錄播放。掃碼登入在網易雲音樂 App 內授權。登入憑證只存本機，僅傳送給網易雲。登入後，開啟「我的音樂」中的「收藏與歌單」時才查詢網易雲帳號編號和歌單。關注歌手只存本機，點歌手會按姓名搜尋。</string>
+    <string name="online_music_privacy">開啟網易雲歌詞頁時，僅按曲目編號請求同步歌詞，不附帶登入憑證，歌詞不儲存到本機。展開網易雲歌單分類時會讀取公開標籤，不附帶登入憑證。推薦、排行榜、分類和搜尋按需向所選來源請求。已登入時，網易雲會使用目前帳號提供推薦。送出網易雲連結時，餘音會向網易雲傳送曲目或歌單編號。點播後，Audius 或網易雲及其服務方會收到曲目編號、IP 位址和用戶端資訊，可能記錄播放。掃碼登入在網易雲音樂 App 內授權。登入憑證只存本機，僅傳送給網易雲。登入後，開啟「我的音樂」中的「收藏與歌單」時才查詢網易雲帳號編號和歌單。關注歌手只存本機，點歌手會按姓名搜尋。</string>
     <string name="online_music_close">收起線上播放器</string>
     <string name="music_mine">我的音樂</string>
     <string name="music_tab_local">本機</string>
@@ -1071,5 +1071,9 @@
     <string name="share_credit">附餘音 QR Code 和文字署名</string>
     <string name="share_scan">掃碼下載餘音</string>
     <string name="share_from">來自餘音 · Reverb</string>
+    <string name="music_share">分享歌曲</string>
+    <string name="music_lyrics">歌詞</string>
+    <string name="music_no_lyrics">暫無歌詞</string>
+    <string name="music_lyrics_hint">匯入與音訊同名的 LRC 檔案，即可查看同步歌詞。</string>
     <string name="share_caption">分享文字</string>
 </resources>

@@ -728,7 +728,7 @@
     <string name="online_music_paste">Buscar, o pegar un enlace de canción / lista de NetEase</string>
     <string name="online_music_stalled">La reproducción en la web no ha comenzado. Inténtalo de nuevo o elige otra canción.</string>
     <string name="online_music_error">Error de conexión. Inténtalo más tarde.</string>
-    <string name="online_music_privacy">Al desplegar las categorías de listas de NetEase se cargan etiquetas públicas sin credenciales. Las recomendaciones, listas de éxitos, categorías y búsquedas se solicitan a la fuente elegida bajo demanda. NetEase usa tu cuenta para las recomendaciones si has iniciado sesión. Al enviar un enlace de NetEase, NetEase recibe el identificador de la canción o de la lista. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Escanea el código QR y confirma el acceso en la aplicación NetEase Cloud Music. Las cookies de inicio de sesión se guardan aquí y solo se envían a NetEase. Tras iniciar sesión, solo se solicitan tu ID de NetEase y tus listas al abrir la biblioteca de NetEase en Mi música. Los artistas seguidos se guardan en este dispositivo. Elegir un artista busca por nombre.</string>
+    <string name="online_music_privacy">Al abrir la letra se solicita a NetEase la letra sincronizada por ID de pista, sin credenciales. No se guarda en el dispositivo. Al desplegar las categorías de listas de NetEase se cargan etiquetas públicas sin credenciales. Las recomendaciones, listas de éxitos, categorías y búsquedas se solicitan a la fuente elegida bajo demanda. NetEase usa tu cuenta para las recomendaciones si has iniciado sesión. Al enviar un enlace de NetEase, NetEase recibe el identificador de la canción o de la lista. Audius, NetEase y sus prestadores reciben los identificadores, la IP y datos del cliente y pueden registrar reproducciones. Escanea el código QR y confirma el acceso en la aplicación NetEase Cloud Music. Las cookies de inicio de sesión se guardan aquí y solo se envían a NetEase. Tras iniciar sesión, solo se solicitan tu ID de NetEase y tus listas al abrir la biblioteca de NetEase en Mi música. Los artistas seguidos se guardan en este dispositivo. Elegir un artista busca por nombre.</string>
     <string name="online_music_close">Cerrar reproductor</string>
     <string name="music_mine">Mi música</string>
     <string name="music_tab_local">Local</string>
@@ -1071,5 +1071,9 @@
     <string name="share_credit">Incluir QR y firma de Reverb</string>
     <string name="share_scan">Escanea para descargar Reverb</string>
     <string name="share_from">Desde Reverb</string>
+    <string name="music_share">Compartir canción</string>
+    <string name="music_lyrics">Letra</string>
+    <string name="music_no_lyrics">Letra no disponible</string>
+    <string name="music_lyrics_hint">Importa un archivo LRC con el mismo nombre que el audio para ver la letra sincronizada.</string>
     <string name="share_caption">Compartir texto</string>
 </resources>

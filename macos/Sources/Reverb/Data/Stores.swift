@@ -616,7 +616,8 @@ extension HistoryEntry {
     /// 20 增加本机音乐播放历史，最近 200 首，可单独清空。
     /// 21 网易云登录后预览收藏与歌单、本机关注歌手。
     /// 22 网易云展开时读取公开分类，按需使用登录凭证获取推荐。
-    static let privacyVersion = 22
+    /// 23 打开网易云歌词时按曲目编号匿名请求同步歌词。
+    static let privacyVersion = 23
     @Published private(set) var privacyAccepted: Bool
     /// 界面语言。"" = 跟随系统;否则为语言代码(zh-Hans/zh-Hant/en/fr/es)。写入 AppleLanguages,重启后生效。
     @Published var language: String {

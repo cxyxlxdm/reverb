@@ -564,7 +564,7 @@
 "没有匹配的歌曲" = "Aucun titre trouvé";
 "在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Écoutez les titres gratuits d’Audius et de NetEase dans Reverb. La connexion permet de lire les titres auxquels votre compte a déjà accès. La lecture en arrière-plan et les commandes d’écran verrouillé sont prises en charge.";
 "· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Musique en ligne : écoutez les titres gratuits d’Audius et de NetEase dans Reverb ; la connexion permet de lire les titres auxquels votre compte a déjà accès, avec lecture en arrière-plan et commandes d’écran verrouillé";
-"展开网易云歌单分类时会读取公开标签，不附带登录凭证。推荐、榜单、分类和搜索按需向所选来源请求。已登录时，网易云会使用当前账号提供推荐。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录在网易云音乐 App 内授权。登录凭证只存本机，仅发送给网易云。登录后，打开「我的音乐」中的「收藏与歌单」时才查询网易云账号编号和歌单。关注歌手只存本机，点歌手会按姓名搜索。" = "Afficher les catégories de playlists NetEase charge les tags publics sans identifiants. La source choisie reçoit les demandes de recommandations, de classements, de catégories et de recherches. NetEase utilise votre compte pour les recommandations si vous êtes connecté. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. Scannez le code QR et confirmez la connexion dans l’appli NetEase Cloud Music. Les cookies de connexion restent sur cet appareil et sont envoyés uniquement à NetEase. Après connexion, votre identifiant NetEase et vos playlists ne sont demandés qu’à l’ouverture de votre bibliothèque NetEase dans Ma musique. Les artistes suivis restent sur cet appareil. Sélectionner un artiste lance une recherche par nom.";
+"打开网易云歌词页时，仅按曲目编号请求同步歌词，不附带登录凭证，歌词不保存到本机。展开网易云歌单分类时会读取公开标签，不附带登录凭证。推荐、榜单、分类和搜索按需向所选来源请求。已登录时，网易云会使用当前账号提供推荐。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录在网易云音乐 App 内授权。登录凭证只存本机，仅发送给网易云。登录后，打开「我的音乐」中的「收藏与歌单」时才查询网易云账号编号和歌单。关注歌手只存本机，点歌手会按姓名搜索。" = "À l’ouverture des paroles, seul l’identifiant du titre est envoyé à NetEase, sans identifiants de connexion. Les paroles synchronisées ne sont pas enregistrées. Afficher les catégories de playlists NetEase charge les tags publics sans identifiants. La source choisie reçoit les demandes de recommandations, de classements, de catégories et de recherches. NetEase utilise votre compte pour les recommandations si vous êtes connecté. Si vous validez un lien NetEase, NetEase reçoit l’identifiant du titre ou de la playlist. Audius, NetEase et leurs prestataires reçoivent les identifiants, l’IP et des informations du client et peuvent enregistrer les écoutes. Scannez le code QR et confirmez la connexion dans l’appli NetEase Cloud Music. Les cookies de connexion restent sur cet appareil et sont envoyés uniquement à NetEase. Après connexion, votre identifiant NetEase et vos playlists ne sont demandés qu’à l’ouverture de votre bibliothèque NetEase dans Ma musique. Les artistes suivis restent sur cet appareil. Sélectionner un artiste lance une recherche par nom.";
 "网易云" = "NetEase";
 "退出网易云" = "Se déconnecter de NetEase";
 "扫码登录网易云" = "Scanner pour se connecter à NetEase";
@@ -805,3 +805,8 @@
 "来自余音 · Reverb" = "Depuis Reverb";
 "分享文字" = "Partager le texte";
 "分享图片" = "Partager l’image";
+"分享歌曲" = "Partager le morceau";
+"歌词" = "Paroles";
+"暂无歌词" = "Paroles indisponibles";
+"导入与音频同名的 LRC 文件，即可查看同步歌词。" = "Importez un fichier LRC portant le même nom que le fichier audio pour afficher les paroles synchronisées.";
+"封面" = "Pochette";

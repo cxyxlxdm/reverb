@@ -728,7 +728,7 @@
     <string name="online_music_paste">Search, or paste a NetEase song / playlist link</string>
     <string name="online_music_stalled">Playback did not start on the website. Try again or choose another track.</string>
     <string name="online_music_error">Unable to connect. Try again later.</string>
-    <string name="online_music_privacy">Expanding NetEase playlist categories fetches public tags without sign-in credentials. The selected source receives requests for recommendations, charts, categories and searches on demand. NetEase uses your account for recommendations when signed in. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Scan the QR code and approve sign-in in the NetEase Cloud Music app. Login cookies stay on this device and go only to NetEase. When signed in, your NetEase account ID and playlists are requested only when you open your NetEase library in My music. Artist follows stay on this device. Selecting an artist searches by name.</string>
+    <string name="online_music_privacy">Opening lyrics requests synced lyrics from NetEase by track ID without account credentials. Lyrics are not saved to disk. Expanding NetEase playlist categories fetches public tags without sign-in credentials. The selected source receives requests for recommendations, charts, categories and searches on demand. NetEase uses your account for recommendations when signed in. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Scan the QR code and approve sign-in in the NetEase Cloud Music app. Login cookies stay on this device and go only to NetEase. When signed in, your NetEase account ID and playlists are requested only when you open your NetEase library in My music. Artist follows stay on this device. Selecting an artist searches by name.</string>
     <string name="online_music_close">Close online player</string>
     <string name="music_mine">My music</string>
     <string name="music_tab_local">Local</string>
@@ -1071,5 +1071,9 @@
     <string name="share_credit">Include Reverb QR code and credit</string>
     <string name="share_scan">Scan to download Reverb</string>
     <string name="share_from">Shared from Reverb</string>
+    <string name="music_share">Share song</string>
+    <string name="music_lyrics">Lyrics</string>
+    <string name="music_no_lyrics">No lyrics available</string>
+    <string name="music_lyrics_hint">Import an LRC file with the same name as the audio file to see synced lyrics.</string>
     <string name="share_caption">Share text</string>
 </resources>

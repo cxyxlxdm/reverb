@@ -50,6 +50,23 @@ final class NeteaseSource {
         return Collection(id: id, name: name, liked: !saved && int(row["specialType"]) == 5, subscribed: saved)
     }
 
+    /// 只在歌词页请求原文，不发送账号 Cookie，不保留响应。
+    func lyrics(for ep: Episode) async throws -> String {
+        guard let number = Self.trackId(ep.audioUrl), ep.id == "netease-track:" + number else { return "" }
+        let data = try await formData("https://music.163.com/api/song/lyric",
+            [("id", number), ("lv", "-1"), ("kv", "1"), ("tv", "1")], cookie: "")
+        let root = try json(data)
+        guard Self.int(root["code"]) == 200 else { throw NeteaseError.badJSON }
+        return Self.lyricText(root)
+    }
+
+    nonisolated static func lyricText(_ root: [String: Any]) -> String {
+        guard root["nolyric"] as? Bool != true, root["uncollected"] as? Bool != true,
+              let lrc = root["lrc"] as? [String: Any], let text = lrc["lyric"] as? String,
+              text.utf8.count <= 1_048_576 else { return "" }
+        return text
+    }
+
     /// 二维码回调可能没有账号编号。只在用户主动打开时核实当前会话，不缓存私人歌单。
     func collections() async throws -> [Collection] {
         guard let session = auth.auth else { throw NeteaseError.http }

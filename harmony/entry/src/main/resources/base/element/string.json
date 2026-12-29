@@ -2882,6 +2882,11 @@
     {"name": "share_credit", "value": "附余音二维码和文字落款"},
     {"name": "share_scan", "value": "扫码下载余音"},
     {"name": "share_from", "value": "来自余音 · Reverb"},
+    {"name": "music_share", "value": "分享歌曲"},
+    {"name": "music_lyrics", "value": "歌词"},
+    {"name": "music_no_lyrics", "value": "暂无歌词"},
+    {"name": "music_lyrics_hint", "value": "导入与音频同名的 LRC 文件，即可查看同步歌词。"},
+    {"name": "music_cover", "value": "封面"},
     {"name": "share_caption", "value": "分享文字"},
     {"name": "moment_share_image", "value": "分享图片"}
   ]

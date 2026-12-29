@@ -83,6 +83,15 @@ class NeteaseSource(
     fun daily(): List<NeteaseSong> = songs(discover("v3/discovery/recommend/songs")
         .getJSONObject("data").getJSONArray("dailySongs"))
 
+    /** 打开歌词页才按歌曲编号读取原文，不附带账号 Cookie。 */
+    fun lyrics(ep: Episode): String {
+        val id = trackId(ep.audioUrl)?.takeIf { ep.id == "netease-track:" + it } ?: return ""
+        val root = JSONObject(form("https://music.163.com/api/song/lyric",
+            mapOf("id" to id, "lv" to "-1", "kv" to "1", "tv" to "1")))
+        check(root.optInt("code") == 200)
+        return lyricText(root)
+    }
+
     fun categories(): Map<String, List<String>> {
         val root = JSONObject(form("https://music.163.com/api/playlist/catalogue", emptyMap()))
         check(root.optInt("code") == 200)
@@ -319,6 +328,12 @@ class NeteaseSource(
     }
 
     companion object {
+        internal fun lyricText(root: JSONObject): String {
+            if (root.optBoolean("uncollected") || root.optBoolean("nolyric")) return ""
+            val text = root.optJSONObject("lrc")?.opt("lyric") as? String ?: return ""
+            return text.takeIf { it.toByteArray().size <= 1048576 }.orEmpty()
+        }
+
         internal fun parseCategories(root: JSONObject): Map<String, List<String>> {
             val groups = root.getJSONObject("categories")
             val rows = root.getJSONArray("sub")

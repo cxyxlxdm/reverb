@@ -1,9 +1,19 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { emptyPodcast } from '../main/ets/model/Models';
-import { channelArtwork, postcardText, shareCaption } from '../main/ets/util/Postcard';
+import { Audius } from '../main/ets/net/Audius';
+import { MusicShare, channelArtwork, postcardText, shareCaption } from '../main/ets/util/Postcard';
 
 export default function postcardTest(): void {
   describe('Postcard', () => {
+    it('sharesOnlyPublicSongLinks', 0, () => {
+      const ep = Audius.episode('audius-track:a9', 'Demo', 'QA', 60);
+      expect(new MusicShare(ep).caption).assertEqual('Demo — QA\nhttps://audius.co/embed/track/a9');
+      ep.audioUrl = 'file:///private/test.wav';
+      expect(new MusicShare(ep).caption).assertEqual('Demo — QA');
+      ep.id = 'local-music:test.wav';
+      expect(new MusicShare(ep).caption).assertEqual('Demo — QA');
+    });
+
     it('requiresAMatchingFeedForArtwork', 0, () => {
       const show = emptyPodcast();
       show.artworkUrl = 'channel';

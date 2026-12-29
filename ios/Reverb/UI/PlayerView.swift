@@ -60,7 +60,7 @@ struct PlayerView: View {
         VStack(spacing: 0) {
             header
             if let ep = player.current {
-                if ep.isMusic { MusicNowPlaying(ep: ep) } else { content(ep) }
+                content(ep)
             } else {
                 Spacer()
                 Text("没有正在播放的内容").foregroundStyle(.secondary)
@@ -181,17 +181,21 @@ struct PlayerView: View {
             let side = min(260, max(160, height - 414))
             ScrollView {
                 VStack(spacing: height < 660 ? 16 : 24) {
-                    VStack(spacing: 12) {
-                        artwork(ep, side: side)
-                        readingLinks(ep)
+                    if ep.isMusic {
+                        MusicPlaybackPages(ep: ep, side: side) { artwork(ep, side: side) }
+                    } else {
+                        VStack(spacing: 12) {
+                            artwork(ep, side: side)
+                            readingLinks(ep)
+                        }
                     }
                     titleBlock(ep)
                     VStack(spacing: 2) {
-                        if hasChapters(ep) { chapterEntry(ep) }
+                        if !ep.isMusic && hasChapters(ep) { chapterEntry(ep) }
                         seekBar(ep)
                     }
                     controls(ep, viewportHeight: height)
-                    actionRow(ep)
+                    if ep.isMusic { MusicActions(ep: ep) } else { actionRow(ep) }
                 }
                 .padding(.horizontal, 24)
                 // 为悬浮条留出最后一行的滚动空间。固定留白，避免切换时改变滚动边界。
@@ -260,15 +264,19 @@ struct PlayerView: View {
         ZStack {
             InkWave(color: accent, animating: player.isPlaying)
                 .frame(height: side)
-            SquareArtwork(url: ep.artworkUrl, corner: 18,
-                channel: CoverArt.channel(for: ep, in: env.subscriptions.subscriptions))
-                .frame(maxWidth: side)
-                .overlay {
-                    ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,
-                               duration: player.durationMs, tint: accent)
-                }
-                .shadow(color: .black.opacity(0.22), radius: 16, y: 8)
-                .padding(.horizontal, 20)
+            if ep.isMusic && ep.artworkUrl.isEmpty {
+                MusicRecord(size: side)
+            } else {
+                SquareArtwork(url: ep.artworkUrl, corner: 18,
+                    channel: CoverArt.channel(for: ep, in: env.subscriptions.subscriptions))
+                    .frame(maxWidth: side)
+                    .overlay {
+                        ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,
+                                   duration: player.durationMs, tint: accent)
+                    }
+                    .shadow(color: .black.opacity(0.22), radius: 16, y: 8)
+                    .padding(.horizontal, 20)
+            }
         }
         .padding(.top, 8)
     }
@@ -279,7 +287,11 @@ struct PlayerView: View {
                 .font(.title3.bold())
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
-            if ep.feedUrl.isEmpty {
+            if ep.isOnlineMusic {
+                let source = ep.isNeteaseMusic ? NSLocalizedString("网易云", comment: "") : "Audius"
+                Text(verbatim: [ep.podcastTitle, source].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            } else if ep.isMusic || ep.feedUrl.isEmpty {
                 Text(ep.podcastTitle)
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -319,7 +331,7 @@ struct PlayerView: View {
                 VStack(spacing: 2) {
                     let position = dragging ? Int(dragValue) : player.positionMs
                     let sections = env.chapters.episodeId == ep.id ? env.chapters.chapters : []
-                    let marks = AudioMark.sorted(episode: ep, duration: totalMs, notes: env.notes.notes, chapters: sections)
+                    let marks = ep.isMusic ? [] : AudioMark.sorted(episode: ep, duration: totalMs, notes: env.notes.notes, chapters: sections)
                     if !marks.isEmpty && totalMs > 0 {
                         MarkedTrack(marks: marks, duration: totalMs, position: player.positionMs, accent: accent) { ms in
                             if player.current?.id == ep.id { player.seek(toMs: ms) }
@@ -509,12 +521,14 @@ struct PlayerView: View {
     private func transportRow(_ ep: Episode, viewportHeight: CGFloat) -> some View {
         HStack(spacing: 0) {
             if !ep.isLive {
-                controlButton("backward.fill", size: 18) { player.switchEpisode(forward: false) }
-                    .accessibilityLabel(Text("上一集"))
+                controlButton("backward.fill", size: 18) { ep.isMusic ? player.previous() : player.switchEpisode(forward: false) }
+                    .accessibilityLabel(ep.isMusic ? Text("上一首") : Text("上一集"))
                     .disabled(!player.hasPrev)
                 Spacer(minLength: 0)
-                skipButton(seconds: settings.skipBackSec, forward: false)
-                Spacer(minLength: 0)
+                if !ep.isMusic {
+                    skipButton(seconds: settings.skipBackSec, forward: false)
+                    Spacer(minLength: 0)
+                }
             }
             playButton(size: 66)
                 .accessibilityIdentifier("player.transport")
@@ -529,10 +543,12 @@ struct PlayerView: View {
                 }
             if !ep.isLive {
                 Spacer(minLength: 0)
-                skipButton(seconds: settings.skipForwardSec, forward: true)
-                Spacer(minLength: 0)
-                controlButton("forward.fill", size: 18) { player.switchEpisode(forward: true) }
-                    .accessibilityLabel(player.nextControlLabel)
+                if !ep.isMusic {
+                    skipButton(seconds: settings.skipForwardSec, forward: true)
+                    Spacer(minLength: 0)
+                }
+                controlButton("forward.fill", size: 18) { ep.isMusic ? player.next() : player.switchEpisode(forward: true) }
+                    .accessibilityLabel(ep.isMusic ? Text("下一首") : player.nextControlLabel)
                     .accessibilityIdentifier("player.next")
                     .disabled(!player.hasNext)
             }
