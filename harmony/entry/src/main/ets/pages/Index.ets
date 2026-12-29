@@ -721,6 +721,8 @@ struct Index {
           chapters: this.chapters,
           onBack: () => { this.closePlayer(); },
           onClose: () => {
+            // 从服务卡片进入时，显式关闭也要留在应用内显示撤销。普通返回仍按原路径退出。
+            this.playerFromWidget = false;
             this.dismissPlayback();
             this.closePlayer();
           },

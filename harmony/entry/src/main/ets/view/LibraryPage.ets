@@ -247,7 +247,6 @@ export struct LibraryPage {
         scheme: this.scheme,
         fontScale: this.fontScale,
         title: L.s('nav_library'),
-        titleSize: 22,
         action: () => { this.headerActions() }
       })
 
@@ -255,12 +254,12 @@ export struct LibraryPage {
         ListItem() {
           Column({ space: 10 }) {
             if (this.menuWidth - 32 < 324 * this.fontScale) {
-              Row() { this.statTile(true, this.durationText(), this.onOpenListenStats) }.width('100%')
-              Row() { this.statTile(false, this.stampText(), this.onOpenFootprint) }.width('100%')
+              Row() { this.statTile(true, () => this.durationText(), this.onOpenListenStats) }.width('100%')
+              Row() { this.statTile(false, () => this.stampText(), this.onOpenFootprint) }.width('100%')
             } else {
               Row({ space: 10 }) {
-                this.statTile(true, this.durationText(), this.onOpenListenStats)
-                this.statTile(false, this.stampText(), this.onOpenFootprint)
+                this.statTile(true, () => this.durationText(), this.onOpenListenStats)
+                this.statTile(false, () => this.stampText(), this.onOpenFootprint)
               }.width('100%')
             }
           }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
@@ -277,7 +276,7 @@ export struct LibraryPage {
               this.menuRow(it)
             }.width('100%')
           }
-        }, (it: LibMenuItem) => it.id)
+        }, (it: LibMenuItem) => it.id + ':' + it.label)
       }
       .onAreaChange((_old: Area, area: Area) => { this.menuWidth = Number(area.width); })
       .scrollBar(BarState.Off)
@@ -310,7 +309,7 @@ export struct LibraryPage {
   }
 
   @Builder
-  statTile(water: boolean, value: string, open: () => void) {
+  statTile(water: boolean, value: () => string, open: () => void) {
     Stack({ alignContent: Alignment.Bottom }) {
       LibraryLandscape({ water: water, dark: this.scheme.isDark })
       Column({ space: 7 }) {
@@ -320,7 +319,7 @@ export struct LibraryPage {
           Glyph({ symbol: Sym.chevronRight, dim: 16, color: this.statInk(water) })
         }.width('100%')
         Text() {
-          ForEach(value.split(/([0-9]+)/), (part: string) => {
+          ForEach(value().split(/([0-9]+)/), (part: string) => {
             Span(part).fontSize((/^[0-9]+$/.test(part) ? 25 : 14) * this.fontScale)
               .fontWeight(FontWeight.Medium).fontColor(this.scheme.onSurface)
           }, (part: string, index: number) => index.toString() + part)
@@ -329,7 +328,7 @@ export struct LibraryPage {
     }.layoutWeight(1).borderRadius(17).clip(true)
       .backgroundColor(water ? (this.scheme.isDark ? '#1D3936' : '#E1EEE6') :
         (this.scheme.isDark ? '#39352B' : '#F5EBDA'))
-      .accessibilityGroup(true).accessibilityText(this.statLabel(water) + ' ' + value).onClick(open)
+      .accessibilityGroup(true).accessibilityText(this.statLabel(water) + ' ' + value()).onClick(open)
   }
 
   private menuCount(id: string): number {

@@ -785,7 +785,6 @@ export struct DiscoverPage {
             // 1.1.8:发现页顶部只留「发现」二字,与追更 / 音阁同形(无副标);
             // 「余音 + 余音绕梁,隽永悠长」整块挪到侧边抽屉顶部(见 Index.ets 抽屉头)。
             title: L.s('nav_discover'),
-            titleSize: 22,
             // 电台是**内容推荐**功能,`CATALOG=false` 的降级渠道不出现(见 Features.CATALOG)
             action: () => { this.headerAction() }
           })
