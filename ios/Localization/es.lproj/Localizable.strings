@@ -880,7 +880,9 @@
 "经典" = "Clásico";
 "音乐首选页" = "Inicio de música";
 "上次停留" = "Última página";
-"全部入口" = "Todas las páginas";
+"快捷打开" = "Acceso rápido";
+"临时打开页面，不改变导航。" = "Abre una página sin cambiar la navegación.";
+"日常、通勤和睡前都会恢复默认布局。" = "Se restablecerán los diseños de Diario, Trayecto y Antes de dormir.";
 "管理模块" = "Gestionar módulos";
 "选择要替换的入口" = "Elige qué reemplazar";
 "移出导航" = "Quitar de la navegación";

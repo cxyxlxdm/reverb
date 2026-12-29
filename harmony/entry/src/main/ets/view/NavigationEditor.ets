@@ -35,7 +35,8 @@ export struct NavigationPreferences {
   }
   private confirm(key: string, apply: () => void): void {
     this.getUIContext().showAlertDialog({
-      message: navLabel(key),
+      title: key === 'reset' ? navLabel('reset') : undefined,
+      message: navLabel(key === 'reset' ? 'reset_hint' : key),
       primaryButton: { value: navLabel('cancel'), action: () => {} },
       secondaryButton: { value: navLabel(key), action: apply }
     });
@@ -47,6 +48,15 @@ export struct NavigationPreferences {
     } else if (action === 'confirmDiscard') {
       this.confirm('discard', () => { this.editor = false; });
     } else this.editor = false;
+  }
+  private resetAll(): void {
+    this.confirm('reset', () => {
+      const next = defaults();
+      next.music = NavStore.value.music;
+      next.revision = this.revision;
+      this.failed = !NavStore.commit(next, this.settings.bilibiliEnabled, this.settings.audiusEnabled, true);
+      if (!this.failed) this.editor = false;
+    });
   }
   private save(): void {
     const next = NavStore.copy();
@@ -102,12 +112,6 @@ export struct NavigationPreferences {
       ForEach(this.available(), (id: string) => {
         MenuItem({ content: navLabel(id) }).onClick(() => this.onOpen(id))
       })
-      MenuItem({ content: navLabel('reset') }).onClick(() => this.confirm('reset', () => {
-        const next = defaults();
-        next.music = NavStore.value.music;
-        next.revision = NavStore.value.revision;
-        this.failed = !NavStore.commit(next,this.settings.bilibiliEnabled,this.settings.audiusEnabled,true);
-      }))
     }
   }
   @Builder
@@ -146,7 +150,12 @@ export struct NavigationPreferences {
   link(label: string, icon: Resource) {
     Row({ space: 12 }) {
       Glyph({ symbol: icon, dim: 20, color: this.scheme.primary })
-      Text(navLabel(label)).fontSize(16).fontColor(this.scheme.onSurface).layoutWeight(1)
+      Column({ space: 3 }) {
+        Text(navLabel(label)).fontSize(16).fontColor(this.scheme.onSurface)
+        if (label === 'all') {
+          Text(navLabel('quick_hint')).fontSize(13).fontColor(this.scheme.onSurfaceVariant)
+        }
+      }.alignItems(HorizontalAlign.Start).layoutWeight(1).padding({ top: 6, bottom: 6 })
       Glyph({ symbol: Sym.chevronRight, dim: 14, color: this.scheme.onSurfaceVariant })
     }.width('100%').constraintSize({ minHeight: 52 }).padding({ left: 8, right: 8 })
   }
@@ -263,6 +272,8 @@ export struct NavigationPreferences {
             }
             if (this.available().length > this.draft.items.length ||
               this.draft.items.some((id: string) => !MODULES.includes(id))) { this.additions() }
+            Button(navLabel('reset')).height(48).margin({ top: 12 }).backgroundColor(Color.Transparent)
+              .fontColor(this.scheme.onSurfaceVariant).onClick(() => this.resetAll())
           }
         }.width('100%').padding({ bottom: 16 })
       }.layoutWeight(1)
