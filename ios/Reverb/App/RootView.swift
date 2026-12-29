@@ -243,6 +243,12 @@ private struct TabRoot<Content: View>: View {
     var body: some View {
         NavigationStack(path: $path) {
             content()
+                .navigationDestination(for: MusicDestination.self) { destination in
+                    MusicDiscovery(root: destination)
+                        .navigationTitle(Text(verbatim: destination.title))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .miniPlayerInset(player: player, showPlayer: $showPlayer)
+                }
                 .navigationDestination(for: Podcast.self) { PodcastDetailView(podcast: $0) }
                 .miniPlayerInset(player: player, showPlayer: $showPlayer)
         }

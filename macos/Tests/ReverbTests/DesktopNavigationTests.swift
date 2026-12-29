@@ -7,6 +7,22 @@ final class DesktopNavigationTests: XCTestCase {
         Podcast(id: name, title: name, author: "", artworkUrl: "", feedUrl: "")
     }
 
+    func testPlaylistReturnsToItsOwnListAcrossColumnChanges() {
+        for parent: MusicDestination in [.cloud, .lists, .category("民谣")] {
+            var nav = DesktopNavigation(home: .music)
+            nav[.music].append(.music(parent))
+            nav[.music].append(.music(.playlist(id: "42", title: "夜航")))
+            XCTAssertEqual(nav.detail?.title, "夜航")
+            nav.select(.library)
+            XCTAssertNil(nav.detail)
+            nav.select(.music)
+            nav[.music].removeLast()
+            XCTAssertEqual(nav.detail, .music(parent))
+            nav.select(.music)
+            XCTAssertNil(nav.detail)
+        }
+    }
+
     func testStatsUseLibraryStackAndStayOutOfOtherColumns() {
         var nav = DesktopNavigation(home: .library)
         nav[.library].append(.listenStats)

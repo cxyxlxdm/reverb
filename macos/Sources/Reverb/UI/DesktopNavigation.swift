@@ -3,10 +3,12 @@ import SwiftUI
 enum DesktopPage: Hashable {
     case podcast(Podcast)
     case listenStats
+    case music(MusicDestination)
 
     var title: String {
         switch self {
         case .podcast(let podcast): return podcast.title
+        case .music(let destination): return destination.title
         case .listenStats: return NSLocalizedString("收听时长", comment: "")
         }
     }
