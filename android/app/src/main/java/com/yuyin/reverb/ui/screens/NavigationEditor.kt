@@ -10,6 +10,8 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -171,14 +173,27 @@ import kotlin.math.roundToInt
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+// 只保存入口 ID 和小量编辑历史，避免将频道、歌单实体写进 Activity 状态。
+private fun NavScene.snapshot() = arrayListOf(home, musicLanding).apply { addAll(items) }
+private fun restoredScene(fields: List<String>) = NavScene(fields.drop(2), fields[0], fields[1])
+private val sceneSaver = listSaver<NavScene, String>({ it.snapshot() }, ::restoredScene)
+private val historySaver = listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<NavScene>, ArrayList<String>>(
+    save = { entries -> entries.map { it.snapshot() } },
+    restore = { entries -> entries.map(::restoredScene).toMutableStateList() }
+)
+
 @Composable internal fun LayoutEditor(dismiss: () -> Unit) {
     val store = NavigationStore.get(LocalContext.current)
     val (current, choices) = navBarState()
     var reset by remember { mutableStateOf(false) }
-    val original = remember { current }
-    val base = remember { store.state.value }
-    var draft by remember { mutableStateOf(original) }
-    val history = remember { mutableStateListOf<NavScene>() }
+    val latest by store.state.collectAsState()
+    var base by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.Saver<NavigationLayout, String>(
+        save = { it.encode() }, restore = { NavigationLayout.decode(it) }
+    )) { mutableStateOf(latest) }
+    var original by rememberSaveable(stateSaver = sceneSaver) { mutableStateOf(current) }
+    var draft by rememberSaveable(stateSaver = sceneSaver) { mutableStateOf(original) }
+    val history = rememberSaveable(saver = historySaver) { mutableStateListOf<NavScene>() }
+    val conflict = base.revision != latest.revision
     var replace by remember { mutableStateOf<String?>(null) }
     var discard by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -186,7 +201,12 @@ import kotlin.math.roundToInt
     var landing by remember { mutableStateOf(false) }
     var insertion by remember { mutableIntStateOf(-1) }
     val online by (LocalContext.current.applicationContext as ReverbApp).container.settingsStore.thirdPartyContentEnabled.collectAsState()
-    fun change(next: NavScene) { if (next != draft) { history.add(draft); draft = next } }
+    fun change(next: NavScene) {
+        if (next == draft) return
+        if (history.size >= 30) history.removeAt(0)
+        history.add(draft)
+        draft = next
+    }
     fun leave() { if (draft != original) discard = true else dismiss() }
     BackHandler { leave() }
     val colors = MaterialTheme.colorScheme
@@ -202,7 +222,16 @@ import kotlin.math.roundToInt
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (failed) Text(stringResource(if (base.revision != store.state.value.revision) R.string.mod_conflict else R.string.mod_fail))
+            if (conflict) {
+                Text(stringResource(R.string.mod_conflict))
+                TextButton(onClick = {
+                    base = latest
+                    original = current
+                    draft = current
+                    history.clear()
+                    failed = false
+                }) { Text(stringResource(R.string.mod_reload)) }
+            } else if (failed) Text(stringResource(R.string.mod_fail))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(active + "  ·  " + draft.items.size + " / 5", Modifier.weight(1f), color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelLarge)
@@ -318,7 +347,7 @@ import kotlin.math.roundToInt
             Text(stringResource(R.string.mod_home) + " · " + navTab(draft.home).label,
                 Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                 color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Button({ if (store.commit(base.editing(draft))) dismiss() else failed = true }, Modifier.heightIn(min = 48.dp)) {
+            Button({ if (store.commit(base.editing(draft))) dismiss() else failed = true }, Modifier.heightIn(min = 48.dp), enabled = !conflict) {
                 Text(stringResource(if (failed) R.string.mod_retry else R.string.mod_save))
             }
         }
