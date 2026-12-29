@@ -892,17 +892,64 @@ struct MusicTrackList: View {
     }
 }
 
+private struct QueueCurrentFrame: PreferenceKey {
+    static let defaultValue: CGRect? = nil
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
+        if let next = nextValue() { value = next }
+    }
+}
+
 struct MusicQueueSheet: View {
     @EnvironmentObject var player: PlayerController
     @Environment(\.dismiss) private var dismiss
+    @State private var located = false
+    @State private var visible = false
+
     var body: some View {
-        VStack {
-            HStack {
-                Text("播放列表").font(.headline)
-                Spacer()
-                Button("完成") { dismiss() }
-            }.padding(.vertical, 10)
-            MusicTrackList(items: player.musicQueue)
+        let items = player.musicQueue
+        let current = items.firstIndex { $0.id == player.current?.id }
+        ScrollViewReader { proxy in
+            VStack {
+                HStack {
+                    Text("播放列表").font(.headline)
+                    Spacer()
+                    if let current, !visible {
+                        Button {
+                            withAnimation { proxy.scrollTo(current, anchor: .center) }
+                        } label: {
+                            Label("正在播放", systemImage: "scope")
+                        }
+                    }
+                    Button("完成") { dismiss() }
+                }.padding(.vertical, 10)
+                GeometryReader { viewport in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(items.indices, id: \.self) { index in
+                                MusicTrackRow(index: index, items: items, showSource: true)
+                                    .background {
+                                        if index == current {
+                                            GeometryReader { row in
+                                                Color.clear.preference(key: QueueCurrentFrame.self,
+                                                    value: row.frame(in: .named("queue-viewport")))
+                                            }
+                                        }
+                                    }
+                            }
+                        }
+                    }
+                    .coordinateSpace(name: "queue-viewport")
+                    .onPreferenceChange(QueueCurrentFrame.self) { frame in
+                        visible = frame.map { $0.maxY > 0 && $0.minY < viewport.size.height } ?? false
+                    }
+                    .onAppear {
+                        // 只在打开时定位。切歌、浏览队列或从歌单编辑返回都不抢滚动位置。
+                        guard !located else { return }
+                        located = true
+                        if let current { proxy.scrollTo(current, anchor: .center) }
+                    }
+                }
+            }
         }.padding()
         #if os(macOS)
         .frame(width: 480, height: 540)

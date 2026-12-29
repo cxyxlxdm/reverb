@@ -711,3 +711,4 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H341 | [H-15](TROUBLESHOOTING-H-15.md) | 在 macOS 主窗口内展开播放器并适配小窗口 |
 | H342 | [H-15](TROUBLESHOOTING-H-15.md) | 让 macOS 印谱与导出预览在设置窗口内逐层打开 |
 | H343 | [H-15](TROUBLESHOOTING-H-15.md) | 为 iOS 空白追更提供直达发现的操作 |
+| H344 | [H-15](TROUBLESHOOTING-H-15.md) | 苹果双端打开播放列表时定位当前曲目 |
