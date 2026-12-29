@@ -1,4 +1,4 @@
-import { NavStore, NAV_CHANGED, moduleId } from '../store/NavigationLayout';
+import { NavStore, NAV_CHANGED, removalImpact } from '../store/NavigationLayout';
 import { Audius, isMusic } from '../net/Audius';
 import { BilibiliSource } from '../net/BilibiliSource';
 import { Scheme, TypeScale, Metrics, withAlpha, ACCENTS, AccentPalette, Theme } from '../theme/Theme';
@@ -9,7 +9,8 @@ import { REGIONS, RegionOption, regionLabel } from '../model/Genres';
 import { AppContainer } from '../AppContainer';
 import { SettingsStore } from '../store/SettingsStore';
 import { NavigationPreferences } from './NavigationEditor';
-import { TopBar } from './Widgets';
+import { settingMatches } from '../util/SettingSearch';
+import { Glyph, Sym, TopBar } from './Widgets';
 import { ConfirmDialog, ConfirmSpec } from './Components';
 import { LanSyncDialog } from './LanSyncDialog';
 import { BackupManager, ALL_SECTIONS, BackupSection, sectionLabelKey } from '../store/BackupManager';
@@ -59,17 +60,6 @@ class PickerSpec {
 /// 本对象只描述「要勾什么」,**不保存勾选状态** —— 勾选状态归对话框自己的 `@State`。
 /// 理由见 `BackupSectionDialog` 的注释:@Builder 的值参数是一次性的,把可变状态放在
 /// 页面 `@State` 的 spec 里会让勾打上而界面不动。
-/// 功能聚合开关里的一行(只用于渲染,勾选状态直接读 `SettingsStore`)。
-class FeatureRow {
-  label: string = '';
-  on: boolean = false;
-
-  constructor(label: string, on: boolean) {
-    this.label = label;
-    this.on = on;
-  }
-}
-
 class BackupSpec {
   title: string = '';
   confirmText: string = '';
@@ -166,8 +156,10 @@ export struct SettingsPage {
   @State confirm: ConfirmSpec | null = null;
   /// 正在勾选分区的备份/恢复对话框;null = 无。
   @State backup: BackupSpec | null = null;
-  /// 功能聚合开关对话框。
-  @State features: boolean = false;
+  @Prop section: string = '';
+  @State query: string = '';
+  @StorageProp(NAV_CHANGED) navVersion: number = 0;
+  onSection: (key: string) => void = () => {};
   /// 局域网同步面板是否打开。面板自己的状态在子组件里(理由见 LanSyncDialog 头注)。
   @State lanSync: boolean = false;
   /// 缓存/下载/日志占用。-1 表示还在算(与 Android 的 size_calculating 一致)。
@@ -210,144 +202,237 @@ export struct SettingsPage {
   private skipBackOpts: number[] = [5, 10, 15, 30];
   private skipFwdOpts: number[] = [15, 30, 45, 60];
 
+  @Builder
+  searchAction() {
+    if (this.section === '') {
+      Button() { Glyph({ symbol: Sym.search, dim: 22, color: this.scheme.onBackground }) }
+        .width(44).height(44).type(ButtonType.Circle).backgroundColor(Color.Transparent)
+        .accessibilityText(L.s('pref_find')).onClick(() => this.onSection('pref_find'))
+    }
+  }
+
+  // 关闭内容源可能需要确认，只有写入成功后才能改变开关的显示值。
+  @Builder
+  feature(key: string, index: number, active: () => boolean) {
+    Row() {
+      this.rowText(L.s(key), () => '')
+      Toggle({ type: ToggleType.Switch, isOn: active() }).selectedColor(this.scheme.primary)
+        .hitTestBehavior(HitTestMode.None)
+    }.width('100%').constraintSize({ minHeight: 56 }).padding({ left: 16, right: 16 })
+      .accessibilityGroup(true).onClick(() => this.applyFeature(index, !active()))
+  }
+
+  private icon(key: string): Resource {
+    switch (key) {
+      case 'pref_player': return Sym.speed;
+      case 'pref_models': return Sym.downloaded;
+      case 'pref_move': return Sym.share;
+      case 'pref_opml': return Sym.subscribe;
+      case 'pref_text': return Sym.note;
+      case 'pref_look': return Sym.sun;
+      case 'pref_content': return Sym.grid;
+      case 'pref_storage': return Sym.download;
+      case 'pref_backup': return Sym.share;
+      case 'set_lan_sync': return Sym.radio;
+      case 'pref_log': return Sym.list;
+      default: return Sym.info;
+    }
+  }
+
+  @Builder
+  link(key: string) {
+    if (key === 'set_updates') {
+      this.switchRow(L.s('set_updates'), () => L.s('set_updates_sub'),
+        () => this.settings.updatesEnabled, (on: boolean) => { this.toggleUpdates(on); })
+    } else if (key === 'mod_edit') {
+      NavigationPreferences({ scheme: this.scheme, settings: this.settings, onOpen: this.onOpenTarget })
+    } else {
+      Row({ space: 12 }) {
+        Glyph({ symbol: this.icon(key), dim: 20, color: this.scheme.primary })
+        Text(L.s(key)).fontSize(TypeScale.body * this.fontScale).fontColor(this.scheme.onSurface).layoutWeight(1)
+        if (key === 'pref_player') {
+          Text(formatDecimal(this.settings.defaultSpeed) + '×')
+            .fontSize(TypeScale.label * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
+        }
+        if (key === 'set_lan_sync') {
+          Text(L.s(this.settings.lanSyncEnabled ? 'pref_on' : 'pref_off'))
+            .fontSize(TypeScale.label * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
+        }
+        Glyph({ symbol: Sym.chevronRight, dim: 16, color: this.scheme.onSurfaceVariant })
+      }.width('100%').constraintSize({ minHeight: 56 })
+        .padding({ left: 16, right: 16, top: 10, bottom: 10 }).accessibilityGroup(true)
+        .onClick(() => this.onSection(key))
+    }
+  }
+
+  @Builder
+  group(title: string, keys: string[]) {
+    this.sectionLabel(L.s(title))
+    Column() {
+      ForEach(keys, (key: string) => { this.link(key) }, (key: string) => key)
+    }.width('100%').backgroundColor(this.scheme.surface).borderRadius(18).margin({ top: 6 })
+  }
+
+  private results(): string[] {
+    return settingMatches(this.query, (key: string) => L.s(key), Features.CATALOG);
+  }
+
+  @Builder
+  detail() {
+    if (this.section === 'pref_player') {
+      // 选定默认倍速**同时作用到当前这一集**:Android 在 Dlg.SPEED 的 onPick 里连着调
+      // `PlayerController.setSpeed`,本端原先只写设置,于是"改了要等下一集才见效"。
+      // 鸿蒙侧 `setSpeed` 只在 playing 时下发速率(AVPlayer 的限制,见 PlayerController
+      // 的 applyRate 注释),暂停态改的是待用的 `speed` 字段,恢复播放时补上。
+      this.choiceRow(L.s('set_default_speed'), () => '',
+        () => this.speeds.map((s: number) => `${formatDecimal(s)}×`),
+        () => this.speedIndex(),
+        (i: number) => {
+          this.settings.setDefaultSpeed(this.speeds[i]);
+          this.app.player.setSpeed(this.speeds[i]);
+          this.onChanged();
+        })
+      this.choiceRow(L.s('set_skip_back'), () => '', () => this.skipBackOpts.map((s: number) => L.f('unit_seconds', s)),
+        () => this.optIndex(this.skipBackOpts, this.settings.skipBackSec),
+        (i: number) => { this.settings.setSkipBackSec(this.skipBackOpts[i]); this.onChanged(); })
+      this.choiceRow(L.s('set_skip_forward'), () => '', () => this.skipFwdOpts.map((s: number) => L.f('unit_seconds', s)),
+        () => this.optIndex(this.skipFwdOpts, this.settings.skipForwardSec),
+        (i: number) => { this.settings.setSkipForwardSec(this.skipFwdOpts[i]); this.onChanged(); })
+      this.feature('a11y_cast', 1, () => this.settings.castEnabled)
+      this.link('pref_text')
+    } else if (this.section === 'pref_text') {
+      // 「逐字稿」总开关**只在有本机识别时才有意义**:那时它决定"任何一集都能转"。
+      // 1.0.8 起 `Features.LOCAL_ASR` 为 `true`(sherpa-onnx),所以这一行现在会显示;
+      // 常量仍是门:降到 `false` 时隐藏,而不是摆一个开了也不变的开关(同 Android 的降级档)。
+      if (Features.LOCAL_ASR) {
+        this.switchRow(L.s('set_transcription'), () => L.s('set_transcription_sub'),
+          () => this.settings.transcriptionEnabled,
+          (on: boolean) => { this.settings.setTranscriptionEnabled(on); })
+      }
+      this.link('pref_models')
+      // 逐字高亮**保留**:官方的 JSON 稿一词一条、自带词级时间,那个效果是真的
+      this.switchRow(L.s('set_word_highlight'), () => L.s('set_word_highlight_sub'),
+        () => this.settings.wordHighlight,
+        (on: boolean) => { this.settings.setWordHighlight(on); })
+    } else if (this.section === 'pref_models') {
+      if (Features.LOCAL_ASR) {
+        // 离线语音模型(1.1.2 起**按需下载**)。副标题复用 model_downloading,
+        // 下载中与播放页那屏是同一句话,两处看到的进度不会一个 37% 一个 38%
+        this.modelRow()
+      }
+      // 端侧翻译模型(1.1.7):两个方向各一行,管理方式与语音模型一致
+      this.translationRow(L.s('translate_model_row_en_zh'), TranslationDir.EnZh)
+      this.translationRow(L.s('translate_model_row_zh_en'), TranslationDir.ZhEn)
+    } else if (this.section === 'pref_look') {
+      this.choiceRow(L.s('set_theme'), () => '', () => this.themeLabels(), () => this.settings.themeMode,
+        (i: number) => { this.settings.setThemeMode(i); this.onChanged(); })
+      this.choiceRow(L.s('set_font'), () => '', () => this.fontLabels(), () => this.settings.fontIndex,
+        (i: number) => { this.settings.setFontIndex(i); this.onChanged(); })
+      this.accentRow()
+      this.choiceRow(L.s('set_language'), () => '', () => this.langLabels(), () => this.langIndex(),
+        (i: number) => { this.settings.setLanguage(this.langCodes[i]); this.onChanged(); })
+      // 真实频谱:鸿蒙**没有**这一项。Android 靠 Visualizer(0) 抓系统输出混音,
+      // 鸿蒙的 SOURCE_TYPE_PLAYBACK_CAPTURE 自 API 12 废弃、改用需录屏授权的
+      // OH_AVScreenCapture,为一个封面动效索取录屏权限不成比例。详见 TROUBLESHOOTING。
+    } else if (this.section === 'pref_content') {
+      if (Features.CATALOG) {
+        this.choiceRow(L.s('set_region'), () => '', () => this.regionOptions().map((r: RegionOption) => regionLabel(r)),
+          () => this.regionIndex(),
+          (i: number) => { this.settings.setRegionOverride(this.regionOptions()[i].code); this.onChanged(); })
+        this.choiceRow(L.s('set_radio_mode'), () => '', () => [L.s('radio_random'), L.s('radio_contextual')],
+          () => this.settings.contextualRadio ? 1 : 0,
+          (i: number) => { this.settings.setContextualRadio(i === 1); this.onChanged(); })
+      }
+      this.feature('lib_music', 5, () => this.navVersion >= 0 && NavStore.value.music)
+      this.feature('set_audius', 4, () => this.settings.audiusEnabled)
+      this.feature('set_bilibili', 3, () => this.settings.bilibiliEnabled)
+    } else if (this.section === 'set_lan_sync') {
+      this.feature('set_lan_sync', 2, () => this.settings.lanSyncEnabled)
+      if (this.settings.lanSyncEnabled) {
+        this.actionRow(L.s('pref_pair'), () => L.s('pref_lan_tip'), () => { this.lanSync = true; })
+      }
+    } else if (this.section === 'pref_storage') {
+      this.switchRow(L.s('set_wifi_only'), () => L.s('set_wifi_only_sub'),
+        () => !this.settings.allowCellular,
+        (on: boolean) => { this.settings.setAllowCellular(!on); })
+      this.actionRow(L.s('set_clear_cache'), () => L.f('set_clear_cache_sub', this.cacheStr()),
+        () => { this.confirm = cacheConfirm(this); })
+      this.actionRow(L.s('set_clear_downloads'), () => L.f('set_clear_downloads_sub', this.dlStr()),
+        () => { this.confirm = downloadsConfirm(this); })
+      this.link('pref_models')
+      this.actionRow(L.s('set_clear_history'), () => '',
+        () => { this.confirm = historyConfirm(this); })
+    } else if (this.section === 'pref_backup') {
+      this.link('pref_move')
+      this.link('pref_opml')
+      this.link('set_lan_sync')
+    } else if (this.section === 'pref_opml') {
+      this.actionRow(L.s('set_export_opml'), () => L.s('set_export_opml_sub'), () => this.exportOpml())
+      this.actionRow(L.s('set_import_opml'), () => L.s('set_import_opml_sub'), () => this.importOpml())
+    } else if (this.section === 'pref_move') {
+      this.actionRow(L.s('set_full_backup'), () => L.s('set_full_backup_sub'), () => this.openExportDialog())
+      this.actionRow(L.s('set_restore'), () => L.s('set_restore_sub'), () => this.startRestore())
+    } else if (this.section === 'pref_log') {
+      this.actionRow(L.s('set_share_log'), () => L.s('set_share_log_sub'), () => this.shareLog())
+      this.actionRow(L.s('set_mail_log'), () => L.s('set_mail_log_sub'), () => this.mailLog())
+      this.actionRow(L.s('log_export'), () => '', () => this.exportLog())
+      this.actionRow(L.s('set_clear_log'), () => L.f('log_size', this.logStr()),
+        () => { this.confirm = logConfirm(this); })
+    } else if (this.section === 'sec_about') {
+      this.actionRow(L.s('set_about'), () => '', () => this.onOpenAbout())
+      // 隐私政策必须**在应用内随时可查**,不能只在首启弹一次(平台合规指引)
+      this.actionRow(L.s('set_privacy'), () => L.s('set_privacy_sub'), () => this.openPrivacy())
+      this.actionRow(L.s('set_licenses'), () => '', () => this.onOpenLicenses())
+      this.plainRow(L.s('set_version'), appVersionName())
+    }
+  }
+
   build() {
     Stack() {
       Column() {
       if (!this.embedded) {
         TopBar({
           scheme: this.scheme, fontScale: this.fontScale,
-          title: L.s('settings_title'), onBack: () => this.onBack()
+          title: L.s(this.section || 'settings_title'), onBack: () => this.onBack(),
+          action: () => { this.searchAction() }
         })
       }
+      if (this.section === 'pref_find') {
+        TextInput({ placeholder: L.s('pref_hint'), text: this.query })
+          .defaultFocus(true).height(48).backgroundColor(this.scheme.surface).fontColor(this.scheme.onSurface)
+          .placeholderColor(this.scheme.onSurfaceVariant).cancelButton({ style: CancelButtonStyle.INPUT })
+          .onChange((value: string) => { this.query = value; })
+          .margin({ left: 16, right: 16, bottom: 12 })
+      }
       Scroll() {
-        // 分区顺序与 Android `SettingsScreen.kt` 逐段一致:
-        // 内容 → 外观 → 播放 → 提醒 → 存储 → 备份 → 功能 → 日志 → 关于。
-        // (原先是 外观 → 内容 → 播放 → 备份 → 其他,自成一套。)
-        Column({ space: 0 }) {
-          NavigationPreferences({ scheme: this.scheme, settings: this.settings, onOpen: this.onOpenTarget })
-          // 「内容」分区整段受 CATALOG 门控:华为应用商店档没有地区与电台模式两项,
-          // 连分区标题一起收掉,避免留下一个空标题。
-          if (Features.CATALOG) {
-            this.sectionLabel(L.s('sec_content'))
-            this.choiceRow(L.s('set_region'), () => '', () => this.regionOptions().map((r: RegionOption) => regionLabel(r)),
-              () => this.regionIndex(),
-              (i: number) => { this.settings.setRegionOverride(this.regionOptions()[i].code); this.onChanged(); })
-            this.choiceRow(L.s('set_radio_mode'), () => '', () => [L.s('radio_random'), L.s('radio_contextual')],
-              () => this.settings.contextualRadio ? 1 : 0,
-              (i: number) => { this.settings.setContextualRadio(i === 1); this.onChanged(); })
+        Column() {
+          if (this.section === '') {
+            this.link('mod_edit')
+            this.group('pref_listen', ['pref_player', 'pref_text', 'set_updates'])
+            this.group('pref_preferences', ['pref_look', 'pref_content'])
+            this.group('pref_data', ['pref_storage', 'pref_backup', 'set_lan_sync'])
+            this.group('pref_support', ['pref_log', 'sec_about'])
+          } else if (this.section === 'pref_find') {
+            if (this.results().length === 0) {
+              Text(L.s('pref_no_result')).fontColor(this.scheme.onSurfaceVariant)
+                .textAlign(TextAlign.Center).width('100%').padding(28)
+            } else {
+              Column() {
+                ForEach(this.results(), (key: string) => { this.link(key) }, (key: string) => key)
+              }.width('100%').backgroundColor(this.scheme.surface).borderRadius(18)
+            }
+          } else {
+            Column() { this.detail() }.width('100%').backgroundColor(this.scheme.surface).borderRadius(18)
           }
-
-          this.sectionLabel(L.s('sec_appearance'))
-          this.choiceRow(L.s('set_theme'), () => '', () => this.themeLabels(), () => this.settings.themeMode,
-            (i: number) => { this.settings.setThemeMode(i); this.onChanged(); })
-          this.choiceRow(L.s('set_font'), () => '', () => this.fontLabels(), () => this.settings.fontIndex,
-            (i: number) => { this.settings.setFontIndex(i); this.onChanged(); })
-          this.accentRow()
-          this.choiceRow(L.s('set_language'), () => '', () => this.langLabels(), () => this.langIndex(),
-            (i: number) => { this.settings.setLanguage(this.langCodes[i]); this.onChanged(); })
-          // 真实频谱:鸿蒙**没有**这一项。Android 靠 Visualizer(0) 抓系统输出混音,
-          // 鸿蒙的 SOURCE_TYPE_PLAYBACK_CAPTURE 自 API 12 废弃、改用需录屏授权的
-          // OH_AVScreenCapture,为一个封面动效索取录屏权限不成比例。详见 TROUBLESHOOTING。
-
-          this.sectionLabel(L.s('sec_playback'))
-          // 选定默认倍速**同时作用到当前这一集**:Android 在 Dlg.SPEED 的 onPick 里连着调
-          // `PlayerController.setSpeed`,本端原先只写设置,于是"改了要等下一集才见效"。
-          // 鸿蒙侧 `setSpeed` 只在 playing 时下发速率(AVPlayer 的限制,见 PlayerController
-          // 的 applyRate 注释),暂停态改的是待用的 `speed` 字段,恢复播放时补上。
-          this.choiceRow(L.s('set_default_speed'), () => '',
-            () => this.speeds.map((s: number) => `${formatDecimal(s)}×`),
-            () => this.speedIndex(),
-            (i: number) => {
-              this.settings.setDefaultSpeed(this.speeds[i]);
-              this.app.player.setSpeed(this.speeds[i]);
-              this.onChanged();
-            })
-          this.choiceRow(L.s('set_skip_back'), () => '', () => this.skipBackOpts.map((s: number) => L.f('unit_seconds', s)),
-            () => this.optIndex(this.skipBackOpts, this.settings.skipBackSec),
-            (i: number) => { this.settings.setSkipBackSec(this.skipBackOpts[i]); this.onChanged(); })
-          this.choiceRow(L.s('set_skip_forward'), () => '', () => this.skipFwdOpts.map((s: number) => L.f('unit_seconds', s)),
-            () => this.optIndex(this.skipFwdOpts, this.settings.skipForwardSec),
-            (i: number) => { this.settings.setSkipForwardSec(this.skipFwdOpts[i]); this.onChanged(); })
-          this.switchRow(L.s('set_wifi_only'), () => L.s('set_wifi_only_sub'),
-            () => !this.settings.allowCellular,
-            (on: boolean) => { this.settings.setAllowCellular(!on); })
-          // 「逐字稿」总开关**只在有本机识别时才有意义**:那时它决定"任何一集都能转"。
-          // 1.0.8 起 `Features.LOCAL_ASR` 为 `true`(sherpa-onnx),所以这一行现在会显示;
-          // 常量仍是门:降到 `false` 时隐藏,而不是摆一个开了也不变的开关(同 Android 的降级档)。
-          if (Features.LOCAL_ASR) {
-            this.switchRow(L.s('set_transcription'), () => L.s('set_transcription_sub'),
-              () => this.settings.transcriptionEnabled,
-              (on: boolean) => { this.settings.setTranscriptionEnabled(on); })
-            // 离线语音模型(1.1.2 起**按需下载**)。副标题复用 model_downloading,
-            // 下载中与播放页那屏是同一句话,两处看到的进度不会一个 37% 一个 38%
-            this.modelRow()
-          }
-          // 端侧翻译模型(1.1.7):两个方向各一行,管理方式与语音模型一致
-          this.translationRow(L.s('translate_model_row_en_zh'), TranslationDir.EnZh)
-          this.translationRow(L.s('translate_model_row_zh_en'), TranslationDir.ZhEn)
-          // 逐字高亮**保留**:官方的 JSON 稿一词一条、自带词级时间,那个效果是真的
-          this.switchRow(L.s('set_word_highlight'), () => L.s('set_word_highlight_sub'),
-            () => this.settings.wordHighlight,
-            (on: boolean) => { this.settings.setWordHighlight(on); })
-
-          this.sectionLabel(L.s('sec_reminder'))
-          this.switchRow(L.s('set_updates'), () => L.s('set_updates_sub'),
-            () => this.settings.updatesEnabled,
-            (on: boolean) => { this.toggleUpdates(on); })
-          // 这里原先还有一行「立即检查更新」。删掉的理由:它做的事(遍历订阅拉 feed、
-          // 有新集就发系统通知)在前台**完全被「音阁 · 最新」的下拉刷新覆盖** ——
-          // 下拉刷新本来就会把所有订阅拉一遍并把新集直接列出来,比"弹个通知"直观;
-          // 而后台那份检查由 workScheduler 的 FeedUpdateExtension 自己在跑(仍走
-          // UpdateNotifier.checkNow,方法保留)。留着这行只是多一个没有进度指示、
-          // 会在前台弹通知的慢操作,Android 侧也一直没有它。
-
-          this.sectionLabel(L.s('sec_storage'))
-          this.actionRow(L.s('set_clear_cache'), () => L.f('set_clear_cache_sub', this.cacheStr()),
-            () => { this.confirm = cacheConfirm(this); })
-          this.actionRow(L.s('set_clear_downloads'), () => L.f('set_clear_downloads_sub', this.dlStr()),
-            () => { this.confirm = downloadsConfirm(this); })
-          this.actionRow(L.s('set_clear_history'), () => '',
-            () => { this.confirm = historyConfirm(this); })
-
-          this.sectionLabel(L.s('sec_backup'))
-          this.actionRow(L.s('set_export_opml'), () => L.s('set_export_opml_sub'), () => this.exportOpml())
-          this.actionRow(L.s('set_import_opml'), () => L.s('set_import_opml_sub'), () => this.importOpml())
-          this.actionRow(L.s('set_full_backup'), () => L.s('set_full_backup_sub'), () => this.openExportDialog())
-          this.actionRow(L.s('set_restore'), () => L.s('set_restore_sub'), () => this.startRestore())
-          // 局域网同步与「从备份恢复」同一段:两者都是"与另一台设备对数据",差别只在介质
-          // (同一 Wi-Fi 直连 vs. 一个备份文件)。Android 的设置页也放在同一分区。
-          // 聚合开关关掉时不出现这一行 —— 与 Android 隐藏整段同口径。
-          if (this.settings.lanSyncEnabled) {
-            this.actionRow(L.s('set_lan_sync'), () => L.s('set_lan_sync_sub'), () => { this.lanSync = true; })
-          }
-
-          // 功能聚合开关放在维护区(日志之前),不进页首:它是"改应用形态"的元设置。
-          this.sectionLabel(L.s('sec_features'))
-          this.actionRow(L.s('set_features'), () => L.s('set_features_sub'), () => { this.features = true; })
-
-          this.sectionLabel(L.s('set_logs'))
-          this.actionRow(L.s('set_share_log'), () => L.s('set_share_log_sub'), () => this.shareLog())
-          this.actionRow(L.s('set_mail_log'), () => L.s('set_mail_log_sub'), () => this.mailLog())
-          this.actionRow(L.s('log_export'), () => '', () => this.exportLog())
-          this.actionRow(L.s('set_clear_log'), () => L.f('log_size', this.logStr()),
-            () => { this.confirm = logConfirm(this); })
-
-          this.sectionLabel(L.s('sec_about'))
-          this.actionRow(L.s('set_about'), () => '', () => this.onOpenAbout())
-          // 隐私政策必须**在应用内随时可查**,不能只在首启弹一次(平台合规指引)
-          this.actionRow(L.s('set_privacy'), () => L.s('set_privacy_sub'), () => this.openPrivacy())
-          this.actionRow(L.s('set_licenses'), () => '', () => this.onOpenLicenses())
-          this.plainRow(L.s('set_version'), appVersionName())
-
           if (this.hint.length > 0) {
             Text(this.hint)
               .fontSize(TypeScale.caption * this.fontScale)
               .fontColor(this.scheme.primary)
               .padding({ left: Metrics.pagePadding, top: 10 })
           }
-          Row().height(24)
         }
         .alignItems(HorizontalAlign.Start)
+        .padding({ left: 16, right: 16, bottom: 24 })
         .width('100%')
       }
       .scrollBar(BarState.Off)
@@ -377,16 +462,6 @@ export struct SettingsPage {
           fontScale: this.fontScale,
           spec: this.backup,
           onDismiss: () => { this.backup = null; }
-        })
-      }
-      // 功能聚合开关:各项勾选直接写设置(没有"确定/取消"),故状态由它自己读 store。
-      if (this.features) {
-        FeatureSwitchDialog({
-          scheme: this.scheme,
-          fontScale: this.fontScale,
-          settings: this.settings,
-          onToggle: (idx: number, on: boolean) => { this.applyFeature(idx, on); },
-          onDismiss: () => { this.features = false; }
         })
       }
       // 局域网同步面板:打开即开始监听、关掉即停(生命周期在子组件里)
@@ -504,21 +579,11 @@ export struct SettingsPage {
 
   private applyFeature(idx: number, on: boolean): void {
     if (idx < 3 || on) { this.setFeature(idx, on); return; }
-    const next = NavStore.copy();
-    const module = idx === 3 ? 'bilibili' : 'music';
-    let count = 0;
-    let fallback = false;
-    Object.keys(next.scenes).forEach((key: string) => {
-      const scene = next.scenes[key];
-      if (idx === 4) {
-        if (scene.musicLanding === 'online') count++;
-      } else if (scene.items.some((id: string) => moduleId(id) === module)) {
-        count++;
-        if (scene.items.every((id: string) => moduleId(id) === module)) fallback = true;
-      }
-    });
-    const lines = [idx === 4 ? L.s('set_audius') : L.s('mod_impact') + ' ' + count];
-    if (fallback) lines.push(L.s('mod_fallback'));
+    const source = idx === 3 ? 'bilibili' : idx === 4 ? 'audius' : 'music';
+    const impact = removalImpact(NavStore.value, source);
+    const lines = [L.s(idx === 4 ? 'mod_offline_only' : 'mod_remove_hint')];
+    if (impact.count > 0) lines.push(L.f('mod_impact', impact.count));
+    if (impact.fallback) lines.push(L.s('mod_fallback'));
     if (this.matches(idx)) lines.push(L.s('mod_audio'));
     this.getUIContext().showAlertDialog({
       title: L.s(idx === 3 ? 'set_bilibili' : idx === 4 ? 'set_audius' : 'lib_music'),
@@ -698,9 +763,11 @@ export struct SettingsPage {
   }
 
   aboutToAppear(): void {
-    this.recomputeSizes();
-    this.recomputeModel();
-    this.recomputeTranslation();
+    if (this.section === 'pref_storage' || this.section === 'pref_log') this.recomputeSizes();
+    if (this.section === 'pref_models') {
+      this.recomputeModel();
+      this.recomputeTranslation();
+    }
   }
 
   /// 重算模型那一行。只比大小,不读 228 MB 算 sha(见 ModelStore.sizesMatch)
@@ -1272,97 +1339,6 @@ struct BackupSectionDialog {
       .padding({ left: 22, right: 22, top: 22, bottom: 16 })
       .backgroundColor(this.scheme.surface)
       .borderRadius(18)
-    }
-    .width('100%')
-    .height('100%')
-  }
-}
-
-/**
- * 功能聚合开关(Android `FeatureSwitchDialog` 的同构体)。
- *
- * 与 BackupSectionDialog 的差别:**没有确认按钮**。各项都是勾上/取消即写设置、立即生效,
- * 所以勾选状态的真值在 `SettingsStore` 里,本组件只读不存 —— `@ObjectLink` 保证
- * store 任一字段被赋值时这棵子树重跑 build(H7 那条对象级观察此刻正好帮上忙,
- * 因为这里关心的本来就是"任意一项变了")。
- *
- * 仍是独立子组件而不是页面里的 `@Builder`:它要在打开期间连点多次并随 store 刷新,
- * 而 `@Builder` 的值参数一次性(H6/H19/H27/H139),挂在页面上不会更新。
- */
-@Component
-struct FeatureSwitchDialog {
-  @StorageProp(NAV_CHANGED) navVersion: number = 0;
-  @Prop scheme: Scheme;
-  @Prop fontScale: number;
-  @ObjectLink settings: SettingsStore;
-  onToggle: (idx: number, on: boolean) => void = () => {};
-  onDismiss: () => void = () => {};
-
-  /// 顺序即 idx,与页面的 applyFeature 一一对应。
-  /// 华为应用商店档只留五项:电台、完整直播电台、三方内容已从功能开关里去掉;
-  /// 哔哩哔哩和 Audius 默认不勾选,勾选后才在音阁显示。
-  private rows(): FeatureRow[] {
-    return [
-      new FeatureRow(L.s('set_transcription'), this.settings.transcriptionEnabled),
-      new FeatureRow(L.s('a11y_cast'), this.settings.castEnabled),
-      new FeatureRow(L.s('set_lan_sync'), this.settings.lanSyncEnabled),
-      new FeatureRow(L.s('set_bilibili'), this.settings.bilibiliEnabled),
-      new FeatureRow(L.s('set_audius'), this.settings.audiusEnabled),
-      new FeatureRow(L.s('lib_music'), this.navVersion >= 0 && NavStore.value.music)
-    ];
-  }
-
-  build() {
-    Stack() {
-      Column()
-        .width('100%')
-        .height('100%')
-        .backgroundColor(withAlpha('#000000', 0.45))
-        .onClick(() => { this.onDismiss(); })
-
-      Scroll() {
-        Column() {
-          Text(L.s('dlg_features_title'))
-            .fontSize(TypeScale.titleMedium * this.fontScale)
-            .fontColor(this.scheme.onBackground)
-            .margin({ bottom: 8 })
-            .alignSelf(ItemAlign.Start)
-          Text(L.s('set_features_sub'))
-            .fontSize(TypeScale.label * this.fontScale)
-            .fontColor(this.scheme.onSurfaceVariant)
-            .margin({ bottom: 12 })
-            .alignSelf(ItemAlign.Start)
-
-          ForEach(this.rows(), (row: FeatureRow, idx: number) => {
-            Row({ space: 14 }) {
-              Toggle({ type: ToggleType.Checkbox, isOn: row.on })
-                .selectedColor(this.scheme.primary)
-                // 勾选只由整行 onClick 改(同 BackupSectionDialog)。
-                .hitTestBehavior(HitTestMode.None)
-              Text(row.label)
-                .fontSize(TypeScale.body * this.fontScale)
-                .fontColor(this.scheme.onBackground)
-                .layoutWeight(1)
-            }
-            .width('100%')
-            .padding({ top: 14, bottom: 14 })
-            .onClick(() => { this.onToggle(idx, !row.on); })
-          }, (row: FeatureRow, idx: number) => `${idx}-${row.on ? 1 : 0}`)
-
-          Text(L.s('action_done'))
-            .fontSize(TypeScale.label * this.fontScale)
-            .fontColor(this.scheme.primary)
-            .margin({ top: 8 })
-            .alignSelf(ItemAlign.End)
-            .onClick(() => { this.onDismiss(); })
-        }
-        .width('100%')
-        .padding({ left: 22, right: 22, top: 22, bottom: 16 })
-        .backgroundColor(this.scheme.surface)
-        .borderRadius(18)
-      }
-      .width('78%')
-      .height('86%')
     }
     .width('100%')
     .height('100%')

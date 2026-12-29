@@ -18,6 +18,8 @@ export struct NavigationPreferences {
   @ObjectLink settings: SettingsStore;
   onOpen: (id: string) => void = () => {};
   @StorageProp(NAV_CHANGED) version: number = 0;
+  @State quick: boolean = false;
+  private pendingTarget: string = '';
   @State editor: boolean = false;
   @State failed: boolean = false;
   @State history: NavScene[] = [];
@@ -96,23 +98,42 @@ export struct NavigationPreferences {
     switch (id) {
       case 'discover': return Sym.discover;
       case 'inbox': return Sym.feed;
-      case 'music': return Sym.library;
+      case 'music': return Sym.music;
       case 'subscriptions': return Sym.subscribe;
       case 'history': return Sym.historyClock;
       case 'downloads': return Sym.download;
       case 'notes': return Sym.note;
       case 'queue': return Sym.queue;
       case 'bilibili': return Sym.biliVideo;
-      default: return Sym.libraryFill;
+      default: return Sym.library;
     }
   }
   @Builder
-  allMenu() {
-    Menu() {
-      ForEach(this.available(), (id: string) => {
-        MenuItem({ content: navLabel(id) }).onClick(() => this.onOpen(id))
-      })
-    }
+  quickPanel() {
+    Column() {
+      Row() {
+        Text(navLabel('all')).fontSize(18).fontWeight(FontWeight.Medium)
+          .fontColor(this.scheme.onBackground).layoutWeight(1)
+        Button() { Glyph({ symbol: Sym.close, dim: 18, color: this.scheme.onSurfaceVariant }) }
+          .width(44).height(44).backgroundColor(Color.Transparent).accessibilityText(navLabel('cancel'))
+          .onClick(() => { this.quick = false; })
+      }.width('100%').margin({ bottom: 8 })
+      Scroll() {
+        GridRow({ columns: 2, gutter: 10 }) {
+          ForEach(this.available(), (id: string) => {
+            GridCol() {
+              Row({ space: 10 }) {
+                Glyph({ symbol: this.symbol(id), dim: 20, color: this.scheme.primary })
+                Text(navLabel(id)).fontSize(15).fontColor(this.scheme.onSurface).layoutWeight(1)
+                  .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+              }.width('100%').height(60).padding({ left: 12, right: 12 }).borderRadius(14)
+                .backgroundColor(this.scheme.surface).accessibilityGroup(true)
+                .onClick(() => { this.pendingTarget = id; this.quick = false; })
+            }
+          })
+        }.width('100%')
+      }.scrollBar(BarState.Off).layoutWeight(1).align(Alignment.Top)
+    }.height('100%').width('100%').padding(16).backgroundColor(this.scheme.background)
   }
   @Builder
   templateMenu() {
@@ -184,7 +205,13 @@ export struct NavigationPreferences {
       }.width(44).height(44).padding(0)
         .accessibilityText(navLabel('sethome') + ' ' + navLabel(id)).backgroundColor(Color.Transparent)
         .onClick(() => this.change(scene(this.draft.items, id, this.draft.musicLanding)))
-      Button('•••').padding(0).width(44).height(44).fontColor(this.scheme.onSurfaceVariant)
+      Button() {
+        Column({ space: 3 }) {
+          Circle().width(3.5).height(3.5).fill(this.scheme.onSurfaceVariant)
+          Circle().width(3.5).height(3.5).fill(this.scheme.onSurfaceVariant)
+          Circle().width(3.5).height(3.5).fill(this.scheme.onSurfaceVariant)
+        }
+      }.padding(0).width(44).height(44)
         .backgroundColor(Color.Transparent).accessibilityText(navLabel('more') + ' ' + navLabel(id))
         .bindMenu(this.actions(id, index))
     }.width('100%').height(52).backgroundColor(this.dragging === index ? this.scheme.surface : Color.Transparent)
@@ -276,7 +303,7 @@ export struct NavigationPreferences {
               .fontColor(this.scheme.onSurfaceVariant).onClick(() => this.resetAll())
           }
         }.width('100%').padding({ bottom: 16 })
-      }.layoutWeight(1)
+      }.scrollBar(BarState.Off).layoutWeight(1)
       if (!this.adding) {
         Divider().color(this.scheme.outline)
         Row({ space: 12 }) {
@@ -302,7 +329,17 @@ export struct NavigationPreferences {
         }.width('100%').backgroundColor(this.scheme.surfaceVariant).borderRadius(14).padding(3).margin({ bottom: 6 })
         Column() { this.link('edit', Sym.speed) }.width('100%').onClick(() => this.open())
         Divider().color(this.scheme.outline).width('88%').alignSelf(ItemAlign.End)
-        Column() { this.link('all', Sym.grid) }.width('100%').bindMenu(this.allMenu())
+        Column() { this.link('all', Sym.grid) }.width('100%')
+          .onClick(() => { this.quick = true; })
+          .bindSheet($$this.quick, this.quickPanel(), {
+            height: 116 + Math.ceil(this.available().length / 2) * 70,
+            showClose: false, backgroundColor: this.scheme.background,
+            onDisappear: () => {
+              const target = this.pendingTarget;
+              this.pendingTarget = '';
+              if (target.length > 0) this.onOpen(target);
+            }
+          })
         if (this.failed || NavStore.recovery) {
           Text(navLabel(this.failed ? 'fail' : 'recover')).fontColor(this.scheme.onBackground)
           Button(navLabel('reload')).fontColor(this.scheme.primary).backgroundColor(Color.Transparent).onClick(() => {

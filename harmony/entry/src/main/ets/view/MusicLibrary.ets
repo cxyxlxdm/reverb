@@ -561,7 +561,7 @@ export struct MusicLibrary {
               }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%').align(Alignment.Start)
             }
           }.width('100%').padding({ bottom: this.bottomPad + 16 })
-        }.layoutWeight(1).width('100%').align(Alignment.Top)
+        }.scrollBar(BarState.Off).layoutWeight(1).width('100%').align(Alignment.Top)
       } else {
         this.onlineResults()
       }
@@ -595,7 +595,7 @@ export struct MusicLibrary {
               .padding({ left: 24, right: 24 }).margin({ top: 12 })
             Text('MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV').fontSize(12 * this.fontScale).fontColor(this.scheme.onSurfaceVariant)
           }.padding({ top: 16, bottom: this.bottomPad + 20 }).width('100%')
-        }.layoutWeight(1).width('100%').align(Alignment.Center)
+        }.scrollBar(BarState.Off).layoutWeight(1).width('100%').align(Alignment.Center)
       } else {
         Row({ space: 12 }) {
           Image($r('sys.media.ohos_ic_public_search_filled')).width(20).height(20).fillColor(this.scheme.onSurfaceVariant)

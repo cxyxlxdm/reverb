@@ -11,6 +11,20 @@ function episode(id: string): Episode {
 
 export default function queueContextTest(): void {
   describe('QueueContext', () => {
+    it('关闭时按实际播放项保留随机顺序，换集解析中的游标不影响恢复', 0, () => {
+      const list = [episode('a'), episode('b'), episode('c')];
+      const context = new QueueContext(list, 1, [2, 0, 1], 2);
+      const saved = context.snapshot(list[0]);
+      context.episodes.splice(0, 1);
+      context.shuffle.reverse();
+      expect(saved.episodes[saved.index].id).assertEqual('a');
+      expect(saved.cursor).assertEqual(1);
+      expect(saved.following([])?.id).assertEqual('b');
+      const single = context.snapshot(episode('other'));
+      expect(single.episodes.length).assertEqual(1);
+      expect(single.episodes[single.index].id).assertEqual('other');
+      expect(single.cursor).assertEqual(-1);
+    });
     it('缓存第八十行在头部新增十集时保持原位，往期补齐不算更新', 0, () => {
       const full: Episode[] = [];
       for (let i = -9; i <= 130; i++) full.push(episode(String(i)));

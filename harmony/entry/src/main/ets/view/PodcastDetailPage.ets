@@ -351,7 +351,7 @@ export struct PodcastDetailPage {
           .width(40).height(40).justifyContent(FlexAlign.Center)
           .accessibilityText(L.s('moments_poster'))
           .onClick(() => { this.sharing = true; })
-          .bindSheet($$this.sharing, this.sharePanel(), { height: SheetSize.LARGE, backgroundColor: this.scheme.surface })
+          .bindSheet($$this.sharing, this.sharePanel(), { showClose: false, height: SheetSize.LARGE, backgroundColor: this.scheme.surface })
         }
         .width('100%')
         .padding({ right: 8 })

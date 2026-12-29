@@ -721,3 +721,11 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H351 | [H-15](TROUBLESHOOTING-H-15.md) | 让 Android 导航编辑器按实测文字宽度排版 |
 | H352 | [H-15](TROUBLESHOOTING-H-15.md) | 让 macOS 播放器唱片与操作控件跟随应用主题 |
 | H353 | [H-15](TROUBLESHOOTING-H-15.md) | 统一四端快捷打开并把全局重置移到导航编辑器 |
+| H354 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙播放器、滚动条与临时入口 |
+| H355 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙音阁区分收听时长与听觉足迹 |
+| H356 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙设置入口、搜索与快捷面板 |
+| H357 | [H-15](TROUBLESHOOTING-H-15.md) | 关闭与撤销期间切歌的队列位置 |
+| H358 | [H-15](TROUBLESHOOTING-H-15.md) | 页头字号和从服务卡片关闭播放的返回路径 |
+| H359 | [H-15](TROUBLESHOOTING-H-15.md) | 快捷入口的图标、返回键与停用确认 |
+| H360 | [H-15](TROUBLESHOOTING-H-15.md) | 暂停状态撤销后进度先归零 |
+| H361 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙时间筛选的控件颜色 |

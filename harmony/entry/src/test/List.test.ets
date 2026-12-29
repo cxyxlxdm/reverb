@@ -1,3 +1,4 @@
+import settingSearchTest from "./SettingSearch.test";
 import postcardTest from './Postcard.test';
 import navigationLayoutTest from './NavigationLayout.test';
 import replayPlanTest from "./ReplayPlan.test";
@@ -34,6 +35,7 @@ import translationTest from './Translation.test';
  * 界面与播放链路要真机跑,不在这里假装覆盖。
  */
 export default function testsuite(): void {
+  settingSearchTest();
   dateParseTest();
   htmlTextTest();
   feedGuardTest();

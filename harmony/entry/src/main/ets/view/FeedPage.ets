@@ -41,6 +41,7 @@ interface FitEntry {
 @Component
 export struct FeedPage {
   @Prop shortcut: boolean = false;
+  onReturn?: () => void;
   onSettings?: () => void;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
@@ -284,19 +285,27 @@ export struct FeedPage {
     Column({ space: 12 }) {
       Row() {
         Text(L.s('fit_time')).layoutWeight(1).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
-        Button(L.s('fit_clear')).onClick(() => { this.showBudget = false; })
+        Button(L.s('fit_clear')).backgroundColor(this.scheme.surfaceVariant).fontColor(this.scheme.primary).onClick(() => { this.showBudget = false; })
       }
       Row({ space: 10 }) {
         Text(L.s('fit_have') + ' ' + this.minutes.toString() + ' ' + L.s('fit_mins'))
           .fontColor(this.scheme.onBackground).layoutWeight(1)
-        Button('−').enabled(this.minutes > 1).onClick(() => { this.minutes--; })
-        Button('+').enabled(this.minutes < 180).onClick(() => { this.minutes++; })
+        Button('−', { type: ButtonType.Circle }).width(44).height(44).fontSize(21)
+          .backgroundColor(this.scheme.surfaceVariant).fontColor(this.scheme.primary)
+          .accessibilityText('− 1 ' + L.s('fit_mins'))
+          .enabled(this.minutes > 1).onClick(() => { this.minutes--; })
+        Button('+', { type: ButtonType.Circle }).width(44).height(44).fontSize(21)
+          .backgroundColor(this.scheme.surfaceVariant).fontColor(this.scheme.primary)
+          .accessibilityText('+ 1 ' + L.s('fit_mins'))
+          .enabled(this.minutes < 180).onClick(() => { this.minutes++; })
       }
       Slider({ value: this.minutes, min: 1, max: 180, step: 1 })
+        .trackColor(this.scheme.surfaceVariant).selectedColor(this.scheme.primary).blockColor(this.scheme.primary)
+        .accessibilityText(this.minutes.toString() + ' ' + L.s('fit_mins'))
         .onChange((v: number) => { this.minutes = Math.round(v); })
       Row() {
         Text(L.s('fit_offline')).layoutWeight(1).fontColor(this.scheme.onBackground)
-        Toggle({ type: ToggleType.Switch, isOn: this.offlineOnly })
+        Toggle({ type: ToggleType.Switch, isOn: this.offlineOnly }).selectedColor(this.scheme.primary)
           .onChange((v: boolean) => { this.offlineOnly = v; })
       }
       this.fitResults(this.fits())
@@ -326,14 +335,14 @@ export struct FeedPage {
           })
         }
       }, (row: FitEntry) => row.episode.id + '/' + row.minutes.toString() + '/' + row.rate.toString())
-    }.layoutWeight(1).width('100%')
+    }.scrollBar(BarState.Off).layoutWeight(1).width('100%')
   }
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
         if (!this.subPage) {
-          ScreenHeader({ onSettings: this.onSettings, shortcut: this.shortcut,
+          ScreenHeader({ onReturn: this.onReturn, onSettings: this.onSettings, shortcut: this.shortcut,
             scheme: this.scheme,
             fontScale: this.fontScale,
             title: L.s('nav_feed'),
@@ -349,7 +358,7 @@ export struct FeedPage {
         if (this.picked.size === 0) {
           Button(L.s('fit_time')).fontColor(this.scheme.primary).backgroundColor(this.scheme.surface)
             .margin({ bottom: 6 }).onClick(() => this.openBudget())
-            .bindSheet($$this.showBudget, this.fitPanel(), {
+            .bindSheet($$this.showBudget, this.fitPanel(), { showClose: false,
               height: SheetSize.LARGE, backgroundColor: this.scheme.surface
             })
         }
@@ -509,7 +518,7 @@ export struct FeedPage {
           }
         }
       }.width('100%').padding(24)
-    }.width('100%').height('100%').padding({ bottom: this.bottomPad })
+    }.scrollBar(BarState.Off).width('100%').height('100%').padding({ bottom: this.bottomPad })
   }
 
   @Builder

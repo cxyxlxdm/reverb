@@ -109,7 +109,7 @@ export struct SharePreview {
         } else if (this.busy) {
           LoadingProgress().width(44).height(44)
         }
-      }.width('90%').layoutWeight(1)
+      }.scrollBar(BarState.Off).width('90%').layoutWeight(1)
       if (this.hint.length > 0) {
         Text(this.hint).fontSize(13).fontColor(this.scheme.onSurfaceVariant)
       }

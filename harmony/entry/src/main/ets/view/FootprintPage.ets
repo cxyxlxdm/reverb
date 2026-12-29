@@ -67,7 +67,7 @@ export struct FootprintPage {
             })
           }
         }, (n: number, i: number) => this.month + '/' + i.toString())
-      }.columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
+      }.scrollBar(BarState.Off).columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
       .height(Math.ceil(this.book.days(this.month).length / 7) * 50).width('100%')
     }.width('100%')
   }
@@ -85,7 +85,7 @@ export struct FootprintPage {
                 .onClick(() => this.selectMonth(k))
             }, (k: string) => k)
           }
-        }.scrollable(ScrollDirection.Horizontal).width('100%')
+        }.scrollBar(BarState.Off).scrollable(ScrollDirection.Horizontal).width('100%')
         if (this.month.length > 0) { this.monthGrid(false) }
         ForEach(this.book.items(this.month, this.selected), (s: Stamp) => {
           Column({ space: 8 }) {
@@ -108,7 +108,7 @@ export struct FootprintPage {
           }.width('100%').alignItems(HorizontalAlign.Start)
         }, (s: Stamp) => s.episodeId)
       }.width('100%').padding(Metrics.pagePadding)
-    }.width('100%').layoutWeight(1).align(Alignment.Top)
+    }.scrollBar(BarState.Off).width('100%').layoutWeight(1).align(Alignment.Top)
   }
 
   @Builder
@@ -134,7 +134,7 @@ export struct FootprintPage {
           .width(40).height(40).justifyContent(FlexAlign.Center)
           .accessibilityText(L.s('footprint_share'))
           .onClick(() => { this.preview = true; })
-          .bindSheet($$this.preview, this.sharePanel(), { height: SheetSize.LARGE, backgroundColor: this.scheme.surface })
+          .bindSheet($$this.preview, this.sharePanel(), { showClose: false, height: SheetSize.LARGE, backgroundColor: this.scheme.surface })
         }
       }
       .width('100%')
@@ -164,7 +164,7 @@ export struct FootprintPage {
                 this.chip(s)
               }
             }, (s: Stamp) => s.episodeId)
-          }
+          }.scrollBar(BarState.Off)
           .columnsTemplate('1fr 1fr 1fr')
           .columnsGap(12)
           .rowsGap(12)
@@ -194,7 +194,7 @@ export struct FootprintPage {
             this.chip(s, true)
           }
         }, (s: Stamp) => s.episodeId)
-      }
+      }.scrollBar(BarState.Off)
       .columnsTemplate('1fr 1fr 1fr')
       .columnsGap(12)
       .rowsGap(12)

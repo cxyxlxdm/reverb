@@ -63,7 +63,7 @@ export struct NavigationPin {
         })
         Button(L.s('mod_cancel')).height(44).onClick(() => { this.replace = false; })
       }.padding(20).width('100%')
-    }
+    }.scrollBar(BarState.Off)
   }
   build() {
     Button(L.s(this.pinned() ? 'mod_pinned' : 'mod_pin'))

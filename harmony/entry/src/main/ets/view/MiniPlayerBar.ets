@@ -97,7 +97,8 @@ export struct MiniPlayerBar {
     const want = this.player.isPlaying && this.player.current !== null;
     if (want && this.timer < 0) {
       this.timer = setInterval(() => this.sample(), 1000);
-    } else if (!want && this.timer >= 0) {
+    } else if (!want) {
+      // 暂停预载完成时没有播放状态变化，时长到达后也要补采进度。
       this.stopTimer();
       this.sample();
     }
@@ -111,8 +112,9 @@ export struct MiniPlayerBar {
   }
 
   private sample(): void {
-    const dur = this.player.durationMs;
-    const p = dur <= 0 ? 0 : Math.min(100, Math.max(0, Math.floor(this.player.positionMs / dur * 100)));
+    const dur = this.player.displayDurationMs;
+    const pos = this.player.pendingDisplayMs >= 0 ? this.player.pendingDisplayMs : this.player.positionMs;
+    const p = dur <= 0 ? 0 : Math.min(100, Math.max(0, Math.floor(pos / dur * 100)));
     if (p !== this.pct) this.pct = p;
   }
 
@@ -208,7 +210,11 @@ export struct MiniPlayerBar {
                   .fontColor(this.scheme.onBackground).maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .width('100%').height(23)
-                  .onClick(() => this.onExpand())
+                  .accessibilityDescription(L.s('mini_close_hint'))
+                  .gesture(GestureGroup(GestureMode.Exclusive,
+                    LongPressGesture({ duration: 500 }).onAction(() => this.onClose()),
+                    TapGesture().onAction(() => this.onExpand())
+                  ))
                 Row({ space: 4 }) {
                   Text(this.player.current?.podcastTitle ?? '')
                     .fontSize(TypeScale.caption * this.fontScale)
@@ -232,15 +238,7 @@ export struct MiniPlayerBar {
             .layoutWeight(1)
             .alignItems(VerticalAlign.Center)
 
-            // 收起时只保留播放和待播。待播始终位于最右一格，关闭不会占用它的位置。
-            if (!this.collapsed) {
-              Stack() {
-                Glyph({ symbol: Sym.close, dim: MINI_SYMBOL, color: this.scheme.onSurfaceVariant })
-              }
-              .width(MINI_HIT).height(MINI_HIT)
-              .accessibilityGroup(true).accessibilityText(L.s('a11y_close_player'))
-              .onClick(() => this.onClose())
-            }
+            // 长按标题或在播放页更多菜单中关闭，避免误触播放键旁的关闭按钮。
             Stack() {
               if (this.player.loading || this.player.buffering) {
                 LoadingProgress().width(MINI_SYMBOL).height(MINI_SYMBOL).color(this.scheme.primary)
@@ -253,7 +251,7 @@ export struct MiniPlayerBar {
             .accessibilityGroup(true).accessibilityText(L.s(this.player.isPlaying ? 'a11y_pause' : 'a11y_play'))
             .onClick(() => this.player.togglePlayPause())
             if (!this.collapsed && this.player.hasNext && !this.player.current?.isLive &&
-              this.barWidth >= 4 * MINI_HIT + MINI_COVER_WIDE + 32 + 72 * this.fontScale) {
+              this.barWidth >= 3 * MINI_HIT + MINI_COVER_WIDE + 32 + 72 * this.fontScale) {
               Stack() {
                 Image($r('sys.media.ohos_ic_public_play_next'))
                   .width(MINI_SYMBOL).height(MINI_SYMBOL).fillColor(this.scheme.onBackground)

@@ -1510,7 +1510,7 @@
     },
     {
       "name": "about_p_features",
-      "value": "· Découvrir : collez une adresse RSS ci-dessus pour vous abonner\n· Rechercher : le champ de recherche sert à coller des adresses RSS ; les liens récents restent dans un historique local (supprimez une entrée ou tout effacer)\n· Partager une émission : créez une image avec sa pochette, son titre, sa description et la marque Reverb\n· Nouveautés : tous les épisodes de vos émissions suivies, du plus récent au plus ancien, dans un onglet dédié\n· Bibliothèque : abonnements, favoris, téléchargements, à suivre, historique, notes et musique. Importez vos morceaux et paroles LRC. Balayez vers Ma musique pour accéder aux favoris, à la file de lecture, à l’historique et aux playlists.\n· Lot et raccourcis : touchez la pochette d'un épisode pour ouvrir sa chaîne ; dans Nouveautés, Favoris, Téléchargements, Historique ou la page d'une émission, appuyez longuement puis choisissez « Sélectionner plusieurs » pour les ajouter en bloc à la file\n· Hors ligne : téléchargez des épisodes sur l'appareil, au besoin uniquement en Wi-Fi\n· Cache de lecture : les épisodes écoutés restent sur l'appareil et se relisent hors connexion ; listes et pochettes déjà chargées restent consultables sans réseau, à effacer dans Réglages\n· Lecture : vitesse, saut, minuteur, modes de lecture (séquentiel / lecture en boucle / aléatoire), reprise, contrôles en arrière-plan et écran verrouillé ; diffusion depuis le lecteur vers un téléviseur ou une enceinte du même Wi-Fi\n· Transcription : transcription sur l’appareil (chinois, anglais, japonais, coréen et cantonais), ou lisez celle de l’éditeur lorsqu’elle existe ; recherche plein texte, export en texte ou Markdown à partager\n· Annotations : gardez la seconde où une phrase vous touche et écrivez un mot dessus ; la section Annotations en fait une frise que vous relancez d'un geste\n· Notes : glissez sur la page du lecteur\n· Chapitres : pour les épisodes dont l’éditeur fournit une liste de chapitres, le chapitre en cours s’affiche au-dessus de la barre de progression ; touchez pour y aller. La liste est mise en cache et reste consultable hors connexion\n· Rappels : notification à chaque nouvel épisode\n· Sauvegarde système : abonnements, favoris, historique, téléchargements (liens uniquement), sceaux, annotations, statistiques d'écoute et réglages sont sauvegardés par le système et migrent vers un nouvel appareil ; l'audio et les transcriptions ne sont pas inclus\n· Apparence : sombre/clair/système, taille du texte, couleur d'accent, plusieurs langues\n· Activez la musique en ligne Audius dans les options."
+      "value": "· Découvrir : collez une adresse RSS ci-dessus pour vous abonner\n· Rechercher : le champ de recherche sert à coller des adresses RSS ; les liens récents restent dans un historique local (supprimez une entrée ou tout effacer)\n· Partager une émission : créez une image avec sa pochette, son titre, sa description et la marque Reverb\n· Nouveautés : tous les épisodes de vos émissions suivies, du plus récent au plus ancien, dans un onglet dédié\n· Bibliothèque : abonnements, favoris, téléchargements, à suivre, historique, notes et musique. Importez vos morceaux et paroles LRC. Balayez vers Ma musique pour accéder aux favoris, à la file de lecture, à l’historique et aux playlists.\n· Lot et raccourcis : touchez la pochette d'un épisode pour ouvrir sa chaîne ; dans Nouveautés, Favoris, Téléchargements, Historique ou la page d'une émission, appuyez longuement puis choisissez « Sélectionner plusieurs » pour les ajouter en bloc à la file\n· Hors ligne : téléchargez des épisodes sur l'appareil, au besoin uniquement en Wi-Fi\n· Cache de lecture : les épisodes écoutés restent sur l'appareil et se relisent hors connexion ; listes et pochettes déjà chargées restent consultables sans réseau, à effacer dans Réglages\n· Lecture : vitesse, saut, minuteur, modes de lecture (séquentiel / lecture en boucle / aléatoire), reprise, contrôles en arrière-plan et écran verrouillé ; diffusion depuis le lecteur vers un téléviseur ou une enceinte du même Wi-Fi\n· Transcription : transcription sur l’appareil (chinois, anglais, japonais, coréen et cantonais), ou lisez celle de l’éditeur lorsqu’elle existe ; recherche plein texte, export en texte ou Markdown à partager\n· Annotations : gardez la seconde où une phrase vous touche et écrivez un mot dessus ; la section Annotations en fait une frise que vous relancez d'un geste\n· Notes : glissez sur la page du lecteur\n· Chapitres : pour les épisodes dont l’éditeur fournit une liste de chapitres, le chapitre en cours s’affiche au-dessus de la barre de progression ; touchez pour y aller. La liste est mise en cache et reste consultable hors connexion\n· Rappels : notification à chaque nouvel épisode\n· Sauvegarde système : abonnements, favoris, historique, téléchargements (liens uniquement), sceaux, annotations, statistiques d'écoute et réglages sont sauvegardés par le système et migrent vers un nouvel appareil ; l'audio et les transcriptions ne sont pas inclus\n· Apparence : sombre/clair/système, taille du texte, couleur d'accent, plusieurs langues\n· Activez la musique en ligne Audius dans « Contenus et fonctions »."
     },
     {
       "name": "about_h_philosophy",
@@ -2324,7 +2324,7 @@
     },
     {
       "name": "privacy_consent_bili",
-      "value": "Liaison avec Bilibili (facultative). Ouvrez Réglages → Comptes liés et connectez-vous par QR code ou SMS pour lire les comptes suivis et leurs dernières publications, et écouter les vidéos comme des épisodes. Sans connexion, vous pouvez tout de même voir les vidéos populaires et rechercher des émissions dans la section Bilibili de la Médiathèque. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n'est envoyé qu'aux endpoints de Bilibili ; la recherche par mot-clé et la lecture restent anonymes."
+      "value": "Liaison avec Bilibili (facultative). Ouvrez Bibliothèque → Bilibili → Lier un compte et connectez-vous par QR code ou SMS pour lire les comptes suivis et leurs dernières publications, et écouter les vidéos comme des épisodes. Sans connexion, vous pouvez tout de même voir les vidéos populaires et rechercher des émissions dans la section Bilibili de la Médiathèque. Le cookie de connexion est conservé uniquement sur cet appareil dans bilibili_auth.json, jamais dans les sauvegardes, exports ou journaux, et est supprimé à la déconnexion. Il n'est envoyé qu'aux endpoints de Bilibili ; la recherche par mot-clé et la lecture restent anonymes."
     },
     {
       "name": "translate_button",
@@ -2847,7 +2847,7 @@
     {"name": "mod_sethome", "value": "Définir comme accueil"},
     {"name": "mod_unavailable", "value": "Page indisponible"},
     {"name": "mod_stop", "value": "Désactiver"},
-    {"name": "mod_impact", "value": "Raccourcis retirés, données conservées. Scènes concernées"},
+    {"name": "mod_impact", "value": "Scènes concernées · %d"},
     {"name": "mod_audio", "value": "La lecture va s’arrêter"},
     {"name": "rec_week", "value": "Tendances de la semaine"},
     {"name": "mod_fallback", "value": "Bibliothèque si vide"},
@@ -2895,6 +2895,37 @@
     {"name": "music_lyrics_hint", "value": "Importez un fichier LRC portant le même nom que le fichier audio pour afficher les paroles synchronisées."},
     {"name": "music_cover", "value": "Pochette"},
     {"name": "share_caption", "value": "Partager le texte"},
-    {"name": "moment_share_image", "value": "Partager l’image"}
+    {"name": "moment_share_image", "value": "Partager l’image"},
+    {"name": "mini_close_hint", "value": "Appui long pour fermer le lecteur"},
+    {"name": "player_closed", "value": "Lecteur fermé"},
+    {"name": "library_no_listening", "value": "Aucune écoute"},
+    {"name": "library_no_stamps", "value": "Aucun tampon"},
+    {"name": "library_stamps_one", "value": "%d tampon"},
+    {"name": "library_stamps_other", "value": "%d tampons"},
+    {"name": "pref_listen", "value": "Écoute"},
+    {"name": "pref_player", "value": "Commandes de lecture"},
+    {"name": "pref_text", "value": "Transcription et traduction"},
+    {"name": "pref_preferences", "value": "Préférences"},
+    {"name": "pref_look", "value": "Apparence et langue"},
+    {"name": "pref_content", "value": "Contenus et fonctions"},
+    {"name": "pref_data", "value": "Données"},
+    {"name": "pref_storage", "value": "Téléchargements et stockage"},
+    {"name": "pref_backup", "value": "Sauvegarde et transfert"},
+    {"name": "pref_support", "value": "Assistance"},
+    {"name": "pref_log", "value": "Journaux et avis"},
+    {"name": "pref_find", "value": "Rechercher un réglage"},
+    {"name": "pref_hint", "value": "Vitesse, cache, sauvegarde…"},
+    {"name": "pref_no_result", "value": "Aucun réglage trouvé"},
+    {"name": "pref_models", "value": "Modèles hors ligne"},
+    {"name": "pref_speed_alias", "value": "Débit"},
+    {"name": "pref_model_alias", "value": "Reconnaissance vocale modèles traduction"},
+    {"name": "pref_move", "value": "Changer de téléphone · Sauvegarde Reverb"},
+    {"name": "pref_opml", "value": "Transférer les abonnements · OPML"},
+    {"name": "pref_pair", "value": "Rechercher des appareils à proximité"},
+    {"name": "pref_lan_tip", "value": "Ouvrez la synchronisation sur les deux appareils et vérifiez les codes. Les suppressions sont aussi synchronisées."},
+    {"name": "pref_on", "value": "Activé"},
+    {"name": "pref_off", "value": "Désactivé"},
+    {"name": "mod_remove_hint", "value": "Les raccourcis seront masqués. Vos données seront conservées."},
+    {"name": "mod_offline_only", "value": "La musique en ligne sera masquée. Votre musique locale restera disponible."}
   ]
 }

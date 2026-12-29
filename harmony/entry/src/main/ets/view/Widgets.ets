@@ -71,8 +71,10 @@ export class Sym {
   // Android 侧就是这样(发现选中时是实心罗盘、音阁未选中是描边)。
   // 描边大圆环在视觉上会被读成"比实心的更大",选中态尤其显笨。
   static readonly discoverFill: Resource = $r('sys.symbol.discover_fill');
-  static readonly libraryFill: Resource = $r('sys.symbol.music_note_list_fill');
-  static readonly library: Resource = $r('sys.symbol.music_note_list');         // Rounded.LibraryMusic
+  static readonly libraryFill: Resource = $r('sys.symbol.headphones_fill');
+  static readonly library: Resource = $r('sys.symbol.headphones');
+  static readonly music: Resource = $r('sys.symbol.music_note_circle');
+  static readonly musicFill: Resource = $r('sys.symbol.music_note_circle_fill');
   /**
    * 底部 tab「追更」。Android 侧是 `Icons.Rounded.RssFeed`(`ReverbRoot.kt:182`)。
    *
@@ -173,6 +175,7 @@ export class Sym {
 /// 顶层页大标题头:标题 + 可选副标 + 右侧动作插槽 + 下方一道「梁金」细线。
 @Component
 export struct ScreenHeader {
+  onReturn?: () => void;
   @Prop shortcut: boolean = false;
   onSettings?: () => void;
   @Prop scheme: Scheme;
@@ -181,8 +184,6 @@ export struct ScreenHeader {
   onNotice: () => void = () => {};
   @Prop title: string;
   @Prop subtitle: string = '';
-  /// 标题字号(vp)。0 = 用 headlineMedium(24);发现/音阁传 22,与电台观感齐。
-  @Prop titleSize: number = 0;
   @BuilderParam action: () => void = this.emptyAction;
 
   @Builder emptyAction(): void {}
@@ -193,7 +194,12 @@ export struct ScreenHeader {
       // (发现/音阁)动作键会差出半个副标题的高度,随机电台与设置按钮就不在
       // 同一条水平线上了(与 Android ScreenHeader 同一修法)。
       Row() {
-        if (this.shortcut && this.onSettings) {
+        if (this.onReturn) {
+          Button() {
+            Image($r('sys.media.ohos_ic_back')).width(22).height(22).fillColor(this.scheme.onBackground)
+          }.type(ButtonType.Circle).backgroundColor(Color.Transparent).width(40).height(40)
+            .accessibilityText(L.s('action_back')).onClick(() => this.onReturn?.())
+        } else if (this.shortcut && this.onSettings) {
           Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
             .width(44).height(44).accessibilityText(L.s('nav_settings')).onClick(() => this.onSettings?.())
         }
@@ -203,7 +209,7 @@ export struct ScreenHeader {
             .onClick(() => this.onNotice())
         } else {
           Text(this.title)
-            .fontSize((this.titleSize > 0 ? this.titleSize : TypeScale.headlineMedium) * this.fontScale)
+            .fontSize(TypeScale.headlineMedium * this.fontScale)
             // **SemiBold,对齐 Android**:`ui/screens/Widgets.kt` 的 ScreenHeader
             // 显式写了 `fontWeight = FontWeight.SemiBold`。这里原先是 Bold(700),
             // 同一档字号下粗一档就读成"大一号"——用户反馈的"鸿蒙字体有些大",
