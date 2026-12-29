@@ -243,6 +243,12 @@ private struct TabRoot<Content: View>: View {
     var body: some View {
         NavigationStack(path: $path) {
             content()
+                .navigationDestination(for: BiliUser.self) { up in
+                    BilibiliFollowSheet(embedded: true, profile: up)
+                        .navigationTitle(Text(verbatim: up.uname))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .miniPlayerInset(player: player, showPlayer: $showPlayer)
+                }
                 .navigationDestination(for: MusicDestination.self) { destination in
                     MusicDiscovery(root: destination)
                         .navigationTitle(Text(verbatim: destination.title))

@@ -384,10 +384,9 @@ private fun BilibiliFollowBody(
                         onSearch = { doSearch(1) },
                         searching = searching
                     )
-                    selectedUp != null -> TopBar(
-                        title = selectedUp?.uname.orEmpty(),
-                        onBack = { selectedUp = null }
-                    )
+                    selectedUp != null -> androidx.compose.runtime.CompositionLocalProvider(LocalNavSettings provides false) {
+                        TopBar(selectedUp?.uname.orEmpty(), { selectedUp = null }, maxLines = 1)
+                    }
                     else -> TopBar(
                         title = stringResource(R.string.lib_bilibili),
                         onBack = onBack,

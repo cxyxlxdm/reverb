@@ -824,7 +824,7 @@ export struct LibraryPage {
       BilibiliPanel({
         scheme: this.scheme,
         fontScale: this.fontScale,
-        embedded: true,
+        embedded: true, rootSettings: this.root,
         // 与音阁其它分段同一份让位量:末几行不被悬浮迷你播放条盖住。
         bottomPad: this.bottomPad,
         onBack: () => this.onBack()

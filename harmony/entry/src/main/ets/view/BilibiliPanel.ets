@@ -48,6 +48,7 @@ export struct BilibiliPanel {
   /// 普通页「返回 + 哔哩哔哩 + 登录/退出」、UP 主页「返回 + UP 名」、
   /// 搜索页「返回 + 输入框」共用同一只 TopBar,不会出现两条标题栏。
   @Prop embedded: boolean = false;
+  @Prop rootSettings: boolean = false;
   /// 底部悬浮迷你播放条占的高度,由外层子页传入;列表要给最后几行让位,
   /// 否则公开热门滚到底时末几条被播放条盖住(与 LibraryPage 其它分段同口径)。
   @Prop bottomPad: number = 0;
@@ -975,7 +976,7 @@ export struct BilibiliPanel {
             TopBar({
               scheme: this.scheme,
               fontScale: this.fontScale,
-              title: L.s('lib_bilibili'),
+              title: L.s('lib_bilibili'), rootSettings: this.rootSettings,
               onBack: () => this.onBack(),
               action: () => { this.biliTopAction() }
             })

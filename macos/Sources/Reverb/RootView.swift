@@ -161,6 +161,7 @@ struct RootView: View {
                     switch page {
                     case .podcast(let podcast): PodcastDetailView(podcast: podcast)
                     case .listenStats: ListenStatsView()
+                    case .creator(let up): BilibiliFollowSheet(embedded: true, profile: up)
                     case .music(let destination): MusicDiscovery(root: destination)
                     }
                 }
