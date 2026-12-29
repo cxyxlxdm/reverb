@@ -10,7 +10,7 @@
 
 ## 1.2.3 — 2026-12-29（Android / HarmonyOS / macOS / iOS）
 
-[官网下载](https://cxyxl.cn/reverb/download.html) · [完整更新日志](https://github.com/cxyxlxdm/reverb/blob/1.2.3/CHANGELOG.md)
+[官网下载](https://cxyxl.cn/reverb/download.html) · [完整更新日志](https://github.com/cxyxlxdm/reverb/blob/467b48e3b630409e173a1be2b4a6aff89767fa14/CHANGELOG.md)
 
 ### 从歌单回到刚才的位置
 
@@ -23,12 +23,21 @@
 - 在设置里用「快捷打开」访问临时入口。要重置全部布局，请进入「自定义导航」。Android 调整了大字号下的按钮排版，页面重建后保留编辑草稿和撤销记录。
 - iOS 追更为空时可直接去发现。iOS 和 macOS 打开播放列表时会定位到当前曲目。鸿蒙音乐页和歌词跟随应用字号。
 
+### 鸿蒙 1.2.3 修订包（构建 1000028）
+
+- 音阁用水纹和远山区分收听时长与听觉足迹，大字号下自动换行，下载、待播和批注显示数量。
+- 设置分为收听、偏好、数据、支持四组，可搜索具体选项，快捷打开改用双列面板。
+- 迷你播放条移除关闭按钮，长按标题或从播放页「更多」关闭，6 秒内可撤销并恢复播放位置和随机顺序。
+- 修正播放页更多图标折行、分享面板关闭按钮重叠和临时页面缺少播放条的问题，隐藏音乐等页面的滚动条。
+- 音阁、音乐和待播使用独立图标，快捷打开的临时页面增加返回键，时间筛选控件跟随主题色。
+- 恢复播放时先显示待续播的位置，音源就绪后更新实际时长，暂停时也能正确显示进度。
+
 ### 下载与校验
 
 | 平台 | 文件 | 字节数 | SHA-256 |
 |---|---|---:|---|
 | Android | `reverb.apk` | 33,005,098 | `1557f58726ebb27d6e603949c5a29f0631ed8903b4f38382283ec60a617b0368` |
-| HarmonyOS | `reverb-harmony-1.2.3.app.zip` | 17,190,393 | `a5931557a3881c403ec8d3623319b97f822099f9eb13fbcab8eddbd6f05c897b` |
+| HarmonyOS | `reverb-harmony-1.2.3.app.zip` | 17,217,405 | `0044ec8d05bca2be88c1156940f5c88534916c118be2844fd4aca3caccc33355` |
 | macOS | `Reverb.dmg` | 11,125,597 | `17c013d8eb570848c8454b0eb07dd8d4d705a4a8f847044025358e341e26a85f` |
 | iOS | `reverb-ios-1.2.3-25-development-signed.ipa` | 4,021,015 | `0dbda23f304f86555e334dbf797af1842dc648b3e31be6f5663c6348b15dd4b4` |
 
