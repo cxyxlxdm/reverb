@@ -2897,6 +2897,10 @@
     {"name": "share_caption", "value": "分享文字"},
     {"name": "moment_share_image", "value": "分享图片"},
     {"name": "mini_close_hint", "value": "长按关闭播放器"},
-    {"name": "player_closed", "value": "已关闭播放器"}
+    {"name": "player_closed", "value": "已关闭播放器"},
+    {"name": "library_no_listening", "value": "尚未收听"},
+    {"name": "library_no_stamps", "value": "尚未盖章"},
+    {"name": "library_stamps_one", "value": "%d 枚印记"},
+    {"name": "library_stamps_other", "value": "%d 枚印记"}
   ]
 }

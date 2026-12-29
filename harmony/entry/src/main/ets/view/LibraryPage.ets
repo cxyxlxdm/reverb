@@ -1,3 +1,4 @@
+import { LibraryLandscape } from './LibraryLandscape';
 import { NavStore, NAV_CHANGED } from '../store/NavigationLayout';
 import { ListenStatsStore } from '../store/ListenStatsStore';
 import { StampStore } from '../store/StampStore';
@@ -149,6 +150,7 @@ export struct LibraryPage {
    * 是空操作(它没绑到任何 Scrollable 上),不会有副作用。其余五段各一个(待播段那一份
    * 在 `QueueBody` 内部,由它自己的 token 通道管)。
    */
+  @State menuWidth: number = 380;
   private menuScroller: Scroller = new Scroller();
   private subsGridScroller: Scroller = new Scroller();
   private subsListScroller: Scroller = new Scroller();
@@ -251,24 +253,34 @@ export struct LibraryPage {
 
       List({ scroller: this.menuScroller }) {
         ListItem() {
-          Row({ space: 10 }) {
-            this.statTile(L.s('drawer_listen_total'), this.durationText(), this.onOpenListenStats)
-            this.statTile(L.s('footprint_title'), this.stamps.stamps.length.toString(), this.onOpenFootprint)
-          }.width('100%').padding({ left: 16, right: 16, top: 4, bottom: 12 })
+          Column({ space: 10 }) {
+            if (this.menuWidth - 32 < 324 * this.fontScale) {
+              Row() { this.statTile(true, this.durationText(), this.onOpenListenStats) }.width('100%')
+              Row() { this.statTile(false, this.stampText(), this.onOpenFootprint) }.width('100%')
+            } else {
+              Row({ space: 10 }) {
+                this.statTile(true, this.durationText(), this.onOpenListenStats)
+                this.statTile(false, this.stampText(), this.onOpenFootprint)
+              }.width('100%')
+            }
+          }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
         }
         ForEach(this.menuItems(), (it: LibMenuItem) => {
           ListItem() {
-            this.menuRow(it)
+            Column() {
+              if (it.id === LIB_SEC_BILIBILI || (it.id === 'music' && !this.settings.bilibiliEnabled)) {
+                Blank().height(16)
+              } else if (it.id !== LIB_SEC_SUBS) {
+                Divider().strokeWidth(0.5).color(withAlpha(this.scheme.outline, 0.4))
+                  .padding({ left: 68, right: 16 })
+              }
+              this.menuRow(it)
+            }.width('100%')
           }
         }, (it: LibMenuItem) => it.id)
       }
+      .onAreaChange((_old: Area, area: Area) => { this.menuWidth = Number(area.width); })
       .scrollBar(BarState.Off)
-      .divider({
-        strokeWidth: 0.5,
-        color: withAlpha(this.scheme.outline, 0.5),
-        startMargin: 68,
-        endMargin: 16
-      })
       .contentEndOffset(this.bottomPad + 8)
       .onDidScroll((dy: number, st: ScrollState): void => this.onScrollDy(dy, st))
       .width('100%')
@@ -281,17 +293,50 @@ export struct LibraryPage {
   private durationText(): string {
     let total = 0;
     for (let i = 0; i < this.listenStats.stats.length; i++) total += listenedMsOf(this.listenStats.stats[i]);
-    return total > 0 ? formatListenDuration(Math.floor(total / 1000)) : L.s('listen_stats_empty');
+    return total > 0 ? formatListenDuration(Math.floor(total / 1000)) : L.s('library_no_listening');
+  }
+
+  private stampText(): string {
+    const n = this.stamps.stamps.length;
+    return n > 0 ? L.f(n === 1 ? 'library_stamps_one' : 'library_stamps_other', n) : L.s('library_no_stamps');
+  }
+
+  private statInk(water: boolean): string {
+    return water ? (this.scheme.isDark ? '#96D8C6' : '#2B7265') : (this.scheme.isDark ? '#E5BF8E' : '#805939');
+  }
+
+  private statLabel(water: boolean): string {
+    return L.s(water ? 'listen_stats_title' : 'footprint_title');
   }
 
   @Builder
-  statTile(label: string, value: string, open: () => void) {
-    Column({ space: 6 }) {
-      Text(label).fontSize(14 * this.fontScale).fontColor(this.scheme.primary)
-      Text(value).fontSize(16 * this.fontScale).fontWeight(600).fontColor(this.scheme.onBackground)
-    }.alignItems(HorizontalAlign.Start).padding(14).layoutWeight(1)
-      .backgroundColor(withAlpha(this.scheme.primary, 0.09)).borderRadius(16)
-      .accessibilityGroup(true).accessibilityText(label + ' ' + value).onClick(open)
+  statTile(water: boolean, value: string, open: () => void) {
+    Stack({ alignContent: Alignment.Bottom }) {
+      LibraryLandscape({ water: water, dark: this.scheme.isDark })
+      Column({ space: 7 }) {
+        Row() {
+          Text(this.statLabel(water)).fontSize(15 * this.fontScale).fontWeight(FontWeight.Medium)
+            .fontColor(this.statInk(water)).layoutWeight(1)
+          Glyph({ symbol: Sym.chevronRight, dim: 16, color: this.statInk(water) })
+        }.width('100%')
+        Text() {
+          ForEach(value.split(/([0-9]+)/), (part: string) => {
+            Span(part).fontSize((/^[0-9]+$/.test(part) ? 25 : 14) * this.fontScale)
+              .fontWeight(FontWeight.Medium).fontColor(this.scheme.onSurface)
+          }, (part: string, index: number) => index.toString() + part)
+        }.lineHeight(30 * this.fontScale)
+      }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 13, left: 12, right: 12, bottom: 44 })
+    }.layoutWeight(1).borderRadius(17).clip(true)
+      .backgroundColor(water ? (this.scheme.isDark ? '#1D3936' : '#E1EEE6') :
+        (this.scheme.isDark ? '#39352B' : '#F5EBDA'))
+      .accessibilityGroup(true).accessibilityText(this.statLabel(water) + ' ' + value).onClick(open)
+  }
+
+  private menuCount(id: string): number {
+    if (id === LIB_SEC_QUEUE) return this.player.userQueue.length;
+    if (id === LIB_SEC_DL) return this.downloads.downloads.length;
+    if (id === LIB_SEC_NOTES) return this.notes.notes.length;
+    return 0;
   }
 
   @Builder
@@ -311,7 +356,12 @@ export struct LibraryPage {
         .fontColor(this.scheme.onBackground)
         .margin({ left: 14 })
         .layoutWeight(1)
-      // 右侧不画 ">" 箭头:整行可点,图标与文字已表明是入口(与侧边栏同一口径)。
+      if (this.menuCount(it.id) > 0) {
+        Text(this.menuCount(it.id).toString()).fontColor(this.scheme.onSurfaceVariant)
+          .fontSize(14 * this.fontScale).margin({ left: 12 })
+      }
+      Glyph({ symbol: Sym.chevronRight, dim: 16, color: withAlpha(this.scheme.onSurfaceVariant, 0.7) })
+        .margin({ left: 8 })
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 13, bottom: 13 })

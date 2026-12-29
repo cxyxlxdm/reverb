@@ -2897,6 +2897,10 @@
     {"name": "share_caption", "value": "Share text"},
     {"name": "moment_share_image", "value": "Share image"},
     {"name": "mini_close_hint", "value": "Hold to close the player"},
-    {"name": "player_closed", "value": "Player closed"}
+    {"name": "player_closed", "value": "Player closed"},
+    {"name": "library_no_listening", "value": "No listening yet"},
+    {"name": "library_no_stamps", "value": "No stamps yet"},
+    {"name": "library_stamps_one", "value": "%d stamp"},
+    {"name": "library_stamps_other", "value": "%d stamps"}
   ]
 }

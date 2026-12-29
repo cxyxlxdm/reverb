@@ -2897,6 +2897,10 @@
     {"name": "share_caption", "value": "Compartir texto"},
     {"name": "moment_share_image", "value": "Compartir imagen"},
     {"name": "mini_close_hint", "value": "Mantén pulsado para cerrar el reproductor"},
-    {"name": "player_closed", "value": "Reproductor cerrado"}
+    {"name": "player_closed", "value": "Reproductor cerrado"},
+    {"name": "library_no_listening", "value": "Sin escuchas"},
+    {"name": "library_no_stamps", "value": "Sin sellos"},
+    {"name": "library_stamps_one", "value": "%d sello"},
+    {"name": "library_stamps_other", "value": "%d sellos"}
   ]
 }

@@ -2897,6 +2897,10 @@
     {"name": "share_caption", "value": "Partager le texte"},
     {"name": "moment_share_image", "value": "Partager l’image"},
     {"name": "mini_close_hint", "value": "Appui long pour fermer le lecteur"},
-    {"name": "player_closed", "value": "Lecteur fermé"}
+    {"name": "player_closed", "value": "Lecteur fermé"},
+    {"name": "library_no_listening", "value": "Aucune écoute"},
+    {"name": "library_no_stamps", "value": "Aucun tampon"},
+    {"name": "library_stamps_one", "value": "%d tampon"},
+    {"name": "library_stamps_other", "value": "%d tampons"}
   ]
 }
