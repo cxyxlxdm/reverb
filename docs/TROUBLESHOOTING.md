@@ -708,3 +708,4 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H338 | [H-15](TROUBLESHOOTING-H-15.md) | 冷启动音乐页标题正确但内容停在在线 |
 | H339 | [H-15](TROUBLESHOOTING-H-15.md) | 让 iOS 临时入口就地展开播放器 |
 | H340 | [H-15](TROUBLESHOOTING-H-15.md) | 在 Android 页面重建后恢复导航草稿与撤销历史 |
+| H341 | [H-15](TROUBLESHOOTING-H-15.md) | 在 macOS 主窗口内展开播放器并适配小窗口 |

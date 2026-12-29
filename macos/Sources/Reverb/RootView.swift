@@ -21,9 +21,8 @@ struct RootView: View {
     @State private var dissolveTick = 0
     @State private var dissolveRect = CGRect.zero
     @State private var barGhost = false
-    /// 卡片深链打开播放页。**不能复用 `NowPlayingBar` 里那个 `showPlayer`**:卡片点开时
-    /// 播放条才刚刚因为 `prepare` 有了 current,那条 sheet 根本没被构建过。
-    @State private var showPlayerFromURL = false
+    // 播放条和卡片深链共用窗口内的播放器，不依赖播放条是否已经挂载。
+    @State private var showPlayer = false
 
     var body: some View {
         DesktopFrame { windowContent }
@@ -53,6 +52,7 @@ struct RootView: View {
                 Group {
                     Divider()
                     NowPlayingBar(
+                        onExpand: { showPlayer = true },
                         onOpenChannel: { navigation.open($0) },
                         ghost: barGhost,
                         onDissolve: { rect in
@@ -77,6 +77,29 @@ struct RootView: View {
                           primary: Theme.accent(settings.accentIndex))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .disabled(showPlayer)
+        .accessibilityHidden(showPlayer)
+        .overlay {
+            if showPlayer {
+                ZStack {
+                    Color.black.opacity(0.24).onTapGesture { showPlayer = false }
+                    PlayerView(onClose: { showPlayer = false }, onOpenChannel: { pod in
+                        showPlayer = false
+                        navigation.open(pod)
+                    })
+                    .environmentObject(env.transcripts)
+                    .environmentObject(env.translator)
+                    .frame(width: 440)
+                    .frame(maxHeight: 700)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .shadow(radius: 18, y: 6)
+                    .padding(.vertical, 12)
+                    .onExitCommand { showPlayer = false }
+                }
+            }
+        }
+        .onChange(of: player.current == nil) { empty in if empty { showPlayer = false } }
         // 「这一集暂时播不了」的一次性提示(H232)。挂在外壳而不是播放页:解析失败时
         // 播放页显示的仍是**上一集**,那条提示根本不该随它出现;桌面也没有 Toast 可用。
         .overlay(alignment: .top) { TopToast(text: player.notice) }
@@ -86,7 +109,7 @@ struct RootView: View {
         .task { env.update.start() }
         .background(NavWindow { windowNumber = $0.windowNumber })
         .focusedSceneValue(\.routeMenu, RouteMenu(names: layout.items.map { $0.title(env) }, select: { index in
-            if layout.items.indices.contains(index), !(NSApp.keyWindow?.firstResponder is NSTextView) {
+            if !showPlayer, layout.items.indices.contains(index), !(NSApp.keyWindow?.firstResponder is NSTextView) {
                 navigation.select(layout.items[index])
             }
         }))
@@ -128,19 +151,6 @@ struct RootView: View {
         .onAppear {
             if let url = DeepLinkInbox.shared.takePending() { openFromWidget(url) }
         }
-        .sheet(isPresented: $showPlayerFromURL) {
-            PlayerView(onOpenChannel: { pod in
-                showPlayerFromURL = false
-                navigation.open(pod)
-            })
-                .environmentObject(env)
-                .environmentObject(player)
-                .environmentObject(settings)
-                .environmentObject(env.transcripts)
-                .environmentObject(env.translator)
-                .themedSheet(settings)
-                .neutralInitialFocus()
-        }
     }
 
     private func column(_ section: DesktopNavigation.Section) -> some View {
@@ -150,7 +160,7 @@ struct RootView: View {
             Group {
                 switch section {
                 case .discover:
-                    DiscoverView(active: active && navigation[section].isEmpty && !showPlayerFromURL)
+                    DiscoverView(active: active && navigation[section].isEmpty && !showPlayer)
                 case .inbox: InboxView { navigation.showDiscovery() }
                 case .library: LibraryView(path: path)
                 default: DesktopDestination(route: section)
@@ -177,7 +187,7 @@ struct RootView: View {
 
     /// 卡片深链:**只装载不播放** —— 冷启动时当前集可能还不是卡片那条,所以要显式 `prepare`
     /// (与 iOS / Android 的 `EXTRA_OPEN_EPISODE` 同一条理由,见 PlayerController.prepare)。
-    /// 重复到达无副作用:`prepare` 自带同 id 短路,`showPlayerFromURL` 是幂等的置位。
+    /// 重复到达无副作用:`prepare` 自带同 id 短路,`showPlayer` 是幂等的置位。
     private func openFromWidget(_ url: URL) {
         guard url.scheme == "reverb", url.host == "player" else { return }
         let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?
@@ -186,7 +196,7 @@ struct RootView: View {
            let ep = env.history.history.first(where: { $0.episode.id == id })?.episode {
             player.prepare(ep)
         }
-        showPlayerFromURL = true
+        showPlayer = true
     }
 }
 

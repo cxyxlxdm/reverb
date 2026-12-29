@@ -5,7 +5,7 @@ struct PlayerView: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
-    @Environment(\.dismiss) private var dismiss
+    let onClose: () -> Void
     var onOpenChannel: (Podcast) -> Void = { _ in }
 
     @State private var dragging = false
@@ -56,7 +56,7 @@ struct PlayerView: View {
                 Spacer()
             }
         }
-        .frame(minWidth: 420, minHeight: 560)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         // 切集时把章表状态机复位(**不发请求**,见 `ChapterStore.prepare`)。挂在根上而不是
         // 播放页里:轮播的另外两页也在同一棵树上,换集时都会重建,不该各挂一份。
         .task(id: player.current?.id) {
@@ -105,23 +105,27 @@ struct PlayerView: View {
     }
 
     private func playerPage(_ ep: Episode) -> some View {
-        ScrollView {
-            VStack(spacing: ep.isMusic ? 16 : 28) {
-                if ep.isMusic {
-                    MusicPlaybackPages(ep: ep, side: 300) { artwork(ep) }
-                } else {
-                    artwork(ep)
+        GeometryReader { space in
+            let compact = space.size.height < 610
+            let side: CGFloat = compact ? 208 : 300
+            ScrollView {
+                VStack(spacing: compact ? 12 : (ep.isMusic ? 16 : 28)) {
+                    if ep.isMusic {
+                        MusicPlaybackPages(ep: ep, side: side) { artwork(ep, side: side) }
+                    } else {
+                        artwork(ep, side: side)
+                    }
+                    titleBlock(ep)
+                    VStack(spacing: 8) {
+                        if !ep.isMusic && hasChapters(ep) { chapterEntry(ep) }
+                        seekBar(ep)
+                    }
+                    controls(ep)
+                    if ep.isMusic { MusicActions(ep: ep) } else { actionRow(ep) }
                 }
-                titleBlock(ep)
-                VStack(spacing: 8) {
-                    if !ep.isMusic && hasChapters(ep) { chapterEntry(ep) }
-                    seekBar(ep)
-                }
-                controls(ep)
-                if ep.isMusic { MusicActions(ep: ep) } else { actionRow(ep) }
+                .padding(.horizontal, 36)
+                .padding(.vertical, compact ? 12 : 32)
             }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 32)
         }
     }
 
@@ -179,7 +183,7 @@ struct PlayerView: View {
 
     private var header: some View {
         HStack {
-            Button { dismiss() } label: {
+            Button(action: onClose) {
                 Image(systemName: "chevron.down").font(.system(size: 14, weight: .semibold))
             }
             .buttonStyle(.plain)
@@ -199,15 +203,15 @@ struct PlayerView: View {
 
     // MARK: - 封面 + 水墨波纹
 
-    private func artwork(_ ep: Episode) -> some View {
+    private func artwork(_ ep: Episode, side: CGFloat) -> some View {
         ZStack {
             // 仅在播放页(第 0 页)可见且播放时才让波纹流动,避免后台/横滑时空跑
             InkWave(color: accent, animating: player.isPlaying && (ep.isMusic || (page ?? 0) == 0))
-                .frame(height: 300)
+                .frame(height: side)
             if ep.isMusic && ep.artworkUrl.isEmpty {
-                MusicRecord(size: 240)
+                MusicRecord(size: side * 0.8)
             } else {
-                Artwork(url: ep.artworkUrl, size: 240, corner: 18,
+                Artwork(url: ep.artworkUrl, size: side * 0.8, corner: 18,
                     channel: CoverArt.channel(for: ep, in: env.subscriptions.subscriptions))
                     .overlay {
                         ChapterArc(ep: ep, store: env.chapters, position: player.positionMs,

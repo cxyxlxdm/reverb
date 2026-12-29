@@ -47,12 +47,12 @@ struct NowPlayingBar: View {
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
+    let onExpand: () -> Void
     var onOpenChannel: (Podcast) -> Void = { _ in }
     /// 粒子消散期间条子隐身(占位保留),由根视图在散尽后 close()。
     var ghost: Bool = false
     /// 点 X:把条子的窗口矩形交回根视图去放粒子。真正 close 延迟 430ms,不在本组件做。
     var onDissolve: (CGRect) -> Void = { _ in }
-    @State private var showPlayer = false
     @State private var showQueue = false
     /// 本条在窗口坐标系(.global)里的矩形,布局变化即上报 —— 放粒子要用最后已知位置。
     @State private var frameInWindow = CGRect.zero
@@ -98,7 +98,7 @@ struct NowPlayingBar: View {
                     } else {
                         Artwork(url: ep.artworkUrl, size: layout.artSize, corner: 8)
                     }
-                    Button { showPlayer = true } label: {
+                    Button(action: onExpand) {
                         HStack(spacing: 0) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ep.title).font(.callout).fontWeight(.medium).lineLimit(1)
@@ -177,16 +177,6 @@ struct NowPlayingBar: View {
                     .onChange(of: g.frame(in: .global)) { frameInWindow = $0 }
             }
         )
-        .sheet(isPresented: $showPlayer) {
-            PlayerView(onOpenChannel: { pod in showPlayer = false; onOpenChannel(pod) })
-                .environmentObject(env)
-                .environmentObject(player)
-                .environmentObject(settings)
-                .environmentObject(env.transcripts)
-                .environmentObject(env.translator)
-                .themedSheet(settings)
-                .neutralInitialFocus()
-        }
         .sheet(isPresented: $showQueue) {
             if player.current?.isMusic == true {
                 MusicQueueSheet().environmentObject(player)
