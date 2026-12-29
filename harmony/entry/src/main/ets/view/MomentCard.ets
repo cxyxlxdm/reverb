@@ -18,8 +18,8 @@ export struct ShareFooter {
 
   build() {
     Row({ space: 10 }) {
-      Image($r('app.media.startIcon')).syncLoad(true).width(44).height(44)
-        .backgroundColor('#101C1D').borderRadius(10)
+      Image($r('app.media.share_mark')).syncLoad(true).width(44).height(44)
+        .borderRadius(10).clip(true)
       Column({ space: 4 }) {
         Text('余音 · Reverb').fontSize(15).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
         Text(L.s('share_scan')).fontSize(12).fontColor(this.scheme.onSurfaceVariant)

@@ -354,7 +354,7 @@
 "· 局域网同步：在同一 Wi-Fi 下与另一台设备合并订阅、收藏、印记、批注与进度；正在听的一集还能在另一台接着听（由你点，不会自动接管）" = "· Sincronización en red local: fusiona suscripciones, favoritos, sellos, notas y progreso con otro dispositivo en la misma Wi-Fi; también puedes seguir en el otro dispositivo el episodio que escuchas aquí (solo al tocarlo, nunca se hace cargo por sí solo)";
 "· 外观：深色 / 浅色 / 跟随系统、字号、主题配色、多语言" = "· Apariencia: oscuro / claro / sistema, tamaño de texto, color de acento, varios idiomas";
 "设计理念" = "Diseño";
-"美学上取「水墨 + 青瓷 + 梁金」的底色，名字与图标呼应「余音绕梁」——声波环绕横梁，余韵不散。" = "La estética se inspira en la tinta, el celadón y el oro de las vigas — el nombre y el icono evocan «un eco girando entre las vigas»: ondas sonoras alrededor de una viga, que no se apagan.";
+"图标里的青瓷色山脊像起伏的声波，金色落日映在水面上。声音渐远，余韵仍在。" = "En el icono, las montañas de color celadón ondulan como el sonido. El sol dorado se refleja en el agua. El sonido se apaga y su eco permanece.";
 "取源上坚持全链路免费、无需登录、无需任何 API Key：检索一律基于公开来源，最终始终回到发布方自己的 RSS，直接流式播放原始音频——版权干净、成本为零。" = "Las fuentes son gratuitas de principio a fin, sin cuenta ni clave API: el descubrimiento se apoya solo en fuentes públicas y la reproducción siempre vuelve al RSS del editor, con streaming del audio original: derechos limpios, coste cero.";
 "隐私上，订阅、历史和下载保存在设备本地，不向开发者自动上传，也不用于跨应用追踪。" = "En privacidad, las suscripciones, el historial y las descargas se guardan en tu dispositivo; nada se sube automáticamente al desarrollador ni se usa para rastreo entre apps.";
 "余音 macOS 版只使用系统自带的框架，不引入任何第三方 SDK 或统计组件。以下是所用的系统能力与数据来源。" = "La versión para macOS solo usa los frameworks del sistema de Apple y no incluye SDK ni análisis de terceros. Estas son las capacidades del sistema y las fuentes de datos que utiliza.";

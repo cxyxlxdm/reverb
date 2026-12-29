@@ -249,10 +249,9 @@ object ShareCards {
         }
         canvas.restore()
         val mid = top + size / 2
-        context.applicationInfo.loadIcon(context.packageManager).apply {
-            setBounds(64, mid - 56, 176, mid + 56)
-            draw(canvas)
-        }
+        // 分享图固定使用方形母图，避免桌面启动器的圆形遮罩改变落款。
+        val mark = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.share_mark)
+        drawRoundedBitmap(canvas, mark, RectF(64f, mid - 56f, 176f, mid + 56f), 25f)
         canvas.drawText("余音 · Reverb", 200f, mid - 4f, paint(44f, ink, true))
         val label = context.getString(R.string.share_scan)
         val style = paint(34f, if (light) ink else DIM, false)

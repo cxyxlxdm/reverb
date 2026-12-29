@@ -361,7 +361,7 @@
 "· 局域网同步：在同一 Wi-Fi 下与另一台设备合并订阅、收藏、印记、批注与进度；正在听的一集还能在另一台接着听（由你点，不会自动接管）" = "· Local network sync: merge subscriptions, favourites, stamps, notes and progress with another device on the same Wi-Fi; you can also continue the episode you are listening to on the other device (only when you tap it — it never takes over by itself)";
 "· 外观：深色 / 浅色 / 跟随系统、字号、主题配色、多语言" = "· Appearance: dark / light / system, text size, accent color, multiple languages";
 "设计理念" = "Design";
-"美学上取「水墨 + 青瓷 + 梁金」的底色，名字与图标呼应「余音绕梁」——声波环绕横梁，余韵不散。" = "Visually it draws on ink, celadon and beam-gold — the name and icon echo an echo circling the rafters: sound waves around a beam, lingering.";
+"图标里的青瓷色山脊像起伏的声波，金色落日映在水面上。声音渐远，余韵仍在。" = "In the icon, celadon ridges rise and fall like sound waves. A golden sunset reflects on the water. The sound fades, but its echo lingers.";
 "取源上坚持全链路免费、无需登录、无需任何 API Key：检索一律基于公开来源，最终始终回到发布方自己的 RSS，直接流式播放原始音频——版权干净、成本为零。" = "For sources it stays free end to end, with no login and no API key: discovery relies only on public sources, and playback always returns to the publisher's own RSS, streaming the original audio — clean rights, zero cost.";
 "隐私上，订阅、历史和下载保存在设备本地，不向开发者自动上传，也不用于跨应用追踪。" = "For privacy, subscriptions, history and downloads stay on your device; nothing is uploaded to the developer automatically and nothing is used for cross-app tracking.";
 "余音 macOS 版只使用系统自带的框架，不引入任何第三方 SDK 或统计组件。以下是所用的系统能力与数据来源。" = "The macOS build uses only Apple's system frameworks and bundles no third-party SDKs or analytics. Here are the system capabilities and data sources it uses.";
