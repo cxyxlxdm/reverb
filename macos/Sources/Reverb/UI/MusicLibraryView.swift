@@ -394,7 +394,14 @@ struct MusicSearchField: View {
             Button(action: submit) {
                 Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
             }.accessibilityLabel(Text("搜索音乐")).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            TextField(hint, text: $text).textFieldStyle(.plain).focused(focus)
+            Group {
+                #if os(iOS)
+                TextField(hint, text: $text, prompt: Text(hint).foregroundColor(.primary.opacity(0.66)))
+                #else
+                TextField(hint, text: $text)
+                #endif
+            }
+                .textFieldStyle(.plain).focused(focus)
                 .submitLabel(.search)
                 .onSubmit(of: [.text, .search], submit)
                 .submitScope()
