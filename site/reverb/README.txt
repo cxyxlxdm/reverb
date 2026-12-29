@@ -9,6 +9,7 @@ App 包里写死的 URL 依赖这个路径,不能改(见下方「目录结构不
   download.html       全平台下载页(镜像优先、GitHub 兜底;不通过应用市场分发)
   author.css / author.js  首页与下载页共用的作者入口样式和二维码弹窗
   wechat.png          微信公众号二维码原图
+  xiaohongshu.jpg     小红书个人名片原图
   privacy.html        隐私政策(同意页外链 + 设置页入口)
   shots/*.jpg         官网用截图，6 张
                         01-discover / 04-library / 02-music / 11-navigation / 09-settings / 10-licenses

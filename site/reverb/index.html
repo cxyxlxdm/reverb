@@ -229,7 +229,7 @@ footer a{margin:0 8px}
         </svg>
         @woooxooom
       </a>
-      <a href="wechat.png" target="_blank" rel="noopener" aria-label="查看微信公众号「虹猫仗剑走天涯」二维码">
+      <a aria-controls="wechat-card" href="wechat.png" target="_blank" rel="noopener" aria-label="查看微信公众号「虹猫仗剑走天涯」二维码">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <rect x="2.5" y="2.5" width="7" height="7" rx="1.5"/>
           <rect x="14.5" y="2.5" width="7" height="7" rx="1.5"/>
@@ -238,6 +238,13 @@ footer a{margin:0 8px}
         </svg>
         微信公众号
       </a>
+      <a aria-controls="xiaohongshu-card" href="https://xhslink.com/m/4txOyIHAjlm" target="_blank" rel="noopener noreferrer" aria-label="小红书 cxyxl，查看名片">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="2.5" width="16" height="19" rx="3"/>
+          <path d="M8 3v18M12 3v8l2.5-2 2.5 2V3"/>
+        </svg>
+        小红书 · cxyxl
+      </a>
       <a href="https://blog.cxyxl.cn/" target="_blank" rel="noopener noreferrer" aria-label="个人博客 blog.cxyxl.cn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/>
@@ -245,9 +252,18 @@ footer a{margin:0 8px}
         blog.cxyxl.cn
       </a>
     </nav>
-    <dialog class="wechat-card" aria-label="微信公众号「虹猫仗剑走天涯」">
+    <dialog id="wechat-card" class="author-card" aria-label="微信公众号「虹猫仗剑走天涯」">
       <form method="dialog"><button aria-label="关闭二维码">×</button></form>
       <img src="wechat.png" loading="lazy" width="1074" height="1431" alt="微信扫一扫，关注公众号「虹猫仗剑走天涯」">
+    </dialog>
+    <dialog id="xiaohongshu-card" class="author-card" aria-label="小红书名片">
+      <form method="dialog"><button aria-label="关闭名片">×</button></form>
+      <strong>cxyxl</strong>
+      <div>小红书号 <span>6762930696</span></div>
+      <div class="profile-qr">
+        <img src="xiaohongshu.jpg" loading="lazy" width="938" height="1280" alt="用小红书扫码查看 cxyxl 的主页">
+      </div>
+      <a href="https://xhslink.com/m/4txOyIHAjlm" target="_blank" rel="noopener noreferrer">打开小红书主页 ↗</a>
     </dialog>
     <p>
       <a href="download.html">下载</a>·
