@@ -28,6 +28,7 @@
 - 2026-12-29 合并 [PR #50](https://github.com/cxyxlxdm/reverb/pull/50)，发布 [1.2.2](https://github.com/cxyxlxdm/reverb/releases/tag/1.2.2)。Android 构建 29、HarmonyOS 构建 1000026、macOS 通用构建 25、iOS 构建 24 已在 GitHub Releases 和[官网下载页](https://cxyxl.cn/reverb/download.html)上线。
 - 官网更新功能介绍、隐私说明、六张截图和下载校验值。[更新镜像](https://github.com/cxyxlxdm/reverb/actions/runs/52441589965)保留最近五版。四端安装包、Android 映射表与鸿蒙符号包均已从官网回下载，逐字节比对通过。
 - iOS 个人团队签名仅限描述文件中的设备，北京时间 2026-12-30 23:19 到期，未启用 App Group。鸿蒙已通过签名和包内资源检查，真机走查待补。未提交应用商店或 TestFlight。
+- 2026-12-29 仅更新官网。[网站主页](https://cxyxl.cn/)新增博客入口，保留去月球与 3D 圣诞树。[余音首页](https://cxyxl.cn/reverb/)与[下载页](https://cxyxl.cn/reverb/download.html)新增 X、微信公众号、小红书和博客入口。下载页可分别返回网站主页和余音首页。四端安装包保持 1.2.2。
 
 ## 1.2.1（2026-12-29 · 自定义导航与在线音乐）
 
