@@ -16,6 +16,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -132,7 +134,10 @@ internal fun MusicRows(songs: List<Episode>, scroll: LazyListState?, source: Boo
     val row: @Composable (Int, Episode) -> Unit = { index, ep ->
         val active = current?.id == ep.id
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).clickable { PlayerController.playOrToggle(ep, songs, "music") }
+            val status = if (active) stringResource(if (playing) R.string.queue_now else R.string.live_paused) else null
+            // selected 会让无障碍服务把当前行当成已选选项，移除再次点击的动作。
+            Row(Modifier.weight(1f).clickable(role = Role.Button) { PlayerController.playOrToggle(ep, songs, "music") }
+                .semantics { if (status != null) stateDescription = status }
                 .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 MusicIndex(index, active, playing)
                 Column(Modifier.weight(1f)) {
