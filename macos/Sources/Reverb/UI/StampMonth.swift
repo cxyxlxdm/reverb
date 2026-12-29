@@ -46,10 +46,12 @@ struct StampMonthView: View {
         let active = day ?? days.keys.max() ?? 0
         return VStack {
             HStack {
+                #if os(iOS)
                 Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 Text("听觉印谱").font(.headline)
                 Spacer()
+                #endif
                 Menu {
                     ForEach(keys, id: \.self) { k in Button(title(k)) { select(k) } }
                     if !book.unknown.isEmpty { Button("日期未知") { select(0) } }
@@ -63,12 +65,14 @@ struct StampMonthView: View {
                     StampGrid(book: book, month: key, selected: active) { day = $0 }
                     Button { preview = true } label: { Label("导出本月印谱", systemImage: "photo") }
                         .buttonStyle(.bordered).accessibilityIdentifier("month.export")
+                        #if os(iOS)
                         .sheet(isPresented: $preview) {
                             SharePosterPreview(title: "听觉印谱", name: "reverb-month.png",
                                                caption: NSLocalizedString("听觉印谱", comment: "") + " · " + title(key)) { branded in
                                 StampMonthPoster(book: book, month: key, title: title(key), branded: branded)
                             }
                         }
+                        #endif
                 }
                 Divider()
                 ForEach(key == 0 ? book.unknown : days[active] ?? []) { stamp in
@@ -78,8 +82,12 @@ struct StampMonthView: View {
         }
         .padding(.vertical, 16)
         #if os(macOS)
-        .frame(width: 450, height: 620)
-        .neutralInitialFocus()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle("听觉印谱")
+        .onExitCommand { dismiss() }
+        .navigationDestination(isPresented: $preview) {
+            MonthExport(store: store, key: key, title: title(key))
+        }
         #endif
     }
 

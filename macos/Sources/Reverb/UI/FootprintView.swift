@@ -40,11 +40,11 @@ struct FootprintView: View {
             }
         }
         .tint(accent)
-        .sheet(isPresented: $calendarOpen) { StampMonthView(store: env.stamps) }
-        .sheet(isPresented: $preview) {
+        .navigationDestination(isPresented: $calendarOpen) { StampMonthView(store: env.stamps) }
+        .navigationDestination(isPresented: $preview) {
             let stamps = env.stamps.stamps
             let count = String(format: NSLocalizedString("共 %lld 枚印记", comment: ""), Int64(stamps.count))
-            SharePosterPreview(title: "听觉足迹", name: "reverb-footprint.png",
+            StampPreviewPage(title: "听觉足迹", name: "reverb-footprint.png",
                                caption: NSLocalizedString("听觉足迹", comment: "") + " · " + count) { branded in
                 FootprintPoster(stamps: stamps, branded: branded, accent: accent)
             }
@@ -73,5 +73,41 @@ struct FootprintView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+/// 设置窗口内保留系统返回按钮，预览复用其他海报的保存和分享流程。
+struct StampPreviewPage<Poster: View>: View {
+    let title: LocalizedStringKey
+    let name: String
+    let caption: String
+    @ViewBuilder let poster: (Bool) -> Poster
+    @State private var branded = true
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        // 海报生成前后的理想宽高不同，不能反向改变设置窗口的最小尺寸。
+        GeometryReader { space in
+            SharePosterContent(name: name, caption: caption, branded: $branded, poster: poster)
+                .id(ShareCredit.text(caption, branded: branded))
+                .padding(16)
+                .frame(width: space.size.width, height: space.size.height)
+        }
+        .navigationTitle(title)
+        .onExitCommand { dismiss() }
+    }
+}
+
+struct MonthExport: View {
+    @ObservedObject var store: StampStore
+    let key: Int
+    let title: String
+
+    var body: some View {
+        let book = StampCalendar(store.stamps)
+        StampPreviewPage(title: "导出本月印谱", name: "reverb-month.png",
+                         caption: NSLocalizedString("听觉印谱", comment: "") + " · " + title) { branded in
+            StampMonthPoster(book: book, month: key, title: title, branded: branded)
+        }
     }
 }
