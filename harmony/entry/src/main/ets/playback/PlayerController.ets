@@ -350,6 +350,13 @@ export class PlayerController {
    * 冷启动进 App 点批注、或装载重试那一次,起点就没了,表现成"点了没反应"。
    */
   private startMsOverride = -1;
+  private startMsEpisodeId: string = '';
+
+  private overrideStart(item: Episode, position: number): void {
+    this.startMsEpisodeId = item.id;
+    this.startMsOverride = position;
+  }
+
   /// pendingSeekMs 是「用户明确要跳到这一秒」还是「续播」——两者的容差规则不同,见 prepared 分支。
   private pendingSeekExplicit = false;
   private tickTimer = -1;
@@ -551,7 +558,7 @@ export class PlayerController {
    */
   playAt(e: Episode, startMs: number): void {
     Log.i('Player', `playAt ${startMs}ms id=${e.id}`);
-    this.startMsOverride = startMs > 0 ? startMs : 0;   // 负数是「没有覆盖」的哨兵值,不能拿来当 0 用
+    this.overrideStart(e, Math.max(startMs, 0));   // 负数是「没有覆盖」的哨兵值,不能拿来当 0 用
     this.play(e);
   }
 
@@ -654,6 +661,8 @@ export class PlayerController {
     // 新音源按这里的意图起播,此前排队的暂停/恢复动作不得再落到它身上。
     this.playbackDesiredPlaying = autoplay;
     this.playbackActionGeneration += 1;
+    // 同一集解析重试仍保留指定起点，用户改播另一集时不能带入上集的秒数。
+    if (this.startMsEpisodeId !== e.id) this.startMsOverride = -1;
     const generation = ++this.loadGeneration;
     this.failedGeneration = -1;
     this.loadTask = this.loadTask
@@ -1257,7 +1266,7 @@ export class PlayerController {
       if (generation !== this.loadGeneration || this.released || !this.playbackDesiredPlaying
         || this.current === null || this.current.id !== e.id) return;
       this.playbackError = '';
-      this.startMsOverride = range.edgeMs;   // -1 = 不覆盖,播放器自己落到边缘
+      this.overrideStart(e, range.edgeMs);   // -1 = 不覆盖,播放器自己落到边缘
       Log.i('Player', `直播自动重连 ${attempt}/3 id=${e.id} delay=${delay}ms edge=${range.edgeMs}`);
       this.startEpisode(e, false);
     }, delay);
@@ -1297,7 +1306,7 @@ export class PlayerController {
     const p = this.player;
     let range: LiveRangeInfo = { text: '无播放器', edgeMs: -1 };
     if (p !== null) range = await this.liveRanges(p);
-    this.startMsOverride = range.edgeMs;
+    this.overrideStart(e, range.edgeMs);
     Log.i('Player', `直播手动重连 id=${e.id} seekable=${range.text} edge=${range.edgeMs}`);
     this.startEpisode(e, true);
   }
@@ -1836,8 +1845,7 @@ export class PlayerController {
   // 捕获完整来源列表，保留曲目原来的位置。新起播会递增代次，旧撤销不能覆盖新播放。
   closeWithUndo(): () => void {
     const item = this.current;
-    const source = this.queue.slice();
-    const index = this.queueIndex;
+    const source = item === null ? null : this.queueContext().snapshot(item);
     const tag = this.activeListTag;
     const position = this.positionMs;
     const playing = this.isPlaying;
@@ -1845,12 +1853,20 @@ export class PlayerController {
     const generation = this.loadGeneration;
     return (): void => {
       if (this.released || item === null || this.current !== null || generation !== this.loadGeneration) return;
-      this.queue = source.length > 0 ? source : [item];
-      this.queueIndex = source.length > 0 ? index : 0;
+      if (source === null || !this.permitsModule(item)) return;
+      this.queue = source.episodes;
+      this.queueIndex = source.index;
       this.activeListTag = tag;
-      this.applyPlayMode(this.modeFor(tag));
+      const mode = this.modeFor(tag);
+      if (mode === PlayMode.SHUFFLE && source.cursor >= 0) {
+        this.playMode = mode;
+        this.shuffleOrder = source.shuffle;
+        this.shufflePos = source.cursor;
+      } else {
+        this.applyPlayMode(mode);
+      }
       this.updateNavFlags();
-      if (!item.isLive) this.startMsOverride = position;
+      if (!item.isLive) this.overrideStart(item, position);
       this.startEpisode(item, true, playing);
     };
   }
@@ -1867,6 +1883,7 @@ export class PlayerController {
       p.stop().catch((e: Object): void => Log.w('Player', `close 时 stop 失败 ${e}`));
     }
     this.current = null;
+    this.startMsOverride = -1;
     this.queue = [];
     this.queueIndex = 0;
     this.isPlaying = false;

@@ -724,3 +724,4 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H354 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙播放器、滚动条与临时入口 |
 | H355 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙音阁区分收听时长与听觉足迹 |
 | H356 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙设置入口、搜索与快捷面板 |
+| H357 | [H-15](TROUBLESHOOTING-H-15.md) | 关闭与撤销期间切歌的队列位置 |

@@ -14,6 +14,14 @@ export class QueueContext {
     this.cursor = cursor;
   }
 
+  // 解析下一集时队列游标可能已经移动，撤销必须从关闭时真正听到的单集继续。
+  snapshot(item: Episode): QueueContext {
+    const index = this.episodes[this.index]?.id === item.id ? this.index :
+      this.episodes.findIndex((e: Episode) => e.id === item.id);
+    if (index < 0) return new QueueContext([item], 0);
+    return new QueueContext(this.episodes.slice(), index, this.shuffle.slice(), this.shuffle.indexOf(index));
+  }
+
   inserting(item: Episode): QueueContext {
     const before = this.episodes.slice(0, this.index + 1).filter((e: Episode) => e.id !== item.id);
     const after = this.episodes.slice(this.index + 1).filter((e: Episode) => e.id !== item.id);
