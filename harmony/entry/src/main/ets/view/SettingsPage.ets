@@ -581,7 +581,8 @@ export struct SettingsPage {
     if (idx < 3 || on) { this.setFeature(idx, on); return; }
     const source = idx === 3 ? 'bilibili' : idx === 4 ? 'audius' : 'music';
     const impact = removalImpact(NavStore.value, source);
-    const lines = [idx === 4 ? L.s('set_audius') : L.s('mod_impact') + ' ' + impact.count];
+    const lines = [L.s(idx === 4 ? 'mod_offline_only' : 'mod_remove_hint')];
+    if (impact.count > 0) lines.push(L.f('mod_impact', impact.count));
     if (impact.fallback) lines.push(L.s('mod_fallback'));
     if (this.matches(idx)) lines.push(L.s('mod_audio'));
     this.getUIContext().showAlertDialog({

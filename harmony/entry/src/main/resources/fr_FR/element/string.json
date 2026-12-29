@@ -2847,7 +2847,7 @@
     {"name": "mod_sethome", "value": "Définir comme accueil"},
     {"name": "mod_unavailable", "value": "Page indisponible"},
     {"name": "mod_stop", "value": "Désactiver"},
-    {"name": "mod_impact", "value": "Raccourcis retirés, données conservées. Scènes concernées"},
+    {"name": "mod_impact", "value": "Scènes concernées · %d"},
     {"name": "mod_audio", "value": "La lecture va s’arrêter"},
     {"name": "rec_week", "value": "Tendances de la semaine"},
     {"name": "mod_fallback", "value": "Bibliothèque si vide"},
@@ -2924,6 +2924,8 @@
     {"name": "pref_pair", "value": "Rechercher des appareils à proximité"},
     {"name": "pref_lan_tip", "value": "Ouvrez la synchronisation sur les deux appareils et vérifiez les codes. Les suppressions sont aussi synchronisées."},
     {"name": "pref_on", "value": "Activé"},
-    {"name": "pref_off", "value": "Désactivé"}
+    {"name": "pref_off", "value": "Désactivé"},
+    {"name": "mod_remove_hint", "value": "Les raccourcis seront masqués. Vos données seront conservées."},
+    {"name": "mod_offline_only", "value": "La musique en ligne sera masquée. Votre musique locale restera disponible."}
   ]
 }

@@ -2847,7 +2847,7 @@
     {"name": "mod_sethome", "value": "Set as start page"},
     {"name": "mod_unavailable", "value": "Destination unavailable"},
     {"name": "mod_stop", "value": "Disable"},
-    {"name": "mod_impact", "value": "Shortcuts will be removed. Your data stays. Scenes affected"},
+    {"name": "mod_impact", "value": "Affected layouts · %d"},
     {"name": "mod_audio", "value": "Current audio will stop"},
     {"name": "rec_week", "value": "Trending this week"},
     {"name": "mod_fallback", "value": "Library fills empty layouts"},
@@ -2924,6 +2924,8 @@
     {"name": "pref_pair", "value": "Find nearby devices"},
     {"name": "pref_lan_tip", "value": "Open sync on both devices and compare the codes. Deletions also sync."},
     {"name": "pref_on", "value": "On"},
-    {"name": "pref_off", "value": "Off"}
+    {"name": "pref_off", "value": "Off"},
+    {"name": "mod_remove_hint", "value": "Shortcuts will be hidden. Your saved data will stay."},
+    {"name": "mod_offline_only", "value": "Online music will be hidden. Local music will stay."}
   ]
 }

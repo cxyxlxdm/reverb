@@ -28,6 +28,7 @@ import i18n from '@ohos.i18n';
 @Component
 export struct DiscoverPage {
   @Prop shortcut: boolean = false;
+  onReturn?: () => void;
   onSettings?: () => void;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
@@ -779,7 +780,7 @@ export struct DiscoverPage {
         if (this.searchOpen) {
           this.searchPage()
         } else {
-          ScreenHeader({ onSettings: this.onSettings, shortcut: this.shortcut,
+          ScreenHeader({ onReturn: this.onReturn, onSettings: this.onSettings, shortcut: this.shortcut,
             scheme: this.scheme,
             fontScale: this.fontScale,
             // 1.1.8:发现页顶部只留「发现」二字,与追更 / 音阁同形(无副标);

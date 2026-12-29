@@ -726,3 +726,4 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H356 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙设置入口、搜索与快捷面板 |
 | H357 | [H-15](TROUBLESHOOTING-H-15.md) | 关闭与撤销期间切歌的队列位置 |
 | H358 | [H-15](TROUBLESHOOTING-H-15.md) | 页头字号和从服务卡片关闭播放的返回路径 |
+| H359 | [H-15](TROUBLESHOOTING-H-15.md) | 快捷入口的图标、返回键与停用确认 |

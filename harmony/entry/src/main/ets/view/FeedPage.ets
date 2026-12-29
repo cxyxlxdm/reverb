@@ -41,6 +41,7 @@ interface FitEntry {
 @Component
 export struct FeedPage {
   @Prop shortcut: boolean = false;
+  onReturn?: () => void;
   onSettings?: () => void;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
@@ -333,7 +334,7 @@ export struct FeedPage {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
         if (!this.subPage) {
-          ScreenHeader({ onSettings: this.onSettings, shortcut: this.shortcut,
+          ScreenHeader({ onReturn: this.onReturn, onSettings: this.onSettings, shortcut: this.shortcut,
             scheme: this.scheme,
             fontScale: this.fontScale,
             title: L.s('nav_feed'),

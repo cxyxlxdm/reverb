@@ -1374,7 +1374,7 @@
     },
     {
       "name": "a11y_close_player",
-      "value": "關閉播放條"
+      "value": "關閉播放器"
     },
     {
       "name": "a11y_play",
@@ -2847,7 +2847,7 @@
     {"name": "mod_sethome", "value": "設為啟動頁"},
     {"name": "mod_unavailable", "value": "暫時無法開啟此入口"},
     {"name": "mod_stop", "value": "確認停用"},
-    {"name": "mod_impact", "value": "將移除相關入口，保留資料。影響場景數"},
+    {"name": "mod_impact", "value": "影響 %d 個場景"},
     {"name": "mod_audio", "value": "將停止目前的音訊"},
     {"name": "rec_week", "value": "本週熱門"},
     {"name": "mod_fallback", "value": "空佈局將補入音閣"},
@@ -2924,6 +2924,8 @@
     {"name": "pref_pair", "value": "尋找附近裝置"},
     {"name": "pref_lan_tip", "value": "兩部裝置都需開啟同步頁，核對配對碼後再同步。刪除記錄也會同步。"},
     {"name": "pref_on", "value": "開啟"},
-    {"name": "pref_off", "value": "關閉"}
+    {"name": "pref_off", "value": "關閉"},
+    {"name": "mod_remove_hint", "value": "入口將隱藏，已儲存的資料會保留。"},
+    {"name": "mod_offline_only", "value": "將隱藏線上音樂，保留本機音樂。"}
   ]
 }

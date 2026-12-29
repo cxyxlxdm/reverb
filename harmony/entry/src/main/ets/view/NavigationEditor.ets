@@ -98,14 +98,14 @@ export struct NavigationPreferences {
     switch (id) {
       case 'discover': return Sym.discover;
       case 'inbox': return Sym.feed;
-      case 'music': return Sym.library;
+      case 'music': return Sym.music;
       case 'subscriptions': return Sym.subscribe;
       case 'history': return Sym.historyClock;
       case 'downloads': return Sym.download;
       case 'notes': return Sym.note;
       case 'queue': return Sym.queue;
       case 'bilibili': return Sym.biliVideo;
-      default: return Sym.libraryFill;
+      default: return Sym.library;
     }
   }
   @Builder

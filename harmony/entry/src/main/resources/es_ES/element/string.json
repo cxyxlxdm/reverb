@@ -2847,7 +2847,7 @@
     {"name": "mod_sethome", "value": "Usar como inicio"},
     {"name": "mod_unavailable", "value": "Destino no disponible"},
     {"name": "mod_stop", "value": "Desactivar"},
-    {"name": "mod_impact", "value": "Se quitarán los accesos y se conservarán los datos. Escenas afectadas"},
+    {"name": "mod_impact", "value": "Escenas afectadas · %d"},
     {"name": "mod_audio", "value": "Se detendrá el audio actual"},
     {"name": "rec_week", "value": "Tendencias de la semana"},
     {"name": "mod_fallback", "value": "Biblioteca si queda vacío"},
@@ -2924,6 +2924,8 @@
     {"name": "pref_pair", "value": "Buscar dispositivos cercanos"},
     {"name": "pref_lan_tip", "value": "Abre la sincronización en ambos dispositivos y compara los códigos. Las eliminaciones también se sincronizan."},
     {"name": "pref_on", "value": "Activado"},
-    {"name": "pref_off", "value": "Desactivado"}
+    {"name": "pref_off", "value": "Desactivado"},
+    {"name": "mod_remove_hint", "value": "Se ocultarán los accesos y se conservarán tus datos."},
+    {"name": "mod_offline_only", "value": "Se ocultará la música en línea y se conservará la música local."}
   ]
 }

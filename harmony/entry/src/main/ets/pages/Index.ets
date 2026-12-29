@@ -658,7 +658,7 @@ struct Index {
     if (name === 'temporary') {
       NavDestination() {
         Stack({ alignContent: Alignment.Bottom }) {
-          this.targetPage(this.temporary)
+          this.targetPage(this.temporary, true)
           if (this.player.current !== null) {
             MiniPlayerBar({
               side: navMargin(this.windowWVp), scheme: this.scheme(), fontScale: this.fontScale(),
@@ -1184,9 +1184,10 @@ struct Index {
   navSlot(id: string) {
     SystemTabItem({
       tabHeight: this.tabHeight(), index: this.routes.indexOf(id), label: navLabel(id),
-      icon: id === 'discover' ? Sym.discover : id === 'library' ? Sym.library : BALL_ICONS[this.kindOf(id)] ?? Sym.library,
+      icon: id === 'discover' ? Sym.discover : id === 'library' ? Sym.library :
+        id === 'music' ? Sym.music : BALL_ICONS[this.kindOf(id)] ?? Sym.library,
       iconFill: BALL_ICONS[this.kindOf(id)] ?? Sym.libraryFill,
-      hasFill: id === 'discover' || id === 'library', settings: this.settings
+      hasFill: id === 'discover' || id === 'library' || id === 'music', settings: this.settings
     })
   }
   @Builder
@@ -1220,10 +1221,11 @@ struct Index {
   }
 
   @Builder
-  targetPage(id: string) {
+  targetPage(id: string, transient: boolean) {
     if (id === 'discover') {
       DiscoverPage({
         onSettings: () => { this.stack.pushPathByName('settings', null); },
+        onReturn: transient ? (): void => { this.stack.pop(); } : undefined,
         shortcut: !this.routes.includes('library'),
         scheme: this.scheme(),
         fontScale: this.fontScale(),
@@ -1255,6 +1257,7 @@ struct Index {
     } else if (id === 'inbox') {
       FeedPage({
         onSettings: () => { this.stack.pushPathByName('settings', null); },
+        onReturn: transient ? (): void => { this.stack.pop(); } : undefined,
         shortcut: !this.routes.includes('library'),
         active: this.tabKind === 2 || this.temporary === 'inbox',
         scheme: this.scheme(),
@@ -1284,13 +1287,17 @@ struct Index {
       this.objectPage(id)
     } else if (allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) {
       LibraryPage({
-        root: true,
+        root: !transient,
+        onReturn: transient ? (): void => { this.stack.pop(); } : undefined,
         stamps: this.stamps, listenStats: this.listenStats,
         onOpenFootprint: () => { this.stack.pushPathByName('footprint', null); },
         onOpenSettings: () => { this.stack.pushPathByName('settings', null); },
         initialSection: this.sectionFor(id), biliBack: this.mainBiliBack,
         onOpenChart: (genre: string, done: () => void) => this.openChart(genre, done),
-        onBack: () => { this.stack.pushPathByName('settings', null); },
+        onBack: () => {
+          if (transient) this.stack.pop();
+          else this.stack.pushPathByName('settings', null);
+        },
         scheme: this.scheme(),
         fontScale: this.fontScale(),
         player: this.player,
@@ -1330,7 +1337,7 @@ struct Index {
           Column() {
             HdsTabs({ barPosition: BarPosition.End, index: this.visibleIndexOf(this.tabKind) }) {
               ForEach(this.routes, (id: string) => {
-                TabContent() { this.targetPage(id) }.tabBar(this.navSlot(id))
+                TabContent() { this.targetPage(id, false) }.tabBar(this.navSlot(id))
               }, (id: string) => id)
 
             }

@@ -61,6 +61,7 @@ const LIB_SEC_BILIBILI: string = 'bilibili';
 /// 对应 Android `LibraryScreen.kt`。分段用 chips + Swiper 双向联动。
 @Component
 export struct LibraryPage {
+  onReturn?: () => void;
   @Prop root: boolean = false;
   @StorageProp(NAV_CHANGED) navVersion: number = 0;
   @ObjectLink stamps: StampStore;
@@ -183,7 +184,7 @@ export struct LibraryPage {
     if (this.settings.bilibiliEnabled) {
       items.push({ id: LIB_SEC_BILIBILI, label: L.s('lib_bilibili'), icon: Sym.biliVideo });
     }
-    if (this.navVersion >= 0 && NavStore.value.music) items.push({ id: 'music', label: L.s('lib_music'), icon: Sym.library });
+    if (this.navVersion >= 0 && NavStore.value.music) items.push({ id: 'music', label: L.s('lib_music'), icon: Sym.music });
     return items;
   }
 
@@ -246,7 +247,7 @@ export struct LibraryPage {
       ScreenHeader({
         scheme: this.scheme,
         fontScale: this.fontScale,
-        title: L.s('nav_library'),
+        title: L.s('nav_library'), onReturn: this.onReturn,
         action: () => { this.headerActions() }
       })
 

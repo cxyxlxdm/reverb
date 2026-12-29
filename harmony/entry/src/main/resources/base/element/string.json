@@ -1374,7 +1374,7 @@
     },
     {
       "name": "a11y_close_player",
-      "value": "关闭播放条"
+      "value": "关闭播放器"
     },
     {
       "name": "a11y_play",
@@ -2847,7 +2847,7 @@
     {"name": "mod_sethome", "value": "设为启动页"},
     {"name": "mod_unavailable", "value": "暂时无法打开此入口"},
     {"name": "mod_stop", "value": "确认停用"},
-    {"name": "mod_impact", "value": "将移出相关入口，保留资料。影响场景数"},
+    {"name": "mod_impact", "value": "影响 %d 个场景"},
     {"name": "mod_audio", "value": "将停止当前音频"},
     {"name": "rec_week", "value": "本周热门"},
     {"name": "mod_fallback", "value": "空布局将补入音阁"},
@@ -2924,6 +2924,8 @@
     {"name": "pref_pair", "value": "查找附近设备"},
     {"name": "pref_lan_tip", "value": "两台设备都需打开同步页，核对配对码后再同步。删除记录也会同步。"},
     {"name": "pref_on", "value": "开启"},
-    {"name": "pref_off", "value": "关闭"}
+    {"name": "pref_off", "value": "关闭"},
+    {"name": "mod_remove_hint", "value": "入口将隐藏，已保存的资料会保留。"},
+    {"name": "mod_offline_only", "value": "将隐藏在线音乐，保留本地音乐。"}
   ]
 }
