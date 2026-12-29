@@ -1,25 +1,25 @@
 .author-links{
-  display:grid;grid-template-columns:repeat(4,1fr);gap:12px;
-  max-width:756px;margin:0 auto 26px
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;
+  max-width:564px;margin:0 auto 26px
 }
 .author-links a{
   display:flex;align-items:center;justify-content:center;gap:10px;
   margin:0;min-height:46px;padding:8px 14px;border-radius:14px;
   border:1px solid var(--line);background:var(--surface);
-  text-decoration:none;color:var(--fg);font-weight:500
+  text-decoration:none;color:var(--fg);font-weight:500;font-size:14.5px;line-height:1.45
 }
 .author-links svg{width:19px;height:19px;color:var(--accent);flex:none}
 .author-links a:hover{border-color:var(--accent)}
 .author-links a:focus-visible,.author-card button:focus-visible{
   outline:2px solid var(--accent);outline-offset:3px
 }
-@media(max-width:740px){
-  .author-links{grid-template-columns:repeat(2,1fr);max-width:400px;gap:8px}
-  .author-links a{padding-inline:6px;gap:6px}
-}
-@media(max-width:349px){
-  .author-links{grid-template-columns:1fr;max-width:320px;gap:8px}
-  .author-links a{justify-content:flex-start;padding-inline:18px;gap:14px}
+@media(max-width:580px){
+  .author-links{gap:clamp(6px,2vw,10px)}
+  .author-links a{
+    flex-direction:column;gap:5px;padding:10px 2px;
+    font-size:clamp(12px,3.45vw,14px);overflow-wrap:anywhere
+  }
+  .author-links .account-name{display:none}
 }
 html:has(.author-card[open]){overflow:hidden}
 .author-card{

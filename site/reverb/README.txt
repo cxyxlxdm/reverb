@@ -11,7 +11,7 @@ App 包里写死的 URL 依赖这个路径,不能改(见下方「目录结构不
   ../theme.js         站点主题切换，发布在域名根目录
   ../navigation.css   站点主页与余音页面共用的导航，发布在域名根目录
   icon.png            站点主页作品列表的余音图标
-  author.css / author.js  首页与下载页共用的作者入口样式和二维码弹窗
+  author.css / author.js  个人主页、余音首页与下载页共用的作者入口样式和二维码弹窗
   wechat.png          微信公众号二维码原图
   xiaohongshu.jpg     小红书个人名片原图
   privacy.html        隐私政策(同意页外链 + 设置页入口)
