@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cxyxl</title>
-<meta name="description" content="个人应用与作品。">
+<meta name="description" content="cxyxl 的个人应用、作品与博客。">
 <style>
 :root{
   --bg:#F6F2E9; --surface:#FCFAF4; --fg:#22201C; --sub:#6B6459;
@@ -20,7 +20,14 @@ body{margin:0;background:var(--bg);color:var(--fg);
   -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 .wrap{max-width:760px;margin:0 auto;padding:72px 22px 60px}
 a{color:var(--accent)}
-h1{font-size:30px;line-height:1.3;margin:0 0 6px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+h1{font-size:30px;line-height:1.3;margin:0}
+.blog{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 18px;
+  background:var(--surface);border:1px solid var(--line);border-radius:999px;
+  color:var(--fg);font-size:15px;font-weight:500;text-decoration:none}
+.blog svg{color:var(--accent)}
+.blog:hover{border-color:var(--accent)}
+.blog:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .tag{color:var(--sub);font-size:15px;margin:0 0 44px}
 .rule{width:40px;height:3px;background:var(--gold);border-radius:2px;margin:0 0 40px}
 h2{font-size:15px;color:var(--sub);font-weight:600;letter-spacing:.04em;margin:0 0 14px}
@@ -38,7 +45,15 @@ footer a{margin:0 8px}
 <body>
 <div class="wrap">
 
-  <h1>cxyxl</h1>
+  <header>
+    <h1>cxyxl</h1>
+    <a class="blog" href="https://blog.cxyxl.cn/">
+      博客
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 13 13 3M4 3h9v9"/>
+      </svg>
+    </a>
+  </header>
   <p class="tag">个人开发的应用与作品。</p>
   <div class="rule"></div>
 

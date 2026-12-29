@@ -21,16 +21,23 @@ body{margin:0;background:var(--bg);color:var(--fg);
   -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 .wrap{max-width:880px;margin:0 auto;padding:0 22px}
 a{color:var(--accent)}
-header{padding:60px 0 26px;text-align:center}
-.back{display:inline-block;margin-bottom:22px;font-size:14px;color:var(--sub);text-decoration:none}
-h1{font-size:34px;letter-spacing:.04em;margin:0 0 8px}
+header{padding:48px 0 26px;text-align:center}
+.back{display:inline-flex;align-items:center;margin-bottom:22px;border-radius:999px;
+  border:1px solid var(--line);background:var(--surface)}
+.back a{display:flex;align-items:center;gap:7px;padding:6px 16px;min-height:44px;
+  border-radius:999px;color:var(--fg);font-size:14px;text-decoration:none}
+.back svg{color:var(--accent)}
+.back a:hover{background:var(--bg)}
+.back a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.back span{width:1px;height:16px;background:var(--line)}
+h1{font-size:clamp(28px,9vw,34px);letter-spacing:.04em;margin:0 0 8px}
 .slogan{color:var(--gold);font-size:15px;letter-spacing:.22em;margin:0 0 18px}
 .lead{color:var(--sub);margin:0 auto 18px;max-width:36em}
 .version{display:inline-block;border:1px solid var(--line);border-radius:999px;
   padding:4px 16px;font-size:14px;color:var(--sub);background:var(--surface)}
 section{padding:28px 0 8px}
 h2{font-size:23px;margin:0 0 6px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;margin-top:22px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px}
 .card .head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .card h3{margin:0;font-size:18px}
@@ -88,7 +95,16 @@ footer a{margin:0 8px}
 
 <header>
   <div class="wrap">
-    <a class="back" href="index.html">← 返回余音首页</a>
+    <nav class="back" aria-label="站点导航">
+      <a href="/" aria-label="返回主页 cxyxl.cn" title="cxyxl.cn">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10 12 2.5 21 10v11h-6v-7H9v7H3Z"/>
+        </svg>
+        返回主页
+      </a>
+      <span aria-hidden="true"></span>
+      <a href="index.html">余音首页</a>
+    </nav>
     <h1>下载 余音 Reverb</h1>
     <p class="slogan">余音绕梁 · 隽永悠长</p>
     <p class="lead">选择你的平台，从本站下载。镜像暂时不可用时，可用 GitHub 备用链接。</p>
@@ -244,7 +260,7 @@ footer a{margin:0 8px}
       <a href="https://xhslink.com/m/4txOyIHAjlm" target="_blank" rel="noopener noreferrer">打开小红书主页 ↗</a>
     </dialog>
     <p>
-      <a href="index.html">首页</a>·
+      <a href="index.html">余音首页</a>·
       <a href="privacy.html">隐私政策</a>·
       <a href="mailto:ailurus@foxmail.com">ailurus@foxmail.com</a>
     </p>
