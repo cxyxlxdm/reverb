@@ -360,12 +360,9 @@ struct MusicCollection: Codable {
         lists = legacy.mapValues { $0.map { "local-music:" + $0 } }
     }
 
-    func home(netEase: Bool, preview: [Episode]) -> ([Episode], [Episode]) {
+    func recentOnline(netEase: Bool) -> [Episode] {
         let history = recent.lazy.compactMap(episode).filter { $0.isNeteaseMusic == netEase }
-        let played = Array(history.prefix(3))
-        var seen = Set(played.map(\.id))
-        let likes = (lists["*"] ?? []).compactMap(episode) + preview
-        return (played, Array(likes.filter { $0.isNeteaseMusic == netEase && seen.insert($0.id).inserted }.prefix(4)))
+        return Array(history.prefix(3))
     }
 
     func episode(_ id: String) -> Episode? {

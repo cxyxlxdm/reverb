@@ -43,7 +43,7 @@ class NeteaseSource(
     data class Collection(val id: String, val name: String, val liked: Boolean, val subscribed: Boolean)
 
     /** 仅在用户主动打开账号歌单时读取。旧二维码响应可能缺少 userId，先向当前会话核实身份。 */
-    fun collections(preview: Boolean = false): List<Collection> {
+    fun collections(): List<Collection> {
         val session = checkNotNull(auth.auth.value)
         val headers = cookie()
         fun request(path: String, params: Map<String, String>): JSONObject {
@@ -59,7 +59,7 @@ class NeteaseSource(
         val result = LinkedHashMap<String, Collection>()
         var offset = 0
         do {
-            val response = request("user/playlist", mapOf("uid" to uid, "limit" to (if (preview) "8" else "200"), "offset" to offset.toString()))
+            val response = request("user/playlist", mapOf("uid" to uid, "limit" to "200", "offset" to offset.toString()))
             val rows = response.getJSONArray("playlist")
             val count = result.size
             for (i in 0 until rows.length()) {
@@ -68,7 +68,7 @@ class NeteaseSource(
                 result.putIfAbsent(item.id, item)
             }
             offset += rows.length()
-        } while (!preview && response.optBoolean("more") && count < result.size && offset < 10000)
+        } while (response.optBoolean("more") && count < result.size && offset < 10000)
         return result.values.sortedByDescending { it.liked }
     }
 

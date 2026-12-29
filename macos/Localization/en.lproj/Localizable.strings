@@ -566,7 +566,7 @@
 "没有匹配的歌曲" = "No matching songs";
 "在余音里直接听 Audius 与网易云的免费曲目；登录后可播放账号已有权益的歌曲。支持后台播放和锁屏控制。" = "Play free Audius and NetEase tracks in Reverb. Signing in lets you play songs your account already has access to. Background playback and lock screen controls are supported.";
 "· 在线音乐：在余音直接播放 Audius 与网易云的免费曲目，登录后可播放账号已有权益的歌曲；支持后台和锁屏切歌" = "· Online music: play free Audius and NetEase tracks in Reverb; signing in lets you play songs your account already has access to, with background and lock screen controls";
-"展开网易云歌单分类时会读取公开标签，不附带登录凭证。推荐、榜单、分类和搜索按需向所选来源请求。已登录时，网易云会使用当前账号提供推荐。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录在网易云音乐 App 内授权。登录凭证只存本机，仅发送给网易云。登录后打开网易云在线页会查询账号编号、歌单和喜欢的音乐预览。可在「我的音乐」查看收藏与歌单。关注歌手只存本机，点歌手会按姓名搜索。" = "Expanding NetEase playlist categories fetches public tags without sign-in credentials. The selected source receives requests for recommendations, charts, categories and searches on demand. NetEase uses your account for recommendations when signed in. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Scan the QR code and approve sign-in in the NetEase Cloud Music app. Login cookies stay on this device and go only to NetEase. When signed in, opening NetEase online requests your account ID, playlists and a preview of your likes. See likes and playlists in My music. Artist follows stay on this device. Selecting an artist searches by name.";
+"展开网易云歌单分类时会读取公开标签，不附带登录凭证。推荐、榜单、分类和搜索按需向所选来源请求。已登录时，网易云会使用当前账号提供推荐。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录在网易云音乐 App 内授权。登录凭证只存本机，仅发送给网易云。登录后，打开「我的音乐」中的「收藏与歌单」时才查询网易云账号编号和歌单。关注歌手只存本机，点歌手会按姓名搜索。" = "Expanding NetEase playlist categories fetches public tags without sign-in credentials. The selected source receives requests for recommendations, charts, categories and searches on demand. NetEase uses your account for recommendations when signed in. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Scan the QR code and approve sign-in in the NetEase Cloud Music app. Login cookies stay on this device and go only to NetEase. When signed in, your NetEase account ID and playlists are requested only when you open your NetEase library in My music. Artist follows stay on this device. Selecting an artist searches by name.";
 "网易云" = "NetEase";
 "退出网易云" = "Sign out of NetEase";
 "扫码登录网易云" = "Scan to sign in to NetEase";
@@ -788,7 +788,6 @@
 "仅在本机关注，不影响平台账号。" = "Saved on this device only. Your account is unchanged.";
 "歌手与歌单" = "Artists and playlists";
 "最近听过" = "Recently played";
-"收藏精选" = "From your favorites";
 "网易云 · 收藏与歌单" = "NetEase · Likes and playlists";
 "登录" = "Sign in";
 "登录后可查看收藏和歌单，播放范围由网易云决定。" = "Sign in to see likes and playlists. NetEase controls playback access.";

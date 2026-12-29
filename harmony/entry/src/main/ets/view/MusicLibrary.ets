@@ -205,22 +205,18 @@ export struct MusicLibrary {
 
   private showGenres(): boolean {
     return this.expandedGenres ?? (this.artists.length === 0 &&
-      this.visible('recent').length === 0 && this.visible('likes').length === 0);
+      this.visible('recent').length === 0);
   }
 
   private visible(page: string): Episode[] {
-    if (page === 'recent' || page === 'likes') {
+    if (page === 'recent') {
       if (!this.online) return [];
       const seen = new Set<string>();
-      const recent = page === 'recent';
-      if (!recent) this.visible('recent').forEach((song: Episode) => { seen.add(song.id); });
-      const keys = recent ? this.player.musicRecent :
-        Object.keys(this.player.musicTags).filter((key: string) => this.members(key).includes('*'));
       const rows: Episode[] = [];
-      for (const key of keys) {
+      for (const key of this.player.musicRecent) {
         const track = this.player.onlineSongs[key];
         if (track && Audius.valid(key) && !seen.has(key)) { rows.push(track); seen.add(key); }
-        if (rows.length >= (recent ? 3 : 4)) break;
+        if (rows.length >= 3) break;
       }
       return rows;
     }
@@ -498,15 +494,27 @@ export struct MusicLibrary {
             }.width('100%').height(68).padding({ left: 18 }).borderRadius(16)
               .linearGradient({ angle: 115, colors: [[this.genreStart[2], 0.0], [this.genreEnd[2], 1.0]] })
               .onClick(() => { this.search('', '', ''); })
-            ForEach(['recent', 'likes'], (section: string) => {
-              if (this.visible(section).length > 0) {
-                Text(L.s(section === 'recent' ? 'mod_recentmusic' : 'mod_muchlikes')).fontSize(16)
-                  .fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground).alignSelf(ItemAlign.Start)
-                ForEach(this.visible(section), (track: Episode, i: number) => {
-                  this.song(track, musicKey(track), i, section)
-                }, (track: Episode, i: number) => i.toString() + ':' + track.id)
-              }
-            }, (section: string) => section)
+            Row() {
+              Text(L.s('music_genres')).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
+              Blank()
+              Text(this.showGenres() ? '−' : '+').fontSize(20).fontColor(this.scheme.onSurfaceVariant)
+            }.width('100%').height(44).onClick(() => { this.expandedGenres = !this.showGenres(); })
+            if (this.showGenres()) {
+              ForEach(this.genreRows, (index: number) => {
+                Row({ space: 12 }) {
+                  this.genre(index)
+                  if (index + 1 < this.genres.length) { this.genre(index + 1) }
+                  else { Blank().layoutWeight(1) }
+                }.width('100%')
+              }, (index: number) => index.toString())
+            }
+            if (this.visible('recent').length > 0) {
+              Text(L.s('mod_recentmusic')).fontSize(16).fontWeight(FontWeight.Medium)
+                .fontColor(this.scheme.onBackground).alignSelf(ItemAlign.Start)
+              ForEach(this.visible('recent'), (track: Episode, i: number) => {
+                this.song(track, musicKey(track), i, 'recent')
+              }, (track: Episode, i: number) => i.toString() + ':' + track.id)
+            }
             if (this.artists.length > 0) {
               Text(L.s('mod_artists')).fontSize(16).fontWeight(FontWeight.Medium)
                 .fontColor(this.scheme.onBackground).alignSelf(ItemAlign.Start)
@@ -523,20 +531,6 @@ export struct MusicLibrary {
                   }, (artist: FollowedArtist) => artist.id)
                 }
               }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%').align(Alignment.Start)
-            }
-            Row() {
-              Text(L.s('music_genres')).fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
-              Blank()
-              Text(this.showGenres() ? '−' : '+').fontSize(20).fontColor(this.scheme.onSurfaceVariant)
-            }.width('100%').height(44).onClick(() => { this.expandedGenres = !this.showGenres(); })
-            if (this.showGenres()) {
-              ForEach(this.genreRows, (index: number) => {
-                Row({ space: 12 }) {
-                  this.genre(index)
-                  if (index + 1 < this.genres.length) { this.genre(index + 1) }
-                  else { Blank().layoutWeight(1) }
-                }.width('100%')
-              }, (index: number) => index.toString())
             }
           }.width('100%').padding({ bottom: this.bottomPad + 16 })
         }.layoutWeight(1).width('100%').align(Alignment.Top)

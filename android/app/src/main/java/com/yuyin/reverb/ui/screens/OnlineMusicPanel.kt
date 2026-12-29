@@ -222,20 +222,7 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
     val page = if (netEase) cloud else audius
     val library by MusicShelf.get(LocalContext.current).items.collectAsState()
     val signedIn = netEase && auth != null
-    var preview by remember(auth?.savedAt) { mutableStateOf<List<Episode>?>(null) }
-    var previewFailed by remember(auth?.savedAt) { mutableStateOf(false) }
     val home = !page.busy && page.results.isEmpty() && page.message == 0
-    LaunchedEffect(signedIn, visible, home, auth?.savedAt) {
-        if (!signedIn || !visible || !home || preview != null) return@LaunchedEffect
-        try {
-            preview = withContext(Dispatchers.IO) {
-                val liked = netease.collections(preview = true).firstOrNull { it.liked }
-                ensureActive()
-                if (liked == null) emptyList() else netease.playlist(liked.id, 6).map(netease::episode)
-            }
-        } catch (cancel: CancellationException) { throw cancel }
-        catch (_: Exception) { previewFailed = true }
-    }
     fun submit(input: String, artist: MusicArtist? = null) {
         val term = input.trim()
         if (term.isEmpty()) return
@@ -294,55 +281,50 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
                     }
                     val recent = library.recent.mapNotNull(library.online::get)
                         .filter { it.isNeteaseMusic == netEase }.take(3)
-                    val likes = (library.favorites.mapNotNull(library.online::get) +
-                        if (signedIn) preview.orEmpty() else emptyList()).distinctBy { it.id }
-                        .filter { it.isNeteaseMusic == netEase && recent.none { row -> row.id == it.id } }.take(4)
-                    for ((title, rows) in listOf(R.string.mod_recentmusic to recent, R.string.mod_muchlikes to likes)) {
-                        if (rows.isNotEmpty()) key(title) {
-                            Text(stringResource(title), style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(top = 10.dp))
-                            MusicRows(rows, scroll = null)
+                    val followed = library.artists.any {
+                        it.id.startsWith(if (netEase) "netease:" else "audius:")
+                    }
+                    val show = expanded ?: (recent.isEmpty() && !followed)
+                    Column {
+                        Surface(onClick = { expanded = !show }, color = Color.Transparent) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(if (netEase) R.string.rec_tags else R.string.music_genres),
+                                    Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                Icon(if (show) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
+                            }
                         }
+                        if (show && netEase) {
+                            LaunchedEffect(visible, retry) {
+                                if (!visible || groups != null) return@LaunchedEffect
+                                failed = false
+                                try { groups = withContext(Dispatchers.IO) { netease.categories() } }
+                                catch (cancel: CancellationException) { throw cancel }
+                                catch (_: Exception) { failed = true }
+                            }
+                            val choices = groups.orEmpty()
+                            when {
+                                failed -> {
+                                    Text(stringResource(R.string.online_music_error))
+                                    TextButton({ retry++ }) { Text(stringResource(R.string.action_retry)) }
+                                }
+                                groups == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                                choices.isEmpty() -> Text(stringResource(R.string.rec_empty))
+                                else -> {
+                                    val active = group ?: choices.keys.firstOrNull { it == "风格" } ?: choices.keys.first()
+                                    MusicFilters(choices.keys.toList(), active) { group = it }
+                                    GenreGrid(choices[active].orEmpty()) { open(Discovery.Category(it)) }
+                                }
+                            }
+                        } else if (show) GenreGrid(OnlineMusic.genres) { open(Discovery.Week(it)) }
+                    }
+                    if (recent.isNotEmpty()) {
+                        Text(stringResource(R.string.mod_recentmusic), style = MaterialTheme.typography.titleMedium)
+                        MusicRows(recent, scroll = null)
                     }
                     FollowedArtists(netEase) { artist ->
                         page.edit(artist.name)
                         submit(artist.name, artist)
                     }
-                    val personal = recent.isNotEmpty() || likes.isNotEmpty() || library.artists.any {
-                        it.id.startsWith(if (netEase) "netease:" else "audius:")
-                    }
-                    if (signedIn && preview == null && !previewFailed && !personal) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    val show = expanded ?: (!personal && !(signedIn && preview == null && !previewFailed))
-                    Surface(onClick = { expanded = !show }, color = Color.Transparent) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(if (netEase) R.string.rec_tags else R.string.music_genres),
-                                Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            Icon(if (show) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null)
-                        }
-                    }
-                    if (show && netEase) {
-                        LaunchedEffect(visible, retry) {
-                            if (!visible || groups != null) return@LaunchedEffect
-                            failed = false
-                            try { groups = withContext(Dispatchers.IO) { netease.categories() } }
-                            catch (cancel: CancellationException) { throw cancel }
-                            catch (_: Exception) { failed = true }
-                        }
-                        val choices = groups.orEmpty()
-                        when {
-                            failed -> {
-                                Text(stringResource(R.string.online_music_error))
-                                TextButton({ retry++ }) { Text(stringResource(R.string.action_retry)) }
-                            }
-                            groups == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                            choices.isEmpty() -> Text(stringResource(R.string.rec_empty))
-                            else -> {
-                                val active = group ?: choices.keys.firstOrNull { it == "风格" } ?: choices.keys.first()
-                                MusicFilters(choices.keys.toList(), active) { group = it }
-                                GenreGrid(choices[active].orEmpty()) { open(Discovery.Category(it)) }
-                            }
-                        }
-                    } else if (show) GenreGrid(OnlineMusic.genres) { open(Discovery.Week(it)) }
                     if (netEase && !signedIn) Text(stringResource(R.string.mod_auth_usage), style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }
@@ -386,12 +368,14 @@ private fun DiscoverCard(title: String, index: Int, modifier: Modifier, icon: Im
 
 @Composable
 private fun GenreGrid(tags: List<String>, choose: (String) -> Unit) {
-    tags.chunked(2).forEachIndexed { row, pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            pair.forEachIndexed { column, tag ->
-                DiscoverCard(tag, row * 2 + column, Modifier.weight(1f)) { choose(tag) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        tags.chunked(2).forEachIndexed { row, pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEachIndexed { column, tag ->
+                    DiscoverCard(tag, row * 2 + column, Modifier.weight(1f)) { choose(tag) }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
     }
 }

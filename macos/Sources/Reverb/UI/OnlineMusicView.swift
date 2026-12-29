@@ -523,49 +523,24 @@ private struct MusicHome: View {
         return active
         #endif
     }
-    @State private var preview: [Episode]?
-    @State private var previewSession: Date?
-    @State private var failedSession: Date?
     @State private var expanded: Bool?
     #if os(macOS)
     @Environment(\.columnActive) private var columnActive
     #endif
 
-    private var session: Date? {
-        #if os(macOS)
-        guard columnActive else { return nil }
-        #endif
-        return active && netEase ? auth.auth?.savedAt : nil
-    }
-
-    @ViewBuilder private func section(_ title: LocalizedStringKey, _ songs: [Episode]) -> some View {
-        if !songs.isEmpty {
-            Text(title).font(.headline)
-            VStack(spacing: 0) {
-                ForEach(Array(songs.enumerated()), id: \.element.id) { index, _ in
-                    MusicTrackRow(index: index, items: songs)
-                }
-            }
-        }
-    }
-
     var body: some View {
-        let cloud = auth.auth?.savedAt == previewSession && netEase ? preview ?? [] : []
-        let (recent, likes) = shelf.data.home(netEase: netEase, preview: cloud)
+        let recent = shelf.data.recentOnline(netEase: netEase)
         let followed = (shelf.data.artists ?? []).contains { $0.id.hasPrefix(netEase ? "netease:" : "audius:") }
-        let personal = !recent.isEmpty || !likes.isEmpty || followed
-        let waiting = session != nil && previewSession != session && failedSession != session && !personal
-        let show = expanded ?? (!personal && !waiting)
+        let show = expanded ?? (recent.isEmpty && !followed)
         Group {
             if let destination {
                 MusicDiscovery(root: destination, active: visible) { self.destination = nil }
                     .id(auth.auth?.savedAt)
             } else {
-                homeSections(recent, likes, show, waiting)
+                homeSections(recent, show)
             }
         }
         .onChange(of: auth.auth?.savedAt) { _ in expanded = nil; destination = nil }
-        .task(id: session) { await loadPreview() }
     }
 
     private func choose(_ next: MusicDestination) {
@@ -573,7 +548,7 @@ private struct MusicHome: View {
         destination = next
     }
 
-    private func homeSections(_ recent: [Episode], _ likes: [Episode], _ show: Bool, _ waiting: Bool) -> some View {
+    private func homeSections(_ recent: [Episode], _ show: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
@@ -582,10 +557,6 @@ private struct MusicHome: View {
                         card(.lists, 1, "music.note.list")
                     } else { card(.week(nil), 2, "chart.bar.fill") }
                 }
-                if waiting { ProgressView().controlSize(.small).frame(maxWidth: .infinity) }
-                section("最近听过", recent)
-                section("收藏精选", likes)
-                FollowedArtists(netEase: netEase, select: selectArtist)
                 Button { expanded = !show } label: {
                     HStack {
                         Text(netEase ? LocalizedStringKey("歌单分类") : LocalizedStringKey("按风格探索")).font(.headline)
@@ -606,6 +577,15 @@ private struct MusicHome: View {
                 } else if show {
                     MusicGenreGrid(tags: OnlineMusic.genres) { choose(.week($0)) }
                 }
+                if !recent.isEmpty {
+                    Text("最近听过").font(.headline)
+                    VStack(spacing: 0) {
+                        ForEach(Array(recent.enumerated()), id: \.element.id) { index, _ in
+                            MusicTrackRow(index: index, items: recent)
+                        }
+                    }
+                }
+                FollowedArtists(netEase: netEase, select: selectArtist)
                 if netEase && auth.auth == nil {
                     Text("登录后可查看收藏和歌单，播放范围由网易云决定。")
                         .font(.caption).foregroundStyle(.secondary)
@@ -642,27 +622,6 @@ private struct MusicHome: View {
         Button { choose(destination) } label: {
             GenreCover(index: index, title: destination.title, symbol: symbol)
         }.buttonStyle(.plain)
-    }
-
-    private func loadPreview() async {
-        if auth.auth?.savedAt != previewSession { preview = nil; previewSession = nil }
-        guard let session, preview == nil else { return }
-        do {
-            let lists = try await env.netease.collections(preview: true)
-            try Task.checkCancellation()
-            let tracks: [NeteaseSong]
-            if let liked = lists.first(where: \.liked) {
-                tracks = try await env.netease.playlist(liked.id, limit: 6)
-            } else {
-                tracks = []
-            }
-            try Task.checkCancellation()
-            guard session == auth.auth?.savedAt else { return }
-            preview = tracks.map(env.netease.episode)
-            previewSession = session
-        } catch {
-            if !Task.isCancelled { failedSession = session }
-        }
     }
 }
 

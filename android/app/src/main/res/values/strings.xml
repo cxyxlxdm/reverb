@@ -750,7 +750,7 @@
     <string name="online_music_paste">搜索歌曲，或粘贴网易云单曲 / 歌单链接</string>
     <string name="online_music_stalled">网页未开始播放，请重试或选择其他曲目。</string>
     <string name="online_music_error">连接失败，请稍后重试</string>
-    <string name="online_music_privacy">展开网易云歌单分类时会读取公开标签，不附带登录凭证。推荐、榜单、分类和搜索按需向所选来源请求。已登录时，网易云会使用当前账号提供推荐。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录在网易云音乐 App 内授权。登录凭证只存本机，仅发送给网易云。登录后打开网易云在线页会查询账号编号、歌单和喜欢的音乐预览。可在「我的音乐」查看收藏与歌单。关注歌手只存本机，点歌手会按姓名搜索。</string>
+    <string name="online_music_privacy">展开网易云歌单分类时会读取公开标签，不附带登录凭证。推荐、榜单、分类和搜索按需向所选来源请求。已登录时，网易云会使用当前账号提供推荐。提交网易云链接时，余音向网易云发送曲目或歌单编号。点播后，Audius 或网易云及其服务方会收到曲目编号、IP 地址和客户端信息，可能记录播放。扫码登录在网易云音乐 App 内授权。登录凭证只存本机，仅发送给网易云。登录后，打开「我的音乐」中的「收藏与歌单」时才查询网易云账号编号和歌单。关注歌手只存本机，点歌手会按姓名搜索。</string>
     <string name="online_music_close">收起在线播放器</string>
     <string name="music_mine">我的音乐</string>
     <string name="music_tab_local">本地</string>
@@ -1082,7 +1082,6 @@
     <string name="mod_artist_hint">仅在本机关注，不影响平台账号。</string>
     <string name="mod_artist_options">歌手与歌单</string>
     <string name="mod_recentmusic">最近听过</string>
-    <string name="mod_muchlikes">收藏精选</string>
     <string name="mod_cloudlink">网易云 · 收藏与歌单</string>
     <string name="mod_auth_usage">登录后可查看收藏和歌单，播放范围由网易云决定。</string>
     <string name="rec_daily">每日推荐</string>

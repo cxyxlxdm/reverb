@@ -51,7 +51,7 @@ final class NeteaseSource {
     }
 
     /// 二维码回调可能没有账号编号。只在用户主动打开时核实当前会话，不缓存私人歌单。
-    func collections(preview: Bool = false) async throws -> [Collection] {
+    func collections() async throws -> [Collection] {
         guard let session = auth.auth else { throw NeteaseError.http }
         let header = auth.cookieHeader()
         func request(_ path: String, _ fields: [(String, String)]) async throws -> [String: Any] {
@@ -69,13 +69,13 @@ final class NeteaseSource {
         var seen = Set<String>()
         var offset = 0
         while offset < 10000 {
-            let root = try await request("user/playlist", [("uid", uid), ("limit", preview ? "8" : "200"), ("offset", String(offset))])
+            let root = try await request("user/playlist", [("uid", uid), ("limit", "200"), ("offset", String(offset))])
             guard let rows = root["playlist"] as? [[String: Any]] else { throw NeteaseError.badJSON }
             let count = items.count
             for row in rows {
                 if let item = Self.collection(row, uid: uid), seen.insert(item.id).inserted { items.append(item) }
             }
-            guard !preview, root["more"] as? Bool == true, items.count > count else { break }
+            guard root["more"] as? Bool == true, items.count > count else { break }
             offset += rows.count
         }
         return items.sorted { $0.liked && !$1.liked }

@@ -726,7 +726,7 @@
     <string name="online_music_paste">Search, or paste a NetEase song / playlist link</string>
     <string name="online_music_stalled">Playback did not start on the website. Try again or choose another track.</string>
     <string name="online_music_error">Unable to connect. Try again later.</string>
-    <string name="online_music_privacy">Expanding NetEase playlist categories fetches public tags without sign-in credentials. The selected source receives requests for recommendations, charts, categories and searches on demand. NetEase uses your account for recommendations when signed in. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Scan the QR code and approve sign-in in the NetEase Cloud Music app. Login cookies stay on this device and go only to NetEase. When signed in, opening NetEase online requests your account ID, playlists and a preview of your likes. See likes and playlists in My music. Artist follows stay on this device. Selecting an artist searches by name.</string>
+    <string name="online_music_privacy">Expanding NetEase playlist categories fetches public tags without sign-in credentials. The selected source receives requests for recommendations, charts, categories and searches on demand. NetEase uses your account for recommendations when signed in. Submitting a NetEase link sends the track or playlist ID to NetEase. Audius, NetEase and their providers receive track IDs, IP addresses and client details and may log plays. Scan the QR code and approve sign-in in the NetEase Cloud Music app. Login cookies stay on this device and go only to NetEase. When signed in, your NetEase account ID and playlists are requested only when you open your NetEase library in My music. Artist follows stay on this device. Selecting an artist searches by name.</string>
     <string name="online_music_close">Close online player</string>
     <string name="music_mine">My music</string>
     <string name="music_tab_local">Local</string>
@@ -1058,7 +1058,6 @@
     <string name="mod_artist_hint">Saved on this device only. Your account is unchanged.</string>
     <string name="mod_artist_options">Artists and playlists</string>
     <string name="mod_recentmusic">Recently played</string>
-    <string name="mod_muchlikes">From your favorites</string>
     <string name="mod_cloudlink">NetEase · Likes and playlists</string>
     <string name="mod_auth_usage">Sign in to see likes and playlists. NetEase controls playback access.</string>
     <string name="rec_daily">Daily picks</string>
