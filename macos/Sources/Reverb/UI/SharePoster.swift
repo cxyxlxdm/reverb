@@ -93,6 +93,10 @@ struct LyricPoster: View {
     }
 }
 
+#if os(macOS)
+private let posterSheetSize = CGSize(width: 450, height: 480)
+#endif
+
 struct MusicSharePreview: View {
     let song: MusicShare
     @State private var artwork: Image?
@@ -111,7 +115,11 @@ struct MusicSharePreview: View {
                     }
                 }
             } else {
+                #if os(macOS)
+                ProgressView().frame(width: posterSheetSize.width, height: posterSheetSize.height)
+                #else
                 ProgressView().frame(minWidth: 220, minHeight: 200)
+                #endif
             }
         }
         .task {
@@ -282,7 +290,11 @@ struct ChannelSharePreview: View {
                     ChannelShareCard(podcast: podcast, artwork: artwork, branded: branded)
                 }
             } else {
+                #if os(macOS)
+                ProgressView().frame(width: posterSheetSize.width, height: posterSheetSize.height)
+                #else
                 ProgressView().frame(minWidth: 220, minHeight: 200)
+                #endif
             }
         }
         .task {
@@ -312,7 +324,7 @@ struct SharePosterPreview<Poster: View>: View {
         }
         .padding(16)
         #if os(macOS)
-        .frame(width: 450, height: 660)
+        .frame(width: posterSheetSize.width, height: posterSheetSize.height)
         .neutralInitialFocus()
         #endif
     }
@@ -325,12 +337,35 @@ struct SharePosterContent<Poster: View>: View {
     @ViewBuilder let poster: (Bool) -> Poster
     @State private var file: URL?
     @State private var preview: Image?
+    #if os(macOS)
+    @State private var zoomed = false
+    #endif
     @State private var status: LocalizedStringKey?
     @State private var saving = false
 
     var body: some View {
         VStack(spacing: 10) {
             GeometryReader { space in
+                #if os(macOS)
+                if let preview {
+                    let image = preview.resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .accessibilityLabel(Text(verbatim: caption))
+                    if zoomed {
+                        ScrollView([.vertical, .horizontal]) {
+                            Button { zoomed = false } label: {
+                                image.frame(width: space.size.width * 1.5)
+                            }.buttonStyle(.plain)
+                        }
+                    } else {
+                        Button { zoomed = true } label: {
+                            image.frame(width: space.size.width, height: space.size.height)
+                        }.buttonStyle(.plain)
+                    }
+                } else if status == nil {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                #else
                 ScrollView {
                     if let preview {
                         preview.resizable().scaledToFit()
@@ -339,6 +374,7 @@ struct SharePosterContent<Poster: View>: View {
                             .frame(minHeight: space.size.height)
                     } else if status == nil { ProgressView() }
                 }
+                #endif
             }
             if let status { Text(status).font(.callout) }
             Toggle("附余音二维码和文字落款", isOn: $branded)
