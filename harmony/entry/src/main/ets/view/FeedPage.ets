@@ -290,14 +290,22 @@ export struct FeedPage {
       Row({ space: 10 }) {
         Text(L.s('fit_have') + ' ' + this.minutes.toString() + ' ' + L.s('fit_mins'))
           .fontColor(this.scheme.onBackground).layoutWeight(1)
-        Button('−').enabled(this.minutes > 1).onClick(() => { this.minutes--; })
-        Button('+').enabled(this.minutes < 180).onClick(() => { this.minutes++; })
+        Button('−', { type: ButtonType.Circle }).width(44).height(44).fontSize(21)
+          .backgroundColor(this.scheme.surfaceVariant).fontColor(this.scheme.primary)
+          .accessibilityText('− 1 ' + L.s('fit_mins'))
+          .enabled(this.minutes > 1).onClick(() => { this.minutes--; })
+        Button('+', { type: ButtonType.Circle }).width(44).height(44).fontSize(21)
+          .backgroundColor(this.scheme.surfaceVariant).fontColor(this.scheme.primary)
+          .accessibilityText('+ 1 ' + L.s('fit_mins'))
+          .enabled(this.minutes < 180).onClick(() => { this.minutes++; })
       }
       Slider({ value: this.minutes, min: 1, max: 180, step: 1 })
+        .trackColor(this.scheme.surfaceVariant).selectedColor(this.scheme.primary).blockColor(this.scheme.primary)
+        .accessibilityText(this.minutes.toString() + ' ' + L.s('fit_mins'))
         .onChange((v: number) => { this.minutes = Math.round(v); })
       Row() {
         Text(L.s('fit_offline')).layoutWeight(1).fontColor(this.scheme.onBackground)
-        Toggle({ type: ToggleType.Switch, isOn: this.offlineOnly })
+        Toggle({ type: ToggleType.Switch, isOn: this.offlineOnly }).selectedColor(this.scheme.primary)
           .onChange((v: boolean) => { this.offlineOnly = v; })
       }
       this.fitResults(this.fits())
