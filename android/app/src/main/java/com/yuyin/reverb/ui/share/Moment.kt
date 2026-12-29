@@ -19,10 +19,11 @@ internal class Moment(
     val title = caption(episode.title)
     val podcastTitle = caption(episode.podcastTitle)
 
-    fun caption(text: String) = address.replace(text, "").trim().replace(Regex("""\s+"""), " ")
+    fun caption(text: String) = clean(text)
 
-    private companion object {
+    companion object {
+        fun clean(text: String) = address.replace(text, "").trim().replace(Regex("""\s+"""), " ")
         // 私有源的标题有时直接回退到带令牌的 RSS / 音频地址。
-        val address = Regex("""(?i)(?:[a-z][a-z0-9+.-]*://|www\.)\S+""")
+        private val address = Regex("""(?i)(?:[a-z][a-z0-9+.-]*://|www\.)\S+""")
     }
 }

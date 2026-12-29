@@ -930,3 +930,9 @@
 "暂时没有可显示的内容" = "Aucun contenu pour le moment";
 "搜索已关注的 UP 主或 UID" = "Rechercher par nom ou UID";
 "关注列表中没有匹配的 UP 主" = "Aucun créateur correspondant dans vos abonnements";
+
+"附余音二维码和文字落款" = "Inclure le code QR et la signature Reverb";
+"扫码下载余音" = "Scannez pour télécharger Reverb";
+"来自余音 · Reverb" = "Depuis Reverb";
+"分享文字" = "Partager le texte";
+"分享图片" = "Partager l’image";

@@ -2878,6 +2878,11 @@
     {"name": "mod_artists", "value": "Artistes suivis"},
     {"name": "mod_artist_hint", "value": "Enregistré sur cet appareil sans modifier votre compte."},
     {"name": "mod_artist_options", "value": "Artistes et playlists"},
-    {"name": "mod_recentmusic", "value": "Écoutes récentes"}
+    {"name": "mod_recentmusic", "value": "Écoutes récentes"},
+    {"name": "share_credit", "value": "Inclure le code QR et la signature Reverb"},
+    {"name": "share_scan", "value": "Scannez pour télécharger Reverb"},
+    {"name": "share_from", "value": "Depuis Reverb"},
+    {"name": "share_caption", "value": "Partager le texte"},
+    {"name": "moment_share_image", "value": "Partager l’image"}
   ]
 }

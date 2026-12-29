@@ -37,19 +37,15 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.ui.graphics.asImageBitmap
 import com.yuyin.reverb.ui.share.Moment
-import kotlinx.coroutines.CancellationException
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -75,12 +71,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -115,6 +111,7 @@ import com.yuyin.reverb.ui.components.InkWave
 import com.yuyin.reverb.ui.components.formatTime
 import com.yuyin.reverb.ui.components.rememberSpectrumState
 import com.yuyin.reverb.ui.share.ShareCards
+import com.yuyin.reverb.ui.share.SharePreview
 import com.yuyin.reverb.ui.share.rememberImageSaver
 import com.yuyin.reverb.util.TranscriptExport
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1101,96 +1098,45 @@ private fun MomentPreview(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var editing by remember(moment) { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var draft by remember(moment) { mutableStateOf("") }
     var includeLink by remember(moment) { mutableStateOf(false) }
     val words = remember(draft) { moment.caption(draft) }
     val tooLong = words.codePointCount(0, words.length) > 80
-    var image by remember(moment, editing) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var sharing by remember { mutableStateOf(false) }
-    val name = remember(moment) { "reverb-moment-${System.currentTimeMillis()}.png" }
-
-    LaunchedEffect(moment, editing) {
-        if (editing) return@LaunchedEffect
-        try {
-            image = ShareCards.momentCard(context, moment, words, includeLink)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show()
-            onDismiss()
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.clip_share)) },
-        text = {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                TextButton(enabled = !sharing && !tooLong, onClick = { editing = !editing }) {
-                    Text(stringResource(if (editing) R.string.post_front else R.string.post_flip))
-                }
-                if (editing) {
-                    if (moment.notes.isNotEmpty()) Box {
-                        TextButton(onClick = { menu = true }) { Text(stringResource(R.string.post_note)) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            moment.notes.forEach { note ->
-                                DropdownMenuItem(text = { Text(note, maxLines = 2) }, onClick = {
-                                    draft = note
-                                    menu = false
-                                })
-                            }
-                        }
-                    }
-                    OutlinedTextField(value = draft, onValueChange = { draft = it }, maxLines = 7,
-                        label = { Text(stringResource(R.string.post_write)) }, isError = tooLong)
-                    if (tooLong) Text(stringResource(R.string.post_excerpt), color = MaterialTheme.colorScheme.error)
-                    if (moment.link != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Checkbox(checked = includeLink, onCheckedChange = { includeLink = it })
-                            Text(stringResource(R.string.post_link))
-                        }
-                        Text(moment.link, style = MaterialTheme.typography.bodySmall)
-                    } else Text(stringResource(R.string.post_none), modifier = Modifier.padding(top = 16.dp))
-                } else {
-                    val bitmap = image
-                    if (bitmap == null) CircularProgressIndicator()
-                    else Image(
-                        bitmap.asImageBitmap(),
-                        contentDescription = listOf(moment.title, moment.podcastTitle, words, if (includeLink) moment.link.orEmpty() else "",
-                            ShareCards.formatClock(moment.positionMs)).filter { it.isNotBlank() }.joinToString(", "),
-                        modifier = Modifier.heightIn(max = 360.dp).clip(RoundedCornerShape(12.dp))
-                    )
-                }
+    val caption = listOf(words, moment.title, moment.podcastTitle, ShareCards.formatClock(moment.positionMs),
+        if (includeLink) moment.link.orEmpty() else "").filter { it.isNotBlank() }.joinToString("\n")
+    SharePreview(stringResource(R.string.clip_share), "reverb-moment.png", caption,
+        onDismiss = onDismiss, onSave = onSave, editing = editing, editor = {
+            TextButton(enabled = !tooLong, onClick = { editing = !editing }) {
+                Text(stringResource(if (editing) R.string.post_front else R.string.post_flip))
             }
-        },
-        confirmButton = {
-            if (!editing) TextButton(enabled = image != null && !sharing, onClick = {
-                val bitmap = image ?: return@TextButton
-                sharing = true
-                scope.launch {
-                    try {
-                        ShareCards.share(context, bitmap, name, context.getString(R.string.moment_share_image))
-                        onDismiss()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show()
-                        sharing = false
+            if (editing) {
+                if (moment.notes.isNotEmpty()) Box {
+                    TextButton(onClick = { menu = true }) { Text(stringResource(R.string.post_note)) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        moment.notes.forEach { note ->
+                            DropdownMenuItem(text = { Text(note, maxLines = 2) }, onClick = {
+                                draft = note
+                                menu = false
+                            })
+                        }
                     }
                 }
-            }) { Text(stringResource(R.string.moment_share_image)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-            if (!editing) TextButton(enabled = image != null && !sharing, onClick = {
-                image?.let { onSave(it, name) }
-                onDismiss()
-            }) { Text(stringResource(R.string.moment_save_image)) }
-        }
-    )
+                OutlinedTextField(value = draft, onValueChange = { draft = it }, maxLines = 7,
+                    label = { Text(stringResource(R.string.post_write)) }, isError = tooLong)
+                if (tooLong) Text(stringResource(R.string.post_excerpt), color = MaterialTheme.colorScheme.error)
+                if (moment.link != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = includeLink, onCheckedChange = { includeLink = it })
+                        Text(stringResource(R.string.post_link))
+                    }
+                    Text(moment.link, style = MaterialTheme.typography.bodySmall)
+                } else Text(stringResource(R.string.post_none), modifier = Modifier.padding(top = 16.dp))
+            }
+        }) { branded ->
+        ShareCards.momentCard(context, moment, words, includeLink, branded)
+    }
 }
 
 @Composable

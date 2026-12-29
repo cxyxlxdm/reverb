@@ -2878,6 +2878,11 @@
     {"name": "mod_artists", "value": "关注的歌手"},
     {"name": "mod_artist_hint", "value": "仅在本机关注，不影响平台账号。"},
     {"name": "mod_artist_options", "value": "歌手与歌单"},
-    {"name": "mod_recentmusic", "value": "最近听过"}
+    {"name": "mod_recentmusic", "value": "最近听过"},
+    {"name": "share_credit", "value": "附余音二维码和文字落款"},
+    {"name": "share_scan", "value": "扫码下载余音"},
+    {"name": "share_from", "value": "来自余音 · Reverb"},
+    {"name": "share_caption", "value": "分享文字"},
+    {"name": "moment_share_image", "value": "分享图片"}
   ]
 }

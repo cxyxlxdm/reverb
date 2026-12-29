@@ -3,7 +3,6 @@ package com.yuyin.reverb.ui.screens
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,15 +23,12 @@ import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.data.local.Stamp
 import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.ui.share.ShareCards
-import com.yuyin.reverb.ui.share.rememberImageSaver
+import com.yuyin.reverb.ui.share.SharePreview
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
-import java.util.Locale
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 internal class StampCalendar(stamps: List<Stamp>, zone: ZoneId = ZoneId.systemDefault()) {
     val unknown = mutableListOf<Stamp>()
@@ -102,21 +98,13 @@ internal fun StampMonth(stamps: List<Stamp>) {
                     }
                 }
             }
-            val save = rememberImageSaver()
-            val scope = rememberCoroutineScope()
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { save(monthImage(k, days, labels), "reverb-$k.png") }) {
-                    Text(stringResource(R.string.stamp_month_export))
+            var preview by remember(k) { mutableStateOf(false) }
+            TextButton(onClick = { preview = true }) { Text(stringResource(R.string.stamp_month_export)) }
+            if (preview) {
+                val title = stringResource(R.string.stamp_book)
+                SharePreview(title, "reverb-$k.png", "$title · $k", onDismiss = { preview = false }) {
+                    monthImage(context, k, days, labels, it)
                 }
-                TextButton(onClick = {
-                    val image = monthImage(k, days, labels)
-                    scope.launch {
-                        try {
-                            ShareCards.share(context, image, "reverb-$k.png", context.getString(R.string.stamp_month_export))
-                        } catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show() }
-                    }
-                }) { Text(stringResource(R.string.moment_share_image)) }
             }
         }
         val records = if (month == null) book.unknown else days[selected].orEmpty()
@@ -143,8 +131,9 @@ internal fun StampMonth(stamps: List<Stamp>) {
 }
 
 // 导出只接收印记，不读取个人批注、单集标题或地址。
-private fun monthImage(month: YearMonth, days: Map<Int, List<Stamp>>, labels: List<String>): Bitmap {
-    val bitmap = Bitmap.createBitmap(1080, 1380, Bitmap.Config.ARGB_8888)
+internal fun monthImage(context: android.content.Context, month: YearMonth, days: Map<Int, List<Stamp>>,
+                        labels: List<String>, branded: Boolean): Bitmap {
+    val bitmap = Bitmap.createBitmap(1080, if (branded) 1560 else 1380, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.drawColor(0xfff6f4eb.toInt())
     val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
@@ -164,5 +153,6 @@ private fun monthImage(month: YearMonth, days: Map<Int, List<Stamp>>, labels: Li
             if (items.isNotEmpty()) line(marker(items), x, y + 62, if (items.size > 1) 34f else 52f, 0xffa54632.toInt())
         }
     }
+    if (branded) ShareCards.drawCredit(context, canvas, light = true)
     return bitmap
 }

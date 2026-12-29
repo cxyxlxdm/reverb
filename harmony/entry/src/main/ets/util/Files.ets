@@ -5,6 +5,8 @@ import { systemShare } from '@kit.ShareKit';
 import fileUri from '@ohos.file.fileuri';
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import type common from '@ohos.app.ability.common';
+import { L } from './L';
+import { shareCaption } from './Postcard';
 import { Log } from './Logger';
 
 /// `Files.pickText` 的结果。三种形状:
@@ -75,9 +77,24 @@ export class Files {
     }
   }
 
+  static async shareCaption(ctx: common.UIAbilityContext, caption: string, branded: boolean): Promise<boolean> {
+    try {
+      const data = new systemShare.SharedData({
+        utd: utd.UniformDataType.PLAIN_TEXT,
+        content: shareCaption(caption, L.s('share_from'), branded)
+      });
+      await new systemShare.ShareController(data).show(ctx, {
+        previewMode: systemShare.SharePreviewMode.DETAIL,
+        selectionMode: systemShare.SelectionMode.SINGLE
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * 唤起系统分享面板分享一张本地图片(剪藏「分享此刻」、足迹海报用)。
-   * 与 shareText 的区别只在 utd 与载荷:图片走 uri,文本走 content。
    *
    * **URI 必须用 `fileUri.getUriFromPath()` 生成**,不能自己拼 `file://` + 沙箱绝对路径:
    * 图片在应用私有目录里,别的应用没有读权限;`getUriFromPath` 产出的是带 bundle 归属的

@@ -3,9 +3,7 @@ package com.yuyin.reverb.ui.screens
 import com.yuyin.reverb.ui.theme.actionButtonColors
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -44,12 +42,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -78,11 +75,11 @@ import com.yuyin.reverb.ui.components.PlayModeButton
 import com.yuyin.reverb.ui.components.SELECTION_BAR_SLOT
 import com.yuyin.reverb.ui.components.formatListenDuration
 import com.yuyin.reverb.ui.share.ShareCards
+import com.yuyin.reverb.ui.share.SharePreview
 import com.yuyin.reverb.ui.podcastViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,8 +111,7 @@ fun PodcastDetailScreen(preview: Podcast, onBack: () -> Unit) {
     val downloadStates by DownloadManager.states.collectAsStateWithLifecycle()
     val history by container.historyStore.history.collectAsStateWithLifecycle()
     val listenStats by container.listenStatsStore.stats.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    var sharing by remember { mutableStateOf(false) }
+    var sharing by remember(feedUrl) { mutableStateOf(false) }
     // 删除下载是不可逆操作,点删除图标先弹确认 —— 与「音阁 · 下载」同一颗框、同一句文案。
     // 此前只有下载段有确认,详情页漏了(鸿蒙同样漏,本轮两端一起补)。
     var pendingDelete by remember { mutableStateOf<Episode?>(null) }
@@ -161,28 +157,14 @@ fun PodcastDetailScreen(preview: Podcast, onBack: () -> Unit) {
             }
             Spacer(Modifier.weight(1f))
             if (state is PodcastState.Loaded) {
-                IconButton(
-                    enabled = !sharing,
-                    onClick = {
-                        sharing = true
-                        scope.launch {
-                            try {
-                                val podcast = state.podcast
-                                val bitmap = ShareCards.channelCard(context, podcast)
-                                ShareCards.share(
-                                    context,
-                                    bitmap,
-                                    "reverb-moments-${kotlin.math.abs(podcast.feedUrl.hashCode())}.png",
-                                    context.getString(R.string.moments_poster)
-                                )
-                            } catch (_: Exception) {
-                                Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show()
-                            } finally {
-                                sharing = false
-                            }
-                        }
+                if (sharing) {
+                    val podcast = state.podcast
+                    SharePreview(stringResource(R.string.moments_poster), "reverb-channel.png",
+                        com.yuyin.reverb.ui.share.Moment.clean(podcast.title), onDismiss = { sharing = false }) {
+                        ShareCards.channelCard(context, podcast, it)
                     }
-                ) {
+                }
+                IconButton(onClick = { sharing = true }) {
                     Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.moments_poster))
                 }
             }

@@ -1092,4 +1092,8 @@
     <string name="rec_week">本周热门</string>
     <string name="rec_empty">暂时没有可显示的内容</string>
     <string name="rec_limit">仅显示前 500 首</string>
+    <string name="share_credit">附余音二维码和文字落款</string>
+    <string name="share_scan">扫码下载余音</string>
+    <string name="share_from">来自余音 · Reverb</string>
+    <string name="share_caption">分享文字</string>
 </resources>

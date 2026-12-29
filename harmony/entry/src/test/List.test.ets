@@ -1,3 +1,4 @@
+import postcardTest from './Postcard.test';
 import navigationLayoutTest from './NavigationLayout.test';
 import replayPlanTest from "./ReplayPlan.test";
 import timeBudgetTest from "./TimeBudget.test";
@@ -55,6 +56,7 @@ export default function testsuite(): void {
   localMusicTest();
   audiusTest();
   translationTest();
+  postcardTest();
   navigationLayoutTest(); navGeometryTest();
   themeContrastTest();
   queueContextTest();

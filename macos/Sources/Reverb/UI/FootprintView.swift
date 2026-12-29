@@ -6,10 +6,7 @@ struct FootprintView: View {
     @EnvironmentObject var settings: SettingsStore
     @Environment(\.dismiss) private var dismiss
 
-    @State private var posterURL: URL?
-    /// 「保存海报」失败提示。取消不算失败,只有真写不出去才出声(见 `ShareCardOutcome`)。
-    @State private var shareCardFailed = false
-
+    @State private var preview = false
     @State private var calendarOpen = false
     private var accent: Color { Theme.accent(settings.accentIndex) }
     private let columns = [GridItem(.adaptive(minimum: 120, maximum: 160), spacing: 16)]
@@ -41,31 +38,22 @@ struct FootprintView: View {
                 }
                 if !env.stamps.stamps.isEmpty {
                     ToolbarItem(placement: .primaryAction) {
-                        if let posterURL {
-                            ShareLink(item: posterURL) { Label("分享", systemImage: "square.and.arrow.up") }
-                        }
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            // 失败要出声:两端同位置都有 `share_failed` 提示。原先这条路径整段静默
-                            // —— 渲染不出连面板都不弹,写不出去也没有任何反馈。取消仍静默,见 `ShareCardOutcome`。
-                            if saveWithPanel(FootprintPoster(stamps: env.stamps.stamps, accent: accent),
-                                             defaultName: "reverb-footprint.png") == .failed { shareCardFailed = true }
-                        } label: {
-                            Label("保存", systemImage: "square.and.arrow.down")
+                        Button { preview = true } label: {
+                            Label("分享", systemImage: "square.and.arrow.up")
                         }
                     }
                 }
             }
         }
         .tint(accent)
-        .alert("分享图片生成失败", isPresented: $shareCardFailed) {
-            Button("好", role: .cancel) {}
-        }
         .sheet(isPresented: $calendarOpen) { StampMonthView(store: env.stamps) }
-        .task(id: env.stamps.stamps) {
-            guard !env.stamps.stamps.isEmpty else { posterURL = nil; return }
-            posterURL = renderPNG(FootprintPoster(stamps: env.stamps.stamps, accent: accent))
+        .sheet(isPresented: $preview) {
+            let stamps = env.stamps.stamps
+            let count = String(format: NSLocalizedString("共 %lld 枚印记", comment: ""), Int64(stamps.count))
+            SharePosterPreview(title: "听觉足迹", name: "reverb-footprint.png",
+                               caption: NSLocalizedString("听觉足迹", comment: "") + " · " + count) { branded in
+                FootprintPoster(stamps: stamps, branded: branded, accent: accent)
+            }
         }
     }
 

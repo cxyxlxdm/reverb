@@ -20,6 +20,7 @@
 		C0DE11900101010101000001 /* TimeBudget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11900101010101000002 /* TimeBudget.swift */; };
 		C0DE11800101010101000001 /* StampMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11800101010101000002 /* StampMonth.swift */; };
 		C0DE11700101010101000001 /* SoundPostcard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11700101010101000002 /* SoundPostcard.swift */; };
+		C0DE11709909090101000001 /* SharePoster.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11709909090101000002 /* SharePoster.swift */; };
 		C0DE11600101010101000001 /* MarkedTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE11600101010101000002 /* MarkedTrack.swift */; };
 		C0DE00110101010101000001 /* OnlineMusicView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00110101010101000002 /* OnlineMusicView.swift */; };
 		CAFE00110101010101000021 /* NavigationPins.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE00110101010101000022 /* NavigationPins.swift */; };
@@ -142,6 +143,7 @@
 		C0DE11900101010101000002 /* TimeBudget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TimeBudget.swift; path = "../macos/Sources/Reverb/UI/TimeBudget.swift"; sourceTree = "<group>"; };
 		C0DE11800101010101000002 /* StampMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StampMonth.swift; path = "../macos/Sources/Reverb/UI/StampMonth.swift"; sourceTree = "<group>"; };
 		C0DE11700101010101000002 /* SoundPostcard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SoundPostcard.swift; path = "../macos/Sources/Reverb/UI/SoundPostcard.swift"; sourceTree = "<group>"; };
+		C0DE11709909090101000002 /* SharePoster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SharePoster.swift; path = "../macos/Sources/Reverb/UI/SharePoster.swift"; sourceTree = "<group>"; };
 		C0DE11600101010101000002 /* MarkedTrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MarkedTrack.swift; path = "../macos/Sources/Reverb/UI/MarkedTrack.swift"; sourceTree = "<group>"; };
 		C0DE00110101010101000002 /* OnlineMusicView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OnlineMusicView.swift; path = "../macos/Sources/Reverb/UI/OnlineMusicView.swift"; sourceTree = "<group>"; };
 		CAFE00110101010101000022 /* NavigationPins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NavigationPins.swift; path = "../macos/Sources/Reverb/UI/NavigationPins.swift"; sourceTree = "<group>"; };
@@ -300,6 +302,7 @@
 				C0DE11900101010101000002 /* TimeBudget.swift */,
 				C0DE11800101010101000002 /* StampMonth.swift */,
 				C0DE11700101010101000002 /* SoundPostcard.swift */,
+				C0DE11709909090101000002 /* SharePoster.swift */,
 				C0DE11600101010101000002 /* MarkedTrack.swift */,
 				C0DE00110101010101000002 /* OnlineMusicView.swift */,
 				CAFE00110101010101000022 /* NavigationPins.swift */,
@@ -531,6 +534,7 @@
 				C0DE11900101010101000001 /* TimeBudget.swift in Sources */,
 				C0DE11800101010101000001 /* StampMonth.swift in Sources */,
 				C0DE11700101010101000001 /* SoundPostcard.swift in Sources */,
+				C0DE11709909090101000001 /* SharePoster.swift in Sources */,
 				C0DE11600101010101000001 /* MarkedTrack.swift in Sources */,
 				C0DE00110101010101000001 /* OnlineMusicView.swift in Sources */,
 				CAFE00110101010101000021 /* NavigationPins.swift in Sources */,

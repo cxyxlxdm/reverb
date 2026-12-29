@@ -20,6 +20,7 @@ import { formatTime } from './Components';
 import { formatDecimal } from '../util/NumberFmt';
 import { htmlToText } from '../util/HtmlText';
 import { sealOptions, SealOption } from '../store/StampStore';
+import { ShareActions } from './SharePreview';
 import { MomentCard, snapshotToPng, saveToGallery } from './MomentCard';
 import { SeekBar } from './SeekBar';
 import { SleepCountdownText } from './SleepCountdownText';
@@ -74,6 +75,7 @@ export struct PlayerPage {
   private momentEpisode: Episode | null = null;
   private momentPosMs: number = 0;
   @State editingPost: boolean = false;
+  @State postBranded: boolean = true;
   @State postLink: boolean = false;
   @State postDraft: string = '';
   private publicLink: string = '';
@@ -838,6 +840,7 @@ export struct PlayerPage {
         this.momentEpisode = this.player.current;
         this.momentPosMs = this.player.positionMs;
         this.postLink = false;
+        this.postBranded = true;
         this.editingPost = false;
         this.postDraft = '';
         this.publicLink = postcardLink(this.momentEpisode, this.app.subscriptions.subscriptions,
@@ -1048,17 +1051,23 @@ export struct PlayerPage {
           MomentCard({
             scheme: this.scheme, fontScale: this.fontScale,
             episode: this.momentEpisode, positionMs: this.momentPosMs, words: postcardText(this.postDraft),
-            link: this.postLink ? this.publicLink : ''
-          }).id('reverb-moment-card')
-          Button(L.s('moment_save_picture')).width('86%').enabled(!this.exportingMoment)
-            .onClick(() => { this.exportMoment(true); })
-          Button(L.s('moment_system_share')).width('86%').enabled(!this.exportingMoment)
-            .onClick(() => { this.exportMoment(false); })
+            branded: this.postBranded, link: this.postLink ? this.publicLink : ''
+          }).id(this.postBranded ? 'reverb-moment-credit' : 'reverb-moment-card')
+          ShareActions({ scheme: this.scheme, caption: this.postCaption(this.momentEpisode),
+            busy: this.exportingMoment, branded: this.postBranded,
+            onChange: (value: boolean) => { this.postBranded = value; },
+            onImage: (save: boolean) => { this.exportMoment(save); } })
         }
         Button(L.s('action_cancel')).width('86%').enabled(!this.exportingMoment)
           .onClick(() => { this.showMoment = false; })
       }.width('100%').padding({ top: 28, bottom: 28 })
     }.width('100%')
+  }
+
+  private postCaption(ep: Episode): string {
+    return [postcardText(this.postDraft), postcardText(ep.title), postcardText(ep.podcastTitle),
+      formatTime(this.momentPosMs), this.postLink ? this.publicLink : '']
+      .filter((s: string) => s.length > 0).join('\n');
   }
 
   private postNotes(): EpisodeNote[] {
@@ -1073,7 +1082,7 @@ export struct PlayerPage {
     const ui = this.getUIContext();
     const ctx = ui.getHostContext() as common.UIAbilityContext;
     try {
-      const png = await snapshotToPng(ui, ctx, 'reverb-moment-card', 'reverb-moment.png',
+      const png = await snapshotToPng(ui, ctx, this.postBranded ? 'reverb-moment-credit' : 'reverb-moment-card', 'reverb-moment.png',
         this.settings.thirdPartyContentEnabled);
       if (!this.showMoment) return;
       if (png === null) {

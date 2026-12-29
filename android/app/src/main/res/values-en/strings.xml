@@ -1068,4 +1068,8 @@
     <string name="rec_week">Trending this week</string>
     <string name="rec_empty">Nothing available yet</string>
     <string name="rec_limit">Showing the first 500 tracks</string>
+    <string name="share_credit">Include Reverb QR code and credit</string>
+    <string name="share_scan">Scan to download Reverb</string>
+    <string name="share_from">Shared from Reverb</string>
+    <string name="share_caption">Share text</string>
 </resources>

@@ -1,14 +1,8 @@
 package com.yuyin.reverb.ui.screens
 
-import android.widget.Toast
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +20,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yuyin.reverb.R
 import com.yuyin.reverb.ReverbApp
 import com.yuyin.reverb.ui.share.ShareCards
-import com.yuyin.reverb.ui.share.rememberImageSaver
+import com.yuyin.reverb.ui.share.SharePreview
 
 /** 听觉足迹:把所有听觉印记以水墨印章网格呈现,可导出为海报分享。 */
 @Composable
@@ -75,27 +69,15 @@ fun StampsScreen(onBack: () -> Unit) {
                 modifier = Modifier.weight(1f).padding(start = 4.dp)
             )
             if (stamps.isNotEmpty() && !monthly) {
-                val scope = rememberCoroutineScope()
-                val saveImage = rememberImageSaver()
-                IconButton(onClick = {
-                    val seals = stamps.map { Triple(it.seal, it.title, it.podcastTitle) }
-                    saveImage(ShareCards.footprintPoster(seals), "reverb-footprint.png")
-                }) {
-                    Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.footprint_save), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = {
-                    val seals = stamps.map { Triple(it.seal, it.title, it.podcastTitle) }
-                    val bmp = ShareCards.footprintPoster(seals)
-                    scope.launch {
-                        try {
-                            ShareCards.share(context, bmp, "reverb-footprint.png", context.getString(R.string.footprint_share))
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            Toast.makeText(context, R.string.share_failed, Toast.LENGTH_SHORT).show()
-                        }
+                var preview by remember { mutableStateOf(false) }
+                if (preview) {
+                    val count = context.resources.getQuantityString(R.plurals.library_stamp_count, stamps.size, stamps.size)
+                    val title = stringResource(R.string.footprint_title)
+                    SharePreview(title, "reverb-footprint.png", "$title · $count", onDismiss = { preview = false }) {
+                        ShareCards.footprintPoster(context, stamps.map { stamp -> stamp.seal }, it)
                     }
-                }) {
+                }
+                IconButton(onClick = { preview = true }) {
                     Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.footprint_share), tint = MaterialTheme.colorScheme.primary)
                 }
             }

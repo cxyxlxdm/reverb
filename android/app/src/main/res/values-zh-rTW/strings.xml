@@ -1068,4 +1068,8 @@
     <string name="rec_week">本週熱門</string>
     <string name="rec_empty">暫時沒有可顯示的內容</string>
     <string name="rec_limit">僅顯示前 500 首</string>
+    <string name="share_credit">附餘音 QR Code 和文字署名</string>
+    <string name="share_scan">掃碼下載餘音</string>
+    <string name="share_from">來自餘音 · Reverb</string>
+    <string name="share_caption">分享文字</string>
 </resources>

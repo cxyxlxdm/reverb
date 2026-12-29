@@ -5,6 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MomentTest {
+    @Test fun creditIsOptionalAndOnlyContainsTheWebsite() {
+        val name = Moment.clean("夜航船 https://example.org/rss?token=test")
+        assertEquals("夜航船", ShareCards.shareText(name, "来自余音 · Reverb", false))
+        assertEquals("夜航船\n\n来自余音 · Reverb\nhttps://cxyxl.cn/reverb/",
+            ShareCards.shareText(name, "来自余音 · Reverb", true))
+    }
+
     @Test fun publicShowRequiresCatalogAndNonPrivateSource() {
         val ep = Episode("e", "a", "", "https://example.org/a", "", "b", feedUrl = "https://example.org/rss")
         val podcast = com.yuyin.reverb.data.model.Podcast("123", "b", "", "", ep.feedUrl)

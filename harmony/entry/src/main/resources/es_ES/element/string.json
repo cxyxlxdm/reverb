@@ -2878,6 +2878,11 @@
     {"name": "mod_artists", "value": "Artistas que sigues"},
     {"name": "mod_artist_hint", "value": "Solo se guarda en este dispositivo sin modificar tu cuenta."},
     {"name": "mod_artist_options", "value": "Artistas y listas"},
-    {"name": "mod_recentmusic", "value": "Escuchado recientemente"}
+    {"name": "mod_recentmusic", "value": "Escuchado recientemente"},
+    {"name": "share_credit", "value": "Incluir QR y firma de Reverb"},
+    {"name": "share_scan", "value": "Escanea para descargar Reverb"},
+    {"name": "share_from", "value": "Desde Reverb"},
+    {"name": "share_caption", "value": "Compartir texto"},
+    {"name": "moment_share_image", "value": "Compartir imagen"}
   ]
 }

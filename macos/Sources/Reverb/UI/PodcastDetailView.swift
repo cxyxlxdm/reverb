@@ -13,7 +13,7 @@ struct PodcastDetailView: View {
     @State private var episodes: [Episode] = []
     @State private var loaded: Podcast?
     @State private var loading = false
-    @State private var shareCardURL: URL?
+    @State private var showShare = false
     /// 非 nil 表示当前内容来自磁盘缓存、联网刷新还没成功,据此显示「离线内容」提示
     @State private var staleAt: Date?
     /// 源被平台限制(302→HTML / 非 XML)。空态要写「数据源暂不可用」,
@@ -111,16 +111,9 @@ struct PodcastDetailView: View {
                     .help("刷新")
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    if let shareCardURL {
-                        ShareLink(item: shareCardURL) {
-                            Image(systemName: "square.and.arrow.up")
-                        }
-                        .help("朋友圈海报")
-                    } else {
-                        Image(systemName: "square.and.arrow.up")
-                            .foregroundStyle(.tertiary)
-                            .help("朋友圈海报")
-                    }
+                    Button { showShare = true } label: {
+                        Label("朋友圈海报", systemImage: "square.and.arrow.up")
+                    }.help("朋友圈海报")
                 }
                 // 频道页也能批量入队(Android / 鸿蒙 2026-10-17 补的同一栏)。
                 if !episodes.isEmpty {
@@ -161,8 +154,8 @@ struct PodcastDetailView: View {
                 onCancel: { authPrompt = nil }
             )
         }
-        .task(id: "\(display.title)|\(display.artworkUrl)|\(settings.accentIndex)") {
-            await prepareShareCard()
+        .sheet(isPresented: $showShare) {
+            ChannelSharePreview(podcast: display, accent: accent)
         }
     }
 
@@ -228,15 +221,6 @@ struct PodcastDetailView: View {
         .tint(Theme.buttonFill(accent))
         .foregroundStyle(.white)
         .controlSize(.large)
-    }
-
-    @MainActor
-    private func prepareShareCard() async {
-        shareCardURL = nil
-        let target = display
-        let artwork = await loadNSImage(target.artworkUrl)
-        if Task.isCancelled { return }
-        shareCardURL = renderPNG(ChannelShareCard(podcast: target, accent: accent, artwork: artwork))
     }
 
     private func load(force: Bool = false) async {

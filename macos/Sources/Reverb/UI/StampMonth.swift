@@ -31,12 +31,10 @@ struct StampCalendar {
 struct StampMonthView: View {
     @ObservedObject var store: StampStore
     @EnvironmentObject private var env: AppEnvironment
-    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var selected: Int?
     @State private var day: Int?
-    @State private var file: URL?
-    @State private var failed = false
+    @State private var preview = false
 
     private func title(_ key: Int) -> String { String(format: "%04d · %02d", key/100, key%100) }
 
@@ -62,26 +60,15 @@ struct StampMonthView: View {
             }.padding(.horizontal)
             ScrollView {
                 if key != 0 {
-                    grid(book, key, days, selected: active)
-                    Button {
-                        let poster = VStack(spacing: 18) {
-                            Text(title(key)).font(.title.bold())
-                            grid(book, key, days, selected: nil)
-                        }.padding(24).frame(width: 400).background(Color.white)
-                            .environment(\.colorScheme, .light).dynamicTypeSize(.medium)
-                        #if os(iOS)
-                        file = renderImage(poster, scale: 3).flatMap { writeTempPNG($0, name: "month.png") }
-                        #else
-                        file = renderPNG(poster, scale: 3)
-                        #endif
-                        failed = file == nil
-                    } label: { Label("导出本月印谱", systemImage: "photo") }
-                    .buttonStyle(.bordered).accessibilityIdentifier("month.export")
-                    if let file {
-                        ShareLink(item: file) { Label("系统分享", systemImage: "square.and.arrow.up") }
-                            .padding(.vertical, 8)
-                    }
-                    if failed { Text("图片处理失败") }
+                    StampGrid(book: book, month: key, selected: active) { day = $0 }
+                    Button { preview = true } label: { Label("导出本月印谱", systemImage: "photo") }
+                        .buttonStyle(.bordered).accessibilityIdentifier("month.export")
+                        .sheet(isPresented: $preview) {
+                            SharePosterPreview(title: "听觉印谱", name: "reverb-month.png",
+                                               caption: NSLocalizedString("听觉印谱", comment: "") + " · " + title(key)) { branded in
+                                StampMonthPoster(book: book, month: key, title: title(key), branded: branded)
+                            }
+                        }
                 }
                 Divider()
                 ForEach(key == 0 ? book.unknown : days[active] ?? []) { stamp in
@@ -99,51 +86,6 @@ struct StampMonthView: View {
     private func select(_ key: Int) {
         selected = key
         day = nil
-        file = nil
-        failed = false
-    }
-
-    private func grid(_ book: StampCalendar, _ month: Int, _ days: [Int: [Stamp]], selected: Int?) -> some View {
-        let slots = book.slots(month)
-        let weekdays: [String] = {
-            var calendar = book.calendar
-            calendar.locale = locale
-            return calendar.veryShortStandaloneWeekdaySymbols
-        }()
-        return Grid(horizontalSpacing: 2, verticalSpacing: 4) {
-            GridRow {
-                ForEach(0..<7, id: \.self) { i in
-                    Text(weekdays[(i+1)%7]).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            ForEach(0..<((slots.count+6)/7), id: \.self) { row in
-                GridRow {
-                    ForEach(0..<7, id: \.self) { col in
-                        let index = row*7+col
-                        let n = index < slots.count ? slots[index] : 0
-                        let records = days[n] ?? []
-                        if selected != nil && !records.isEmpty {
-                            Button { day = n } label: { cell(n, records, selected == n) }
-                                .buttonStyle(.plain).accessibilityIdentifier("month.day.\(n)")
-                        } else { cell(n, records, false) }
-                    }
-                }
-            }
-        }
-    }
-
-    private func cell(_ n: Int, _ records: [Stamp], _ active: Bool) -> some View {
-        VStack(spacing: 3) {
-            if n > 0 { Text(String(n)).font(.system(size: 12)).foregroundStyle(.secondary) }
-            if let item = records.first {
-                Text(String(item.seal.prefix(1)) + (records.count > 1 ? " ×\(records.count)" : ""))
-                    .font(.system(size: 16, weight: .semibold, design: .serif))
-                    .foregroundStyle(Color(red: 0.71, green: 0.32, blue: 0.21)).minimumScaleFactor(0.5).lineLimit(1)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 48, alignment: .top)
-        .background(Color.accentColor.opacity(active ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 9))
-        .contentShape(Rectangle())
     }
 
     private func detail(_ stamp: Stamp) -> some View {
@@ -167,5 +109,73 @@ struct StampMonthView: View {
             } else { Text("本机已无此单集").font(.caption).foregroundStyle(.secondary) }
             Divider()
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct StampMonthPoster: View {
+    let book: StampCalendar
+    let month: Int
+    let title: String
+    let branded: Bool
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Text(title).font(.title.bold())
+            StampGrid(book: book, month: month)
+            if branded { ShareFooter().foregroundStyle(.black) }
+        }.padding(24).frame(width: 400).background(Color.white)
+            .environment(\.colorScheme, .light).dynamicTypeSize(.medium)
+    }
+}
+
+private struct StampGrid: View {
+    let book: StampCalendar
+    let month: Int
+    var selected: Int? = nil
+    var select: ((Int) -> Void)? = nil
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let days = book.months[month] ?? [:]
+        let slots = book.slots(month)
+        let weekdays: [String] = {
+            var calendar = book.calendar
+            calendar.locale = locale
+            return calendar.veryShortStandaloneWeekdaySymbols
+        }()
+        return Grid(horizontalSpacing: 2, verticalSpacing: 4) {
+            GridRow {
+                ForEach(0..<7, id: \.self) { i in
+                    Text(weekdays[(i+1)%7]).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            ForEach(0..<((slots.count+6)/7), id: \.self) { row in
+                GridRow {
+                    ForEach(0..<7, id: \.self) { col in
+                        let index = row*7+col
+                        let n = index < slots.count ? slots[index] : 0
+                        let records = days[n] ?? []
+                        if selected != nil && !records.isEmpty {
+                            Button { select?(n) } label: { cell(n, records, selected == n) }
+                                .buttonStyle(.plain).accessibilityIdentifier("month.day.\(n)")
+                        } else { cell(n, records, false) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func cell(_ n: Int, _ records: [Stamp], _ active: Bool) -> some View {
+        VStack(spacing: 3) {
+            if n > 0 { Text(String(n)).font(.system(size: 12)).foregroundStyle(.secondary) }
+            if let item = records.first {
+                Text(String(item.seal.prefix(1)) + (records.count > 1 ? " ×\(records.count)" : ""))
+                    .font(.system(size: 16, weight: .semibold, design: .serif))
+                    .foregroundStyle(Color(red: 0.71, green: 0.32, blue: 0.21)).minimumScaleFactor(0.5).lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .top)
+        .background(Color.accentColor.opacity(active ? 0.16 : 0), in: RoundedRectangle(cornerRadius: 9))
+        .contentShape(Rectangle())
     }
 }

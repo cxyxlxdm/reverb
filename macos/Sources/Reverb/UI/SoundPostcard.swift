@@ -27,9 +27,7 @@ struct SoundPostcard: View {
     @State private var draft = ""
     @State private var artwork: Image?
     @State private var ready = false
-    @State private var file: URL?
-    @State private var status: LocalizedStringKey?
-    @State private var saving = false
+    @State private var branded = true
 
     private var link: String? {
         moment.link(env.subscriptions.subscriptions) { env.repository.authHeader(for: $0) != nil }
@@ -47,13 +45,11 @@ struct SoundPostcard: View {
                 Text("分享此刻").font(.headline)
                 Spacer()
                 Button(editing ? LocalizedStringKey("预览正面") : LocalizedStringKey("翻面编辑")) {
-                    status = nil
-                    file = nil
                     editing.toggle()
                 }.disabled(editing && words.count > 80).accessibilityIdentifier("post.flip")
             }
-            ScrollView {
-                if editing {
+            if editing {
+                ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if !notes.isEmpty {
                             Menu("选择批注") {
@@ -73,25 +69,17 @@ struct SoundPostcard: View {
                             Text("没有可分享的公开链接").foregroundStyle(.secondary)
                         }
                     }.padding(.top, 12)
-                } else if ready {
-                    face.clipShape(RoundedRectangle(cornerRadius: 14))
-                        .task(id: includeLink ? link : nil) {
-                            #if os(iOS)
-                            file = renderImage(face, scale: 3).flatMap { writeTempPNG($0, name: "moment.png") }
-                            #else
-                            file = renderPNG(face, scale: 3)
-                            #endif
-                            if file == nil { status = "图片处理失败" }
-                        }
-                } else { ProgressView() }
-            }
-            if let status { Text(status).font(.callout) }
-            if !editing, let file {
-                HStack(spacing: 24) {
-                    Button("保存图片") { save(file) }.disabled(saving)
-                    ShareLink(item: file) { Label("系统分享", systemImage: "square.and.arrow.up") }
-                }.buttonStyle(.bordered)
-            }
+                }
+            } else if ready {
+                let time = max(0, moment.ms / 1000)
+                let caption = [words, SoundMoment.clean(moment.ep.title), SoundMoment.clean(moment.ep.podcastTitle),
+                               String(format: "%02d:%02d:%02d", time/3600, time/60%60, time%60),
+                               includeLink ? (link ?? "") : ""].filter { !$0.isEmpty }.joined(separator: "\n")
+                SharePosterContent(name: "reverb-moment.png", caption: caption, branded: $branded) { brand in
+                    SoundPostcardFace(moment: moment, artwork: artwork, words: words,
+                                      link: includeLink ? link : nil, branded: brand)
+                }.id(ShareCredit.text(caption, branded: branded))
+            } else { ProgressView().frame(maxHeight: .infinity) }
         }
         .padding(14)
         #if os(macOS)
@@ -107,25 +95,16 @@ struct SoundPostcard: View {
             ready = true
         }
     }
+}
 
-    private func save(_ file: URL) {
-        #if os(iOS)
-        guard let image = UIImage(contentsOfFile: file.path) else { status = "图片处理失败"; return }
-        saving = true
-        Task {
-            if await saveToPhotoLibrary(image) { status = "图片已保存" } else { status = "图片处理失败" }
-            saving = false
-        }
-        #else
-        switch saveWithPanel(face, defaultName: "reverb-moment.png", scale: 3) {
-        case .failed: status = "图片处理失败"
-        case .cancelled: break
-        default: status = "图片已保存"
-        }
-        #endif
-    }
+struct SoundPostcardFace: View {
+    let moment: SoundMoment
+    let artwork: Image?
+    let words: String
+    let link: String?
+    let branded: Bool
 
-    private var face: some View {
+    var body: some View {
         let ink = Color(red: 0.09, green: 0.27, blue: 0.23)
         let t = max(0, moment.ms / 1000)
         return VStack(alignment: .leading, spacing: 12) {
@@ -145,7 +124,8 @@ struct SoundPostcard: View {
             }
             Text(SoundMoment.clean(moment.ep.title)).font(.system(size: 16, weight: .bold)).lineLimit(3)
             Text(SoundMoment.clean(moment.ep.podcastTitle)).font(.system(size: 13)).lineLimit(2)
-            if includeLink, let link { Text(verbatim: link).font(.system(size: 11)).minimumScaleFactor(0.7).lineLimit(1) }
+            if let link { Text(verbatim: link).font(.system(size: 11)).minimumScaleFactor(0.7).lineLimit(1) }
+            if branded { ShareFooter(compact: true) }
         }
         .foregroundStyle(ink).padding(20).frame(width: 288)
         .background(Color(red: 0.94, green: 0.96, blue: 0.91))

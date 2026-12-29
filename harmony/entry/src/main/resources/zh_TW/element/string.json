@@ -2878,6 +2878,11 @@
     {"name": "mod_artists", "value": "關注的歌手"},
     {"name": "mod_artist_hint", "value": "僅在本機關注，不影響平台帳號。"},
     {"name": "mod_artist_options", "value": "歌手與歌單"},
-    {"name": "mod_recentmusic", "value": "最近聽過"}
+    {"name": "mod_recentmusic", "value": "最近聽過"},
+    {"name": "share_credit", "value": "附餘音 QR Code 和文字署名"},
+    {"name": "share_scan", "value": "掃碼下載餘音"},
+    {"name": "share_from", "value": "來自餘音 · Reverb"},
+    {"name": "share_caption", "value": "分享文字"},
+    {"name": "moment_share_image", "value": "分享圖片"}
   ]
 }

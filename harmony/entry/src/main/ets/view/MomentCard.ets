@@ -10,6 +10,26 @@ import { Artwork } from './Widgets';
 import { formatTime } from './Components';
 import { Log } from '../util/Logger';
 import { SettingsStore } from '../store/SettingsStore';
+import { L } from '../util/L';
+
+@Component
+export struct ShareFooter {
+  @Prop scheme: Scheme;
+
+  build() {
+    Row({ space: 10 }) {
+      Image($r('app.media.startIcon')).syncLoad(true).width(44).height(44)
+        .backgroundColor('#101C1D').borderRadius(10)
+      Column({ space: 4 }) {
+        Text('余音 · Reverb').fontSize(15).fontWeight(FontWeight.Medium).fontColor(this.scheme.onBackground)
+        Text(L.s('share_scan')).fontSize(12).fontColor(this.scheme.onSurfaceVariant)
+      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+      // 固定官网码，四格白边已包含在资源中。离屏截图必须同步加载。
+      Image($r('app.media.reverb_share_qr')).syncLoad(true).width(68).height(68)
+        .objectFit(ImageFit.Contain).interpolation(ImageInterpolation.None)
+    }.width('100%')
+  }
+}
 
 /// 剪藏卡:封面 + 标题 + 频道 + 时间点 + 水墨底。
 /// 用 componentSnapshot 把这个真实组件截成 PixelMap,再 ImagePacker 编码落盘。
@@ -22,6 +42,7 @@ export struct MomentCard {
   @Prop positionMs: number;
   @Prop words: string = '';
   @Prop link: string = '';
+  @Prop branded: boolean = true;
 
   build() {
     Column({ space: 14 }) {
@@ -46,6 +67,7 @@ export struct MomentCard {
       if (this.link.length > 0) {
         Text(this.link).fontSize(11).fontColor(this.scheme.primary)
       }
+      if (this.branded) { ShareFooter({ scheme: this.scheme }) }
     }
     .width(320)
     .padding(26)
@@ -67,11 +89,12 @@ export struct MomentCard {
 export struct ChannelShareCard {
   @Prop scheme: Scheme;
   @Prop podcast: Podcast;
+  @Prop branded: boolean = true;
 
   build() {
-    Column({ space: 14 }) {
-      Artwork({ scheme: this.scheme, url: this.podcast.artworkUrl, dim: 170, corner: 20 })
-      Text(this.podcast.title)
+    Column({ space: this.branded ? 10 : 14 }) {
+      Artwork({ scheme: this.scheme, url: this.podcast.artworkUrl, dim: this.branded ? 148 : 170, corner: 20 })
+      Text(postcardText(this.podcast.title))
         .fontSize(22)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.scheme.onBackground)
@@ -80,7 +103,7 @@ export struct ChannelShareCard {
         .textAlign(TextAlign.Center)
         .width('100%')
       if (this.podcast.description.length > 0) {
-        Text(this.podcast.description)
+        Text(postcardText(this.podcast.description))
           .fontSize(13)
           .fontColor(this.scheme.onSurfaceVariant)
           .lineHeight(19)
@@ -90,9 +113,7 @@ export struct ChannelShareCard {
           .width('100%')
       }
       Blank()
-      Text('余音 · Reverb')
-        .fontSize(12)
-        .fontColor(this.scheme.onSurfaceVariant)
+      if (this.branded) { ShareFooter({ scheme: this.scheme }) }
     }
     .width(360)
     .height(480)
@@ -148,10 +169,10 @@ export async function builderToPng(ui: UIContext, ctx: common.UIAbilityContext,
   return await packPng(pm, ctx, name);
 }
 
-/// PixelMap → filesDir 下的 PNG。返回路径,失败 null。
+/// PixelMap → cacheDir 下的 PNG。返回路径,失败 null。
 async function packPng(pm: image.PixelMap, ctx: common.UIAbilityContext,
                        name: string): Promise<string | null> {
-  const path = `${ctx.filesDir}/${name}`;
+  const path = ctx.cacheDir + '/' + Date.now().toString() + '-' + name;
   let file: fs.File | null = null;
   const packer = image.createImagePacker();
   try {

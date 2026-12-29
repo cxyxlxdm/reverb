@@ -3,13 +3,12 @@ import { EpisodeNote } from '../store/NoteStore';
 import { StampMonth } from '../util/StampMonth';
 import { Scheme, TypeScale, Metrics, withAlpha } from '../theme/Theme';
 import { L } from '../util/L';
-import { appVersionName } from '../util/AppInfo';
+import { postcardText } from '../util/Postcard';
+import { SharePreview } from './SharePreview';
 import { Stamp, StampStore } from '../store/StampStore';
 import { AppContainer } from '../AppContainer';
 import { TopBar, EmptyHint, Glyph, GlyphImage, Sym } from './Widgets';
-import { builderToPng, saveToGallery } from './MomentCard';
-import { Files } from '../util/Files';
-import { Log } from '../util/Logger';
+import { builderToPng, ShareFooter } from './MomentCard';
 import type common from '@ohos.app.ability.common';
 
 /// 听觉足迹:把所有听觉印记以水墨印章网格呈现。
@@ -22,7 +21,7 @@ export struct FootprintPage {
   @ObjectLink stamps: StampStore;
   onBack: () => void = () => {};
 
-  @State hint: string = '';
+  @State preview: boolean = false;
   private app: AppContainer = AppContainer.get();
 
   @State monthly: boolean = false;
@@ -33,7 +32,6 @@ export struct FootprintPage {
   private selectMonth(key: string): void {
     this.month = key;
     this.selected = this.book.lastDay(key);
-    this.hint = '';
   }
 
   private known(id: string): Episode | null {
@@ -114,16 +112,15 @@ export struct FootprintPage {
   }
 
   @Builder
-  monthPoster() {
+  monthPoster(branded: boolean) {
     Column() {
       this.monthGrid(true)
+      if (branded) { ShareFooter({ scheme: this.scheme }) }
     }.width(380).padding(16).backgroundColor(this.scheme.background)
   }
 
   build() {
     Column() {
-      // 页头右侧两个动作,与 Android StampsScreen 一致:保存到相册(Download)、分享(Share)。
-      // 仅有印记时才出现。原先鸿蒙这页没有任何导出入口 —— 海报功能等于没有出口。
       Row() {
         TopBar({
           scheme: this.scheme, fontScale: this.fontScale,
@@ -132,29 +129,18 @@ export struct FootprintPage {
           .layoutWeight(1)
         if (this.stamps.stamps.length > 0 && (!this.monthly || this.month.length > 0)) {
           Row() {
-            Glyph({ symbol: Sym.download, dim: 21, color: this.scheme.onSurfaceVariant })
-          }
-          .width(40).height(40).justifyContent(FlexAlign.Center)
-          .accessibilityText(L.s(this.monthly ? 'stamp_month_export' : 'footprint_save'))
-          .onClick(() => { this.savePoster(); })
-          Row() {
             Glyph({ symbol: Sym.share, dim: 21, color: this.scheme.primary })
           }
           .width(40).height(40).justifyContent(FlexAlign.Center)
           .accessibilityText(L.s('footprint_share'))
-          .onClick(() => { this.sharePoster(); })
+          .onClick(() => { this.preview = true; })
+          .bindSheet($$this.preview, this.sharePanel(), { height: SheetSize.LARGE, backgroundColor: this.scheme.surface })
         }
       }
       .width('100%')
       .padding({ right: 8 })
       .alignItems(VerticalAlign.Center)
 
-      if (this.hint.length > 0) {
-        Text(this.hint)
-          .fontSize(TypeScale.caption * this.fontScale)
-          .fontColor(this.scheme.primary)
-          .padding({ left: Metrics.pagePadding, bottom: 6 })
-      }
       if (this.stamps.stamps.length > 0) {
         Button(L.s(this.monthly ? 'stamp_grid' : 'stamp_month')).onClick(() => {
           this.book = new StampMonth(this.stamps.stamps);
@@ -196,7 +182,7 @@ export struct FootprintPage {
 
   /// 海报:标题 + 全部印章三列网格。**离屏**渲染成整张图(网格可滚动,按 id 截屏只能拿到一屏)。
   @Builder
-  poster() {
+  poster(branded: boolean) {
     Column({ space: 14 }) {
       Text(L.s('footprint_title'))
         .fontSize(TypeScale.titleLarge)
@@ -205,7 +191,7 @@ export struct FootprintPage {
       Grid() {
         ForEach(this.stamps.stamps, (s: Stamp) => {
           GridItem() {
-            this.chip(s)
+            this.chip(s, true)
           }
         }, (s: Stamp) => s.episodeId)
       }
@@ -214,9 +200,7 @@ export struct FootprintPage {
       .rowsGap(12)
       .width(340)
       .height(Math.ceil(this.stamps.stamps.length / 3) * 150)
-      Text(L.f('about_line', appVersionName()))
-        .fontSize(TypeScale.caption)
-        .fontColor(this.scheme.onSurfaceVariant)
+      if (branded) { ShareFooter({ scheme: this.scheme }) }
     }
     .padding(20)
     .width(380)
@@ -224,37 +208,23 @@ export struct FootprintPage {
     .alignItems(HorizontalAlign.Center)
   }
 
-  private async makePoster(): Promise<string | null> {
+  private async makePoster(branded: boolean): Promise<string | null> {
     const ui = this.getUIContext();
     const ctx = ui.getHostContext() as common.UIAbilityContext;
-    if (this.monthly) return await builderToPng(ui, ctx, () => { this.monthPoster() }, 'reverb-month.png');
-    return await builderToPng(ui, ctx, () => { this.poster() }, 'reverb-footprint.png');
-  }
-
-  private async savePoster(): Promise<void> {
-    const png = await this.makePoster();
-    if (png === null) {
-      this.hint = L.s('moment_failed');
-      return;
-    }
-    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    const ok = await saveToGallery(ctx, png);
-    this.hint = ok ? L.s('moment_saved') : L.s('moment_saved_partial');
-    Log.i('Footprint', this.hint);
-  }
-
-  private async sharePoster(): Promise<void> {
-    const png = await this.makePoster();
-    if (png === null) {
-      this.hint = L.s('moment_failed');
-      return;
-    }
-    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    await Files.shareImage(ctx, L.s('footprint_share'), png);
+    if (this.monthly) return await builderToPng(ui, ctx, () => { this.monthPoster(branded) }, 'reverb-month.png');
+    return await builderToPng(ui, ctx, () => { this.poster(branded) }, 'reverb-footprint.png');
   }
 
   @Builder
-  chip(s: Stamp) {
+  sharePanel() {
+    SharePreview({ scheme: this.scheme, title: L.s(this.monthly ? 'stamp_book' : 'footprint_title'),
+      caption: this.monthly ? L.s('stamp_book') + ' · ' + this.month :
+        L.s('footprint_title') + ' · ' + this.stamps.stamps.length.toString(),
+      render: (branded: boolean) => this.makePoster(branded), close: () => { this.preview = false; } })
+  }
+
+  @Builder
+  chip(s: Stamp, exporting: boolean = false) {
     Column({ space: 6 }) {
       // 水墨印章:圆角方块 + 大号印字
       Stack() {
@@ -269,7 +239,7 @@ export struct FootprintPage {
       }
       .width('100%').aspectRatio(1)
 
-      Text(s.title)
+      Text(exporting ? postcardText(s.title) : s.title)
         .fontSize(TypeScale.caption * this.fontScale)
         .fontColor(this.scheme.onBackground)
         .maxLines(2)
