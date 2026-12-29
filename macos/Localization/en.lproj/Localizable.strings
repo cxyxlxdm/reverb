@@ -744,7 +744,9 @@
 "经典" = "Classic";
 "音乐首选页" = "Music starts on";
 "上次停留" = "Last page";
-"全部入口" = "All destinations";
+"快捷打开" = "Quick access";
+"临时打开页面，不改变导航。" = "Open a page without changing your navigation.";
+"日常、通勤和睡前都会恢复默认布局。" = "Daily, Commute and Bedtime will return to their default layouts.";
 "管理模块" = "Manage modules";
 "选择要替换的入口" = "Choose a destination to replace";
 "撤销" = "Undo";

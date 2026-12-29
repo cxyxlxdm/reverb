@@ -6,7 +6,22 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject var env: AppEnvironment
     var body: some View {
-        SettingsForm(env: env, settings: env.settings, player: env.player, update: env.update)
+        NavigationStack {
+            SettingsForm(env: env, settings: env.settings, player: env.player, update: env.update)
+                .navigationTitle("设置")
+                // 根页也建立工具栏，避免首次推入子页时系统为返回按钮额外增加一行高度。
+                .toolbar {
+                    ToolbarItem(placement: .navigation) {
+                        Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
+                    }
+                }
+        }
+        // 只声明最小/理想尺寸,把上限留给窗口;原先写死的 `width:height:` 会把设置窗钉成不可缩放。
+        .frame(minWidth: 460, idealWidth: 520, maxWidth: .infinity,
+               minHeight: 560, idealHeight: 620, maxHeight: .infinity)
+        // `Settings` 场景本身不认 `.windowResizability`(2026-11-23 实测:`AXSize` 不可设置),
+        // 只能从底层 NSWindow 补 `.resizable`,见下面 `SettingsWindowConfigurator`。
+        .background(SettingsWindowConfigurator())
     }
 }
 
@@ -330,12 +345,6 @@ private struct SettingsForm: View {
             Button("取消", role: .cancel) {}
         }
         .formStyle(.grouped)
-        // 只声明最小/理想尺寸,把上限留给窗口;原先写死的 `width:height:` 会把设置窗钉成不可缩放。
-        .frame(minWidth: 460, idealWidth: 520, maxWidth: .infinity,
-               minHeight: 560, idealHeight: 620, maxHeight: .infinity)
-        // `Settings` 场景本身不认 `.windowResizability`(2026-11-23 实测:`AXSize` 不可设置),
-        // 只能从底层 NSWindow 补 `.resizable`,见下面 `SettingsWindowConfigurator`。
-        .background(SettingsWindowConfigurator())
         .tint(Theme.accent(settings.accentIndex))
         .preferredColorScheme(Theme.colorScheme(settings.themeMode))
         .confirmationDialog("清除缓存?", isPresented: $confirmClearCache, titleVisibility: .visible) {
@@ -351,27 +360,14 @@ private struct SettingsForm: View {
             }
             Button("取消", role: .cancel) {}
         }
-        .sheet(isPresented: $showFootprint) {
-            FootprintView()
-                .environmentObject(env)
-                .environmentObject(settings)
-                .themedSheet(settings)
-                .neutralInitialFocus()
-        }
+        .navigationDestination(isPresented: $showFootprint) { FootprintView() }
+        .navigationDestination(isPresented: $showAbout) { AboutView() }
+        .navigationDestination(isPresented: $showLicenses) { LicensesView() }
         .sheet(isPresented: $showBiliAccount) {
             BilibiliFollowSheet()
                 .environmentObject(env)
                 .environmentObject(player)
                 .environmentObject(settings)
-                .themedSheet(settings)
-                .neutralInitialFocus()
-        }
-        // 关于页与许可页都做成 sheet(设置窗口本身是 Form,推不出新页):
-        // 与「听觉足迹」同一种呈现,尺寸由内容自己声明。
-        .sheet(isPresented: $showAbout) {
-            AboutView()
-                .environmentObject(settings)
-                .tint(Theme.accent(settings.accentIndex))
                 .themedSheet(settings)
                 .neutralInitialFocus()
         }
@@ -381,13 +377,6 @@ private struct SettingsForm: View {
         }
         .sheet(isPresented: $showFeatures) {
             FeatureSwitchSheet(settings: settings, player: player)
-                .tint(Theme.accent(settings.accentIndex))
-                .themedSheet(settings)
-                .neutralInitialFocus()
-        }
-        .sheet(isPresented: $showLicenses) {
-            LicensesView()
-                .environmentObject(settings)
                 .tint(Theme.accent(settings.accentIndex))
                 .themedSheet(settings)
                 .neutralInitialFocus()
@@ -897,6 +886,7 @@ private struct SettingsWindowConfigurator: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let w = window {
+                w.toolbarStyle = .unified
                 if w !== observed {
                     stopObserving()
                     observed = w

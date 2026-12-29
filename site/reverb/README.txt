@@ -5,8 +5,15 @@
 App 包里写死的 URL 依赖这个路径,不能改(见下方「目录结构不要改」)。
 
 【网站】上传到 cxyxl.cn/reverb/  ← 域名已定为 cxyxl.cn(登记主体域名)
-  index.html          官网首页(图标已内联,只依赖 shots/)
+  index.html          官网首页(图标已内联，截图见 shots/)
   download.html       全平台下载页(镜像优先、GitHub 兜底;不通过应用市场分发)
+  ../hills.svg        站点主页插图，发布在域名根目录
+  ../theme.js         站点主题切换，发布在域名根目录
+  ../navigation.css   站点主页与余音页面共用的导航，发布在域名根目录
+  icon.png            站点主页作品列表的余音图标
+  author.css / author.js  个人主页、余音首页与下载页共用的作者入口样式和二维码弹窗
+  wechat.png          微信公众号二维码原图
+  xiaohongshu.jpg     小红书个人名片原图
   privacy.html        隐私政策(同意页外链 + 设置页入口)
   shots/*.jpg         官网用截图，6 张
                         01-discover / 04-library / 02-music / 11-navigation / 09-settings / 10-licenses
@@ -16,7 +23,7 @@ App 包里写死的 URL 依赖这个路径,不能改(见下方「目录结构不
                         ⚠ 本文件自己也会被部署到 https://cxyxl.cn/reverb/README.txt
                         (2026-10-23 实测服务器上那份就是它),所以这里**不要写口令、路径细节
                         与登记主体信息**;它同时是一份公开页面。
-                        2026-12-29 使用 Android 1.2.2 正式包在独立模拟器取景，展示发现、音阁、音乐、自定义导航、设置与开源许可。
+                        2026-12-29 使用 Android 1.2.3 正式包在独立模拟器取景，展示发现、音阁、音乐、自定义导航、设置与开源许可。
 
   站点地址示例:
     https://cxyxl.cn/reverb/

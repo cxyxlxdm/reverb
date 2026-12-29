@@ -722,12 +722,12 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 
 ### 版本号一共四处,没有单一来源
 
-| 端 | 文件 | 字段 | 1.2.2（2026-12-29） |
+| 端 | 文件 | 字段 | 1.2.3（2026-12-29） |
 |---|---|---|---|
-| Android | `android/app/build.gradle` | `versionCode` / `versionName` | `29` / `1.2.2` |
-| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000026` / `1.2.2` |
-| macOS | `macos/Info.plist:29-43` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.2.2` / `25` |
-| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.2.2` / `24` |
+| Android | `android/app/build.gradle` | `versionCode` / `versionName` | `30` / `1.2.3` |
+| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000027` / `1.2.3` |
+| macOS | `macos/Info.plist:29-43` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.2.3` / `26` |
+| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.2.3` / `25` |
 
 **四处必须手改,漏一处不会有任何东西报错。** 改完用这条核:
 
@@ -905,6 +905,7 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 | `docs/ROLLBACK.md` | **回滚预案**:什么算该回滚、"用旧代码出更高版本"的口径、各端上一版从哪取、四个渠道的分步动作、回滚包验收与数据兼容、未演练项 |
 | ~~分发运营物料~~、~~`*/store/`~~ | **不入版本控制**(硬规矩 19)。清单与换机流程见 `docs/LOCAL-ASSETS.md` |
 | `docs/PRIVACY.md` | 隐私政策(与 `reverb/privacy.html` 必须同步) |
+| `docs/REVIEW-1.2.3.md` | 四端导航、返回与窗口体验审查，含实测边界和后续复查清单。 |
 | `docs/REVIEW-2026-10-18.md` | **一次性的项目体检**:规模基线、做对了什么、不足与优先级 TODO;含同日**复校记录**(12 处失准的订正,3.4 与文末校准表)。**看"当前处在什么位置"看这份,看"要做什么"看 ROADMAP** ⚠️ 其中"当前值/当前状态"类句子随时会漂,按文中给的命令重跑 |
 | `docs/REVIEW-2026-10-25.md` | **一次性的代码体检(捉虫)**:四路审查的 bug 清单(高 3 / 中 10 / 低 6 族,基线 HEAD `8fcf3c7`)+ 四个系统性模式 + 方向增量;§6 有修复跟踪表可回填。⚠️ 行号是当日快照,修复时以引文内容定位;**修掉一条就回填一条状态,别攒**。**10-25 已全部回填**(全条 ✅ 已修 / 三条订正 / 族 F-3 待拍板),§7 写清"只过编译门、零装机、三端 dist 未重打";踩坑归口 H212–H214 |
 | `marketing/README.md` | 宣传物料流水线(改文案 → 重渲染 → 重编码,一条命令) |

@@ -32,6 +32,11 @@ class GeetestBridge {
   }
 }
 
+// 主导航和音阁子页各持有一个实例，避免后台面板拦截当前页面的系统返回。
+export class BiliBackHandler {
+  handle: () => boolean = () => false;
+}
+
 /**
  * B 站面板主体。两处挂载共用:
  * - 音阁第七段直接内嵌(showClose=false);
@@ -48,6 +53,27 @@ export struct BilibiliPanel {
   /// 普通页「返回 + 哔哩哔哩 + 登录/退出」、UP 主页「返回 + UP 名」、
   /// 搜索页「返回 + 输入框」共用同一只 TopBar,不会出现两条标题栏。
   @Prop embedded: boolean = false;
+  @Prop rootSettings: boolean = false;
+  backHandler: BiliBackHandler = new BiliBackHandler();
+  private upRequest: number = 0;
+  @State upLoading: boolean = false;
+
+  private backInside = (): boolean => {
+    if (this.showLogin) this.showLogin = false;
+    else if (this.searchOpen) this.searchOpen = false;
+    else if (this.selectedUp !== null) this.closeUp();
+    else return false;
+    return true;
+  }
+
+  private closeUp(): void {
+    this.upRequest++;
+    this.selectedUp = null;
+    this.upVideos = [];
+    this.upLoading = false;
+    this.upLoadingMore = false;
+  }
+
   /// 底部悬浮迷你播放条占的高度,由外层子页传入;列表要给最后几行让位,
   /// 否则公开热门滚到底时末几条被播放条盖住(与 LibraryPage 其它分段同口径)。
   @Prop bottomPad: number = 0;
@@ -115,6 +141,7 @@ export struct BilibiliPanel {
 
   aboutToAppear(): void {
     this.alive = true;
+    if (this.embedded) this.backHandler.handle = this.backInside;
     this.auth = BilibiliAuthStore.get().current();
     this.bridge = new GeetestBridge((v: string, s: string) => {
       const c = this.captcha;
@@ -133,6 +160,8 @@ export struct BilibiliPanel {
 
   aboutToDisappear(): void {
     this.alive = false;
+    if (this.backHandler.handle === this.backInside) this.backHandler.handle = () => false;
+    this.upRequest++;
     this.followGeneration++;
     clearTimeout(this.followTimer);
   }
@@ -227,9 +256,11 @@ export struct BilibiliPanel {
     if (up === null || this.upLoadingMore || !this.upHasMore) return;
     if (this.upMoreFailed && !force) return;
     this.upLoadingMore = true;
+    const request = this.upRequest;
     try {
       const next = this.upPage + 1;
       const got = await this.source().fetchUpVideos(up.mid, next);
+      if (request !== this.upRequest) return;
       if (got !== null) {
         if (got.length > 0) {
           this.upVideos = BilibiliSource.appendUniqueEpisodes(this.upVideos, got);
@@ -243,6 +274,7 @@ export struct BilibiliPanel {
         this.upMoreFailed = true;
       }
     } catch (e) {
+      if (request !== this.upRequest) return;
       this.upMoreFailed = true;
     }
     this.upLoadingMore = false;
@@ -301,6 +333,10 @@ export struct BilibiliPanel {
 
   private async openUp(up: BiliUser): Promise<void> {
     this.getUIContext().getFocusController().clearFocus();
+    const request = ++this.upRequest;
+    this.upLoading = true;
+    this.upLoadingMore = false;
+    this.upVideos = [];
     this.selectedUp = up;
     this.upPage = 1;
     this.upHasMore = false;
@@ -308,21 +344,22 @@ export struct BilibiliPanel {
     this.upLoadFailed = false;
     try {
       const first = await this.source().fetchUpVideos(up.mid, 1);
+      if (request !== this.upRequest) return;
       this.upVideos = first ?? [];
       this.upLoadFailed = first === null;
       this.upHasMore = this.upVideos.length >= 30;
     } catch (e) {
-      this.upVideos = [];
+      if (request !== this.upRequest) return;
       this.upLoadFailed = true;
     }
+    this.upLoading = false;
   }
 
   private logout(): void {
     BilibiliAuthStore.get().clear();
     this.auth = null;
     this.onAuthChanged(null);
-    this.selectedUp = null;
-    this.upVideos = [];
+    this.closeUp();
     this.pane = 0;
     this.searchOpen = false;
     this.reload();
@@ -969,13 +1006,13 @@ export struct BilibiliPanel {
               scheme: this.scheme,
               fontScale: this.fontScale,
               title: this.selectedUp.uname,
-              onBack: () => { this.selectedUp = null; this.upVideos = []; }
+              onBack: () => { this.closeUp(); }
             })
           } else {
             TopBar({
               scheme: this.scheme,
               fontScale: this.fontScale,
-              title: L.s('lib_bilibili'),
+              title: L.s('lib_bilibili'), rootSettings: this.rootSettings,
               onBack: () => this.onBack(),
               action: () => { this.biliTopAction() }
             })
@@ -987,7 +1024,7 @@ export struct BilibiliPanel {
               Text('‹')
                 .fontSize(26)
                 .fontColor(this.scheme.onSurfaceVariant)
-                .onClick(() => { this.selectedUp = null; this.upVideos = []; })
+                .onClick(() => { this.closeUp(); })
             }
             Text(this.selectedUp === null ? L.s('bili_follow_title') : this.selectedUp.uname)
               .fontSize(TypeScale.titleMedium * this.fontScale)
@@ -1019,7 +1056,9 @@ export struct BilibiliPanel {
         }
 
         if (this.selectedUp !== null) {
-          if (this.upVideos.length === 0) {
+          if (this.upLoading) {
+            LoadingProgress().width(28).height(28).color(this.scheme.primary)
+          } else if (this.upVideos.length === 0) {
             if (this.upLoadFailed) {
               Text(L.s('action_retry'))
                 .fontSize(TypeScale.label * this.fontScale)

@@ -305,7 +305,7 @@ struct DiscoverView: View {
                 } else {
                     LazyVGrid(columns: columns, spacing: Metrics.gridSpacing) {
                         ForEach(popular) { p in
-                            NavigationLink(value: p) { PodcastCard(podcast: p) }
+                            NavigationLink(value: DesktopPage.podcast(p)) { PodcastCard(podcast: p) }
                                 .buttonStyle(.plain)
                         }
                     }
@@ -558,7 +558,7 @@ struct DiscoverView: View {
                             }
                             LazyVGrid(columns: columns, spacing: Metrics.gridSpacing) {
                                 ForEach(searchPodcasts) { p in
-                                    NavigationLink(value: p) { PodcastCard(podcast: p) }
+                                    NavigationLink(value: DesktopPage.podcast(p)) { PodcastCard(podcast: p) }
                                         .buttonStyle(.plain)
                                 }
                             }

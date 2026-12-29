@@ -706,3 +706,18 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H336 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙发布检查在同一个 HAP 上间歇性漏报 ModelStore |
 | H337 | [H-15](TROUBLESHOOTING-H-15.md) | 镜像发布中 releases.json 短暂返回 404 |
 | H338 | [H-15](TROUBLESHOOTING-H-15.md) | 冷启动音乐页标题正确但内容停在在线 |
+| H339 | [H-15](TROUBLESHOOTING-H-15.md) | 让 iOS 临时入口就地展开播放器 |
+| H340 | [H-15](TROUBLESHOOTING-H-15.md) | 在 Android 页面重建后恢复导航草稿与撤销历史 |
+| H341 | [H-15](TROUBLESHOOTING-H-15.md) | 在 macOS 主窗口内展开播放器并适配小窗口 |
+| H342 | [H-15](TROUBLESHOOTING-H-15.md) | 让 macOS 印谱与导出预览在设置窗口内逐层打开 |
+| H343 | [H-15](TROUBLESHOOTING-H-15.md) | 为 iOS 空白追更提供直达发现的操作 |
+| H344 | [H-15](TROUBLESHOOTING-H-15.md) | 苹果双端打开播放列表时定位当前曲目 |
+| H345 | [H-15](TROUBLESHOOTING-H-15.md) | 在 macOS 首屏展示完整海报和二维码并支持点击放大 |
+| H346 | [H-15](TROUBLESHOOTING-H-15.md) | 提高 iOS 音乐搜索提示在浅色与深色下的对比度 |
+| H347 | [H-15](TROUBLESHOOTING-H-15.md) | 让 Android 与 iOS 固定入口双击时只滚动当前列表 |
+| H348 | [H-15](TROUBLESHOOTING-H-15.md) | 让鸿蒙音乐首页、榜单、歌单和歌词跟随应用字号 |
+| H349 | [H-15](TROUBLESHOOTING-H-15.md) | 为 Android 当前歌曲补充可操作的读屏播放状态 |
+| H350 | [H-15](TROUBLESHOOTING-H-15.md) | 统一鸿蒙关闭、下滑与系统返回的导航替换层级 |
+| H351 | [H-15](TROUBLESHOOTING-H-15.md) | 让 Android 导航编辑器按实测文字宽度排版 |
+| H352 | [H-15](TROUBLESHOOTING-H-15.md) | 让 macOS 播放器唱片与操作控件跟随应用主题 |
+| H353 | [H-15](TROUBLESHOOTING-H-15.md) | 统一四端快捷打开并把全局重置移到导航编辑器 |

@@ -37,59 +37,50 @@ enum AppInfo {
 /// 每个 key 都是**简中原文**(macOS 的本地化约定,见 `Localization/en.lproj` 头注释):
 /// 简中那份没有 `.lproj`,靠"键名本身就是简中"显示;另四种语言在 `.strings` 里逐条对译。
 struct AboutView: View {
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var settings: SettingsStore
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("余音 · Reverb")
-                        .font(.title.weight(.semibold))
-                    Text("余音绕梁，隽永悠长")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 2)
-                    Text(String(format: String(localized: "版本 %@"), AppInfo.version))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("余音 · Reverb")
+                    .font(.title.weight(.semibold))
+                Text("余音绕梁，隽永悠长")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 2)
+                Text(String(format: String(localized: "版本 %@"), AppInfo.version))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                if !AppInfo.beianNumber.isEmpty {
+                    Text(AppInfo.beianNumber)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .padding(.top, 4)
-                    if !AppInfo.beianNumber.isEmpty {
-                        Text(AppInfo.beianNumber)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                            .padding(.top, 2)
-                    }
+                        .textSelection(.enabled)
+                        .padding(.top, 2)
+                }
 
-                    section("这是什么") {
-                        paragraph("余音是一款轻量的播客客户端：发现好节目、订阅收听、离线下载、随时续播，专注「听」本身。macOS 版只使用系统自带的框架，不引入任何第三方 SDK。")
-                    }
-                    section("主要功能") {
-                        ForEach(Self.features, id: \.self) { line in
-                            Text(LocalizedStringKey(line))
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    section("设计理念") {
-                        paragraph("图标里的青瓷色山脊像起伏的声波，金色落日映在水面上。声音渐远，余韵仍在。")
-                        paragraph("取源上坚持全链路免费、无需登录、无需任何 API Key：检索一律基于公开来源，最终始终回到发布方自己的 RSS，直接流式播放原始音频——版权干净、成本为零。")
-                        paragraph("隐私上，订阅、历史和下载保存在设备本地，不向开发者自动上传，也不用于跨应用追踪。")
+                section("这是什么") {
+                    paragraph("余音是一款轻量的播客客户端：发现好节目、订阅收听、离线下载、随时续播，专注「听」本身。macOS 版只使用系统自带的框架，不引入任何第三方 SDK。")
+                }
+                section("主要功能") {
+                    ForEach(Self.features, id: \.self) { line in
+                        Text(LocalizedStringKey(line))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(24)
-            }
-            .navigationTitle("关于")
-            .frame(minWidth: 620, minHeight: 600)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { dismiss() }
+                section("设计理念") {
+                    paragraph("图标里的青瓷色山脊像起伏的声波，金色落日映在水面上。声音渐远，余韵仍在。")
+                    paragraph("取源上坚持全链路免费、无需登录、无需任何 API Key：检索一律基于公开来源，最终始终回到发布方自己的 RSS，直接流式播放原始音频——版权干净、成本为零。")
+                    paragraph("隐私上，订阅、历史和下载保存在设备本地，不向开发者自动上传，也不用于跨应用追踪。")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(24)
         }
+        .navigationTitle("关于")
         .tint(Theme.accent(settings.accentIndex))
     }
 
@@ -146,7 +137,6 @@ struct AboutView: View {
 /// 差别只有一条:**桌面不读官网那份推荐 OPML**(内置种子清单随包分发),
 /// 所以 `src_site_opml` 在这里不能列 —— 列上去就是一句没发生的访问。
 struct LicensesView: View {
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var settings: SettingsStore
 
     private struct Entry: Identifiable {
@@ -170,45 +160,37 @@ struct LicensesView: View {
     ]
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("余音 macOS 版只使用系统自带的框架，不引入任何第三方 SDK 或统计组件。以下是所用的系统能力与数据来源。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("余音 macOS 版只使用系统自带的框架，不引入任何第三方 SDK 或统计组件。以下是所用的系统能力与数据来源。")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                    header("系统能力")
-                    ForEach(frameworks) { f in
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(f.name).font(.body)
-                            Spacer(minLength: 16)
-                            Text("系统框架").font(.caption).foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 6)
+                header("系统能力")
+                ForEach(frameworks) { f in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(f.name).font(.body)
+                        Spacer(minLength: 16)
+                        Text("系统框架").font(.caption).foregroundStyle(.secondary)
                     }
+                    .padding(.vertical, 6)
+                }
 
-                    header("数据来源")
-                    Text("以下为公开的播客目录/检索接口，仅用于检索与榜单；音频始终来自发布方原始 RSS，本应用不转存、不代理。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    ForEach(sources, id: \.self) { s in
-                        Text(s).font(.body).padding(.vertical, 6)
-                    }
-                    Text("播客发布方自己的 RSS 地址").font(.body).padding(.vertical, 6)
+                header("数据来源")
+                Text("以下为公开的播客目录/检索接口，仅用于检索与榜单；音频始终来自发布方原始 RSS，本应用不转存、不代理。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(sources, id: \.self) { s in
+                    Text(s).font(.body).padding(.vertical, 6)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(24)
+                Text("播客发布方自己的 RSS 地址").font(.body).padding(.vertical, 6)
             }
-            .navigationTitle("开源许可")
-            .frame(minWidth: 620, minHeight: 600)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { dismiss() }
-                }
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(24)
         }
+        .navigationTitle("开源许可")
         .tint(Theme.accent(settings.accentIndex))
     }
 

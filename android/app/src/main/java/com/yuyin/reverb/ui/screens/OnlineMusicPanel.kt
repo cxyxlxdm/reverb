@@ -8,7 +8,7 @@ import android.graphics.Paint
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import com.yuyin.reverb.ui.components.Artwork
 import androidx.compose.ui.draw.drawBehind
@@ -139,9 +139,11 @@ internal class SearchPage<T> {
 internal class MusicBrowseModel : ViewModel() {
     val audius = SearchPage<OnlineSong>()
     val cloud = SearchPage<NeteaseSong>()
+    var categories by mutableStateOf<Map<String, List<String>>?>(null)
     var netEase by mutableStateOf(true)
 
     fun reset() {
+        categories = null
         audius.edit("")
         cloud.edit("")
         netEase = true
@@ -188,7 +190,7 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
     }
     val title = stringResource(R.string.lib_music)
     if (LocalNavSettings.current) ScreenHeader(title, action = controls, titleSizeSp = 26f)
-    else TopBar(title, onBack, controls)
+    else TopBar(title, onBack, action = controls)
     val cloudName = stringResource(R.string.online_music_net)
     MusicTabs(tabs, selected, { pager.currentPage + pager.currentPageOffsetFraction }, select) {
         if (online) Box {
@@ -210,7 +212,7 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
 }
 
 @Composable
-internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
+internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean, navigate: (MusicDestination) -> Unit) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     val netease = container.neteaseSource
     val auth by container.neteaseAuthStore.auth.collectAsState()
@@ -258,26 +260,21 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
         key(netEase, auth?.savedAt) {
             if (home) {
                 val colors = MaterialTheme.colorScheme
-                var destination by remember { mutableStateOf<Discovery?>(null) }
                 val homeScroll = rememberScrollState()
-                var expanded by remember { mutableStateOf<Boolean?>(null) }
-                var groups by remember { mutableStateOf<Map<String, List<String>>?>(null) }
-                var group by remember { mutableStateOf<String?>(null) }
+                OnNavReselect(visible) { homeScroll.scrollTo(0) }
+                var expanded by rememberSaveable { mutableStateOf<Boolean?>(null) }
+                var groups by model::categories
+                var group by rememberSaveable { mutableStateOf<String?>(null) }
                 var retry by remember { mutableIntStateOf(0) }
                 var failed by remember { mutableStateOf(false) }
-                val route = destination
-                if (route != null) {
-                    DiscoveryPage(route, netease, visible) { destination = null }
-                    return
-                }
-                fun open(next: Discovery) { focus.clearFocus(); destination = next }
+                fun open(next: MusicDestination) { focus.clearFocus(); navigate(next) }
                 Column(Modifier.padding(top = 12.dp).verticalScroll(homeScroll).padding(bottom = LocalGlassBottomPad.current + 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (netEase) {
-                            DiscoverCard(stringResource(R.string.rec_daily), 0, Modifier.weight(1f), Icons.Rounded.CalendarToday) { open(Discovery.Daily) }
-                            DiscoverCard(stringResource(R.string.rec_lists), 1, Modifier.weight(1f), Icons.Rounded.LibraryMusic) { open(Discovery.Lists) }
-                        } else DiscoverCard(stringResource(R.string.rec_week), 2, Modifier.weight(1f)) { open(Discovery.Week()) }
+                            DiscoverCard(stringResource(R.string.rec_daily), 0, Modifier.weight(1f), Icons.Rounded.CalendarToday) { open(MusicDestination.Daily) }
+                            DiscoverCard(stringResource(R.string.rec_lists), 1, Modifier.weight(1f), Icons.Rounded.LibraryMusic) { open(MusicDestination.Lists) }
+                        } else DiscoverCard(stringResource(R.string.rec_week), 2, Modifier.weight(1f)) { open(MusicDestination.Week()) }
                     }
                     val recent = library.recent.mapNotNull(library.online::get)
                         .filter { it.isNeteaseMusic == netEase }.take(3)
@@ -312,10 +309,10 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
                                 else -> {
                                     val active = group ?: choices.keys.firstOrNull { it == "风格" } ?: choices.keys.first()
                                     MusicFilters(choices.keys.toList(), active) { group = it }
-                                    GenreGrid(choices[active].orEmpty()) { open(Discovery.Category(it)) }
+                                    GenreGrid(choices[active].orEmpty()) { open(MusicDestination.Category(it)) }
                                 }
                             }
-                        } else if (show) GenreGrid(OnlineMusic.genres) { open(Discovery.Week(it)) }
+                        } else if (show) GenreGrid(OnlineMusic.genres) { open(MusicDestination.Week(it)) }
                     }
                     if (recent.isNotEmpty()) {
                         Text(stringResource(R.string.mod_recentmusic), style = MaterialTheme.typography.titleMedium)
@@ -341,15 +338,22 @@ internal fun OnlineMusicPanel(model: MusicBrowseModel, visible: Boolean) {
         val songs = remember(netEase, page.results) {
             if (netEase) cloud.results.map(netease::episode) else audius.results.map(OnlineMusic::episode)
         }
+        OnNavReselect(visible) { page.scroll.scrollToItem(0) }
         MusicRows(songs, page.scroll)
     }
 }
 
-private sealed interface Discovery {
-    data object Daily : Discovery
-    data object Lists : Discovery
-    data class Category(val name: String) : Discovery
-    data class Week(val genre: String? = null) : Discovery
+internal sealed interface MusicScreen : java.io.Serializable {
+    data object Login : MusicScreen
+}
+
+internal sealed interface MusicDestination : MusicScreen {
+    data object Cloud : MusicDestination
+
+    data object Daily : MusicDestination
+    data object Lists : MusicDestination
+    data class Category(val name: String) : MusicDestination
+    data class Week(val genre: String? = null) : MusicDestination
 }
 
 @Composable
@@ -380,70 +384,92 @@ private fun GenreGrid(tags: List<String>, choose: (String) -> Unit) {
     }
 }
 
+private data class Playlist(val id: String, val title: String) : java.io.Serializable
+
 @Composable
-private fun DiscoveryPage(root: Discovery, source: NeteaseSource, visible: Boolean, close: () -> Unit) {
+internal fun DiscoveryPage(root: MusicDestination, source: NeteaseSource, close: () -> Unit) {
     var lists by remember { mutableStateOf<List<NeteaseSource.Selection>>(emptyList()) }
-    var selected by remember { mutableStateOf<NeteaseSource.Selection?>(null) }
+    var collections by remember { mutableStateOf<List<NeteaseSource.Collection>>(emptyList()) }
+    var selected by rememberSaveable { mutableStateOf<Playlist?>(null) }
     val listScroll = rememberLazyListState()
     val item = selected
-    val tag = (root as? Discovery.Category)?.name
-    val playlists = root == Discovery.Lists || tag != null
-    fun back() {
-        if (item != null) selected = null else close()
-    }
-    BackHandler(enabled = visible) { back() }
+    val tag = (root as? MusicDestination.Category)?.name
+    val playlists = root == MusicDestination.Lists || tag != null
+    val back: () -> Unit = { if (selected != null) selected = null else close() }
+    BackHandler(onBack = back)
     val title = item?.title ?: when (root) {
-        Discovery.Daily -> stringResource(R.string.rec_daily)
-        Discovery.Lists -> stringResource(R.string.rec_lists)
-        is Discovery.Category -> root.name
-        is Discovery.Week -> root.genre ?: stringResource(R.string.rec_week)
+        MusicDestination.Cloud -> stringResource(R.string.mod_cloud)
+        MusicDestination.Daily -> stringResource(R.string.rec_daily)
+        MusicDestination.Lists -> stringResource(R.string.rec_lists)
+        is MusicDestination.Category -> root.name
+        is MusicDestination.Week -> root.genre ?: stringResource(R.string.rec_week)
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.a11y_back)) }
-        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-    key(item?.id) {
-        var songs by remember { mutableStateOf<List<Episode>>(emptyList()) }
-        var loading by remember { mutableStateOf(true) }
-        var failed by remember { mutableStateOf(false) }
-        var retry by remember { mutableIntStateOf(0) }
-        LaunchedEffect(retry, visible) {
-            if (!visible || !loading) return@LaunchedEffect
-            try {
-                when {
-                    item != null -> songs = withContext(Dispatchers.IO) { source.playlist(item.id).map(source::episode) }
-                    root == Discovery.Daily -> songs = withContext(Dispatchers.IO) { source.daily().map(source::episode) }
-                    root is Discovery.Week -> songs = withContext(Dispatchers.IO) { OnlineMusic.trending(root.genre).map(OnlineMusic::episode) }
-                    lists.isEmpty() -> lists = withContext(Dispatchers.IO) { source.selections(tag) }
-                }
-            } catch (cancel: CancellationException) { throw cancel }
-            catch (_: Exception) { failed = true }
-            loading = false
-        }
-        when {
-            loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            failed -> {
-                Text(stringResource(R.string.online_music_error))
-                TextButton({ failed = false; loading = true; retry++ }) { Text(stringResource(R.string.action_retry)) }
+    TopBar(title, back, maxLines = 1)
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        key(item?.id) {
+            var songs by remember { mutableStateOf<List<Episode>>(emptyList()) }
+            var loading by remember { mutableStateOf(true) }
+            var failed by remember { mutableStateOf(false) }
+            var retry by remember { mutableIntStateOf(0) }
+            LaunchedEffect(retry) {
+                try {
+                    when {
+                        item != null -> songs = withContext(Dispatchers.IO) { source.playlist(item.id).map(source::episode) }
+                        root == MusicDestination.Cloud -> if (collections.isEmpty()) {
+                            collections = withContext(Dispatchers.IO) { source.collections() }
+                        }
+                        root == MusicDestination.Daily -> songs = withContext(Dispatchers.IO) { source.daily().map(source::episode) }
+                        root is MusicDestination.Week -> songs = withContext(Dispatchers.IO) { OnlineMusic.trending(root.genre).map(OnlineMusic::episode) }
+                        lists.isEmpty() -> lists = withContext(Dispatchers.IO) { source.selections(tag) }
+                    }
+                } catch (cancel: CancellationException) { throw cancel }
+                catch (_: Exception) { failed = true }
+                loading = false
             }
-            playlists && item == null && lists.isNotEmpty() -> {
-                LazyColumn(state = listScroll, contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 24.dp)) {
-                    items(lists, key = { it.id }) { list ->
-                        Row(Modifier.fillMaxWidth().clickable { selected = list }.padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Artwork(list.cover, 60, 10)
-                            Text(list.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (list.count > 0) Text(list.count.toString(), style = MaterialTheme.typography.labelMedium)
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+            when {
+                loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                failed -> {
+                    Text(stringResource(if (root == MusicDestination.Cloud) R.string.mod_cloud_error else R.string.online_music_error))
+                    TextButton({ failed = false; loading = true; retry++ }) { Text(stringResource(R.string.action_retry)) }
+                }
+                root == MusicDestination.Cloud && item == null && collections.isNotEmpty() -> LazyColumn(state = listScroll, contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 16.dp)) {
+                    items(collections, key = { it.id }) { item ->
+                        val name = if (item.liked) stringResource(R.string.mod_likes) else item.name
+                        Surface(onClick = { selected = Playlist(item.id, name) }, color = Color.Transparent) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (item.liked) Icons.Rounded.Favorite else Icons.Rounded.LibraryMusic,
+                                    null, tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                                    Text(name,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(stringResource(if (item.subscribed) R.string.mod_saved else R.string.mod_created),
+                                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                            }
                         }
                     }
                 }
+                playlists && item == null && lists.isNotEmpty() -> {
+                    LazyColumn(state = listScroll, contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 24.dp)) {
+                        items(lists, key = { it.id }) { list ->
+                            Row(Modifier.fillMaxWidth().clickable { selected = Playlist(list.id, list.title) }.padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Artwork(list.cover, 60, 10)
+                                Text(list.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (list.count > 0) Text(list.count.toString(), style = MaterialTheme.typography.labelMedium)
+                                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                            }
+                        }
+                    }
+                }
+                songs.isNotEmpty() -> {
+                    if (item != null && songs.size == 500) Text(stringResource(R.string.rec_limit))
+                    MusicRows(songs, rememberLazyListState())
+                }
+                root == MusicDestination.Cloud && item == null -> Text(stringResource(R.string.mod_cloud_empty))
+                else -> Text(stringResource(R.string.rec_empty))
             }
-            songs.isNotEmpty() -> {
-                if (item != null && songs.size == 500) Text(stringResource(R.string.rec_limit))
-                MusicRows(songs, rememberLazyListState())
-            }
-            else -> Text(stringResource(R.string.rec_empty))
         }
     }
 }
@@ -522,76 +548,6 @@ private fun qrBitmap(text: String, px: Int): Bitmap? {
         }
     }
     return bmp
-}
-
-@Composable
-internal fun CloudLibrary(source: NeteaseSource, visible: Boolean, close: () -> Unit) {
-    var lists by remember { mutableStateOf<List<NeteaseSource.Collection>?>(null) }
-    var selection by remember { mutableStateOf<NeteaseSource.Collection?>(null) }
-    var retry by remember { mutableIntStateOf(0) }
-    val selected = selection
-    val title = when {
-        selected == null -> stringResource(R.string.mod_cloud)
-        selected.liked -> stringResource(R.string.mod_likes)
-        else -> selected.name
-    }
-    val position = rememberLazyListState()
-    BackHandler(enabled = visible) { if (selected != null) selection = null else close() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (selected != null) IconButton({ selection = null }) {
-                Icon(Icons.Rounded.ChevronLeft, stringResource(R.string.a11y_back))
-            }
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            IconButton(close) { Icon(Icons.Rounded.Close, stringResource(R.string.mod_cancel)) }
-        }
-        key(selected?.id, retry) {
-            var songs by remember { mutableStateOf<List<Episode>?>(null) }
-            var failed by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) {
-                try {
-                    if (selected == null) {
-                        if (lists == null) lists = withContext(Dispatchers.IO) { source.collections() }
-                    } else {
-                        songs = withContext(Dispatchers.IO) { source.playlist(selected.id).map(source::episode) }
-                    }
-                } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { failed = true }
-            }
-            when {
-                failed -> {
-                    Text(stringResource(R.string.mod_cloud_error))
-                    TextButton({ retry++ }) { Text(stringResource(R.string.action_retry)) }
-                }
-                lists == null || selected != null && songs == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                selected != null -> {
-                    val rows = songs.orEmpty()
-                    if (rows.isEmpty()) Text(stringResource(R.string.lib_music_empty))
-                    if (rows.size == 500) Text(stringResource(R.string.mod_cloud_cap))
-                    MusicRows(rows, rememberLazyListState())
-                }
-                lists.isNullOrEmpty() -> Text(stringResource(R.string.mod_cloud_empty))
-                else -> LazyColumn(state = position, contentPadding = PaddingValues(bottom = LocalGlassBottomPad.current + 16.dp)) {
-                    items(lists.orEmpty(), key = { it.id }) { item ->
-                        Surface(onClick = { selection = item }, color = Color.Transparent) {
-                            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(if (item.liked) Icons.Rounded.Favorite else Icons.Rounded.LibraryMusic,
-                                    null, tint = MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                                    Text(if (item.liked) stringResource(R.string.mod_likes) else item.name,
-                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(stringResource(if (item.subscribed) R.string.mod_saved else R.string.mod_created),
-                                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Icon(Icons.Rounded.ChevronRight, null)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable

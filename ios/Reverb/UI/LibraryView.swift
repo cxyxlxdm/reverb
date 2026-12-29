@@ -159,7 +159,10 @@ struct LibrarySectionView: View {
     var body: some View {
         ScrollViewReader { proxy in
             page
-                .onChange(of: scrollTopToken) { _, _ in scrollToTop(proxy) }
+                .environment(\.moduleTopToken, scrollTopToken)
+                .onChange(of: scrollTopToken) { _, _ in
+                    if section != .music && section != .bilibili { scrollToTop(proxy) }
+                }
         }
     }
 

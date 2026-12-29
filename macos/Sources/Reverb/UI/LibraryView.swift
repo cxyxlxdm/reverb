@@ -46,11 +46,10 @@ struct LibraryView: View {
     @SceneStorage("library.sidebar.collapsed") private var collapsed = false
     @EnvironmentObject var env: AppEnvironment
     @EnvironmentObject var settings: SettingsStore
-    @Binding var path: [Podcast]
+    @Binding var path: [DesktopPage]
     @State private var historyRange = LibraryHistoryRange.all
     @State private var reading = LibraryReading()
     @State private var selected: Section = .subscriptions
-    @State private var showListenStats = false
 
     private var directory: Directory {
         Directory(compact: layout.compact, collapsed: collapsed, radioEnabled: settings.radioEnabled, disabled: navigation.value.disabled)
@@ -131,19 +130,12 @@ struct LibraryView: View {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { showListenStats = true } label: {
+                    Button { path.append(.listenStats) } label: {
                         Label("收听时长", systemImage: "chart.bar.xaxis")
                     }
                     .help("收听时长")
                 }
             }
-        }
-        .sheet(isPresented: $showListenStats) {
-            ListenStatsView()
-                .environmentObject(env.listenStats)
-                .environmentObject(settings)
-                .themedSheet(settings)
-                .neutralInitialFocus()
         }
     }
 }
@@ -343,7 +335,7 @@ struct LibrarySectionPage: View {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: Metrics.gridSpacing) {
                         ForEach(env.subscriptions.subscriptions) { p in
-                            NavigationLink(value: p) { PodcastCard(podcast: p) }
+                            NavigationLink(value: DesktopPage.podcast(p)) { PodcastCard(podcast: p) }
                                 .buttonStyle(.plain)
                                 .libraryRow(p.id)
                         }

@@ -18,7 +18,7 @@ import { ScreenHeader, TopBar, EmptyHint, Glyph, Sym, Artwork } from './Widgets'
 import { PodcastListItem, PodcastGridItem, EpisodeListItem, PlayModeButton, ConfirmDialog, ConfirmSpec, formatTime, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { QueueBody } from './QueuePage';
 import { MusicLibrary } from './MusicLibrary';
-import { BilibiliPanel } from './BilibiliPanel';
+import { BilibiliPanel, BiliBackHandler } from './BilibiliPanel';
 import { StationStore } from '../store/StationStore';
 
 /**
@@ -112,6 +112,8 @@ export struct LibraryPage {
   onOpenSettings: () => void = () => {};
   onOpenListenStats: () => void = () => {};
   /// 点菜单某一行 → 由外壳 push 一个子页(Android 侧是 `library/{section}` 路由)。
+  biliBack: BiliBackHandler = new BiliBackHandler();
+  onOpenChart: (genre: string, onReturn: () => void) => void = () => {};
   onOpenSection: (id: string) => void = () => {};
   /// 子页模式:初始段 id 与返回动作(空串 = 菜单页)。
   @Prop initialSection: string = '';
@@ -339,7 +341,8 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_SUBS) {
       this.subscriptionsSection()
     } else if (this.section === 'music') {
-      MusicLibrary({ online: this.settings.audiusEnabled, player: this.player, scheme: this.scheme, bottomPad: this.bottomPad })
+      MusicLibrary({ fontScale: this.fontScale, online: this.settings.audiusEnabled, player: this.player, scheme: this.scheme,
+        bottomPad: this.bottomPad, onOpenChart: this.onOpenChart, scrollTopToken: this.scrollTopToken })
     } else if (this.section === LIB_SEC_FAV) {
       this.favoritesSection()
     } else if (this.section === LIB_SEC_DL) {
@@ -675,8 +678,6 @@ export struct LibraryPage {
     if (this.section === LIB_SEC_SUBS) {
       if (this.settings.subsGrid) this.subsGridScroller.scrollEdge(Edge.Top);
       else this.subsListScroller.scrollEdge(Edge.Top);
-    } else if (this.section === 'music') {
-      MusicLibrary({ online: this.settings.audiusEnabled, player: this.player, scheme: this.scheme, bottomPad: this.bottomPad })
     } else if (this.section === LIB_SEC_FAV) {
       this.favScroller.scrollEdge(Edge.Top);
     } else if (this.section === LIB_SEC_DL) {
@@ -824,7 +825,7 @@ export struct LibraryPage {
       BilibiliPanel({
         scheme: this.scheme,
         fontScale: this.fontScale,
-        embedded: true,
+        embedded: true, rootSettings: this.root, backHandler: this.biliBack,
         // 与音阁其它分段同一份让位量:末几行不被悬浮迷你播放条盖住。
         bottomPad: this.bottomPad,
         onBack: () => this.onBack()

@@ -16,6 +16,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -26,15 +28,7 @@ import com.yuyin.reverb.playback.PlayerController
 import com.yuyin.reverb.ui.components.LocalGlassBottomPad
 
 @Composable
-internal fun MyMusic(local: List<Episode>, allowOnline: Boolean, visible: Boolean) {
-    val container = (LocalContext.current.applicationContext as com.yuyin.reverb.ReverbApp).container
-    val auth by container.neteaseAuthStore.auth.collectAsState()
-    val connected = auth != null && allowOnline
-    var cloud by remember(connected, auth?.savedAt) { mutableStateOf(false) }
-    if (cloud && connected) {
-        CloudLibrary(container.neteaseSource, visible) { cloud = false }
-        return
-    }
+internal fun MyMusic(local: List<Episode>, allowOnline: Boolean, connected: Boolean, active: Boolean, openCloud: () -> Unit) {
     val shelf = MusicShelf.get(LocalContext.current)
     val data by shelf.items.collectAsState()
     val queue by PlayerController.musicQueue.collectAsState()
@@ -55,7 +49,7 @@ internal fun MyMusic(local: List<Episode>, allowOnline: Boolean, visible: Boolea
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         if (connected) {
-            Surface(onClick = { cloud = true }, color = MaterialTheme.colorScheme.primary.copy(alpha = .08f),
+            Surface(onClick = openCloud, color = MaterialTheme.colorScheme.primary.copy(alpha = .08f),
                 shape = MaterialTheme.shapes.medium, modifier = Modifier.padding(bottom = 10.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -96,7 +90,11 @@ internal fun MyMusic(local: List<Episode>, allowOnline: Boolean, visible: Boolea
             }
             Text(stringResource(message), Modifier.padding(top = 24.dp).align(Alignment.CenterHorizontally),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else key(tab) { MusicRows(songs, rememberLazyListState(), source = true) }
+        } else key(tab) {
+            val state = rememberLazyListState()
+            OnNavReselect(active) { state.scrollToItem(0) }
+            MusicRows(songs, state, source = true)
+        }
     }
     if (clear) AlertDialog(onDismissRequest = { clear = false }, title = { Text(stringResource(R.string.music_clear)) },
         confirmButton = { TextButton({ shelf.clearHistory(); clear = false }) { Text(stringResource(R.string.action_clear_confirm)) } },
@@ -136,7 +134,10 @@ internal fun MusicRows(songs: List<Episode>, scroll: LazyListState?, source: Boo
     val row: @Composable (Int, Episode) -> Unit = { index, ep ->
         val active = current?.id == ep.id
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).clickable { PlayerController.playOrToggle(ep, songs, "music") }
+            val status = if (active) stringResource(if (playing) R.string.queue_now else R.string.live_paused) else null
+            // selected 会让无障碍服务把当前行当成已选选项，移除再次点击的动作。
+            Row(Modifier.weight(1f).clickable(role = Role.Button) { PlayerController.playOrToggle(ep, songs, "music") }
+                .semantics { if (status != null) stateDescription = status }
                 .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 MusicIndex(index, active, playing)
                 Column(Modifier.weight(1f)) {

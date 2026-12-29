@@ -15,6 +15,7 @@ struct RootView: View {
     @ObservedObject private var store = NavigationStore.shared
     @State private var paths: [Tab: NavigationPath] = [:]
     @State private var modal: Tab?
+    @State private var temporaryPlayer = false
     @State private var temporaryPath = NavigationPath()
     @Environment(\.horizontalSizeClass) private var widthClass
     private var layout: NavScene { store.value.visible(settings.radioEnabled) }
@@ -27,6 +28,7 @@ struct RootView: View {
     @State private var discoverTopToken = 0
     @State private var inboxTopToken = 0
     @State private var libraryTopToken = 0
+    @State private var moduleTopTokens: [Tab: Int] = [:]
 
     init() {
         let radio = UserDefaults.standard.object(forKey: "radio_enabled") as? Bool ?? true
@@ -50,7 +52,7 @@ struct RootView: View {
         #endif
     }
 
-    @ViewBuilder private func page(_ route: Tab) -> some View {
+    @ViewBuilder private func page(_ route: Tab, playerSheet: Binding<Bool>) -> some View {
         switch route {
         case .discover:
             DiscoverView(scrollTopToken: discoverTopToken, active: tab == .discover && path(route).wrappedValue.isEmpty && !showPlayer)
@@ -60,13 +62,13 @@ struct RootView: View {
             LibraryView(scrollTopToken: libraryTopToken)
                 .navigationDestination(for: LibrarySection.self) { section in
                     LibrarySectionView(section: section, scrollTopToken: libraryTopToken)
-                        .miniPlayerInset(player: player, showPlayer: $showPlayer)
+                        .miniPlayerInset(player: player, showPlayer: playerSheet)
                 }
         case .settings: SettingsView()
         default:
             if route.validObject { PinnedDestination(route: route) }
             else if let section = LibrarySection.allCases.first(where: { String(describing: $0) == route.id }) {
-                LibrarySectionView(section: section, scrollTopToken: libraryTopToken)
+                LibrarySectionView(section: section, scrollTopToken: moduleTopTokens[route, default: 0])
             } else { Text("暂时无法打开此入口") }
         }
     }
@@ -75,14 +77,15 @@ struct RootView: View {
         switch route {
         case .discover: discoverTopToken += 1
         case .inbox: inboxTopToken += 1
-        default: libraryTopToken += 1
+        case .library: libraryTopToken += 1
+        default: moduleTopTokens[route, default: 0] += 1
         }
     }
     private var tabs: some View {
         TabView(selection: $tab) {
             ForEach(layout.items) { route in
                 TabRoot(path: path(route), showPlayer: $showPlayer) {
-                    page(route)
+                    page(route, playerSheet: $showPlayer)
                         .toolbar {
                             if !layout.items.contains(.settings) {
                                 ToolbarItem(placement: .topBarLeading) {
@@ -109,14 +112,16 @@ struct RootView: View {
                 }
             }
         }
-        .sheet(item: $modal, onDismiss: { temporaryPath = NavigationPath() }) { route in
-            TabRoot(path: $temporaryPath, showPlayer: $showPlayer) {
-                page(route).toolbar {
+        .sheet(item: $modal, onDismiss: { temporaryPath = NavigationPath(); temporaryPlayer = false }) { route in
+            TabRoot(path: $temporaryPath, showPlayer: $temporaryPlayer) {
+                page(route, playerSheet: $temporaryPlayer).toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("完成") { modal = nil }
                     }
                 }
             }
+            // 临时入口已经占用根视图的呈现层，播放器须从该入口展开。
+            .fullScreenCover(isPresented: $temporaryPlayer) { PlayerView() }
         }
         .modifier(NavigationRemovalNotice())
         .onReceive(NotificationCenter.default.publisher(for: NavigationStore.open)) { note in
@@ -189,7 +194,7 @@ struct RootView: View {
            let ep = env.history.history.first(where: { $0.episode.id == id })?.episode {
             player.prepare(ep)
         }
-        showPlayer = true
+        if modal != nil { temporaryPlayer = true } else { showPlayer = true }
     }
 }
 
@@ -243,6 +248,18 @@ private struct TabRoot<Content: View>: View {
     var body: some View {
         NavigationStack(path: $path) {
             content()
+                .navigationDestination(for: BiliUser.self) { up in
+                    BilibiliFollowSheet(embedded: true, profile: up)
+                        .navigationTitle(Text(verbatim: up.uname))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .miniPlayerInset(player: player, showPlayer: $showPlayer)
+                }
+                .navigationDestination(for: MusicDestination.self) { destination in
+                    MusicDiscovery(root: destination)
+                        .navigationTitle(Text(verbatim: destination.title))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .miniPlayerInset(player: player, showPlayer: $showPlayer)
+                }
                 .navigationDestination(for: Podcast.self) { PodcastDetailView(podcast: $0) }
                 .miniPlayerInset(player: player, showPlayer: $showPlayer)
         }

@@ -997,7 +997,6 @@
     <string name="mod_online">Online</string>
     <string name="mod_local">Local</string>
     <string name="mod_mine">My music</string>
-    <string name="mod_all">All destinations</string>
     <string name="mod_modules">Manage modules</string>
     <string name="mod_replace">Choose a destination to replace</string>
     <string name="mod_cancel">Cancel</string>
@@ -1045,8 +1044,8 @@
     <string name="mod_presets">Templates</string>
     <string name="mod_more">More actions</string>
     <string name="mod_quick">Quick access</string>
-    <string name="mod_quick_hint">Open a page without changing the bottom bar.</string>
-    <string name="mod_reset_hint">All three layouts will return to their defaults.</string>
+    <string name="mod_quick_hint">Open a page without changing your navigation.</string>
+    <string name="mod_reset_hint">Daily, Commute and Bedtime will return to their default layouts.</string>
     <string name="mod_cloud">Likes and playlists</string>
     <string name="mod_likes">Liked songs</string>
     <string name="mod_created">My playlist</string>

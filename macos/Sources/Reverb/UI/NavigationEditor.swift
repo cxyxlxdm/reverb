@@ -118,7 +118,6 @@ struct NavigationPreferences: View {
     @ObservedObject private var store = NavigationStore.shared
     @State private var editor = false
     @State private var showAll = false
-    @State private var confirmReset = false
     @State private var proposed: NavigationLayout?
     @State private var failed = false
 
@@ -132,9 +131,6 @@ struct NavigationPreferences: View {
                     .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).contentShape(Rectangle())
             }
         }
-        Divider().padding(.vertical, 6)
-        Button("重置全部布局", role: .destructive) { showAll = false; confirmReset = true }
-            .frame(minHeight: 30)
     }
 
     private var accent: Color { Theme.accent(settings.accentIndex) }
@@ -160,10 +156,16 @@ struct NavigationPreferences: View {
         }.padding(3).background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 13))
     }
 
-    private func row(_ title: LocalizedStringKey, _ symbol: String) -> some View {
+    private func row(_ title: LocalizedStringKey, _ symbol: String, hint: LocalizedStringKey? = nil) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).frame(width: 24).foregroundStyle(accent)
-            Text(title).foregroundStyle(.primary).multilineTextAlignment(.leading)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                if let hint {
+                    Text(hint).font(.caption).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Spacer(minLength: 4)
             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
         }.frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
@@ -178,7 +180,7 @@ struct NavigationPreferences: View {
                     .sheet(isPresented: $editor) { NavigationEditor(layout: store.value, radio: settings.radioEnabled) }
                 Divider().padding(.leading, 36)
                 #if os(macOS)
-                Button { showAll = true } label: { row("全部入口", "square.grid.2x2") }
+                Button { showAll = true } label: { row("快捷打开", "square.grid.2x2", hint: "临时打开页面，不改变导航。") }
                     .buttonStyle(.plain)
                     .popover(isPresented: $showAll) {
                         VStack(alignment: .leading, spacing: 0) { destinations }
@@ -186,7 +188,7 @@ struct NavigationPreferences: View {
                             .neutralInitialFocus()
                     }
                 #else
-                Menu { destinations } label: { row("全部入口", "square.grid.2x2") }
+                Menu { destinations } label: { row("快捷打开", "square.grid.2x2", hint: "临时打开页面，不改变导航。") }
                     .navigationMenuStyle()
                 #endif
             }
@@ -200,12 +202,6 @@ struct NavigationPreferences: View {
                 let target = next.visible(settings.radioEnabled).home.title(env)
                 Text(verbatim: store.value.sceneTitle + "  →  " + next.sceneTitle + "\n" +
                     NSLocalizedString("启动页", comment: "") + " · " + target)
-            }
-            .alert("重置全部布局", isPresented: $confirmReset) {
-                Button("取消", role: .cancel) {}
-                Button("重置全部布局", role: .destructive) {
-                    do { try store.commit(store.value, reset: true); failed = false } catch { failed = true }
-                }
             }
             if store.problem != nil {
                 Text("布局无法读取，正在使用备用布局")
@@ -228,6 +224,7 @@ struct NavigationEditor: View {
     @State private var dragSession = UUID().uuidString
     @State private var replacing: NavRoute?
     @State private var discarding = false
+    @State private var confirmReset = false
     @State private var failed = false
     @State private var conflict = false
     let radio: Bool
@@ -243,10 +240,10 @@ struct NavigationEditor: View {
         fn(&next)
         if next != draft { undo.append(draft); draft = next }
     }
-    private func save() {
+    private func save(reset: Bool = false) {
         var next = baseline
         next.scene = draft
-        do { try store.commit(next); dismiss() }
+        do { try store.commit(next, reset: reset); dismiss() }
         catch NavigationStore.Problem.conflict { conflict = true }
         catch NavigationStore.Problem.newer { conflict = true }
         catch { failed = true }
@@ -406,7 +403,13 @@ struct NavigationEditor: View {
                 action("撤销", "arrow.uturn.backward") { if let last = undo.popLast() { draft = last } }
                     .disabled(undo.isEmpty).opacity(undo.isEmpty ? 0.35 : 1)
             }
-            ScrollView { editorContents }
+            ScrollView {
+                editorContents
+                Button("重置全部布局") { confirmReset = true }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .frame(minHeight: touch).padding(.top, 12)
+                    .accessibilityIdentifier("navigation.reset")
+            }
             Divider()
             if conflict {
                 Text("布局已更新，请重新载入")
@@ -424,7 +427,7 @@ struct NavigationEditor: View {
                 Text("启动页").foregroundStyle(.secondary)
                 Text(verbatim: draft.home.title(env)).lineLimit(1)
                 Spacer()
-                Button(action: save) {
+                Button { save() } label: {
                     Text(failed ? "重试" : "保存布局").font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 20).frame(minHeight: touch)
                         .foregroundStyle(.white).background(Theme.buttonFill(accent), in: Capsule())
@@ -441,6 +444,12 @@ struct NavigationEditor: View {
         .interactiveDismissDisabled(draft != original)
         #endif
         // iOS 的弹出菜单可能隐藏取消项，草稿确认需要同时展示两个选择。
+        .alert("重置全部布局", isPresented: $confirmReset) {
+            Button("取消", role: .cancel) {}
+            Button("重置全部布局", role: .destructive) { save(reset: true) }
+        } message: {
+            Text("日常、通勤和睡前都会恢复默认布局。")
+        }
         .alert("放弃修改", isPresented: $discarding) {
             Button("放弃修改", role: .destructive) { dismiss() }
             Button("继续编辑", role: .cancel) {}

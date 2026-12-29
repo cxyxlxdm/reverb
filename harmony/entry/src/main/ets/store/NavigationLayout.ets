@@ -50,6 +50,13 @@ export function repair(raw: NavScene, music: boolean, bili: boolean, online: boo
   }
   return scene(ids, raw.home, !online && raw.musicLanding === 'online' ? 'local' : raw.musicLanding);
 }
+// 返回先退出候选选择，只有从编辑首页退出才判断是否丢弃草稿。
+export function editorBack(adding: string, draft: NavScene, history: NavScene[]): string {
+  if (adding.length > 0) return 'cancelReplacement';
+  if (history.length > 0 && JSON.stringify(draft) !== JSON.stringify(history[0])) return 'confirmDiscard';
+  return 'close';
+}
+
 export function addTarget(old: NavScene, id: string, replacing: string = ''): NavScene {
   if (old.items.includes(id) || !allowed(id, true, true)) return old;
   const ids = old.items.slice();

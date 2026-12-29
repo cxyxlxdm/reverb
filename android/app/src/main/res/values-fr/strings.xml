@@ -997,7 +997,6 @@
     <string name="mod_online">En ligne</string>
     <string name="mod_local">Local</string>
     <string name="mod_mine">Ma musique</string>
-    <string name="mod_all">Toutes les pages</string>
     <string name="mod_modules">Gérer les modules</string>
     <string name="mod_replace">Choisir la page à remplacer</string>
     <string name="mod_cancel">Annuler</string>
@@ -1045,8 +1044,8 @@
     <string name="mod_presets">Modèles</string>
     <string name="mod_more">Autres actions</string>
     <string name="mod_quick">Accès rapide</string>
-    <string name="mod_quick_hint">Ouvrez une page sans modifier la barre de navigation.</string>
-    <string name="mod_reset_hint">Les trois dispositions seront réinitialisées.</string>
+    <string name="mod_quick_hint">Ouvrez une page sans modifier la navigation.</string>
+    <string name="mod_reset_hint">Les dispositions Quotidien, Trajet et Coucher seront réinitialisées.</string>
     <string name="mod_cloud">Favoris et playlists</string>
     <string name="mod_likes">Titres aimés</string>
     <string name="mod_created">Ma playlist</string>

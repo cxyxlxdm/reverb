@@ -7,6 +7,33 @@ final class DesktopNavigationTests: XCTestCase {
         Podcast(id: name, title: name, author: "", artworkUrl: "", feedUrl: "")
     }
 
+    func testPlaylistReturnsToItsOwnListAcrossColumnChanges() {
+        for parent: MusicDestination in [.cloud, .lists, .category("民谣")] {
+            var nav = DesktopNavigation(home: .music)
+            nav[.music].append(.music(parent))
+            nav[.music].append(.music(.playlist(id: "42", title: "夜航")))
+            XCTAssertEqual(nav.detail?.title, "夜航")
+            nav.select(.library)
+            XCTAssertNil(nav.detail)
+            nav.select(.music)
+            nav[.music].removeLast()
+            XCTAssertEqual(nav.detail, .music(parent))
+            nav.select(.music)
+            XCTAssertNil(nav.detail)
+        }
+    }
+
+    func testStatsUseLibraryStackAndStayOutOfOtherColumns() {
+        var nav = DesktopNavigation(home: .library)
+        nav[.library].append(.listenStats)
+        XCTAssertEqual(nav.detail, .listenStats)
+        nav.select(.discover)
+        XCTAssertNil(nav.detail)
+        nav.select(.library)
+        XCTAssertEqual(nav[.library].popLast(), .listenStats)
+        XCTAssertNil(nav.detail)
+    }
+
     func testTwoWindowsReorderRemovalAndSceneChange() {
         var left = DesktopNavigation(home: .music)
         var right = DesktopNavigation(home: .inbox)
@@ -16,13 +43,13 @@ final class DesktopNavigationTests: XCTestCase {
         layout.move(.music, to: 0)
         left.reconcile(layout, reset: false)
         right.reconcile(layout, reset: false)
-        XCTAssertEqual(left.detail?.id, "左窗")
-        XCTAssertEqual(right.detail?.id, "右窗")
+        XCTAssertEqual(left.detail?.title, "左窗")
+        XCTAssertEqual(right.detail?.title, "右窗")
         layout.remove(.inbox)
         left.reconcile(layout, reset: false)
         right.reconcile(layout, reset: false)
         XCTAssertEqual(left.current, .music)
-        XCTAssertEqual(left.detail?.id, "左窗")
+        XCTAssertEqual(left.detail?.title, "左窗")
         XCTAssertEqual(right.current, .library)
         XCTAssertNil(right.detail)
         XCTAssertFalse(right.visited.contains(.inbox))
@@ -40,7 +67,7 @@ final class DesktopNavigationTests: XCTestCase {
         nav.showDiscovery()
         XCTAssertEqual(nav.current, .discover)
         XCTAssertNil(nav.detail)
-        XCTAssertEqual(nav[.library].last?.id, "音阁")
+        XCTAssertEqual(nav[.library].last?.title, "音阁")
 
         var custom = DesktopNavigation(home: .inbox)
         custom.showDiscovery()

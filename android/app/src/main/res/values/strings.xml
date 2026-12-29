@@ -1021,7 +1021,6 @@
     <string name="mod_online">在线</string>
     <string name="mod_local">本地</string>
     <string name="mod_mine">我的音乐</string>
-    <string name="mod_all">全部入口</string>
     <string name="mod_modules">管理模块</string>
     <string name="mod_replace">选择要替换的入口</string>
     <string name="mod_cancel">取消</string>
@@ -1069,7 +1068,7 @@
     <string name="mod_presets">布局模板</string>
     <string name="mod_more">更多操作</string>
     <string name="mod_quick">快捷打开</string>
-    <string name="mod_quick_hint">直接打开页面，不改变底部导航。</string>
+    <string name="mod_quick_hint">临时打开页面，不改变导航。</string>
     <string name="mod_reset_hint">日常、通勤和睡前都会恢复默认布局。</string>
     <string name="mod_cloud">收藏与歌单</string>
     <string name="mod_likes">我喜欢的音乐</string>

@@ -59,6 +59,46 @@ enum LocalMusic {
     }
 }
 
+#if os(iOS)
+private enum ModuleTopKey: EnvironmentKey { static let defaultValue = 0 }
+private enum ModuleVisibleKey: EnvironmentKey { static let defaultValue = true }
+extension EnvironmentValues {
+    var moduleTopToken: Int {
+        get { self[ModuleTopKey.self] }
+        set { self[ModuleTopKey.self] = newValue }
+    }
+    var modulePageVisible: Bool {
+        get { self[ModuleVisibleKey.self] }
+        set { self[ModuleVisibleKey.self] = newValue }
+    }
+}
+#endif
+
+/// 回顶只交给当前纵向列表。横向分页器及离屏列表保持原来的阅读位置。
+struct ModuleScrollView<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    #if os(iOS)
+    @Environment(\.moduleTopToken) private var token
+    @Environment(\.modulePageVisible) private var active
+    #endif
+
+    var body: some View {
+        #if os(iOS)
+        ScrollViewReader { reader in
+            ScrollView {
+                Color.clear.frame(height: 0).id("module-top")
+                content()
+            }
+            .onChange(of: token) { _, _ in
+                if active { reader.scrollTo("module-top", anchor: .top) }
+            }
+        }
+        #else
+        ScrollView { content() }
+        #endif
+    }
+}
+
 struct MusicLibraryView: View {
     @EnvironmentObject var player: PlayerController
     @EnvironmentObject var settings: SettingsStore
@@ -394,7 +434,14 @@ struct MusicSearchField: View {
             Button(action: submit) {
                 Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
             }.accessibilityLabel(Text("搜索音乐")).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            TextField(hint, text: $text).textFieldStyle(.plain).focused(focus)
+            Group {
+                #if os(iOS)
+                TextField(hint, text: $text, prompt: Text(hint).foregroundColor(.primary.opacity(0.66)))
+                #else
+                TextField(hint, text: $text)
+                #endif
+            }
+                .textFieldStyle(.plain).focused(focus)
                 .submitLabel(.search)
                 .onSubmit(of: [.text, .search], submit)
                 .submitScope()
@@ -876,7 +923,7 @@ struct MusicTrackList: View {
     let items: [Episode]
     var remove: ((Episode) -> Void)?
     var body: some View {
-        ScrollView {
+        ModuleScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, ep in
                     MusicTrackRow(index: index, items: items, showSource: remove == nil, remove: remove.map { action in { action(ep) } })
@@ -892,17 +939,64 @@ struct MusicTrackList: View {
     }
 }
 
+private struct QueueCurrentFrame: PreferenceKey {
+    static let defaultValue: CGRect? = nil
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
+        if let next = nextValue() { value = next }
+    }
+}
+
 struct MusicQueueSheet: View {
     @EnvironmentObject var player: PlayerController
     @Environment(\.dismiss) private var dismiss
+    @State private var located = false
+    @State private var visible = false
+
     var body: some View {
-        VStack {
-            HStack {
-                Text("播放列表").font(.headline)
-                Spacer()
-                Button("完成") { dismiss() }
-            }.padding(.vertical, 10)
-            MusicTrackList(items: player.musicQueue)
+        let items = player.musicQueue
+        let current = items.firstIndex { $0.id == player.current?.id }
+        ScrollViewReader { proxy in
+            VStack {
+                HStack {
+                    Text("播放列表").font(.headline)
+                    Spacer()
+                    if let current, !visible {
+                        Button {
+                            withAnimation { proxy.scrollTo(current, anchor: .center) }
+                        } label: {
+                            Label("正在播放", systemImage: "scope")
+                        }
+                    }
+                    Button("完成") { dismiss() }
+                }.padding(.vertical, 10)
+                GeometryReader { viewport in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(items.indices, id: \.self) { index in
+                                MusicTrackRow(index: index, items: items, showSource: true)
+                                    .background {
+                                        if index == current {
+                                            GeometryReader { row in
+                                                Color.clear.preference(key: QueueCurrentFrame.self,
+                                                    value: row.frame(in: .named("queue-viewport")))
+                                            }
+                                        }
+                                    }
+                            }
+                        }
+                    }
+                    .coordinateSpace(name: "queue-viewport")
+                    .onPreferenceChange(QueueCurrentFrame.self) { frame in
+                        visible = frame.map { $0.maxY > 0 && $0.minY < viewport.size.height } ?? false
+                    }
+                    .onAppear {
+                        // 只在打开时定位。切歌、浏览队列或从歌单编辑返回都不抢滚动位置。
+                        guard !located else { return }
+                        located = true
+                        if let current { proxy.scrollTo(current, anchor: .center) }
+                    }
+                }
+            }
         }.padding()
         #if os(macOS)
         .frame(width: 480, height: 540)

@@ -31,6 +31,7 @@ import {
 } from '../view/BottomBar';
 import { DissolveParticles, DissolveState } from '../view/DissolveParticles';
 import { hdsMaterial, HdsTabs } from '@kit.UIDesignKit';
+import { BiliBackHandler } from '../view/BilibiliPanel';
 import { LibraryPage } from '../view/LibraryPage';
 import { SettingsPage } from '../view/SettingsPage';
 import { PrivacyConsentPage } from '../view/PrivacyConsentPage';
@@ -55,6 +56,10 @@ import { TapGuard } from '../util/TapGuard';
  * 太宽会把"点一下没反应、再补一下"读成双击,太窄又要求手速。
  */
 const TAB_DOUBLE_TAP_MS: number = 380;
+
+interface MusicChart {
+  genre: string;
+}
 
 /// 顶层外壳:Navigation 承载全屏页(频道详情等),内页是「发现 / 电台 / 追更 / 音阁」四 tab。
 /// 与 Android 一致的取舍:全屏页整体转场,底部栏不产生占位跳动。
@@ -180,6 +185,8 @@ struct Index {
   /// 不参与渲染。之前用 @State,每次进出子页都额外触发 Index 整页重渲(导航 + 播放条),
   /// 返回时明显发卡 —— 见 2026-12-17 的性能记录。
   private libSection: string = '';
+  private mainBiliBack: BiliBackHandler = new BiliBackHandler();
+  private detailBiliBack: BiliBackHandler = new BiliBackHandler();
   /// 状态栏 / 导航条避让高度(px→vp)。窗口设了全屏布局,故需自行避让。
   @State topInset: number = 0;
   @State bottomInset: number = 0;
@@ -530,7 +537,14 @@ struct Index {
   }
 
   /// 子页交给 Navigation，其他根页先回到场景启动页。
+  private openChart(genre: string, done: () => void): void {
+    if (!this.settings.audiusEnabled) return;
+    const chart: MusicChart = { genre: genre };
+    this.stack.pushPathByName('music_chart', chart, () => done());
+  }
+
   onBackPress(): boolean {
+    if (this.stack.size() === 0 && this.kinds[this.tabKind] === 'bilibili' && this.mainBiliBack.handle()) return true;
     if (this.stack.size() === 0 && this.tabKind !== this.kindOf(NavStore.current().home)) {
       this.selectTarget(NavStore.current().home);
       return true;
@@ -625,7 +639,9 @@ struct Index {
   @Builder
   destination(name: string, _param: object) {
     if (name === 'temporary') {
-      NavDestination() { this.targetPage(this.temporary) }.onDisAppear(() => { this.temporary = ''; })
+      NavDestination() { this.targetPage(this.temporary) }
+        .onBackPressed(() => this.temporary === 'bilibili' && this.mainBiliBack.handle())
+        .onDisAppear(() => { this.temporary = ''; })
         .hideTitleBar(true).padding({ top: this.topInset, bottom: this.bottomInset })
         .backgroundColor(this.scheme().background)
     } else if (name === 'settings') {
@@ -730,34 +746,45 @@ struct Index {
       .padding({ top: this.topInset, bottom: this.bottomInset })
       .backgroundColor(this.scheme().background)
     }
-    else if (name === 'library_section') {
+    else if (name === 'library_section' || name === 'music_chart') {
       // 音阁子页(订阅 / 收藏 / 下载 / 待播 / 历史 / 批注 / 哔哩哔哩 / 电台):
       // 全屏页,底栏收起,悬浮迷你条常驻 —— 与 Android `library/{section}` 路由同形。
       NavDestination() {
         Stack({ alignContent: Alignment.Bottom }) {
-          LibraryPage({
-            scheme: this.scheme(),
-            fontScale: this.fontScale(),
-            initialSection: this.libSection,
-            stamps: this.stamps, listenStats: this.listenStats,
-            onBack: () => { this.stack.pop(); },
-            player: this.player,
-            settings: this.settings,
-            subscriptions: this.subscriptions,
-            inbox: this.inbox,
-            stations: this.stations,
-            favorites: this.favorites,
-            downloads: this.downloads,
-            history: this.history,
-            notes: this.notes,
-            downloadManager: this.downloadManager,
-            bottomPad: this.player.current === null
-              ? this.bottomInset : this.detailLanding() + MINI_H,
-            onOpenPodcast: (p: Podcast) => this.openPodcast(p),
-            onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
-            onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
-            onPlayNote: (n: EpisodeNote) => this.playNote(n)
-          })
+          if (name === 'music_chart') {
+            Column() {
+              TopBar({ title: (_param as MusicChart).genre || L.s('rec_week'), scheme: this.scheme(),
+                fontScale: this.fontScale(), onBack: () => { this.stack.pop(); } })
+              MusicLibrary({ fontScale: this.fontScale(), chartGenre: (_param as MusicChart).genre, online: this.settings.audiusEnabled,
+                player: this.player, scheme: this.scheme(),
+                bottomPad: this.player.current === null ? this.bottomInset : this.detailLanding() + MINI_H })
+            }.height('100%').width('100%')
+          } else {
+            LibraryPage({
+              scheme: this.scheme(),
+              fontScale: this.fontScale(),
+              initialSection: this.libSection, biliBack: this.detailBiliBack,
+              onOpenChart: (genre: string, done: () => void) => this.openChart(genre, done),
+              stamps: this.stamps, listenStats: this.listenStats,
+              onBack: () => { this.stack.pop(); },
+              player: this.player,
+              settings: this.settings,
+              subscriptions: this.subscriptions,
+              inbox: this.inbox,
+              stations: this.stations,
+              favorites: this.favorites,
+              downloads: this.downloads,
+              history: this.history,
+              notes: this.notes,
+              downloadManager: this.downloadManager,
+              bottomPad: this.player.current === null
+                ? this.bottomInset : this.detailLanding() + MINI_H,
+              onOpenPodcast: (p: Podcast) => this.openPodcast(p),
+              onOpenChannel: (feedUrl: string) => this.openPodcastByFeed(feedUrl),
+              onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag),
+              onPlayNote: (n: EpisodeNote) => this.playNote(n)
+            })
+          }
           if (this.player.current !== null) {
             MiniPlayerBar({
               side: navMargin(this.windowWVp),
@@ -775,6 +802,7 @@ struct Index {
         .width('100%')
         .height('100%')
       }
+      .onBackPressed(() => name === 'library_section' && this.libSection === 'bilibili' && this.detailBiliBack.handle())
       .hideTitleBar(true)
       .padding({ top: this.topInset })
       .backgroundColor(this.scheme().background)
@@ -1128,7 +1156,7 @@ struct Index {
         TopBar({ title: navLabel(id), scheme: this.scheme(), fontScale: this.fontScale(), rootSettings: true,
           onBack: () => { this.stack.pushPathByName('settings', null); } })
         if (NavigationObjects.playlistName(id)) {
-          MusicLibrary({ pinned: id, online: this.settings.audiusEnabled, player: this.player,
+          MusicLibrary({ fontScale: this.fontScale(), pinned: id, online: this.settings.audiusEnabled, player: this.player,
             scheme: this.scheme(), bottomPad: this.underBarPad() })
         } else {
           Text(L.s('mod_unavailable')).fontColor(this.scheme().onSurfaceVariant)
@@ -1211,7 +1239,8 @@ struct Index {
         stamps: this.stamps, listenStats: this.listenStats,
         onOpenFootprint: () => { this.stack.pushPathByName('footprint', null); },
         onOpenSettings: () => { this.stack.pushPathByName('settings', null); },
-        initialSection: this.sectionFor(id),
+        initialSection: this.sectionFor(id), biliBack: this.mainBiliBack,
+        onOpenChart: (genre: string, done: () => void) => this.openChart(genre, done),
         onBack: () => { this.stack.pushPathByName('settings', null); },
         scheme: this.scheme(),
         fontScale: this.fontScale(),

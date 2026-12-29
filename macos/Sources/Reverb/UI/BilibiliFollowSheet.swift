@@ -21,10 +21,13 @@ struct BilibiliFollowSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// 内嵌在音阁「哔哩哔哩」段时为 true:不显示关闭按钮、不限死 sheet 尺寸。
     var embedded: Bool = false
+    var profile: BiliUser?
 
     @State private var auth: BilibiliAuthStore.Auth?
     @State private var qr: QrLogin?
     @State private var qrMessage = ""
+    @State private var qrRefresh = 0
+    @State private var qrLoading = false
     @State private var feed: [Episode] = []
     @State private var following = BiliFollowingList()
     @State private var followQuery = ""
@@ -32,6 +35,7 @@ struct BilibiliFollowSheet: View {
     @State private var upVideos: [Episode] = []
     #if os(macOS)
     @Environment(\.libraryReading) private var reading
+    @Environment(\.columnActive) private var columnActive
     #endif
     @State private var tab = 0
     @State private var busy = false
@@ -119,6 +123,16 @@ struct BilibiliFollowSheet: View {
     }
 
     var body: some View {
+        if let profile {
+            VStack { upPage(profile) }
+                .padding(16)
+                .task(id: profile.mid) { await openUp(profile) }
+        } else {
+            accountOrFeed
+        }
+    }
+
+    @ViewBuilder private var accountOrFeed: some View {
         #if os(iOS)
         if embedded {
             content
@@ -133,11 +147,8 @@ struct BilibiliFollowSheet: View {
 
     private var content: some View {
         VStack(spacing: 12) {
-            #if os(iOS)
-            // 音阁子页已有系统导航栏，弹窗和 UP 主页仍需自己的标题与返回操作。
-            if !embedded || selectedUp != nil { header }
-            #else
-            header
+            #if os(macOS)
+            if !embedded { header }
             #endif
 
             if let auth {
@@ -184,6 +195,10 @@ struct BilibiliFollowSheet: View {
         .preferredColorScheme(embedded ? nil : Theme.colorScheme(settings.themeMode))
         .onReceive(env.repository.biliAuthStore.$auth) { account in
             if auth != account {
+                // 只有账号变化才重置分段。从 UP 主页返回时保留「我的关注」和搜索词。
+                #if os(iOS)
+                tab = 0
+                #endif
                 following = BiliFollowingList()
                 followQuery = ""
                 followingLoadingMore = false
@@ -201,15 +216,10 @@ struct BilibiliFollowSheet: View {
         .task(id: auth?.mid) {
             #if os(macOS)
             tab = reading?.videoSection(account: env.repository.biliAuthStore.auth?.mid) ?? 0
-            #else
-            tab = 0
             #endif
             if auth == nil {
                 if hot.isEmpty { await loadHot() }
-                #if os(macOS)
-                if loginMode == .qr { await generateQr() }
-                #endif
-            } else {
+            } else if tab == 0 || feed.isEmpty {
                 await reload()
             }
         }
@@ -221,7 +231,25 @@ struct BilibiliFollowSheet: View {
         }
         .sheet(isPresented: $showLoginDialog) { accountPanel }
         #else
-        .task(id: qr?.qrcodeKey) { await pollLoop() }
+        .toolbar {
+            if embedded && columnActive {
+                ToolbarItem(placement: .primaryAction) {
+                    if let auth {
+                        Menu {
+                            Text(verbatim: auth.uname)
+                            Button("退出登录", role: .destructive) { signOut() }
+                        } label: {
+                            Label(auth.uname, systemImage: "person.crop.circle.fill")
+                        }
+                        .help(Text(verbatim: auth.uname))
+                    } else {
+                        Button { showLoginDialog = true } label: {
+                            Label("关联 B 站账号", systemImage: "person.crop.circle")
+                        }.help("关联 B 站账号")
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $showLoginDialog) { loginDialog }
         #endif
     }
@@ -247,9 +275,6 @@ struct BilibiliFollowSheet: View {
                         .pickerStyle(.segmented)
                         if loginMode == .qr {
                             loginPane
-                                .task { await generateQr() }
-                                .task(id: qr?.qrcodeKey) { await pollLoop() }
-                                .onDisappear { qr = nil }
                         } else {
                             SmsLoginView { showLoginDialog = false }
                         }
@@ -288,8 +313,9 @@ struct BilibiliFollowSheet: View {
                 Text(NSLocalizedString("短信登录", comment: "")).tag(LoginMode.sms)
             }
             .pickerStyle(.segmented)
-            if loginMode == .qr { loginPane }
-            else { SmsLoginView { showLoginDialog = false } }
+            if loginMode == .qr {
+                loginPane
+            } else { SmsLoginView { showLoginDialog = false } }
         }
         .padding(16)
         .frame(minWidth: 360, idealWidth: 420, minHeight: 340, idealHeight: 440)
@@ -323,20 +349,25 @@ struct BilibiliFollowSheet: View {
             }
             HStack {
                 Button(NSLocalizedString("刷新二维码", comment: "")) {
-                    Task { await generateQr() }
+                    qrRefresh += 1
                 }
-                if busy { ProgressView().controlSize(.small) }
+                .disabled(qrLoading)
+                if qrLoading { ProgressView().controlSize(.small) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func generateQr() async {
-        busy = true
-        qrMessage = ""
-        qr = await source.qrcodeGenerate()
-        if qr == nil { qrMessage = NSLocalizedString("登录失败，请重试", comment: "") }
-        busy = false
+        .task(id: qrRefresh) {
+            qrLoading = true
+            qrMessage = ""
+            qr = nil
+            let code = await source.qrcodeGenerate()
+            guard !Task.isCancelled else { return }
+            qrLoading = false
+            qr = code
+            if code == nil { qrMessage = NSLocalizedString("登录失败，请重试", comment: "") }
+        }
+        .task(id: qr?.qrcodeKey) { await pollLoop() }
+        .onDisappear { qr = nil }
     }
 
     /// 每 2 秒问一次。成功时 `qrcodePoll` 自己落凭证,这里只等 `@Published auth` 变。
@@ -347,6 +378,7 @@ struct BilibiliFollowSheet: View {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard !Task.isCancelled, let current = qr?.qrcodeKey, current == key else { return }
             let result = await source.qrcodePoll(key)
+            guard !Task.isCancelled, qr?.qrcodeKey == key else { return }
             switch result.state {
             case .waiting: qrMessage = NSLocalizedString("等待扫码", comment: "")
             case .scanned: qrMessage = NSLocalizedString("已扫码，请在 App 里确认", comment: "")
@@ -477,6 +509,7 @@ struct BilibiliFollowSheet: View {
         upLoadingMore = true
         let next = upPage + 1
         let got = await source.fetchUpVideos(mid: up.mid, pn: next)
+        guard selectedUp == up, !Task.isCancelled else { return }
         if let got {
             if !got.isEmpty {
                 upVideos = BilibiliSource.appendUniqueEpisodes(upVideos, got)
@@ -494,12 +527,14 @@ struct BilibiliFollowSheet: View {
 
     private func openUp(_ up: BiliUser) async {
         selectedUp = up
+        upLoadingMore = false
         busy = true
         upPage = 1
         upHasMore = false
         upMoreFailed = false
         upLoadFailed = false
         let first = await source.fetchUpVideos(mid: up.mid)
+        guard !Task.isCancelled, selectedUp == up else { return }
         upVideos = first ?? []
         upLoadFailed = first == nil
         upHasMore = upVideos.count >= 30
@@ -519,7 +554,7 @@ struct BilibiliFollowSheet: View {
             Text(empty).font(.subheadline).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
+            ModuleScrollView {
                 LazyVStack(spacing: 8) {
                     ForEach(list) { ep in
                         Button { player.playOrToggle(ep, queue: list) } label: {
@@ -603,19 +638,30 @@ struct BilibiliFollowSheet: View {
         }
     }
 
+    @ViewBuilder private func creatorLink(_ up: BiliUser) -> some View {
+        let label = HStack(spacing: 10) {
+            Text(verbatim: up.uname).font(.subheadline).lineLimit(1)
+            Spacer()
+            Image(systemName: "chevron.right").foregroundStyle(.secondary)
+        }
+        .frame(minHeight: 44).contentShape(Rectangle())
+        #if os(macOS)
+        if embedded {
+            NavigationLink(value: DesktopPage.creator(up)) { label }
+        } else {
+            Button { Task { await openUp(up) } } label: { label }
+        }
+        #else
+        NavigationLink(value: up) { label }
+        #endif
+    }
+
     private func followingRows(_ matches: [BiliUser], filtering: Bool) -> some View {
-        ScrollView {
+        ModuleScrollView {
             LazyVStack(spacing: 8) {
                 ForEach(matches) { up in
-                    Button { Task { await openUp(up) } } label: {
-                        HStack(spacing: 10) {
-                            Text(up.uname).font(.subheadline).lineLimit(1)
-                            Spacer()
-                            Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    creatorLink(up)
+                        .buttonStyle(.plain)
                     #if os(macOS)
                     .libraryRow(up.id)
                     #endif

@@ -1,0 +1,62 @@
+.author-links{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;
+  max-width:564px;margin:0 auto 26px
+}
+.author-links a{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  margin:0;min-height:46px;padding:8px 14px;border-radius:14px;
+  border:1px solid var(--line);background:var(--surface);
+  text-decoration:none;color:var(--fg);font-weight:500;font-size:14.5px;line-height:1.45
+}
+.author-links svg{width:19px;height:19px;color:var(--accent);flex:none}
+.author-links a:hover{border-color:var(--accent)}
+.author-links a:focus-visible,.author-card button:focus-visible{
+  outline:2px solid var(--accent);outline-offset:3px
+}
+@media(max-width:580px){
+  .author-links{gap:clamp(6px,2vw,10px)}
+  .author-links a{
+    flex-direction:column;gap:5px;padding:10px 2px;
+    font-size:clamp(12px,3.45vw,14px);overflow-wrap:anywhere
+  }
+  .author-links .account-name{display:none}
+}
+html:has(.author-card[open]){overflow:hidden}
+.author-card{
+  padding:0;border:0;border-radius:20px;background:white;
+  width:min(400px,calc(100vw - 32px),calc(75vh - 24px));
+  max-height:calc(100vh - 32px)
+}
+.author-card::backdrop{background:rgba(5,16,15,.66)}
+#wechat-card img{display:block;width:100%;height:auto}
+.author-card button{
+  position:absolute;right:0;top:0;width:44px;height:44px;
+  border:0;border-radius:50%;background:transparent;color:#555;
+  font-size:24px;cursor:pointer
+}
+.author-card button:focus-visible{outline-offset:-6px}
+.author-card:not([open]){display:none}
+
+#xiaohongshu-card{
+  width:min(320px,calc(100vw - 32px));padding:24px 12px 16px;
+  text-align:center;color:#605f5a;font-size:15px
+}
+#xiaohongshu-card strong{display:block;font-size:22px;color:#22201c}
+#xiaohongshu-card span{user-select:all}
+#xiaohongshu-card a{
+  display:inline-block;padding:9px 20px;border-radius:999px;
+  background:#286e62;color:white;font-weight:500;text-decoration:none
+}
+/* 在原始 938 × 1280 名片中展示右下角二维码，四周保留白边。 */
+.profile-qr{margin:4px auto 8px}
+.profile-qr img{display:block;margin:auto;width:232px;height:232px;object-fit:none;object-position:-634px -976px}
+@media(max-height:445px) and (min-width:520px){
+  #xiaohongshu-card[open]{
+    display:grid;grid-template-columns:232px 1fr;grid-template-rows:1fr auto 1fr;
+    width:486px;padding:14px 10px
+  }
+  #xiaohongshu-card form{position:absolute;right:0;top:0}
+  #xiaohongshu-card strong{align-self:end}
+  #xiaohongshu-card a{place-self:start center;margin-top:18px}
+  .profile-qr{grid-area:1 / 1 / 4 / 2;margin:0}
+}

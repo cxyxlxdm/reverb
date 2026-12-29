@@ -9,6 +9,7 @@ import com.yuyin.reverb.data.local.MusicShelf
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -61,7 +62,9 @@ import java.io.File
 fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val settings = (context.applicationContext as com.yuyin.reverb.ReverbApp).container.settingsStore
+    val container = (context.applicationContext as com.yuyin.reverb.ReverbApp).container
+    val settings = container.settingsStore
+    val auth by container.neteaseAuthStore.auth.collectAsState()
     val thirdParty by settings.thirdPartyContentEnabled.collectAsState()
     val browse = viewModel<MusicBrowseModel>()
     val tabs = if (thirdParty) listOf(R.string.music_tab_online, R.string.music_tab_local, R.string.music_mine)
@@ -75,7 +78,10 @@ fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
             keys.getOrNull(it)?.let { key -> navigation.rememberPage(active, key) }
         }
     }
-    var login by remember { mutableStateOf(false) }
+    // 子页独占标题栏，退回时还原标签、筛选和滚动位置。歌单数据不写入 Bundle。
+    val pages = rememberSaveableStateHolder()
+    var destination by key(thirdParty, auth?.savedAt) { rememberSaveable { mutableStateOf<MusicScreen?>(null) } }
+    val open: (MusicScreen) -> Unit = { destination = it }
     fun close() {
         if (!root) browse.reset()
         onBack()
@@ -114,60 +120,68 @@ fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
     LaunchedEffect(pager) { androidx.compose.runtime.snapshotFlow { pager.currentPage }.collect { focus.clearFocus() } }
     LaunchedEffect(thirdParty) {
         if (!thirdParty) {
-            login = false
             browse.reset()
         }
     }
     Column(Modifier.fillMaxSize()) {
-        if (login && thirdParty) {
-            BackHandler { login = false }
-            androidx.compose.runtime.CompositionLocalProvider(LocalNavSettings provides false) {
-                NeteaseLogin((context.applicationContext as com.yuyin.reverb.ReverbApp).container.neteaseSource) { login = false }
+        val page = destination
+        if (thirdParty && page != null) {
+            val back = { destination = null }
+            CompositionLocalProvider(LocalNavSettings provides false) {
+                if (page is MusicScreen.Login) {
+                    BackHandler(onBack = back)
+                    NeteaseLogin(container.neteaseSource, back)
+                } else if (page is MusicDestination) {
+                    DiscoveryPage(page, container.neteaseSource, back)
+                }
             }
             return@Column
         }
-        MusicHeader(browse, ::close, tabs, pager, select, { login = true }) {
-            if (files.isNotEmpty()) TextButton(importMusic, enabled = !busy) {
-                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                Text(stringResource(R.string.lib_music_add))
+        pages.SaveableStateProvider("music") {
+            MusicHeader(browse, ::close, tabs, pager, select, { open(MusicScreen.Login) }) {
+                if (files.isNotEmpty()) TextButton(importMusic, enabled = !busy) {
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                    Text(stringResource(R.string.lib_music_add))
+                }
             }
-        }
-        HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top,
-            beyondBoundsPageCount = tabs.lastIndex, key = { tabs[it] }) { index ->
-            when (tabs[index]) {
-                R.string.music_tab_online -> OnlineMusicPanel(browse, pager.currentPage == index)
-                R.string.music_mine -> MyMusic(local, thirdParty, pager.currentPage == index)
-                else -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (failed) Text(stringResource(R.string.lib_music_failed), color = MaterialTheme.colorScheme.error)
-                    if (files.isEmpty()) {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                            .padding(bottom = LocalGlassBottomPad.current + 28.dp, top = 24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            RecordArt(144)
-                            Spacer(Modifier.height(24.dp))
-                            Text(stringResource(R.string.music_empty), style = MaterialTheme.typography.titleLarge)
-                            Text(stringResource(R.string.music_hint), Modifier.widthIn(max = 320.dp).padding(top = 8.dp),
-                                textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(importMusic, Modifier.padding(top = 24.dp).heightIn(min = 48.dp), colors = actionButtonColors(), enabled = !busy) {
-                                Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.lib_music_add))
+            HorizontalPager(pager, Modifier.weight(1f), verticalAlignment = Alignment.Top,
+                beyondBoundsPageCount = tabs.lastIndex, key = { tabs[it] }) { index ->
+                when (tabs[index]) {
+                    R.string.music_tab_online -> OnlineMusicPanel(browse, pager.currentPage == index, open)
+                    R.string.music_mine -> MyMusic(local, thirdParty, thirdParty && auth != null, pager.currentPage == index) { open(MusicDestination.Cloud) }
+                    else -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+                        OnNavReselect(pager.currentPage == index) { localList.scrollToItem(0) }
+                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (failed) Text(stringResource(R.string.lib_music_failed), color = MaterialTheme.colorScheme.error)
+                        if (files.isEmpty()) {
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                .padding(bottom = LocalGlassBottomPad.current + 28.dp, top = 24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                RecordArt(144)
+                                Spacer(Modifier.height(24.dp))
+                                Text(stringResource(R.string.music_empty), style = MaterialTheme.typography.titleLarge)
+                                Text(stringResource(R.string.music_hint), Modifier.widthIn(max = 320.dp).padding(top = 8.dp),
+                                    textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Button(importMusic, Modifier.padding(top = 24.dp).heightIn(min = 48.dp), colors = actionButtonColors(), enabled = !busy) {
+                                    Icon(Icons.Rounded.Add, null, Modifier.size(20.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.lib_music_add))
+                                }
+                                Text("MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV", Modifier.padding(top = 16.dp),
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text("MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV", Modifier.padding(top = 16.dp),
-                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            MusicSearchField(query, {
+                                query = it
+                                scope.launch { localList.scrollToItem(0) }
+                            }, R.string.lib_music_find) { focus.clearFocus() }
+                            val visible = remember(local, query) {
+                                local.filter { it.id.removePrefix("local-music:").contains(query, true) }
+                            }
+                            if (visible.isEmpty()) Text(stringResource(R.string.lib_music_empty))
+                            MusicRows(visible, localList, remove = { removing = it.id.removePrefix("local-music:") })
                         }
-                    } else {
-                        MusicSearchField(query, {
-                            query = it
-                            scope.launch { localList.scrollToItem(0) }
-                        }, R.string.lib_music_find) { focus.clearFocus() }
-                        val visible = remember(local, query) {
-                            local.filter { it.id.removePrefix("local-music:").contains(query, true) }
-                        }
-                        if (visible.isEmpty()) Text(stringResource(R.string.lib_music_empty))
-                        MusicRows(visible, localList, remove = { removing = it.id.removePrefix("local-music:") })
                     }
                 }
             }

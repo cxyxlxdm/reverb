@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// 收听时长:按频道累计的收听时长,从多到少排序,用横条可视化(越长横条越长)。以 sheet 呈现。
+/// 收听时长:按频道累计的收听时长,从多到少排序,用横条可视化(越长横条越长)。
 struct ListenStatsView: View {
     @EnvironmentObject var listenStats: ListenStatsStore
     @EnvironmentObject var settings: SettingsStore
-    @Environment(\.dismiss) private var dismiss
 
     private var accent: Color { Theme.accent(settings.accentIndex) }
 
@@ -13,27 +12,19 @@ struct ListenStatsView: View {
     private var maxMs: Int { max(1, rows.first?.listenedMs ?? 1) }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if rows.isEmpty {
-                    StateView(symbol: "chart.bar", text: String(localized: "还没有收听记录"))
-                } else {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 18) {
-                            ForEach(rows) { row($0) }
-                        }
-                        .padding(24)
+        Group {
+            if rows.isEmpty {
+                StateView(symbol: "chart.bar", text: String(localized: "还没有收听记录"))
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 18) {
+                        ForEach(rows) { row($0) }
                     }
-                }
-            }
-            .navigationTitle("收听时长")
-            .frame(minWidth: 560, minHeight: 520)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("完成") { dismiss() }
+                    .padding(24)
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .tint(accent)
     }
 

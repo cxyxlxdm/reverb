@@ -212,7 +212,8 @@
 "追更" = "Nouveautés";
 "待播" = "À suivre";
 "清空待播" = "Vider la file";
-"还没有订阅。去「发现」订阅几档，它们播过的单集都会汇到这里" = "Aucun abonnement pour l’instant. Abonnez-vous dans Découvrir et leurs épisodes arriveront ici.";
+"订阅后，新节目会出现在这里" = "Les nouveaux épisodes de vos abonnements apparaîtront ici.";
+"去发现" = "Découvrir";
 "这些频道还没有可播的单集，点工具栏刷新再试" = "Aucun épisode jouable pour l’instant. Cliquez sur Actualiser dans la barre d’outils.";
 
 /* Queue, Continue listening, Played (v2 features) */
@@ -884,7 +885,9 @@
 "经典" = "Classique";
 "音乐首选页" = "Accueil Musique";
 "上次停留" = "Dernière page";
-"全部入口" = "Toutes les pages";
+"快捷打开" = "Accès rapide";
+"临时打开页面，不改变导航。" = "Ouvrez une page sans modifier la navigation.";
+"日常、通勤和睡前都会恢复默认布局。" = "Les dispositions Quotidien, Trajet et Coucher seront réinitialisées.";
 "管理模块" = "Gérer les modules";
 "选择要替换的入口" = "Choisir la page à remplacer";
 "移出导航" = "Retirer de la navigation";

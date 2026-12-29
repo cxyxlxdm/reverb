@@ -1,0 +1,36 @@
+/* 三个主入口在官网和独立发布的博客中保持相同的顺序、尺寸和配色。 */
+:root{
+  --bg:#f6f2e9;--surface:#fcfaf4;--fg:#22201c;--sub:#6b6459;
+  --line:#dfd8c8;--ink:#216759;--gold:#976e22;--accent:var(--ink);
+  --nav-height:76px;color-scheme:light;
+}
+:root.dark{
+  --bg:#0e1416;--surface:#161d20;--fg:#e7ecea;--sub:#afbbb7;
+  --line:#2a3538;--ink:#88d6c6;--gold:#e9c879;color-scheme:dark;
+}
+html{scrollbar-gutter:stable;scroll-padding-top:calc(var(--nav-height) + 10px)}
+.site-nav{
+  position:sticky;top:0;z-index:50;flex:none;display:flex;align-items:center;
+  gap:clamp(8px,2vw,16px);height:var(--nav-height);width:100%;margin:0;
+  padding-inline:max(22px,calc((100% - 960px)/2));background:var(--bg);
+  box-shadow:0 1px 0 color-mix(in srgb,var(--line) 65%,transparent);
+  font:15px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.site-nav a,.site-nav button{
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;
+  text-decoration:none;white-space:nowrap;color:var(--sub);position:relative
+}
+.site-nav .wordmark{margin-right:auto;font:bold italic 30px/1 Georgia,serif;letter-spacing:-1.3px;color:var(--fg)}
+.site-nav .wordmark::after{content:"";width:6px;height:6px;margin:13px 0 0 3px;background:var(--gold);border-radius:50%}
+.site-nav a[aria-current],.site-nav a:hover,.site-nav button:hover{color:var(--ink)}
+.site-nav a[aria-current]::before{content:"";position:absolute;bottom:2px;width:20px;height:3px;background:currentColor;border-radius:2px}
+.site-nav button{width:44px;margin-right:-10px;padding:0;border:none;background:none;cursor:pointer}
+.site-nav svg{width:21px;height:21px}
+.site-nav :focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:4px}
+@media(max-width:540px){
+  :root{--nav-height:64px}
+  .site-nav{padding-inline:16px;gap:clamp(2px,4vw - 9px,12px);font-size:14px}
+  .site-nav .wordmark{font-size:25px}
+}
+:root:not(.dark) .theme-toggle .sun,.dark .theme-toggle .moon{display:none}
