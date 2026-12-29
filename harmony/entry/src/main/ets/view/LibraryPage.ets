@@ -18,7 +18,7 @@ import { ScreenHeader, TopBar, EmptyHint, Glyph, Sym, Artwork } from './Widgets'
 import { PodcastListItem, PodcastGridItem, EpisodeListItem, PlayModeButton, ConfirmDialog, ConfirmSpec, formatTime, EpisodeBatchBar, BATCH_BAR_GAP, BATCH_AVOID, batchEnqueueAndToast } from './Components';
 import { QueueBody } from './QueuePage';
 import { MusicLibrary } from './MusicLibrary';
-import { BilibiliPanel } from './BilibiliPanel';
+import { BilibiliPanel, BiliBackHandler } from './BilibiliPanel';
 import { StationStore } from '../store/StationStore';
 
 /**
@@ -112,6 +112,7 @@ export struct LibraryPage {
   onOpenSettings: () => void = () => {};
   onOpenListenStats: () => void = () => {};
   /// 点菜单某一行 → 由外壳 push 一个子页(Android 侧是 `library/{section}` 路由)。
+  biliBack: BiliBackHandler = new BiliBackHandler();
   onOpenChart: (genre: string, onReturn: () => void) => void = () => {};
   onOpenSection: (id: string) => void = () => {};
   /// 子页模式:初始段 id 与返回动作(空串 = 菜单页)。
@@ -824,7 +825,7 @@ export struct LibraryPage {
       BilibiliPanel({
         scheme: this.scheme,
         fontScale: this.fontScale,
-        embedded: true, rootSettings: this.root,
+        embedded: true, rootSettings: this.root, backHandler: this.biliBack,
         // 与音阁其它分段同一份让位量:末几行不被悬浮迷你播放条盖住。
         bottomPad: this.bottomPad,
         onBack: () => this.onBack()

@@ -31,6 +31,7 @@ import {
 } from '../view/BottomBar';
 import { DissolveParticles, DissolveState } from '../view/DissolveParticles';
 import { hdsMaterial, HdsTabs } from '@kit.UIDesignKit';
+import { BiliBackHandler } from '../view/BilibiliPanel';
 import { LibraryPage } from '../view/LibraryPage';
 import { SettingsPage } from '../view/SettingsPage';
 import { PrivacyConsentPage } from '../view/PrivacyConsentPage';
@@ -184,6 +185,8 @@ struct Index {
   /// 不参与渲染。之前用 @State,每次进出子页都额外触发 Index 整页重渲(导航 + 播放条),
   /// 返回时明显发卡 —— 见 2026-12-17 的性能记录。
   private libSection: string = '';
+  private mainBiliBack: BiliBackHandler = new BiliBackHandler();
+  private detailBiliBack: BiliBackHandler = new BiliBackHandler();
   /// 状态栏 / 导航条避让高度(px→vp)。窗口设了全屏布局,故需自行避让。
   @State topInset: number = 0;
   @State bottomInset: number = 0;
@@ -541,6 +544,7 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.stack.size() === 0 && this.kinds[this.tabKind] === 'bilibili' && this.mainBiliBack.handle()) return true;
     if (this.stack.size() === 0 && this.tabKind !== this.kindOf(NavStore.current().home)) {
       this.selectTarget(NavStore.current().home);
       return true;
@@ -635,7 +639,9 @@ struct Index {
   @Builder
   destination(name: string, _param: object) {
     if (name === 'temporary') {
-      NavDestination() { this.targetPage(this.temporary) }.onDisAppear(() => { this.temporary = ''; })
+      NavDestination() { this.targetPage(this.temporary) }
+        .onBackPressed(() => this.temporary === 'bilibili' && this.mainBiliBack.handle())
+        .onDisAppear(() => { this.temporary = ''; })
         .hideTitleBar(true).padding({ top: this.topInset, bottom: this.bottomInset })
         .backgroundColor(this.scheme().background)
     } else if (name === 'settings') {
@@ -757,7 +763,7 @@ struct Index {
             LibraryPage({
               scheme: this.scheme(),
               fontScale: this.fontScale(),
-              initialSection: this.libSection,
+              initialSection: this.libSection, biliBack: this.detailBiliBack,
               onOpenChart: (genre: string, done: () => void) => this.openChart(genre, done),
               stamps: this.stamps, listenStats: this.listenStats,
               onBack: () => { this.stack.pop(); },
@@ -796,6 +802,7 @@ struct Index {
         .width('100%')
         .height('100%')
       }
+      .onBackPressed(() => name === 'library_section' && this.libSection === 'bilibili' && this.detailBiliBack.handle())
       .hideTitleBar(true)
       .padding({ top: this.topInset })
       .backgroundColor(this.scheme().background)
@@ -1232,7 +1239,7 @@ struct Index {
         stamps: this.stamps, listenStats: this.listenStats,
         onOpenFootprint: () => { this.stack.pushPathByName('footprint', null); },
         onOpenSettings: () => { this.stack.pushPathByName('settings', null); },
-        initialSection: this.sectionFor(id),
+        initialSection: this.sectionFor(id), biliBack: this.mainBiliBack,
         onOpenChart: (genre: string, done: () => void) => this.openChart(genre, done),
         onBack: () => { this.stack.pushPathByName('settings', null); },
         scheme: this.scheme(),
