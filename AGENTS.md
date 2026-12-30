@@ -724,12 +724,12 @@ iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data
 
 ### 版本号一共四处,没有单一来源
 
-| 端 | 文件 | 字段 | 1.2.3（2026-12-29） |
+| 端 | 文件 | 字段 | 1.2.4（2026-12-31） |
 |---|---|---|---|
-| Android | `android/app/build.gradle` | `versionCode` / `versionName` | `30` / `1.2.3` |
-| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000028` / `1.2.3` |
-| macOS | `macos/Info.plist:29-43` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.2.3` / `27` |
-| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.2.3` / `25` |
+| Android | `android/app/build.gradle` | `versionCode` / `versionName` | `31` / `1.2.4` |
+| 鸿蒙 | `harmony/AppScope/app.json5:5-6` | `versionCode` / `versionName` | `1000029` / `1.2.4` |
+| macOS | `macos/Info.plist:29-43` | `CFBundleShortVersionString` / `CFBundleVersion` | `1.2.4` / `28` |
+| iOS | `ios/Reverb.xcodeproj/project.pbxproj` | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` | `1.2.4` / `26` |
 
 **四处必须手改,漏一处不会有任何东西报错。** 改完用这条核:
 
