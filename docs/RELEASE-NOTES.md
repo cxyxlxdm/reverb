@@ -10,7 +10,7 @@
 
 ## 1.2.3 — 2026-12-29（Android / HarmonyOS / macOS / iOS）
 
-[官网下载](https://cxyxl.cn/reverb/download.html) · [完整更新日志](https://github.com/cxyxlxdm/reverb/blob/467b48e3b630409e173a1be2b4a6aff89767fa14/CHANGELOG.md)
+[官网下载](https://cxyxl.cn/reverb/download.html) · [完整更新日志](https://github.com/cxyxlxdm/reverb/blob/58564e0cdbfe177f125404a08b109aa31f413fc1/CHANGELOG.md)
 
 ### 从歌单回到刚才的位置
 
@@ -22,6 +22,11 @@
 - macOS 从音阁查看收听时长和听觉足迹时，主窗口会留在原位。播放器和海报预览也适配了小窗口，点击海报可放大查看。
 - 在设置里用「快捷打开」访问临时入口。要重置全部布局，请进入「自定义导航」。Android 调整了大字号下的按钮排版，页面重建后保留编辑草稿和撤销记录。
 - iOS 追更为空时可直接去发现。iOS 和 macOS 打开播放列表时会定位到当前曲目。鸿蒙音乐页和歌词跟随应用字号。
+
+### macOS 1.2.3 修订包（构建 27）
+
+- 打开安装包后如果还没把余音拖进“应用程序”，可以再次点击“检查更新”获取新版。修复了旧版误报已是最新的问题。
+- 安装包打开失败时，余音会保留当前窗口并提示重试。成功打开后，下次启动不会重复打开同一个安装包。
 
 ### 鸿蒙 1.2.3 修订包（构建 1000028）
 
@@ -38,7 +43,7 @@
 |---|---|---:|---|
 | Android | `reverb.apk` | 33,005,098 | `1557f58726ebb27d6e603949c5a29f0631ed8903b4f38382283ec60a617b0368` |
 | HarmonyOS | `reverb-harmony-1.2.3.app.zip` | 17,217,405 | `0044ec8d05bca2be88c1156940f5c88534916c118be2844fd4aca3caccc33355` |
-| macOS | `Reverb.dmg` | 11,125,597 | `17c013d8eb570848c8454b0eb07dd8d4d705a4a8f847044025358e341e26a85f` |
+| macOS | `Reverb.dmg` | 11,125,469 | `af96bb52f2dcb098bee91d576221e3dd1ad9a0958cb5f80420ce55c14edfcfbd` |
 | iOS | `reverb-ios-1.2.3-25-development-signed.ipa` | 4,021,015 | `0dbda23f304f86555e334dbf797af1842dc648b3e31be6f5663c6348b15dd4b4` |
 
 - macOS 提供 Apple Silicon 和 Intel 通用包。
