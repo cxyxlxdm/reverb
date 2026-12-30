@@ -4,7 +4,7 @@
 #
 # 用法:
 #   ./install-device.sh                装 entry/build/.../entry-default-signed.hap(debug,日常装机验证)
-#   ./install-device.sh --app          装 build/outputs/release/harmony-release-signed.app(release 签名)
+#   ./install-device.sh --app          装 release 签名包，自动解开 dist/reverb.app.zip
 #   ./install-device.sh --hap <路径>    装指定 hap/app
 #   附加 --replace                     覆盖被拒(provision 不同型)时自动「卸载 + 重装」
 #
@@ -40,6 +40,12 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -n "$TARGET" ] || TARGET="$DEBUG_HAP"
+# H363：兼容 hvigor 直接出包，以及 Mac 上只保留 ZIP 的发布脚本。
+if [ ! -f "$TARGET" ] && { [ "$TARGET" = "$RELEASE_APP" ] || [ "$TARGET" = dist/reverb.app ]; }; then
+  set -- --hap
+  if [ "$REPLACE" = 1 ]; then set -- --replace "$@"; fi
+  exec tools/with-release-app.sh bash tools/install-device.sh "$@"
+fi
 [ -f "$TARGET" ] || { echo "✗ 找不到包:$TARGET(先构建:debug 见 AGENTS 鸿蒙一节 / release 跑 build-release.sh)"; exit 1; }
 
 TARGETS_OUT="$("$HDC" list targets | grep -v '^\[' | grep -v '^$' | head -1)"

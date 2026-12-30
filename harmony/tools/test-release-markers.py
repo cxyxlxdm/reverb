@@ -8,7 +8,7 @@ import zipfile
 def main():
     script = (Path(__file__).resolve().parents[1] / 'build-release.sh').read_text()
     guard = script[script.index('if LC_ALL=C grep -aFq debugKey'):script.index('# 硬规矩 1:包里有')]
-    guard += script[script.index('# H336:'):script.index('rm -rf "$BUILD_TMP"')]
+    guard += script[script.index('# H336:'):script.index('# H363：ZIP')]
     with tempfile.TemporaryDirectory() as folder:
         for name, abc, result, diagnostic in [
             ('valid', b'\xff\x80\x00ModelStore\xfe', 0, '下载器在包内'),

@@ -41,7 +41,7 @@ App 包里写死的 URL 依赖这个路径,不能改(见下方「目录结构不
   一份包 android/dist/reverb.apk,当前版本号与物料位置一律看本地 docs/STORE-OPS.md 十二,
   版本号只认控制台 —— 本文件是公开页,不写可变数字)
   应用图标   harmony/store/appicon-216.png(备用 512 / 1024)
-  安装包     harmony/dist/reverb.app          ← 跑 harmony/build-release.sh 生成
+  安装包     harmony/dist/reverb.app.zip 内的 reverb.app（Mac，见 README.md）
   符号文件   harmony/dist/reverb-symbol.zip
   文案       harmony/store/发布文案.txt(本地文件,不入版本控制,硬规矩 19)
   包名       com.yuyin.reverb

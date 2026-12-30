@@ -21,3 +21,7 @@ jobs:
         run: python3 tools/check-l10n.py
       - name: Check mirror manifest replacement and retention
         run: python3 tools/test-mirror-publish.py
+      - name: Check HarmonyOS release packaging and installer handoff
+        run: |
+          python3 harmony/tools/test-release-markers.py
+          python3 harmony/tools/test-release-package.py

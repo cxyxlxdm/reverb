@@ -37,9 +37,8 @@ cd "$(dirname "$0")"
 PROJECT="Reverb.xcodeproj"
 SCHEME="Reverb"
 CONFIG="Release"
-# 允许把中间产物指到仓库外(例如 CI/受限环境用 /tmp),默认值保持原样。
-DERIVED="${DERIVED_DATA_PATH:-build/DerivedData}"
-APP="$DERIVED/Build/Products/Release-iphoneos/Reverb.app"
+# 传 DERIVED_DATA_PATH 可保留未签名编译产物。
+DERIVED="${DERIVED_DATA_PATH:-}"
 ARCHIVE="${ARCHIVE_PATH:-build/Reverb.xcarchive}"
 EXPORT_DIR="${EXPORT_DIR:-build/export}"
 DIST="dist"
@@ -189,7 +188,12 @@ verify_bundle() {
 # ---------------------------------------------------------------- 编译
 build_unsigned() {
   say "编译($CONFIG / 不签名)—— 这是本机不需要任何证书就能跑的编译门"
-  rm -rf "$DERIVED"
+  # H363：默认只做编译验收，保留显式指定的 CI 输出和独立的签名归档。
+  if [ -z "${DERIVED_DATA_PATH:-}" ]; then
+    DERIVED="$(mktemp -d "${TMPDIR:-/tmp}/reverb-ios.XXXXXXXX")"
+    trap 'rm -rf "$DERIVED"' EXIT
+  fi
+  local APP="$DERIVED/Build/Products/Release-iphoneos/Reverb.app"
   xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration "$CONFIG" \
     -sdk iphoneos -destination 'generic/platform=iOS' \
     -derivedDataPath "$DERIVED" \
@@ -260,14 +264,16 @@ EOF
   cp "$ipa" "$out"
 
   # ipa 是 zip:解出来再核一遍,别只信导出日志
-  local tmp; tmp="$(mktemp -d)"
+  local tmp
+  IPA_CHECK_DIR="$(mktemp -d)"
+  trap 'rm -rf "$IPA_CHECK_DIR"' EXIT
+  tmp="$IPA_CHECK_DIR"
   unzip -q "$out" -d "$tmp"
   verify_bundle "$tmp/Payload/Reverb.app"
   # 归档后必须带签名与描述文件,否则 TestFlight 会拒
   [ -s "$tmp/Payload/Reverb.app/embedded.mobileprovision" ] || die "ipa 里没有 embedded.mobileprovision(签名没进去)"
   codesign --verify --deep --strict "$tmp/Payload/Reverb.app" \
     || die "codesign --verify 失败 —— 这个 ipa 上传也会被拒"
-  rm -rf "$tmp"
   echo "   ok: ipa 已签名、描述文件在包内"
   say "done: $out($(du -h "$out" | awk '{print $1}'))"
 }

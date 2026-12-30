@@ -58,9 +58,11 @@ assert_archs() {
 assert_archs "$BINDIR/$APP" "主程序"
 assert_archs "$BINDIR/ReverbWidget" "卡片扩展"
 
-BUNDLE="build/${APP}.app"
+# H363：直接在本次 DMG 的临时目录组装，成功或失败都不留下可启动副本。
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/reverb-dmg.XXXXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+BUNDLE="$STAGE/${APP}.app"
 echo "==> assemble $BUNDLE"
-rm -rf "$BUNDLE"
 mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources"
 cp "$BINDIR/$APP" "$BUNDLE/Contents/MacOS/$APP"
 cp Info.plist "$BUNDLE/Contents/Info.plist"
@@ -136,9 +138,6 @@ fi
 # --------------------------------------------------------------------------
 
 echo "==> build dmg"
-STAGE="build/dmg"
-rm -rf "$STAGE"; mkdir -p "$STAGE"
-cp -R "$BUNDLE" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 # 上架/交付物一律落 dist/(与 android、harmony 同规矩);build/ 只是中间产物。
 # 文件名带版本与架构:dist/ 里会同时躺着历史包,不带版本的文件名一旦重名就只能靠 mtime 猜是哪个。
@@ -150,6 +149,5 @@ if [ "${#EXPECTED[@]}" -gt 1 ]; then TAG="universal"; else TAG="${EXPECTED[0]}";
 DMG="dist/余音-Reverb-${VER}-${TAG}.dmg"
 rm -f "$DMG"
 hdiutil create -volname "余音 Reverb" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
-rm -rf "$STAGE"
 echo "==> done: $DMG"
 ls -la "$DMG"

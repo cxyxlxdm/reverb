@@ -858,7 +858,7 @@ Compose 的 `consumed.y` **与手指方向反号**(向上划报负值),以及
 | | 命令 | 产物 |
 |---|---|---|
 | Android | `android/build-release.sh` | `dist/reverb.apk`(1.0.8~1.1.1 约 270 MB 含 239 MB 模型;**1.1.2 起约 30 MB,模型按需下载**)+ mapping —— **唯一那份**,只通过 GitHub Releases 分发(2026-12-04 起,见 H314;合并 flavor 前还有 `--store` 出的 3.9 MB 那份,H205) |
-| HarmonyOS | `harmony/build-release.sh` | `dist/reverb.app`(1.1.1 约 173 MB 含模型;**1.1.2 起约 16 MB**)+ 符号包 |
+| HarmonyOS | `harmony/build-release.sh` | `dist/reverb.app`（Mac 本地封装为 `reverb.app.zip`，见 H363）(1.1.1 约 173 MB 含模型;**1.1.2 起约 16 MB**)+ 符号包 |
 | macOS | `macos/package.sh` | dmg |
 
 几条刻意的构建约定:

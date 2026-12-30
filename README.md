@@ -128,8 +128,12 @@ export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk-21.0.12.1+1.j
 ```bash
 cd harmony
 export DEVECO_SDK_HOME=/Applications/DevEco-Studio.app/Contents/sdk
-./build-release.sh                  # → dist/reverb.app + reverb-symbol.zip
+./build-release.sh                  # Mac 上保存 dist/reverb.app.zip 和 reverb-symbol.zip
+./tools/with-release-app.sh shasum -a 256  # 读取内层签名包，命令结束自动清理
+# 旧脚本若必须直接读取 dist/reverb.app，可用 KEEP_RELEASE_APP=1 ./build-release.sh
 ```
+
+在 Mac 上，`./tools/install-device.sh --app` 自动解包。发布时沿用原有文件名，提交 ZIP 中的 `reverb.app` 和配套符号包。命令行工具可用 `./tools/with-release-app.sh 命令 参数…`，签名包路径会追加到最后。其他系统默认保留原有裸包。
 
 **macOS** —— 无需 Xcode GUI
 
@@ -138,7 +142,7 @@ cd macos
 ./package.sh                        # swift build → 组装 .app → ad-hoc 签名 → 打 dmg
 ```
 
-产物:`macos/dist/余音-Reverb-<版本>-universal.dmg`(架构标记由脚本推导;`macos/build/` 里只是中间产物)
+产物:`macos/dist/余音-Reverb-<版本>-universal.dmg`(架构标记由脚本推导，临时应用在退出时清理)
 
 **iOS** —— Xcode 27 / iOS SDK 27;编译门不需要证书,TestFlight 需要 Apple Developer Program
 

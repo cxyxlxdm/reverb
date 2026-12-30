@@ -53,7 +53,7 @@
 | Android(GitHub 自分发) | `android/dist/reverb.apk`(上传到唯一公开仓 `cxyxlxdm/reverb`;旧分发仓 `reverb-cast` 已归档只读,不要再传) | 公开仓对应的 tag:`gh api repos/cxyxlxdm/reverb/releases/tags/<tag> --jq '.assets[]\|"\(.name) \(.size) \(.digest)"'`,再 `gh release download <tag> -R cxyxlxdm/reverb -p reverb.apk -D <目录>` | 下载后 `shasum -a 256` 与资产 `digest` 逐字相同(字节数相等不算)。⚠️ **别按本地备份目录名认"那一版"**:同版本重出包会让两个目录都叫 `1.0.7` 而字节不同(实测见 §八) |
 | Android(大陆商店) | 同一份 apk 的商店侧副本 | **只能从商店后台取**,公开仓那份与商店那份不是同一个文件(合并 flavor 后是同一份代码,但分发各存一份历史) | 商店后台的包体摘要;本地 mapping 另见下一行 |
 | Android 的 mapping | `android/dist/` 里只留最后一次构建 | `android/dist/_archive/`(每次重打前按日期归档,见 §五) | 文件名带版本 / versionCode / 时间戳;与那次构建同批 |
-| 鸿蒙 | `harmony/dist/reverb.app` + `reverb-symbol.zip` | **市场后台**;本地归档可能在 kit zip 里:`harmony/dist/_backup-*kit*/*.zip`(`unzip -l` 数得见 `reverb.app` 与 `reverb-symbol.zip` 两个条目) | 以上架后台的摘要为准;kit zip 不是"素材",按发布物待遇核(H204) |
+| 鸿蒙 | `harmony/dist/reverb.app.zip` 内的 `reverb.app`（Mac） + `reverb-symbol.zip` | **市场后台**;本地归档可能在 kit zip 里:`harmony/dist/_backup-*kit*/*.zip`(`unzip -l` 数得见 `reverb.app` 与 `reverb-symbol.zip` 两个条目) | 以上架后台的摘要为准;kit zip 不是"素材",按发布物待遇核(H204) |
 | macOS | `macos/dist/余音-Reverb-<版本>-universal.dmg` | 本地 `macos/dist/` 保留了历史 dmg(如 `…-1.0.6-universal.dmg`、`…-1.0.7-universal.dmg`);公开仓 release 里同名资产是 **`Reverb.dmg`**(1.0.6 起每版都带),官网获取节只链到 Releases 页面本身,没有指向具体文件 | 架构断言(`lipo -archs` 必须是 `x86_64 arm64`)+ `codesign --verify`;与公开仓比 `digest` |
 | iOS | `ios/dist/reverb-ios-<版本>-<构建号>.ipa` | 本地 `ios/dist/` 历史 ipa;TestFlight 侧旧构建 **90 天过期**,过期后不可再提供给测试员 | 构建号与工程设置一致;`embedded.mobileprovision` 在、`codesign --verify` 过 |
 

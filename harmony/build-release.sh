@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # 打发布包。产物统一命名并放到 harmony/dist/:
-#   reverb.app           已签名 —— 传应用市场用这个
+#   reverb.app           已签名 —— 传应用市场用这个(在 Mac 上默认装入 reverb.app.zip)
+#   KEEP_RELEASE_APP=1 ./build-release.sh   为直接读取 .app 的旧发布工具保留裸包
 #   reverb-unsigned.app  未签名 —— 一般不用,留着备查
 #   reverb-symbol.zip    符号文件 —— 建议一并上传,崩溃栈才能还原
 #
@@ -182,6 +183,19 @@ fi
 START_TS=$(date +%s)
 BUILD_TMP=$(mktemp -d)
 BUILD_LOG="$BUILD_TMP/hvigor.log"
+# H363：Finder 会把鸿蒙包当成 Mac 应用。仅清理本次构建负责的两个中间文件。
+OUT="build/outputs/release"
+ARCHIVE_APPS=0
+if [ "$(uname -s)" = Darwin ] && [ "${KEEP_RELEASE_APP:-0}" != 1 ]; then
+  ARCHIVE_APPS=1
+fi
+cleanup_apps() {
+  rm -f "$BUILD_TMP/reverb.app" "$BUILD_TMP/reverb-unsigned.app"
+  if [ "$ARCHIVE_APPS" = 1 ]; then
+    rm -f "$OUT/harmony-release-signed.app" "$OUT/harmony-release-unsigned.app"
+  fi
+}
+trap cleanup_apps EXIT
 
 echo "▸ 构建 release(含混淆)"
 set +e
@@ -209,7 +223,6 @@ if grep -qiE "BUILD FAILED" "$BUILD_LOG"; then
   exit 1
 fi
 
-OUT="build/outputs/release"
 [ -d "$OUT" ] || { echo "✗ 构建报成功却没有产物目录 $OUT,这不该发生;完整日志:$BUILD_LOG"; exit 1; }
 
 # 产物新鲜度闸门:光有 BUILD SUCCESSFUL 还不够,得证明 dist 里那份是**本次**生成的。
@@ -238,9 +251,8 @@ freshest() {
   printf '%s' "$best"
 }
 
-DIST="$ROOT/dist"
-mkdir -p "$DIST"
-rm -f "$DIST"/reverb.app "$DIST"/reverb-unsigned.app "$DIST"/reverb-symbol.zip
+# 校验通过前，保留 dist 里的上一份发布包和符号文件。
+DIST="$BUILD_TMP"
 
 SIGNED=$(freshest '*-signed.app')
 if [ -z "$SIGNED" ]; then
@@ -354,13 +366,39 @@ else
   echo "✗ 无法读取 ets/modules.abc,下载器检查失败。"
   exit 1
 fi
+# H363：ZIP 只做外包装。逐字节回读，包括签名块，确认无误再替换正式产物。
+SUFFIX=""
+if [ "$ARCHIVE_APPS" = 1 ]; then
+  SUFFIX=".zip"
+  for name in reverb.app reverb-unsigned.app; do
+    [ -f "$DIST/$name" ] || continue
+    (cd "$DIST" && zip -q -0 "$name.zip" "$name" && unzip -p "$name.zip" "$name" | cmp - "$name")
+  done
+fi
+FINAL="$ROOT/dist"
+mkdir -p "$FINAL"
+for name in reverb-symbol.zip "reverb-unsigned.app$SUFFIX" "reverb.app$SUFFIX"; do
+  if [ -f "$DIST/$name" ]; then
+    mv -f "$DIST/$name" "$FINAL/$name"
+  else
+    rm -f "$FINAL/$name"
+  fi
+done
+if [ "$ARCHIVE_APPS" = 1 ]; then
+  rm -f "$FINAL/reverb.app" "$FINAL/reverb-unsigned.app"
+else
+  rm -f "$FINAL/reverb.app.zip" "$FINAL/reverb-unsigned.app.zip"
+fi
 rm -rf "$BUILD_TMP"
 
 echo
 echo "▸ 产物(harmony/dist/):"
-for f in reverb.app reverb-unsigned.app reverb-symbol.zip; do
-  [ -f "$DIST/$f" ] && printf '    %-22s %6s KB\n' "$f" "$(( $(stat -f%z "$DIST/$f") / 1024 ))"
+for f in "reverb.app$SUFFIX" "reverb-unsigned.app$SUFFIX" reverb-symbol.zip; do
+  [ -f "$FINAL/$f" ] && printf '    %-24s %6s KB\n' "$f" "$(( $(stat -f%z "$FINAL/$f") / 1024 ))"
 done
-echo
-echo "✓ 发布传 dist/reverb.app;符号文件 dist/reverb-symbol.zip 建议一并上传"
-echo "  已验签并核对发布 profile"
+if [ "$ARCHIVE_APPS" = 1 ]; then
+  echo "✓ 发布上传 reverb.app.zip 内的 reverb.app。可用 tools/with-release-app.sh <命令> [参数...] 临时解包。"
+else
+  echo "✓ 发布上传 dist/reverb.app"
+fi
+echo "  已验签并核对发布 profile，建议一并上传 reverb-symbol.zip"

@@ -27,7 +27,7 @@ macOS / iOS 本来就没有模型,不受影响。识别**引擎**(jar / `.so` / 
 | 目录 | 端 | 技术栈 | 分发 |
 |---|---|---|---|
 | `android/` | Android | Kotlin / Jetpack Compose | 官网及 GitHub 免费 APK，另备 Google Play 付费 AAB（未上架） |
-| `harmony/` | HarmonyOS | ArkTS / ArkUI | GitHub Releases(`reverb.app`) |
+| `harmony/` | HarmonyOS | ArkTS / ArkUI | GitHub Releases(`reverb.app`，Mac 本地用 ZIP 保存) |
 | `macos/` | macOS | Swift / SwiftUI | GitHub Releases(dmg) |
 | `ios/` | iOS | Swift / SwiftUI | GitHub Releases(开发签名 ipa) |
 | `shared/` | 共享物料 | 图标、种子清单、引导音频(脚本分发到各端) | — |
@@ -52,7 +52,7 @@ iOS 与 macOS **共用同一份 `Data/` + `Playback/` 源码**(路径仍是 `mac
 |---|---|---|
 | Android 免费版 | `android/dist/reverb.apk` | `com.yuyin.reverb.android`，由官网和 GitHub 分发，支持站外自更新 |
 | Android 商店版 | `android/dist/play/<版本>-<构建号>-<摘要>/reverb-play.aab` | `com.yuyin.reverb.android.play`，仅由 Google Play 交付和更新。AAB、安装分包及映射不得放到官网下载目录或 GitHub Releases |
-| HarmonyOS | `harmony/dist/reverb.app` | **2026-12-19 起华为应用商店上架档:`Features.CATALOG=false`**——发现页无分类榜/推荐订阅/电台、不能按关键词搜索节目,只支持手动粘贴 RSS 或 B 站链接(文案只写「粘贴 rss 地址」);音阁无电台入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认 false,勾选后才显示);功能开关含逐字稿/投播/局域网同步/哔哩哔哩/在线音乐 · Audius。在线音乐由独立开关 `audius_enabled` 控制，默认 false，开启后仅提供 Audius。`rawfile/radio_stations.json` 仍随包但界面不提供入口 |
+| HarmonyOS | `harmony/dist/reverb.app.zip`（Mac，上传内层 `reverb.app`） | **2026-12-19 起华为应用商店上架档:`Features.CATALOG=false`**——发现页无分类榜/推荐订阅/电台、不能按关键词搜索节目,只支持手动粘贴 RSS 或 B 站链接(文案只写「粘贴 rss 地址」);音阁无电台入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认 false,勾选后才显示);功能开关含逐字稿/投播/局域网同步/哔哩哔哩/在线音乐 · Audius。在线音乐由独立开关 `audius_enabled` 控制，默认 false，开启后仅提供 Audius。`rawfile/radio_stations.json` 仍随包但界面不提供入口 |
 | macOS | dmg | 自分发,无渠道拆分 |
 | iOS | 开发签名 ipa | GitHub Releases 自分发,无渠道拆分 |
 
@@ -177,7 +177,9 @@ HV=/Applications/DevEco-Studio.app/Contents/tools/hvigor/bin/hvigorw
 $HV assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
 ./tools/install-device.sh              # 装机一条命令:覆盖装 + 签名口径冲突识别(见 H216)
 # 发布包(build-release.sh 自带 node 版本闸,≥23 会自动切 ~/Library/OpenHarmony 的 node 22,见 H216)
-./build-release.sh [--fast]        # → dist/reverb.app(≈16 MB)+ reverb-symbol.zip;解包断言模型**不在**、下载器**在**
+./build-release.sh [--fast]        # Mac → dist/reverb.app.zip + reverb-symbol.zip，见 H363
+./tools/with-release-app.sh shasum -a 256  # 原始签名包的摘要，用于比对上传结果
+./tools/install-device.sh --app     # 装机时自动临时解包
 ```
 
 `hdc` 在 `$DEVECO_SDK_HOME/default/openharmony/toolchains/`;本机还有一份较新的在
@@ -334,7 +336,7 @@ bash tools/selftest-verify.sh      # 验收脚本的自检:手搭假 bundle 跑�
 
 ```bash
 cd ios
-./build-ios.sh                 # 编译门(不需要证书)→ build/DerivedData/…/Reverb.app
+./build-ios.sh                 # 不签名，验收后清理；要保留请显式传 DERIVED_DATA_PATH
 DEVELOPMENT_TEAM=XXXXXXXXXX ./build-ios.sh --archive   # → build/Reverb.xcarchive
 DEVELOPMENT_TEAM=XXXXXXXXXX ./build-ios.sh --export    # → dist/reverb-ios-<版本>-<构建号>.ipa
 BUILD_NUMBER=2 DEVELOPMENT_TEAM=XXXXXXXXXX \
@@ -376,7 +378,7 @@ unzip -p dist/reverb.apk classes.dex | LC_ALL=C grep -ao 'radio-browser\.info' |
 # HarmonyOS:识别库在**嵌套的 entry-default.hap** 里,模型 1.1.2 起不在包里 ——
 # 直接对 dist/reverb.app grep 会恒得 0(2026-11-13 实测,外层 .app 里只有一个 .hap 条目),
 # 那不是"包里没有",是"查错了容器"。先解一层,清单落文件再数(H272:`grep -q` 直连管道会假阴性)。
-T=$(mktemp -d); unzip -o -q dist/reverb.app '*.hap' -d "$T"
+T=$(mktemp -d); ./tools/with-release-app.sh unzip -o -q -d "$T"
 unzip -l "$T/entry-default.hap" > "$T/hap.list"
 wc -l < "$T/hap.list"                                                         # 先看处理量:非 0 才谈下面的 0
 grep -cE 'rawfile/sensevoice/(model\.int8\.onnx|tokens\.txt)' "$T/hap.list"   # **必须 0**(按需下载)
@@ -630,14 +632,14 @@ sherpa-onnx 的 `classes.jar` 与两个 `.so` 仍由 Android 的 `tools/build-as
 | 端 | 发布物 | 判据 |
 |---|---|---|
 | Android 免费版 | `android/dist/reverb.apk`(→ GitHub Releases);Google Play 包单独构建 | `./build-release.sh`;脚本里已用 `apksigner` 读证书 DN,**是调试证书就 exit 1**(不是"verify 通过"就算数)。版本再对 `CHANGELOG.md`:`aapt2 dump badging` —— 注意 **aapt2 不在开发机 PATH**(H156),用 `$SDK/build-tools/<ver>/aapt2` 全路径,且"命令没跑成"和"版本不对"要按退出码分开读。⚠️ 重打前按 H204/H205 归档在架那份的 mapping |
-| HarmonyOS | `harmony/dist/reverb.app` **+ `reverb-symbol.zip`**(符号包一并传,否则市场侧还原不了崩溃栈) | `build-release.sh` 末尾那条 `debugKey` 断言(命中即 exit 1);`reverb-unsigned.app` **只是备查,别传** |
+| HarmonyOS | `harmony/dist/reverb.app.zip`（Mac，上传内层 `reverb.app`） **+ `reverb-symbol.zip`**(符号包一并传,否则市场侧还原不了崩溃栈) | `build-release.sh` 末尾那条 `debugKey` 断言(命中即 exit 1);`reverb-unsigned.app` **只是备查,别传** |
 | macOS | `macos/dist/余音-Reverb-<版本>-universal.dmg`(架构标记由 `EXPECTED` 推导,不是写死);Release 上的资产名是 **`Reverb.dmg`**(应用内更新按这个名字挑) | `./package.sh` 的架构硬断言(缺一个架构就不出 dmg);**`…-1.0.2-arm64.dmg` 那种单架构历史包不能顶替** —— Intel Mac 装 arm64 没有退路 |
 | iOS | `ios/dist/reverb-ios-<版本>-<构建号>.ipa`(TestFlight 上传的就是它) | `./build-ios.sh --export` 的验收段:版本/构建号与工程设置一致、4 套 `.lproj` 集合相等、后台音频、内置物料、图标、arm64;**ipa 解包后 `embedded.mobileprovision` 必须在、`codesign --verify` 必须过**。⚠️ 构建号每次上传递增,同名/同号会被 TestFlight 拒 |
 
 **报"包已就绪"要带出处**:那份文件的字节数与 `ls -lT` 时间戳,并说明它**晚于最后一次源码改动**
 (`find android/app/src shared/seed \( -name '*.kt' -o -name '*.xml' -o -name '*.json' -o -name '*.py' \) -newer android/dist/reverb.apk`
 列出来的必须为空。**括号不能省** —— 省了 `-newer` 只作用在第一个 `-name` 上,其余两类文件全被放过,
-判据会假绿。鸿蒙把 `android/app/src` 换成 `harmony/entry/src`、产物换成 `harmony/dist/reverb.app`。)
+判据会假绿。鸿蒙把 `android/app/src` 换成 `harmony/entry/src`，检查 Mac 上的 `harmony/dist/reverb.app.zip`，上传前核对内层签名包的 SHA-256。)
 这不是格式要求,是防"代码改了、包没重打" —— 那件事真发生过并被判过多次(见 H154 那轮"包比码旧"),
 而 `dist/` 里躺着旧包时它**看起来是就绪的**。
 iOS 的源码面是 `ios/Reverb` **加上**共享的 `macos/Sources/Reverb/{Data,Playback}`,
@@ -783,7 +785,7 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
   与本地那份 `shasum -a 256` 比 —— **digest 相等才叫"外面有一份一样的",字节数相等不算**(同日实测有两个包同为
   64 958 828 B 而 sha256 不同,见 `docs/TROUBLESHOOTING.md` H154 那轮)。
   ⚠️ `build-release.sh` 重打时会 `rm -f` 顶掉在架那份的 mapping —— 本地只此一份,先归档(H205 的坑 3)。
-- **鸿蒙**:release 的 `.app` 与 `reverb-symbol.zip` 是 `dist/` 里的**同名文件,每次重打直接覆写**,
+- **鸿蒙**:release 的 `.app`（Mac 上裹一层 ZIP）与 `reverb-symbol.zip` 是 `dist/` 里的**同名文件,每次重打直接覆写**,
   所以"上一版"在本地只可能活在归档里 —— 而归档往往是 **kit zip** 形态,**那份 zip 里就内嵌 `.app` 与符号包**
   (判据:`unzip -l <kit>.zip` 数得见 `reverb.app` / `reverb-symbol.zip` 两个条目)。
   ⚠️ **10-18 那次清理把在架鸿蒙 1.0.4 那份包与符号的本地唯一副本删了**(在

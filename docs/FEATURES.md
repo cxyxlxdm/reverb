@@ -67,7 +67,7 @@ Android 两个构建共用功能代码和版本号。旧的 `store` flavor 已�
 
 - **Android 自分发版** `dist/reverb.apk`，包名 `com.yuyin.reverb.android`，官网和 GitHub 免费下载，保留内置更新服务。
 - **Android Google Play 版（未上架）** `dist/play/<版本>-<构建号>-<摘要>/reverb-play.aab`，包名 `com.yuyin.reverb.android.play`。计划一次付费下载，更新由商店交付。现有内容功能保留，授权确认前暂不上架。两个包的本地数据各自独立，操作见 [Google Play 准备清单](GOOGLE-PLAY.md)。
-- **鸿蒙（免费）** `dist/reverb.app` —— **2026-12-19 起华为应用商店上架档 `Features.CATALOG=false`**:无内容目录/推荐/电台/关键词搜索,只收手动粘贴的 RSS / B 站链接(界面文案只写「粘贴 rss 地址」,不再提及 B 站);关键词输入提示「仅支持粘贴 rss 地址」;音阁无「电台」入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认关闭,手动勾选后才显示);功能开关为逐字稿 / 投播 / 局域网同步 / 哔哩哔哩;关于页、许可页文案同步精简。`rawfile/radio_stations.json` 仍随包但界面不提供入口。
+- **鸿蒙（免费）** `reverb.app`（Mac 本地封装见 H363） —— **2026-12-19 起华为应用商店上架档 `Features.CATALOG=false`**:无内容目录/推荐/电台/关键词搜索,只收手动粘贴的 RSS / B 站链接(界面文案只写「粘贴 rss 地址」,不再提及 B 站);关键词输入提示「仅支持粘贴 rss 地址」;音阁无「电台」入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认关闭,手动勾选后才显示);功能开关为逐字稿 / 投播 / 局域网同步 / 哔哩哔哩;关于页、许可页文案同步精简。`rawfile/radio_stations.json` 仍随包但界面不提供入口。
 - **macOS** dmg / **iOS** 开发签名 ipa —— 本就没有渠道拆分,待遇与上面两端一致。
 
 当初的合规背景(留作历史,不再是设计输入):华为 2026-11-24 与 12-02 两次以「应用含有知名播客、
