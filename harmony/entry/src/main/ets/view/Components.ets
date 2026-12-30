@@ -1384,6 +1384,7 @@ struct ChipsCapsule {
 export struct PlayModeButton {
   @Prop scheme: Scheme;
   @ObjectLink player: PlayerController;
+  @Prop inHeader: boolean = false;
   @Prop tag: string = '';
 
   /// 这一列自己的模式;没设过的列读回落值(`''` 那一格)。写成方法不是 getter:
@@ -1412,11 +1413,9 @@ export struct PlayModeButton {
   }
 
   build() {
-    // 与分段条里另外两颗按钮(排列 / 清空)同一套内边距:左右 16 是与横滚 chips 的缝
-    // 和条右圆顶的距离,上下 12 把 20 的图标撑到 44 的条里正好垂直居中。
-    // 颜色恒为 onSurfaceVariant:这颗按钮不再"点亮"(点亮是为了区分一颗按钮的两种职责)。
+    // 标题栏内图标统一为 44vp 热区，播放器内保留原间距。
     Glyph({ symbol: this.symbolOf(), dim: 20, color: this.scheme.onSurfaceVariant })
-      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+      .padding({ left: this.inHeader ? 12 : 16, right: this.inHeader ? 12 : 16, top: 12, bottom: 12 })
       .accessibilityText(this.labelOf())
       .onClick(() => { this.player.cyclePlayMode(this.tag); })
   }

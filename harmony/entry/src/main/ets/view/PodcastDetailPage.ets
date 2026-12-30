@@ -40,6 +40,7 @@ export struct PodcastDetailPage {
    */
   @Prop bottomPad: number = 0;
   @Prop root: boolean = false;
+  @Prop shortcut: boolean = false;
   onBack: () => void = () => {};
   onPlayEpisode: (e: Episode, queue: Episode[], tag: string) => void = () => {};
 
@@ -331,31 +332,29 @@ export struct PodcastDetailPage {
       this.app.settings.thirdPartyContentEnabled);
   }
 
+  @Builder
+  shareAction() {
+    Button() {
+      Glyph({ symbol: Sym.share, dim: 21, color: this.sharing ? this.scheme.outline : this.scheme.primary })
+    }
+    .type(ButtonType.Circle).backgroundColor(Color.Transparent).width(44).height(44)
+    .accessibilityText(L.s('moments_poster'))
+    .onClick(() => { this.sharing = true; })
+    .bindSheet($$this.sharing, this.sharePanel(), { showClose: false, height: SheetSize.LARGE, backgroundColor: this.scheme.surface })
+  }
+
   build() {
     // 浮条落底部 ⇒ 用 Bottom 对齐(与 FeedPage / LibraryPage 各段同一个形状)。
     // 本页其余三个子节点不受影响:整页 Column 与 ConfirmDialog 都是 100%×100%,
     // 分享卡片走显式 `position(-2000, 0)`。
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
-        Row() {
-          TopBar({
-            scheme: this.scheme, fontScale: this.fontScale,
-            title: this.display().title, rootSettings: this.root,
-            onBack: () => this.onBack()
-          })
-            .layoutWeight(1)
-          Row() {
-            Glyph({ symbol: Sym.share, dim: 21,
-              color: this.sharing ? this.scheme.outline : this.scheme.primary })
-          }
-          .width(40).height(40).justifyContent(FlexAlign.Center)
-          .accessibilityText(L.s('moments_poster'))
-          .onClick(() => { this.sharing = true; })
-          .bindSheet($$this.sharing, this.sharePanel(), { showClose: false, height: SheetSize.LARGE, backgroundColor: this.scheme.surface })
-        }
-        .width('100%')
-        .padding({ right: 8 })
-        .alignItems(VerticalAlign.Center)
+        TopBar({
+          scheme: this.scheme, fontScale: this.fontScale,
+          title: this.display().title, root: this.root, shortcut: this.shortcut,
+          onBack: () => this.onBack(),
+          action: () => { this.shareAction() }
+        })
 
       if (this.loading && this.episodes.length === 0) {
         LoadingBox({ scheme: this.scheme, fontScale: this.fontScale }).layoutWeight(1)

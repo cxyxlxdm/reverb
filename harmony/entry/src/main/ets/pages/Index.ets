@@ -1191,20 +1191,20 @@ struct Index {
     })
   }
   @Builder
-  objectPage(id: string) {
+  objectPage(id: string, transient: boolean) {
     if (id.startsWith('channel:') && NavigationObjects.channels.has(id)) {
       PodcastDetailPage({
-        scheme: this.scheme(), fontScale: this.fontScale(), root: true,
+        scheme: this.scheme(), fontScale: this.fontScale(), root: !transient, shortcut: !this.routes.includes('library'),
         seed: NavigationObjects.channels.get(id)!, subscriptions: this.subscriptions,
         downloadManager: this.downloadManager, history: this.history, listenStats: this.listenStats,
         player: this.player, bottomPad: this.underBarPad(),
-        onBack: () => { this.stack.pushPathByName('settings', null); },
+        onBack: () => { if (transient) this.stack.pop(); else this.stack.pushPathByName('settings', null); },
         onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
       })
     } else {
       Column() {
-        TopBar({ title: navLabel(id), scheme: this.scheme(), fontScale: this.fontScale(), rootSettings: true,
-          onBack: () => { this.stack.pushPathByName('settings', null); } })
+        TopBar({ title: navLabel(id), scheme: this.scheme(), fontScale: this.fontScale(), root: !transient, shortcut: !this.routes.includes('library'),
+          onBack: () => { if (transient) this.stack.pop(); else this.stack.pushPathByName('settings', null); } })
         if (NavigationObjects.playlistName(id)) {
           MusicLibrary({ fontScale: this.fontScale(), pinned: id, online: this.settings.audiusEnabled, player: this.player,
             scheme: this.scheme(), bottomPad: this.underBarPad() })
@@ -1284,10 +1284,10 @@ struct Index {
         onPlayEpisode: (e: Episode, q: Episode[], tag: string) => this.playEpisode(e, q, tag)
       })
     } else if (id.includes(':') && this.navVersion >= 0 && allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) {
-      this.objectPage(id)
+      this.objectPage(id, transient)
     } else if (allowed(id, NavStore.value.music, this.settings.bilibiliEnabled)) {
       LibraryPage({
-        root: !transient,
+        root: !transient, shortcut: !this.routes.includes('library'),
         onReturn: transient ? (): void => { this.stack.pop(); } : undefined,
         stamps: this.stamps, listenStats: this.listenStats,
         onOpenFootprint: () => { this.stack.pushPathByName('footprint', null); },

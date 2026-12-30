@@ -119,27 +119,26 @@ export struct FootprintPage {
     }.width(380).padding(16).backgroundColor(this.scheme.background)
   }
 
+  @Builder
+  shareAction() {
+    if (this.stamps.stamps.length > 0 && (!this.monthly || this.month.length > 0)) {
+      Button() {
+        Glyph({ symbol: Sym.share, dim: 21, color: this.scheme.primary })
+      }
+      .type(ButtonType.Circle).backgroundColor(Color.Transparent).width(44).height(44)
+      .accessibilityText(L.s('footprint_share'))
+      .onClick(() => { this.preview = true; })
+      .bindSheet($$this.preview, this.sharePanel(), { showClose: false, height: SheetSize.LARGE, backgroundColor: this.scheme.surface })
+    }
+  }
+
   build() {
     Column() {
-      Row() {
-        TopBar({
-          scheme: this.scheme, fontScale: this.fontScale,
-          title: L.s('footprint_title'), onBack: () => this.onBack()
-        })
-          .layoutWeight(1)
-        if (this.stamps.stamps.length > 0 && (!this.monthly || this.month.length > 0)) {
-          Row() {
-            Glyph({ symbol: Sym.share, dim: 21, color: this.scheme.primary })
-          }
-          .width(40).height(40).justifyContent(FlexAlign.Center)
-          .accessibilityText(L.s('footprint_share'))
-          .onClick(() => { this.preview = true; })
-          .bindSheet($$this.preview, this.sharePanel(), { showClose: false, height: SheetSize.LARGE, backgroundColor: this.scheme.surface })
-        }
-      }
-      .width('100%')
-      .padding({ right: 8 })
-      .alignItems(VerticalAlign.Center)
+      TopBar({
+        scheme: this.scheme, fontScale: this.fontScale,
+        title: L.s('footprint_title'), onBack: () => this.onBack(),
+        action: () => { this.shareAction() }
+      })
 
       if (this.stamps.stamps.length > 0) {
         Button(L.s(this.monthly ? 'stamp_grid' : 'stamp_month')).onClick(() => {

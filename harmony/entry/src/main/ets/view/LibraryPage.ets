@@ -63,6 +63,7 @@ const LIB_SEC_BILIBILI: string = 'bilibili';
 export struct LibraryPage {
   onReturn?: () => void;
   @Prop root: boolean = false;
+  @Prop shortcut: boolean = false;
   @StorageProp(NAV_CHANGED) navVersion: number = 0;
   @ObjectLink stamps: StampStore;
   @ObjectLink listenStats: ListenStatsStore;
@@ -376,7 +377,7 @@ export struct LibraryPage {
       TopBar({
         scheme: this.scheme,
         fontScale: this.fontScale,
-        title: this.sectionTitle(), rootSettings: this.root,
+        title: this.sectionTitle(), root: this.root, shortcut: this.shortcut,
         onBack: () => this.onBack(),
         action: () => { this.barActions() }
       })
@@ -419,8 +420,6 @@ export struct LibraryPage {
    * 规则与 Android 同:**这一段没内容就不摆动作**(空列表上的"清空 / 排列"点了什么都
    * 不会发生,是个假按钮)。**唯一的例外是播放模式那颗** —— 它改的是这一列的模式设置,
    * 列空着照样能设,下次有内容时起播就按它走。
-   * **两端同值**:Android 侧那颗 `TextButton` 的 `contentPadding` 是 start 16 / end 8,
-   * 外加 `endAction` 容器自己的 8dp end 内边距 ⇒ 文字离条右缘同样是 16。
    */
   @Builder
   barActions() {
@@ -432,7 +431,7 @@ export struct LibraryPage {
         symbol: this.settings.subsGrid ? Sym.list : Sym.grid,
         dim: 20, color: this.scheme.onSurfaceVariant
       })
-        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+        .padding(12)
         .accessibilityText(L.s('subs_layout_toggle'))
         .onClick(() => { this.settings.setSubsGrid(!this.settings.subsGrid); })
     }
@@ -447,7 +446,7 @@ export struct LibraryPage {
       Text(L.s('action_clear'))
         .fontSize(TypeScale.labelLarge * this.fontScale)
         .fontColor(this.scheme.primary)
-        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+        .padding({ left: 8, right: 8, top: 12, bottom: 12 })
         .onClick(() => {
           this.pendingClear = new ConfirmSpec(L.s('queue_title'), L.s('confirm_clear_queue'),
             L.s('action_clear_confirm'), () => this.player.clearQueue());
@@ -458,7 +457,7 @@ export struct LibraryPage {
         // 字号取 labelLarge 与 Android 那颗 TextButton 同档(原先是 caption,比另一端小一号)
         .fontSize(TypeScale.labelLarge * this.fontScale)
         .fontColor(this.scheme.primary)
-        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+        .padding({ left: 8, right: 8, top: 12, bottom: 12 })
         .onClick(() => {
           this.pendingClear = new ConfirmSpec(L.s('set_clear_history'), L.s('confirm_clear_history'),
             L.s('action_clear_confirm'), () => this.history.clear());
@@ -474,10 +473,10 @@ export struct LibraryPage {
      * 它的模式按钮跟着搬到 `FeedPage` 的标题栏右端,功能没有因为搬家丢掉。
      */
     if (this.section === LIB_SEC_FAV) {
-      PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_FAV })
+      PlayModeButton({ inHeader: true, scheme: this.scheme, player: this.player, tag: TAG_FAV })
     }
     if (this.section === LIB_SEC_DL) {
-      PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_DL })
+      PlayModeButton({ inHeader: true, scheme: this.scheme, player: this.player, tag: TAG_DL })
     }
     /**
      * 第 6 段(批注)**刻意没有动作**,不是漏做:
@@ -878,7 +877,7 @@ export struct LibraryPage {
       BilibiliPanel({
         scheme: this.scheme,
         fontScale: this.fontScale,
-        embedded: true, rootSettings: this.root, backHandler: this.biliBack,
+        embedded: true, root: this.root, shortcut: this.shortcut, backHandler: this.biliBack,
         // 与音阁其它分段同一份让位量:末几行不被悬浮迷你播放条盖住。
         bottomPad: this.bottomPad,
         onBack: () => this.onBack()

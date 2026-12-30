@@ -1314,7 +1314,7 @@ export struct DiscoverPage {
         .alignItems(VerticalAlign.Center)
       }
       .width('100%')
-      .padding({ left: 4, right: 12, top: Metrics.topPadding, bottom: 6 })
+      .constraintSize({ minHeight: Metrics.backBarHeight }).padding({ left: 4, right: Metrics.headerEnd, top: Metrics.topPadding, bottom: Metrics.headerBottom })
       .alignItems(VerticalAlign.Center)
 
       if (!Features.CATALOG && !this.searched && this.query.trim().length === 0) {
