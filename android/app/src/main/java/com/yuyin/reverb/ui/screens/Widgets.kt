@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,9 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.yuyin.reverb.R
 
@@ -92,20 +91,24 @@ fun OfflineNotice(cachedAt: Long) {
     )
 }
 
-/** 二级页面返回顶栏(可带右侧动作,如音阁子页的布局切换 / 播放模式 / 清空)。 */
+/** 搜索框和二级标题使用同一返回键位置。外层已让出状态栏。 */
 @Composable
-fun TopBar(title: String, onBack: () -> Unit, maxLines: Int = Int.MAX_VALUE, action: (@Composable () -> Unit)? = null) {
+internal fun BackBarRow(onBack: () -> Unit, content: @Composable RowScope.() -> Unit) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 4.dp, top = 24.dp, end = 12.dp, bottom = 8.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, end = 12.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
-            if (LocalNavSettings.current) Icon(Icons.Rounded.Settings, stringResource(R.string.nav_settings))
-            else Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
         }
         Spacer(Modifier.width(4.dp))
+        content()
+    }
+}
+
+@Composable
+fun TopBar(title: String, onBack: () -> Unit, maxLines: Int = Int.MAX_VALUE, action: (@Composable () -> Unit)? = null) {
+    BackBarRow(onBack) {
         Text(
             title,
             maxLines = maxLines,
@@ -119,43 +122,41 @@ fun TopBar(title: String, onBack: () -> Unit, maxLines: Int = Int.MAX_VALUE, act
     }
 }
 
-/** 顶部标题栏：大字标题 + 可选副标（Slogan），下方一道梁金细线；右侧可放操作(如设置)。 */
+/** 同一模块既能固定到底栏，也能从音阁进入。只有后者需要返回键。 */
 @Composable
-fun ScreenHeader(
+internal fun ModuleHeader(title: String, onBack: (() -> Unit)?, action: (@Composable () -> Unit)? = null) {
+    if (onBack == null) ScreenHeader(title, action = action)
+    else TopBar(title, onBack, action = action)
+}
+
+/** 所有一级页共享字号和边距，避免切换入口时标题和金线跳动（H364）。 */
+@Composable
+internal fun ScreenHeader(
     title: String,
-    subtitle: String? = null,
     action: (@Composable () -> Unit)? = null,
-    /** 标题字号(sp)。留空走 Material 的 headlineMedium;发现/音阁显式收一档,与电台观感齐。 */
-    titleSizeSp: Float? = null,
-    startInset: Dp = 20.dp,
     notice: String? = null,
     onNotice: () -> Unit = {}
 ) {
+    val settings = LocalSettingsShortcut.current
     Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = startInset, end = 12.dp, top = 12.dp, bottom = 8.dp)
+        Modifier.fillMaxWidth().padding(
+            start = if (settings == null) 16.dp else 4.dp, end = 12.dp, top = 12.dp, bottom = 8.dp
+        )
     ) {
-        // 动作键只与标题行对中 —— 副标题若参与居中,有无副标题的两页(发现/音阁)
-        // 动作键会差出一个副标题的高度,随机电台与设置按钮就不在同一条水平线上了。
-        // 标题 weight(1f) 把行撑满、动作键自然贴右缘;不能用 fill=false + Spacer,
-        // 那会让整行退成包裹宽度(Row 不再填满,动作键悬在半路)。
-        // 常规字号保持各页动作键对齐。系统和应用字号叠加时按标题实高撑开。
-        Row(
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            modifier = Modifier.heightIn(min = 48.dp)
-        ) {
-            LocalSettingsShortcut.current?.let { open ->
-                IconButton(onClick = open) { Icon(Icons.Rounded.Settings, stringResource(R.string.nav_settings)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (settings != null) {
+                IconButton(onClick = settings) { Icon(Icons.Rounded.Settings, stringResource(R.string.nav_settings)) }
+                Spacer(Modifier.width(4.dp))
             }
             // 始终按原标题测量，更新提示只占据它的矩形，不能改变第一行的屏幕位置。
             Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.headlineMedium.copy(
+                    style = MaterialTheme.typography.headlineSmall.copy(
                         lineBreak = LineBreak.Heading, hyphens = Hyphens.Auto
                     ),
-                    fontSize = titleSizeSp?.sp ?: MaterialTheme.typography.headlineMedium.fontSize,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = if (notice == null) Modifier else Modifier.alpha(0f).clearAndSetSemantics { }
@@ -175,30 +176,16 @@ fun ScreenHeader(
             }
             if (action != null) action()
         }
-        // 金线紧跟标题行(两页都在标题下 4dp):原来顺序是 标题→标语→金线,
-        // 有标语的页面金线被顶到标语下面,与音阁页(无标语)不在同一节奏上;
-        // 换成 标题→金线→标语 后两页金线同位,标语降为金线下方的说明文字。
+        // 无音阁的布局会多出前导设置键，金线仍对齐标题文字。
         Spacer(Modifier.height(4.dp))
         Box(
             Modifier
+                .padding(start = if (settings == null) 0.dp else 52.dp)
                 .width(40.dp)
                 .height(3.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(MaterialTheme.colorScheme.secondary)
         )
-        // 1.1.7.2:不再为副标题恒占一行(没有副标题也塞一个不换行空格)。
-        // 发现 / 追更 / 音阁 / 电台都不传副标题,空行会让金线与下方内容之间多出
-        // 约 32dp 空白;去掉后三页标题区仍然等高,切 tab 不会跳动。
-        // 副标题仅在真正传入时显示(金线下 8dp)。
-        if (!subtitle.isNullOrBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
     }
 }
 

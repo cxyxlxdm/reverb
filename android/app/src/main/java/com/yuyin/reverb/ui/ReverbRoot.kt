@@ -467,7 +467,7 @@ private fun MainShell(
         CompositionLocalProvider(
             LocalGlassBottomPad provides bottomPad,
             com.yuyin.reverb.ui.screens.LocalSettingsShortcut provides
-                (if ("library" !in kinds) ::openSettings else null)
+                (if ("library" !in kinds && selectedKind != "library") ::openSettings else null)
         ) {
             if (seenDiscover || selectedKind == "discover") Box(
                 Modifier
@@ -522,13 +522,13 @@ private fun MainShell(
                 pages.SaveableStateProvider(state.activeScene + "/" + target) {
                     Box(Modifier.fillMaxSize().zIndex(Z_VISIBLE).nestedScroll(scroll).padding(bottom = bottomPad)) {
                         CompositionLocalProvider(LocalGlassBottomPad provides 0.dp,
-                            com.yuyin.reverb.ui.screens.LocalNavReselect provides moduleReselect,
-                            com.yuyin.reverb.ui.screens.LocalNavSettings provides true) {
-                        if (':' in target) com.yuyin.reverb.ui.screens.PinnedPage(target, ::openSettings)
-                        else LibrarySectionScreen(section = Destinations.section(target),
-                            onBack = ::openSettings,
-                            onOpen = { p -> rootNav.openPodcast(p.feedUrl, p.title, p.author, p.artworkUrl) },
-                            root = true)
+                            com.yuyin.reverb.ui.screens.LocalNavReselect provides moduleReselect) {
+                            if (':' in target) com.yuyin.reverb.ui.screens.PinnedPage(target)
+                            else LibrarySectionScreen(
+                                section = Destinations.section(target),
+                                onBack = null,
+                                onOpen = { p -> rootNav.openPodcast(p.feedUrl, p.title, p.author, p.artworkUrl) }
+                            )
                         }
                     }
                 }

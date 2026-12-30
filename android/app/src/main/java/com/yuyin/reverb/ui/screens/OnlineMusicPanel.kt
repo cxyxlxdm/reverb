@@ -152,7 +152,7 @@ internal class MusicBrowseModel : ViewModel() {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List<Int>,
+internal fun MusicHeader(model: MusicBrowseModel, onBack: (() -> Unit)?, tabs: List<Int>,
                          pager: androidx.compose.foundation.pager.PagerState, select: (Int) -> Unit,
                          signIn: () -> Unit, localAction: @Composable () -> Unit) {
     val selected = pager.currentPage
@@ -171,15 +171,18 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
                 TextButton({ focus.clearFocus(); signIn() }) {
                     Icon(Icons.Rounded.QrCode, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.music_login))
+                    Text(stringResource(R.string.music_login), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else Box {
-                TextButton({ accountMenu = true }) {
-                    Icon(Icons.Rounded.AccountCircle, stringResource(R.string.online_music_net))
-                    if (account.nickname.isNotBlank()) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(account.nickname, Modifier.widthIn(max = 112.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (account.nickname.isBlank()) {
+                    IconButton({ accountMenu = true }) {
+                        Icon(Icons.Rounded.AccountCircle, stringResource(R.string.online_music_net),
+                            tint = MaterialTheme.colorScheme.primary)
                     }
+                } else TextButton({ accountMenu = true }) {
+                    Icon(Icons.Rounded.AccountCircle, stringResource(R.string.online_music_net))
+                    Spacer(Modifier.width(6.dp))
+                    Text(account.nickname, Modifier.widthIn(max = 112.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 DropdownMenu(accountMenu, { accountMenu = false }) {
                     DropdownMenuItem({ Text(stringResource(R.string.online_music_login_out)) },
@@ -189,8 +192,7 @@ internal fun MusicHeader(model: MusicBrowseModel, onBack: () -> Unit, tabs: List
         }
     }
     val title = stringResource(R.string.lib_music)
-    if (LocalNavSettings.current) ScreenHeader(title, action = controls, titleSizeSp = 26f)
-    else TopBar(title, onBack, action = controls)
+    ModuleHeader(title, onBack, action = controls)
     val cloudName = stringResource(R.string.online_music_net)
     MusicTabs(tabs, selected, { pager.currentPage + pager.currentPageOffsetFraction }, select) {
         if (online) Box {

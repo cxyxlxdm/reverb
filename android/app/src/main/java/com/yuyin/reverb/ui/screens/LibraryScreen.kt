@@ -145,7 +145,6 @@ fun LibraryScreen(
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
             title = stringResource(R.string.nav_library),
-            titleSizeSp = 24f,
             action = {
                 IconButton(onClick = onOpenSettings) {
                     Icon(
@@ -238,15 +237,14 @@ fun LibraryScreen(
 @Composable
 fun LibrarySectionScreen(
     section: String,
-    onBack: () -> Unit,
-    onOpen: (Podcast) -> Unit,
-    root: Boolean = false
+    onBack: (() -> Unit)?,
+    onOpen: (Podcast) -> Unit
 ) {
     val container = (LocalContext.current.applicationContext as ReverbApp).container
     if (section == LIB_SEC_RADIO) {
         val enabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
         if (enabled) RadioScreen(onBack = onBack)
-        else LaunchedEffect(Unit) { onBack() }
+        else LaunchedEffect(Unit) { onBack?.invoke() }
         return
     }
     val history by container.historyStore.history.collectAsStateWithLifecycle()
@@ -286,18 +284,17 @@ fun LibrarySectionScreen(
     }
 
     if (section == LIB_SEC_MUSIC) {
-        MusicLibrary(onBack, root)
+        MusicLibrary(onBack)
         return
     }
     if (section == LIB_SEC_BILIBILI) {
-        // 1.1.7:标题栏交给内嵌面板自己画 —— 普通页 / UP 主页 / 搜索页三种状态共用同一只
-        // TopBar,进 UP 主页不会再多出一条「哔哩哔哩」标题栏;登录 / 退出仍在标题栏右上角。
+        // 由面板区分模块首页、UP 主页与搜索页，避免叠加两条标题栏。
         BilibiliFollowDialog(onDismiss = {}, embedded = true, onBack = onBack)
         return
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar(
+        ModuleHeader(
             title = title,
             onBack = onBack,
             action = {

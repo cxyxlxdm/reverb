@@ -731,3 +731,4 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H361 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙时间筛选的控件颜色 |
 | H362 | [H-15](TROUBLESHOOTING-H-15.md) | macOS 打开 DMG 后未替换应用，手动检查仍显示已是最新 |
 | H363 | [H-15](TROUBLESHOOTING-H-15.md) | Mac 的 App 列表出现多个带禁止标志的 Reverb |
+| H364 | [H-15](TROUBLESHOOTING-H-15.md) | Android 切换一级页时标题大小和左边距变化 |

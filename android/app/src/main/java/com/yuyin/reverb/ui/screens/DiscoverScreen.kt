@@ -56,7 +56,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
@@ -308,19 +307,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
         val radioEnabled by container.settingsStore.radioEnabled.collectAsStateWithLifecycle()
         LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
         Column(Modifier.fillMaxSize()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, top = 12.dp, end = 12.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { closeSearch() }) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.bili_back)
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
+            BackBarRow(onBack = ::closeSearch) {
                 OutlinedTextField(
                     value = vm.query,
                     onValueChange = {
@@ -474,11 +461,7 @@ fun DiscoverScreen(onOpen: (Podcast) -> Unit, scrollTopToken: Int = 0, visible: 
     } else {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
-            // 1.1.8:发现页顶部只留「发现」二字,与追更 / 音阁同形(无副标);
-            // 「余音 + 余音绕梁,隽永悠长」整块挪到侧边抽屉顶部(见 ReverbRoot 抽屉头)。
             title = stringResource(R.string.nav_discover),
-            titleSizeSp = 24f,
-            startInset = 16.dp,
             action = {
                 if (showRecommended && !radioMode) {
                     val mode = if (contextualRadio) RadioStation.Mode.CONTEXTUAL else RadioStation.Mode.RANDOM
