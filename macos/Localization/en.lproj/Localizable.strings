@@ -398,6 +398,7 @@
 "已是最新版本 %@" = "You’re on the latest version %@";
 "检查失败，看看网络之后再试一次" = "Check failed. Check your network and try again.";
 "正在下载新版本 %d%%" = "Downloading new version %d%%";
+"无法打开安装包，请重新检查更新" = "Couldn’t open the installer. Check for updates again.";
 "新版本 %@ 已下载完成" = "New version %@ downloaded";
 "发现新版本 %@" = "New version %@ available";
 "新版本 %@ 已下载完成（约 %@），现在打开安装包？" = "Version %@ has been downloaded (about %@). Open the installer now?";
