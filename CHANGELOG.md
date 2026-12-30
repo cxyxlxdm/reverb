@@ -34,6 +34,10 @@
 
 ### 部署记录
 
+- 2026-12-30 合并 [PR #56](https://github.com/cxyxlxdm/reverb/pull/56)。[GitHub 1.2.3](https://github.com/cxyxlxdm/reverb/releases/tag/1.2.3) 和[官网下载页](https://cxyxl.cn/reverb/download.html)仅替换 macOS 通用包，其他平台附件未变。官网两份清单已更新。
+- 构建 27 的 `Reverb.dmg` 为 11,125,469 字节，SHA-256 `af96bb52f2dcb098bee91d576221e3dd1ad9a0958cb5f80420ce55c14edfcfbd`。两处公网回下载均与本地包逐字节相同。
+- macOS 1.2.0（构建 23）保留构建 26 的同名缓存启动，自动下载新包并打开。替换应用后确认运行 1.2.3（构建 27），启动和设置页手动检查均报告已是最新。订阅、历史、音乐库和播放进度保持一致。已装构建 26 的用户需从下载页手动换包。
+
 - 2026-12-29 合并 [PR #54](https://github.com/cxyxlxdm/reverb/pull/54)，将 [GitHub 1.2.3](https://github.com/cxyxlxdm/reverb/releases/tag/1.2.3) 与[官网镜像](https://cxyxl.cn/reverb/download.html)的鸿蒙安装包和符号更新到构建 1000028。保留现有版本标签、文件名和下载地址。其他三端安装包与 Android 映射保持不变。
 - 鸿蒙安装包 17,217,405 字节，SHA-256 `0044ec8d05bca2be88c1156940f5c88534916c118be2844fd4aca3caccc33355`。符号包 15,201,167 字节，SHA-256 `933c7a4f0c6ea16aaf91f82df9d67cddad5753204573ee97034d11b36d186320`。GitHub 资产摘要、两份镜像清单、源站和官网回下载校验均一致。原有四个历史版本清单不变。
 - 更新官网首页、下载页和隐私说明中的设置路径。375 和 1280 像素宽度下均验证了实时清单和静态回退。鸿蒙手机同源调试包的[复测记录](docs/REVIEW-1.2.3.md)与正式签名包验收已补齐。
