@@ -729,3 +729,4 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H359 | [H-15](TROUBLESHOOTING-H-15.md) | 快捷入口的图标、返回键与停用确认 |
 | H360 | [H-15](TROUBLESHOOTING-H-15.md) | 暂停状态撤销后进度先归零 |
 | H361 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙时间筛选的控件颜色 |
+| H362 | [H-15](TROUBLESHOOTING-H-15.md) | macOS 打开 DMG 后未替换应用，手动检查仍显示已是最新 |

@@ -41,6 +41,7 @@ final class SelfUpdate: ObservableObject {
         case upToDate(String)
         /// 主动检测失败。自动那一轮失败回到 `idle`(静默,H235 的落点要求)。
         case checkFailed
+        case openFailed
         case downloading(Int)
         case ready(Release, URL)
     }
@@ -100,14 +101,15 @@ final class SelfUpdate: ObservableObject {
     ]
 
     private static let skippedKey = "update_skipped_tag"
-    /// 已经交付过安装包的那一版 tag。
-    ///
-    /// 四段 tag(见 H321)解决了「同版本重发推不到」,但带来一个尾巴:装完之后
-    /// `CFBundleShortVersionString` 仍是 `1.1.1`,而远端 tag 是 `1.1.1.1`,`isNewer` 会**一直**
-    /// 判有更新,用户每次点「检查更新」都被同一个包打扰。这里记下已经把安装包交给用户的 tag
-    /// (2026-12-18 起是「打开 dmg + 退出应用」那一步),同一个 tag 不再提示;
-    /// 等到下一个 tag(`1.1.1.2`)出现时照常提示。
-    private static let installedKey = "update_installed_tag"
+    // H362:Finder 打开 DMG 后仍需用户替换应用。旧 update_installed_tag 在打开前就写入，
+    // 无法证明交付成功，不再读取。新标记只阻止冷启动重复打开同一个包并退出。
+    private static let openedKey = "update_opened_tag"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
     private nonisolated static let category = "Update"
 
     /// 每次进程只自动跑一次。主动点「检查更新」不受它限制。
@@ -132,12 +134,23 @@ final class SelfUpdate: ObservableObject {
     /// 「以后再说」:把**这一版**记成已跳过,下次冷启动不再自动问。
     /// 主动点「检查更新」不看这一格(用户都主动问了,别拿旧决定挡他)。
     func dismiss(_ rel: Release) {
-        UserDefaults.standard.set(rel.tag, forKey: Self.skippedKey)
+        defaults.set(rel.tag, forKey: Self.skippedKey)
         state = .idle
         Log.i(Self.category, "用户选择以后再说 tag=\(rel.tag)")
     }
 
     // MARK: - 检测
+
+    enum Decision: Equatable { case current, silent, available }
+
+    func decision(remote: String, local: String, manual: Bool) -> Decision {
+        guard Self.isNewer(remote, than: local) else { return .current }
+        if !manual && (defaults.string(forKey: Self.skippedKey) == remote ||
+                       defaults.string(forKey: Self.openedKey) == remote) {
+            return .silent
+        }
+        return .available
+    }
 
     private func check(manual: Bool) async {
         guard !running else { return }
@@ -156,25 +169,17 @@ final class SelfUpdate: ObservableObject {
             recordCheckFailure(manual)
             return
         }
-        guard Self.isNewer(rel.tag, than: local) else {
+        switch decision(remote: rel.tag, local: local, manual: manual) {
+        case .current:
             Log.i(Self.category, "update check up-to-date local=\(local) remote=\(rel.tag)")
-            state = manual ? .upToDate(rel.tag) : .idle
-            return
-        }
-        // 同版本重发的尾巴:版本名没变,`isNewer` 会一直判有更新。用户已经打开过安装包的
-        // 那一版就不再打扰(见 installedKey 的注释)。这一条要在 skip 判断**之前** ——
-        // 装完了才是「真的最新」,和「暂时跳过」不是一回事。
-        if UserDefaults.standard.string(forKey: Self.installedKey) == rel.tag {
-            Log.i(Self.category, "update already installed tag=\(rel.tag) local=\(local)")
             state = manual ? .upToDate(local) : .idle
             return
-        }
-        if !manual && (UserDefaults.standard.string(forKey: Self.skippedKey) == rel.tag) {
-            // 静默,不能写成 upToDate:设置页那一行会跟着显示「已是最新」,
-            // 而其实是有更新、只是被跳过的(Android 侧同一条)。
-            Log.i(Self.category, "update skipped tag=\(rel.tag)")
+        case .silent:
+            Log.i(Self.category, "update skipped or opened tag=\(rel.tag)")
             state = .idle
             return
+        case .available:
+            break
         }
         Log.i(Self.category, "update available remote=\(rel.tag) local=\(local) size=\(rel.size)")
         if let file = existingFile(for: rel) {
@@ -586,13 +591,18 @@ final class SelfUpdate: ObservableObject {
     /// 2026-12-18 起交付即退出:Finder 里是挂载好的安装包,应用已经让出自己。
     /// `NSApp.terminate` 会走 `ReverbApp.init` 里 `willTerminate` 那道,
     /// 去抖中的播放进度仍会补写,不会因为自动退出丢掉。
-    private func deliverInstall(_ rel: Release, _ file: URL) {
-        // 先记交付,再开包、再退出:退出若被系统拦下,下次启动也不会反复提示同一个包。
-        UserDefaults.standard.set(rel.tag, forKey: Self.installedKey)
+    func deliverInstall(_ rel: Release, _ file: URL,
+                        open: @MainActor (URL) -> Bool = { NSWorkspace.shared.open($0) },
+                        terminate: @MainActor () -> Void = { NSApp.terminate(nil) }) {
+        guard open(file) else {
+            state = .openFailed
+            Log.w(Self.category, "打开安装包失败 tag=\(rel.tag)")
+            return
+        }
+        defaults.set(rel.tag, forKey: Self.openedKey)
         state = .idle
-        NSWorkspace.shared.open(file)
         Log.i(Self.category, "已打开安装包并退出 tag=\(rel.tag) size=\(Self.sizeText(rel.size))")
-        NSApp.terminate(nil)
+        terminate()
     }
 
     /// 只有主动检测才弹失败窗 —— 启动时自动查一次而网络不好,不该用模态窗打断用户。

@@ -424,8 +424,7 @@ private struct SettingsForm: View {
         }
     }
 
-    /// 「检查更新」那一行的读数。六种状态与 Android 设置页同一套语义,只有文案按桌面改:
-    /// 桌面包没有蜂窝计费那一问,所以默认副标题不提网络类型。
+    /// 桌面端还要区分下载失败和 Finder 打开失败。打开失败时保留已校验的安装包，允许重试。
     private var updateStatusText: String {
         switch update.state {
         case .idle:
@@ -439,6 +438,8 @@ private struct SettingsForm: View {
             return String(format: String(localized: "已是最新版本 %@"), tag)
         case .checkFailed:
             return String(localized: "检查失败，看看网络之后再试一次")
+        case .openFailed:
+            return String(localized: "无法打开安装包，请重新检查更新")
         case .downloading(let pct):
             return String(format: String(localized: "正在下载新版本 %d%%"), pct)
         case .ready(let rel, _):

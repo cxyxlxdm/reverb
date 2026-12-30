@@ -1,4 +1,4 @@
-# 余音 · Reverb 踩坑记录 H310–H336(第 15 块)
+# 余音 · Reverb 踩坑记录 H310 起(第 15 块)
 
 > 2026-12-14 自 [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) 拆出(文档写作规矩 2:单文件 ≤100 KB),
 > 原文照抄、未改一字。索引与其余块见 [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)。
@@ -428,9 +428,7 @@ Android / 鸿蒙 `8→9`、macOS / iOS 共享层 `9→10`。
 `releases.json`；`manifest.json` 保留原 tag，官网下载页仍显示 `1.1.1`。回归测试见
 `SelfUpdateParseTests.testFourSegmentTagBeatsSameTripleVersion`。
 
-⚠️ **四段 tag 的尾巴（build 10 修掉）**：版本名不变意味着装完之后 `isNewer` 仍判有更新，
-用户每次手动检查都被同一个包打扰。现在客户端在「打开安装包」时记下 `update_installed_tag`，
-同一个 tag 不再提示；这条判断排在 `update_skipped_tag` **之前**（「已装」≠「暂时跳过」）。
+**四段 tag 的重复提示**。安装后版本名不变，`isNewer` 仍判有更新。build 10 曾用 `update_installed_tag` 阻止同一包再次提示，后来改为只限制自动打开，见 H362。
 
 ⚠️ 仍然成立的一条：**同版本重发必须同时改 build 号**（本轮 9 → 10），否则「关于」里分不出装的是哪一次构建。
 ### H322. macOS 横向 ScrollView 不响应鼠标滚轮与拖动（继续收听滑不动）
@@ -985,3 +983,10 @@ channel 标题与 Apple 一致、各 15 条 item 带 `media.xyzcdn.net` enclosur
 - **根因**　弹层仅覆盖面板底色和清除按钮，未配置内部控件的状态色。
 - **修法**　按钮和滑杆、离线开关使用当前主题，补充分钟单位和 44vp 加减热区。
 - **规律**　真机验证 18 → 19 → 18 分钟及关闭面板，检查选中、未选中和明暗主题的对比度。
+
+### H362. macOS 打开 DMG 后未替换应用，手动检查仍显示已是最新
+
+- **现象**　运行版本为 1.2.0，官网清单提供 1.2.3。设置页反复检查都显示已是最新，日志中有 `update already installed tag=1.2.3 local=1.2.0`。
+- **根因**　旧版在请求 Finder 打开 DMG 之前写入 `update_installed_tag`。打开失败或用户未拖动替换应用时，下次检查仍把这个标记当作安装成功的依据。
+- **修法**　`SelfUpdate` 忽略旧标记。手动检查比较运行中应用的版本名和远端标签。只有系统接受打开请求后才写入 `update_opened_tag` 并退出。这个标签与「以后再说」都只让启动检查跳过对应版本，避免反复打开同一个包。打开失败时应用保持运行，设置页提示重试。
+- **教训与可复用的规律**　安装包已下载、系统接受打开请求、应用完成替换是三个不同的状态。验收时保留旧应用，分别带着和去掉旧标记检查同一份清单。再验证打开失败、同一标签手动重试、四段标签与下一版自动提示，见 `SelfUpdateDecisionTests`。四段标签无法单凭版本名确认同版本换包，手动检查仍会提供对应包。

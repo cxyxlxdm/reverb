@@ -396,6 +396,7 @@
 "已是最新版本 %@" = "Vous utilisez la dernière version %@";
 "检查失败，看看网络之后再试一次" = "Échec de la vérification. Vérifiez votre connexion et réessayez.";
 "正在下载新版本 %d%%" = "Téléchargement de la nouvelle version %d%%";
+"无法打开安装包，请重新检查更新" = "Impossible d’ouvrir le programme d’installation. Relancez la recherche de mises à jour.";
 "新版本 %@ 已下载完成" = "Nouvelle version %@ téléchargée";
 "发现新版本 %@" = "Nouvelle version %@ disponible";
 "新版本 %@ 已下载完成（约 %@），现在打开安装包？" = "La version %@ a été téléchargée (environ %@). Ouvrir l’installateur maintenant ?";
