@@ -101,7 +101,6 @@ struct LibraryView: View {
         .onReceive(env.player.$userQueue.map(\.count).removeDuplicates()) { queuedCount = $0 }
         .pageSurface()
         .navigationTitle("音阁")
-        .toolbarTitleDisplayMode(.inlineLarge)
         .sheet(isPresented: $showListenStats) {
             ListenStatsView()
                 .environmentObject(env.listenStats)
@@ -211,7 +210,6 @@ struct LibrarySectionView: View {
         .selectionToast(selection)
         .pageSurface()
         .navigationTitle(Text(LocalizedStringKey(section.rawValue)))
-        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("删除此单集的离线文件?", isPresented: Binding(
             get: { pendingDelete != nil },
             set: { if !$0 { pendingDelete = nil } }

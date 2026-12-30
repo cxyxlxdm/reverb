@@ -69,6 +69,9 @@ struct NavigationPin: View {
 struct PinnedDestination: View {
     let route: NavRoute
     @EnvironmentObject private var env: AppEnvironment
+    #if os(macOS)
+    @Environment(\.columnActive) private var columnActive
+    #endif
     @ObservedObject private var shelf = MusicShelf.shared
     @State private var local: [String: Episode] = [:]
     @State private var reload = 0
@@ -89,15 +92,23 @@ struct PinnedDestination: View {
                 let ids = shelf.data.lists[name] ?? []
                 let items = ids.compactMap { local[$0] ?? shelf.data.episode($0) }
                 VStack {
-                    HStack {
-                        Text(verbatim: name).font(.headline).lineLimit(2)
-                        Spacer()
-                        NavigationPin(route: route)
-                    }.padding(.horizontal)
                     if loading { ProgressView() }
                     else if ids.count != items.count { retry }
                     MusicTrackList(items: items)
                 }
+                #if os(iOS)
+                .navigationTitle(Text(verbatim: name))
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { NavigationPin(route: route) }
+                }
+                #else
+                // 窗口标题已显示歌单名，隐藏列不能向当前窗口提供操作。
+                .toolbar {
+                    if columnActive {
+                        ToolbarItem(placement: .primaryAction) { NavigationPin(route: route) }
+                    }
+                }
+                #endif
             } else if let channel = env.subscriptions.subscriptions.first(where: { NavRoute.channel($0.id) == route }) {
                 PodcastDetailView(podcast: channel)
             } else { retry }
