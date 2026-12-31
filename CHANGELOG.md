@@ -17,6 +17,12 @@
 - macOS 把音阁侧栏开关移到工具栏右侧，切换页面时窗口标题不再横移。
 - iOS 和 macOS 将固定歌单的名称和操作移到系统导航栏，避免重复显示歌单名。
 
+### 部署记录
+
+- 2026-12-31 合并 [PR #58](https://github.com/cxyxlxdm/reverb/pull/58)，[GitHub 1.2.4](https://github.com/cxyxlxdm/reverb/releases/tag/1.2.4) 与[官网下载页](https://cxyxl.cn/reverb/download.html)同步发布 Android（31）、鸿蒙（1000029）、macOS 通用版（28）和 iOS 开发签名版（26）。官网首页更新六张截图。
+- [镜像同步完成](https://github.com/cxyxlxdm/reverb/actions/runs/52866895715)，官网与客户端更新清单均保留 1.2.0 至 1.2.4。四个安装包、Android 混淆映射和鸿蒙符号包从 GitHub 与官网分别下载，逐字节比对通过。浏览器验证四端下载链接、校验值和历史版本。
+- iOS 签名限一台已注册设备，北京时间 2027 年 1 月 7 日 07:56 到期。此包未启用 App Group，小组件无法读取主应用播放数据。本次未向应用商店或 TestFlight 提交。
+
 ---
 
 ## 1.2.3（2026-12-29 · 导航与窗口体验）
