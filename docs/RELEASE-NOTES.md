@@ -17,6 +17,21 @@
 - macOS 把音阁侧栏开关移到工具栏右侧，切换页面时窗口标题不再横移。
 - iOS 和 macOS 将固定歌单的名称和操作移到系统导航栏，避免重复显示歌单名。
 
+[官网下载](https://cxyxl.cn/reverb/download.html) · [完整更新日志](https://github.com/cxyxlxdm/reverb/blob/1.2.4/CHANGELOG.md)
+
+### 下载与校验
+
+- macOS 提供 Apple Silicon 和 Intel 通用版。
+- 鸿蒙支持手动添加 RSS 和离线私人曲库。哔哩哔哩与在线音乐 Audius 默认关闭，可在「设置 → 内容与功能」中开启。
+- iOS 使用个人团队开发签名，仅限描述文件内的一台设备，有效期至北京时间 2027 年 1 月 7 日 07:56。其他设备或到期后需自行签名。此包未启用 App Group，小组件无法读取主应用的播放数据。
+
+| 文件 | 字节 | SHA-256 |
+|---|---:|---|
+| `reverb.apk` | 33,005,098 | `769daee6460b085dd425649b78e21676a746787dc2b7859530197215fe1f6f20` |
+| `Reverb.dmg` | 11,131,912 | `742312c4744bfa8f660162c28112e5af91fc7370b977580755e2ed9d59748512` |
+| `reverb-harmony-1.2.4.app.zip` | 17,356,182 | `285dbf4390e50f2a3ca6b0ea1fc0c5febee7e16f0ac2c64f52e0abaaa6cd71fa` |
+| `reverb-ios-1.2.4-26-development-signed.ipa` | 4,018,742 | `bee88f1bdc2c4add10deea19b760d107896ab98ffce9365282f8aa3e91132949` |
+
 ---
 
 ## 1.2.3 — 2026-12-29（Android / HarmonyOS / macOS / iOS）
