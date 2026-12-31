@@ -1,0 +1,13 @@
+[Service]
+User=reverb-promo
+ExecStart=/usr/bin/python3 -I /opt/reverb-promo/server.py
+StateDirectory=reverb-promo
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX
+Restart=on-failure
