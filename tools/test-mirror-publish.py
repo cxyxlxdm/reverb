@@ -7,7 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mirror_publish import publish
+from mirror_publish import ANDROID_VERSION, include_android, publish
+from unittest.mock import patch
 
 
 class MirrorTest(unittest.TestCase):
@@ -43,6 +44,27 @@ class MirrorTest(unittest.TestCase):
     def check_versions(self, version):
         for name in self.indexes:
             self.assertEqual(json.loads((self.web / name).read_text()), [version])
+
+    def test_android_is_independent_of_github(self):
+        folder = self.web / "android"
+        folder.mkdir()
+        apk = folder / f"reverb-{ANDROID_VERSION}.apk"
+        apk.write_bytes(b"apk")
+        versions = [{"tag": "9.9.9", "assets": [{"name": "Reverb.dmg"}]}]
+        with patch("mirror_publish.ANDROID_SIZE", 3), patch(
+                "mirror_publish.ANDROID_SHA256", hashlib.sha256(b"apk").hexdigest()):
+            include_android(self.local, self.web, versions)
+            include_android(self.local, self.web, versions)
+            self.assertEqual(len(versions), 2)
+            self.assertEqual(versions[0]["assets"], [{"name": "Reverb.dmg"}])
+            self.assertEqual(versions[1]["tag"], ANDROID_VERSION)
+            self.assertEqual([a["name"] for a in versions[1]["assets"]], ["reverb.apk"])
+            for bad in (b"bad", b"short"):
+                apk.write_bytes(bad)
+                with self.assertRaises(ValueError):
+                    include_android(self.local, self.web, versions)
+        publish(self.local, str(self.web), self.indexes, {"1.2.0"})
+        self.assertTrue(apk.exists())
 
     def test_switch(self):
         publish(self.local, str(self.web), self.indexes, {"1.2.0"})

@@ -6,7 +6,7 @@
 """
 import json, subprocess, hashlib, os, tempfile, re
 
-from mirror_publish import publish
+from mirror_publish import include_android, publish
 
 REPO = "cxyxlxdm/reverb"
 KEEP = 5
@@ -75,7 +75,7 @@ for rel in keep:
     entry = {"tag": tag, "published_at": rel.get("published_at"), "assets": []}
     for a in rel["assets"]:
         name = a["name"]
-        # Android 通过 Google Play 分发，避免历史 APK 回填到官网。
+        # Android 官网更新包独立校验，不从 GitHub 回填。
         if name.lower().endswith(".apk"):
             continue
         exp = (a.get("digest") or "").removeprefix("sha256:")
@@ -102,6 +102,8 @@ for rel in keep:
         entry["assets"].append({"name": name, "size": a["size"], "sha256": act,
                                 "url": f"https://cxyxl.cn/reverb/downloads/{tag}/{name}"})
     manifest["versions"].append(entry)
+
+include_android(remote, WEBROOT, manifest["versions"])
 
 # 写 manifest 到服务器
 mp = os.path.join(tmp, "manifest.json")
