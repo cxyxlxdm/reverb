@@ -75,6 +75,9 @@ for rel in keep:
     entry = {"tag": tag, "published_at": rel.get("published_at"), "assets": []}
     for a in rel["assets"]:
         name = a["name"]
+        # Android 通过 Google Play 分发，避免历史 APK 回填到官网。
+        if name.lower().endswith(".apk"):
+            continue
         exp = (a.get("digest") or "").removeprefix("sha256:")
         local = os.path.join(tmp, tag, name)
         os.makedirs(os.path.dirname(local), exist_ok=True)

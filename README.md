@@ -6,7 +6,7 @@
 
 > **Android · [加入 Google Play 封闭测试](https://cxyxl.cn/reverb/alpha.html)**
 >
-> 测试版正在审核，暂未开放安装。符合条件的用户可先入群领取免费兑换码。开放后，请用同一账号在 Google Play 确认参加测试，再兑换并安装。已安装旧版请先保留应用，迁移前阅读测试页的备份说明。
+> 余音 1.2.4（33）已开放封闭测试。请先查看适用地区和年龄要求，再入群领码。用同一账号在 Google Play 确认参加测试，兑换后安装。官网与 GitHub 原正式版签名一致，请先备份，取得安装资格后尝试直接更新。若更新失败或已安装 Alpha 1，请保留应用并联系开发者。
 >
 > [下载 macOS、iOS 和 HarmonyOS NEXT 版](https://cxyxl.cn/reverb/download.html)。鸿蒙版的功能范围见 [渠道差异](docs/FEATURES.md)。
 >
