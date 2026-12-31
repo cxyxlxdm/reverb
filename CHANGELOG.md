@@ -10,6 +10,7 @@
 
 ## 1.2.4（2026-12-31 · 标题与导航细节）
 
+- 2026-12-31 清理官网 5 份 Android APK 和 GitHub Releases 30 份 Android APK，已核对备份摘要并同步移除官网两份清单中的 APK 记录。GitHub 其余 114 个附件未变，官网其他 25 个附件链接均可访问。
 - 2026-12-31 18:02，Android 1.2.4（33）Alpha 2 已在 Google Play 向所选测试人员发布。官网首页、下载页、[测试指引](https://cxyxl.cn/reverb/alpha.html)与 GitHub 已更新入群、领码和安装步骤。沿用官网及 GitHub 原正式签名，建议先备份，取得资格后尝试直接更新。镜像脚本跳过 APK。
 - 2026-12-31 官网首页、下载页、GitHub 项目首页及 1.2.4 发布说明改为引导 Android 用户[加入 Google Play 封闭测试](https://cxyxl.cn/reverb/alpha.html)。官网撤下当前及历史版本 APK 入口，测试页补充迁移提示。保留原安装包、GitHub 附件和更新清单，其他平台下载不变。
 - 2026-12-31 余音官网首页加入 [Google Play 测试兑换码领取入口](https://cxyxl.cn/reverb/alpha.html)。已关联 Alpha 测试群组。请用 Google Play 账号[自行入群](https://groups.google.com/g/reverb-cxyxl-alpha/about)，再回官网确认资格并领取，同一浏览器保留 Cookie 可找回原码。领码不会自动加入测试，本次未发布安装包。
