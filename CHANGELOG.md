@@ -10,6 +10,7 @@
 
 ## 1.2.4（2026-12-31 · 标题与导航细节）
 
+- 2026-12-31 官网首页和下载页的鸿蒙入口改为直达[华为应用市场](https://appgallery.huawei.com/app/detail?id=com.yuyin.reverb&channelId=SHARE&source=appshare)，历史版本列表仅展示 macOS 和 iOS，保留鸿蒙归档文件。
 - 2026-12-31 官网[兑换页](https://cxyxl.cn/reverb/alpha.html)补充安装提示。兑换成功后若 Google Play 显示「找不到该内容」，请核对账号并稍后重试，无需重复兑换或退出测试。
 - 2026-12-31 清理官网 5 份 Android APK 和 GitHub Releases 30 份 Android APK，已核对备份摘要并同步移除官网两份清单中的 APK 记录。GitHub 其余 114 个附件未变，官网其他 25 个附件链接均可访问。
 - 2026-12-31 18:02，Android 1.2.4（33）Alpha 2 已在 Google Play 向所选测试人员发布。官网首页、下载页、[测试指引](https://cxyxl.cn/reverb/alpha.html)与 GitHub 已更新入群、领码和安装步骤。沿用官网及 GitHub 原正式签名，建议先备份，取得资格后尝试直接更新。镜像脚本跳过 APK。
