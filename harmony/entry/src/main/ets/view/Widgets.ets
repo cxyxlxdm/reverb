@@ -172,7 +172,7 @@ export class Sym {
   static readonly info: Resource = $r('sys.symbol.info_circle');
 }
 
-/// 顶层页大标题头:标题 + 可选副标 + 右侧动作插槽 + 下方一道「梁金」细线。
+/// 一级标题与金线共享起点，设置和返回按钮只占用一份前导位置。
 @Component
 export struct ScreenHeader {
   onReturn?: () => void;
@@ -183,25 +183,31 @@ export struct ScreenHeader {
   @Prop notice: string = '';
   onNotice: () => void = () => {};
   @Prop title: string;
-  @Prop subtitle: string = '';
   @BuilderParam action: () => void = this.emptyAction;
 
   @Builder emptyAction(): void {}
 
+  private hasLeading(): boolean {
+    return this.onReturn !== undefined || (this.shortcut && this.onSettings !== undefined);
+  }
+
   build() {
     Column() {
-      // 动作键只与标题行对中:副标题若参与 Row 的垂直居中,有无副标题的两页
-      // (发现/音阁)动作键会差出半个副标题的高度,随机电台与设置按钮就不在
-      // 同一条水平线上了(与 Android ScreenHeader 同一修法)。
       Row() {
-        if (this.onReturn) {
+        if (this.hasLeading()) {
           Button() {
-            Image($r('sys.media.ohos_ic_back')).width(22).height(22).fillColor(this.scheme.onBackground)
+            if (this.onReturn) {
+              Image($r('sys.media.ohos_ic_back')).width(22).height(22).fillColor(this.scheme.onBackground)
+            } else {
+              Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
+            }
           }.type(ButtonType.Circle).backgroundColor(Color.Transparent).width(40).height(40)
-            .accessibilityText(L.s('action_back')).onClick(() => this.onReturn?.())
-        } else if (this.shortcut && this.onSettings) {
-          Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
-            .width(44).height(44).accessibilityText(L.s('nav_settings')).onClick(() => this.onSettings?.())
+            .margin({ right: 4 })
+            .accessibilityText(L.s(this.onReturn ? 'action_back' : 'nav_settings'))
+            .onClick(() => {
+              if (this.onReturn) this.onReturn();
+              else this.onSettings?.();
+            })
         }
         if (this.notice.length > 0) {
           Button(this.notice).fontColor(this.scheme.primary).backgroundColor(Color.Transparent)
@@ -210,57 +216,34 @@ export struct ScreenHeader {
         } else {
           Text(this.title)
             .fontSize(TypeScale.headlineMedium * this.fontScale)
-            // **SemiBold,对齐 Android**:`ui/screens/Widgets.kt` 的 ScreenHeader
-            // 显式写了 `fontWeight = FontWeight.SemiBold`。这里原先是 Bold(700),
-            // 同一档字号下粗一档就读成"大一号"——用户反馈的"鸿蒙字体有些大",
-            // 实测两端字号表同值,字重与行数才是来源(另一处见 Components.PodcastListItem)。
-            // 写数值不写枚举:本 SDK 的 FontWeight 枚举里没有 SemiBold 这一档。
             .fontWeight(600)
             .fontColor(this.scheme.onBackground)
+            .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
             .layoutWeight(1)
         }
         this.action()
       }
       .width('100%')
-      // 三页右侧 action 槽大小不同(发现随机电台 40、音阁图标 22、电台无按钮),
-      // Row 按内容自适应会让标题上下跳;定高与 Android ScreenHeader 的 48dp 对齐。
-      .height(48)
+      .constraintSize({ minHeight: Metrics.headerRow })
       .alignItems(VerticalAlign.Center)
 
-      // 35×3 圆角细线,用「梁金」次强调色。金线紧跟标题行、标语降为线下方
-      // 说明文字(与 Android 同步换位):原来 标题→标语→金线 的顺序让有标语
-      // 的页面金线位置与音阁页错开,两页不对齐。
-      // 为什么宽从 40 收到 35:这是**装饰(外壳)**不是文字,按屏幕宽等比对齐 ——
-      // Android 40/427.6 = 9.4%,鸿蒙同一屏幕逻辑宽只有 374.2vp,写 40 就是 10.7%
-      // (整块外壳的换算与来由见 `shelved/GlassTabBar.ets` 的 `BAR_H`、`CHIPS_STRIP_H`)。
-      // 高度**没有**跟着收:3×0.876 = 2.6,只差 0.4vp,这是描边级的量、读不出来;
-      // 而"这根线占了多宽"是看得见的比例。标题字号留在 24 没动 —— 那是可读性常量,
-      // 按绝对物理大小对齐(24fp × 1.18 ≈ Android 28sp),见 H51 的补充。
+      // 金线按鸿蒙逻辑屏宽保留 35vp。无副标题时不再用空格占一行。
       Row()
-        .width(35)
-        .height(3)
-        .backgroundColor(this.scheme.secondary)
-        .borderRadius(2)
-        .margin({ top: 4 })
-
-      // 副标恒占一行:没有副标的页也保留同高的一格(空串用不换行空格占位),
-      // 否则切 tab 时整页内容会上下跳(与 Android ScreenHeader 同一修法)。
-      Text(this.subtitle.length > 0 ? this.subtitle : '\u00A0')
-        .fontSize(TypeScale.label * this.fontScale)
-        .fontColor(this.scheme.onSurfaceVariant)
-        .margin({ top: 10 })
-        .maxLines(1)
+        .width(35).height(3)
+        .backgroundColor(this.scheme.secondary).borderRadius(2)
+        .margin({ top: 4, left: this.hasLeading() ? 44 : 0 })
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
-    .padding({ left: Metrics.pagePadding, right: Metrics.pagePadding, top: Metrics.topPadding, bottom: 10 })
+    .padding({ left: this.hasLeading() ? 4 : Metrics.pagePadding, right: Metrics.headerEnd, top: Metrics.topPadding, bottom: Metrics.headerBottom })
   }
 }
 
-/// 二级页返回顶栏:返回箭头 + 标题。
+/// 同一模块固定到主导航后使用一级标题，子页始终保留返回键。
 @Component
 export struct TopBar {
-  @Prop rootSettings: boolean = false;
+  @Prop root: boolean = false;
+  @Prop shortcut: boolean = false;
   @Prop scheme: Scheme;
   @Prop fontScale: number;
   @Prop title: string;
@@ -271,35 +254,38 @@ export struct TopBar {
   @Builder emptyAction(): void {}
 
   build() {
-    Row({ space: 4 }) {
-      Button() {
-        if (this.rootSettings) {
-          Glyph({ symbol: Sym.settings, dim: 22, color: this.scheme.primary })
-        } else {
-        Image($r('sys.media.ohos_ic_back'))
-          .width(22).height(22)
-          .fillColor(this.scheme.onBackground)
+    if (this.root) {
+      ScreenHeader({
+        scheme: this.scheme, fontScale: this.fontScale, title: this.title,
+        shortcut: this.shortcut, onSettings: this.onBack,
+        action: () => { this.action() }
+      })
+    } else {
+      Row({ space: 4 }) {
+        Button() {
+          Image($r('sys.media.ohos_ic_back')).width(22).height(22).fillColor(this.scheme.onBackground)
         }
+        .type(ButtonType.Circle)
+        .backgroundColor(Color.Transparent)
+        .width(40).height(40)
+        .accessibilityText(L.s('action_back'))
+        .onClick(() => this.onBack())
+
+        Text(this.title)
+          .fontSize(TypeScale.titleLarge * this.fontScale)
+          .fontWeight(600)
+          .fontColor(this.scheme.onBackground)
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+        this.action()
       }
-      .type(ButtonType.Circle)
-      .backgroundColor(Color.Transparent)
-      .width(40).height(40)
-      .accessibilityText(L.s(this.rootSettings ? 'nav_settings' : 'action_back'))
-      .onClick(() => this.onBack())
-
-      Text(this.title)
-        .fontSize(TypeScale.titleLarge * this.fontScale)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.scheme.onBackground)
-        .layoutWeight(1)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-      this.action()
+      .width('100%')
+      .constraintSize({ minHeight: Metrics.backBarHeight })
+      .padding({ left: 4, right: Metrics.headerEnd, top: Metrics.topPadding, bottom: Metrics.headerBottom })
+      .alignItems(VerticalAlign.Center)
     }
-    .width('100%')
-    .padding({ left: 4, right: 12, top: 6, bottom: 6 })
-    .alignItems(VerticalAlign.Center)
   }
 }
 

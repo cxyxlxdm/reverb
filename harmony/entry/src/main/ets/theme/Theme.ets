@@ -286,6 +286,10 @@ export class Theme {
 export class Metrics {
   static readonly pagePadding = 16;
   static readonly topPadding = 12;
+  static readonly headerRow = 48;
+  static readonly headerEnd = 12;
+  static readonly headerBottom = 8;
+  static readonly backBarHeight = Metrics.topPadding + Metrics.headerRow + Metrics.headerBottom;
   static readonly sectionSpacing = 20;
   static readonly rowSpacing = 12;
   static readonly gridSpacing = 12;

@@ -62,6 +62,7 @@ struct RootView: View {
             LibraryView(scrollTopToken: libraryTopToken)
                 .navigationDestination(for: LibrarySection.self) { section in
                     LibrarySectionView(section: section, scrollTopToken: libraryTopToken)
+                        .toolbarTitleDisplayMode(.inline)
                         .miniPlayerInset(player: player, showPlayer: playerSheet)
                 }
         case .settings: SettingsView()
@@ -85,7 +86,9 @@ struct RootView: View {
         TabView(selection: $tab) {
             ForEach(layout.items) { route in
                 TabRoot(path: path(route), showPlayer: $showPlayer) {
+                    // 标题层级取决于入口，同一模块也能作为音阁子页打开。
                     page(route, playerSheet: $showPlayer)
+                        .toolbarTitleDisplayMode(.inlineLarge)
                         .toolbar {
                             if !layout.items.contains(.settings) {
                                 ToolbarItem(placement: .topBarLeading) {
@@ -114,11 +117,13 @@ struct RootView: View {
         }
         .sheet(item: $modal, onDismiss: { temporaryPath = NavigationPath(); temporaryPlayer = false }) { route in
             TabRoot(path: $temporaryPath, showPlayer: $temporaryPlayer) {
-                page(route, playerSheet: $temporaryPlayer).toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("完成") { modal = nil }
+                page(route, playerSheet: $temporaryPlayer)
+                    .toolbarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("完成") { modal = nil }
+                        }
                     }
-                }
             }
             // 临时入口已经占用根视图的呈现层，播放器须从该入口展开。
             .fullScreenCover(isPresented: $temporaryPlayer) { PlayerView() }

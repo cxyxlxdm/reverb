@@ -59,7 +59,7 @@ import java.io.File
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
+fun MusicLibrary(onBack: (() -> Unit)?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val container = (context.applicationContext as com.yuyin.reverb.ReverbApp).container
@@ -82,11 +82,10 @@ fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
     val pages = rememberSaveableStateHolder()
     var destination by key(thirdParty, auth?.savedAt) { rememberSaveable { mutableStateOf<MusicScreen?>(null) } }
     val open: (MusicScreen) -> Unit = { destination = it }
-    fun close() {
-        if (!root) browse.reset()
-        onBack()
+    val close = onBack?.let { back ->
+        { browse.reset(); back() }
     }
-    BackHandler(enabled = !root) { close() }
+    if (close != null) BackHandler(onBack = close)
     val focus = LocalFocusManager.current
     val localList = rememberLazyListState()
     val shelf = MusicShelf.get(context)
@@ -127,18 +126,16 @@ fun MusicLibrary(onBack: () -> Unit, root: Boolean = false) {
         val page = destination
         if (thirdParty && page != null) {
             val back = { destination = null }
-            CompositionLocalProvider(LocalNavSettings provides false) {
-                if (page is MusicScreen.Login) {
-                    BackHandler(onBack = back)
-                    NeteaseLogin(container.neteaseSource, back)
-                } else if (page is MusicDestination) {
-                    DiscoveryPage(page, container.neteaseSource, back)
-                }
+            if (page is MusicScreen.Login) {
+                BackHandler(onBack = back)
+                NeteaseLogin(container.neteaseSource, back)
+            } else if (page is MusicDestination) {
+                DiscoveryPage(page, container.neteaseSource, back)
             }
             return@Column
         }
         pages.SaveableStateProvider("music") {
-            MusicHeader(browse, ::close, tabs, pager, select, { open(MusicScreen.Login) }) {
+            MusicHeader(browse, close, tabs, pager, select, { open(MusicScreen.Login) }) {
                 if (files.isNotEmpty()) TextButton(importMusic, enabled = !busy) {
                     Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
                     Text(stringResource(R.string.lib_music_add))
@@ -397,7 +394,7 @@ internal fun MusicIndex(index: Int, active: Boolean, playing: Boolean) {
 @Composable
 internal fun MusicTabs(tabs: List<Int>, selected: Int, progress: () -> Float, select: (Int) -> Unit, action: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = 12.dp),
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val centers = remember(tabs) { mutableStateMapOf<Int, Float>() }
         Row(Modifier.weight(1f).selectableGroup().horizontalScroll(rememberScrollState()).drawBehind {

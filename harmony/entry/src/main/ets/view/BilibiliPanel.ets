@@ -53,7 +53,8 @@ export struct BilibiliPanel {
   /// 普通页「返回 + 哔哩哔哩 + 登录/退出」、UP 主页「返回 + UP 名」、
   /// 搜索页「返回 + 输入框」共用同一只 TopBar,不会出现两条标题栏。
   @Prop embedded: boolean = false;
-  @Prop rootSettings: boolean = false;
+  @Prop root: boolean = false;
+  @Prop shortcut: boolean = false;
   backHandler: BiliBackHandler = new BiliBackHandler();
   private upRequest: number = 0;
   @State upLoading: boolean = false;
@@ -687,7 +688,7 @@ export struct BilibiliPanel {
     }
     .width('100%')
     // 输入框尾端留出与页面一致的边距,不要贴着屏幕右缘。
-    .padding({ left: 4, right: Metrics.pagePadding, top: 6, bottom: 6 })
+    .constraintSize({ minHeight: Metrics.backBarHeight }).padding({ left: 4, right: Metrics.headerEnd, top: Metrics.topPadding, bottom: Metrics.headerBottom })
     .alignItems(VerticalAlign.Center)
   }
 
@@ -697,7 +698,9 @@ export struct BilibiliPanel {
     Text(this.auth === null ? L.s('bili_login_title') : L.s('bili_logout'))
       .fontSize(TypeScale.labelLarge * this.fontScale)
       .fontColor(this.scheme.primary)
-      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      .constraintSize({ maxWidth: '52%', minHeight: 44 })
+      .padding({ left: 8, right: 8 }).textAlign(TextAlign.End)
       .onClick(() => {
         if (this.auth !== null) {
           this.logout();
@@ -1012,7 +1015,7 @@ export struct BilibiliPanel {
             TopBar({
               scheme: this.scheme,
               fontScale: this.fontScale,
-              title: L.s('lib_bilibili'), rootSettings: this.rootSettings,
+              title: L.s('lib_bilibili'), root: this.root, shortcut: this.shortcut,
               onBack: () => this.onBack(),
               action: () => { this.biliTopAction() }
             })

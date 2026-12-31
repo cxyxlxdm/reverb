@@ -265,7 +265,6 @@ struct SettingsView: View {
         .tint(accent)
         .pageSurface()
         .navigationTitle("设置")
-        .toolbarTitleDisplayMode(.inlineLarge)
         .onAppear { refreshCacheSize(); refreshLogSize() }
         // 设置页在 TabView 里常驻:从播放页/系统设置回来不会触发 `onAppear`,
         // 缓存在那期间可能已增长。回到前台时把两个读数重算一次。

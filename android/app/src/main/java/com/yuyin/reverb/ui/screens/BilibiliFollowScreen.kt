@@ -99,7 +99,7 @@ import kotlinx.coroutines.launch
 fun BilibiliFollowDialog(
     onDismiss: () -> Unit,
     embedded: Boolean = false,
-    onBack: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     loginSignal: Int = 0
 ) {
     if (embedded) {
@@ -122,7 +122,7 @@ fun BilibiliFollowDialog(
 private fun BilibiliFollowBody(
     onDismiss: () -> Unit,
     embedded: Boolean,
-    onBack: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     loginSignal: Int = 0
 ) {
     val context = LocalContext.current
@@ -370,11 +370,6 @@ private fun BilibiliFollowBody(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            // 1.1.7:内嵌进音阁子页时,标题栏由面板自己按状态画:
-            //   - 搜索页:返回 + 输入框(输入框里只留一颗搜索键);
-            //   - UP 主页:返回 + UP 名(与「哔哩哔哩」同一只 TopBar,高度一致);
-            //   - 普通页:返回 + 哔哩哔哩 + 右上角登录 / 退出。
-            // 不再由父级固定画一条「哔哩哔哩」,否则进 UP 主页会出现两条标题栏。
             if (embedded) {
                 when {
                     searchOpen -> BiliSearchTopBar(
@@ -384,10 +379,8 @@ private fun BilibiliFollowBody(
                         onSearch = { doSearch(1) },
                         searching = searching
                     )
-                    selectedUp != null -> androidx.compose.runtime.CompositionLocalProvider(LocalNavSettings provides false) {
-                        TopBar(selectedUp?.uname.orEmpty(), { selectedUp = null }, maxLines = 1)
-                    }
-                    else -> TopBar(
+                    selectedUp != null -> TopBar(selectedUp?.uname.orEmpty(), { selectedUp = null }, maxLines = 1)
+                    else -> ModuleHeader(
                         title = stringResource(R.string.lib_bilibili),
                         onBack = onBack,
                         action = {
@@ -812,19 +805,10 @@ private fun BiliSearchTopBar(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 4.dp, top = 24.dp, end = 12.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = {
-            focusManager.clearFocus()
-            onBack()
-        }) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.bili_back))
-        }
-        Spacer(Modifier.width(4.dp))
+    BackBarRow(onBack = {
+        focusManager.clearFocus()
+        onBack()
+    }) {
         OutlinedTextField(
             value = query,
             onValueChange = onQuery,

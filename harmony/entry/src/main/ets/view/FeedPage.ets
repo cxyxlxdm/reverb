@@ -524,7 +524,7 @@ export struct FeedPage {
   @Builder
   modeAction() {
     if (this.subscriptions.subscriptions.length > 0 && this.inbox.episodes.length > 0) {
-      PlayModeButton({ scheme: this.scheme, player: this.player, tag: TAG_INBOX })
+      PlayModeButton({ inHeader: true, scheme: this.scheme, player: this.player, tag: TAG_INBOX })
     }
   }
 }

@@ -390,8 +390,6 @@ internal fun OnNavReselect(active: Boolean = true, scroll: suspend () -> Unit) {
     }
 }
 
-internal val LocalNavSettings = staticCompositionLocalOf { false }
-
 @Composable internal fun ModuleSwitch(title: String, id: String, hint: String? = null) {
     val context = LocalContext.current
     val settings = (context.applicationContext as ReverbApp).container.settingsStore

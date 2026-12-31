@@ -122,7 +122,8 @@ struct LibraryView: View {
         .toolbar {
             if columnActive {
                 if !layout.compact {
-                    ToolbarItem(placement: .navigation) {
+                    // 侧栏开关放在操作区，避免切到音阁时把窗口标题向右挤。
+                    ToolbarItem(placement: .primaryAction) {
                         Button { collapsed.toggle() } label: {
                             Label(collapsed ? "显示音阁侧栏" : "隐藏音阁侧栏", systemImage: "sidebar.left")
                         }

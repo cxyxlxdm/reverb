@@ -731,3 +731,6 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H361 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙时间筛选的控件颜色 |
 | H362 | [H-15](TROUBLESHOOTING-H-15.md) | macOS 打开 DMG 后未替换应用，手动检查仍显示已是最新 |
 | H363 | [H-15](TROUBLESHOOTING-H-15.md) | Mac 的 App 列表出现多个带禁止标志的 Reverb |
+| H364 | [H-15](TROUBLESHOOTING-H-15.md) | Android 切换一级页时标题大小和左边距变化 |
+| H365 | [H-15](TROUBLESHOOTING-H-15.md) | iOS 音乐标题偏小、macOS 音阁窗口标题横移 |
+| H366 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙固定音乐等模块仍显示二级标题，其他首页保留空副标题 |

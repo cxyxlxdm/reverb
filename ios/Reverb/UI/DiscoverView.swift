@@ -131,8 +131,6 @@ struct DiscoverView: View {
         // iOS 没有侧边栏,品牌与标语留在「关于余音」页(AboutView),这里不再占位。
         .pageSurface()
         .navigationTitle("发现")
-        // 标题与右侧按钮同处工具栏一行,不再另起一行大标题(四个 tab 同口径)。
-        .toolbarTitleDisplayMode(.inlineLarge)
         .onChange(of: searchText) { _, v in
             // `-search` 验收钩子设进去的查询词会被 `.searchable` 的初始绑定复位成空串;
             // 那一轮空串不能把已提交的查询也清掉(否则跑完搜索又退回榜单页)。

@@ -8,6 +8,32 @@
 > 文中提到的「商店包」是 2026-12-02 为审核临时拆出的历史渠道，已不再提交，也不代表当前下载到的是哪一版。
 > **例外（2026-12-19 起）**：HarmonyOS 端按华为应用商店上架要求做减法（发现页无推荐/关键词搜索、音阁无电台、功能开关去电台与三方内容），目标重新上架华为应用商店；其余三端分发方式不变。
 
+## 1.2.4 — 2026-12-31（Android / HarmonyOS / macOS / iOS）
+
+- Android 和鸿蒙统一发现、追更、音乐、音阁的标题字号与位置，切换页面时标题和下方金线保持对齐。
+- 从音阁进入订阅、下载等页面时保留返回键，固定到底栏后使用一级标题。
+- 鸿蒙去掉标题下方多余的空白，调整搜索、分享和清空按钮的位置。
+- iOS 统一音乐、直播电台等首页的标题样式，音阁子页保留小标题。
+- macOS 把音阁侧栏开关移到工具栏右侧，切换页面时窗口标题不再横移。
+- iOS 和 macOS 将固定歌单的名称和操作移到系统导航栏，避免重复显示歌单名。
+
+[官网下载](https://cxyxl.cn/reverb/download.html) · [完整更新日志](https://github.com/cxyxlxdm/reverb/blob/1.2.4/CHANGELOG.md)
+
+### 下载与校验
+
+- macOS 提供 Apple Silicon 和 Intel 通用版。
+- 鸿蒙支持手动添加 RSS 和离线私人曲库。哔哩哔哩与在线音乐 Audius 默认关闭，可在「设置 → 内容与功能」中开启。
+- iOS 使用个人团队开发签名，仅限描述文件内的一台设备，有效期至北京时间 2027 年 1 月 7 日 07:56。其他设备或到期后需自行签名。此包未启用 App Group，小组件无法读取主应用的播放数据。
+
+| 文件 | 字节 | SHA-256 |
+|---|---:|---|
+| `reverb.apk` | 33,005,098 | `769daee6460b085dd425649b78e21676a746787dc2b7859530197215fe1f6f20` |
+| `Reverb.dmg` | 11,131,912 | `742312c4744bfa8f660162c28112e5af91fc7370b977580755e2ed9d59748512` |
+| `reverb-harmony-1.2.4.app.zip` | 17,356,182 | `285dbf4390e50f2a3ca6b0ea1fc0c5febee7e16f0ac2c64f52e0abaaa6cd71fa` |
+| `reverb-ios-1.2.4-26-development-signed.ipa` | 4,018,742 | `bee88f1bdc2c4add10deea19b760d107896ab98ffce9365282f8aa3e91132949` |
+
+---
+
 ## 1.2.3 — 2026-12-29（Android / HarmonyOS / macOS / iOS）
 
 [官网下载](https://cxyxl.cn/reverb/download.html) · [完整更新日志](https://github.com/cxyxlxdm/reverb/blob/58564e0cdbfe177f125404a08b109aa31f413fc1/CHANGELOG.md)

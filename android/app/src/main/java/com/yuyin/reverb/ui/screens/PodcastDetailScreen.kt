@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,7 +84,7 @@ import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PodcastDetailScreen(preview: Podcast, onBack: () -> Unit) {
+fun PodcastDetailScreen(preview: Podcast, onBack: (() -> Unit)?) {
     val feedUrl = preview.feedUrl
     val vm = podcastViewModel(com.yuyin.reverb.data.local.Destinations.channel(preview.id))
     LaunchedEffect(feedUrl) { vm.load(feedUrl) }
@@ -148,12 +149,19 @@ fun PodcastDetailScreen(preview: Podcast, onBack: () -> Unit) {
                 // 外层 FullScreen 已做 systemBarsPadding,这里只补 12dp 呼吸感 ——
                 // 与播放页同值(播放页这个间距用户看着舒服);原先 24dp 叠加在
                 // 状态栏让位之上,返回键离通知栏明显过远(H90 用户反馈)。
-                .padding(start = 4.dp, top = 12.dp, end = 12.dp),
+                .padding(start = 4.dp, top = 12.dp, end = 12.dp)
+                // 固定频道可能只剩分享按钮，加载完成前也要留出同样的行高。
+                .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                if (LocalNavSettings.current) Icon(Icons.Rounded.Settings, stringResource(R.string.nav_settings))
-                else Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
+            // 固定频道的名称已在封面旁展示，保留操作行，不重复显示标题。
+            val settings = LocalSettingsShortcut.current
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
+                }
+            } else if (settings != null) {
+                IconButton(onClick = settings) { Icon(Icons.Rounded.Settings, stringResource(R.string.nav_settings)) }
             }
             Spacer(Modifier.weight(1f))
             if (state is PodcastState.Loaded) {
