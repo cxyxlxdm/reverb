@@ -10,6 +10,7 @@
 
 ## 1.2.4（2026-12-31 · 标题与导航细节）
 
+- 2026-12-31 GitHub 的 30 个应用版本统一在表格外提供 Google Play 和华为应用市场入口。备份并核验后移除 19 个鸿蒙安装包、19 个符号包和 20 份 Android 混淆映射，保留 28 个 DMG、20 个 IPA 及独立的 `models-v1` 备用源。仓库首页默认使用英文，另提供[中文介绍](README.zh-CN.md)和[中文构建指南](docs/BUILD.zh-CN.md)。
 - 2026-12-31 官网首页和下载页的鸿蒙入口改为直达[华为应用市场](https://appgallery.huawei.com/app/detail?id=com.yuyin.reverb&channelId=SHARE&source=appshare)，历史版本列表仅展示 macOS 和 iOS，保留鸿蒙归档文件。
 - 2026-12-31 官网[兑换页](https://cxyxl.cn/reverb/alpha.html)补充安装提示。兑换成功后若 Google Play 显示「找不到该内容」，请核对账号并稍后重试，无需重复兑换或退出测试。
 - 2026-12-31 清理官网 5 份 Android APK 和 GitHub Releases 30 份 Android APK，已核对备份摘要并同步移除官网两份清单中的 APK 记录。GitHub 其余 114 个附件未变，官网其他 25 个附件链接均可访问。

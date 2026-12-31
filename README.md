@@ -1,162 +1,139 @@
-# 余音 · Reverb
+# Reverb · 余音
 
-> 余音绕梁，隽永悠长。 · *Every echo lingers.*
+English · [简体中文](README.zh-CN.md) · [中文构建指南](docs/BUILD.zh-CN.md)
 
-一款轻量的多端播客客户端，四个原生端：**Android**(Kotlin / Compose)、**HarmonyOS**(ArkTS / ArkUI)、**macOS**(Swift / SwiftUI)、**iOS**(Swift / SwiftUI)。水墨底 + 青瓷 + 梁金配色，图标以「金色横梁 + 环绕向上的声波」诠释「余音绕梁」。
+*Every echo lingers.*
 
-> **Android · [加入 Google Play 封闭测试](https://cxyxl.cn/reverb/alpha.html)**
->
-> 余音 1.2.4（33）已开放封闭测试。请先查看适用地区和年龄要求，再入群领码。用同一账号在 Google Play 确认参加测试，兑换后安装。官网与 GitHub 原正式版签名一致，请先备份，取得安装资格后尝试直接更新。若更新失败或已安装 Alpha 1，请保留应用并联系开发者。
->
-> [下载 macOS、iOS 和 HarmonyOS NEXT 版](https://cxyxl.cn/reverb/download.html)。鸿蒙版的功能范围见 [渠道差异](docs/FEATURES.md)。
->
-> iOS 版 2026-11-02 加入，与 macOS 共用同一套数据 / 播放层；构建命令见 `docs/IOS.md`（其中 TestFlight 相关段落仅作历史参考）。
+Reverb is a lightweight podcast player with native apps for Android, HarmonyOS, macOS, and iOS. The Chinese name comes from 余音绕梁, an image of music lingering among the rafters. The icon traces a sound wave around a golden beam, set against the ink and celadon colors of the app.
 
----
+## Get Reverb
 
-## 播客源方案（默认 + 多重兜底，全部免费、版权安全）
+- **[Android on Google Play](https://play.google.com/store/apps/details?id=com.yuyin.reverb.android)** is in closed testing. Before opening the store, [check eligibility, join the group, and claim a code](https://cxyxl.cn/reverb/alpha.html). Use the same Google account to opt in, redeem the code, and install the app.
+- **[HarmonyOS on Huawei AppGallery](https://appgallery.huawei.com/app/detail?id=com.yuyin.reverb&channelId=SHARE&source=appshare)** supports adding podcast feeds by URL. See [platform differences](docs/FEATURES.md) for details.
+- **[macOS and iOS downloads](https://cxyxl.cn/reverb/download.html)** are also available in [GitHub Releases](https://github.com/cxyxlxdm/reverb/releases). The macOS disk image supports Apple silicon and Intel. Development-signed iOS builds require a registered device and a valid provisioning profile.
 
-播客的本质是 **RSS 订阅源 + enclosure 音频直链**。余音的取源遵循「发现走目录、播放回 RSS」的正规路径：
+**Moving to Google Play from an earlier Android release?** Starting with 1.2.4 (build 33), the Play build uses the same signing certificate as the official website and GitHub builds. Back up your data first. Once you have test access, try updating in place. If the update fails or you installed Play Alpha 1, keep the app installed and contact the developer.
 
-> **全链路零配置**：打开即用，无需登录、无需任何 API Key，用户没有任何使用成本或限制。
+## How Reverb finds and plays podcasts
 
-| 层级 | 来源 | 说明 | 成本 |
-|------|------|------|------|
-| **默认** | **Apple iTunes Search API** | `search?media=podcast` 检索直接返回 `feedUrl`；`lookup?id=` 取详情。全球稳定、中文覆盖好。 | 免费、无需 Key |
-| 兜底① | **fyyd.de 搜索 API** | 公开播客搜索，`data[].xmlURL` 即 RSS。无需 Key、无需登录。 | 免费 |
-| 兜底② | **gpodder.net 搜索 API** | 公开播客目录，返回 feed url。无需 Key、无需登录。 | 免费 |
-| 兜底③ | **RSS 直连 / OPML 导入** | 用户直接粘贴 feed 地址（输入框自动识别 http/https），或从其他客户端导出的 OPML 批量导入。 | 免费 |
-| 播放核心 | **发布方 RSS 的 enclosure 原始直链** | 无论从哪发现节目，播放时都回到发布方 RSS，由各端系统播放器直接流式拉取原始音频。 | 免费 |
+Reverb searches public directories for an RSS feed. When you press play, the native player streams the episode from the publisher’s `enclosure` URL. You can also paste a feed URL or import subscriptions from another player. Public podcast discovery requires no account or API key.
 
-> 为什么不用需要 Key 的目录（如 PodcastIndex）或自建代理服务？——Key 会带来配置负担且易被限流，自建服务会引入托管成本、维护与单点故障，均与「零成本、无限制、打开即用」相悖。上述全部源都是公开、免鉴权的，无需任何后端。
+| Step | Source | How it works |
+| --- | --- | --- |
+| Default search | Apple iTunes Search API | `search?media=podcast` returns a `feedUrl`. Use `lookup?id=` for details. |
+| First fallback | fyyd.de | Read the feed URL from `data[].xmlURL`. |
+| Second fallback | gpodder.net | Look up the feed URL in the public directory. |
+| Direct subscription | RSS or OPML | Paste an HTTP or HTTPS URL, or import multiple feeds from an OPML file. |
+| Playback | Publisher’s RSS feed | Stream the original audio from the episode’s enclosure URL. |
 
-> 上表适用于完整功能档（Android / macOS / iOS）；HarmonyOS 1.1.8 是华为商店精简档，不提供上表的
-> 公开目录浏览和关键词搜索节目，但手动 RSS 取源与音频播放仍可使用。Android / macOS / iOS 随包带
-> `seed_podcasts.json`；HarmonyOS 保留随包电台清单，但当前界面没有电台入口。准确边界以
-> [`docs/FEATURES.md`](docs/FEATURES.md) 的「渠道差异」为准，历史商店方案不再维护。
+Android, macOS, and iOS include `seed_podcasts.json` and support directory search. The AppGallery build omits directory browsing and keyword search. You can still add an RSS URL and play its episodes. The bundled radio list has no entry in the HarmonyOS interface.
 
-### 关于 getpodcast.xyz
-该站点（及同类下载器）本质也是「目录检索 → 解析 RSS → 取 enclosure 直链」这套模型，只是多了一层第三方 Web 中继——会带来可用性风险与潜在 ToS 问题。余音选择**直接对接 Apple / fyyd / gpodder / RSS**，更稳、更可控。
+### Why connect directly?
 
-### 版权与成本
-- **不转存、不代理、不抓取音频**：只流式播放发布方自己的 CDN 直链，这正是所有正规播客客户端的做法，是播客内容被设计出来的消费方式，**版权干净**。
-- **仅使用免费、公开、面向客户端开放的接口**（全部免 Key、免登录、免鉴权），**运行成本为 0**。
-- 未做任何付费墙内容抓取。
+A directory that requires a key, such as Podcast Index, adds setup and quota management. A relay such as a web downloader adds another service that can fail or change its terms. Reverb talks directly to Apple, fyyd, gpodder, and publishers’ feeds. This keeps public podcast discovery free to operate without running a search proxy.
 
----
+Reverb does not rehost audio, proxy playback, or bypass paywalls. Publishers serve the audio from their own infrastructure.
 
-## 技术架构 · Android
+## Android architecture
 
-> 各端的分层、播放链路、渠道隔离与 native 模块见 `docs/ARCHITECTURE.md`，本节只是 Android 侧的速览。
+- **Interface** — A single activity hosts Jetpack Compose, Material 3, and Navigation Compose (Compose BOM 2024.06).
+- **Playback** — Media3 1.3.1 combines ExoPlayer and MediaSessionService for background playback, notifications, and lock-screen controls.
+- **Networking** — OkHttp handles requests. Android’s built-in `org.json` and `XmlPullParser` parse JSON, RSS, and OPML.
+- **Storage** — Each feature stores its data in a JSON file in the app’s private directory.
+- **Dependencies** — A handwritten `AppContainer` wires services together.
 
-- **UI**：Jetpack Compose + Material3（Compose BOM 2024.06），单 Activity + Navigation Compose。
-- **播放**：Media3 1.3.1（ExoPlayer + MediaSessionService），后台播放、媒体通知、锁屏控制。
-- **网络**：OkHttp；JSON 用内置 `org.json`，RSS/OPML 用内置 `XmlPullParser`——**零额外解析依赖**。
-- **持久化**：一组 JSON 文件存于应用私有目录，**不引入数据库**，构建更稳。
-- **依赖注入**：手写 `AppContainer`，避免 DI 框架带来的构建复杂度。
-
-```
+```text
 data/
-  model/        Podcast、Episode、FeedResult
-  remote/       ITunesSource(检索) · AppleChartsSource(热榜) · FyydSource · GpodderSource(兜底) ·
-                RssParser · OpmlSupport · TranscriptFetcher · PodcastRepository(编排/降级)
-  local/        SubscriptionStore / HistoryStore / InboxStore / ListenStatsStore /
-                TranscriptStore / BackupManager … 各功能域一个 JSON store
-playback/       PlaybackService(MediaSessionService) · PlayerController(门面/StateFlow)
-ui/             ReverbRoot(导航) · theme/ · components/ · screens/ · share/(剪藏与足迹海报) · ViewModels
-update/         WorkManager 订阅更新巡检 + 新集通知
+  model/      Podcast, Episode, FeedResult
+  remote/     ITunesSource, AppleChartsSource, FyydSource, GpodderSource
+              RssParser, OpmlSupport, TranscriptFetcher, PodcastRepository
+  local/      SubscriptionStore, HistoryStore, InboxStore, ListenStatsStore
+              TranscriptStore, BackupManager
+playback/     PlaybackService, PlayerController and its StateFlow
+ui/           ReverbRoot, themes, components, screens, share cards, view models
+update/       WorkManager subscription checks and new episode notifications
 ```
 
-## 仓库结构
+## Repository guide
 
-- `android/` — Android 版(Kotlin / Jetpack Compose)
-- `harmony/` — HarmonyOS 版(ArkTS / ArkUI)
-- `macos/` — macOS 版(Swift / SwiftUI)
-- `ios/` — iOS 版(Swift / SwiftUI,与 macOS 共用 `Data` / `Playback`;ipa 由下载页分发)
-- `docs/PRODUCT.md` — **功能介绍**(面向使用者与评审:每个功能是什么、怎么用、各端之间有何不同)
-- `docs/FEATURES.md` — **功能清单**(开发用矩阵,逐项标注平台差异;需要精确对照时以这份为准)
-- `docs/ARCHITECTURE.md` — **核心技术实现**(分层、播放链路、持久化、渠道隔离、native 模块、性能规律)
-- `docs/HISTORY.md` — **开发历程**(顺序与因果,以及哪里返了工)
-- `docs/ROADMAP.md` — **进度、遗留问题与演进方向**(各端到哪一步、哪些路径还没验过、以后可能往哪走)
-  —— 2026-12-14 起拆成五件套:没验过清单明细在 `docs/ROADMAP-OPEN.md`,已结历史在 `docs/ROADMAP-ARCHIVE.md`,
-  1.0.4 / 1.0.5 发版门原文在 `docs/ROADMAP-GATES-104.md` / `ROADMAP-GATES-105.md`(原文照抄)
-- `docs/TRANSCRIPT.md` — 逐字稿 / 语音转文字的实现与取舍(含鸿蒙接入 sherpa-onnx 的落地记录)
-- `docs/IOS.md` — **iOS 端**:与 macOS 的共享层、工程结构、编译门、TestFlight 前置条件与流程、本机现状
-- `docs/TROUBLESHOOTING.md` — 踩坑记录:现象、根因、修法、可复用的规律
-  —— 2026-12-14 起为**索引**(维护约定 + 通用/Android/macOS 三节 + H 编号→块索引表);
-  330 条 H 条目原文拆在 `docs/TROUBLESHOOTING-H-01..15.md`,引用「见 Hxxx」先查索引表
-- `docs/PRIVACY.md` — 隐私政策(与 `site/reverb/privacy.html` 必须同步)
-- `CHANGELOG.md` — 更新日志(面向使用者的版本变更记录)
-- `docs/LOCAL-ASSETS.md` — **本地资产与换机迁移**(哪些东西不在 git 里、换一台电脑怎么完整重建)
+| Directory | Native client |
+| --- | --- |
+| [android/](android/) | Kotlin and Jetpack Compose |
+| [harmony/](harmony/) | ArkTS and ArkUI |
+| [macos/](macos/) | Swift and SwiftUI |
+| [ios/](ios/) | Swift and SwiftUI, sharing the macOS data and playback layers since November 2026 |
 
-> 分发登记材料与**发布运营物料**(发布文案、上传图标、商店截图、物料包)
-> **不入版本控制**,只留在本地(硬规矩 19)。
-> 清单与换机流程见 `docs/LOCAL-ASSETS.md`;渠道合规口径见 `docs/FEATURES.md`「渠道差异」
-> 与 H70。
-- `AGENTS.md` — **在本仓库工作的约定**(环境准备、构建命令、硬规矩、版本与发版、验证方式、代码与提交风格);`CLAUDE.md` 是指向它的薄指针
+Most project documentation is in Simplified Chinese.
 
-> `docs/PRODUCT.md` 与 `docs/FEATURES.md` 是同一件事的两种粒度:前者叙述、后者矩阵。
-> 功能有变动时**两份都要改** —— 这个项目已经因为"功能改了自述没改"栽过一轮(见 `docs/HISTORY.md` 阶段七)。
+- [Product guide](docs/PRODUCT.md) and [feature matrix](docs/FEATURES.md) describe how to use each feature and where it is available. Update both when behavior changes.
+- [Architecture](docs/ARCHITECTURE.md) covers playback, persistence, distribution variants, and native modules. [Transcription](docs/TRANSCRIPT.md) explains speech recognition and the HarmonyOS integration with sherpa-onnx.
+- [Development history](docs/HISTORY.md) and the [changelog](CHANGELOG.md) track design decisions and user-visible changes.
+- The [roadmap](docs/ROADMAP.md) links to [open checks](docs/ROADMAP-OPEN.md), [completed work](docs/ROADMAP-ARCHIVE.md), and the release checklists for [1.0.4](docs/ROADMAP-GATES-104.md) and [1.0.5](docs/ROADMAP-GATES-105.md).
+- The [troubleshooting index](docs/TROUBLESHOOTING.md) maps each H-number to the original incident, cause, and fix.
+- Keep the [privacy policy](docs/PRIVACY.md) in sync with the [website](site/reverb/privacy.html).
+- [Local assets and migration](docs/LOCAL-ASSETS.md) explains how to restore files kept outside Git, including store screenshots, submission materials, and release copy.
+- [Contributor instructions](AGENTS.md) cover setup, verification, and release conventions. `CLAUDE.md` points to the same guide.
 
-## 构建
+## Building from source
 
-完整命令（含渠道解包核对、ASR 产物）见 `AGENTS.md`「常用命令」。
+Start each block from the repository root. See [AGENTS.md](AGENTS.md) for package inspection and speech recognition checks.
 
-**Android** —— JDK（language level 17）+ Android SDK（platform 37）
+### Android
+
+Use Android SDK 37 and a JDK that supports Java language level 17. The project has been built with Temurin 21. On macOS, list installed JDKs with `/usr/libexec/java_home -V` and verify the selected executable. A successful `java_home -v 17` can still return a different version (see H208).
 
 ```bash
 cd android
-export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk-21.0.12.1+1.jdk/Contents/Home   # 绝对路径,原因见下方说明
-./tools/build-asr.sh                # 备齐引擎 jar/两个 .so 和本地模型缓存；引擎进包，模型用于上传，不随包
-./build-release.sh                  # 本地构建 APK，模型按需下载
-./build-play.sh                     # Play 专用 AAB，需单独上传密钥与 bundletool，不自动上传
-./gradlew :app:assembleDebug        # 只要一个能装的 debug 包
+export JAVA_HOME="/path/to/your/jdk/Contents/Home"
+"$JAVA_HOME/bin/java" -version
+./tools/build-asr.sh
+./gradlew :app:assembleDebug
+./build-play.sh
 ```
 
-> ⚠️ **别用 `$(/usr/libexec/java_home -v 17)` 要 JDK**（10-24 在新机实测：它**忽略版本参数**，
-> 返回当前注册的最新 JVM 并 exit 0 —— `-v 99` 给的是同一个串，所以它既不是"找到 17"也不是"没找到"）。
-> 旧机（macOS 12 / 用户 `liang`）上它返回空，症状是"Gradle 报找不到 Java"；新机（Apple Silicon / 用户 `cxyxl`）
-> 上它静默给 21，症状变成"要 17 拿到 21 而且退出码是 0"。**两次都不是版本校验。**
-> 本机只有 Temurin 21，而项目要的是 **language level 17**（`build.gradle` 里钉的
-> `VERSION_17` / `jvmTarget '17'`）而不是 JDK 17 这个运行时，用它出包实测全绿
-> （编译门 + `build-release.sh` + 解包审计 6/6 PASS，见 `docs/TROUBLESHOOTING.md` H208）。
-> 认版本用 `java_home -V`（大写，列出全部）或 `"$JAVA_HOME/bin/java" -version`。
-> 换机器时上面那串绝对路径必变 —— 环境清单与一分钟自检见 `AGENTS.md`「环境准备」。
+The ASR script prepares the engine JAR, two native libraries, and a local model cache. Only the engine ships in the app. The app downloads models on demand.
 
-**HarmonyOS** —— DevEco Studio 的 SDK 与 hvigor
+The Play build needs an upload key and bundletool. It verifies and archives the signed AAB under `dist/play/<version>-<build>-<digest>/reverb-play.aab` without uploading it. In Play-only checkouts, `./build-release.sh` builds the same bundle. Older checkouts use that command for APKs.
+
+Android targets SDK 37 (Android 17) with a minimum SDK of 26. The toolchain uses AGP 9.5.1, Gradle 9.9.1, and Kotlin 2.2.10 (H282).
+
+### HarmonyOS
+
+Install DevEco Studio with its SDK and hvigor.
 
 ```bash
 cd harmony
 export DEVECO_SDK_HOME=/Applications/DevEco-Studio.app/Contents/sdk
-./build-release.sh                  # Mac 上保存 dist/reverb.app.zip 和 reverb-symbol.zip
-./tools/with-release-app.sh shasum -a 256  # 读取内层签名包，命令结束自动清理
-# 旧脚本若必须直接读取 dist/reverb.app，可用 KEEP_RELEASE_APP=1 ./build-release.sh
+./build-release.sh
+./tools/with-release-app.sh shasum -a 256
 ```
 
-在 Mac 上，`./tools/install-device.sh --app` 自动解包。发布时沿用原有文件名，提交 ZIP 中的 `reverb.app` 和配套符号包。命令行工具可用 `./tools/with-release-app.sh 命令 参数…`，签名包路径会追加到最后。其他系统默认保留原有裸包。
+On macOS, the build saves `dist/reverb.app.zip` and `reverb-symbol.zip`. The helper appends the extracted signed package path to your command and cleans up afterward. The device installer also extracts it automatically with `./tools/install-device.sh --app`. For older scripts that require `dist/reverb.app`, run `KEEP_RELEASE_APP=1 ./build-release.sh`. Other systems keep the unpacked file by default. Store submissions use the inner `reverb.app` and its matching symbols.
 
-**macOS** —— 无需 Xcode GUI
+### macOS
+
+With Xcode installed, run the packaging script from the terminal.
 
 ```bash
 cd macos
-./package.sh                        # swift build → 组装 .app → ad-hoc 签名 → 打 dmg
+./package.sh
 ```
 
-产物:`macos/dist/余音-Reverb-<版本>-universal.dmg`(架构标记由脚本推导，临时应用在退出时清理)
+The script builds the app, applies an ad hoc signature, verifies the bundle, and creates `macos/dist/余音-Reverb-<version>-universal.dmg`. It derives the architecture label from the binary and removes the temporary app on exit.
 
-**iOS** —— Xcode 27 / iOS SDK 27;编译门不需要证书,TestFlight 需要 Apple Developer Program
+### iOS
+
+Use Xcode 27 and iOS SDK 27. The unsigned build check requires no certificate.
 
 ```bash
 cd ios
-./build-ios.sh                      # 编译 + 产物验收(不需要签名)
-DEVELOPMENT_TEAM=XXXXXXXXXX ./build-ios.sh --export   # → dist/reverb-ios-<版本>-<构建号>.ipa
-BUILD_NUMBER=2 DEVELOPMENT_TEAM=XXXXXXXXXX \
-  ASC_KEY_ID=… ASC_ISSUER_ID=… ./build-ios.sh --upload # → TestFlight
+./build-ios.sh
+DEVELOPMENT_TEAM=XXXXXXXXXX ./build-ios.sh --export
 ```
 
-签名团队与上传凭据只从环境变量读,不写进工程文件;完整前置条件(账号、App Store Connect 记录、
-内部 / 外部测试员差异)见 `docs/IOS.md`。
+Export produces `dist/reverb-ios-<version>-<build>.ipa`. Keep signing and upload credentials in environment variables. The [iOS guide](docs/IOS.md) covers shared code, project setup, and signing. Its historical TestFlight workflow requires Apple Developer Program membership and an App Store Connect record.
 
-## 配置项
-- Android：minSdk 26 / targetSdk 37 / compileSdk 37（Android 17；构建工具链 AGP 9.5.1 / Gradle 9.9.1 / Kotlin 2.2.10，见 H282）
-- 无需任何配置或密钥：所有播客源均为公开、免鉴权接口。
+```bash
+BUILD_NUMBER=2 DEVELOPMENT_TEAM=XXXXXXXXXX \
+  ASC_KEY_ID=… ASC_ISSUER_ID=… ./build-ios.sh --upload
+```
