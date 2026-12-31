@@ -4,11 +4,11 @@
 
 一款轻量的多端播客客户端，四个原生端：**Android**(Kotlin / Compose)、**HarmonyOS**(ArkTS / ArkUI)、**macOS**(Swift / SwiftUI)、**iOS**(Swift / SwiftUI)。水墨底 + 青瓷 + 梁金配色，图标以「金色横梁 + 环绕向上的声波」诠释「余音绕梁」。
 
-> **分发**：Android 官网与 GitHub 版继续免费，另备[独立包名的 Google Play 买断版](docs/GOOGLE-PLAY.md)（未上架）。macOS 和 iOS 继续自分发。
-> **HarmonyOS 继续免费，面向华为应用商店上架**，当前包为 `Features.CATALOG=false` 的精简档，限制见
-> [`docs/FEATURES.md`](docs/FEATURES.md) 的「渠道差异」。下载页与 Android 免费版、macOS 应用内更新使用
-> https://cxyxl.cn/reverb/download.html 与 `downloads/releases.json`，GitHub Releases 是发布与下载兜底。
-> 历史渠道方案不再作为当前构建规则。
+> **Android · [加入 Google Play 封闭测试](https://cxyxl.cn/reverb/alpha.html)**
+>
+> 测试版正在审核，暂未开放安装。符合条件的用户可先入群领取免费兑换码。开放后，请用同一账号在 Google Play 确认参加测试，再兑换并安装。已安装旧版请先保留应用，迁移前阅读测试页的备份说明。
+>
+> [下载 macOS、iOS 和 HarmonyOS NEXT 版](https://cxyxl.cn/reverb/download.html)。鸿蒙版的功能范围见 [渠道差异](docs/FEATURES.md)。
 >
 > iOS 版 2026-11-02 加入，与 macOS 共用同一套数据 / 播放层；构建命令见 `docs/IOS.md`（其中 TestFlight 相关段落仅作历史参考）。
 
@@ -108,7 +108,7 @@ update/         WorkManager 订阅更新巡检 + 新集通知
 cd android
 export JAVA_HOME=/Users/cxyxl/Library/Java/JavaVirtualMachines/jdk-21.0.12.1+1.jdk/Contents/Home   # 绝对路径,原因见下方说明
 ./tools/build-asr.sh                # 备齐引擎 jar/两个 .so 和本地模型缓存；引擎进包，模型用于上传，不随包
-./build-release.sh                  # 免费版 → dist/reverb.apk(1.1.2 起约 30 MB，模型按需下载；发布到本站镜像与 GitHub Releases)
+./build-release.sh                  # 本地构建 APK，模型按需下载
 ./build-play.sh                     # Play 专用 AAB，需单独上传密钥与 bundletool，不自动上传
 ./gradlew :app:assembleDebug        # 只要一个能装的 debug 包
 ```
