@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<title>领取 Google Play 兑换码 · 余音 Reverb</title>
+<title>加入 Google Play 封闭测试 · 余音 Reverb</title>
+<meta name="description" content="邀请你用余音听两周播客。加入 Google 群组，在 Google Play 确认参加测试，再领取免费兑换码安装 Android 版。">
+<meta property="og:title" content="余音 Reverb · 邀你参加 Google Play 封闭测试">
+<meta property="og:description" content="用你常听的节目试试余音，告诉我们哪里好用、哪里不顺手。支持 9 个 Google Play 地区，提供限量免费兑换码。">
+<meta property="og:image" content="https://cxyxl.cn/reverb/icon.png">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="/navigation.css?v=3">
 <script src="/theme.js"></script>
@@ -14,9 +18,9 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 system-ui,sans-serif}
 main{max-width:620px;margin:auto;padding:28px 20px 56px}
 a{color:var(--ink);text-underline-offset:4px}
-header{display:flex;align-items:center;gap:14px;margin:32px 0 24px}
-img{width:62px;border-radius:16px}
-h1{margin:0;font-size:clamp(22px,5vw,30px);line-height:1.35}
+header{display:flex;align-items:center;gap:14px;margin:22px 0 16px}
+img{width:52px;border-radius:13px}
+h1{margin:0;font-size:clamp(20px,4.7vw,30px);line-height:1.35}
 small{color:var(--gold);font-weight:600;letter-spacing:.07em}
 section{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:clamp(16px,4vw,28px)}
 p{margin:0 0 14px}
@@ -25,6 +29,11 @@ h2 span{background:var(--ink);color:var(--bg);font:600 14px/27px system-ui;text-
 .step{border-top:1px solid var(--line);padding-top:20px;margin-top:22px}
 .action{display:block;padding:10px 12px;border:1px solid var(--ink);border-radius:30px;text-align:center;text-decoration:none;font-weight:600}
 .action:hover{background:var(--bg)}
+.action.primary{background:var(--ink);color:var(--bg)}
+.action.primary:hover{filter:brightness(1.08)}
+.intro{margin-bottom:20px}
+.eligibility{border-left:2px solid var(--gold);padding-left:12px;margin-bottom:20px}
+.eligibility p{margin:4px 0}
 .step p:last-child{margin-bottom:0}
 #status{color:var(--ink);font-weight:650;font-size:21px}
 label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:18px 0}
@@ -35,48 +44,51 @@ button:disabled{opacity:.5;cursor:default}
 details,footer,.note{color:var(--sub);font-size:14px}
 details,footer{margin-top:20px}
 summary{color:var(--fg);cursor:pointer;font-size:16px;font-weight:600;margin-bottom:8px}
-li{margin-bottom:8px}ol{padding-left:1.4em}
+
 footer{border-top:1px solid var(--line);padding-top:16px}
 </style>
 </head>
 <body><main>
 <a href="./">← 余音 Reverb</a>
-<header><img src="icon.png" alt=""><div><small>GOOGLE PLAY · 封闭测试</small><h1>领取余音免费兑换码</h1></div></header>
-<p>只想安装余音？<a href="downloads/android/reverb-1.2.4.apk" download><strong>直接下载 Android APK</strong></a>，无需 Google 账号或兑换码。官网安装不计入 Play 封闭测试。已安装 Play 版请继续在 Play 更新。</p>
+<header><img src="icon.png" alt=""><div><small>余音 REVERB · ANDROID</small><h1>加入 Google Play 封闭测试</h1></div></header>
+<p class="intro">邀请你用余音听两周播客。订阅一个常听的节目，试试下载、续播或逐字稿。哪里不顺手，欢迎告诉我。</p>
+<div class="eligibility note">
+<p><strong>参加条件</strong> · 年满 13 周岁并符合当地年龄分级。请连续留在群组和测试计划中至少 14 天。</p>
+<p><strong>Google Play 账号地区</strong> · 香港、台湾、新加坡、美国、日本、韩国、加拿大、澳大利亚、马来西亚。</p>
+</div>
 <section>
-<p class="note">余音 1.2.4（33）已开放封闭测试。请年满 13 周岁并符合当地年龄分级。</p>
-<p class="note">适用 Google Play 地区为香港、台湾、新加坡、美国、日本、韩国、加拿大、澳大利亚和马来西亚。</p>
-<h2><span>1</span>加入余音 Google 群组</h2>
-<p>用手机上登录 Google Play 的账号打开群组，点击「加入群组」。无需审批，订阅方式可选「不接收电子邮件」。加入后请返回本页。</p>
-<a class="action" href="https://groups.google.com/g/reverb-cxyxl-alpha/about" target="_blank" rel="noopener noreferrer">打开余音测试群组 ↗</a>
+<h2><span>1</span>加入余音测试群组</h2>
+<p>用手机 Play 商店的账号打开群组，点击「加入群组」，再回到这里。可选「不接收电子邮件」。</p>
+<a class="action primary" href="https://groups.google.com/g/reverb-cxyxl-alpha/about" target="_blank" rel="noopener noreferrer">加入 Google 群组 ↗</a>
 <div class="step">
-<h2><span>2</span>领取并保存兑换码</h2>
-<p id="status" role="status">正在查询剩余名额…</p>
+<h2><span>2</span>确认参加封闭测试</h2>
+<p>用同一账号打开测试页，点击「成为测试者」。看到「You are a tester」后，回到这里领码。</p>
+<a class="action" href="https://play.google.com/apps/testing/com.yuyin.reverb.android" target="_blank" rel="noopener noreferrer">在 Google Play 参加测试 ↗</a>
+</div>
+<div class="step">
+<h2><span>3</span>免费领码并安装</h2>
+<p id="status" role="status">正在查询剩余兑换码…</p>
 <p class="note">每个浏览器限领一个。请在北京时间 2027 年 3 月 31 日 15:00 前兑换。</p>
 <div id="form" hidden>
-<label><input id="agree" type="checkbox"><span>我已加入群组，已满 13 周岁且符合当地年龄分级，Play 账号属于上述地区，并同意下方领取与兑换规则。</span></label>
+<label><input id="agree" type="checkbox"><span>我已加入群组并确认参加测试，已满 13 周岁且符合当地年龄分级，Play 账号属于上述地区，并同意下方领取与兑换规则。</span></label>
 <button id="claim" disabled>免费领取兑换码</button>
 </div>
 <div id="result" hidden><code id="value"></code><button id="copy">复制兑换码</button></div>
 <button id="retry" hidden>重新查询</button>
 <noscript>请启用 JavaScript 和 Cookie 后再领取。</noscript>
-</div>
-<div class="step">
-<h2><span>3</span>在 Google Play 确认参加测试</h2>
-<p>用入群的同一账号打开测试页并确认参加测试。若提示不可用，请核对账号、群组成员资格和商店地区。入群或领码都不会自动开始计算测试天数。</p>
-<a class="action" href="https://play.google.com/apps/testing/com.yuyin.reverb.android" target="_blank" rel="noopener noreferrer">在 Google Play 参加测试 ↗</a>
+<p class="note" style="margin-top:14px">复制兑换码，用同一账号<a href="https://play.google.com/redeem" target="_blank" rel="noopener noreferrer">在 Google Play 兑换 ↗</a>。确认显示余音且免费后再兑换。若要求付款，请先停止并联系开发者。</p>
+<p>兑换成功后，<a href="https://play.google.com/store/apps/details?id=com.yuyin.reverb.android" target="_blank" rel="noopener noreferrer">打开 Google Play 安装或更新余音 ↗</a>。无需在商店搜索。</p>
 </div>
 </section>
-<details open><summary>如何免费安装？</summary>
-<ol><li>确认加入测试后，在 Google Play 的「付款和订阅」中选择「兑换代码」。确认是余音且免费后再兑换。若仍提示付款，请先停止并联系开发者。</li>
-<li>兑换成功后，从测试页进入 Google Play 安装或更新。
-<p><strong>提示「找不到该内容」？</strong>请先核对 Play 账号地区。中国大陆不在本次测试范围内，可直接下载官网 APK。若地区符合，请确认商店使用的是参加测试并兑换成功的同一账号，稍后再试。无需重复兑换，也不要退出测试。</p></li>
-<li>已安装官网或 GitHub 正式版？Alpha 2 沿用原正式版签名。请先导出备份并保存到应用外，取得安装资格后在 Play 尝试直接更新。更新失败时请勿贸然卸载。若已安装 Play Alpha 1（32），请先备份并联系开发者。备份不含本地音乐、音乐收藏与歌单、第三方登录凭据或已下载的音频。</li>
-<li>请尽量在群组和测试计划中连续保留至少 14 天，期间分几次体验并反馈问题。</li></ol></details>
-<details open><summary>领取与兑换规则</summary>
+<details><summary>提示「找不到该内容」怎么办？</summary>
+<p>核对 Play 商店、群组、测试页和兑换时使用的账号是否一致。若符合地区要求且已确认参加测试，请稍后再试，无需重复兑换或退出测试。</p></details>
+<details><summary>已经安装过余音，怎么更新？</summary>
+<p>Play Alpha 2（1.2.4，构建 33）沿用官网和 GitHub 原正式版签名。请先导出备份并保存到应用外，取得安装资格后在 Play 尝试直接更新。更新失败时请勿贸然卸载。若已安装 Play Alpha 1（32），请先备份并联系开发者。</p>
+<p>备份不含本地音乐、音乐收藏与歌单、第三方登录凭据或已下载的音频。</p></details>
+<details><summary>领取与兑换规则</summary>
 <p>共 50 份，先到先得。每人限领一份，每码仅可使用一次，不得转售或公开转发。仅包含余音应用，不含第三方会员或付费内容。领取无需好评，能否兑换以 Google Play 实际显示为准。</p>
 <p>本页用本站 Cookie 识别浏览器，服务器保存随机标识的摘要与分配结果，用于防止重复领取和找回原码。官网不收集 Google 邮箱，也不读取群组成员名单。入群状态由你自行确认。请勿清除 Cookie 或使用无痕窗口，否则可能无法找回。</p></details>
-<footer>遇到问题？联系 <a href="mailto:ailurus@foxmail.com">ailurus@foxmail.com</a>，请勿在截图中包含兑换码。</footer>
+<footer><p>中国大陆等未开放测试的地区，可<a href="downloads/android/reverb-1.2.4.apk" download>免费下载官网 APK</a>。官网安装不计入 Play 封闭测试。已安装 Play 版请继续在 Play 更新。</p>反馈或求助请联系 <a href="mailto:ailurus@foxmail.com">ailurus@foxmail.com</a>，请勿在截图中包含兑换码。</footer>
 </main>
 <script>
 const el=id=>document.getElementById(id);
@@ -86,7 +98,7 @@ agree.onchange=()=>claim.disabled=busy||!agree.checked;
 async function load(take=false){
  if(busy || (take&&!agree.checked))return;
  busy=true;claim.disabled=true;el('retry').hidden=true;
- statusLine.textContent=take?'正在领取…':'正在查询剩余名额…';
+ statusLine.textContent=take?'正在领取…':'正在查询剩余兑换码…';
  try{
   const r=await fetch('/reverb/alpha-api',{method:take?'POST':'GET',headers:{'X-Reverb':'alpha'},body:take?'eligible':undefined,cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!r.ok)throw new Error(String(r.status));
@@ -94,7 +106,7 @@ async function load(take=false){
   el('form').hidden=d.state!=='ready';
   el('result').hidden=d.state!=='mine';
   el('value').textContent=d.code||'';
-  statusLine.textContent=({ready:'剩余 '+d.remaining+' / 50 份',mine:'你的兑换码，请妥善保存',empty:'本批兑换码已领完',expired:'本次兑换已结束',early:'北京时间 12 月 31 日 15:00 开放领取'})[d.state];
+  statusLine.textContent=({ready:'免费兑换码剩余 '+d.remaining+' / 50 个',mine:'你的兑换码，请妥善保存',empty:'本批兑换码已领完',expired:'本次兑换已结束',early:'北京时间 12 月 31 日 15:00 开放领取'})[d.state];
  }catch(e){
   el('form').hidden=true;
   statusLine.textContent=e.message==='429'?'请求较多，请稍后再试':e.message==='403'?'请允许本站 Cookie 后重新查询':'暂时无法查询，请重试';
