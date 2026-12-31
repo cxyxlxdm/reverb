@@ -10,7 +10,7 @@
 
 ## 1.2.4（2026-12-31 · 标题与导航细节）
 
-- 2026-12-31 余音官网首页加入 [Google Play 测试兑换码领取入口](https://cxyxl.cn/reverb/alpha.html)。确认年龄和地区后即可领取，同一浏览器保留 Cookie 可找回原码。领码不会自动加入测试，本次未发布安装包。
+- 2026-12-31 余音官网首页加入 [Google Play 测试兑换码领取入口](https://cxyxl.cn/reverb/alpha.html)。已关联 Alpha 测试群组。请用 Google Play 账号[自行入群](https://groups.google.com/g/reverb-cxyxl-alpha/about)，再回官网确认资格并领取，同一浏览器保留 Cookie 可找回原码。领码不会自动加入测试，本次未发布安装包。
 - 2026-12-31 单独更新官网隐私政策，说明可选的第三方账号关联、Android Google Play 版沿用旧包名和更换安装来源前的备份建议。本次未发布安装包。
 - Android 和鸿蒙统一发现、追更、音乐、音阁的标题字号与位置，切换页面时标题和下方金线保持对齐。
 - 从音阁进入订阅、下载等页面时保留返回键，固定到底栏后使用一级标题。

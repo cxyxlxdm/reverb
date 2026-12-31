@@ -20,6 +20,12 @@ h1{margin:0;font-size:clamp(22px,5vw,30px);line-height:1.35}
 small{color:var(--gold);font-weight:600;letter-spacing:.07em}
 section{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:clamp(16px,4vw,28px)}
 p{margin:0 0 14px}
+h2{font-size:18px;display:flex;align-items:center;gap:10px;margin:0 0 10px}
+h2 span{background:var(--ink);color:var(--bg);font:600 14px/27px system-ui;text-align:center;width:27px;border-radius:50%}
+.step{border-top:1px solid var(--line);padding-top:20px;margin-top:22px}
+.action{display:block;padding:10px 12px;border:1px solid var(--ink);border-radius:30px;text-align:center;text-decoration:none;font-weight:600}
+.action:hover{background:var(--bg)}
+.step p:last-child{margin-bottom:0}
 #status{color:var(--ink);font-weight:650;font-size:21px}
 label{display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin:18px 0}
 input{flex:none;width:20px;height:20px;margin:4px 0;accent-color:var(--ink)}
@@ -37,25 +43,35 @@ footer{border-top:1px solid var(--line);padding-top:16px}
 <a href="./">← 余音 Reverb</a>
 <header><img src="icon.png" alt=""><div><small>GOOGLE PLAY · 封闭测试</small><h1>领取余音免费兑换码</h1></div></header>
 <section>
+<h2><span>1</span>加入余音 Google 群组</h2>
+<p>用手机上登录 Google Play 的账号打开群组，点击「加入群组」。无需审批，订阅方式可选「不接收电子邮件」。加入后请返回本页。</p>
+<a class="action" href="https://groups.google.com/g/reverb-cxyxl-alpha/about" target="_blank" rel="noopener noreferrer">打开余音测试群组 ↗</a>
+<div class="step">
+<h2><span>2</span>领取并保存兑换码</h2>
 <p id="status" role="status">正在查询剩余名额…</p>
-<p>每个浏览器限领一个。请在北京时间 2027 年 3 月 31 日 15:00 前兑换。</p>
-<p><strong>领码不会自动加入封闭测试。</strong>测试版本开放后，只有名单内的账号才能参加。未报名请<a href="mailto:ailurus@foxmail.com?subject=余音封闭测试报名">联系开发者报名</a>，无需发送兑换码。</p>
+<p class="note">每个浏览器限领一个。请在北京时间 2027 年 3 月 31 日 15:00 前兑换。</p>
 <div id="form" hidden>
 <p class="note">适用 Google Play 地区为香港、台湾、新加坡、美国、日本、韩国、加拿大、澳大利亚和马来西亚。</p>
-<label><input id="agree" type="checkbox"><span>我已满 13 周岁，符合当地年龄分级，Play 账号属于上述地区，并同意下方领取与兑换规则。</span></label>
+<label><input id="agree" type="checkbox"><span>我已加入群组，已满 13 周岁且符合当地年龄分级，Play 账号属于上述地区，并同意下方领取与兑换规则。</span></label>
 <button id="claim" disabled>免费领取兑换码</button>
 </div>
 <div id="result" hidden><code id="value"></code><button id="copy">复制兑换码</button></div>
 <button id="retry" hidden>重新查询</button>
 <noscript>请启用 JavaScript 和 Cookie 后再领取。</noscript>
+</div>
+<div class="step">
+<h2><span>3</span>在 Google Play 确认参加测试</h2>
+<p><strong>测试版本尚未开放。</strong>可以先入群领码。开放后，用入群的同一账号打开下方链接并确认加入测试。入群或领码都不会自动开始计算测试天数。</p>
+<a class="action" href="https://play.google.com/apps/testing/com.yuyin.reverb.android" target="_blank" rel="noopener noreferrer">查看 Google Play 测试页 ↗</a>
+</div>
 </section>
-<details open><summary>如何加入和兑换？</summary>
-<ol><li>请保管好兑换码。收到开放通知后，用报名账号<a href="https://play.google.com/apps/testing/com.yuyin.reverb.android">加入封闭测试</a>。</li>
-<li>使用同一账号在 Google Play 的「付款和订阅」中选择「兑换代码」。确认是余音且免费后再兑换。若仍提示付款，请先停止并联系开发者。</li>
-<li>从测试页安装。已安装官网版的用户请先导出备份，卸载会清除本机数据。</li></ol></details>
+<details open><summary>如何免费安装？</summary>
+<ol><li>确认加入测试后，在 Google Play 的「付款和订阅」中选择「兑换代码」。确认是余音且免费后再兑换。若仍提示付款，请先停止并联系开发者。</li>
+<li>从测试页安装。已安装官网版的用户请先导出备份，卸载会清除本机数据。</li>
+<li>请尽量在群组和测试计划中连续保留至少 14 天，期间分几次体验并反馈问题。</li></ol></details>
 <details open><summary>领取与兑换规则</summary>
 <p>共 50 份，先到先得。每人限领一份，每码仅可使用一次，不得转售或公开转发。仅包含余音应用，不含第三方会员或付费内容。领取无需好评，能否兑换以 Google Play 实际显示为准。</p>
-<p>本页用本站 Cookie 识别浏览器，服务器保存随机标识的摘要与分配结果，用于防止重复领取和找回原码。不会读取 Google 账号。请勿清除 Cookie 或使用无痕窗口，否则可能无法找回。</p></details>
+<p>本页用本站 Cookie 识别浏览器，服务器保存随机标识的摘要与分配结果，用于防止重复领取和找回原码。官网不收集 Google 邮箱，也不读取群组成员名单。入群状态由你自行确认。请勿清除 Cookie 或使用无痕窗口，否则可能无法找回。</p></details>
 <footer>遇到问题？联系 <a href="mailto:ailurus@foxmail.com">ailurus@foxmail.com</a>，请勿在截图中包含兑换码。</footer>
 </main>
 <script>
