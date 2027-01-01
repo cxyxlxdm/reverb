@@ -297,6 +297,32 @@ sealed partial class Reverb
                 var list=row!["cells"]!.AsArray();
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
+                if(type=="channel") {
+                    int side=Math.Min(180,width/3), startY=y;
+                    int infoX=x+side+28, infoWidth=width-side-28;
+                    cells.Add((list[0]!,new(x,y,side,side),false));
+                    for(int index=1;index<=2;index++) {
+                        var line=list[index]!;
+                        int linesHeight=Math.Min(Measure(line,infoWidth)+4,Num(line,"size")*(index==1?5:2));
+                        cells.Add((line,new(infoX,y,infoWidth,linesHeight),false));
+                        y+=linesHeight+12;
+                    }
+                    int buttonWidth=Math.Min(infoWidth-36,Math.Max(100,Natural(list[3]!)));
+                    cells.Add((list[3]!,new(infoX,y,buttonWidth,28),false));
+                    int offset=4;
+                    if(list.Count>4 && Str(list[4]!,"role")=="symbol") {
+                        cells.Add((list[4]!,new(infoX+buttonWidth+8,y,28,28),false));
+                        offset++;
+                    }
+                    y+=40;
+                    for(int index=offset;index<list.Count;index++) {
+                        int linesHeight=Measure(list[index]!,infoWidth)+4;
+                        cells.Add((list[index]!,new(infoX,y,infoWidth,linesHeight),false));
+                        y+=linesHeight+12;
+                    }
+                    y=Math.Max(startY+side,y-12)+32;
+                    continue;
+                }
                 // The module selector and tabs stay above the list's scroll viewport.
                 if(type is "tabs" or "videoTabs" or "sectionMenu") {
                     bool music=type=="tabs";

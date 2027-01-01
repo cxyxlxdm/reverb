@@ -242,7 +242,7 @@ async function refreshFeeds(addresses,automatic=false) {
         if (owner!==state || !state.consent) return;
         if (before) {
           const i=state.feeds.indexOf(before);
-          if (i!==-1) state.feeds[i]=feed;
+          if (i!==-1) state.feeds[i]={...feed,navId:before.navId};
         } else if (!state.feeds.some(f=>f.source===source)) state.feeds.push(feed);
       } catch {failed++;}
     }

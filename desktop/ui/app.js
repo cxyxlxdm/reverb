@@ -123,7 +123,7 @@ async function openFeed(show,add=false,refresh=false) {
     feed.art ||= show.art;
     if (existing) {
       const index=state.feeds.findIndex(f=>f.source===source);
-      if (index!==-1) state.feeds[index]=feed;
+      if (index!==-1) {feed.navId=state.feeds[index].navId;state.feeds[index]=feed;}
     }
     else if (add) state.feeds.unshift(feed);
     if (existing || add) save();
@@ -133,20 +133,69 @@ async function openFeed(show,add=false,refresh=false) {
 function subscribe(address,refresh=false) {
   return openFeed({source:address},true,refresh);
 }
+function removeChannelRoute(id,scenes) {
+  if (!id) return;
+  const {layouts,homes}=state.prefs;
+  for (const scene of scenes) {
+    if (!layouts[scene]?.includes(id)) continue;
+    const rest=layouts[scene].filter(route=>route!==id);
+    layouts[scene]=rest.length?rest:['library'];
+    if (homes[scene]===id) homes[scene]=layouts[scene][0];
+  }
+  columnDetails.delete(id);
+  detailScroll.delete(id);
+  columnScroll.delete(id);
+  if (tab===id && !layout().includes(id)) tab=home();
+}
+function channelPin(feed) {
+  const {scene,layouts,homes}=state.prefs;
+  const items=layout(),id=feed.navId;
+  const pinned=!!id && items.includes(id);
+  const commit=(old,start=false)=>{
+    const live=state.feeds.find(f=>f.source===feed.source);
+    if (!live || navEditor || state.prefs.scene!==scene || layout().join()!==items.join()) return refreshView();
+    if (start) homes[scene]=id;
+    else if (pinned) removeChannelRoute(id,[scene]);
+    else {
+      live.navId||='channel-'+crypto.randomUUID();
+      if (old) {
+        layouts[scene]=items.map(route=>route===old?live.navId:route);
+        if (homes[scene]===old) homes[scene]=live.navId;
+        if (tab===old) tab=live.navId;
+      } else layouts[scene]=[...items,live.navId];
+    }
+    save();
+    refreshView();
+  };
+  const b=action(pinned?'removeRoute':'pin','pin',()=>{
+    if (pinned || items.length<5) return commit();
+    modal('replaceRoute',...items.map(old=>button((old===home()?t('home')+' · ':'')+
+      routeTitle(old),()=>{sheet.close();commit(old);})));
+  },pinned);
+  b.disabled=pinned && items.length===1;
+  b.setAttribute('aria-pressed',String(pinned));
+  if (pinned && home()!==id) b.oncontextmenu=event=>itemMenu(event,[
+    command('routeHome',()=>commit(null,true))]);
+  return b;
+}
 function showFeed(feed) {
   detail=feed;
-  const subscribed=state.feeds.some(f=>f.source===feed.source);
+  const subscribed=state.feeds.find(f=>f.source===feed.source);
   navigate('detail',feed.title,[action('shareImage','share',()=>sharePoster(feed)),action('refresh','refresh',()=>openFeed(feed,false,true))]);
   const summary=node('div','','summary');
   const meta=node('div');
-  const follow=command(subscribed?'remove':'subscribe',()=>{
-    if (subscribed) state.feeds=state.feeds.filter(f=>f.source!==feed.source);
+  const follow=command(subscribed?'subscribed':'subscribe',()=>{
+    if (subscribed) {
+      removeChannelRoute(subscribed.navId,Object.keys(state.prefs.layouts));
+      state.feeds=state.feeds.filter(f=>f.source!==feed.source);
+    }
     else state.feeds.unshift(feed);
     save();
     showFeed(feed);
-  },subscribed?'soft':'primary');
+  },subscribed?'primary':'soft');
+  if (subscribed) label(follow,'remove');
   meta.append(node('h1',feed.title),node('small',feed.author||new URL(feed.source).hostname),
-    follow);
+    subscribed?row(follow,channelPin(subscribed)):row(follow));
   follow.prepend(glyph(subscribed?'check':'plus'));
   const ms=listenedMs(state.listenStats.find(c=>c.key===feed.source));
   if (ms) meta.append(node('small',t('stats')+' · '+durationLabel(ms/1000)));

@@ -1,6 +1,7 @@
 // The protocol describes rows and commands, never screen coordinates.
 // Layout, measurement, clipping, scroll adjustments and animation live in the two hosts.
 const symbols={
+  pin:[[6,3,18,3,18,5,16,7,16,12,19,15,19,16,5,16,5,15,8,12,8,7,6,5,6,3],[12,16,12,22,11.7,16]],
   search:[Array.from({length:21},(_,i)=>[10+7*Math.cos(i*Math.PI/10),10+7*Math.sin(i*Math.PI/10)]).flat(),[15,15,21,21]],
   qr:[[3,3,10,3,10,10,3,10,3,3],[14,3,21,3,21,10,14,10,14,3],[3,14,10,14,10,21,3,21,3,14],[15,14,15,17,21,17,21,21]],
   play:[[6,3,21,12,6,21,6,3]],pause:[[7,4,7,20],[17,4,17,20]],
@@ -57,7 +58,7 @@ function describe(el,kind){
     const badge=el.querySelector('.chapterBadge');
     const picking=!!el.parentNode?.classList.contains('picking');
     Object.assign(item,{kind:'media',role,picking,picked:el.getAttribute('aria-pressed')==='true',passive:tag!=='BUTTON'&&role!=='timeline',
-      bar:!!el.closest('footer'),context:!!el.closest('.line'),resume:!!el.closest('.queueSheet')||has('resume'),
+      bar:!!el.closest('footer'),context:icon==='pin'||!!el.closest('.line'),resume:!!el.closest('.queueSheet')||has('resume'),
       lines:el.querySelectorAll('strong,small').map(c=>({text:c.textContent,sub:c.tagName==='SMALL',size:Math.round(scale*(c.tagName==='SMALL'?(role==='tile'?11:11.5):13))}))});
     if(role==='row'&&!item.lines.length)item.lines.push({text,sub:false,size});
     if(role==='timeline')Object.assign(item,{max:+el.max||0,value:+el.value||0});
@@ -68,7 +69,7 @@ function describe(el,kind){
     }
     if(badge&&!badge.hidden){item.badge=badge.children.filter(c=>!c.hidden).map(c=>c.textContent);item.ratio=el.chapterProgress||0;}
     if(symbols[icon]){
-      Object.assign(item,{strokes:symbols[icon],filled:['play','prev','skip'].includes(icon)||icon==='heart'&&selected,
+      Object.assign(item,{strokes:symbols[icon],filled:['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
         weight:icon==='pause'?4:icon==='moreActions'?3.8:1.8});
       if(el.id==='lineup')item.count=text;
     }
@@ -98,7 +99,14 @@ function rows(el,out=[]){
   if(el.matches('.dropdown')&&!el.matches('.always')&&innerWidth>=960)return out;
   if(el.hidden||el.tagName==='DIALOG'||el.id==='notice')return out;
   const add=(type,cells)=>{if(cells.length)out.push({type,cells});};
-  if(el.matches('.lyricLines')&&el.children.length){
+  if(el.matches('.summary') && el.parentNode===content && view==='detail'){
+    const cells=fields(el);
+    cells[0].radius=18;
+    cells[1].wrap=true;
+    cells[1].size=Math.round(26*palette().scale);
+    cells[2].size=Math.round(15*palette().scale);
+    add('channel',cells);
+  }else if(el.matches('.lyricLines')&&el.children.length){
     // Send immutable cue text once, then send just the active line. Only
     // native scrolling knows which buttons are in the viewport.
     const cues=el.children, active=cues.findIndex(c=>c.classList.contains('current'));

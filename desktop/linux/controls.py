@@ -450,6 +450,28 @@ class MainControls(Gtk.Overlay):
         for row in s['body']:
             cells,t=row['cells'],row['type']
             if not cells:continue
+            if t=='channel':
+                cover,title,author,follow,*extra=cells
+                side=min(180,width//3)
+                left=x+side+28
+                available=width-side-28
+                self.items.append((cover,x,y,side,side))
+                top=y
+                for cell in (title,author):
+                    height=min(self.measure(cell,available)[1]+4,cell['size']*(5 if cell is title else 2))
+                    self.items.append((cell,left,y,available,height))
+                    y+=height+12
+                button_width=min(available-36,max(100,self.natural(follow)))
+                self.items.append((follow,left,y,button_width,28))
+                if extra and extra[0].get('role')=='symbol':
+                    self.items.append((extra.pop(0),left+button_width+8,y,28,28))
+                y+=40
+                for cell in extra:
+                    height=self.measure(cell,available)[1]+4
+                    self.items.append((cell,left,y,available,height))
+                    y+=height+12
+                y=max(top+side,y-12)+32
+                continue
             # Keep module tabs outside the scroll viewport, including in compact mode.
             if t in ('tabs','videoTabs','sectionMenu'):
                 music=t=='tabs'

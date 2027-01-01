@@ -42,6 +42,7 @@ function label(el, key) {
   el.setAttribute('aria-label', t(key));
 }
 Object.assign(paths,{
+  pin:'M6 3h12v2l-2 2v5l3 3v1H5v-1l3-3V7L6 5ZM12 16v6',
   mic:'M9 6a3 3 0 1 1 6 0v5a3 3 0 1 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4M9 22h6',
   leaf:'M5 18Q-2 7 20 3Q22 24 5 18ZM3 22 16 8',
   wave:'M2 11v2m4-6v10m4-14v18m4-14v10m4-12v14m4-8v2',
@@ -226,7 +227,17 @@ function feedEntries(feed) {
 function day(date=new Date()) {
   return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,10);
 }
+// Keep private RSS addresses out of button IDs, settings and navigation data.
+function pinnedFeed(route) {
+  if (typeof route==='string' && /^channel-[a-f0-9-]{36}$/.test(route))
+    return state.feeds.find(f=>f.navId===route);
+}
+function routeTitle(id) {
+  const feed=pinnedFeed(id);
+  return feed?feed.title||t('subscriptions'):messages[id]?t(id):t('subscriptions');
+}
 function enabled(route) {
+  if (pinnedFeed(route)) return true;
   return routes.includes(route) && state.prefs[route]!==false;
 }
 function layout() {
@@ -255,20 +266,22 @@ function navigate(page, title, actions=[]) {
   content.replaceChildren();
   const heading = $('#heading');
   heading.replaceChildren();
-  if (page==='detail' || page==='player') {
+  if ((page==='detail' && pinnedFeed(tab)?.source!==detail.source) || page==='player') {
     heading.append(action('goBack','left',goBack));
   }
   heading.append(node('strong',title));
-  const compact=!layout().includes(tab) || (layout().length>3 && innerWidth<960) || layout().some(id=>t(id).length>13);
+  const compact=!layout().includes(tab) || (layout().length>3 && innerWidth<960) || layout().some(id=>routeTitle(id).length>13);
   $('nav').replaceChildren(...layout().map(id=>{
-    const b=command(id,()=>go(id),tab===id?'active':'');
+    const b=button(routeTitle(id),()=>go(id),tab===id?'active':'');
+    b.dataset.action=id;
     b.id=id;
     b.setAttribute('aria-pressed',String(id===tab));
     return b;
   }));
   if (compact) {
     const routes=layout();
-    $('nav').replaceChildren(keys(routes.includes(tab)?routes:[tab,...routes],tab,go,'custom'));
+    const list=routes.includes(tab)?routes:[tab,...routes];
+    $('nav').replaceChildren(picker(list.map(id=>[id,routeTitle(id)]),tab,go,'custom'));
   }
   if (!layout().includes('library')) actions.push(action('library','shelf',()=>go('library')));
   actions.push(action('settings','gear',()=>go('settings')));
@@ -295,6 +308,12 @@ function go(id) {
   if (switching && tab==='music') {
     const landing=state.prefs.musicLanding[state.prefs.scene];
     if (['online','local','mine'].includes(landing)) musicTab=landing;
+  }
+  const channel=pinnedFeed(tab);
+  if (channel) {
+    showFeed(channel);
+    if (switching) $('main').scrollTop=detailScroll.get(tab)||0;
+    return;
   }
   if (switching && columnDetails.has(tab)) {
     showFeed(columnDetails.get(tab));

@@ -58,7 +58,7 @@ function editorModel() {
   }
   function menu(key,label,ids,fn,selected) {
     handlers.set(key,i=>{if (Number.isInteger(i) && ids[i]) fn(ids[i]);});
-    return {key,label,options:ids.map(t),kind:selected?'choice':'routes',value:ids.indexOf(selected)};
+    return {key,label,options:ids.map(routeTitle),kind:selected?'choice':'routes',value:ids.indexOf(selected)};
   }
   function change(update) {
     const next={...draft,items:items.slice()};
@@ -76,7 +76,9 @@ function editorModel() {
     if (reset) {
       p.layouts={};p.homes={};p.musicLanding={};
     } else {
-      p.layouts[scene]=items;p.homes[scene]=draft.home;p.musicLanding[scene]=draft.landing;
+      const live=items.filter(enabled);
+      p.layouts[scene]=live.length?live:['library'];
+      p.homes[scene]=live.includes(draft.home)?draft.home:p.layouts[scene][0];p.musicLanding[scene]=draft.landing;
     }
     navEditor=null;
     save();
@@ -102,9 +104,9 @@ function editorModel() {
     const actions=[];
     if (i) actions.push('moveUp');
     if (i<items.length-1) actions.push('moveDown');
-    if (items.length===1) return {key:'only',kind:'text',label:t(id),value:t('home')};
+    if (items.length===1) return {key:'only',kind:'text',label:routeTitle(id),value:t('home')};
     actions.push('removeRoute');
-    const item=menu('route.'+id,t(id),actions,key=>change(d=>{
+    const item=menu('route.'+id,routeTitle(id),actions,key=>change(d=>{
       d.items.splice(i,1);
       if (key!=='removeRoute') d.items.splice(key==='moveUp'?i-1:i+1,0,id);
     }));

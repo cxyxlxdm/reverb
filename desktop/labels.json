@@ -58,6 +58,8 @@
   "moveDown": "下移",
   "removeRoute": "移出导航",
   "pin": "固定到主导航",
+  "subscribed": "已订阅",
+  "replaceRoute": "选择要替换的入口",
   "reset": "重置全部布局",
   "stats": "收听时长",
   "footprints": "听觉足迹",
