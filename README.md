@@ -1,6 +1,6 @@
 # Reverb · 余音
 
-[Windows and Linux desktop preview](docs/DESKTOP.md) · Browse, follow, listen offline, manage playlists and exchange backups. Test builds are separate from stable releases.
+[Windows and Linux desktop preview](docs/DESKTOP.md) · Listen offline, annotate transcripts, manage playlists and choose backup sections. Try the offline UI preview on a Mac. Test builds are separate from stable releases.
 
 English · [简体中文](README.zh-CN.md) · [中文构建指南](docs/BUILD.zh-CN.md)
 
