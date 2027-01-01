@@ -133,7 +133,7 @@ function subscribe(address,refresh=false) {
 function showFeed(feed) {
   detail=feed;
   const subscribed=state.feeds.some(f=>f.source===feed.source);
-  navigate('detail',feed.title,[action('refresh','refresh',()=>openFeed(feed,false,true))]);
+  navigate('detail',feed.title,[action('shareImage','share',()=>sharePoster(feed)),action('refresh','refresh',()=>openFeed(feed,false,true))]);
   const summary=node('div','','summary');
   const meta=node('div');
   const follow=command(subscribed?'remove':'subscribe',()=>{
@@ -144,6 +144,8 @@ function showFeed(feed) {
   },subscribed?'soft':'primary');
   meta.append(node('h1',feed.title),node('small',feed.author||new URL(feed.source).hostname),
     node('p',feed.summary||''),follow);
+  const ms=listenedMs(state.listenStats.find(c=>c.key===feed.source));
+  if (ms) meta.append(node('small',t('stats')+' · '+durationLabel(ms/1000)));
   summary.append(artwork(feed),meta);
   content.append(summary);
   const entries=feedEntries(feed);

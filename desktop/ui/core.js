@@ -60,6 +60,7 @@ function label(el, key) {
   el.setAttribute('aria-label', t(key));
 }
 Object.assign(paths,{
+  share:'M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2',
   gear:'M10 2h4l.7 2.5 2.5 1.4 2.5-.7 2 3.5-1.8 2v2.6l1.8 2-2 3.5-2.5-.7-2.5 1.4L14 22h-4l-.7-2.5-2.5-1.4-2.5.7-2-3.5 1.8-2v-2.6l-1.8-2 2-3.5 2.5.7 2.5-1.4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
   left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7', close:'M5 5l14 14M19 5L5 19',
   search:'M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',

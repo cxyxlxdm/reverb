@@ -169,8 +169,12 @@ function select(entry,list) {
     if (current.position && current.position<player.duration) player.currentTime=current.position;
     timeline();
   });
+  let lastPosition=0;
+  const anchor=()=>{lastPosition=player.currentTime;lastTick=performance.now();};
+  on('seeking',anchor);
+  on('seeked',anchor);
   on('playing',()=>{
-    lastTick=performance.now();
+    anchor();
     state.queue=state.queue.filter(e=>e.media!==entry.media);
     state.played=state.played.filter(id=>id!==entry.media);
     remember();
@@ -186,9 +190,15 @@ function select(entry,list) {
     if (!current.live && !player.paused && !player.seeking && player.readyState>=3) {
       const date=day();
       if (state.stats[0]?.date!==date) state.stats.unshift({date,seconds:0});
-      state.stats[0].seconds+=Math.min(2,(now-lastTick)/1000);
+      const wall=Math.min(2,(now-lastTick)/1000);
+      const elapsed=player.currentTime-lastPosition;
+      if (elapsed>0 && elapsed<=wall*player.playbackRate+.25) {
+        state.stats[0].seconds+=wall;
+        countListening(current,Math.round(elapsed*1000));
+      }
     }
     lastTick=now;
+    lastPosition=player.currentTime;
     timeline();
     if (!current.live && Math.abs(player.currentTime-checkpoint)>=5) remember();
   });
@@ -314,7 +324,9 @@ function playerPage(key='titlePlayback') {
   if (!current) return;
   if (view!=='player') previous=view;
   playerTab=key;
-  navigate('player',t('titlePlayback'),[action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)]);
+  navigate('player',t('titlePlayback'),[
+    action('shareMoment','share',()=>sharePoster(current,'',current.live?undefined:audio?.currentTime??current.position??0)),
+    action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)]);
   const pages=['titlePlayback','details'];
   if (!current.live && !current.local && !current.guide && !current.online && !isAudius(current.media)) pages.push('transcript');
   if (current.local) pages.push('lyrics');

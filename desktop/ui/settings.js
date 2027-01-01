@@ -90,6 +90,7 @@ function backup() {
     stations:state.stations.map(e=>({id:e.media,name:e.title,url:e.media,logo:e.art||'',group:'',country:'',source:'manual'})),
     stamps:state.stamps.filter(n=>n.entry.guid || publicEntry(n.entry)).map(n=>({episodeId:n.entry.guid||n.entry.media,
       seal:seals[n.text],title:n.entry.title,podcastTitle:n.entry.show||'',createdAt:n.date/1000})),
+    listenStats:state.listenStats.map(item=>({...item,listenedMs:listenedMs(item)})),
     desktop:{queue:state.queue.filter(publicEntry).map(episode),stats:state.stats,
       stamps:state.stamps.filter(n=>publicEntry(n.entry)).map(n=>({...n,entry:episode(n.entry)}))}};
 }
@@ -136,6 +137,7 @@ function mergeBackup(payload) {
     return true;
   });
   merged.queue=unique([...state.queue,...(payload.desktop?.queue||[]).map(read)],'media');
+  merged.listenStats=mergeListening(state.listenStats,payload.listenStats||[]);
   const days=new Map(state.stats.map(s=>[s.date,s.seconds]));
   for (const s of payload.desktop?.stats||[]) {
     if (/^\d{4}-\d\d-\d\d$/.test(s.date) && Number.isFinite(s.seconds))
@@ -144,9 +146,62 @@ function mergeBackup(payload) {
   merged.stats=Array.from(days,([date,seconds])=>({date,seconds})).sort((a,b)=>b.date.localeCompare(a.date));
   return merged;
 }
+// 四端公共字段与桌面扩展随同一分区读写，避免只选择订阅时带出收听记录。
+const backupSections={subscriptions:'subscriptions',favorites:'favorites',recent:'history',notes:'notes',
+  stations:'stations',footprints:'stamps',queue:'queue',stats:'listenStats'};
+function subset(payload,keys) {
+  const out={version:payload.version,desktop:{}};
+  for (const k of keys) {
+    const field=backupSections[k];
+    if (payload[field]) out[field]=payload[field];
+    const extra={queue:'queue',footprints:'stamps',stats:'stats'}[k];
+    if (extra && payload.desktop?.[extra]) out.desktop[extra]=payload.desktop[extra];
+  }
+  return out;
+}
+function pickSections(payload,restore) {
+  const chosen=new Set();
+  const lines=[];
+  const title=restore?'restore':'exportBackup';
+  const apply=command(title,()=>{
+    const selection=subset(payload,chosen);
+    if (!restore) {
+      sheet.close();
+      return exportText('json',JSON.stringify(selection));
+    }
+    try {
+      const next=mergeBackup(selection);
+      state=next;
+      if (!audio) current=state.history[0];
+      tab='library';
+      section='subscriptions';
+      save();
+      library(section);
+      updateControls();
+    } catch {notice('restoreError');}
+  },'primary');
+  for (const [k,field] of Object.entries(backupSections)) {
+    const part=subset(payload,[k]);
+    const count=Math.max(part[field]?.items?.length||part[field]?.length||0,...Object.values(part.desktop).map(a=>a.length));
+    if (!count) continue;
+    chosen.add(k);
+    const input=node('input');
+    input.type='checkbox';
+    input.checked=true;
+    label(input,k);
+    input.onchange=()=>{
+      if (input.checked) chosen.add(k);else chosen.delete(k);
+      apply.disabled=!chosen.size;
+    };
+    lines.push(row(node('span',t(k)),input));
+  }
+  if (!lines.length) return notice('emptyList');
+  modal(title,...lines,node('p',t('restoreHelp')),row(node('span'),command('cancel',()=>sheet.close()),apply));
+}
 async function exportFile(type) {
   try {
-    const text=type==='opml'?opml():JSON.stringify(backup());
+    if (type==='json') return pickSections(backup(),false);
+    const text=opml();
     if (await call('export',JSON.stringify({type,text}))) notice('saved');
   } catch {notice('storage');}
 }
@@ -160,13 +215,8 @@ function importFile(type) {
       if (!file || file.size>32*1024**2) throw Error();
       const text=await file.text();
       const payload=type==='opml'?{version:1,subscriptions:parseOPML(text).map(f=>({feedUrl:f.source,title:f.title||f.source}))}:JSON.parse(text);
-      mergeBackup(payload);
-      confirmAction('restore',()=>{
-        state=mergeBackup(payload);
-        save();
-        tab='library';
-        library('subscriptions');
-      },t('restoreHelp'));
+      if (payload?.version!==1) throw Error();
+      pickSections(payload,true);
     } catch {notice('restoreError');}
   };
   input.click();

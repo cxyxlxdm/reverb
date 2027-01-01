@@ -100,6 +100,7 @@ function options(e) {
   } else if (e.live && findEntry(state.stations,e)) {
     actions.push(command('delete',()=>{state.stations=state.stations.filter(item=>item.media!==e.media);changed();},'danger'));
   }
+  actions.push(command('shareImage',()=>sharePoster(e)));
   modal('moreActions',node('strong',e.title),...actions);
 }
 function episodes(entries,parent=content,byDate=false) {
@@ -218,6 +219,7 @@ function showNotes(key,box,media) {
       item.text=text;
       changed();
     },item.text)));
+    line.append(action('shareImage','share',()=>sharePoster(item.entry,key==='notes'?item.text:t(item.text),item.at)));
     line.append(action('delete','close',()=>confirmAction('delete',()=>{
       records.splice(records.indexOf(item),1);changed();
     })));
@@ -257,19 +259,8 @@ function library(key) {
   else if (section==='bilibili') videos();
   else if (section==='music') music(heading);
   else if (section==='radio') radio(heading);
-  else if (section==='stats') {
-    heading.append(keys(['all','week','month'],range,v=>{range=v;refreshView();},'filter'));
-    const data=state.stats.filter(s=>s.date>=day(new Date(period(range))));
-    const total=data.reduce((sum,item)=>sum+item.seconds,0);
-    content.append(node('h1',time(total)));
-    const max=Math.max(...data.map(item=>item.seconds),1);
-    for (const item of data) {
-      const bar=node('progress');
-      bar.max=max;
-      bar.value=item.seconds;
-      content.append(row(node('span',item.date),bar,node('strong',time(item.seconds))));
-    }
-  } else {
+  else if (section==='stats') listeningPage(heading);
+  else {
     const id=section==='recent'?'history':section;
     let entries=state[id];
     if (id==='history') {

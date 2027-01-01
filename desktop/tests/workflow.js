@@ -126,7 +126,27 @@
       annotate(true);
       $('#sheet [data-action=happy]').click();
       check(state.stamps[0].at===8,'stamp');
+      countListening(current,4500);
       const payload=backup();
+      const channel=payload.listenStats.find(e=>e.key===url);
+      check(channel && channel.listenedMs>=4500 && channel.listenedMs<7500,'listen-seek');
+      const again=mergeListening(payload.listenStats,payload.listenStats,
+        [{key:url,perDevice:{Mac:1100}},{key:url,perDevice:{Mac:900}}]);
+      check(again.length===1 && listenedMs(again[0])===channel.listenedMs+1100,'stats-merge');
+      const minimal=subset(payload,['subscriptions']);
+      check(!minimal.listenStats && !minimal.history && !minimal.desktop.stats && minimal.subscriptions.length===1,'backup-sections');
+      pickSections(payload,false);
+      for (const input of sheet.querySelectorAll('input')) input.click();
+      check($('#sheet [data-action=exportBackup]').disabled,'selection-required');
+      sheet.close();
+      sharePoster(current,'Test',8);
+      const canvas=$('canvas.poster');
+      check(canvas.width===1080 && canvas.height===1440 && canvas.toDataURL().startsWith('data:image/png;base64,'),'poster');
+      check(!posterText('https://example.org/feed?token=x') && !posterText('file:///tmp/a'),'poster-private');
+      const before=canvas.toDataURL();
+      $('#sheet input').click();
+      check(before!==canvas.toDataURL(),'poster-credit');
+      sheet.close();
       check(payload.stamps[0].episodeId==='sea-1' && payload.stamps[0].seal==='喜','stamp-format');
       check(Array.isArray(payload.stations),'station-format');
       const imported=mergeBackup({version:1,stations:[{name:'Radio',url}],stamps:[
@@ -161,12 +181,21 @@
       check(state.feeds[0]===cached && $('#notice').textContent===t('network'),'failed-refresh');
       check(state.feeds.length === 1 && state.history[0]?.position === 8,'restore');
       check(!audio,'autoplay');
+      check(listenedMs(state.listenStats[0])>=4500,'stats-restart');
+      const device=state.deviceId;
+      check(state.listenStats[0].perDevice[device]>=4500,'stats-device');
       check(state.favorites.length===1 && state.queue.length===1 && state.notes.length===1 && state.stamps.length===1,'restart');
       check(localUri(current)?.startsWith('file:'),'offline-restart');
       playerPage('transcript');
       await until(()=>$('#content [data-action=deleteReading]') && $('.cue.current')?.dataset.cue==='8','text-offline');
       $('#content [data-action=notebook]').click();
       check(!$('.notebook textarea').value,'draft-ephemeral');
+      const editor=$('.notebook textarea');
+      editor.value='Saved from offline reader';
+      editor.oninput();
+      $('.notebook [data-action=saveNote]').click();
+      await until(()=>!editor.value && state.notes.length===2,'notebook-save');
+      check(state.notes[0].at===8 && state.notes[0].id,'notebook-position');
       playerPage('chapters');
       await until(()=>$('.cue')?.dataset.cue==='7','chapter-offline');
       await readingFile('clear');
@@ -223,6 +252,8 @@
       await save();
       go('library');
       library('favorites');
+      if (window.chrome?.webview) sharePoster(current,'A walk by the sea',8);
+      else library('stats');
     }
     document.title = 'TEST-PASS';
   } catch (error) {
