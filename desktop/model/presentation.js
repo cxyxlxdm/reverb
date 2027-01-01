@@ -140,6 +140,7 @@ function describe(el,kind){
       if(art.pendingArtwork)item.needsArt=true;
     }
     if(badge&&!badge.hidden){item.badge=badge.children.filter(c=>!c.hidden).map(c=>c.textContent);item.ratio=el.chapterProgress||0;}
+    if(icon==='person' && el.closest('.siteSearch'))item.musicAccount=true;
     if(symbols[icon]){
       Object.assign(item,{strokes:symbols[icon],filled:['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
         weight:icon==='pause'?4:['vertical','moreActions'].includes(icon)?3.8:1.8});
@@ -215,7 +216,7 @@ function renderNative(){
   if(!body.some(row=>row.type==='lyrics'))lyricToken='';
   const notice=$('#notice');
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
-  const frame={...palette(),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
+  const frame={...palette(),posterSheet:!!panel?.classList.contains('posterSheet'),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
     page:[tab,view,content.dataset.page,section,section==='music'?musicTab:'',panel?.id,view==='player'?playerTab:''].join('/'),
     pager:activePager?activePager.pages.indexOf(activePager.selected):-1,playing:!!audio&&!audio.paused,
     header:panel?[]:[fields($('#heading')),fields($('nav'),'segment'),

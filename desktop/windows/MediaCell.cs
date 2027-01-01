@@ -361,7 +361,14 @@ sealed partial class Reverb
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };
                 using var fill=new SolidBrush(color);
-                foreach (var points in item.GetProperty("strokes").EnumerateArray()) {
+                if (Flag("musicAccount")) {
+                    float scale=rect.Width/24f;
+                    using var circle=new SolidBrush(accent);
+                    using var face=new SolidBrush(BackColor);
+                    g.FillEllipse(circle,rect.X+4*scale,rect.Y+4*scale,16*scale,16*scale);
+                    g.FillEllipse(face,rect.X+9*scale,rect.Y+6*scale,6*scale,6*scale);
+                    g.FillEllipse(face,rect.X+7*scale,rect.Y+13*scale,10*scale,5*scale);
+                } else foreach (var points in item.GetProperty("strokes").EnumerateArray()) {
                     var line=new PointF[points.GetArrayLength()/2];
                     for (int i=0;i<line.Length;i++)
                         line[i]=new PointF(rect.X+points[2*i].GetSingle()*rect.Width/24,rect.Y+points[2*i+1].GetSingle()*rect.Height/24);

@@ -136,17 +136,24 @@ function sharePoster(entry,quote='',at,lyrics=false) {
     } catch {sheet.close();notice('storage');}
   },'soft');
   if (typeof nativeModel==='undefined') return modal('shareImage',canvas,row(caption,saveImage));
-  const status=node('small');
-  status.hidden=true;
+  const title=lyrics?'shareLyrics':canvas.poster.layout==='song'?'shareSong':'shareImage';
+  const heading=node('h2',t(title));
+  let restore;
+  function feedback(key) {
+    if (!heading.isConnected) return;
+    clearTimeout(restore);
+    heading.textContent=t(key);
+    restore=setTimeout(()=>{heading.textContent=t(title);},1800);
+  }
   async function copy(image) {
     try {
       const data=canvas.poster;
       const value=await call(image?'copyPoster':'copyCaption',image?JSON.stringify(data):posterCaption(entry,data));
-      status.textContent=t(value==='ok'?'clipboardDone':'storage');
-    } catch {status.textContent=t('storage');}
-    status.hidden=false;
+      feedback(value==='ok'?'clipboardDone':'storage');
+    } catch {feedback('storage');}
   }
-  credit.onchange=()=>{status.hidden=true;refresh();};
-  modal(lyrics?'shareLyrics':canvas.poster.layout==='song'?'shareSong':'shareImage',canvas,status,caption,
+  modal(title,canvas,caption,
     group(saveImage,command('copyCaption',()=>copy(false)),command('copyImage',()=>copy(true),'primary')));
+  sheet.classList.add('posterSheet');
+  sheet.firstChild.replaceChildren(heading,command('done',()=>sheet.close()));
 }

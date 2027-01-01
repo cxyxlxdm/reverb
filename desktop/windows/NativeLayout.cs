@@ -273,9 +273,10 @@ sealed partial class Reverb
             if(Flag(frame,"video")){width=w-leftWidth-32;x=leftWidth+16;}
             isPlayer=Str(frame,"modal")=="playerWindow";
             void Fixed(JsonNode? c,int a,int b,int cw,int ch)=>cells.Add((c!,new(a,b,cw,ch),true));
+            bool sharing=Flag(frame,"posterSheet");
             if(Str(frame,"modal")!="") {
-                width=Math.Min(w-32,isPlayer?440:Flag(frame,"queue")?480:610);
-                int height=Math.Min(h-24,isPlayer?700:Flag(frame,"queue")?540:720);
+                width=Math.Min(w-32,sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
+                int height=Math.Min(h-24,sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
                 modal=new((w-width)/2,(h-height)/2,width,height);
                 y0=modal.Y+12;bottom=modal.Bottom-12;x=modal.X+18;width-=36;pad=0;
             } else {
@@ -357,7 +358,7 @@ sealed partial class Reverb
                 if(type=="siteSearch") {
                     bool clear=list.Count>2 && Flag(list[2]!,"inSearch");
                     int firstAction=clear?3:2;
-                    var trailing=list.Skip(firstAction).Select(i=>Str(i!,"role")=="symbol"?44:Natural(i!)).ToArray();
+                    var trailing=list.Skip(firstAction).Select(i=>Flag(i!,"musicAccount")?22:Str(i!,"role")=="symbol"?44:Natural(i!)).ToArray();
                     int fieldWidth=Math.Max(110,width-trailing.Sum()-trailing.Length*10);
                     searchBox=new(x,y0,fieldWidth,44);
                     Fixed(list[0],x+8,y0+8,28,28);
@@ -414,7 +415,7 @@ sealed partial class Reverb
                 var c=list[0]!;
                 int rh=type=="line" || Str(c,"role")=="row"?64:34;
                 if(Flag(c,"large"))rh=Math.Clamp(clip.Height-330,164,310);
-                else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?288:400;
+                else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?288:304;
                 else if(Str(c,"kind")=="label"&&list.Count==1)rh=Math.Max(24,Measure(c,width)+4);
                 else if(Flag(c,"multi"))rh=110;
                 else if(list.Any(i=>Flag(i!,"big")))rh=54;
@@ -429,7 +430,7 @@ sealed partial class Reverb
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
                 if(numbered)Array.Fill(widths,40);
                 if(video)Array.Fill(widths,32);
-                if(type=="single")widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?300:width;
+                if(type=="single")widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?(sharing?228:300):width;
                 else if(type!="center") {
                     int flex=Array.FindIndex(list.ToArray(),i=>Str(i!,"kind")=="search"||Str(i!,"role")=="row");
                     if(Str(c,"role")=="symbol"&&list.Count>1)flex=1;

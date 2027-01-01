@@ -294,13 +294,25 @@ class MediaCell(Gtk.Button):
             cr.set_line_width(d['weight'])
             cr.set_line_cap(1)
             cr.set_line_join(1)
-            for path in d['strokes']:
-                cr.move_to(path[0],path[1])
-                for i in range(2,len(path),2):
-                    cr.line_to(path[i],path[i+1])
-                if d['filled']:
-                    cr.fill_preserve()
-                cr.stroke()
+            if d.get('musicAccount'):
+                color('accent')
+                cr.arc(12,12,8,0,2*pi)
+                cr.fill()
+                color('paper')
+                cr.arc(12,9,3,0,2*pi)
+                cr.fill()
+                cr.translate(12,15.5)
+                cr.scale(1,.5)
+                cr.arc(0,0,5,0,2*pi)
+                cr.fill()
+            else:
+                for path in d['strokes']:
+                    cr.move_to(path[0],path[1])
+                    for i in range(2,len(path),2):
+                        cr.line_to(path[i],path[i+1])
+                    if d['filled']:
+                        cr.fill_preserve()
+                    cr.stroke()
             cr.restore()
             if 'count' in d:
                 text(d['count'],(x+sw+3,0,w-x-sw-3,h),11,'accent' if d['count']!='0' else 'muted',False,True)

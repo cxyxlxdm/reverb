@@ -511,10 +511,11 @@ class MainControls(Gtk.Overlay):
         if s['video']:width=w-self.left-32
         x=(w+self.left-width)//2
         pad=0 if s["music"] else 24
+        sharing=s['posterSheet']
         player=s['modal']=='playerWindow'
         if s['modal']:
-            width=min(w-32,440 if player else 480 if s['queue'] else 610)
-            height=min(h-24,700 if player else 540 if s['queue'] else 720)
+            width=min(w-32,450 if sharing else 440 if player else 480 if s['queue'] else 610)
+            height=min(h-24,480 if sharing else 700 if player else 540 if s['queue'] else 720)
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height
@@ -596,7 +597,7 @@ class MainControls(Gtk.Overlay):
                 # The search field belongs to the fixed header, not the results viewport.
                 clear=len(cells)>2 and cells[2].get('inSearch')
                 extra=cells[3:] if clear else cells[2:]
-                trailing=[44 if c.get('role')=='symbol' else self.natural(c) for c in extra]
+                trailing=[22 if c.get('musicAccount') else 44 if c.get('role')=='symbol' else self.natural(c) for c in extra]
                 field_width=max(110,width-sum(trailing)-10*len(trailing))
                 self.search_box=(x,top,field_width,44)
                 self.fixed.extend([(cells[0],x+8,top+8,28,28),(cells[1],x+42,top+8,field_width-(80 if clear else 54),28)])
@@ -649,7 +650,7 @@ class MainControls(Gtk.Overlay):
             c=cells[0]
             rh=64 if t=='line' or c.get('role')=='row' else 34
             if c.get('large'):rh=max(164,min(310,self.vh-330))
-            elif c['kind']=='picture':rh=288 if 'qr' in c else 400
+            elif c['kind']=='picture':rh=288 if 'qr' in c else 304
             elif c['kind']=='label' and len(cells)==1:rh=max(24,self.measure(c,width)[1]+4)
             elif c.get('multi'):rh=110
             elif any(i.get('big') for i in cells):rh=54
@@ -666,7 +667,7 @@ class MainControls(Gtk.Overlay):
             gap=0 if 'number' in c or c.get('video') else 5 if player else 9
             avail=width-gap*(len(cells)-1)
             if t=='single':
-                widths=[rh if c.get('role')=='art' else 300 if c['kind']=='picture' else width]
+                widths=[rh if c.get('role')=='art' else (228 if sharing else 300) if c['kind']=='picture' else width]
             elif t!='center':
                 flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
                 if c.get('role')=='symbol' and len(cells)>1 and cells[1]['kind']!='media':flex=1

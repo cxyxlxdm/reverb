@@ -36,6 +36,7 @@
     library('music');
     const toggle=()=>$('[data-action=listGenres]');
     await wait(()=>$('[data-action=recommendedLists][data-native=media]'),'native-recommendations');
+    await wait(()=>$('.siteSearch [data-action=scanCode]')?.dataset.native==='media','native-music-account');
     const field=$('#songQuery');
     receive({control:{id:field.key,event:'input',value:'清晨',revision:1}});
     const clear=()=>$('.siteSearch [data-action=erase]');

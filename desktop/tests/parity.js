@@ -89,6 +89,8 @@
       sharePoster(song,quote,undefined,lyrics);
       const canvas=$('canvas.poster');
       await wait(()=>canvas?.dataset.native==='picture','native-preview');
+      await wait(()=>$('#sheet [data-action=done]')?.dataset.native==='button' &&
+        $('#sheet [data-action=copyImage]')?.dataset.native==='button','native-poster-actions');
       const data=canvas.poster,caption=posterCaption(song,data);
       check(data.layout===(lyrics?'lyrics':'song') && data.code.length>20 && caption.endsWith(shareHome),'brand');
       check(caption.includes('music.163.com/#/song?id=201') && !caption.includes('private-test-marker'),'public-song');
