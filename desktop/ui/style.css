@@ -191,6 +191,7 @@ dialog>strong { display:block;overflow-wrap:anywhere;margin:10px 0;color:var(--m
 #playerWindow { width:440px;height:min(700px,100vh - 24px);max-height:calc(100vh - 24px);
   max-width:calc(100vw - 24px);padding:0 20px 12px;background:var(--paper);border-radius:18px;
   box-shadow:0 6px 36px #0003;scrollbar-width:thin;overscroll-behavior:contain }
+#playerWindow { overflow-x:hidden }
 #playerWindow:focus { outline:none }
 #playerWindow::backdrop { background:rgb(0 0 0 / 24%);backdrop-filter:none }
 #playerWindow:has(.split) { width:min(1080px,95vw) }
@@ -296,7 +297,7 @@ dialog>textarea { width:100%;min-height:128px;padding:12px;background:var(--pape
 #content .dropdown+.musicTabs { top:0 }
 .musicTabs button { position:relative;min-height:44px;padding:0;font-size:1rem;font-weight:600;color:var(--muted);background:none }
 .musicTabs button.active { color:var(--accent) }
-.musicTabs button.active::after { content:"";position:absolute;bottom:0;left:calc(50% - 14px);width:28px;height:3px;background:var(--accent);border-radius:3px }
+.musicIndicator { position:absolute;bottom:0;left:calc(50% - 14px);width:28px;height:3px;background:var(--accent);border-radius:3px }
 .siteSearch { gap:0;padding:0;margin:0 0 20px }
 .siteSearch .submitQuery { flex:none;width:44px;height:44px;border-radius:11px 0 0 11px;background:var(--hover);color:var(--muted) }
 .siteSearch input[type=search] { appearance:none;flex:1;height:44px;border:none;border-radius:0 11px 11px 0;background:var(--hover);padding-left:0 }
@@ -380,3 +381,18 @@ button.exploreCard,button.exploreCard:hover:not(:disabled) { min-height:80px;jus
 main>form { position:sticky;top:8px;z-index:2 }
 main:has(form:not([hidden])) { scroll-padding-top:52px }
 main:has(form:not([hidden])) form { box-shadow:0 0 0 8px var(--paper) }
+
+#content[data-page=music] { overflow-x:clip }
+.barGhost { flex:none }
+.dissolve { color:var(--accent);position:fixed;bottom:0;left:0;width:100%;z-index:10;pointer-events:none }
+@keyframes presentSheet { from { opacity:0;transform:translateY(10px) scale(.98) } }
+@keyframes presentBar { from { opacity:0;transform:translateY(100%) } }
+@media (prefers-reduced-motion:no-preference) {
+  #sheet[open],#playerWindow[open],#previewSettings[open] { animation:presentSheet .2s ease-out }
+  footer:not([hidden]) { animation:presentBar .32s cubic-bezier(.22,.82,.25,1.04) }
+  button,.line { transition:background-color .14s,color .14s,scale .11s }
+  button.icon:active:not(:disabled),button.primary:active:not(:disabled) { scale:.94 }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition:none!important;animation:none!important;scroll-behavior:auto!important }
+}

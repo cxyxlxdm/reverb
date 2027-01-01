@@ -242,7 +242,7 @@ async function cues(container,kind) {
           if (count) body.append(action('goBack','up',()=>{detach();filter.oninput();$('main').scrollTop=0;}));
           more();
         }
-        body.querySelector('[data-line="'+index+'"]')?.scrollIntoView({block:'center',behavior:'smooth'});
+        body.querySelector('[data-line="'+index+'"]')?.scrollIntoView({block:'center',behavior:reducedMotion.matches?'auto':'smooth'});
       };
       function more() {
         for (const [i,cue] of shown.slice(count,count+160).entries()) {

@@ -432,40 +432,44 @@ async function importMusic() {
 }
 const musicOffsets=new Map();
 function music(heading) {
-  if (musicTab==='local' && state.tracks.length) heading.append(command('addMusic',importMusic,'primary'));
   const pages=['online','local','mine'];
-  const tabs=group(...pages.map(key=>command(key,()=>{
-    if (musicTab===key) return;
+  function switchPage(key) {
+    if (key===musicTab || !tabs.isConnected || view!=='library') return;
+    const delta=pages.indexOf(key)-pages.indexOf(musicTab);
+    const origin=indicator.getBoundingClientRect().left;
     musicOffsets.set(musicTab,$('main').scrollTop);
-    musicTab=key;library(section);
+    musicTab=key;
+    library(section);
     $('main').scrollTop=musicOffsets.get(key)||0;
+    if (Math.abs(delta)===1) {
+      const next=$('.musicIndicator');
+      slideIn(next,origin-next.getBoundingClientRect().left);
+      slideIn($('.musicBody'),delta*90);
+    }
     updateControls();
-  },musicTab===key?'active':'')));
+  }
+  const tabs=group(...pages.map(key=>command(key,()=>switchPage(key),musicTab===key?'active':'')));
   tabs.classList.add('musicTabs');
   for (const button of tabs.children) button.setAttribute('aria-pressed',String(button.classList.contains('active')));
+  const indicator=node('i','','musicIndicator');
+  indicator.setAttribute('aria-hidden','true');
+  tabs.querySelector('.active').append(indicator);
   content.insertBefore(tabs,heading);
-  const move=delta=>tabs.querySelectorAll('button')[pages.indexOf(musicTab)+delta]?.click();
   tabs.onkeydown=e=>{
     if (e.target.tagName!=='BUTTON' || !['ArrowLeft','ArrowRight'].includes(e.key)) return;
-    e.preventDefault();move(e.key==='ArrowLeft'?-1:1);$('.musicTabs .active').focus();
+    e.preventDefault();
+    const next=pages[pages.indexOf(musicTab)+(e.key==='ArrowLeft'?-1:1)];
+    if (next) switchPage(next);
+    $('.musicTabs .active').focus({preventScroll:true});
   };
-  let distance=0;
-  content.onwheel=e=>{
-    if (view!=='library' || Math.abs(e.deltaX)<=Math.abs(e.deltaY) || e.target.closest('.categoryTabs,.strip') || Date.now()<swipeLock) return;
-    distance+=e.deltaX;
-    if (Math.abs(distance)>70) {swipeLock=Date.now()+400;move(Math.sign(distance));}
-  };
-  let start;
-  content.ontouchstart=e=>{
-    start=e.touches.length===1 && !e.target.closest('input,select,.strip')?e.touches[0]:null;
-  };
-  content.ontouchend=e=>{
-    if (!start || view!=='library' || section!=='music') return;
-    const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
-    start=null;
-    if (Math.abs(dx)>70 && Math.abs(dx)>Math.abs(dy)*2)
-      move(dx<0?1:-1);
-  };
+  musicPage(heading);
+  const body=node('div','','musicBody');
+  while (tabs.nextSibling) body.append(tabs.nextSibling);
+  content.append(body);
+  pager(content,body,pages,musicTab,switchPage,indicator);
+}
+function musicPage(heading) {
+  if (musicTab==='local' && state.tracks.length) heading.append(command('addMusic',importMusic,'primary'));
   if (musicTab==='online') return onlineMusic();
   if (musicTab==='local' && !state.tracks.length) {
     const empty=node('div','','emptyLibrary');

@@ -11,7 +11,7 @@ function setupPlayer() {
   for (const [id,key,path,fn] of [
     ['artwork','expand',null,()=>current.source?openFeed({source:current.source}):playerPage()],
     ['back','prevEp','prev',()=>advance(-1)],['next','nextEp','skip',()=>advance(1)],
-    ['dismiss','close', 'close',()=>{remember();stop();if(view==='player')goBack();}],
+    ['dismiss','close', 'close',dismissBar],
     ['lineup','queue','queue',()=>{tab='library';library('queue');}],
     ['play','play','play',()=>select(current)]
   ]) {
@@ -45,6 +45,7 @@ function setupPlayer() {
 }
 function updateControls() {
   const playing=audio && !audio.paused;
+  if (current) cancelDissolve?.();
   $('footer').hidden=!current;
   const play=$('#play');
   play.replaceChildren(glyph(playing?'pause':'play'));
@@ -105,7 +106,7 @@ function timeline() {
       if (active && playerTab==='lyrics') {
         const list=active.parentElement;
         if (!list.querySelector('[aria-pressed]') && !(list.manualUntil>Date.now()))
-          list.scrollTo({top:active.offsetTop-(list.clientHeight-active.offsetHeight)/2,behavior:old?'smooth':'auto'});
+          list.scrollTo({top:active.offsetTop-(list.clientHeight-active.offsetHeight)/2,behavior:old && !reducedMotion.matches?'smooth':'auto'});
       }
     }
   }
@@ -415,6 +416,7 @@ function closePlayer(restore=true) {
 function playerPage(key='titlePlayback') {
   if (!current) return;
   if (view!=='player') previous=view;
+  const oldPage=view==='player'?playerTab:null;
   playerTab=key;
   if (sheet.open) sheet.close();
   view='player';
@@ -457,15 +459,11 @@ function playerPage(key='titlePlayback') {
   panel.replaceChildren(toolbar,pane,$('#notice'));
   if (!panel.open) {panel.showModal();panel.focus({preventScroll:true});}
   panel.scrollTop=0;
-  let horizontal=0;
-  pane.onwheel=e=>{
-    if (Math.abs(e.deltaX)<=Math.abs(e.deltaY) || Date.now()<swipeLock) return;
-    horizontal+=e.deltaX;
-    if (Math.abs(horizontal)<70) return;
-    const target=pages[pages.indexOf(key)+Math.sign(horizontal)];
-    if (target) playerPage(target);
-    horizontal=0;swipeLock=Date.now()+400;
-  };
+  pager(pane,box,pages,key,playerPage);
+  for (const type of ['touchstart','touchmove','touchend','touchcancel'])
+    panel['on'+type]=event=>event.stopPropagation();
+  const delta=pages.indexOf(key)-pages.indexOf(oldPage);
+  if (pages.includes(oldPage) && pages.includes(key) && Math.abs(delta)===1) slideIn(box,delta*72);
   if (key==='details') {
     box.append(node('h2',t('details')),node('p',current.summary||t('noDetails')));
   } else if (key==='notes' || key==='footprints') showNotes(key,box,current.media);

@@ -235,7 +235,7 @@ function navigate(page, title, actions=[]) {
   if (sheet.open) sheet.close();
   view=page;
   content.dataset.page=page==='library'?section:page;
-  content.ontouchstart=content.ontouchend=content.onwheel=null;
+  content.ontouchstart=content.ontouchmove=content.ontouchcancel=content.ontouchend=content.onwheel=null;
   notice();
   $('main').scrollTop=0;
   $('form').hidden = page!=='discover';
