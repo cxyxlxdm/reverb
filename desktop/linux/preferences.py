@@ -185,6 +185,10 @@ class Preferences(Gtk.Window):
                 "#f5f5f5", "#ffffff", "#242424", "#dedede")
             css = f"""
             #reverb-preferences {{background-color:{bg};}}
+            #reverb-preferences headerbar {{background:{bg};color:{ink};border-bottom:1px solid {edge};
+                box-shadow:none;text-shadow:none;}}
+            #reverb-preferences headerbar .title {{color:{ink};font-weight:600;}}
+            #reverb-preferences decoration {{border:1px solid {edge};background:{bg};}}
             #reverb-preferences label {{color:{ink};font-family:Inter,"Noto Sans","Noto Sans CJK SC",sans-serif;font-size:13px;}}
             #reverb-preferences .heading {{font-weight:600;}}
             #reverb-preferences .card {{background-color:{panel};border:1px solid {edge};border-radius:12px;}}

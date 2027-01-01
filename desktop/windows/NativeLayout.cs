@@ -78,6 +78,19 @@ sealed partial class Reverb
     static int Num(JsonNode n,string k) => n[k]?.GetValue<int>()??0;
     void ActionEvent(string name,object? value=null) => Post(new{control=new{id=0,@event=name,value}});
 
+    // Windows owns caption buttons and hit testing. Unsupported attributes
+    // retain the system appearance, as do high contrast themes.
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr handle, int attribute, ref int value, int size);
+
+    static void CaptionTheme(Form window, bool dark)
+    {
+        if (SystemInformation.HighContrast || !window.IsHandleCreated) return;
+        const int useImmersiveDarkMode = 20;
+        int enabled = dark ? 1 : 0;
+        DwmSetWindowAttribute(window.Handle, useImmersiveDarkMode, ref enabled, sizeof(int));
+    }
+
     static void WindowMotion(Form window)
     {
         if (!SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast) return;
@@ -173,6 +186,8 @@ sealed partial class Reverb
         bool returning=frame!=null && Str(frame,"modal")!="" && Str(next,"modal")=="";
         if(frame!=null && Str(frame,"modal")=="" && Str(next,"modal")!="")
             returnFocus=mainFields.FirstOrDefault(pair=>pair.Value.Widget.Focused).Key;
+        if (frame == null || Str(frame,"toolbar") != Str(next,"toolbar"))
+            CaptionTheme(this, ColorTranslator.FromHtml(Str(next,"toolbar")).GetBrightness() < .5);
         Text=Str(next,"title");
         if(frame!=null)foreach(var row in next["body"]!.AsArray()) {
             if(Str(row!,"type")!="lyrics" || row!["cells"]!=null)continue;

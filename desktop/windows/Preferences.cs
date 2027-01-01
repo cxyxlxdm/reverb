@@ -82,6 +82,8 @@ sealed partial class Reverb
         public PreferencesWindow(Action<string, object?> send)
         {
             notify = send;
+            HandleCreated += (_,_) => CaptionTheme(this, BackColor.GetBrightness() < .5f);
+            BackColorChanged += (_,_) => CaptionTheme(this, BackColor.GetBrightness() < .5f);
             heading = new Font(Font, FontStyle.Bold);
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
