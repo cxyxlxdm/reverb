@@ -377,7 +377,7 @@
       go('inbox');
       check(document.querySelectorAll('.episode').length===2,'inbox');
       const [first,second]=allEpisodes();
-      $('#content [data-action=multi]').click();
+      $('#tools [data-action=multi]').click();
       $('#sheet [data-action=allSelected]').click();
       $('#sheet [data-action=queueAdd]').click();
       check(state.queue.length===2 && state.queue[0].media===first.media,'queue-batch');

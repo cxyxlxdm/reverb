@@ -186,9 +186,21 @@ function episodes(entries,parent=content,byDate=false) {
       const details=node('div');
       details.append(node('strong',e.title),node('small',meta.join('  ·  ')));
       item.append(glyph('play'));
-      if (view!=='detail') item.append(artwork(e));
+      let channelLink;
+      const channel=view!=='detail' && webUrl(e.source);
+      if (channel) {
+        const link=button('',()=>openFeed({source:e.source}),'channelLink');
+        link.title=e.show||e.title;
+        link.setAttribute('aria-label',link.title);
+        link.append(artwork(e));
+        channelLink=link;
+      } else if (view!=='detail' || e.art) item.append(artwork(e));
       item.append(details);
       const line=row(item);
+      if (channelLink) {
+        line.prepend(channelLink);
+        line.classList.add('hasChannel');
+      }
       line.classList.add('line');
       const playingList=view==='library' && section==='music' && musicTab==='mine' &&
         state.lists.find(l=>l.name===playlist);
@@ -268,9 +280,11 @@ function inbox() {
     return (!hideFinished || !state.played.includes(e.media)) && (!onlyOffline || localUri(e)) && (!budget || (left>0 && left<=budget*60*parseFloat(state.prefs.speed)));
   });
   const unfinished=command('unplayedOnly',()=>{hideFinished=!hideFinished;inbox();},hideFinished?'active':'');
-  content.append(row(node('h2',t('inbox')+' · '+entries.length),unfinished,offline,limits,
-    action('multi','check',()=>batchQueue(entries))));
-  if (entries.length) episodes(entries,content,true);
+  $('#tools').prepend(action('multi','check',()=>batchQueue(entries)));
+  const filters=group(limits,unfinished,offline);
+  filters.classList.add('inboxFilters');
+  content.append(filters);
+  if (entries.length) episodes(entries);
   else content.append(node('p',t('noSubs')));
 }
 function showNotes(key,box,media) {

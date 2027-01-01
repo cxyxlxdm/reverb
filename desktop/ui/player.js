@@ -120,7 +120,7 @@ function remember(ended=false) {
   state.history=[current,...state.history.filter(e=>e.media!==current.media)].slice(0,500);
   save();
 }
-function stop() {
+function stop({switching=false}={}) {
   const old=audio;
   current=audio=null;
   sourceList=[];
@@ -128,7 +128,7 @@ function stop() {
   if (old instanceof ProviderAudio) old.dispose();
   else if (old) {old.pause();old.removeAttribute('src');old.load();}
   if (navigator.mediaSession) navigator.mediaSession.metadata=null;
-  if (view==='player') closePlayer();
+  if (!switching && view==='player') closePlayer();
   updateControls();
 }
 function advance(direction,ended=false) {
@@ -171,7 +171,7 @@ function select(entry,list) {
   remember();
   const timer=sleepUntil;
   const context=list||sourceList;
-  stop();
+  stop({switching:true});
   sleepUntil=timer;
   sourceList=context.length?context:[entry];
   const saved=findEntry(state.history,entry);
@@ -401,7 +401,7 @@ async function lyricsPage(box) {
   timeline();
 }
 // Keep the original column mounted beneath the modal, including scroll and search state.
-function closePlayer() {
+function closePlayer(restore=true) {
   const panel=$('#playerWindow');
   if (!panel) return;
   view=previous;
@@ -410,7 +410,7 @@ function closePlayer() {
   panel.close();
   panel.remove();
   updateControls();
-  if (view==='library' && ['bilibili','music'].includes(section)) refreshView();
+  if (restore && view==='library' && ['bilibili','music'].includes(section)) refreshView();
 }
 function playerPage(key='titlePlayback') {
   if (!current) return;

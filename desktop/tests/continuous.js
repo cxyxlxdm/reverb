@@ -90,6 +90,7 @@
     await wait(()=>active()==='5','clock');
     seek(audio.duration-1.3);
     await wait(()=>current.id==='102' && audio.playing && started===2,'auto-next');
+    if (!$('#playerWindow')?.open || !$('.lyricsPane')) throw Error('lost-lyrics-on-advance');
     await wait(()=>active()==='1','second-line');
     if (!state.played.includes(songs[0].media) || playerTab!=='lyrics' || JSON.stringify(state).includes('fixture.music'))
       throw Error('history');

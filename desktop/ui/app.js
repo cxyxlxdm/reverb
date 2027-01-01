@@ -78,7 +78,7 @@ function discover(term=query) {
   }
   const title=node('h2',t(term?'showResults':'catalog'));
   const header=row(title);
-  if (!term) header.append(keys(['cn','us'],region,v=>{state.prefs.region=v;save();discover();},'region'),
+  if (!term) header.append(
     keys(state.prefs.onlineCatalog?genres:genres.slice(0,6),genre,v=>{genre=v;discover();},'category'));
   const results=node('div');
   content.append(header,results);
@@ -146,9 +146,11 @@ function showFeed(feed) {
     showFeed(feed);
   },subscribed?'soft':'primary');
   meta.append(node('h1',feed.title),node('small',feed.author||new URL(feed.source).hostname),
-    node('p',feed.summary||''),follow);
+    follow);
+  follow.prepend(glyph(subscribed?'check':'plus'));
   const ms=listenedMs(state.listenStats.find(c=>c.key===feed.source));
   if (ms) meta.append(node('small',t('stats')+' · '+durationLabel(ms/1000)));
+  if (feed.summary) meta.append(node('p',feed.summary));
   summary.append(artwork(feed),meta);
   content.append(summary);
   const entries=feedEntries(feed);

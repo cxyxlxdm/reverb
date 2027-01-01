@@ -226,7 +226,7 @@ function home() {
   return layout().includes(start)?start:layout()[0];
 }
 function navigate(page, title, actions=[]) {
-  if (view==='player') closePlayer();
+  if (view==='player') closePlayer(false);
   if (page==='detail' && view!=='detail') columnScroll.set(tab,$('main').scrollTop);
   if (page==='detail') columnDetails.set(tab,detail);
   else if (page!=='settings') columnDetails.delete(tab);
@@ -270,7 +270,7 @@ function goBack() {
   $('main').scrollTop=columnScroll.get(tab)||0;
 }
 function go(id) {
-  if (view==='player') closePlayer();
+  if (view==='player') closePlayer(false);
   if (id==='settings') return settings();
   const target=enabled(id)?id:'library';
   const switching=tab!==target;
