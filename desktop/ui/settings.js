@@ -18,9 +18,11 @@ function applyTheme() {
   document.documentElement.style.fontSize=(13*(fontScales.includes(fontScale)?fontScale:100)/100)+'px';
   $('#artwork').dataset.media='';
 }
+const widgetOptions={off:'close',small:'widgetSmall',medium:'widgetMedium',large:'widgetLarge',strip:'widgetStrip'};
 function pref(key,value) {
   const p=state.prefs;
   p[key]=value;
+  if (key==='desktopWidget') {save();invalidate();return;}
   if (key==='language') {localize();}
   if (!value && (key==='bilibili'||key==='music')) {
     const name=key==='music'?'netease':'bilibili';
@@ -354,9 +356,12 @@ function preferenceModel() {
   group('scene',[{...choice('scene',Object.keys(scenes)),kind:'segments',confirm:t('switchScene'),
     accept:t('switchNow'),cancel:t('cancel')},link('custom',layoutEditor),
     {key:'quickAccess',label:t('quickAccess'),kind:'routes',options:available.map(t)}]);
-  group('appearance',[choice('theme',themes),choice('accent',accents),
+  const appearance=[choice('theme',themes),choice('accent',accents),
     choice('language',[['system',t('system')],...locales.map((id,i)=>[id,['简体中文','繁體中文','English','Français','Español'][i]])]),
-    {...choice('fontScale',fontScales.map(n=>[n,n+'%']),'size'),kind:'slider'}]);
+    {...choice('fontScale',fontScales.map(n=>[n,n+'%']),'size'),kind:'slider'}];
+  if (typeof nativeModel!=='undefined')
+    appearance.push(choice('desktopWidget',Object.entries(widgetOptions).map(([key,label])=>[key,t(label)])));
+  group('appearance',appearance);
   group('content',[choice('region',regions.map(key=>[key,t('country_'+key)])),
     toggle('onlineCatalog'),toggle('autoRefresh'),toggle('art')]);
   const accounts=[];

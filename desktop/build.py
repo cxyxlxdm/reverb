@@ -128,6 +128,7 @@ def main():
         shutil.copy2(BASE / "linux/reverb", OUT)
         shutil.copy2(BASE / "linux/preferences.py", OUT)
         shutil.copy2(BASE / "linux/controls.py", OUT)
+        shutil.copy2(BASE / "linux/desktop_widget.py", OUT)
         shutil.copy2(BASE / "linux/media_controls.py", OUT)
         shutil.copy2(BASE / "linux/peer.py", OUT)
         shutil.copy2(BASE / "linux/renderer.py", OUT)

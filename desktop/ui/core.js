@@ -167,7 +167,7 @@ function defaults() {
   return {schemaVersion:6,siteRecent:[],sitePins:[],tombstones:[],consent:1,feeds:[],history:[],favorites:[],queue:[],notes:[],stamps:[],played:[],
     downloads:[],tracks:[],lists:[],lyrics:[],stations:[],videos:[],searches:[],stats:[],listenStats:[],
     deviceId:Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),prefs:{
-      theme:'system',accent:'celadon',fontScale:100,region:'auto',language:'system',
+      desktopWidget:'off',theme:'system',accent:'celadon',fontScale:100,region:'auto',language:'system',
       chapterArc:true,autoRefresh:false,autoCheck:false,onlineCatalog:false,art:false,scene:'daily',layouts:{},homes:{},musicLanding:{},skipBack:15,skipAhead:15,
       speed:'1×',volume:1,mode:'order',collapsed:false,bilibili:true,radio:true,music:true
     }};

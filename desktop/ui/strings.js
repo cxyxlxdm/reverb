@@ -2,6 +2,15 @@
 // 顺序与 locales 一致。未使用浏览器的在线翻译，节目标题沿用原文。
 const locales = ['zh-Hans','zh-Hant','en','fr','es'];
 const messages = {
+  desktopWidget:['桌面小组件','桌面小工具','Desktop widget','Widget de bureau','Widget de escritorio'],
+  widgetSmall:['小号','小型','Small','Petit','Pequeño'],
+  widgetMedium:['中号','中型','Medium','Moyen','Mediano'],
+  widgetLarge:['大号','大型','Large','Grand','Grande'],
+  widgetStrip:['横条','橫條','Strip','Bandeau','Barra'],
+  widgetEmpty:['挑一集开始听','挑一集開始聽','Choose an episode','Choisir un épisode','Elige un episodio'],
+  widgetTop:['始终置顶','永遠置頂','Always on top','Toujours au premier plan','Siempre encima'],
+  widgetOpen:['打开余音','開啟餘音','Open Reverb','Ouvrir Reverb','Abrir Reverb'],
+  widgetQuit:['退出余音','退出餘音','Quit Reverb','Quitter Reverb','Salir de Reverb'],
   accounts:['账号关联','帳號關聯','Linked accounts','Comptes associés','Cuentas vinculadas'],
   updates:['更新','更新','Updates','Mises à jour','Actualizaciones'],
   qrSitePrompt:['网易云要求额外验证（8821）。在系统浏览器完成后，返回这里检查登录状态。','網易雲要求額外驗證（8821）。在系統瀏覽器完成後，返回這裡檢查登入狀態。','NetEase requires verification (8821). Complete it in your browser, then check here.','Vérification NetEase requise (8821). Terminez-la dans le navigateur, puis revenez ici.','NetEase requiere verificación (8821). Complétala en el navegador y vuelve aquí.'],

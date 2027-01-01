@@ -30,6 +30,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 from preferences import Preferences
 from controls import MainControls, poster, window_motion
+from desktop_widget import DesktopWidget
 
 UI = Path(__file__).resolve().parent / "ui"
 HOME = Path(GLib.get_user_data_dir()) / "reverb-desktop"
@@ -169,8 +170,27 @@ class Reverb:
         self.replies = queue.SimpleQueue()
         threading.Thread(target=self.write_replies, daemon=True).start()
         threading.Thread(target=self.read_commands, daemon=True).start()
+        self.widget = None
+        self.window.connect("delete-event", self.hide_to_widget)
         window_motion(self.window)
         self.window.show_all()
+
+    def hide_to_widget(self, *_):
+        if self.widget and self.widget.get_visible() and self.preferences is None:
+            self.window.hide()
+            return True
+        return False
+
+    def update_widget(self, frame):
+        if self.consent and frame.get("widget"):
+            if self.widget is None:
+                self.widget = DesktopWidget(self, HOME)
+            self.widget.update_card(frame)
+        elif self.widget:
+            self.widget.destroy()
+            self.widget = None
+            if not self.window.get_visible():
+                self.window.present()
 
     def read_commands(self):
         for line in self.model.stdout:
@@ -340,6 +360,7 @@ class Reverb:
         if req["op"] == "frame":
             frame = json.loads(req["data"])
             self.window.set_title(frame["title"])
+            self.update_widget(frame)
             self.view.frame(frame)
             return
         ident, op, data = req["id"], req["op"], req["data"]
@@ -367,6 +388,7 @@ class Reverb:
                 if not self.allow_art:
                     self.main_controls.artwork.cache.clear()
                 if not accepted:
+                    self.update_widget({})
                     self.main_controls.clear()
                     self.preferences_command("close")
                     self.playback.stop()
