@@ -152,6 +152,12 @@ class MainControls(Gtk.Overlay):
           border-radius:6px;text-shadow:none;}}
           button:hover {{background:mix({bg},{fg},0.06);}}
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
+        if kind == "range":
+            css = f"""scale {{padding:0 8px;background:{bg};min-height:16px;}}
+              trough {{min-height:4px;}} highlight {{background:{spec["accent"]};}}
+              slider {{min-width:14px;min-height:14px;margin:-6px;}}"""
+        if kind == "side":
+            css += f"button:hover {{background:{bg};}}"
         if css != w.style_key:
             w.css.load_from_data(css.encode())
             w.style_key = css

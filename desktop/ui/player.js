@@ -44,6 +44,7 @@ function setupPlayer() {
   updateControls();
 }
 function updateControls() {
+  syncWave();
   const playing=audio && !audio.paused;
   if (current) cancelDissolve?.();
   $('footer').hidden=!current;
@@ -77,6 +78,7 @@ function updateControls() {
 function timeline() {
   const total=Number.isFinite(audio?.duration)?audio.duration:current?.total||0;
   const position=audio?.currentTime??current?.position??0;
+  $('.stampCover')?.progress?.(position,total);
   $('#elapsed').textContent=time(position);
   $('#duration').textContent=current?.live?t('live'):time(total);
   const slider=$('#seek');
@@ -478,10 +480,15 @@ function playerPage(key='titlePlayback') {
   else {
     box.classList.add('album');
     const cover=button('',()=>annotate(true),'stampCover');
-    cover.append(artwork(current));
+    const musicArt=current.local || cloudSong(current) || isAudius(current.media);
+    cover.append(inkWave(),musicArt && !current.art?node('span','','recordArt'):artwork(current));
     label(cover,'stamp');
     const title=node('div');
-    title.append(node('h2',current.title),node('small',current.show));
+    const entry=current;
+    const channel=entry.source && !entry.online && !entry.local && !entry.live?
+      button(entry.show,()=>{closePlayer(false);openFeed({source:entry.source});},'showLink'):
+      node('small',entry.show);
+    title.append(node('h2',entry.title),channel);
     const play=action('play','play',()=>select(current));
     play.id='mainPlay';
     const transport=group(play);
@@ -490,7 +497,7 @@ function playerPage(key='titlePlayback') {
       const page=node('div','','lyricsPane');
       box.append(page,title);
       lyricsPage(page);
-    } else box.append(cover,title);
+    } else {box.append(cover,title);chapterArc(cover,current);}
     if (musicPages) {
       toolbar.lastChild.prepend(action('details','info',()=>playerPage('details')));
       tabs.classList.add('musicPages');

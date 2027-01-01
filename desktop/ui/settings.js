@@ -371,7 +371,7 @@ function preferenceModel() {
   if (p.bilibili) accounts.push(link('bilibili',()=>accountPanel('bilibili')));
   if (p.music) accounts.push(link('netease',()=>accountPanel('netease')));
   if (accounts.length) group('accounts',accounts);
-  group('play',[choice('speed',speedOptions.map(s=>[s,s]),'defaultSpeed'),skips('skipBack',[5,10,15,30]),skips('skipAhead',[15,30,45,60]),
+  group('play',[choice('speed',speedOptions.map(s=>[s,s]),'defaultSpeed'),skips('skipBack',[5,10,15,30]),skips('skipAhead',[15,30,45,60]),toggle('chapterArc'),
     ...(casting?[link('cast',()=>castPanel())]:[])]);
   group('footprints',[link('footprints',()=>{tab='library';library('footprints');})]);
   group('backup',[link('exportBackup',()=>exportFile('json')),link('importBackup',()=>importFile('json')),

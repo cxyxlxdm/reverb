@@ -144,6 +144,8 @@
   "nextEp": "下一集",
   "details": "简介",
   "noDetails": "暂无简介",
+  "chapterLeft": "本章还剩",
+  "chapterArc": "封面章节进度",
   "chapters": "章节",
   "noChapters": "这一集没有章节",
   "transcript": "查看逐字稿",

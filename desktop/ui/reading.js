@@ -289,3 +289,62 @@ async function cues(container,kind) {
     render(raw,records);
   } catch {if (valid()) empty(offline?'badReading':'network');}
 }
+
+// Like ChapterArc.swift, use aligned local chapters only. Opening the cover
+// must not start a network request or change the current media.
+async function chapterArc(cover,entry) {
+  if (!entry.chapters || entry.live || !state.prefs.chapterArc) return;
+  const key=readingKey(entry,'chapters');
+  let rows;
+  try {
+    const raw=await readingFile('load',key)||transcriptCache.get(webUrl(entry.chapters));
+    if (!raw || !cover.isConnected || current!==entry) return;
+    rows=cueRecords(raw);
+  } catch {return;}
+  if (rows.some((r,i)=>i && r.at<=rows[i-1].at)) return;
+  const outline=node('canvas','','chapterArc'),badge=node('span','','chapterBadge');
+  outline.width=outline.height=620;
+  outline.setAttribute('aria-hidden','true');
+  const ctx=outline.getContext('2d');
+  if (!ctx?.roundRect) return;
+  const name=node('span'),clock=node('span');
+  badge.append(name,clock);
+  cover.append(outline,badge);
+  let active=-1,timeout;
+  cover.progress=(position,total)=>{
+    let lo=0,hi=rows.length;
+    while (lo<hi) {
+      const mid=(lo+hi)>>1;
+      if (rows[mid].at<=position) lo=mid+1;else hi=mid;
+    }
+    const i=lo-1;
+    const end=rows[i+1]?.at??total;
+    outline.hidden=badge.hidden=i<0 || end<=position || (total>0 && rows[rows.length-1].at>=total);
+    if (outline.hidden) {active=-1;return;}
+    if (active!==i) {
+      active=i;
+      name.textContent=rows[i].text;
+      name.hidden=false;
+      clearTimeout(timeout);
+      if (!reducedMotion.matches) timeout=setTimeout(()=>{name.hidden=true;},2400);
+    }
+    const text=(i+1)+'/'+rows.length+'   '+t('chapterLeft')+' '+time(Math.ceil(end-position));
+    if (clock.textContent!==text) clock.textContent=text;
+    const ratio=(position-rows[i].at)/(end-rows[i].at);
+    const length=4*(612-2*46)+2*Math.PI*46;
+    ctx.clearRect(0,0,620,620);
+    ctx.beginPath();
+    ctx.roundRect(4,4,612,612,46);
+    ctx.strokeStyle=getComputedStyle(outline).color;
+    ctx.globalAlpha=.2;
+    ctx.lineWidth=4;
+    ctx.setLineDash([]);
+    ctx.stroke();
+    ctx.globalAlpha=1;
+    ctx.lineWidth=6;
+    ctx.lineCap='round';
+    ctx.setLineDash([ratio*length,length]);
+    ctx.stroke();
+  };
+  timeline();
+}

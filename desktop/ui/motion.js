@@ -19,6 +19,7 @@ function pager(target,body,pages,selected,move,indicator) {
   function drag(dx) {
     distance=dx;
     if (reducedMotion.matches) return;
+    body.dataset.sliding="1";
     const direction=Math.sign(dx);
     const neighbor=pages[index+direction];
     const progress=Math.min(1,Math.abs(dx)/Math.max(1,body.clientWidth));
@@ -39,12 +40,12 @@ function pager(target,body,pages,selected,move,indicator) {
     const commit=!cancel && next && Math.abs(distance)>=70;
     distance=0;
     if (commit) return move(next);
+    delete body.dataset.sliding;
     for (const el of [body,indicator]) {
       if (!el) continue;
       const from=el.style.transform;
       el.style.transform='';
-      if (from && !reducedMotion.matches)
-        el.animate([{transform:from},{transform:'translateX(0)'}],{duration:160,easing:'ease-out'});
+      if (from && !reducedMotion.matches) slideIn(el,parseFloat(from.slice('translateX('.length)));
     }
   }
   target.onwheel=e=>{
@@ -138,3 +139,51 @@ function dismissBar() {
   cancelDissolve=cleanup;
   frame=requestAnimationFrame(draw);
 }
+
+// InkWave in PlayerView.swift, using the same three sine bands and 24 Hz cap.
+// Each cover owns its clock. Pausing freezes the phase, detaching stops the loop.
+function inkWave() {
+  const canvas=node('canvas','','inkWave');
+  canvas.width=800;
+  canvas.height=680;
+  canvas.setAttribute('aria-hidden','true');
+  const ctx=canvas.getContext('2d');
+  let frame=0,last=0,elapsed=0;
+  function paint() {
+    if (!ctx) return;
+    const {width,height}=canvas;
+    ctx.clearRect(0,0,width,height);
+    ctx.strokeStyle=getComputedStyle(canvas).color;
+    for (let i=0;i<3;i++) {
+      ctx.globalAlpha=.18-.04*i;
+      ctx.lineWidth=4+2*i;
+      ctx.beginPath();
+      const phase=elapsed*(.6+.25*i)+i;
+      for (let x=0;x<=width+12;x+=12) {
+        const amplitude=.06*(i+1);
+        const y=height*(.4+.12*i+amplitude*Math.sin(x/width*(1.2+.4*i)*2*Math.PI+phase));
+        ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+  }
+  function run(now) {
+    frame=0;
+    if (!canvas.isConnected || reducedMotion.matches || !audio || audio.paused ||
+        document.hidden || sheet.open) {last=0;return;}
+    if (now-last>=1000/24) {
+      if (last) elapsed+=Math.min(100,now-last)/1000;
+      last=now;
+      paint();
+    }
+    frame=requestAnimationFrame(run);
+  }
+  canvas.sync=()=>{
+    if (!frame) {paint();run(performance.now());}
+  };
+  return canvas;
+}
+function syncWave() { $('.inkWave')?.sync(); }
+reducedMotion.addEventListener('change',syncWave);
+document.addEventListener('visibilitychange',syncWave);
+sheet.addEventListener('close',syncWave);
