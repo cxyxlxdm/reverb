@@ -1,6 +1,6 @@
 # 余音 · Reverb
 
-[Windows 与 Linux 桌面预览](docs/DESKTOP.md)已支持内置清单、订阅和续播，测试包独立于正式版本。
+[Windows 与 Linux 桌面预览](docs/DESKTOP.md)支持发现、追更、音阁、离线收听、音乐歌单和备份互通，测试包独立于正式版本。
 
 [English](README.md) · 简体中文 · [构建指南](docs/BUILD.zh-CN.md)
 

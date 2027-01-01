@@ -1,6 +1,6 @@
 # Reverb · 余音
 
-[Windows and Linux desktop preview](docs/DESKTOP.md) · Local catalog, feed subscriptions and playback with resume. Test builds are separate from stable releases.
+[Windows and Linux desktop preview](docs/DESKTOP.md) · Browse, follow, listen offline, manage playlists and exchange backups. Test builds are separate from stable releases.
 
 English · [简体中文](README.zh-CN.md) · [中文构建指南](docs/BUILD.zh-CN.md)
 
