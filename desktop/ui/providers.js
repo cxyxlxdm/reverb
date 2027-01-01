@@ -40,7 +40,7 @@ function siteEvent(event) {
   siteBar.hidden=false;
   if (verify) remember();
 }
-function accountStatus(name) {
+function accountStatus(name,onStatus) {
   const status=node('small'),forget=command('forgetLogin',()=>confirmAction('forgetLogin',async()=>{
     try {
       if (activeSite?.provider===name) await endSite();
@@ -50,13 +50,20 @@ function accountStatus(name) {
       refreshView();
     } catch {notice('storage');}
   }),'soft');
-  const login=command('scanCode',()=>signIn(name),'soft');
-  const line=group(status,forget,login);
+  const bili=name==='bilibili';
+  const login=bili?action('biliLink','person',()=>signIn(name)):command('scanCode',()=>signIn(name));
+  if (!bili) login.prepend(glyph('qr'));
+  const manage=action('loginSaved','person',()=>modal(name,node('p',t('loginSaved')),forget));
+  const line=group(status,manage,login);
   line.classList.add('siteIdentity');
-  forget.hidden=true;
+  manage.hidden=true;
   siteCall('saved',name).then(result=>{
-    if (result==='yes') {login.hidden=true;forget.hidden=false;status.textContent=t('loginSaved');}
-  }).catch(()=>{forget.hidden=false;status.textContent=t('loginError');});
+    if (!line.isConnected) return;
+    const saved=result==='yes';
+    login.hidden=saved;
+    manage.hidden=!saved;
+    onStatus?.(saved);
+  }).catch(()=>{status.textContent=t('loginError');manage.hidden=false;});
   return line;
 }
 async function endSite() {
@@ -277,7 +284,7 @@ function resetSite(name) {
 }
 async function loadPage(name,query,task,more=false) {
   const old=sitePages[name],top=more?$('main').scrollTop:0;
-  const page=sitePages[name]={query,busy:true,task,prev:more?old.prev:null};
+  const page=sitePages[name]={query,busy:true,task,prev:more?old.prev:null,mode:name==='bilibili'?old.mode:null};
   if (more) Object.assign(page,{items:old.items,more:old.more,scope:old.scope,entry:old.entry,title:old.title,followed:old.followed,filter:old.filter});
   redrawSite(name);
   try {
@@ -321,6 +328,7 @@ function siteResults(name,official) {
   const back=command('goBack',()=>{
     sitePages[name]=page.prev||{};
     redrawSite(name);
+    $('main').scrollTop=sitePages[name].scroll||0;
   },'soft');
   if (page.scope) {
     const scopes=name==='bilibili'?['videoSearch','creatorSearch']:['songSearch','artistSearch','playlist'];
@@ -335,7 +343,7 @@ function siteResults(name,official) {
     page.title||page.query||t(name);
   const heading=row(node('strong',caption),back);
   heading.classList.add('siteHeading');
-  content.append(heading);
+  if (name!=='bilibili' || page.entry || page.prev || page.failed) content.append(heading);
   if (page.entry) {
     const header=siteRow(page.entry,()=>{
       if (['playlist','artist','creator'].includes(page.entry.kind) && page.items?.length) return select(page.items[0],page.items);
@@ -419,14 +427,26 @@ function groupBox(buttons) {
   return box;
 }
 
+function accountSlot(name) {
+  return name==='netease'?accountStatus(name,saved=>{
+    const tip=$('.cloudTip');
+    if (tip) tip.hidden=saved;
+  }):document.createDocumentFragment();
+}
 function siteSearch(name,key,submit) {
   const page=sitePages[name],field=searchInput(key,submit);
   field.id=name==='bilibili'?'videoId':'songQuery';
   field.maxLength=8192;
   field.value=page.draft??page.query??'';
-  field.oninput=()=>{page.draft=field.value;};
+  field.oninput=()=>{
+    page.draft=field.value;
+    if (!field.value && page.task) {submit('');$('#'+field.id)?.focus();}
+  };
   const search=action(key,'search',()=>submit(field.value.trim()));
-  const box=row(field,search);
+  const box=row(search,field);
+  search.classList.add('submitQuery');
+  if (name!=='bilibili') box.append(accountSlot(name));
+
   box.classList.add('siteSearch');
   content.append(box);
 }
@@ -437,6 +457,7 @@ function exploreCard(key,iconName,fn) {
 }
 function nested(name,query,task) {
   const prev=sitePages[name];
+  prev.scroll=$('main').scrollTop;
   loadPage(name,query,task);
   if (prev.task && !prev.busy) {
     // A result may link back to itself. Retain only a short navigation trail.
@@ -459,6 +480,7 @@ function showVideo({id,part}) {
   sitePages.bilibili.link=siteAddress({kind:'video',id,part});
 }
 function searchVideos(term,page=1,scope='videoSearch') {
+  if (!videoLink(term)) sitePages.bilibili.mode=term?'biliSearch':'hotVideos';
   const link=videoLink(term);
   if (link) return showVideo(link);
   if (term.includes('://') || term.length>250) return notice('videoHint');
@@ -477,6 +499,7 @@ function searchVideos(term,page=1,scope='videoSearch') {
 // Read account pages on demand. Keep the results in the active view only.
 function accountPage(kind,offset='') {
   const bili=['following','followingUsers'].includes(kind),name=bili?'bilibili':'netease';
+  if (bili) sitePages.bilibili.mode=kind==='following'?'activity':kind;
   loadPage(name,'',async()=>{
     if (await siteCall('saved',name)!=='yes') throw Error();
     if (kind==='followingUsers') {
@@ -547,28 +570,58 @@ function tagPicker(tags) {
   const box=node('section'),tabs=node('div','','categoryTabs'),items=node('div','','genreGrid');
   function show(group) {
     tabs.replaceChildren(...tags.map(g=>button(g.title,()=>show(g),g===group?'active':'soft')));
-    items.replaceChildren(...group.items.map(tag=>genreCard(tag,()=>cloudLists(tag))));
+    items.replaceChildren(...group.items.map((tag,i)=>genreCard(tag,()=>cloudLists(tag),i)));
   }
   box.append(tabs,items);
   show(tags.find(g=>g.title==='风格')||tags[0]);
   return box;
 }
-function genreCard(title,fn) {
+function genreCard(title,fn,index=0) {
   const card=button(title,fn,'exploreCard');
-  card.append(glyph('music'));
+  card.append(glyph(['mic','leaf','wave','headphones','stats','bolt','keys','music'][index%8]));
   return card;
 }
-function videos(heading) {
-  heading.append(accountStatus('bilibili'));
+function videos() {
   const name='bilibili',page=sitePages[name];
-  const website=(url,title)=>openSite(name,url,t(title));
-  siteSearch(name,'videoHint',term=>term?searchVideos(term,1,page.scope||'videoSearch'):resetSite(name));
-  const official=()=>website(page.link||(page.query?'https://search.bilibili.com/all?keyword='+encodeURIComponent(page.query):
-    biliHome+'v/popular/all/'),'bilibili');
+  const tools=$('#tools'),tabs=node('div','','segments biliTabs');
+  const savedVideos=state.videos.length || state.sitePins.some(e=>e.kind==='creator') ||
+    state.siteRecent.some(e=>e.provider===name);
+  const choose=mode=>{
+    if (mode==='hotVideos') searchVideos('');
+    else if (mode==='activity' || mode==='followingUsers') privateList(mode==='activity'?'following':mode);
+    else {
+      sitePages[name]={mode};
+      redrawSite(name);
+      if (mode==='biliSearch') $('#videoId')?.focus();
+    }
+  };
+  function segments(saved) {
+    const keys=saved?['activity','followingUsers','biliSearch']:['hotVideos','biliSearch'];
+    tabs.replaceChildren(...keys.map(k=>{
+      const selected=(page.mode||keys[0])===k;
+      const btn=command(k,()=>choose(k),selected?'active':'');
+      btn.setAttribute('aria-pressed',String(selected));
+      return btn;
+    }));
+    return keys;
+  }
+  segments(false);
+  tools.prepend(accountStatus(name,saved=>{
+    if (!sitePageActive(name) || page!==sitePages[name]) return;
+    const keys=segments(saved);
+    if (!page.task && !page.mode) choose(keys[0]);
+  }));
+  if (savedVideos) tools.prepend(action('favorites','heart',()=>choose('favorites'),page.mode==='favorites'));
+  if (!page.entry) content.append(tabs);
+  if (page.mode==='biliSearch' && !page.entry)
+    siteSearch(name,'videoHint',term=>term?searchVideos(term,1,page.scope||'videoSearch'):choose('biliSearch'));
+  const official=()=>openSite(name,page.link||(page.query?'https://search.bilibili.com/all?keyword='+encodeURIComponent(page.query):
+    biliHome+'v/popular/all/'),t(name));
   if (siteResults(name,official)) return;
-  content.append(groupBox([exploreCard('hotVideos','play',()=>searchVideos('')),
-    exploreCard('activity','subscriptions',()=>privateList('following')),
-    exploreCard('followingUsers','shelf',()=>privateList('followingUsers'))]));
+  if (page.mode!=='favorites') {
+    content.append(node('p',t(page.mode==='biliSearch'?'biliPrompt':'finding'),'emptyState'));
+    return;
+  }
   const creators=state.sitePins.filter(e=>e.kind==='creator');
   if (creators.length) content.append(node('h3',t('creators')),
     groupBox(creators.map(e=>button(e.title,()=>openCreator(e),'soft'))));
@@ -663,16 +716,16 @@ function onlineMusic() {
     }
     if (musicSource==='netease') searchCloud(term,0,page.scope||'songSearch');else searchAudio(term);
   });
-  $('.musicTabs').append(source);
+  $('.musicTabs').append(source,glyph('down'));
   if (name==='audius') {
     if (siteResults(name)) return;
     const tags=['Electronic','Hip-Hop/Rap','Jazz','Pop','R&B/Soul','Rock','Classical','Lo-Fi','Ambient','Folk','Reggae','Alternative','Latin','Blues','World','Country','Metal','Punk','Soundtrack','House','Techno','Deep House','Trap','Dubstep'];
     content.append(groupBox([exploreCard('trending','music',()=>searchAudio(''))]),node('h3',t('genre')),
-      Object.assign(groupBox(tags.map(g=>genreCard(g,()=>searchAudio('',g)))),{className:'genreGrid'}));
+      Object.assign(groupBox(tags.map((g,i)=>genreCard(g,()=>searchAudio('',g),i))),{className:'genreGrid'}));
     return;
   }
   if (siteResults(name,()=>website(page.link||cloudHome+'search/m/?s='+encodeURIComponent(page.query),'netease'))) return;
-  content.append(groupBox([exploreCard('dailyMusic','compass',()=>privateList('dailyMusic')),
+  content.append(groupBox([exploreCard('dailyMusic','calendar',()=>privateList('dailyMusic')),
     exploreCard('cloudPlaylists','queue',()=>privateList('cloudPlaylists'))]));
   const expand=command('listGenres',async()=>{
     tags.hidden=!tags.hidden;
@@ -682,13 +735,19 @@ function onlineMusic() {
     try {
       const groups=await cloudTags();
       if (tags.isConnected) tags.replaceChildren(tagPicker(groups));
-    } catch {tags.textContent=t('catalogError');}
+    } catch {
+      tags.replaceChildren(node('p',t('catalogError')),command('refresh',()=>{
+        tags.replaceChildren();tags.hidden=true;expand.click();
+      }));
+    }
   },'genreToggle');
   const tags=node('div');
   expand.append(glyph('down'));
   expand.setAttribute('aria-expanded','false');
   tags.hidden=true;
   content.append(expand,tags);
+  if (!state.siteRecent.some(e=>e.provider===name) &&
+      !state.sitePins.some(e=>e.provider===name && e.kind==='artist')) expand.click();
   recentSection(name);
   for (const [kind,key] of [['artist','followedArtists'],['playlist','playlist']]) {
     const saved=state.sitePins.filter(e=>e.provider===name && e.kind===kind);
@@ -696,5 +755,6 @@ function onlineMusic() {
     content.append(node('h3',t(key)));
     pageRows(content,saved,e=>e.kind==='playlist'?openCollection(e):openArtist({id:e.id,name:e.title}));
   }
+  content.append(node('small',t('cloudTip'),'cloudTip'));
 
 }

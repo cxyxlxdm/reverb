@@ -226,6 +226,7 @@
           const ready=name=>until(()=>sitePages[name].task && !sitePages[name].busy,'results-'+name);
           state.videos=[{id:fakeVideo.bvid,name:'Legacy'}];
           go('bilibili');
+          $('#tools [data-action=favorites]').click();
           check($('.episode strong').textContent==='Legacy','legacy-video');
           $('[data-action=hotVideos]').click();
           await ready('bilibili');
@@ -288,7 +289,7 @@
           await ready('netease');
           check(sitePages.netease.items.length===1 && sitePages.netease.entry.personal,'my-collection');
           resetSite('netease');
-          $('[data-action=listGenres]').click();
+          if ($('[data-action=listGenres]').getAttribute('aria-expanded')==='false') $('[data-action=listGenres]').click();
           await until(()=>$('.genreGrid button'),'inline-genres');
           $('.genreGrid button').click();
           await ready('netease');

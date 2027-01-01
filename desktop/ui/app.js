@@ -239,9 +239,12 @@ async function init() {
   };
   document.onkeydown=e=>{
     if (sheet.open || privacy.open || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !state.consent) return;
-    if (e.key==='Escape' && ['player','detail','settings'].includes(view)) goBack();
+    if (e.key==='Escape' && view!=='player') {
+      if (['detail','settings'].includes(view) || (view==='library' && ['stats','footprints'].includes(section) && tab==='library')) goBack();
+      else if (view==='library') $('.siteHeading [data-action=goBack]')?.click();
+    }
     if (e.code==='Space' && current && e.target.tagName!=='BUTTON') {e.preventDefault();select(current);}
-    if (e.ctrlKey || e.metaKey) {
+    if (view!=='player' && (e.ctrlKey || e.metaKey)) {
       const route=layout()[+e.key-1];
       if (route) {e.preventDefault();go(route);}
       if (e.key===',') go('settings');

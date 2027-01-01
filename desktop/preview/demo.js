@@ -109,5 +109,5 @@ $('#demoBili').onclick=()=>{
 $('#demoCloud').onclick=()=>{
   if (!state.prefs.music) return notice('disabledSite');
   state.queue=[];musicTab='online';musicSource='netease';tab='library';library('music');
-  sitePages.netease={};openCollection(siteItem('playlist','600','通勤'));
+  resetSite('netease');
 };

@@ -143,8 +143,8 @@ class Reverb:
         self.offline = None
         self.pool = ThreadPoolExecutor(max_workers=2)
         self.window = Gtk.Window(title="Reverb")
-        self.window.set_default_size(1100, 740)
-        self.window.set_size_request(760, 520)
+        self.window.set_default_size(1240, 860)
+        self.window.set_size_request(760, 560)
         self.window.set_icon_from_file(str(UI / "icon.png"))
         self.window.connect("destroy", Gtk.main_quit)
         context = WebKit2.WebContext.new_ephemeral()

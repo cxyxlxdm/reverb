@@ -40,6 +40,11 @@
       $('[data-action=hotVideos]').click();
       await results();
       check(document.querySelectorAll('.episode').length===5,'popular');
+      check($('.biliTabs')?.children.length===2 && !$('#videoId') && $('#tools [data-action=biliLink]'),'public-segments');
+      $('[data-action=biliSearch]').click();
+      check($('#videoId') && !$('.episode'),'separate-search');
+      $('[data-action=hotVideos]').click();
+      await results();
     } else {
       check(state.videos[0]?.part===2,'part-restart');
       submit('分享： https://music.163.com/#/song?id=100');
@@ -63,6 +68,13 @@
       check(sitePages[name].items.length===7,'playlist');
       $('.siteHeadline [data-action=favorites]').click();
       check(state.sitePins[0].id==='600','playlist-pinned');
+      check($('.musicTabs #musicSource') && $('.siteSearch [data-action=scanCode]'),'music-account');
+      check(document.querySelectorAll('aside button').length===9 && !$('#content>h2'),'library-layout');
+      check($('.musicTabs').getBoundingClientRect().width<=801,'music-width');
+      $('.musicTabs [data-action=local]').click();
+      check($('.vinyl') && !$('#musicSource'),'music-local');
+      $('.musicTabs [data-action=online]').click();
+      check($('.siteHeadline') && $('.episode'),'music-return');
     }
     check(!audio && !activeSite,'unexpected-playback');
     await save();

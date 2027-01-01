@@ -42,6 +42,15 @@ function label(el, key) {
   el.setAttribute('aria-label', t(key));
 }
 Object.assign(paths,{
+  mic:'M9 6a3 3 0 1 1 6 0v5a3 3 0 1 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4M9 22h6',
+  leaf:'M5 18Q-2 7 20 3Q22 24 5 18ZM3 22 16 8',
+  wave:'M2 11v2m4-6v10m4-14v18m4-14v10m4-12v14m4-8v2',
+  headphones:'M3 15v-3a9 9 0 1 1 18 0v3M3 14h5v7H5a2 2 0 0 1-2-2ZM21 14h-5v7h3a2 2 0 0 0 2-2Z',
+  bolt:'M14 2 4 14h7l-1 8 10-12h-7Z',keys:'M2 5h20v14H2ZM7 5v14m5-14v14m5-14v14M6 5v8h2V5m8 0v8h2V5',
+  person:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM15.5 9.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM5 19q7-9 14 0',
+  video:'M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM10 8l6 4-6 4Z',
+  qr:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h3v3h-3ZM21 14v3m-7 4h3m4-1v1',
+  calendar:'M3 5h18v16H3ZM3 10h18M7 3v4m10-4v4M8 14h2m4 0h2m-8 3h2',
   cast:'M3 16a5 5 0 0 1 5 5M3 11a10 10 0 0 1 10 10M3 6V4h18v15h-4M3 21v-1',
   share:'M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2',
   gear:'M10 2h4l.7 2.5 2.5 1.4 2.5-.7 2 3.5-1.8 2v2.6l1.8 2-2 3.5-2.5-.7-2.5 1.4L14 22h-4l-.7-2.5-2.5-1.4-2.5.7-2-3.5 1.8-2v-2.6l-1.8-2 2-3.5 2.5.7 2.5-1.4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
@@ -149,7 +158,7 @@ const scenes = {
   daily:['discover','inbox','library'], commute:['discover','inbox','music','library'], sleep:['downloads','music']
 };
 const sections = {subscriptions:'subscriptions',favorites:'heart',downloads:'download',queue:'queue',
-  recent:'clock',notes:'note',bilibili:'play',music:'music',radio:'radio',footprints:'stamp',stats:'stats'};
+  recent:'clock',notes:'note',bilibili:'video',music:'music',radio:'radio',footprints:'stamp',stats:'stats'};
 const routes = ['discover','inbox','library',...Object.keys(sections)];
 const speedOptions = ['0.5×','0.75×','1×','1.25×','1.5×','1.75×','2×','2.5×','3×'];
 const findEntry = (list,e) => list.find(item=>item.media===e.media);
@@ -217,9 +226,15 @@ function home() {
   return layout().includes(start)?start:layout()[0];
 }
 function navigate(page, title, actions=[]) {
+  if (view==='player') closePlayer();
+  if (page==='detail' && view!=='detail') columnScroll.set(tab,$('main').scrollTop);
+  if (page==='detail') columnDetails.set(tab,detail);
+  else if (page!=='settings') columnDetails.delete(tab);
   generation++;
   if (sheet.open) sheet.close();
   view=page;
+  content.dataset.page=page==='library'?section:page;
+  content.ontouchstart=content.ontouchend=content.onwheel=null;
   notice();
   $('main').scrollTop=0;
   $('form').hidden = page!=='discover';
@@ -231,27 +246,44 @@ function navigate(page, title, actions=[]) {
     heading.append(action('goBack','left',goBack));
   }
   heading.append(node('strong',title));
-  const compact=layout().length>3 && (innerWidth<960 || layout().some(id=>t(id).length>13));
+  const compact=(layout().length>3 && innerWidth<960) || layout().some(id=>t(id).length>13);
   $('nav').replaceChildren(...layout().map(id=>{
     const b=command(id,()=>go(id),tab===id?'active':'');
     b.id=id;
+    b.setAttribute('aria-pressed',String(id===tab));
     return b;
   }));
   if (compact) $('nav').replaceChildren(keys(layout(),layout().includes(tab)?tab:home(),go,'custom'));
   if (!layout().includes('library')) actions.push(action('library','shelf',()=>go('library')));
   actions.push(action('settings','gear',()=>go('settings'),page==='settings'));
   $('#tools').replaceChildren(...actions);
-  $('aside').hidden=page!=='library' || state.prefs.collapsed;
+  $('aside').hidden=page!=='library' || tab!=='library' || state.prefs.collapsed;
 }
+// Top-level columns keep independent detail paths and reading positions.
+const columnDetails=new Map(),columnScroll=new Map(),detailScroll=new Map();
+let libraryRoot='subscriptions';
 function goBack() {
-  night=false;
-  if (view==='player' && previous==='detail' && detail) showFeed(detail);
+  if (view==='player') return closePlayer();
+  if (view==='settings' && columnDetails.has(tab)) return showFeed(columnDetails.get(tab));
+  if (view==='library' && ['stats','footprints'].includes(section)) library(libraryRoot);
   else go(tab);
+  $('main').scrollTop=columnScroll.get(tab)||0;
 }
 function go(id) {
+  if (view==='player') closePlayer();
   if (id==='settings') return settings();
-  tab=enabled(id)?id:'library';
+  const target=enabled(id)?id:'library';
+  const switching=tab!==target;
+  if (switching && view!=='settings')
+    (view==='detail'?detailScroll:columnScroll).set(tab,$('main').scrollTop);
+  tab=target;
+  if (switching && columnDetails.has(tab)) {
+    showFeed(columnDetails.get(tab));
+    $('main').scrollTop=detailScroll.get(tab)||0;
+    return;
+  }
   if (tab==='discover') discover();
   else if (tab==='inbox') inbox();
-  else library(tab==='library'?section:tab);
+  else library(tab==='library'?libraryRoot:tab);
+  if (switching) $('main').scrollTop=columnScroll.get(tab)||0;
 }

@@ -28,8 +28,8 @@ sealed partial class Reverb : Form
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.7");
         Text = "Reverb";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        MinimumSize = new Size(780, 560);
-        ClientSize = new Size(1100, 740);
+        MinimumSize = SizeFromClientSize(new Size(760, 560));
+        ClientSize = new Size(1240, 860);
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
         Shown += Start;

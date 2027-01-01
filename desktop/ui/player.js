@@ -79,6 +79,7 @@ function timeline() {
   $('#elapsed').textContent=time(position);
   $('#duration').textContent=current?.live?t('live'):time(total);
   const slider=$('#seek');
+  $('#progress').value=total?Math.min(1,position/total):0;
   slider.disabled=!total || !!current?.live;
   if (!slider.matches(':active')) {
     slider.max=Math.floor(total);
@@ -127,6 +128,7 @@ function stop() {
   if (old instanceof ProviderAudio) old.dispose();
   else if (old) {old.pause();old.removeAttribute('src');old.load();}
   if (navigator.mediaSession) navigator.mediaSession.metadata=null;
+  if (view==='player') closePlayer();
   updateControls();
 }
 function advance(direction,ended=false) {
@@ -398,25 +400,63 @@ async function lyricsPage(box) {
   box.append(selectBar,lines);
   timeline();
 }
+// Keep the original column mounted beneath the modal, including scroll and search state.
+function closePlayer() {
+  const panel=$('#playerWindow');
+  if (!panel) return;
+  view=previous;
+  night=false;
+  document.body.insertBefore($('#notice'),$('footer'));
+  panel.close();
+  panel.remove();
+  updateControls();
+  if (view==='library' && ['bilibili','music'].includes(section)) refreshView();
+}
 function playerPage(key='titlePlayback') {
   if (!current) return;
   if (view!=='player') previous=view;
   playerTab=key;
-  navigate('player',t('titlePlayback'),[
+  if (sheet.open) sheet.close();
+  view='player';
+  let panel=$('#playerWindow');
+  if (!panel) {
+    panel=node('dialog');
+    panel.id='playerWindow';
+    label(panel,'titlePlayback');
+    panel.oncancel=e=>{e.preventDefault();closePlayer();};
+    panel.onclick=e=>{
+      if (e.target!==panel) return;
+      const r=panel.getBoundingClientRect();
+      if (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) closePlayer();
+    };
+    content.append(panel);
+  }
+  const toolbar=row(action('goBack','down',goBack),node('strong',t('titlePlayback')),group(
     ...(casting || (!current.online && !isAudius(current.media) && webUrl(current.media))?[action('cast','cast',()=>castPanel(),!!casting)]:[]),
     action('shareMoment','share',()=>sharePoster(current,'',current.live?undefined:audio?.currentTime??current.position??0)),
-    action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)]);
+    action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)));
+  toolbar.classList.add('playerToolbar');
   const musicPages=current.local || siteTrack(current);
-  const pages=musicPages?['titlePlayback','lyrics','details']:['titlePlayback','details'];
+  const pages=musicPages?['titlePlayback','lyrics']:['titlePlayback','details'];
   if (!current.live && !current.local && !current.guide && !current.online && !isAudius(current.media)) pages.push('transcript');
 
   const pane=node('div','','player'+(night?' night':''));
+  panel.onwheel=e=>e.stopPropagation();
   const box=node('section','','reading');
   const tabs=group(...pages.map(k=>command(musicPages && k==='titlePlayback'?'cover':k,()=>playerPage(k),k===key?'active':'')));
   tabs.classList.add('pages');
+  if (!musicPages) {
+    tabs.classList.add('pageDots');
+    for (const b of tabs.children) {
+      label(b,b.dataset.action);
+      b.setAttribute('aria-pressed',String(b.dataset.action===key));
+    }
+  }
   if (!pages.includes(key)) tabs.append(command(key,()=>playerPage(),'active'));
   pane.append(box,tabs);
-  content.append(pane);
+  panel.replaceChildren(toolbar,pane,$('#notice'));
+  if (!panel.open) {panel.showModal();panel.focus({preventScroll:true});}
+  panel.scrollTop=0;
   let horizontal=0;
   pane.onwheel=e=>{
     if (Math.abs(e.deltaX)<=Math.abs(e.deltaY) || Date.now()<swipeLock) return;
@@ -454,6 +494,7 @@ function playerPage(key='titlePlayback') {
       lyricsPage(page);
     } else box.append(cover,title);
     if (musicPages) {
+      toolbar.lastChild.prepend(action('details','info',()=>playerPage('details')));
       tabs.classList.add('musicPages');
       box.insertBefore(tabs,title);
     }

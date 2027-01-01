@@ -71,6 +71,13 @@
     }
     select(songs[0],songs);
     playerPage('lyrics');
+    const overlay=$('#playerWindow');
+    if (!overlay?.open || Math.abs(overlay.getBoundingClientRect().width-440)>1 ||
+        overlay.getBoundingClientRect().height>701 || !$('.tile') ||
+        document.querySelectorAll('.musicPages button').length!==2) throw Error('player-overlay');
+    overlay.querySelector('[data-action=goBack]').click();
+    if ($('#playerWindow') || !$('.tile') || view!=='discover') throw Error('player-restore');
+    playerPage('lyrics');
     const active=()=>$('.cue.current')?.dataset.cue;
     await wait(()=>active()==='1' && audio.currentTime>=1,'first-line');
     audio.pause();

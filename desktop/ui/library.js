@@ -84,7 +84,13 @@ function options(e) {
   if (e.local || isAudius(e.media)) {
     actions.push(command('addList',()=>choosePlaylist([e])));
     if (playlist && section==='music') actions.push(command('removeEntry',()=>{
-      const list=state.lists.find(l=>l.name===playlist);
+      if (musicTab==='local' && !state.tracks.length) {
+    const empty=node('div','','emptyLibrary');
+    empty.append(node('div','','vinyl'),node('h2',t('local')),node('p',t('copied')),command('addMusic',importMusic,'primary'));
+    content.append(empty);
+    return;
+  }
+  const list=state.lists.find(l=>l.name===playlist);
       if (list) {
         list.items=list.items.filter(id=>id!==e.media);
         list.online=list.online?.filter(item=>item.media!==e.media);
@@ -242,10 +248,17 @@ async function refreshFeeds(addresses,automatic=false) {
     if (await save() && !automatic) notice(failed?'failCount':'done',failed?' · '+failed:'');
   } finally {busy=false;}
 }
+function emptySubscriptions() {
+  const box=node('div','','emptyLibrary');
+  box.append(glyph('subscriptions'),node('h2',t('emptyFeeds')),command('goDiscover',()=>{
+    columnDetails.delete('discover');go('discover');
+  },'primary'));
+  content.append(box);
+}
 function inbox() {
   navigate('inbox',t('inbox'),[action('refresh','refresh',()=>refreshFeeds(state.feeds.map(f=>f.source)))]);
   if (!state.feeds.length) {
-    content.append(node('p',t('emptyFeeds')),command('goDiscover',()=>go('discover'),'primary'));
+    emptySubscriptions();
     return;
   }
   const offline=command('offline',()=>{onlyOffline=!onlyOffline;inbox();},onlyOffline?'active':'');
@@ -295,28 +308,43 @@ function period(which) {
 }
 function library(key) {
   section=enabled(key)?key:'subscriptions';
-  const list=Object.keys(sections).filter(enabled);
-  navigate('library',t(tab),[
+  const list=Object.keys(sections).filter(k=>enabled(k) && !['footprints','stats'].includes(k));
+  const directory=tab==='library' && list.includes(section);
+  if (directory) libraryRoot=section;
+  const actions=directory?[
     action('shelf','shelf',()=>{state.prefs.collapsed=!state.prefs.collapsed;changed();}),
-    action('stats','stats',()=>{tab='library';library('stats');})
-  ]);
+    action('stats','stats',()=>library('stats'))
+  ]:[];
+  navigate('library',t(directory?tab:section),actions);
+  if (!directory) {
+    $('aside').hidden=true;
+    if (tab==='library') $('#heading').prepend(action('goBack','left',goBack));
+  }
   const change=k=>{tab='library';library(k);};
   $('aside').replaceChildren(...list.map(k=>{
     const b=command(k,()=>change(k),k===section?'active':'');
     b.prepend(glyph(sections[k]));
+    b.setAttribute('aria-pressed',String(section===k));
     return b;
   }));
-  const menu=keys(list,section,change,'shelf');
-  menu.className=state.prefs.collapsed?'dropdown always':'dropdown';
-  const heading=row(node('h2',t(section)));
-  content.append(menu,heading);
+  if (directory) {
+    const menu=keys(list,section,change,'shelf');
+    menu.className=state.prefs.collapsed?'dropdown always':'dropdown';
+    content.append(menu);
+  }
+  const heading=row();
+  heading.classList.add('sectionTools');
+  content.append(heading);
   if (section==='subscriptions') {
     if (state.feeds.length) {
       heading.append(action('refresh','refresh',()=>refreshFeeds(state.feeds.map(f=>f.source))));
       content.append(grid(state.feeds));
-    } else content.append(node('p',t('emptyFeeds')),command('goDiscover',()=>go('discover'),'primary'));
-  } else if (section==='notes' || section==='footprints') showNotes(section,content);
-  else if (section==='bilibili') videos(heading);
+    } else emptySubscriptions();
+  } else if (section==='notes' || section==='footprints') {
+    if (section==='notes') heading.append(command('footprints',()=>library('footprints')));
+    showNotes(section,content);
+  }
+  else if (section==='bilibili') videos();
   else if (section==='music') music(heading);
   else if (section==='radio') radio(heading);
   else if (section==='stats') listeningPage(heading);
@@ -393,15 +421,31 @@ async function importMusic() {
     if (tracks.length) {musicTab='local';playlist='';changed();}
   } catch {notice('storage');}
 }
+const musicOffsets=new Map();
 function music(heading) {
-  if (musicTab==='online' && musicSource==='netease') heading.append(accountStatus('netease'));
-  else heading.append(command('addMusic',importMusic,'primary'));
+  if (musicTab==='local' && state.tracks.length) heading.append(command('addMusic',importMusic,'primary'));
   const pages=['online','local','mine'];
   const tabs=group(...pages.map(key=>command(key,()=>{
-    playlist='';musicTab=key;refreshView();
+    if (musicTab===key) return;
+    musicOffsets.set(musicTab,$('main').scrollTop);
+    musicTab=key;library(section);
+    $('main').scrollTop=musicOffsets.get(key)||0;
+    updateControls();
   },musicTab===key?'active':'')));
   tabs.classList.add('musicTabs');
-  content.append(tabs);
+  for (const button of tabs.children) button.setAttribute('aria-pressed',String(button.classList.contains('active')));
+  content.insertBefore(tabs,heading);
+  const move=delta=>tabs.querySelectorAll('button')[pages.indexOf(musicTab)+delta]?.click();
+  tabs.onkeydown=e=>{
+    if (e.target.tagName!=='BUTTON' || !['ArrowLeft','ArrowRight'].includes(e.key)) return;
+    e.preventDefault();move(e.key==='ArrowLeft'?-1:1);$('.musicTabs .active').focus();
+  };
+  let distance=0;
+  content.onwheel=e=>{
+    if (view!=='library' || Math.abs(e.deltaX)<=Math.abs(e.deltaY) || e.target.closest('.categoryTabs,.strip') || Date.now()<swipeLock) return;
+    distance+=e.deltaX;
+    if (Math.abs(distance)>70) {swipeLock=Date.now()+400;move(Math.sign(distance));}
+  };
   let start;
   content.ontouchstart=e=>{
     start=e.touches.length===1 && !e.target.closest('input,select,.strip')?e.touches[0]:null;
@@ -411,9 +455,15 @@ function music(heading) {
     const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
     start=null;
     if (Math.abs(dx)>70 && Math.abs(dx)>Math.abs(dy)*2)
-      tabs.children[pages.indexOf(musicTab)+(dx<0?1:-1)]?.click();
+      move(dx<0?1:-1);
   };
   if (musicTab==='online') return onlineMusic();
+  if (musicTab==='local' && !state.tracks.length) {
+    const empty=node('div','','emptyLibrary');
+    empty.append(node('div','','vinyl'),node('h2',t('local')),node('p',t('copied')),command('addMusic',importMusic,'primary'));
+    content.append(empty);
+    return;
+  }
   const list=state.lists.find(l=>l.name===playlist);
   let entries=state.tracks;
   if (musicTab==='mine') {
