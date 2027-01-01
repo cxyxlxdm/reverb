@@ -48,8 +48,8 @@ const symbols={
 // Both hosts consume the same playback snapshot. Do not start a second
 // player or fetch covers from a widget, even when the main window is hidden.
 function widgetSnapshot(){
-  const size=state.prefs.desktopWidget;
-  if(!state.consent||privacy.open||!Object.hasOwn(widgetOptions,size)||size==='off')return null;
+  const size=state.prefs?.desktopWidget;
+  if(!state.consent||privacy.open||typeof size!=='string'||!Object.hasOwn(widgetOptions,size)||size==='off')return null;
   const total=current&&!current.live?(Number.isFinite(audio?.duration)?audio.duration:current.total||0):0;
   const at=Math.floor(audio?.currentTime??current?.position??0);
   const cover=$('#artwork').querySelector('.cover');

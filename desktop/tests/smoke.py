@@ -265,11 +265,14 @@ def widget_window(pid, stage, action=None):
         if action == "open":
             main = user.FindWindowW(None, "TEST-WIDGET-open")
             assert main
-            user.SendMessageW(main, 0x10, 0, 0)  # WM_CLOSE hides the player
-            assert not user.IsWindowVisible(w.HWND(main)) and user.IsWindowVisible(w.HWND(card))
+            # SC_CLOSE exercises the caption button / Alt+F4 path. A bare WM_CLOSE
+            # is also used by Task Manager, which must be allowed to exit.
+            user.SendMessageW(main, 0x112, 0xf060, 0)
+            assert not user.IsWindowVisible(w.HWND(main)), "caption close did not hide the player"
+            assert user.IsWindowVisible(w.HWND(card)), "caption close hid the independent card"
             user.SendMessageW(card, 0x201, 1, y << 16 | x)
             user.SendMessageW(card, 0x202, 0, y << 16 | x)
-            assert user.IsWindowVisible(w.HWND(main))
+            assert user.IsWindowVisible(w.HWND(main)), "cover did not restore the player"
         else:
             user.ChildWindowFromPoint.restype = w.HWND
             button = user.ChildWindowFromPoint(w.HWND(card), w.POINT(x, y))
@@ -351,7 +354,13 @@ def run(app, stage):
             else:
                 raise AssertionError("Missing native screenshot: " + ascii(status))
         elif card:
+            # Xvfb has no compositor. XGetImage returns black for obscured pixels,
+            # including the button tooltip and the newly opened player.
+            subprocess.run(["xdotool", "mousemove", "1", "1", "windowraise", card], check=True)
+            time.sleep(.3)
             subprocess.run(["import", "-window", card, image], check=True)
+            pixels = subprocess.check_output(["convert", image, "-depth", "8", "rgb:-"])
+            assert pixels.count(bytes(3)) < len(pixels)//300, "obscured widget: " + stage
         else:
             capture(image)
         print(ascii(status))
@@ -402,7 +411,10 @@ class FixtureHandler(SimpleHTTPRequestHandler):
         if partial:
             self.send_header("Content-Range", f"bytes {start}-{end}/{len(audio)}")
         self.end_headers()
-        self.wfile.write(audio[start:end+1])
+        try:
+            self.wfile.write(audio[start:end+1])
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # Seek/stop may abandon a range before the loopback server finishes writing.
 
 
 def fixture(root):

@@ -179,16 +179,24 @@ sealed partial class Reverb
                 using var clip=MediaCell.Round(rect.X,rect.Y,rect.Width,rect.Height,Px(10));
                 float scale=Math.Max((float)rect.Width/art.Width,(float)rect.Height/art.Height);
                 float w=rect.Width/scale,h=rect.Height/scale;
-                g.SetClip(clip);
-                g.DrawImage(art,rect,(art.Width-w)/2,(art.Height-h)/2,w,h,GraphicsUnit.Pixel);
-                g.ResetClip();
+                using var texture=new TextureBrush(art,WrapMode.TileFlipXY);
+                texture.TranslateTransform(rect.X-(art.Width-w)*scale/2,rect.Y-(art.Height-h)*scale/2);
+                texture.ScaleTransform(scale,scale);
+                g.FillPath(texture,clip);
             }
             foreach (string key in new[]{"title","show","time"}) {
                 bool title=key=="title";
                 using var font=new Font(Font.FontFamily,Px(layout[key][4]),title?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
                 var flags=TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding;
                 flags|=title && Str(card,"size")!="strip"?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter;
-                TextRenderer.DrawText(g,Str(card,key),font,Box(key),title?ink:muted,flags);
+                var box=Box(key);
+                if (flags.HasFlag(TextFormatFlags.WordBreak)) {
+                    int height=TextRenderer.MeasureText(g,Str(card,key),font,new Size(box.Width,int.MaxValue),flags).Height;
+                    int offset=Math.Max(0,(box.Height-height)/2);
+                    box.Y+=offset;
+                    box.Height-=offset;
+                }
+                TextRenderer.DrawText(g,Str(card,key),font,box,title?ink:muted,flags);
             }
             int progress=Num(card,"progress");
             if (progress<0) return;
