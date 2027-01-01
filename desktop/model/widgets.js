@@ -29,7 +29,7 @@ class Widget {
     this.key=++serial;
     this.children=[];
     this.attrs={};
-    this.dataset={};
+    this.dataset=new Proxy({},{set:(obj,k,v)=>{obj[k]=String(v);return true;}});
     this.style={};
     this.events=new Map();
     this._text='';

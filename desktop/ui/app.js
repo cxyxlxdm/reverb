@@ -220,7 +220,7 @@ async function start() {
   setInterval(periodic,60000);
 }
 async function init() {
-  desktopControls?.start();
+  if(typeof nativeModel!=="undefined") desktopControls.start();
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>settings(false));
   state=defaults();
   localize();

@@ -110,7 +110,7 @@ sealed partial class Reverb
         if(frame.ContainsKey("restore"))top=Num(frame,"restore");
         LayoutScene();
         Post(new{mounted=mainFields.Select(p=>new object[]{p.Key,p.Value.Kind}).ToArray()});
-        if(Text.StartsWith("TEST-PASS") && Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE")!=null &&
+        if((Text.StartsWith("TEST-PASS") || Text.StartsWith("TEST-FAIL")) && Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE")!=null &&
            Environment.GetEnvironmentVariable("REVERB_TEST_VIEW")=="1") CaptureTest();
     }
 

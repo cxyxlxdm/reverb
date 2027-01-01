@@ -1,6 +1,8 @@
 // The protocol describes rows and commands, never screen coordinates.
 // Layout, measurement, clipping, scroll adjustments and animation live in the two hosts.
 const symbols={
+  search:[Array.from({length:21},(_,i)=>[10+7*Math.cos(i*Math.PI/10),10+7*Math.sin(i*Math.PI/10)]).flat(),[15,15,21,21]],
+  qr:[[3,3,10,3,10,10,3,10,3,3],[14,3,21,3,21,10,14,10,14,3],[3,14,10,14,10,21,3,21,3,14],[15,14,15,17,21,17,21,21]],
   play:[[6,3,21,12,6,21,6,3]],pause:[[7,4,7,20],[17,4,17,20]],
   prev:[[12,4,2,12,12,20,12,4],[22,4,12,12,22,20,22,4]],
   skip:[[2,4,12,12,2,20,2,4],[12,4,22,12,12,20,12,4]],
@@ -76,6 +78,7 @@ function describe(el,kind){
   else item.kind=kind||(tag==='BUTTON'?(el.closest('.musicTabs')?'music':el.closest('.segments,.musicPages,.pages')?'segment':'button'):'label');
   if(!item.text)item.text=label;
   if(el.matches('.stampCover'))item.large=true;
+  if(el.matches('.episode')&&el.closest('.line')&&!current&&!item.resume&&item.art)delete item.strokes;
   if(el.id==='mainPlay')item.big=true;
   if(el.id==='bigTotal')item.end=true;
   if(el.matches('.musicTabs button'))item.kind='music';
@@ -83,7 +86,7 @@ function describe(el,kind){
 }
 function fields(el,kind){
   if(!el||el.hidden||el.matches('.dropdown')&&!el.matches('.always')&&innerWidth>=960||el.tagName==='DIALOG'||el.id==='notice'||el.classList.contains('musicIndicator'))return [];
-  if(!el.textContent&&!el.children.length&&el.tagName==='DIV')return [];
+  if(!el.textContent&&!el.children.length&&['DIV','SMALL','I'].includes(el.tagName))return [];
   if(el.tagName==='LABEL'&&el.querySelector('input'))return [describe(el.querySelector('input'))];
   if(el.matches('button,input,select,textarea,canvas,.cover')||!el.children.length)return [describe(el,kind)];
   return el.children.flatMap(c=>fields(c,kind));

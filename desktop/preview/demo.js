@@ -21,7 +21,7 @@ async function call(op,data) {
     const {cmd}=JSON.parse(data);
     if (cmd==='saved') return 'no';
     if (cmd==='open') {
-      setTimeout(()=>{siteEvent('end');modal('openSite',node('p',t('demoSite')));},0);
+      setTimeout(()=>{modal('openSite',node('p',t('demoSite')));},0);
     }
     return 'ok';
   }

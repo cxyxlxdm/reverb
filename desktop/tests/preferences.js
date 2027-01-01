@@ -31,7 +31,7 @@
     go('music');
     await wait(()=>$('.musicTabs .active')?.dataset.native==='music','native-music');
     receive({control:{id:0,event:'page',value:1}});
-    if(musicTab!=='mine')throw Error('page');
+    await wait(()=>musicTab==='mine' && activePager?.selected==='mine','page');
     receive({control:{id:0,event:'page',value:-1}});
     if(musicTab!=='local')throw Error('back');
     go('discover');

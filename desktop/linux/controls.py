@@ -127,6 +127,7 @@ class MainControls(Gtk.Overlay):
             self.behind=None
         elif not prev['modal']:
             self.behind=cairo.ImageSurface(cairo.FORMAT_ARGB32,self.width,self.height)
+            self.check_resize()
             self.draw(cairo.Context(self.behind))
         self.spec = spec
         if 'restore' in spec:
@@ -284,7 +285,7 @@ class MainControls(Gtk.Overlay):
             for i,c in enumerate(nav):self.fixed.append((c,a+i*n,10,n,30))
             left=14
             for c in heading:
-                size=36 if c['kind']=='media' else max(24,a-left-10)
+                size=36 if c["kind"]=="media" else max(24,a-left-10)
                 self.fixed.append((c,left,7,size,36))
                 left+=size
             for i,c in enumerate(reversed(tools)):self.fixed.append((c,w-52-40*i,7,36,36))
@@ -337,7 +338,7 @@ class MainControls(Gtk.Overlay):
                 widths[-1]+=max(0,avail-sum(widths)) if cells[-1]['kind']=='label' else 0
             elif t!='center':
                 flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
-                if c.get('role')=='symbol' and len(cells)>1:flex=1
+                if c.get('role')=='symbol' and len(cells)>1 and cells[1]['kind']!='media':flex=1
                 widths[flex]=max(30,widths[flex]+avail-sum(widths))
             if sum(widths)>avail:
                 widths=[max(1,int(val*avail/sum(widths))) for val in widths]
@@ -371,7 +372,7 @@ class MainControls(Gtk.Overlay):
             if hi is None:hi=self.height
             offset=max(0,lo-y)
             shown=min(hi,y+h)-y-offset
-            if shown<4 or w<1:return
+            if shown<4 or w<1 or c['kind']=='check' and (shown<24 or w<24):return
             d=dict(c,x=x,y=y+offset,w=w,h=shown,offset=offset,full=h)
             if c['kind']=='music' and c['selected']:self.underline=(x+12,y+h,w-24,3)
             if c['kind']=='media':media_rects(d,w,h)

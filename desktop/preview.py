@@ -19,8 +19,8 @@ def main():
     build.prepare_ui()
     template = (build.UI / 'index.html').read_text(encoding='utf8')
     files = re.findall(r'<script defer src="([\w.-]+)"></script>', template)
-    assert 'host.js' in files and files[-1] == 'app.js'
-    scripts = [(build.UI / name).read_text(encoding='utf8') for name in files if name != 'host.js']
+    assert files[-1] == 'app.js'
+    scripts = [(build.UI / name).read_text(encoding='utf8') for name in files]
     demo = (build.BASE / 'preview/demo.js').read_text(encoding='utf8')
     scripts.append((build.BASE / 'preview/catalog.js').read_text(encoding='utf8'))
     scripts.append(demo.replace('AUDIO_DATA', data('guide.m4a', 'audio/mp4')))

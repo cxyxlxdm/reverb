@@ -43,9 +43,9 @@ def interop():
         checks = checks.replace("    const host=call;", """
     if (await siteCall('saved','PROVIDER')!=='yes') throw Error('account');
     const host=call;""".replace('PROVIDER', name))
-        with (app / 'ui/app.js').open('a') as f:
-            f.write('\n' + checks)
-        env = dict(os.environ, WEBKIT_DISABLE_DMABUF_RENDERER='1', LIBGL_ALWAYS_SOFTWARE='1')
+        with (app / 'ui/model.cjs').open('a') as f:
+            f.write('\n' + (base / "tests/clock.js").read_text() + "\n" + checks)
+        env = os.environ.copy()
         process = subprocess.Popen([app / 'reverb'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             for _ in range(100):
