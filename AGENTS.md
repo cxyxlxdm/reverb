@@ -62,6 +62,10 @@ iOS 与 macOS **共用同一份 `Data/` + `Playback/` 源码**(路径仍是 `mac
 
 ---
 
+## Windows 与 Linux 桌面预览
+
+独立目录 `desktop/`，两端共享本地界面，构建和验收见 [DESKTOP.md](docs/DESKTOP.md)。不加入四端正式分发流程。
+
 ## 环境准备
 
 **新机器、新会话,先确认下面这几件事** —— 它们都不在 PATH 里,也不是 `./gradlew` 会替你找的。
@@ -828,8 +832,8 @@ default 包做资源差分(必须同版本才可比,判据见 H205)。**这份 `
 
 ## 验证:单测 + 按端自证
 
-**现状说清楚：有端侧单元测试；`.github/workflows/check-repository.yml` 只做五语种资源体检，
-尚无跨平台构建／UI 测试 CI。** 各端单测覆盖的是
+**现状说清楚：有端侧单元测试；`.github/workflows/check-repository.yml` 负责资源体检、镜像和鸿蒙打包脚本回归，
+Windows 与 Linux 预览版另走 `desktop.yml`，构建和测试见 [DESKTOP.md](docs/DESKTOP.md)。** 各端单测覆盖的是
 四端**共享判据** —— 同一份订阅在四端显示的日期、同一段 shownotes 的清洗结果、同一份逐字稿
 的时间轴不变式、直播流入口判定:
 

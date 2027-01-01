@@ -1,5 +1,7 @@
 # 余音 · Reverb 功能介绍
 
+> [Windows 与 Linux 桌面预览](DESKTOP.md)支持从内置清单或 RSS 订阅并续播。下文的四端功能范围保持独立。
+
 > 一款安静的多端播客客户端。**没有推荐流、没有广告、不需要注册、没有服务器。**
 > 现有四个原生版本:**Android**(Kotlin / Compose)、**macOS**(Swift / SwiftUI)、
 > **HarmonyOS**(ArkTS / ArkUI)、**iOS**(Swift / SwiftUI,开发签名自分发,不进 App Store)。
