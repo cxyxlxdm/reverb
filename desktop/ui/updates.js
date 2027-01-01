@@ -22,6 +22,7 @@ async function checkDesktop(manual) {
   const owner=state;
   try {
     const asset=await call('asset');
+    if (state!==owner || (!manual && !state.prefs.autoCheck)) return;
     const releases=await fetchData('https://api.github.com/repos/cxyxlxdm/reverb/releases?per_page=100');
     const tag=nextRelease(releases,asset);
     if (owner!==state || (!manual && !state.prefs.autoCheck)) return;

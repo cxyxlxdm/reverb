@@ -75,11 +75,15 @@ function parseOPML(text) {
   })),'source');
 }
 // Mac 的播放历史按秒记更新时间，批注时间以毫秒表示。媒体和文件路径不跨设备。
-function backup() {
-  const publicEntry=e=>!!webUrl(e.media);
-  const episode=e=>({id:e.guid||e.media,audioUrl:e.media,title:e.title,description:e.summary||'',artworkUrl:e.art||'',
+const toEpisode=e=>({id:e.guid||e.media,audioUrl:e.media,title:e.title,description:e.summary||'',artworkUrl:e.art||'',
     podcastTitle:e.show||'',feedUrl:e.source||'',durationSec:Math.round(duration(e))||0,isLive:!!e.live,
     pubDate:e.date?new Date(e.date).toISOString():'',transcriptUrl:e.transcript||'',chaptersUrl:e.chapters||''});
+const fromEpisode=e=>({media:webUrl(e.audioUrl),guid:String(e.id||e.audioUrl||''),title:String(e.title||''),source:webUrl(e.feedUrl),show:String(e.podcastTitle||''),
+    art:webUrl(e.artworkUrl),date:Date.parse(e.pubDate)||0,summary:String(e.description||'').slice(0,5000),
+    transcript:webUrl(e.transcriptUrl),chapters:webUrl(e.chaptersUrl),duration:Number(e.durationSec)||0,live:e.isLive===true});
+function backup() {
+  const publicEntry=e=>!!webUrl(e.media);
+  const episode=toEpisode;
   return {version:1,subscriptions:state.feeds.map(f=>({id:f.source,title:f.title,feedUrl:f.source,
     author:f.author||'',artworkUrl:f.art||''})),
     favorites:state.favorites.filter(publicEntry).map(episode),
@@ -97,9 +101,7 @@ function backup() {
 function mergeBackup(payload) {
   if (payload.version!==1) throw Error();
   const valid=raw=>typeof raw==='string'?webUrl(raw):'';
-  const read=e=>({media:valid(e.audioUrl),guid:String(e.id||e.audioUrl||''),title:String(e.title||''),source:valid(e.feedUrl),show:String(e.podcastTitle||''),
-    art:valid(e.artworkUrl),date:Date.parse(e.pubDate)||0,summary:String(e.description||'').slice(0,5000),
-    transcript:valid(e.transcriptUrl),chapters:valid(e.chaptersUrl),duration:Number(e.durationSec)||0,live:e.isLive===true});
+  const read=fromEpisode;
   const feeds=(payload.subscriptions||[]).map(f=>({title:String(f.title||''),source:valid(f.feedUrl),author:String(f.author||''),
     art:valid(f.artworkUrl),episodes:[]}));
   const history=(payload.history||[]).map(h=>({...read(h.episode),updated:h.updatedAt>1e11?+h.updatedAt:+h.updatedAt*1000||0,
@@ -265,7 +267,7 @@ function settings() {
     choose('scene',Object.keys(scenes)),link('custom',layoutEditor)]);
   block('content',[choose('region',['cn','us']),toggle('onlineCatalog'),toggle('autoRefresh'),toggle('art'),toggle('radio'),toggle('music'),toggle('bilibili')]);
   const skips=[5,10,15,20,30,45,60].map(n=>[n,n+' '+t('seconds')]);
-  block('play',[['defaultSpeed',picker(speedOptions.map(s=>[s,s]),p.speed,v=>pref('speed',v),'defaultSpeed')],
+  block('play',[...(casting?[link('cast',()=>castPanel())]:[]),['defaultSpeed',picker(speedOptions.map(s=>[s,s]),p.speed,v=>pref('speed',v),'defaultSpeed')],
     ...['skipBack','skipAhead'].map(k=>[k,picker(skips,p[k],v=>pref(k,+v),k)])]);
   block('backup',[link('pairing',pairing),link('exportBackup',()=>exportFile('json')),link('importBackup',()=>importFile('json')),
     link('exportOPML',()=>exportFile('opml')),link('importOPML',()=>importFile('opml'))]);

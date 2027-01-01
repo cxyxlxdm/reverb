@@ -26,15 +26,24 @@ enum Log {
                 return true
             }, stage: { _,_,_ in })
         _ = try await session.run()
+        let ep = Episode(id:"ep", title:"Desk", description:"", audioUrl:"https://example.org/a.mp3",
+                         artworkUrl:"", podcastTitle:"Show")
+        let live = session.makeLive(provider: {
+            LanPlaybackStatus(episode:ep, positionMs:5000, durationMs:30000, playing:true, rate:1, atMs:0)
+        }, pauseForTake: {
+            LanPlaybackStatus(episode:ep, positionMs:8750, durationMs:30000, playing:false, rate:1, atMs:0)
+        }, onPeer: { _,_ in }, onTaken: { _,_ in }, onEnded: {})!
+        await live.run()
         session.close()
     }
 }
 SWIFT
 swiftc -enable-bare-slash-regex macos/Sources/Reverb/{Data/{Models,Station},Sync/LanSync{Session,Crypto,Wire,Live}}.swift "$tmp/Check.swift" -o "$tmp/check"
-cat desktop/ui/sync.js > "$tmp/test.cjs"
+cat desktop/ui/{feed,settings,sync}.js > "$tmp/test.cjs"
 cat >> "$tmp/test.cjs" <<'JS'
 const net=require('node:net'),assert=require('node:assert/strict');
-let peer;
+let peer,audio;
+const isAudius=()=>false;
 const deadline=setTimeout(()=>process.exit(1),15000);
 const server=net.createServer(async socket=>{
   server.close();
@@ -54,7 +63,15 @@ const server=net.createServer(async socket=>{
   }
   const pin=new Promise(resolve=>peer.stdout.once('data',data=>resolve(data.toString().trim())));
   await exchange(transport,false,async code=>{assert.equal(code,await pin);return true;},
-    data=>assert.equal(data,'音'.repeat(100000)),()=>({name:'Desktop'}));
+    data=>assert.equal(data,'音'.repeat(100000)),()=>({name:'Desktop'}),async(send,receive)=>{
+      const result=await handoffSession(send,receive,(ep,pos,take)=>{
+        assert.equal(ep.id,'ep');
+        assert.equal(pos,5000);
+        take();
+      },()=>{});
+      assert.equal(result.seconds,8.75);
+      assert.equal(result.entry.media,'https://example.org/a.mp3');
+    });
   socket.end();
 });
 server.listen(0,'127.0.0.1',()=>{

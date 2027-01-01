@@ -227,3 +227,9 @@ dialog>textarea { width:100%;min-height:128px;padding:12px;background:var(--pape
 .batch label { display:flex;gap:10px;align-items:center;overflow-wrap:anywhere }
 .batch input { flex:none }
 .pairCode { display:block; text-align:center; font-size:2rem; font-variant-numeric:tabular-nums; letter-spacing:.2em; color:var(--accent) }
+#sheet>label { display:flex;align-items:center;gap:8px;margin:14px 0 }
+#sheet>label input { flex:none }
+#sheet>div>button.soft { margin:4px }
+#privacy summary { cursor:pointer;color:var(--accent);margin-bottom:10px }
+.readerTools .row { flex-wrap:wrap }
+.readerTools .row input[type=search] { min-width:min(12em,100%) }

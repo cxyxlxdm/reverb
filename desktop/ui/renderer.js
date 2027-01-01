@@ -27,7 +27,7 @@ async function transportAction(device,action,uri) {
   const response=await rendererCall(action,device.url,body);
   if (!response.includes(action+'Response') || /<(\w+:)?Fault\b/.test(response)) throw Error();
 }
-function castPanel() {
+function castPanel(failed=false) {
   const entry=current;
   const media=entry && !entry.local && !entry.online && !isAudius(entry.media) && webUrl(entry.media);
   const list=node('div');
@@ -46,11 +46,11 @@ function castPanel() {
       if (action==='Stop') casting=null;
       if (list.isConnected && sheet.open) castPanel();
     } catch {
-      if (casting && list.isConnected && sheet.open) castPanel();
-      notice('castError');
+      if (list.isConnected && sheet.open) castPanel(true);
+      else notice('castError');
     } finally {sending=false;}
   }
-  const sections=[];
+  const sections=failed?[node('p',t('castError'))]:[];
   if (casting) {
     const {device,title}=casting;
     sections.push(node('strong',device.name+' · '+title),

@@ -235,6 +235,10 @@ def instrument(ui, port):
     sync_port = listener.getsockname()[1]
     listener.listen(1)
 
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        receive_port = probe.getsockname()[1]
+
     def echo():
         with listener, listener.accept()[0] as conn:
             with conn.makefile("rb") as source:
@@ -242,10 +246,17 @@ def instrument(ui, port):
                 body = source.read(int.from_bytes(header, "big"))
                 conn.sendall(header[:2])
                 conn.sendall(header[2:] + body)
+        for _ in range(80):
+            try:
+                with socket.create_connection(("127.0.0.1", receive_port), timeout=.5) as conn:
+                    conn.sendall(b"\x00\x00\x00\x04test")
+                    return
+            except OSError:
+                time.sleep(.1)
     threading.Thread(target=echo, daemon=True).start()
     script = (BASE / "tests/workflow.js").read_text(encoding="utf8")
     with (ui / "app.js").open("a", encoding="utf8") as out:
-        out.write("\n" + script.replace("SYNC_PORT", str(sync_port)).replace("PORT", str(port)))
+        out.write("\n" + script.replace("SYNC_PORT", str(sync_port)).replace("RECEIVE_PORT", str(receive_port)).replace("PORT", str(port)))
 
 
 if __name__ == "__main__":

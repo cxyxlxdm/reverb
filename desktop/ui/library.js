@@ -236,7 +236,8 @@ async function refreshFeeds(addresses,automatic=false) {
   try {
     await Promise.all([worker(),worker(),worker()]);
     if (owner!==state) return;
-    if (!sheet.open && (view==='inbox' || view==='library') && (!automatic || !$('main').scrollTop)) refreshView();
+    const showingFeed=view==='inbox' || (view==='library' && section==='subscriptions');
+    if (!sheet.open && (automatic?showingFeed && !$('main').scrollTop:view==='inbox' || view==='library')) refreshView();
     if (await save() && !automatic) notice(failed?'failCount':'done',failed?' · '+failed:'');
   } finally {busy=false;}
 }

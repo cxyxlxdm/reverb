@@ -45,42 +45,52 @@
       $('#agree').click();
       await until(() => $('.tile'),'catalog');
       {
-      const asset=await call('asset');
-      const releases=['v9.0.0','desktop-v0.10.1-preview.2','desktop-v0.9.0',desktopTag].map(tag_name=>
-        ({tag_name,assets:[{name:asset,state:'uploaded'}]}));
-      check(nextRelease(releases,asset)==='desktop-v0.10.1-preview.2' && !nextRelease(releases,'other') &&
-        !nextRelease(releases.slice(3),asset),'desktop-update');
-      const deviceUrl=url.replace('feed.xml','renderer.xml');
-      const xml=await rendererCall('describe',deviceUrl);
-      const device=description(deviceUrl,xml);
-      check(device.name==='Desk','renderer');
-      let blocked=false;
-      try {description(deviceUrl,xml.replace('/control','http://example.org/control'));} catch {blocked=true;}
-      check(blocked,'renderer-host');
-      for (const action of ['SetAVTransportURI','Play','Pause','Stop'])
-        await transportAction(device,action,'https://example.org/test?a=1&b=2');
-      document.title='TEST-WAIT-pair';
-      await peerIO('connect','127.0.0.1:SYNC_PORT');
-      await peerIO('write','余音'.repeat(100000));
-      check(await peerIO('read')==='余音'.repeat(100000),'peer-frame');
-      await peerIO('close');
-      const pins=[],merged=[];
-      const pipes=[new TransformStream(),new TransformStream()];
-      const pairTest=i=>{
-        const writer=pipes[i].writable.getWriter(),reader=pipes[1-i].readable.getReader();
-        return exchange(async(op,data)=>{
-          if (op==='write') {writer.write(data);return;}
-          return (await reader.read()).value;
-        },!!i,pin=>{pins.push(pin);return true;},data=>merged.push(data.sender),
-        ()=>({sender:i,text:'测试'.repeat(60000)}));
-      };
-      await Promise.all([pairTest(0),pairTest(1)]);
-      check(pins.length===2 && pins[0]===pins[1] && merged.join()==='0,1','encrypted-sync');
-      const payload={version:1,subscriptions:[{feedUrl:url,title:'Synced'}],stations:[{url}],desktop:{queue:[{audioUrl:url}]}};
-      const result=syncMerge(payload);
-      check(result.feeds.length===1 && !result.stations.length && !result.queue.length,'sync-scope');
-      payload.tombstones=[{kind:'subscriptions',id:url,deletedAt:Date.now()}];
-      check(!syncMerge(payload).feeds.length && !syncSnapshot().desktop,'sync-delete');
+        const asset=await call('asset');
+        const releases=['v9.0.0','desktop-v0.10.1-preview.2','desktop-v0.9.0',desktopTag].map(tag_name=>
+          ({tag_name,assets:[{name:asset,state:'uploaded'}]}));
+        check(nextRelease(releases,asset)==='desktop-v0.10.1-preview.2' && !nextRelease(releases,'other') &&
+          !nextRelease(releases.slice(3),asset),'desktop-update');
+        const deviceUrl=url.replace('feed.xml','renderer.xml');
+        const xml=await rendererCall('describe',deviceUrl);
+        const device=description(deviceUrl,xml);
+        check(device.name==='Desk','renderer');
+        let blocked=false;
+        try {description(deviceUrl,xml.replace('/control','http://example.org/control'));} catch {blocked=true;}
+        check(blocked,'renderer-host');
+        for (const action of ['SetAVTransportURI','Play','Pause','Stop'])
+          await transportAction(device,action,'https://example.org/test?a=1&b=2');
+        document.title='TEST-WAIT-pair';
+        await peerIO('connect','127.0.0.1:SYNC_PORT');
+        await peerIO('write','余音'.repeat(100000));
+        check(await peerIO('read')==='余音'.repeat(100000),'peer-frame');
+        await peerIO('close');
+        await peerIO('listen','127.0.0.1:RECEIVE_PORT');
+        await peerIO('accept');
+        check(await peerIO('read')==='test','peer-accept');
+        await peerIO('close');
+        const pins=[],merged=[];
+        const pipes=[new TransformStream(),new TransformStream()];
+        const pairTest=i=>{
+          const writer=pipes[i].writable.getWriter(),reader=pipes[1-i].readable.getReader();
+          return exchange(async(op,data)=>{
+            if (op==='write') {writer.write(data);return;}
+            return (await reader.read()).value;
+          },!!i,pin=>{pins.push(pin);return true;},data=>merged.push(data.sender),
+          ()=>({sender:i,text:'测试'.repeat(60000)}));
+        };
+        await Promise.all([pairTest(0),pairTest(1)]);
+        check(pins.length===2 && pins[0]===pins[1] && merged.join()==='0,1','encrypted-sync');
+        const payload={version:1,subscriptions:[{feedUrl:url,title:'Synced'}],stations:[{url}],desktop:{queue:[{audioUrl:url}]}};
+        const result=syncMerge(payload);
+        check(result.feeds.length===1 && !result.stations.length && !result.queue.length,'sync-scope');
+        payload.tombstones=[{kind:'subscriptions',id:url,deletedAt:Date.now()}];
+        check(!syncMerge(payload).feeds.length && !syncSnapshot().desktop,'sync-delete');
+      }
+      {
+        const ep={id:'one',audioUrl:'https://example.org/audio.wav'};
+        const queue=[{t:'pb',playing:true,ep,pos:7000},{t:'taken',playing:false,ep:{...ep,id:'two'},pos:8000}];
+        check(await handoffSession(async()=>{},async()=>queue.shift(),(_,__,take)=>take(),()=>{})
+          .then(()=>false,()=>true),'wrong-episode');
       }
       const large = url.replace('feed.xml','large.xml');
       check(readFeed(large, await call('feed',large)).episodes.length === 2,'large-feed');
