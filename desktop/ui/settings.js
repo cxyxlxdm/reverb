@@ -9,7 +9,13 @@ function applyTheme() {
 function pref(key,value) {
   const p=state.prefs;
   p[key]=value;
-  if (key==='language') localize();
+  if (key==='language') {localize();if(activeSite) siteEvent('hide');}
+  if (!value && (key==='bilibili'||key==='music')) {
+    const name=key==='music'?'netease':'bilibili';
+    sitePages[name]={};
+    if (key==='music') sitePages.audius={};
+    if (activeSite?.provider===name) endSite();
+  }
   if (key==='speed') {
     $('#speed').value=value;
     if (audio && !current.live) audio.playbackRate=parseFloat(value);
@@ -226,7 +232,7 @@ function importFile(type) {
 }
 async function clearData(all) {
   if (busy || jobs.size) return notice('downloading');
-  if (all) stop();
+  if (all) {stop();await endSite();}
   try {
     if (all) {
       generation++;

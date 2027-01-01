@@ -233,3 +233,16 @@ dialog>textarea { width:100%;min-height:128px;padding:12px;background:var(--pape
 #privacy summary { cursor:pointer;color:var(--accent);margin-bottom:10px }
 .readerTools .row { flex-wrap:wrap }
 .readerTools .row input[type=search] { min-width:min(12em,100%) }
+#siteBar { display:flex;align-items:center;gap:8px;padding:5px 18px;background:var(--chosen);color:var(--accent);border-bottom:1px solid var(--line) }
+#siteBar strong,.siteHeading strong { flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+#siteBar button,#siteBar svg { flex:none }
+.musicTabs { border-bottom:1px solid var(--line);margin:6px 0 16px;padding:0;gap:24px!important }
+.musicTabs button { border-radius:0;border-bottom:2px solid transparent;min-width:65px;padding:10px 6px }
+.musicTabs button.active { border-color:var(--accent);background:none;font-weight:640 }
+.siteSearch { margin:12px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px 8px }
+.siteSearch input[type=search] { flex:1;border:none;background:none }
+.siteSearch select#musicSource { flex:none;border-radius:0;border-right:1px solid var(--line);padding-right:10px }
+.siteChoices { display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 }
+.exploreCard { flex:1;min-width:140px;justify-content:start;gap:12px;padding:16px;border-radius:13px;border:1px solid var(--line);background:var(--panel) }
+.exploreCard svg { color:var(--accent);width:23px;height:23px }
+.siteSummary { font-size:.94rem;max-height:10em;overflow:auto }

@@ -43,7 +43,7 @@
       check(await readingFile('load','x').then(()=>false,()=>true),'reading-consent');
       check(await call('feed',url).then(() => false, () => true),'consent');
       const migrated=normalize({consent:1,feeds:[{source:url,title:'Preview 0.1',episodes:[]}],history:[{media:'old',position:12}]});
-      check(migrated.history[0].position===12 && migrated.queue.length===0 && migrated.schemaVersion===4,'migration');
+      check(migrated.history[0].position===12 && migrated.queue.length===0 && migrated.schemaVersion===5,'migration');
       $('#agree').click();
       await until(() => $('.tile'),'catalog');
       {
@@ -106,6 +106,88 @@
         const queue=[{t:'pb',playing:true,ep,pos:7000},{t:'taken',playing:false,ep:{...ep,id:'two'},pos:8000}];
         check(await handoffSession(async()=>{},async()=>queue.shift(),(_,__,take)=>take(),()=>{})
           .then(()=>false,()=>true),'wrong-episode');
+      }
+      {
+        const oldCall=call;
+        const ids=cloudLinks('分享《歌单》：https://y.music.163.com/m/playlist?id=123&userid=9 https://music.163.com/#/song?id=99 https://music.163.com/song?id=99');
+        check(ids.length===2 && ids[0].title==='歌单' && ids[1].id==='99','cloud-share');
+        check(!cloudLinks('https://music.163.com/song?id=1&id=2 https://music.163.com.evil/song?id=1').length,'link-host');
+        check(videoLink('https://www.bilibili.com/video/av123/?p=2').part===2 && !videoId('BV1111111111/../'),'video-links');
+        const fakeVideo={bvid:'BV1111111111',title:'<em>海</em>岸',duration:80,owner:{name:'River',mid:12},
+          pages:[{page:1,part:'Intro',duration:20},{page:2,part:'Main',duration:60}]};
+        const song={id:99,name:'Sea',dt:62000,ar:[{id:5,name:'Artist'}]};
+        let opened='',resolveSlow;
+        call=async(op,data)=>{
+          if (op==='website') {opened=JSON.parse(data).url;return 'ok';}
+          if (op!=='catalog') return oldCall(op,data);
+          const request=JSON.parse(data);
+          if (request.op==='songs' && request.fields.s==='slow') await new Promise(r=>{resolveSlow=r;});
+          return JSON.stringify({
+            video:{code:0,data:fakeVideo},ranking:{code:0,data:{list:[fakeVideo]}},
+            songs:{code:200,result:{songs:[song,song]}},
+            tags:{code:200,categories:{0:'Genre'},sub:[{category:0,name:'Mood'}]},
+            selections:{code:200,playlists:[{id:123,name:'Travel'}]},
+            collection:{code:200,playlist:{id:123,name:'Travel',trackIds:[{id:99},{id:60}]}},
+            details:{code:200,songs:[{...song,id:60,name:'Night'},song]}
+          }[request.op]);
+        };
+        try {
+          const ready=name=>until(()=>sitePages[name].task && !sitePages[name].busy,'results-'+name);
+          state.videos=[{id:fakeVideo.bvid,name:'Legacy'}];
+          go('bilibili');
+          check($('.episode strong').textContent==='Legacy','legacy-video');
+          $('[data-action=hotVideos]').click();
+          await ready('bilibili');
+          check($('.episode strong').textContent==='海岸','video-title');
+          $('[data-action=parts]').click();
+          await ready('bilibili');
+          check(document.querySelectorAll('.episode').length===3,'video-parts');
+          document.querySelectorAll('.episode')[2].click();
+          await until(()=>state.siteRecent.length===1,'web-recent');
+          check(opened.endsWith('BV1111111111?p=2') && !audio,'play-in-site');
+          siteEvent('hide');
+          check(!siteBar.hidden,'minimize-site');
+          await endSite();
+          check(siteBar.hidden,'end-site');
+          musicTab='online';go('music');
+          $('[data-action=listGenres]').click();
+          await ready('netease');
+          $('.siteChoices button').click();
+          await ready('netease');
+          $('.episode').click();
+          await ready('netease');
+          const tracks=sitePages.netease.items;
+          check(tracks.map(x=>x.id).join()==='99,60' && tracks[0].duration===62,'track-order');
+          $('#content [data-action=selected]').click();
+          $('#sheet [data-action=allSelected]').click();
+          $('#sheet [data-action=addList]').click();
+          $('#sheet [data-action=newList]').click();
+          $('#sheet input').value='Cloud';
+          $('#sheet [data-action=save]').click();
+          check(state.lists[0].items.length===2 && state.lists[0].online.length===2,'cloud-playlist');
+          const snapshot=JSON.stringify(backup());
+          check(!snapshot.includes('netease:song') && !snapshot.includes('BV1111111111'),'local-only');
+          searchCloud('slow');
+          searchCloud('new');
+          await ready('netease');
+          resolveSlow();
+          await new Promise(r=>setTimeout(r,20));
+          check(sitePages.netease.query==='new' && sitePages.netease.items.length===1,'latest-query');
+          $('#musicSource').value='audius';$('#musicSource').onchange();
+          check(!$('#songQuery').value && !!$('[data-action=trending]'),'independent-source');
+          $('#musicSource').value='netease';$('#musicSource').onchange();
+          check($('#songQuery').value==='new','source-return');
+          state.prefs.music=false;
+          opened='';
+          await visitItem(tracks[0]);
+          check(!opened,'disabled-provider');
+          state.prefs.music=true;
+        } finally {
+          call=oldCall;
+          state.lists=[];state.videos=[];state.siteRecent=[];
+          sitePages.netease={};sitePages.bilibili={};musicSource='netease';
+          go('discover');
+        }
       }
       const large = url.replace('feed.xml','large.xml');
       check(readFeed(large, await call('feed',large)).episodes.length === 2,'large-feed');

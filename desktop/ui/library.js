@@ -1,6 +1,6 @@
 'use strict';
 
-let hideFinished=false, range='all', budget=0, onlyOffline=false, musicTab='local', playlist='', busy=false;
+let hideFinished=false, range='all', budget=0, onlyOffline=false, musicTab='online', playlist='', busy=false;
 const jobs=new Map();
 const allEpisodes=()=>unique(state.feeds.flatMap(feedEntries),'media').sort((a,b)=>b.date-a.date);
 const duration=e=>String(e.total||e.duration||0).split(':').reduce((n,p)=>n*60+Number(p),0);
@@ -66,6 +66,7 @@ function removeFile(e) {
   });
 }
 function options(e) {
+  if (cloudSong(e)) return siteOptions(e);
   const done=state.played.includes(e.media);
   const actions=[
     command(findEntry(state.favorites,e)?'favoriteOff':'favorites',()=>toggleFavorite(e)),
@@ -365,7 +366,7 @@ function radio(heading) {
 function choosePlaylist(entries) {
   const add=list=>{
     // 在线歌单只保存公开曲目的元信息。取消收藏不会影响歌单。
-    list.online=unique([...(list.online||[]),...entries.filter(e=>isAudius(e.media))],'media');
+    list.online=unique([...(list.online||[]),...entries.filter(e=>isAudius(e.media)||cloudSong(e))],'media');
     list.items=[...new Set([...list.items,...entries.map(e=>e.media)])];
     changed();
   };
@@ -394,9 +395,23 @@ async function importMusic() {
 }
 function music(heading) {
   heading.append(command('addMusic',importMusic,'primary'));
-  content.append(group(...['online','local','mine'].map(key=>command(key,()=>{
+  const pages=['online','local','mine'];
+  const tabs=group(...pages.map(key=>command(key,()=>{
     playlist='';musicTab=key;refreshView();
-  },musicTab===key?'active':''))));
+  },musicTab===key?'active':'')));
+  tabs.classList.add('musicTabs');
+  content.append(tabs);
+  let start;
+  content.ontouchstart=e=>{
+    start=e.touches.length===1 && !e.target.closest('input,select,.strip')?e.touches[0]:null;
+  };
+  content.ontouchend=e=>{
+    if (!start || view!=='library' || section!=='music') return;
+    const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
+    start=null;
+    if (Math.abs(dx)>70 && Math.abs(dx)>Math.abs(dy)*2)
+      tabs.children[pages.indexOf(musicTab)+(dx<0?1:-1)]?.click();
+  };
   if (musicTab==='online') return onlineMusic();
   const list=state.lists.find(l=>l.name===playlist);
   let entries=state.tracks;

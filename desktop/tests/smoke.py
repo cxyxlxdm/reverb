@@ -284,4 +284,4 @@ if __name__ == "__main__":
         library.write_text(json.dumps(old), encoding="utf8")
         run(app, "upgrade")
         upgraded = json.loads(library.read_text(encoding="utf8"))
-        assert upgraded["schemaVersion"] == 4 and upgraded["history"] == old["history"] and upgraded["feeds"] == old["feeds"]
+        assert upgraded["schemaVersion"] == 5 and upgraded["history"] == old["history"] and upgraded["feeds"] == old["feeds"]

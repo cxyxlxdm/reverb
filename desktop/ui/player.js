@@ -143,6 +143,10 @@ function advance(direction,ended=false) {
 }
 function select(entry,list) {
   if (!state.consent || !entry) return;
+  if (cloudSong(entry)) return visitItem(entry);
+  if (activeSite) return confirmAction('endSession',async()=>{
+    await endSite();select(entry,list);
+  },t('switchSite'));
   if ((!state.prefs.music && (entry.local || entry.online || isAudius(entry.media))) ||
     (!state.prefs.radio && entry.live)) return notice('playback');
   const uri=localUri(entry)||webUrl(entry.media);

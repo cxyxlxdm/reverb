@@ -164,11 +164,18 @@ function showFeed(feed) {
 function submit(event) {
   event.preventDefault();
   const term=$('#query').value.trim();
-  if (state.prefs.bilibili && videoId(term)) {
+  if (videoLink(term)) {
+    if (!state.prefs.bilibili) return notice('disabledSite');
     tab='library';library('bilibili');
-    $('#videoId').value=videoId(term);
-    return;
+    return searchVideos(term);
   }
+  if (cloudLinks(term).length) {
+    if (!state.prefs.music) return notice('disabledSite');
+    musicSource='netease';musicTab='online';tab='library';library('music');
+    return searchCloud(term);
+  }
+  if (/^https?:\/\/(?:[^/]+\.)?(?:bilibili\.com|b23\.tv|music\.163\.com|163cn\.tv)\//i.test(term))
+    return notice('invalid');
   if (/^[\w+.-]+:/.test(term)) {
     const address=webUrl(term);
     if (!address) return notice('invalid');

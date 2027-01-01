@@ -13,29 +13,6 @@ function searchInput(key,submit) {
   field.onkeydown=e=>{if (e.key==='Enter' && !e.isComposing) submit(field.value.trim());};
   return field;
 }
-function videoId(text) {
-  const match=text.match(/^(?:https?:\/\/(?:www\.|m\.)?bilibili\.com\/video\/)?(BV[A-Za-z0-9]{10})(?:[/?#].*)?$/);
-  return match?.[1];
-}
-function videos() {
-  const open=text=>{
-    const id=videoId(text);
-    if (id) browser('https://www.bilibili.com/video/'+id);
-    else if (text) browser('https://search.bilibili.com/all?keyword='+encodeURIComponent(text));
-  };
-  const input=searchInput('videoLink',open);
-  input.id='videoId';
-  content.append(row(input,command('browser',()=>open(input.value.trim()),'primary'),command('favorites',()=>{
-    const id=videoId(input.value.trim());
-    if (!id) return notice('videoLink');
-    if (!state.videos.some(v=>v.id===id)) ask('name',name=>{state.videos.unshift({id,name});changed();},id);
-  })),node('p',t('providerHelp')));
-  for (const item of state.videos) {
-    content.append(row(button(item.name,()=>open(item.id)),action('delete','close',()=>{
-      state.videos=state.videos.filter(v=>v!==item);changed();
-    })));
-  }
-}
 function apiResults() {
   const box=node('div');
   let serial=0;
@@ -76,20 +53,3 @@ function publicTracks(data) {
     .map(x=>({title:x.title,show:x.user?.name||'Audius',media:'https://api.audius.co/v1/tracks/'+x.id+'/stream',
       duration:x.duration,online:true,art:x.artwork?.['480x480']})),'media');
 }
-function onlineMusic() {
-  const {box,load}=apiResults();
-  const search=(term,genre)=>load(async()=>{
-    const query=new URLSearchParams({limit:'20'});
-    if (term) query.set('query',term);else query.set('time','week');
-    if (genre) query.set('genre',genre);
-    const data=await fetchData('https://api.audius.co/v1/tracks/'+(term?'search':'trending')+'?'+query);
-    return publicTracks(data.data);
-  });
-  const field=searchInput('searchSong',search);
-  const genres=['Electronic','Hip-Hop/Rap','Jazz','Pop','Rock','Classical','Lo-Fi','Ambient','Folk','Blues','World','House'];
-  const choices=picker([['',t('genre')],...genres.map(g=>[g,g])],'',value=>search('',value),'genre');
-  content.append(row(field,command('searchSong',()=>search(field.value.trim()),'primary'),
-    command('netease',()=>{if(field.value.trim()) browser('https://music.163.com/#/search/m/?s='+encodeURIComponent(field.value.trim()));})),
-    row(node('strong','Audius'),command('trending',()=>search('')),choices),box,node('p',t('providerHelp')));
-}
-function siteEvent() {}
