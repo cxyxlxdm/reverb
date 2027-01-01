@@ -2,6 +2,10 @@
 // 顺序与 locales 一致。未使用浏览器的在线翻译，节目标题沿用原文。
 const locales = ['zh-Hans','zh-Hant','en','fr','es'];
 const messages = {
+  qrOfficial:['网易云未签发登录凭据（8821）。请在官网选择其他登录方式，成功后点顶部的「验证并保存登录」。','網易雲未核發登入憑證（8821）。請在官網選擇其他登入方式，成功後點頂部的「驗證並儲存登入」。','NetEase did not issue a session (8821). Choose another method on the official site, then click Verify and save sign-in.','Session NetEase indisponible (8821). Choisissez une autre méthode sur le site officiel, puis vérifiez et enregistrez la connexion.','NetEase no ha emitido una sesión (8821). Elige otro método en la web oficial y verifica la sesión para guardarla.'],
+  verifyOnline:['前往网易云官网验证','前往網易雲官網驗證','Continue on NetEase','Continuer sur NetEase','Continuar en NetEase'],
+  saveVerified:['验证并保存登录','驗證並儲存登入','Verify and save sign-in','Vérifier et enregistrer','Verificar y guardar'],
+  verifyFailed:['未能验证登录。请返回官网完成登录后重试，或检查系统钥匙串。','無法驗證登入。請返回官網完成登入後重試，或檢查系統鑰匙圈。','Sign-in could not be verified. Finish signing in on the site or check your keyring.','Connexion non vérifiée. Terminez la connexion sur le site ou vérifiez le trousseau.','No se verificó la sesión. Completa el inicio en la web o revisa el llavero.'],
   uploadsDenied:['哔哩哔哩暂时限制了投稿查询，请稍后再试。','嗶哩嗶哩暫時限制了投稿查詢，請稍後再試。','Bilibili has temporarily restricted upload listings. Try again later.','Bilibili limite temporairement l’accès aux vidéos. Réessayez plus tard.','Bilibili ha limitado temporalmente las consultas de vídeos. Inténtalo más tarde.'],
   uploadsUnavailable:['哔哩哔哩暂未返回投稿（HTTP 412），请稍后重试。','嗶哩嗶哩暫未回傳投稿（HTTP 412），請稍後再試。','Bilibili uploads are unavailable (HTTP 412). Try again later.','Les vidéos Bilibili sont indisponibles (HTTP 412). Réessayez plus tard.','Vídeos de Bilibili no disponibles (HTTP 412). Inténtalo más tarde.'],
   qrInvalid:['平台未签发有效二维码，请稍后刷新。','平台未核發有效 QR 碼，請稍後重新整理。','The service did not issue a valid QR code. Refresh later.','Code QR indisponible. Réessayez plus tard.','No se recibió un código QR válido. Actualiza más tarde.'],

@@ -34,6 +34,9 @@ sealed partial class Reverb(Sessions accounts)
             throw new IOException("QR session");
         Accounts.Forget("netease");
         await Send("begin",begin);
+        if (await Send("poll","""{"code":8821}""") != "official-login" || Accounts.Read("netease") != null)
+            throw new IOException("Official verification required");
+        await Send("begin",begin);
         if (await Send("poll","""{"code":803}""") != "no-session" || Accounts.Read("netease") != null)
             throw new IOException("Missing session");
     }

@@ -42,7 +42,7 @@ def signed_query(fields, images, timestamp):
     return query + "&w_rid=" + digest
 
 
-def catalog(data, accounts=None):
+def catalog(data, accounts=None, *, candidate=None):
     if len(data) > 32768:
         raise ValueError("request too large")
     req = json.loads(data)
@@ -56,7 +56,7 @@ def catalog(data, accounts=None):
     private = op in ("daily", "profile", "mine", "myCollection", "following", "biliProfile", "creators")
     if private or (accounts and op in ("songStream", "videoStream")):
         name = "bilibili" if bili else "netease"
-        token = accounts.read(name)
+        token = candidate if op == "profile" and candidate else accounts.read(name)
         if private and not token:
             raise ValueError()
         if token:
@@ -86,7 +86,8 @@ def allowed(name, url):
 
 
 class Website:
-    def __init__(self, stack, app, accounts):
+    def __init__(self, stack, app, accounts, pool):
+        self.pool = pool
         self.accounts = accounts
         self.stack = stack
         self.app = app
@@ -123,6 +124,20 @@ class Website:
             if view is None or name != self.name:
                 return reply(None)
 
+            def save(value, expiry, check=None):
+                if self.view is not view:
+                    return reply(None)
+                try:
+                    if check:
+                        profile = json.loads(check.result())
+                        if profile.get('code') != 200 or not ((profile.get('account') or {}).get('id')
+                                                             or (profile.get('profile') or {}).get('userId')):
+                            return reply('unverified')
+                    self.accounts.save(name, value, expiry)
+                    return reply('ok')
+                except Exception:
+                    return reply(None)
+
             def remember(manager, result, *unused):
                 try:
                     cookies = manager.get_cookies_finish(result)
@@ -130,9 +145,14 @@ class Website:
                         return reply(None)
                     cookie = next(c for c in cookies if c.get_name() == key)
                     until = cookie.get_expires()
-                    self.accounts.save(name, cookie.get_value(),
-                                       until.to_unix() if until else int(time.time()) + 2592000)
-                    return reply("ok")
+                    expiry = until.to_unix() if until else int(time.time()) + 2592000
+                    value = cookie.get_value()
+                    if name == 'netease':
+                        query = '{"op":"profile","fields":{}}'
+                        self.pool.submit(catalog, query, candidate=value).add_done_callback(
+                            lambda job: GLib.idle_add(save, value, expiry, job))
+                        return
+                    return save(value, expiry)
                 except (GLib.Error, StopIteration, ValueError, OSError):
                     return reply(None)
             view.get_context().get_cookie_manager().get_cookies(origin, None, remember, None)
@@ -179,6 +199,10 @@ class Website:
             context = WebKit2.WebContext.new_ephemeral()
             context.connect("download-started", lambda _, item: item.cancel())
             view = WebKit2.WebView.new_with_context(context)
+            if args.get('verify'):
+                view.get_settings().set_media_playback_requires_user_gesture(True)
+                view.set_is_muted(True)
+                view.get_settings().set_enable_webgl(False)
             view.connect("permission-request", lambda _, req: (req.deny(), True)[1])
             view.connect("context-menu", lambda *_: True)
             view.connect("close", lambda *_: self.dismiss(True) if view == self.view else None)

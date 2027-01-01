@@ -113,6 +113,8 @@ class Login:
             self.active.pop(name, None)
             if code == (86038 if bili else 800):
                 return 'expired'
+            if not bili and code == 8821:
+                return 'official-login'
             if code != (0 if bili else 803):
                 return 'rejected'
             value, ttl = cookie_value(headers + [data.get('cookie')], token_name)

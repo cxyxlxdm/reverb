@@ -5,7 +5,8 @@
 let activeSite, openingSite=false;
 const siteBar=$('#siteBar');
 const siteCall=(cmd,provider='',url='')=>call('website',JSON.stringify({
-  cmd,provider,url,hide:t('returnApp'),end:t('endSession')
+  cmd,provider,url,verify:!!activeSite?.verify,
+  hide:t(activeSite?.verify?'saveVerified':'returnApp'),end:t('endSession')
 }));
 function siteEnabled(provider) {
   return !!state.consent && !!state.prefs[provider==='bilibili'?'bilibili':'music'];
@@ -14,21 +15,30 @@ function siteEvent(event) {
   siteBar.hidden=true;
   if (event==='end') activeSite=null;
   if (event!=='hide' || !activeSite) return;
-  const {provider,title}=activeSite;
+  const {provider,title,verify,after}=activeSite;
+  const owner=activeSite;
+  const remember=async()=>{
+    if (owner.saving || owner!==activeSite) return;
+    owner.saving=true;
+    try {
+      const result=await siteCall('remember',provider);
+      if (activeSite!==owner) return;
+      if (result!=='ok') return notice('verifyFailed');
+      sitePages[provider]={};
+      await endSite();
+      refreshView();
+      notice('loginSaved');
+      after?.();
+    } catch {if (owner===activeSite) notice(verify?'verifyFailed':'loginError');}
+    finally {owner.saving=false;}
+  };
   siteBar.replaceChildren(glyph(provider==='bilibili'?'play':'music'),
     node('strong',t(provider)+'  ·  '+title),
     command('backSite',()=>openSite(provider,'',title)),
-    command('rememberLogin',async()=>{
-      try {
-        await siteCall('remember',provider);
-        sitePages[provider]={};
-        await endSite();
-        refreshView();
-        notice('loginSaved');
-      } catch {notice('loginError');}
-    }),
+    command(verify?'saveVerified':'rememberLogin',remember),
     action('endSession','close',endSite));
   siteBar.hidden=false;
+  if (verify) remember();
 }
 function accountStatus(name) {
   const status=node('small'),forget=command('forgetLogin',()=>confirmAction('forgetLogin',async()=>{
@@ -54,17 +64,17 @@ async function endSite() {
   try {await siteCall('end');} catch {notice('siteError');}
   siteEvent('end');
 }
-async function openSite(provider,url,title,item) {
+async function openSite(provider,url,title,item,verify=false,after) {
   if (openingSite || !siteEnabled(provider)) return;
   if (activeSite && activeSite.provider!==provider) {
-    return confirmAction('endSession',async()=>{await endSite();await openSite(provider,url,title,item);},t('switchSite'));
+    return confirmAction('endSession',async()=>{await endSite();await openSite(provider,url,title,item,verify,after);},t('switchSite'));
   }
   openingSite=true;
   try {
     sheet.close();
     audio?.pause();
     const old=activeSite;
-    activeSite={provider,title};
+    activeSite=url?{provider,title,verify,after}:old;
     try {
       await siteCall(url?'open':'resume',provider,url);
     } catch (error) {activeSite=old;throw error;}

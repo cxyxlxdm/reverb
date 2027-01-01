@@ -170,12 +170,13 @@
         const fakeVideo={bvid:'BV1111111111',title:'<em>海</em>岸',duration:80,owner:{name:'River',mid:12},
           pages:[{page:1,cid:101,part:'Intro',duration:20},{page:2,cid:102,part:'Main',duration:60}]};
         const song={id:99,name:'Sea',dt:62000,ar:[{id:5,name:'Artist'}]};
-        let uploadCalls=0;
+        let uploadCalls=0,needOfficial=false,resumed=false;
         let cancelled=false,opened='',resolveSlow,streamId,phase,position=0;
         call=async(op,data)=>{
           if (op==='login') {
             const cmd=JSON.parse(data).cmd;
             if (cmd==='cancel') cancelled=true;
+            if (needOfficial && cmd==='poll') return 'official-login';
             return cmd==='begin'?'https://example.org/login-fixture':'waiting';
           }
           if (op==='website' && JSON.parse(data).cmd==='saved') return 'yes';
@@ -268,6 +269,16 @@
           check($('.qrLogin canvas').width>120 && !JSON.stringify(state).includes('login-fixture'),'qr-canvas');
           sheet.close();
           await until(()=>cancelled,'qr-cancel');
+          needOfficial=true;
+          signIn('netease',()=>{resumed=true;});
+          await until(()=>$('.qrLogin .primary:not([hidden])')?.textContent===t('verifyOnline'),'official-step');
+          check($('.qrLogin canvas').hidden && $('.qrLogin p').textContent.includes('8821'),'official-code');
+          $('.qrLogin .primary:not([hidden])').click();
+          await until(()=>opened===cloudHome+'login' && activeSite?.verify,'official-page');
+          check(!resumed,'official-await-confirmation');
+          siteEvent('hide');
+          await until(()=>resumed && !activeSite,'official-resume');
+          opened='';needOfficial=false;
           accountPage('dailyMusic');
           await ready('netease');
           check(sitePages.netease.items[0].id==='99','daily-songs');

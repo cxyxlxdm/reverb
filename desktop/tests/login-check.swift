@@ -104,7 +104,7 @@ final class Panel: NSObject {
         image.image = nil
         verified = ["verified","persistent","played"].contains(value)
         if verified {button.isEnabled = false}
-        let results = ["persistent":"已验证重启恢复，临时登录已清除","played":"登录、重启恢复及引导连播通过，已清除",
+        let results = ["official-login":"网易云 8821，请改用官网验证","persistent":"已验证重启恢复，临时登录已清除","played":"登录、重启恢复及引导连播通过，已清除",
                        "restore-error":"登录已通过，重启恢复未通过","play-error":"登录及恢复已通过，连播未通过",
                        "storage-error":"无法保存登录，请检查钥匙串","clear-error":"未能清除临时登录",
                        "invalid-qr":"平台未签发有效二维码，请刷新","rejected":"平台未确认，请检查手机提示",

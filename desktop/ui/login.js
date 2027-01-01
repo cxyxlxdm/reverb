@@ -43,6 +43,13 @@ function signIn(provider,after) {
     try {
       const result=await send(first?'begin':'poll');
       if (!visible()) return cancel();
+      if (result==='official-login' && provider==='netease') {
+        retry('qrOfficial');
+        refresh.hidden=true;
+        official.className='primary';
+        official.textContent=t('verifyOnline');
+        return;
+      }
       const failure={'invalid-qr':'qrInvalid','no-session':'qrNoSession','storage-error':'qrStorage',
         'rejected':'qrRejected','expired':'qrExpired'}[result];
       if (failure) return retry(failure);
@@ -67,10 +74,12 @@ function signIn(provider,after) {
   const refresh=command('qrRefresh',()=>signIn(provider,after),'primary');
   refresh.hidden=canvas.hidden=true;
   status.setAttribute('role','status');
-  box.append(canvas,status,refresh,node('small',t('qrInfo')),command('siteAccount',()=>{
+  const official=command('siteAccount',()=>{
     cancel();
-    openSite(provider,provider==='bilibili'?biliHome:cloudHome,t(provider));
-  },'soft'));
+    const verify=provider==='netease';
+    openSite(provider,verify?cloudHome+'login':biliHome,t(provider),null,verify,after);
+  },'soft');
+  box.append(canvas,status,refresh,node('small',t('qrInfo')),official);
   modal(label,box);
   activeLogin={cancel};
   // A close event from the previous dialog may still be queued when we reopen it.

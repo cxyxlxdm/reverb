@@ -37,6 +37,10 @@ for name, (cookie, _, _) in SCOPES.items():
             assert vault.read(name) is None
             assert send('poll') == 'saved' and send('poll') == 'expired'
         assert marker not in vault.path(name).read_text()
+        if not bili:
+            with patch('login.request', side_effect=[(challenge, []), (dict(code=8821), [])]):
+                assert key in send('begin')
+                assert send('poll') == 'official-login' and vault.read(name) == marker
     else:
         assert vault.read(name) == marker
         vault.forget(name)

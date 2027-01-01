@@ -93,6 +93,7 @@ sealed partial class Reverb
         if (code == (bili ? 86090 : 802)) return "confirm";
         challenges.Remove(name);
         if (code == (bili ? 86038 : 800)) return "expired";
+        if (!bili && code == 8821) return "official-login";
         if (code != (bili ? 0 : 803)) return "rejected";
         if (!bili && root.TryGetProperty("cookie", out var raw) && raw.ValueKind == JsonValueKind.String)
             headers.Add(raw.GetString()!);

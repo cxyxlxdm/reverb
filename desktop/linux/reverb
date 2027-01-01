@@ -161,7 +161,7 @@ class Reverb:
         self.playback = Playback(UI)
         self.accounts = Sessions(HOME)
         self.login = Login(self.accounts)
-        self.website = provider.Website(stack, self.view, self.accounts)
+        self.website = provider.Website(stack, self.view, self.accounts, self.pool)
         self.window.add(stack)
         self.view.load_uri(PAGE)
         self.window.show_all()

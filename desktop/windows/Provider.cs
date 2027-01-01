@@ -35,7 +35,7 @@ sealed partial class Reverb
     }
 
     Sessions Accounts => new(home);
-    async Task<string> Catalog(string data)
+    async Task<string> Catalog(string data, string? candidate = null)
     {
         if (data.Length > 32768) throw new IOException();
         using var doc = JsonDocument.Parse(data);
@@ -57,7 +57,7 @@ sealed partial class Reverb
         if (!consent) throw new IOException();
         if (op is "songStream" or "videoStream" or "daily" or "profile" or "mine" or "myCollection" or "following" or "biliProfile" or "creators") {
             var name = bili ? "bilibili" : "netease";
-            if (Accounts.Read(name) is string token)
+            if ((op == "profile" && candidate != null ? candidate : Accounts.Read(name)) is string token)
                 req.Headers.Add("Cookie", Sessions.Scope(name).key + "=" + token);
             else if (op is not ("songStream" or "videoStream")) throw new IOException();
         }
@@ -124,6 +124,16 @@ sealed partial class Reverb
             if (!consent || siteView != active) throw new IOException();
             var cookie = cookies.First(c => c.Name == key);
             var until = cookie.IsSession ? DateTimeOffset.UtcNow.AddDays(30) : new DateTimeOffset(cookie.Expires);
+            if (name == "netease") {
+                using var result = JsonDocument.Parse(await Catalog("""{"op":"profile","fields":{}}""", cookie.Value));
+                if (!consent || siteView != active) throw new IOException();
+                var profile = result.RootElement;
+                bool HasId(string field, string id) => profile.TryGetProperty(field, out var obj)
+                    && obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(id, out var value)
+                    && long.TryParse(value.ToString(), out var number) && number > 0;
+                if (profile.GetProperty("code").GetInt32() != 200 || !(HasId("account", "id") || HasId("profile", "userId")))
+                    return "unverified";
+            }
             Accounts.Save(name, cookie.Value, until.ToUnixTimeSeconds());
             return "ok";
         }
@@ -169,6 +179,8 @@ sealed partial class Reverb
                     cookie.IsHttpOnly = true;
                     manager.AddOrUpdateCookie(cookie);
                 }
+                if (root.TryGetProperty("verify", out var verify) && verify.ValueKind == JsonValueKind.True)
+                    web.IsMuted = true;
                 web.Settings.IsWebMessageEnabled = false;
                 web.Settings.AreHostObjectsAllowed = false;
                 web.Settings.AreDevToolsEnabled = false;
