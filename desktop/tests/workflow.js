@@ -68,6 +68,10 @@
       go('inbox');
       check(document.querySelectorAll('.episode').length===2,'inbox');
       const [first,second]=allEpisodes();
+      $('#content [data-action=multi]').click();
+      $('#sheet [data-action=allSelected]').click();
+      $('#sheet [data-action=queueAdd]').click();
+      check(state.queue.length===2 && state.queue[0].media===first.media,'queue-batch');
       toggleFavorite(first);
       enqueue(second);
       enqueue(first,true);
@@ -102,9 +106,13 @@
       await until(()=>$('#content [data-action=deleteReading]'),'chapter-save');
       playerPage('transcript');
       await until(()=>document.querySelectorAll('.cue').length===2,'vtt-fetch');
+      const follow=$('[data-action=followText]');
+      follow.click();
+      check(follow.classList.contains('active'),'follow');
       const filter=$('.reading input');
       filter.value='Waves';
-      filter.oninput();
+      filter.dispatchEvent(new Event('input'));
+      check(!follow.classList.contains('active'),'manual-search');
       check(document.querySelectorAll('.cue').length===1 && $('.cue.current')?.dataset.cue==='8','vtt-search');
       $('#content [data-action=saveReading]').click();
       await until(()=>$('#content [data-action=deleteReading]'),'text-save');
@@ -120,7 +128,7 @@
       $('#sheet [data-action=save]').click();
       check(state.notes[0].at===8,'note');
       $('#content [data-action=edit]').click();
-      $('#sheet input').value='Updated';
+      $('#sheet textarea').value='Updated';
       $('#sheet [data-action=save]').click();
       check(state.notes[0].text==='Updated' && state.notes[0].at===8,'edit-note');
       annotate(true);

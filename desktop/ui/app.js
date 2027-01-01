@@ -153,8 +153,9 @@ function showFeed(feed) {
   filter.type='search';
   filter.placeholder=t('episodeResults');
   const list=node('div');
-  filter.oninput=()=>{list.replaceChildren();episodes(entries.filter(e=>matches(filter.value,e.title)),list);};
-  content.append(row(node('h2',t('episodeResults')+' · '+entries.length),filter),list);
+  const visible=()=>entries.filter(e=>matches(filter.value,e.title));
+  filter.oninput=()=>{list.replaceChildren();episodes(visible(),list);};
+  content.append(row(node('h2',t('episodeResults')+' · '+entries.length),filter,action('multi','check',()=>batchQueue(visible()))),list);
   episodes(entries,list);
 }
 function submit(event) {

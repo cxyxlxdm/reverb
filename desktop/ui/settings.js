@@ -170,6 +170,7 @@ function pickSections(payload,restore) {
       return exportText('json',JSON.stringify(selection));
     }
     try {
+      if (busy || jobs.size) {sheet.close();return notice('downloading');}
       const next=mergeBackup(selection);
       state=next;
       if (!audio) current=state.history[0];
@@ -178,7 +179,7 @@ function pickSections(payload,restore) {
       save();
       library(section);
       updateControls();
-    } catch {notice('restoreError');}
+    } catch {sheet.close();notice('restoreError');}
   },'primary');
   for (const [k,field] of Object.entries(backupSections)) {
     const part=subset(payload,[k]);
@@ -196,7 +197,7 @@ function pickSections(payload,restore) {
     lines.push(row(node('span',t(k)),input));
   }
   if (!lines.length) return notice('emptyList');
-  modal(title,...lines,node('p',t('restoreHelp')),row(node('span'),command('cancel',()=>sheet.close()),apply));
+  modal(restore?'mergeParts':'backupParts',...lines,node('p',t('restoreHelp')),node('small',t('readingPrivacy')),row(node('span'),command('cancel',()=>sheet.close()),apply));
 }
 async function exportFile(type) {
   try {
@@ -275,7 +276,7 @@ function settings() {
     })),
     link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
   block('aboutApp',[['brand',node('small','Desktop Preview 0.3')],link('privacyTitle',()=>{
-    modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),
+    modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);
 }

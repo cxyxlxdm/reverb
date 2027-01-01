@@ -103,6 +103,62 @@ function options(e) {
   actions.push(command('shareImage',()=>sharePoster(e)));
   modal('moreActions',node('strong',e.title),...actions);
 }
+function batchQueue(entries) {
+  const available=entries.filter(e=>!e.live);
+  const selected=new Set();
+  const filter=node('input'),list=node('div','','batch');
+  filter.type='search';
+  filter.placeholder=t('episodeResults');
+  const submit=command('queueAdd',()=>{
+    const fresh=available.filter(e=>selected.has(e.media));
+    state.queue=unique([...state.queue,...fresh],'media');
+    changed();
+  },'primary');
+  const all=command('allSelected',()=>{
+    const subset=visible();
+    const remove=subset.every(e=>selected.has(e.media));
+    for (const e of subset) {
+      if (remove) selected.delete(e.media);else selected.add(e.media);
+    }
+    render();
+  });
+  const visible=()=>available.filter(e=>matches(filter.value,e.show,e.title));
+  function update() {
+    submit.disabled=!selected.size;
+    submit.textContent=t('queueAdd')+' · '+selected.size;
+  }
+  function render() {
+    list.replaceChildren();
+    const rows=visible();
+    all.disabled=!rows.length;
+    let start=0;
+    function more() {
+      for (const entry of rows.slice(start,start+80)) {
+        const input=node('input');
+        input.type='checkbox';
+        input.checked=selected.has(entry.media);
+        input.onchange=()=>{
+          if (input.checked) selected.add(entry.media);else selected.delete(entry.media);
+          update();
+        };
+        const label=node('label');
+        label.append(input,node('span',entry.title));
+        list.append(label);
+      }
+      start+=80;
+      if (start<rows.length) {
+        const next=command('more',()=>{next.remove();more();});
+        list.append(next);
+      }
+    }
+    more();
+    if (!rows.length) list.append(node('p',t('noMatch')));
+    update();
+  }
+  filter.oninput=render;
+  modal('multi',row(filter,all),list,row(node('span'),command('cancel',()=>sheet.close()),submit));
+  render();
+}
 function episodes(entries,parent=content,byDate=false) {
   const list=node('div','','episodes');
   if (!entries.length) {parent.append(node('p',t('emptyList')));return;}
@@ -196,7 +252,8 @@ function inbox() {
     return (!hideFinished || !state.played.includes(e.media)) && (!onlyOffline || localUri(e)) && (!budget || (left>0 && left<=budget*60*parseFloat(state.prefs.speed)));
   });
   const unfinished=command('unplayedOnly',()=>{hideFinished=!hideFinished;inbox();},hideFinished?'active':'');
-  content.append(row(node('h2',t('inbox')+' · '+entries.length),unfinished,offline,limits));
+  content.append(row(node('h2',t('inbox')+' · '+entries.length),unfinished,offline,limits,
+    action('multi','check',()=>batchQueue(entries))));
   if (entries.length) episodes(entries,content,true);
   else content.append(node('p',t('noSubs')));
 }
@@ -272,6 +329,7 @@ function library(key) {
       state[id]=state[id].filter(e=>!entries.includes(e));
       changed();
     })));
+    if (id!=='queue' && entries.some(e=>!e.live)) heading.append(command('multi',()=>batchQueue(entries)));
     if (id==='queue' && !entries.length) content.append(node('p',t('emptyQueue')));
     else episodes(entries);
   }

@@ -56,9 +56,9 @@ def compare(extracted):
     assert not list(extracted.rglob("*.pdb"))
 
 
-def main():
-    if OUT.exists():
-        shutil.rmtree(OUT)
+def prepare_ui():
+    if UI.exists():
+        shutil.rmtree(UI)
     shutil.copytree(BASE / "ui", UI)
     icon = (ROOT / "site/reverb/icon.png").read_bytes()
     (UI / "icon.png").write_bytes(icon)
@@ -77,6 +77,13 @@ def main():
     labels = {key: [text] + [table[text] for table in translations.values()] for key, text in keys.items()}
     catalog = dict(seeds=seeds, stations=stations, labels=labels)
     (UI / "seeds.js").write_text("const catalog = " + json.dumps(catalog) + ";\n", encoding="utf8")
+
+
+def main():
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    prepare_ui()
+    icon = (UI / "icon.png").read_bytes()
     if sys.platform == "win32":
         arch = os.getenv("RUNNER_ARCH", platform.machine()).lower()
         rid = "win-arm64" if arch == "arm64" else "win-x64"

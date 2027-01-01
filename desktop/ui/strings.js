@@ -76,6 +76,8 @@ Object.assign(messages, catalog.labels, {
   badReading:['无法读取稿件，请检查格式或大小。','無法讀取文稿，請檢查格式或大小。','Check the transcript format and size.','Vérifiez le format et la taille du texte.','Comprueba el formato y el tamaño del texto.'],
   channelHelp:['按频道累计播放的内容时长，含导入的设备记录。','依頻道累計播放的內容時長，含匯入的裝置紀錄。','Podcast time played by channel, including imported device totals.','Durée des podcasts par chaîne, y compris les appareils importés.','Duración reproducida por canal, incluidos los dispositivos importados.'],
   dayHelp:['按日期统计实际收听时间，包含音乐。','依日期統計實際收聽時間，包含音樂。','Listening time by date, including music.','Temps d’écoute par date, musique comprise.','Tiempo de escucha por fecha, incluida la música.'],
+  followText:['跟随播放','跟隨播放','Follow playback','Suivre la lecture','Seguir reproducción'],
+  readingPrivacy:['离线稿件仅存本机。导出频道时长会包含用于合并记录的随机安装标识。','離線文稿僅存本機。匯出頻道時長會包含用於合併紀錄的隨機安裝識別碼。','Offline transcripts stay on this device. Channel time exports include a random installation ID to merge records.','Les textes hors ligne restent sur cet appareil. Les durées par chaîne exportées incluent un identifiant d’installation aléatoire pour la fusion.','Los textos sin conexión se guardan en el dispositivo. Los tiempos por canal exportados incluyen un identificador aleatorio de instalación para combinar registros.'],
   seconds:['秒','秒','s','s','s'], stationAdd:['添加电台','加入電台','Add station','Ajouter une station','Añadir emisora'],
   copied:['导入的是副本，删除不会影响原文件。','匯入的是副本，刪除不影響原始檔案。','Removing imported copies leaves the originals intact.','La suppression des copies conserve les originaux.','Eliminar las copias no afecta a los originales.'],
   budget:['剩余时间','剩餘時間','Time remaining','Temps restant','Tiempo restante'],

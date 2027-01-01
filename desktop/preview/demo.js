@@ -1,0 +1,63 @@
+// 代替宿主。init 在第一个 await 处交还执行权，示例加载后才会开始渲染。
+const demoFiles=new Map();
+function sampleFeed(show) {
+  const episodes=['认识余音','从发现到订阅','留下一枚听觉印记'].map((title,i)=>({
+    title,media:show.source+'#demo'+i,duration:'32',sample:true,date:Date.now()-i*86400000,
+    summary:'播放时可以切换倍速、写批注、添加印记，或设置睡眠定时。试试点击封面。'
+  }));
+  return {...show,episodes,summary:'这里展示的是示例单集。所有音频均为余音内置的使用引导。'};
+}
+async function call(op,data) {
+  if (op==='load') {
+    const feeds=catalog.seeds['cn:0'].slice(0,5).map(sampleFeed);
+    const history=feeds.map((f,i)=>({...feedEntries(f)[0],position:10+i,total:32,updated:Date.now()}));
+    const listenStats=feeds.map((f,i)=>({key:f.source,feedUrl:f.source,title:f.title,perDevice:{demo:(5-i)*865000}}));
+    const notes=[{id:'demo',entry:history[0],at:8,text:'点左边的句子可以回听，点笔形图标可以从这一秒开始写笔记。',date:Date.now()}];
+    return JSON.stringify({consent:1,feeds,history,notes,listenStats,queue:[history[1]],favorites:history.slice(0,2),
+      prefs:{language:'zh-Hans',region:'cn'}});
+  }
+  if (op==='files') return '{}';
+  if (op==='save' || op==='delete') return 'ok';
+  if (op==='reading') {
+    const {key,action,text}=JSON.parse(data);
+    if (action==='load') return demoFiles.get(key)??JSON.stringify([
+      {start:0,text:'欢迎体验余音桌面版。以下是演示用的时间标记。'},
+      {start:5,text:'试着搜索一句话，或点这里从第 5 秒开始播放。'},
+      {start:10,text:'用右侧的笔形图标记下这一刻。'},
+      {start:16,text:'切到简介再回来，草稿仍留在本次会话。'},
+      {start:23,text:'选择保存过的笔记，就能导出 Markdown 文件。'},
+      {start:29,text:'试试切换深色模式，或打开收听时长。'}
+    ]);
+    if (action==='save') demoFiles.set(key,text);
+    if (action==='delete') demoFiles.set(key,'');
+    if (action==='clear') demoFiles.clear();
+    return 'ok';
+  }
+  if (op==='export') {
+    const {type,text}=JSON.parse(data);
+    const link=node('a');
+    link.href=type==='png'?'data:image/png;base64,'+text:'data:text/plain;charset=utf-8,'+encodeURIComponent(text);
+    link.download='Reverb-demo.'+type;
+    link.click();
+    return 'ok';
+  }
+  throw Error('offline');
+}
+localUri=e=>e.sample||e.guide?'AUDIO_DATA':'';
+openFeed=async(show,add=false)=>{
+  const known=catalog.seeds['cn:0'].find(f=>f.source===show.source)||show;
+  const entry=state.feeds.find(f=>f.source===show.source)||sampleFeed(known);
+  if (add && !state.feeds.includes(entry)) state.feeds.unshift(entry);
+  showFeed(entry);
+};
+$('#demoOpen').onclick=()=>{current ||= state.history[0]||guide;playerPage();};
+$('#demoRead').onclick=()=>{
+  current ||= state.history[0]||guide;
+  playerPage('transcript');
+  setTimeout(()=>$('.reader [data-action=notebook]')?.click(),0);
+};
+$('#demoStats').onclick=()=>{tab='library';library('stats');};
+$('#demoTheme').onclick=()=>{
+  state.prefs.theme=document.documentElement.classList.contains('dark')?'light':'dark';
+  applyTheme();
+};

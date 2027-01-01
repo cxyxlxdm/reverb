@@ -194,5 +194,8 @@
   "emptyStats": "还没有收听记录",
   "shareImage": "分享图片",
   "saveImage": "保存图片",
-  "shareMoment": "分享此刻"
+  "shareMoment": "分享此刻",
+  "multi": "选择多集",
+  "mergeParts": "选择要合并的内容",
+  "backupParts": "选择要备份的内容"
 }

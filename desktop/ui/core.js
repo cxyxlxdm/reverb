@@ -3,24 +3,6 @@
 const $ = sel => document.querySelector(sel);
 const content = $('#content');
 const privacy = $('#privacy');
-const bridge = window.chrome?.webview || window.webkit.messageHandlers.reverb;
-const pending = new Map();
-let sequence = 0;
-window.receive = ({id, value}) => {
-  const request = pending.get(id);
-  if (!request) return;
-  pending.delete(id);
-  value === null ? request.reject(Error('network')) : request.resolve(value);
-};
-window.chrome?.webview?.addEventListener('message', e => window.receive(e.data));
-function call(op, data = '') {
-  return new Promise((resolve, reject) => {
-    const id = ++sequence;
-    pending.set(id, {resolve, reject});
-    bridge.postMessage(JSON.stringify({id, op, data}));
-  });
-}
-
 const paths = {
   compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM16 8l-3 6-5 2 2-5Z',
   clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
@@ -127,8 +109,8 @@ function confirmAction(key,fn,text=t('irreversible')) {
     command(key,()=>{ sheet.close(); fn(); },'danger')));
 }
 function ask(key,fn,value='') {
-  const field = node('input');
-  field.maxLength=500;
+  const field = node(key==='edit'?'textarea':'input');
+  field.maxLength=key==='edit'?8000:500;
   field.value=value;
   field.placeholder=t(key);
   const submit=()=>{
@@ -136,7 +118,7 @@ function ask(key,fn,value='') {
     sheet.close();
     fn(field.value.trim());
   };
-  field.onkeydown=e=>{if (!e.isComposing && e.key==='Enter') submit();};
+  field.onkeydown=e=>{if (!e.isComposing && e.key==='Enter' && (key!=='edit'||e.ctrlKey||e.metaKey)) submit();};
   modal(key,field,row(node('span'),command('save',submit,'primary')));
   field.focus();
 }

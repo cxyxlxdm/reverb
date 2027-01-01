@@ -133,7 +133,19 @@ async function cues(container,kind) {
     } catch {notice('badReading');}
     finally {input.value='';}
   };
-  let offline=false;
+  let offline=false,following=false;
+  const follow=action('followText','play',()=>{
+    following=!following;
+    follow.classList.toggle('active',following);
+    if (following) {filter.value='';filter.oninput();}
+  });
+  function detach() {
+    following=false;
+    follow.classList.remove('active');
+  }
+  page.onwheel=detach;
+  page.ontouchstart=detach;
+  filter.addEventListener('input',detach);
   async function persist(raw,records) {
     if (!valid()) return;
     try {
@@ -145,13 +157,14 @@ async function cues(container,kind) {
     } catch {notice('storage');}
   }
   function empty(reason) {
+    container.followAt=null;
     tools.replaceChildren(row(node('strong',entry.title),...(transcript?[importButton,toggle]:[])));
     body.replaceChildren(node('p',t(reason)));
     if (transcript && reason!=='readingHelp') body.append(node('p',t('readingHelp')));
   }
   function render(raw,records) {
     const controls=[];
-    if (transcript) controls.push(importButton,toggle);
+    if (transcript) controls.push(follow,importButton,toggle);
     if (raw) controls.push(offline?action('deleteReading','close',()=>confirmAction('deleteReading',async()=>{
       try {
         await readingFile('delete',key);
@@ -166,23 +179,43 @@ async function cues(container,kind) {
     filter.oninput=()=>{
       const shown=records.filter(c=>matches(filter.value,c.text));
       body.replaceChildren();
-      let count=0;
+      let count=0,last=-1;
+      // 长稿按播放位置切窗口，拖到末尾不必先渲染此前的几千行。
+      container.followAt=position=>{
+        if (!following || !shown.length) return;
+        let low=0,high=shown.length;
+        while (low<high) {
+          const mid=(low+high)>>>1;
+          if (shown[mid].at<=position) low=mid+1;else high=mid;
+        }
+        const index=Math.max(0,low-1);
+        if (last===index) return;
+        last=index;
+        if (!body.querySelector('[data-line="'+index+'"]')) {
+          body.replaceChildren();
+          count=Math.max(0,index-45);
+          if (count) body.append(action('goBack','up',()=>{detach();filter.oninput();$('main').scrollTop=0;}));
+          more();
+        }
+        body.querySelector('[data-line="'+index+'"]')?.scrollIntoView({block:'center',behavior:'smooth'});
+      };
       function more() {
-        for (const cue of shown.slice(count,count+160)) {
+        for (const [i,cue] of shown.slice(count,count+160).entries()) {
           const el=button(time(cue.at)+'   '+cue.text,()=>replay(entry,cue.at),'cue');
           el.dataset.cue=cue.at;
+          el.dataset.line=count+i;
           const line=row(el);
           if (transcript) line.append(action('atCue','note',()=>{showNotesPanel(true);pin(cue.at);}));
           body.append(line);
         }
         count+=160;
         if (count<shown.length) {
-          const next=command('more',()=>{next.remove();more();});
+          const next=command('more',()=>{next.remove();more();timeline();});
           body.append(next);
         }
-        timeline();
       }
       more();
+      timeline();
       if (!shown.length) body.append(node('p',t('noMatch')));
     };
     filter.oninput();

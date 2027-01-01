@@ -92,6 +92,7 @@ function timeline() {
       $('#bigTime').textContent=time(position);
       $('#bigTotal').textContent=time(total);
     }
+    content.querySelector('.split')?.followAt?.(position);
     const lines=content.querySelectorAll('[data-cue]');
     let active;
     for (const el of lines) if (+el.dataset.cue<=position) active=el;
