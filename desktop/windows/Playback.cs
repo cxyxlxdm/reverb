@@ -44,7 +44,7 @@ sealed partial class Reverb
             StopNative();
             track = id;
             ready = false;
-            terminal = null;
+            terminal = playbackCode = null;
             var player = native = new MediaPlayer { AutoPlay = false };
             void Update(Action action) {
                 if (!IsDisposed && IsHandleCreated)
@@ -71,7 +71,7 @@ sealed partial class Reverb
             case "play": terminal = null; native.Play(); break;
             case "pause": native.Pause(); break;
             case "stop": StopNative(); break;
-            case "seek": session.Position = TimeSpan.FromSeconds(Math.Max(0, Value())); break;
+            case "seek": terminal = null; session.Position = TimeSpan.FromSeconds(Math.Max(0, Value())); break;
             case "volume": native.Volume = Math.Clamp(Value(), 0, 1); break;
             case "rate": session.PlaybackRate = Math.Clamp(Value(), .5, 3); break;
             case "status":

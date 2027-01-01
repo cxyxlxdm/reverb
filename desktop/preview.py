@@ -35,7 +35,7 @@ def main():
     html = html.replace('src="reverb.svg"', 'src="' + data('reverb.svg', 'image/svg+xml') + '"')
     html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + css + '</style>')
     html = html.replace('<body>', '''<body>
-<div id="demo">离线体验 · 示例数据 · 刷新后重置
+<div id="demo">离线体验 · 仅播放内置引导音频
 <button id="demoBili">哔哩哔哩</button><button id="demoCloud">网易云音乐</button>
 <button id="demoOpen">播放器</button><button id="demoRead">逐字稿与笔记</button>
 <button id="demoStats">收听时长</button><button id="demoTheme">切换明暗</button></div>''')

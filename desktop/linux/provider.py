@@ -113,9 +113,7 @@ class Website:
             return
         if cmd == "open" and not self.view and allowed(name, args["url"]):
             token = self.accounts.read(name)
-            if private and not token:
-            raise ValueError()
-        if token:
+            if token:
                 self.run(json.dumps(dict(args, cmd="prepare")))
                 view = self.view
                 cookie = Soup.Cookie.new(key, token, domain, "/", -1)

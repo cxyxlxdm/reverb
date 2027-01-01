@@ -52,10 +52,26 @@ async function call(op,data) {
   }
   throw Error('offline');
 }
+// Browser preview only. All sample tracks use the packaged spoken guide.
 const previewSelect=select;
 select=(entry,list)=>{
-  if (siteTrack(entry)) return modal('play',node('p',t('demoSite')));
+  if (siteTrack(entry) && !findEntry(state.lyrics,entry)) {
+    state.lyrics.push({media:entry.media,text:[
+      '[00:00]离线预览 · 当前播放余音内置引导音频',
+      '[00:04]这里用时间标记演示同步高亮',
+      '[00:08]点击任意一行，可跳到相应时间',
+      '[00:12]暂停和继续播放时，高亮会跟随进度',
+      '[00:16]也可以在底栏拖动进度条',
+      '[00:20]下一首会沿用当前页面',
+      '[00:24]试试切换上一首和下一首',
+      '[00:28]演示即将结束'
+    ].join('\n')});
+  }
   return previewSelect(entry,list);
+};
+ProviderAudio=class extends Audio {
+  constructor() {super(localUri({guide:true}));}
+  dispose() {this.pause();this.removeAttribute('src');this.load();}
 };
 localUri=e=>e.sample||e.guide?'AUDIO_DATA':'';
 openFeed=async(show,add=false)=>{
@@ -78,10 +94,10 @@ $('#demoTheme').onclick=()=>{
 
 $('#demoBili').onclick=()=>{
   if (!state.prefs.bilibili) return notice('disabledSite');
-  tab='library';library('bilibili');searchVideos('');
+  state.queue=[];tab='library';library('bilibili');searchVideos('');
 };
 $('#demoCloud').onclick=()=>{
   if (!state.prefs.music) return notice('disabledSite');
-  musicTab='online';musicSource='netease';tab='library';library('music');
+  state.queue=[];musicTab='online';musicSource='netease';tab='library';library('music');
   sitePages.netease={};openCollection(siteItem('playlist','600','通勤'));
 };

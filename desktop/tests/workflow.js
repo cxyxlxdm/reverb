@@ -72,19 +72,27 @@
         if (headless && progress.code?.endsWith('-C00D36FA')) {
           check(progress.phase==='error','no-output');
         } else {
-        check(progress.phase==='paused' && progress.duration>3,'native-open-'+progress.phase+'-'+progress.code);
-        await native('play');
-        for (let i=0;i<70;i++) {
-          await new Promise(r=>setTimeout(r,100));
-          progress=JSON.parse(await native('status'));
-          if (progress.phase==='error' || progress.phase==='playing' && progress.position>.2) break;
-        }
-        check(progress.phase==='playing' && progress.position>0,'native-progress-'+progress.phase+'-'+progress.position+'-'+progress.code);
-        await native('pause');
-        await native('seek',{value:2});
-        await native('rate',{value:1.5});
+          check(progress.phase==='paused' && progress.duration>3,'native-open-'+progress.phase+'-'+progress.code);
+          await native('play');
+          for (let i=0;i<70;i++) {
+            await new Promise(r=>setTimeout(r,100));
+            progress=JSON.parse(await native('status'));
+            if (progress.phase==='error' || progress.phase==='playing' && progress.position>.2) break;
+          }
+          check(progress.phase==='playing' && progress.position>0,'native-progress-'+progress.phase+'-'+progress.position+'-'+progress.code);
+          await native('pause');
+          await native('rate',{value:1.5});
+          await native('seek',{value:progress.duration-1.2});
+          await native('play');
+          for (let i=0;i<65;i++) {
+            await new Promise(r=>setTimeout(r,100));
+            progress=JSON.parse(await native('status'));
+            if (progress.phase==='error' || progress.phase==='ended') break;
+          }
+          check(progress.phase==='ended','native-eos-'+progress.phase);
         }
         await native('stop');
+        check(await native('play').then(()=>false,()=>true),'stale-player');
         document.title='TEST-WAIT-website';
         for (const url of ['https://music.163.com.evil.org/','https://a@music.163.com/','http://music.163.com/',
           'file:///etc/passwd','https://music.163.com:8443/','https://www.bilibili.com/']) {
@@ -264,7 +272,7 @@
           state.prefs.music=false;
           opened='';
           await visitItem(tracks[0]);
-          check(!opened,'disabled-provider');
+          check(!opened && !audio,'disabled-provider');
           state.prefs.music=true;
         } finally {
           call=oldCall;

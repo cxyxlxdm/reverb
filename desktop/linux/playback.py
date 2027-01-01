@@ -63,6 +63,7 @@ class Playback:
         elif cmd == "volume":
             player.props.volume = max(0., min(1., args["value"]))
         elif cmd in ("rate", "seek"):
+            self.terminal = None
             at = seconds(player.query_position) if cmd == "rate" else max(0., args["value"])
             if cmd == "rate":
                 self.rate = max(.5, min(3., args["value"]))

@@ -95,7 +95,12 @@ class ProviderAudio extends EventTarget {
     if (!this.sources.length || !siteEnabled(this.entry.provider)) return this.fail();
     this.id=++nativeSequence;
     this.start=performance.now();
-    await this.command('open',null,{provider:this.entry.provider,source:this.sources.shift(),volume:this.level});
+    try {
+      await this.command('open',null,{provider:this.entry.provider,source:this.sources.shift(),volume:this.level});
+    } catch {
+      if (!this.closed && this.sources.length) return this.openNext();
+      return this.fail();
+    }
     this.schedule();
   }
   schedule() {
@@ -122,6 +127,11 @@ class ProviderAudio extends EventTarget {
         this.change('volume',this.level);
         if (!this.paused) this.change('play');
       } else {
+        if (s.phase==='paused' && this.playing && !this.seeking && !this.paused) {
+          this.paused=true;
+          this.playing=false;
+          this.emit('pause');
+        }
         this.position=s.position;
         if (this.seeking) {this.seeking=false;this.emit('seeked');}
         if (s.phase==='ended') {

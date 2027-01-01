@@ -188,7 +188,8 @@ function siteRow(e,open=()=>visitItem(e)) {
   }
   const meta=[e.show,duration(e)?time(duration(e)):''].filter(Boolean).join('  ·  ');
   text.append(node('strong',e.title),node('small',meta));
-  main.append(glyph(e.kind==='playlist'?'queue':'play'),artwork(e),text);
+  const playing=siteTrack(e) && current?.media===e.media && audio && !audio.paused;
+  main.append(glyph(playing?'pause':e.kind==='playlist'?'queue':'play'),artwork(e),text);
   const line=row(main,action(siteFavorite(e)?'favoriteOff':'favorites','heart',()=>pinItem(e),siteFavorite(e)));
   if (e.kind==='video' && !e.part) line.append(action('parts','info',()=>showVideo({id:e.id,part:e.part||1})));
   if (cloudSong(e)) line.append(action('addList','plus',()=>choosePlaylist([e])));

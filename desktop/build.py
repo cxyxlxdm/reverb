@@ -101,6 +101,8 @@ def main():
             machine = struct.unpack_from("<H", binary, pe + 4)[0]
             assert machine == (0xaa64 if rid == "win-arm64" else 0x8664), (name, rid, machine)
     elif sys.platform == "linux":
+        for script in [BASE / "linux/reverb", *(BASE / "linux").glob("*.py")]:
+            compile(script.read_bytes(), str(script), "exec")
         shutil.copy2(BASE / "linux/reverb", OUT)
         shutil.copy2(BASE / "linux/peer.py", OUT)
         shutil.copy2(BASE / "linux/renderer.py", OUT)
