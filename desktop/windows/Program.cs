@@ -6,7 +6,7 @@ sealed class Reverb : Form
 {
     readonly WebView2 view = new() { Dock = DockStyle.Fill };
     readonly string page = new Uri(Path.Combine(AppContext.BaseDirectory, "ui", "index.html")).AbsoluteUri;
-    readonly string home = Path.Combine(Environment.GetFolderPath(
+    readonly string home = Path.Combine(Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE") ?? Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "Reverb", "Desktop");
     readonly HttpClient client = new(new HttpClientHandler {
         AutomaticDecompression = System.Net.DecompressionMethods.All,

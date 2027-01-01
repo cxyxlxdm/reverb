@@ -1,5 +1,10 @@
 """临时解包，测试只向回环地址发送请求。"""
 from pathlib import Path
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import functools
+import os
+import threading
+import wave
 import shutil
 import subprocess
 import sys
@@ -43,7 +48,7 @@ def title(pid):
             return True
         user.EnumWindows(visit, 0)
         return " ".join(found)
-    return subprocess.run(["xdotool", "search", "--pid", str(pid), "getwindowname", "%@"],
+    return subprocess.run(["xdotool", "search", "--name", "TEST-", "getwindowname", "%@"],
                           capture_output=True, text=True).stdout
 
 
@@ -59,6 +64,8 @@ def run(app, stage):
                 break
         time.sleep(.5)
         capture(BASE / "build" / (stage + ".png"))
+        if not WINDOWS:
+            subprocess.run(["xwininfo", "-root", "-tree"])
         assert "TEST-PASS" in status, ascii(status)
         print(stage, "passed")
     finally:
@@ -66,14 +73,38 @@ def run(app, stage):
         proc.wait(timeout=10)
 
 
-with tempfile.TemporaryDirectory() as tmp:
-    shutil.unpack_archive(next((BASE / "dist").glob("Reverb-*")), tmp)
-    app = Path(tmp) / "Reverb"
-    ui = app / "ui"
-    (ui / "app.js").write_text("""
-        window.receive = ({value}) => document.title = value ? 'TEST-PASS' : 'TEST-FAIL';
-        window.chrome?.webview?.addEventListener('message', e => receive(e.data));
-        (window.chrome?.webview || window.webkit.messageHandlers.reverb).postMessage(
-            JSON.stringify({op:'load', id:1, data:''}));
-    """)
-    run(app, "bridge")
+def fixture(root):
+    (root / "feed.xml").write_text("""<?xml version="1.0"?>
+    <rss version="2.0"><channel><title>Every echo lingers</title>
+    <item><title>A walk by the sea</title><enclosure url="audio.wav" type="audio/wav"/></item>
+    <item><title>Duplicate</title><enclosure url="audio.wav"/></item>
+    <item><title>Unsafe</title><enclosure url="file:///private"/></item>
+    <item><title><![CDATA[<img src=x>]]></title><enclosure url="other.wav"/></item>
+    </channel></rss>""", encoding="utf8")
+    with wave.open(str(root / "audio.wav"), "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", ""))
+        wav.writeframes(bytes(16000 * 2 * 25))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(SimpleHTTPRequestHandler, directory=str(root)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def instrument(ui, port):
+    script = (BASE / "tests/workflow.js").read_text(encoding="utf8")
+    with (ui / "app.js").open("a", encoding="utf8") as out:
+        out.write("\n" + script.replace("PORT", str(port)))
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["XDG_DATA_HOME"] = tmp
+        os.environ["REVERB_TEST_PROFILE"] = tmp
+        shutil.unpack_archive(next((BASE / "dist").glob("Reverb-*")), tmp)
+        app = Path(tmp) / "Reverb"
+        root = Path(tmp) / "rss"
+        root.mkdir()
+        server = fixture(root)
+        instrument(app / "ui", server.server_port)
+        run(app, "podcast")
+        run(app, "restored")
+        server.shutdown()
