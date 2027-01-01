@@ -109,6 +109,10 @@ function parseVideos(rows) {
     siteItem('video',r.bvid,r.title,{art:siteArt(r.pic),show:cleanName(r.author||r.owner?.name),
       creator:String(r.mid||r.owner?.mid||''),duration:r.duration||0})),'media');
 }
+function parseCollections(rows) {
+  return unique(rows.filter(p=>validNumber(p.id)&&cleanName(p.name)).map(p=>
+    siteItem('playlist',p.id,p.name,{art:siteArt(p.coverImgUrl),show:cleanName(p.creator?.nickname)})),'media');
+}
 function parseCloud(rows) {
   return unique(rows.filter(r=>r && validNumber(r.id) && cleanName(r.name)).map(r=>{
     const credits=(r.ar||r.artists||[]).filter(a=>validNumber(a.id)&&cleanName(a.name))
@@ -152,7 +156,7 @@ function siteRow(e,open=()=>visitItem(e)) {
   text.append(node('strong',e.title),node('small',meta));
   main.append(glyph(e.kind==='playlist'?'queue':'play'),artwork(e),text);
   const line=row(main,action(siteFavorite(e)?'favoriteOff':'favorites','heart',()=>pinItem(e),siteFavorite(e)));
-  if (e.kind==='video') line.append(action('parts','info',()=>showVideo({id:e.id,part:e.part||1})));
+  if (e.kind==='video' && !e.part) line.append(action('parts','info',()=>showVideo({id:e.id,part:e.part||1})));
   if (cloudSong(e)) line.append(action('addList','plus',()=>choosePlaylist([e])));
   line.append(action('moreActions','moreActions',()=>siteOptions(e)));
   line.classList.add('line');
@@ -202,7 +206,7 @@ function resetSite(name) {
 async function loadPage(name,query,task,more=false) {
   const old=sitePages[name],top=more?$('main').scrollTop:0;
   const page=sitePages[name]={query,busy:true,task,prev:more?old.prev:null};
-  if (more) Object.assign(page,{items:old.items,more:old.more});
+  if (more) Object.assign(page,{items:old.items,more:old.more,scope:old.scope});
   redrawSite(name);
   try {
     const result=await task();
@@ -246,12 +250,27 @@ function siteResults(name,official) {
     sitePages[name]=page.prev||{};
     redrawSite(name);
   },'soft');
-  const heading=row(node('strong',page.title||page.query||t(name)),back);
+  if (page.scope) {
+    const scopes=name==='bilibili'?['videoSearch','creatorSearch']:['songSearch','artistSearch','playlist'];
+    const filters=group(...scopes.map(k=>command(k,()=>{
+      if (k===page.scope) return;
+      if (name==='bilibili') searchVideos(page.query,1,k);else searchCloud(page.query,0,k);
+    },k===page.scope?'active':'')));
+    filters.classList.add('searchScopes');
+    content.append(filters);
+  }
+  const caption=page.entry?({video:t('parts'),playlist:t('playlist'),artist:t('artistSearch')}[page.entry.kind]||t(name)):
+    page.title||page.query||t(name);
+  const heading=row(node('strong',caption),back);
   heading.classList.add('siteHeading');
   content.append(heading);
-  if (page.entry) content.append(siteRow(page.entry));
+  if (page.entry) {
+    const header=siteRow(page.entry);
+    header.classList.add('siteHeadline');
+    content.append(header);
+  }
   if (page.summary) content.append(node('p',page.summary,'siteSummary'));
-  if (page.parts) pageRows(content,page.parts);
+  if (page.parts) pageRows(content,page.parts.filter(part=>part.part!==page.entry.part));
   if (page.tags) for (const group of page.tags) {
     const chips=groupBox(group.items.map(tag=>button(tag,()=>cloudLists(tag),'soft')));
     content.append(node('h3',group.title),chips);
@@ -260,7 +279,11 @@ function siteResults(name,official) {
     if (name==='audius') episodes(page.items);
     else {
       if (page.items.every(cloudSong)) heading.insertBefore(command('selected',()=>pickSongs(page.items),'soft'),back);
-      pageRows(content,page.items,e=>e.kind==='playlist'?openCollection(e):visitItem(e));
+      pageRows(content,page.items,e=>{
+        if (e.kind==='playlist') openCollection(e);
+        else if (e.kind==='artist' && e.title!==e.id) openArtist({id:e.id,name:e.title});
+        else visitItem(e);
+      });
     }
   }
   if (page.busy) content.append(node('p',t('finding')));
@@ -351,22 +374,26 @@ function showVideo({id,part}) {
   });
   sitePages.bilibili.link=siteAddress({kind:'video',id,part});
 }
-function searchVideos(term,page=1) {
+function searchVideos(term,page=1,scope='videoSearch') {
   const link=videoLink(term);
   if (link) return showVideo(link);
   if (term.includes('://') || term.length>250) return notice('videoHint');
   loadPage('bilibili',term,async()=>{
-    const {data}=term?await publicCatalog('videos',{keyword:term,search_type:'video',page:String(page),page_size:'20'}):
+    const authors=scope==='creatorSearch' && !!term;
+    const {data}=term?await publicCatalog('videos',{keyword:term,search_type:authors?'bili_user':'video',page:String(page),page_size:'20'}):
       await publicCatalog('ranking',{rid:'0',type:'all'});
-    const items=parseVideos(term?data.result:data.list);
-    return {items,title:term||t('hotVideos'),more:term && items.length && +data.numPages>page?
-      ()=>searchVideos(term,page+1):null};
+    if (!data || data.v_voucher) throw Error();
+    const items=authors?unique((data.result||[]).filter(r=>validNumber(r.mid)).map(r=>
+      siteItem('creator',r.mid,r.uname,{art:siteArt(r.upic),show:cleanName(r.usign)})),'media'):
+      parseVideos(term?(data.result||[]):data.list);
+    return {items,scope:term?scope:null,title:term||t('hotVideos'),more:term && items.length && +data.numPages>page?
+      ()=>searchVideos(term,page+1,scope):null};
   },page>1);
 }
 function videos() {
   const name='bilibili',page=sitePages[name];
   const website=(url,title)=>openSite(name,url,t(title));
-  siteSearch(name,'videoHint',term=>term?searchVideos(term):resetSite(name));
+  siteSearch(name,'videoHint',term=>term?searchVideos(term,1,page.scope||'videoSearch'):resetSite(name));
   const official=()=>website(page.link||(page.query?'https://search.bilibili.com/all?keyword='+encodeURIComponent(page.query):
     biliHome+'v/popular/all/'),'bilibili');
   if (siteResults(name,official)) return;
@@ -386,8 +413,7 @@ function cloudLists(tag) {
   nested('netease','',async()=>{
     const data=await publicCatalog('selections',{cat:tag,limit:'30',order:'hot',offset:'0',total:'true'});
     if (!Array.isArray(data.playlists)) throw Error();
-    const items=data.playlists.filter(p=>validNumber(p.id)).map(p=>siteItem('playlist',p.id,p.name,
-      {art:siteArt(p.coverImgUrl),show:cleanName(p.creator?.nickname)}));
+    const items=parseCollections(data.playlists);
     return {items,title:tag};
   });
   sitePages.netease.link=cloudHome+'discover/playlist/?cat='+encodeURIComponent(tag);
@@ -419,7 +445,7 @@ function openArtist(a) {
   });
   sitePages.netease.link=siteAddress(entry);
 }
-function searchCloud(term,page=0) {
+function searchCloud(term,page=0,scope='songSearch') {
   const links=cloudLinks(term);
   if (term.includes('://') && (!links.length || links.length>12)) return notice('cloudHint');
   if (links.length===1 && links[0].kind==='playlist') return openCollection(links[0]);
@@ -435,9 +461,14 @@ function searchCloud(term,page=0) {
   }
   if (!term || term.length>250) return notice('cloudHint');
   loadPage('netease',term,async()=>{
-    const {result}=await publicCatalog('songs',{s:term,type:'1',limit:'30',offset:String(page*30)});
-    const items=parseCloud(result.songs||[]);
-    return {items,more:items.length && +result.songCount>(page+1)*30?()=>searchCloud(term,page+1):null};
+    const [type,key,total]={songSearch:['1','songs','songCount'],artistSearch:['100','artists','artistCount'],
+      playlist:['1000','playlists','playlistCount']}[scope];
+    const {result}=await publicCatalog('songs',{s:term,type,limit:'30',offset:String(page*30)});
+    const rows=result[key]||[];
+    const items=scope==='playlist'?parseCollections(rows):scope==='artistSearch'?
+      unique(rows.filter(r=>validNumber(r.id)&&cleanName(r.name)).map(r=>
+        siteItem('artist',r.id,r.name,{art:siteArt(r.picUrl)})),'media'):parseCloud(rows);
+    return {items,scope,more:items.length && +result[total]>(page+1)*30?()=>searchCloud(term,page+1,scope):null};
   },page>0);
 }
 function searchAudio(term,genre) {
@@ -462,7 +493,7 @@ function onlineMusic() {
       if (!cloudLinks(term).length) return notice('cloudHint');
       musicSource='netease';
     }
-    if (musicSource==='netease') searchCloud(term);else searchAudio(term);
+    if (musicSource==='netease') searchCloud(term,0,page.scope||'songSearch');else searchAudio(term);
   });
   $('.siteSearch').prepend(source);
   if (name==='audius') {

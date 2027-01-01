@@ -246,3 +246,8 @@ dialog>textarea { width:100%;min-height:128px;padding:12px;background:var(--pape
 .exploreCard { flex:1;min-width:140px;justify-content:start;gap:12px;padding:16px;border-radius:13px;border:1px solid var(--line);background:var(--panel) }
 .exploreCard svg { color:var(--accent);width:23px;height:23px }
 .siteSummary { font-size:.94rem;max-height:10em;overflow:auto }
+.searchScopes { justify-content:flex-start!important;margin:6px 0 10px }
+.searchScopes button { padding:5px 14px }
+.siteHeadline { background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 10px;margin:12px 0 }
+.siteHeadline .cover { width:62px }
+.siteHeadline .episode strong { font-size:1.08rem }

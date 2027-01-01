@@ -16,6 +16,14 @@ async function call(op,data) {
     return JSON.stringify({consent:1,feeds,history,notes,listenStats,queue:[history[1]],favorites:history.slice(0,2),
       prefs:{language:'zh-Hans',region:'cn'}});
   }
+  if (op==='catalog') return JSON.stringify(sampleCatalog(JSON.parse(data)));
+  if (op==='website') {
+    const {cmd}=JSON.parse(data);
+    if (cmd==='open') {
+      setTimeout(()=>{siteEvent('end');modal('openSite',node('p',t('demoSite')));},0);
+    }
+    return 'ok';
+  }
   if (op==='files') return '{}';
   if (op==='save' || op==='delete') return 'ok';
   if (op==='reading') {
@@ -60,4 +68,14 @@ $('#demoStats').onclick=()=>{tab='library';library('stats');};
 $('#demoTheme').onclick=()=>{
   state.prefs.theme=document.documentElement.classList.contains('dark')?'light':'dark';
   applyTheme();
+};
+
+$('#demoBili').onclick=()=>{
+  if (!state.prefs.bilibili) return notice('disabledSite');
+  tab='library';library('bilibili');searchVideos('');
+};
+$('#demoCloud').onclick=()=>{
+  if (!state.prefs.music) return notice('disabledSite');
+  musicTab='online';musicSource='netease';tab='library';library('music');
+  sitePages.netease={};openCollection(siteItem('playlist','600','通勤'));
 };

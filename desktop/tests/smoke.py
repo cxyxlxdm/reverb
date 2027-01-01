@@ -269,6 +269,7 @@ if __name__ == "__main__":
         root.mkdir()
         offline_fixture(Path(tmp))
         server = fixture(root)
+        original = (app / "ui/app.js").read_text(encoding="utf8")
         instrument(app / "ui", server.server_port)
         run(app, "podcast")
         server.shutdown()
@@ -285,3 +286,10 @@ if __name__ == "__main__":
         run(app, "upgrade")
         upgraded = json.loads(library.read_text(encoding="utf8"))
         assert upgraded["schemaVersion"] == 5 and upgraded["history"] == old["history"] and upgraded["feeds"] == old["feeds"]
+        # 仅在临时解包目录加入无网络、无音频的目录样例，复用真正的音阁渲染和输入处理。
+        catalog = (BASE / "preview/catalog.js").read_text(encoding="utf8")
+        checks = (BASE / "tests/providers.js").read_text(encoding="utf8")
+        for provider in ("bilibili", "netease"):
+            (app / "ui/app.js").write_text(original + "\n" + catalog + "\n" +
+                checks.replace("PROVIDER_NAME", provider), encoding="utf8")
+            run(app, provider)

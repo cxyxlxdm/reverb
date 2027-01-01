@@ -22,6 +22,7 @@ def main():
     assert 'host.js' in files and files[-1] == 'app.js'
     scripts = [(build.UI / name).read_text(encoding='utf8') for name in files if name != 'host.js']
     demo = (build.BASE / 'preview/demo.js').read_text(encoding='utf8')
+    scripts.append((build.BASE / 'preview/catalog.js').read_text(encoding='utf8'))
     scripts.append(demo.replace('AUDIO_DATA', data('guide.m4a', 'audio/mp4')))
     js = '\n'.join(scripts).replace("'reverb.svg'", "'" + data('reverb.svg', 'image/svg+xml') + "'")
     assert '</script' not in js.lower()
@@ -34,7 +35,8 @@ def main():
     html = html.replace('src="reverb.svg"', 'src="' + data('reverb.svg', 'image/svg+xml') + '"')
     html = html.replace('<link rel="stylesheet" href="style.css">', '<style>' + css + '</style>')
     html = html.replace('<body>', '''<body>
-<div id="demo">离线体验 · 示例均使用内置引导音频，刷新后重置
+<div id="demo">离线体验 · 示例数据 · 刷新后重置
+<button id="demoBili">哔哩哔哩</button><button id="demoCloud">网易云音乐</button>
 <button id="demoOpen">播放器</button><button id="demoRead">逐字稿与笔记</button>
 <button id="demoStats">收听时长</button><button id="demoTheme">切换明暗</button></div>''')
     security = (f"default-src 'none'; script-src {policy_hash(js)}; style-src {policy_hash(css)}; "
