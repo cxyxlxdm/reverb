@@ -38,6 +38,12 @@ sealed class Reverb : Form
 
     async void Start(object? sender, EventArgs e)
     {
+        // H368：工作区不含任务栏，还要给标题栏和缩放后的边框留空间。
+        var area = Screen.FromControl(this).WorkingArea;
+        int width = Math.Min(Width, area.Width - 16);
+        int height = Math.Min(Height, area.Height - 16);
+        MinimumSize = new Size(Math.Min(MinimumSize.Width, width), Math.Min(MinimumSize.Height, height));
+        SetBounds(area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, width, height);
         try {
             Directory.CreateDirectory(home);
             view.CreationProperties = new CoreWebView2CreationProperties {

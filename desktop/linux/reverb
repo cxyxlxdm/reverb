@@ -57,7 +57,6 @@ class Reverb:
         context = WebKit2.WebContext.new_ephemeral()
         context.connect("download-started", lambda _, download: download.cancel())
         self.view = WebKit2.WebView.new_with_context(context)
-        self.view.get_settings().set_enable_write_console_messages_to_stdout(True)
         self.view.connect("decide-policy", self.policy)
         self.view.connect("context-menu", lambda *_: True)
         self.view.connect("notify::title", lambda view, _: self.window.set_title(view.get_title() or "Reverb"))

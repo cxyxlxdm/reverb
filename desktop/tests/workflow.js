@@ -39,8 +39,15 @@
       await until(() => $('.episode'),'subscribe');
       check(document.querySelectorAll('.episode').length === 2,'filter');
       check(!$('#content img'),'html');
+      await subscribe(url + '#fragment');
+      check(state.feeds.length === 1,'duplicate');
+      await subscribe(url, true);
+      check(state.feeds[0].source === url && state.feeds.length === 1,'failed-refresh');
       await activate($('.episode'));
       await until(() => audio?.currentTime > .2,'playing');
+      $('#speed').value = '1.5×';
+      $('#speed').dispatchEvent(new Event('change'));
+      check(audio.playbackRate === 1.5, 'speed');
       $('#play').click();
       await until(() => audio.paused,'pause');
       $('#seek').value = 8;

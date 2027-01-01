@@ -735,3 +735,5 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H365 | [H-15](TROUBLESHOOTING-H-15.md) | iOS 音乐标题偏小、macOS 音阁窗口标题横移 |
 | H366 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙固定音乐等模块仍显示二级标题，其他首页保留空副标题 |
 | H367 | [H-15](TROUBLESHOOTING-H-15.md) | Windows 和 Linux 桌面自动化取到音频但播放时间不动 |
+| H368 | [H-15](TROUBLESHOOTING-H-15.md) | Windows 小屏幕任务栏遮挡播放进度 |
+| H369 | [H-15](TROUBLESHOOTING-H-15.md) | Windows 11 ARM 开始菜单抢占桌面测试焦点 |

@@ -77,8 +77,13 @@ def main():
         subprocess.run(["dotnet", "publish", BASE / "windows/Reverb.csproj", "-c", "Release",
                         "-r", rid, "--self-contained", "true", "-o", OUT,
                         "-p:DebugType=None", "-p:DebugSymbols=false"], check=True)
-        assert (OUT / "Reverb.exe").is_file()
-        assert any(OUT.rglob("WebView2Loader.dll"))
+        # 本机可通过仿真启动 x64，启动成功并不能证明包是 ARM64。
+        for name in ("Reverb.exe", "WebView2Loader.dll", "coreclr.dll"):
+            binary = (OUT / name).read_bytes()
+            pe = struct.unpack_from("<I", binary, 0x3c)[0]
+            assert binary[pe:pe+4] == b"PE\0\0"
+            machine = struct.unpack_from("<H", binary, pe + 4)[0]
+            assert machine == (0xaa64 if rid == "win-arm64" else 0x8664), (name, rid, machine)
     elif sys.platform == "linux":
         shutil.copy2(BASE / "linux/reverb", OUT)
     else:

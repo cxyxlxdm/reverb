@@ -20,6 +20,8 @@ def capture(path):
         subprocess.run(["powershell", "-NoProfile", "-Command", """
             Add-Type -AssemblyName System.Windows.Forms
             Add-Type -AssemblyName System.Drawing
+            [Windows.Forms.Cursor]::Position = New-Object Drawing.Point 1,1
+            Start-Sleep -Milliseconds 250
             $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds
             $img = New-Object Drawing.Bitmap $r.Width,$r.Height
             $g = [Drawing.Graphics]::FromImage($img)
@@ -56,7 +58,8 @@ def run(app, stage):
     exe = app / ("Reverb.exe" if WINDOWS else "reverb")
     proc = subprocess.Popen([exe], cwd=app)
     try:
-        for _ in range(150):
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
             time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
@@ -64,9 +67,26 @@ def run(app, stage):
                 if WINDOWS:
                     import ctypes
                     user = ctypes.windll.user32
-                    user.SetForegroundWindow(user.FindWindowW(None, "TEST-ENTER"))
-                    user.keybd_event(13, 0, 0, 0)
-                    user.keybd_event(13, 0, 2, 0)
+                    from ctypes import wintypes as w
+                    hwnd = user.FindWindowW(None, "TEST-ENTER")
+                    owner = w.DWORD()
+                    user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+                    if owner.value != proc.pid:
+                        continue
+                    # Windows 11 云镜像启动时可能展开开始菜单。只操作测试进程的标题栏。
+                    if user.GetForegroundWindow() != hwnd and os.getenv("GITHUB_ACTIONS"):
+                        rect = w.RECT()
+                        user.GetWindowRect(hwnd, ctypes.byref(rect))
+                        user.SetCursorPos(rect.left + 90, rect.top + 16)
+                        time.sleep(.15)
+                        if user.GetAncestor(user.WindowFromPoint(w.POINT(rect.left + 90, rect.top + 16)), 2) == hwnd:
+                            user.mouse_event(2, 0, 0, 0, 0)
+                            user.mouse_event(4, 0, 0, 0, 0)
+                    user.SetForegroundWindow(hwnd)
+                    time.sleep(.25)
+                    if user.GetForegroundWindow() == hwnd:
+                        user.keybd_event(13, 0, 0, 0)
+                        user.keybd_event(13, 0, 2, 0)
                 else:
                     subprocess.run(["xdotool", "search", "--name", "^TEST-ENTER$",
                                     "windowfocus", "--sync", "key", "Return"], check=True, timeout=5)

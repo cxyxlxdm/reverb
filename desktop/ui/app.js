@@ -230,7 +230,7 @@ function stop() {
   updateControls();
 }
 function select(entry) {
-  if (!state.consent || !webUrl(entry.media)) return;
+  if (!state.consent || !entry || !webUrl(entry.media)) return;
   notice();
   if (audio && current.media === entry.media && !audio.error) {
     if (audio.paused) audio.play().catch(() => notice('playback'));
@@ -260,8 +260,9 @@ function select(entry) {
     timeline();
     if (Math.abs(player.currentTime - checkpoint) >= 5) remember();
   });
+  player.defaultPlaybackRate = parseFloat($('#speed').value);
   player.src = entry.media;
-  player.playbackRate = parseFloat($('#speed').value);
+  player.playbackRate = player.defaultPlaybackRate;
   player.play().catch(() => { if (player === audio) notice('playback'); });
   updateControls();
 }
