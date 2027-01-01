@@ -12,7 +12,8 @@ function pcmOutput() {
   }
   async function handle({id,cmd,source,value,provider}) {
     if (cmd==='open') {
-      if (provider==='local' && files[source]?.startsWith('file:')) source=require('node:url').fileURLToPath(files[source]);
+      if (provider==='guide' && source==='guide') source=require('node:path').join(__dirname,'guide.m4a');
+      else if (provider==='local' && files[source]?.startsWith('file:')) source=require('node:url').fileURLToPath(files[source]);
       else if (!/^http:\/\/127\.0\.0\.1:\d+\/(guide[12]\.m4a|audio\.wav)$/.test(source)) throw Error('source');
       child?.stdin.end();
       processId=id;

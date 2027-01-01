@@ -45,6 +45,31 @@ const symbols={
   download:[[12,3,12,15],[7,10,12,15,17,10],[4,16,4,21,20,21,20,16]],
   cast:[[3,10,3,4,21,4,21,20,15,20],[3,13,8,15,11,20],[3,18,5,20]]
 };
+// Both hosts consume the same playback snapshot. Do not start a second
+// player or fetch covers from a widget, even when the main window is hidden.
+function widgetSnapshot(){
+  const size=state.prefs.desktopWidget;
+  if(!state.consent||privacy.open||!Object.hasOwn(widgetOptions,size)||size==='off')return null;
+  const total=current&&!current.live?(Number.isFinite(audio?.duration)?audio.duration:current.total||0):0;
+  const at=Math.floor(audio?.currentTime??current?.position??0);
+  const cover=$('#artwork').querySelector('.cover');
+  return {size,title:current?.title||t('widgetEmpty'),show:current?.show||t('brand'),
+    art:current?.guide?'guide':current&&state.prefs.art&&$('#artwork').dataset.media===current.media&&cover?.dataset.art||'fallback',
+    progress:total>0?Math.min(1000,Math.max(0,Math.round(at*1000/total))):-1,
+    time:current?.live?t('live'):total>0?time(at)+' / '+time(total):at>0?time(at):'',
+    playing:!!audio&&!audio.paused,open:t('widgetOpen'),quit:t('widgetQuit'),top:t('widgetTop'),
+    sizes:Object.fromEntries(Object.entries(widgetOptions).map(([key,label])=>[key,t(label)])),
+    ...Object.fromEntries(['back','play','next'].map(id=>{
+      const button=$('#'+id);
+      return [id,current&&!button.disabled?button.title:''];
+    }))};
+}
+function widgetAction(key){
+  if(!widgetSnapshot())return;
+  if(Object.hasOwn(widgetOptions,key))return pref('desktopWidget',key);
+  if(key==='open'&&current&&view!=='player'&&!sheet.open)return playerPage();
+  if(current&&['back','play','next'].includes(key)&&!$('#'+key).disabled)$('#'+key).click();
+}
 function palette(){
   const {theme,accent,fontScale}=state.prefs;
   const dark=theme==='dark'||night||theme==='system'&&systemDark;
@@ -190,7 +215,7 @@ function renderNative(){
   if(!body.some(row=>row.type==='lyrics'))lyricToken='';
   const notice=$('#notice');
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
-  const frame={...palette(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
+  const frame={...palette(),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
     page:[tab,view,content.dataset.page,section,section==='music'?musicTab:'',panel?.id,view==='player'?playerTab:''].join('/'),
     pager:activePager?activePager.pages.indexOf(activePager.selected):-1,playing:!!audio&&!audio.paused,
     header:panel?[]:[fields($('#heading')),fields($('nav'),'segment'),
@@ -229,6 +254,7 @@ function receive({id,value,control,preference,viewport,mounted}){
   }
   const {event,value:v,revision}=control,el=bound.get(control.id);
   if(document.body.inert)return;
+  if(event==='widget')return widgetAction(v);
   if(event==='scroll'){
     const target=sheet.open?sheet:$('#playerWindow')||$('main');
     target.top=v;

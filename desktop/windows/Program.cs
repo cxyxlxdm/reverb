@@ -47,7 +47,7 @@ sealed partial class Reverb : Form
         Controls.Add(view);
         WindowMotion(this);
         Shown += Start;
-        FormClosed += (_, _) => { replies.Writer.TryComplete(); if (model is {HasExited:false}) model.Kill(); motion.Stop(); challenges.Clear(); StopNative(); offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
+        FormClosed += (_, _) => { widget?.Dispose(); replies.Writer.TryComplete(); if (model is {HasExited:false}) model.Kill(); motion.Stop(); challenges.Clear(); StopNative(); offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
     }
 
     async void Start(object? sender, EventArgs e)
@@ -81,13 +81,13 @@ sealed partial class Reverb : Form
             InitLayoutHost();
             while (await model.StandardOutput.ReadLineAsync() is string line && !IsDisposed)
                 Message(line);
-            if (!IsDisposed) Close();
+            if (!IsDisposed) QuitDesktop();
         } catch (Exception error) {
             if (!IsDisposed) {
                 if(Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE") is string root)
                     File.AppendAllText(Path.Combine(root,"native-errors.txt"),error.ToString());
                 else MessageBox.Show(error.Message,"Reverb");
-                Close();
+                QuitDesktop();
             }
         }
     }
@@ -181,7 +181,7 @@ sealed partial class Reverb : Form
             var data = root.GetProperty("data").GetString()!;
             switch (root.GetProperty("op").GetString()) {
                 case "quit":
-                    Close();
+                    QuitDesktop();
                     return;
                 case "load":
                     value = File.Exists(file) ? File.ReadAllText(file) : "{}";
@@ -204,7 +204,7 @@ sealed partial class Reverb : Form
                         consent = accepted;
                         allowArt = accepted && ArtworkEnabled(doc.RootElement);
                         if (!allowArt) thumbnails.Clear();
-                        if (!consent) { foreach (int field in mainFields.Keys.ToArray()) RemoveField(field); preferences?.Close(); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
+                        if (!consent) { UpdateWidget(null); foreach (int field in mainFields.Keys.ToArray()) RemoveField(field); preferences?.Close(); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
                     }
                     value = "ok";
                     break;

@@ -69,6 +69,14 @@ sealed partial class Reverb
         }
         static readonly Lazy<Bitmap> guide = new(() => Bundled("icon.png"));
         static readonly Lazy<Bitmap> mountain = new(() => Bundled("mountain_echo.jpg"));
+        internal static Bitmap? Cover(string key, Dictionary<string,byte[]> cache) {
+            if (cache.TryGetValue(key, out var bytes)) {
+                using var ms = new MemoryStream(bytes);
+                using var decoded = Image.FromStream(ms);
+                return new Bitmap(decoded);
+            }
+            return key=="record"?null:(Bitmap)(key=="guide"?guide:mountain).Value.Clone();
+        }
         Bitmap? picture;
         readonly Action<string,object?> send;
         readonly System.Windows.Forms.Timer hold = new() { Interval = 500 };
@@ -112,13 +120,7 @@ sealed partial class Reverb
                 if (key != imageKey) {
                     picture?.Dispose();
                     picture = null;
-                    if (cache.TryGetValue(key, out var bytes)) {
-                        using var ms = new MemoryStream(bytes);
-                        using var decoded = Image.FromStream(ms);
-                        picture = new Bitmap(decoded);
-                    } else if (key != "record") {
-                        picture = (Bitmap)(key == "guide" ? guide : mountain).Value.Clone();
-                    }
+                    picture = Cover(key,cache);
                     imageKey = key;
                 }
             }

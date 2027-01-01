@@ -188,6 +188,7 @@ sealed partial class Reverb
             returnFocus=mainFields.FirstOrDefault(pair=>pair.Value.Widget.Focused).Key;
         if (frame == null || Str(frame,"toolbar") != Str(next,"toolbar"))
             CaptionTheme(this, ColorTranslator.FromHtml(Str(next,"toolbar")).GetBrightness() < .5);
+        UpdateWidget(next);
         Text=Str(next,"title");
         if(frame!=null)foreach(var row in next["body"]!.AsArray()) {
             if(Str(row!,"type")!="lyrics" || row!["cells"]!=null)continue;
@@ -234,7 +235,8 @@ sealed partial class Reverb
     async void CaptureTest(){
         await Task.Delay(420);
         if(IsDisposed || File.Exists(Path.Combine(home,"capture.png")))return;
-        Control panel=preferences is {Visible:true}?preferences:view;
+        Control panel=widget is {Visible:true} && Text.StartsWith("TEST-PASS widget")?widget:
+            preferences is {Visible:true}?preferences:view;
         using var bitmap=new Bitmap(panel.Width,panel.Height);
         panel.DrawToBitmap(bitmap,new Rectangle(Point.Empty,panel.Size));
         bitmap.Save(Path.Combine(home,"capture.tmp"),System.Drawing.Imaging.ImageFormat.Png);

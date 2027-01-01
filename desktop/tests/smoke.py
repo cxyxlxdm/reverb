@@ -227,6 +227,70 @@ def compact_window(pid):
                         "^TEST-COMPACT$", "windowsize", "820", "580"], check=True, timeout=5)
 
 
+def widget_window(pid, stage, action=None):
+    layout = json.loads((BASE / "ui/widget-layout.json").read_text()).get(stage.removeprefix("widget-"))
+    if WINDOWS:
+        import ctypes
+        from ctypes import wintypes as w
+        user = ctypes.windll.user32
+        user.FindWindowW.restype = w.HWND
+        card = user.FindWindowW(None, "Reverb Widget")
+        owner = w.DWORD()
+        if card:
+            user.GetWindowThreadProcessId(w.HWND(card), ctypes.byref(owner))
+            assert pid == owner.value
+            rect = w.RECT()
+            user.GetClientRect(w.HWND(card), ctypes.byref(rect))
+            size = [rect.right, rect.bottom]
+            assert user.IsWindowVisible(w.HWND(card))
+    else:
+        hits = subprocess.run(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                               "--name", "^Reverb Widget$"], text=True, capture_output=True).stdout.split()
+        assert len(hits) <= 1, hits
+        card = hits[0] if hits else None
+        if card:
+            geometry = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", card], text=True)
+            bounds = dict(line.split("=", 1) for line in geometry.splitlines())
+            size = [int(bounds[k]) for k in ("WIDTH", "HEIGHT")]
+    assert bool(layout) == bool(card), (stage, card)
+    if not card:
+        return
+    assert size == layout["size"], (stage, size)
+    if not action:
+        return card
+    x, y, width, height = layout["art" if action == "open" else "play"]
+    x, y = x+width//2, y+height//2
+    if WINDOWS:
+        user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+        if action == "open":
+            main = user.FindWindowW(None, "TEST-WIDGET-open")
+            assert main
+            user.SendMessageW(main, 0x10, 0, 0)  # WM_CLOSE hides the player
+            assert not user.IsWindowVisible(w.HWND(main)) and user.IsWindowVisible(w.HWND(card))
+            user.SendMessageW(card, 0x201, 1, y << 16 | x)
+            user.SendMessageW(card, 0x202, 0, y << 16 | x)
+            assert user.IsWindowVisible(w.HWND(main))
+        else:
+            user.ChildWindowFromPoint.restype = w.HWND
+            button = user.ChildWindowFromPoint(w.HWND(card), w.POINT(x, y))
+            assert button and button != card
+            user.SendMessageW(button, 0xf5, 0, 0)
+    else:
+        subprocess.run(["xdotool", "windowraise", card, "mousemove", "--window", card,
+                        str(x), str(y), "click", "1"], check=True)
+
+
+def widget_tests(app, original, headless):
+    checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/widget.js").read_text(encoding="utf8")
+    previous = "off"
+    for size in ("small", "medium", "large", "strip", "off"):
+        test = checks.replace("WIDGET_SIZE", size).replace("PREVIOUS_SIZE", previous).replace("HEADLESS_AUDIO", json.dumps(headless))
+        (app / "ui/model.cjs").write_text(original + "\n" + test, encoding="utf8")
+        run(app, "widget-" + size)
+        previous = size
+
+
+
 def run(app, stage):
     exe = app / ("Reverb.exe" if WINDOWS else "reverb")
     env = os.environ.copy()
@@ -242,11 +306,18 @@ def run(app, stage):
         expanded = False
         selected = False
         resized = False
+        clicked = set()
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
+            if "TEST-WIDGET-" in status:
+                action = status.split("TEST-WIDGET-")[1].split()[0]
+                if action not in clicked:
+                    time.sleep(.25)
+                    widget_window(proc.pid, stage, action)
+                    clicked.add(action)
             if "TEST-COMPACT" in status and not resized:
                 compact_window(proc.pid)
                 resized = True
@@ -268,6 +339,7 @@ def run(app, stage):
                 break
         time.sleep(.5)
         image = BASE / "build" / (stage + ".png")
+        card = widget_window(proc.pid, stage) if stage.startswith("widget-") and "TEST-PASS" in status else None
         if native_capture:
             for _ in range(50):
                 if picture.exists():
@@ -278,6 +350,8 @@ def run(app, stage):
                 shutil.move(str(picture), str(image))
             else:
                 raise AssertionError("Missing native screenshot: " + ascii(status))
+        elif card:
+            subprocess.run(["import", "-window", card, image], check=True)
         else:
             capture(image)
         print(ascii(status))
@@ -480,7 +554,9 @@ if __name__ == "__main__":
             home = Path(os.environ["REVERB_TEST_PROFILE"]) / "Reverb/Desktop"
             home.mkdir(parents=True)
             (home / "library-v1.json").write_text(json.dumps(dict(consent=1,feeds=[],history=[])), encoding="utf8")
-            continuous(app, (app / "ui/model.cjs").read_text(encoding="utf8"), False)
+            original = (app / "ui/model.cjs").read_text(encoding="utf8")
+            continuous(app, original, False)
+            widget_tests(app, original, False)
             sys.exit(0)
         root = Path(tmp) / "rss"
         root.mkdir()
@@ -524,3 +600,5 @@ if __name__ == "__main__":
         (app / "ui/model.cjs").write_text(original + "\n" + checks, encoding="utf8")
         run(app, "preferences")
         assert json.loads(library.read_text(encoding="utf8"))["prefs"]["theme"] == "light"
+
+        widget_tests(app, original, headless)
