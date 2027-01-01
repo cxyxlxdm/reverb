@@ -16,7 +16,7 @@ try {
     $null = New-Item -Type Directory -Path $homeDir -Force
     $utf = [System.Text.UTF8Encoding]::new($false)
     [IO.File]::WriteAllText("$homeDir\library-v1.json",'{"consent":1,"feeds":[],"history":[],"prefs":{"autoCheck":false}}',$utf)
-    [IO.File]::AppendAllText("$app\ui\model.cjs",[Environment]::NewLine + [IO.File]::ReadAllText("$PSScriptRoot\windows-lab.js"),$utf)
+    [IO.File]::AppendAllText("$app\ui\model.cjs",[Environment]::NewLine + [IO.File]::ReadAllText("$PSScriptRoot\clock.js") + [Environment]::NewLine + [IO.File]::ReadAllText("$PSScriptRoot\windows-lab.js"),$utf)
     $info = [Diagnostics.ProcessStartInfo]::new("$app\Reverb.exe")
     $info.WorkingDirectory = $app
     $info.UseShellExecute = $false

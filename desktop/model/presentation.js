@@ -102,6 +102,7 @@ function rows(el,out=[]){
   if(el.matches('.summary') && el.parentNode===content && view==='detail'){
     const cells=fields(el);
     cells[0].radius=18;
+    cells[3].text=(cells[3].action==='subscribed'?'✓  ':'+  ')+cells[3].text;
     cells[1].wrap=true;
     cells[1].size=Math.round(26*palette().scale);
     cells[2].size=Math.round(15*palette().scale);

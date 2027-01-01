@@ -26,3 +26,6 @@ if (!$output) { throw 'Virtual device not ready' }
 $output | Format-Table -Property Status,FriendlyName
 Start-Sleep -Seconds 3
 & "$PSScriptRoot\windows-lab.ps1" -Archive (Get-Item "$PSScriptRoot\..\dist\Reverb-Windows-*.zip").FullName -Meter "$env:RUNNER_TEMP\setup-test-audio.exe"
+$env:REVERB_METER = "$env:RUNNER_TEMP\setup-test-audio.exe"
+python3 "$PSScriptRoot\smoke.py" --windows-render
+if ($LASTEXITCODE) { throw 'MediaPlayer HTTP test failed' }

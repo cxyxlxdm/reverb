@@ -172,7 +172,9 @@ class MediaCell(Gtk.Button):
             c.parse(self.colors.get(name, name))
             cr.set_source_rgba(c.red, c.green, c.blue, opacity)
 
-        def text(value, rect, size, ink, bold=False, center=False):
+        title_focus = role == 'row' and d['bar'] and self.has_visible_focus()
+
+        def text(value, rect, size, ink, bold=False, center=False, underline=False):
             x,y,width,height = rect
             if width < 1 or height < 1:
                 return
@@ -181,6 +183,10 @@ class MediaCell(Gtk.Button):
             font.set_absolute_size(size*Pango.SCALE)
             font.set_weight(Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL)
             layout.set_font_description(font)
+            if underline:
+                attrs = Pango.AttrList()
+                attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
+                layout.set_attributes(attrs)
             layout.set_width(width*Pango.SCALE)
             layout.set_height(height*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
@@ -218,7 +224,7 @@ class MediaCell(Gtk.Button):
             self.paint_cover(cr, d, color, text)
         for line in d['lines']:
             text(line['text'],line['rect'],line['size'],'muted' if line['sub'] else
-                 'accent' if d['current'] else 'ink',not line['sub'])
+                 'accent' if d['current'] else 'ink',not line['sub'],underline=title_focus and not line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']
             pad = 27 if d['picking'] else 8
@@ -244,7 +250,7 @@ class MediaCell(Gtk.Button):
             cr.restore()
             if 'count' in d:
                 text(d['count'],(x+sw+3,0,w-x-sw-3,h),12,'muted',False,True)
-        if self.has_visible_focus():
+        if self.has_visible_focus() and not title_focus:
             color('accent')
             rounded(cr,1,1,w-2,h-2,6)
             cr.set_line_width(1)

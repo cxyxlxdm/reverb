@@ -456,7 +456,7 @@ class MainControls(Gtk.Overlay):
                 left=x+side+28
                 available=width-side-28
                 self.items.append((cover,x,y,side,side))
-                top=y
+                cover_top=y
                 for cell in (title,author):
                     height=min(self.measure(cell,available)[1]+4,cell['size']*(5 if cell is title else 2))
                     self.items.append((cell,left,y,available,height))
@@ -470,7 +470,7 @@ class MainControls(Gtk.Overlay):
                     height=self.measure(cell,available)[1]+4
                     self.items.append((cell,left,y,available,height))
                     y+=height+12
-                y=max(top+side,y-12)+32
+                y=max(cover_top+side,y-12)+32
                 continue
             # Keep module tabs outside the scroll viewport, including in compact mode.
             if t in ('tabs','videoTabs','sectionMenu'):

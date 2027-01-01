@@ -217,9 +217,12 @@ sealed partial class Reverb
             int w=N("w"), h=N("full");
             g.ScaleTransform((float)Width/w,(float)Height/N("h"));
             g.TranslateTransform(0,-N("offset"));
-            void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false)
+            bool titleFocus=role=="row" && Flag("bar") && Focused && ShowFocusCues;
+            void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false,bool underline=false)
             {
-                using var font=new Font(Font.FontFamily,size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+                var style=bold?FontStyle.Bold:FontStyle.Regular;
+                if(underline)style|=FontStyle.Underline;
+                using var font=new Font(Font.FontFamily,size,style,GraphicsUnit.Pixel);
                 using var brush=new SolidBrush(color);
                 using var format=new StringFormat {
                     LineAlignment=StringAlignment.Center,
@@ -294,7 +297,7 @@ sealed partial class Reverb
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    sub?muted:Flag("current")?accent:ink,!sub);
+                    sub?muted:Flag("current")?accent:ink,!sub,underline:titleFocus&&!sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");
@@ -319,7 +322,7 @@ sealed partial class Reverb
                 if (item.TryGetProperty("count",out var count))
                     Caption(count.GetString()!,new(rect.Right+3,0,w-rect.Right-3,h),12,muted,false,true);
             }
-            if (Focused && ShowFocusCues) {
+            if (Focused && ShowFocusCues && !titleFocus) {
                 using var outline=Round(1,1,w-2,h-2,6);
                 using var border=new Pen(accent);
                 g.DrawPath(border,outline);

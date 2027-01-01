@@ -36,3 +36,29 @@ function pcmOutput() {
     return result;
   },error:()=>failure};
 }
+
+// Separate from the sample sink. Only the isolated Windows audio job
+// provides this executable. Measure the system render endpoint after mixing.
+async function endpointMeter(){
+  const meter=require('node:child_process').spawn(process.env.REVERB_METER,[],{windowsHide:true});
+  const lines=require('node:readline').createInterface({input:meter.stdout})[Symbol.asyncIterator]();
+  async function read(){
+    const result=await lines.next();
+    if(result.done)throw Error();
+    return result.value;
+  }
+  async function sample(ms=0){
+    let peak=0;
+    const end=Date.now()+ms;
+    do {
+      meter.stdin.write('peak\n');
+      const value=Number(await read());
+      if(!Number.isFinite(value)||value<0||value>1)throw Error();
+      peak=Math.max(peak,value);
+      if (ms) await new Promise(r=>setTimeout(r,18));
+    } while(Date.now()<end);
+    return peak;
+  }
+  if(await read()!=='ready')throw Error('endpoint');
+  return {sample,close:()=>meter.stdin.end()};
+}

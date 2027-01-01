@@ -4,6 +4,8 @@
   const noOutput=false;
   const bili='PROVIDER_NAME'==='bilibili';
   const clock=pcmOutput();
+  const peaks=[0,0];
+  let meter;
   let started=0,signal=false,ended=false;
   const wait=async(predicate,label)=>{
     for (let i=0;i<200;i++) {
@@ -15,7 +17,8 @@
   try {
     await wait(()=>$('.tile'),'load');
     state.prefs.language='zh-Hans';
-    state.prefs.volume=0;
+    if (!noOutput && process.env.GITHUB_ACTIONS && process.env.REVERB_METER) meter=await endpointMeter();
+    state.prefs.volume=meter ? 0.3 : 0;
     state.prefs.mode='order';
     state.prefs.speed='1.5×';
     state.queue=bili?[]:[{media:'guide',title:'待播'}];
@@ -59,6 +62,10 @@
       const response=await (noOutput?clock.send(req):host('playback',JSON.stringify(req)));
       if (req.cmd==='status') {
         const status=JSON.parse(response);
+        if (meter && status.phase==='playing' && status.position>0.15) {
+          const i=started-1;
+          peaks[i]=Math.max(peaks[i],await meter.sample());
+        }
         if (status.phase==='ended') ended=true;
         if (noOutput?status.signal && status.bytes>4096:status.position>0) signal=true;
       }
@@ -108,6 +115,9 @@
     await wait(()=>$('.lyricLines .current[data-native=media]'),'native-resume');
     const bottom=$('.album input[aria-label="'+t('volume')+'"]');
     if (bottom && bottom.getBoundingClientRect().bottom>innerHeight) throw Error('transport-offscreen');
-    document.title='TEST-PASS '+(noOutput?'mf-pcm':'native-clock')+' two-tracks';
+    const levels=meter?' peaks '+peaks.map(v=>v.toFixed(5)).join(' '):'';
+    if (meter && !(Math.min(...peaks)>.001)) throw Error('silent'+levels);
+    document.title='TEST-PASS '+(noOutput?'mf-pcm':'native-clock')+' two-tracks'+levels;
   } catch(error) {document.title='TEST-FAIL continuous '+error.message;}
+  finally {meter?.close();meter=null;}
 })();

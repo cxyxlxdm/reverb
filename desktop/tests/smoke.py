@@ -436,12 +436,30 @@ def instrument(ui, server):
     return not outputs
 
 
+def continuous(app, original, headless):
+    checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/continuous.js").read_text(encoding="utf8")
+    if headless:
+        checks = checks.replace("const noOutput=false", "const noOutput=true")
+    for provider in ("netease", "bilibili"):
+        with streams(app / "ui/guide.m4a") as url:
+            test = checks.replace("STREAM_BASE", url).replace("PROVIDER_NAME", provider)
+            (app / "ui/model.cjs").write_text(original + "\n" + test, encoding="utf8")
+            run(app, "lyrics" if provider == "netease" else "captions")
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["XDG_DATA_HOME"] = tmp
         os.environ["REVERB_TEST_PROFILE"] = str(Path(tmp) / "profile")
         shutil.unpack_archive(next((BASE / "dist").glob("Reverb-*.zip" if WINDOWS else "Reverb-*.tar.gz")), tmp)
         app = Path(tmp) / "Reverb"
+        if sys.argv[1:] == ["--windows-render"]:
+            assert WINDOWS and os.environ["GITHUB_ACTIONS"] and Path(os.environ["REVERB_METER"]).is_file()
+            home = Path(os.environ["REVERB_TEST_PROFILE"]) / "Reverb/Desktop"
+            home.mkdir(parents=True)
+            (home / "library-v1.json").write_text(json.dumps(dict(consent=1,feeds=[],history=[])), encoding="utf8")
+            continuous(app, (app / "ui/model.cjs").read_text(encoding="utf8"), False)
+            sys.exit(0)
         root = Path(tmp) / "rss"
         root.mkdir()
         offline_fixture(Path(tmp))
@@ -471,14 +489,7 @@ if __name__ == "__main__":
                 checks.replace("PROVIDER_NAME", provider), encoding="utf8")
             run(app, provider)
 
-        checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/continuous.js").read_text(encoding="utf8")
-        if headless:
-            checks = checks.replace("const noOutput=false", "const noOutput=true")
-        for provider in ("netease", "bilibili"):
-            with streams(app / "ui/guide.m4a") as url:
-                test = checks.replace("STREAM_BASE", url).replace("PROVIDER_NAME", provider)
-                (app / "ui/model.cjs").write_text(original + "\n" + test, encoding="utf8")
-                run(app, "lyrics" if provider == "netease" else "captions")
+        continuous(app, original, headless)
         checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")
         if WINDOWS and os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH") == "X64":
             checks = checks.replace("const testDrag=false", "const testDrag=true")
