@@ -35,6 +35,7 @@
     check(atom.episodes[0].media === url.replace('feed.xml','audio.wav'),'atom');
     await until(() => privacy.open || $('.tile'),'load');
     if (privacy.open) {
+      check(await offlineTool({action:'cancel'}).then(()=>false,()=>true),'offline-consent');
       check(await rendererCall('describe',url).then(()=>false,()=>true),'cast-consent');
       check(await peerIO('addresses').then(()=>false,()=>true),'peer-consent');
       check(await readingFile('load','x').then(()=>false,()=>true),'reading-consent');
@@ -95,6 +96,11 @@
       const offline = JSON.parse(await call('download', url.replace('feed.xml','audio.wav')));
       check(offline.size > 1000 && JSON.parse(await call('files'))[offline.id] === offline.uri,'download');
       check(await call('delete','../library-v1.json').then(() => false, () => true),'delete-boundary');
+      document.title='TEST-WAIT-offline-tools';
+      check(await offlineTool({action:'transcribe',id:'../bad.wav'}).then(()=>false,()=>true),'offline-path');
+      const generated=cueRecords(await offlineTool({action:'transcribe',id:offline.id}));
+      const translated=await translateCues(generated,'en');
+      check(translated[0].at===8 && translated[0].text==='Wind\n风' && generated[0].text==='Wind','offline-tools');
       const local = new Audio(offline.uri);
       local.preload = 'metadata';
       await until(() => local.duration === 25, 'local-file');

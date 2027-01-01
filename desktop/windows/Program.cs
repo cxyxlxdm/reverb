@@ -33,7 +33,7 @@ sealed partial class Reverb : Form
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
         Shown += Start;
-        FormClosed += (_, _) => { peer?.Dispose(); client.Dispose(); };
+        FormClosed += (_, _) => { offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
     }
 
     async void Start(object? sender, EventArgs e)
@@ -119,7 +119,7 @@ sealed partial class Reverb : Form
                         File.WriteAllText(file + ".tmp", data);
                         File.Move(file + ".tmp", file, true);
                         consent = accepted;
-                        if (!consent) { peer?.Dispose(); peer = null; }
+                        if (!consent) { offline?.Cancel(); peer?.Dispose(); peer = null; }
                     }
                     value = "ok";
                     break;
@@ -143,6 +143,9 @@ sealed partial class Reverb : Form
                         @"\Ahttps://(?:github\.com/cxyxlxdm/reverb/releases/tag/desktop-v\d+\.\d+\.\d+(?:-preview\.\d+)?|www\.bilibili\.com/video/BV[A-Za-z0-9]{10}|search\.bilibili\.com/all\?keyword=[^\s]+|music\.163\.com/\#/search/m/\?s=[^\s]+)\z")) break;
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(data) { UseShellExecute = true });
                     value = "ok";
+                    break;
+                case "offline" when consent:
+                    value = await Offline(data);
                     break;
                 case "asset" when consent:
                     value = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ?

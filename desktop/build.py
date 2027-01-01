@@ -104,6 +104,7 @@ def main():
         shutil.copy2(BASE / "linux/reverb", OUT)
         shutil.copy2(BASE / "linux/peer.py", OUT)
         shutil.copy2(BASE / "linux/renderer.py", OUT)
+        shutil.copy2(BASE / "linux/offline.py", OUT)
     else:
         return
     dist = BASE / "dist"

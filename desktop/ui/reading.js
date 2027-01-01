@@ -94,6 +94,14 @@ function notebook(box,entry,close) {
     row(stamp,command('anchor',()=>pin(position()))),editor,row(node('small',t('draft')),commit),list);
   return pin;
 }
+const offlineTool=args=>call('offline',JSON.stringify(args));
+async function translateCues(records,from) {
+  const text=records.map(c=>c.text.replace(/[\r\n]+/g,' ').trim()).join('\n');
+  const output=await offlineTool({action:'translate',from,to:from==='en'?'zh':'en',text});
+  const lines=output.trim().split(/\r?\n/);
+  if (lines.length!==records.length || lines.some(s=>!s.trim())) throw Error();
+  return records.map((c,i)=>({at:c.at,text:c.text+'\n'+lines[i].trim()}));
+}
 async function cues(container,kind) {
   const entry=current;
   const key=readingKey(entry,kind);
@@ -156,25 +164,62 @@ async function cues(container,kind) {
       notice('saved');
     } catch {notice('storage');}
   }
+  function localTools(raw,records,original) {
+    const file=findEntry(state.downloads,entry);
+    const controls=[];
+    async function process(key,task,apply) {
+      let cancelled=false;
+      const cancel=()=>{cancelled=true;offlineTool({action:'cancel'}).catch(()=>{});};
+      const status=node('p',t('processing'));
+      modal(key,status,command('cancel',()=>sheet.close()));
+      sheet.addEventListener('close',cancel,{once:true});
+      try {
+        const result=await task();
+        if (cancelled || !valid() || !sheet.open || !status.isConnected) return;
+        sheet.removeEventListener('close',cancel);
+        sheet.close();
+        await apply(result);
+      } catch {
+        if (!cancelled && status.isConnected && sheet.open) modal(key,node('p',t('toolError')),node('p',t('localTools')));
+      } finally {sheet.removeEventListener('close',cancel);}
+    }
+    const transcribe=()=>process('transcribe',async()=>{
+      const text=await offlineTool({action:'transcribe',id:file.id});
+      if (!text.includes('-->')) throw Error();
+      return [text,cueRecords(text)];
+    },async([text,lines])=>persist(text,lines));
+    if (file && files[file.id]) controls.push(command('transcribe',()=>{
+      if (offline) confirmAction('transcribe',transcribe,t('replaceText')); else transcribe();
+    },'primary'));
+    else controls.push(command('download',()=>download(entry),'soft'));
+    if (records) for (const from of ['en','zh']) {
+      const lines=original||records;
+      controls.push(button(from==='en'?'English → 中文':'中文 → English',()=>
+        process('translateText',()=>translateCues(lines,from),result=>render(raw,result,lines)),'soft'));
+    }
+    modal('localToolsTitle',node('p',t('localTools')),node('small',t('transcribeHelp')),...controls);
+  }
+  const localAction=(...args)=>action('localToolsTitle','moreActions',()=>localTools(...args));
   function empty(reason) {
     container.followAt=null;
-    tools.replaceChildren(row(node('strong',entry.title),...(transcript?[importButton,toggle]:[])));
+    tools.replaceChildren(row(node('strong',entry.title),...(transcript?[importButton,toggle,localAction()]:[])));
     body.replaceChildren(node('p',t(reason)));
     if (transcript && reason!=='readingHelp') body.append(node('p',t('readingHelp')));
   }
-  function render(raw,records) {
+  function render(raw,records,original=null) {
     const controls=[];
-    if (transcript) controls.push(follow,importButton,toggle);
+    if (transcript) controls.push(follow,importButton,toggle,localAction(raw,records,original));
     if (raw) controls.push(offline?action('deleteReading','close',()=>confirmAction('deleteReading',async()=>{
       try {
         await readingFile('delete',key);
         transcriptCache.delete(url);
         if (valid()) {offline=false;empty('emptyList');}
       } catch {notice('storage');}
-    })):action('saveReading','download',()=>persist(raw,records)));
+    })):action('saveReading','download',()=>persist(raw,original||records)));
     controls.push(button('TXT',()=>exportText('txt',records.map(c=>time(c.at)+'  '+c.text).join('\n'))),
       button('MD',()=>exportText('md',markdown(entry,records))));
     tools.replaceChildren(row(filter,...controls));
+    if (original) tools.append(command('originalText',()=>render(raw,original),'soft'));
     if (offline) tools.append(node('small',t('offlineText')));
     filter.oninput=()=>{
       const shown=records.filter(c=>matches(filter.value,c.text));

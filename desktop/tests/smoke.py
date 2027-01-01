@@ -181,6 +181,53 @@ def fixture(root):
     return server
 
 
+def offline_fixture(root):
+    # No installed models or executable downloads. Exercise subprocess I/O and
+    # path handling with a stand-in that accepts only the synthetic fixture.
+    tools = root / "local tools"
+    tools.mkdir()
+    model = tools / "model.bin"
+    model.write_bytes(b"test")
+    if WINDOWS:
+        cli = tools / "out/Fixture.exe"
+        (tools / "Fixture.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk">
+        <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+        </Project>""", encoding="utf8")
+        (tools / "Program.cs").write_text(r"""
+using System;
+using System.IO;
+using System.Text;
+Console.OutputEncoding = new UTF8Encoding(false);
+Console.InputEncoding = new UTF8Encoding(false);
+if (args[0] == "-nostdin") File.Copy(args[Array.IndexOf(args,"-i")+1], "audio.wav");
+else if (args[0] == "-m" && File.Exists(args[1]) && File.ReadAllBytes("audio.wav")[0] == 82)
+    File.WriteAllText("result.vtt","WEBVTT\n\n00:08.000 --> 00:09.000\nWind");
+else if (args[0] == "--from-lang" && args[1]=="en" && args[3]=="zh" && Console.In.ReadToEnd()=="Wind")
+    Console.WriteLine("风");
+else Environment.Exit(1);
+""", encoding="utf8")
+        subprocess.run(["dotnet", "build", "-o", "out"], cwd=tools, check=True)
+    else:
+        cli = tools / "fixture"
+        cli.write_text(r"""#!/usr/bin/python3
+from pathlib import Path
+import shutil, sys
+args = sys.argv[1:]
+if args[0] == "-nostdin":
+    shutil.copyfile(args[args.index("-i")+1], "audio.wav")
+elif args[0] == "-m" and Path(args[1]).exists() and Path("audio.wav").read_bytes()[:4] == b"RIFF":
+    Path("result.vtt").write_text("WEBVTT\n\n00:08.000 --> 00:09.000\nWind")
+elif args == ["--from-lang","en","--to-lang","zh"] and sys.stdin.read()=="Wind":
+    print("风")
+else:
+    sys.exit(1)
+""", encoding="utf8")
+        cli.chmod(0o700)
+    for name in ("TRANSLATOR", "WHISPER", "FFMPEG"):
+        os.environ["REVERB_" + name] = str(cli)
+    os.environ["REVERB_WHISPER_MODEL"] = str(model)
+
+
 def instrument(ui, port):
     import socket
     listener = socket.socket()
@@ -209,6 +256,7 @@ if __name__ == "__main__":
         app = Path(tmp) / "Reverb"
         root = Path(tmp) / "rss"
         root.mkdir()
+        offline_fixture(Path(tmp))
         server = fixture(root)
         instrument(app / "ui", server.server_port)
         run(app, "podcast")
