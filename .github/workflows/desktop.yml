@@ -27,10 +27,6 @@ jobs:
         if: runner.os == 'Windows'
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/setup-node@v6
-        if: runner.os == 'Windows' && runner.arch == 'ARM64'
-        with:
-          node-version: '24'
       - name: Install desktop and audio dependencies
         if: runner.os == 'Linux'
         run: |

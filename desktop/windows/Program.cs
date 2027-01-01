@@ -60,11 +60,34 @@ sealed class Reverb : Form
             browser.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
             browser.DownloadStarting += (_, args) => args.Cancel = true;
             browser.DocumentTitleChanged += (_, _) => Text = browser.DocumentTitle;
+            // H369：无桌面焦点的 ARM 测试机只操作隔离配置中的本地页面，不监听调试端口。
+            if (Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE") != null &&
+                Environment.GetEnvironmentVariable("REVERB_TEST_VIEW") == "1")
+                browser.DocumentTitleChanged += TestView;
             browser.WebMessageReceived += Message;
             browser.Navigate(page);
         } catch (Exception error) {
             MessageBox.Show(error.Message, "Reverb · Microsoft Edge WebView2");
             Close();
+        }
+    }
+
+    async void TestView(object? sender, object args)
+    {
+        var browser = view.CoreWebView2;
+        if (browser.Source != page) return;
+        try {
+            if (browser.DocumentTitle == "TEST-ENTER") {
+                await browser.CallDevToolsProtocolMethodAsync("Runtime.evaluate",
+                    """{"expression":"document.activeElement.click()","userGesture":true}""");
+            } else if (browser.DocumentTitle.StartsWith("TEST-PASS") || browser.DocumentTitle.StartsWith("TEST-FAIL")) {
+                await Task.Delay(300);
+                using (var file = File.Create(Path.Combine(home, "capture.tmp")))
+                    await browser.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
+                File.Move(Path.Combine(home, "capture.tmp"), Path.Combine(home, "capture.png"), true);
+            }
+        } catch (Exception error) {
+            Text = "TEST-FAIL " + error.Message;
         }
     }
 

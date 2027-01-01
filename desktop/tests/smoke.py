@@ -6,7 +6,6 @@ import os
 import threading
 import wave
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -60,11 +59,8 @@ def run(app, stage):
     env = os.environ.copy()
     arm = WINDOWS and env.get("RUNNER_ARCH") == "ARM64"
     if arm:
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1", 0))
-            port = str(sock.getsockname()[1])
-        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=" + port
-        controller = ["node", BASE / "tests/webview.mjs", port, (app / "ui/index.html").as_uri()]
+        env["REVERB_TEST_VIEW"] = "1"
+        picture = Path(env["REVERB_TEST_PROFILE"]) / "Reverb/Desktop/capture.png"
     proc = subprocess.Popen([exe], cwd=app, env=env)
     try:
         deadline = time.monotonic() + 60
@@ -72,10 +68,8 @@ def run(app, stage):
             time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
-            if "TEST-ENTER" in status:
-                if arm:
-                    subprocess.run(controller, check=True, timeout=15)
-                elif WINDOWS:
+            if "TEST-ENTER" in status and not arm:
+                if WINDOWS:
                     import ctypes
                     user = ctypes.windll.user32
                     from ctypes import wintypes as w
@@ -107,7 +101,14 @@ def run(app, stage):
         time.sleep(.5)
         image = BASE / "build" / (stage + ".png")
         if arm:
-            subprocess.run([*controller, image], check=True, timeout=15)
+            for _ in range(50):
+                if picture.exists():
+                    break
+                time.sleep(.1)
+            if picture.exists():
+                picture.replace(image)
+            else:
+                raise AssertionError("Missing WebView2 screenshot: " + ascii(status))
         else:
             capture(image)
         print(ascii(status))

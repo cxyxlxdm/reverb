@@ -35,6 +35,6 @@ desktop/build/Reverb/reverb
 
 ## 自动验收
 
-工作流见 [desktop.yml](../.github/workflows/desktop.yml)。打包后逐文件解包比对，在临时目录对副本追加测试脚本。测试使用独立配置、回环 RSS、支持 Range 的 25 秒无声 WAV 和键盘输入。Windows 11 ARM64 云桌面有时会被系统首次启动界面遮住，测试进程通过 WebView2 的调试接口将按键发给临时目录内的余音页面并截取页面。该路径只在 ARM64 测试进程启用，需要 Node 24。用户程序与压缩包都不包含测试 HTTP 服务。请在独立图形会话中运行 `python3 desktop/tests/smoke.py`，它会操作窗口并截图。Linux 的 Xvfb、音频服务及依赖安装命令见工作流。
+工作流见 [desktop.yml](../.github/workflows/desktop.yml)。打包后逐文件解包比对，在临时目录对副本追加测试脚本。测试使用独立配置、回环 RSS、支持 Range 的 25 秒无声 WAV 和键盘输入。Windows 11 ARM64 云桌面有时会被系统首次启动界面遮住，测试进程通过 WebView2 的调试接口激活临时目录中页面的当前焦点按钮并截取页面。该路径要求同时设置测试配置目录和测试视图标志，未启用调试端口。用户程序与压缩包都不包含测试 HTTP 服务。请在独立图形会话中运行 `python3 desktop/tests/smoke.py`，它会操作窗口并截图。Linux 的 Xvfb、音频服务及依赖安装命令见工作流。
 
 通过条件包括同意前拒绝取源、单集过滤、系统播放器时间推进、暂停、跳到第 8 秒、退出重启后保留订阅、无自动播放及续播。截图只包含测试数据。Windows Server x64 与 Windows 11 ARM64 分开记录。实际扬声器、蓝牙、休眠唤醒、真实网络下的节目可用性及其余桌面发行版需另验。
