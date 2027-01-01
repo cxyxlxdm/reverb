@@ -10,6 +10,8 @@ sealed partial class Reverb
     {
         internal string? Key;
         internal string? Identity;
+        internal string? Device;
+        internal string? Verification;
         internal readonly long Start = Environment.TickCount64;
     }
     readonly Dictionary<string, Challenge> challenges = new();
@@ -40,10 +42,15 @@ sealed partial class Reverb
         var bili = name == "bilibili";
         var begin = cmd == "begin";
         Challenge? challenge;
-        if (begin) challenges[name] = challenge = new();
-        else if (cmd != "poll" || !challenges.TryGetValue(name, out challenge) ||
+        if (begin) challenges[name] = challenge = new() { Device = bili ? null : Accounts.DeviceId() };
+        else if (!challenges.TryGetValue(name, out challenge) ||
                  challenge.Key == null || Environment.TickCount64 - challenge.Start > 180000)
             return "expired";
+        if (cmd == "verify" && !bili && challenge.Verification is string page) {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page) { UseShellExecute = true });
+            return "ok";
+        }
+        if (!begin && cmd != "poll") return "expired";
         var target = bili ? "https://passport.bilibili.com/x/passport-login/web/qrcode/" +
                 (begin ? "generate?source=main-web" : "poll?qrcode_key=" + challenge.Key)
             : "https://music.163.com/api/login/qrcode/" + (begin ? "unikey" : "client/login");
@@ -54,8 +61,10 @@ sealed partial class Reverb
             fields.Add("type","3");
             req.Content = new FormUrlEncodedContent(fields);
             req.Content.Headers.ContentType!.CharSet = "utf-8";
-            if (!begin && challenge.Identity != null)
-                req.Headers.Add("Cookie", "NMTID=" + challenge.Identity);
+            var cookie = "os=pc; appver=3.0.6; osver=10.0.19045; channel=netease; deviceId=" +
+                challenge.Device + "; buildver=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if (challenge.Identity != null) cookie += "; NMTID=" + challenge.Identity;
+            req.Headers.Add("Cookie", cookie);
         }
         req.Headers.Referrer = new Uri(scope.origin);
         req.Headers.UserAgent.ParseAdd("Reverb/0.7");
@@ -67,6 +76,10 @@ sealed partial class Reverb
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         if (!consent || !challenges.TryGetValue(name, out var active) || active != challenge)
             return "expired";
+        if (Environment.TickCount64 - challenge.Start > 180000) {
+            challenges.Remove(name);
+            return "expired";
+        }
         var root = doc.RootElement;
         if (bili) {
             if (root.GetProperty("code").GetInt32() != 0) throw new IOException();
@@ -74,6 +87,17 @@ sealed partial class Reverb
         }
         var headers = response.Headers.TryGetValues("Set-Cookie", out var values) ? values.ToList() : new List<string>();
         if (!bili) challenge.Identity = LoginCookie(headers, "NMTID").value ?? challenge.Identity;
+        challenge.Verification = null;
+        if (!bili && root.TryGetProperty("code", out var status) && status.ToString() == "8821") {
+            if (begin) { challenges.Remove(name); return "official-login"; }
+            if (root.TryGetProperty("redirectUrl", out var rawUrl) && rawUrl.ValueKind == JsonValueKind.String &&
+                rawUrl.GetString() is { Length: <= 2048 } link &&
+                Regex.IsMatch(link, @"\Ahttps://qa-yyy\.igame\.163\.com/anquanhuanjingfengxian/?(?:\?[a-zA-Z0-9_.~%=&+-]+)?\z")) {
+                challenge.Verification = link;
+                return "verify-site";
+            }
+            return "verify-phone";
+        }
         if (begin) {
             if (!root.TryGetProperty(bili ? "qrcode_key" : "unikey", out var rawKey) ||
                 rawKey.ValueKind != JsonValueKind.String || rawKey.GetString() is not string key ||
@@ -93,7 +117,6 @@ sealed partial class Reverb
         if (code == (bili ? 86090 : 802)) return "confirm";
         challenges.Remove(name);
         if (code == (bili ? 86038 : 800)) return "expired";
-        if (!bili && code == 8821) return "official-login";
         if (code != (bili ? 0 : 803)) return "rejected";
         if (!bili && root.TryGetProperty("cookie", out var raw) && raw.ValueKind == JsonValueKind.String)
             headers.Add(raw.GetString()!);

@@ -163,13 +163,13 @@
         const fakeVideo={bvid:'BV1111111111',title:'<em>海</em>岸',duration:80,owner:{name:'River',mid:12},
           pages:[{page:1,cid:101,part:'Intro',duration:20},{page:2,cid:102,part:'Main',duration:60}]};
         const song={id:99,name:'Sea',dt:62000,ar:[{id:5,name:'Artist'}]};
-        let uploadCalls=0,needOfficial=false,resumed=false;
+        let uploadCalls=0,needOfficial=false,resumed=false,verificationChecks=0;
         let cancelled=false,opened='',resolveSlow,streamId,phase,position=0;
         call=async(op,data)=>{
           if (op==='login') {
             const cmd=JSON.parse(data).cmd;
             if (cmd==='cancel') cancelled=true;
-            if (needOfficial && cmd==='poll') return 'official-login';
+            if (needOfficial && cmd==='poll') return ++verificationChecks===1?'verify-site':'verify-phone';
             return cmd==='begin'?'https://example.org/login-fixture':'waiting';
           }
           if (op==='website' && JSON.parse(data).cmd==='saved') return 'yes';
@@ -266,6 +266,10 @@
           needOfficial=true;
           signIn('netease',()=>{resumed=true;});
           await until(()=>$('.qrLogin p').textContent.includes('8821'),'official-code');
+          check(!$('.qrLogin [data-action=qrVerify]').hidden && verificationChecks===1,'verify-link');
+          $('.qrLogin [data-action=qrResume]').click();
+          await until(()=>verificationChecks===2 && !$('.qrLogin [data-action=qrResume]').hidden,'verify-resume');
+          check($('.qrLogin [data-action=qrVerify]').hidden && !resumed,'no-session-on-8821');
           $('.qrLogin [data-action=openSite]').click();
           await until(()=>opened===cloudHome+'login','official-page');
           check(!resumed,'external-login-not-imported');

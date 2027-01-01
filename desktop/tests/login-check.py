@@ -11,6 +11,10 @@ from provider import catalog
 
 
 class MemoryOnly:
+    def device_id(self):
+        import secrets
+        return secrets.token_hex(26).upper()
+
     def save(self, name, value, expires):
         self.value = value
 

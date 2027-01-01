@@ -3,6 +3,8 @@ import json
 import subprocess
 import time
 import uuid
+import re
+import secrets
 
 SCOPES = {
     "bilibili": ("SESSDATA", ".bilibili.com", "https://api.bilibili.com/"),
@@ -13,6 +15,17 @@ SCOPES = {
 class Sessions:
     def __init__(self, home):
         self.home = home
+
+    def device_id(self):
+        # Per-profile random installation ID, never a hardware or OS identifier.
+        path = self.home / "netease-device"
+        if path.exists():
+            value = path.read_text()
+            if re.fullmatch('[0-9A-F]{52}', value):
+                return value
+        value = secrets.token_hex(26).upper()
+        path.write_text(value)
+        return value
 
     def path(self, name):
         return self.home / (SCOPES[name][0] + ".reference")
@@ -58,6 +71,8 @@ class Sessions:
         return None
 
     def forget(self, name):
+        if name == 'netease':
+            (self.home / "netease-device").unlink(missing_ok=True)
         path = self.path(name)
         if path.exists():
             self.tool(name, "clear")

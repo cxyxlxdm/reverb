@@ -4,6 +4,10 @@ const locales = ['zh-Hans','zh-Hant','en','fr','es'];
 const messages = {
   accounts:['账号关联','帳號關聯','Linked accounts','Comptes associés','Cuentas vinculadas'],
   updates:['更新','更新','Updates','Mises à jour','Actualizaciones'],
+  qrSitePrompt:['网易云要求额外验证（8821）。在系统浏览器完成后，返回这里检查登录状态。','網易雲要求額外驗證（8821）。在系統瀏覽器完成後，返回這裡檢查登入狀態。','NetEase requires verification (8821). Complete it in your browser, then check here.','Vérification NetEase requise (8821). Terminez-la dans le navigateur, puis revenez ici.','NetEase requiere verificación (8821). Complétala en el navegador y vuelve aquí.'],
+  qrPhonePrompt:['网易云尚未授权（8821）。请检查手机上的验证提示，完成后再检查登录状态。','網易雲尚未授權（8821）。請檢查手機上的驗證提示，完成後再檢查登入狀態。','NetEase has not authorized sign-in (8821). Check your phone for a verification request, then check again.','Connexion non autorisée (8821). Vérifiez votre téléphone puis réessayez.','Acceso sin autorizar (8821). Revisa el móvil y comprueba de nuevo.'],
+  qrVerify:['前往网易云验证','前往網易雲驗證','Verify with NetEase','Vérifier avec NetEase','Verificar con NetEase'],
+  qrResume:['检查登录状态','檢查登入狀態','Check sign-in status','Vérifier la connexion','Comprobar acceso'],
   qrOfficial:['网易云未签发登录凭据（8821）。请稍后重新扫码。外部浏览器的登录不会同步。','網易雲未簽發登入憑據（8821）。請稍後重新掃碼。外部瀏覽器的登入不會同步。','NetEase returned no session (8821). Scan again later. Browser sign-in stays separate.','Session indisponible (8821). Réessayez plus tard. La session du navigateur reste distincte.','Sin sesión (8821). Vuelve a escanear más tarde. El acceso del navegador es independiente.'],
   uploadsDenied:['哔哩哔哩暂时限制了投稿查询，请稍后再试。','嗶哩嗶哩暫時限制了投稿查詢，請稍後再試。','Bilibili has temporarily restricted upload listings. Try again later.','Bilibili limite temporairement l’accès aux vidéos. Réessayez plus tard.','Bilibili ha limitado temporalmente las consultas de vídeos. Inténtalo más tarde.'],
   uploadsUnavailable:['哔哩哔哩暂未返回投稿（HTTP 412），请稍后重试。','嗶哩嗶哩暫未回傳投稿（HTTP 412），請稍後再試。','Bilibili uploads are unavailable (HTTP 412). Try again later.','Les vidéos Bilibili sont indisponibles (HTTP 412). Réessayez plus tard.','Vídeos de Bilibili no disponibles (HTTP 412). Inténtalo más tarde.'],

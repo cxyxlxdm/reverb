@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "linux"))
-from login import Login
+from login import Login, verification_url
 from sessions import SCOPES, Sessions
 
 vault = Sessions(Path.home())
@@ -40,7 +40,18 @@ for name, (cookie, _, _) in SCOPES.items():
         if not bili:
             with patch('login.request', side_effect=[(challenge, []), (dict(code=8821), [])]):
                 assert key in send('begin')
-                assert send('poll') == 'official-login' and vault.read(name) == marker
+                assert send('poll') == 'verify-phone' and vault.read(name) == marker
+            device = vault.device_id()
+            assert len(device) == 52 and Sessions(Path.home()).device_id() == device
+            target = 'https://qa-yyy.igame.163.com/anquanhuanjingfengxian'
+            assert verification_url(dict(redirectUrl=target.replace('.com/', '.com.example/'))) is None
+            with patch('login.request', side_effect=[(dict(code=8821,redirectUrl=target), []),
+                                                      (dict(code=803), [header])]) as req:
+                assert send('poll') == 'verify-site' and login.verification() == target
+                assert send('poll') == 'saved' and login.verification() is None
+                assert all(c.args[3] == device and c.args[1] == key for c in req.call_args_list)
+            with patch('login.request', return_value=(dict(code=8821), [])):
+                assert send('begin') == 'official-login' and send('poll') == 'expired'
     else:
         assert vault.read(name) == marker
         vault.forget(name)

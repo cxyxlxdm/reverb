@@ -12,6 +12,17 @@ sealed class Sessions(string home)
         _ => throw new IOException()
     };
     record Session(string Value, long Expires);
+    internal string DeviceId()
+    {
+        var path = Path.Combine(home, "netease-device");
+        if (File.Exists(path)) {
+            var value = File.ReadAllText(path);
+            if (value.Length == 52 && value.All(char.IsAsciiHexDigitUpper)) return value;
+        }
+        var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(26));
+        File.WriteAllText(path, id);
+        return id;
+    }
     string FileName(string name) => Path.Combine(home, Scope(name).key + ".protected");
     static byte[] Purpose(string name) => Encoding.UTF8.GetBytes("Reverb/1/" + name);
     static bool Valid(Session data) => data.Value.Length is > 0 and < 8192 &&
@@ -40,6 +51,7 @@ sealed class Sessions(string home)
     internal void Forget(string name)
     {
         var path = FileName(name);
+        if (name == "netease") File.Delete(Path.Combine(home, "netease-device"));
         File.Delete(path);
         File.Delete(path + ".tmp");
     }

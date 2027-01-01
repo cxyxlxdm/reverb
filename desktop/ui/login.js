@@ -36,7 +36,7 @@ function signIn(provider,after) {
   function visible() {return !finished && siteEnabled(provider) && sheet.open && box.isConnected;}
   function retry(key) {
     cancel();
-    canvas.hidden=true;
+    confirmLogin.hidden=verify.hidden=canvas.hidden=true;
     status.textContent=t(key);
     refresh.hidden=false;
   }
@@ -45,6 +45,15 @@ function signIn(provider,after) {
     try {
       const result=await send(first?'begin':'poll');
       if (!visible()) return cancel();
+      if (provider==='netease' && ['verify-phone','verify-site'].includes(result)) {
+        // 8821 is a challenge, not a session. Resume only after a user action.
+        canvas.hidden=true;
+        status.textContent=t(result==='verify-site'?'qrSitePrompt':'qrPhonePrompt');
+        verify.hidden=result!=='verify-site';
+        confirmLogin.hidden=refresh.hidden=false;
+        timer=setTimeout(()=>{if(visible())retry('qrExpired');},Math.max(0,expires-Date.now()));
+        return;
+      }
       if (result==='official-login' && provider==='netease') {
         retry('qrOfficial');
         refresh.hidden=false;
@@ -66,11 +75,30 @@ function signIn(provider,after) {
         notice('loginSaved');
         after?.();
         return;
-      } else if (result==='confirm') status.textContent=t('qrConfirm');
+      } else if (result==='confirm' || result==='waiting') {
+        canvas.hidden=false;
+        status.textContent=t(result==='confirm'?'qrConfirm':'qrWaiting');
+      }
       else if (result!=='waiting') throw Error();
       timer=setTimeout(()=>step(false),provider==='netease'?2500:2000);
     } catch {if (visible()) retry('qrFailed');else cancel();}
   }
+  const expires=Date.now()+180000;
+  const verify=command('qrVerify',async()=>{
+    if(!visible())return;
+    try {
+      const result=await send('verify');
+      if(visible()&&result==='expired')retry('qrExpired');
+    } catch {if(visible())status.textContent=t('qrFailed');}
+  });
+  const confirmLogin=command('qrResume',()=>{
+    if(!visible()||confirmLogin.hidden)return;
+    clearTimeout(timer);
+    confirmLogin.hidden=verify.hidden=refresh.hidden=true;
+    status.textContent=t('loading');
+    step(false);
+  },'primary');
+  confirmLogin.hidden=verify.hidden=true;
   const refresh=command('qrRefresh',()=>signIn(provider,after),'primary');
   refresh.hidden=canvas.hidden=true;
   status.setAttribute('role','status');
@@ -79,7 +107,7 @@ function signIn(provider,after) {
     const verify=provider==='netease';
     openSite(provider,verify?cloudHome+'login':biliHome,t(provider),null,verify,after);
   },'soft');
-  box.append(canvas,status,refresh,node('small',t('qrInfo')),official);
+  box.append(canvas,status,verify,confirmLogin,refresh,node('small',t('qrInfo')),official);
   modal(label,box);
   activeLogin={cancel};
   // A close event from the previous dialog may still be queued when we reopen it.

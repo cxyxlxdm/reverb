@@ -30,7 +30,16 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def request(name, key=None, identity=None):
+def verification_url(data):
+    # Never accept an arbitrary destination from the UI or a QR code.
+    url = data.get('redirectUrl')
+    if isinstance(url, str) and len(url) <= 2048 and re.fullmatch(
+            r'https://qa-yyy\.igame\.163\.com/anquanhuanjingfengxian/?(?:\?[a-zA-Z0-9_.~%=&+-]+)?', url):
+        return url
+    return None
+
+
+def request(name, key=None, identity=None, device=None):
     bili = name == 'bilibili'
     if bili:
         path = 'poll?' + urlencode({'qrcode_key': key}) if key else 'generate?source=main-web'
@@ -42,8 +51,12 @@ def request(name, key=None, identity=None):
     req = Request(url, body, headers={'User-Agent': 'Reverb/0.7', 'Referer': SCOPES[name][2]})
     if not bili:
         req.add_header('Content-Type', 'application/x-www-form-urlencoded; charset=utf-8')
+        # Match the Mac desktop QR protocol from the first request onwards.
+        cookie = ('os=pc; appver=3.0.6; osver=10.0.19045; channel=netease; '
+                  f'deviceId={device}; buildver={int(time.time())}')
         if key and identity:
-            req.add_header('Cookie', 'NMTID=' + identity)
+            cookie += '; NMTID=' + identity
+        req.add_header('Cookie', cookie)
     with build_opener(NoRedirect).open(req, timeout=12) as stream:
         data = json.loads(stream.read(256 * 1024))
         headers = stream.headers.get_all('Set-Cookie', [])
@@ -67,6 +80,12 @@ class Login:
             else:
                 self.active.clear()
 
+    def verification(self):
+        with self.lock:
+            pending = self.active.get('netease')
+            if pending and time.monotonic() - pending['start'] <= 180:
+                return pending.get('verification')
+
     def run(self, raw):
         args = json.loads(raw)
         name, cmd = args['provider'], args['cmd']
@@ -78,6 +97,8 @@ class Login:
         with self.lock:
             if cmd == 'begin':
                 pending = {'start': time.monotonic()}
+                if not bili:
+                    pending['device'] = self.accounts.device_id()
                 self.active[name] = pending
             elif cmd == 'poll':
                 pending = self.active.get(name)
@@ -86,14 +107,24 @@ class Login:
                     return 'expired'
             else:
                 raise ValueError()
-        data, headers = request(name, pending.get('key'), pending.get('identity'))
+        data, headers = request(name, pending.get('key'), pending.get('identity'), pending.get('device'))
         with self.lock:
             if self.active.get(name) is not pending:
+                return 'expired'
+            if time.monotonic() - pending['start'] > 180:
+                self.active.pop(name, None)
                 return 'expired'
             if not bili:
                 identity, _ = cookie_value(headers, 'NMTID')
                 if identity:
                     pending['identity'] = identity
+            pending.pop('verification', None)
+            if not bili and str(data.get('code')) == '8821':
+                if cmd == 'begin':
+                    self.active.pop(name, None)
+                    return 'official-login'
+                pending['verification'] = verification_url(data)
+                return 'verify-site' if pending['verification'] else 'verify-phone'
             if cmd == 'begin':
                 key = data.get('qrcode_key' if bili else 'unikey', '')
                 if not isinstance(key, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{8,160}', key):
@@ -113,8 +144,6 @@ class Login:
             self.active.pop(name, None)
             if code == (86038 if bili else 800):
                 return 'expired'
-            if not bili and code == 8821:
-                return 'official-login'
             if code != (0 if bili else 803):
                 return 'rejected'
             value, ttl = cookie_value(headers + [data.get('cookie')], token_name)

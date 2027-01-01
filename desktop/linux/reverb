@@ -365,7 +365,14 @@ class Reverb:
             if op == "playback":
                 return self.reply(ident, self.playback.run(data))
             if op == "login":
-                if json.loads(data)["cmd"] == "cancel":
+                request = json.loads(data)
+                if request["cmd"] == "verify" and request["provider"] == "netease":
+                    target = self.login.verification()
+                    if not target:
+                        return self.reply(ident, "expired")
+                    Gtk.show_uri_on_window(self.window, target, 0)
+                    return self.reply(ident, "ok")
+                if request["cmd"] == "cancel":
                     return self.reply(ident, self.login.run(data))
                 self.pool.submit(self.login.run, data).add_done_callback(lambda job: GLib.idle_add(
                     self.reply, ident, None if job.exception() else job.result()))
