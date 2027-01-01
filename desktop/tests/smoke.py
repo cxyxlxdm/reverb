@@ -100,6 +100,50 @@ def exercise_controls(pid):
     user.SendMessageW(max(buttons)[1], 0xf5, 0, 0)  # BM_CLICK
 
 
+def drag_navigation(pid, window):
+    """Exercise actual OLE drag/drop on the interactive x64 CI desktop."""
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.WindowFromPoint.argtypes = [w.POINT]
+    user.WindowFromPoint.restype = w.HWND
+    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    user.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+    user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    assert window and owner.value == pid
+    handles = []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def visit(hwnd, _):
+        text = ctypes.create_unicode_buffer(64)
+        user.SendMessageW(hwnd, 0x000d, len(text), ctypes.addressof(text))  # WM_GETTEXT
+        if text.value == "☰":
+            r = w.RECT()
+            user.GetWindowRect(hwnd, ctypes.byref(r))
+            handles.append(((r.top + r.bottom) // 2, (r.left + r.right) // 2))
+        return True
+
+    user.EnumChildWindows(w.HWND(window), visit, 0)
+    assert len(handles) == 3, handles
+    handles.sort()
+    first, x = handles[0]
+    last = handles[-1][0]
+    for y in (first, last):
+        target = user.WindowFromPoint(w.POINT(x, y))
+        assert user.GetWindowThreadProcessId(target, ctypes.byref(owner)) and owner.value == pid, (x, y, owner.value)
+    user.SetCursorPos(x, first)
+    time.sleep(.12)
+    user.mouse_event(2, 0, 0, 0, 0)
+    try:
+        for i in range(1, 13):
+            user.SetCursorPos(x, first + (last-first)*i//12)
+            time.sleep(.055)
+    finally:
+        user.mouse_event(4, 0, 0, 0, 0)
+
+
 def choose_theme(pid):
     # Drive the separate OS window, not a DOM replacement or injected event.
     if not WINDOWS:
@@ -140,6 +184,7 @@ def choose_theme(pid):
     assert user.SendMessageW(combo, 0x014e, 1, 0) == 1  # CB_SETCURSEL
     command = (1 << 16) | (user.GetDlgCtrlID(combo) & 0xffff)  # CBN_SELCHANGE
     user.SendMessageW(user.GetParent(combo), 0x0111, command, combo)
+    return window
 
 
 def run(app, stage):
@@ -151,6 +196,8 @@ def run(app, stage):
         picture = Path(env["REVERB_TEST_PROFILE"]) / "Reverb/Desktop/capture.png"
     proc = subprocess.Popen([exe], cwd=app, env=env)
     try:
+        settings_window = None
+        dragged = False
         exercised = False
         selected = False
         deadline = time.monotonic() + 60
@@ -161,8 +208,11 @@ def run(app, stage):
             if "TEST-CONTROLS" in status and not exercised:
                 exercise_controls(proc.pid)
                 exercised = True
+            if "TEST-DRAG" in status and not dragged and WINDOWS and not arm and os.getenv("GITHUB_ACTIONS"):
+                drag_navigation(proc.pid, settings_window)
+                dragged = True
             if "TEST-PREFERENCES" in status and not selected:
-                choose_theme(proc.pid)
+                settings_window = choose_theme(proc.pid)
                 selected = True
             if "TEST-ENTER" in status and not arm:
                 if WINDOWS:
@@ -422,6 +472,8 @@ if __name__ == "__main__":
         (app / "ui/app.js").write_text(original + "\n" + checks, encoding="utf8")
         run(app, "lyrics")
         checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")
+        if WINDOWS and os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH") == "X64":
+            checks = checks.replace("const testDrag=false", "const testDrag=true")
         (app / "ui/app.js").write_text(original + "\n" + checks, encoding="utf8")
         run(app, "preferences")
         assert json.loads(library.read_text(encoding="utf8"))["prefs"]["theme"] == "light"

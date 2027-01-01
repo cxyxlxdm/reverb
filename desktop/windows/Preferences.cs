@@ -192,13 +192,15 @@ sealed partial class Reverb
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
             home.FlatAppearance.BorderSize = 0;
-            if (route.GetProperty("home").GetBoolean()) home.BackColor = SystemColors.Highlight;
-            if (route.GetProperty("home").GetBoolean()) home.ForeColor = SystemColors.HighlightText;
+            if (route.GetProperty("home").GetBoolean()) {
+                home.BackColor = SystemColors.Highlight;
+                home.ForeColor = SystemColors.HighlightText;
+            }
             home.Click += (_, _) => notify("home." + id, null);
             label.SetBounds(grip.Right, 0, home.Left - grip.Right, line.Height);
             line.Controls.AddRange([grip, home]);
             Point origin = Point.Empty;
-            grip.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) origin = e.Location; };
+            grip.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) { origin = e.Location; grip.Capture = true; } };
             grip.MouseMove += (_, e) => {
                 if (e.Button == MouseButtons.Left && grip.Capture &&
                     (Math.Abs(e.X - origin.X) >= SystemInformation.DragSize.Width ||

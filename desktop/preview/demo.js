@@ -177,7 +177,9 @@ function previewPreferences(form) {
           line.classList.remove('dropTarget');
           e.preventDefault();
           const data=e.dataTransfer.getData('application/x-reverb-route');
-          if (data) preferenceEvent({key:'moveRoute',value:{...JSON.parse(data),to:r.id}});
+          let move;
+          try { move=JSON.parse(data); } catch { return; }
+          preferenceEvent({key:'moveRoute',value:{...move,to:r.id}});
         };
         const home=button('⌂',()=>preferenceEvent({key:'home.'+r.id}),r.home?'active':'');
         home.title=r.homeLabel;

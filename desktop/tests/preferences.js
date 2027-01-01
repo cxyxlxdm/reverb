@@ -58,6 +58,15 @@
     if (!document.documentElement.classList.contains('light') || view!=='discover' || current?.media!==track)
       throw Error('main-state');
     preferenceEvent({key:'action.custom'});
+    const testDrag=false;
+    if (testDrag) {
+      await settings();
+      document.title='TEST-DRAG';
+      await wait(()=>navEditor.draft.items.join()==='inbox,library,discover','native-drag');
+      if (layout().join()!=='discover,inbox,library') throw Error('uncommitted');
+      preferenceEvent({key:'undo'});
+      if (navEditor.draft.items[0]!=='discover') throw Error('undo-drag');
+    }
     preferenceEvent({key:'templates',value:0});
     if (await settings()!=='updated' || !navEditor || navEditor.draft.landing!=='mine') throw Error('navEditor');
     preferenceEvent({key:'cancel'});
