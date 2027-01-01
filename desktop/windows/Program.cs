@@ -133,8 +133,10 @@ sealed partial class Reverb : Form
                     return;
                 case "load":
                     value = File.Exists(file) ? File.ReadAllText(file) : "{}";
-                    using (var doc = JsonDocument.Parse(value))
+                    using (var doc = JsonDocument.Parse(value)) {
+                        allowArt = ArtworkEnabled(doc.RootElement);
                         consent = doc.RootElement.TryGetProperty("consent", out var flag) && flag.GetInt32() == 1;
+                    }
                     break;
                 case "save":
                     // 同一窗口的写入顺序必须和用户操作顺序一致，避免旧进度覆盖新进度。
@@ -148,9 +150,14 @@ sealed partial class Reverb : Form
                         File.WriteAllText(file + ".tmp", data);
                         File.Move(file + ".tmp", file, true);
                         consent = accepted;
+                        allowArt = accepted && ArtworkEnabled(doc.RootElement);
+                        if (!allowArt) thumbnails.Clear();
                         if (!consent) { foreach (int field in mainFields.Keys.ToArray()) RemoveField(field); preferences?.Close(); DismissSite(true); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
                     }
                     value = "ok";
+                    break;
+                case "cover" when consent && allowArt:
+                    value = await LoadArtwork(data);
                     break;
                 case "controls" when consent:
                     value = ApplyControls(data);

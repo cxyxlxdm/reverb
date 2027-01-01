@@ -419,7 +419,7 @@
       await until(()=>$('#content [data-action=deleteReading]'),'chapter-save');
       playerPage();
       await until(()=>$('.chapterBadge:not([hidden])') && $('.inkWave') &&
-        $('#expandedSeek')?.dataset.native==='range','chapter-arc-slider');
+        $('#expandedSeek')?.dataset.native==='range' && $('.stampCover')?.dataset.native==='media','chapter-arc-slider');
       check($('.chapterBadge').textContent.includes('1/1'),'chapter-count');
       check($('.chapterEntry span').textContent==='Sea','chapter-title');
       pref('chapterArc',false);

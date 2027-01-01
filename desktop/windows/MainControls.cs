@@ -36,7 +36,9 @@ sealed partial class Reverb
     MainField CreateField(int id, string kind, JsonElement spec)
     {
         Control widget;
-        if (kind == "search") {
+        if (kind == "media") {
+            widget = new MediaCell((evt,value) => SendControl(id,evt,value));
+        } else if (kind == "search") {
             widget = new TextBox { BorderStyle = BorderStyle.None, MaxLength = spec.GetProperty("limit").GetInt32() };
         } else if (kind == "choice") {
             widget = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, IntegralHeight = true };
@@ -50,6 +52,7 @@ sealed partial class Reverb
         }
         var field = new MainField(widget, kind);
         switch (widget) {
+            case MediaCell: break;
             case TextBox input:
                 input.GotFocus += (_, _) => SendControl(id, "focus");
                 input.TextChanged += (_, _) => {
@@ -90,7 +93,7 @@ sealed partial class Reverb
                 if (code != null) { SendControl(field.Key, "shortcut", code); return true; }
             }
             if (keyData == Keys.Escape) { view.Focus(); SendControl(field.Key, "escape"); return true; }
-            if (field.Value.Widget is Button && keyData is Keys.Left or Keys.Up or Keys.Right or Keys.Down) {
+            if (field.Value.Widget is Button and not MediaCell && keyData is Keys.Left or Keys.Up or Keys.Right or Keys.Down) {
                 SendControl(field.Key, "arrow", keyData is Keys.Left or Keys.Up ? -1 : 1);
                 return true;
             }
@@ -146,6 +149,10 @@ sealed partial class Reverb
                 };
                 int width = Px(Read("w")), height = Px(Read("h")), y = Px(Read("y"));
                 switch (w) {
+                    case MediaCell cell:
+                        cell.UpdateCell(item,ink,accent,Palette("muted"),item.GetProperty("bar").GetBoolean() ?
+                            toolbar : item.GetProperty("resume").GetBoolean() ? panel : paper,thumbnails);
+                        break;
                     case TextBox input:
                         input.PlaceholderText = TextOf("placeholder");
                         if (field.Revision <= Read("revision") && input.Text != TextOf("value")) {

@@ -355,6 +355,7 @@ async function chapterArc(cover,entry,open,caption) {
     const text=(i+1)+'/'+rows.length+'   '+t('chapterLeft')+' '+time(Math.ceil(end-position));
     if (clock.textContent!==text) clock.textContent=text;
     const ratio=(position-rows[i].at)/(end-rows[i].at);
+    cover.chapterProgress=ratio;
     const length=4*(612-2*46)+2*Math.PI*46;
     ctx.clearRect(0,0,620,620);
     ctx.beginPath();

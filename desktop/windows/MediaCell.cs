@@ -1,0 +1,281 @@
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Text.Json;
+
+sealed partial class Reverb
+{
+    // Only the local page can request HTTPS artwork, after both consent and
+    // the separate cover preference. Keep resized copies in memory only.
+    bool allowArt;
+    readonly Dictionary<string, byte[]> thumbnails = new();
+    readonly SemaphoreSlim coverSlots = new(3);
+
+    static bool ArtworkEnabled(JsonElement state) =>
+        state.TryGetProperty("prefs", out var prefs) && prefs.TryGetProperty("art", out var flag) &&
+        flag.ValueKind == JsonValueKind.True;
+
+    async Task<string> LoadArtwork(string source)
+    {
+        var uri = new Uri(source);
+        if (uri.Scheme != "https" || uri.UserInfo.Length != 0) throw new ArgumentException();
+        await coverSlots.WaitAsync();
+        try {
+            if (!allowArt || !consent) return "";
+            if (!thumbnails.TryGetValue(source, out var bytes)) {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                response.EnsureSuccessStatusCode();
+                await response.Content.LoadIntoBufferAsync(5 << 20, timeout.Token);
+                var raw = await response.Content.ReadAsByteArrayAsync(timeout.Token);
+                bytes = await Task.Run(() => ScaleCover(raw));
+                if (!allowArt || !consent || IsDisposed) return "";
+                if (thumbnails.Count >= 48) thumbnails.Remove(thumbnails.Keys.First());
+                thumbnails[source] = bytes;
+            }
+            return Convert.ToBase64String(bytes);
+        } finally { coverSlots.Release(); }
+    }
+
+    static byte[] ScaleCover(byte[] raw)
+    {
+        if (raw.Length < 8 || !(raw[0] == 255 && raw[1] == 216 || raw[0] == 137 && raw[1] == 80))
+            throw new ArgumentException();
+        using var input = new MemoryStream(raw);
+        using var source = Image.FromStream(input, false, false);
+        if ((long)source.Width * source.Height > 32000000) throw new ArgumentException();
+        double scale = Math.Min(1, 512.0 / Math.Max(source.Width, source.Height));
+        using var result = new Bitmap(Math.Max(1,(int)(source.Width*scale)), Math.Max(1,(int)(source.Height*scale)));
+        using (var g = Graphics.FromImage(result)) {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(source, 0, 0, result.Width, result.Height);
+        }
+        using var output = new MemoryStream();
+        result.Save(output, ImageFormat.Jpeg);
+        return output.ToArray();
+    }
+
+    // Owner-drawn WinForms buttons retain keyboard activation, focus, mouse
+    // capture and accessibility. Only visible cells have native window handles.
+    sealed class MediaCell : Button
+    {
+        JsonElement item;
+        Color ink, accent, muted;
+        string role = "", imageKey = "";
+        Bitmap? picture;
+        readonly Action<string,object?> send;
+        readonly System.Windows.Forms.Timer hold = new() { Interval = 500 };
+        bool held, hover;
+        float? preview;
+        int N(string name) => item.GetProperty(name).GetInt32();
+        bool Flag(string name) => item.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+        string S(string name) => item.GetProperty(name).GetString()!;
+
+        public MediaCell(Action<string,object?> notify)
+        {
+            send = notify;
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            DoubleBuffered = true;
+            hold.Tick += (_,_) => { hold.Stop(); held = true; send("context",null); };
+        }
+
+        public void UpdateCell(JsonElement data, Color foreground, Color tint, Color secondary,
+                               Color background, Dictionary<string,byte[]> cache)
+        {
+            item = data.Clone();
+            role = S("role");
+            ink = foreground; accent = tint; muted = secondary;
+            BackColor = background;
+            TabStop = !Flag("passive");
+            AccessibleRole = role == "timeline" ? AccessibleRole.Slider :
+                TabStop ? AccessibleRole.PushButton : AccessibleRole.Graphic;
+            if (item.TryGetProperty("art", out var art)) {
+                string key = art.GetString()!;
+                if (key != imageKey) {
+                    picture?.Dispose();
+                    picture = null;
+                    if (cache.TryGetValue(key, out var bytes)) {
+                        using var ms = new MemoryStream(bytes);
+                        using var decoded = Image.FromStream(ms);
+                        picture = new Bitmap(decoded);
+                    } else if (key != "record") {
+                        using var decoded = Image.FromFile(Path.Combine(AppContext.BaseDirectory,"ui",
+                            key == "guide" ? "icon.png" : "mountain_echo.jpg"));
+                        picture = new Bitmap(decoded, new Size(512,512));
+                    }
+                    imageKey = key;
+                }
+            }
+            Invalidate();
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { hold.Dispose(); picture?.Dispose(); }
+            base.Dispose(disposing);
+        }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover=true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover=false; Invalidate(); }
+        float Fraction(int x) => Math.Clamp((float)x/Math.Max(1,Width),0,1);
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Right) { send("context",null); return; }
+            if (e.Button != MouseButtons.Left) return;
+            held=false;
+            if (role=="lyric") hold.Start();
+            if (role=="timeline") { preview=Fraction(e.X); Capture=true; Invalidate(); }
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (preview.HasValue) { preview=Fraction(e.X); Invalidate(); }
+        }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            hold.Stop();
+            if (preview.HasValue) {
+                send("choose",Math.Round(Fraction(e.X)*N("max")));
+                preview=null;
+            }
+            base.OnMouseUp(e);
+            held=false;
+        }
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            base.OnMouseCaptureChanged(e);
+            if (!Capture) hold.Stop();
+        }
+        protected override void OnClick(EventArgs e)
+        {
+            if (!held && role!="timeline" && !Flag("passive")) send("click",null);
+            base.OnClick(e);
+        }
+        protected override bool ProcessCmdKey(ref Message msg, Keys key)
+        {
+            if (key == Keys.Apps || key == (Keys.Shift|Keys.F10)) { send("context",null); return true; }
+            if (role=="timeline" && key is Keys.Left or Keys.Right or Keys.Home or Keys.End) {
+                int n = key switch {Keys.Home => 0, Keys.End => N("max"), Keys.Left => N("value")-5, _ => N("value")+5};
+                send("choose", Math.Clamp(n,0,N("max")));
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg,key);
+        }
+
+        static GraphicsPath Round(float x,float y,float w,float h,float radius)
+        {
+            var path = new GraphicsPath();
+            float d = Math.Max(1, Math.Min(radius*2,Math.Min(w,h)));
+            path.AddArc(x+w-d,y,d,d,270,90);
+            path.AddArc(x+w-d,y+h-d,d,d,0,90);
+            path.AddArc(x,y+h-d,d,d,90,90);
+            path.AddArc(x,y,d,d,180,90);
+            path.CloseFigure();
+            return path;
+        }
+        static Rectangle BoundsOf(JsonElement a) => new(a[0].GetInt32(),a[1].GetInt32(),a[2].GetInt32(),a[3].GetInt32());
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (role.Length==0) return;
+            var g=e.Graphics;
+            g.Clear(BackColor);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            int w=N("w"), h=N("full");
+            g.ScaleTransform((float)Width/w,(float)Height/N("h"));
+            g.TranslateTransform(0,-N("offset"));
+            void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false)
+            {
+                using var font=new Font(Font.FontFamily,size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+                using var brush=new SolidBrush(color);
+                using var format=new StringFormat {
+                    LineAlignment=StringAlignment.Center,
+                    Alignment=center?StringAlignment.Center:StringAlignment.Near,
+                    Trimming=StringTrimming.EllipsisCharacter,
+                    FormatFlags=rect.Height<size*2 ? StringFormatFlags.NoWrap : 0
+                };
+                g.DrawString(text,font,brush,rect,format);
+            }
+            if (role=="timeline" && Enabled && N("max")>0) {
+                float position=(preview??(float)N("value")/N("max"))*w;
+                using var line=new SolidBrush(Color.FromArgb(28,ink));
+                using var progress=new SolidBrush(accent);
+                g.FillRectangle(line,0,h/2-2,w,4);
+                g.FillRectangle(progress,0,h/2-2,position,4);
+                if (hover || preview.HasValue) g.FillEllipse(progress,position-5,h/2-5,10,10);
+            }
+            if (hover || Flag("picked") || role=="action") {
+                using var path=Round(0,1,w,h-2,10);
+                using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("picked")?30:15,
+                    Flag("picked") || role=="action" ? accent : ink));
+                g.FillPath(bg,path);
+            }
+            if (item.TryGetProperty("image",out var image)) {
+                var rect=BoundsOf(image);
+                if (imageKey=="record") {
+                    foreach (var (factor,color) in new[]{(1f,Color.FromArgb(35,37,39)),(.88f,Color.DimGray),
+                        (.84f,Color.FromArgb(25,25,27)),(.4f,accent),(.08f,BackColor)}) {
+                        float size=rect.Width*factor;
+                        using var brush=new SolidBrush(color);
+                        g.FillEllipse(brush,rect.X+(rect.Width-size)/2,rect.Y+(rect.Height-size)/2,size,size);
+                    }
+                } else if (picture!=null) {
+                    using var mask=Round(rect.X,rect.Y,rect.Width,rect.Height,N("radius"));
+                    var saved=g.Save();
+                    g.SetClip(mask);
+                    g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+                    float scale=Math.Max((float)rect.Width/picture.Width,(float)rect.Height/picture.Height);
+                    float pw=picture.Width*scale, ph=picture.Height*scale;
+                    g.DrawImage(picture,rect.X+(rect.Width-pw)/2,rect.Y+(rect.Height-ph)/2,pw,ph);
+                    g.Restore(saved);
+                }
+                if (item.TryGetProperty("badge",out var badge)) {
+                    float length=2*(rect.Width+rect.Height-8)+(2*MathF.PI-8)*N("radius");
+                    using var arc=Round(rect.X+2,rect.Y+2,rect.Width-4,rect.Height-4,N("radius"));
+                    using var pen=new Pen(accent,4);
+                    pen.DashPattern=[Math.Max(.01f,item.GetProperty("ratio").GetSingle()*length/4),length/4];
+                    g.DrawPath(pen,arc);
+                    int bh=8+17*badge.GetArrayLength(),bw=Math.Min(w-16,156);
+                    using var box=Round((w-bw)/2,h-bh-8,bw,bh,9);
+                    using var shade=new SolidBrush(Color.FromArgb(190,Color.Black));
+                    g.FillPath(shade,box);
+                    for(int i=0;i<badge.GetArrayLength();i++)
+                        Caption(badge[i].GetString()!,new((w-bw)/2+4,h-bh-4+i*17,bw-8,17),12,Color.White,false,true);
+                }
+            }
+            foreach (var line in item.GetProperty("lines").EnumerateArray()) {
+                bool sub=line.GetProperty("sub").GetBoolean();
+                Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
+                    sub?muted:Flag("current") || role=="tile" && hover?accent:ink,!sub);
+            }
+            if (role is "lyric" or "action") {
+                bool active=Flag("picking")?Flag("picked"):Flag("current");
+                int pad=Flag("picking")?27:8;
+                var color=Flag("primary")?Color.White:active || role=="action"?accent:muted;
+                Caption(S("label"),new(pad,0,w-pad-8,h),N("size"),color,active,true);
+                if (Flag("picking")) Caption(Flag("picked")?"●":"○",new(4,0,24,h),17,color,false,true);
+            }
+            if (item.TryGetProperty("symbol",out var symbol)) {
+                var rect=BoundsOf(symbol);
+                var color=Flag("selected") || Flag("current")?accent:Flag("context") || !Enabled?muted:ink;
+                using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
+                    StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };
+                using var fill=new SolidBrush(color);
+                foreach (var points in item.GetProperty("strokes").EnumerateArray()) {
+                    var line=new PointF[points.GetArrayLength()/2];
+                    for (int i=0;i<line.Length;i++)
+                        line[i]=new PointF(rect.X+points[2*i].GetSingle()*rect.Width/24,rect.Y+points[2*i+1].GetSingle()*rect.Height/24);
+                    if (Flag("filled")) g.FillPolygon(fill,line);
+                    g.DrawLines(pen,line);
+                }
+                if (item.TryGetProperty("count",out var count))
+                    Caption(count.GetString()!,new(rect.Right+3,0,w-rect.Right-3,h),12,muted,false,true);
+            }
+            if (Focused && ShowFocusCues) {
+                using var outline=Round(1,1,w-2,h-2,6);
+                using var border=new Pen(accent);
+                g.DrawPath(border,outline);
+            }
+        }
+    }
+}

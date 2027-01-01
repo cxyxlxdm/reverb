@@ -144,8 +144,10 @@ class Reverb:
         self.preferences = None
         self.peer = None
         self.consent = False
+        self.allow_art = False
         self.offline = None
         self.pool = ThreadPoolExecutor(max_workers=2)
+        self.images = ThreadPoolExecutor(max_workers=3)
         self.window = Gtk.Window(title="Reverb")
         self.window.set_default_size(1240, 860)
         self.window.set_size_request(760, 560)
@@ -154,6 +156,7 @@ class Reverb:
         context = WebKit2.WebContext.new_ephemeral()
         context.connect("download-started", lambda _, download: download.cancel())
         self.view = WebKit2.WebView.new_with_context(context)
+        self.view.get_settings().set_media_playback_requires_user_gesture(False)
         self.view.connect("decide-policy", self.policy)
         self.view.connect("context-menu", lambda *_: True)
         self.view.connect("notify::title", lambda view, _: self.window.set_title(view.get_title() or "Reverb"))
@@ -226,6 +229,31 @@ class Reverb:
         rect.width = rect.height = 1
         menu.popup_at_rect(self.view.get_window(), rect, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
 
+    def cover(self, ident, url):
+        art = self.main_controls.artwork
+        if url in art.cache:
+            art.cache.move_to_end(url)
+            return self.reply(ident, art.cache[url][1])
+        check_url(url)
+        if not url.startswith("https://"):
+            raise ValueError("invalid artwork URL")
+
+        def load():
+            with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.7"}), timeout=10) as stream:
+                raw = stream.read((5 << 20) + 1)
+                if len(raw) > 5 << 20:
+                    raise ValueError("image too large")
+            return art.decode(raw)
+
+        def done(job):
+            if job.exception() or not self.consent or not self.allow_art:
+                return self.reply(ident, None)
+            art.cache[url] = job.result()
+            if len(art.cache) > 48:
+                art.cache.popitem(last=False)
+            return self.reply(ident, art.cache[url][1])
+        self.images.submit(load).add_done_callback(lambda job: GLib.idle_add(done, job))
+
     def control_event(self, action):
         if self.consent and self.view.get_uri() == PAGE and not self.window.in_destruction():
             event = json.dumps({"control": action})
@@ -283,6 +311,7 @@ class Reverb:
             if op == "load":
                 value = LIBRARY.read_text(encoding="utf8") if LIBRARY.exists() else "{}"
                 self.consent = json.loads(value).get("consent") == 1
+                self.allow_art = json.loads(value).get("prefs", {}).get("art") is True
                 return self.reply(ident, value)
             if op == "save":
                 accepted = json.loads(data)["consent"] == 1
@@ -294,6 +323,7 @@ class Reverb:
                 tmp.write_text(data, encoding="utf8")
                 tmp.replace(LIBRARY)
                 self.consent = accepted
+                self.allow_art = accepted and json.loads(data).get("prefs", {}).get("art") is True
                 if not accepted:
                     self.main_controls.clear()
                     self.preferences_command("close")
@@ -307,6 +337,8 @@ class Reverb:
                 return self.reply(ident, "ok")
             if not self.consent:
                 return self.reply(ident, None)
+            if op == "cover" and self.allow_art:
+                return self.cover(ident, data)
             if op == "controls":
                 return self.reply(ident, self.main_controls.apply(json.loads(data)))
             if op == "contextMenu":

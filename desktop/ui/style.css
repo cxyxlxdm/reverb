@@ -440,3 +440,12 @@ input[data-native=search]::placeholder,input[data-native=search]::-webkit-search
   .chapterBadge { animation:presentBadge .16s ease-out }
 }
 @keyframes presentBadge { from {opacity:0} }
+
+/* Native buttons paint their own text, images and icons. The layout boxes
+   remain measurable for clipping, keyboard focus and animated transitions. */
+[data-native=media] { opacity:0 }
+footer:has(#seek[data-native]) #progress { visibility:hidden }
+.stampCover[data-native=media] { opacity:1 }
+.stampCover[data-native=media] > :not(.inkWave) { opacity:0 }
+.lyricLines .cue { min-height:48px;justify-content:center }
+.lyricLines.picking .cue:not([aria-pressed=true]) { color:var(--muted);font-weight:400 }

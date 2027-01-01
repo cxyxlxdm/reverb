@@ -107,7 +107,7 @@ function timeline() {
       active?.classList.add('current');
       if (active && playerTab==='lyrics') {
         const list=active.parentElement;
-        if (!list.querySelector('[aria-pressed]') && !(list.manualUntil>Date.now()))
+        if (!list.classList.contains('picking') && !(list.manualUntil>Date.now()))
           list.scrollTo({top:active.offsetTop-(list.clientHeight-active.offsetHeight)/2,behavior:old && !reducedMotion.matches?'smooth':'auto'});
       }
     }
@@ -375,6 +375,7 @@ async function lyricsPage(box) {
   const selectBar=group(cancel,count,excerpt);
   function setPicking(value) {
     picking=value;
+    lines.classList.toggle("picking",value);
     selected.clear();
     lines.querySelectorAll('[aria-pressed]').forEach(b=>b.removeAttribute('aria-pressed'));
     controls.hidden=value;
@@ -397,10 +398,22 @@ async function lyricsPage(box) {
       excerpt.disabled=!selected.size;
       count.textContent=selected.size+' / 6';
     },'cue');
+    item.oncontextmenu=event=>{
+      event.preventDefault();
+      if (!picking) setPicking(true);
+      item.click();
+    };
     item.dataset.cue=cue.at;
     lines.append(item);
   }
   box.append(selectBar,lines);
+  const observer=new ResizeObserver(()=>{
+    if (!lines.isConnected) return observer.disconnect();
+    lines.style.paddingBlock=Math.max(0,(lines.clientHeight-48)/2)+'px';
+    const active=lines.querySelector('.current');
+    if (active && !picking) lines.scrollTop=active.offsetTop-(lines.clientHeight-active.offsetHeight)/2;
+  });
+  observer.observe(lines);
   timeline();
 }
 // Keep the original column mounted beneath the modal, including scroll and search state.

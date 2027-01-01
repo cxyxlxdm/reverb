@@ -95,6 +95,7 @@
     if (!state.played.includes(songs[0].media) || playerTab!=='lyrics' || JSON.stringify(state).includes('fixture.music'))
       throw Error('history');
     audio.pause();
+    await wait(()=>$('.lyricLines .current[data-native=media]'),'native-lyrics');
     const bottom=$('.album input[aria-label="'+t('volume')+'"]');
     if (bottom && bottom.getBoundingClientRect().bottom>innerHeight) throw Error('transport-offscreen');
     document.title='TEST-PASS '+(noOutput?'muted-clock':'native-clock')+' two-tracks';

@@ -7,25 +7,42 @@ const desktopControls=(()=>{
   const ids=new WeakMap(), revisions=new WeakMap();
   let serial=0, bound=new Map(), previous='', scheduled=false, running=false, dirty=false;
   let focus=null;
-  const selector='nav button,nav select,aside button,#query,main input[type=search],main select,main .segments button,.musicPages button,.musicTabs button,#playerWindow input[type=range]';
+  const selector=mediaSelector+',nav button,nav select,aside button,#query,main input[type=search],main select,main .segments button,.musicPages button,.musicTabs button,#playerWindow input[type=range]';
   function spec(el,frame) {
     const r=el.getBoundingClientRect();
-    if (r.width<20 || r.height<8 || r.top<0 || r.bottom>innerHeight+1 || r.left<0 || r.right>innerWidth+1) return;
+    if (r.width<15 || r.height<8 || r.bottom<=0 || r.top>=innerHeight || r.left<0 || r.right>innerWidth+1) return;
     if (frame && !frame.contains(el)) return;
     // Do not put a native child on top of a sticky header or a clipped list.
+    const media=el.matches(mediaSelector);
+    let top=r.top,bottom=r.bottom;
+    const list=el.closest('.lyricLines');
+    if (list) {
+      const bounds=list.getBoundingClientRect();
+      top=Math.max(top,bounds.top);
+      bottom=Math.min(bottom,bounds.bottom);
+    }
+    if (top<0 || bottom>innerHeight+1 || bottom-top<4) return;
     const x=r.left+r.width/2;
-    if (![r.top+2,r.bottom-2].every(y=>el.contains(document.elementFromPoint(x,y)))) return;
+    // The invisible fallback range thumb can extend into the title by a few pixels.
+    const probes=el.closest('footer')?[r.top+r.height/2]:[top+2,bottom-2];
+    if (!probes.every(y=>el.contains(document.elementFromPoint(x,y)))) return;
+    if (el.closest('footer')?.getAnimations().some(a=>a.playState==='running')) return;
     if (el.closest('[data-sliding]') || frame?.getAnimations().some(a=>a.playState==='running')) return;
     if (!ids.has(el)) ids.set(el,++serial);
     const style=getComputedStyle(el);
-    const kind=el.type==='search'?'search':el.type==='range'?'range':el.tagName==='SELECT'?'choice':
+    const kind=media?'media':el.type==='search'?'search':el.type==='range'?'range':el.tagName==='SELECT'?'choice':
       el.closest('aside')?'side':el.closest('.musicTabs')?'music':'segment';
     const pad=kind==='side'?38:kind==='search'?2:0;
     const item={id:ids.get(el),kind,x:Math.round(r.left+pad),y:Math.round(r.top),
       w:Math.round(r.width-pad),h:Math.round(r.height-(kind==='music'?5:0)),
       label:el.getAttribute('aria-label')||el.placeholder||el.textContent,
       size:Math.round(parseFloat(style.fontSize)),selected:el.classList.contains('active'),
-      disabled:el.disabled,focus:focus===el};
+      disabled:!!el.disabled,focus:focus===el};
+    if (media) {
+      const details=mediaSpec(el,r);
+      if (!details) return;
+      Object.assign(item,details,{offset:Math.round(top-r.top),full:item.h,y:Math.round(top),h:Math.round(bottom)-Math.round(top)});
+    }
     if (kind==='search') Object.assign(item,{value:el.value,revision:revisions.get(el)||0,
       placeholder:el.placeholder,limit:el.maxLength>0?el.maxLength:8192});
     if (kind==='choice') Object.assign(item,{options:Array.from(el.options,o=>o.text),value:el.selectedIndex});
@@ -55,7 +72,7 @@ const desktopControls=(()=>{
     const root=getComputedStyle(document.body);
     const color=k=>root.getPropertyValue('--'+k).trim();
     const payload=JSON.stringify({fields,ink:color('ink'),paper:color('paper'),panel:color('panel'),
-      toolbar:color('toolbar'),accent:color('fill'),muted:color('muted')});
+      toolbar:color('toolbar'),accent:color('fill'),muted:color('muted'),art:!!state.prefs.art});
     if (payload===previous) return;
     focus=null;
     running=true;
@@ -82,6 +99,8 @@ const desktopControls=(()=>{
     const el=bound.get(id);
     if (!el?.isConnected || el.disabled || ($('#playerWindow[open]') && !el.closest('#playerWindow'))) return;
     if (event==='click') el.click();
+    if (event==='context') el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    if (event==='horizontal') el.dispatchEvent(new WheelEvent('wheel',{deltaX:value,bubbles:true,cancelable:true}));
     if (event==='arrow') {
       const next=value===1?el.nextElementSibling:el.previousElementSibling;
       if (next?.tagName==='BUTTON') {
@@ -113,13 +132,17 @@ const desktopControls=(()=>{
       el.dispatchEvent(new Event('change',{bubbles:true}));
     }
     if (event==='shortcut') document.onkeydown({key:value,ctrlKey:true,target:document.body,preventDefault(){}});
-    if (event==='scroll') $('main').scrollBy(0,value);
+    if (event==='scroll') {
+      const list=el.closest('.lyricLines');
+      if (list) list.manualUntil=Date.now()+3500;
+      (list||el.closest('.reading')||$('main')).scrollBy(0,value);
+    }
     schedule();
   }
   function start() {
     new MutationObserver(schedule).observe(document.documentElement,{attributes:true,attributeFilter:['class','style']});
     new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,attributes:true,
-      attributeFilter:['class','hidden','open','inert','disabled','max','data-sliding']});
+      attributeFilter:['class','hidden','open','inert','disabled','max','data-sliding','data-art','aria-pressed']});
     const resize=new ResizeObserver(schedule);
     for (const el of [document.body,content,$('main'),$('header'),$('footer')]) resize.observe(el);
     for (const name of ['scroll','visibilitychange','animationend','transitionend','change'])

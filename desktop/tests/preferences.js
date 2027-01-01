@@ -21,6 +21,7 @@
     if (normalize({feeds:[],history:[],prefs:{size:'16'}}).prefs.fontScale!==115) throw Error('upgrade-size');
     go('discover');
     await wait(()=>$('#query').dataset.native==='search' && $('#library')?.dataset.native==='segment','native-bound');
+    await wait(()=>$('.tile[data-native=media]'),'native-tiles');
     document.title='TEST-CONTROLS';
     await wait(()=>$('#query').value==='reverb42','native-search');
     await wait(()=>tab==='library' && ($('aside [data-native=side]')||$('.dropdown[data-native=choice]')),'native-library');
@@ -41,6 +42,8 @@
     go('discover');
     current={...guide};
     updateControls();
+    await wait(()=>['#artwork','.track','#play','#back','#next','#lineup','#dismiss','#seek'].every(
+      key=>$(key)?.dataset.native==='media'),'native-bar');
     $('#dismiss').click();
     if (current || (!reducedMotion.matches && !$('.dissolve'))) throw Error('dismiss');
     current={...guide};

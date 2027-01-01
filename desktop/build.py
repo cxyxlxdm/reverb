@@ -25,7 +25,7 @@ def deb(dist):
 Version: 0.7.0~preview2
 Architecture: all
 Maintainer: Reverb <noreply@github.com>
-Depends: python3 (>= 3.10), python3-gi, gir1.2-webkit2-4.1, gir1.2-gtk-3.0, libsecret-tools, gir1.2-soup-3.0, gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
+Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-webkit2-4.1, gir1.2-gtk-3.0, libsecret-tools, gir1.2-soup-3.0, gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
 Description: Reverb desktop podcast player (preview)
 """, encoding="utf8")
         shutil.copytree(OUT, root / "usr/lib/reverb-desktop")
@@ -69,6 +69,7 @@ def prepare_ui():
     (UI / "qr.js").write_text(qr, encoding="utf8")
     icon = (ROOT / "site/reverb/icon.png").read_bytes()
     (UI / "icon.png").write_bytes(icon)
+    shutil.copyfile(ROOT / "macos/Resources/mountain_echo.jpg", UI / "mountain_echo.jpg")
     shutil.copyfile(ROOT / "shared/brand/reverb.svg", UI / "reverb.svg")
     lists = json.loads((ROOT / "shared/seed/seed_podcasts.json").read_text(encoding="utf8"))["lists"]
     shutil.copyfile(ROOT / "shared/guide/guide_intro.m4a", UI / "guide.m4a")
@@ -113,6 +114,7 @@ def main():
         shutil.copy2(BASE / "linux/reverb", OUT)
         shutil.copy2(BASE / "linux/preferences.py", OUT)
         shutil.copy2(BASE / "linux/controls.py", OUT)
+        shutil.copy2(BASE / "linux/media_controls.py", OUT)
         shutil.copy2(BASE / "linux/peer.py", OUT)
         shutil.copy2(BASE / "linux/renderer.py", OUT)
         shutil.copy2(BASE / "linux/offline.py", OUT)

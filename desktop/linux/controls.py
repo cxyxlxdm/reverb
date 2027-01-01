@@ -1,5 +1,6 @@
 """Native controls for the local library. Never mount them over provider pages."""
 from gi.repository import Gtk, Gdk, Pango
+from media_controls import Artwork, MediaCell
 
 
 class MainControls(Gtk.Overlay):
@@ -7,6 +8,7 @@ class MainControls(Gtk.Overlay):
         super().__init__()
         self.add(view)
         self.view = view
+        self.artwork = Artwork()
         self.send = send
         self.fields = {}
         self.updating = False
@@ -22,6 +24,7 @@ class MainControls(Gtk.Overlay):
         for widget in self.fields.values():
             widget.destroy()
         self.fields.clear()
+        self.artwork.cache.clear()
 
     def make(self, item):
         kind, ident = item["kind"], item["id"]
@@ -30,7 +33,9 @@ class MainControls(Gtk.Overlay):
             if not self.updating and ident in self.fields:
                 self.send(dict(id=ident, event=event, value=value, revision=widget.revision))
 
-        if kind == "search":
+        if kind == "media":
+            widget = MediaCell(item, send)
+        elif kind == "search":
             widget = Gtk.Entry(placeholder_text=item["placeholder"], max_length=item["limit"])
             widget.set_width_chars(1)
             widget.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "edit-clear-symbolic")
@@ -106,7 +111,10 @@ class MainControls(Gtk.Overlay):
     def wheel(self, widget, event, send):
         if widget.kind == "range":
             return False
-        smooth, _, dy = event.get_scroll_deltas()
+        smooth, dx, dy = event.get_scroll_deltas()
+        if abs(dx) > abs(dy):
+            send("horizontal", round(dx * 42))
+            return True
         send("scroll", round(42 * dy) if smooth else (-52 if event.direction == Gdk.ScrollDirection.UP else 52))
         return True
 
@@ -115,6 +123,9 @@ class MainControls(Gtk.Overlay):
         w.bounds = tuple(item[k] for k in ("x", "y", "w", "h"))
         w.set_sensitive(not item["disabled"])
         w.get_accessible().set_name(item["label"])
+        if kind == "media":
+            w.update_cell(item, spec, self.artwork)
+            return
         if kind in ("segment", "music", "side") and w.get_label() != item["label"]:
             w.set_label(item["label"])
         if kind == "search":
@@ -166,6 +177,8 @@ class MainControls(Gtk.Overlay):
 
     def apply(self, spec):
         items = spec["fields"]
+        if not spec["art"]:
+            self.artwork.cache.clear()
         self.updating = True
         try:
             wanted = {item["id"] for item in items}
