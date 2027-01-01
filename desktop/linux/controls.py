@@ -85,6 +85,8 @@ class MainControls(Gtk.Overlay):
         widget.revision = 0
         widget.style_key = None
         widget.css = Gtk.CssProvider()
+        if kind == "media":
+            widget.css.load_from_data(b"button { padding:0; border:0; min-width:0; min-height:0; }")
         widget.get_style_context().add_provider(widget.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         widget.connect("key-press-event", self.key, send)
         widget.connect("scroll-event", self.wheel, send)

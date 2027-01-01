@@ -44,6 +44,10 @@
     updateControls();
     await wait(()=>['#artwork','.track','#play','#back','#next','#lineup','#dismiss','#seek'].every(
       key=>$(key)?.dataset.native==='media'),'native-bar');
+    document.title='TEST-MEDIA';
+    await wait(()=>$('#playerWindow[open] .stampCover[data-native=media]'),'native-expand');
+    document.title='TEST-WAIT-collapse';
+    closePlayer();
     $('#dismiss').click();
     if (current || (!reducedMotion.matches && !$('.dissolve'))) throw Error('dismiss');
     current={...guide};

@@ -201,10 +201,6 @@ function artwork(entry) {
   el.classList.add('tone'+(Array.from(title).reduce((n,c)=>n+c.charCodeAt(0),0)%6));
   el.append(node('b',Array.from(title)[0]));
   if (typeof bridge!=='undefined') {
-    const img=node('img');
-    img.alt='';
-    img.src=entry.guide?'icon.png':'mountain_echo.jpg';
-    el.append(img);
     el.dataset.art=entry.guide?'guide':'fallback';
     if (!entry.guide && state.consent && state.prefs.art) {
       const channel=entry.source && state.feeds.find(f=>f.source===entry.source)?.art;

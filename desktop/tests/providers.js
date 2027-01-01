@@ -76,6 +76,7 @@
       $('.musicTabs [data-action=online]').click();
       check($('.siteHeadline') && $('.episode'),'music-return');
     }
+    await ready(()=>$('.episode[data-native=media]') && $('.line .icon[data-native=media]'),'native-list');
     check(!audio && !activeSite,'unexpected-playback');
     await save();
     document.title='TEST-PASS-'+name;

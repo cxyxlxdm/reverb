@@ -55,13 +55,19 @@ def title(pid):
                           capture_output=True, text=True).stdout
 
 
-def exercise_controls(pid):
-    # Enter a query in a real native edit, then activate the third route.
+def exercise_controls(pid, media=False):
+    # Find real child widgets on the isolated test desktop.
+    marker = "TEST-MEDIA" if media else "TEST-CONTROLS"
     if not WINDOWS:
         window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
-                                          "--name", "^TEST-CONTROLS$"], text=True).split()[0]
+                                          "--name", "^" + marker + "$"], text=True).split()[0]
         geometry = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", window], text=True)
-        width = int(dict(line.split("=", 1) for line in geometry.splitlines())["WIDTH"])
+        bounds = dict(line.split("=", 1) for line in geometry.splitlines())
+        width, height = int(bounds["WIDTH"]), int(bounds["HEIGHT"])
+        if media:
+            subprocess.run(["xdotool", "mousemove", "--window", window, "200", str(height-34),
+                            "click", "1"], check=True, timeout=5)
+            return
         subprocess.run(["xdotool", "windowfocus", "--sync", window, "mousemove", "--window", window,
                         str(width // 2), "76", "click", "1", "type", "--delay", "50", "reverb42"], check=True)
         subprocess.run(["xdotool", "mousemove", "--window", window, str(width // 2 + 100), "25",
@@ -74,11 +80,13 @@ def exercise_controls(pid):
     user.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
     user.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
     user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
-    window = user.FindWindowW(None, "TEST-CONTROLS")
+    window = user.FindWindowW(None, marker)
     owner = w.DWORD()
     user.GetWindowThreadProcessId(window, ctypes.byref(owner))
     assert window and owner.value == pid
     edits, buttons = [], []
+    bounds = w.RECT()
+    user.GetWindowRect(window, ctypes.byref(bounds))
 
     @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
     def visit(hwnd, _):
@@ -90,11 +98,20 @@ def exercise_controls(pid):
         if "windowsforms" in cls and ".edit." in cls:
             edits.append(hwnd)
         if "windowsforms" in cls and ".button." in cls:
-            buttons.append((rect.left, hwnd))
+            if media and rect.bottom >= bounds.bottom-42 and rect.top >= bounds.bottom-82:
+                buttons.append((rect.right-rect.left, hwnd))
+            elif not media and rect.top < bounds.top+80:
+                buttons.append((rect.left, hwnd))
         return True
     user.EnumChildWindows(w.HWND(window), visit, 0)
-    assert len(edits) == 1 and len(buttons) == 3, (len(edits), len(buttons))
     user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    if media:
+        # The title is the only wide button below the progress strip.
+        wide = [hwnd for width, hwnd in buttons if 210 < width < bounds.right-bounds.left-70]
+        assert len(wide) == 1, buttons
+        user.SendMessageW(wide[0], 0xf5, 0, 0)
+        return
+    assert len(edits) == 1 and len(buttons) == 3, (len(edits), len(buttons))
     value = ctypes.create_unicode_buffer("reverb42")
     assert user.SendMessageW(edits[0], 12, 0, ctypes.addressof(value))  # WM_SETTEXT
     user.SendMessageW(max(buttons)[1], 0xf5, 0, 0)  # BM_CLICK
@@ -199,6 +216,7 @@ def run(app, stage):
         settings_window = None
         dragged = False
         exercised = False
+        expanded = False
         selected = False
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
@@ -208,6 +226,9 @@ def run(app, stage):
             if "TEST-CONTROLS" in status and not exercised:
                 exercise_controls(proc.pid)
                 exercised = True
+            if "TEST-MEDIA" in status and not expanded:
+                exercise_controls(proc.pid, True)
+                expanded = True
             if "TEST-DRAG" in status and not dragged and WINDOWS and not arm and os.getenv("GITHUB_ACTIONS"):
                 drag_navigation(proc.pid, settings_window)
                 dragged = True

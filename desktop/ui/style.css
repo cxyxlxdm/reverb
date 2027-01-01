@@ -449,3 +449,7 @@ footer:has(#seek[data-native]) #progress { visibility:hidden }
 .stampCover[data-native=media] > :not(.inkWave) { opacity:0 }
 .lyricLines .cue { min-height:48px;justify-content:center }
 .lyricLines.picking .cue:not([aria-pressed=true]) { color:var(--muted);font-weight:400 }
+
+.cover[data-art] { background:center / cover url("mountain_echo.jpg") }
+.cover[data-art=guide] { background-image:url("icon.png") }
+.cover[data-art] b { visibility:hidden }

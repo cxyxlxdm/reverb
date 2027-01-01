@@ -48,6 +48,9 @@ sealed partial class Reverb : Form
             Directory.CreateDirectory(Media);
             foreach (var partial in Directory.EnumerateFiles(Media, "*.part")) File.Delete(partial);
             view.CreationProperties = new CoreWebView2CreationProperties {
+                // A native row click is not a DOM gesture. Only the locked local
+                // page uses this environment. Provider windows have separate profiles.
+                AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required",
                 UserDataFolder = Path.Combine(home, "WebView"), IsInPrivateModeEnabled = true
             };
             await view.EnsureCoreWebView2Async();

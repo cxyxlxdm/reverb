@@ -21,7 +21,10 @@ async function loadArtwork(el) {
     try {
       const thumb=await request;
       if (!thumb || !el.isConnected || !state.consent || !state.prefs.art) continue;
-      el.querySelector('img').src='data:image/jpeg;base64,'+thumb;
+      const img=node('img');
+      img.alt='';
+      img.src='data:image/jpeg;base64,'+thumb;
+      el.append(img);
       el.dataset.art=url;
       return;
     } catch { /* Try the subscribed channel's artwork. */ }
