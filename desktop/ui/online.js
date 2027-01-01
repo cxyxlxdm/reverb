@@ -92,3 +92,4 @@ function onlineMusic() {
     command('netease',()=>{if(field.value.trim()) browser('https://music.163.com/#/search/m/?s='+encodeURIComponent(field.value.trim()));})),
     row(node('strong','Audius'),command('trending',()=>search('')),choices),box,node('p',t('providerHelp')));
 }
+function siteEvent() {}

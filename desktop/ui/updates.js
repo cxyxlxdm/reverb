@@ -1,6 +1,6 @@
 'use strict';
 
-const desktopTag='desktop-v0.4.0-preview.1';
+const desktopTag='desktop-v0.5.0-preview.1';
 function nextRelease(releases,asset) {
   function version(tag) {
     const match=/^desktop-v(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-preview\.(\d{1,6}))?$/.exec(tag);

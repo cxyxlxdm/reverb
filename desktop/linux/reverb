@@ -14,6 +14,7 @@ from urllib.request import HTTPRedirectHandler, build_opener, Request
 
 import peer
 import renderer
+import provider
 from offline import Offline
 import gi
 gi.require_version("Gtk", "3.0")
@@ -47,7 +48,7 @@ class Redirects(HTTPRedirectHandler):
 
 def fetch(url):
     check_url(url)
-    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.4"}), timeout=20) as stream:
+    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.5"}), timeout=20) as stream:
         data = stream.read(LIMIT + 1)
         if len(data) > LIMIT:
             raise ValueError("RSS too large")
@@ -71,7 +72,7 @@ def store_audio(source, local=False):
     tmp = target.with_suffix(".part")
     try:
         stream = open(source, "rb") if local else build_opener(Redirects).open(
-            Request(source, headers={"User-Agent": "Reverb/0.4"}), timeout=30)
+            Request(source, headers={"User-Agent": "Reverb/0.5"}), timeout=30)
         with closing(stream), tmp.open("xb") as out:
             if not local and stream.headers.get_content_type().startswith(("text/", "image/")):
                 raise ValueError("not audio")
@@ -151,7 +152,10 @@ class Reverb:
         manager = self.view.get_user_content_manager()
         manager.connect("script-message-received::reverb", self.message)
         manager.register_script_message_handler("reverb")
-        self.window.add(self.view)
+        stack = Gtk.Stack()
+        stack.add_named(self.view, "library")
+        self.website = provider.Website(stack, self.view)
+        self.window.add(stack)
         self.view.load_uri(PAGE)
         self.window.show_all()
 
@@ -202,6 +206,8 @@ class Reverb:
                 tmp.write_text(data, encoding="utf8")
                 tmp.replace(LIBRARY)
                 self.consent = accepted
+                if not accepted:
+                    self.website.dismiss(True)
                 if not accepted and self.offline:
                     self.offline.cancel()
                 if not accepted and self.peer:
@@ -210,6 +216,8 @@ class Reverb:
                 return self.reply(ident, "ok")
             if not self.consent:
                 return self.reply(ident, None)
+            if op == "website":
+                return self.reply(ident, self.website.run(data))
             if op == "offline":
                 args = json.loads(data)
                 if args["action"] == "cancel":
@@ -270,10 +278,10 @@ class Reverb:
                     else:
                         Path(paths[0]).write_text(payload["text"], encoding="utf8")
                 return self.reply(ident, "ok" if paths else "")
-            if op in ("feed", "download", "music", "cast"):
+            if op in ("feed", "download", "music", "cast", "catalog"):
                 if op == "music":
                     data = self.choose(Gtk.FileChooserAction.OPEN)
-                work = {"cast": renderer.cast, "feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
+                work = {"catalog": provider.catalog, "cast": renderer.cast, "feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
                 self.pool.submit(work[op], data).add_done_callback(lambda job: GLib.idle_add(
                     self.reply, ident, None if job.exception() else job.result()))
                 return

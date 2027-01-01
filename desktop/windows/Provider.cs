@@ -1,0 +1,144 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+sealed partial class Reverb
+{
+    // The public catalog never uses the website's session. Only these read-only
+    // metadata requests are supported. No arbitrary POST or account endpoints.
+    static readonly Dictionary<string, string> catalogPaths = new() {
+        ["ranking"]="ranking/v2", ["videos"]="wbi/search/type", ["video"]="view",
+        ["songs"]="cloudsearch/pc", ["tags"]="playlist/catalogue", ["selections"]="playlist/list",
+        ["collection"]="v6/playlist/detail", ["details"]="v3/song/detail"
+    };
+    static async Task<string> Catalog(string data)
+    {
+        if (data.Length > 32768) throw new IOException();
+        using var doc = JsonDocument.Parse(data);
+        var root = doc.RootElement;
+        var op = root.GetProperty("op").GetString()!;
+        var fields = root.GetProperty("fields").Deserialize<Dictionary<string,string>>()!;
+        var bili = op is "ranking" or "videos" or "video";
+        var url = (bili ? "https://api.bilibili.com/x/web-interface/" : "https://music.163.com/api/") + catalogPaths[op];
+        using var form = new FormUrlEncodedContent(fields);
+        using var req = new HttpRequestMessage(bili ? HttpMethod.Get : HttpMethod.Post,
+            bili ? url + "?" + await form.ReadAsStringAsync() : url);
+        if (!bili) req.Content = form;
+        req.Headers.Referrer = new Uri(bili ? "https://www.bilibili.com/" : "https://music.163.com/");
+        req.Headers.UserAgent.ParseAdd("Reverb/0.5");
+        using var http = new HttpClient(new HttpClientHandler {
+            AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false, UseCookies = false
+        }) { MaxResponseContentBufferSize = 8 << 20, Timeout = TimeSpan.FromSeconds(16) };
+        using var response = await http.SendAsync(req);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    WebView2? siteView;
+    Panel? sitePanel;
+    string? provider;
+
+    static bool AllowedSite(string name, string? text)
+    {
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var url) || url.Scheme != "https" ||
+            !url.IsDefaultPort || url.UserInfo.Length != 0) return false;
+        return name switch {
+            "bilibili" => url.Host is "www.bilibili.com" or "m.bilibili.com" or "search.bilibili.com" or
+                "space.bilibili.com" or "passport.bilibili.com" or "player.bilibili.com" or
+                "t.bilibili.com" or "live.bilibili.com" or "dynamic.bilibili.com",
+            "netease" => url.Host is "music.163.com" or "y.music.163.com",
+            _ => false
+        };
+    }
+
+    void DismissSite(bool end)
+    {
+        if (sitePanel == null) return;
+        sitePanel.Hide();
+        if (end) {
+            siteView?.CoreWebView2?.CookieManager.DeleteAllCookies();
+            sitePanel.Dispose();
+            sitePanel = null;
+            siteView = null;
+            provider = null;
+        }
+        view.Focus();
+        if (!IsDisposed && !view.IsDisposed && view.CoreWebView2?.Source == page)
+            _ = view.CoreWebView2.ExecuteScriptAsync(end ? "siteEvent('end')" : "siteEvent('hide')");
+    }
+
+    async Task<string> Website(string data)
+    {
+        using var doc = JsonDocument.Parse(data);
+        var root = doc.RootElement;
+        string Read(string key) => root.GetProperty(key).GetString()!;
+        var cmd = Read("cmd");
+        if (cmd is "end" or "hide") { DismissSite(cmd == "end"); return "ok"; }
+        var name = Read("provider");
+        string target = Read("url");
+        if (name is not ("bilibili" or "netease") || (cmd != "resume" && !AllowedSite(name, target)))
+            throw new IOException();
+        if (cmd == "validate") return "ok";
+        if (cmd is not ("open" or "prepare" or "resume") || (cmd == "resume" && provider != name))
+            throw new IOException();
+        if (provider != null && provider != name) throw new IOException();
+        if (sitePanel == null) {
+            provider = name;
+            var panel = sitePanel = new Panel { Dock = DockStyle.Fill };
+            var site = siteView = new WebView2 { Dock = DockStyle.Fill };
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4) };
+            var host = new Label { Text = new Uri(target).Host, AutoSize = true, Margin = new Padding(10, 9, 10, 3) };
+            void Add(string title, Action click)
+            {
+                var button = new Button { Text = title, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
+                button.Click += (_, _) => click();
+                bar.Controls.Add(button);
+            }
+            Add("←", () => { if (site.CanGoBack) site.GoBack(); });
+            Add("→", () => { if (site.CanGoForward) site.GoForward(); });
+            Add("↻", () => site.CoreWebView2?.Reload());
+            bar.Controls.Add(host);
+            Add(Read("hide"), () => DismissSite(false));
+            Add(Read("end"), () => DismissSite(true));
+            site.CreationProperties = new WebView2CreationProperties {
+                UserDataFolder = Path.Combine(home, "PrivateSite", name), IsInPrivateModeEnabled = true
+            };
+            panel.Controls.Add(site);
+            panel.Controls.Add(bar);
+            Controls.Add(panel);
+            try {
+                await site.EnsureCoreWebView2Async();
+                if (!consent || site != siteView) throw new IOException();
+                var web = site.CoreWebView2;
+                web.Settings.IsWebMessageEnabled = false;
+                web.Settings.AreHostObjectsAllowed = false;
+                web.Settings.AreDevToolsEnabled = false;
+                web.Settings.IsPasswordAutosaveEnabled = false;
+                web.Settings.IsGeneralAutofillEnabled = false;
+                web.Settings.AreDefaultContextMenusEnabled = false;
+                web.Settings.AreDefaultScriptDialogsEnabled = false;
+                web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+                web.DownloadStarting += (_, e) => e.Cancel = true;
+                web.NavigationStarting += (_, e) => e.Cancel = !AllowedSite(name, e.Uri);
+                web.SourceChanged += (_, _) => {
+                    if (AllowedSite(name, web.Source)) host.Text = new Uri(web.Source).Host;
+                };
+                web.NewWindowRequested += (_, e) => {
+                    e.Handled = true;
+                    if (e.IsUserInitiated && AllowedSite(name, e.Uri)) web.Navigate(e.Uri);
+                };
+                web.WindowCloseRequested += (_, _) => { if (site == siteView) DismissSite(true); };
+            } catch {
+                if (site == siteView) DismissSite(true);
+                throw;
+            }
+        }
+        if (cmd == "prepare") return "ok";
+        sitePanel.Show();
+        sitePanel.BringToFront();
+        if (cmd == "open") siteView!.CoreWebView2.Navigate(target);
+        siteView!.Focus();
+        return "ok";
+    }
+}

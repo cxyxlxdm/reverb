@@ -25,7 +25,7 @@ sealed partial class Reverb : Form
 
     Reverb()
     {
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.4");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.5");
         Text = "Reverb";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         MinimumSize = new Size(780, 560);
@@ -119,7 +119,7 @@ sealed partial class Reverb : Form
                         File.WriteAllText(file + ".tmp", data);
                         File.Move(file + ".tmp", file, true);
                         consent = accepted;
-                        if (!consent) { offline?.Cancel(); peer?.Dispose(); peer = null; }
+                        if (!consent) { DismissSite(true); offline?.Cancel(); peer?.Dispose(); peer = null; }
                     }
                     value = "ok";
                     break;
@@ -137,6 +137,12 @@ sealed partial class Reverb : Form
                 case "delete" when consent:
                     File.Delete(MediaFile(data));
                     value = "ok";
+                    break;
+                case "website" when consent:
+                    value = await Website(data);
+                    break;
+                case "catalog" when consent:
+                    value = await Catalog(data);
                     break;
                 case "browser" when consent:
                     if (!System.Text.RegularExpressions.Regex.IsMatch(data,

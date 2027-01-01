@@ -277,7 +277,7 @@ function settings() {
       try {await readingFile('clear');transcriptCache.clear();notice('done');} catch {notice('storage');}
     })),
     link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
-  block('aboutApp',[['brand',node('small','Desktop Preview 0.4')],toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true)),link('privacyTitle',()=>{
+  block('aboutApp',[['brand',node('small','Desktop Preview 0.5')],toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true)),link('privacyTitle',()=>{
     modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),node('p',t('devicesPrivacy')),node('p',t('localTools')),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);

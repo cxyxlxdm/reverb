@@ -35,6 +35,8 @@
     check(atom.episodes[0].media === url.replace('feed.xml','audio.wav'),'atom');
     await until(() => privacy.open || $('.tile'),'load');
     if (privacy.open) {
+      const site=(cmd,url='https://music.163.com/',provider='netease')=>call('website',JSON.stringify({cmd,url,provider,hide:'Back',end:'Close'}));
+      check(await site('validate').then(()=>false,()=>true),'web-consent');
       check(await offlineTool({action:'cancel'}).then(()=>false,()=>true),'offline-consent');
       check(await rendererCall('describe',url).then(()=>false,()=>true),'cast-consent');
       check(await peerIO('addresses').then(()=>false,()=>true),'peer-consent');
@@ -47,6 +49,17 @@
       {
         check(!state.prefs.autoCheck && !state.prefs.autoRefresh && !due(Date.now(),86400000) &&
           due(Date.now()-86400000,86400000),'offline-defaults');
+        document.title='TEST-WAIT-website';
+        for (const url of ['https://music.163.com.evil.org/','https://a@music.163.com/','http://music.163.com/',
+          'file:///etc/passwd','https://music.163.com:8443/','https://www.bilibili.com/']) {
+          check(await site('validate',url).then(()=>false,()=>true),'web-host');
+        }
+        check(await site('validate','https://www.bilibili.com/video/BV1111111111','bilibili')==='ok','web-bili');
+        await site('prepare');
+        await site('resume');
+        await site('hide');
+        await site('end');
+        check(await site('resume').then(()=>false,()=>true),'web-close');
         const asset=await call('asset');
         const releases=['v9.0.0','desktop-v0.10.1-preview.2','desktop-v0.9.0',desktopTag].map(tag_name=>
           ({tag_name,assets:[{name:asset,state:'uploaded'}]}));
