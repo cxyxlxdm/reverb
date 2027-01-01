@@ -449,9 +449,9 @@ if __name__ == "__main__":
         original = (app / "ui/model.cjs").read_text(encoding="utf8")
         headless = instrument(app / "ui", server)
         run(app, "podcast")
-        run(app, "restored")
         server.shutdown()
         server.server_close()
+        run(app, "restored")
         # 写入 0.1 的旧结构，走宿主读取、升级与保存，不复用当前的内存对象。
         home = Path(os.environ["REVERB_TEST_PROFILE"]) / "Reverb/Desktop" if WINDOWS else Path(tmp) / "reverb-desktop"
         library = home / "library-v1.json"

@@ -93,24 +93,27 @@ void run(const wchar_t* path) {
     };
     events(MESessionTopologyStatus);
     std::cout<<"ok"<<std::endl;
+    // Paused seeks do not deliver PCM. Submit the pending position with
+    // Start on resume, so pre-seek samples cannot move the paused cursor.
+    double pending=-1;
     std::string command;
     while (std::cin>>command) {
         double value;
         if (!(std::cin>>value) || command=="stop") break;
         events();
-        if (command=="play" || command=="seek") {
-            const bool pause=command=="seek" && phase!="playing";
+        if (command=="seek") pending=value;
+        if (command=="play" || (command=="seek" && phase=="playing")) {
             PROPVARIANT at{};
-            if (command=="seek") {
+            if (pending>=0) {
                 at.vt=VT_I8;
-                at.hVal.QuadPart=static_cast<LONGLONG>(value*1e7);
+                at.hVal.QuadPart=static_cast<LONGLONG>(pending*1e7);
+                pending=-1;
             }
             if (at.vt || phase!="playing") {
                 check(session->Start(&GUID_NULL,&at));
                 events(MESessionStarted);
                 phase="playing";
             }
-            if (pause) command="pause";
         }
         if (command=="pause" && phase=="playing") {
             check(session->Pause());
@@ -118,7 +121,7 @@ void run(const wchar_t* path) {
             phase="paused";
         }
         if (command=="status") {
-            std::cout<<"{\"duration\":"<<duration/1e7<<",\"position\":"<<samples->position.load()/1e7
+            std::cout<<"{\"duration\":"<<duration/1e7<<",\"position\":"<<(pending>=0 ? pending : samples->position.load()/1e7)
                      <<",\"phase\":\""<<phase<<"\",\"bytes\":"<<samples->bytes.load()
                      <<",\"signal\":"<<samples->signal.load()<<"}"<<std::endl;
         } else std::cout<<"ok"<<std::endl;

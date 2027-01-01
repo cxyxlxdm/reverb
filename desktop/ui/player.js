@@ -29,7 +29,7 @@ function setupPlayer() {
   speed.value=state.prefs.speed;
   speed.onchange=()=>{
     state.prefs.speed=speed.value;
-    if (audio) audio.playbackRate=parseFloat(speed.value);
+    if (audio && !current.live && !musicPlaying()) audio.playbackRate=parseFloat(speed.value);
     save();
   };
   label(speed,'speed');
@@ -129,8 +129,13 @@ function updateControls() {
       $('#artwork').dataset.media=current.media;
       $('#artwork').replaceChildren(artwork(current));
     }
-    $('#speed').disabled=!!current.live;
-    $('#back').disabled=$('#next').disabled=!!current.live;
+    $('#speed').disabled=!!current.live || music;
+    const at=sourceList.findIndex(e=>e.media===current.media);
+    const random=state.prefs.mode==='shuffle' && sourceList.length>1;
+    const prev=!current.live && (random || at>0);
+    const next=!current.live && (random || (at>=0 && at+1<sourceList.length) || (!music && state.queue.length>0));
+    for (const control of [$('#back'),$('#expandedBack')]) if (control) control.disabled=!prev;
+    for (const control of [$('#next'),$('#expandedNext')]) if (control) control.disabled=!next;
     const big=$('#mainPlay');
     if (big) {
       big.replaceChildren(glyph(playing?'pause':'play'));
@@ -209,7 +214,7 @@ function advance(direction,ended=false) {
   if (!current || current.live) return;
   if (ended && sleepUntil===-1) {sleepUntil=0;return;}
   let entry;
-  if (direction>0 && state.queue.length) entry=state.queue[0];
+  if (direction>0 && !musicPlaying() && state.queue.length) entry=state.queue[0];
   else if (ended && state.prefs.mode==='loop') entry=current;
   else if (state.prefs.mode==='shuffle' && sourceList.length>1) {
     const other=sourceList.filter(e=>e.media!==current.media);
@@ -218,7 +223,6 @@ function advance(direction,ended=false) {
     const i=sourceList.findIndex(e=>e.media===current.media);
     if (i>=0) entry=sourceList[i+direction];
   }
-  if (!entry && direction<0) entry=state.history.find(e=>e.media!==current.media);
   if (entry) select(entry,sourceList);
   else if (direction<0) seek(0);
   else if (!ended) notice('emptyQueue');
@@ -289,7 +293,7 @@ function select(entry,list) {
     timeline();
     if (!current.live && Math.abs(player.currentTime-checkpoint)>=5) remember();
   });
-  player.defaultPlaybackRate=entry.live?1:parseFloat(state.prefs.speed);
+  player.defaultPlaybackRate=entry.live || musicPlaying()?1:parseFloat(state.prefs.speed);
   player.volume=state.prefs.volume;
   if (!native) player.src=uri;
   player.playbackRate=player.defaultPlaybackRate;
@@ -607,23 +611,27 @@ function playerPage(key='titlePlayback') {
       if (current.chapters || /(^|\n)\d+:\d\d/.test(current.summary||''))
         box.append(chapterEntry(cover,entry));
       box.append(track);
-      transport.prepend(action('prevEp','prev',()=>advance(-1)));
-      transport.append(action('nextEp','skip',()=>advance(1)));
-      if (!current.local && !current.online) {
+      const music=musicPlaying();
+      const previous=action(music?'prevTrack':'prevEp','prev',()=>advance(-1));
+      const next=action(music?'nextTrack':'nextEp','skip',()=>advance(1));
+      previous.id='expandedBack';next.id='expandedNext';
+      transport.prepend(previous);
+      transport.append(next);
+      if (!music) {
         for (const [key,dir] of [['skipBack',-1],['skipAhead',1]]) {
           const b=button((dir<0?'−':'+')+state.prefs[key],()=>seek((audio?.currentTime??current.position??0)+dir*state.prefs[key]));
           label(b,key);
           if (dir<0) transport.prepend(b);else transport.append(b);
         }
       }
-      controls.prepend(picker(speedOptions.map(v=>[v,v]),state.prefs.speed,v=>{
+      if (!music) controls.prepend(picker(speedOptions.map(v=>[v,v]),state.prefs.speed,v=>{
         $('#speed').value=v;$('#speed').onchange();
       },'speed'));
-      controls.append(action('note','note',()=>annotate()),action('notes','queue',()=>playerPage('notes')),
+      if (!music) controls.append(action('note','note',()=>annotate()),action('notes','queue',()=>playerPage('notes')),
         action('stamp','stamp',()=>annotate(true)));
     }
     box.append(transport,controls,group(keys(['order','loop','shuffle'],state.prefs.mode,v=>{
-      state.prefs.mode=v;save();
+      state.prefs.mode=v;updateControls();save();
     },'order'),volume));
     updateControls();
     updateSleep();

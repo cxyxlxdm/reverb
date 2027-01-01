@@ -17,7 +17,8 @@
     state.prefs.language='zh-Hans';
     state.prefs.volume=0;
     state.prefs.mode='order';
-    state.queue=[];
+    state.prefs.speed='1.5×';
+    state.queue=bili?[]:[{media:'guide',title:'待播'}];
     state.history=[];
     localize();
     const host=call;
@@ -73,6 +74,7 @@
     playerPage('lyrics');
     const active=()=>$('.cue.current')?.dataset.cue;
     await wait(()=>active()==='1' && audio.currentTime>=1,'first-line');
+    if (audio.playbackRate!==(bili?1.5:1) || !$('#back').disabled || $('#next').disabled) throw Error('first-controls');
     audio.pause();
     await new Promise(r=>setTimeout(r,400));
     const at=audio.currentTime;
@@ -93,10 +95,15 @@
     activeRow.emit('contextmenu');
     if (!activeRow.matches('[aria-pressed=true]')) throw Error('lyric-select');
     $('.lyricsPane [data-action=cancel]').click();
-    if ($('#lineup').textContent!=='2') throw Error('music-count');
+    if ($('#lineup').textContent!==(bili?'0':'2') || $('#back').disabled || !$('#next').disabled)
+      throw Error('last-controls');
     showQueue();
-    await wait(()=>sheet.querySelector('.episode.current[data-native=media]'),'native-queue');
-    if (sheet.querySelectorAll('.episode').length!==2) throw Error('music-queue');
+    if (bili) {
+      if (!sheet.textContent.includes(t('emptyQueue'))) throw Error('manual-queue');
+    } else {
+      await wait(()=>sheet.querySelector('.episode.current[data-native=media]'),'native-queue');
+      if (sheet.querySelectorAll('.episode').length!==2 || state.queue[0]?.media!=='guide') throw Error('music-queue');
+    }
     sheet.close();
     await wait(()=>$('.lyricLines .current[data-native=media]'),'native-resume');
     const bottom=$('.album input[aria-label="'+t('volume')+'"]');

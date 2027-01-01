@@ -31,7 +31,7 @@ function pref(key,value) {
   }
   if (key==='speed') {
     $('#speed').value=value;
-    if (audio && !current.live) audio.playbackRate=parseFloat(value);
+    if (audio && !current.live && !musicPlaying()) audio.playbackRate=parseFloat(value);
   }
   if (key==='onlineCatalog' && !value) genre='0';
   if (!value && ((key==='music' && (current?.local || (current?.online && !videoTrack(current)) || isAudius(current?.media))) || (key==='radio' && current?.live))) stop();
