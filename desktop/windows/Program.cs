@@ -97,6 +97,25 @@ sealed partial class Reverb : Form
         }
     }
 
+    async Task<string> ItemMenu(string data)
+    {
+        using var doc = JsonDocument.Parse(data);
+        var spec = doc.RootElement;
+        var items = spec.GetProperty("items");
+        if (items.GetArrayLength() is < 1 or > 64) throw new ArgumentException();
+        using var menu = new ContextMenuStrip { ShowImageMargin = false };
+        foreach (var item in items.EnumerateArray()) {
+            var title = item.GetString()!.Replace("&", "&&");
+            menu.Items.Add(title);
+        }
+        var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        menu.ItemClicked += (_, e) => result.TrySetResult(menu.Items.IndexOf(e.ClickedItem!).ToString());
+        menu.Closed += (_, _) => result.TrySetResult("");
+        int Offset(string key) => (int)Math.Round(spec.GetProperty(key).GetInt32() * view.DeviceDpi / 96.0 * view.ZoomFactor);
+        menu.Show(view, new Point(Offset("x"), Offset("y")));
+        return await result.Task;
+    }
+
     async void Message(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (e.Source != page) return;
@@ -132,6 +151,9 @@ sealed partial class Reverb : Form
                         if (!consent) { preferences?.Close(); DismissSite(true); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
                     }
                     value = "ok";
+                    break;
+                case "contextMenu" when consent:
+                    value = await ItemMenu(data);
                     break;
                 case "preferences" when consent:
                     value = ShowPreferences(data);

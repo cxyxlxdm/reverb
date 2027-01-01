@@ -64,8 +64,8 @@ function removeFile(e) {
     catch {notice('storage');}
   });
 }
-function options(e) {
-  if (siteTrack(e)) return siteOptions(e);
+function options(e,event) {
+  if (siteTrack(e)) return siteOptions(e,event);
   const done=state.played.includes(e.media);
   const actions=[
     command(findEntry(state.favorites,e)?'favoriteOff':'favorites',()=>toggleFavorite(e)),
@@ -83,13 +83,7 @@ function options(e) {
   if (e.local || isAudius(e.media)) {
     actions.push(command('addList',()=>choosePlaylist([e])));
     if (playlist && section==='music') actions.push(command('removeEntry',()=>{
-      if (musicTab==='local' && !state.tracks.length) {
-    const empty=node('div','','emptyLibrary');
-    empty.append(node('div','','vinyl'),node('h2',t('local')),node('p',t('copied')),command('addMusic',importMusic,'primary'));
-    content.append(empty);
-    return;
-  }
-  const list=state.lists.find(l=>l.name===playlist);
+      const list=state.lists.find(l=>l.name===playlist);
       if (list) {
         list.items=list.items.filter(id=>id!==e.media);
         list.online=list.online?.filter(item=>item.media!==e.media);
@@ -107,6 +101,7 @@ function options(e) {
     actions.push(command('delete',()=>{state.stations=state.stations.filter(item=>item.media!==e.media);changed();},'danger'));
   }
   actions.push(command('shareImage',()=>sharePoster(e)));
+  if (event && typeof bridge!=='undefined') return itemMenu(event,actions);
   modal('moreActions',node('strong',e.title),...actions);
 }
 function batchQueue(entries) {
@@ -216,7 +211,8 @@ function episodes(entries,parent=content,byDate=false) {
         }
       }
       line.append(action('favorites','heart',()=>toggleFavorite(e),!!findEntry(state.favorites,e)),
-        action('moreActions','moreActions',()=>options(e)));
+        action('moreActions','moreActions',event=>options(e,event)));
+      line.oncontextmenu=event=>options(e,event);
       list.append(line);
     }
     count+=60;

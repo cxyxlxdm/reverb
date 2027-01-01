@@ -270,8 +270,8 @@ function goBack() {
   $('main').scrollTop=columnScroll.get(tab)||0;
 }
 function go(id) {
-  if (view==='player') closePlayer(false);
   if (id==='settings') return settings();
+  if (view==='player') closePlayer(false);
   const target=enabled(id)?id:'library';
   const switching=tab!==target;
   if (switching)
@@ -286,4 +286,19 @@ function go(id) {
   else if (tab==='inbox') inbox();
   else library(tab==='library'?libraryRoot:tab);
   if (switching) $('main').scrollTop=columnScroll.get(tab)||0;
+}
+
+// Native menus receive only labels. Keep item data and callbacks in the invoking page.
+async function itemMenu(event,actions) {
+  const anchor=event.currentTarget;
+  event.preventDefault();
+  const rect=anchor.getBoundingClientRect();
+  const pointer=event.type==='contextmenu' && (event.clientX || event.clientY);
+  const x=Math.round(pointer?event.clientX:rect.left), y=Math.round(pointer?event.clientY:rect.bottom);
+  try {
+    const choice=await call('contextMenu',JSON.stringify({x,y,items:actions.map(b=>b.textContent)}));
+    if (anchor.isConnected && state.consent && choice!=='') actions[Number(choice)]?.click();
+  } catch {
+    if (anchor.isConnected && state.consent) modal('moreActions',...actions);
+  }
 }

@@ -231,11 +231,12 @@ function siteRow(e,open=()=>visitItem(e)) {
   const line=row(main,action(siteFavorite(e)?'favoriteOff':'favorites','heart',()=>pinItem(e),siteFavorite(e)));
   if (e.kind==='video' && !e.part) line.append(action('parts','info',()=>showVideo({id:e.id,part:e.part||1})));
   if (cloudSong(e)) line.append(action('addList','plus',()=>choosePlaylist([e])));
-  line.append(action('moreActions','moreActions',()=>siteOptions(e)));
+  line.append(action('moreActions','moreActions',event=>siteOptions(e,event)));
+  line.oncontextmenu=event=>siteOptions(e,event);
   line.classList.add('line');
   return line;
 }
-function siteOptions(e) {
+function siteOptions(e,event) {
   const items=[node('strong',e.title)];
   if (siteTrack(e)) items.push(command('play',()=>visitItem(e),'primary'));
   else items.push(command('openSite',()=>openSite(e.provider,siteAddress(e),e.title),'primary'));
@@ -265,6 +266,7 @@ function siteOptions(e) {
     for (const a of e.credits||[]) items.push(button(a.name,()=>{sheet.close();openArtist(a);}));
   }
   items.push(command(siteFavorite(e)?'favoriteOff':'favorites',()=>pinItem(e)));
+  if (event && typeof bridge!=='undefined') return itemMenu(event,items.slice(1));
   modal('moreActions',...items);
 }
 const sitePages={bilibili:{},netease:{},audius:{}};

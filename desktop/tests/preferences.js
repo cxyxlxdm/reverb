@@ -12,6 +12,8 @@
     state.prefs.language='en';
     state.prefs.theme='system';
     localize();
+    const keys=preferenceModel().form.groups.flatMap(g=>g.rows.map(r=>r.key));
+    if (new Set(keys).size!==keys.length) throw Error('duplicate-control');
     const track=current?.media;
     if (await settings()!=='opened' || await settings()!=='updated') throw Error('singleton');
     document.title='TEST-PREFERENCES';

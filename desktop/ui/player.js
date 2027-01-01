@@ -507,7 +507,7 @@ function playerPage(key='titlePlayback') {
     timer.id='timer';
     const controls=group(action('favorites','heart',()=>videoTrack(current)?pinItem(current):toggleFavorite(current),
       videoTrack(current)?siteFavorite(current):!!findEntry(state.favorites,current)),timer,
-      action('queue','queue',()=>{tab='library';library('queue');}),action('moreActions','moreActions',()=>options(current)));
+      action('queue','queue',()=>{tab='library';library('queue');}),action('moreActions','moreActions',event=>options(current,event)));
     if (!current.live) {
       const seekbar=node('input'),position=node('small'),total=node('small');
       seekbar.type='range';seekbar.id='expandedSeek';seekbar.value=0;

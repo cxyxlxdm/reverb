@@ -24,7 +24,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
 gi.require_version("Soup", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import GLib, Gtk, WebKit2
+from gi.repository import Gdk, GLib, Gtk, WebKit2
 from preferences import Preferences
 
 UI = Path(__file__).resolve().parent / "ui"
@@ -198,6 +198,32 @@ class Reverb:
         finally:
             dialog.destroy()
 
+    def item_menu(self, ident, spec):
+        if not 1 <= len(spec["items"]) <= 64:
+            raise ValueError("invalid menu")
+        menu = Gtk.Menu()
+        menu.attach_to_widget(self.view, None)
+        choice = ""
+
+        def select(_, index):
+            nonlocal choice
+            choice = str(index)
+
+        def done(*_):
+            self.reply(ident, choice)
+            menu.destroy()
+
+        for index, text in enumerate(spec["items"]):
+            item = Gtk.MenuItem(label=text)
+            item.connect("activate", select, index)
+            menu.append(item)
+        menu.connect("selection-done", done)
+        menu.show_all()
+        rect = Gdk.Rectangle()
+        rect.x, rect.y = spec["x"], spec["y"]
+        rect.width = rect.height = 1
+        menu.popup_at_rect(self.view.get_window(), rect, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
+
     def preference_event(self, key, value):
         if key == "closed":
             self.preferences = None
@@ -273,6 +299,8 @@ class Reverb:
                 return self.reply(ident, "ok")
             if not self.consent:
                 return self.reply(ident, None)
+            if op == "contextMenu":
+                return self.item_menu(ident, json.loads(data))
             if op == "preferences":
                 return self.reply(ident, self.preferences_command(data))
             if op == "importBackup":

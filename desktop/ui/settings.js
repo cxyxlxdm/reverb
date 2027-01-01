@@ -27,7 +27,7 @@ function pref(key,value) {
   if (!enabled(tab)) tab='library';
   applyTheme();
   if (key==='scene' || !layout().includes(tab)) {save();go(home());}
-  else if (sheet.open) save();
+  else if (sheet.open || ['theme','accent','size','speed','autoRefresh','autoCheck'].includes(key)) save();
   else changed();
 }
 function layoutEditor() {
@@ -278,9 +278,10 @@ function preferenceModel() {
     handlers.set(key,value=>{if (typeof value==='boolean') pref(key,value);});
     return {key,label:t(key),kind:'toggle',value:!!p[key]};
   }
-  function link(key,action) {
+  function link(title,action) {
+    const key='action.'+title;
     handlers.set(key,()=>{closePreferences();action();});
-    return {key,label:t(key),kind:'action'};
+    return {key,label:t(title),kind:'action'};
   }
   const info=(key,value)=>({key,label:t(key),kind:'text',value});
   const skips=[5,10,15,20,30,45,60].map(n=>[n,n+' '+t('seconds')]);
