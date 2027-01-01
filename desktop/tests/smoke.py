@@ -106,7 +106,8 @@ def run(app, stage):
                     break
                 time.sleep(.1)
             if picture.exists():
-                picture.replace(image)
+                # Windows 的临时配置在 C 盘，工作区可能挂载在 D 盘。
+                shutil.move(str(picture), str(image))
             else:
                 raise AssertionError("Missing WebView2 screenshot: " + ascii(status))
         else:
