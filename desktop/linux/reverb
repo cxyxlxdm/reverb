@@ -16,10 +16,12 @@ import peer
 import renderer
 import provider
 from playback import Playback
+from sessions import Sessions
 from offline import Offline
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
+gi.require_version("Soup", "3.0")
 from gi.repository import GLib, Gtk, WebKit2
 
 UI = Path(__file__).resolve().parent / "ui"
@@ -156,7 +158,8 @@ class Reverb:
         stack = Gtk.Stack()
         stack.add_named(self.view, "library")
         self.playback = Playback(UI)
-        self.website = provider.Website(stack, self.view)
+        self.accounts = Sessions(HOME)
+        self.website = provider.Website(stack, self.view, self.accounts)
         self.window.add(stack)
         self.view.load_uri(PAGE)
         self.window.show_all()
@@ -204,6 +207,9 @@ class Reverb:
                 return self.reply(ident, value)
             if op == "save":
                 accepted = json.loads(data)["consent"] == 1
+                if not accepted:
+                    for name in ("bilibili", "netease"):
+                        self.accounts.forget(name)
                 tmp = LIBRARY.with_suffix(".tmp")
                 tmp.write_text(data, encoding="utf8")
                 tmp.replace(LIBRARY)
@@ -222,7 +228,7 @@ class Reverb:
             if op == "playback":
                 return self.reply(ident, self.playback.run(data))
             if op == "website":
-                return self.reply(ident, self.website.run(data))
+                return self.website.request(data, lambda value: self.reply(ident, value))
             if op == "offline":
                 args = json.loads(data)
                 if args["action"] == "cancel":
@@ -286,11 +292,11 @@ class Reverb:
             if op in ("feed", "download", "music", "cast", "catalog"):
                 if op == "music":
                     data = self.choose(Gtk.FileChooserAction.OPEN)
-                work = {"catalog": provider.catalog, "cast": renderer.cast, "feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
+                work = {"catalog": lambda payload: provider.catalog(payload, self.accounts), "cast": renderer.cast, "feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
                 self.pool.submit(work[op], data).add_done_callback(lambda job: GLib.idle_add(
                     self.reply, ident, None if job.exception() else job.result()))
                 return
-        except (ValueError, OSError, KeyError):
+        except (ValueError, OSError, KeyError, GLib.Error, TypeError, OverflowError):
             pass
         self.reply(ident, None)
 

@@ -83,10 +83,13 @@
           check(await site('validate',url).then(()=>false,()=>true),'web-host');
         }
         check(await site('validate','https://www.bilibili.com/video/BV1111111111','bilibili')==='ok','web-bili');
+        check(await site('saved')==='no','clean-login');
         await site('prepare');
+        check(await site('remember').then(()=>false,()=>true),'no-empty-session');
         await site('resume');
         await site('hide');
         await site('end');
+        await site('forget');
         check(await site('resume').then(()=>false,()=>true),'web-close');
         const asset=await call('asset');
         const releases=['v9.0.0','desktop-v0.10.1-preview.2','desktop-v0.9.0',desktopTag].map(tag_name=>

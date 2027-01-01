@@ -2,6 +2,19 @@ using Windows.Media.MediaProperties;
 using Windows.Media.Transcoding;
 using Windows.Storage;
 
+var home = Directory.CreateTempSubdirectory();
+try {
+    var vault = new Sessions(home.FullName);
+    var marker = Guid.NewGuid().ToString();
+    vault.Save("bilibili", marker, DateTimeOffset.UtcNow.AddMinutes(2).ToUnixTimeSeconds());
+    if (File.ReadAllText(home.GetFiles().Single().FullName).Contains(marker) ||
+        new Sessions(home.FullName).Read("bilibili") != marker || vault.Read("netease") != null)
+        throw new IOException("Session isolation");
+    vault.Forget("bilibili");
+    if (vault.Read("bilibili") != null) throw new IOException("Forget");
+    Console.WriteLine("Windows protected session round trip passed");
+} finally { home.Delete(true); }
+
 // A cloud image without a render endpoint can still decode the packaged
 // guide via Media Foundation. This probe never ships in the client.
 var guide = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(args[0]));

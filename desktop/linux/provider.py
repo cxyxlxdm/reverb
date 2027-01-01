@@ -1,5 +1,7 @@
 """Official sites run in a disposable view with no Reverb message handler."""
 import json
+import time
+from sessions import SCOPES
 from urllib.parse import urlencode, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
@@ -21,7 +23,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def catalog(data):
+def catalog(data, accounts=None):
     if len(data) > 32768:
         raise ValueError("request too large")
     req = json.loads(data)
@@ -31,6 +33,11 @@ def catalog(data):
     if op == "videoStream":
         url = "https://api.bilibili.com/x/player/playurl"
     headers = {"User-Agent": "Reverb/0.6", "Referer": "https://www.bilibili.com/" if bili else "https://music.163.com/"}
+    if accounts and op in ("songStream", "videoStream"):
+        name = "bilibili" if bili else "netease"
+        token = accounts.read(name)
+        if token:
+            headers["Cookie"] = SCOPES[name][0] + "=" + token
     request = Request(url + "?" + fields if bili else url, None if bili else fields.encode(), headers)
     with build_opener(NoRedirect).open(request, timeout=16) as stream:
         result = stream.read((8 << 20) + 1)
@@ -49,7 +56,8 @@ def allowed(name, url):
 
 
 class Website:
-    def __init__(self, stack, app):
+    def __init__(self, stack, app, accounts):
+        self.accounts = accounts
         self.stack = stack
         self.app = app
         self.name = self.panel = self.view = None
@@ -65,6 +73,61 @@ class Website:
         self.app.grab_focus()
         script = "siteEvent('end')" if end else "siteEvent('hide')"
         self.app.evaluate_javascript(script, -1, None, None, None, None, None)
+
+    def request(self, data, reply):
+        from gi.repository import GLib, Soup
+        args = json.loads(data)
+        name, cmd = args["provider"], args["cmd"]
+        if cmd in ("hide", "end"):
+            return reply(self.run(data))
+        key, domain, origin = SCOPES[name]
+        if cmd == "forget":
+            if name == self.name:
+                self.dismiss(True)
+            self.accounts.forget(name)
+            return reply("ok")
+        if cmd == "saved":
+            return reply("yes" if self.accounts.read(name) else "no")
+        if cmd == "remember":
+            view = self.view
+            if view is None or name != self.name:
+                return reply(None)
+
+            def remember(manager, result, *unused):
+                try:
+                    cookies = manager.get_cookies_finish(result)
+                    if self.view is not view:
+                        return reply(None)
+                    cookie = next(c for c in cookies if c.get_name() == key)
+                    until = cookie.get_expires()
+                    self.accounts.save(name, cookie.get_value(),
+                                       until.to_unix() if until else int(time.time()) + 2592000)
+                    return reply("ok")
+                except (GLib.Error, StopIteration, ValueError, OSError):
+                    return reply(None)
+            view.get_context().get_cookie_manager().get_cookies(origin, None, remember, None)
+            return
+        if cmd == "open" and not self.view and allowed(name, args["url"]):
+            token = self.accounts.read(name)
+            if token:
+                self.run(json.dumps(dict(args, cmd="prepare")))
+                view = self.view
+                cookie = Soup.Cookie.new(key, token, domain, "/", -1)
+                cookie.set_secure(True)
+                cookie.set_http_only(True)
+
+                def restored(manager, result, *unused):
+                    try:
+                        if manager.add_cookie_finish(result) and self.view is view:
+                            return reply(self.run(data))
+                    except (GLib.Error, ValueError):
+                        pass
+                    if self.view is view:
+                        self.dismiss(True)
+                    return reply(None)
+                view.get_context().get_cookie_manager().add_cookie(cookie, None, restored, None)
+                return
+        return reply(self.run(data))
 
     def run(self, data):
         from gi.repository import Gtk, WebKit2

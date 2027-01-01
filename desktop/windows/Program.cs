@@ -116,6 +116,10 @@ sealed partial class Reverb : Form
                     // 同一窗口的写入顺序必须和用户操作顺序一致，避免旧进度覆盖新进度。
                     using (var doc = JsonDocument.Parse(data)) {
                         bool accepted = doc.RootElement.GetProperty("consent").GetInt32() == 1;
+                        if (!accepted) {
+                            Accounts.Forget("bilibili");
+                            Accounts.Forget("netease");
+                        }
                         File.WriteAllText(file + ".tmp", data);
                         File.Move(file + ".tmp", file, true);
                         consent = accepted;

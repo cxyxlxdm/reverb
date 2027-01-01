@@ -192,7 +192,7 @@ function select(entry,list) {
   });
   on('pause',()=>{remember();updateControls();});
   on('ended',()=>{remember(true);updateControls();advance(1,true);});
-  on('error',()=>{notice('playback');updateControls();});
+  on('error',()=>{notice(native?'siteUnavailable':'playback');updateControls();});
   on('seeked',()=>{remember();timeline();});
   on('timeupdate',()=>{
     const now=performance.now();

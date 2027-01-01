@@ -19,6 +19,7 @@ async function call(op,data) {
   if (op==='catalog') return JSON.stringify(sampleCatalog(JSON.parse(data)));
   if (op==='website') {
     const {cmd}=JSON.parse(data);
+    if (cmd==='saved') return 'no';
     if (cmd==='open') {
       setTimeout(()=>{siteEvent('end');modal('openSite',node('p',t('demoSite')));},0);
     }
@@ -51,6 +52,11 @@ async function call(op,data) {
   }
   throw Error('offline');
 }
+const previewSelect=select;
+select=(entry,list)=>{
+  if (siteTrack(entry)) return modal('play',node('p',t('demoSite')));
+  return previewSelect(entry,list);
+};
 localUri=e=>e.sample||e.guide?'AUDIO_DATA':'';
 openFeed=async(show,add=false)=>{
   const known=catalog.seeds['cn:0'].find(f=>f.source===show.source)||show;

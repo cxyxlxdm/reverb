@@ -18,8 +18,32 @@ function siteEvent(event) {
   siteBar.replaceChildren(glyph(provider==='bilibili'?'play':'music'),
     node('strong',t(provider)+'  ·  '+title),
     command('backSite',()=>openSite(provider,'',title)),
+    command('rememberLogin',async()=>{
+      try {
+        await siteCall('remember',provider);
+        await endSite();
+        refreshView();
+        notice('loginSaved');
+      } catch {notice('loginError');}
+    }),
     action('endSession','close',endSite));
   siteBar.hidden=false;
+}
+function accountStatus(name) {
+  const status=node('small'),forget=command('forgetLogin',()=>confirmAction('forgetLogin',async()=>{
+    try {
+      if (activeSite?.provider===name) await endSite();
+      if (current?.provider===name) stop();
+      await siteCall('forget',name);
+      refreshView();
+    } catch {notice('storage');}
+  }),'soft');
+  const line=row(status,forget);
+  line.hidden=true;
+  siteCall('saved',name).then(result=>{
+    if (result==='yes') {line.hidden=false;status.textContent=t('loginSaved');}
+  }).catch(()=>{line.hidden=false;status.textContent=t('loginError');});
+  return line;
 }
 async function endSite() {
   if (!activeSite) return;
@@ -417,7 +441,7 @@ function videos() {
     v.kind==='video'?v:siteItem('video',v.id,v.name));
   if (saved.length) {content.append(node('h3',t('favorites')));pageRows(content,saved);}
   recentSection(name);
-  content.append(node('p',t('webHelp')));
+  content.append(accountStatus(name),node('p',t('webHelp')));
 }
 function cloudLists(tag) {
   nested('netease','',async()=>{
@@ -523,5 +547,5 @@ function onlineMusic() {
     pageRows(content,saved,e=>e.kind==='playlist'?openCollection(e):openArtist({id:e.id,name:e.title}));
   }
   recentSection(name);
-  content.append(node('p',t('webHelp')),command('siteAccount',()=>website(cloudHome,'netease'),'soft'));
+  content.append(accountStatus(name),node('p',t('webHelp')),command('siteAccount',()=>website(cloudHome,'netease'),'soft'));
 }

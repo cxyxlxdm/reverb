@@ -5,15 +5,16 @@ using Microsoft.Web.WebView2.WinForms;
 
 sealed partial class Reverb
 {
-    // The public catalog never uses the website's session. Only these read-only
-    // metadata requests are supported. No arbitrary POST or account endpoints.
+    // Public catalog and lyrics stay anonymous. Only the two playback URL
+    // requests can use the matching saved session. Redirects are disabled.
     static readonly Dictionary<string, string> catalogPaths = new() {
         ["ranking"]="ranking/v2", ["videos"]="wbi/search/type", ["video"]="view",
         ["songs"]="cloudsearch/pc", ["tags"]="playlist/catalogue", ["selections"]="playlist/list",
         ["videoStream"]="../player/playurl", ["songStream"]="song/enhance/player/url", ["lyrics"]="song/lyric",
         ["collection"]="v6/playlist/detail", ["details"]="v3/song/detail"
     };
-    static async Task<string> Catalog(string data)
+    Sessions Accounts => new(home);
+    async Task<string> Catalog(string data)
     {
         if (data.Length > 32768) throw new IOException();
         using var doc = JsonDocument.Parse(data);
@@ -31,6 +32,11 @@ sealed partial class Reverb
         using var http = new HttpClient(new HttpClientHandler {
             AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false, UseCookies = false
         }) { MaxResponseContentBufferSize = 8 << 20, Timeout = TimeSpan.FromSeconds(16) };
+        if (op is "songStream" or "videoStream") {
+            var name = bili ? "bilibili" : "netease";
+            if (Accounts.Read(name) is string token)
+                req.Headers.Add("Cookie", Sessions.Scope(name).key + "=" + token);
+        }
         using var response = await http.SendAsync(req);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync();
@@ -77,6 +83,23 @@ sealed partial class Reverb
         var cmd = Read("cmd");
         if (cmd is "end" or "hide") { DismissSite(cmd == "end"); return "ok"; }
         var name = Read("provider");
+        if (cmd == "forget") {
+            if (name == provider) DismissSite(true);
+            Accounts.Forget(name);
+            return "ok";
+        }
+        var (key, domain, origin) = Sessions.Scope(name);
+        if (cmd == "saved") return Accounts.Read(name) == null ? "no" : "yes";
+        if (cmd == "remember") {
+            var active = siteView;
+            if (provider != name || active == null) throw new IOException();
+            var cookies = await active.CoreWebView2.CookieManager.GetCookiesAsync(origin);
+            if (!consent || siteView != active) throw new IOException();
+            var cookie = cookies.First(c => c.Name == key);
+            var until = cookie.IsSession ? DateTimeOffset.UtcNow.AddDays(30) : new DateTimeOffset(cookie.Expires);
+            Accounts.Save(name, cookie.Value, until.ToUnixTimeSeconds());
+            return "ok";
+        }
         string target = Read("url");
         if (name is not ("bilibili" or "netease") || (cmd != "resume" && !AllowedSite(name, target)))
             throw new IOException();
@@ -112,6 +135,13 @@ sealed partial class Reverb
                 await site.EnsureCoreWebView2Async();
                 if (!consent || site != siteView) throw new IOException();
                 var web = site.CoreWebView2;
+                if (Accounts.Read(name) is string token) {
+                    var manager = web.CookieManager;
+                    var cookie = manager.CreateCookie(key, token, domain, "/");
+                    cookie.IsSecure = true;
+                    cookie.IsHttpOnly = true;
+                    manager.AddOrUpdateCookie(cookie);
+                }
                 web.Settings.IsWebMessageEnabled = false;
                 web.Settings.AreHostObjectsAllowed = false;
                 web.Settings.AreDevToolsEnabled = false;
