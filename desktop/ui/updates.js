@@ -23,11 +23,13 @@ async function checkDesktop(manual) {
   try {
     const asset=await call('asset');
     if (state!==owner || (!manual && !state.prefs.autoCheck)) return;
+    // Record the attempt even when GitHub is offline. Manual retries remain available.
+    state.prefs.lastCheck=Date.now();
+    await save();
+    if (state!==owner || (!manual && !state.prefs.autoCheck)) return;
     const releases=await fetchData('https://api.github.com/repos/cxyxlxdm/reverb/releases?per_page=100');
     const tag=nextRelease(releases,asset);
     if (owner!==state || (!manual && !state.prefs.autoCheck)) return;
-    state.prefs.lastCheck=Date.now();
-    await save();
     if (!tag) {if (manual) notice('upToDate');return;}
     if (!manual && state.prefs.ignored===tag) return;
     if (sheet.open || owner!==state) return notice('newDesktop',' · '+tag);
@@ -37,11 +39,14 @@ async function checkDesktop(manual) {
   } catch {if (manual) notice('network');}
   finally {checking=false;}
 }
+function due(last,interval) {
+  return !Number.isFinite(last) || Date.now()-last>=interval || last>Date.now();
+}
 function periodic() {
   const p=state.prefs;
   if (!state.consent || sheet.open || privacy.open) return;
-  if (p.autoCheck && Date.now()-(p.lastCheck||0)>86400000) checkDesktop(false);
-  if (p.autoRefresh && !busy && state.feeds.length && Date.now()-(p.lastFetch||0)>3600000) {
+  if (p.autoCheck && due(p.lastCheck,86400000)) checkDesktop(false);
+  if (p.autoRefresh && !busy && state.feeds.length && due(p.lastFetch,3600000)) {
     p.lastFetch=Date.now();
     refreshFeeds(state.feeds.map(f=>f.source),true);
   }

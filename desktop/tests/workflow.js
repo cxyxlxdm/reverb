@@ -45,6 +45,8 @@
       $('#agree').click();
       await until(() => $('.tile'),'catalog');
       {
+        check(!state.prefs.autoCheck && !state.prefs.autoRefresh && !due(Date.now(),86400000) &&
+          due(Date.now()-86400000,86400000),'offline-defaults');
         const asset=await call('asset');
         const releases=['v9.0.0','desktop-v0.10.1-preview.2','desktop-v0.9.0',desktopTag].map(tag_name=>
           ({tag_name,assets:[{name:asset,state:'uploaded'}]}));
