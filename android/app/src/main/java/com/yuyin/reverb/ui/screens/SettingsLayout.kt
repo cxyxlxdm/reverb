@@ -141,7 +141,7 @@ internal fun SettingsPanel(
                     }
                     ABOUT -> {
                         group(R.string.guide_help, GUIDE)
-                        group(null, ABOUT_INFO, PRIVACY, LICENSES, VERSION, UPDATE)
+                        group(null, ABOUT_INFO, PRIVACY, LICENSES, VERSION)
                     }
                     else -> error("Not a settings page: $page")
                 }

@@ -65,8 +65,7 @@
 
 Android 两个构建共用功能代码和版本号。旧的 `store` flavor 已停止维护。
 
-- **Android 自分发版** `dist/reverb.apk`，包名 `com.yuyin.reverb.android`，官网和 GitHub 免费下载，保留内置更新服务。
-- **Android Google Play 版（未上架）** `dist/play/<版本>-<构建号>-<摘要>/reverb-play.aab`，包名 `com.yuyin.reverb.android.play`。计划一次付费下载，更新由商店交付。现有内容功能保留，授权确认前暂不上架。两个包的本地数据各自独立，操作见 [Google Play 准备清单](GOOGLE-PLAY.md)。
+- **Android Google Play（待上架）**：唯一正式包 `dist/play/<版本>-<构建号>-<摘要>/reverb-play.aab`，沿用 `com.yuyin.reverb.android`。一次性付费，应用更新由商店交付。授权确认前不上传，见 [Google Play 准备清单](GOOGLE-PLAY.md)。
 - **鸿蒙（免费）** `reverb.app`（Mac 本地封装见 H363） —— **2026-12-19 起华为应用商店上架档 `Features.CATALOG=false`**:无内容目录/推荐/电台/关键词搜索,只收手动粘贴的 RSS / B 站链接(界面文案只写「粘贴 rss 地址」,不再提及 B 站);关键词输入提示「仅支持粘贴 rss 地址」;音阁无「电台」入口,「哔哩哔哩」入口受功能开关 `bilibili_enabled` 控制(默认关闭,手动勾选后才显示);功能开关为逐字稿 / 投播 / 局域网同步 / 哔哩哔哩;关于页、许可页文案同步精简。`rawfile/radio_stations.json` 仍随包但界面不提供入口。
 - **macOS** dmg / **iOS** 开发签名 ipa —— 本就没有渠道拆分,待遇与上面两端一致。
 
@@ -74,10 +73,10 @@ Android 两个构建共用功能代码和版本号。旧的 `store` flavor 已�
 CCTV 电台等内容,未提供授权证明」(审核指南 9.5)驳回 1.1.0,于是先有「三方内容」运行时开关
 (默认关闭),后有编译期 channel 剥离(H312)。两者都随这次"只走 GitHub"的口径变更取消。
 
-| 能力 | Android `reverb.apk` | 鸿蒙 `reverb.app` | macOS | iOS |
+| 能力 | Android AAB | 鸿蒙 `reverb.app` | macOS | iOS |
 |---|---|---|---|---|
-| 分发 | 官网与 GitHub 免费版，Google Play 买断版待上架 | GitHub Releases(唯一) | GitHub Releases(dmg) | GitHub Releases(开发签名 ipa) |
-| 包名 | 免费版 `com.yuyin.reverb.android`，Play 版 `com.yuyin.reverb.android.play` | `com.yuyin.reverb` | — | — |
+| 分发 | 仅 Google Play 付费下载（待上架） | GitHub Releases(唯一) | GitHub Releases(dmg) | GitHub Releases(开发签名 ipa) |
+| 包名 | `com.yuyin.reverb.android` | `com.yuyin.reverb` | — | — |
 | 分类热门榜 + chips + 横滑分页 | 有 | 无(商店档) | 有(分类下拉菜单 + 卡片网格) | 有 |
 | 随心听（随机 / 情境连播） | 有 | 无(商店档) | 有 | 有 |
 | 内置精选清单(144 条) | 有(`src/main/assets/seed_podcasts.json`) | 无(商店档;在线目录不启用) | 有(`macos/Resources/`) | 有(`ios/Resources/`) |
@@ -87,7 +86,7 @@ CCTV 电台等内容,未提供授权证明」(审核指南 9.5)驳回 1.1.0,于�
 | 鸿蒙安装包获取方式 | — | 官网下载正式包留档;装机按 `docs/HARMONYOS-SIDELoad.md` 用 debug 包 + hdc | — | — |
 | 电台页 | 我的电台 + 热门 + 精选 + 搜索;「直播电台」默认开启，关闭隐藏入口 | 无入口(商店档) | 同 Android(无该开关,恒开) | 恒开，空列表可添加直播地址，热门和搜索分别处理无结果与连接失败、就地重试 |
 | 首屏 | 分类榜单 | 粘贴 RSS / B 站链接入口 + 引导卡 | 推荐首页(发现) | 分类榜单 |
-| 应用内更新(1.0.5 起) | 仅自分发版读取官网更新清单，GitHub 兜底，提供下载进度和断点续传。Play 版由商店更新 | 无(本端从来没有这套代码) | 设置页可手动重试，启动检查会跳过已打开或推迟的同一版安装包 | 无(iOS 不自检) |
+| 应用内更新(1.0.5 起) | Google Play 负责，无站外更新 | 无(本端从来没有这套代码) | 设置页可手动重试，启动检查会跳过已打开或推迟的同一版安装包 | 无(iOS 不自检) |
 | 投播 | DLNA 发现与投放，完成只关面板，停止后显示手机播放状态，设备未确认可重试 | 有:系统 `AVCastPicker` | 无 | 无 |
 | 真实频谱(麦克风) | 默认关，外观页和搜索复用固定样本预览，确认才请求 `RECORD_AUDIO`，与语音搜索共用拒绝记录 | 无 —— 平台没有对应 API,不是渠道选择 | 无 | 无 |
 | 逐字稿(播放页第三页) | 有:发布方没给稿时 sherpa-onnx + SenseVoiceSmall int8 本机识别。只认 zh/en/ja/ko/yue | 有:同一套引擎,`Features.LOCAL_ASR=true` | 有:官方稿 + 系统支持时本机识别 | 同 macOS |
@@ -101,9 +100,9 @@ iOS 使用 `AppStartup`。启动时只载入本地设置并注册系统要求的
 **隐私同意门四端一致**:`MainActivity` 里是无条件门控(`if (accepted) … else PrivacyConsentScreen`)。
 同意页正文如实说明麦克风权限那一条(见 `privacy_consent_mic`,只有一份,**恒显示**)。
 
-Android 关于页在 `src/main/res` 维护共同的功能列表。Play 版在 `src/play/res` 覆盖渠道说明、设计理念与更新方式，修改时需核对五套语言资源。
+Android 关于页和隐私说明统一维护在 `src/main/res`，修改时核对五种语言。
 
-**当前开关状态**：Android 两种构建均启用 `BuildConfig.CATALOG` 和 `BuildConfig.SPECTRUM`。自更新由源码集隔离。
+**当前开关状态**：Android 启用 `BuildConfig.CATALOG` 和 `BuildConfig.SPECTRUM`。订阅更新提醒与应用更新互相独立。
 `AsrFactory.HAS_ENGINE=true`;鸿蒙 `Features.CATALOG=false`(华为应用商店上架档,2026-12-19)、`Features.LOCAL_ASR=true`。
 Android 的「三方内容」与「直播电台」独立控制，均默认开启。旧用户保留已存的开关状态。
 地区选择默认跟随设备，

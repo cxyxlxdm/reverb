@@ -2,6 +2,4 @@
 <paths>
     <!-- 分享图片存放于 cacheDir/shares/,仅此子目录对外可读 -->
     <cache-path name="shares" path="shares/" />
-    <!-- 仅自分发包向系统安装器授权此目录。 -->
-    <cache-path name="update" path="update/" />
 </paths>

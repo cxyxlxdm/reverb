@@ -33,13 +33,12 @@ internal enum class Preference(val title: Int, val alias: Int? = null) {
     PREVIEW(R.string.pref_review), CLEAR_LOG(R.string.set_clear_log),
     SHARE(R.string.set_share_log), MAIL(R.string.set_mail_log), SAVE(R.string.log_export),
     ABOUT_INFO(R.string.set_about), GUIDE(R.string.guide_title), PRIVACY(R.string.set_privacy), LICENSES(R.string.set_licenses),
-    VERSION(R.string.set_version), UPDATE(com.yuyin.reverb.update.updateSettingTitle);
+    VERSION(R.string.set_version);
 
     val available: Boolean get() = when (this) {
         REGION, MIX -> BuildConfig.CATALOG
         TRANSCRIBE, SPEECH_LANGUAGE, ASR -> AsrFactory.HAS_ENGINE
         SPECTRUM -> BuildConfig.SPECTRUM
-        UPDATE -> title != 0
         else -> true
     }
 }
