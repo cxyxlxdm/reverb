@@ -83,8 +83,13 @@ sealed partial class Reverb : Form
                     """{"expression":"document.activeElement.click()","userGesture":true}""");
             } else if (browser.DocumentTitle.StartsWith("TEST-PASS") || browser.DocumentTitle.StartsWith("TEST-FAIL")) {
                 await Task.Delay(300);
-                using (var file = File.Create(Path.Combine(home, "capture.tmp")))
-                    await browser.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
+                using (var file = File.Create(Path.Combine(home, "capture.tmp"))) {
+                    if (preferences is { Visible: true } panel && browser.DocumentTitle == "TEST-PASS preferences") {
+                        using var bitmap = new Bitmap(panel.Width, panel.Height);
+                        panel.DrawToBitmap(bitmap, new Rectangle(0, 0, panel.Width, panel.Height));
+                        bitmap.Save(file, System.Drawing.Imaging.ImageFormat.Png);
+                    } else await browser.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
+                }
                 File.Move(Path.Combine(home, "capture.tmp"), Path.Combine(home, "capture.png"), true);
             }
         } catch (Exception error) {
@@ -124,9 +129,15 @@ sealed partial class Reverb : Form
                         File.WriteAllText(file + ".tmp", data);
                         File.Move(file + ".tmp", file, true);
                         consent = accepted;
-                        if (!consent) { DismissSite(true); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
+                        if (!consent) { preferences?.Close(); DismissSite(true); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
                     }
                     value = "ok";
+                    break;
+                case "preferences" when consent:
+                    value = ShowPreferences(data);
+                    break;
+                case "importBackup" when consent:
+                    value = ReadBackup(data);
                     break;
                 case "download" when consent:
                     value = JsonSerializer.Serialize(await StoreAudio(data, false));

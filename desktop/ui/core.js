@@ -185,6 +185,7 @@ function normalize(value) {
   return result;
 }
 function save() {
+  if (preferencesOpen) settings(false);
   trackChanges();
   return call('save', JSON.stringify(state)).catch(() => {
     notice('storage');
@@ -229,7 +230,7 @@ function navigate(page, title, actions=[]) {
   if (view==='player') closePlayer(false);
   if (page==='detail' && view!=='detail') columnScroll.set(tab,$('main').scrollTop);
   if (page==='detail') columnDetails.set(tab,detail);
-  else if (page!=='settings') columnDetails.delete(tab);
+  else columnDetails.delete(tab);
   generation++;
   if (sheet.open) sheet.close();
   view=page;
@@ -242,7 +243,7 @@ function navigate(page, title, actions=[]) {
   content.replaceChildren();
   const heading = $('#heading');
   heading.replaceChildren();
-  if (page==='detail' || page==='player' || page==='settings') {
+  if (page==='detail' || page==='player') {
     heading.append(action('goBack','left',goBack));
   }
   heading.append(node('strong',title));
@@ -255,7 +256,7 @@ function navigate(page, title, actions=[]) {
   }));
   if (compact) $('nav').replaceChildren(keys(layout(),layout().includes(tab)?tab:home(),go,'custom'));
   if (!layout().includes('library')) actions.push(action('library','shelf',()=>go('library')));
-  actions.push(action('settings','gear',()=>go('settings'),page==='settings'));
+  actions.push(action('settings','gear',()=>go('settings')));
   $('#tools').replaceChildren(...actions);
   $('aside').hidden=page!=='library' || tab!=='library' || state.prefs.collapsed;
 }
@@ -264,7 +265,6 @@ const columnDetails=new Map(),columnScroll=new Map(),detailScroll=new Map();
 let libraryRoot='subscriptions';
 function goBack() {
   if (view==='player') return closePlayer();
-  if (view==='settings' && columnDetails.has(tab)) return showFeed(columnDetails.get(tab));
   if (view==='library' && ['stats','footprints'].includes(section)) library(libraryRoot);
   else go(tab);
   $('main').scrollTop=columnScroll.get(tab)||0;
@@ -274,7 +274,7 @@ function go(id) {
   if (id==='settings') return settings();
   const target=enabled(id)?id:'library';
   const switching=tab!==target;
-  if (switching && view!=='settings')
+  if (switching)
     (view==='detail'?detailScroll:columnScroll).set(tab,$('main').scrollTop);
   tab=target;
   if (switching && columnDetails.has(tab)) {

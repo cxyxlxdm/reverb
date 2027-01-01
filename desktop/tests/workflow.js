@@ -392,7 +392,7 @@
       check(document.querySelectorAll('.episode').length===1,'favorite');
       library('queue');
       check(document.querySelectorAll('.episode').length===2,'queue');
-      go('settings');
+      check(preferenceModel().form.groups.length>5,'settings-model');
       pref('theme','dark');
       pref('scene','commute');
       check($('#music') && document.documentElement.classList.contains('dark'),'layout');
@@ -529,7 +529,7 @@
         state.prefs.language=lang;
         localize();
         for (const k of Object.keys(sections)) library(k);
-        settings();
+        check(preferenceModel().form.title===t('settings'),'settings-language');
         layoutEditor();
         sheet.close();
       }

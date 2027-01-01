@@ -23,7 +23,9 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
 gi.require_version("Soup", "3.0")
+gi.require_version("Gdk", "3.0")
 from gi.repository import GLib, Gtk, WebKit2
+from preferences import Preferences
 
 UI = Path(__file__).resolve().parent / "ui"
 PAGE = (UI / "index.html").as_uri()
@@ -138,6 +140,7 @@ def reading(payload):
 
 class Reverb:
     def __init__(self):
+        self.preferences = None
         self.peer = None
         self.consent = False
         self.offline = None
@@ -195,6 +198,47 @@ class Reverb:
         finally:
             dialog.destroy()
 
+    def preference_event(self, key, value):
+        if key == "closed":
+            self.preferences = None
+        if self.consent and not self.window.in_destruction() and self.view.get_uri() == PAGE:
+            event = json.dumps({"preference": {"key": key, "value": value}})
+            self.view.evaluate_javascript("window.receive(" + event + ")", -1, None, None, None, None, None)
+
+    def preferences_command(self, data):
+        if data == "close":
+            if self.preferences:
+                self.preferences.destroy()
+                self.window.present()
+            return "ok"
+        spec = json.loads(data)
+        new = self.preferences is None
+        if new and not spec["raise"]:
+            return "closed"
+        if new:
+            self.preferences = Preferences(self.window, self.preference_event)
+        self.preferences.apply(spec)
+        return "opened" if new else "updated"
+
+    def import_backup(self, kind):
+        if kind not in ("opml", "json"):
+            raise ValueError("format")
+        dialog = Gtk.FileChooserNative.new("Reverb", self.window, Gtk.FileChooserAction.OPEN, None, None)
+        extensions = Gtk.FileFilter()
+        extensions.set_name(kind.upper())
+        for ext in (("opml", "xml") if kind == "opml" else ("json",)):
+            extensions.add_pattern("*." + ext)
+        dialog.add_filter(extensions)
+        try:
+            if dialog.run() != Gtk.ResponseType.ACCEPT:
+                return ""
+            path = Path(dialog.get_filename())
+            if not path.is_file() or path.stat().st_size > 32 * 1024**2:
+                raise ValueError("file")
+            return path.read_text(encoding="utf-8-sig")
+        finally:
+            dialog.destroy()
+
     def message(self, manager, result):
         if self.view.get_uri() != PAGE:
             return
@@ -218,6 +262,7 @@ class Reverb:
                 tmp.replace(LIBRARY)
                 self.consent = accepted
                 if not accepted:
+                    self.preferences_command("close")
                     self.playback.stop()
                     self.website.dismiss(True)
                 if not accepted and self.offline:
@@ -228,6 +273,10 @@ class Reverb:
                 return self.reply(ident, "ok")
             if not self.consent:
                 return self.reply(ident, None)
+            if op == "preferences":
+                return self.reply(ident, self.preferences_command(data))
+            if op == "importBackup":
+                return self.reply(ident, self.import_backup(data))
             if op == "playback":
                 return self.reply(ident, self.playback.run(data))
             if op == "login":

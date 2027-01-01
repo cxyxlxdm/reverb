@@ -40,8 +40,7 @@ function siteEvent(event) {
   siteBar.hidden=false;
   if (verify) remember();
 }
-function accountStatus(name,onStatus) {
-  const status=node('small'),forget=command('forgetLogin',()=>confirmAction('forgetLogin',async()=>{
+const forgetAccount=name=>confirmAction('forgetLogin',async()=>{
     try {
       if (activeSite?.provider===name) await endSite();
       if (current?.provider===name) stop();
@@ -49,7 +48,9 @@ function accountStatus(name,onStatus) {
       sitePages[name]={};
       refreshView();
     } catch {notice('storage');}
-  }),'soft');
+  });
+function accountStatus(name,onStatus) {
+  const status=node('small'),forget=command('forgetLogin',()=>forgetAccount(name),'soft');
   const bili=name==='bilibili';
   const login=bili?action('biliLink','person',()=>signIn(name)):command('scanCode',()=>signIn(name));
   if (!bili) login.prepend(glyph('qr'));

@@ -2,6 +2,8 @@
 // 顺序与 locales 一致。未使用浏览器的在线翻译，节目标题沿用原文。
 const locales = ['zh-Hans','zh-Hant','en','fr','es'];
 const messages = {
+  accounts:['账号关联','帳號關聯','Linked accounts','Comptes associés','Cuentas vinculadas'],
+  updates:['更新','更新','Updates','Mises à jour','Actualizaciones'],
   qrOfficial:['网易云未签发登录凭据（8821）。请在官网选择其他登录方式，成功后点顶部的「验证并保存登录」。','網易雲未核發登入憑證（8821）。請在官網選擇其他登入方式，成功後點頂部的「驗證並儲存登入」。','NetEase did not issue a session (8821). Choose another method on the official site, then click Verify and save sign-in.','Session NetEase indisponible (8821). Choisissez une autre méthode sur le site officiel, puis vérifiez et enregistrez la connexion.','NetEase no ha emitido una sesión (8821). Elige otro método en la web oficial y verifica la sesión para guardarla.'],
   verifyOnline:['前往网易云官网验证','前往網易雲官網驗證','Continue on NetEase','Continuer sur NetEase','Continuar en NetEase'],
   saveVerified:['验证并保存登录','驗證並儲存登入','Verify and save sign-in','Vérifier et enregistrer','Verificar y guardar'],

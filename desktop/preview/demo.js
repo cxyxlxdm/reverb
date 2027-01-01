@@ -111,3 +111,40 @@ $('#demoCloud').onclick=()=>{
   state.queue=[];musicTab='online';musicSource='netease';tab='library';library('music');
   resetSite('netease');
 };
+
+// Browser-only preview. Installed clients use GTK or WinForms controls.
+function previewPreferences(form) {
+  let dialog=$('#previewSettings');
+  if (!dialog) {
+    dialog=node('dialog');
+    dialog.id='previewSettings';
+    dialog.onclose=()=>preferenceEvent({key:'closed'});
+    document.body.append(dialog);
+  }
+  const top=dialog.scrollTop,focus=document.activeElement?.dataset.preference;
+  dialog.replaceChildren(row(node('h2',form.title),action('close','close',closePreferences)));
+  for (const group of form.groups) {
+    const card=node('div','','settingsBox');
+    dialog.append(node('h3',group.label),card);
+    for (const item of group.rows) {
+      const {key,kind,value}=item;
+      const change=value=>preferenceEvent({key,value});
+      let field;
+      if (kind==='choice') field=picker(item.options.map((text,i)=>[String(i),text]),value,v=>change(+v),key);
+      else if (kind==='toggle') {
+        field=node('input');
+        field.type='checkbox';
+        field.checked=value;
+        field.onchange=()=>change(field.checked);
+      } else if (kind==='text') field=node('small',value);
+      else field=action(key,'right',()=>change(null));
+      field.dataset.preference=key;
+      field.setAttribute('aria-label',item.label);
+      card.append(row(node('span',item.label),field));
+    }
+    if (group.help) dialog.append(node('small',group.help));
+  }
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector('[data-preference="'+focus+'"]')?.focus({preventScroll:true});
+  dialog.scrollTop=top;
+}

@@ -26,15 +26,9 @@ function pref(key,value) {
   if (!value && ((key==='music' && (current?.local || (current?.online && !videoTrack(current)) || isAudius(current?.media))) || (key==='radio' && current?.live))) stop();
   if (!enabled(tab)) tab='library';
   applyTheme();
-  changed();
-}
-function flag(key) {
-  const input=node('input');
-  input.type='checkbox';
-  input.checked=state.prefs[key];
-  input.onchange=()=>pref(key,input.checked);
-  label(input,key);
-  return input;
+  if (key==='scene' || !layout().includes(tab)) {save();go(home());}
+  else if (sheet.open) save();
+  else changed();
 }
 function layoutEditor() {
   const {scene,layouts,homes}=state.prefs;
@@ -43,7 +37,7 @@ function layoutEditor() {
     layouts[scene]=items;
     if (!items.includes(homes[scene])) homes[scene]=items[0];
     save();
-    settings();
+    refreshView();
     layoutEditor();
   };
   const lines=[row(node('span',t('home')),keys(items,home(),v=>{homes[scene]=v;update();},'home'))];
@@ -216,7 +210,19 @@ async function exportFile(type) {
     if (await call('export',JSON.stringify({type,text}))) notice('saved');
   } catch {notice('storage');}
 }
-function importFile(type) {
+async function importFile(type) {
+  function parse(text) {
+    const payload=type==='opml'?{version:1,subscriptions:parseOPML(text).map(f=>({feedUrl:f.source,title:f.title,episodes:[]}))}:JSON.parse(text);
+    if (payload?.version!==1) throw Error();
+    pickSections(payload,true);
+  }
+  if (typeof bridge!=='undefined') {
+    try {
+      const text=await call('importBackup',type);
+      if (text) parse(text);
+    } catch {notice('restoreError');}
+    return;
+  }
   const input=node('input');
   input.type='file';
   input.accept=type==='opml'?'.opml,.xml':'.json';
@@ -224,10 +230,7 @@ function importFile(type) {
     try {
       const file=input.files[0];
       if (!file || file.size>32*1024**2) throw Error();
-      const text=await file.text();
-      const payload=type==='opml'?{version:1,subscriptions:parseOPML(text).map(f=>({feedUrl:f.source,title:f.title||f.source}))}:JSON.parse(text);
-      if (payload?.version!==1) throw Error();
-      pickSections(payload,true);
+      parse(await file.text());
     } catch {notice('restoreError');}
   };
   input.click();
@@ -256,37 +259,88 @@ async function clearData(all) {
     }
   } catch {notice('storage');}
 }
-function settings() {
-  navigate('settings',t('settings'));
-  const p=state.prefs;
-  const panel=node('div','','settings');
-  content.append(panel);
-  function block(key,entries) {
-    const box=node('div','','settingsBox');
-    for (const [k,control] of entries) box.append(row(node('span',t(k)),control));
-    panel.append(node('h3',t(key)),box);
+// One writable library in the main window. The OS form receives labels and preference
+// values only. Its events are resolved against the current control definitions.
+let preferencesOpen=false, lastPreferences='';
+function preferenceModel() {
+  const p=state.prefs, groups=[], handlers=new Map();
+  const group=(key,rows,help='')=>groups.push({label:t(key),rows,help});
+  function choice(key,options,title=key) {
+    const pairs=options.map(o=>Array.isArray(o)?o:[o,t(o)]);
+    const values=pairs.map(o=>String(o[0]));
+    handlers.set(key,index=>{
+      if (Number.isInteger(index) && values[index]!==undefined)
+        pref(key,key==='skipBack'||key==='skipAhead'?Number(values[index]):values[index]);
+    });
+    return {key,label:t(title),kind:'choice',options:pairs.map(o=>o[1]),value:Math.max(0,values.indexOf(String(p[key])))};
   }
-  const choose=(k,items)=>[k,keys(items,p[k],v=>pref(k,v),k)];
-  const pick=(k,items)=>[k,picker(items,p[k],v=>pref(k,v),k)];
-  const toggle=k=>[k,flag(k)];
-  const link=(k,fn)=>[k,action(k,'right',fn)];
-  block('appearance',[choose('theme',themes),choose('accent',accents),pick('size',[12,14,16,18].map(n=>[n,n+' px'])),
-    pick('language',[['system',t('system')],...locales.map((id,i)=>[id,['简体中文','繁體中文','English','Français','Español'][i]])]),
-    choose('scene',Object.keys(scenes)),link('custom',layoutEditor)]);
-  block('content',[choose('region',['cn','us']),toggle('onlineCatalog'),toggle('autoRefresh'),toggle('art'),toggle('radio'),toggle('music'),toggle('bilibili')]);
+  function toggle(key) {
+    handlers.set(key,value=>{if (typeof value==='boolean') pref(key,value);});
+    return {key,label:t(key),kind:'toggle',value:!!p[key]};
+  }
+  function link(key,action) {
+    handlers.set(key,()=>{closePreferences();action();});
+    return {key,label:t(key),kind:'action'};
+  }
+  const info=(key,value)=>({key,label:t(key),kind:'text',value});
   const skips=[5,10,15,20,30,45,60].map(n=>[n,n+' '+t('seconds')]);
-  block('play',[...(casting?[link('cast',()=>castPanel())]:[]),['defaultSpeed',picker(speedOptions.map(s=>[s,s]),p.speed,v=>pref('speed',v),'defaultSpeed')],
-    ...['skipBack','skipAhead'].map(k=>[k,picker(skips,p[k],v=>pref(k,+v),k)])]);
-  block('backup',[link('pairing',pairing),link('exportBackup',()=>exportFile('json')),link('importBackup',()=>importFile('json')),
-    link('exportOPML',()=>exportFile('opml')),link('importOPML',()=>importFile('opml'))]);
-  panel.append(node('small',t('restoreHelp')));
-  block('downloads',[['downloads',node('small',(state.downloads.reduce((n,e)=>n+e.size,0)/1048576).toFixed(1)+' MiB')],
+  group('appearance',[choice('theme',themes),choice('accent',accents),
+    choice('language',[['system',t('system')],...locales.map((id,i)=>[id,['简体中文','繁體中文','English','Français','Español'][i]])]),
+    choice('size',[12,14,16,18].map(n=>[n,n+' px']))]);
+  group('content',[choice('region',['cn','us']),choice('scene',Object.keys(scenes)),link('custom',layoutEditor),
+    toggle('onlineCatalog'),toggle('autoRefresh'),toggle('art')]);
+  const accounts=[];
+  if (p.bilibili) accounts.push(link('bilibili',()=>accountPanel('bilibili')));
+  if (p.music) accounts.push(link('netease',()=>accountPanel('netease')));
+  if (accounts.length) group('accounts',accounts);
+  group('play',[choice('speed',speedOptions.map(s=>[s,s]),'defaultSpeed'),choice('skipBack',skips),choice('skipAhead',skips),
+    ...(casting?[link('cast',()=>castPanel())]:[])]);
+  group('footprints',[link('footprints',()=>{tab='library';library('footprints');})]);
+  group('backup',[link('exportBackup',()=>exportFile('json')),link('importBackup',()=>importFile('json')),
+    link('exportOPML',()=>exportFile('opml')),link('importOPML',()=>importFile('opml'))],t('restoreHelp'));
+  group('pairing',[link('pairing',pairing)]);
+  group('downloads',[info('downloads',(state.downloads.reduce((n,e)=>n+e.size,0)/1048576).toFixed(1)+' MiB'),
     link('clearReadings',()=>confirmAction('clearReadings',async()=>{
       try {await readingFile('clear');transcriptCache.clear();notice('done');} catch {notice('storage');}
-    })),
-    link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
-  block('aboutApp',[link('footprints',()=>{tab='library';library('footprints');}),['brand',node('small','Desktop Preview 0.7 · 2')],toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true)),link('privacyTitle',()=>{
+    })),link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
+  group('settingsSwitch',[toggle('radio'),toggle('music'),toggle('bilibili')]);
+  group('updates',[toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true))]);
+  group('aboutApp',[info('brand','Desktop Preview 0.7 · 2'),link('privacyTitle',()=>{
     modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),node('p',t('devicesPrivacy')),node('p',t('localTools')),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);
+  return {handlers,form:{title:t('settings'),groups,dark:p.theme==='dark'||(p.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches),
+    accent:getComputedStyle(document.documentElement).getPropertyValue('--fill').trim()}};
 }
+async function accountPanel(name) {
+  try {
+    if (await siteCall('saved',name)!=='yes') return signIn(name);
+    modal(name,node('p',t('loginSaved')),command('forgetLogin',()=>forgetAccount(name),'danger'));
+  } catch {notice('loginError');}
+}
+function preferenceEvent({key,value}) {
+  if (key==='closed') {preferencesOpen=false;lastPreferences='';return;}
+  if (!state.consent || !preferencesOpen) return;
+  preferenceModel().handlers.get(key)?.(value);
+}
+function closePreferences() {
+  preferencesOpen=false;
+  lastPreferences='';
+  if (typeof bridge==='undefined') return $('#previewSettings')?.close();
+  return call('preferences','close').catch(()=>notice('storage'));
+}
+async function settings(raise=true) {
+  if (!state.consent || !raise && !preferencesOpen) return;
+  const {form}=preferenceModel(),payload=JSON.stringify(form);
+  if (!raise && payload===lastPreferences) return;
+  preferencesOpen=true;
+  lastPreferences=payload;
+  if (typeof bridge==='undefined') return previewPreferences(form);
+  try {
+    return await call('preferences',JSON.stringify({raise,...form}));
+  } catch {
+    preferenceEvent({key:'closed'});
+    notice('storage');
+  }
+}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>settings(false));

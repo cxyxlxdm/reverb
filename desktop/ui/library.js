@@ -10,7 +10,6 @@ function refreshView() {
   else if (view==='inbox') inbox();
   else if (view==='detail') showFeed(detail);
   else if (view==='player') playerPage(playerTab);
-  else if (view==='settings') settings();
   else discover();
   $('main').scrollTop=top;
   updateControls();

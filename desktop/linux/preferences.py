@@ -1,0 +1,129 @@
+"""Native modeless preferences. The library and all mutations stay in the main window."""
+import re
+from gi.repository import Gdk, GLib, Gtk
+
+
+class Preferences(Gtk.Window):
+    def __init__(self, owner, notify):
+        super().__init__(transient_for=owner, destroy_with_parent=True)
+        self.set_name("reverb-preferences")
+        self.header = Gtk.HeaderBar(show_close_button=True)
+        self.set_titlebar(self.header)
+        self.set_default_size(520, 620)
+        self.set_size_request(460, 560)
+        self.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+        self.set_icon(owner.get_icon())
+        self.notify = notify
+        self.signature = None
+        self.controls = {}
+        self.styles = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.styles,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.add(self.scroll)
+        self.form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7, margin=20)
+        self.scroll.add(self.form)
+        self.connect("key-press-event", self.key_pressed)
+        self.connect("destroy", self.closed)
+
+    def closed(self, *_):
+        Gtk.StyleContext.remove_provider_for_screen(self.get_screen(), self.styles)
+        self.notify("closed", None)
+
+    def key_pressed(self, _, event):
+        if event.keyval == Gdk.KEY_Escape or (event.state & Gdk.ModifierType.CONTROL_MASK
+                                             and event.keyval == Gdk.KEY_w):
+            self.close()
+            return True
+        return False
+
+    def change(self, widget, key):
+        if not self.updating:
+            self.notify(key, widget.get_active())
+
+    def build(self, groups):
+        for child in self.form.get_children():
+            child.destroy()
+        self.controls.clear()
+        for group in groups:
+            title = Gtk.Label(label=group["label"], xalign=0, margin_top=9)
+            title.get_style_context().add_class("heading")
+            self.form.pack_start(title, False, False, 0)
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            card.get_style_context().add_class("card")
+            self.form.pack_start(card, False, False, 0)
+            for i, spec in enumerate(group["rows"]):
+                key, kind = spec["key"], spec["kind"]
+                row = Gtk.Box(spacing=12, margin_start=14, margin_end=14)
+                row.set_size_request(-1, 46)
+                label = Gtk.Label(label=spec["label"], xalign=0, wrap=True, max_width_chars=26)
+                row.pack_start(label, True, True, 0)
+                if kind == "choice":
+                    control = Gtk.ComboBoxText()
+                    for text in spec["options"]:
+                        control.append_text(text)
+                    control.connect("changed", self.change, key)
+                elif kind == "toggle":
+                    control = Gtk.Switch()
+                    control.connect("notify::active", lambda w, _, k=key: self.change(w, k))
+                elif kind == "action":
+                    control = Gtk.Button.new_from_icon_name("go-next-symbolic", Gtk.IconSize.BUTTON)
+                    control.set_relief(Gtk.ReliefStyle.NONE)
+                    control.connect("clicked", lambda _, k=key: self.notify(k, None))
+                else:
+                    control = Gtk.Label()
+                control.set_valign(Gtk.Align.CENTER)
+                control.get_accessible().set_name(spec["label"])
+                label.set_mnemonic_widget(control)
+                row.pack_end(control, False, False, 0)
+                self.controls[key] = control
+                if i:
+                    card.pack_start(Gtk.Separator(), False, False, 0)
+                card.pack_start(row, False, False, 0)
+            if group["help"]:
+                self.form.pack_start(Gtk.Label(label=group["help"], wrap=True, xalign=0,
+                                               max_width_chars=46), False, False, 0)
+        self.show_all()
+
+    def apply(self, spec):
+        self.set_title(spec["title"])
+        self.header.set_title(spec["title"])
+        groups = spec["groups"]
+        self.updating = True
+        try:
+            accent = spec["accent"] if re.fullmatch("#[0-9a-fA-F]{6}", spec["accent"]) else "#29776a"
+            bg, panel, ink, edge = ("#232323", "#313131", "#f4f4f4", "#464646") if spec["dark"] else (
+                "#f5f5f5", "#ffffff", "#242424", "#dedede")
+            css = f"""
+            #reverb-preferences {{background-color:{bg};}}
+            #reverb-preferences label {{color:{ink};}}
+            #reverb-preferences .heading {{font-weight:bold;}}
+            #reverb-preferences .card {{background-color:{panel};border:1px solid {edge};border-radius:12px;}}
+            #reverb-preferences separator {{background:{edge};min-height:1px;}}
+            #reverb-preferences button {{background:{panel};border-color:{edge};color:{ink};box-shadow:none;text-shadow:none;}}
+            #reverb-preferences button:hover {{background:{edge};}}
+            #reverb-preferences switch:checked {{background:{accent};}}
+            """
+            self.styles.load_from_data(css.encode())
+            signature = [(r["key"], r["label"], r.get("options")) for g in groups for r in g["rows"]]
+            if signature != self.signature:
+                focus = self.get_focus()
+                key = next((k for k, w in self.controls.items() if w == focus), "theme")
+                scroll = self.scroll.get_vadjustment()
+                top = scroll.get_value()
+                self.signature = signature
+                self.build(groups)
+                self.controls.get(key, self.controls["theme"]).grab_focus()
+                GLib.idle_add(scroll.set_value, top)
+            for group in groups:
+                for row in group["rows"]:
+                    w = self.controls[row["key"]]
+                    if row["kind"] in ("choice", "toggle"):
+                        w.set_active(row["value"])
+                    elif row["kind"] == "text":
+                        w.set_text(row["value"])
+        finally:
+            self.updating = False
+        if spec["raise"]:
+            self.present()

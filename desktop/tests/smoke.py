@@ -55,6 +55,48 @@ def title(pid):
                           capture_output=True, text=True).stdout
 
 
+def choose_theme(pid):
+    # Drive the separate OS window, not a DOM replacement or injected event.
+    if not WINDOWS:
+        windows = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                                           "--name", "^Settings$"], text=True).split()
+        assert len(windows) == 1
+        subprocess.run(["xdotool", "windowfocus", "--sync", windows[0], "key", "Down"], check=True, timeout=5)
+        return
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = w.HWND
+    user.GetParent.restype = w.HWND
+    user.GetParent.argtypes = [w.HWND]
+    user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    user.GetDlgCtrlID.argtypes = [w.HWND]
+    user.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+    user.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    window = user.FindWindowW(None, "Settings")
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    assert owner.value == pid
+    combos = []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def visit(hwnd, _):
+        name = ctypes.create_unicode_buffer(256)
+        user.GetClassNameW(hwnd, name, len(name))
+        if "combobox" in name.value.lower():
+            rect = w.RECT()
+            user.GetWindowRect(hwnd, ctypes.byref(rect))
+            combos.append((rect.top, hwnd))
+        return True
+    user.EnumChildWindows(w.HWND(window), visit, 0)
+    assert len(combos) >= 4
+    combo = min(combos)[1]
+    assert user.SendMessageW(combo, 0x014e, 1, 0) == 1  # CB_SETCURSEL
+    command = (1 << 16) | (user.GetDlgCtrlID(combo) & 0xffff)  # CBN_SELCHANGE
+    user.SendMessageW(user.GetParent(combo), 0x0111, command, combo)
+
+
 def run(app, stage):
     exe = app / ("Reverb.exe" if WINDOWS else "reverb")
     env = os.environ.copy()
@@ -64,11 +106,15 @@ def run(app, stage):
         picture = Path(env["REVERB_TEST_PROFILE"]) / "Reverb/Desktop/capture.png"
     proc = subprocess.Popen([exe], cwd=app, env=env)
     try:
+        selected = False
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
+            if "TEST-PREFERENCES" in status and not selected:
+                choose_theme(proc.pid)
+                selected = True
             if "TEST-ENTER" in status and not arm:
                 if WINDOWS:
                     import ctypes
@@ -326,3 +372,7 @@ if __name__ == "__main__":
             checks = checks.replace("const noOutput=false", "const noOutput=true")
         (app / "ui/app.js").write_text(original + "\n" + checks, encoding="utf8")
         run(app, "lyrics")
+        checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")
+        (app / "ui/app.js").write_text(original + "\n" + checks, encoding="utf8")
+        run(app, "preferences")
+        assert json.loads(library.read_text(encoding="utf8"))["prefs"]["theme"] == "light"
