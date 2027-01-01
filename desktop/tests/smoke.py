@@ -1,0 +1,526 @@
+"""临时解包，测试只向回环地址发送请求。"""
+from pathlib import Path
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from streams import streams
+import functools
+import json
+import os
+import threading
+import wave
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+BASE = Path(__file__).resolve().parents[1]
+WINDOWS = sys.platform == "win32"
+
+
+def capture(path):
+    if WINDOWS:
+        subprocess.run(["powershell", "-NoProfile", "-Command", """
+            Add-Type -AssemblyName System.Windows.Forms
+            Add-Type -AssemblyName System.Drawing
+            [Windows.Forms.Cursor]::Position = New-Object Drawing.Point 1,1
+            Start-Sleep -Milliseconds 250
+            $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $img = New-Object Drawing.Bitmap $r.Width,$r.Height
+            $g = [Drawing.Graphics]::FromImage($img)
+            $g.CopyFromScreen(0,0,0,0,$r.Size)
+            $img.Save('""" + str(path) + """',[Drawing.Imaging.ImageFormat]::Png)
+        """], check=True)
+    else:
+        subprocess.run(["import", "-window", "root", path], check=True)
+
+
+def title(pid):
+    if WINDOWS:
+        import ctypes
+        from ctypes import wintypes as w
+        user = ctypes.windll.user32
+        found = []
+
+        @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+        def visit(hwnd, _):
+            owner = w.DWORD()
+            user.GetWindowThreadProcessId(w.HWND(hwnd), ctypes.byref(owner))
+            if owner.value == pid:
+                buf = ctypes.create_unicode_buffer(512)
+                user.GetWindowTextW(w.HWND(hwnd), buf, len(buf))
+                found.append(buf.value)
+            return True
+        user.EnumWindows(visit, 0)
+        return " ".join(found)
+    return subprocess.run(["xdotool", "search", "--name", "TEST-", "getwindowname", "%@"],
+                          capture_output=True, text=True).stdout
+
+
+def exercise_controls(pid, media=False):
+    # Find real child widgets on the isolated test desktop.
+    marker = "TEST-MEDIA" if media else "TEST-CONTROLS"
+    if not WINDOWS:
+        window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                                          "--name", "^" + marker + "$"], text=True).split()[0]
+        geometry = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", window], text=True)
+        bounds = dict(line.split("=", 1) for line in geometry.splitlines())
+        width, height = int(bounds["WIDTH"]), int(bounds["HEIGHT"])
+        if media:
+            subprocess.run(["xdotool", "mousemove", "--window", window, "200", str(height-34),
+                            "click", "1"], check=True, timeout=5)
+            return
+        subprocess.run(["xdotool", "windowfocus", "--sync", window, "mousemove", "--window", window,
+                        str(width // 2), "76", "click", "1", "type", "--delay", "50", "reverb42"], check=True)
+        subprocess.run(["xdotool", "mousemove", "--window", window, str(width // 2 + 100), "25",
+                        "click", "1"], check=True)
+        return
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = w.HWND
+    user.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+    user.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    window = user.FindWindowW(None, marker)
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    assert window and owner.value == pid
+    edits, buttons = [], []
+    bounds = w.RECT()
+    user.GetWindowRect(window, ctypes.byref(bounds))
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def visit(hwnd, _):
+        name = ctypes.create_unicode_buffer(256)
+        user.GetClassNameW(hwnd, name, len(name))
+        cls = name.value.lower()
+        rect = w.RECT()
+        user.GetWindowRect(hwnd, ctypes.byref(rect))
+        if "windowsforms" in cls and ".edit." in cls:
+            edits.append(hwnd)
+        if "windowsforms" in cls and ".button." in cls:
+            if media and rect.bottom >= bounds.bottom-42 and rect.top >= bounds.bottom-82:
+                buttons.append((rect.right-rect.left, hwnd))
+            elif not media:
+                # Border and caption height differ on the two Windows runners.
+                # Get the topmost button row, independent of the media rows below.
+                buttons.append((rect.top, rect.left, hwnd))
+        return True
+    user.EnumChildWindows(w.HWND(window), visit, 0)
+    user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    if media:
+        # The title is the only wide button below the progress strip.
+        wide = [hwnd for width, hwnd in buttons if 210 < width < bounds.right-bounds.left-70]
+        assert len(wide) == 1, buttons
+        user.SendMessageW(wide[0], 0xf5, 0, 0)
+        return
+    # Exclude the taller toolbar icons before finding the navigation row.
+    middle = [(y, x, hwnd) for y, x, hwnd in buttons if bounds.left+125 < x < bounds.right-155]
+    top = min(y for y, x, hwnd in middle)
+    buttons = [(x, hwnd) for y, x, hwnd in middle if y == top]
+    assert len(edits) == 1 and len(buttons) == 3, (len(edits), len(buttons))
+    value = ctypes.create_unicode_buffer("reverb42")
+    assert user.SendMessageW(edits[0], 12, 0, ctypes.addressof(value))  # WM_SETTEXT
+    user.SendMessageW(max(buttons)[1], 0xf5, 0, 0)  # BM_CLICK
+
+
+def drag_navigation(pid, window):
+    """Exercise actual OLE drag/drop on the interactive x64 CI desktop."""
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.WindowFromPoint.argtypes = [w.POINT]
+    user.WindowFromPoint.restype = w.HWND
+    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    user.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+    user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    assert window and owner.value == pid
+    handles = []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def visit(hwnd, _):
+        text = ctypes.create_unicode_buffer(64)
+        user.SendMessageW(hwnd, 0x000d, len(text), ctypes.addressof(text))  # WM_GETTEXT
+        if text.value == "☰":
+            r = w.RECT()
+            user.GetWindowRect(hwnd, ctypes.byref(r))
+            handles.append(((r.top + r.bottom) // 2, (r.left + r.right) // 2))
+        return True
+
+    user.EnumChildWindows(w.HWND(window), visit, 0)
+    assert len(handles) == 3, handles
+    handles.sort()
+    first, x = handles[0]
+    last = handles[-1][0]
+    for y in (first, last):
+        target = user.WindowFromPoint(w.POINT(x, y))
+        assert user.GetWindowThreadProcessId(target, ctypes.byref(owner)) and owner.value == pid, (x, y, owner.value)
+    user.SetCursorPos(x, first)
+    time.sleep(.12)
+    user.mouse_event(2, 0, 0, 0, 0)
+    try:
+        for i in range(1, 13):
+            user.SetCursorPos(x, first + (last-first)*i//12)
+            time.sleep(.055)
+    finally:
+        user.mouse_event(4, 0, 0, 0, 0)
+
+
+def choose_theme(pid):
+    # Drive the separate OS window, not a DOM replacement or injected event.
+    if not WINDOWS:
+        windows = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                                           "--name", "^Settings$"], text=True).split()
+        assert len(windows) == 1
+        subprocess.run(["xdotool", "windowfocus", "--sync", windows[0], "key", "Down"], check=True, timeout=5)
+        return
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = w.HWND
+    user.GetParent.restype = w.HWND
+    user.GetParent.argtypes = [w.HWND]
+    user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    user.GetDlgCtrlID.argtypes = [w.HWND]
+    user.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+    user.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    window = user.FindWindowW(None, "Settings")
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    assert owner.value == pid
+    combos = []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def visit(hwnd, _):
+        name = ctypes.create_unicode_buffer(256)
+        user.GetClassNameW(hwnd, name, len(name))
+        if "combobox" in name.value.lower():
+            rect = w.RECT()
+            user.GetWindowRect(hwnd, ctypes.byref(rect))
+            combos.append((rect.top, hwnd))
+        return True
+    user.EnumChildWindows(w.HWND(window), visit, 0)
+    assert len(combos) >= 4
+    combo = min(combos)[1]
+    assert user.SendMessageW(combo, 0x014e, 1, 0) == 1  # CB_SETCURSEL
+    command = (1 << 16) | (user.GetDlgCtrlID(combo) & 0xffff)  # CBN_SELCHANGE
+    user.SendMessageW(user.GetParent(combo), 0x0111, command, combo)
+    return window
+
+
+def compact_window(pid):
+    if WINDOWS:
+        import ctypes
+        from ctypes import wintypes as w
+        user = ctypes.windll.user32
+        user.FindWindowW.restype = w.HWND
+        window = w.HWND(user.FindWindowW(None, "TEST-COMPACT"))
+        owner = w.DWORD()
+        user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        assert window and owner.value == pid
+        assert user.MoveWindow(window, 0, 0, 840, 620, True)
+    else:
+        subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(pid), "--name",
+                        "^TEST-COMPACT$", "windowsize", "820", "580"], check=True, timeout=5)
+
+
+def run(app, stage):
+    exe = app / ("Reverb.exe" if WINDOWS else "reverb")
+    env = os.environ.copy()
+    native_capture = WINDOWS
+    if native_capture:
+        env["REVERB_TEST_VIEW"] = "1"
+        picture = Path(env["REVERB_TEST_PROFILE"]) / "Reverb/Desktop/capture.png"
+    proc = subprocess.Popen([exe], cwd=app, env=env)
+    try:
+        settings_window = None
+        dragged = False
+        exercised = False
+        expanded = False
+        selected = False
+        resized = False
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            time.sleep(.25)
+            assert proc.poll() is None, proc.returncode
+            status = title(proc.pid)
+            if "TEST-COMPACT" in status and not resized:
+                compact_window(proc.pid)
+                resized = True
+            if "TEST-CONTROLS" in status and not exercised:
+                exercise_controls(proc.pid)
+                exercised = True
+            if "TEST-MEDIA" in status and not expanded:
+                # The title moves into the client area during its 320 ms spring.
+                time.sleep(.48)
+                exercise_controls(proc.pid, True)
+                expanded = True
+            if "TEST-DRAG" in status and not dragged and WINDOWS and os.getenv("GITHUB_ACTIONS"):
+                drag_navigation(proc.pid, settings_window)
+                dragged = True
+            if "TEST-PREFERENCES" in status and not selected:
+                settings_window = choose_theme(proc.pid)
+                selected = True
+            if "TEST-FAIL" in status or "TEST-PASS" in status:
+                break
+        time.sleep(.5)
+        image = BASE / "build" / (stage + ".png")
+        if native_capture:
+            for _ in range(50):
+                if picture.exists():
+                    break
+                time.sleep(.1)
+            if picture.exists():
+                # Windows 的临时配置在 C 盘，工作区可能挂载在 D 盘。
+                shutil.move(str(picture), str(image))
+            else:
+                raise AssertionError("Missing native screenshot: " + ascii(status))
+        else:
+            capture(image)
+        print(ascii(status))
+        assert "TEST-PASS" in status, ascii(status)
+        print(stage, "passed")
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+        if WINDOWS:
+            errors = Path(env["REVERB_TEST_PROFILE"]) / "native-errors.txt"
+            if errors.exists():
+                print(errors.read_text(encoding="utf8")[:2400])
+            time.sleep(2)
+
+
+class FixtureHandler(SimpleHTTPRequestHandler):
+    def do_POST(self):
+        from xml.etree import ElementTree
+        action = self.headers["SOAPACTION"].strip('"').split("#")[-1]
+        assert self.path == "/control" and action in ("SetAVTransportURI", "Play", "Pause", "Stop")
+        doc = ElementTree.fromstring(self.rfile.read(int(self.headers["Content-Length"])))
+        if action == "SetAVTransportURI":
+            assert doc.find(".//CurrentURI").text == "https://example.org/test?a=1&b=2"
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(("<" + action + "Response/>").encode())
+
+    def do_GET(self):
+        if self.path == "/peer-ready":
+            self.server.peer_ready.set()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.end_headers()
+            self.wfile.write(b"ready")
+            return
+        if self.path != "/audio.wav":
+            return super().do_GET()
+        audio = (Path(self.directory) / "audio.wav").read_bytes()
+        partial = self.headers.get("Range")
+        start, end = 0, len(audio) - 1
+        if partial:
+            left, right = partial.removeprefix("bytes=").split("-")
+            start, end = int(left or 0), min(end, int(right or end))
+        self.send_response(206 if partial else 200)
+        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        if partial:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{len(audio)}")
+        self.end_headers()
+        self.wfile.write(audio[start:end+1])
+
+
+def fixture(root):
+    (root / "renderer.xml").write_text("""<root xmlns="urn:schemas-upnp-org:device-1-0">
+    <device><friendlyName>Desk</friendlyName><serviceList><service>
+    <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
+    <controlURL>/control</controlURL></service></serviceList></device></root>""", encoding="utf8")
+    (root / "feed.xml").write_text("""<?xml version="1.0"?>
+    <rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel><title>Every echo lingers</title>
+    <item><title>A walk by the sea</title><guid>sea-1</guid>
+    <podcast:transcript url="test.vtt"/><podcast:chapters url="chapters.json"/><enclosure url="audio.wav" type="audio/wav"/></item>
+    <item><title>Duplicate</title><enclosure url="audio.wav"/></item>
+    <item><title>Unsafe</title><enclosure url="file:///private"/></item>
+    <item><title><![CDATA[<img src=x>]]></title><enclosure url="other.wav"/></item>
+    </channel></rss>""", encoding="utf8")
+    (root / "test.vtt").write_text("WEBVTT\n\n00:01.000 --> 00:04.000\nWind\n\n00:08.000 --> 00:10.000\nWaves", encoding="utf8")
+    (root / "chapters.json").write_text('{"chapters":[{"startTime":7,"title":"Sea"}]}', encoding="utf8")
+    # 部分日更节目的完整 RSS 超过 10 MiB，检查从网络到原生窗口的整个传递过程。
+    small = (root / "feed.xml").read_text(encoding="utf8")
+    padding = "<item><description>" + "x" * 32768 + "</description></item>"
+    (root / "large.xml").write_text(small.replace("</channel>", padding * 352 + "</channel>"), encoding="utf8")
+    with wave.open(str(root / "audio.wav"), "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", ""))
+        wav.writeframes(bytes(16000 * 2 * 25))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(FixtureHandler, directory=str(root)))
+    server.peer_ready = threading.Event()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def offline_fixture(root):
+    # No installed models or executable downloads. Exercise subprocess I/O and
+    # path handling with a stand-in that accepts only the synthetic fixture.
+    tools = root / "local tools"
+    tools.mkdir()
+    model = tools / "model.bin"
+    model.write_bytes(b"test")
+    if WINDOWS:
+        cli = tools / "out/Fixture.exe"
+        (tools / "Fixture.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk">
+        <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+        </Project>""", encoding="utf8")
+        (tools / "Program.cs").write_text(r"""
+using System;
+using System.IO;
+using System.Text;
+Console.OutputEncoding = new UTF8Encoding(false);
+Console.InputEncoding = new UTF8Encoding(false);
+if (args[0] == "-nostdin") File.Copy(args[Array.IndexOf(args,"-i")+1], "audio.wav");
+else if (args[0] == "-m" && File.Exists(args[1]) && File.ReadAllBytes("audio.wav")[0] == 82)
+    File.WriteAllText("result.vtt","WEBVTT\n\n00:08.000 --> 00:09.000\nWind");
+else if (args[0] == "--from-lang" && args[1]=="en" && args[3]=="zh" && Console.In.ReadToEnd()=="Wind")
+    Console.WriteLine("风");
+else Environment.Exit(1);
+""", encoding="utf8")
+        subprocess.run(["dotnet", "build", "-o", "out"], cwd=tools, check=True)
+    else:
+        cli = tools / "fixture"
+        cli.write_text(r"""#!/usr/bin/python3
+from pathlib import Path
+import shutil, sys
+args = sys.argv[1:]
+if args[0] == "-nostdin":
+    shutil.copyfile(args[args.index("-i")+1], "audio.wav")
+elif args[0] == "-m" and Path(args[1]).exists() and Path("audio.wav").read_bytes()[:4] == b"RIFF":
+    Path("result.vtt").write_text("WEBVTT\n\n00:08.000 --> 00:09.000\nWind")
+elif args == ["--from-lang","en","--to-lang","zh"] and sys.stdin.read()=="Wind":
+    print("风")
+else:
+    sys.exit(1)
+""", encoding="utf8")
+        cli.chmod(0o700)
+    for name in ("TRANSLATOR", "WHISPER", "FFMPEG"):
+        os.environ["REVERB_" + name] = str(cli)
+    os.environ["REVERB_WHISPER_MODEL"] = str(model)
+
+
+def instrument(ui, server):
+    port = server.server_port
+    import socket
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    sync_port = listener.getsockname()[1]
+    listener.listen(1)
+
+    # Keep the inbound test port reserved while the decoder builds and the
+    # browser opens outbound sockets, until just before we finish the echo.
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    receive_port = probe.getsockname()[1]
+
+    def echo():
+        with listener, listener.accept()[0] as conn:
+            with conn.makefile("rb") as source:
+                header = source.read(4)
+                body = source.read(int.from_bytes(header, "big"))
+                conn.sendall(header[:2])
+                probe.close()
+                conn.sendall(header[2:] + body)
+                conn.settimeout(10)
+                try:
+                    assert source.read(1) == b""
+                except ConnectionResetError:
+                    pass  # Windows may reset an already consumed stream on disposal.
+        # Do not race an unbound port. The host explicitly signals after listen()
+        # and closes each stream once the complete frame has been read.
+        assert server.peer_ready.wait(15)
+        with socket.create_connection(("127.0.0.1", receive_port), timeout=10) as conn:
+            conn.sendall(b"\x00\x00\x00\x04test")
+            assert conn.recv(1) == b""
+    threading.Thread(target=echo, daemon=True).start()
+    script = (BASE / "tests/workflow.js").read_text(encoding="utf8")
+    outputs = 1
+    if WINDOWS:
+        import ctypes
+        outputs = ctypes.windll.winmm.waveOutGetNumDevs()
+        print("Windows render endpoints:", outputs)
+        subprocess.run(["dotnet", "run", "--project", BASE / "tests/decoder/Decode.csproj",
+                        "--", ui / "guide.m4a"], check=True)
+        if not outputs:
+            print("No audio endpoint. Testing MediaPlayer failure and scheduled Media Foundation PCM.")
+            if not Path(os.environ.get("REVERB_PCM_TEST", "")).is_file():
+                raise RuntimeError("Build tests/decoder/pcm.cpp and set REVERB_PCM_TEST to its path")
+            script = script.replace("const headless=false", "const headless=true")
+    with (ui / "model.cjs").open("a", encoding="utf8") as out:
+        out.write("\n" + (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + script.replace("SYNC_PORT", str(sync_port)).replace("RECEIVE_PORT", str(receive_port)).replace("PORT", str(port)))
+    return not outputs
+
+
+def continuous(app, original, headless):
+    checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/continuous.js").read_text(encoding="utf8")
+    if headless:
+        checks = checks.replace("const noOutput=false", "const noOutput=true")
+    for provider in ("netease", "bilibili"):
+        with streams(app / "ui/guide.m4a") as url:
+            test = checks.replace("STREAM_BASE", url).replace("PROVIDER_NAME", provider)
+            (app / "ui/model.cjs").write_text(original + "\n" + test, encoding="utf8")
+            run(app, "lyrics" if provider == "netease" else "captions")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["XDG_DATA_HOME"] = tmp
+        os.environ["REVERB_TEST_PROFILE"] = str(Path(tmp) / "profile")
+        shutil.unpack_archive(next((BASE / "dist").glob("Reverb-*.zip" if WINDOWS else "Reverb-*.tar.gz")), tmp)
+        app = Path(tmp) / "Reverb"
+        if sys.argv[1:] == ["--windows-render"]:
+            assert WINDOWS and os.environ["GITHUB_ACTIONS"] and Path(os.environ["REVERB_METER"]).is_file()
+            home = Path(os.environ["REVERB_TEST_PROFILE"]) / "Reverb/Desktop"
+            home.mkdir(parents=True)
+            (home / "library-v1.json").write_text(json.dumps(dict(consent=1,feeds=[],history=[])), encoding="utf8")
+            continuous(app, (app / "ui/model.cjs").read_text(encoding="utf8"), False)
+            sys.exit(0)
+        root = Path(tmp) / "rss"
+        root.mkdir()
+        offline_fixture(Path(tmp))
+        server = fixture(root)
+        original = (app / "ui/model.cjs").read_text(encoding="utf8")
+        headless = instrument(app / "ui", server)
+        run(app, "podcast")
+        server.shutdown()
+        server.server_close()
+        run(app, "restored")
+        # 写入 0.1 的旧结构，走宿主读取、升级与保存，不复用当前的内存对象。
+        home = Path(os.environ["REVERB_TEST_PROFILE"]) / "Reverb/Desktop" if WINDOWS else Path(tmp) / "reverb-desktop"
+        library = home / "library-v1.json"
+        saved = json.loads(library.read_text(encoding="utf8"))
+        assert len(saved["feeds"]) == 1 and saved["history"][0]["position"] >= 8
+        old = {"consent": 1, "feeds": [{"source": "https://example.org/feed", "title": "Preview 0.1", "episodes": []}],
+               "history": [{"media": "https://example.org/old.wav", "title": "From 0.1", "position": 12}]}
+        library.write_text(json.dumps(old), encoding="utf8")
+        run(app, "upgrade")
+        upgraded = json.loads(library.read_text(encoding="utf8"))
+        assert upgraded["schemaVersion"] == 6 and upgraded["history"] == old["history"] and upgraded["feeds"] == old["feeds"]
+        # 仅在临时解包目录加入无网络、无音频的目录样例，复用真正的音阁渲染和输入处理。
+        catalog = (BASE / "preview/catalog.js").read_text(encoding="utf8")
+        checks = (BASE / "tests/providers.js").read_text(encoding="utf8")
+        for provider in ("bilibili", "netease"):
+            (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" +
+                checks.replace("PROVIDER_NAME", provider), encoding="utf8")
+            run(app, provider)
+
+        checks = (BASE / "tests/music-home.js").read_text(encoding="utf8")
+        for stage in ("music-home", "music-genres", "music-compact"):
+            test = checks.replace("SHOW_GENRES", json.dumps(stage == "music-genres"))
+            test = test.replace("SMALL_WINDOW", json.dumps(stage == "music-compact"))
+            (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
+            run(app, stage)
+        continuous(app, original, headless)
+        checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")
+        if WINDOWS and os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH") == "X64":
+            checks = checks.replace("const testDrag=false", "const testDrag=true")
+        (app / "ui/model.cjs").write_text(original + "\n" + checks, encoding="utf8")
+        run(app, "preferences")
+        assert json.loads(library.read_text(encoding="utf8"))["prefs"]["theme"] == "light"

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; media-src 'self' file: https: http:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Reverb</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="seeds.js"></script>
+<script defer src="strings.js"></script>
+<script defer src="feed.js"></script>
+<script defer src="core.js"></script>
+<script defer src="motion.js"></script>
+<script defer src="online.js"></script>
+<script defer src="qr.js"></script>
+<script defer src="login.js"></script>
+<script defer src="providers.js"></script>
+<script defer src="library.js"></script>
+<script defer src="poster.js"></script>
+<script defer src="listening.js"></script>
+<script defer src="reading.js"></script>
+<script defer src="native.js"></script>
+<script defer src="player.js"></script>
+<script defer src="settings.js"></script>
+<script defer src="renderer.js"></script>
+<script defer src="updates.js"></script>
+<script defer src="sync.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div id="heading"></div>
+  <nav></nav>
+  <div id="tools"></div>
+</header>
+<div id="siteBar" hidden></div>
+<div id="body">
+  <aside hidden></aside>
+  <main>
+    <form hidden><span id="searchIcon"></span><input type="search" id="query" maxlength="4096" autocomplete="off">
+      <button id="add"></button></form>
+    <section id="content"></section>
+  </main>
+</div>
+<div id="notice" role="status" hidden></div>
+<footer hidden>
+  <progress id="progress" value="0" max="1" aria-hidden="true"></progress>
+  <input id="seek" type="range" min="0" value="0" step="1">
+  <div class="bar">
+    <button id="artwork"></button>
+    <button class="track"><strong id="track"></strong><small id="show"></small></button>
+    <div class="times"><time id="elapsed">0:00</time> / <time id="duration">0:00</time></div>
+    <select id="speed"></select>
+    <button id="back"></button><button id="play"></button><button id="next"></button>
+    <button id="lineup"></button><button id="dismiss"></button>
+  </div>
+</footer>
+<dialog id="sheet"></dialog>
+<dialog id="privacy"><img src="reverb.svg" alt=""><h1 data-i="welcome"></h1><p data-i="privacy"></p><p data-i="onlineHelp"></p><p data-i="providerHelp"></p><p data-i="readingPrivacy"></p><details><summary data-i="devices"></summary><p data-i="pairPrivacy"></p><p data-i="devicesPrivacy"></p><p data-i="localTools"></p></details>
+  <div id="permission"></div>
+  <div class="actions"><button id="decline" data-i="decline"></button><button id="agree" class="primary" data-i="agree"></button></div>
+  <p id="storageError" data-i="storage" hidden></p>
+</dialog>
+</body>
+</html>

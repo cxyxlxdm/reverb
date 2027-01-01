@@ -1,0 +1,907 @@
+"""Native Mac-style page metrics, GTK scrolling and frame-clock transitions."""
+import base64
+import io
+import math
+import random
+import time
+import cairo
+import gi
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gtk, Gdk, Pango, PangoCairo, GLib
+from media_controls import Artwork, MediaCell, rounded
+
+
+def window_motion(window):
+    # A compositor is required for top-level opacity. Never hide an X11 window
+    # on a non-composited desktop or defer session shutdown.
+    if not window.is_composited() or not Gtk.Settings.get_default().get_property("gtk-enable-animations"):
+        return
+    window.set_opacity(.02)
+    start = None
+    closing = False
+    running = True
+
+    def tick(widget, clock):
+        nonlocal start, running
+        start = start or clock.get_frame_time()
+        progress = min(1, (clock.get_frame_time() - start) / (110000 if closing else 180000))
+        widget.set_opacity(1-progress**2 if closing else 1-(1-progress)**3)
+        if progress < 1:
+            return True
+        running = False
+        if closing:
+            GLib.idle_add(widget.destroy)
+        return False
+
+    def close(widget, _event):
+        nonlocal closing, start
+        if not closing:
+            closing, start = True, None
+            if not running:
+                widget.add_tick_callback(tick)
+        return True
+
+    window.add_tick_callback(tick)
+    window.connect("delete-event", close)
+
+
+def color(ctx, value, alpha=1):
+    rgba = Gdk.RGBA()
+    rgba.parse(value)
+    ctx.set_source_rgba(rgba.red, rgba.green, rgba.blue, alpha)
+
+
+def paint_picture(ctx, item, w, h):
+    if 'qr' in item:
+        rows = item['qr']
+        unit = max(1, min(w, h)//(len(rows)+8))
+        color(ctx, 'white')
+        ctx.paint()
+        color(ctx, 'black')
+        ctx.translate((w-unit*len(rows))//2, (h-unit*len(rows))//2)
+        for y, row in enumerate(rows):
+            for x, bit in enumerate(row):
+                if bit == '1':
+                    ctx.rectangle(x*unit, y*unit, unit, unit)
+        ctx.fill()
+        return
+    data = item['poster']
+    ctx.scale(w/360, h/480)
+    color(ctx, '#faf6eb')
+    ctx.paint()
+    cover = Artwork().local['fallback']
+    ctx.save()
+    ctx.rectangle(0, 0, 360, 195)
+    ctx.clip()
+    ctx.scale(360/cover.get_width(), 360/cover.get_height())
+    Gdk.cairo_set_source_pixbuf(ctx, cover, 0, -75)
+    ctx.paint()
+    ctx.restore()
+    for value, y, size, height in [(data['time'], 20, 14, 28), (data['quote'], 208, 15, 143),
+                                   (data['title'], 356 if data['quote'] else 220, 18, 48),
+                                   (data['author'], 411, 13, 24), ('Reverb' if data['credit'] else '', 448, 12, 21)]:
+        layout = PangoCairo.create_layout(ctx)
+        font = Pango.FontDescription()
+        font.set_absolute_size(size * Pango.SCALE)
+        layout.set_font_description(font)
+        layout.set_width(300 * Pango.SCALE)
+        layout.set_height(height * Pango.SCALE)
+        layout.set_ellipsize(Pango.EllipsizeMode.END)
+        layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+        layout.set_text(value, -1)
+        color(ctx, '#ffedbd' if y == 20 else '#183f41')
+        ctx.move_to(30, y)
+        PangoCairo.show_layout(ctx, layout)
+
+
+def poster(data):
+    image = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1080, 1440)
+    paint_picture(cairo.Context(image), {'poster': data}, 1080, 1440)
+    stream = io.BytesIO()
+    image.write_to_png(stream)
+    return base64.b64encode(stream.getvalue()).decode()
+
+
+class MainControls(Gtk.Overlay):
+    def __init__(self, send, post):
+        super().__init__()
+        self.view = Gtk.DrawingArea(can_focus=True)
+        self.add(self.view)
+        self.send, self.post = send, post
+        self.artwork = Artwork()
+        self.fields, self.requested = {}, set()
+        self.updating = False
+        self.spec = None
+        self.return_focus = None
+        self.width = self.height = 0
+        self.wave = self.underline = None
+        self.sheet_start = self.sheet_offset = 0
+        self.wave_time = self.wave_tick = self.fade = self.appear = 0
+        self.bar_height = 84
+        self.shards = []
+        self.top = self.lyric_top = self.manual = self.start = 0
+        self.destination = None
+        self.adjust = Gtk.Adjustment()
+        self.bar = Gtk.Scrollbar.new(Gtk.Orientation.VERTICAL, self.adjust)
+        self.add_overlay(self.bar)
+        self.bar.set_no_show_all(True)
+        self.adjust.connect("value-changed", self.scrolled)
+        self.connect("get-child-position", self.position)
+        self.view.connect("size-allocate", self.resize)
+        self.view.connect("draw", self.background)
+        self.view.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK | Gdk.EventMask.BUTTON_PRESS_MASK)
+        self.view.connect("scroll-event", self.wheel, None)
+        self.view.connect("button-press-event", self.outside)
+        self.distance = self.tick = self.settle = 0
+        settings = Gtk.Settings.get_default()
+        self.reduced = not settings.get_property("gtk-enable-animations")
+        signal = settings.connect("notify::gtk-enable-animations", self.motion_setting)
+        self.connect("destroy", lambda *_: settings.disconnect(signal))
+
+    def motion_setting(self, settings, _):
+        self.reduced = not settings.get_property("gtk-enable-animations")
+        if self.reduced:
+            self.shards.clear()
+            self.start = self.appear = self.sheet_start = self.distance = 0
+            if self.destination is not None:
+                self.lyric_top, self.destination = self.destination, None
+        if self.spec:
+            self.layout()
+
+    def outside(self, _, e):
+        if self.spec and self.spec['modal'] and not self.inside(e.x, e.y, self.box):
+            self.send(dict(id=0, event="escape"))
+
+    @staticmethod
+    def inside(x, y, box):
+        a,b,w,h = box
+        return a <= x < a+w and b <= y < b+h
+
+    def resize(self, view, r):
+        if (r.width,r.height)==(self.width,self.height):
+            return
+        self.width,self.height=r.width,r.height
+        style = view.get_style_context().get_color(Gtk.StateFlags.NORMAL)
+        self.post(dict(viewport=dict(width=r.width,height=r.height,reduced=self.reduced,dark=style.red>.6)))
+        if self.spec:
+            self.layout()
+
+    def frame(self, spec):
+        prev = self.spec
+        for row in spec['body']:
+            if row['type']=='lyrics' and row['cells'] is None:
+                old=next(r for r in prev['body'] if r.get('token')==row['token'])
+                row['cells']=old['cells']
+                if old['active']>=0:row['cells'][old['active']]['current']=False
+                if row['active']>=0:row['cells'][row['active']]['current']=True
+        returning = prev and prev['modal'] and not spec['modal']
+        if prev and not prev['modal'] and spec['modal']:
+            self.return_focus = next((k for k,w in self.fields.items() if w.has_focus()), None)
+        changed = not prev or prev['page'] != spec['page']
+        if not prev or not prev['modal']:
+            self.saved_top=self.top
+        if not self.reduced and prev and not spec['modal'] and not prev['modal']:
+            if prev['footer'] and not spec['footer']:
+                self.dissolve()
+            if spec['footer'] and not prev['footer']:
+                self.shards=[]
+                self.appear=time.monotonic()
+                self.animate()
+        if changed:
+            self.old_line=self.underline
+            self.manual = self.lyric_top = self.distance = 0
+            self.destination = None
+            self.top = self.saved_top if prev and prev["modal"] and not spec["modal"] else 0
+            if prev and prev['modal'] != spec['modal']:
+                self.start = self.sheet_start = 0
+                if spec['modal'] and not self.reduced:
+                    self.sheet_start = time.monotonic()
+                    self.animate()
+            elif prev and not self.reduced and (spec['pager'] < 0 or abs(spec['pager'] - prev['pager']) == 1):
+                self.start = time.monotonic()
+                self.direction = -1 if spec['pager']<prev['pager'] else 1
+                self.animate()
+        if not prev or not spec['modal'] or spec['modal']=='privacy':
+            self.behind=None
+        elif not prev['modal']:
+            self.behind=cairo.ImageSurface(cairo.FORMAT_ARGB32,self.width,self.height)
+            self.check_resize()
+            self.draw(cairo.Context(self.behind))
+        self.spec = spec
+        if 'restore' in spec:
+            self.top = spec['restore']
+        if self.width:
+            self.layout()
+        if returning and self.return_focus in self.fields:
+            self.fields[self.return_focus].grab_focus()
+
+    def scrolled(self, adjustment):
+        if self.updating or not self.spec:
+            return
+        self.top = round(adjustment.get_value())
+        self.send(dict(id=0,event="scroll",value=self.top))
+        self.display()
+
+    def hotkey(self, window, e):
+        key = Gdk.keyval_name(e.keyval)
+        if key == "Escape":
+            self.send(dict(id=0,event="escape"))
+            return True
+        if key in ("Home","End") and not isinstance(window.get_focus(), (Gtk.Entry,Gtk.TextView,Gtk.Range)):
+            self.adjust.set_value(0 if key=="Home" else self.adjust.get_upper()-self.vh)
+            return True
+        if key in ("Page_Down","Page_Up"):
+            self.adjust.set_value(self.top + self.vh * (.9 if key=="Page_Down" else -.9))
+            return True
+        if e.state & Gdk.ModifierType.CONTROL_MASK:
+            c = chr(Gdk.keyval_to_unicode(e.keyval)).lower()
+            if c in ",12345f":
+                self.send(dict(id=0,event="shortcut",value=c))
+                return True
+        if key == "space" and self.view.is_focus():
+            self.send(dict(id=0,event="shortcut",value=" "))
+            return True
+        return False
+
+    def wheel(self, widget, event, send):
+        if not self.spec:
+            return False
+        smooth, dx, dy = event.get_scroll_deltas()
+        if not smooth:
+            dx = {Gdk.ScrollDirection.LEFT:-1,Gdk.ScrollDirection.RIGHT:1}.get(event.direction,0)
+            dy = {Gdk.ScrollDirection.UP:-1,Gdk.ScrollDirection.DOWN:1}.get(event.direction,0)
+        if event.state & Gdk.ModifierType.SHIFT_MASK:
+            dx,dy=dy,0
+        if abs(dx)>abs(dy) and self.spec['pager']>=0:
+            self.distance += dx*52
+            if self.settle:
+                GLib.source_remove(self.settle)
+            self.settle=GLib.timeout_add(90,self.finish_swipe)
+            self.display()
+            return True
+        x,y = widget.translate_coordinates(self.view,int(event.x),int(event.y)) or (0,0)
+        if self.lyrics and self.inside(x,y,self.lyric_box):
+            self.manual = time.monotonic()+3.5
+            self.destination = None
+            self.lyric_top = max(0,min(self.lyric_max,self.lyric_top+round(dy*48)))
+            self.display()
+        else:
+            self.adjust.set_value(self.top+dy*52)
+        return True
+
+    def finish_swipe(self):
+        self.settle=0
+        delta,self.distance=self.distance,0
+        if abs(delta)>=70:
+            self.send(dict(id=0,event="page",value=1 if delta>0 else -1))
+        if not self.reduced:
+            self.start=time.monotonic()
+            self.old_line=self.underline
+            self.direction=-max(-1,min(1,delta/90))
+            self.animate()
+        self.display()
+        return False
+
+    def dissolve(self):
+        self.fade=time.monotonic()
+        self.shards=[]
+        for x in range(4,self.width,8):
+            for y in range(4,self.bar_height,8):
+                up=random.random()<.7
+                angle=random.uniform(-2.094,-1.047) if up else random.random()*math.tau
+                speed=random.uniform(200,560) if up else random.uniform(100,320)
+                paint=self.spec['accent'] if y==4 or x>self.width*.76 and random.random()<.3 else (
+                    '#363943' if x<self.width*.3 else '#8c8c8c')
+                self.shards.append((x,y,math.cos(angle)*speed,math.sin(angle)*speed,paint,
+                    random.uniform(3,7),random.uniform(.6,1),random.uniform(0,.06)))
+        self.animate()
+
+    def paint_shards(self,widget,ctx):
+        if not self.shards:return False
+        elapsed=time.monotonic()-self.fade
+        for x,y,vx,vy,paint,size,life,delay in self.shards:
+            t=elapsed-delay
+            if t<0 or t>=life:continue
+            p=t/life
+            shift=(1-math.exp(-2.4*t))/2.4
+            color(ctx,paint,(1-p)**2.5)
+            side=size*(1-.35*p)
+            ctx.rectangle(x+vx*shift,self.height-self.bar_height+y+vy*shift,side,side)
+            ctx.fill()
+        return False
+
+    def ripple(self):
+        if not self.spec['playing'] or not self.wave or self.reduced:
+            self.wave_tick=0
+            return False
+        self.wave_time+=1/24
+        self.view.queue_draw()
+        return True
+
+    def animate(self):
+        if not self.tick:
+            self.tick=self.add_tick_callback(self.step)
+
+    def step(self, *_):
+        if self.destination is not None:
+            delta=self.destination-self.lyric_top
+            self.lyric_top+=round(delta*.3)
+            if abs(delta)<3:
+                self.lyric_top,self.destination=self.destination,None
+        now=time.monotonic()
+        if self.shards:
+            self.view.queue_draw_area(0,max(0,self.height-320),self.width,320)
+            if now-self.fade>=1.06:self.shards=[]
+            if now-self.fade>=.65 and self.reserve:self.layout()
+        self.display()
+        if self.shards or now-self.appear<.32 or now-self.start<.16 or now-self.sheet_start<.18 or self.destination is not None:
+            return True
+        self.tick=0
+        return False
+
+    def background(self, view, ctx):
+        s=self.spec
+        if not s:return
+        color(ctx,s['paper'])
+        ctx.paint()
+        if s['modal']:
+            if self.behind:
+                ctx.set_source_surface(self.behind,0,0)
+                ctx.paint()
+            reveal = 1 - self.sheet_offset / 14
+            color(ctx,'#000000',.24*reveal)
+            ctx.paint()
+            x,y,w,h = self.box
+            y += self.sheet_offset
+            for radius in range(18,0,-2):
+                color(ctx,'#000000',.027*reveal*(1-radius/21))
+                rounded(ctx,x-radius,y+6-radius,w+2*radius,h+2*radius,18+radius)
+                ctx.fill()
+            color(ctx,s['panel'])
+            rounded(ctx,x,y,w,h,18)
+            ctx.fill()
+        else:
+            color(ctx,s['toolbar'])
+            ctx.rectangle(0,0,self.width,52)
+            ctx.fill()
+            color(ctx,s['sidebar'])
+            ctx.rectangle(0,52,self.left,self.height-52-(self.bar_height if s['footer'] else 0))
+            ctx.fill()
+            if self.search_box:
+                color(ctx,s['searchFill'])
+                rounded(ctx,*self.search_box,14)
+                ctx.fill()
+            if s['footer']:
+                color(ctx,s['ink'],.10)
+                ctx.rectangle(0,self.height-self.bar_height-1,self.width,1)
+                ctx.fill()
+        self.paint_shards(view,ctx)
+        if self.wave:
+            x,y,w,h=self.wave
+            ctx.save()
+            ctx.rectangle(*self.box)
+            ctx.clip()
+            for r in range(3):
+                color(ctx,s['accent'],.18-.04*r)
+                ctx.set_line_width(2+r)
+                for i in range(0,w,6):
+                    phase=i/w*(1.2+.4*r)*math.tau+self.wave_time*(.6+.25*r)+r
+                    ctx.line_to(x+i,y+h*(.4+.12*r+.06*(r+1)*math.sin(phase)))
+                ctx.stroke()
+            ctx.restore()
+        if self.underline:
+            color(ctx,s['accent'])
+            ctx.rectangle(*self.underline)
+            ctx.fill()
+
+    def measure(self, c, width=0):
+        layout=self.create_pango_layout(c['text'])
+        font=Pango.FontDescription.from_string('Inter, Noto Sans, Noto Sans CJK SC, Sans')
+        if c['strong'] or c['selected']:font.set_weight(Pango.Weight.SEMIBOLD)
+        font.set_absolute_size(c['size']*Pango.SCALE)
+        layout.set_font_description(font)
+        if width:
+            layout.set_width(width*Pango.SCALE)
+            layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+        return layout.get_pixel_size()
+
+    def natural(self, c):
+        k=c['kind']
+        if c.get('big'):return 54
+        if c.get('role')=='art':return 52
+        if c.get('role')=='source':return self.measure(c)[0]+24
+        if k=='media':return 36 if c['role']=='symbol' else 160
+        if k in ('range','search'):return 152
+        return max(32,min(230,self.measure(c)[0]+(40 if k=='choice' else 20)))
+
+    def layout(self):
+        s=self.spec
+        w,h=self.width,self.height
+        self.fixed,self.items,self.lyrics=[],[],[]
+        self.left=208 if s['side'] else 0
+        short=h<640
+        if s['footer']:self.bar_height=66 if short else 84
+        self.reserve=round(self.bar_height*max(0,1-max(0,time.monotonic()-self.fade-.65)/.32)**3) if self.shards else 0
+        self.search_box=None
+        top,bottom=52,h-(self.bar_height if s['footer'] else self.reserve)
+        x=self.left+32
+        width=max(1,min(800 if s["music"] else 1080,w-x-32))
+        if s['video']:width=w-self.left-32
+        x=(w+self.left-width)//2
+        pad=0 if s["music"] else 24
+        player=s['modal']=='playerWindow'
+        if s['modal']:
+            width=min(w-32,440 if player else 480 if s['queue'] else 610)
+            height=min(h-24,700 if player else 540 if s['queue'] else 720)
+            top=(h-height)//2
+            x=(w-width)//2
+            self.box=x,top,width,height
+            top+=12
+            bottom=top+height-24
+            x+=18
+            width-=36
+            pad=0
+        else:
+            heading,nav,tools=s['header']
+            n=min(100, max(76,(w-440)//max(1,len(nav))))
+            a=(w-len(nav)*n)//2
+            for i,c in enumerate(nav):self.fixed.append((c,a+i*n,12,n,28))
+            left=14
+            for c in heading:
+                size=36 if c["kind"]=="media" else max(24,a-left-10)
+                self.fixed.append((c,left,7,size,36))
+                left+=size
+            for i,c in enumerate(reversed(tools)):self.fixed.append((c,w-52-40*i,7,36,36))
+            for i,c in enumerate(s['side']):self.fixed.append((c,10,64+round(35.5*i),188,35))
+            if s['search']:
+                self.fixed.extend([(s['search'][0],w//2-260,58,477,34),(s['search'][1],w//2+219,58,40,34)])
+                top+=50
+            if s['footer']:
+                seek,cover,track,*actions=s['footer']
+                art_size,mid=(40,h-26) if short else (46,h-35)
+                self.fixed.extend([(seek,0,bottom,w,14),(cover,20,mid-art_size//2,art_size,art_size),
+                                   (track,art_size+32,mid-23,w-art_size-264,46)])
+                for i,c in enumerate(actions):self.fixed.append((c,w-228+i*45,mid-19,45,38))
+        self.vy,self.vh=top,max(1,bottom-top)
+        y=pad
+        for row in s['body']:
+            cells,t=row['cells'],row['type']
+            if not cells:continue
+            if t=='channel':
+                cover,title,author,follow,*extra=cells
+                side=min(180,width//3)
+                left=x+side+28
+                available=width-side-28
+                self.items.append((cover,x,y,side,side))
+                cover_top=y
+                for cell in (title,author):
+                    height=min(self.measure(cell,available)[1]+4,cell['size']*(5 if cell is title else 2))
+                    self.items.append((cell,left,y,available,height))
+                    y+=height+12
+                button_width=min(available-36,max(100,self.natural(follow)))
+                self.items.append((follow,left,y,button_width,28))
+                if extra and extra[0].get('role')=='symbol':
+                    self.items.append((extra.pop(0),left+button_width+8,y,28,28))
+                y+=40
+                for cell in extra:
+                    height=self.measure(cell,available)[1]+4
+                    self.items.append((cell,left,y,available,height))
+                    y+=height+12
+                y=max(cover_top+side,y-12)+32
+                continue
+            # Keep module tabs outside the scroll viewport, including in compact mode.
+            if t in ('tabs','videoTabs','sectionMenu'):
+                music=t=='tabs'
+                height,gap=(44,12) if music else (34,0)
+                widths=[self.natural(c) for c in cells]
+                if music:
+                    widths=[self.measure(c)[0]+2 if c['kind']=='music' else cw for c,cw in zip(cells,widths)]
+                if t=='sectionMenu':widths=[width]
+                if t=='videoTabs':
+                    widths=[width//len(cells)]*len(cells)
+                    height=28
+                left=x+(width-sum(widths))//2 if t=='videoTabs' else x
+                top+=0 if music else 16 if t=='videoTabs' else 12
+                for cell,cw in zip(cells,widths):
+                    if music and (cell['kind']=='choice' or cell.get('role')=='source'):left=x+width-cw
+                    self.fixed.append((cell,left,top,cw,height))
+                    left+=cw+gap
+                top+=height+12
+                self.vy,self.vh=top,max(1,bottom-top)
+                y=pad=0
+                continue
+            if t=='siteSearch':
+                # The search field belongs to the fixed header, not the results viewport.
+                clear=len(cells)>2 and cells[2].get('inSearch')
+                extra=cells[3:] if clear else cells[2:]
+                trailing=[44 if c.get('role')=='symbol' else self.natural(c) for c in extra]
+                field_width=max(110,width-sum(trailing)-10*len(trailing))
+                self.search_box=(x,top,field_width,44)
+                self.fixed.extend([(cells[0],x+8,top+8,28,28),(cells[1],x+42,top+8,field_width-(80 if clear else 54),28)])
+                if clear:self.fixed.append((cells[2],x+field_width-36,top+8,28,28))
+                pos=x+field_width
+                for cell,cw in zip(extra,trailing):
+                    self.fixed.append((cell,pos+10,top,cw,44))
+                    pos+=cw+10
+                top+=64
+                self.vy,self.vh=top,max(1,bottom-top)
+                continue
+            if t=='genres':
+                count=min(len(cells),max(1,(width+12)//147))
+                for i,cell in enumerate(cells):
+                    col=i%count
+                    left=col*(width+12)//count
+                    right=(col+1)*(width+12)//count-12
+                    self.items.append((cell,x+left,y+i//count*92,right-left,80))
+                y+=math.ceil(len(cells)/count)*92
+                continue
+            if t=='chips':
+                pos=0
+                for cell in cells:
+                    cw=min(width,self.measure(cell)[0]+28)
+                    if pos+cw>width:
+                        pos=0
+                        y+=44
+                    self.items.append((cell,x+pos,y,cw,36))
+                    pos+=cw+8
+                y+=48
+                continue
+            if t=='grid':
+                count=max(1,(width+24)//234)
+                size=min(260,(width+24)//count-24)
+                for i,c in enumerate(cells):
+                    self.items.append((c,x+i%count*(size+24),y+i//count*(size+84),size,size+60))
+                y+=math.ceil(len(cells)/count)*(size+84)
+                continue
+            if t=='lyrics':
+                height=max(128,min(292,self.vh-355))
+                self.lyrics=cells
+                self.lyric_box=x,top+y,width,height
+                self.lyric_max=(len(cells)-1)*52
+                if s['center'] and row['active']>=0 and time.monotonic()>=self.manual:
+                    dest=row['active']*52
+                    if self.reduced or abs(dest-self.lyric_top)>height*2:self.lyric_top=dest
+                    else:self.destination=dest;self.animate()
+                y+=height
+                continue
+            c=cells[0]
+            rh=64 if t=='line' or c.get('role')=='row' else 34
+            if c.get('large'):rh=max(164,min(310,self.vh-330))
+            elif c['kind']=='picture':rh=288 if 'qr' in c else 400
+            elif c['kind']=='label' and len(cells)==1:rh=max(24,self.measure(c,width)[1]+4)
+            elif c.get('multi'):rh=110
+            elif any(i.get('big') for i in cells):rh=54
+            elif t=='single' and c['kind']=='range':rh=23
+            elif c.get('role')=='art':rh=144
+            widths=[self.natural(i) for i in cells]
+            if 'number' in c:
+                rh=max(54,2*c['size']+28)
+                widths=[width-40*(len(cells)-1)]+[40]*(len(cells)-1)
+            if c.get('video'):
+                rh=max(42,2*c['size']+16)
+                widths=[width-32*(len(cells)-1)]+[32]*(len(cells)-1)
+            if c.get('role')=='disclosure':rh=44
+            gap=0 if 'number' in c or c.get('video') else 5 if player else 9
+            avail=width-gap*(len(cells)-1)
+            if t=='single':
+                widths=[rh if c.get('role')=='art' else 300 if c['kind']=='picture' else width]
+            elif t!='center':
+                flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
+                if c.get('role')=='symbol' and len(cells)>1 and cells[1]['kind']!='media':flex=1
+                widths[flex]=max(30,widths[flex]+avail-sum(widths))
+            if sum(widths)>avail:
+                widths=[max(1,int(val*avail/sum(widths))) for val in widths]
+            left=x+((avail-sum(widths))//2 if t in ('center','single') else 0)
+            for i,(cell,cw) in enumerate(zip(cells,widths)):
+                ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') else rh
+                self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
+                if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
+                left+=cw+gap
+            y+=rh+(0 if 'number' in c or c.get('video') else 3 if player else 1 if t=='line' else 12)
+        self.requested.intersection_update(c['id'] for c,*_ in self.fixed+self.items)
+        self.updating=True
+        self.top=max(0,min(self.top,y+pad-self.vh))
+        self.adjust.configure(self.top,0,max(self.vh,y+pad),46,self.vh*.9,self.vh)
+        self.bar.bounds=(x+width+2 if s['modal'] else w-15,top,13,self.vh)
+        self.bar.set_visible(y+pad>self.vh)
+        self.updating=False
+        s['center']=0
+        self.display()
+        self.post(dict(mounted=[[k,w.kind] for k,w in self.fields.items()]))
+
+    def display(self):
+        s=self.spec
+        if not s:return
+        self.sheet_offset = round(14 * max(0, 1-(time.monotonic()-self.sheet_start)/.18)**3)
+        phase=max(0,1-(time.monotonic()-self.start)/.16)
+        dx=round(phase**3*76*self.direction) if phase else 0
+        dx-=max(-90,min(90,round(self.distance)))
+        self.underline=self.wave=None
+        visible=[]
+        def place(c,x,y,w,h,lo=0,hi=None):
+            if hi is None:hi=self.height
+            offset=max(0,lo-y)
+            shown=min(hi,y+h)-y-offset
+            if shown<4 or w<1 or c['kind']=='check' and (shown<24 or w<24):return
+            d=dict(c,x=x,y=y+offset+self.sheet_offset,w=w,h=shown,offset=offset,full=h)
+            if c['kind']=='music' and c['selected']:self.underline=(x,y+h,w,3)
+            if c.get('large'):
+                self.wave=(x-w//7,y,w+w*2//7,h)
+                if not self.wave_tick and s['playing'] and not self.reduced:
+                    self.wave_tick=GLib.timeout_add(42,self.ripple)
+            if c['kind'] in ('media','side'):media_rects(d,w,h)
+            if c.get('needsArt') and c['id'] not in self.requested:
+                self.requested.add(c['id'])
+                self.send(dict(id=c['id'],event='art'))
+            visible.append(d)
+        t=min(1,(time.monotonic()-self.appear)/.32)
+        lift=round(self.bar_height*math.exp(-6*t)*math.cos(5*t)) if t<1 else 0
+        for c,x,y,w,h in self.fixed:place(c,x,y+lift if c.get('bar') else y,w,h)
+        for c,x,y,w,h in self.items:
+            place(c,x+dx,self.vy+y-self.top,w,h,self.vy,self.vy+self.vh)
+        if self.lyrics:
+            x,y,w,h=self.lyric_box
+            y-=self.top
+            first=max(0,(self.lyric_top-h//2)//52)
+            for i in range(first,min(len(self.lyrics),first+h//52+3)):
+                place(self.lyrics[i],x+dx,y+(h-52)//2+i*52-self.lyric_top,w,52,max(y,self.vy),min(y+h,self.vy+self.vh))
+        if self.underline:
+            a,b,w,h=self.underline
+            if phase and self.old_line:a+=int((self.old_line[0]-a)*phase**3)
+            self.underline=(a-round(self.distance*.35),b+self.sheet_offset,w,h)
+        self.apply(dict(s,fields=visible,paper=s['panel'] if s['modal'] else s['paper']))
+        self.view.queue_draw()
+
+
+    def position(self, overlay, widget, rect):
+        if not hasattr(widget, "bounds"):
+            return False
+        rect.x, rect.y, rect.width, rect.height = widget.bounds
+        return True
+
+    def clear(self):
+        for widget in self.fields.values():
+            widget.destroy()
+        self.fields.clear()
+        self.artwork.cache.clear()
+
+    def make(self, item):
+        kind, ident = item["kind"], item["id"]
+
+        def send(event, value=None):
+            if event in ("click", "context"):
+                widget.popup_event = Gtk.get_current_event()
+            if not self.updating and ident in self.fields:
+                self.send(dict(id=ident, event=event, value=value, revision=widget.revision))
+
+        if kind in ("media","side"):
+            widget = MediaCell(item, send)
+        elif kind == "label":
+            widget = Gtk.Label(xalign=.5 if self.spec['modal']=='playerWindow' else 0)
+            widget.set_line_wrap(True)
+            widget.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            widget.set_ellipsize(Pango.EllipsizeMode.END)
+        elif kind == "picture":
+            widget = Gtk.DrawingArea()
+            widget.connect("draw",lambda w,cr:paint_picture(cr,w.item,w.get_allocated_width(),w.get_allocated_height()))
+        elif kind == "check":
+            widget = Gtk.CheckButton.new_with_label(item["text"])
+            widget.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+            widget.connect("clicked", lambda *_: send("click"))
+        elif kind == "search" and item["multi"]:
+            widget = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR)
+            def edit_text(buf):
+                if not self.updating:
+                    widget.revision+=1
+                    send("input",buf.get_text(*buf.get_bounds(),False))
+            widget.get_buffer().connect("changed",edit_text)
+        elif kind == "search":
+            widget = Gtk.Entry(placeholder_text=item["placeholder"], max_length=item["limit"])
+            widget.set_width_chars(1)
+            if not item.get('inSearch'):
+                widget.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if item['value'] else None)
+            widget.connect("icon-release", lambda w, *_: w.set_text(""))
+            widget.connect("activate", lambda w: send("enter", w.get_text()))
+            widget.connect("focus-in-event", lambda *_: send("focus"))
+
+            def edit(entry):
+                if not item.get('inSearch'):
+                    entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if entry.get_text() else None)
+                if not self.updating:
+                    entry.revision += 1
+                    send("input", entry.get_text())
+            widget.connect("changed", edit)
+        elif kind == "choice":
+            widget = Gtk.MenuButton()
+            widget.set_relief(Gtk.ReliefStyle.NONE)
+            widget.options = None
+            widget.box = Gtk.Box(spacing=3)
+            widget.caption = Gtk.Label(ellipsize=Pango.EllipsizeMode.END)
+            widget.box.pack_start(widget.caption, True, True, 0)
+            widget.box.add(Gtk.Image.new_from_icon_name("pan-down-symbolic", Gtk.IconSize.MENU))
+            widget.add(widget.box)
+            widget.pick = lambda i: send("choose", i)
+        elif kind == "range":
+            widget = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 1)
+            widget.set_draw_value(False)
+            widget.set_digits(0)
+            widget.dragging = False
+
+            def begin(*_):
+                widget.dragging = True
+
+            def end(*_):
+                widget.dragging = False
+                send("choose", round(widget.get_value()))
+            widget.connect("button-press-event", begin)
+            widget.connect("button-release-event", end)
+            widget.connect("value-changed", lambda w: None if w.dragging else send("choose", round(w.get_value())))
+        else:
+            widget = Gtk.Button.new_with_label(item["label"])
+            widget.set_relief(Gtk.ReliefStyle.NONE)
+            label = widget.get_child()
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            widget.connect("clicked", lambda *_: send("click"))
+        widget.kind = kind
+        widget.revision = 0
+        widget.style_key = None
+        widget.css = Gtk.CssProvider()
+        if kind in ("media","side"):
+            widget.css.load_from_data(b"button { padding:0; border:0; min-width:0; min-height:0; }")
+        widget.get_style_context().add_provider(widget.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        widget.connect("key-press-event", self.key, send)
+        widget.connect("scroll-event", self.wheel, send)
+        self.add_overlay(widget)
+        return widget
+
+    def key(self, widget, event, send):
+        if event.state & Gdk.ModifierType.CONTROL_MASK:
+            code = Gdk.keyval_to_unicode(event.keyval)
+            if code and chr(code).lower() in ",12345f":
+                send("shortcut", chr(code).lower())
+                return True
+        if widget.kind in ("segment", "music", "side"):
+            step = {Gdk.KEY_Left: -1, Gdk.KEY_Up: -1, Gdk.KEY_Right: 1, Gdk.KEY_Down: 1}.get(event.keyval)
+            if step:
+                send("arrow", step)
+                return True
+        if event.keyval == Gdk.KEY_Escape:
+            self.view.grab_focus()
+            send("escape")
+            return True
+        return False
+
+    def update(self, w, item, spec):
+        kind = item["kind"]
+        w.bounds = tuple(item[k] for k in ("x", "y", "w", "h"))
+        w.set_sensitive(not item["disabled"])
+        w.get_accessible().set_name(item["label"])
+        if kind in ("media","side"):
+            w.update_cell(item, spec, self.artwork)
+            return
+        if kind == "picture":
+            w.item=item
+            w.queue_draw()
+            return
+        if kind == "label":
+            w.set_ellipsize(Pango.EllipsizeMode.NONE if item["wrap"] else Pango.EllipsizeMode.END)
+            w.set_text(item["text"])
+        if kind in ("segment","music","button","check"):
+            if w.get_label()!=item["text"]:w.set_label(item["text"])
+            if kind=="check":w.set_active(item["checked"])
+        if kind=="search" and item["multi"]:
+            buf=w.get_buffer()
+            if w.revision<=item["revision"] and buf.get_text(*buf.get_bounds(),False)!=item["value"]:
+                buf.set_text(item["value"])
+        elif kind == "search":
+            w.set_placeholder_text(item["placeholder"])
+            if w.revision <= item["revision"] and w.get_text() != item["value"]:
+                w.revision = item["revision"]
+                w.set_text(item["value"])
+                w.set_position(-1)
+        elif kind == "choice":
+            if w.options != item["options"] or getattr(w,"chosen",None) != item["value"]:
+                w.chosen = item["value"]
+                menu = Gtk.Menu()
+                w.options = item["options"]
+                for i, text in enumerate(w.options):
+                    option = Gtk.CheckMenuItem(label=text)
+                    option.set_active(i == w.chosen)
+                    option.connect("activate", lambda _, index=i: w.pick(index))
+                    menu.append(option)
+                menu.show_all()
+                w.set_popup(menu)
+            w.caption.set_text(w.options[item["value"]] if item["value"] >= 0 else "")
+        elif kind == "range" and not w.dragging:
+            w.set_range(0, max(1, item["max"]))
+            w.set_value(item["value"])
+        selected = item["selected"]
+        bg = spec["toolbar"] if item.get("header") else spec["paper"]
+        fg = spec["ink"]
+        if kind == "segment":
+            bg = spec["panel"] if selected else f'mix({spec["toolbar"]},{fg},0.05)'
+        elif kind == "music":
+            fg = spec["accent"] if selected else spec["muted"]
+        elif kind == "search":
+            bg = spec["searchFill"] if item.get("inSearch") else spec["panel"]
+        if item["muted"]:fg=spec["muted"]
+        if kind=="button":fg=spec["accent"]
+        if item["primary"]:bg,fg=spec["fill"],"white"
+        weight = 600 if selected or item["strong"] else 400
+        css = f"""* {{font-family:Inter,"Noto Sans","Noto Sans CJK SC",sans-serif;font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;
+          min-height:0;min-width:0;background:{bg};color:{fg};box-shadow:none;border:0;
+          border-radius:6px;text-shadow:none;}}
+          button:hover {{background:mix({bg},{fg},0.06);}}
+          entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
+        if kind == 'check':
+            css = f"checkbutton {{color:{fg};font-size:{item['size']}px;padding:0;}}"
+        if kind == "range":
+            css = f"""scale {{padding:0 8px;background:{bg};min-height:16px;}}
+              trough {{min-height:4px;}} highlight {{background:{spec["accent"]};}}
+              slider {{min-width:14px;min-height:14px;margin:-6px;}}"""
+        if css != w.style_key:
+            w.css.load_from_data(css.encode())
+            w.style_key = css
+
+    def apply(self, spec):
+        items = spec["fields"]
+        if not spec["art"]:
+            self.artwork.cache.clear()
+        self.updating = True
+        try:
+            wanted = {item["id"] for item in items}
+            for ident in list(self.fields.keys() - wanted):
+                old = self.fields.pop(ident)
+                # A clicked native button can open a page dialog. Keep Esc,
+                # Return and keyboard focus in that dialog when its invoker goes.
+                if old.is_focus():
+                    self.view.grab_focus()
+                old.destroy()
+            for item in items:
+                ident = item["id"]
+                if ident not in self.fields:
+                    self.fields[ident] = self.make(item)
+                widget = self.fields[ident]
+                self.update(widget, item, spec)
+                widget.show_all()
+                if item["focus"]:
+                    widget.grab_focus()
+                    item["focus"]=False
+            self.queue_resize()
+            return str(len(self.fields))
+        except Exception:
+            self.clear()
+            raise
+        finally:
+            self.updating = False
+
+
+def media_rects(d,w,h):
+    tile=d["role"]=="tile"
+    lead=0
+    if "strokes" in d:
+        side=32 if d.get("big") else 19
+        x=4 if d["role"]=="row" or "count" in d else (w-side)//2
+        if d['role']=='genre':x,side=w-39,22
+        if d['role']=='disclosure':x,side=w-16,16
+        if d['role']=='sidebar':x,side=6,19
+        if d['role']=='source':x,side=1,16
+        if 'number' in d:x,side=0,16
+        d["symbol"]=[x,(h-side)//2,side,side]
+        lead=30
+    if "art" in d:
+        side=w if tile else min(w,h) if d["role"]=="art" else min(46,h)
+        d["image"]=[lead,0 if tile else (h-side)//2,side,side]
+        d["radius"]=min(d["radius"],side//2)
+        lead+=side+12
+    if d.get('video'):
+        author_width=min(220,w//3)
+        d['lines']=[dict(d['lines'][0],rect=[0,1,w-author_width-10,h-3]),
+                    dict(d['lines'][1],rect=[w-author_width,(h-20)//2,author_width,20])]
+        return
+    if 'number' in d:
+        step=max(17,d['size']+4)
+        d['lines']=[dict(line,rect=[38,h//2-step+step*i,max(1,w-98),step]) for i,line in enumerate(d['lines'])]
+        return
+    d["lines"]=[dict(line,rect=[0,w+5+24*i,w,23] if tile else
+        [lead,(h-44)//2+22*i,max(1,w-lead-4),22]) for i,line in enumerate(d["lines"])]

@@ -1,0 +1,355 @@
+"""Native media cells. GTK owns hit testing, focus, Pango text and Cairo drawing."""
+import base64
+import cairo
+from collections import OrderedDict
+from math import pi
+from pathlib import Path
+import gi
+gi.require_version("PangoCairo", "1.0")
+gi.require_foreign("cairo")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo, Atk
+
+UI = Path(__file__).resolve().parent / 'ui'
+
+
+class Artwork:
+    def __init__(self):
+        self.local = {key: GdkPixbuf.Pixbuf.new_from_file_at_scale(str(UI / name), 640, 640, True)
+                      for key, name in [('guide', 'icon.png'), ('fallback', 'mountain_echo.jpg')]}
+        self.cache = OrderedDict()
+
+    def image(self, key):
+        if key in self.cache:
+            return self.cache[key][0]
+        return self.local.get(key, self.local['fallback'])
+
+    @staticmethod
+    def decode(data):
+        # Decode raster formats only, downsample at load, never pass a URL to a loader.
+        fmt = 'png' if data.startswith(b'\x89PNG\r\n\x1a\n') else 'jpeg' if data.startswith(b'\xff\xd8') else None
+        if not fmt:
+            raise ValueError("unsupported cover")
+        loader = GdkPixbuf.PixbufLoader.new_with_type(fmt)
+        def resize(source, w, h):
+            factor = min(1, 512 / max(w, h, 1))
+            source.set_size(max(1, round(factor*w)), max(1, round(factor*h)))
+        loader.connect("size-prepared", resize)
+        loader.write(data)
+        loader.close()
+        pix = loader.get_pixbuf()
+        _, jpg = pix.save_to_bufferv('jpeg', ['quality'], ['85'])
+        return pix, base64.b64encode(jpg).decode('ascii')
+
+
+def rounded(ctx, x, y, w, h, r):
+    r = min(r, w/2, h/2)
+    ctx.new_sub_path()
+    for i, (cx, cy) in enumerate([(x+w-r, y+r), (x+w-r, y+h-r), (x+r, y+h-r), (x+r, y+r)]):
+        ctx.arc(cx, cy, r, (i-1)*pi/2, i*pi/2)
+    ctx.close_path()
+
+
+class MediaCell(Gtk.Button):
+    def __init__(self, item, send):
+        super().__init__()
+        self.item, self.send = item, send
+        self.held = False
+        self.hover = self.hover_start = self.hover_from = self.hover_goal = 0
+        self.hover_tick = 0
+        self.connect('state-flags-changed', self.hover_changed)
+        self.press_timer = 0
+        self.preview = None
+        self.set_relief(Gtk.ReliefStyle.NONE)
+        self.set_can_focus(not item['passive'])
+        self.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK |
+                        Gdk.EventMask.POINTER_MOTION_MASK)
+        self.connect('button-press-event', self.press)
+        self.connect('button-release-event', self.release)
+        self.connect('motion-notify-event', self.motion)
+        self.connect('clicked', self.activate_cell)
+        self.connect('key-press-event', self.key)
+        self.connect('destroy', self.cancel_timer)
+        if item['role'] == 'timeline':
+            self.get_accessible().set_role(Atk.Role.SLIDER)
+        if item['passive']:
+            self.get_accessible().set_role(Atk.Role.IMAGE)
+
+    def hover_changed(self, widget, previous):
+        target = int(bool(widget.get_state_flags() & Gtk.StateFlags.PRELIGHT))
+        if target == self.hover_goal:
+            return
+        self.hover_from, self.hover_goal = self.hover, target
+        if not widget.get_settings().get_property("gtk-enable-animations"):
+            self.hover = target
+            widget.queue_draw()
+            return
+        self.hover_start = GLib.get_monotonic_time()
+        if not self.hover_tick:
+            self.hover_tick = widget.add_tick_callback(self.hover_frame)
+
+    def hover_frame(self, widget, clock):
+        t = min(1, max(0, (clock.get_frame_time()-self.hover_start)/180000))
+        self.hover = self.hover_goal + (self.hover_from-self.hover_goal)*(1-t)**3
+        widget.queue_draw()
+        if t < 1:
+            return True
+        self.hover_tick = 0
+        return False
+
+    def update_cell(self, item, spec, artwork):
+        colors = {k: spec[k] for k in ('accent', 'fill', 'muted', 'ink', 'paper', 'toolbar', 'panel', 'sidebar', 'selection', 'searchFill')}
+        if self.item == item and getattr(self, 'colors', None) == colors:
+            return
+        self.pic = artwork.image(item['art']) if 'art' in item else None
+        self.item = item
+        self.colors = colors
+        self.queue_draw()
+
+    def key(self, _, e):
+        if e.keyval == Gdk.KEY_Menu or (e.keyval == Gdk.KEY_F10 and e.state & Gdk.ModifierType.SHIFT_MASK):
+            self.send('context')
+            return True
+        if self.item['role'] == 'timeline':
+            n = self.item['value']
+            value = {Gdk.KEY_Left:n-5, Gdk.KEY_Right:n+5, Gdk.KEY_Home:0, Gdk.KEY_End:self.item['max']}.get(e.keyval)
+            if value is not None:
+                self.send('choose', max(0, min(value, self.item['max'])))
+                return True
+        return False
+
+    def cancel_timer(self, *_):
+        if self.press_timer:
+            GLib.source_remove(self.press_timer)
+            self.press_timer = 0
+
+    def press(self, _, event):
+        if event.button == 3:
+            self.send('context', [round(event.x_root), round(event.y_root)])
+            return True
+        if event.button != 1:
+            return False
+        self.held = False
+        if self.item['role'] == 'lyric':
+            def hold():
+                self.press_timer = 0
+                self.held = True
+                self.send('context')
+                return False
+            self.cancel_timer()
+            self.press_timer = GLib.timeout_add(500, hold)
+        if self.item['role'] == 'timeline':
+            self.scrub(event.x)
+        return False
+
+    def activate_cell(self, *_):
+        if self.item['role'] != 'timeline' and not self.held and not self.item['passive']:
+            self.send('click')
+        self.held = False
+
+    def scrub(self, x):
+        self.preview = max(0, min(1, x / max(self.get_allocated_width(), 1)))
+        self.queue_draw()
+
+    def motion(self, _, event):
+        if self.preview is not None:
+            self.scrub(event.x)
+
+    def release(self, _, event):
+        self.cancel_timer()
+        if self.preview is not None and event.button == 1:
+            self.scrub(event.x)
+            self.send('choose', round(self.preview * self.item['max']))
+            self.preview = None
+            self.queue_draw()
+
+    def do_draw(self, cr):
+        if not hasattr(self, 'colors'):
+            return False
+        d = self.item
+        w, h, role = d['w'], d['full'], d['role']
+        cr.translate(0, -d['offset'])
+        def color(name, opacity=1):
+            c = Gdk.RGBA()
+            c.parse(self.colors.get(name, name))
+            cr.set_source_rgba(c.red, c.green, c.blue, opacity)
+
+        title_focus = role == 'row' and d['bar'] and self.has_visible_focus()
+
+        def text(value, rect, size, ink, bold=False, center=False, underline=False):
+            x,y,width,height = rect
+            if width < 1 or height < 1:
+                return
+            layout = self.create_pango_layout(value)
+            font = Pango.FontDescription.from_string('Inter, Noto Sans, Noto Sans CJK SC, Sans')
+            font.set_absolute_size(size*Pango.SCALE)
+            font.set_weight(Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL)
+            layout.set_font_description(font)
+            if underline:
+                attrs = Pango.AttrList()
+                attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
+                layout.set_attributes(attrs)
+            layout.set_width(width*Pango.SCALE)
+            layout.set_height(height*Pango.SCALE)
+            layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+            layout.set_ellipsize(Pango.EllipsizeMode.END)
+            if center:
+                layout.set_alignment(Pango.Alignment.CENTER)
+            color(ink)
+            cr.move_to(x, y + (height-layout.get_pixel_size()[1])/2)
+            PangoCairo.show_layout(cr, layout)
+            cr.new_path()
+
+        hover = bool(self.get_state_flags() & Gtk.StateFlags.PRELIGHT)
+        color('sidebar' if role=='sidebar' else 'searchFill' if d.get('inSearch') else
+              'toolbar' if d['header'] else 'panel' if d.get('resume') else 'paper')
+        cr.paint()
+        if role == 'timeline':
+            if d['max'] and not d['disabled']:
+                p = self.preview if self.preview is not None else d['value']/d['max']
+                thickness=5 if hover or self.preview is not None else 2
+                for width, ink, a in [(w, 'ink', .11), (w*p, 'accent', 1)]:
+                    color(ink,a)
+                    cr.rectangle(0, h/2-thickness/2, width, thickness)
+                    cr.fill()
+                if hover or self.preview is not None:
+                    cr.arc(w*p,h/2,5,0,2*pi)
+                    cr.fill()
+        if d.get('big'):
+            color('fill')
+            cr.arc(w/2,h/2,min(w,h)/2-1,0,2*pi)
+            cr.fill()
+        if d['picked'] or self.hover and role != 'tile' or role == 'action':
+            primary = d.get('primary')
+            bg = 'fill' if primary else 'accent' if d['picked'] or role == 'action' else 'ink'
+            color(bg, 1 if primary else .12 if d['picked'] else .06 if role=='action' else .06*self.hover)
+            rounded(cr,0,1,w,h-2,10)
+            cr.fill()
+        if role=='sidebar':
+            if d['selected']:
+                color('selection')
+                rounded(cr,0,0,w,h,6)
+                cr.fill()
+            text(d['text'],(31,0,w-36,h),d['size'],'white' if d['selected'] else 'ink',d['selected'])
+        elif role=='genre':
+            cr.save()
+            rounded(cr,0,0,w,h,16)
+            cr.clip()
+            gradient=cairo.LinearGradient(0,0,w,h)
+            for i,value in enumerate(d['gradient']):
+                stop=Gdk.RGBA()
+                stop.parse(value)
+                gradient.add_color_stop_rgb(i,stop.red,stop.green,stop.blue)
+            cr.set_source(gradient)
+            cr.paint()
+            color('white',.07*self.hover)
+            cr.paint()
+            color('white',.16)
+            cr.arc(w-28,h/2,18,0,2*pi)
+            cr.fill()
+            color('white',.13)
+            cr.set_line_width(1)
+            for r in range(20,57,6):
+                cr.arc(w-28,h/2,r,0,2*pi)
+                cr.stroke()
+            text(d['text'],(14,(h-48)/2,w-64,48),d['size'],'white',True)
+            cr.restore()
+        elif role=='source':
+            text(d['text'],(20,0,w-20,h),d['size'],'accent')
+        elif role=='disclosure':
+            text(d['text'],(0,0,w-22,h),d['size'],'ink',True)
+        elif role=='chip':
+            tint='accent' if d['selected'] else 'ink'
+            color(tint,.12 if d['selected'] else .065)
+            rounded(cr,0,0,w,h,h/2)
+            cr.fill()
+            text(d['text'],(6,0,w-12,h),d['size'],tint,False,True)
+        if 'number' in d:
+            small=max(10,d['size']-2)
+            if not d['current']:text(d['number'],(0,0,34,h),small,'muted')
+            text(d['duration'],(w-55,0,55,h),small,'muted',False,True)
+        if self.pic:
+            self.paint_cover(cr, d, color, text)
+        if d.get('video'):
+            color('ink',.12)
+            cr.rectangle(0,h-1,w,1)
+            cr.fill()
+        for line in d['lines']:
+            text(line['text'],line['rect'],line['size'],'muted' if line['sub'] else
+                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d and not d.get('video'),underline=title_focus and not line['sub'])
+        if role in ('lyric', 'action'):
+            active = d['picked'] if d['picking'] else d['current']
+            pad = 27 if d['picking'] else 8
+            ink = 'white' if d.get('primary') else 'accent' if active or role=='action' else 'muted'
+            text(d['label'],(pad,0,w-pad-8,h),d['size'],ink,active,True)
+            if d['picking']:
+                text('●' if d['picked'] else '○',(4,0,24,h),17,ink,False,True)
+        if 'symbol' in d:
+            x,y,sw,sh = d['symbol']
+            color('white' if d.get('big') or role=='genre' or role=='sidebar' and d['selected'] else
+                  'accent' if role in ('sidebar','source') or d['selected'] or d['current'] else
+                  'muted' if role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
+            cr.save()
+            cr.translate(x,y)
+            cr.scale(sw/24,sh/24)
+            cr.set_line_width(d['weight'])
+            cr.set_line_cap(1)
+            cr.set_line_join(1)
+            for path in d['strokes']:
+                cr.move_to(path[0],path[1])
+                for i in range(2,len(path),2):
+                    cr.line_to(path[i],path[i+1])
+                if d['filled']:
+                    cr.fill_preserve()
+                cr.stroke()
+            cr.restore()
+            if 'count' in d:
+                text(d['count'],(x+sw+3,0,w-x-sw-3,h),11,'accent' if d['count']!='0' else 'muted',False,True)
+        if self.has_visible_focus() and not title_focus:
+            color('accent')
+            rounded(cr,1,1,w-2,h-2,6)
+            cr.set_line_width(1)
+            cr.stroke()
+        return True
+
+    def paint_cover(self, cr, d, color, text):
+        x,y,w,h = d['image']
+        cr.save()
+        if d['role']=='tile':
+            # Leave room in the native cell for the 1.01 hover scale and shadow.
+            inset = 3 - self.hover * .005 * (w-6)
+            x,y,w,h=x+inset,y+inset,w-2*inset,h-2*inset
+            for i in range(7,0,-1):
+                radius=i*(1+self.hover)
+                color('black',(.10+.12*self.hover)*(8-i)/28)
+                rounded(cr,x-radius,y+3+3*self.hover-radius,w+2*radius,h+2*radius,d['radius']+radius)
+                cr.fill()
+        if d['art']=='record':
+            for factor,ink in [(.5,'#232527'),(.44,'#353539'),(.42,'#19191b'),(.2,'accent'),(.04,'paper')]:
+                color(ink)
+                cr.arc(x+w/2,y+h/2,w*factor,0,2*pi)
+                cr.fill()
+        else:
+            rounded(cr,x,y,w,h,d['radius'])
+            cr.clip()
+            pw,ph = self.pic.get_width(),self.pic.get_height()
+            scale = max(w/pw,h/ph)
+            cr.translate(x+(w-pw*scale)/2,y+(h-ph*scale)/2)
+            cr.scale(scale,scale)
+            Gdk.cairo_set_source_pixbuf(cr,self.pic,0,0)
+            cr.paint()
+        cr.restore()
+        if 'badge' in d:
+            color('accent')
+            rounded(cr,x+2,y+2,w-4,h-4,d['radius'])
+            length = 2*(w+h-8)+(2*pi-8)*d['radius']
+            cr.set_dash([length*d['ratio'], length])
+            cr.set_line_width(4)
+            cr.stroke()
+            cr.set_dash([])
+            height = 8+len(d['badge'])*17
+            width = min(w-16,156)
+            color('black',.75)
+            rounded(cr,x+(w-width)/2,y+h-height-8,width,height,9)
+            cr.fill()
+            for i, line in enumerate(d['badge']):
+                text(line,(x+(w-width)/2+4,y+h-height-4+17*i,width-8,17),12,'white',False,True)

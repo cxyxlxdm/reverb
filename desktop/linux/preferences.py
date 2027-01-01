@@ -1,0 +1,236 @@
+"""Native modeless preferences. The library and all mutations stay in the main window."""
+import re
+from gi.repository import Gdk, GLib, Gtk
+
+
+class Preferences(Gtk.Window):
+    def __init__(self, owner, notify):
+        super().__init__(transient_for=owner, destroy_with_parent=True)
+        self.set_name("reverb-preferences")
+        self.header = Gtk.HeaderBar(show_close_button=True)
+        self.set_titlebar(self.header)
+        self.set_default_size(520, 620)
+        self.set_size_request(460, 560)
+        self.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+        self.set_icon(owner.get_icon())
+        self.notify = notify
+        self.signature = None
+        self.editing = False
+        self.root_scroll = 0
+        self.controls = {}
+        self.styles = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.styles,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.add(self.scroll)
+        self.form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7, margin=20)
+        self.scroll.add(self.form)
+        self.connect("key-press-event", self.key_pressed)
+        self.connect("destroy", self.closed)
+
+    def closed(self, *_):
+        Gtk.StyleContext.remove_provider_for_screen(self.get_screen(), self.styles)
+        self.notify("closed", None)
+
+    def key_pressed(self, _, event):
+        if event.keyval == Gdk.KEY_Escape or (event.state & Gdk.ModifierType.CONTROL_MASK
+                                             and event.keyval == Gdk.KEY_w):
+            if self.editing and event.keyval == Gdk.KEY_Escape:
+                self.notify("cancel", None)
+            else:
+                self.close()
+            return True
+        return False
+
+    def change(self, widget, key):
+        if not self.updating:
+            self.notify(key, widget.get_active())
+
+    def scenes(self, spec):
+        strip = Gtk.Box(spacing=2, homogeneous=True, margin=3)
+
+        def select(button, index):
+            if self.updating or not button.get_active():
+                return
+            dialog = Gtk.MessageDialog(transient_for=self, modal=True, destroy_with_parent=True,
+                                       text=spec["confirm"], secondary_text=spec["options"][index])
+            dialog.add_button(spec["cancel"], Gtk.ResponseType.CANCEL)
+            dialog.add_button(spec["accept"], Gtk.ResponseType.OK)
+            accepted = dialog.run() == Gtk.ResponseType.OK
+            dialog.destroy()
+            if accepted:
+                self.notify(spec["key"], index)
+            else:
+                self.updating = True
+                strip.get_children()[strip.selected].set_active(True)
+                self.updating = False
+
+        for i, name in enumerate(spec["options"]):
+            button = Gtk.RadioButton.new_with_label_from_widget(strip.get_children()[0] if i else None, name)
+            button.set_mode(False)
+            button.set_size_request(-1, 44)
+            button.connect("toggled", select, i)
+            strip.add(button)
+        return strip
+
+    def route_row(self, row, route):
+        # Limit the payload to this app. The main window verifies the draft revision.
+        target = Gtk.TargetEntry.new("application/x-reverb-route", Gtk.TargetFlags.SAME_APP, 1)
+        grip = Gtk.Button(label="☰", relief=Gtk.ReliefStyle.NONE)
+        grip.set_tooltip_text(route["dragLabel"])
+        grip.get_accessible().set_name(route["dragLabel"])
+        grip.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, [target], Gdk.DragAction.MOVE)
+        grip.drag_source_set_icon_name("view-list-symbolic")
+
+        def provide(_, context, data, info, timestamp):
+            text = str(route["revision"]) + "/" + route["id"]
+            data.set(data.get_target(), 8, text.encode())
+
+        def receive(_, context, x, y, data, info, timestamp):
+            revision, _, source = data.get_data().decode().partition("/")
+            valid = revision == str(route["revision"]) and source != route["id"]
+            Gtk.drag_finish(context, valid, False, timestamp)
+            if valid:
+                self.notify("moveRoute", dict(revision=route["revision"], **{"from": source, "to": route["id"]}))
+
+        grip.connect("drag-data-get", provide)
+        row.drag_dest_set(Gtk.DestDefaults.ALL, [target], Gdk.DragAction.MOVE)
+        row.connect("drag-data-received", receive)
+        row.pack_start(grip, False, False, 0)
+        row.reorder_child(grip, 0)
+        home = Gtk.Button.new_from_icon_name("go-home-symbolic", Gtk.IconSize.BUTTON)
+        home.set_tooltip_text(route["homeLabel"])
+        home.get_accessible().set_name(route["homeLabel"])
+        if route["home"]:
+            home.get_style_context().add_class("route-home")
+        home.connect("clicked", lambda *_: self.notify("home." + route["id"], None))
+        row.pack_end(home, False, False, 0)
+
+    def build(self, groups):
+        for child in self.form.get_children():
+            child.destroy()
+        self.controls.clear()
+        for group in groups:
+            title = Gtk.Label(label=group["label"], xalign=0, margin_top=9)
+            title.get_style_context().add_class("heading")
+            self.form.pack_start(title, False, False, 0)
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            card.get_style_context().add_class("card")
+            self.form.pack_start(card, False, False, 0)
+            for i, spec in enumerate(group["rows"]):
+                key, kind = spec["key"], spec["kind"]
+                if kind == "segments":
+                    self.controls[key] = self.scenes(spec)
+                    card.pack_start(self.controls[key], False, False, 0)
+                    continue
+                row = Gtk.Box(spacing=12, margin_start=14, margin_end=14)
+                row.set_size_request(-1, 46)
+                label = Gtk.Label(label=spec["label"], xalign=0, wrap=True, max_width_chars=26)
+                row.pack_start(label, True, True, 0)
+                if kind == "choice":
+                    control = Gtk.ComboBoxText()
+                    for text in spec["options"]:
+                        control.append_text(text)
+                    control.connect("changed", self.change, key)
+                elif kind == "slider":
+                    control = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, len(spec["options"])-1, 1)
+                    control.set_size_request(225, -1)
+                    control.set_value_pos(Gtk.PositionType.LEFT)
+                    control.set_digits(0)
+                    control.connect("format-value", lambda _, n, values=spec["options"]: values[round(n)])
+                    control.connect("value-changed", lambda w, k=key: None if self.updating else self.notify(k, round(w.get_value())))
+                elif kind == "routes":
+                    control = Gtk.MenuButton()
+                    control.set_relief(Gtk.ReliefStyle.NONE)
+                    menu = Gtk.Menu()
+                    for index, text in enumerate(spec["options"]):
+                        item = Gtk.MenuItem(label=text)
+                        item.connect("activate", lambda _, j=index, k=key: self.notify(k, j))
+                        menu.append(item)
+                    menu.show_all()
+                    control.set_popup(menu)
+                elif kind == "toggle":
+                    control = Gtk.Switch()
+                    control.connect("notify::active", lambda w, _, k=key: self.change(w, k))
+                elif kind == "action":
+                    control = Gtk.Button.new_from_icon_name("go-next-symbolic", Gtk.IconSize.BUTTON)
+                    control.set_relief(Gtk.ReliefStyle.NONE)
+                    control.connect("clicked", lambda _, k=key: self.notify(k, None))
+                else:
+                    control = Gtk.Label()
+                control.set_valign(Gtk.Align.CENTER)
+                control.get_accessible().set_name(spec["label"])
+                label.set_mnemonic_widget(control)
+                row.pack_end(control, False, False, 0)
+                if "route" in spec:
+                    self.route_row(row, spec["route"])
+                self.controls[key] = control
+                if i:
+                    card.pack_start(Gtk.Separator(), False, False, 0)
+                card.pack_start(row, False, False, 0)
+            if group["help"]:
+                self.form.pack_start(Gtk.Label(label=group["help"], wrap=True, xalign=0,
+                                               max_width_chars=46), False, False, 0)
+        self.show_all()
+
+    def apply(self, spec):
+        self.set_title(spec["title"])
+        self.header.set_title(spec["title"])
+        groups = spec["groups"]
+        self.updating = True
+        try:
+            accent = spec["accent"] if re.fullmatch("#[0-9a-fA-F]{6}", spec["accent"]) else "#29776a"
+            bg, panel, ink, edge = ("#232323", "#313131", "#f4f4f4", "#464646") if spec["dark"] else (
+                "#f5f5f5", "#ffffff", "#242424", "#dedede")
+            css = f"""
+            #reverb-preferences {{background-color:{bg};}}
+            #reverb-preferences headerbar {{background:{bg};color:{ink};border-bottom:1px solid {edge};
+                box-shadow:none;text-shadow:none;}}
+            #reverb-preferences headerbar .title {{color:{ink};font-weight:600;}}
+            #reverb-preferences decoration {{border:1px solid {edge};background:{bg};}}
+            #reverb-preferences label {{color:{ink};font-family:Inter,"Noto Sans","Noto Sans CJK SC",sans-serif;font-size:13px;}}
+            #reverb-preferences .heading {{font-weight:600;}}
+            #reverb-preferences .card {{background-color:{panel};border:1px solid {edge};border-radius:12px;}}
+            #reverb-preferences separator {{background:{edge};min-height:1px;}}
+            #reverb-preferences button {{background:{panel};border-color:{edge};color:{ink};box-shadow:none;text-shadow:none;}}
+            #reverb-preferences button:hover {{background:{edge};}}
+            #reverb-preferences button.radio:checked {{background:alpha({accent},.16);border-color:transparent;}}
+            #reverb-preferences scale highlight {{background:{accent};}}
+            #reverb-preferences button.route-home, #reverb-preferences box:drop(active) {{
+                background:alpha({accent},.20);border-radius:8px;}}
+            #reverb-preferences switch:checked {{background:{accent};}}
+            """
+            self.styles.load_from_data(css.encode())
+            signature = [(r["key"], r["label"], r.get("options"), r.get("route")) for g in groups for r in g["rows"]]
+            if signature != self.signature:
+                focus = self.get_focus()
+                key = next((k for k, w in self.controls.items() if w == focus), "theme")
+                scroll = self.scroll.get_vadjustment()
+                top = scroll.get_value()
+                if self.editing != spec["editing"]:
+                    self.editing = spec["editing"]
+                    if self.editing:
+                        self.root_scroll = top
+                    top = 0 if self.editing else self.root_scroll
+                    key = "templates" if self.editing else "action.custom"
+                self.signature = signature
+                self.build(groups)
+                self.controls.get(key, next(iter(self.controls.values()))).grab_focus()
+                GLib.idle_add(scroll.set_value, top)
+            for group in groups:
+                for row in group["rows"]:
+                    w = self.controls[row["key"]]
+                    if row["kind"] in ("choice", "toggle"):
+                        w.set_active(row["value"])
+                    elif row["kind"] == "segments":
+                        w.selected = row["value"]
+                        w.get_children()[w.selected].set_active(True)
+                    elif row["kind"] == "slider":
+                        w.set_value(row["value"])
+                    elif row["kind"] == "text":
+                        w.set_text(row["value"])
+        finally:
+            self.updating = False
+        if spec["raise"]:
+            self.present()

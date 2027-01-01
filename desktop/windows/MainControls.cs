@@ -1,0 +1,270 @@
+using System.Text.Json;
+
+sealed partial class Reverb
+{
+    // A borderless Windows EDIT may omit its cue on a tinted background.
+    // Keep the original editor for IME, selection, accessibility and shortcuts.
+    sealed class SiteSearchBox : TextBox
+    {
+        string hint = "";
+        Color hintColor;
+
+        internal void SetHint(string text, Color color)
+        {
+            if (hint==text && hintColor==color) return;
+            hint=text;
+            hintColor=color;
+            Invalidate();
+        }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+        protected override void WndProc(ref Message message)
+        {
+            const int PaintClient=0x000F, PrintWindow=0x0317, PrintClient=0x0318;
+            base.WndProc(ref message);
+            if(message.Msg is not (PaintClient or PrintWindow or PrintClient) ||
+               Focused || TextLength!=0 || string.IsNullOrEmpty(hint))return;
+            if(message.Msg!=PaintClient && message.WParam==IntPtr.Zero)return;
+            using var g=message.Msg==PaintClient?CreateGraphics():Graphics.FromHdc(message.WParam);
+            TextRenderer.DrawText(g,hint,Font,ClientRectangle,hintColor,BackColor,
+                TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|
+                TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+        }
+    }
+
+    sealed class MainField(Control control, string kind)
+    {
+        public Control Widget { get; } = control;
+        public string Kind { get; } = kind;
+        public int Revision;
+        public Font? Font;
+        public bool Tracking;
+    }
+
+    readonly Dictionary<int, MainField> mainFields = new();
+    bool updatingControls;
+
+    void SendControl(int id, string action, object? value = null)
+    {
+        if (updatingControls || IsDisposed || Disposing || !mainFields.TryGetValue(id,out var field)) return;
+        var control = new { id, @event = action, value, revision = field.Revision };
+        Post(new { control });
+    }
+
+    void RemoveField(int id)
+    {
+        var field = mainFields[id];
+        mainFields.Remove(id);
+        if (field.Widget.ContainsFocus && !view.IsDisposed && !Disposing) view.Focus();
+        field.Widget.Dispose();
+        field.Font?.Dispose();
+    }
+
+    MainField CreateField(int id, string kind, JsonElement spec)
+    {
+        Control widget;
+        if (kind is "media" or "side") {
+            widget = new MediaCell((evt,value) => SendControl(id,evt,value));
+        } else if (kind == "picture") {
+            widget = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom };
+            widget.Disposed += (_, _) => ((PictureBox)widget).Image?.Dispose();
+        } else if (kind == "label") {
+            widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
+        } else if (kind == "check") {
+            widget = new CheckBox { UseMnemonic=false };
+        } else if (kind == "search") {
+            TextBox editor=spec.TryGetProperty("inSearch",out _)?new SiteSearchBox():new TextBox();
+            editor.Multiline=spec.GetProperty("multi").GetBoolean();
+            editor.BorderStyle=BorderStyle.None;
+            editor.MaxLength=spec.GetProperty("limit").GetInt32();
+            widget=editor;
+        } else if (kind == "choice") {
+            widget = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, IntegralHeight = true };
+        } else if (kind == "range") {
+            widget = new TrackBar { TickStyle = TickStyle.None, Minimum = 0, AutoSize = false };
+        } else {
+            var button = new Button { FlatStyle = FlatStyle.Flat, UseMnemonic = false, AutoEllipsis = true,
+                TextAlign = kind == "side" ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleCenter };
+            button.FlatAppearance.BorderSize = 0;
+            widget = button;
+        }
+        var field = new MainField(widget, kind);
+        switch (widget) {
+            case MediaCell: break;
+            case TextBox input:
+                input.GotFocus += (_, _) => SendControl(id, "focus");
+                input.TextChanged += (_, _) => {
+                    if (!updatingControls) { field.Revision++; SendControl(id, "input", input.Text); }
+                };
+                input.KeyDown += (_, e) => {
+                    if (e.KeyCode != Keys.Enter || input.Multiline && !e.Control) return;
+                    e.SuppressKeyPress = true;
+                    SendControl(id, "enter", input.Text);
+                };
+                break;
+            case ComboBox menu:
+                menu.SelectionChangeCommitted += (_, _) => SendControl(id, "choose", menu.SelectedIndex);
+                break;
+            case TrackBar slider:
+                slider.MouseDown += (_, _) => field.Tracking = true;
+                slider.MouseUp += (_, _) => { field.Tracking = false; SendControl(id, "choose", slider.Value); };
+                slider.Scroll += (_, _) => { if (!field.Tracking && !slider.Capture) SendControl(id, "choose", slider.Value); };
+                break;
+            default:
+                widget.Click += (_, _) => SendControl(id, "click");
+                break;
+        }
+        view.Controls.Add(widget);
+        widget.BringToFront();
+        return field;
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        var field = mainFields.FirstOrDefault(kv => kv.Value.Widget.ContainsFocus);
+        var focused = field.Value?.Widget;
+        if (focused is ComboBox { DroppedDown:true }) return base.ProcessCmdKey(ref msg,keyData);
+        if (keyData==Keys.Escape) { ActionEvent("escape"); return true; }
+        if (keyData is Keys.PageUp or Keys.PageDown && focused is not TextBox {Multiline:true}) {
+            ScrollPage((keyData==Keys.PageUp?-1:1)*clip.Height*9/10);
+            return true;
+        }
+        if (keyData is Keys.Home or Keys.End && focused is not (TextBox or ComboBox or MediaCell or TrackBar)) {
+            ScrollPage(keyData==Keys.Home?-top:scrollbar.Maximum);
+            return true;
+        }
+        if (keyData==Keys.Space && view.Focused) { ActionEvent("shortcut"," "); return true; }
+        if (keyData==(Keys.Control|Keys.F)) {ActionEvent("shortcut","f");return true;}
+        if (keyData==(Keys.Control|Keys.Oemcomma)) {ActionEvent("shortcut",",");return true;}
+        int key=(int)(keyData & Keys.KeyCode);
+        if ((keyData & Keys.Modifiers)==Keys.Control && key>=49 && key<=53 && focused is not TextBox) {
+            ActionEvent("shortcut",((char)key).ToString());
+            return true;
+        }
+        if (field.Value?.Kind is "segment" or "music" or "side" && keyData is Keys.Left or Keys.Up or Keys.Right or Keys.Down) {
+            SendControl(field.Key,"arrow",keyData is Keys.Left or Keys.Up ? -1 : 1);
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    string ApplyControls(string data)
+    {
+        using var doc = JsonDocument.Parse(data);
+        var spec = doc.RootElement;
+        var items = spec.GetProperty("fields").EnumerateArray().ToArray();
+        var wanted = items.Select(item => item.GetProperty("id").GetInt32()).ToHashSet();
+        Color Palette(string name) => ColorTranslator.FromHtml(spec.GetProperty(name).GetString()!);
+        var ink = Palette("ink");
+        var toolbar = Palette("toolbar");
+        var panel = Palette("panel");
+        var paper = Palette("paper");
+        var accent = Palette("accent");
+        Color Tint(int percent) {
+            int Mix(int a, int b) => (a * (100 - percent) + b * percent) / 100;
+            return Color.FromArgb(Mix(toolbar.R,ink.R), Mix(toolbar.G,ink.G), Mix(toolbar.B,ink.B));
+        }
+        int Px(int n) => (int)Math.Round(n * view.DeviceDpi / 96.0);
+        updatingControls = true;
+        view.SuspendLayout();
+        try {
+            foreach (int id in mainFields.Keys.Except(wanted).ToArray()) RemoveField(id);
+            foreach (var item in items) {
+                int id = item.GetProperty("id").GetInt32();
+                string kind = item.GetProperty("kind").GetString()!;
+                if (!mainFields.TryGetValue(id, out var field))
+                    field = mainFields[id] = CreateField(id, kind, item);
+                var w = field.Widget;
+                int Read(string key) => item.GetProperty(key).GetInt32();
+                string TextOf(string key) => item.GetProperty(key).GetString()!;
+                bool selected = item.GetProperty("selected").GetBoolean();
+                var fontStyle = selected || item.GetProperty("strong").GetBoolean() ? FontStyle.Bold : FontStyle.Regular;
+                int size = Math.Max(8, Px(Read("size")));
+                if (field.Font == null || field.Font.Size != size || field.Font.Style != fontStyle) {
+                    var old = field.Font;
+                    w.Font = field.Font = new Font(Font.FontFamily, size, fontStyle, GraphicsUnit.Pixel);
+                    old?.Dispose();
+                }
+                w.Enabled = !item.GetProperty("disabled").GetBoolean();
+                w.AccessibleName = TextOf("label");
+                w.ForeColor = kind == "music" ? selected ? accent : Palette("muted") : ink;
+                w.BackColor = kind switch {
+                    "label" when item.GetProperty("header").GetBoolean() => toolbar,
+                    "side" => Palette("sidebar"),
+                    "segment" => selected ? panel : Tint(5),
+                    "search" => item.TryGetProperty("inSearch",out _) ? Palette("searchFill") : panel,
+                    _ => paper
+                };
+                if (item.GetProperty("muted").GetBoolean()) w.ForeColor = Palette("muted");
+                if (kind=="button") w.ForeColor=accent;
+                if (item.GetProperty("primary").GetBoolean()) {w.ForeColor=Color.White;w.BackColor=Palette("fill");}
+                int width = Px(Read("w")), height = Px(Read("h")), y = Px(Read("y"));
+                switch (w) {
+                    case PictureBox picture:
+                        var source=item.TryGetProperty("qr",out var matrix)?matrix:item.GetProperty("poster");
+                        string key=source.GetRawText();
+                        if (picture.Tag as string != key) {
+                            picture.Image?.Dispose();
+                            picture.Image=PaintPicture(source);
+                            picture.Tag=key;
+                        }
+                        break;
+                    case CheckBox check:
+                        check.Text=TextOf("text");
+                        check.Checked=item.GetProperty("checked").GetBoolean();
+                        break;
+                    case Label label:
+                        label.Text=TextOf("text");
+                        label.TextAlign=isPlayer?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
+                        break;
+                    case MediaCell cell:
+                        cell.UpdateCell(item,ink,accent,Palette("fill"),Palette("muted"),Palette("selection"),
+                            kind=="side" ? Palette("sidebar") : item.TryGetProperty("inSearch",out _) ? Palette("searchFill") : item.GetProperty("header").GetBoolean() ?
+                            toolbar : item.GetProperty("resume").GetBoolean() ? panel : paper,thumbnails);
+                        break;
+                    case TextBox input:
+                        if(input is SiteSearchBox query) {
+                            query.SetHint(TextOf("placeholder"),Palette("muted"));
+                        } else input.PlaceholderText = TextOf("placeholder");
+                        if (field.Revision <= Read("revision") && input.Text != TextOf("value")) {
+                            field.Revision = Read("revision");
+                            input.Text = TextOf("value");
+                            input.SelectionStart = input.TextLength;
+                        }
+                        if(!input.Multiline)height = input.PreferredHeight;
+                        break;
+                    case ComboBox menu:
+                        string[] options = item.GetProperty("options").EnumerateArray().Select(o => o.GetString()!).ToArray();
+                        if (!menu.Items.Cast<string>().SequenceEqual(options)) {
+                            menu.Items.Clear();
+                            menu.Items.AddRange(options);
+                            menu.DropDownWidth = Math.Max(width, Px(180));
+                        }
+                        if (!menu.DroppedDown) menu.SelectedIndex = Read("value");
+                        height = menu.PreferredHeight;
+                        break;
+                    case TrackBar slider:
+                        if (!field.Tracking && !slider.Capture) {
+                            slider.Maximum = Math.Max(1,Read("max"));
+                            slider.Value = Math.Clamp(Read("value"), 0, slider.Maximum);
+                        }
+                        break;
+                    default:
+                        w.Text = TextOf("text");
+                        break;
+                }
+                w.SetBounds(Px(Read("x")), y + (Px(Read("h"))-height)/2, width, height);
+                if (item.GetProperty("focus").GetBoolean() && !w.Focused && ContainsFocus) w.Focus();
+            }
+            scrollbar.BringToFront();
+        } catch {
+            foreach (int id in mainFields.Keys.ToArray()) RemoveField(id);
+            throw;
+        } finally {
+            view.ResumeLayout();
+            updatingControls = false;
+        }
+        return mainFields.Count.ToString();
+    }
+
+}

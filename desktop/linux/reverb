@@ -1,0 +1,527 @@
+#!/usr/bin/python3
+import base64
+import subprocess
+import threading
+import queue
+import locale
+import xml.etree.ElementTree as ET
+import hashlib
+import fcntl
+import json
+import os
+import re
+import uuid
+from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener, Request
+
+import peer
+import renderer
+import provider
+from playback import Playback
+from sessions import Sessions
+from login import Login
+from offline import Offline
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+from preferences import Preferences
+from controls import MainControls, poster, window_motion
+
+UI = Path(__file__).resolve().parent / "ui"
+HOME = Path(GLib.get_user_data_dir()) / "reverb-desktop"
+LIBRARY = HOME / "library-v1.json"
+MEDIA = HOME / "media"
+AUDIO = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus", ".webm")
+LIMIT = 16 << 20
+
+
+def check_url(url):
+    parts = urlsplit(url)
+    if parts.scheme not in ("https", "http") or not parts.hostname or parts.username is not None:
+        raise ValueError("HTTP(S) required")
+
+
+class Redirects(HTTPRedirectHandler):
+    max_redirections = 5
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_url(newurl)
+        if req.type == "https" and urlsplit(newurl).scheme != "https":
+            raise ValueError("HTTPS downgrade")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch(url):
+    check_url(url)
+    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.7"}), timeout=20) as stream:
+        data = stream.read(LIMIT + 1)
+        if len(data) > LIMIT:
+            raise ValueError("RSS too large")
+        return json.dumps(dict(url=stream.geturl(), body=base64.b64encode(data).decode("ascii")))
+
+
+def media_file(name):
+    # 界面只保存宿主生成的文件名。不能通过备份内容指定任意本机路径。
+    if not re.fullmatch(r"[0-9a-f]{32}\.[a-z0-9]+", name) or Path(name).suffix not in AUDIO:
+        raise ValueError("invalid file")
+    return MEDIA / name
+
+
+def store_audio(source, local=False):
+    suffix = Path(source if local else urlsplit(source).path).suffix.lower()
+    if not local:
+        check_url(source)
+    if suffix not in AUDIO:
+        suffix = ".mp3"
+    target = media_file(uuid.uuid4().hex + suffix)
+    tmp = target.with_suffix(".part")
+    try:
+        stream = open(source, "rb") if local else build_opener(Redirects).open(
+            Request(source, headers={"User-Agent": "Reverb/0.7"}), timeout=30)
+        with closing(stream), tmp.open("xb") as out:
+            if not local and stream.headers.get_content_type().startswith(("text/", "image/")):
+                raise ValueError("not audio")
+            while chunk := stream.read(128 * 1024):
+                out.write(chunk)
+                if out.tell() > 1024**3:
+                    raise ValueError("audio too large")
+            if not out.tell() or (not local and stream.headers.get("Content-Length") and
+                                  out.tell() != int(stream.headers["Content-Length"])):
+                raise ValueError("partial audio")
+        tmp.replace(target)
+        return dict(id=target.name, uri=target.as_uri(), size=target.stat().st_size)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def import_audio(paths):
+    tracks = []
+    for path in paths:
+        try:
+            if Path(path).suffix.lower() in AUDIO:
+                tracks.append(dict(**store_audio(path, True), title=Path(path).stem))
+        except (OSError, ValueError):
+            continue
+    return json.dumps(tracks)
+
+
+def reading(payload):
+    folder = HOME / "readings"
+    folder.mkdir(exist_ok=True)
+    if folder.is_symlink():
+        raise ValueError("invalid folder")
+    action = payload["action"]
+    if action == "clear":
+        for item in folder.iterdir():
+            if re.fullmatch(r"[0-9a-f]{64}\.(json|tmp)", item.name):
+                item.unlink()
+        return "ok"
+    path = folder / (hashlib.sha256(payload["key"].encode()).hexdigest() + ".json")
+    if action == "delete":
+        path.unlink(missing_ok=True)
+        return "ok"
+    if action == "load":
+        if path.is_symlink():
+            raise ValueError("invalid file")
+        return path.read_text(encoding="utf8") if path.exists() else ""
+    if action != "save" or len(payload["text"].encode()) > 4 << 20:
+        raise ValueError("invalid reading")
+    tmp = path.with_suffix(".tmp")
+    tmp.unlink(missing_ok=True)
+    try:
+        with tmp.open("x", encoding="utf8") as f:
+            f.write(payload["text"])
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return "ok"
+
+
+class Reverb:
+    def __init__(self):
+        self.preferences = None
+        self.peer = None
+        self.consent = False
+        self.allow_art = False
+        self.offline = None
+        self.pool = ThreadPoolExecutor(max_workers=2)
+        self.images = ThreadPoolExecutor(max_workers=3)
+        self.window = Gtk.Window(title="Reverb")
+        self.window.set_default_size(1240, 860)
+        self.window.set_size_request(760, 560)
+        self.window.set_icon_from_file(str(UI / "icon.png"))
+        self.window.connect("destroy", Gtk.main_quit)
+        self.view = self.main_controls = MainControls(self.control_event, self.post)
+        self.window.add(self.view)
+        self.window.connect("key-press-event", self.view.hotkey)
+        self.playback = Playback(UI, media_file)
+        self.accounts = Sessions(HOME)
+        self.login = Login(self.accounts)
+        language = (locale.getlocale()[0] or "en").replace("_", "-")
+        self.model = subprocess.Popen(["/usr/bin/node", str(UI / "model.cjs"), language],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                      encoding="utf8", env={k: v for k, v in os.environ.items()
+                                                           if not k.startswith("NODE_")})
+        self.replies = queue.SimpleQueue()
+        threading.Thread(target=self.write_replies, daemon=True).start()
+        threading.Thread(target=self.read_commands, daemon=True).start()
+        window_motion(self.window)
+        self.window.show_all()
+
+    def read_commands(self):
+        for line in self.model.stdout:
+            GLib.idle_add(self.message, json.loads(line))
+        GLib.idle_add(self.window.destroy)
+
+    def post(self, data):
+        self.replies.put(data)
+
+    def write_replies(self):
+        try:
+            while (data := self.replies.get()) is not None:
+                self.model.stdin.write(json.dumps(data, ensure_ascii=False) + "\n")
+                self.model.stdin.flush()
+        except BrokenPipeError:
+            return
+
+    def reply(self, ident, value):
+        self.post(dict(id=ident, value=value))
+        return False
+
+    def choose(self, action, filename=None):
+        dialog = Gtk.FileChooserNative.new("Reverb", self.window, action, None, None)
+        if filename:
+            dialog.set_current_name(filename)
+            dialog.set_do_overwrite_confirmation(True)
+        else:
+            dialog.set_select_multiple(True)
+            audio = Gtk.FileFilter()
+            audio.add_mime_type("audio/*")
+            dialog.add_filter(audio)
+        try:
+            return dialog.get_filenames() if dialog.run() == Gtk.ResponseType.ACCEPT else []
+        finally:
+            dialog.destroy()
+
+    def item_menu(self, ident, spec):
+        if not 1 <= len(spec["items"]) <= 64:
+            raise ValueError("invalid menu")
+        anchor = self.main_controls.fields.get(spec.get('anchor'))
+        if not anchor or not anchor.get_realized():
+            return self.reply(ident, '')
+        menu = Gtk.Menu()
+        menu.attach_to_widget(anchor, None)
+        choice = ""
+        palette = self.main_controls.spec
+
+        def select(_, index):
+            nonlocal choice
+            choice = str(index)
+
+        def done(*_):
+            self.reply(ident, choice)
+            menu.destroy()
+
+        style = Gtk.CssProvider()
+        radius = 10 if menu.is_composited() else 0
+        size = round(13 * palette['scale'])
+        style.load_from_data(f"""
+            menu {{background:{palette['panel']};border:1px solid alpha({palette['ink']},.12);
+                    border-radius:{radius}px;padding:5px;}}
+            menuitem {{color:{palette['ink']};font-size:{size}px;padding:5px 12px;border-radius:6px;}}
+            menuitem.danger {{color:#e24d47;}} menuitem:disabled {{color:{palette['muted']};}}
+            menuitem:hover {{color:white;background:{palette['fill']};}}
+            separator {{background:alpha({palette['ink']},.14);margin:4px 7px;min-height:1px;}}
+        """.encode())
+        def style_widget(widget):
+            widget.get_style_context().add_provider(style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        style_widget(menu)
+        for index, entry in enumerate(spec["items"]):
+            if index and entry['divider']:
+                divider = Gtk.SeparatorMenuItem()
+                style_widget(divider)
+                menu.append(divider)
+            item = Gtk.MenuItem(label=entry['text'])
+            item.set_sensitive(entry['enabled'])
+            if entry['danger']:
+                item.get_style_context().add_class('danger')
+            style_widget(item)
+            item.connect("activate", select, index)
+            menu.append(item)
+        menu.connect("selection-done", done)
+        menu.show_all()
+        trigger = getattr(anchor, 'popup_event', None)
+        anchor.popup_event = None
+        if spec.get("point") and trigger:
+            menu.popup_at_pointer(trigger)
+        else:
+            right = anchor.bounds[0] > self.main_controls.width / 2
+            menu.popup_at_widget(anchor, Gdk.Gravity.SOUTH_EAST if right else Gdk.Gravity.SOUTH_WEST,
+                                 Gdk.Gravity.NORTH_EAST if right else Gdk.Gravity.NORTH_WEST, trigger)
+            if anchor.has_focus():
+                menu.select_first(True)
+
+    def cover(self, ident, url):
+        art = self.main_controls.artwork
+        if url in art.cache:
+            art.cache.move_to_end(url)
+            return self.reply(ident, art.cache[url][1])
+        check_url(url)
+        if not url.startswith("https://"):
+            raise ValueError("invalid artwork URL")
+
+        def load():
+            if not self.consent or not self.allow_art:
+                raise ValueError("artwork disabled")
+            with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.7"}), timeout=10) as stream:
+                raw = stream.read((5 << 20) + 1)
+                if len(raw) > 5 << 20:
+                    raise ValueError("image too large")
+            return art.decode(raw)
+
+        def done(job):
+            if job.exception() or not self.consent or not self.allow_art:
+                return self.reply(ident, None)
+            art.cache[url] = job.result()
+            if len(art.cache) > 48:
+                art.cache.popitem(last=False)
+            return self.reply(ident, art.cache[url][1])
+        self.images.submit(load).add_done_callback(lambda job: GLib.idle_add(done, job))
+
+    def control_event(self, action):
+        self.post({"control": action})
+
+    def preference_event(self, key, value):
+        if key == "closed":
+            self.preferences = None
+        if self.consent and not self.window.in_destruction():
+            self.post({"preference": {"key": key, "value": value}})
+
+    def preferences_command(self, data):
+        if data == "close":
+            if self.preferences:
+                self.preferences.close()
+                self.window.present()
+            return "ok"
+        spec = json.loads(data)
+        new = self.preferences is None
+        if new and not spec["raise"]:
+            return "closed"
+        if new:
+            self.preferences = Preferences(self.window, self.preference_event)
+            window_motion(self.preferences)
+        self.preferences.apply(spec)
+        return "opened" if new else "updated"
+
+    def import_backup(self, kind):
+        if kind not in ("opml", "json", "lrc", "transcript"):
+            raise ValueError("format")
+        dialog = Gtk.FileChooserNative.new("Reverb", self.window, Gtk.FileChooserAction.OPEN, None, None)
+        extensions = Gtk.FileFilter()
+        extensions.set_name(kind.upper())
+        for ext in {"opml": ("opml", "xml"), "transcript": ("vtt", "srt", "txt", "json")}.get(kind, (kind,)):
+            extensions.add_pattern("*." + ext)
+        dialog.add_filter(extensions)
+        try:
+            if dialog.run() != Gtk.ResponseType.ACCEPT:
+                return ""
+            path = Path(dialog.get_filename())
+            if not path.is_file() or path.stat().st_size > 32 * 1024**2:
+                raise ValueError("file")
+            return path.read_text(encoding="utf-8-sig")
+        finally:
+            dialog.destroy()
+
+    def message(self, req):
+        if req["op"] == "frame":
+            frame = json.loads(req["data"])
+            self.window.set_title(frame["title"])
+            self.view.frame(frame)
+            return
+        ident, op, data = req["id"], req["op"], req["data"]
+        try:
+            if op == "quit":
+                return self.window.destroy()
+            if op == "load":
+                value = LIBRARY.read_text(encoding="utf8") if LIBRARY.exists() else "{}"
+                state = json.loads(value)
+                self.consent = state.get("consent") == 1
+                self.allow_art = self.consent and (state.get("prefs") or {}).get("art") is True
+                return self.reply(ident, value)
+            if op == "save":
+                state = json.loads(data)
+                accepted = state["consent"] == 1
+                if not accepted:
+                    self.login.clear()
+                    for name in ("bilibili", "netease"):
+                        self.accounts.forget(name)
+                tmp = LIBRARY.with_suffix(".tmp")
+                tmp.write_text(data, encoding="utf8")
+                tmp.replace(LIBRARY)
+                self.consent = accepted
+                self.allow_art = accepted and (state.get("prefs") or {}).get("art") is True
+                if not self.allow_art:
+                    self.main_controls.artwork.cache.clear()
+                if not accepted:
+                    self.main_controls.clear()
+                    self.preferences_command("close")
+                    self.playback.stop()
+                if not accepted and self.offline:
+                    self.offline.cancel()
+                if not accepted and self.peer:
+                    self.peer.close()
+                    self.peer = None
+                return self.reply(ident, "ok")
+            if not self.consent and op != "xml":
+                return self.reply(ident, None)
+            if op == "cover" and self.allow_art:
+                return self.cover(ident, data)
+            if op == "xml":
+                if "<!DOCTYPE" in data.upper():
+                    raise ValueError()
+                def convert(e, depth=0):
+                    if depth > 80:
+                        raise ValueError()
+                    return [e.tag.split("}")[-1], e.attrib, e.text or "", [convert(c, depth+1) for c in e]]
+                return self.reply(ident, json.dumps(convert(ET.fromstring(data)), ensure_ascii=False))
+            if op == "poster":
+                return self.reply(ident, poster(json.loads(data)))
+            if op == "contextMenu":
+                return self.item_menu(ident, json.loads(data))
+            if op == "preferences":
+                if data == "close" and self.preferences:
+                    self.preferences.connect("destroy", lambda *_: self.reply(ident, "ok"))
+                    self.preferences_command(data)
+                    return
+                return self.reply(ident, self.preferences_command(data))
+            if op == "importBackup":
+                return self.reply(ident, self.import_backup(data))
+            if op == "playback":
+                return self.reply(ident, self.playback.run(data))
+            if op == "login":
+                request = json.loads(data)
+                if request["cmd"] == "verify" and request["provider"] == "netease":
+                    target = self.login.verification()
+                    if not target:
+                        return self.reply(ident, "expired")
+                    Gtk.show_uri_on_window(self.window, target, 0)
+                    return self.reply(ident, "ok")
+                if request["cmd"] == "cancel":
+                    return self.reply(ident, self.login.run(data))
+                self.pool.submit(self.login.run, data).add_done_callback(lambda job: GLib.idle_add(
+                    self.reply, ident, None if job.exception() else job.result()))
+                return
+            if op == "website":
+                request = json.loads(data)
+                name, cmd = request["provider"], request["cmd"]
+                if cmd == "validate" and provider.allowed(name,request["url"]):
+                    return self.reply(ident,"ok")
+                if cmd == "saved":
+                    return self.reply(ident, "yes" if self.accounts.read(name) else "no")
+                if cmd == "forget":
+                    self.login.clear(name)
+                    self.accounts.forget(name)
+                elif cmd == "open" and provider.allowed(name, request["url"]):
+                    Gtk.show_uri_on_window(self.window, request["url"], 0)
+                else:
+                    raise ValueError()
+                return self.reply(ident, "ok")
+            if op == "offline":
+                args = json.loads(data)
+                if args["action"] == "cancel":
+                    if self.offline:
+                        self.offline.cancel()
+                    return self.reply(ident, "ok")
+                if self.offline:
+                    raise ValueError("busy")
+                self.offline = Offline(HOME)
+
+                def finish(job):
+                    self.offline = None
+                    return self.reply(ident, None if job.exception() else job.result())
+
+                self.pool.submit(self.offline.execute, args, media_file).add_done_callback(
+                    lambda job: GLib.idle_add(finish, job))
+                return
+            if op == "asset":
+                return self.reply(ident, "Reverb-Linux.tar.gz")
+            if op == "peer":
+                payload = json.loads(data)
+                action = payload["op"]
+                if action == "addresses":
+                    return self.reply(ident, peer.addresses())
+                if action == "close":
+                    if self.peer:
+                        self.peer.close()
+                        self.peer = None
+                    return self.reply(ident, "ok")
+                if action in ("listen", "connect") and not self.peer:
+                    self.peer = peer.Peer()
+                elif not self.peer or action not in ("read", "write", "accept"):
+                    raise ValueError("invalid peer")
+                self.pool.submit(self.peer.run, payload).add_done_callback(lambda job: GLib.idle_add(
+                    self.reply, ident, None if job.exception() else job.result()))
+                return
+            if op == "files":
+                files = {p.name: p.as_uri() for p in MEDIA.iterdir() if p.is_file() and not p.is_symlink()
+                         and p.suffix in AUDIO}
+                return self.reply(ident, json.dumps(files))
+            if op == "delete":
+                media_file(data).unlink(missing_ok=True)
+                return self.reply(ident, "ok")
+            if op == "browser":
+                if not re.fullmatch(r"https://(?:github\.com/cxyxlxdm/reverb/releases/tag/desktop-v\d+\.\d+\.\d+(?:-preview\.\d+)?|www\.bilibili\.com/video/BV[A-Za-z0-9]{10}|search\.bilibili\.com/all\?keyword=[^\s]+|music\.163\.com/\#/search/m/\?s=[^\s]+)", data):
+                    raise ValueError("invalid link")
+                Gtk.show_uri_on_window(self.window, data, 0)
+                return self.reply(ident, "ok")
+            if op == "reading":
+                return self.reply(ident, reading(json.loads(data)))
+            if op == "export":
+                payload = json.loads(data)
+                ext = payload["type"] if payload["type"] in ("opml", "txt", "md", "png") else "json"
+                paths = self.choose(Gtk.FileChooserAction.SAVE, "Reverb." + ext)
+                if paths:
+                    if ext == "png":
+                        Path(paths[0]).write_bytes(base64.b64decode(payload["text"], validate=True))
+                    else:
+                        Path(paths[0]).write_text(payload["text"], encoding="utf8")
+                return self.reply(ident, "ok" if paths else "")
+            if op in ("feed", "download", "music", "cast", "catalog"):
+                if op == "music":
+                    data = self.choose(Gtk.FileChooserAction.OPEN)
+                work = {"catalog": lambda payload: provider.catalog(payload, self.accounts), "cast": renderer.cast, "feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
+                self.pool.submit(work[op], data).add_done_callback(lambda job: GLib.idle_add(
+                    self.reply, ident, None if job.exception() else job.result()))
+                return
+        except (ET.ParseError, ValueError, OSError, KeyError, GLib.Error, TypeError, OverflowError):
+            pass
+        self.reply(ident, None)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    HOME.mkdir(parents=True, exist_ok=True)
+    MEDIA.mkdir(exist_ok=True)
+    lock = (HOME / ".lock").open("a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit(0)
+    for partial in MEDIA.glob("*.part"):
+        partial.unlink(missing_ok=True)
+    app = Reverb()
+    Gtk.main()
+    app.replies.put(None)
+    app.model.terminate()
+    app.model.wait()
+    app.login.clear()
+    app.playback.stop()
+    if app.offline:
+        app.offline.cancel()
+    if app.peer:
+        app.peer.close()
+    app.pool.shutdown(wait=False, cancel_futures=True)

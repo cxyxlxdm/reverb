@@ -734,3 +734,15 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H364 | [H-15](TROUBLESHOOTING-H-15.md) | Android 切换一级页时标题大小和左边距变化 |
 | H365 | [H-15](TROUBLESHOOTING-H-15.md) | iOS 音乐标题偏小、macOS 音阁窗口标题横移 |
 | H366 | [H-15](TROUBLESHOOTING-H-15.md) | 鸿蒙固定音乐等模块仍显示二级标题，其他首页保留空副标题 |
+| H367 | [H-15](TROUBLESHOOTING-H-15.md) | Windows 和 Linux 桌面自动化取到音频但播放时间不动 |
+| H368 | [H-15](TROUBLESHOOTING-H-15.md) | Windows 小屏幕任务栏遮挡播放进度 |
+| H369 | [H-15](TROUBLESHOOTING-H-15.md) | Windows 11 ARM 开始菜单抢占桌面测试焦点 |
+| H370 | [H-15](TROUBLESHOOTING-H-15.md) | Windows 和 Linux 桌面预览读取大 RSS 失败 |
+| H371 | [H-15](TROUBLESHOOTING-H-15.md) | 桌面预览备份的电台与印记无法和 Mac 互通 |
+| H372 | [H-15](TROUBLESHOOTING-H-15.md) | 桌面预览离线时更新检查过于频繁 |
+| H373 | [H-15](TROUBLESHOOTING-H-15.md) | 桌面预览升版误改 WebView2 版本与新窗口初始化类型错误 |
+| H374 | [H-15](TROUBLESHOOTING-H-15.md) | 无输出设备的云机无法创建 Windows 音频输出，Linux 首读进度可能为零 |
+| H375 | [H-15](TROUBLESHOOTING-H-15.md) | 用真实媒体时钟验证歌词和连播 |
+| H376 | [H-15](TROUBLESHOOTING-H-15.md) | 手机确认后网易云仍未登录，B 站投稿返回 412 |
+| H377 | [H-15](TROUBLESHOOTING-H-15.md) | 切歌后音频继续但歌词浮层消失 |
+| H378 | [H-15](TROUBLESHOOTING-H-15.md) | 桌面设置窗打不开、播放器入场尺寸漂移 |
