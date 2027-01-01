@@ -1,0 +1,115 @@
+#!/usr/bin/python3
+import base64
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener, Request
+
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("WebKit2", "4.1")
+from gi.repository import GLib, Gtk, WebKit2
+
+UI = Path(__file__).resolve().parent / "ui"
+PAGE = (UI / "index.html").as_uri()
+HOME = Path(GLib.get_user_data_dir()) / "reverb-desktop"
+LIBRARY = HOME / "library-v1.json"
+LIMIT = 8 << 20
+
+
+def check_url(url):
+    parts = urlsplit(url)
+    if parts.scheme not in ("https", "http") or not parts.hostname or parts.username is not None:
+        raise ValueError("HTTP(S) required")
+
+
+class Redirects(HTTPRedirectHandler):
+    max_redirections = 5
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_url(newurl)
+        if req.type == "https" and urlsplit(newurl).scheme != "https":
+            raise ValueError("HTTPS downgrade")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch(url):
+    check_url(url)
+    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.1"}), timeout=20) as stream:
+        data = stream.read(LIMIT + 1)
+        if len(data) > LIMIT:
+            raise ValueError("RSS too large")
+        return json.dumps(dict(url=stream.geturl(), body=base64.b64encode(data).decode("ascii")))
+
+
+class Reverb:
+    def __init__(self):
+        self.consent = False
+        self.pool = ThreadPoolExecutor(max_workers=2)
+        self.window = Gtk.Window(title="Reverb")
+        self.window.set_default_size(1100, 740)
+        self.window.set_size_request(760, 520)
+        self.window.set_icon_from_file(str(UI / "icon.png"))
+        self.window.connect("destroy", Gtk.main_quit)
+        context = WebKit2.WebContext.new_ephemeral()
+        context.connect("download-started", lambda _, download: download.cancel())
+        self.view = WebKit2.WebView.new_with_context(context)
+        self.view.get_settings().set_enable_write_console_messages_to_stdout(True)
+        self.view.connect("decide-policy", self.policy)
+        self.view.connect("context-menu", lambda *_: True)
+        self.view.connect("notify::title", lambda view, _: self.window.set_title(view.get_title() or "Reverb"))
+        manager = self.view.get_user_content_manager()
+        manager.connect("script-message-received::reverb", self.message)
+        manager.register_script_message_handler("reverb")
+        self.window.add(self.view)
+        self.view.load_uri(PAGE)
+        self.window.show_all()
+
+    def policy(self, view, decision, kind):
+        if kind == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION or (
+                kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION and
+                decision.get_navigation_action().get_request().get_uri() != PAGE):
+            decision.ignore()
+            return True
+        return False
+
+    def reply(self, ident, value):
+        if self.view.get_uri() == PAGE:
+            payload = json.dumps(dict(id=ident, value=value))
+            self.view.evaluate_javascript("window.receive(" + payload + ")", -1, None, None, None, None, None)
+        return False
+
+    def message(self, manager, result):
+        if self.view.get_uri() != PAGE:
+            return
+        req = json.loads(result.get_js_value().to_string())
+        ident, op, data = req["id"], req["op"], req["data"]
+        try:
+            if op == "load":
+                value = LIBRARY.read_text(encoding="utf8") if LIBRARY.exists() else "{}"
+                self.consent = json.loads(value).get("consent") == 1
+                return self.reply(ident, value)
+            if op == "save":
+                accepted = json.loads(data)["consent"] == 1
+                tmp = LIBRARY.with_suffix(".tmp")
+                tmp.write_text(data, encoding="utf8")
+                tmp.replace(LIBRARY)
+                self.consent = accepted
+                return self.reply(ident, "ok")
+            if op == "feed" and self.consent:
+                self.pool.submit(fetch, data).add_done_callback(lambda job: GLib.idle_add(
+                    self.reply, ident, None if job.exception() else job.result()))
+                return
+        except (ValueError, OSError, KeyError):
+            pass
+        self.reply(ident, None)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    HOME.mkdir(parents=True, exist_ok=True)
+    app = Reverb()
+    Gtk.main()
+    app.pool.shutdown(wait=False, cancel_futures=True)

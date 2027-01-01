@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src https: http:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Reverb</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="seeds.js"></script>
+<script defer src="strings.js"></script>
+<script defer src="feed.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<aside>
+  <header><img src="reverb.svg" alt=""><strong data-i="brand"></strong></header>
+  <nav><button id="discover" data-icon="compass" data-i="discover"></button>
+    <button id="recent" data-icon="clock" data-i="recent"></button></nav>
+  <h3 data-i="library"></h3>
+  <div id="subscriptions"></div>
+  <button id="about" data-icon="info" data-i="about"></button>
+</aside>
+<main>
+  <form><input type="search" id="query" maxlength="4096" autocomplete="off" required>
+    <button class="primary" data-i="add" id="add"></button></form>
+  <div id="notice" role="status" hidden></div>
+  <section id="content"></section>
+</main>
+<footer>
+  <div class="track"><img src="reverb.svg" alt=""><div><strong id="track"></strong><small id="show"></small></div></div>
+  <div class="transport">
+    <div class="controls">
+      <button id="back" data-icon="back"></button>
+      <button id="play" class="primary" data-icon="play"></button>
+      <button id="next" data-icon="next"></button>
+    </div>
+    <div class="timeline"><time id="elapsed">0:00</time><input id="seek" type="range" min="0" value="0" step="1"><time id="duration">0:00</time></div>
+  </div>
+  <select id="speed"><option>0.75×</option><option selected>1×</option><option>1.25×</option><option>1.5×</option><option>1.75×</option><option>2×</option></select>
+</footer>
+<dialog id="privacy"><img src="reverb.svg" alt=""><h1 data-i="welcome"></h1><p data-i="privacy"></p>
+  <div class="actions"><button id="decline" data-i="decline"></button><button id="agree" class="primary" data-i="agree"></button></div>
+  <p id="storageError" data-i="storage" hidden></p>
+</dialog>
+</body>
+</html>

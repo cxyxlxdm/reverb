@@ -1,0 +1,107 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Text.Json;
+
+sealed class Reverb : Form
+{
+    readonly WebView2 view = new() { Dock = DockStyle.Fill };
+    readonly string page = new Uri(Path.Combine(AppContext.BaseDirectory, "ui", "index.html")).AbsoluteUri;
+    readonly string home = Path.Combine(Environment.GetFolderPath(
+        Environment.SpecialFolder.LocalApplicationData), "Reverb", "Desktop");
+    readonly HttpClient client = new(new HttpClientHandler {
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
+        UseCookies = false, MaxAutomaticRedirections = 5
+    }) { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 8 << 20 };
+    bool consent;
+
+    [STAThread]
+    static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        Application.Run(new Reverb());
+    }
+
+    Reverb()
+    {
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.1");
+        Text = "Reverb";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        MinimumSize = new Size(780, 560);
+        ClientSize = new Size(1100, 740);
+        StartPosition = FormStartPosition.CenterScreen;
+        Controls.Add(view);
+        Shown += Start;
+        FormClosed += (_, _) => client.Dispose();
+    }
+
+    async void Start(object? sender, EventArgs e)
+    {
+        try {
+            Directory.CreateDirectory(home);
+            view.CreationProperties = new CoreWebView2CreationProperties {
+                UserDataFolder = Path.Combine(home, "WebView"), IsInPrivateModeEnabled = true
+            };
+            await view.EnsureCoreWebView2Async();
+            var browser = view.CoreWebView2;
+            browser.Settings.AreDevToolsEnabled = false;
+            browser.Settings.AreDefaultContextMenusEnabled = false;
+            browser.Settings.IsPasswordAutosaveEnabled = false;
+            browser.Settings.IsGeneralAutofillEnabled = false;
+            browser.NavigationStarting += (_, args) => args.Cancel = args.Uri != page;
+            browser.NewWindowRequested += (_, args) => args.Handled = true;
+            browser.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
+            browser.DownloadStarting += (_, args) => args.Cancel = true;
+            browser.DocumentTitleChanged += (_, _) => Text = browser.DocumentTitle;
+            browser.WebMessageReceived += Message;
+            browser.Navigate(page);
+        } catch (Exception error) {
+            MessageBox.Show(error.Message, "Reverb · Microsoft Edge WebView2");
+            Close();
+        }
+    }
+
+    async void Message(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (e.Source != page) return;
+        int id = 0;
+        string? value = null;
+        var file = Path.Combine(home, "library-v1.json");
+        try {
+            using var request = JsonDocument.Parse(e.TryGetWebMessageAsString());
+            var root = request.RootElement;
+            id = root.GetProperty("id").GetInt32();
+            var data = root.GetProperty("data").GetString()!;
+            switch (root.GetProperty("op").GetString()) {
+                case "load":
+                    value = File.Exists(file) ? File.ReadAllText(file) : "{}";
+                    using (var doc = JsonDocument.Parse(value))
+                        consent = doc.RootElement.TryGetProperty("consent", out var flag) && flag.GetInt32() == 1;
+                    break;
+                case "save":
+                    // 同一窗口的写入顺序必须和用户操作顺序一致，避免旧进度覆盖新进度。
+                    using (var doc = JsonDocument.Parse(data)) {
+                        bool accepted = doc.RootElement.GetProperty("consent").GetInt32() == 1;
+                        File.WriteAllText(file + ".tmp", data);
+                        File.Move(file + ".tmp", file, true);
+                        consent = accepted;
+                    }
+                    value = "ok";
+                    break;
+                case "feed" when consent:
+                    var url = new Uri(data);
+                    if (url.Scheme is not ("https" or "http") || url.UserInfo.Length != 0) break;
+                    using (var response = await client.GetAsync(url)) {
+                        response.EnsureSuccessStatusCode();
+                        var bytes = await response.Content.ReadAsByteArrayAsync();
+                        value = JsonSerializer.Serialize(new {
+                            url = response.RequestMessage!.RequestUri!.AbsoluteUri,
+                            body = Convert.ToBase64String(bytes)
+                        });
+                    }
+                    break;
+            }
+        } catch (Exception) { value = null; }
+        if (!IsDisposed && !view.IsDisposed)
+            view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, value }));
+    }
+}
