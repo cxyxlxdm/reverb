@@ -51,6 +51,11 @@
     await wait(()=>state.prefs.theme==='light','native-combo');
     if (!document.documentElement.classList.contains('light') || view!=='discover' || current?.media!==track)
       throw Error('main-state');
+    preferenceEvent({key:'action.custom'});
+    preferenceEvent({key:'templates',value:0});
+    if (await settings()!=='updated' || !editor || editor.draft.landing!=='mine') throw Error('editor');
+    preferenceEvent({key:'cancel'});
+    if (await settings()!=='updated' || editor) throw Error('editor-return');
     preferenceEvent({key:'fontScale',value:9});
     if (state.prefs.fontScale!==130 || parseFloat(getComputedStyle(document.documentElement).fontSize)<16)
       throw Error('font-scale');

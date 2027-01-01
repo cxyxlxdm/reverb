@@ -15,6 +15,8 @@ class Preferences(Gtk.Window):
         self.set_icon(owner.get_icon())
         self.notify = notify
         self.signature = None
+        self.editing = False
+        self.root_scroll = 0
         self.controls = {}
         self.styles = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.styles,
@@ -34,7 +36,10 @@ class Preferences(Gtk.Window):
     def key_pressed(self, _, event):
         if event.keyval == Gdk.KEY_Escape or (event.state & Gdk.ModifierType.CONTROL_MASK
                                              and event.keyval == Gdk.KEY_w):
-            self.close()
+            if self.editing and event.keyval == Gdk.KEY_Escape:
+                self.notify("cancel", None)
+            else:
+                self.close()
             return True
         return False
 
@@ -162,9 +167,15 @@ class Preferences(Gtk.Window):
                 key = next((k for k, w in self.controls.items() if w == focus), "theme")
                 scroll = self.scroll.get_vadjustment()
                 top = scroll.get_value()
+                if self.editing != spec["editing"]:
+                    self.editing = spec["editing"]
+                    if self.editing:
+                        self.root_scroll = top
+                    top = 0 if self.editing else self.root_scroll
+                    key = "templates" if self.editing else "action.custom"
                 self.signature = signature
                 self.build(groups)
-                self.controls.get(key, self.controls["theme"]).grab_focus()
+                self.controls.get(key, next(iter(self.controls.values()))).grab_focus()
                 GLib.idle_add(scroll.set_value, top)
             for group in groups:
                 for row in group["rows"]:

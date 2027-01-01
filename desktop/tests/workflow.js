@@ -45,6 +45,8 @@
     if (privacy.open) {
       const site=(cmd,url='https://music.163.com/',provider='netease')=>call('website',JSON.stringify({cmd,url,provider,hide:'Back',end:'Close'}));
       check(await call('login',JSON.stringify({cmd:'poll',provider:'netease'})).then(()=>false,()=>true),'qr-consent');
+      for (const op of ['preferences','contextMenu','importBackup'])
+        check(await call(op,'close').then(()=>false,()=>true),op+'-consent');
       check(await site('validate').then(()=>false,()=>true),'web-consent');
       check(await offlineTool({action:'cancel'}).then(()=>false,()=>true),'offline-consent');
       check(await rendererCall('describe',url).then(()=>false,()=>true),'cast-consent');
@@ -530,8 +532,17 @@
         localize();
         for (const k of Object.keys(sections)) library(k);
         check(preferenceModel().form.title===t('settings'),'settings-language');
+        const original=layout().join();
         layoutEditor();
-        sheet.close();
+        const edit=(key,i)=>preferenceModel().handlers.get(key)(i);
+        edit('templates',0);
+        check(editor.draft.landing==='mine' && layout().join()===original,'layout-draft');
+        edit('route.music',0);
+        check(editor.draft.items[1]==='music','layout-move');
+        edit('undo');
+        check(editor.draft.items[0]==='music','layout-undo');
+        edit('cancel');
+        check(!editor && layout().join()===original,'layout-cancel');
       }
       state.prefs.language=window.chrome?.webview?'system':'zh-Hans';
       localize();

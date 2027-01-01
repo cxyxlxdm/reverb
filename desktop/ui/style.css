@@ -382,7 +382,7 @@ main:has(form:not([hidden])) form { box-shadow:0 0 0 8px var(--paper) }
 #content[data-page=music] { overflow-x:clip }
 .barGhost { flex:none }
 .dissolve { color:var(--accent);position:fixed;bottom:0;left:0;width:100%;z-index:10;pointer-events:none }
-@keyframes presentSheet { from { opacity:0;transform:translateY(10px) scale(.98) } }
+@keyframes presentSheet { from { opacity:0;transform:translateY(10px) } }
 @keyframes presentBar { from { opacity:0;transform:translateY(100%) } }
 @media (prefers-reduced-motion:no-preference) {
   #sheet[open],#playerWindow[open],#previewSettings[open] { animation:presentSheet .2s ease-out }

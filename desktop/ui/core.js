@@ -167,7 +167,7 @@ function defaults() {
     downloads:[],tracks:[],lists:[],lyrics:[],stations:[],videos:[],searches:[],stats:[],listenStats:[],
     deviceId:Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),prefs:{
       theme:'system',accent:'celadon',fontScale:100,region:'auto',language:'system',
-      autoRefresh:false,autoCheck:false,onlineCatalog:false,art:false,scene:'daily',layouts:{},homes:{},skipBack:15,skipAhead:15,
+      autoRefresh:false,autoCheck:false,onlineCatalog:false,art:false,scene:'daily',layouts:{},homes:{},musicLanding:{},skipBack:15,skipAhead:15,
       speed:'1×',volume:1,mode:'order',collapsed:false,bilibili:true,radio:true,music:true
     }};
 }
@@ -280,6 +280,10 @@ function go(id) {
   if (switching)
     (view==='detail'?detailScroll:columnScroll).set(tab,$('main').scrollTop);
   tab=target;
+  if (switching && tab==='music') {
+    const landing=state.prefs.musicLanding[state.prefs.scene];
+    if (['online','local','mine'].includes(landing)) musicTab=landing;
+  }
   if (switching && columnDetails.has(tab)) {
     showFeed(columnDetails.get(tab));
     $('main').scrollTop=detailScroll.get(tab)||0;

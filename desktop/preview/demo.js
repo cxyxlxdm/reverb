@@ -121,7 +121,9 @@ function previewPreferences(form) {
     dialog.onclose=()=>preferenceEvent({key:'closed'});
     document.body.append(dialog);
   }
-  const top=dialog.scrollTop,focus=document.activeElement?.dataset.preference;
+  dialog.oncancel=event=>{if (form.editing) {event.preventDefault();preferenceEvent({key:'cancel'});}};
+  const top=dialog.dataset.editing===String(form.editing)?dialog.scrollTop:0,focus=document.activeElement?.dataset.preference;
+  dialog.dataset.editing=form.editing;
   dialog.replaceChildren(row(node('h2',form.title),action('close','close',closePreferences)));
   for (const section of form.groups) {
     const card=node('div','','settingsBox');
@@ -138,7 +140,7 @@ function previewPreferences(form) {
         card.append(field);
         continue;
       } else if (kind==='routes') {
-        field=picker([['',item.label],...item.options.map((name,i)=>[String(i),name])],'',v=>{if (v) change(+v);},key);
+        field=picker([['',item.label],...item.options.map((name,i)=>[String(i),name])],'',v=>{if (v) change(+v);},'moreActions');
       } else if (kind==='slider') {
         const slider=node('input'),text=node('span',item.options[value]);
         slider.type='range';slider.min=0;slider.max=item.options.length-1;slider.value=value;
@@ -152,7 +154,8 @@ function previewPreferences(form) {
         field.checked=value;
         field.onchange=()=>change(field.checked);
       } else if (kind==='text') field=node('small',value);
-      else field=action(key.slice('action.'.length),'right',()=>change(null));
+      else field=action(key.replace(/^action\./,''),'right',()=>change(null));
+      field.title=item.label;
       field.dataset.preference=key;
       field.setAttribute('aria-label',item.label);
       card.append(row(node('span',item.label),field));

@@ -67,7 +67,8 @@ sealed partial class Reverb
         readonly Panel scroll = new() { AutoScroll = true, Dock = DockStyle.Fill };
         readonly Dictionary<string, Control> fields = new();
         readonly Font heading;
-        bool updating;
+        bool updating, editing;
+        int rootScroll;
         string? signature;
 
         public PreferencesWindow(Action<string, object?> send)
@@ -87,6 +88,7 @@ sealed partial class Reverb
         {
             if (key == Keys.Escape || key == (Keys.Control | Keys.W)) {
                 if (ActiveControl is ComboBox combo && combo.DroppedDown) combo.DroppedDown = false;
+                else if (editing && key == Keys.Escape) notify("cancel", null);
                 else Close();
                 return true;
             }
@@ -103,7 +105,7 @@ sealed partial class Reverb
             updating = true;
             try {
                 if (layout != signature) {
-                    Build(groups);
+                    Build(groups, spec.GetProperty("editing").GetBoolean());
                     signature = layout;
                 }
                 bool dark = spec.GetProperty("dark").GetBoolean();
@@ -168,10 +170,16 @@ sealed partial class Reverb
             return strip;
         }
 
-        void Build(JsonElement[] groups)
+        void Build(JsonElement[] groups, bool editLayout)
         {
             var focus = fields.FirstOrDefault(kv => kv.Value.ContainsFocus).Key ?? "theme";
             int top = -scroll.AutoScrollPosition.Y;
+            if (editing != editLayout) {
+                editing = editLayout;
+                if (editing) rootScroll = top;
+                top = editing ? 0 : rootScroll;
+                focus = editing ? "templates" : "action.custom";
+            }
             scroll.SuspendLayout();
             try {
                 scroll.AutoScrollPosition = Point.Empty;

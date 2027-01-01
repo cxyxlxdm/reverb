@@ -220,6 +220,7 @@ async function start() {
   setInterval(periodic,60000);
 }
 async function init() {
+  matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>settings(false));
   state=defaults();
   localize();
   $('form').onsubmit=submit;
@@ -244,7 +245,7 @@ async function init() {
     if ((e.ctrlKey || e.metaKey) && e.key===',') {e.preventDefault();return settings();}
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key==='Escape' && view!=='player') {
-      if (['detail','settings'].includes(view) || (view==='library' && ['stats','footprints'].includes(section) && tab==='library')) goBack();
+      if (view==='detail' || (view==='library' && ['stats','footprints'].includes(section) && tab==='library')) goBack();
       else if (view==='library') $('.siteHeading [data-action=goBack]')?.click();
     }
     if (e.code==='Space' && current && e.target.tagName!=='BUTTON') {e.preventDefault();select(current);}

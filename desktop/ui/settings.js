@@ -42,28 +42,74 @@ function pref(key,value) {
   else if (sheet.open || ['theme','accent','fontScale','speed','autoRefresh','autoCheck'].includes(key)) save();
   else changed();
 }
+// Keep the editor draft local until Save. Page changes reuse the native settings window.
+let editor=null;
 function layoutEditor() {
-  const {scene,layouts,homes}=state.prefs;
-  const items=layout().slice();
-  const update=()=>{
-    layouts[scene]=items;
-    if (!items.includes(homes[scene])) homes[scene]=items[0];
+  const {scene,musicLanding}=state.prefs;
+  editor={scene,undo:[],draft:{items:layout().slice(),home:home(),landing:musicLanding[scene]||'last'}};
+  return settings(false);
+}
+function editorModel() {
+  const {scene,undo,draft}=editor;
+  const {items}=draft;
+  const handlers=new Map(),groups=[];
+  function action(key,fn) {
+    handlers.set(key,fn);
+    return {key,kind:'action',label:t(key)};
+  }
+  function menu(key,label,ids,fn,selected) {
+    handlers.set(key,i=>{if (Number.isInteger(i) && ids[i]) fn(ids[i]);});
+    return {key,label,options:ids.map(t),kind:selected?'choice':'routes',value:ids.indexOf(selected)};
+  }
+  function change(update) {
+    const next={...draft,items:items.slice()};
+    update(next);
+    if (!next.items.includes(next.home)) next.home=next.items[0];
+    if (JSON.stringify(next)===JSON.stringify(draft)) return;
+    undo.push(draft);
+    editor.draft=next;
+    settings(false);
+  }
+  const back=()=>{editor=null;settings(false);};
+  function commit(reset) {
+    const p=state.prefs;
+    if (reset) {
+      p.layouts={};p.homes={};p.musicLanding={};
+    } else {
+      p.layouts[scene]=items;p.homes[scene]=draft.home;p.musicLanding[scene]=draft.landing;
+    }
+    editor=null;
     save();
-    refreshView();
-    layoutEditor();
-  };
-  const lines=[row(node('span',t('home')),keys(items,home(),v=>{homes[scene]=v;update();},'home'))];
-  for (const [i,key] of items.entries()) {
-    const line=row(node('strong',t(key)));
-    if (i>0) line.append(action('moveUp','up',()=>{items.splice(i-1,0,...items.splice(i,1));update();}));
-    if (items.length>1) line.append(action('removeRoute','close',()=>{items.splice(i,1);update();}));
-    lines.push(line);
+    if (!layout().includes(tab)) go(home());
+    else refreshView();
   }
-  if (items.length<5) {
-    const add=group(...routes.filter(key=>enabled(key)&&!items.includes(key)).map(key=>command(key,()=>{items.push(key);update();},'soft')));
-    lines.push(node('h3',t('pin')),add);
-  }
-  modal('custom',...lines,command('reset',()=>{state.prefs.layouts={};state.prefs.homes={};changed();}));
+  const presets={musicFirst:['music','inbox','discover','library'],podcastsFirst:['inbox','discover','library'],
+    minimal:['inbox','music'],classic:scenes.daily};
+  const tools=[menu('templates',t('templates'),Object.keys(presets).filter(k=>k!=='musicFirst'||enabled('music')),key=>{
+    change(d=>{d.items=presets[key].filter(enabled);d.home=d.items[0];d.landing=key==='musicFirst'?'mine':'last';});
+  }),menu('home',t('home'),items,id=>change(d=>{d.home=id;}),draft.home)];
+  if (items.includes('music')) tools.push(menu('musicLanding',t('musicLanding'),['last','online','local','mine'],
+    id=>change(d=>{d.landing=id;}),draft.landing));
+  groups.push({label:t(scene)+'  ·  '+items.length+' / 5',rows:tools,help:''});
+  const order=items.map((id,i)=>{
+    const actions=[];
+    if (i) actions.push('moveUp');
+    if (i<items.length-1) actions.push('moveDown');
+    if (items.length===1) return {key:'only',kind:'text',label:t(id),value:t('home')};
+    actions.push('removeRoute');
+    return menu('route.'+id,t(id),actions,key=>change(d=>{
+      d.items.splice(i,1);
+      if (key!=='removeRoute') d.items.splice(key==='moveUp'?i-1:i+1,0,id);
+    }));
+  });
+  if (items.length<5) order.push(menu('addRoute',t('addRoute'),routes.filter(id=>enabled(id)&&!items.includes(id)),
+    id=>change(d=>d.items.push(id))));
+  groups.push({label:t('pin'),rows:order,help:''});
+  const buttons=[action('saveLayout',()=>commit(false)),action('cancel',back)];
+  if (undo.length) buttons.push(action('undo',()=>{editor.draft=undo.pop();settings(false);}));
+  buttons.push(menu('reset',t('reset'),['cancel','reset'],id=>{if (id==='reset') commit(true);}));
+  groups.push({label:t('custom'),rows:buttons,help:''});
+  return {handlers,groups};
 }
 function opml() {
   const doc=document.implementation.createDocument(null,'opml');
@@ -292,7 +338,7 @@ function preferenceModel() {
   }
   function link(title,action) {
     const key='action.'+title;
-    handlers.set(key,()=>{closePreferences();action();});
+    handlers.set(key,()=>{if (action!==layoutEditor) closePreferences();action();});
     return {key,label:t(title),kind:'action'};
   }
   const info=(key,value)=>({key,label:t(key),kind:'text',value});
@@ -330,7 +376,8 @@ function preferenceModel() {
     modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),node('p',t('devicesPrivacy')),node('p',t('localTools')),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);
-  return {handlers,form:{title:t('settings'),groups,dark:p.theme==='dark'||(p.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches),
+  const model=editor?editorModel():{handlers,groups};
+  return {handlers:model.handlers,form:{title:t(editor?'custom':'settings'),editing:!!editor,groups:model.groups, dark:p.theme==='dark'||(p.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches),
     accent:getComputedStyle(document.documentElement).getPropertyValue('--fill').trim()}};
 }
 async function accountPanel(name) {
@@ -340,11 +387,12 @@ async function accountPanel(name) {
   } catch {notice('loginError');}
 }
 function preferenceEvent({key,value}) {
-  if (key==='closed') {preferencesOpen=false;lastPreferences='';return;}
+  if (key==='closed') {editor=null;preferencesOpen=false;lastPreferences='';return;}
   if (!state.consent || !preferencesOpen) return;
   preferenceModel().handlers.get(key)?.(value);
 }
 function closePreferences() {
+  editor=null;
   preferencesOpen=false;
   lastPreferences='';
   if (typeof bridge==='undefined') return $('#previewSettings')?.close();
@@ -364,4 +412,3 @@ async function settings(raise=true) {
     notice('storage');
   }
 }
-matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>settings(false));
