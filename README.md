@@ -1,6 +1,6 @@
 # Reverb · 余音
 
-[Windows and Linux desktop preview](docs/DESKTOP.md) · Listen offline, annotate transcripts, manage playlists, sync over LAN and cast to DLNA players. Try the offline UI preview on a Mac. Test builds are separate from stable releases.
+[Windows and Linux desktop preview](docs/DESKTOP.md) · Listen offline, annotate transcripts, manage playlists, sync over LAN and cast to DLNA players. Browse Bilibili and NetEase Cloud Music in the app. Try the offline UI preview on a Mac. Test builds are separate from stable releases.
 
 English · [简体中文](README.zh-CN.md) · [中文构建指南](docs/BUILD.zh-CN.md)
 
