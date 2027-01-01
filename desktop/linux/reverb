@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener, Request
 
 import peer
+import renderer
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
@@ -205,6 +206,8 @@ class Reverb:
                 return self.reply(ident, "ok")
             if not self.consent:
                 return self.reply(ident, None)
+            if op == "asset":
+                return self.reply(ident, "Reverb-Linux.tar.gz")
             if op == "peer":
                 payload = json.loads(data)
                 action = payload["op"]
@@ -230,7 +233,7 @@ class Reverb:
                 media_file(data).unlink(missing_ok=True)
                 return self.reply(ident, "ok")
             if op == "browser":
-                if not re.fullmatch(r"https://(?:www\.bilibili\.com/video/BV[A-Za-z0-9]{10}|search\.bilibili\.com/all\?keyword=[^\s]+|music\.163\.com/\#/search/m/\?s=[^\s]+)", data):
+                if not re.fullmatch(r"https://(?:github\.com/cxyxlxdm/reverb/releases/tag/desktop-v\d+\.\d+\.\d+(?:-preview\.\d+)?|www\.bilibili\.com/video/BV[A-Za-z0-9]{10}|search\.bilibili\.com/all\?keyword=[^\s]+|music\.163\.com/\#/search/m/\?s=[^\s]+)", data):
                     raise ValueError("invalid link")
                 Gtk.show_uri_on_window(self.window, data, 0)
                 return self.reply(ident, "ok")
@@ -246,10 +249,10 @@ class Reverb:
                     else:
                         Path(paths[0]).write_text(payload["text"], encoding="utf8")
                 return self.reply(ident, "ok" if paths else "")
-            if op in ("feed", "download", "music"):
+            if op in ("feed", "download", "music", "cast"):
                 if op == "music":
                     data = self.choose(Gtk.FileChooserAction.OPEN)
-                work = {"feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
+                work = {"cast": renderer.cast, "feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
                 self.pool.submit(work[op], data).add_done_callback(lambda job: GLib.idle_add(
                     self.reply, ident, None if job.exception() else job.result()))
                 return

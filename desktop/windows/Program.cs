@@ -140,9 +140,16 @@ sealed partial class Reverb : Form
                     break;
                 case "browser" when consent:
                     if (!System.Text.RegularExpressions.Regex.IsMatch(data,
-                        @"\Ahttps://(?:www\.bilibili\.com/video/BV[A-Za-z0-9]{10}|search\.bilibili\.com/all\?keyword=[^\s]+|music\.163\.com/\#/search/m/\?s=[^\s]+)\z")) break;
+                        @"\Ahttps://(?:github\.com/cxyxlxdm/reverb/releases/tag/desktop-v\d+\.\d+\.\d+(?:-preview\.\d+)?|www\.bilibili\.com/video/BV[A-Za-z0-9]{10}|search\.bilibili\.com/all\?keyword=[^\s]+|music\.163\.com/\#/search/m/\?s=[^\s]+)\z")) break;
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(data) { UseShellExecute = true });
                     value = "ok";
+                    break;
+                case "asset" when consent:
+                    value = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ?
+                        "Reverb-Windows-arm64.zip" : "Reverb-Windows-x64.zip";
+                    break;
+                case "cast" when consent:
+                    value = await Cast(data);
                     break;
                 case "peer" when consent:
                     value = await Pair(data);

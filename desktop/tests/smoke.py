@@ -124,6 +124,17 @@ def run(app, stage):
 
 
 class FixtureHandler(SimpleHTTPRequestHandler):
+    def do_POST(self):
+        from xml.etree import ElementTree
+        action = self.headers["SOAPACTION"].strip('"').split("#")[-1]
+        assert self.path == "/control" and action in ("SetAVTransportURI", "Play", "Pause", "Stop")
+        doc = ElementTree.fromstring(self.rfile.read(int(self.headers["Content-Length"])))
+        if action == "SetAVTransportURI":
+            assert doc.find(".//CurrentURI").text == "https://example.org/test?a=1&b=2"
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(("<" + action + "Response/>").encode())
+
     def do_GET(self):
         if self.path != "/audio.wav":
             return super().do_GET()
@@ -144,6 +155,10 @@ class FixtureHandler(SimpleHTTPRequestHandler):
 
 
 def fixture(root):
+    (root / "renderer.xml").write_text("""<root xmlns="urn:schemas-upnp-org:device-1-0">
+    <device><friendlyName>Desk</friendlyName><serviceList><service>
+    <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
+    <controlURL>/control</controlURL></service></serviceList></device></root>""", encoding="utf8")
     (root / "feed.xml").write_text("""<?xml version="1.0"?>
     <rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel><title>Every echo lingers</title>
     <item><title>A walk by the sea</title><guid>sea-1</guid>

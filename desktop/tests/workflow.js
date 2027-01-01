@@ -35,6 +35,7 @@
     check(atom.episodes[0].media === url.replace('feed.xml','audio.wav'),'atom');
     await until(() => privacy.open || $('.tile'),'load');
     if (privacy.open) {
+      check(await rendererCall('describe',url).then(()=>false,()=>true),'cast-consent');
       check(await peerIO('addresses').then(()=>false,()=>true),'peer-consent');
       check(await readingFile('load','x').then(()=>false,()=>true),'reading-consent');
       check(await call('feed',url).then(() => false, () => true),'consent');
@@ -43,6 +44,20 @@
       $('#agree').click();
       await until(() => $('.tile'),'catalog');
       {
+      const asset=await call('asset');
+      const releases=['v9.0.0','desktop-v0.10.1-preview.2','desktop-v0.9.0',desktopTag].map(tag_name=>
+        ({tag_name,assets:[{name:asset,state:'uploaded'}]}));
+      check(nextRelease(releases,asset)==='desktop-v0.10.1-preview.2' && !nextRelease(releases,'other') &&
+        !nextRelease(releases.slice(3),asset),'desktop-update');
+      const deviceUrl=url.replace('feed.xml','renderer.xml');
+      const xml=await rendererCall('describe',deviceUrl);
+      const device=description(deviceUrl,xml);
+      check(device.name==='Desk','renderer');
+      let blocked=false;
+      try {description(deviceUrl,xml.replace('/control','http://example.org/control'));} catch {blocked=true;}
+      check(blocked,'renderer-host');
+      for (const action of ['SetAVTransportURI','Play','Pause','Stop'])
+        await transportAction(device,action,'https://example.org/test?a=1&b=2');
       document.title='TEST-WAIT-pair';
       await peerIO('connect','127.0.0.1:SYNC_PORT');
       await peerIO('write','余音'.repeat(100000));

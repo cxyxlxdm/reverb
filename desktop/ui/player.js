@@ -326,6 +326,7 @@ function playerPage(key='titlePlayback') {
   if (view!=='player') previous=view;
   playerTab=key;
   navigate('player',t('titlePlayback'),[
+    ...(casting || (!current.online && !isAudius(current.media) && webUrl(current.media))?[action('cast','cast',castPanel,!!casting)]:[]),
     action('shareMoment','share',()=>sharePoster(current,'',current.live?undefined:audio?.currentTime??current.position??0)),
     action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)]);
   const pages=['titlePlayback','details'];

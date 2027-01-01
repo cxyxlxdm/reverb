@@ -121,7 +121,10 @@ async function openFeed(show,add=false,refresh=false) {
     const feed=await getFeed(source);
     if (request!==generation) return;
     feed.art ||= show.art;
-    if (existing) state.feeds[state.feeds.indexOf(existing)]=feed;
+    if (existing) {
+      const index=state.feeds.findIndex(f=>f.source===source);
+      if (index!==-1) state.feeds[index]=feed;
+    }
     else if (add) state.feeds.unshift(feed);
     if (existing || add) save();
     showFeed(feed);
@@ -204,6 +207,8 @@ async function start() {
   current=state.history[0];
   setupPlayer();
   go(home());
+  periodic();
+  setInterval(periodic,60000);
 }
 async function init() {
   state=defaults();

@@ -20,7 +20,7 @@ sealed partial class Reverb
             socket?.Dispose();
             lifetime.Dispose();
         }
-        static bool Local(IPAddress ip)
+        public static bool Local(IPAddress ip)
         {
             byte[] b = ip.GetAddressBytes();
             return b.Length == 4 && (b[0] is 10 or 127 || b[0] == 192 && b[1] == 168 ||

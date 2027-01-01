@@ -103,6 +103,7 @@ def main():
     elif sys.platform == "linux":
         shutil.copy2(BASE / "linux/reverb", OUT)
         shutil.copy2(BASE / "linux/peer.py", OUT)
+        shutil.copy2(BASE / "linux/renderer.py", OUT)
     else:
         return
     dist = BASE / "dist"

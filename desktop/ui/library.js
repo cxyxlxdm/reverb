@@ -211,17 +211,18 @@ function episodes(entries,parent=content,byDate=false) {
   parent.append(list);
   more();
 }
-async function refreshFeeds(addresses) {
+async function refreshFeeds(addresses,automatic=false) {
   if (busy || !state.consent) return;
   busy=true;
   const owner=state;
   const urls=[...new Set(addresses.map(url=>webUrl(url)).filter(Boolean))];
   let failed=0;
-  notice('loading');
+  if (!automatic) notice('loading');
   async function worker() {
-    while (urls.length && owner===state && state.consent) {
+    while (urls.length && owner===state && state.consent && (!automatic || state.prefs.autoRefresh)) {
       const source=urls.shift();
       const before=state.feeds.find(f=>f.source===source);
+      if (automatic && !before) continue;
       try {
         const feed=await getFeed(source);
         if (owner!==state || !state.consent) return;
@@ -235,8 +236,8 @@ async function refreshFeeds(addresses) {
   try {
     await Promise.all([worker(),worker(),worker()]);
     if (owner!==state) return;
-    if (view==='inbox' || view==='library') refreshView();
-    if (await save()) notice(failed?'failCount':'done',failed?' · '+failed:'');
+    if (!sheet.open && (view==='inbox' || view==='library') && (!automatic || !$('main').scrollTop)) refreshView();
+    if (await save() && !automatic) notice(failed?'failCount':'done',failed?' · '+failed:'');
   } finally {busy=false;}
 }
 function inbox() {

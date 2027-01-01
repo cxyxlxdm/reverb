@@ -42,6 +42,7 @@ function label(el, key) {
   el.setAttribute('aria-label', t(key));
 }
 Object.assign(paths,{
+  cast:'M3 16a5 5 0 0 1 5 5M3 11a10 10 0 0 1 10 10M3 6V4h18v15h-4M3 21v-1',
   share:'M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2',
   gear:'M10 2h4l.7 2.5 2.5 1.4 2.5-.7 2 3.5-1.8 2v2.6l1.8 2-2 3.5-2.5-.7-2.5 1.4L14 22h-4l-.7-2.5-2.5-1.4-2.5.7-2-3.5 1.8-2v-2.6l-1.8-2 2-3.5 2.5.7 2.5-1.4ZM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
   left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7', close:'M5 5l14 14M19 5L5 19',
@@ -156,7 +157,7 @@ function defaults() {
     downloads:[],tracks:[],lists:[],lyrics:[],stations:[],videos:[],searches:[],stats:[],listenStats:[],
     deviceId:Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),prefs:{
       theme:'system',accent:'celadon',size:'14',region:systemLocale<2?'cn':'us',language:'system',
-      onlineCatalog:false,art:false,scene:'daily',layouts:{},homes:{},skipBack:15,skipAhead:15,
+      autoRefresh:false,autoCheck:false,onlineCatalog:false,art:false,scene:'daily',layouts:{},homes:{},skipBack:15,skipAhead:15,
       speed:'1×',volume:1,mode:'order',collapsed:false,bilibili:true,radio:true,music:true
     }};
 }
