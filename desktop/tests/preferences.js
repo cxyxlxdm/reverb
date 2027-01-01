@@ -76,6 +76,8 @@
     if (await settings()!=='updated' || !navEditor || navEditor.draft.landing!=='mine') throw Error('navEditor');
     preferenceEvent({key:'cancel'});
     if (await settings()!=='updated' || navEditor) throw Error('navEditor-return');
+    preferenceEvent({key:'fontScale',value:0});
+    if (palette().scale!==.85) throw Error('minimum-font-scale');
     preferenceEvent({key:'fontScale',value:9});
     if (state.prefs.fontScale!==130 || palette().scale!==1.3)
       throw Error('font-scale');

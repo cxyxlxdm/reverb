@@ -53,6 +53,9 @@ class MediaCell(Gtk.Button):
         super().__init__()
         self.item, self.send = item, send
         self.held = False
+        self.hover = self.hover_start = self.hover_from = self.hover_goal = 0
+        self.hover_tick = 0
+        self.connect('state-flags-changed', self.hover_changed)
         self.press_timer = 0
         self.preview = None
         self.set_relief(Gtk.ReliefStyle.NONE)
@@ -69,6 +72,28 @@ class MediaCell(Gtk.Button):
             self.get_accessible().set_role(Atk.Role.SLIDER)
         if item['passive']:
             self.get_accessible().set_role(Atk.Role.IMAGE)
+
+    def hover_changed(self, widget, previous):
+        target = int(bool(widget.get_state_flags() & Gtk.StateFlags.PRELIGHT))
+        if target == self.hover_goal:
+            return
+        self.hover_from, self.hover_goal = self.hover, target
+        if not widget.get_settings().get_property("gtk-enable-animations"):
+            self.hover = target
+            widget.queue_draw()
+            return
+        self.hover_start = GLib.get_monotonic_time()
+        if not self.hover_tick:
+            self.hover_tick = widget.add_tick_callback(self.hover_frame)
+
+    def hover_frame(self, widget, clock):
+        t = min(1, max(0, (clock.get_frame_time()-self.hover_start)/180000))
+        self.hover = self.hover_goal + (self.hover_from-self.hover_goal)*(1-t)**3
+        widget.queue_draw()
+        if t < 1:
+            return True
+        self.hover_tick = 0
+        return False
 
     def update_cell(self, item, spec, artwork):
         colors = {k: spec[k] for k in ('accent', 'fill', 'muted', 'ink', 'paper', 'toolbar', 'panel')}
@@ -183,17 +208,17 @@ class MediaCell(Gtk.Button):
             color('fill')
             cr.arc(w/2,h/2,min(w,h)/2-1,0,2*pi)
             cr.fill()
-        if d['picked'] or hover or role == 'action':
+        if d['picked'] or self.hover and role != 'tile' or role == 'action':
             primary = d.get('primary')
             bg = 'fill' if primary else 'accent' if d['picked'] or role == 'action' else 'ink'
-            color(bg, 1 if primary else .12 if d['picked'] else .06)
+            color(bg, 1 if primary else .12 if d['picked'] else .06 if role=='action' else .06*self.hover)
             rounded(cr,0,1,w,h-2,10)
             cr.fill()
         if self.pic:
             self.paint_cover(cr, d, color, text)
         for line in d['lines']:
             text(line['text'],line['rect'],line['size'],'muted' if line['sub'] else
-                 'accent' if d['current'] or (role == 'tile' and hover) else 'ink',not line['sub'])
+                 'accent' if d['current'] else 'ink',not line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']
             pad = 27 if d['picking'] else 8
@@ -229,6 +254,15 @@ class MediaCell(Gtk.Button):
     def paint_cover(self, cr, d, color, text):
         x,y,w,h = d['image']
         cr.save()
+        if d['role']=='tile':
+            # Leave room in the native cell for the 1.01 hover scale and shadow.
+            inset = 3 - self.hover * .005 * (w-6)
+            x,y,w,h=x+inset,y+inset,w-2*inset,h-2*inset
+            for i in range(7,0,-1):
+                radius=i*(1+self.hover)
+                color('black',(.10+.12*self.hover)*(8-i)/28)
+                rounded(cr,x-radius,y+3+3*self.hover-radius,w+2*radius,h+2*radius,d['radius']+radius)
+                cr.fill()
         if d['art']=='record':
             for factor,ink in [(.5,'#232527'),(.44,'#353539'),(.42,'#19191b'),(.2,'accent'),(.04,'paper')]:
                 color(ink)

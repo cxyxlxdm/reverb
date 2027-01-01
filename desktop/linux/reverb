@@ -227,10 +227,11 @@ class Reverb:
             menu.destroy()
 
         style = Gtk.CssProvider()
+        radius = 10 if menu.is_composited() else 0
         size = round(13 * palette['scale'])
         style.load_from_data(f"""
             menu {{background:{palette['panel']};border:1px solid alpha({palette['ink']},.12);
-                    border-radius:10px;padding:5px;}}
+                    border-radius:{radius}px;padding:5px;}}
             menuitem {{color:{palette['ink']};font-size:{size}px;padding:5px 12px;border-radius:6px;}}
             menuitem.danger {{color:#e24d47;}} menuitem:disabled {{color:{palette['muted']};}}
             menuitem:hover {{color:white;background:{palette['fill']};}}
@@ -253,13 +254,14 @@ class Reverb:
             menu.append(item)
         menu.connect("selection-done", done)
         menu.show_all()
-        if spec.get("point"):
-            rect = Gdk.Rectangle()
-            rect.x, rect.y = spec["point"]
-            rect.width = rect.height = 1
-            menu.popup_at_rect(Gdk.get_default_root_window(), rect, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
+        trigger = getattr(anchor, 'popup_event', None)
+        anchor.popup_event = None
+        if spec.get("point") and trigger:
+            menu.popup_at_pointer(trigger)
         else:
-            menu.popup_at_widget(anchor, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
+            right = anchor.bounds[0] > self.main_controls.width / 2
+            menu.popup_at_widget(anchor, Gdk.Gravity.SOUTH_EAST if right else Gdk.Gravity.SOUTH_WEST,
+                                 Gdk.Gravity.NORTH_EAST if right else Gdk.Gravity.NORTH_WEST, trigger)
             if anchor.has_focus():
                 menu.select_first(True)
 
@@ -302,7 +304,7 @@ class Reverb:
     def preferences_command(self, data):
         if data == "close":
             if self.preferences:
-                self.preferences.destroy()
+                self.preferences.close()
                 self.window.present()
             return "ok"
         spec = json.loads(data)
@@ -391,6 +393,10 @@ class Reverb:
             if op == "contextMenu":
                 return self.item_menu(ident, json.loads(data))
             if op == "preferences":
+                if data == "close" and self.preferences:
+                    self.preferences.connect("destroy", lambda *_: self.reply(ident, "ok"))
+                    self.preferences_command(data)
+                    return
                 return self.reply(ident, self.preferences_command(data))
             if op == "importBackup":
                 return self.reply(ident, self.import_backup(data))

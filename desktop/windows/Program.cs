@@ -161,7 +161,9 @@ sealed partial class Reverb : Form
         if (spec.TryGetProperty("point",out var point) && point.ValueKind == JsonValueKind.Array)
             menu.Show(new Point(point[0].GetInt32(), point[1].GetInt32()));
         else {
-            menu.Show(anchor, new Point(0,anchor.Height));
+            if (anchor.Left > view.Width/2)
+                menu.Show(anchor,new Point(anchor.Width,anchor.Height),ToolStripDropDownDirection.BelowLeft);
+            else menu.Show(anchor,new Point(0,anchor.Height));
             if (anchor.Focused) menu.Items[0].Select();
         }
         return await result.Task;
@@ -222,7 +224,7 @@ sealed partial class Reverb : Form
                     value = await ItemMenu(data);
                     break;
                 case "preferences" when consent:
-                    value = ShowPreferences(data);
+                    value = await ShowPreferences(data);
                     break;
                 case "importBackup" when consent:
                     value = ReadBackup(data);

@@ -21,7 +21,7 @@ sealed partial class Reverb
     Rectangle oldLine,wave;
     int reserve;
     long fade,appear,wavePhase,sheetStart;
-    int sheetOffset;
+    int sheetOffset, returnFocus;
     readonly System.Windows.Forms.Timer ripple=new(){Interval=42};
     readonly List<(float x,float y,float vx,float vy,float size,Color color,int life,int delay)> shards=new();
 
@@ -170,6 +170,9 @@ sealed partial class Reverb
     }
     void Frame(string data) {
         var next=JsonNode.Parse(data)!.AsObject();
+        bool returning=frame!=null && Str(frame,"modal")!="" && Str(next,"modal")=="";
+        if(frame!=null && Str(frame,"modal")=="" && Str(next,"modal")!="")
+            returnFocus=mainFields.FirstOrDefault(pair=>pair.Value.Widget.Focused).Key;
         Text=Str(next,"title");
         if(frame!=null)foreach(var row in next["body"]!.AsArray()) {
             if(Str(row!,"type")!="lyrics" || row!["cells"]!=null)continue;
@@ -207,6 +210,7 @@ sealed partial class Reverb
         frame=next;
         if(frame.ContainsKey("restore"))top=Num(frame,"restore");
         LayoutScene();
+        if(returning && ContainsFocus && mainFields.TryGetValue(returnFocus,out var target)) target.Widget.Focus();
         Post(new{mounted=mainFields.Select(p=>new object[]{p.Key,p.Value.Kind}).ToArray()});
         if((Text.StartsWith("TEST-PASS") || Text.StartsWith("TEST-FAIL")) && Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE")!=null &&
            Environment.GetEnvironmentVariable("REVERB_TEST_VIEW")=="1") CaptureTest();

@@ -10,10 +10,15 @@ sealed partial class Reverb
         Post(new { preference = new { key, value } });
     }
 
-    string ShowPreferences(string data)
+    async Task<string> ShowPreferences(string data)
     {
         if (data == "close") {
-            preferences?.Close();
+            if (preferences is { } closing) {
+                var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                closing.FormClosed += (_,_) => closed.TrySetResult(true);
+                closing.Close();
+                await closed.Task;
+            }
             Activate();
             return "ok";
         }

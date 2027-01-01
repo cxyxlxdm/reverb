@@ -73,6 +73,9 @@ sealed partial class Reverb
         readonly Action<string,object?> send;
         readonly System.Windows.Forms.Timer hold = new() { Interval = 500 };
         bool held, hover;
+        readonly System.Windows.Forms.Timer hoverTimer = new() { Interval = 16 };
+        long hoverStart;
+        float highlight, highlightFrom;
         float? preview;
         int N(string name) => item.GetProperty(name).GetInt32();
         bool Flag(string name) => item.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
@@ -81,6 +84,13 @@ sealed partial class Reverb
         public MediaCell(Action<string,object?> notify)
         {
             send = notify;
+            hoverTimer.Tick += (_,_) => {
+                float t=Math.Min(1,(Environment.TickCount64-hoverStart)/180f);
+                float target=hover ? 1 : 0;
+                highlight=target+(highlightFrom-target)*MathF.Pow(1-t,3);
+                if (t>=1) hoverTimer.Stop();
+                Invalidate();
+            };
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
             DoubleBuffered = true;
@@ -116,11 +126,24 @@ sealed partial class Reverb
         }
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { hold.Dispose(); picture?.Dispose(); }
+            if (disposing) { hold.Dispose(); hoverTimer.Dispose(); picture?.Dispose(); }
             base.Dispose(disposing);
         }
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover=true; Invalidate(); }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover=false; Invalidate(); }
+        void HoverChanged(bool value)
+        {
+            hover=value;
+            if (!SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast) {
+                hoverTimer.Stop();
+                highlight=hover?1:0;
+                Invalidate();
+                return;
+            }
+            highlightFrom=highlight;
+            hoverStart=Environment.TickCount64;
+            hoverTimer.Start();
+        }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); HoverChanged(true); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); HoverChanged(false); }
         float Fraction(int x) => Math.Clamp((float)x/Math.Max(1,Width),0,1);
         protected override void OnMouseDown(MouseEventArgs e)
         {
@@ -219,14 +242,24 @@ sealed partial class Reverb
                 int side=Math.Min(w,h)-2;
                 g.FillEllipse(circle,(w-side)/2,(h-side)/2,side,side);
             }
-            if (hover || Flag("picked") || role=="action") {
+            if (highlight>0 && role!="tile" || Flag("picked") || role=="action") {
                 using var path=Round(0,1,w,h-2,10);
-                using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("picked")?30:15,
+                using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("picked")?30:role=="action"?15:(int)(15*highlight),
                     Flag("primary") ? solid : Flag("picked") || role=="action" ? accent : ink));
                 g.FillPath(bg,path);
             }
             if (item.TryGetProperty("image",out var image)) {
-                var rect=BoundsOf(image);
+                RectangleF rect=BoundsOf(image);
+                if(role=="tile") {
+                    float inset=3-highlight*.005f*(rect.Width-6);
+                    rect.Inflate(-inset,-inset);
+                    for(int i=7;i>0;i--) {
+                        float r=i*(1+highlight);
+                        using var layer=Round(rect.X-r,rect.Y+3+3*highlight-r,rect.Width+2*r,rect.Height+2*r,N("radius")+r);
+                        using var shadow=new SolidBrush(Color.FromArgb((int)((26+30*highlight)*(8-i)/28),Color.Black));
+                        g.FillPath(shadow,layer);
+                    }
+                }
                 if (imageKey=="record") {
                     foreach (var (factor,color) in new[]{(1f,Color.FromArgb(35,37,39)),(.88f,Color.DimGray),
                         (.84f,Color.FromArgb(25,25,27)),(.4f,accent),(.08f,BackColor)}) {
@@ -261,7 +294,7 @@ sealed partial class Reverb
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    sub?muted:Flag("current") || role=="tile" && hover?accent:ink,!sub);
+                    sub?muted:Flag("current")?accent:ink,!sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");

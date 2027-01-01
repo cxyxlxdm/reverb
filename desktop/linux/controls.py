@@ -19,14 +19,16 @@ def window_motion(window):
     window.set_opacity(.02)
     start = None
     closing = False
+    running = True
 
     def tick(widget, clock):
-        nonlocal start
+        nonlocal start, running
         start = start or clock.get_frame_time()
         progress = min(1, (clock.get_frame_time() - start) / (110000 if closing else 180000))
         widget.set_opacity(1-progress**2 if closing else 1-(1-progress)**3)
         if progress < 1:
             return True
+        running = False
         if closing:
             GLib.idle_add(widget.destroy)
         return False
@@ -35,7 +37,8 @@ def window_motion(window):
         nonlocal closing, start
         if not closing:
             closing, start = True, None
-            widget.add_tick_callback(tick)
+            if not running:
+                widget.add_tick_callback(tick)
         return True
 
     window.add_tick_callback(tick)
@@ -109,6 +112,7 @@ class MainControls(Gtk.Overlay):
         self.fields, self.requested = {}, set()
         self.updating = False
         self.spec = None
+        self.return_focus = None
         self.width = self.height = 0
         self.wave = self.underline = None
         self.sheet_start = self.sheet_offset = 0
@@ -128,7 +132,20 @@ class MainControls(Gtk.Overlay):
         self.view.connect("scroll-event", self.wheel, None)
         self.view.connect("button-press-event", self.outside)
         self.distance = self.tick = self.settle = 0
-        self.reduced = not Gtk.Settings.get_default().get_property("gtk-enable-animations")
+        settings = Gtk.Settings.get_default()
+        self.reduced = not settings.get_property("gtk-enable-animations")
+        signal = settings.connect("notify::gtk-enable-animations", self.motion_setting)
+        self.connect("destroy", lambda *_: settings.disconnect(signal))
+
+    def motion_setting(self, settings, _):
+        self.reduced = not settings.get_property("gtk-enable-animations")
+        if self.reduced:
+            self.shards.clear()
+            self.start = self.appear = self.sheet_start = self.distance = 0
+            if self.destination is not None:
+                self.lyric_top, self.destination = self.destination, None
+        if self.spec:
+            self.layout()
 
     def outside(self, _, e):
         if self.spec and self.spec['modal'] and not self.inside(e.x, e.y, self.box):
@@ -156,6 +173,9 @@ class MainControls(Gtk.Overlay):
                 row['cells']=old['cells']
                 if old['active']>=0:row['cells'][old['active']]['current']=False
                 if row['active']>=0:row['cells'][row['active']]['current']=True
+        returning = prev and prev['modal'] and not spec['modal']
+        if prev and not prev['modal'] and spec['modal']:
+            self.return_focus = next((k for k,w in self.fields.items() if w.has_focus()), None)
         changed = not prev or prev['page'] != spec['page']
         if not prev or not prev['modal']:
             self.saved_top=self.top
@@ -191,6 +211,8 @@ class MainControls(Gtk.Overlay):
             self.top = spec['restore']
         if self.width:
             self.layout()
+        if returning and self.return_focus in self.fields:
+            self.fields[self.return_focus].grab_focus()
 
     def scrolled(self, adjustment):
         if self.updating or not self.spec:
@@ -561,6 +583,8 @@ class MainControls(Gtk.Overlay):
         kind, ident = item["kind"], item["id"]
 
         def send(event, value=None):
+            if event in ("click", "context"):
+                widget.popup_event = Gtk.get_current_event()
             if not self.updating and ident in self.fields:
                 self.send(dict(id=ident, event=event, value=value, revision=widget.revision))
 
