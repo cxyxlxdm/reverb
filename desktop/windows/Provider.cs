@@ -101,7 +101,7 @@ sealed partial class Reverb
             bar.Controls.Add(host);
             Add(Read("hide"), () => DismissSite(false));
             Add(Read("end"), () => DismissSite(true));
-            site.CreationProperties = new WebView2CreationProperties {
+            site.CreationProperties = new CoreWebView2CreationProperties {
                 UserDataFolder = Path.Combine(home, "PrivateSite", name), IsInPrivateModeEnabled = true
             };
             panel.Controls.Add(site);
