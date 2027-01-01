@@ -77,6 +77,25 @@
       check($('.siteHeadline') && $('.episode'),'music-return');
     }
     await ready(()=>$('.episode[data-native=media]') && $('.line .icon[data-native=media]'),'native-list');
+    // Inspect the native viewport, not stale bindings from the first frame.
+    const tabs=$(name==='bilibili'?'.biliTabs':'.musicTabs');
+    const extra=Array.from({length:70},(_,i)=>node('p',String(i)));
+    const forward=receive;
+    let bottom;
+    receive=message=>{
+      if (message.mounted) {
+        const ids=new Map(message.mounted);
+        if (ids.has(extra.at(-1).key)) bottom=ids;
+      }
+      forward(message);
+    };
+    content.append(...extra);
+    $('main').scrollTop=50000;
+    await ready(()=>bottom,'scroll-to-end');
+    check(bottom.has(tabs.children[0].key) && !bottom.has(extra[0].key),'fixed-tabs');
+    receive=forward;
+    extra.forEach(el=>el.remove());
+    $('main').scrollTop=0;
     check(!audio,'unexpected-playback');
     await save();
     document.title='TEST-PASS-'+name;

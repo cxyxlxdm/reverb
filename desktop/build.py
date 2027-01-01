@@ -25,7 +25,7 @@ def deb(dist):
 Version: 0.7.0~preview2
 Architecture: all
 Maintainer: Reverb <noreply@github.com>
-Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, nodejs (>= 18), gir1.2-gtk-3.0, libsecret-tools, gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
+Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, nodejs (>= 18), gir1.2-gtk-3.0, librsvg2-common, libsecret-tools, gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
 Description: Reverb desktop podcast player (preview)
 """, encoding="utf8")
         shutil.copytree(OUT, root / "usr/lib/reverb-desktop")

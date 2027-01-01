@@ -36,7 +36,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3-gi python3-gi-cairo nodejs gir1.2-gtk-3.0 libsecret-tools gnome-keyring gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav fonts-noto-cjk xvfb xauth xdotool imagemagick dbus-x11 pulseaudio
+          sudo apt-get install -y --no-install-recommends python3-gi python3-gi-cairo nodejs gir1.2-gtk-3.0 librsvg2-common libsecret-tools gnome-keyring gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav fonts-noto-cjk xvfb xauth xdotool imagemagick dbus-x11 pulseaudio
       - name: Package and compare extracted files
         run: python3 desktop/build.py
       - name: Test the Windows window
