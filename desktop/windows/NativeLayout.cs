@@ -298,9 +298,9 @@ sealed partial class Reverb
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
                 if(type=="channel") {
-                    int side=Math.Min(180,width/3), startY=y;
-                    int infoX=x+side+28, infoWidth=width-side-28;
-                    cells.Add((list[0]!,new(x,y,side,side),false));
+                    int artSide=Math.Min(180,width/3), startY=y;
+                    int infoX=x+artSide+28, infoWidth=width-artSide-28;
+                    cells.Add((list[0]!,new(x,y,artSide,artSide),false));
                     for(int index=1;index<=2;index++) {
                         var line=list[index]!;
                         int linesHeight=Math.Min(Measure(line,infoWidth)+4,Num(line,"size")*(index==1?5:2));
@@ -320,7 +320,7 @@ sealed partial class Reverb
                         cells.Add((list[index]!,new(infoX,y,infoWidth,linesHeight),false));
                         y+=linesHeight+12;
                     }
-                    y=Math.Max(startY+side,y-12)+32;
+                    y=Math.Max(startY+artSide,y-12)+32;
                     continue;
                 }
                 // The module selector and tabs stay above the list's scroll viewport.
