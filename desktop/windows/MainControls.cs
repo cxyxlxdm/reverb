@@ -29,6 +29,7 @@ sealed partial class Reverb
     {
         var field = mainFields[id];
         mainFields.Remove(id);
+        if (field.Widget.ContainsFocus && !view.IsDisposed && !Disposing) view.Focus();
         field.Widget.Dispose();
         field.Font?.Dispose();
     }

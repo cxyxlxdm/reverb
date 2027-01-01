@@ -438,6 +438,7 @@ async function lyricsPage(box) {
   const lines=node('div','','lyricLines'),selected=new Set();
   let picking=false;
   const selectLines=command('selected',()=>setPicking(true),'soft');
+  selectLines.textContent=t('excerptLyrics');
   const excerpt=command('shareLyrics',()=>{
     const rows=cues.filter(cue=>selected.has(cue));
     sharePoster(entry,rows.map(c=>c.text).join('\n'),rows[0].at,true);

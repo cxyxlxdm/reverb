@@ -61,6 +61,14 @@ sealed partial class Reverb
         JsonElement item;
         Color ink, accent, muted;
         string role = "", imageKey = "";
+        // Decode bundled images only once. Each new visible cell owns a
+        // clone so disposing a scrolled-out row cannot invalidate its siblings.
+        static Bitmap Bundled(string name) {
+            using var original = Image.FromFile(Path.Combine(AppContext.BaseDirectory,"ui",name));
+            return new Bitmap(original, new Size(512,512));
+        }
+        static readonly Lazy<Bitmap> guide = new(() => Bundled("icon.png"));
+        static readonly Lazy<Bitmap> mountain = new(() => Bundled("mountain_echo.jpg"));
         Bitmap? picture;
         readonly Action<string,object?> send;
         readonly System.Windows.Forms.Timer hold = new() { Interval = 500 };
@@ -99,9 +107,7 @@ sealed partial class Reverb
                         using var decoded = Image.FromStream(ms);
                         picture = new Bitmap(decoded);
                     } else if (key != "record") {
-                        using var decoded = Image.FromFile(Path.Combine(AppContext.BaseDirectory,"ui",
-                            key == "guide" ? "icon.png" : "mountain_echo.jpg"));
-                        picture = new Bitmap(decoded, new Size(512,512));
+                        picture = (Bitmap)(key == "guide" ? guide : mountain).Value.Clone();
                     }
                     imageKey = key;
                 }

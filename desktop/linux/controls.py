@@ -185,7 +185,12 @@ class MainControls(Gtk.Overlay):
         try:
             wanted = {item["id"] for item in items}
             for ident in list(self.fields.keys() - wanted):
-                self.fields.pop(ident).destroy()
+                old = self.fields.pop(ident)
+                # A clicked native button can open a page dialog. Keep Esc,
+                # Return and keyboard focus in that dialog when its invoker goes.
+                if old.is_focus():
+                    self.view.grab_focus()
+                old.destroy()
             for item in items:
                 ident = item["id"]
                 if ident not in self.fields:

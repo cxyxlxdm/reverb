@@ -71,9 +71,12 @@ class MediaCell(Gtk.Button):
             self.get_accessible().set_role(Atk.Role.IMAGE)
 
     def update_cell(self, item, spec, artwork):
+        colors = {k: spec[k] for k in ('accent', 'muted', 'ink', 'paper', 'toolbar', 'panel')}
+        if self.item == item and getattr(self, 'colors', None) == colors:
+            return
         self.pic = artwork.image(item['art']) if 'art' in item else None
         self.item = item
-        self.colors = {k: spec[k] for k in ('accent', 'muted', 'ink', 'paper', 'toolbar', 'panel')}
+        self.colors = colors
         self.queue_draw()
 
     def key(self, _, e):

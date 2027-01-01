@@ -9,15 +9,16 @@ const desktopControls=(()=>{
   let focus=null;
   const selector=mediaSelector+',nav button,nav select,aside button,#query,main input[type=search],main select,main .segments button,.musicPages button,.musicTabs button,#playerWindow input[type=range]';
   function spec(el,frame) {
+    if (frame && !frame.contains(el)) return;
     const r=el.getBoundingClientRect();
     if (r.width<15 || r.height<8 || r.bottom<=0 || r.top>=innerHeight || r.left<0 || r.right>innerWidth+1) return;
-    if (frame && !frame.contains(el)) return;
     // Do not put a native child on top of a sticky header or a clipped list.
     const media=el.matches(mediaSelector);
     let top=r.top,bottom=r.bottom;
     const list=el.closest('.lyricLines,.queueRows');
-    if (list) {
-      const bounds=list.getBoundingClientRect();
+    const viewport=list || (media && !frame && el.closest('main'));
+    if (viewport) {
+      const bounds=viewport.getBoundingClientRect();
       top=Math.max(top,bounds.top);
       bottom=Math.min(bottom,bounds.bottom);
     }
@@ -62,7 +63,7 @@ const desktopControls=(()=>{
     const frame=$('#sheet[open]')||$('#privacy[open]')||$('#playerWindow[open]');
     const fields=[],next=new Map();
     if (!document.body.inert && !document.hidden && (!frame || frame.id==='playerWindow' || frame.classList.contains('queueSheet'))) {
-      for (const el of document.querySelectorAll(selector)) {
+      for (const el of (frame||document).querySelectorAll(selector)) {
         const item=spec(el,frame);
         if (!item) continue;
         fields.push(item);
