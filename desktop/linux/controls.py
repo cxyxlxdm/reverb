@@ -81,7 +81,6 @@ class MainControls(Gtk.Overlay):
         widget.style_key = None
         widget.css = Gtk.CssProvider()
         widget.get_style_context().add_provider(widget.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        widget.get_accessible().set_name(item["label"])
         widget.connect("key-press-event", self.key, send)
         widget.connect("scroll-event", self.wheel, send)
         self.add_overlay(widget)
@@ -115,6 +114,9 @@ class MainControls(Gtk.Overlay):
         kind = item["kind"]
         w.bounds = tuple(item[k] for k in ("x", "y", "w", "h"))
         w.set_sensitive(not item["disabled"])
+        w.get_accessible().set_name(item["label"])
+        if kind in ("segment", "music", "side") and w.get_label() != item["label"]:
+            w.set_label(item["label"])
         if kind == "search":
             w.set_placeholder_text(item["placeholder"])
             if w.revision <= item["revision"] and w.get_text() != item["value"]:

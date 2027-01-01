@@ -497,7 +497,7 @@ function playerPage(key='titlePlayback') {
       const page=node('div','','lyricsPane');
       box.append(page,title);
       lyricsPage(page);
-    } else {box.append(cover,title);chapterArc(cover,current);}
+    } else box.append(cover,title);
     if (musicPages) {
       toolbar.lastChild.prepend(action('details','info',()=>playerPage('details')));
       tabs.classList.add('musicPages');
@@ -522,7 +522,7 @@ function playerPage(key='titlePlayback') {
       const track=node('div','','largeTrack');
       track.append(seekbar,row(position,total));
       if (current.chapters || /(^|\n)\d+:\d\d/.test(current.summary||''))
-        box.append(command('chapters',()=>playerPage('chapters'),'soft'));
+        box.append(chapterEntry(cover,entry));
       box.append(track);
       transport.prepend(action('prevEp','prev',()=>advance(-1)));
       transport.append(action('nextEp','skip',()=>advance(1)));

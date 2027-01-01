@@ -292,8 +292,15 @@ async function cues(container,kind) {
 
 // Like ChapterArc.swift, use aligned local chapters only. Opening the cover
 // must not start a network request or change the current media.
-async function chapterArc(cover,entry) {
-  if (!entry.chapters || entry.live || !state.prefs.chapterArc) return;
+function chapterEntry(cover,entry) {
+  const open=command('chapters',()=>playerPage('chapters'),'chapterEntry');
+  const caption=node('span',t('chapters'));
+  open.replaceChildren(caption,glyph('down'));
+  open.title=t('chapters');
+  if (entry.chapters && cover.isConnected) chapterArc(cover,entry,open,caption);
+  return open;
+}
+async function chapterArc(cover,entry,open,caption) {
   const key=readingKey(entry,'chapters');
   let rows;
   try {
@@ -306,11 +313,23 @@ async function chapterArc(cover,entry) {
   outline.width=outline.height=620;
   outline.setAttribute('aria-hidden','true');
   const ctx=outline.getContext('2d');
-  if (!ctx?.roundRect) return;
+  const showArc=state.prefs.chapterArc && ctx?.roundRect;
   const name=node('span'),clock=node('span');
   badge.append(name,clock);
-  cover.append(outline,badge);
+  if (showArc) cover.append(outline,badge);
   let active=-1,timeout;
+  // Bound the popup even for very long chapter files. The first action always
+  // opens the full searchable list, with its download and export controls.
+  if (typeof bridge!=='undefined') open.onclick=event=>{
+    const start=Math.max(0,Math.min(active-9,rows.length-20));
+    const actions=[command('chapters',()=>playerPage('chapters')),
+      button((state.prefs.chapterArc?'✓  ':'')+t('chapterArc'),()=>pref('chapterArc',!state.prefs.chapterArc))];
+    for (const [offset,row] of rows.slice(start,start+20).entries()) {
+      const text=row.text.replace(/[\r\n\t]+/g,' ').slice(0,64);
+      actions.push(button((start+offset===active?'✓  ':'')+time(row.at)+'   '+text,()=>seek(row.at)));
+    }
+    return itemMenu(event,actions);
+  };
   cover.progress=(position,total)=>{
     let lo=0,hi=rows.length;
     while (lo<hi) {
@@ -319,10 +338,15 @@ async function chapterArc(cover,entry) {
     }
     const i=lo-1;
     const end=rows[i+1]?.at??total;
-    outline.hidden=badge.hidden=i<0 || end<=position || (total>0 && rows[rows.length-1].at>=total);
-    if (outline.hidden) {active=-1;return;}
-    if (active!==i) {
-      active=i;
+    const valid=i>=0 && (total<=0 || rows[rows.length-1].at<total);
+    const index=valid?i:-1;
+    const changed=active!==index;
+    if (changed) caption.textContent=valid?rows[i].text:t('chapters');
+    active=index;
+    if (!showArc) return;
+    outline.hidden=badge.hidden=!valid || end<=position;
+    if (outline.hidden) return;
+    if (changed) {
       name.textContent=rows[i].text;
       name.hidden=false;
       clearTimeout(timeout);

@@ -421,6 +421,11 @@
       await until(()=>$('.chapterBadge:not([hidden])') && $('.inkWave') &&
         $('#expandedSeek')?.dataset.native==='range','chapter-arc-slider');
       check($('.chapterBadge').textContent.includes('1/1'),'chapter-count');
+      check($('.chapterEntry span').textContent==='Sea','chapter-title');
+      pref('chapterArc',false);
+      await until(()=>$('.chapterEntry span')?.textContent==='Sea','chapter-title-without-arc');
+      check(!$('.chapterBadge'),'arc-disabled');
+      pref('chapterArc',true);
       playerPage('transcript');
       await until(()=>document.querySelectorAll('.cue').length===2,'vtt-fetch');
       const follow=$('[data-action=followText]');
