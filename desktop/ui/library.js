@@ -1,6 +1,6 @@
 'use strict';
 
-let range='all', budget=0, onlyOffline=false, musicTab='local', playlist='', busy=false;
+let hideFinished=false, range='all', budget=0, onlyOffline=false, musicTab='local', playlist='', busy=false;
 const jobs=new Map();
 const allEpisodes=()=>unique(state.feeds.flatMap(feedEntries),'media').sort((a,b)=>b.date-a.date);
 const duration=e=>String(e.total||e.duration||0).split(':').reduce((n,p)=>n*60+Number(p),0);
@@ -53,6 +53,7 @@ async function eraseFile(entry) {
   state.downloads=state.downloads.filter(e=>e.id!==entry.id);
   if (entry.local) {
     for (const key of ['tracks','favorites','queue','history']) state[key]=state[key].filter(e=>e.media!==entry.media);
+    state.lyrics=state.lyrics.filter(item=>item.media!==entry.media);
     for (const list of state.lists) list.items=list.items.filter(id=>id!==entry.media);
     state.notes=state.notes.filter(n=>n.entry.media!==entry.media);
     state.stamps=state.stamps.filter(n=>n.entry.media!==entry.media);
@@ -79,14 +80,17 @@ function options(e) {
     changed();
   }));
   if (e.source) actions.push(command('expand',()=>{sheet.close();openFeed({source:e.source});}));
-  if (e.local) {
+  if (e.local || isAudius(e.media)) {
     actions.push(command('addList',()=>choosePlaylist([e])));
     if (playlist && section==='music') actions.push(command('removeEntry',()=>{
       const list=state.lists.find(l=>l.name===playlist);
-      if (list) list.items=list.items.filter(id=>id!==e.media);
+      if (list) {
+        list.items=list.items.filter(id=>id!==e.media);
+        list.online=list.online?.filter(item=>item.media!==e.media);
+      }
       changed();
     }));
-    actions.push(command('delete',()=>removeFile(e),'danger'));
+    if (e.local) actions.push(command('delete',()=>removeFile(e),'danger'));
   } else if (!e.live && !e.guide && !e.online && !isAudius(e.media)) {
     const file=findEntry(state.downloads,e);
     actions.push(file?command('eraseFile',()=>removeFile(file),'danger'):
@@ -122,15 +126,17 @@ function episodes(entries,parent=content,byDate=false) {
       item.append(details);
       const line=row(item);
       line.classList.add('line');
-      if (view==='library' && section==='queue') {
+      const playingList=view==='library' && section==='music' && musicTab==='mine' &&
+        state.lists.find(l=>l.name===playlist);
+      if (view==='library' && (section==='queue' || playingList)) {
+        const order=playingList?playingList.items:state.queue;
         for (const [key,name,delta] of [['moveUp','up',-1],['moveDown','down',1]]) {
-          const index=state.queue.indexOf(e);
+          const index=order.indexOf(playingList?e.media:e);
           const move=action(key,name,()=>{
-            state.queue.splice(index,1);
-            state.queue.splice(index+delta,0,e);
+            order.splice(index+delta,0,...order.splice(index,1));
             changed();
           });
-          move.disabled=index+delta<0||index+delta>=state.queue.length;
+          move.disabled=index+delta<0||index+delta>=order.length;
           line.append(move);
         }
       }
@@ -186,9 +192,10 @@ function inbox() {
   const limits=picker([['0',t('budget')],...[10,20,30,45,60].map(n=>[n,n+' '+t('minutes')])],budget,v=>{budget=+v;inbox();},'budget');
   const entries=allEpisodes().filter(e=>{
     const left=duration(e)-(findEntry(state.history,e)?.position||0);
-    return (!onlyOffline || localUri(e)) && (!budget || (left>0 && left<=budget*60*parseFloat(state.prefs.speed)));
+    return (!hideFinished || !state.played.includes(e.media)) && (!onlyOffline || localUri(e)) && (!budget || (left>0 && left<=budget*60*parseFloat(state.prefs.speed)));
   });
-  content.append(row(node('h2',t('inbox')+' · '+entries.length),offline,limits));
+  const unfinished=command('unplayedOnly',()=>{hideFinished=!hideFinished;inbox();},hideFinished?'active':'');
+  content.append(row(node('h2',t('inbox')+' · '+entries.length),unfinished,offline,limits));
   if (entries.length) episodes(entries,content,true);
   else content.append(node('p',t('noSubs')));
 }
@@ -196,14 +203,25 @@ function showNotes(key,box,media) {
   const records=key==='notes'?state.notes:state.stamps;
   const rows=records.filter(n=>!media || n.entry.media===media);
   if (!rows.length) box.append(node('p',t('emptyList')));
+  if (key==='notes' && rows.length) box.append(command('notesText',async()=>{
+    const text=rows.map(n=>[n.entry.show,n.entry.title,time(n.at)+'  '+n.text].filter(Boolean).join('\n')).join('\n\n');
+    try {if (await call('export',JSON.stringify({type:'txt',text}))) notice('saved');}
+    catch {notice('storage');}
+  },'soft'));
   for (const item of rows) {
     const jump=button('',()=>replay(item.entry,item.at),'record');
     jump.disabled=!item.entry.media;
     jump.append(node('strong',(item.entry.media?time(item.at)+'   ':'')+(key==='notes'?item.text:t(item.text))),
       node('small',new Date(item.date).toLocaleDateString()+' · '+item.entry.title));
-    box.append(row(jump,action('delete','close',()=>confirmAction('delete',()=>{
+    const line=row(jump);
+    if (key==='notes') line.append(action('edit','note',()=>ask('edit',text=>{
+      item.text=text;
+      changed();
+    },item.text)));
+    line.append(action('delete','close',()=>confirmAction('delete',()=>{
       records.splice(records.indexOf(item),1);changed();
-    }))));
+    })));
+    box.append(line);
   }
 }
 function period(which) {
@@ -295,6 +313,8 @@ function radio(heading) {
 }
 function choosePlaylist(entries) {
   const add=list=>{
+    // 在线歌单只保存公开曲目的元信息。取消收藏不会影响歌单。
+    list.online=unique([...(list.online||[]),...entries.filter(e=>isAudius(e.media))],'media');
     list.items=[...new Set([...list.items,...entries.map(e=>e.media)])];
     changed();
   };
@@ -336,10 +356,16 @@ function music(heading) {
     }))));
     for (const item of state.lists) content.append(row(button(item.name+' · '+item.items.length,()=>{
       playlist=item.name;refreshView();
-    },item===list?'active':''),action('delete','close',()=>confirmAction('delete',()=>{
+    },item===list?'active':''),action('rename','note',()=>ask('rename',name=>{
+      if (state.lists.some(l=>l!==item && l.name===name)) return notice('badName');
+      if (item===list) playlist=name;
+      item.name=name;
+      changed();
+    },item.name)),action('delete','close',()=>confirmAction('delete',()=>{
       state.lists.splice(state.lists.indexOf(item),1);playlist='';changed();
     }))));
-    entries=list?list.items.map(media=>findEntry(state.tracks,{media})).filter(Boolean):state.favorites.filter(e=>e.local || e.online || isAudius(e.media));
+    const tracks=new Map([...state.tracks,...(list?.online||[])].map(e=>[e.media,e]));
+    entries=list?list.items.map(media=>tracks.get(media)).filter(Boolean):state.favorites.filter(e=>e.local || e.online || isAudius(e.media));
     content.append(node('h3',list?.name||t('favorites')));
   } else content.append(node('small',t('copied')));
   const box=node('div'),field=node('input');
@@ -350,7 +376,9 @@ function music(heading) {
     const chosen=new Set();
     const submit=command('addList',()=>choosePlaylist([...chosen]),'primary');
     submit.disabled=true;
-    box.replaceChildren(submit,command('cancel',refreshView));
+    box.replaceChildren(command('allSelected',()=>{
+      for (const input of box.querySelectorAll('input')) {input.checked=true;input.onchange();}
+    }),submit,command('cancel',refreshView));
     for (const e of entries.filter(e=>matches(field.value,e.title))) {
       const check=node('input');check.type='checkbox';
       check.onchange=()=>{if(check.checked) chosen.add(e);else chosen.delete(e);submit.disabled=!chosen.size;};
@@ -359,7 +387,7 @@ function music(heading) {
       box.append(label);
     }
   });
-  pick.hidden=entries.some(e=>!e.local);
+  pick.hidden=!entries.length;
   content.append(row(field,pick),box);
   field.oninput();
 }

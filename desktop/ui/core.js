@@ -170,7 +170,7 @@ const speedOptions = ['0.5×','0.75×','1×','1.25×','1.5×','1.75×','2×','2.
 const findEntry = (list,e) => list.find(item=>item.media===e.media);
 function defaults() {
   return {schemaVersion:2,consent:1,feeds:[],history:[],favorites:[],queue:[],notes:[],stamps:[],played:[],
-    downloads:[],tracks:[],lists:[],stations:[],videos:[],searches:[],stats:[],prefs:{
+    downloads:[],tracks:[],lists:[],lyrics:[],stations:[],videos:[],searches:[],stats:[],prefs:{
       theme:'system',accent:'celadon',size:'14',region:systemLocale<2?'cn':'us',language:'system',
       onlineCatalog:false,art:false,scene:'daily',layouts:{},homes:{},skipBack:15,skipAhead:15,
       speed:'1×',volume:1,mode:'order',collapsed:false,bilibili:true,radio:true,music:true

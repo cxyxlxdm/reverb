@@ -36,8 +36,8 @@ function setupPlayer() {
   if (navigator.mediaSession) {
     for (const [name,fn] of Object.entries({play:()=>{if (current && (!audio || audio.paused)) select(current);},
       pause:()=>audio?.pause(),nexttrack:()=>advance(1),previoustrack:()=>advance(-1),
-      seekto:d=>seek(d.seekTime),seekbackward:()=>seek(audio.currentTime-state.prefs.skipBack),
-      seekforward:()=>seek(audio.currentTime+state.prefs.skipAhead)})) {
+      seekto:d=>seek(d.seekTime),seekbackward:()=>seek((audio?.currentTime??current?.position??0)-state.prefs.skipBack),
+      seekforward:()=>seek((audio?.currentTime??current?.position??0)+state.prefs.skipAhead)})) {
       try {navigator.mediaSession.setActionHandler(name,fn);} catch {}
     }
   }
@@ -99,6 +99,7 @@ function timeline() {
     if (active!==old) {
       old?.classList.remove('current');
       active?.classList.add('current');
+      if (active && playerTab==='lyrics' && !audio?.paused) active.scrollIntoView({block:'center',behavior:'smooth'});
     }
   }
 }
@@ -293,6 +294,53 @@ async function cues(container,key) {
     filter.oninput();
   } catch {container.replaceChildren(node('p',t('network')));}
 }
+function parseLrc(text) {
+  const offset=Number(text.match(/\[offset:([+-]?\d+)\]/i)?.[1]||0)/1000;
+  const result=[];
+  for (const line of text.split(/\r?\n/)) {
+    const words=line.replace(/^(\[\d+:\d+(?:\.\d+)?\])+/,'').trim();
+    if (!words) continue;
+    for (const match of line.matchAll(/\[(\d{1,3}):(\d{2}(?:\.\d{1,3})?)\]/g)) {
+      if (result.length>=5000) throw Error();
+      result.push({at:Math.max(0,+match[1]*60+Number(match[2])+offset),text:words});
+    }
+  }
+  return result.sort((a,b)=>a.at-b.at);
+}
+function lyricsPage(box) {
+  const entry=current;
+  const record=findEntry(state.lyrics,entry);
+  const controls=group(command('importLrc',()=>{
+    const input=node('input');
+    input.type='file';
+    input.accept='.lrc';
+    input.onchange=async()=>{
+      const file=input.files[0];
+      if (!file) return;
+      try {
+        if (file.size>512*1024) throw Error();
+        const text=await file.text();
+        if (!parseLrc(text).length) throw Error();
+        if (!box.isConnected || current!==entry) return;
+        state.lyrics=[{media:entry.media,text},...state.lyrics.filter(n=>n.media!==entry.media)];
+        changed();
+      } catch {notice('noLyrics');}
+    };
+    input.click();
+  },'soft'));
+  box.append(controls);
+  if (!record) return box.append(node('p',t('noLyrics')));
+  controls.append(action('delete','close',()=>confirmAction('delete',()=>{
+    state.lyrics=state.lyrics.filter(n=>n!==record);
+    changed();
+  })));
+  for (const cue of parseLrc(record.text)) {
+    const item=button(cue.text,()=>replay(entry,cue.at),'cue');
+    item.dataset.cue=cue.at;
+    box.append(item);
+  }
+  timeline();
+}
 function playerPage(key='titlePlayback') {
   if (!current) return;
   if (view!=='player') previous=view;
@@ -300,6 +348,7 @@ function playerPage(key='titlePlayback') {
   navigate('player',t('titlePlayback'),[action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)]);
   const pages=['titlePlayback','details'];
   if (!current.live && current.transcript) pages.push('transcript');
+  if (current.local) pages.push('lyrics');
   const pane=node('div','','player'+(night?' night':''));
   const box=node('section','','reading');
   const tabs=group(...pages.map(k=>command(k,()=>playerPage(k),k===key?'active':'')));
@@ -316,7 +365,8 @@ function playerPage(key='titlePlayback') {
     if (target) playerPage(target);
     horizontal=0;swipeLock=Date.now()+400;
   };
-  if (key==='details') {
+  if (key==='lyrics') lyricsPage(box);
+  else if (key==='details') {
     box.append(node('h2',t('details')),node('p',current.summary||t('noDetails')));
   } else if (key==='notes' || key==='footprints') showNotes(key,box,current.media);
   else if (key!=='titlePlayback') cues(box,key);
