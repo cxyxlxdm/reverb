@@ -6,6 +6,7 @@ import os
 import threading
 import wave
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -56,7 +57,15 @@ def title(pid):
 
 def run(app, stage):
     exe = app / ("Reverb.exe" if WINDOWS else "reverb")
-    proc = subprocess.Popen([exe], cwd=app)
+    env = os.environ.copy()
+    arm = WINDOWS and env.get("RUNNER_ARCH") == "ARM64"
+    if arm:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = str(sock.getsockname()[1])
+        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--remote-debugging-port=" + port
+        controller = ["node", BASE / "tests/webview.mjs", port, (app / "ui/index.html").as_uri()]
+    proc = subprocess.Popen([exe], cwd=app, env=env)
     try:
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
@@ -64,7 +73,9 @@ def run(app, stage):
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
             if "TEST-ENTER" in status:
-                if WINDOWS:
+                if arm:
+                    subprocess.run(controller, check=True, timeout=15)
+                elif WINDOWS:
                     import ctypes
                     user = ctypes.windll.user32
                     from ctypes import wintypes as w
@@ -94,7 +105,11 @@ def run(app, stage):
             if "TEST-FAIL" in status or "TEST-PASS" in status:
                 break
         time.sleep(.5)
-        capture(BASE / "build" / (stage + ".png"))
+        image = BASE / "build" / (stage + ".png")
+        if arm:
+            subprocess.run([*controller, image], check=True, timeout=15)
+        else:
+            capture(image)
         print(ascii(status))
         assert "TEST-PASS" in status, ascii(status)
         print(stage, "passed")
