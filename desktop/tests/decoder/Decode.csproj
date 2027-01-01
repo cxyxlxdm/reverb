@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../windows/Sessions.cs" />
+    <Compile Include="../../windows/Login.cs" />
   </ItemGroup>
 </Project>

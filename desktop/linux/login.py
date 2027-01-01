@@ -9,8 +9,20 @@ from urllib.request import Request, HTTPRedirectHandler, build_opener
 from sessions import SCOPES
 
 
-class MissingSession(ValueError):
-    pass
+def cookie_value(headers, name):
+    """Use only the named cookie and its own lifetime, ignoring deletion markers."""
+    for header in headers:
+        if not isinstance(header, str):
+            continue
+        for pair in re.split(r',\s*(?=[^,;\s=]+=)', header):
+            match = re.search(r'(?:^|;\s*)' + name + r'=([^;,\s]+)', pair)
+            if not match:
+                continue
+            age = re.search(r';\s*max-age=(-?\d+)', pair[match.end():], flags=re.I)
+            ttl = min(int(age.group(1)), 2592000) if age else 2592000
+            if ttl > 0 and re.fullmatch(r'[!-~]{1,8191}', match.group(1)):
+                return match.group(1), ttl
+    return None, 0
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -18,7 +30,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def request(name, key=None):
+def request(name, key=None, identity=None):
     bili = name == 'bilibili'
     if bili:
         path = 'poll?' + urlencode({'qrcode_key': key}) if key else 'generate?source=main-web'
@@ -26,8 +38,12 @@ def request(name, key=None):
         body = None
     else:
         url = 'https://music.163.com/api/login/qrcode/' + ('client/login' if key else 'unikey')
-        body = urlencode({'type': '3', **({'key': key} if key else {})}).encode()
+        body = urlencode({**({'key': key} if key else {}), 'type': '3'}).encode()
     req = Request(url, body, headers={'User-Agent': 'Reverb/0.7', 'Referer': SCOPES[name][2]})
+    if not bili:
+        req.add_header('Content-Type', 'application/x-www-form-urlencoded; charset=utf-8')
+        if key and identity:
+            req.add_header('Cookie', 'NMTID=' + identity)
     with build_opener(NoRedirect).open(req, timeout=12) as stream:
         data = json.loads(stream.read(256 * 1024))
         headers = stream.headers.get_all('Set-Cookie', [])
@@ -66,17 +82,23 @@ class Login:
             elif cmd == 'poll':
                 pending = self.active.get(name)
                 if not pending or 'key' not in pending or time.monotonic() - pending['start'] > 180:
+                    self.active.pop(name, None)
                     return 'expired'
             else:
                 raise ValueError()
-        data, headers = request(name, pending.get('key'))
+        data, headers = request(name, pending.get('key'), pending.get('identity'))
         with self.lock:
             if self.active.get(name) is not pending:
                 return 'expired'
+            if not bili:
+                identity, _ = cookie_value(headers, 'NMTID')
+                if identity:
+                    pending['identity'] = identity
             if cmd == 'begin':
-                key = data['qrcode_key' if bili else 'unikey']
-                if not re.fullmatch(r'[a-zA-Z0-9_-]{8,160}', key):
-                    raise ValueError()
+                key = data.get('qrcode_key' if bili else 'unikey', '')
+                if not isinstance(key, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{8,160}', key):
+                    self.active.pop(name, None)
+                    return 'invalid-qr'
                 url = data['url'] if bili else 'https://music.163.com/login?codekey=' + key
                 uri = urlsplit(url)
                 if bili and (uri.scheme != 'https' or uri.netloc != 'account.bilibili.com' or key not in uri.query):
@@ -92,15 +114,12 @@ class Login:
             if code == (86038 if bili else 800):
                 return 'expired'
             if code != (0 if bili else 803):
-                raise ValueError()
-            for header in headers + [data.get('cookie') or '']:
-                # Some responses combine cookies or contain non-standard attributes.
-                # Only read the exact session name and its own lifetime.
-                match = re.search(r'(?:^|[;,]\s*)' + token_name + r'=([^;,\s]+)', header)
-                if match:
-                    tail = re.split(r',\s*[^,;\s=]+=', header[match.end():], maxsplit=1)[0]
-                    age = re.search(r';\s*max-age=(-?\d+)', tail, flags=re.I)
-                    ttl = min(int(age.group(1)), 2592000) if age else 2592000
-                    self.accounts.save(name, match.group(1), int(time.time()) + ttl)
-                    return 'saved'
-            raise MissingSession()
+                return 'rejected'
+            value, ttl = cookie_value(headers + [data.get('cookie')], token_name)
+            if not value:
+                return 'no-session'
+            try:
+                self.accounts.save(name, value, int(time.time()) + ttl)
+            except (OSError, ValueError):
+                return 'storage-error'
+            return 'saved'

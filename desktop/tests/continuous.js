@@ -4,6 +4,7 @@
 'use strict';
 (async()=>{
   const noOutput=false;
+  let sink,started=0;
   const wait=async(predicate,label)=>{
     for (let i=0;i<200;i++) {
       if (predicate()) return;
@@ -22,7 +23,6 @@
     localize();
     const host=call;
     const songs=[101,102].map((id,i)=>siteItem('song',id,'引导音频 · '+(i+1),{show:'余音'}));
-    let sink,started=0;
     const cues=['[00:00.00]正在播放余音内置引导音频','[00:01.00]高亮会跟随播放进度',
       '[00:03.50]点击这一行可以回听','[00:05.00]也可以拖动下方的进度条',
       '[00:09.00]时间标记支持毫秒精度','[00:15.00]暂停时高亮会留在当前行',

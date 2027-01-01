@@ -79,9 +79,24 @@ async function openSite(provider,url,title,item) {
 async function platformRequest(op,fields={}) {
   const provider=['ranking','video','videos','videoStream','captions','following','biliProfile','creators','uploads'].includes(op)?'bilibili':'netease';
   if (!siteEnabled(provider)) throw Error();
-  const data=JSON.parse(await call('catalog',JSON.stringify({op,fields})));
-  if (!siteEnabled(provider) || data.code!==(provider==='bilibili'?0:200)) throw Error();
-  return data;
+  const page=sitePages[provider];
+  const request=JSON.stringify({op,fields});
+  for (let attempt=0;;attempt++) {
+    const data=JSON.parse(await call('catalog',request));
+    if (!siteEnabled(provider)) throw Error();
+    if (op==='uploads' && data.httpStatus===412) {
+      // Each attempt obtains fresh navigation metadata in the host. Never
+      // retry an API refusal, a throttled response, or a page we left.
+      if (attempt>=2 || data.retryAfter) throw Error('uploadsUnavailable');
+      await new Promise(resolve=>setTimeout(resolve,1100*(attempt+1)));
+      if (sitePages[provider]!==page || !sitePageActive(provider) || !siteEnabled(provider))
+        throw Error();
+      continue;
+    }
+    if (op==='uploads' && data.code===-352) throw Error('uploadsDenied');
+    if (data.code!==(provider==='bilibili'?0:200)) throw Error();
+    return data;
+  }
 }
 const validNumber=n=>/^[1-9][0-9]{0,18}$/.test(String(n)) && (typeof n==='string'||Number.isSafeInteger(n));
 const cleanName=s=>typeof s==='string'?s.slice(0,600).replace(/<[^>]*>/g,'')
@@ -260,8 +275,8 @@ async function loadPage(name,query,task,more=false) {
     if (sitePages[name]!==page) return;
     Object.assign(page,result);
     if (more) page.items=unique([...old.items,...result.items],'media');
-  } catch {
-    page.failed=true;
+  } catch (error) {
+    page.failed=['uploadsUnavailable','uploadsDenied'].includes(error?.message)?error.message:'catalogError';
   } finally {
     page.busy=false;
     if (sitePages[name]===page && sitePageActive(name)) {
@@ -347,7 +362,7 @@ function siteResults(name,official) {
   }
   if (page.busy) content.append(node('p',t('finding')));
   else if (page.failed || !(page.items?.length || page.tags?.length || page.entry)) {
-    content.append(node('p',t(page.failed?'catalogError':'emptyList')));
+    content.append(node('p',t(page.failed||'emptyList')));
     if (official) content.append(command('openSite',official,'primary'));
     if (page.failed) content.append(command('refresh',()=>{
       if (page.more) return page.more();
@@ -496,12 +511,23 @@ async function privateList(kind) {
     signIn(name,()=>accountPage(kind));
   } catch {notice('loginError');}
 }
+// Keep only recent, successful public pages. A failed result must remain retryable.
+const uploadPages=new Map();
 function openCreator(e,pn=1) {
   if (!sitePageActive('bilibili')) {tab='library';library('bilibili');}
   const task=async()=>{
-    const {data}=await platformRequest('uploads',{mid:e.id,pn:String(pn),ps:'30',order:'pubdate',platform:'web',web_location:'1550101'});
-    const items=parseVideos(data.list.vlist.map(v=>({...v,duration:v.length,mid:e.id,author:e.title})));
-    return {entry:e,items,more:items.length && data.page?.count>pn*30?()=>openCreator(e,pn+1):null};
+    const key=e.id+':'+pn;
+    let hit=uploadPages.get(key);
+    if (!hit || Date.now()>=hit.expires) {
+      const {data}=await platformRequest('uploads',{mid:e.id,pn:String(pn),ps:'30',order:'pubdate',platform:'web',web_location:'1550101'});
+      if (!Array.isArray(data?.list?.vlist)) throw Error();
+      const items=parseVideos(data.list.vlist.map(v=>({...v,duration:v.length,mid:e.id,author:e.title})));
+      hit={items,more:items.length && data.page?.count>pn*30,expires:Date.now()+300000};
+      uploadPages.delete(key);
+      if (items.length) uploadPages.set(key,hit);
+      if (uploadPages.size>12) uploadPages.delete(uploadPages.keys().next().value);
+    }
+    return {entry:e,items:hit.items,more:hit.more?()=>openCreator(e,pn+1):null};
   };
   if (pn===1) nested('bilibili','',task);
   else loadPage('bilibili','',task,true);

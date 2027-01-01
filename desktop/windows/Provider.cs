@@ -62,6 +62,8 @@ sealed partial class Reverb
             else if (op is not ("songStream" or "videoStream")) throw new IOException();
         }
         using var response = await http.SendAsync(req);
+        if (op == "uploads" && response.StatusCode == HttpStatusCode.PreconditionFailed)
+            return JsonSerializer.Serialize(new { httpStatus = 412, retryAfter = response.Headers.Contains("Retry-After") });
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync();
     }

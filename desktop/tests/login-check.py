@@ -5,7 +5,7 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "linux"))
-from login import Login, MissingSession
+from login import Login
 from urllib.error import URLError
 from provider import catalog
 
@@ -23,7 +23,10 @@ def main(name):
     qr = Login(session)
     command = lambda cmd: qr.run(json.dumps(dict(provider=name, cmd=cmd)))
     # The parent window consumes this private pipe. Never send it to a terminal.
-    print(command("begin"), flush=True)
+    result = command("begin")
+    print(result, flush=True)
+    if not result.startswith('https://'):
+        return
     for _ in range(82):
         time.sleep(2)
         status = command("poll")
@@ -39,7 +42,7 @@ def main(name):
             print("verified" if ok else "unverified", flush=True)
             return
         print(status, flush=True)
-        if status == "expired":
+        if status not in ("waiting", "confirm"):
             return
     print("expired", flush=True)
 
@@ -49,8 +52,6 @@ if __name__ == "__main__":
         sys.exit("Use the local login window.")
     try:
         main(sys.argv[1])
-    except MissingSession:
-        print("no-session", flush=True)
     except URLError:
         print("network-error", flush=True)
     except Exception:

@@ -3,6 +3,7 @@ import hashlib
 import json
 import time
 from sessions import SCOPES
+from urllib.error import HTTPError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
@@ -61,7 +62,14 @@ def catalog(data, accounts=None):
         if token:
             headers["Cookie"] = SCOPES[name][0] + "=" + token
     request = Request(url + "?" + fields if bili else url, None if bili else fields.encode(), headers)
-    with build_opener(NoRedirect).open(request, timeout=16) as stream:
+    try:
+        response = build_opener(NoRedirect).open(request, timeout=16)
+    except HTTPError as error:
+        if op != 'uploads' or error.code != 412:
+            raise
+        with error:
+            return json.dumps(dict(httpStatus=412, retryAfter='Retry-After' in error.headers))
+    with response as stream:
         result = stream.read((8 << 20) + 1)
         if len(result) > 8 << 20:
             raise ValueError("response too large")

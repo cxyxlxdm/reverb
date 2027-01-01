@@ -22,7 +22,7 @@ def deb(dist):
         control = root / "DEBIAN/control"
         control.parent.mkdir()
         control.write_text("""Package: reverb-desktop
-Version: 0.7.0~preview1
+Version: 0.7.0~preview2
 Architecture: all
 Maintainer: Reverb <noreply@github.com>
 Depends: python3 (>= 3.10), python3-gi, gir1.2-webkit2-4.1, gir1.2-gtk-3.0, libsecret-tools, gir1.2-soup-3.0, gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
@@ -41,7 +41,7 @@ Icon=/usr/lib/reverb-desktop/ui/reverb.svg
 Categories=AudioVideo;Audio;Player;
 Terminal=false
 """, encoding="utf8")
-        path = dist / "reverb-desktop_0.7.0~preview1_all.deb"
+        path = dist / "reverb-desktop_0.7.0~preview2_all.deb"
         subprocess.run(["dpkg-deb", "--root-owner-group", "--build", root, path], check=True)
         with tempfile.TemporaryDirectory() as check:
             subprocess.run(["dpkg-deb", "--extract", path, check], check=True)

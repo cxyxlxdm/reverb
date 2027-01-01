@@ -23,14 +23,17 @@ for name, (cookie, _, _) in SCOPES.items():
         bili = name == 'bilibili'
         challenge = dict(qrcode_key=key, url='https://account.bilibili.com/login?key=' + key) if bili else dict(unikey=key)
         header = f'{cookie}={marker}; Max-Age=90; Path=/; Secure'
-        replies = [(challenge, []), (challenge, []), (dict(code=86101 if bili else 801), []),
+        replies = [(challenge, []), (challenge, [] if bili else ['NMTID=first; Path=/; Secure']),
+                   (dict(code=86101 if bili else '801'), [] if bili else ['NMTID=second; Path=/']),
                    (dict(code=86090 if bili else 802), []),
-                   (dict(code=0), [header]) if bili else (dict(code=803, cookie='other=test; Max-Age=0, ' + header + ', another=test; Max-Age=0'), [])]
-        with patch('login.request', side_effect=replies):
+                   (dict(code=0), [header]) if bili else (dict(code=803, cookie='MUSIC_U=deleted; Max-Age=0, ' + header + ', another=test; Max-Age=0'), [])]
+        with patch('login.request', side_effect=replies) as request:
             assert key in send('begin')
             assert send('cancel') == 'ok' and send('poll') == 'expired'
             assert key in send('begin')
             assert send('poll') == 'waiting' and send('poll') == 'confirm'
+            assert request.call_args_list[2].args[2] == (None if bili else 'first')
+            assert request.call_args_list[3].args[2] == (None if bili else 'second')
             assert vault.read(name) is None
             assert send('poll') == 'saved' and send('poll') == 'expired'
         assert marker not in vault.path(name).read_text()

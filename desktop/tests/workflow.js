@@ -170,6 +170,7 @@
         const fakeVideo={bvid:'BV1111111111',title:'<em>海</em>岸',duration:80,owner:{name:'River',mid:12},
           pages:[{page:1,cid:101,part:'Intro',duration:20},{page:2,cid:102,part:'Main',duration:60}]};
         const song={id:99,name:'Sea',dt:62000,ar:[{id:5,name:'Artist'}]};
+        let uploadCalls=0;
         let cancelled=false,opened='',resolveSlow,streamId,phase,position=0;
         call=async(op,data)=>{
           if (op==='login') {
@@ -192,6 +193,13 @@
           }
           if (op!=='catalog') return oldCall(op,data);
           const request=JSON.parse(data);
+          if (request.op==='uploads') {
+            uploadCalls++;
+            if (request.fields.mid==='345') return JSON.stringify({code:-352});
+            if (request.fields.mid==='999') return JSON.stringify({httpStatus:412,retryAfter:true});
+            if (uploadCalls===1) return JSON.stringify({httpStatus:412,retryAfter:false});
+            return JSON.stringify({code:0,data:{list:{vlist:[{...fakeVideo,length:'1:20'}]},page:{count:1}}});
+          }
           if (request.op==='songs' && request.fields.s==='slow') await new Promise(r=>{resolveSlow=r;});
           return JSON.stringify({
             biliProfile:{code:0,data:{isLogin:true,mid:567}},
@@ -241,6 +249,19 @@
           filter.value='678';
           filter.oninput();
           check(document.querySelectorAll('.episode').length===1 && $('.episode strong').textContent==='River','creator-uid');
+          const creator=sitePages.bilibili.items[1];
+          $('.episode').click();
+          await ready('bilibili');
+          check(uploadCalls===2 && duration(sitePages.bilibili.items[0])===80,'uploads-retry');
+          openCreator(creator);
+          await ready('bilibili');
+          check(uploadCalls===2 && sitePages.bilibili.items.length===1,'uploads-reuse');
+          openCreator(siteItem('creator','345','Sea'));
+          await ready('bilibili');
+          check(uploadCalls===3 && sitePages.bilibili.failed==='uploadsDenied','uploads-restricted');
+          openCreator(siteItem('creator','999','Sea'));
+          await ready('bilibili');
+          check(uploadCalls===4 && sitePages.bilibili.failed==='uploadsUnavailable','uploads-delay');
           musicTab='online';go('music');
           signIn('netease');
           await until(()=>$('.qrLogin canvas:not([hidden])'),'qr');

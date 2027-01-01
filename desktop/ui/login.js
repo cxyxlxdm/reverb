@@ -43,7 +43,10 @@ function signIn(provider,after) {
     try {
       const result=await send(first?'begin':'poll');
       if (!visible()) return cancel();
-      if (first) {
+      const failure={'invalid-qr':'qrInvalid','no-session':'qrNoSession','storage-error':'qrStorage',
+        'rejected':'qrRejected','expired':'qrExpired'}[result];
+      if (failure) return retry(failure);
+      if (first && result.startsWith('https://')) {
         drawCode(canvas,result);
         canvas.hidden=false;
         status.textContent=t('qrWaiting');
@@ -56,10 +59,9 @@ function signIn(provider,after) {
         notice('loginSaved');
         after?.();
         return;
-      } else if (result==='expired') return retry('qrExpired');
-      else if (result==='confirm') status.textContent=t('qrConfirm');
+      } else if (result==='confirm') status.textContent=t('qrConfirm');
       else if (result!=='waiting') throw Error();
-      timer=setTimeout(()=>step(false),2000);
+      timer=setTimeout(()=>step(false),provider==='netease'?2500:2000);
     } catch {if (visible()) retry('qrFailed');else cancel();}
   }
   const refresh=command('qrRefresh',()=>signIn(provider,after),'primary');

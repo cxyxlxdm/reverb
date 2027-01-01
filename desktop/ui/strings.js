@@ -2,6 +2,12 @@
 // 顺序与 locales 一致。未使用浏览器的在线翻译，节目标题沿用原文。
 const locales = ['zh-Hans','zh-Hant','en','fr','es'];
 const messages = {
+  uploadsDenied:['哔哩哔哩暂时限制了投稿查询，请稍后再试。','嗶哩嗶哩暫時限制了投稿查詢，請稍後再試。','Bilibili has temporarily restricted upload listings. Try again later.','Bilibili limite temporairement l’accès aux vidéos. Réessayez plus tard.','Bilibili ha limitado temporalmente las consultas de vídeos. Inténtalo más tarde.'],
+  uploadsUnavailable:['哔哩哔哩暂未返回投稿（HTTP 412），请稍后重试。','嗶哩嗶哩暫未回傳投稿（HTTP 412），請稍後再試。','Bilibili uploads are unavailable (HTTP 412). Try again later.','Les vidéos Bilibili sont indisponibles (HTTP 412). Réessayez plus tard.','Vídeos de Bilibili no disponibles (HTTP 412). Inténtalo más tarde.'],
+  qrInvalid:['平台未签发有效二维码，请稍后刷新。','平台未核發有效 QR 碼，請稍後重新整理。','The service did not issue a valid QR code. Refresh later.','Code QR indisponible. Réessayez plus tard.','No se recibió un código QR válido. Actualiza más tarde.'],
+  qrNoSession:['手机已确认，但平台未返回有效登录凭据。','手機已確認，但平台未回傳有效登入憑證。','Confirmed on the phone, but the service returned no valid session.','Confirmation reçue, mais aucune session valide.','Confirmado en el teléfono, pero no se recibió una sesión válida.'],
+  qrStorage:['已授权，无法保存登录。请检查系统钥匙串或存储权限。','已授權，無法儲存登入。請檢查系統鑰匙圈或儲存權限。','Authorized, but sign-in could not be saved. Check the keyring or storage permissions.','Connexion autorisée mais non enregistrée. Vérifiez le trousseau ou les permissions.','Sesión autorizada pero no guardada. Comprueba el llavero o los permisos.'],
+  qrRejected:['平台未确认登录，请查看手机上的提示。','平台未確認登入，請查看手機上的提示。','Sign-in was not confirmed. Check your phone.','Connexion non confirmée. Consultez votre téléphone.','Inicio de sesión sin confirmar. Consulta tu teléfono.'],
   brand:['余音','餘音','Reverb','Reverb','Reverb'],
   discover:['发现','探索','Discover','Découvrir','Descubrir'],
   recent:['最近收听','最近收聽','Recently played','Écoutes récentes','Recientes'],

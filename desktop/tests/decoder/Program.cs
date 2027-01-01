@@ -12,7 +12,8 @@ try {
         throw new IOException("Session isolation");
     vault.Forget("bilibili");
     if (vault.Read("bilibili") != null) throw new IOException("Forget");
-    Console.WriteLine("Windows protected session round trip passed");
+    await new Reverb(vault).CheckLogin();
+    Console.WriteLine("Windows QR and protected session round trip passed");
 } finally { home.Delete(true); }
 
 // A cloud image without a render endpoint can still decode the packaged

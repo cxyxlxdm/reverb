@@ -8,6 +8,7 @@ final class Panel: NSObject {
     let status = NSTextField(labelWithString: "正在申请二维码…")
     let button = NSButton(title:"刷新二维码",target:nil,action:nil)
     let name: String
+    var lastStatus = ""
     var task: Process?
     var verified = false
 
@@ -31,6 +32,7 @@ final class Panel: NSObject {
     @objc func start() {
         stop()
         image.image = nil
+        lastStatus = ""
         status.stringValue = "正在申请二维码…"
         let p = Process(), pipe = Pipe()
         p.executableURL = URL(fileURLWithPath:"/usr/bin/python3")
@@ -74,15 +76,27 @@ final class Panel: NSObject {
             status.stringValue = "请用对应的手机 App 扫码"
             return
         }
-        if value == "waiting" {return}
-        if value == "confirm" {status.stringValue = "请在手机上确认"; return}
+        if ["waiting","confirm","account-ok","restored"].contains(value) {
+            if lastStatus != value { print(name, value); fflush(stdout) }
+            lastStatus = value
+            if value == "confirm" {status.stringValue = "请在手机上确认"}
+            if value == "account-ok" || value == "restored" {
+                image.image = nil
+                status.stringValue = value == "account-ok" ? "已登录，正在验证重启恢复…" : "已恢复，正在验证内置音频连播…"
+            }
+            return
+        }
         image.image = nil
-        verified = value == "verified"
+        verified = ["verified","persistent","played"].contains(value)
         if verified {button.isEnabled = false}
-        let results = ["no-session":"已确认，平台未返回登录凭据","network-error":"网络请求失败，请刷新重试",
+        let results = ["persistent":"已验证重启恢复，临时登录已清除","played":"登录、重启恢复及引导连播通过，已清除",
+                       "restore-error":"登录已通过，重启恢复未通过","play-error":"登录及恢复已通过，连播未通过",
+                       "storage-error":"无法保存登录，请检查钥匙串","clear-error":"未能清除临时登录",
+                       "invalid-qr":"平台未签发有效二维码，请刷新","rejected":"平台未确认，请检查手机提示",
+                       "no-session":"已确认，平台未返回登录凭据","network-error":"网络请求失败，请刷新重试",
                        "profile-error":"账号检查失败，请刷新重试","verified":"登录已验证，临时会话已释放","unverified":"已授权，未通过账号检查","expired":"二维码已过期，点下方刷新"]
         status.stringValue = results[value] ?? "未能完成，请重试"
-        print(name, results[value] != nil ? value : "error")
+        print(name, results[value] != nil ? value : "error"); lastStatus = "done"
         fflush(stdout)
     }
     func stop() {
