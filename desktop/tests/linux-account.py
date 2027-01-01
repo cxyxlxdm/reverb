@@ -10,6 +10,7 @@ import time
 
 base = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(base / 'linux'))
+from streams import streams
 from login import Login
 from provider import catalog
 from sessions import Sessions
@@ -34,12 +35,13 @@ def interop():
     # Launch the actual Linux host in a private display. Only the bundled voice
     # and synthetic cues enter the decoder. Do not fetch media or read playlists.
     subprocess.run(['pulseaudio','--start','--exit-idle-time=15'], check=True, capture_output=True)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as tmp, streams(base / 'build/Reverb/ui/guide.m4a') as url:
         app = Path(tmp) / 'Reverb'
         shutil.copytree(base / 'linux', app)
         shutil.copytree(base / 'build/Reverb/ui', app / 'ui')
         (home / 'library-v1.json').write_text(json.dumps(dict(consent=1, feeds=[], history=[], prefs=dict(autoCheck=False))))
         checks = (base / 'tests/continuous.js').read_text()
+        checks = checks.replace('STREAM_BASE', url).replace('PROVIDER_NAME', name)
         checks = checks.replace("    const host=call;", """
     if (await siteCall('saved','PROVIDER')!=='yes') throw Error('account');
     const host=call;""".replace('PROVIDER', name))

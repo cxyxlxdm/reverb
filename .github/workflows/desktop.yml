@@ -39,6 +39,19 @@ jobs:
           sudo apt-get install -y --no-install-recommends python3-gi python3-gi-cairo nodejs gir1.2-gtk-3.0 librsvg2-common libsecret-tools gnome-keyring gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav fonts-noto-cjk xvfb xauth xdotool imagemagick dbus-x11 pulseaudio
       - name: Package and compare extracted files
         run: python3 desktop/build.py
+      - name: Start Windows audio and build a test-only Media Foundation sink
+        if: runner.os == 'Windows'
+        run: |
+          foreach ($name in 'AudioEndpointBuilder','Audiosrv') {
+            Start-Service $name -ErrorAction Continue
+            Get-Service $name | Format-Table Name,Status
+          }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'amd64' }
+          $exe = "$env:RUNNER_TEMP\pcm.exe"
+          cmd /c "call `"$vs\Common7\Tools\VsDevCmd.bat`" -arch=$arch && cl /nologo /std:c++17 /EHsc /O2 desktop\tests\decoder\pcm.cpp /Fe:`"$exe`" /link mfplat.lib mf.lib mfuuid.lib ole32.lib"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "REVERB_PCM_TEST=$exe" >> $env:GITHUB_ENV
       - name: Test the Windows window
         if: runner.os == 'Windows'
         run: python3 desktop/tests/smoke.py

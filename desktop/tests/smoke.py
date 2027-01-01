@@ -1,6 +1,7 @@
 """临时解包，测试只向回环地址发送请求。"""
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from streams import streams
 import functools
 import json
 import os
@@ -426,7 +427,9 @@ def instrument(ui, server):
         subprocess.run(["dotnet", "run", "--project", BASE / "tests/decoder/Decode.csproj",
                         "--", ui / "guide.m4a"], check=True)
         if not outputs:
-            print("No audio endpoint. Check native error and queue behavior separately from output.")
+            print("No audio endpoint. Testing MediaPlayer failure and scheduled Media Foundation PCM.")
+            if not Path(os.environ.get("REVERB_PCM_TEST", "")).is_file():
+                raise RuntimeError("Build tests/decoder/pcm.cpp and set REVERB_PCM_TEST to its path")
             script = script.replace("const headless=false", "const headless=true")
     with (ui / "model.cjs").open("a", encoding="utf8") as out:
         out.write("\n" + (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + script.replace("SYNC_PORT", str(sync_port)).replace("RECEIVE_PORT", str(receive_port)).replace("PORT", str(port)))
@@ -446,9 +449,9 @@ if __name__ == "__main__":
         original = (app / "ui/model.cjs").read_text(encoding="utf8")
         headless = instrument(app / "ui", server)
         run(app, "podcast")
+        run(app, "restored")
         server.shutdown()
         server.server_close()
-        run(app, "restored")
         # 写入 0.1 的旧结构，走宿主读取、升级与保存，不复用当前的内存对象。
         home = Path(os.environ["REVERB_TEST_PROFILE"]) / "Reverb/Desktop" if WINDOWS else Path(tmp) / "reverb-desktop"
         library = home / "library-v1.json"
@@ -471,8 +474,11 @@ if __name__ == "__main__":
         checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/continuous.js").read_text(encoding="utf8")
         if headless:
             checks = checks.replace("const noOutput=false", "const noOutput=true")
-        (app / "ui/model.cjs").write_text(original + "\n" + checks, encoding="utf8")
-        run(app, "lyrics")
+        for provider in ("netease", "bilibili"):
+            with streams(app / "ui/guide.m4a") as url:
+                test = checks.replace("STREAM_BASE", url).replace("PROVIDER_NAME", provider)
+                (app / "ui/model.cjs").write_text(original + "\n" + test, encoding="utf8")
+                run(app, "lyrics" if provider == "netease" else "captions")
         checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")
         if WINDOWS and os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH") == "X64":
             checks = checks.replace("const testDrag=false", "const testDrag=true")

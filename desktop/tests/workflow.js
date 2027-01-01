@@ -7,16 +7,16 @@
       if (condition()) return;
       await new Promise(r => setTimeout(r,100));
     }
-    throw Error(step + ' ' + $('#notice').textContent + ' ' + audio?.error?.message + ' ' + playError);
+    throw Error(step + ' ' + $('#notice').textContent + ' ' + audio?.error?.message + ' ' + playError+' '+clock.error());
   }
   const activate=async el=>el.click();
   let playError='';
   const headless=false;
-  const clock=testClock();
+  const clock=pcmOutput();
   const url = 'http://127.0.0.1:PORT/feed.xml';
   const send=call;
   call=async(op,data)=>{
-    if(headless&&op==='playback'&&JSON.parse(data).id!==300)return clock(JSON.parse(data));
+    if(headless&&op==='playback'&&JSON.parse(data).id!==300)return clock.send(JSON.parse(data));
     try {return await send(op,data);}
     catch {
       const cmd=op==='peer'?JSON.parse(data).op:['website','playback'].includes(op)?JSON.parse(data).cmd:'';
