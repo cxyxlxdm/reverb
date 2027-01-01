@@ -255,6 +255,7 @@ def instrument(ui, port):
                 time.sleep(.1)
     threading.Thread(target=echo, daemon=True).start()
     script = (BASE / "tests/workflow.js").read_text(encoding="utf8")
+    outputs = 1
     if WINDOWS:
         import ctypes
         outputs = ctypes.windll.winmm.waveOutGetNumDevs()
@@ -266,6 +267,7 @@ def instrument(ui, port):
             script = script.replace("const headless=false", "const headless=true")
     with (ui / "app.js").open("a", encoding="utf8") as out:
         out.write("\n" + script.replace("SYNC_PORT", str(sync_port)).replace("RECEIVE_PORT", str(receive_port)).replace("PORT", str(port)))
+    return not outputs
 
 
 if __name__ == "__main__":
@@ -279,7 +281,7 @@ if __name__ == "__main__":
         offline_fixture(Path(tmp))
         server = fixture(root)
         original = (app / "ui/app.js").read_text(encoding="utf8")
-        instrument(app / "ui", server.server_port)
+        headless = instrument(app / "ui", server.server_port)
         run(app, "podcast")
         server.shutdown()
         server.server_close()
@@ -302,3 +304,9 @@ if __name__ == "__main__":
             (app / "ui/app.js").write_text(original + "\n" + catalog + "\n" +
                 checks.replace("PROVIDER_NAME", provider), encoding="utf8")
             run(app, provider)
+
+        checks = (BASE / "tests/continuous.js").read_text(encoding="utf8")
+        if headless:
+            checks = checks.replace("const noOutput=false", "const noOutput=true")
+        (app / "ui/app.js").write_text(original + "\n" + checks, encoding="utf8")
+        run(app, "lyrics")

@@ -1,12 +1,14 @@
 """Official sites run in a disposable view with no Reverb message handler."""
+import hashlib
 import json
 import time
 from sessions import SCOPES
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 PATHS = {
     "ranking": "web-interface/ranking/v2", "videos": "web-interface/wbi/search/type", "video": "web-interface/view",
+    "navigation": "web-interface/nav", "creators": "relation/followings", "uploads": "space/wbi/arc/search",
     "biliProfile": "web-interface/nav", "following": "polymer/web-dynamic/v1/feed/all", "captions": "player/v2",
     "daily": "v3/discovery/recommend/songs", "profile": "nuser/account/get",
     "mine": "user/playlist", "myCollection": "v6/playlist/detail",
@@ -26,15 +28,31 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+# Same read-only request format as macos/Data/BilibiliWbi.swift.
+def signed_query(fields, images, timestamp):
+    order = (46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35,
+             27, 43, 5, 49, 33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13)
+    raw = "".join(urlsplit(images[k]).path.split("/")[-1].split(".")[0] for k in ("img_url", "sub_url"))
+    key = "".join(raw[i] for i in order)
+    values = {k: str(v).translate(str.maketrans("", "", "!'()*")) for k, v in fields.items()}
+    values["wts"] = str(timestamp)
+    query = urlencode(sorted(values.items()), quote_via=quote)
+    digest = hashlib.md5((query + key).encode(), usedforsecurity=False).hexdigest()
+    return query + "&w_rid=" + digest
+
+
 def catalog(data, accounts=None):
     if len(data) > 32768:
         raise ValueError("request too large")
     req = json.loads(data)
     op, fields = req["op"], urlencode(req["fields"])
-    bili = op in ("ranking", "videos", "video", "videoStream", "captions", "following", "biliProfile")
+    bili = op in ("ranking", "videos", "video", "videoStream", "captions", "following", "biliProfile", "navigation", "creators", "uploads")
     url = ("https://api.bilibili.com/x/" if bili else "https://music.163.com/api/") + PATHS[op]
+    if op in ("uploads", "following"):
+        nav = json.loads(catalog('{"op":"navigation","fields":{}}'))
+        fields = signed_query(req["fields"], nav["data"]["wbi_img"], int(time.time()))
     headers = {"User-Agent": "Reverb/0.7", "Referer": "https://www.bilibili.com/" if bili else "https://music.163.com/"}
-    private = op in ("daily", "profile", "mine", "myCollection", "following", "biliProfile")
+    private = op in ("daily", "profile", "mine", "myCollection", "following", "biliProfile", "creators")
     if private or (accounts and op in ("songStream", "videoStream")):
         name = "bilibili" if bili else "netease"
         token = accounts.read(name)

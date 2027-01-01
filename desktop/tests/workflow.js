@@ -239,8 +239,8 @@
           check(sitePages.netease.items.length===1 && sitePages.netease.entry.personal,'my-collection');
           resetSite('netease');
           $('[data-action=listGenres]').click();
-          await ready('netease');
-          $('.siteChoices button').click();
+          await until(()=>$('.genreGrid button'),'inline-genres');
+          $('.genreGrid button').click();
           await ready('netease');
           $('.episode').click();
           await ready('netease');

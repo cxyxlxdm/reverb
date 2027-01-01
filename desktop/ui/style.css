@@ -256,3 +256,28 @@ dialog>textarea { width:100%;min-height:128px;padding:12px;background:var(--pape
 .qrLogin p { margin:0;color:var(--accent) }
 .siteIdentity { gap:10px }
 .musicTabs #musicSource { margin-left:auto }
+/* Palette and concentric record motif shared with GenreCover on macOS. */
+.siteChoices:has(.exploreCard) { gap:12px }
+.genreToggle { font-weight:650;min-height:44px;padding:0;width:100%;justify-content:space-between }
+.genreToggle[aria-expanded=true] svg { transform:rotate(180deg) }
+.categoryTabs { display:flex;gap:9px;overflow:auto;padding:4px 0 10px }
+.categoryTabs button { flex:none;border-radius:22px;padding:8px 15px }
+.categoryTabs button.soft { background:var(--hover);color:var(--ink) }
+.genreGrid { display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px;margin:4px 0 22px }
+.exploreCard:nth-child(8n+1) { --start:#983551;--end:#d36951 }
+.exploreCard:nth-child(8n+2) { --start:#125e54;--end:#469267 }
+.exploreCard:nth-child(8n+3) { --start:#314484;--end:#527cb6 }
+.exploreCard:nth-child(8n+4) { --start:#67417b;--end:#b36992 }
+.exploreCard:nth-child(8n+5) { --start:#663367;--end:#9160ae }
+.exploreCard:nth-child(8n+6) { --start:#973927;--end:#cd7130 }
+.exploreCard:nth-child(8n+7) { --start:#235366;--end:#438d99 }
+.exploreCard:nth-child(8n) { --start:#98386d;--end:#e0738a }
+button.exploreCard,button.exploreCard:hover:not(:disabled) { min-height:80px;justify-content:space-between;color:white;
+  background:repeating-radial-gradient(circle at calc(100% - 29px) 50%,transparent 0 5px,#ffffff22 5px 6px,transparent 6px 7px) right center/94px 116px no-repeat,
+    linear-gradient(125deg,var(--start),var(--end));border:none;border-radius:16px;padding:12px 11px 12px 16px;font-weight:650;text-align:left }
+.exploreCard:hover { filter:brightness(1.07) }
+.exploreCard svg { width:36px;height:36px;padding:9px;background:#ffffff29;border-radius:50%;color:white }
+.musicTabs { justify-content:flex-start!important;gap:12px!important }
+.musicTabs button { min-height:44px;color:var(--muted);min-width:0;white-space:nowrap;font-size:1.04rem }
+.musicTabs button.active { color:var(--accent) }
+.siteIdentity small:empty { display:none }

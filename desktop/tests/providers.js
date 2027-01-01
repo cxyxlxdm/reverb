@@ -33,6 +33,9 @@
       $('[data-action=creatorSearch]').click();
       await results();
       check($('.episode') && sitePages[name].items.every(x=>x.kind==='creator'),'creator-search');
+      $('.episode').click();
+      await results();
+      check(sitePages[name].entry.kind==='creator' && sitePages[name].items[0].creator===sitePages[name].entry.id,'creator-page');
       resetSite(name);
       $('[data-action=hotVideos]').click();
       await results();

@@ -14,6 +14,7 @@ function sampleCatalog({op,fields}) {
     ({name,id:600+i,creator:artists[i],trackIds:songs.map(({id})=>({id}))}));
   const filter=items=>items.filter(e=>matches(fields.s||'',e.name,...(e.ar||[]).map(a=>a.name)));
   const sample={
+    uploads:{code:0,data:{list:{vlist:videos.filter(e=>String(e.owner.mid)===fields.mid)},page:{count:1}}},
     ranking:{code:0,data:{list:videos}},
     videos:{code:0,data:{result:fields.search_type==='bili_user'?creators.map((uname,i)=>({mid:750+i,uname})):
       videos.filter(v=>matches(fields.keyword||'',v.title,v.owner.name))}},
