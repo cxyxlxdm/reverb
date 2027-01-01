@@ -5,7 +5,8 @@
 const artworkJobs=new Map();
 const visibleArt=new IntersectionObserver(entries=>{
   for (const {target,isIntersecting} of entries) {
-    if (!isIntersecting || !target.isConnected) continue;
+    if (!target.isConnected) {visibleArt.unobserve(target);continue;}
+    if (!isIntersecting) continue;
     visibleArt.unobserve(target);
     loadArtwork(target);
   }
@@ -37,6 +38,7 @@ const symbols={
   play:[[6,3,21,12,6,21,6,3]],pause:[[7,4,7,20],[17,4,17,20]],
   prev:[[12,4,2,12,12,20,12,4],[22,4,12,12,22,20,22,4]],
   skip:[[2,4,12,12,2,20,2,4],[12,4,22,12,12,20,12,4]],
+  refresh:[[20,10,18,6,14,4,9,4,5,7,4,12,6,17,10,20,15,20,19,17],[20,4,20,10,14,10]],
   close:[[5,5,19,19],[5,19,19,5]],plus:[[5,12,19,12],[12,5,12,19]],
   up:[[5,15,12,8,19,15]],down:[[5,9,12,16,19,9]],
   queue:[5,12,19].flatMap(y=>[[3,y,4,y],[8,y,21,y]]),
@@ -58,7 +60,7 @@ function mediaSpec(el,r) {
   const font=child=>Math.round(parseFloat(getComputedStyle(child).fontSize));
   const current=el.classList.contains('current'), picking=el.closest('.lyricLines')?.classList.contains('picking')||false;
   const picked=el.getAttribute('aria-pressed')==='true';
-  const data={role,current,picking,picked,resume:el.matches('.resume'),bar:!!el.closest('footer'),passive:el.tagName!=='BUTTON' && role!=='timeline',
+  const data={role,current,picking,picked,resume:el.matches('.resume')||!!el.closest('.queueSheet'),bar:!!el.closest('footer'),passive:el.tagName!=='BUTTON' && role!=='timeline',
     lines:[],label:el.getAttribute('aria-label')||el.title||el.textContent,context:!!el.closest('.line')};
   if (role==='timeline') Object.assign(data,{max:Number(el.max)||0,value:Number(el.value)||0});
   if (role==='lyric' || role==='action') {
@@ -66,7 +68,12 @@ function mediaSpec(el,r) {
     data.primary=el.classList.contains('primary');
   }
   for (const tag of el.querySelectorAll('strong,small')) {
-    if (tag.textContent) data.lines.push({rect:box(tag),size:font(tag),sub:tag.tagName==='SMALL',text:tag.textContent});
+    if (!tag.textContent) continue;
+    const rect=box(tag);
+    // Pango and GDI+ measure text differently. Let them use the remaining
+    // row width instead of clipping at the browser's intrinsic text width.
+    rect[2]=Math.max(rect[2],Math.floor(r.width)-rect[0]-6);
+    data.lines.push({rect,size:font(tag),sub:tag.tagName==='SMALL',text:tag.textContent});
   }
   if (role==='row' && !data.lines.length)
     data.lines.push({rect:[6,0,Math.round(r.width)-12,Math.round(r.height)],size:font(el),sub:false,text:el.textContent});

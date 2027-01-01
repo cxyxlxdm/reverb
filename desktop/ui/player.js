@@ -12,7 +12,7 @@ function setupPlayer() {
     ['artwork','expand',null,()=>current.source?openFeed({source:current.source}):playerPage()],
     ['back','prevEp','prev',()=>advance(-1)],['next','nextEp','skip',()=>advance(1)],
     ['dismiss','close', 'close',dismissBar],
-    ['lineup','queue','queue',()=>{tab='library';library('queue');}],
+    ['lineup','queue','queue',showQueue],
     ['play','play','play',()=>select(current)]
   ]) {
     const b=$('#'+id);
@@ -43,15 +43,85 @@ function setupPlayer() {
   }
   updateControls();
 }
+function musicPlaying() {
+  return !!current && (current.local || cloudSong(current) || isAudius(current.media));
+}
+function musicQueue() {
+  return sourceList.some(e=>e.media===current.media)?sourceList:[current];
+}
+function showQueue() {
+  if (!current) return;
+  const music=musicPlaying(),items=music?musicQueue():state.queue;
+  const rows=node('div','','queueRows');
+  modal(music?'musicQueue':'manualQueue',rows);
+  sheet.classList.add('queueSheet');
+  sheet.addEventListener('close',()=>{if (!sheet.open) rows.remove();},{once:true});
+  const locate=command('titlePlayback',()=>jump('smooth'),'soft');
+  locate.hidden=true;
+  sheet.firstChild.lastChild.before(locate);
+  const playing=()=>rows.querySelector('.current');
+  function jump(behavior) {
+    playing()?.scrollIntoView({block:'center',behavior:reducedMotion.matches?'instant':behavior});
+  }
+  function updateLocator() {
+    const active=playing()?.getBoundingClientRect(),bounds=rows.getBoundingClientRect();
+    locate.hidden=!active || active.top<bounds.bottom && active.bottom>bounds.top;
+  }
+  rows.onscroll=updateLocator;
+  rows.updateLocator=updateLocator;
+  if (!items.length) rows.append(node('p',t('emptyQueue')));
+  for (const [index,entry] of items.entries()) {
+    const button=command('play',()=>{
+      sheet.close();
+      select(entry,music?items:sourceList);
+    },'episode');
+    button.dataset.media=entry.media;
+    const info=node('div');
+    info.append(node('strong',entry.title),node('small',[entry.show,duration(entry)?time(duration(entry)):''].filter(Boolean).join('  ·  ')));
+    button.replaceChildren(glyph('play'),artwork(entry),info);
+    const line=row(button);
+    line.classList.add('line');
+    line.oncontextmenu=event=>options(entry,event);
+    if (!music) {
+      for (const [name,symbol,delta] of [['moveUp','up',-1],['moveDown','down',1],['removeEntry','close',0]]) {
+        const edit=action(name,symbol,()=>{
+          const at=items.indexOf(entry);
+          if (at<0) return;
+          const top=rows.scrollTop;
+          items.splice(at,1);
+          if (delta) items.splice(at+delta,0,entry);
+          save();
+          if (view==='library' && section==='queue') refreshView();
+          showQueue();
+          sheet.querySelector('.queueRows').scrollTop=top;
+        });
+        edit.disabled=index+delta<0 || index+delta>=items.length;
+        line.append(edit);
+      }
+    }
+    line.append(action('moreActions','moreActions',event=>options(entry,event)));
+    rows.append(line);
+  }
+  updateControls();
+  jump('instant');
+  updateLocator();
+}
 function updateControls() {
   syncWave();
   const playing=audio && !audio.paused;
   if (current) cancelDissolve?.();
   $('footer').hidden=!current;
   const play=$('#play');
-  play.replaceChildren(glyph(playing?'pause':'play'));
-  label(play,playing?'pause':'play');
-  $('#lineup').replaceChildren(glyph('queue'),String(state.queue.length));
+  const music=musicPlaying(),failed=!!audio?.error;
+  play.replaceChildren(glyph(failed?'refresh':playing?'pause':'play'));
+  label(play,failed?'retryPlayback':playing?'pause':'play');
+  label($('#back'),music?'prevTrack':'prevEp');
+  label($('#next'),music?'nextTrack':'nextEp');
+  const count=String(music?musicQueue().length:state.queue.length);
+  const queue=$('#lineup');
+  queue.replaceChildren(glyph('queue'),count);
+  queue.title=t(music?'musicCount':'manualCount').replace('%lld',count);
+  queue.setAttribute('aria-label',queue.title);
   if (current) {
     $('#track').textContent=current.title;
     $('#show').textContent=current.show||'';
@@ -73,6 +143,7 @@ function updateControls() {
     item.classList.toggle('current',active);
     item.firstChild.replaceWith(glyph(active && playing?'pause':'play'));
   }
+  if (sheet.open) sheet.querySelector('.queueRows')?.updateLocator?.();
   timeline();
 }
 function timeline() {
@@ -525,7 +596,7 @@ function playerPage(key='titlePlayback') {
     timer.id='timer';
     const controls=group(action('favorites','heart',()=>videoTrack(current)?pinItem(current):toggleFavorite(current),
       videoTrack(current)?siteFavorite(current):!!findEntry(state.favorites,current)),timer,
-      action('queue','queue',()=>{tab='library';library('queue');}),action('moreActions','moreActions',event=>options(current,event)));
+      action('queue','queue',showQueue),action('moreActions','moreActions',event=>options(current,event)));
     if (!current.live) {
       const seekbar=node('input'),position=node('small'),total=node('small');
       seekbar.type='range';seekbar.id='expandedSeek';seekbar.value=0;

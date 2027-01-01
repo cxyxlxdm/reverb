@@ -15,7 +15,7 @@ const desktopControls=(()=>{
     // Do not put a native child on top of a sticky header or a clipped list.
     const media=el.matches(mediaSelector);
     let top=r.top,bottom=r.bottom;
-    const list=el.closest('.lyricLines');
+    const list=el.closest('.lyricLines,.queueRows');
     if (list) {
       const bounds=list.getBoundingClientRect();
       top=Math.max(top,bounds.top);
@@ -61,7 +61,7 @@ const desktopControls=(()=>{
     if (!state?.consent) return clear();
     const frame=$('#sheet[open]')||$('#privacy[open]')||$('#playerWindow[open]');
     const fields=[],next=new Map();
-    if (!document.body.inert && !document.hidden && (!frame || frame.id==='playerWindow')) {
+    if (!document.body.inert && !document.hidden && (!frame || frame.id==='playerWindow' || frame.classList.contains('queueSheet'))) {
       for (const el of document.querySelectorAll(selector)) {
         const item=spec(el,frame);
         if (!item) continue;
@@ -95,9 +95,10 @@ const desktopControls=(()=>{
     requestAnimationFrame(flush);
   }
   function receive({id,event,value,revision}) {
-    if (!state?.consent || sheet.open || privacy.open || document.body.inert) return;
+    if (!state?.consent || privacy.open || document.body.inert) return;
     const el=bound.get(id);
-    if (!el?.isConnected || el.disabled || ($('#playerWindow[open]') && !el.closest('#playerWindow'))) return;
+    if (!el?.isConnected || el.disabled) return;
+    if (sheet.open ? !el.closest('#sheet.queueSheet') : $('#playerWindow[open]') && !el.closest('#playerWindow')) return;
     if (event==='click') el.click();
     if (event==='context') el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
     if (event==='horizontal') el.dispatchEvent(new WheelEvent('wheel',{deltaX:value,bubbles:true,cancelable:true}));
@@ -110,7 +111,8 @@ const desktopControls=(()=>{
       }
     }
     if (event==='escape') {
-      if (view==='player') closePlayer();
+      if (sheet.open) sheet.close();
+      else if (view==='player') closePlayer();
       else document.onkeydown({key:'Escape',target:document.body});
     }
     if (event==='focus') el.onfocus?.();
@@ -135,7 +137,7 @@ const desktopControls=(()=>{
     if (event==='scroll') {
       const list=el.closest('.lyricLines');
       if (list) list.manualUntil=Date.now()+3500;
-      (list||el.closest('.reading')||$('main')).scrollBy(0,value);
+      (list||el.closest('.queueRows,.reading')||$('main')).scrollBy(0,value);
     }
     schedule();
   }

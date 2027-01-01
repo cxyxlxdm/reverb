@@ -96,6 +96,16 @@
       throw Error('history');
     audio.pause();
     await wait(()=>$('.lyricLines .current[data-native=media]'),'native-lyrics');
+    const activeRow=$('.lyricLines .current');
+    activeRow.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    if (!activeRow.matches('[aria-pressed=true]')) throw Error('lyric-select');
+    $('.lyricsPane [data-action=cancel]').click();
+    if ($('#lineup').textContent!=='2') throw Error('music-count');
+    showQueue();
+    await wait(()=>sheet.querySelector('.episode.current[data-native=media]'),'native-queue');
+    if (sheet.querySelectorAll('.episode').length!==2) throw Error('music-queue');
+    sheet.close();
+    await wait(()=>$('.lyricLines .current[data-native=media]'),'native-resume');
     const bottom=$('.album input[aria-label="'+t('volume')+'"]');
     if (bottom && bottom.getBoundingClientRect().bottom>innerHeight) throw Error('transport-offscreen');
     document.title='TEST-PASS '+(noOutput?'muted-clock':'native-clock')+' two-tracks';

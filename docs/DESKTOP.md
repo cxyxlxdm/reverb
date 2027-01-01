@@ -42,7 +42,11 @@
 
 自定义导航时，拖动左侧把手到目标行，松手后预览新顺序。点击小房子可指定启动页。拖动不会改变启动页，点保存后才应用。键盘用户仍可通过行尾菜单排序。
 
-Windows 使用 WinForms，Linux 使用 GTK。主窗口的顶部导航、音阁侧栏、搜索框、下拉框、分段按钮、音乐标签与展开播放器滑杆使用系统控件。列表、封面、歌词、底部播放条和页面布局由本地 WebView2 / WebKitGTK 绘制。滚动裁切和转场期间由页面临时接管对应控件。设置窗、文件选择器和单集、歌曲、视频的右键菜单也使用系统控件。账号、备份等操作从设置窗返回主窗口继续。系统边框、菜单、字体、控件外观和窗口动画随桌面环境而异。
+Windows 使用 WinForms，Linux 使用 GTK。主窗口的顶部导航、音阁侧栏、搜索框、下拉框、分段按钮、音乐标签与展开播放器滑杆使用系统控件。播放条、发现封面、单集、歌曲、视频和逐句歌词使用 WinForms 或 GTK 的自绘原生按钮，带键盘焦点和读屏名称。Windows 使用 GDI+，Linux 使用 Pango 与 Cairo。页面排版、滚动和动效仍由本地 WebView2 / WebKitGTK 协调。裁切、转场和模态窗口背后的内容可回退到页面绘制。设置窗、文件选择器和单集、歌曲、视频的右键菜单也使用系统控件。账号、备份等操作从设置窗返回主窗口继续。系统边框、菜单、字体、控件外观和窗口动画随桌面环境而异。
+
+播放条的标题打开播放器。播客的队列按钮显示手动待播，支持重排和移除。音乐的队列按钮显示当前播放列表和首数，打开时定位到正在播放的曲目。进度线支持点按、拖动和键盘左右键调整。歌词按播放位置居中，手动滚动时暂缓跟随，长按或右键进入摘词。最多选 6 句、180 字。
+
+封面缺失时使用 macOS 自带的 `mountain_echo.jpg`。开启远程封面且同意隐私说明后，可见封面按单集、所属订阅的顺序请求 HTTPS 图片。原生宿主只在内存里保留至多 48 张缩略图。大于 5 MiB 或解码不支持的图像回退到备用图。关闭远程封面后停止发起新请求并清空缩略图缓存。
 
 音乐页支持左右方向键、水平滚动和触摸滑动，标签下划线随手势移动。相邻页过渡 160 毫秒，跨页直接切换。展开播放器支持横滑翻页，播放时封面背后有水墨波纹，暂停或开启减少动态效果后停止。开启章节进度且本地有对齐的章节数据时，封面显示当前章节进度、章节号与剩余时间。切换章节后短暂显示标题。进度条上方保留当前章名，可通过系统菜单跳到附近章节、切换封面进度或打开完整章节列表。关闭播放栏会立即停止音频并保留进度，粒子散开 650 毫秒后收起占位。切歌会清理残留动效。系统开启减少动态效果时跳过过渡、粒子与平滑滚动。
 
@@ -125,7 +129,7 @@ Windows 使用 WinForms，Linux 使用 GTK。主窗口的顶部导航、音阁�
 从仓库根目录执行 `python3 desktop/build.py`。目标系统生成 `desktop/build/Reverb` 与 `desktop/dist`，在 Mac 仅准备共享资源。Windows 目标为 Windows 10 2004 及以上版本，构建需要 Python 3.10+、.NET 10 SDK 及系统 WebView2。Linux 使用发行版提供的 Python、GTK 3、WebKitGTK 4.1 和 GStreamer。检测到 dpkg-deb 时额外生成架构无关的安装包。
 
 ```sh
-sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 libsecret-tools gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-soup-3.0 libsecret-tools gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
 python3 desktop/build.py
 desktop/build/Reverb/reverb
 ```
@@ -140,7 +144,7 @@ desktop/build/Reverb/reverb
 | bilibili | 离线样例验证分享链接、指定分 P、收藏、UP 主检索和热门视频列表 |
 | netease | 重启检查视频收藏，测试网易云歌曲链接、歌手编号过滤、歌单搜索、歌单详情与收藏 |
 | lyrics | 连续播放两次随包的引导音频，检查进度高亮、暂停、点句跳转、临近结束时自然切换、第二段高亮、播放记录和底栏位置 |
-| preferences | 操作系统搜索框和顶部导航，Windows x64 云桌面另测鼠标拖放与撤销。验证水平翻页、短滑回弹、键盘焦点、关闭播放栏和中途重开。操作系统下拉框修改主题，核对设置窗复用、导航草稿、语言切换、字号变化及重开后的持久化 |
+| preferences | 操作系统搜索框和顶部导航，点击底栏原生标题打开播放器，Windows x64 云桌面另测鼠标拖放与撤销。验证水平翻页、短滑回弹、键盘焦点、关闭播放栏和中途重开。操作系统下拉框修改主题，核对设置窗复用、导航草稿、语言切换、字号变化及重开后的持久化 |
 
 另在本机运行 `bash desktop/tests/mac-sync.sh`，需要 macOS、Swift 和 Node 22+。使用真实 Swift 会话与桌面 JS 经回环 TCP 核对配对码、跨块快照和播放交接。模拟设备身份与播放状态，不读用户资料。
 

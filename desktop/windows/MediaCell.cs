@@ -11,7 +11,7 @@ sealed partial class Reverb
     readonly SemaphoreSlim coverSlots = new(3);
 
     static bool ArtworkEnabled(JsonElement state) =>
-        state.TryGetProperty("prefs", out var prefs) && prefs.TryGetProperty("art", out var flag) &&
+        state.TryGetProperty("prefs", out var prefs) && prefs.ValueKind == JsonValueKind.Object && prefs.TryGetProperty("art", out var flag) &&
         flag.ValueKind == JsonValueKind.True;
 
     async Task<string> LoadArtwork(string source)
@@ -250,9 +250,9 @@ sealed partial class Reverb
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");
-                int pad=Flag("picking")?27:8;
+                int pad=Flag("picking")?27:role=="action"?1:8;
                 var color=Flag("primary")?Color.White:active || role=="action"?accent:muted;
-                Caption(S("label"),new(pad,0,w-pad-8,h),N("size"),color,active,true);
+                Caption(S("label"),new(pad,0,w-pad-(role=="action"?1:8),h),N("size"),color,active,true);
                 if (Flag("picking")) Caption(Flag("picked")?"●":"○",new(4,0,24,h),17,color,false,true);
             }
             if (item.TryGetProperty("symbol",out var symbol)) {

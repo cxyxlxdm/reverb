@@ -44,6 +44,9 @@
     updateControls();
     await wait(()=>['#artwork','.track','#play','#back','#next','#lineup','#dismiss','#seek'].every(
       key=>$(key)?.dataset.native==='media'),'native-bar');
+    $('#lineup').click();
+    if (!sheet.open || !sheet.classList.contains('queueSheet')) throw Error('queue-sheet');
+    sheet.close();
     document.title='TEST-MEDIA';
     await wait(()=>$('#playerWindow[open] .stampCover[data-native=media]'),'native-expand');
     document.title='TEST-WAIT-collapse';

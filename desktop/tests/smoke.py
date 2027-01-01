@@ -100,8 +100,10 @@ def exercise_controls(pid, media=False):
         if "windowsforms" in cls and ".button." in cls:
             if media and rect.bottom >= bounds.bottom-42 and rect.top >= bounds.bottom-82:
                 buttons.append((rect.right-rect.left, hwnd))
-            elif not media and rect.top < bounds.top+80:
-                buttons.append((rect.left, hwnd))
+            elif not media:
+                # Border and caption height differ on the two Windows runners.
+                # Get the topmost button row, independent of the media rows below.
+                buttons.append((rect.top, rect.left, hwnd))
         return True
     user.EnumChildWindows(w.HWND(window), visit, 0)
     user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
@@ -111,6 +113,8 @@ def exercise_controls(pid, media=False):
         assert len(wide) == 1, buttons
         user.SendMessageW(wide[0], 0xf5, 0, 0)
         return
+    top = min(y for y, x, hwnd in buttons)
+    buttons = [(x, hwnd) for y, x, hwnd in buttons if abs(y-top) < 3]
     assert len(edits) == 1 and len(buttons) == 3, (len(edits), len(buttons))
     value = ctypes.create_unicode_buffer("reverb42")
     assert user.SendMessageW(edits[0], 12, 0, ctypes.addressof(value))  # WM_SETTEXT
