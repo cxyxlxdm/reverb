@@ -6,6 +6,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 PATHS = {
     "ranking": "ranking/v2", "videos": "wbi/search/type", "video": "view",
     "songs": "cloudsearch/pc", "tags": "playlist/catalogue", "selections": "playlist/list",
+    "videoStream": "../player/playurl", "songStream": "song/enhance/player/url", "lyrics": "song/lyric",
     "collection": "v6/playlist/detail", "details": "v3/song/detail"
 }
 HOSTS = {
@@ -25,9 +26,11 @@ def catalog(data):
         raise ValueError("request too large")
     req = json.loads(data)
     op, fields = req["op"], urlencode(req["fields"])
-    bili = op in ("ranking", "videos", "video")
+    bili = op in ("ranking", "videos", "video", "videoStream")
     url = ("https://api.bilibili.com/x/web-interface/" if bili else "https://music.163.com/api/") + PATHS[op]
-    headers = {"User-Agent": "Reverb/0.5", "Referer": "https://www.bilibili.com/" if bili else "https://music.163.com/"}
+    if op == "videoStream":
+        url = "https://api.bilibili.com/x/player/playurl"
+    headers = {"User-Agent": "Reverb/0.6", "Referer": "https://www.bilibili.com/" if bili else "https://music.163.com/"}
     request = Request(url + "?" + fields if bili else url, None if bili else fields.encode(), headers)
     with build_opener(NoRedirect).open(request, timeout=16) as stream:
         result = stream.read((8 << 20) + 1)

@@ -25,7 +25,7 @@ sealed partial class Reverb : Form
 
     Reverb()
     {
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.5");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.6");
         Text = "Reverb";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         MinimumSize = new Size(780, 560);

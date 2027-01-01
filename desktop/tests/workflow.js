@@ -43,13 +43,14 @@
       check(await readingFile('load','x').then(()=>false,()=>true),'reading-consent');
       check(await call('feed',url).then(() => false, () => true),'consent');
       const migrated=normalize({consent:1,feeds:[{source:url,title:'Preview 0.1',episodes:[]}],history:[{media:'old',position:12}]});
-      check(migrated.history[0].position===12 && migrated.queue.length===0 && migrated.schemaVersion===5,'migration');
+      check(migrated.history[0].position===12 && migrated.queue.length===0 && migrated.schemaVersion===6,'migration');
       $('#agree').click();
       await until(() => $('.tile'),'catalog');
       {
         check(!state.prefs.autoCheck && !state.prefs.autoRefresh && !due(Date.now(),86400000) &&
           due(Date.now()-86400000,86400000),'offline-defaults');
         document.title='TEST-WAIT-native';
+        const headless=false;
         const native=(cmd,fields={})=>call('playback',JSON.stringify({cmd,id:300,...fields}));
         for (const source of ['file:///etc/passwd','https://notmusic.126.net/a','https://x.music.126.net.evil.org/a'])
           check(await native('open',{provider:'netease',source,volume:0}).then(()=>false,()=>true),'native-host');
@@ -60,6 +61,9 @@
           if (progress.phase!=='loading') break;
           await new Promise(r=>setTimeout(r,100));
         }
+        if (headless && progress.code?.endsWith('-C00D36FA')) {
+          check(progress.phase==='error','no-output');
+        } else {
         check(progress.phase==='paused' && progress.duration>3,'native-open-'+progress.phase+'-'+progress.code);
         await native('play');
         for (let i=0;i<70;i++) {
@@ -71,6 +75,7 @@
         await native('pause');
         await native('seek',{value:2});
         await native('rate',{value:1.5});
+        }
         await native('stop');
         document.title='TEST-WAIT-website';
         for (const url of ['https://music.163.com.evil.org/','https://a@music.163.com/','http://music.163.com/',
@@ -137,15 +142,28 @@
         check(!cloudLinks('https://music.163.com/song?id=1&id=2 https://music.163.com.evil/song?id=1').length,'link-host');
         check(videoLink('https://www.bilibili.com/video/av123/?p=2').part===2 && !videoId('BV1111111111/../'),'video-links');
         const fakeVideo={bvid:'BV1111111111',title:'<em>海</em>岸',duration:80,owner:{name:'River',mid:12},
-          pages:[{page:1,part:'Intro',duration:20},{page:2,part:'Main',duration:60}]};
+          pages:[{page:1,cid:101,part:'Intro',duration:20},{page:2,cid:102,part:'Main',duration:60}]};
         const song={id:99,name:'Sea',dt:62000,ar:[{id:5,name:'Artist'}]};
-        let opened='',resolveSlow;
+        let opened='',resolveSlow,streamId,phase,position=0;
         call=async(op,data)=>{
           if (op==='website') {opened=JSON.parse(data).url;return 'ok';}
+          if (op==='playback') {
+            const req=JSON.parse(data);
+            if (req.cmd==='open') {streamId=req.source;phase='paused';position=0;}
+            if (req.cmd==='play') phase='playing';
+            if (req.cmd==='pause') phase='paused';
+            if (req.cmd==='seek') position=req.value;
+            if (req.cmd==='status') return JSON.stringify({position,duration:60,phase});
+            return 'ok';
+          }
           if (op!=='catalog') return oldCall(op,data);
           const request=JSON.parse(data);
           if (request.op==='songs' && request.fields.s==='slow') await new Promise(r=>{resolveSlow=r;});
           return JSON.stringify({
+            videoStream:{code:0,data:{dash:{audio:[{baseUrl:'https://test.bilivideo.com/'+request.fields.cid}]}}},
+            songStream:{code:200,data:[{code:200,id:99,url:'https://test.music.126.net/99'},
+              {code:200,id:60,url:'https://test.music.126.net/60'}]},
+            lyrics:{code:200,lrc:{lyric:'[00:00]first\n[00:05.50]second'}},
             video:{code:0,data:fakeVideo},ranking:{code:0,data:{list:[fakeVideo]}},
             songs:{code:200,result:{songs:[song,song]}},
             tags:{code:200,categories:{0:'Genre'},sub:[{category:0,name:'Mood'}]},
@@ -164,14 +182,13 @@
           check($('.episode strong').textContent==='海岸','video-title');
           $('[data-action=parts]').click();
           await ready('bilibili');
-          check(document.querySelectorAll('.episode').length===3,'video-parts');
-          document.querySelectorAll('.episode')[2].click();
-          await until(()=>state.siteRecent.length===1,'web-recent');
-          check(opened.endsWith('BV1111111111?p=2') && !audio,'play-in-site');
-          siteEvent('hide');
-          check(!siteBar.hidden,'minimize-site');
-          await endSite();
-          check(siteBar.hidden,'end-site');
+          check(document.querySelectorAll('.episode').length===2,'video-parts');
+          document.querySelectorAll('.episode')[0].click();
+          await until(()=>audio?.playing && streamId.endsWith('/101'),'native-first-part');
+          phase='ended';
+          await until(()=>audio?.playing && streamId.endsWith('/102'),'native-second-part');
+          check(!opened && current.part===2 && state.siteRecent.length===2,'play-without-page');
+          stop();
           musicTab='online';go('music');
           $('[data-action=listGenres]').click();
           await ready('netease');
@@ -188,6 +205,17 @@
           $('#sheet input').value='Cloud';
           $('#sheet [data-action=save]').click();
           check(state.lists[0].items.length===2 && state.lists[0].online.length===2,'cloud-playlist');
+          if (sheet.open) sheet.close();
+          select(tracks[0],tracks);
+          await until(()=>audio?.playing && streamId.endsWith('/99'),'native-song');
+          playerPage('lyrics');
+          await until(()=>$('.cue'),'online-cues');
+          document.querySelectorAll('.cue')[1].click();
+          await until(()=>$('.cue.current')?.dataset.cue==='5.5','cue-seek');
+          phase='ended';
+          await until(()=>audio?.playing && streamId.endsWith('/60'),'native-next-song');
+          check(!opened && playerTab==='lyrics' && !JSON.stringify(state).includes('test.music.126.net'),'no-url');
+          stop();go('music');
           const snapshot=JSON.stringify(backup());
           check(!snapshot.includes('netease:song') && !snapshot.includes('BV1111111111'),'local-only');
           searchCloud('slow');
@@ -207,7 +235,7 @@
           state.prefs.music=true;
         } finally {
           call=oldCall;
-          state.lists=[];state.videos=[];state.siteRecent=[];
+          stop();state.played=[];state.history=[];state.lists=[];state.videos=[];state.siteRecent=[];
           sitePages.netease={};sitePages.bilibili={};musicSource='netease';
           go('discover');
         }

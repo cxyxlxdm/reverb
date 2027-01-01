@@ -119,7 +119,8 @@ function stop() {
   current=audio=null;
   sourceList=[];
   sleepUntil=0;
-  if (old) {old.pause();old.removeAttribute('src');old.load();}
+  if (old instanceof ProviderAudio) old.dispose();
+  else if (old) {old.pause();old.removeAttribute('src');old.load();}
   if (navigator.mediaSession) navigator.mediaSession.metadata=null;
   updateControls();
 }
@@ -143,16 +144,18 @@ function advance(direction,ended=false) {
 }
 function select(entry,list) {
   if (!state.consent || !entry) return;
-  if (cloudSong(entry)) return visitItem(entry);
+  const native=siteTrack(entry);
+  if (native && !siteEnabled(entry.provider)) return notice('disabledSite');
   if (activeSite) return confirmAction('endSession',async()=>{
     await endSite();select(entry,list);
   },t('switchSite'));
-  if ((!state.prefs.music && (entry.local || entry.online || isAudius(entry.media))) ||
+  if ((!native && !state.prefs.music && (entry.local || entry.online || isAudius(entry.media))) ||
     (!state.prefs.radio && entry.live)) return notice('playback');
-  const uri=localUri(entry)||webUrl(entry.media);
-  if (!uri) return notice('playback');
+  const uri=native?'':localUri(entry)||webUrl(entry.media);
+  if (!native && !uri) return notice('playback');
   notice();
   if (audio && current.media===entry.media && !audio.error) {
+    if (list) sourceList=list;
     if (audio.ended) audio.currentTime=0;
     if (audio.paused) audio.play().catch(()=>notice('playback'));
     else audio.pause();
@@ -167,7 +170,7 @@ function select(entry,list) {
   const saved=findEntry(state.history,entry);
   current={...entry,position:saved?.position||0};
   checkpoint=current.position;
-  const player=audio=new Audio();
+  const player=audio=native?new ProviderAudio(entry):new Audio();
   // 旧播放器的 pause / ended 可能在换集后才到达。
   const on=(event,fn)=>player.addEventListener(event,()=>{if (audio===player) fn();});
   on('loadedmetadata',()=>{
@@ -180,6 +183,7 @@ function select(entry,list) {
   on('seeked',anchor);
   on('playing',()=>{
     anchor();
+    if (native) state.siteRecent=[entry,...state.siteRecent.filter(x=>x.media!==entry.media)].slice(0,60);
     state.queue=state.queue.filter(e=>e.media!==entry.media);
     state.played=state.played.filter(id=>id!==entry.media);
     remember();
@@ -209,14 +213,14 @@ function select(entry,list) {
   });
   player.defaultPlaybackRate=entry.live?1:parseFloat(state.prefs.speed);
   player.volume=state.prefs.volume;
-  player.src=uri;
+  if (!native) player.src=uri;
   player.playbackRate=player.defaultPlaybackRate;
   player.play().catch(()=>{if (player===audio) notice('playback');});
   if ('MediaMetadata' in window && navigator.mediaSession) {
     navigator.mediaSession.metadata=new MediaMetadata({title:entry.title,artist:entry.show||''});
   }
   updateControls();
-  if (view==='player') playerPage();
+  if (view==='player') playerPage(playerTab==='lyrics' && (native || entry.local)?'lyrics':'titlePlayback');
 }
 function seek(seconds) {
   if (!current || current.live || !Number.isFinite(seconds)) return;
@@ -291,7 +295,7 @@ function parseLrc(text) {
   }
   return result.sort((a,b)=>a.at-b.at);
 }
-function lyricsPage(box) {
+async function lyricsPage(box) {
   const entry=current;
   const record=findEntry(state.lyrics,entry);
   const controls=group(command('importLrc',()=>{
@@ -313,12 +317,25 @@ function lyricsPage(box) {
     input.click();
   },'soft'));
   box.append(controls);
-  if (!record) return box.append(node('p',t('noLyrics')));
-  controls.append(action('delete','close',()=>confirmAction('delete',()=>{
+  let cues=[];
+  if (record) cues=parseLrc(record.text);
+  else if (cloudSong(entry)) {
+    const loading=node('p',t('loading'));
+    box.append(loading);
+    try {
+      const data=await publicCatalog('lyrics',{id:entry.id,lv:'-1',tv:'-1',kv:'-1'});
+      if (!box.isConnected || current!==entry) return;
+      const text=data.lrc?.lyric;
+      if (!data.nolyric && !data.uncollected && typeof text==='string' && text.length<=524288)
+        cues=parseLrc(text);
+    } catch {} finally {loading.remove();}
+  }
+  if (!cues.length) return box.append(node('p',t('noLyrics')));
+  if (record) controls.append(action('delete','close',()=>confirmAction('delete',()=>{
     state.lyrics=state.lyrics.filter(n=>n!==record);
     changed();
   })));
-  for (const cue of parseLrc(record.text)) {
+  for (const cue of cues) {
     const item=button(cue.text,()=>replay(entry,cue.at),'cue');
     item.dataset.cue=cue.at;
     box.append(item);
@@ -335,7 +352,7 @@ function playerPage(key='titlePlayback') {
     action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)]);
   const pages=['titlePlayback','details'];
   if (!current.live && !current.local && !current.guide && !current.online && !isAudius(current.media)) pages.push('transcript');
-  if (current.local) pages.push('lyrics');
+  if (current.local || siteTrack(current)) pages.push('lyrics');
   const pane=node('div','','player'+(night?' night':''));
   const box=node('section','','reading');
   const tabs=group(...pages.map(k=>command(k,()=>playerPage(k),k===key?'active':'')));

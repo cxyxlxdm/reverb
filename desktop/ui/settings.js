@@ -15,13 +15,14 @@ function pref(key,value) {
     sitePages[name]={};
     if (key==='music') sitePages.audius={};
     if (activeSite?.provider===name) endSite();
+    if (current?.provider===name) stop();
   }
   if (key==='speed') {
     $('#speed').value=value;
     if (audio && !current.live) audio.playbackRate=parseFloat(value);
   }
   if (key==='onlineCatalog' && !value) genre='0';
-  if (!value && ((key==='music' && (current?.local || current?.online || isAudius(current?.media))) || (key==='radio' && current?.live))) stop();
+  if (!value && ((key==='music' && (current?.local || (current?.online && !videoTrack(current)) || isAudius(current?.media))) || (key==='radio' && current?.live))) stop();
   if (!enabled(tab)) tab='library';
   applyTheme();
   changed();
@@ -283,7 +284,7 @@ function settings() {
       try {await readingFile('clear');transcriptCache.clear();notice('done');} catch {notice('storage');}
     })),
     link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
-  block('aboutApp',[['brand',node('small','Desktop Preview 0.5')],toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true)),link('privacyTitle',()=>{
+  block('aboutApp',[['brand',node('small','Desktop Preview 0.6')],toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true)),link('privacyTitle',()=>{
     modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),node('p',t('devicesPrivacy')),node('p',t('localTools')),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);

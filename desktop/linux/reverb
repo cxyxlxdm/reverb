@@ -49,7 +49,7 @@ class Redirects(HTTPRedirectHandler):
 
 def fetch(url):
     check_url(url)
-    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.5"}), timeout=20) as stream:
+    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.6"}), timeout=20) as stream:
         data = stream.read(LIMIT + 1)
         if len(data) > LIMIT:
             raise ValueError("RSS too large")
@@ -73,7 +73,7 @@ def store_audio(source, local=False):
     tmp = target.with_suffix(".part")
     try:
         stream = open(source, "rb") if local else build_opener(Redirects).open(
-            Request(source, headers={"User-Agent": "Reverb/0.5"}), timeout=30)
+            Request(source, headers={"User-Agent": "Reverb/0.6"}), timeout=30)
         with closing(stream), tmp.open("xb") as out:
             if not local and stream.headers.get_content_type().startswith(("text/", "image/")):
                 raise ValueError("not audio")

@@ -66,7 +66,7 @@ function removeFile(e) {
   });
 }
 function options(e) {
-  if (cloudSong(e)) return siteOptions(e);
+  if (siteTrack(e)) return siteOptions(e);
   const done=state.played.includes(e.media);
   const actions=[
     command(findEntry(state.favorites,e)?'favoriteOff':'favorites',()=>toggleFavorite(e)),

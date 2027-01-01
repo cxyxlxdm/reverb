@@ -1,0 +1,21 @@
+using Windows.Media.MediaProperties;
+using Windows.Media.Transcoding;
+using Windows.Storage;
+
+// A cloud image without a render endpoint can still decode the packaged
+// guide via Media Foundation. This probe never ships in the client.
+var guide = await StorageFile.GetFileFromPathAsync(Path.GetFullPath(args[0]));
+var output = await StorageFile.GetFileFromPathAsync(Path.GetTempFileName());
+try {
+    var transcode = await new MediaTranscoder().PrepareFileTranscodeAsync(guide, output,
+        MediaEncodingProfile.CreateWav(AudioEncodingQuality.Medium));
+    if (!transcode.CanTranscode) throw new IOException(transcode.FailureReason.ToString());
+    await transcode.TranscodeAsync();
+    var bytes = File.ReadAllBytes(output.Path);
+    if (bytes.Length < 65536 || !bytes.AsSpan(0,4).SequenceEqual("RIFF"u8) ||
+        !bytes.AsSpan(8,4).SequenceEqual("WAVE"u8) || !bytes.Skip(4096).Any(x => x != 0))
+        throw new IOException("No decoded audio");
+    Console.WriteLine($"Packaged guide decoded to PCM ({bytes.Length} bytes)");
+} finally {
+    File.Delete(output.Path);
+}

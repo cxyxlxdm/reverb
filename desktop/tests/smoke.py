@@ -255,6 +255,15 @@ def instrument(ui, port):
                 time.sleep(.1)
     threading.Thread(target=echo, daemon=True).start()
     script = (BASE / "tests/workflow.js").read_text(encoding="utf8")
+    if WINDOWS:
+        import ctypes
+        outputs = ctypes.windll.winmm.waveOutGetNumDevs()
+        print("Windows render endpoints:", outputs)
+        subprocess.run(["dotnet", "run", "--project", BASE / "tests/decoder/Decode.csproj",
+                        "--", ui / "guide.m4a"], check=True)
+        if not outputs:
+            print("No audio endpoint. Check native error and queue behavior separately from output.")
+            script = script.replace("const headless=false", "const headless=true")
     with (ui / "app.js").open("a", encoding="utf8") as out:
         out.write("\n" + script.replace("SYNC_PORT", str(sync_port)).replace("RECEIVE_PORT", str(receive_port)).replace("PORT", str(port)))
 
@@ -285,7 +294,7 @@ if __name__ == "__main__":
         library.write_text(json.dumps(old), encoding="utf8")
         run(app, "upgrade")
         upgraded = json.loads(library.read_text(encoding="utf8"))
-        assert upgraded["schemaVersion"] == 5 and upgraded["history"] == old["history"] and upgraded["feeds"] == old["feeds"]
+        assert upgraded["schemaVersion"] == 6 and upgraded["history"] == old["history"] and upgraded["feeds"] == old["feeds"]
         # 仅在临时解包目录加入无网络、无音频的目录样例，复用真正的音阁渲染和输入处理。
         catalog = (BASE / "preview/catalog.js").read_text(encoding="utf8")
         checks = (BASE / "tests/providers.js").read_text(encoding="utf8")
