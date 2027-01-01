@@ -182,7 +182,7 @@ function settings() {
   block('appearance',[choose('theme',themes),choose('accent',accents),pick('size',[12,14,16,18].map(n=>[n,n+' px'])),
     pick('language',[['system',t('system')],...locales.map((id,i)=>[id,['简体中文','繁體中文','English','Français','Español'][i]])]),
     choose('scene',Object.keys(scenes)),link('custom',layoutEditor)]);
-  block('content',[choose('region',['cn','us']),toggle('onlineCatalog'),toggle('art'),toggle('radio'),toggle('music')]);
+  block('content',[choose('region',['cn','us']),toggle('onlineCatalog'),toggle('art'),toggle('radio'),toggle('music'),toggle('bilibili')]);
   const skips=[5,10,15,20,30,45,60].map(n=>[n,n+' '+t('seconds')]);
   block('play',[['defaultSpeed',picker(speedOptions.map(s=>[s,s]),p.speed,v=>pref('speed',v),'defaultSpeed')],
     ...['skipBack','skipAhead'].map(k=>[k,picker(skips,p[k],v=>pref(k,+v),k)])]);
@@ -192,7 +192,7 @@ function settings() {
   block('downloads',[['downloads',node('small',(state.downloads.reduce((n,e)=>n+e.size,0)/1048576).toFixed(1)+' MiB')],
     link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
   block('aboutApp',[['brand',node('small','Desktop Preview 0.2')],link('privacyTitle',()=>{
-    modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),
+    modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);
 }

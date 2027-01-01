@@ -150,6 +150,12 @@ function notice(key,suffix='') {
 let state, files = {}, generation = 0;
 let view = 'discover', tab = 'discover', section = 'subscriptions', detail, previous;
 let audio, current, checkpoint = 0;
+let compactWindow=innerWidth<960;
+addEventListener('resize',()=>{
+  if ((innerWidth<960)===compactWindow) return;
+  compactWindow=innerWidth<960;
+  if (view && state?.consent && !privacy.open && !sheet.open) refreshView();
+});
 const time = seconds => {
   const s = Math.floor(seconds || 0);
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -158,16 +164,16 @@ const scenes = {
   daily:['discover','inbox','library'], commute:['discover','inbox','music','library'], sleep:['downloads','music']
 };
 const sections = {subscriptions:'subscriptions',favorites:'heart',downloads:'download',queue:'queue',
-  recent:'clock',notes:'note',music:'music',radio:'radio',footprints:'stamp',stats:'stats'};
+  recent:'clock',notes:'note',bilibili:'play',music:'music',radio:'radio',footprints:'stamp',stats:'stats'};
 const routes = ['discover','inbox','library',...Object.keys(sections)];
 const speedOptions = ['0.5×','0.75×','1×','1.25×','1.5×','1.75×','2×','2.5×','3×'];
 const findEntry = (list,e) => list.find(item=>item.media===e.media);
 function defaults() {
   return {schemaVersion:2,consent:1,feeds:[],history:[],favorites:[],queue:[],notes:[],stamps:[],played:[],
-    downloads:[],tracks:[],lists:[],stations:[],searches:[],stats:[],prefs:{
+    downloads:[],tracks:[],lists:[],stations:[],videos:[],searches:[],stats:[],prefs:{
       theme:'system',accent:'celadon',size:'14',region:systemLocale<2?'cn':'us',language:'system',
       onlineCatalog:false,art:false,scene:'daily',layouts:{},homes:{},skipBack:15,skipAhead:15,
-      speed:'1×',volume:1,mode:'order',collapsed:false,radio:true,music:true
+      speed:'1×',volume:1,mode:'order',collapsed:false,bilibili:true,radio:true,music:true
     }};
 }
 function normalize(value) {
@@ -237,17 +243,20 @@ function navigate(page, title, actions=[]) {
     heading.append(action('goBack','left',goBack));
   }
   heading.append(node('strong',title));
+  const compact=layout().length>3 && (innerWidth<960 || layout().some(id=>t(id).length>13));
   $('nav').replaceChildren(...layout().map(id=>{
     const b=command(id,()=>go(id),tab===id?'active':'');
     b.id=id;
     return b;
   }));
+  if (compact) $('nav').replaceChildren(keys(layout(),layout().includes(tab)?tab:home(),go,'custom'));
   if (!layout().includes('library')) actions.push(action('library','shelf',()=>go('library')));
   actions.push(action('settings','gear',()=>go('settings'),page==='settings'));
   $('#tools').replaceChildren(...actions);
   $('aside').hidden=page!=='library' || state.prefs.collapsed;
 }
 function goBack() {
+  night=false;
   if (view==='player' && previous==='detail' && detail) showFeed(detail);
   else go(tab);
 }

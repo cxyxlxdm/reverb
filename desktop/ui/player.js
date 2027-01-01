@@ -1,6 +1,6 @@
 'use strict';
 
-let sourceList=[], sleepUntil=0, night=false, playerTab='details', lastTick=0;
+let swipeLock=0, sourceList=[], sleepUntil=0, night=false, playerTab='titlePlayback', lastTick=0;
 const transcriptCache=new Map();
 function localUri(entry) {
   if (entry.media==='guide') return 'guide.m4a';
@@ -58,6 +58,12 @@ function updateControls() {
       $('#artwork').replaceChildren(artwork(current));
     }
     $('#speed').disabled=!!current.live;
+    $('#back').disabled=$('#next').disabled=!!current.live;
+    const big=$('#mainPlay');
+    if (big) {
+      big.replaceChildren(glyph(playing?'pause':'play'));
+      label(big,playing?'pause':'play');
+    }
   }
   for (const item of document.querySelectorAll('.episode')) {
     const active=current?.media===item.dataset.media;
@@ -78,14 +84,26 @@ function timeline() {
     slider.value=Math.floor(position);
   }
   if (view==='player') {
+    const expanded=$('#expandedSeek');
+    if (expanded && !expanded.matches(':active')) {
+      expanded.max=slider.max;
+      expanded.value=slider.value;
+      expanded.disabled=slider.disabled;
+      $('#bigTime').textContent=time(position);
+      $('#bigTotal').textContent=time(total);
+    }
     const lines=content.querySelectorAll('[data-cue]');
     let active;
     for (const el of lines) if (+el.dataset.cue<=position) active=el;
-    for (const el of lines) el.classList.toggle('current',el===active);
+    const old=content.querySelector('[data-cue].current');
+    if (active!==old) {
+      old?.classList.remove('current');
+      active?.classList.add('current');
+    }
   }
 }
 function remember(ended=false) {
-  if (!audio || !current || audio.readyState<1) return;
+  if (!audio || !current || current.live || audio.readyState<1) return;
   current.position=ended || audio.ended || current.live?0:Math.floor(audio.currentTime);
   current.total=Number.isFinite(audio.duration)?Math.floor(audio.duration):0;
   current.updated=Date.now();
@@ -104,7 +122,7 @@ function stop() {
   updateControls();
 }
 function advance(direction,ended=false) {
-  if (!current) return;
+  if (!current || current.live) return;
   if (ended && sleepUntil===-1) {sleepUntil=0;return;}
   let entry;
   if (direction>0 && state.queue.length) entry=state.queue[0];
@@ -127,6 +145,7 @@ function select(entry,list) {
   if (!uri) return notice('playback');
   notice();
   if (audio && current.media===entry.media && !audio.error) {
+    if (audio.ended) audio.currentTime=0;
     if (audio.paused) audio.play().catch(()=>notice('playback'));
     else audio.pause();
     return;
@@ -152,7 +171,7 @@ function select(entry,list) {
     state.queue=state.queue.filter(e=>e.media!==entry.media);
     state.played=state.played.filter(id=>id!==entry.media);
     remember();
-    if (view==='library' && section==='queue') library('queue');
+    if (!sheet.open && view==='library' && section==='queue') library('queue');
     updateControls();
   });
   on('pause',()=>{remember();updateControls();});
@@ -161,14 +180,14 @@ function select(entry,list) {
   on('seeked',()=>{remember();timeline();});
   on('timeupdate',()=>{
     const now=performance.now();
-    if (!player.paused && !player.seeking && player.readyState>=3) {
+    if (!current.live && !player.paused && !player.seeking && player.readyState>=3) {
       const date=day();
       if (state.stats[0]?.date!==date) state.stats.unshift({date,seconds:0});
       state.stats[0].seconds+=Math.min(2,(now-lastTick)/1000);
     }
     lastTick=now;
     timeline();
-    if (Math.abs(player.currentTime-checkpoint)>=5) remember();
+    if (!current.live && Math.abs(player.currentTime-checkpoint)>=5) remember();
   });
   player.defaultPlaybackRate=entry.live?1:parseFloat(state.prefs.speed);
   player.volume=state.prefs.volume;
@@ -179,7 +198,7 @@ function select(entry,list) {
     navigator.mediaSession.metadata=new MediaMetadata({title:entry.title,artist:entry.show||''});
   }
   updateControls();
-  if (view==='player') playerPage('details');
+  if (view==='player') playerPage();
 }
 function seek(seconds) {
   if (!current || current.live || !Number.isFinite(seconds)) return;
@@ -254,7 +273,10 @@ async function cues(container,key) {
     filter.type='search';
     filter.placeholder=t('findText');
     const lines=node('div');
-    container.replaceChildren(filter,lines);
+    const output=records.map(c=>time(c.at)+'  '+c.text).join('\n');
+    container.replaceChildren(row(filter,command('exportText',async()=>{
+      try {await call('export',JSON.stringify({type:'txt',text:output}));} catch {notice('storage');}
+    })),lines);
     filter.oninput=()=>{
       lines.replaceChildren();
       for (const c of records.filter(c=>matches(filter.value,c.text))) {
@@ -267,35 +289,84 @@ async function cues(container,key) {
     filter.oninput();
   } catch {container.replaceChildren(node('p',t('network')));}
 }
-function playerPage(key='details') {
+function playerPage(key='titlePlayback') {
   if (!current) return;
   if (view!=='player') previous=view;
   playerTab=key;
   navigate('player',t('titlePlayback'),[action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)]);
+  const pages=['titlePlayback','details'];
+  if (!current.live && current.transcript) pages.push('transcript');
   const pane=node('div','','player'+(night?' night':''));
-  const left=node('div','','album');
-  const volume=node('input');
-  volume.type='range';volume.min=0;volume.max=1;volume.step=.01;volume.value=state.prefs.volume;
-  label(volume,'volume');
-  volume.oninput=()=>{state.prefs.volume=+volume.value;if(audio) audio.volume=+volume.value;};
-  volume.onchange=save;
-  const timer=command('timer',sleepTimer);
-  timer.id='timer';
-  const modes=keys(['order','loop','shuffle'],state.prefs.mode,value=>{state.prefs.mode=value;save();},'order');
-  const controls=group(action('favorites','heart',()=>toggleFavorite(current),!!findEntry(state.favorites,current)),
-    action('note','note',()=>annotate()),action('stamp','stamp',()=>annotate(true)),action('moreActions','moreActions',()=>options(current)));
-  left.append(artwork(current),node('h2',current.title),node('small',current.show),controls);
-  if (!current.live) left.append(group(button('−'+state.prefs.skipBack,()=>seek((audio?.currentTime||0)-state.prefs.skipBack)),
-    modes,button('+'+state.prefs.skipAhead,()=>seek((audio?.currentTime||0)+state.prefs.skipAhead))));
-  left.append(group(timer,volume));
-  const info=node('div','','info');
-  const tabs=group(...['details','chapters','transcript','notes','footprints'].map(k=>command(k,()=>playerPage(k),k===key?'active':'')));
   const box=node('section','','reading');
-  info.append(tabs,box);
-  pane.append(left,info);
+  const tabs=group(...pages.map(k=>command(k,()=>playerPage(k),k===key?'active':'')));
+  tabs.classList.add('pages');
+  if (!pages.includes(key)) tabs.append(command(key,()=>playerPage(),'active'));
+  pane.append(box,tabs);
   content.append(pane);
-  updateSleep();
-  if (key==='details') box.append(node('p',current.summary||t('noDetails')));
-  else if (key==='notes' || key==='footprints') showNotes(key,box,current.media);
-  else cues(box,key);
+  let horizontal=0;
+  pane.onwheel=e=>{
+    if (Math.abs(e.deltaX)<=Math.abs(e.deltaY) || Date.now()<swipeLock) return;
+    horizontal+=e.deltaX;
+    if (Math.abs(horizontal)<70) return;
+    const target=pages[pages.indexOf(key)+Math.sign(horizontal)];
+    if (target) playerPage(target);
+    horizontal=0;swipeLock=Date.now()+400;
+  };
+  if (key==='details') {
+    box.append(node('h2',t('details')),node('p',current.summary||t('noDetails')));
+  } else if (key==='notes' || key==='footprints') showNotes(key,box,current.media);
+  else if (key!=='titlePlayback') cues(box,key);
+  else {
+    box.classList.add('album');
+    const cover=button('',()=>annotate(true),'stampCover');
+    cover.append(artwork(current));
+    label(cover,'stamp');
+    const title=node('div');
+    title.append(node('h2',current.title),node('small',current.show));
+    const play=action('play','play',()=>select(current));
+    play.id='mainPlay';
+    const transport=group(play);
+    transport.classList.add('transport');
+    box.append(cover,title);
+    const volume=node('input');
+    volume.type='range';volume.min=0;volume.max=1;volume.step=.01;volume.value=state.prefs.volume;
+    label(volume,'volume');
+    volume.oninput=()=>{state.prefs.volume=+volume.value;if(audio) audio.volume=+volume.value;};
+    volume.onchange=save;
+    const timer=command('timer',sleepTimer);
+    timer.id='timer';
+    const controls=group(action('favorites','heart',()=>toggleFavorite(current),!!findEntry(state.favorites,current)),timer,
+      action('queue','queue',()=>{tab='library';library('queue');}),action('moreActions','moreActions',()=>options(current)));
+    if (!current.live) {
+      const seekbar=node('input'),position=node('small'),total=node('small');
+      seekbar.type='range';seekbar.id='expandedSeek';seekbar.value=0;
+      label(seekbar,'seek');
+      seekbar.onchange=()=>seek(+seekbar.value);
+      position.id='bigTime';total.id='bigTotal';
+      const track=node('div','','largeTrack');
+      track.append(seekbar,row(position,total));
+      if (current.chapters || /(^|\n)\d+:\d\d/.test(current.summary||''))
+        box.append(command('chapters',()=>playerPage('chapters'),'soft'));
+      box.append(track);
+      transport.prepend(action('prevEp','prev',()=>advance(-1)));
+      transport.append(action('nextEp','skip',()=>advance(1)));
+      if (!current.local && !current.online) {
+        for (const [key,dir] of [['skipBack',-1],['skipAhead',1]]) {
+          const b=button((dir<0?'−':'+')+state.prefs[key],()=>seek((audio?.currentTime??current.position??0)+dir*state.prefs[key]));
+          label(b,key);
+          if (dir<0) transport.prepend(b);else transport.append(b);
+        }
+      }
+      controls.prepend(picker(speedOptions.map(v=>[v,v]),state.prefs.speed,v=>{
+        $('#speed').value=v;$('#speed').onchange();
+      },'speed'));
+      controls.append(action('note','note',()=>annotate()),action('notes','queue',()=>playerPage('notes')),
+        action('stamp','stamp',()=>annotate(true)));
+    }
+    box.append(transport,controls,group(keys(['order','loop','shuffle'],state.prefs.mode,v=>{
+      state.prefs.mode=v;save();
+    },'order'),volume));
+    updateControls();
+    updateSleep();
+  }
 }

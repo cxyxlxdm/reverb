@@ -174,9 +174,14 @@ class Reverb:
             if op == "delete":
                 media_file(data).unlink(missing_ok=True)
                 return self.reply(ident, "ok")
+            if op == "browser":
+                if not re.fullmatch(r"https://(?:www\.bilibili\.com/video/BV[A-Za-z0-9]{10}|search\.bilibili\.com/all\?keyword=[^\s]+|music\.163\.com/\#/search/m/\?s=[^\s]+)", data):
+                    raise ValueError("invalid link")
+                Gtk.show_uri_on_window(self.window, data, 0)
+                return self.reply(ident, "ok")
             if op == "export":
                 payload = json.loads(data)
-                ext = "opml" if payload["type"] == "opml" else "json"
+                ext = payload["type"] if payload["type"] in ("opml", "txt") else "json"
                 paths = self.choose(Gtk.FileChooserAction.SAVE, "Reverb." + ext)
                 if paths:
                     Path(paths[0]).write_text(payload["text"], encoding="utf8")

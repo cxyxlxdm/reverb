@@ -27,6 +27,10 @@
       check(arr.slice(2).every(s => !/[\u4e00-\u9fff]/.test(s)),key);
     }
     check(!webUrl('javascript:alert(1)') && !webUrl('file:///etc/passwd') && !webUrl('https://a:b@example.org/'),'unsafe-url');
+    const song={id:'abc',title:'Demo',is_available:true,is_unlisted:false,is_streamable:true,is_stream_gated:false,access:{stream:true}};
+    check(publicTracks([song,{...song,id:'private',is_stream_gated:true},{...song,id:'restricted',allowed_api_keys:['test']}]).length===1,'track-rights');
+    check(!videoId('file:///video/BV1111111111') && videoId('https://www.bilibili.com/video/BV1111111111/')==='BV1111111111','video');
+    check(parseOPML('<opml><body><outline xmlUrl="file:///x"/></body></opml>').length===0,'unsafe-opml');
     const atom = readFeed(url,JSON.stringify({url,body:btoa('<feed><title>Atom</title><entry><link rel="enclosure" href="audio.wav"/></entry></feed>')}));
     check(atom.episodes[0].media === url.replace('feed.xml','audio.wav'),'atom');
     await until(() => privacy.open || $('.tile'),'load');
@@ -105,6 +109,8 @@
       await download(first);
       check(state.downloads.length===1 && localUri(first).startsWith('file:'),'offline');
       goBack();
+      playerPage();
+      check($('#expandedSeek').value==='8' && $('#mainPlay'),'player');
       await call('load');
     } else {
       check(state.feeds.length === 1 && state.history[0]?.position === 8,'restore');
@@ -116,7 +122,31 @@
       $('#play').click();
       check(audio.currentSrc.startsWith('file:'),'offline-source');
       $('#discover').click();
-      for (const k of Object.keys(sections)) library(k);
+      for (const lang of locales) {
+        state.prefs.language=lang;
+        localize();
+        for (const k of Object.keys(sections)) library(k);
+        settings();
+        layoutEditor();
+        sheet.close();
+      }
+      state.prefs.language='system';
+      localize();
+      const file=state.downloads[0];
+      const track={id:file.id,media:'local:'+file.id,title:'Test track',local:true};
+      state.tracks.push(track);
+      musicTab='local';
+      library('music');
+      choosePlaylist([track]);
+      $('#sheet [data-action=newList]').click();
+      $('#sheet input').value='Playlist';
+      $('#sheet [data-action=save]').click();
+      check(state.lists[0].items[0]===track.media,'playlist-create');
+      choosePlaylist([track]);
+      $('#sheet>button').click();
+      check(state.lists[0].items.length===1,'playlist-duplicate');
+      state.lists=[];state.tracks=[];
+      await save();
       go('library');
       library('favorites');
     }

@@ -173,3 +173,30 @@ dialog>strong { display:block;overflow-wrap:anywhere;margin:10px 0;color:var(--m
   .album .cover { width:26vh }
   .album .group { padding:1px }
 }
+body:has(.player) nav,body:has(.player) footer,body:has(.player) #tools [data-action=settings] { display:none }
+body:has(.player) header { display:flex;justify-content:space-between;background:none;border:none }
+body:has(.player) #heading strong { position:absolute;left:50%;transform:translateX(-50%) }
+body:has(.player) #heading svg { transform:rotate(-90deg) }
+body:has(.player) #content { padding-top:0;padding-bottom:0 }
+.player { display:flex;align-items:center;flex-direction:column;justify-content:space-between;gap:4px;min-height:calc(100vh - 55px) }
+.player .reading { padding:10px 0;max-width:820px;width:100%;min-width:0 }
+.player .album { position:static;align-self:center;display:flex;align-items:center;flex-direction:column;gap:15px;max-width:700px }
+.stampCover { display:block;width:clamp(180px,calc(100vh - 430px),300px);padding:0 }
+.stampCover .cover { margin:0;width:100%;font-size:5rem;border-radius:18px;box-shadow:0 10px 30px #0002 }
+.album small { margin:3px 0 }
+.album h2 { font-size:1.35rem }
+.largeTrack { width:100% }
+.largeTrack input[type=range] { width:100%;margin:0;display:block }
+.largeTrack .row { text-align:left;font-variant-numeric:tabular-nums }
+.player .transport { gap:22px;padding:0 }
+.transport svg { width:23px;height:23px }
+#mainPlay { width:56px;height:56px;border-radius:50%;background:var(--fill);color:white }
+#mainPlay svg { width:27px;height:27px }
+.player .pages { position:sticky;bottom:0;background:var(--paper);width:100%;padding:8px 0 }
+.player .pages button { font-size:.88rem;color:var(--muted) }
+.player .pages button.active { color:var(--accent) }
+@media(max-height:680px) {
+  .player .album { gap:7px;padding:0 }
+  .stampCover { width:clamp(140px,calc(100vh - 395px),208px) }
+  #mainPlay { width:46px;height:46px }
+}

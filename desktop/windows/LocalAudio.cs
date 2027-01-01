@@ -63,7 +63,7 @@ sealed partial class Reverb
     string Export(string data)
     {
         using var doc = JsonDocument.Parse(data);
-        var ext = doc.RootElement.GetProperty("type").GetString() == "opml" ? "opml" : "json";
+        var ext = doc.RootElement.GetProperty("type").GetString() switch { "opml" => "opml", "txt" => "txt", _ => "json" };
         using var dialog = new SaveFileDialog { FileName = "Reverb." + ext, DefaultExt = ext,
             Filter = ext.ToUpperInvariant() + "|*." + ext };
         if (dialog.ShowDialog(this) != DialogResult.OK) return "";

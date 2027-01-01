@@ -137,6 +137,12 @@ sealed partial class Reverb : Form
                     File.Delete(MediaFile(data));
                     value = "ok";
                     break;
+                case "browser" when consent:
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(data,
+                        @"\Ahttps://(?:www\.bilibili\.com/video/BV[A-Za-z0-9]{10}|search\.bilibili\.com/all\?keyword=[^\s]+|music\.163\.com/\#/search/m/\?s=[^\s]+)\z")) break;
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(data) { UseShellExecute = true });
+                    value = "ok";
+                    break;
                 case "export" when consent:
                     value = Export(data);
                     break;

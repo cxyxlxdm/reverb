@@ -114,7 +114,7 @@ async function openFeed(show,add=false,refresh=false) {
   const source=webUrl(show.source);
   if (!source || !state.consent) return notice('invalid');
   const existing=state.feeds.find(f=>f.source===source);
-  if (existing && !refresh) return showFeed(existing);
+  if (existing && existing.episodes.length && !refresh) return showFeed(existing);
   const request=++generation;
   notice('loading');
   try {
@@ -158,6 +158,11 @@ function showFeed(feed) {
 function submit(event) {
   event.preventDefault();
   const term=$('#query').value.trim();
+  if (state.prefs.bilibili && videoId(term)) {
+    tab='library';library('bilibili');
+    $('#videoId').value=videoId(term);
+    return;
+  }
   if (/^[\w+.-]+:/.test(term)) {
     const address=webUrl(term);
     if (!address) return notice('invalid');
@@ -202,6 +207,14 @@ async function init() {
   $('form').onsubmit=submit;
   $('#query').onfocus=searchHistory;
   $('#query').oninput=e=>{if (!e.target.value) discover('');};
+  for (const key of ['onlineCatalog','art']) {
+    const el=node('input');
+    el.type='checkbox';
+    el.onchange=()=>state.prefs[key]=el.checked;
+    const line=node('label');
+    line.append(el,t(key));
+    $('#permission').append(line);
+  }
   privacy.oncancel=e=>e.preventDefault();
   $('#decline').onclick=()=>call('quit');
   $('#agree').onclick=async()=>{
