@@ -2,6 +2,7 @@
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import functools
+import json
 import os
 import threading
 import wave
@@ -144,12 +145,15 @@ class FixtureHandler(SimpleHTTPRequestHandler):
 
 def fixture(root):
     (root / "feed.xml").write_text("""<?xml version="1.0"?>
-    <rss version="2.0"><channel><title>Every echo lingers</title>
-    <item><title>A walk by the sea</title><enclosure url="audio.wav" type="audio/wav"/></item>
+    <rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel><title>Every echo lingers</title>
+    <item><title>A walk by the sea</title><guid>sea-1</guid>
+    <podcast:transcript url="test.vtt"/><podcast:chapters url="chapters.json"/><enclosure url="audio.wav" type="audio/wav"/></item>
     <item><title>Duplicate</title><enclosure url="audio.wav"/></item>
     <item><title>Unsafe</title><enclosure url="file:///private"/></item>
     <item><title><![CDATA[<img src=x>]]></title><enclosure url="other.wav"/></item>
     </channel></rss>""", encoding="utf8")
+    (root / "test.vtt").write_text("WEBVTT\n\n00:01.000 --> 00:04.000\nWind\n\n00:08.000 --> 00:10.000\nWaves", encoding="utf8")
+    (root / "chapters.json").write_text('{"chapters":[{"startTime":7,"title":"Sea"}]}', encoding="utf8")
     # 部分日更节目的完整 RSS 超过 10 MiB，检查从网络到 WebView 的整个传递过程。
     small = (root / "feed.xml").read_text(encoding="utf8")
     padding = "<item><description>" + "x" * 32768 + "</description></item>"
@@ -179,5 +183,17 @@ if __name__ == "__main__":
         server = fixture(root)
         instrument(app / "ui", server.server_port)
         run(app, "podcast")
-        run(app, "restored")
         server.shutdown()
+        server.server_close()
+        run(app, "restored")
+        # 写入 0.1 的旧结构，走宿主读取、升级与保存，不复用当前的内存对象。
+        home = Path(os.environ["REVERB_TEST_PROFILE"]) / "Reverb/Desktop" if WINDOWS else Path(tmp) / "reverb-desktop"
+        library = home / "library-v1.json"
+        saved = json.loads(library.read_text(encoding="utf8"))
+        assert len(saved["feeds"]) == 1 and saved["history"][0]["position"] >= 8
+        old = {"consent": 1, "feeds": [{"source": "https://example.org/feed", "title": "Preview 0.1", "episodes": []}],
+               "history": [{"media": "https://example.org/old.wav", "title": "From 0.1", "position": 12}]}
+        library.write_text(json.dumps(old), encoding="utf8")
+        run(app, "upgrade")
+        upgraded = json.loads(library.read_text(encoding="utf8"))
+        assert upgraded["schemaVersion"] == 2 and upgraded["history"] == old["history"] and upgraded["feeds"] == old["feeds"]

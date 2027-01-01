@@ -141,6 +141,8 @@ function advance(direction,ended=false) {
 }
 function select(entry,list) {
   if (!state.consent || !entry) return;
+  if ((!state.prefs.music && (entry.local || entry.online || isAudius(entry.media))) ||
+    (!state.prefs.radio && entry.live)) return notice('playback');
   const uri=localUri(entry)||webUrl(entry.media);
   if (!uri) return notice('playback');
   notice();
@@ -216,10 +218,12 @@ function replay(e,at) {
   if (target.readyState) seek(at);
   else target.addEventListener('loadedmetadata',()=>{if (audio===target) seek(at);},{once:true});
 }
+const seals={happy:'喜',healed:'暖',excited:'燃',surprised:'惊',thought:'思',insight:'悟',sad:'悲',angry:'怒',tired:'疲'};
 function annotate(stamp=false) {
   if (!current) return;
   const record={entry:{...current},at:Math.floor(audio?.currentTime??current.position??0),date:Date.now()};
   const add=text=>{
+    if (stamp) state.stamps=state.stamps.filter(n=>n.entry.media!==record.entry.media);
     (stamp?state.stamps:state.notes).unshift({...record,text});
     save();
     sheet.close();
@@ -227,7 +231,7 @@ function annotate(stamp=false) {
   };
   if (!stamp) return ask('note',add);
   const choices=node('div','','moods');
-  for (const key of ['happy','healed','thought','sad','excited','surprised','insight','angry','tired'])
+  for (const key of Object.keys(seals))
     choices.append(command(key,()=>add(key),'soft'));
   modal('stamp',choices);
 }

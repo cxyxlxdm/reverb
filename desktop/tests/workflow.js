@@ -50,7 +50,7 @@
       await subscribe(url + '#fragment');
       check(state.feeds.length === 1,'duplicate');
       await subscribe(url, true);
-      check(state.feeds[0].source === url && state.feeds.length === 1,'failed-refresh');
+      check(state.feeds[0].source === url && state.feeds.length === 1,'refresh');
       const offline = JSON.parse(await call('download', url.replace('feed.xml','audio.wav')));
       check(offline.size > 1000 && JSON.parse(await call('files'))[offline.id] === offline.uri,'download');
       check(await call('delete','../library-v1.json').then(() => false, () => true),'delete-boundary');
@@ -95,6 +95,14 @@
       $('#seek').dispatchEvent(new Event('change'));
       await until(() => state.history[0]?.position === 8,'seek');
       check(state.queue.length===1 && state.queue[0].media===second.media,'dequeue');
+      playerPage('chapters');
+      await until(()=>$('.cue')?.dataset.cue==='7','chapter-fetch');
+      playerPage('transcript');
+      await until(()=>document.querySelectorAll('.cue').length===2,'vtt-fetch');
+      const filter=$('.reading input');
+      filter.value='Waves';
+      filter.oninput();
+      check(document.querySelectorAll('.cue').length===1 && $('.cue.current')?.dataset.cue==='8','vtt-search');
       playerPage();
       annotate();
       $('#sheet input').value='Test note';
@@ -103,7 +111,14 @@
       annotate(true);
       $('#sheet [data-action=happy]').click();
       check(state.stamps[0].at===8,'stamp');
-      const copy=mergeBackup(backup());
+      const payload=backup();
+      check(payload.stamps[0].episodeId==='sea-1' && payload.stamps[0].seal==='喜','stamp-format');
+      check(Array.isArray(payload.stations),'station-format');
+      const imported=mergeBackup({version:1,stations:[{name:'Radio',url}],stamps:[
+        {episodeId:'unavailable',seal:'暖',createdAt:1700000000,title:'Missing episode'}]});
+      check(imported.stations[0].media===url && imported.stamps.some(n=>n.text==='healed'&&!n.entry.media),'mac-backup');
+      const copy=mergeBackup(payload);
+      check(copy.stamps.length===1 && copy.stamps[0].at===8,'stamp-merge');
       check(copy.feeds.length===1 && copy.favorites.length===1 && copy.notes.length===1 && copy.history.length===1,'merge');
       check(backup().history[0].positionMs===8000,'history-unit');
       await download(first);
@@ -112,7 +127,16 @@
       playerPage();
       check($('#expandedSeek').value==='8' && $('#mainPlay'),'player');
       await call('load');
+    } else if (current?.title==='From 0.1') {
+      check(current.position===12 && state.feeds[0].title==='Preview 0.1' && !audio,'upgrade');
+      check(!state.prefs.onlineCatalog && !state.prefs.art,'upgrade-privacy');
+      if (!window.chrome?.webview) {state.prefs.language='zh-Hans';localize();}
+      go('discover');
+      check(await save(),'upgrade-save');
     } else {
+      const cached=state.feeds[0];
+      await subscribe(url,true);
+      check(state.feeds[0]===cached && $('#notice').textContent===t('network'),'failed-refresh');
       check(state.feeds.length === 1 && state.history[0]?.position === 8,'restore');
       check(!audio,'autoplay');
       check(state.favorites.length===1 && state.queue.length===1 && state.notes.length===1 && state.stamps.length===1,'restart');
@@ -130,7 +154,7 @@
         layoutEditor();
         sheet.close();
       }
-      state.prefs.language='system';
+      state.prefs.language=window.chrome?.webview?'system':'zh-Hans';
       localize();
       const file=state.downloads[0];
       const track={id:file.id,media:'local:'+file.id,title:'Test track',local:true};

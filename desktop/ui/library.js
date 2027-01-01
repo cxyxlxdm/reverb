@@ -30,7 +30,7 @@ function enqueue(entry,first=false) {
 }
 async function download(entry) {
   sheet.close();
-  if (busy || jobs.has(entry.media) || localUri(entry) || !webUrl(entry.media) || entry.live) return;
+  if (entry.online || isAudius(entry.media) || busy || jobs.has(entry.media) || localUri(entry) || !webUrl(entry.media) || entry.live) return;
   const owner=state;
   jobs.set(entry.media,owner);
   notice('downloading');
@@ -198,7 +198,8 @@ function showNotes(key,box,media) {
   if (!rows.length) box.append(node('p',t('emptyList')));
   for (const item of rows) {
     const jump=button('',()=>replay(item.entry,item.at),'record');
-    jump.append(node('strong',time(item.at)+'   '+(key==='notes'?item.text:t(item.text))),
+    jump.disabled=!item.entry.media;
+    jump.append(node('strong',(item.entry.media?time(item.at)+'   ':'')+(key==='notes'?item.text:t(item.text))),
       node('small',new Date(item.date).toLocaleDateString()+' · '+item.entry.title));
     box.append(row(jump,action('delete','close',()=>confirmAction('delete',()=>{
       records.splice(records.indexOf(item),1);changed();

@@ -1,7 +1,7 @@
 'use strict';
 
 function webUrl(value, base) {
-  if (!value || !value.trim()) return '';
+  if (typeof value!=='string' || !value.trim()) return '';
   try {
     const url = new URL(value.trim(), base);
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return '';
@@ -55,7 +55,7 @@ function readFeed(source, response) {
     if (!media || seen.has(media)) continue;
     seen.add(media);
     const date = Date.parse(field(item, 'pubDate') || field(item, 'published') || field(item, 'updated'));
-    episodes.push({media, title: field(item, 'title') || media, date: Number.isFinite(date) ? date : 0,
+    episodes.push({media, guid:field(item,atom?'id':'guid') || media, title: field(item, 'title') || media, date: Number.isFinite(date) ? date : 0,
       duration: field(item, 'duration').slice(0, 16), art:art(item),
       summary:summary(item), transcript:address(item,'transcript'), chapters:address(item,'chapters')});
     if (episodes.length === 200) break;

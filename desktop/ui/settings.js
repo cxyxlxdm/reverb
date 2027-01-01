@@ -15,7 +15,7 @@ function pref(key,value) {
     if (audio && !current.live) audio.playbackRate=parseFloat(value);
   }
   if (key==='onlineCatalog' && !value) genre='0';
-  if (!value && ((key==='music' && current?.local) || (key==='radio' && current?.live))) stop();
+  if (!value && ((key==='music' && (current?.local || current?.online || isAudius(current?.media))) || (key==='radio' && current?.live))) stop();
   if (!enabled(tab)) tab='library';
   applyTheme();
   changed();
@@ -77,7 +77,7 @@ function parseOPML(text) {
 // Mac 的播放历史按秒记更新时间，批注时间以毫秒表示。媒体和文件路径不跨设备。
 function backup() {
   const publicEntry=e=>!!webUrl(e.media);
-  const episode=e=>({id:e.media,audioUrl:e.media,title:e.title,description:e.summary||'',artworkUrl:e.art||'',
+  const episode=e=>({id:e.guid||e.media,audioUrl:e.media,title:e.title,description:e.summary||'',artworkUrl:e.art||'',
     podcastTitle:e.show||'',feedUrl:e.source||'',durationSec:Math.round(duration(e))||0,isLive:!!e.live,
     pubDate:e.date?new Date(e.date).toISOString():'',transcriptUrl:e.transcript||'',chaptersUrl:e.chapters||''});
   return {version:1,subscriptions:state.feeds.map(f=>({id:f.source,title:f.title,feedUrl:f.source,
@@ -87,33 +87,54 @@ function backup() {
       updatedAt:(e.updated||0)/1000,durationMs:Math.round(duration(e)*1000)||0,played:state.played.includes(e.media)})),
     notes:state.notes.filter(n=>publicEntry(n.entry)).map(n=>({noteId:n.id||'desktop-'+n.date,createdAt:n.date,
       text:n.text,positionMs:Math.round(n.at*1000),episode:episode(n.entry)})),
-    stations:{items:state.stations.map(e=>({id:e.media,name:e.title,url:e.media,logo:'',group:'',country:'',source:'manual'}))},
+    stations:state.stations.map(e=>({id:e.media,name:e.title,url:e.media,logo:e.art||'',group:'',country:'',source:'manual'})),
+    stamps:state.stamps.filter(n=>n.entry.guid || publicEntry(n.entry)).map(n=>({episodeId:n.entry.guid||n.entry.media,
+      seal:seals[n.text],title:n.entry.title,podcastTitle:n.entry.show||'',createdAt:n.date/1000})),
     desktop:{queue:state.queue.filter(publicEntry).map(episode),stats:state.stats,
       stamps:state.stamps.filter(n=>publicEntry(n.entry)).map(n=>({...n,entry:episode(n.entry)}))}};
 }
 function mergeBackup(payload) {
   if (payload.version!==1) throw Error();
   const valid=raw=>typeof raw==='string'?webUrl(raw):'';
-  const read=e=>({media:valid(e.audioUrl),title:String(e.title||''),source:valid(e.feedUrl),show:String(e.podcastTitle||''),
+  const read=e=>({media:valid(e.audioUrl),guid:String(e.id||e.audioUrl||''),title:String(e.title||''),source:valid(e.feedUrl),show:String(e.podcastTitle||''),
     art:valid(e.artworkUrl),date:Date.parse(e.pubDate)||0,summary:String(e.description||'').slice(0,5000),
     transcript:valid(e.transcriptUrl),chapters:valid(e.chaptersUrl),duration:Number(e.durationSec)||0,live:e.isLive===true});
   const feeds=(payload.subscriptions||[]).map(f=>({title:String(f.title||''),source:valid(f.feedUrl),author:String(f.author||''),
     art:valid(f.artworkUrl),episodes:[]}));
-  const history=(payload.history||[]).map(h=>({...read(h.episode),updated:+h.updatedAt*1000||0,
+  const history=(payload.history||[]).map(h=>({...read(h.episode),updated:h.updatedAt>1e11?+h.updatedAt:+h.updatedAt*1000||0,
     position:Math.max(0,+h.positionMs/1000||0),total:+h.durationMs/1000||0,played:h.played===true}));
   const notes=(payload.notes||[]).map(n=>({id:String(n.noteId),date:+n.createdAt||0,text:String(n.text),
     entry:read(n.episode),at:Math.max(0,+n.positionMs/1000||0)})).filter(n=>n.entry.media);
-  const stamps=(payload.desktop?.stamps||[]).filter(n=>Object.hasOwn(messages,n.text)).map(n=>({
+  const stamps=(payload.desktop?.stamps||[]).filter(n=>Object.hasOwn(seals,n.text)).map(n=>({
     entry:read(n.entry),text:n.text,at:+n.at||0,date:+n.date||0})).filter(n=>n.entry.media);
-  const stations=(payload.stations?.items||[]).map(s=>({media:valid(s.url),title:String(s.name),live:true}));
+  const stations=(payload.stations?.items||payload.stations||[]).map(s=>({media:valid(s.url),title:String(s.name),art:valid(s.logo),live:true}));
   const merged={...state};
   merged.feeds=unique([...feeds,...state.feeds],'source');
-  merged.history=unique([...history,...state.history].sort((a,b)=>(a.updated||0)-(b.updated||0)),'media').reverse();
+  const sorted=[...history,...state.history].sort((a,b)=>(a.updated||0)-(b.updated||0));
+  merged.history=unique(sorted,'media').sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,500);
   merged.played=[...new Set([...state.played,...merged.history.filter(e=>e.played).map(e=>e.media)])];
   merged.notes=unique([...notes,...state.notes].map(n=>({...n,id:n.id||'desktop-'+n.date})),'id');
-  merged.stamps=unique([...stamps,...state.stamps],'date');
   merged.stations=unique([...stations,...state.stations],'media');
   merged.favorites=unique([...(payload.favorites||[]).map(read),...state.favorites],'media');
+  // Mac 印记只带 GUID。先匹配随备份传入的单集，找不到时保留只读印记。
+  const byGuid=new Map([...merged.history,...merged.favorites,...merged.notes.map(n=>n.entry),...allEpisodes()]
+    .map(e=>[e.guid||e.media,e]));
+  const moods=Object.fromEntries(Object.entries(seals).map(([key,glyph])=>[glyph,key]));
+  const snapshots=new Set(stamps.map(n=>n.entry.guid||n.entry.media));
+  for (const s of payload.stamps||[]) {
+    const guid=String(s.episodeId||'');
+    if (!guid || snapshots.has(guid) || !Object.hasOwn(moods,s.seal)) continue;
+    const entry=byGuid.get(guid)||{guid,media:'',title:String(s.title||''),show:String(s.podcastTitle||'')};
+    stamps.push({entry,text:moods[s.seal],at:0,date:s.createdAt>1e11?+s.createdAt:+s.createdAt*1000||0});
+  }
+  const ordered=[...state.stamps,...stamps].sort((a,b)=>b.date-a.date);
+  const seen=new Set();
+  merged.stamps=ordered.filter(n=>{
+    const id=n.entry.guid||n.entry.media;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
   merged.queue=unique([...state.queue,...(payload.desktop?.queue||[]).map(read)],'media');
   const days=new Map(state.stats.map(s=>[s.date,s.seconds]));
   for (const s of payload.desktop?.stats||[]) {
@@ -155,10 +176,18 @@ async function clearData(all) {
   if (all) stop();
   try {
     if (all) {
-      state.consent=0;
-      for (const id of Object.keys(files)) await call('delete',id);
-      state={consent:0,feeds:[],history:[]};
-      if (await save()) location.reload();
+      generation++;
+      document.body.inert=true;
+      try {
+        for (const id of Object.keys(files)) {
+          await call('delete',id);
+          delete files[id];
+        }
+        const empty={consent:0,feeds:[],history:[]};
+        await call('save',JSON.stringify(empty));
+        state=empty;
+        location.reload();
+      } finally {document.body.inert=false;}
     } else {
       for (const item of [...state.downloads]) await eraseFile(item);
       changed();
