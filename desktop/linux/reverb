@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 import base64
+import fcntl
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -87,6 +88,8 @@ class Reverb:
         req = json.loads(result.get_js_value().to_string())
         ident, op, data = req["id"], req["op"], req["data"]
         try:
+            if op == "quit":
+                return self.window.destroy()
             if op == "load":
                 value = LIBRARY.read_text(encoding="utf8") if LIBRARY.exists() else "{}"
                 self.consent = json.loads(value).get("consent") == 1
@@ -110,6 +113,11 @@ class Reverb:
 if __name__ == "__main__":
     os.umask(0o077)
     HOME.mkdir(parents=True, exist_ok=True)
+    lock = (HOME / ".lock").open("a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit(0)
     app = Reverb()
     Gtk.main()
     app.pool.shutdown(wait=False, cancel_futures=True)

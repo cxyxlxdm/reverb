@@ -205,7 +205,7 @@ function updateControls() {
 }
 function timeline() {
   const total = Number.isFinite(audio?.duration) ? audio.duration : 0;
-  const position = audio?.currentTime || current?.position || 0;
+  const position = audio?.currentTime ?? current?.position ?? 0;
   $('#elapsed').textContent = time(position);
   $('#duration').textContent = time(total);
   for (const id of ['back','next','seek']) $('#' + id).disabled = !total;
@@ -299,7 +299,7 @@ async function init() {
   $('#seek').onchange = e => seek(+e.target.value);
   $('#speed').onchange = e => { if (audio) audio.playbackRate = parseFloat(e.target.value); };
   privacy.oncancel = e => e.preventDefault();
-  $('#decline').onclick = () => { $('#decline').disabled = true; $('#agree').focus(); };
+  $('#decline').onclick = () => call('quit');
   $('#agree').onclick = async () => {
     state = {consent:1, feeds:[], history:[]};
     if (await save()) start();

@@ -9,6 +9,12 @@
     }
     throw Error(step + ' ' + $('#notice').textContent + ' ' + audio?.error?.message + ' ' + playError);
   }
+  // 必须由系统按键触发，脚本生成的 click 不被视为媒体播放手势。
+  async function activate(el) {
+    el.focus();
+    document.title = 'TEST-ENTER';
+    await new Promise(resolve => el.addEventListener('click', resolve, {once:true}));
+  }
   let playError = '';
   const play = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function() {
@@ -33,7 +39,7 @@
       await until(() => $('.episode'),'subscribe');
       check(document.querySelectorAll('.episode').length === 2,'filter');
       check(!$('#content img'),'html');
-      $('.episode').click();
+      await activate($('.episode'));
       await until(() => audio?.currentTime > .2,'playing');
       $('#play').click();
       await until(() => audio.paused,'pause');
@@ -44,7 +50,7 @@
     } else {
       check(state.feeds.length === 1 && state.history[0]?.position === 8,'restore');
       check(!audio,'autoplay');
-      $('#play').click();
+      await activate($('#play'));
       await until(() => audio.currentTime >= 8.1 && audio.currentTime < 11,'resume');
       $('#play').click();
       $('#discover').click();

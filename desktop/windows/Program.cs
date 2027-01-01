@@ -17,6 +17,8 @@ sealed class Reverb : Form
     [STAThread]
     static void Main()
     {
+        using var instance = new Mutex(true, "Local\\ReverbDesktopPreview", out bool first);
+        if (!first) return;
         ApplicationConfiguration.Initialize();
         Application.Run(new Reverb());
     }
@@ -72,6 +74,9 @@ sealed class Reverb : Form
             id = root.GetProperty("id").GetInt32();
             var data = root.GetProperty("data").GetString()!;
             switch (root.GetProperty("op").GetString()) {
+                case "quit":
+                    Close();
+                    return;
                 case "load":
                     value = File.Exists(file) ? File.ReadAllText(file) : "{}";
                     using (var doc = JsonDocument.Parse(value))

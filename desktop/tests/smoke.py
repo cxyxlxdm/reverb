@@ -57,9 +57,20 @@ def run(app, stage):
     proc = subprocess.Popen([exe], cwd=app)
     try:
         for _ in range(150):
-            time.sleep(.4)
+            time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
+            if "TEST-ENTER" in status:
+                if WINDOWS:
+                    import ctypes
+                    user = ctypes.windll.user32
+                    user.SetForegroundWindow(user.FindWindowW(None, "TEST-ENTER"))
+                    user.keybd_event(13, 0, 0, 0)
+                    user.keybd_event(13, 0, 2, 0)
+                else:
+                    subprocess.run(["xdotool", "search", "--name", "^TEST-ENTER$",
+                                    "windowfocus", "--sync", "key", "Return"], check=True, timeout=5)
+                time.sleep(.4)
             if "TEST-FAIL" in status or "TEST-PASS" in status:
                 break
         time.sleep(.5)
@@ -120,9 +131,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["XDG_DATA_HOME"] = tmp
         os.environ["REVERB_TEST_PROFILE"] = str(Path(tmp) / "profile")
-        # 自动点击不带真实鼠标手势。只给测试进程放开播放限制。
-        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--autoplay-policy=no-user-gesture-required"
-        shutil.unpack_archive(next((BASE / "dist").glob("Reverb-*")), tmp)
+        shutil.unpack_archive(next((BASE / "dist").glob("Reverb-*.zip" if WINDOWS else "Reverb-*.tar.gz")), tmp)
         app = Path(tmp) / "Reverb"
         root = Path(tmp) / "rss"
         root.mkdir()
