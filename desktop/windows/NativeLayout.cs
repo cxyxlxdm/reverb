@@ -214,7 +214,7 @@ sealed partial class Reverb
             leftWidth=side.Count>0?208:0;
             reserve=shards.Count==0?0:(int)(68*Math.Pow(Math.Clamp(1-(Environment.TickCount64-fade-650)/320.0,0,1),3));
             int y0=50,bottom=h-(foot.Count>0?68:reserve),pad=24;
-            int width=Math.Max(1,Math.Min(1080,w-leftWidth-64)),x=(w+leftWidth-width)/2;
+            int width=Math.Max(1,Math.Min(Flag(frame,"music")?800:1080,w-leftWidth-64)),x=(w+leftWidth-width)/2;
             isPlayer=Str(frame,"modal")=="playerWindow";
             void Fixed(JsonNode? c,int a,int b,int cw,int ch)=>cells.Add((c!,new(a,b,cw,ch),true));
             if(Str(frame,"modal")!="") {
@@ -248,6 +248,25 @@ sealed partial class Reverb
                 var list=row!["cells"]!.AsArray();
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
+                // The module selector and tabs stay above the list's scroll viewport.
+                if(type is "tabs" or "videoTabs" or "sectionMenu") {
+                    bool music=type=="tabs";
+                    int height=music?44:34;
+                    var sizes=list.Select(i=>Natural(i!)).ToArray();
+                    if(type=="sectionMenu")sizes[0]=width;
+                    if(type=="videoTabs")Array.Fill(sizes,Math.Min(sizes.Max(),width/list.Count));
+                    int left=type=="videoTabs"?x+(width-sizes.Sum())/2:x;
+                    if(!music)y0+=12;
+                    for(int i=0;i<list.Count;i++) {
+                        if(music&&Str(list[i]!,"kind")=="choice")left=x+width-sizes[i];
+                        Fixed(list[i],left,y0,sizes[i],height);
+                        left+=sizes[i]+(music?12:0);
+                    }
+                    y0+=height+12;
+                    clip=new(x,y0,width,Math.Max(1,bottom-y0));
+                    y=pad=0;
+                    continue;
+                }
                 if(type=="grid") {
                     int count=Math.Max(1,(width+24)/234),size=Math.Min(260,(width+24)/count-24);
                     for(int i=0;i<list.Count;i++)cells.Add((list[i]!,new(x+i%count*(size+24),y+i/count*(size+84),size,size+60),false));
@@ -279,7 +298,7 @@ sealed partial class Reverb
                 int gap=isPlayer?5:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
                 if(type=="single")widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?300:width;
-                else if(type!="tabs"&&type!="center") {
+                else if(type!="center") {
                     int flex=Array.FindIndex(list.ToArray(),i=>Str(i!,"kind")=="search"||Str(i!,"role")=="row");
                     if(Str(c,"role")=="symbol"&&list.Count>1)flex=1;
                     flex=Math.Max(0,flex);
@@ -290,7 +309,6 @@ sealed partial class Reverb
                 int pos=x+((type=="single"||type=="center")?(avail-widths.Sum())/2:0);
                 for(int i=0;i<list.Count;i++){
                     var cell=list[i]!;
-                    if(type=="tabs"&&Str(cell,"kind")=="choice")pos=x+width-widths[i];
                     int ch=Str(cell,"role")=="symbol"&&!Flag(cell,"big")?Math.Min(rh,34):rh;
                     cells.Add((cell,new(pos,y+(rh-ch)/2,widths[i],ch),false));
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
@@ -323,7 +341,7 @@ sealed partial class Reverb
             if(shown<4 || r.Width<1)return;
             var d=cell.DeepClone().AsObject();
             d["x"]=r.X;d["y"]=r.Y+offset;d["w"]=r.Width;d["h"]=shown;d["offset"]=offset;d["full"]=r.Height;
-            if(Str(d,"kind")=="music"&&Flag(d,"selected"))underline=new(r.X+12,r.Bottom,r.Width-24,3);
+            if(Str(d,"kind")=="music"&&Flag(d,"selected"))underline=new(r.X+r.Width/2-14,r.Bottom,28,3);
             if(Flag(d,"large"))wave=new(r.X-r.Width/7,r.Y,r.Width*9/7,r.Height);
             if(Str(d,"kind")=="media")MediaRects(d,r.Width,r.Height);
             if(Flag(d,"needsArt") && requested.Add(Num(d,"id")))Post(new{control=new{id=Num(d,"id"),@event="art"}});
@@ -331,7 +349,7 @@ sealed partial class Reverb
         }
         foreach(var (c,rect,fixedCell) in cells) {
             var r=rect;
-            if(!fixedCell)r.Offset(Str(c,"kind")=="music"?0:shift,clip.Y-top);
+            if(!fixedCell)r.Offset(shift,clip.Y-top);
             if(fixedCell && Flag(c,"bar"))r.Offset(0,lift);
             Place(c,r,fixedCell?0:clip.Top,fixedCell?Dp(view.Height):clip.Bottom);
         }

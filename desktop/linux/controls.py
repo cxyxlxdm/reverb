@@ -341,9 +341,9 @@ class MainControls(Gtk.Overlay):
         self.reserve=round(68*max(0,1-max(0,time.monotonic()-self.fade-.65)/.32)**3) if self.shards else 0
         top,bottom=50,h-(68 if s['footer'] else self.reserve)
         x=self.left+32
-        width=max(1,min(1080,w-x-32))
+        width=max(1,min(800 if s["music"] else 1080,w-x-32))
         x=(w+self.left-width)//2
-        pad=24
+        pad=0 if s["music"] else 24
         player=s['modal']=='playerWindow'
         if s['modal']:
             width=min(w-32,440 if player else 480 if s['queue'] else 610)
@@ -380,6 +380,23 @@ class MainControls(Gtk.Overlay):
         for row in s['body']:
             cells,t=row['cells'],row['type']
             if not cells:continue
+            # Keep module tabs outside the scroll viewport, including in compact mode.
+            if t in ('tabs','videoTabs','sectionMenu'):
+                music=t=='tabs'
+                height,gap=(44,12) if music else (34,0)
+                widths=[self.natural(c) for c in cells]
+                if t=='sectionMenu':widths=[width]
+                if t=='videoTabs':widths=[min(max(widths),width//len(cells))]*len(cells)
+                left=x+(width-sum(widths))//2 if t=='videoTabs' else x
+                top+=0 if music else 12
+                for cell,cw in zip(cells,widths):
+                    if music and cell['kind']=='choice':left=x+width-cw
+                    self.fixed.append((cell,left,top,cw,height))
+                    left+=cw+gap
+                top+=height+12
+                self.vy,self.vh=top,max(1,bottom-top)
+                y=pad=0
+                continue
             if t=='grid':
                 count=max(1,(width+24)//234)
                 size=min(260,(width+24)//count-24)
@@ -412,8 +429,6 @@ class MainControls(Gtk.Overlay):
             avail=width-gap*(len(cells)-1)
             if t=='single':
                 widths=[rh if c.get('role')=='art' else 300 if c['kind']=='picture' else width]
-            elif t=='tabs':
-                widths[-1]+=max(0,avail-sum(widths)) if cells[-1]['kind']=='label' else 0
             elif t!='center':
                 flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
                 if c.get('role')=='symbol' and len(cells)>1 and cells[1]['kind']!='media':flex=1
@@ -422,7 +437,6 @@ class MainControls(Gtk.Overlay):
                 widths=[max(1,int(val*avail/sum(widths))) for val in widths]
             left=x+((avail-sum(widths))//2 if t in ('center','single') else 0)
             for i,(cell,cw) in enumerate(zip(cells,widths)):
-                if t=='tabs' and cell['kind']=='choice':left=x+width-cw
                 ch=min(rh,34) if cell.get('role')=='symbol' and not cell.get('big') else rh
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
@@ -453,7 +467,7 @@ class MainControls(Gtk.Overlay):
             shown=min(hi,y+h)-y-offset
             if shown<4 or w<1 or c['kind']=='check' and (shown<24 or w<24):return
             d=dict(c,x=x,y=y+offset,w=w,h=shown,offset=offset,full=h)
-            if c['kind']=='music' and c['selected']:self.underline=(x+12,y+h,w-24,3)
+            if c['kind']=='music' and c['selected']:self.underline=(x+w//2-14,y+h,28,3)
             if c.get('large'):
                 self.wave=(x-w//7,y,w+w*2//7,h)
                 if not self.wave_tick and s['playing'] and not self.reduced:
@@ -467,7 +481,7 @@ class MainControls(Gtk.Overlay):
         lift=round(68*math.exp(-6*t)*math.cos(5*t)) if t<1 else 0
         for c,x,y,w,h in self.fixed:place(c,x,y+lift if c.get('bar') else y,w,h)
         for c,x,y,w,h in self.items:
-            place(c,x+(0 if c['kind']=='music' else dx),self.vy+y-self.top,w,h,self.vy,self.vy+self.vh)
+            place(c,x+dx,self.vy+y-self.top,w,h,self.vy,self.vy+self.vh)
         if self.lyrics:
             x,y,w,h=self.lyric_box
             y-=self.top
