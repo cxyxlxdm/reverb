@@ -1,6 +1,17 @@
 'use strict';
 
-// 海报完全在本机绘制，不使用网络封面、播放链接、订阅地址或文件路径。
+// QR codes always point at Reverb. Only explicitly copied text can include
+// a public, reconstructed source link. Never copy RSS, file or stream URLs.
+const shareHome='https://cxyxl.cn/reverb/';
+let shareCode;
+function posterCaption(entry,data) {
+  const label=[data.title,data.author].filter(Boolean).join(' — ');
+  let url='';
+  if (siteTrack(entry) && entry.media===siteItem(entry.kind,entry.id,'',{part:entry.part}).media)
+    url=siteAddress(entry);
+  if (isAudius(entry.media)) url='https://audius.co/embed/track/'+entry.media.split('/').at(-2);
+  return [data.quote,label,data.time,url,data.credit?'\n'+t('shareFrom')+'\n'+shareHome:''].filter(Boolean).join('\n');
+}
 function posterText(value) {
   return plainTitle(value).replace(/(?:file:|[a-z]:[\\/]|\/)[^\s]+/gi,'').trim();
 }
@@ -8,8 +19,12 @@ function drawPoster(canvas,entry,quote,at,credit,lyrics=false) {
   canvas.width=1080;
   canvas.height=1440;
   if(typeof nativeModel!=='undefined'){
+    const song=entry.local || cloudSong(entry) || isAudius(entry.media);
+    if (credit) shareCode??=QrCode.encode(shareHome).modules.map(row=>row.map(Number).join(''));
     canvas.poster={title:posterText(entry.title),author:posterText(entry.show||entry.author),
-      quote:quote.split('\n').map(posterText).join('\n'),time:Number.isFinite(at)?time(at):'',credit};
+      quote:quote.split('\n').map(posterText).join('\n'),time:Number.isFinite(at)?time(at):'',credit,
+      layout:lyrics?'lyrics':song&&!quote?'song':'episode',code:credit?shareCode:[],scan:t('scanDownload'),
+      cover:entry.guide?'guide':state.prefs.art && !entry.local && String(entry.art).startsWith('https:')?entry.art:'fallback'};
     invalidate();
     return;
   }
@@ -119,6 +134,19 @@ function sharePoster(entry,quote='',at,lyrics=false) {
         notice('saved');
       }
     } catch {sheet.close();notice('storage');}
-  },'primary');
-  modal('shareImage',canvas,row(caption,saveImage));
+  },'soft');
+  if (typeof nativeModel==='undefined') return modal('shareImage',canvas,row(caption,saveImage));
+  const status=node('small');
+  status.hidden=true;
+  async function copy(image) {
+    try {
+      const data=canvas.poster;
+      const value=await call(image?'copyPoster':'copyCaption',image?JSON.stringify(data):posterCaption(entry,data));
+      status.textContent=t(value==='ok'?'clipboardDone':'storage');
+    } catch {status.textContent=t('storage');}
+    status.hidden=false;
+  }
+  credit.onchange=()=>{status.hidden=true;refresh();};
+  modal(lyrics?'shareLyrics':canvas.poster.layout==='song'?'shareSong':'shareImage',canvas,status,caption,
+    group(saveImage,command('copyCaption',()=>copy(false)),command('copyImage',()=>copy(true),'primary')));
 }

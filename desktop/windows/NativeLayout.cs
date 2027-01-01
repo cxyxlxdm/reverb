@@ -577,7 +577,7 @@ sealed partial class Reverb
         if(!underline.IsEmpty)g.FillRectangle(tint,ScaleRect(underline));
     }
 
-    static Bitmap PaintPicture(JsonElement item){
+    Bitmap PaintPicture(JsonElement item){
         if(item.ValueKind==JsonValueKind.Array){
             int count=item.GetArrayLength(),size=(count+8)*6;
             var code=new Bitmap(size,size);
@@ -594,24 +594,9 @@ sealed partial class Reverb
             }
             return code;
         }
-        var image=new Bitmap(1080,1440);
-        using var g=Graphics.FromImage(image);
-        g.Clear(Color.FromArgb(250,246,235));
-        using var cover=Image.FromFile(Path.Combine(AppContext.BaseDirectory,"ui","mountain_echo.jpg"));
-        g.DrawImage(cover,new Rectangle(0,0,1080,585),new Rectangle(0,cover.Height/5,cover.Width,cover.Height/2),GraphicsUnit.Pixel);
-        void Write(string text,int y,int size,int height,Brush color){
-            using var f=new Font(SystemFonts.DefaultFont.FontFamily,size*3,GraphicsUnit.Pixel);
-            g.DrawString(text,f,color,new RectangleF(90,y*3,900,height*3));
-        }
-        string Get(string k)=>item.GetProperty(k).GetString()!;
-        Write(Get("time"),20,14,28,Brushes.Wheat);
-        Write(Get("quote"),208,15,143,Brushes.DarkSlateGray);
-        Write(Get("title"),Get("quote")==""?220:356,18,48,Brushes.DarkSlateGray);
-        Write(Get("author"),411,13,24,Brushes.DarkSlateGray);
-        if(item.GetProperty("credit").GetBoolean())Write("Reverb",448,12,21,Brushes.DarkSlateGray);
-        return image;
+        return SharePoster(item);
     }
-    static string Poster(string data){
+    string Poster(string data){
         using var doc=JsonDocument.Parse(data);
         using var image=PaintPicture(doc.RootElement);
         using var ms=new MemoryStream();

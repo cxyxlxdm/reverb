@@ -614,3 +614,12 @@ if __name__ == "__main__":
         assert json.loads(library.read_text(encoding="utf8"))["prefs"]["theme"] == "light"
 
         widget_tests(app, original, headless)
+
+        checks = (BASE / "tests/parity.js").read_text(encoding="utf8")
+        profile = Path(os.environ["REVERB_TEST_PROFILE"])
+        profile.mkdir(parents=True, exist_ok=True)
+        for stage in ("modes", "following", "poster-song", "poster-lyrics"):
+            (app / "ui/model.cjs").write_text(original + "\n" + checks.replace("PARITY_STAGE", stage), encoding="utf8")
+            run(app, stage)
+            if os.getenv("GITHUB_ACTIONS") and stage.startswith("poster-"):
+                shutil.copyfile(profile / (stage + ".png"), BASE / "build" / (stage + "-export.png"))

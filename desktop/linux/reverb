@@ -410,8 +410,13 @@ class Reverb:
                         raise ValueError()
                     return [e.tag.split("}")[-1], e.attrib, e.text or "", [convert(c, depth+1) for c in e]]
                 return self.reply(ident, json.dumps(convert(ET.fromstring(data)), ensure_ascii=False))
-            if op == "poster":
-                return self.reply(ident, poster(json.loads(data)))
+            if op == "copyCaption":
+                clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+                clipboard.set_text(data, -1)
+                clipboard.store()
+                return self.reply(ident, "ok")
+            if op in ("poster", "copyPoster"):
+                return self.reply(ident, poster(json.loads(data), self.main_controls.artwork, op == "copyPoster"))
             if op == "contextMenu":
                 return self.item_menu(ident, json.loads(data))
             if op == "preferences":

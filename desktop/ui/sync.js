@@ -217,7 +217,7 @@ function pairing() {
         if (!await call('save',JSON.stringify(next))) throw Error();
         state=next;
         tracked=syncIndex(state);
-        if (!audio) current=state.history[0];
+        if (!audio) restorePlayback();
       },syncSnapshot,allowLive?live:null);
       ok=true;
     } catch { /* A closed dialog cancels both directions. */ }

@@ -240,7 +240,7 @@ function pickSections(payload,restore) {
       if (busy || jobs.size) {sheet.close();return notice('downloading');}
       const next=mergeBackup(selection);
       state=next;
-      if (!audio) current=state.history[0];
+      if (!audio) restorePlayback();
       tab='library';
       section='subscriptions';
       save();

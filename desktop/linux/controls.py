@@ -51,7 +51,7 @@ def color(ctx, value, alpha=1):
     ctx.set_source_rgba(rgba.red, rgba.green, rgba.blue, alpha)
 
 
-def paint_picture(ctx, item, w, h):
+def paint_picture(ctx, item, w, h, artwork):
     if 'qr' in item:
         rows = item['qr']
         unit = max(1, min(w, h)//(len(rows)+8))
@@ -67,39 +67,121 @@ def paint_picture(ctx, item, w, h):
         return
     data = item['poster']
     ctx.scale(w/360, h/480)
-    color(ctx, '#faf6eb')
+    song, lyrics = data['layout'] == 'song', data['layout'] == 'lyrics'
+    ink, sub, gold = ('#ffffff', '#a6d6cc', '#e9c779') if song or lyrics else ('#183f41', '#55706a', '#e9c779')
+    color(ctx, '#0e1416' if song or lyrics else '#faf6eb')
     ctx.paint()
-    cover = Artwork().local['fallback']
-    ctx.save()
-    ctx.rectangle(0, 0, 360, 195)
-    ctx.clip()
-    ctx.scale(360/cover.get_width(), 360/cover.get_height())
-    Gdk.cairo_set_source_pixbuf(ctx, cover, 0, -75)
-    ctx.paint()
-    ctx.restore()
-    for value, y, size, height in [(data['time'], 20, 14, 28), (data['quote'], 208, 15, 143),
-                                   (data['title'], 356 if data['quote'] else 220, 18, 48),
-                                   (data['author'], 411, 13, 24), ('Reverb' if data['credit'] else '', 448, 12, 21)]:
+
+    def picture(key, x, y, width, height, radius=0):
+        pix = artwork.image(key)
+        iw, ih = pix.get_width(), pix.get_height()
+        scale = max(width/iw, height/ih)
+        ctx.save()
+        if radius:
+            rounded(ctx, x, y, width, height, radius)
+        else:
+            ctx.rectangle(x, y, width, height)
+        ctx.clip()
+        ctx.translate(x+(width-iw*scale)/2, y+(height-ih*scale)/2)
+        ctx.scale(scale, scale)
+        Gdk.cairo_set_source_pixbuf(ctx, pix, 0, 0)
+        ctx.paint()
+        ctx.restore()
+
+    def text(value, x, y, width, height, size, tone, bold=False, center=False, minimum=0):
+        if not value:
+            return
         layout = PangoCairo.create_layout(ctx)
-        font = Pango.FontDescription()
-        font.set_absolute_size(size * Pango.SCALE)
-        layout.set_font_description(font)
-        layout.set_width(300 * Pango.SCALE)
-        layout.set_height(height * Pango.SCALE)
-        layout.set_ellipsize(Pango.EllipsizeMode.END)
+        layout.set_width(width*Pango.SCALE)
         layout.set_wrap(Pango.WrapMode.WORD_CHAR)
         layout.set_text(value, -1)
-        color(ctx, '#ffedbd' if y == 20 else '#183f41')
-        ctx.move_to(30, y)
+        if center:
+            layout.set_alignment(Pango.Alignment.CENTER)
+        font = Pango.FontDescription("sans bold" if bold else "sans")
+        for pt in range(size, (minimum or size)-1, -1):
+            font.set_absolute_size(pt*Pango.SCALE)
+            layout.set_font_description(font)
+            if layout.get_pixel_size()[1] <= height:
+                break
+        layout.set_height(height*Pango.SCALE)
+        layout.set_ellipsize(Pango.EllipsizeMode.END)
+        color(ctx, tone)
+        ctx.save()
+        ctx.rectangle(x, y, width, height)
+        ctx.clip()
+        ctx.move_to(x, y+max(0, (height-layout.get_pixel_size()[1])/2))
         PangoCairo.show_layout(ctx, layout)
+        ctx.restore()
+
+    if song:
+        bg = cairo.LinearGradient(0, 0, 360, 480)
+        bg.add_color_stop_rgb(0, .10, .22, .22)
+        bg.add_color_stop_rgb(1, .05, .08, .09)
+        ctx.set_source(bg)
+        ctx.paint()
+        for r, tone in ((109, '#000000'), (39, gold), (4, '#000000')):
+            color(ctx, tone)
+            ctx.arc(218, 164, r, 0, math.tau)
+            ctx.fill()
+        color(ctx, '#242628')
+        ctx.set_line_width(.7)
+        for r in range(47, 108, 3):
+            ctx.arc(218, 164, r, 0, math.tau)
+            ctx.stroke()
+        picture(data['cover'], 34, 64, 200, 200, 14)
+        text(data['title'], 20, 287, 320, 57, 20, ink, True, True)
+        text(data['author'], 20, 348, 320, 44, 15, sub, center=True)
+    elif lyrics:
+        picture(data['cover'], 0, 0, 360, 160)
+        fade = cairo.LinearGradient(0, 65, 0, 160)
+        fade.add_color_stop_rgba(0, .055, .078, .086, 0)
+        fade.add_color_stop_rgba(1, .055, .078, .086, 1)
+        ctx.set_source(fade)
+        ctx.rectangle(0, 65, 360, 96)
+        ctx.fill()
+        text('“', 22, 120, 65, 74, 56, gold, True)
+        text(data['quote'], 30, 181, 300, 148, 21, ink, minimum=10)
+        color(ctx, gold)
+        ctx.rectangle(30, 339, 28, 1.5)
+        ctx.fill()
+        text(data['title'], 30, 349, 300, 39, 15, sub, True)
+        text(data['author'], 30, 390, 300, 20, 13, ink)
+    else:
+        picture(data['cover'], 0, 0, 360, 195)
+        if data['time']:
+            color(ctx, '#0a2628', .61)
+            rounded(ctx, 20, 18, 90, 28, 14)
+            ctx.fill()
+            text(data['time'], 20, 18, 90, 28, 14, 'white', center=True)
+        quote = data['quote']
+        text(quote, 30, 209, 300, 109, 17, ink, minimum=10)
+        text(data['title'], 30, 322 if quote else 228, 300, 54 if quote else 88, 17 if quote else 22, ink, True)
+        text(data['author'], 30, 378 if quote else 322, 300, 29, 14, sub)
+    if data['credit']:
+        picture('guide', 20, 428, 36, 36, 8)
+        text('余音 · Reverb', 64, 426, 210, 21, 13, ink, True)
+        text(data['scan'], 64, 447, 210, 18, 11, sub)
+        ctx.save()
+        ctx.translate(280, 416)
+        ctx.scale(1/3, 1/3)
+        ctx.rectangle(0, 0, 180, 180)
+        ctx.clip()
+        paint_picture(ctx, {'qr': data['code']}, 180, 180, artwork)
+        ctx.restore()
 
 
-def poster(data):
+def poster(data, artwork, copy=False):
     image = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1080, 1440)
-    paint_picture(cairo.Context(image), {'poster': data}, 1080, 1440)
+    paint_picture(cairo.Context(image), {'poster': data}, 1080, 1440, artwork)
+    if copy:
+        clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        clipboard.set_image(Gdk.pixbuf_get_from_surface(image, 0, 0, 1080, 1440))
+        clipboard.store()
+        return 'ok'
     stream = io.BytesIO()
     image.write_to_png(stream)
     return base64.b64encode(stream.getvalue()).decode()
+
 
 
 class MainControls(Gtk.Overlay):
@@ -683,7 +765,7 @@ class MainControls(Gtk.Overlay):
             widget.set_ellipsize(Pango.EllipsizeMode.END)
         elif kind == "picture":
             widget = Gtk.DrawingArea()
-            widget.connect("draw",lambda w,cr:paint_picture(cr,w.item,w.get_allocated_width(),w.get_allocated_height()))
+            widget.connect("draw",lambda w,cr:paint_picture(cr,w.item,w.get_allocated_width(),w.get_allocated_height(),self.artwork))
         elif kind == "check":
             widget = Gtk.CheckButton.new_with_label(item["text"])
             widget.get_child().set_ellipsize(Pango.EllipsizeMode.END)

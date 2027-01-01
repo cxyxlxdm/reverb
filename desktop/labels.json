@@ -9,6 +9,11 @@
   "queue": "待播",
   "manualQueue": "手动待播",
   "manualCount": "手动待播 · %lld 集",
+  "repeatSong": "单曲循环",
+  "shareSong": "分享歌曲",
+  "shareFrom": "来自余音 · Reverb",
+  "scanDownload": "扫码下载余音",
+  "credit": "附余音二维码和文字落款",
   "musicQueue": "播放列表",
   "musicCount": "播放列表 · %lld 首",
   "retryPlayback": "重试播放",
@@ -255,5 +260,6 @@
   "excerptLyrics": "摘词",
   "lyricsLimit": "最多选 6 句，共 180 字",
   "retryLyrics": "重试",
+  "noCreator": "关注列表中没有匹配的 UP 主",
   "searchFollowing": "搜索已关注的 UP 主或 UID"
 }

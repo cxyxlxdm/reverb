@@ -217,6 +217,15 @@ sealed partial class Reverb : Form
                 case "xml":
                     value = await Task.Run(()=>ParseXml(data));
                     break;
+                case "copyCaption" when consent:
+                    Clipboard.SetText(data);
+                    value="ok";
+                    break;
+                case "copyPoster" when consent:
+                    using (var card=JsonDocument.Parse(data))
+                    using (var image=SharePoster(card.RootElement)) Clipboard.SetImage(image);
+                    value="ok";
+                    break;
                 case "poster" when consent:
                     value = Poster(data);
                     break;

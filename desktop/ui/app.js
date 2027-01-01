@@ -262,7 +262,7 @@ async function start() {
   if (owner!==state) return;
   if (privacy.open) privacy.close();
   localize();
-  current=state.history[0];
+  restorePlayback();
   setupPlayer();
   go(home());
   periodic();

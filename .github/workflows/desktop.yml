@@ -2,7 +2,7 @@ name: Desktop preview
 on:
   workflow_dispatch:
   push:
-    branches: [master, 'codex/windows-linux-desktop', 'codex/desktop-widgets']
+    branches: [master, 'codex/windows-linux-desktop', 'codex/desktop-widgets', 'codex/desktop-playback-parity']
     paths: ['desktop/**', 'harmony/entry/src/main/ets/util/QrCode.ets', '.github/workflows/desktop.yml', 'shared/seed/**', 'shared/radio/**', 'shared/guide/**', 'macos/Resources/mountain_echo.jpg', 'macos/Localization/**', 'shared/brand/**', 'site/reverb/icon.png']
   pull_request:
     paths: ['desktop/**', 'harmony/entry/src/main/ets/util/QrCode.ets', '.github/workflows/desktop.yml', 'shared/seed/**', 'shared/radio/**', 'shared/guide/**', 'macos/Resources/mountain_echo.jpg', 'macos/Localization/**', 'shared/brand/**', 'site/reverb/icon.png']
@@ -75,7 +75,7 @@ jobs:
           if-no-files-found: error
 
       - name: Check MediaPlayer against a signed virtual render endpoint
-        if: runner.os == 'Windows' && github.event_name == 'push' && (github.ref == 'refs/heads/codex/windows-linux-desktop' || github.ref == 'refs/heads/codex/desktop-widgets') && contains(github.event.head_commit.message, '[audio-test]')
+        if: runner.os == 'Windows' && github.event_name == 'push' && (github.ref == 'refs/heads/codex/windows-linux-desktop' || github.ref == 'refs/heads/codex/desktop-widgets' || github.ref == 'refs/heads/codex/desktop-playback-parity') && contains(github.event.head_commit.message, '[audio-test]')
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |

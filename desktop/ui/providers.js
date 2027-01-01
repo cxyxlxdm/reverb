@@ -15,8 +15,7 @@ const forgetAccount=name=>confirmAction('forgetLogin',async()=>{
 function accountStatus(name,onStatus) {
   const status=node('small'),forget=command('forgetLogin',()=>forgetAccount(name),'soft');
   const bili=name==='bilibili';
-  const login=bili?action('biliLink','person',()=>signIn(name)):command('scanCode',()=>signIn(name));
-  if (!bili) login.prepend(glyph('qr'));
+  const login=action(bili?'biliLink':'scanCode','person',()=>signIn(name));
   const manage=action('loginSaved','person',()=>modal(name,node('p',t('loginSaved')),
     ...(bili?[]:[command('cloudPlaylists',()=>{sheet.close();privateList('cloudPlaylists');})]),forget));
   const line=group(status,manage,login);
@@ -193,6 +192,7 @@ function siteOptions(e,event) {
       if (findEntry(state.queue,e)) {state.queue=state.queue.filter(item=>item.media!==e.media);changed();}
       else enqueue(e);
     }));
+  if (siteTrack(e)) items.push(command(cloudSong(e)?'shareSong':'shareImage',()=>sharePoster(e)));
   if (e.kind==='video') {
     items.push(command('parts',()=>{sheet.close();showVideo({id:e.id,part:e.part||1});}));
     if (validNumber(e.creator)) {
@@ -274,6 +274,52 @@ function recentSection(name) {
   }))));
   pageRows(content,items);
 }
+async function followingPage(uid,pn) {
+  const {data}=await platformRequest('creators',{vmid:uid,pn:String(pn),ps:'50',order:'desc'});
+  const items=data.list.filter(r=>validNumber(r.mid)).map(r=>siteItem('creator',r.mid,r.uname,
+    {art:siteArt(r.face),show:cleanName(r.sign)}));
+  return {items,followNext:items.length && +data.total>pn*50?()=>followingPage(uid,pn+1):null};
+}
+// Keep the native field mounted while additional pages arrive. The search is
+// local, including UID matches. Never send the search term to the platform.
+function followingRows(page) {
+  const field=node('input'),rows=node('div'),status=node('div');
+  field.type='search';field.placeholder=t('searchFollowing');field.value=page.filter||'';
+  field.id='followingFilter';
+  content.append(field,rows,status);
+  let timer,busy=false,failed=false;
+  const active=()=>field.isConnected && sitePages.bilibili===page && sitePageActive('bilibili') && siteEnabled('bilibili');
+  async function more() {
+    if (!active() || busy || !page.followNext) return;
+    busy=true;failed=false;
+    render();
+    try {
+      const next=await page.followNext();
+      if (!active()) return;
+      const combined=unique([...page.items,...next.items],'media');
+      page.followNext=combined.length>page.items.length?next.followNext:null;
+      page.items=combined;
+    } catch {failed=true;}
+    finally {busy=false;if(active())render();}
+  }
+  function render() {
+    clearTimeout(timer);
+    const term=field.value.trim();
+    page.filter=field.value;
+    const results=page.items.filter(e=>matches(term,e.title,e.id,e.show));
+    rows.replaceChildren();
+    pageRows(rows,results);
+    status.replaceChildren();
+    if (failed) status.append(node('p',t('catalogError')),command('refresh',more));
+    else if (busy || term && page.followNext) {
+      status.append(node('p',t('finding')));
+      if (!busy) timer=setTimeout(more,300);
+    } else if (page.followNext) status.append(command('more',more,'soft'));
+    else if (!results.length) status.append(node('p',t('noCreator')));
+  }
+  field.oninput=()=>{render();$('main').scrollTop=0;};
+  render();
+}
 function siteResults(name,official) {
   const page=sitePages[name];
   if (!page.task) return false;
@@ -310,16 +356,7 @@ function siteResults(name,official) {
   if (page.tags?.length) content.append(tagPicker(page.tags));
   if (page.items?.length) {
     if (page.followed) {
-      const filter=node('input'),rows=node('div');
-      filter.type='search';filter.placeholder=t('searchFollowing');
-      filter.value=page.filter||'';
-      filter.oninput=()=>{
-        page.filter=filter.value;
-        rows.replaceChildren();
-        pageRows(rows,page.items.filter(e=>matches(page.filter,e.title,e.id,e.show)));
-      };
-      content.append(filter,rows);
-      filter.oninput();
+      followingRows(page);
     } else if (name==='audius') episodes(page.items);
     else {
       if (page.items.every(cloudSong)) heading.insertBefore(command('selected',()=>pickSongs(page.items),'soft'),back);
@@ -380,10 +417,7 @@ function groupBox(buttons) {
 }
 
 function accountSlot(name) {
-  return name==='netease'?accountStatus(name,saved=>{
-    const tip=$('.cloudTip');
-    if (tip) tip.hidden=saved;
-  }):document.createDocumentFragment();
+  return name==='netease'?accountStatus(name):document.createDocumentFragment();
 }
 function siteSearch(name,key,submit) {
   const page=sitePages[name],field=searchInput(key,submit);
@@ -466,12 +500,7 @@ function accountPage(kind,offset='') {
     if (kind==='followingUsers') {
       const {data:profile}=await platformRequest('biliProfile');
       if (!profile.isLogin || !validNumber(profile.mid)) throw Error();
-      const pn=Number(offset)||1;
-      const {data}=await platformRequest('creators',{vmid:String(profile.mid),pn:String(pn),ps:'50',order:'desc'});
-      const items=data.list.filter(r=>validNumber(r.mid)).map(r=>siteItem('creator',r.mid,r.uname,
-        {art:siteArt(r.face),show:cleanName(r.sign)}));
-      return {items,title:t(kind),followed:true,more:items.length && +data.total>pn*50?
-        ()=>accountPage(kind,String(pn+1)):null};
+      return {title:t(kind),followed:true,...await followingPage(String(profile.mid),1)};
     }
     if (bili) {
       const {data}=await platformRequest('following',{type:'video',page:'1',offset});
@@ -726,6 +755,5 @@ function onlineMusic() {
     content.append(node('h3',t(key)));
     pageRows(content,saved,e=>e.kind==='playlist'?openCollection(e):openArtist({id:e.id,name:e.title}));
   }
-  content.append(node('small',t('cloudTip'),'cloudTip'));
 
 }

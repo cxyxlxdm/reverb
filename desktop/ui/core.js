@@ -164,7 +164,7 @@ const routes = ['discover','inbox','library',...Object.keys(sections)];
 const speedOptions = ['0.5×','0.75×','1×','1.25×','1.5×','1.75×','2×','2.5×','3×'];
 const findEntry = (list,e) => list.find(item=>item.media===e.media);
 function defaults() {
-  return {schemaVersion:6,siteRecent:[],sitePins:[],tombstones:[],consent:1,feeds:[],history:[],favorites:[],queue:[],notes:[],stamps:[],played:[],
+  return {schemaVersion:6,resumeList:[],siteRecent:[],sitePins:[],tombstones:[],consent:1,feeds:[],history:[],favorites:[],queue:[],notes:[],stamps:[],played:[],
     downloads:[],tracks:[],lists:[],lyrics:[],stations:[],videos:[],searches:[],stats:[],listenStats:[],
     deviceId:Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),prefs:{
       desktopWidget:'off',theme:'system',accent:'celadon',fontScale:100,region:'auto',language:'system',
