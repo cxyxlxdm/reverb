@@ -281,9 +281,10 @@ button.exploreCard,button.exploreCard:hover:not(:disabled) { min-height:80px;jus
 .musicTabs button { min-height:44px;color:var(--muted);min-width:0;white-space:nowrap;font-size:1.04rem }
 .musicTabs button.active { color:var(--accent) }
 .siteIdentity small:empty { display:none }
+.player .album:has(.lyricsPane) { gap:clamp(6px,calc(4vh - 21px),12px);padding-block:3px }
 .lyricsPane { display:flex;flex-direction:column;width:100%;min-height:145px;height:clamp(145px,calc(100vh - 424px),400px) }
 .lyricLines { flex:1;min-height:0;overflow:auto;position:relative;scrollbar-width:thin;overscroll-behavior:contain }
-.lyricLines .cue { color:var(--muted);text-align:center;line-height:1.45;font-size:1.07rem;padding:9px 12px }
+.lyricLines .cue { display:flex;align-items:center;color:var(--muted);text-align:center;line-height:1.45;font-size:1.07rem;padding:9px 12px }
 .lyricLines .cue.current { color:var(--accent);background:none;font-weight:680;font-size:1.14rem }
 .lyricLines .cue[aria-pressed=true] { color:var(--accent);background:var(--chosen) }
 .player .album .musicPages { position:static;gap:2px;width:auto;background:var(--hover);border-radius:10px;padding:3px }

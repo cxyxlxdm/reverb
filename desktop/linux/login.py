@@ -3,11 +3,14 @@ import json
 import re
 import threading
 import time
-from http.cookies import SimpleCookie
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 from sessions import SCOPES
+
+
+class MissingSession(ValueError):
+    pass
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -91,10 +94,13 @@ class Login:
             if code != (0 if bili else 803):
                 raise ValueError()
             for header in headers + [data.get('cookie') or '']:
-                parsed = SimpleCookie(header)
-                if token_name in parsed:
-                    cookie = parsed[token_name]
-                    ttl = int(cookie['max-age'] or 2592000)
-                    self.accounts.save(name, cookie.value, int(time.time()) + min(ttl, 2592000))
+                # Some responses combine cookies or contain non-standard attributes.
+                # Only read the exact session name and its own lifetime.
+                match = re.search(r'(?:^|[;,]\s*)' + token_name + r'=([^;,\s]+)', header)
+                if match:
+                    tail = re.split(r',\s*[^,;\s=]+=', header[match.end():], maxsplit=1)[0]
+                    age = re.search(r';\s*max-age=(-?\d+)', tail, flags=re.I)
+                    ttl = min(int(age.group(1)), 2592000) if age else 2592000
+                    self.accounts.save(name, match.group(1), int(time.time()) + ttl)
                     return 'saved'
-            raise ValueError()
+            raise MissingSession()

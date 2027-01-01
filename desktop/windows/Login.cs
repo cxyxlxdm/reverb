@@ -69,9 +69,10 @@ sealed partial class Reverb
         var headers = response.Headers.TryGetValues("Set-Cookie", out var values) ? values.ToList() : new List<string>();
         if (!bili && root.TryGetProperty("cookie", out var raw)) headers.Add(raw.GetString() ?? "");
         foreach (var header in headers) {
-            var match = Regex.Match(header, @"(?:^|;\s*)" + scope.key + @"=([^;\s,]+)");
+            var match = Regex.Match(header, @"(?:^|[;,]\s*)" + scope.key + @"=([^;\s,]+)");
             if (!match.Success) continue;
-            var ttl = Regex.Match(header, @"(?i);\s*max-age=(-?[0-9]+)");
+            var tail = Regex.Split(header[(match.Index + match.Length)..], @",\s*[^,;\s=]+=")[0];
+            var ttl = Regex.Match(tail, @"(?i);\s*max-age=(-?[0-9]+)");
             long seconds = ttl.Success ? Math.Min(2592000L, long.Parse(ttl.Groups[1].Value)) : 2592000L;
             Accounts.Save(name, match.Groups[1].Value, DateTimeOffset.UtcNow.ToUnixTimeSeconds() + seconds);
             return "saved";

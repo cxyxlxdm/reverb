@@ -25,7 +25,7 @@ for name, (cookie, _, _) in SCOPES.items():
         header = f'{cookie}={marker}; Max-Age=90; Path=/; Secure'
         replies = [(challenge, []), (challenge, []), (dict(code=86101 if bili else 801), []),
                    (dict(code=86090 if bili else 802), []),
-                   (dict(code=0), [header]) if bili else (dict(code=803, cookie=header), [])]
+                   (dict(code=0), [header]) if bili else (dict(code=803, cookie='other=test; Max-Age=0, ' + header + ', another=test; Max-Age=0'), [])]
         with patch('login.request', side_effect=replies):
             assert key in send('begin')
             assert send('cancel') == 'ok' and send('poll') == 'expired'

@@ -79,8 +79,10 @@ final class Panel: NSObject {
         image.image = nil
         verified = value == "verified"
         if verified {button.isEnabled = false}
-        status.stringValue = ["verified":"登录已验证，临时会话已释放","unverified":"已授权，未通过账号检查","expired":"二维码已过期，点下方刷新"][value] ?? "未能完成，请重试"
-        print(name, verified ? "verified" : "not verified")
+        let results = ["no-session":"已确认，平台未返回登录凭据","network-error":"网络请求失败，请刷新重试",
+                       "profile-error":"账号检查失败，请刷新重试","verified":"登录已验证，临时会话已释放","unverified":"已授权，未通过账号检查","expired":"二维码已过期，点下方刷新"]
+        status.stringValue = results[value] ?? "未能完成，请重试"
+        print(name, results[value] != nil ? value : "error")
         fflush(stdout)
     }
     func stop() {
@@ -91,7 +93,9 @@ final class Panel: NSObject {
 final class Host: NSObject, NSWindowDelegate {
     let window = NSWindow(contentRect:NSRect(x:0,y:0,width:660,height:492),
                           styleMask:[.titled,.closable,.miniaturizable],backing:.buffered,defer:false)
-    let panels = [Panel("bilibili","哔哩哔哩"), Panel("netease","网易云音乐")]
+    let panels = ["bilibili","netease"].filter {
+        CommandLine.arguments.count == 1 || CommandLine.arguments.dropFirst().contains($0)
+    }.map { Panel($0, $0 == "bilibili" ? "哔哩哔哩" : "网易云音乐") }
     func show() {
         window.title = "余音 · 桌面版扫码验收"
         window.delegate = self

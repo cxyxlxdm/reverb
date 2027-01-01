@@ -5,7 +5,8 @@ import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "linux"))
-from login import Login
+from login import Login, MissingSession
+from urllib.error import URLError
 from provider import catalog
 
 
@@ -28,7 +29,11 @@ def main(name):
         status = command("poll")
         if status == "saved":
             op = "biliProfile" if name == "bilibili" else "profile"
-            profile = json.loads(catalog(json.dumps(dict(op=op, fields={})), session))
+            try:
+                profile = json.loads(catalog(json.dumps(dict(op=op, fields={})), session))
+            except Exception:
+                print("profile-error", flush=True)
+                return
             ok = (profile.get("data", {}).get("isLogin") if name == "bilibili"
                   else bool((profile.get("account") or {}).get("id")))
             print("verified" if ok else "unverified", flush=True)
@@ -44,5 +49,9 @@ if __name__ == "__main__":
         sys.exit("Use the local login window.")
     try:
         main(sys.argv[1])
+    except MissingSession:
+        print("no-session", flush=True)
+    except URLError:
+        print("network-error", flush=True)
     except Exception:
         print("error", flush=True)
