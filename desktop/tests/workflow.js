@@ -49,6 +49,26 @@
       {
         check(!state.prefs.autoCheck && !state.prefs.autoRefresh && !due(Date.now(),86400000) &&
           due(Date.now()-86400000,86400000),'offline-defaults');
+        document.title='TEST-WAIT-native';
+        const native=(cmd,fields={})=>call('playback',JSON.stringify({cmd,id:300,...fields}));
+        for (const source of ['file:///etc/passwd','https://notmusic.126.net/a','https://x.music.126.net.evil.org/a'])
+          check(await native('open',{provider:'netease',source,volume:0}).then(()=>false,()=>true),'native-host');
+        await native('open',{provider:'guide',source:'guide',volume:0});
+        let progress;
+        for (let i=0;i<80;i++) {
+          progress=JSON.parse(await native('status'));
+          if (progress.phase!=='loading') break;
+          await new Promise(r=>setTimeout(r,100));
+        }
+        check(progress.phase==='paused' && progress.duration>3,'native-open-'+progress.phase);
+        await native('play');
+        await new Promise(r=>setTimeout(r,900));
+        progress=JSON.parse(await native('status'));
+        check(progress.phase==='playing' && progress.position>0,'native-progress-'+progress.phase);
+        await native('pause');
+        await native('seek',{value:2});
+        await native('rate',{value:1.5});
+        await native('stop');
         document.title='TEST-WAIT-website';
         for (const url of ['https://music.163.com.evil.org/','https://a@music.163.com/','http://music.163.com/',
           'file:///etc/passwd','https://music.163.com:8443/','https://www.bilibili.com/']) {

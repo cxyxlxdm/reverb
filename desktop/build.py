@@ -25,7 +25,7 @@ def deb(dist):
 Version: 0.5.0~preview1
 Architecture: all
 Maintainer: Reverb <noreply@github.com>
-Depends: python3 (>= 3.10), python3-gi, gir1.2-webkit2-4.1, gir1.2-gtk-3.0, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
+Depends: python3 (>= 3.10), python3-gi, gir1.2-webkit2-4.1, gir1.2-gtk-3.0, gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
 Description: Reverb desktop podcast player (preview)
 """, encoding="utf8")
         shutil.copytree(OUT, root / "usr/lib/reverb-desktop")
@@ -106,6 +106,7 @@ def main():
         shutil.copy2(BASE / "linux/renderer.py", OUT)
         shutil.copy2(BASE / "linux/offline.py", OUT)
         shutil.copy2(BASE / "linux/provider.py", OUT)
+        shutil.copy2(BASE / "linux/playback.py", OUT)
     else:
         return
     dist = BASE / "dist"

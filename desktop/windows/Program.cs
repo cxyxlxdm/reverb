@@ -33,7 +33,7 @@ sealed partial class Reverb : Form
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
         Shown += Start;
-        FormClosed += (_, _) => { offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
+        FormClosed += (_, _) => { StopNative(); offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
     }
 
     async void Start(object? sender, EventArgs e)
@@ -119,7 +119,7 @@ sealed partial class Reverb : Form
                         File.WriteAllText(file + ".tmp", data);
                         File.Move(file + ".tmp", file, true);
                         consent = accepted;
-                        if (!consent) { DismissSite(true); offline?.Cancel(); peer?.Dispose(); peer = null; }
+                        if (!consent) { DismissSite(true); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
                     }
                     value = "ok";
                     break;
@@ -137,6 +137,9 @@ sealed partial class Reverb : Form
                 case "delete" when consent:
                     File.Delete(MediaFile(data));
                     value = "ok";
+                    break;
+                case "playback" when consent:
+                    value = Playback(data);
                     break;
                 case "website" when consent:
                     value = await Website(data);

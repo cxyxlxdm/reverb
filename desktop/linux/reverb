@@ -15,6 +15,7 @@ from urllib.request import HTTPRedirectHandler, build_opener, Request
 import peer
 import renderer
 import provider
+from playback import Playback
 from offline import Offline
 import gi
 gi.require_version("Gtk", "3.0")
@@ -154,6 +155,7 @@ class Reverb:
         manager.register_script_message_handler("reverb")
         stack = Gtk.Stack()
         stack.add_named(self.view, "library")
+        self.playback = Playback(UI)
         self.website = provider.Website(stack, self.view)
         self.window.add(stack)
         self.view.load_uri(PAGE)
@@ -207,6 +209,7 @@ class Reverb:
                 tmp.replace(LIBRARY)
                 self.consent = accepted
                 if not accepted:
+                    self.playback.stop()
                     self.website.dismiss(True)
                 if not accepted and self.offline:
                     self.offline.cancel()
@@ -216,6 +219,8 @@ class Reverb:
                 return self.reply(ident, "ok")
             if not self.consent:
                 return self.reply(ident, None)
+            if op == "playback":
+                return self.reply(ident, self.playback.run(data))
             if op == "website":
                 return self.reply(ident, self.website.run(data))
             if op == "offline":
@@ -303,6 +308,7 @@ if __name__ == "__main__":
         partial.unlink(missing_ok=True)
     app = Reverb()
     Gtk.main()
+    app.playback.stop()
     if app.offline:
         app.offline.cancel()
     if app.peer:
