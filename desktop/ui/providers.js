@@ -17,7 +17,8 @@ function accountStatus(name,onStatus) {
   const bili=name==='bilibili';
   const login=bili?action('biliLink','person',()=>signIn(name)):command('scanCode',()=>signIn(name));
   if (!bili) login.prepend(glyph('qr'));
-  const manage=action('loginSaved','person',()=>modal(name,node('p',t('loginSaved')),forget));
+  const manage=action('loginSaved','person',()=>modal(name,node('p',t('loginSaved')),
+    ...bili?[]:[command('cloudPlaylists',()=>{sheet.close();privateList('cloudPlaylists');})],forget));
   const line=group(status,manage,login);
   line.classList.add('siteIdentity');
   manage.hidden=true;
@@ -125,7 +126,7 @@ function parseVideos(rows) {
 }
 function parseCollections(rows) {
   return unique(rows.filter(p=>validNumber(p.id)&&cleanName(p.name)).map(p=>
-    siteItem('playlist',p.id,p.name,{art:siteArt(p.coverImgUrl),show:cleanName(p.creator?.nickname)})),'media');
+    siteItem('playlist',p.id,p.name,{art:siteArt(p.coverImgUrl||p.picUrl),show:cleanName(p.creator?.nickname)})),'media');
 }
 function parseCloud(rows) {
   return unique(rows.filter(r=>r && validNumber(r.id) && cleanName(r.name)).map(r=>{
@@ -164,7 +165,7 @@ function pinItem(e) {
   } else state.sitePins=siteFavorite(e)?state.sitePins.filter(p=>p.media!==e.media):[e,...state.sitePins];
   changed();
 }
-function siteRow(e,open=()=>visitItem(e)) {
+function siteRow(e,open=()=>visitItem(e),index=0) {
   const main=button('',open,'episode'),text=node('div');
   if (siteTrack(e)) {
     main.dataset.media=e.media;
@@ -176,7 +177,7 @@ function siteRow(e,open=()=>visitItem(e)) {
   main.append(glyph(playing?'pause':e.kind==='playlist'?'queue':'play'),artwork(e),text);
   const line=row(main,action(siteFavorite(e)?'favoriteOff':'favorites','heart',()=>pinItem(e),siteFavorite(e)));
   if (e.kind==='video' && !e.part) line.append(action('parts','info',()=>showVideo({id:e.id,part:e.part||1})));
-  if (cloudSong(e)) line.append(action('addList','plus',()=>choosePlaylist([e])));
+  if (cloudSong(e)) numberTrack(main,e,index);
   line.append(action('moreActions','moreActions',event=>siteOptions(e,event)));
   line.oncontextmenu=event=>siteOptions(e,event);
   line.classList.add('line');
@@ -254,7 +255,8 @@ async function loadPage(name,query,task,more=false) {
 function pageRows(box,items,open) {
   let count=0;
   function more() {
-    for (const e of items.slice(count,count+50)) box.append(siteRow(e,open?()=>open(e):()=>visitItem(e,items)));
+    for (const [offset,e] of items.slice(count,count+50).entries())
+      box.append(siteRow(e,open?()=>open(e):()=>visitItem(e,items),count+offset));
     count+=50;
     if (count<items.length) {
       const next=command('more',()=>{next.remove();more();},'soft');
@@ -264,9 +266,9 @@ function pageRows(box,items,open) {
   more();
 }
 function recentSection(name) {
-  const items=state.siteRecent.filter(e=>e.provider===name);
+  const items=state.siteRecent.filter(e=>e.provider===name && (name!=='netease'||cloudSong(e)));
   if (!items.length) return;
-  content.append(row(node('h3',t('siteRecent')),action('erase','close',()=>confirmAction('erase',()=>{
+  content.append(row(node('h3',t(name==='netease'?'recentTracks':'siteRecent')),action('erase','close',()=>confirmAction('erase',()=>{
     state.siteRecent=state.siteRecent.filter(e=>e.provider!==name);changed();
   }))));
   pageRows(content,items);
@@ -401,6 +403,7 @@ function siteSearch(name,key,submit) {
 }
 function exploreCard(key,iconName,fn) {
   const b=command(key,fn,'exploreCard');
+  b.dataset.tone=key==='dailyMusic'?0:key==='recommendedLists'?1:2;
   b.append(glyph(iconName));
   return b;
 }
@@ -527,6 +530,7 @@ function tagPicker(tags) {
 }
 function genreCard(title,fn,index=0) {
   const card=button(title,fn,'exploreCard');
+  card.dataset.tone=index%8;
   card.append(glyph(['mic','leaf','wave','headphones','stats','bolt','keys','music'][index%8]));
   return card;
 }
@@ -579,6 +583,14 @@ function videos() {
   if (saved.length) {content.append(node('h3',t('favorites')));pageRows(content,saved);}
   recentSection(name);
 
+}
+function recommendedLists() {
+  nested('netease','',async()=>{
+    const {result}=await platformRequest('recommendedLists',{limit:'30',total:'true',n:'1000'});
+    if (!Array.isArray(result)) throw Error();
+    return {items:parseCollections(result),title:t('recommendedLists')};
+  });
+  sitePages.netease.link=cloudHome+'discover/playlist/';
 }
 function cloudLists(tag) {
   nested('netease','',async()=>{
@@ -675,9 +687,10 @@ function onlineMusic() {
   }
   if (siteResults(name,()=>website(page.link||cloudHome+'search/m/?s='+encodeURIComponent(page.query),'netease'))) return;
   content.append(groupBox([exploreCard('dailyMusic','calendar',()=>privateList('dailyMusic')),
-    exploreCard('cloudPlaylists','queue',()=>privateList('cloudPlaylists'))]));
+    exploreCard('recommendedLists','queue',recommendedLists)]));
   const expand=command('listGenres',async()=>{
-    tags.hidden=!tags.hidden;
+    page.expanded=tags.hidden;
+    tags.hidden=!page.expanded;
     expand.setAttribute('aria-expanded',String(!tags.hidden));
     if (tags.hidden || tags.childElementCount) return;
     tags.textContent=t('finding');
@@ -695,8 +708,8 @@ function onlineMusic() {
   expand.setAttribute('aria-expanded','false');
   tags.hidden=true;
   content.append(expand,tags);
-  if (!state.siteRecent.some(e=>e.provider===name) &&
-      !state.sitePins.some(e=>e.provider===name && e.kind==='artist')) expand.click();
+  if (page.expanded ?? (!state.siteRecent.some(cloudSong) &&
+      !state.sitePins.some(e=>e.provider===name && e.kind==='artist'))) expand.click();
   recentSection(name);
   for (const [kind,key] of [['artist','followedArtists'],['playlist','playlist']]) {
     const saved=state.sitePins.filter(e=>e.provider===name && e.kind===kind);

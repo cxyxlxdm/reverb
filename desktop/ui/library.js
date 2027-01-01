@@ -160,13 +160,18 @@ function batchQueue(entries) {
   modal('multi',row(filter,all),list,row(node('span'),command('cancel',()=>sheet.close()),submit));
   render();
 }
+function numberTrack(item,entry,index) {
+  item.dataset.trackNumber=String(index+1).padStart(2,'0');
+  item.dataset.duration=duration(entry)?time(duration(entry)):'';
+  item.dataset.artist=entry.show||'';
+}
 function episodes(entries,parent=content,byDate=false) {
   const list=node('div','','episodes');
   if (!entries.length) {parent.append(node('p',t('emptyList')));return;}
   const history=new Map(state.history.map(e=>[e.media,e]));
   let count=0,date='';
   function more() {
-    for (const e of entries.slice(count,count+60)) {
+    for (const [offset,e] of entries.slice(count,count+60).entries()) {
       if (byDate) {
         const next=e.date?new Date(e.date).toLocaleDateString():t('episodeResults');
         if (next!==date) list.append(node('h3',date=next));
@@ -190,6 +195,7 @@ function episodes(entries,parent=content,byDate=false) {
         channelLink=link;
       } else if (view!=='detail' || e.art) item.append(artwork(e));
       item.append(details);
+      if (view==='library' && section==='music') numberTrack(item,e,count+offset);
       const line=row(item);
       if (channelLink) {
         line.prepend(channelLink);

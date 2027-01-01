@@ -21,6 +21,7 @@ function sampleCatalog({op,fields}) {
     video:{code:0,data:videos.find(v=>v.bvid===fields.bvid)||videos[0]},
     songs:{code:200,result:{songs:filter(songs),artists:filter(artists),playlists:filter(playlists)}},
     tags:{code:200,categories:{0:'风格',1:'场景'},sub:['流行','民谣','古典','爵士','清晨','旅行','学习','夜晚'].map((name,i)=>({category:i<4?0:1,name}))},
+    recommendedLists:{code:200,result:playlists},
     selections:{code:200,playlists},
     collection:{code:200,playlist:playlists.find(p=>String(p.id)===fields.id)},
     details:{code:200,songs}

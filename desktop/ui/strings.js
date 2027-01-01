@@ -151,6 +151,8 @@ Object.assign(messages, catalog.labels, {
   creator:["UP 主主页", "UP 主首頁", "Creator page", "Page du créateur", "Página del creador"],
   parts:["详情与分 P", "詳情與分集", "Details and parts", "Détails et parties", "Detalles y partes"],
   dailyMusic:["每日推荐", "每日推薦", "Daily picks", "Sélection du jour", "Para hoy"],
+  recommendedLists:['推荐歌单','推薦歌單','Recommended playlists','Playlists recommandées','Listas recomendadas'],
+  recentTracks:['最近听过','最近聽過','Recently played','Écoutés récemment','Escuchadas recientemente'],
   cloudPlaylists:["我的云歌单", "我的雲端歌單", "Cloud playlists", "Playlists en ligne", "Listas en la nube"],
   listGenres:["歌单分类", "歌單分類", "Playlist categories", "Genres de playlists", "Categorías de listas"],
   musicSource:["音乐来源", "音樂來源", "Music source", "Source musicale", "Fuente musical"],

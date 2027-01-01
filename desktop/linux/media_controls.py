@@ -1,5 +1,6 @@
 """Native media cells. GTK owns hit testing, focus, Pango text and Cairo drawing."""
 import base64
+import cairo
 from collections import OrderedDict
 from math import pi
 from pathlib import Path
@@ -96,7 +97,7 @@ class MediaCell(Gtk.Button):
         return False
 
     def update_cell(self, item, spec, artwork):
-        colors = {k: spec[k] for k in ('accent', 'fill', 'muted', 'ink', 'paper', 'toolbar', 'panel')}
+        colors = {k: spec[k] for k in ('accent', 'fill', 'muted', 'ink', 'paper', 'toolbar', 'panel', 'sidebar', 'selection', 'searchFill')}
         if self.item == item and getattr(self, 'colors', None) == colors:
             return
         self.pic = artwork.image(item['art']) if 'art' in item else None
@@ -198,7 +199,8 @@ class MediaCell(Gtk.Button):
             PangoCairo.show_layout(cr, layout)
 
         hover = bool(self.get_state_flags() & Gtk.StateFlags.PRELIGHT)
-        color('toolbar' if d['bar'] or d['header'] else 'panel' if d.get('resume') else 'paper')
+        color('sidebar' if role=='sidebar' else 'searchFill' if d.get('inSearch') else
+              'toolbar' if d['header'] else 'panel' if d.get('resume') else 'paper')
         cr.paint()
         if role == 'timeline':
             if d['max'] and not d['disabled']:
@@ -220,11 +222,52 @@ class MediaCell(Gtk.Button):
             color(bg, 1 if primary else .12 if d['picked'] else .06 if role=='action' else .06*self.hover)
             rounded(cr,0,1,w,h-2,10)
             cr.fill()
+        if role=='sidebar':
+            if d['selected']:
+                color('selection')
+                rounded(cr,0,0,w,h,6)
+                cr.fill()
+            text(d['text'],(31,0,w-36,h),d['size'],'white' if d['selected'] else 'ink',d['selected'])
+        elif role=='genre':
+            cr.save()
+            rounded(cr,0,0,w,h,16)
+            cr.clip()
+            gradient=cairo.LinearGradient(0,0,w,h)
+            for i,value in enumerate(d['gradient']):
+                stop=Gdk.RGBA()
+                stop.parse(value)
+                gradient.add_color_stop_rgb(i,stop.red,stop.green,stop.blue)
+            cr.set_source(gradient)
+            cr.paint()
+            color('white',.07*self.hover)
+            cr.paint()
+            color('white',.16)
+            cr.arc(w-28,h/2,18,0,2*pi)
+            cr.fill()
+            color('white',.13)
+            cr.set_line_width(1)
+            for r in range(20,57,6):
+                cr.arc(w-28,h/2,r,0,2*pi)
+                cr.stroke()
+            text(d['text'],(14,0,w-64,48),d['size'],'white',True)
+            cr.restore()
+        elif role=='disclosure':
+            text(d['text'],(0,0,w-22,h),d['size'],'ink',True)
+        elif role=='chip':
+            tint='accent' if d['selected'] else 'ink'
+            color(tint,.12 if d['selected'] else .065)
+            rounded(cr,0,0,w,h,h/2)
+            cr.fill()
+            text(d['text'],(6,0,w-12,h),d['size'],tint,False,True)
+        if 'number' in d:
+            small=max(10,d['size']-2)
+            if not d['current']:text(d['number'],(0,0,34,h),small,'muted')
+            text(d['duration'],(w-55,0,55,h),small,'muted',False,True)
         if self.pic:
             self.paint_cover(cr, d, color, text)
         for line in d['lines']:
             text(line['text'],line['rect'],line['size'],'muted' if line['sub'] else
-                 'accent' if d['current'] else 'ink',not line['sub'],underline=title_focus and not line['sub'])
+                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d,underline=title_focus and not line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']
             pad = 27 if d['picking'] else 8
@@ -234,7 +277,9 @@ class MediaCell(Gtk.Button):
                 text('●' if d['picked'] else '○',(4,0,24,h),17,ink,False,True)
         if 'symbol' in d:
             x,y,sw,sh = d['symbol']
-            color('white' if d.get('big') else 'accent' if d['selected'] or d['current'] else 'muted' if d['context'] or d['disabled'] else 'ink')
+            color('white' if d.get('big') or role=='genre' or role=='sidebar' and d['selected'] else
+                  'accent' if role=='sidebar' or d['selected'] or d['current'] else
+                  'muted' if role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
             cr.save()
             cr.translate(x,y)
             cr.scale(sw/24,sh/24)
@@ -249,7 +294,7 @@ class MediaCell(Gtk.Button):
                 cr.stroke()
             cr.restore()
             if 'count' in d:
-                text(d['count'],(x+sw+3,0,w-x-sw-3,h),12,'muted',False,True)
+                text(d['count'],(x+sw+3,0,w-x-sw-3,h),11,'accent' if d['count']!='0' else 'muted',False,True)
         if self.has_visible_focus() and not title_focus:
             color('accent')
             rounded(cr,1,1,w-2,h-2,6)

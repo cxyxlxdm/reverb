@@ -489,6 +489,11 @@ if __name__ == "__main__":
                 checks.replace("PROVIDER_NAME", provider), encoding="utf8")
             run(app, provider)
 
+        checks = (BASE / "tests/music-home.js").read_text(encoding="utf8")
+        for expanded in (False, True):
+            (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" +
+                checks.replace("SHOW_GENRES", json.dumps(expanded)), encoding="utf8")
+            run(app, "music-genres" if expanded else "music-home")
         continuous(app, original, headless)
         checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")
         if WINDOWS and os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH") == "X64":

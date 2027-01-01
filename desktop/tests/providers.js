@@ -93,6 +93,7 @@
     $('main').scrollTop=50000;
     await ready(()=>bottom,'scroll-to-end');
     check(bottom.has(tabs.children[0].key) && !bottom.has(extra[0].key),'fixed-tabs');
+    if(name==='netease')check(bottom.has($('#songQuery').key),'fixed-search');
     receive=forward;
     extra.forEach(el=>el.remove());
     $('main').scrollTop=0;

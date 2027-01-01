@@ -361,10 +361,19 @@ class MainControls(Gtk.Overlay):
             ctx.fill()
         else:
             color(ctx,s['toolbar'])
-            ctx.rectangle(0,0,self.width,50)
-            ctx.rectangle(0,50,self.left,self.height-50)
-            if s['footer']:ctx.rectangle(0,self.height-68,self.width,68)
+            ctx.rectangle(0,0,self.width,52)
             ctx.fill()
+            color(ctx,s['sidebar'])
+            ctx.rectangle(0,52,self.left,self.height-52-(84 if s['footer'] else 0))
+            ctx.fill()
+            if self.search_box:
+                color(ctx,s['searchFill'])
+                rounded(ctx,*self.search_box,14)
+                ctx.fill()
+            if s['footer']:
+                color(ctx,s['ink'],.10)
+                ctx.rectangle(0,self.height-85,self.width,1)
+                ctx.fill()
         self.paint_shards(view,ctx)
         if self.wave:
             x,y,w,h=self.wave
@@ -409,7 +418,8 @@ class MainControls(Gtk.Overlay):
         self.fixed,self.items,self.lyrics=[],[],[]
         self.left=208 if s['side'] else 0
         self.reserve=round(68*max(0,1-max(0,time.monotonic()-self.fade-.65)/.32)**3) if self.shards else 0
-        top,bottom=50,h-(68 if s['footer'] else self.reserve)
+        self.search_box=None
+        top,bottom=52,h-(84 if s['footer'] else self.reserve)
         x=self.left+32
         width=max(1,min(800 if s["music"] else 1080,w-x-32))
         x=(w+self.left-width)//2
@@ -428,23 +438,23 @@ class MainControls(Gtk.Overlay):
             pad=0
         else:
             heading,nav,tools=s['header']
-            n=min(110, max(76,(w-440)//max(1,len(nav))))
+            n=min(100, max(76,(w-440)//max(1,len(nav))))
             a=(w-len(nav)*n)//2
-            for i,c in enumerate(nav):self.fixed.append((c,a+i*n,10,n,30))
+            for i,c in enumerate(nav):self.fixed.append((c,a+i*n,12,n,28))
             left=14
             for c in heading:
                 size=36 if c["kind"]=="media" else max(24,a-left-10)
                 self.fixed.append((c,left,7,size,36))
                 left+=size
             for i,c in enumerate(reversed(tools)):self.fixed.append((c,w-52-40*i,7,36,36))
-            for i,c in enumerate(s['side']):self.fixed.append((c,10,60+38*i,188,37))
+            for i,c in enumerate(s['side']):self.fixed.append((c,10,64+round(35.5*i),188,35))
             if s['search']:
                 self.fixed.extend([(s['search'][0],w//2-260,58,477,34),(s['search'][1],w//2+219,58,40,34)])
                 top+=50
             if s['footer']:
                 seek,cover,track,*actions=s['footer']
-                self.fixed.extend([(seek,0,h-74,w,14),(cover,20,h-58,46,46),(track,77,h-58,w-326,48)])
-                for i,c in enumerate(actions):self.fixed.append((c,w-238+i*45,h-52,45,38))
+                self.fixed.extend([(seek,0,h-84,w,14),(cover,20,h-58,46,46),(track,78,h-58,w-310,46)])
+                for i,c in enumerate(actions):self.fixed.append((c,w-228+i*45,h-54,45,38))
         self.vy,self.vh=top,max(1,bottom-top)
         y=pad
         for row in s['body']:
@@ -477,6 +487,8 @@ class MainControls(Gtk.Overlay):
                 music=t=='tabs'
                 height,gap=(44,12) if music else (34,0)
                 widths=[self.natural(c) for c in cells]
+                if music:
+                    widths=[self.measure(c)[0]+2 if c['kind']=='music' else cw for c,cw in zip(cells,widths)]
                 if t=='sectionMenu':widths=[width]
                 if t=='videoTabs':widths=[min(max(widths),width//len(cells))]*len(cells)
                 left=x+(width-sum(widths))//2 if t=='videoTabs' else x
@@ -488,6 +500,39 @@ class MainControls(Gtk.Overlay):
                 top+=height+12
                 self.vy,self.vh=top,max(1,bottom-top)
                 y=pad=0
+                continue
+            if t=='siteSearch':
+                # The search field belongs to the fixed header, not the results viewport.
+                trailing=[44 if c.get('role')=='symbol' else self.natural(c) for c in cells[2:]]
+                field_width=max(110,width-sum(trailing)-10*len(trailing))
+                self.search_box=(x,top,field_width,44)
+                self.fixed.extend([(cells[0],x+8,top+8,28,28),(cells[1],x+42,top+8,field_width-54,28)])
+                pos=x+field_width
+                for cell,cw in zip(cells[2:],trailing):
+                    self.fixed.append((cell,pos+10,top,cw,44))
+                    pos+=cw+10
+                top+=64
+                self.vy,self.vh=top,max(1,bottom-top)
+                continue
+            if t=='genres':
+                count=min(len(cells),max(1,(width+12)//147))
+                for i,cell in enumerate(cells):
+                    col=i%count
+                    left=col*(width+12)//count
+                    right=(col+1)*(width+12)//count-12
+                    self.items.append((cell,x+left,y+i//count*92,right-left,80))
+                y+=math.ceil(len(cells)/count)*92
+                continue
+            if t=='chips':
+                pos=0
+                for cell in cells:
+                    cw=min(width,self.measure(cell)[0]+28)
+                    if pos+cw>width:
+                        pos=0
+                        y+=44
+                    self.items.append((cell,x+pos,y,cw,36))
+                    pos+=cw+8
+                y+=48
                 continue
             if t=='grid':
                 count=max(1,(width+24)//234)
@@ -517,7 +562,11 @@ class MainControls(Gtk.Overlay):
             elif t=='single' and c['kind']=='range':rh=23
             elif c.get('role')=='art':rh=144
             widths=[self.natural(i) for i in cells]
-            gap=5 if player else 9
+            if 'number' in c:
+                rh=max(54,2*c['size']+28)
+                widths=[width-40*(len(cells)-1)]+[40]*(len(cells)-1)
+            if c.get('role')=='disclosure':rh=44
+            gap=0 if 'number' in c else 5 if player else 9
             avail=width-gap*(len(cells)-1)
             if t=='single':
                 widths=[rh if c.get('role')=='art' else 300 if c['kind']=='picture' else width]
@@ -529,11 +578,11 @@ class MainControls(Gtk.Overlay):
                 widths=[max(1,int(val*avail/sum(widths))) for val in widths]
             left=x+((avail-sum(widths))//2 if t in ('center','single') else 0)
             for i,(cell,cw) in enumerate(zip(cells,widths)):
-                ch=min(rh,34) if cell.get('role')=='symbol' and not cell.get('big') else rh
+                ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') else rh
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(3 if player else 1 if t=='line' else 11)
+            y+=rh+(0 if 'number' in c else 3 if player else 1 if t=='line' else 12)
         self.requested.intersection_update(c['id'] for c,*_ in self.fixed+self.items)
         self.updating=True
         self.top=max(0,min(self.top,y+pad-self.vh))
@@ -560,12 +609,12 @@ class MainControls(Gtk.Overlay):
             shown=min(hi,y+h)-y-offset
             if shown<4 or w<1 or c['kind']=='check' and (shown<24 or w<24):return
             d=dict(c,x=x,y=y+offset+self.sheet_offset,w=w,h=shown,offset=offset,full=h)
-            if c['kind']=='music' and c['selected']:self.underline=(x+w//2-14,y+h,28,3)
+            if c['kind']=='music' and c['selected']:self.underline=(x,y+h,w,3)
             if c.get('large'):
                 self.wave=(x-w//7,y,w+w*2//7,h)
                 if not self.wave_tick and s['playing'] and not self.reduced:
                     self.wave_tick=GLib.timeout_add(42,self.ripple)
-            if c['kind']=='media':media_rects(d,w,h)
+            if c['kind'] in ('media','side'):media_rects(d,w,h)
             if c.get('needsArt') and c['id'] not in self.requested:
                 self.requested.add(c['id'])
                 self.send(dict(id=c['id'],event='art'))
@@ -610,7 +659,7 @@ class MainControls(Gtk.Overlay):
             if not self.updating and ident in self.fields:
                 self.send(dict(id=ident, event=event, value=value, revision=widget.revision))
 
-        if kind == "media":
+        if kind in ("media","side"):
             widget = MediaCell(item, send)
         elif kind == "label":
             widget = Gtk.Label(xalign=.5 if self.spec['modal']=='playerWindow' else 0)
@@ -634,12 +683,13 @@ class MainControls(Gtk.Overlay):
         elif kind == "search":
             widget = Gtk.Entry(placeholder_text=item["placeholder"], max_length=item["limit"])
             widget.set_width_chars(1)
-            widget.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "edit-clear-symbolic")
+            widget.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if item['value'] else None)
             widget.connect("icon-release", lambda w, *_: w.set_text(""))
             widget.connect("activate", lambda w: send("enter", w.get_text()))
             widget.connect("focus-in-event", lambda *_: send("focus"))
 
             def edit(entry):
+                entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if entry.get_text() else None)
                 if not self.updating:
                     entry.revision += 1
                     send("input", entry.get_text())
@@ -674,14 +724,12 @@ class MainControls(Gtk.Overlay):
             widget.set_relief(Gtk.ReliefStyle.NONE)
             label = widget.get_child()
             label.set_ellipsize(Pango.EllipsizeMode.END)
-            if kind == "side":
-                label.set_xalign(0)
             widget.connect("clicked", lambda *_: send("click"))
         widget.kind = kind
         widget.revision = 0
         widget.style_key = None
         widget.css = Gtk.CssProvider()
-        if kind == "media":
+        if kind in ("media","side"):
             widget.css.load_from_data(b"button { padding:0; border:0; min-width:0; min-height:0; }")
         widget.get_style_context().add_provider(widget.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         widget.connect("key-press-event", self.key, send)
@@ -711,7 +759,7 @@ class MainControls(Gtk.Overlay):
         w.bounds = tuple(item[k] for k in ("x", "y", "w", "h"))
         w.set_sensitive(not item["disabled"])
         w.get_accessible().set_name(item["label"])
-        if kind == "media":
+        if kind in ("media","side"):
             w.update_cell(item, spec, self.artwork)
             return
         if kind == "picture":
@@ -721,7 +769,7 @@ class MainControls(Gtk.Overlay):
         if kind == "label":
             w.set_ellipsize(Pango.EllipsizeMode.NONE if item["wrap"] else Pango.EllipsizeMode.END)
             w.set_text(item["text"])
-        if kind in ("segment","music","side","button","check"):
+        if kind in ("segment","music","button","check"):
             if w.get_label()!=item["text"]:w.set_label(item["text"])
             if kind=="check":w.set_active(item["checked"])
         if kind=="search" and item["multi"]:
@@ -755,12 +803,10 @@ class MainControls(Gtk.Overlay):
         fg = spec["ink"]
         if kind == "segment":
             bg = spec["panel"] if selected else f'mix({spec["toolbar"]},{fg},0.05)'
-        elif kind == "side":
-            bg = f'mix({spec["toolbar"]},{fg},0.1)' if selected else spec["toolbar"]
         elif kind == "music":
             fg = spec["accent"] if selected else spec["muted"]
         elif kind == "search":
-            bg = spec["panel"]
+            bg = spec["searchFill"] if item.get("inSearch") else spec["panel"]
         if item["muted"]:fg=spec["muted"]
         if kind=="button":fg=spec["accent"]
         if item["primary"]:bg,fg=spec["fill"],"white"
@@ -776,8 +822,6 @@ class MainControls(Gtk.Overlay):
             css = f"""scale {{padding:0 8px;background:{bg};min-height:16px;}}
               trough {{min-height:4px;}} highlight {{background:{spec["accent"]};}}
               slider {{min-width:14px;min-height:14px;margin:-6px;}}"""
-        if kind == "side":
-            css += f"button:hover {{background:{bg};}}"
         if css != w.style_key:
             w.css.load_from_data(css.encode())
             w.style_key = css
@@ -821,6 +865,10 @@ def media_rects(d,w,h):
     if "strokes" in d:
         side=32 if d.get("big") else 19
         x=4 if d["role"]=="row" or "count" in d else (w-side)//2
+        if d['role']=='genre':x,side=w-39,22
+        if d['role']=='disclosure':x,side=w-16,16
+        if d['role']=='sidebar':x,side=6,19
+        if 'number' in d:x,side=0,16
         d["symbol"]=[x,(h-side)//2,side,side]
         lead=30
     if "art" in d:
@@ -828,5 +876,9 @@ def media_rects(d,w,h):
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
         lead+=side+12
+    if 'number' in d:
+        step=max(17,d['size']+4)
+        d['lines']=[dict(line,rect=[38,h//2-step+step*i,max(1,w-98),step]) for i,line in enumerate(d['lines'])]
+        return
     d["lines"]=[dict(line,rect=[0,w+5+24*i,w,23] if tile else
         [lead,(h-44)//2+22*i,max(1,w-lead-4),22]) for i,line in enumerate(d["lines"])]

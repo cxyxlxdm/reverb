@@ -59,7 +59,7 @@ sealed partial class Reverb
     sealed class MediaCell : Button
     {
         JsonElement item;
-        Color ink, accent, solid, muted;
+        Color ink, accent, solid, muted, selection;
         string role = "", imageKey = "";
         // Decode bundled images only once. Each new visible cell owns a
         // clone so disposing a scrolled-out row cannot invalidate its siblings.
@@ -97,12 +97,12 @@ sealed partial class Reverb
             hold.Tick += (_,_) => { hold.Stop(); held = true; send("context",null); };
         }
 
-        public void UpdateCell(JsonElement data, Color foreground, Color tint, Color fill, Color secondary,
+        public void UpdateCell(JsonElement data, Color foreground, Color tint, Color fill, Color secondary, Color selectedBackground,
                                Color background, Dictionary<string,byte[]> cache)
         {
             item = data.Clone();
             role = S("role");
-            ink = foreground; accent = tint; solid = fill; muted = secondary;
+            ink = foreground; accent = tint; solid = fill; muted = secondary; selection=selectedBackground;
             BackColor = background;
             TabStop = !Flag("passive");
             AccessibleRole = role == "timeline" ? AccessibleRole.Slider :
@@ -251,6 +251,44 @@ sealed partial class Reverb
                     Flag("primary") ? solid : Flag("picked") || role=="action" ? accent : ink));
                 g.FillPath(bg,path);
             }
+            if (role=="sidebar") {
+                if(Flag("selected")){
+                    using var row=Round(0,0,w,h,6);
+                    using var blue=new SolidBrush(selection);
+                    g.FillPath(blue,row);
+                }
+                Caption(S("text"),new(31,0,w-36,h),N("size"),Flag("selected")?Color.White:ink,Flag("selected"));
+            } else if(role=="genre") {
+                var colors=item.GetProperty("gradient");
+                using var card=Round(0,0,w,h,16);
+                var state=g.Save();
+                g.SetClip(card,CombineMode.Intersect);
+                using var gradient=new LinearGradientBrush(new Point(0,0),new Point(w,h),
+                    ColorTranslator.FromHtml(colors[0].GetString()!),ColorTranslator.FromHtml(colors[1].GetString()!));
+                g.FillPath(gradient,card);
+                using var sheen=new SolidBrush(Color.FromArgb((int)(18*highlight),Color.White));
+                g.FillPath(sheen,card);
+                using var disc=new SolidBrush(Color.FromArgb(41,Color.White));
+                g.FillEllipse(disc,w-46,h/2-18,36,36);
+                using var ring=new Pen(Color.FromArgb(33,Color.White));
+                for(int r=20;r<=56;r+=6)g.DrawEllipse(ring,w-28-r,h/2-r,2*r,2*r);
+                Caption(S("text"),new(14,(h-48)/2,w-64,48),N("size"),Color.White,true);
+                g.Restore(state);
+            } else if(role=="disclosure") {
+                Caption(S("text"),new(0,0,w-22,h),N("size"),ink,true);
+            } else if(role=="chip") {
+                var tint=Flag("selected")?accent:ink;
+                using var capsule=Round(0,0,w,h,h/2);
+                using var bg=new SolidBrush(Color.FromArgb(Flag("selected")?31:17,tint));
+                g.FillPath(bg,capsule);
+                Caption(S("text"),new(6,0,w-12,h),N("size"),tint,false,true);
+            }
+            bool numbered=item.TryGetProperty("number",out var number);
+            if(numbered){
+                int small=Math.Max(10,N("size")-2);
+                if(!Flag("current"))Caption(number.GetString()!,new(0,0,34,h),small,muted);
+                Caption(S("duration"),new(w-55,0,55,h),small,muted,false,true);
+            }
             if (item.TryGetProperty("image",out var image)) {
                 RectangleF rect=BoundsOf(image);
                 if(role=="tile") {
@@ -297,7 +335,7 @@ sealed partial class Reverb
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    sub?muted:Flag("current")?accent:ink,!sub,underline:titleFocus&&!sub);
+                    sub?muted:Flag("current")?accent:ink,!sub&&!numbered,underline:titleFocus&&!sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");
@@ -308,7 +346,9 @@ sealed partial class Reverb
             }
             if (item.TryGetProperty("symbol",out var symbol)) {
                 var rect=BoundsOf(symbol);
-                var color=Flag("big")?Color.White:Flag("selected") || Flag("current")?accent:Flag("context") || !Enabled?muted:ink;
+                var color=Flag("big") || role=="genre" || role=="sidebar" && Flag("selected") ? Color.White :
+                    role=="sidebar" || Flag("selected") || Flag("current") ? accent :
+                    role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };
                 using var fill=new SolidBrush(color);
@@ -320,7 +360,7 @@ sealed partial class Reverb
                     g.DrawLines(pen,line);
                 }
                 if (item.TryGetProperty("count",out var count))
-                    Caption(count.GetString()!,new(rect.Right+3,0,w-rect.Right-3,h),12,muted,false,true);
+                    Caption(count.GetString()!,new(rect.Right+3,0,w-rect.Right-3,h),11,count.GetString()=="0"?muted:accent,false,true);
             }
             if (Focused && ShowFocusCues && !titleFocus) {
                 using var outline=Round(1,1,w-2,h-2,6);

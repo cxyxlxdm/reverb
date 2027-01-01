@@ -14,6 +14,7 @@ PATHS = {
     "daily": "v3/discovery/recommend/songs", "profile": "nuser/account/get",
     "mine": "user/playlist", "myCollection": "v6/playlist/detail",
     "songs": "cloudsearch/pc", "tags": "playlist/catalogue", "selections": "playlist/list",
+    "recommendedLists": "personalized/playlist",
     "videoStream": "player/playurl", "songStream": "song/enhance/player/url", "lyrics": "song/lyric",
     "collection": "v6/playlist/detail", "details": "v3/song/detail"
 }

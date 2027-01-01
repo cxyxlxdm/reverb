@@ -33,7 +33,7 @@ sealed partial class Reverb
     MainField CreateField(int id, string kind, JsonElement spec)
     {
         Control widget;
-        if (kind == "media") {
+        if (kind is "media" or "side") {
             widget = new MediaCell((evt,value) => SendControl(id,evt,value));
         } else if (kind == "picture") {
             widget = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom };
@@ -156,9 +156,9 @@ sealed partial class Reverb
                 w.ForeColor = kind == "music" ? selected ? accent : Palette("muted") : ink;
                 w.BackColor = kind switch {
                     "label" when item.GetProperty("header").GetBoolean() => toolbar,
-                    "side" => selected ? Tint(10) : toolbar,
+                    "side" => Palette("sidebar"),
                     "segment" => selected ? panel : Tint(5),
-                    "search" => panel,
+                    "search" => item.TryGetProperty("inSearch",out _) ? Palette("searchFill") : panel,
                     _ => paper
                 };
                 if (item.GetProperty("muted").GetBoolean()) w.ForeColor = Palette("muted");
@@ -184,7 +184,8 @@ sealed partial class Reverb
                         label.TextAlign=isPlayer?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
                         break;
                     case MediaCell cell:
-                        cell.UpdateCell(item,ink,accent,Palette("fill"),Palette("muted"),item.GetProperty("bar").GetBoolean() || item.GetProperty("header").GetBoolean() ?
+                        cell.UpdateCell(item,ink,accent,Palette("fill"),Palette("muted"),Palette("selection"),
+                            kind=="side" ? Palette("sidebar") : item.TryGetProperty("inSearch",out _) ? Palette("searchFill") : item.GetProperty("header").GetBoolean() ?
                             toolbar : item.GetProperty("resume").GetBoolean() ? panel : paper,thumbnails);
                         break;
                     case TextBox input:
