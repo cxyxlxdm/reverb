@@ -29,7 +29,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 from preferences import Preferences
-from controls import MainControls, poster
+from controls import MainControls, poster, window_motion
 
 UI = Path(__file__).resolve().parent / "ui"
 HOME = Path(GLib.get_user_data_dir()) / "reverb-desktop"
@@ -169,6 +169,7 @@ class Reverb:
         self.replies = queue.SimpleQueue()
         threading.Thread(target=self.write_replies, daemon=True).start()
         threading.Thread(target=self.read_commands, daemon=True).start()
+        window_motion(self.window)
         self.window.show_all()
 
     def read_commands(self):
@@ -209,9 +210,13 @@ class Reverb:
     def item_menu(self, ident, spec):
         if not 1 <= len(spec["items"]) <= 64:
             raise ValueError("invalid menu")
+        anchor = self.main_controls.fields.get(spec.get('anchor'))
+        if not anchor or not anchor.get_realized():
+            return self.reply(ident, '')
         menu = Gtk.Menu()
-        menu.attach_to_widget(self.view, None)
+        menu.attach_to_widget(anchor, None)
         choice = ""
+        palette = self.main_controls.spec
 
         def select(_, index):
             nonlocal choice
@@ -221,16 +226,42 @@ class Reverb:
             self.reply(ident, choice)
             menu.destroy()
 
-        for index, text in enumerate(spec["items"]):
-            item = Gtk.MenuItem(label=text)
+        style = Gtk.CssProvider()
+        size = round(13 * palette['scale'])
+        style.load_from_data(f"""
+            menu {{background:{palette['panel']};border:1px solid alpha({palette['ink']},.12);
+                    border-radius:10px;padding:5px;}}
+            menuitem {{color:{palette['ink']};font-size:{size}px;padding:5px 12px;border-radius:6px;}}
+            menuitem.danger {{color:#e24d47;}} menuitem:disabled {{color:{palette['muted']};}}
+            menuitem:hover {{color:white;background:{palette['fill']};}}
+            separator {{background:alpha({palette['ink']},.14);margin:4px 7px;min-height:1px;}}
+        """.encode())
+        def style_widget(widget):
+            widget.get_style_context().add_provider(style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        style_widget(menu)
+        for index, entry in enumerate(spec["items"]):
+            if index and entry['divider']:
+                divider = Gtk.SeparatorMenuItem()
+                style_widget(divider)
+                menu.append(divider)
+            item = Gtk.MenuItem(label=entry['text'])
+            item.set_sensitive(entry['enabled'])
+            if entry['danger']:
+                item.get_style_context().add_class('danger')
+            style_widget(item)
             item.connect("activate", select, index)
             menu.append(item)
         menu.connect("selection-done", done)
         menu.show_all()
-        rect = Gdk.Rectangle()
-        rect.x, rect.y = spec["x"], spec["y"]
-        rect.width = rect.height = 1
-        menu.popup_at_rect(self.view.get_window(), rect, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
+        if spec.get("point"):
+            rect = Gdk.Rectangle()
+            rect.x, rect.y = spec["point"]
+            rect.width = rect.height = 1
+            menu.popup_at_rect(Gdk.get_default_root_window(), rect, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
+        else:
+            menu.popup_at_widget(anchor, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
+            if anchor.has_focus():
+                menu.select_first(True)
 
     def cover(self, ident, url):
         art = self.main_controls.artwork
@@ -280,6 +311,7 @@ class Reverb:
             return "closed"
         if new:
             self.preferences = Preferences(self.window, self.preference_event)
+            window_motion(self.preferences)
         self.preferences.apply(spec)
         return "opened" if new else "updated"
 

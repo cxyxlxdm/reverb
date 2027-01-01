@@ -42,9 +42,12 @@ function describe(el,kind){
   const text=el.textContent;
   const label=el.getAttribute('aria-label')||el.placeholder||el.title||text;
   const selected=has('active'),current=has('current');
-  const size=Math.round(palette().scale*({H1:23,H2:18,H3:15,SMALL:12}[tag]|| (has('cue')?16:14)));
+  // Logical sizes follow the Mac title, headline, body, subheadline and caption styles.
+  const scale=palette().scale;
+  const size=Math.round(scale*({H1:22,H2:17,H3:15,SMALL:11}[tag]||
+    (has('cue')?16:el.closest('.pages')?12:13)));
   const item={id,label,size,selected,current,wrap:tag==='P',header:!!el.closest('header'),disabled:!!el.disabled,focus:focusId===id,
-    primary:has('primary'),text,action:el.dataset.action||el.id||'',strong:/^(H\d|STRONG)$/.test(tag),muted:tag==='SMALL'||tag==='P'};
+    primary:has('primary'),text,action:el.dataset.action||el.id||'',strong:/^(H\d|STRONG)$/.test(tag)||!!el.closest('.musicTabs button'),muted:tag==='SMALL'||tag==='P'};
   bound.set(id,el);
   const role=el.id==='seek'?'timeline':has('cue')?'lyric':has('tile')?'tile':
     el.matches('.episode,.resume,.record,.track,.guide')?'row':el.matches('.cover,.stampCover,.channelLink,#artwork')?'art':
@@ -55,7 +58,7 @@ function describe(el,kind){
     const picking=!!el.parentNode?.classList.contains('picking');
     Object.assign(item,{kind:'media',role,picking,picked:el.getAttribute('aria-pressed')==='true',passive:tag!=='BUTTON'&&role!=='timeline',
       bar:!!el.closest('footer'),context:!!el.closest('.line'),resume:!!el.closest('.queueSheet')||has('resume'),
-      lines:el.querySelectorAll('strong,small').map(c=>({text:c.textContent,sub:c.tagName==='SMALL',size:Math.round(size*(c.tagName==='SMALL'?.87:1))}))});
+      lines:el.querySelectorAll('strong,small').map(c=>({text:c.textContent,sub:c.tagName==='SMALL',size:Math.round(scale*(c.tagName==='SMALL'?(role==='tile'?11:11.5):13))}))});
     if(role==='row'&&!item.lines.length)item.lines.push({text,sub:false,size});
     if(role==='timeline')Object.assign(item,{max:+el.max||0,value:+el.value||0});
     if(art){
@@ -190,11 +193,16 @@ function receive({id,value,control,preference,viewport,mounted}){
   }
   if(event==='focus')el.emit('focus');
   if(event==='context'){
-    for(let c=el;c;c=c.parentNode)if(c.oncontextmenu){c.emit('contextmenu',{clientX:v?.[0],clientY:v?.[1]});break;}
+    for(let c=el;c;c=c.parentNode)if(c.oncontextmenu){c.emit('contextmenu',{nativeKey:el.key,point:v});break;}
   }
   if(event==='arrow'){
     const siblings=el.parentNode.children;
-    const next=siblings[siblings.indexOf(el)+v];if(next?.tagName==='BUTTON')next.click();
+    const next=siblings[siblings.indexOf(el)+v];if(next?.tagName==='BUTTON'&&!next.disabled&&!next.hidden){
+      const action=next.dataset.action;
+      next.click();
+      const target=next.isConnected?next:$('.musicTabs .active')||$('aside .active');
+      if(target&&target.dataset.action===action)target.focus();
+    }
   }
   if(event==='input'||event==='enter'){
     el.revision=revision;

@@ -311,11 +311,12 @@ function go(id) {
 async function itemMenu(event,actions) {
   const anchor=event.currentTarget;
   event.preventDefault();
-  const rect=anchor.getBoundingClientRect();
-  const pointer=event.type==='contextmenu' && (event.clientX || event.clientY);
-  const x=Math.round(pointer?event.clientX:rect.left), y=Math.round(pointer?event.clientY:rect.bottom);
+  const items=actions.map(b=>({
+    text:b.textContent,enabled:!b.disabled,danger:b.classList.contains('danger'),
+    divider:['played','unplayed','favorites','favoriteOff','shareImage','delete','eraseFile'].includes(b.dataset.action)
+  }));
   try {
-    const choice=await call('contextMenu',JSON.stringify({x,y,items:actions.map(b=>b.textContent)}));
+    const choice=await call('contextMenu',JSON.stringify({anchor:event.nativeKey||anchor.key,point:event.point,items}));
     if (anchor.isConnected && state.consent && choice!=='') actions[Number(choice)]?.click();
   } catch {
     if (anchor.isConnected && state.consent) modal('moreActions',...actions);

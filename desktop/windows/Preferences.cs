@@ -37,6 +37,7 @@ sealed partial class Reverb
             int w = Math.Min(area.Width, panel.Width), h = Math.Min(area.Height, panel.Height);
             panel.SetBounds(Math.Clamp(Left + (Width - w) / 2, area.Left, area.Right - w),
                             Math.Clamp(Top + (Height - h) / 2, area.Top, area.Bottom - h), w, h);
+            WindowMotion(panel);
             panel.Show(this);
         }
         if (raise) {

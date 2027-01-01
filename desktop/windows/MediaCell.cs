@@ -125,7 +125,11 @@ sealed partial class Reverb
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.Button == MouseButtons.Right) { send("context",null); return; }
+            if (e.Button == MouseButtons.Right) {
+                var point = PointToScreen(e.Location);
+                send("context",new[]{point.X,point.Y});
+                return;
+            }
             if (e.Button != MouseButtons.Left) return;
             held=false;
             if (role=="lyric") hold.Start();
@@ -167,7 +171,7 @@ sealed partial class Reverb
             return base.ProcessCmdKey(ref msg,key);
         }
 
-        static GraphicsPath Round(float x,float y,float w,float h,float radius)
+        internal static GraphicsPath Round(float x,float y,float w,float h,float radius)
         {
             var path = new GraphicsPath();
             float d = Math.Max(1, Math.Min(radius*2,Math.Min(w,h)));

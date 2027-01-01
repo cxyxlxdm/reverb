@@ -20,7 +20,8 @@ sealed partial class Reverb
     Bitmap? behind;
     Rectangle oldLine,wave;
     int reserve;
-    long fade,appear,wavePhase;
+    long fade,appear,wavePhase,sheetStart;
+    int sheetOffset;
     readonly System.Windows.Forms.Timer ripple=new(){Interval=42};
     readonly List<(float x,float y,float vx,float vy,float size,Color color,int life,int delay)> shards=new();
 
@@ -77,6 +78,32 @@ sealed partial class Reverb
     static int Num(JsonNode n,string k) => n[k]?.GetValue<int>()??0;
     void ActionEvent(string name,object? value=null) => Post(new{control=new{id=0,@event=name,value}});
 
+    static void WindowMotion(Form window)
+    {
+        if (!SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast) return;
+        var timer = new System.Windows.Forms.Timer { Interval = 16 };
+        long start = 0;
+        bool closing = false, finished = false;
+        window.Opacity = .02;
+        window.Shown += (_,_) => { start = Environment.TickCount64; timer.Start(); };
+        window.Disposed += (_,_) => timer.Dispose();
+        window.FormClosing += (_,e) => {
+            if (finished || e.CloseReason != CloseReason.UserClosing || !window.Visible) return;
+            e.Cancel = true;
+            if (closing) return;
+            closing = true;
+            start = Environment.TickCount64;
+            timer.Start();
+        };
+        timer.Tick += (_,_) => {
+            double t=Math.Min(1,(Environment.TickCount64-start)/(closing?110.0:180.0));
+            window.Opacity = closing ? 1-t*t : 1-Math.Pow(1-t,3);
+            if (t<1) return;
+            timer.Stop();
+            if (closing) { finished=true; window.Close(); }
+        };
+    }
+
     void InitLayoutHost()
     {
         view.Controls.Add(scrollbar);
@@ -102,7 +129,7 @@ sealed partial class Reverb
             if(reserve>0 && now-fade>=650)LayoutScene();
             else if(shards.Count>0)view.Invalidate();
             else DisplayScene();
-            if(shards.Count==0 && now-appear>=320 && now-started>=160 && destination<0 && settle==0)motion.Stop();
+            if(shards.Count==0 && now-appear>=320 && now-started>=160 && now-sheetStart>=180 && destination<0 && settle==0)motion.Stop();
         };
         Application.AddMessageFilter(new WheelFilter(this));
         ResizeScene();
@@ -168,7 +195,10 @@ sealed partial class Reverb
             if(Str(next,"modal")=="" || !consent){behind?.Dispose();behind=null;}
             manual=settle=0;lyricOffset=distance=0;destination=-1;
             top=frame!=null && Str(frame,"modal")!="" && Str(next,"modal")=="" ? savedTop:0;
-            if(frame!=null && !Reduced) {
+            if(frame!=null && Str(next,"modal")!=Str(frame,"modal")) {
+                started=sheetStart=0;
+                if(!Reduced && Str(next,"modal")!="") {sheetStart=Environment.TickCount64;motion.Start();}
+            } else if(frame!=null && !Reduced && (Num(next,"pager")<0 || Math.Abs(Num(next,"pager")-Num(frame,"pager"))==1)) {
                 oldLine=underline;
                 direction=Num(next,"pager")<Num(frame,"pager")?-1:1;
                 started=Environment.TickCount64;motion.Start();
@@ -193,7 +223,7 @@ sealed partial class Reverb
     }
 
     int Measure(JsonNode c,int width=0) {
-        using var f=new Font(Font.FontFamily,Math.Max(8,Px(Num(c,"size"))),GraphicsUnit.Pixel);
+        using var f=new Font(Font.FontFamily,Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")||Flag(c,"strong")?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
         var flags=TextFormatFlags.NoPrefix | (width>0?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine);
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
@@ -330,6 +360,7 @@ sealed partial class Reverb
     void DisplayScene(){
         if(frame==null)return;
         var visible=new JsonArray();
+        sheetOffset=(int)Math.Round(14*Math.Pow(Math.Max(0,1-(Environment.TickCount64-sheetStart)/180.0),3));
         double phase=Math.Pow(Math.Max(0,1-(Environment.TickCount64-started)/160.0),3);
         int shift=(int)(phase*76*direction)-Math.Clamp(distance,-90,90);
         double t=Math.Min(1,(Environment.TickCount64-appear)/320.0);
@@ -340,7 +371,7 @@ sealed partial class Reverb
             int offset=Math.Max(0,lo-r.Y),shown=Math.Min(hi,r.Bottom)-r.Y-offset;
             if(shown<4 || r.Width<1)return;
             var d=cell.DeepClone().AsObject();
-            d["x"]=r.X;d["y"]=r.Y+offset;d["w"]=r.Width;d["h"]=shown;d["offset"]=offset;d["full"]=r.Height;
+            d["x"]=r.X;d["y"]=r.Y+offset+sheetOffset;d["w"]=r.Width;d["h"]=shown;d["offset"]=offset;d["full"]=r.Height;
             if(Str(d,"kind")=="music"&&Flag(d,"selected"))underline=new(r.X+r.Width/2-14,r.Bottom,28,3);
             if(Flag(d,"large"))wave=new(r.X-r.Width/7,r.Y,r.Width*9/7,r.Height);
             if(Str(d,"kind")=="media")MediaRects(d,r.Width,r.Height);
@@ -396,10 +427,20 @@ sealed partial class Reverb
         using var toolbar=new SolidBrush(C("toolbar"));
         if(!modal.IsEmpty){
             if(behind!=null)g.DrawImage(behind,view.ClientRectangle);
-            using var shade=new SolidBrush(Color.FromArgb(82,21,37,43));
+            double reveal=1-sheetOffset/14.0;
+            using var shade=new SolidBrush(Color.FromArgb((int)(61*reveal),Color.Black));
             g.FillRectangle(shade,view.ClientRectangle);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            var bounds=ScaleRect(modal);
+            bounds.Offset(0,Px(sheetOffset));
+            for(int r=18;r>0;r-=2){
+                using var shadow=new SolidBrush(Color.FromArgb((int)Math.Round(7*reveal*(1-r/21.0)),Color.Black));
+                using var shape=MediaCell.Round(bounds.X-Px(r),bounds.Y+Px(6-r),bounds.Width+2*Px(r),bounds.Height+2*Px(r),Px(18+r));
+                g.FillPath(shadow,shape);
+            }
             using var panel=new SolidBrush(C("panel"));
-            g.FillRectangle(panel,ScaleRect(modal));
+            using var card=MediaCell.Round(bounds.X,bounds.Y,bounds.Width,bounds.Height,Px(18));
+            g.FillPath(panel,card);
         } else {
             g.FillRectangle(toolbar,0,0,view.Width,Px(50));
             g.FillRectangle(toolbar,0,0,Px(leftWidth),view.Height);

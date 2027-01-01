@@ -87,24 +87,29 @@ sealed partial class Reverb
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        var field = mainFields.FirstOrDefault(kv => kv.Value.Widget.ContainsFocus);
+        var focused = field.Value?.Widget;
+        if (focused is ComboBox { DroppedDown:true }) return base.ProcessCmdKey(ref msg,keyData);
         if (keyData==Keys.Escape) { ActionEvent("escape"); return true; }
-        if (keyData is Keys.PageUp or Keys.PageDown) { ScrollPage((keyData==Keys.PageUp?-1:1)*clip.Height);return true; }
+        if (keyData is Keys.PageUp or Keys.PageDown && focused is not TextBox {Multiline:true}) {
+            ScrollPage((keyData==Keys.PageUp?-1:1)*clip.Height*9/10);
+            return true;
+        }
+        if (keyData is Keys.Home or Keys.End && focused is not (TextBox or ComboBox or MediaCell or TrackBar)) {
+            ScrollPage(keyData==Keys.Home?-top:scrollbar.Maximum);
+            return true;
+        }
         if (keyData==Keys.Space && view.Focused) { ActionEvent("shortcut"," "); return true; }
         if (keyData==(Keys.Control|Keys.F)) {ActionEvent("shortcut","f");return true;}
         if (keyData==(Keys.Control|Keys.Oemcomma)) {ActionEvent("shortcut",",");return true;}
-        var field = mainFields.FirstOrDefault(kv => kv.Value.Widget.ContainsFocus);
-        if (field.Value != null && field.Value.Widget is not ComboBox { DroppedDown: true }) {
-            var key = keyData & Keys.KeyCode;
-            if ((keyData & Keys.Modifiers) == Keys.Control) {
-                string? code = key == Keys.Oemcomma ? "," : key == Keys.F ? "f" :
-                    (int)key >= 49 && (int)key <= 53 ? ((char)key).ToString() : null;
-                if (code != null) { SendControl(field.Key, "shortcut", code); return true; }
-            }
-            if (keyData == Keys.Escape) { view.Focus(); SendControl(field.Key, "escape"); return true; }
-            if (field.Value.Widget is Button and not MediaCell && keyData is Keys.Left or Keys.Up or Keys.Right or Keys.Down) {
-                SendControl(field.Key, "arrow", keyData is Keys.Left or Keys.Up ? -1 : 1);
-                return true;
-            }
+        int key=(int)(keyData & Keys.KeyCode);
+        if ((keyData & Keys.Modifiers)==Keys.Control && key>=49 && key<=53 && focused is not TextBox) {
+            ActionEvent("shortcut",((char)key).ToString());
+            return true;
+        }
+        if (field.Value?.Kind is "segment" or "music" or "side" && keyData is Keys.Left or Keys.Up or Keys.Right or Keys.Down) {
+            SendControl(field.Key,"arrow",keyData is Keys.Left or Keys.Up ? -1 : 1);
+            return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
     }

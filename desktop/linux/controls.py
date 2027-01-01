@@ -11,6 +11,37 @@ from gi.repository import Gtk, Gdk, Pango, PangoCairo, GLib
 from media_controls import Artwork, MediaCell, rounded
 
 
+def window_motion(window):
+    # A compositor is required for top-level opacity. Never hide an X11 window
+    # on a non-composited desktop or defer session shutdown.
+    if not window.is_composited() or not Gtk.Settings.get_default().get_property("gtk-enable-animations"):
+        return
+    window.set_opacity(.02)
+    start = None
+    closing = False
+
+    def tick(widget, clock):
+        nonlocal start
+        start = start or clock.get_frame_time()
+        progress = min(1, (clock.get_frame_time() - start) / (110000 if closing else 180000))
+        widget.set_opacity(1-progress**2 if closing else 1-(1-progress)**3)
+        if progress < 1:
+            return True
+        if closing:
+            GLib.idle_add(widget.destroy)
+        return False
+
+    def close(widget, _event):
+        nonlocal closing, start
+        if not closing:
+            closing, start = True, None
+            widget.add_tick_callback(tick)
+        return True
+
+    window.add_tick_callback(tick)
+    window.connect("delete-event", close)
+
+
 def color(ctx, value, alpha=1):
     rgba = Gdk.RGBA()
     rgba.parse(value)
@@ -80,6 +111,7 @@ class MainControls(Gtk.Overlay):
         self.spec = None
         self.width = self.height = 0
         self.wave = self.underline = None
+        self.sheet_start = self.sheet_offset = 0
         self.wave_time = self.wave_tick = self.fade = self.appear = 0
         self.shards = []
         self.top = self.lyric_top = self.manual = self.start = 0
@@ -139,7 +171,12 @@ class MainControls(Gtk.Overlay):
             self.manual = self.lyric_top = self.distance = 0
             self.destination = None
             self.top = self.saved_top if prev and prev["modal"] and not spec["modal"] else 0
-            if prev and not self.reduced:
+            if prev and prev['modal'] != spec['modal']:
+                self.start = self.sheet_start = 0
+                if spec['modal'] and not self.reduced:
+                    self.sheet_start = time.monotonic()
+                    self.animate()
+            elif prev and not self.reduced and (spec['pager'] < 0 or abs(spec['pager'] - prev['pager']) == 1):
                 self.start = time.monotonic()
                 self.direction = -1 if spec['pager']<prev['pager'] else 1
                 self.animate()
@@ -162,10 +199,13 @@ class MainControls(Gtk.Overlay):
         self.send(dict(id=0,event="scroll",value=self.top))
         self.display()
 
-    def hotkey(self, _, e):
+    def hotkey(self, window, e):
         key = Gdk.keyval_name(e.keyval)
         if key == "Escape":
             self.send(dict(id=0,event="escape"))
+            return True
+        if key in ("Home","End") and not isinstance(window.get_focus(), (Gtk.Entry,Gtk.TextView,Gtk.Range)):
+            self.adjust.set_value(0 if key=="Home" else self.adjust.get_upper()-self.vh)
             return True
         if key in ("Page_Down","Page_Up"):
             self.adjust.set_value(self.top + self.vh * (.9 if key=="Page_Down" else -.9))
@@ -271,7 +311,7 @@ class MainControls(Gtk.Overlay):
             if now-self.fade>=1.06:self.shards=[]
             if now-self.fade>=.65 and self.reserve:self.layout()
         self.display()
-        if self.shards or now-self.appear<.32 or now-self.start<.16 or self.destination is not None:
+        if self.shards or now-self.appear<.32 or now-self.start<.16 or now-self.sheet_start<.18 or self.destination is not None:
             return True
         self.tick=0
         return False
@@ -285,10 +325,17 @@ class MainControls(Gtk.Overlay):
             if self.behind:
                 ctx.set_source_surface(self.behind,0,0)
                 ctx.paint()
-            color(ctx,'#15252b',.32)
+            reveal = 1 - self.sheet_offset / 14
+            color(ctx,'#000000',.24*reveal)
             ctx.paint()
+            x,y,w,h = self.box
+            y += self.sheet_offset
+            for radius in range(18,0,-2):
+                color(ctx,'#000000',.027*reveal*(1-radius/21))
+                rounded(ctx,x-radius,y+6-radius,w+2*radius,h+2*radius,18+radius)
+                ctx.fill()
             color(ctx,s['panel'])
-            rounded(ctx,*self.box,18)
+            rounded(ctx,x,y,w,h,18)
             ctx.fill()
         else:
             color(ctx,s['toolbar'])
@@ -317,7 +364,8 @@ class MainControls(Gtk.Overlay):
 
     def measure(self, c, width=0):
         layout=self.create_pango_layout(c['text'])
-        font=Pango.FontDescription()
+        font=Pango.FontDescription.from_string('Inter, Noto Sans, Noto Sans CJK SC, Sans')
+        if c['strong'] or c['selected']:font.set_weight(Pango.Weight.SEMIBOLD)
         font.set_absolute_size(c['size']*Pango.SCALE)
         layout.set_font_description(font)
         if width:
@@ -456,6 +504,7 @@ class MainControls(Gtk.Overlay):
     def display(self):
         s=self.spec
         if not s:return
+        self.sheet_offset = round(14 * max(0, 1-(time.monotonic()-self.sheet_start)/.18)**3)
         phase=max(0,1-(time.monotonic()-self.start)/.16)
         dx=round(phase**3*76*self.direction) if phase else 0
         dx-=max(-90,min(90,round(self.distance)))
@@ -466,7 +515,7 @@ class MainControls(Gtk.Overlay):
             offset=max(0,lo-y)
             shown=min(hi,y+h)-y-offset
             if shown<4 or w<1 or c['kind']=='check' and (shown<24 or w<24):return
-            d=dict(c,x=x,y=y+offset,w=w,h=shown,offset=offset,full=h)
+            d=dict(c,x=x,y=y+offset+self.sheet_offset,w=w,h=shown,offset=offset,full=h)
             if c['kind']=='music' and c['selected']:self.underline=(x+w//2-14,y+h,28,3)
             if c.get('large'):
                 self.wave=(x-w//7,y,w+w*2//7,h)
@@ -491,7 +540,7 @@ class MainControls(Gtk.Overlay):
         if self.underline:
             a,b,w,h=self.underline
             if phase and self.old_line:a+=int((self.old_line[0]-a)*phase**3)
-            self.underline=(a-round(self.distance*.35),b,w,h)
+            self.underline=(a-round(self.distance*.35),b+self.sheet_offset,w,h)
         self.apply(dict(s,fields=visible,paper=s['panel'] if s['modal'] else s['paper']))
         self.view.queue_draw()
 
@@ -640,11 +689,13 @@ class MainControls(Gtk.Overlay):
                 w.set_text(item["value"])
                 w.set_position(-1)
         elif kind == "choice":
-            if w.options != item["options"]:
+            if w.options != item["options"] or getattr(w,"chosen",None) != item["value"]:
+                w.chosen = item["value"]
                 menu = Gtk.Menu()
                 w.options = item["options"]
                 for i, text in enumerate(w.options):
-                    option = Gtk.MenuItem(label=text)
+                    option = Gtk.CheckMenuItem(label=text)
+                    option.set_active(i == w.chosen)
                     option.connect("activate", lambda _, index=i: w.pick(index))
                     menu.append(option)
                 menu.show_all()
@@ -668,7 +719,7 @@ class MainControls(Gtk.Overlay):
         if kind=="button":fg=spec["accent"]
         if item["primary"]:bg,fg=spec["fill"],"white"
         weight = 600 if selected or item["strong"] else 400
-        css = f"""* {{font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;
+        css = f"""* {{font-family:Inter,"Noto Sans","Noto Sans CJK SC",sans-serif;font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;
           min-height:0;min-width:0;background:{bg};color:{fg};box-shadow:none;border:0;
           border-radius:6px;text-shadow:none;}}
           button:hover {{background:mix({bg},{fg},0.06);}}

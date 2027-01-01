@@ -98,7 +98,7 @@ class MediaCell(Gtk.Button):
 
     def press(self, _, event):
         if event.button == 3:
-            self.send('context')
+            self.send('context', [round(event.x_root), round(event.y_root)])
             return True
         if event.button != 1:
             return False
@@ -152,7 +152,7 @@ class MediaCell(Gtk.Button):
             if width < 1 or height < 1:
                 return
             layout = self.create_pango_layout(value)
-            font = Pango.FontDescription()
+            font = Pango.FontDescription.from_string('Inter, Noto Sans, Noto Sans CJK SC, Sans')
             font.set_absolute_size(size*Pango.SCALE)
             font.set_weight(Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL)
             layout.set_font_description(font)

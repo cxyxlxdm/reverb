@@ -31,6 +31,8 @@ sealed partial class Reverb : Form
                 Application.Exit();
             };
         }
+        using var body = new Font("Segoe UI", 9.75f, GraphicsUnit.Point);
+        Application.SetDefaultFont(body);
         Application.Run(new Reverb());
     }
 
@@ -43,6 +45,7 @@ sealed partial class Reverb : Form
         ClientSize = new Size(1240, 860);
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
+        WindowMotion(this);
         Shown += Start;
         FormClosed += (_, _) => { replies.Writer.TryComplete(); if (model is {HasExited:false}) model.Kill(); motion.Stop(); challenges.Clear(); StopNative(); offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
     }
@@ -106,21 +109,61 @@ sealed partial class Reverb : Form
         return JsonSerializer.Serialize(Read(XElement.Parse(data),0),new JsonSerializerOptions{MaxDepth=180});
     }
 
+    sealed class MenuRenderer(Color paper, Color ink, Color accent) : ToolStripProfessionalRenderer
+    {
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) => e.Graphics.Clear(paper);
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) {
+            using var pen = new Pen(Color.FromArgb(36,ink));
+            int y=e.Item.Height/2;
+            e.Graphics.DrawLine(pen, y,y,e.Item.Width-y,y);
+        }
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
+            if (!e.Item.Selected || !e.Item.Enabled) return;
+            using var brush = new SolidBrush(accent);
+            using var path = MediaCell.Round(1,0,e.Item.Width-2,e.Item.Height,6);
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.FillPath(brush,path);
+        }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) {
+            e.TextColor = !e.Item.Enabled ? SystemColors.GrayText : e.Item.Selected ? Color.White :
+                e.Item.Tag is true ? Color.IndianRed : ink;
+            base.OnRenderItemText(e);
+        }
+    }
+
     async Task<string> ItemMenu(string data)
     {
         using var doc = JsonDocument.Parse(data);
         var spec = doc.RootElement;
         var items = spec.GetProperty("items");
         if (items.GetArrayLength() is < 1 or > 64) throw new ArgumentException();
-        using var menu = new ContextMenuStrip { ShowImageMargin = false };
+        if (!mainFields.TryGetValue(spec.GetProperty("anchor").GetInt32(), out var field) || frame == null)
+            return "";
+        Color C(string key) => ColorTranslator.FromHtml(Str(frame,key));
+        using var menuFont = new Font(Font.FontFamily, Px((int)Math.Round(13*frame["scale"]!.GetValue<double>())), GraphicsUnit.Pixel);
+        using var menu = new ContextMenuStrip { ShowImageMargin = false, Font = menuFont,
+            Padding = new Padding(Px(5)), BackColor = C("panel"), ForeColor = C("ink"),
+            Renderer = new MenuRenderer(C("panel"), C("ink"), C("fill")) };
         foreach (var item in items.EnumerateArray()) {
-            var title = item.GetString()!.Replace("&", "&&");
-            menu.Items.Add(title);
+            if (menu.Items.Count > 0 && item.GetProperty("divider").GetBoolean())
+                menu.Items.Add(new ToolStripSeparator());
+            var title = item.GetProperty("text").GetString()!.Replace("&", "&&");
+            var row = menu.Items.Add(title);
+            row.Tag = item.GetProperty("danger").GetBoolean();
+            row.Enabled = item.GetProperty("enabled").GetBoolean();
+            row.Padding = new Padding(Px(8), Px(4), Px(8), Px(4));
         }
         var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        menu.ItemClicked += (_, e) => result.TrySetResult(menu.Items.IndexOf(e.ClickedItem!).ToString());
+        menu.ItemClicked += (_, e) => result.TrySetResult(menu.Items.OfType<ToolStripMenuItem>().ToList()
+            .FindIndex(i=>i==e.ClickedItem).ToString());
         menu.Closed += (_, _) => result.TrySetResult("");
-        menu.Show(Cursor.Position);
+        var anchor = field.Widget;
+        if (spec.TryGetProperty("point",out var point) && point.ValueKind == JsonValueKind.Array)
+            menu.Show(new Point(point[0].GetInt32(), point[1].GetInt32()));
+        else {
+            menu.Show(anchor, new Point(0,anchor.Height));
+            if (anchor.Focused) menu.Items[0].Select();
+        }
         return await result.Task;
     }
 
