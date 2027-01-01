@@ -133,6 +133,10 @@ def fixture(root):
     <item><title>Unsafe</title><enclosure url="file:///private"/></item>
     <item><title><![CDATA[<img src=x>]]></title><enclosure url="other.wav"/></item>
     </channel></rss>""", encoding="utf8")
+    # 部分日更节目的完整 RSS 超过 10 MiB，检查从网络到 WebView 的整个传递过程。
+    small = (root / "feed.xml").read_text(encoding="utf8")
+    padding = "<item><description>" + "x" * 32768 + "</description></item>"
+    (root / "large.xml").write_text(small.replace("</channel>", padding * 352 + "</channel>"), encoding="utf8")
     with wave.open(str(root / "audio.wav"), "wb") as wav:
         wav.setparams((1, 2, 16000, 0, "NONE", ""))
         wav.writeframes(bytes(16000 * 2 * 25))

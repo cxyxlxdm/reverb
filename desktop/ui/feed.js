@@ -12,7 +12,14 @@ function webUrl(value, base) {
 
 function readFeed(source, response) {
   const {url, body} = JSON.parse(response);
-  const bytes = Uint8Array.from(atob(body), c => c.charCodeAt(0));
+  // 旧系统没有 fromBase64。大源逐字节写入，避免先分配数百万个数组元素。
+  let bytes;
+  if (Uint8Array.fromBase64) bytes = Uint8Array.fromBase64(body);
+  else {
+    const binary = atob(body);
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  }
   const encoding = new TextDecoder().decode(bytes.slice(0, 160))
     .match(/^\s*<\?xml[^>]*encoding\s*=\s*["']([\w.-]+)["']/i)?.[1] || 'utf-8';
   const xml = new TextDecoder(encoding).decode(bytes);

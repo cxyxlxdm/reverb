@@ -11,7 +11,7 @@ sealed class Reverb : Form
     readonly HttpClient client = new(new HttpClientHandler {
         AutomaticDecompression = System.Net.DecompressionMethods.All,
         UseCookies = false, MaxAutomaticRedirections = 5
-    }) { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 8 << 20 };
+    }) { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 16 << 20 };
     bool consent;
 
     [STAThread]

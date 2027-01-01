@@ -34,6 +34,8 @@
       check(await call('feed',url).then(() => false, () => true),'consent');
       $('#agree').click();
       await until(() => $('.tile'),'catalog');
+      const large = url.replace('feed.xml','large.xml');
+      check(readFeed(large, await call('feed',large)).episodes.length === 2,'large-feed');
       $('#query').value = url;
       $('form').requestSubmit();
       await until(() => $('.episode'),'subscribe');
