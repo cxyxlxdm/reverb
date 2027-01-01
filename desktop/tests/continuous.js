@@ -9,7 +9,8 @@
       if (predicate()) return;
       await new Promise(r=>setTimeout(r,60));
     }
-    throw Error(label);
+    throw Error([label,started,audio?.readyState,audio?.currentTime,sink?.readyState,
+      sink?.paused,sink?.error?.code].join('/'));
   };
   try {
     await wait(()=>$('.tile'),'load');
@@ -44,7 +45,12 @@
       }
       if (!noOutput) return host('playback',JSON.stringify(req));
       switch (req.cmd) {
-        case 'open': sink=new Audio('guide.m4a');sink.muted=true;break;
+        case 'open':
+          sink=new Audio('guide.wav'); // Decoded by the native Media Foundation probe.
+          sink.preload='auto';
+          sink.muted=true;
+          sink.load();
+          break;
         case 'status': return JSON.stringify({duration:sink.duration,position:sink.currentTime,
           phase:sink.error?'error':!sink.readyState?'loading':sink.ended?'ended':sink.paused?'paused':'playing'});
         case 'play': await sink.play();break;
@@ -55,6 +61,14 @@
       }
       return 'ok';
     };
+    if (noOutput) {
+      const start=button('Start',()=>{});
+      content.prepend(start);
+      start.focus();
+      document.title='TEST-ENTER';
+      await new Promise(resolve=>start.addEventListener('click',resolve,{once:true}));
+      document.title='TEST-WAIT-clock';
+    }
     select(songs[0],songs);
     playerPage('lyrics');
     const active=()=>$('.cue.current')?.dataset.cue;

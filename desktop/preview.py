@@ -37,7 +37,7 @@ def main():
     html = html.replace('<body>', '''<body>
 <div id="demo">离线体验 · 仅播放内置引导音频
 <button id="demoBili">哔哩哔哩</button><button id="demoCloud">网易云音乐</button>
-<button id="demoOpen">播放器</button><button id="demoRead">逐字稿与笔记</button>
+<button id="demoLyrics">歌词与连播</button><button id="demoOpen">播放器</button><button id="demoRead">逐字稿与笔记</button>
 <button id="demoStats">收听时长</button><button id="demoTheme">切换明暗</button></div>''')
     security = (f"default-src 'none'; script-src {policy_hash(js)}; style-src {policy_hash(css)}; "
                 "img-src data:; media-src data:; base-uri 'none'; form-action 'none'")

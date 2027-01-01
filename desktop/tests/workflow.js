@@ -170,8 +170,13 @@
         const fakeVideo={bvid:'BV1111111111',title:'<em>海</em>岸',duration:80,owner:{name:'River',mid:12},
           pages:[{page:1,cid:101,part:'Intro',duration:20},{page:2,cid:102,part:'Main',duration:60}]};
         const song={id:99,name:'Sea',dt:62000,ar:[{id:5,name:'Artist'}]};
-        let opened='',resolveSlow,streamId,phase,position=0;
+        let cancelled=false,opened='',resolveSlow,streamId,phase,position=0;
         call=async(op,data)=>{
+          if (op==='login') {
+            const cmd=JSON.parse(data).cmd;
+            if (cmd==='cancel') cancelled=true;
+            return cmd==='begin'?'https://example.org/login-fixture':'waiting';
+          }
           if (op==='website' && JSON.parse(data).cmd==='saved') return 'yes';
           if (op==='feed' && data==='https://i0.hdslb.com/mock.json') return JSON.stringify({url:data,
             body:btoa(JSON.stringify({body:[{from:0,content:'intro'},{from:2,content:'second'}]}))});
@@ -189,6 +194,8 @@
           const request=JSON.parse(data);
           if (request.op==='songs' && request.fields.s==='slow') await new Promise(r=>{resolveSlow=r;});
           return JSON.stringify({
+            biliProfile:{code:0,data:{isLogin:true,mid:567}},
+            creators:{code:0,data:{list:[{mid:345,uname:'Sea'},{mid:678,uname:'River'}],total:2}},
             following:{code:0,data:{items:[{modules:{module_dynamic:{major:{archive:fakeVideo}}}}]}},
             captions:{code:0,data:{subtitle:{subtitles:[{subtitle_url:'//i0.hdslb.com/mock.json'}]}}},
             profile:{code:200,account:{id:555}},mine:{code:200,playlist:[{id:123,name:'Private'}]},
@@ -228,7 +235,18 @@
           accountPage('following');
           await ready('bilibili');
           check(sitePages.bilibili.items[0].id===fakeVideo.bvid,'following');
+          accountPage('followingUsers');
+          await ready('bilibili');
+          const filter=Array.from(document.querySelectorAll('#content input[type=search]')).pop();
+          filter.value='678';
+          filter.oninput();
+          check(document.querySelectorAll('.episode').length===1 && $('.episode strong').textContent==='River','creator-uid');
           musicTab='online';go('music');
+          signIn('netease');
+          await until(()=>$('.qrLogin canvas:not([hidden])'),'qr');
+          check($('.qrLogin canvas').width>120 && !JSON.stringify(state).includes('login-fixture'),'qr-canvas');
+          sheet.close();
+          await until(()=>cancelled,'qr-cancel');
           accountPage('dailyMusic');
           await ready('netease');
           check(sitePages.netease.items[0].id==='99','daily-songs');
@@ -258,6 +276,12 @@
           await until(()=>audio?.playing && streamId.endsWith('/99'),'native-song');
           playerPage('lyrics');
           await until(()=>$('.cue'),'online-cues');
+          $('.lyricsPane [data-action=selected]').click();
+          $('.cue').click();
+          $('.lyricsPane [data-action=shareLyrics]').click();
+          check(sheet.open && $('.poster')?.width===1080 && !position,'lyric-poster');
+          sheet.close();
+          $('.lyricsPane [data-action=cancel]').click();
           document.querySelectorAll('.cue')[1].click();
           await until(()=>$('.cue.current')?.dataset.cue==='5.5','cue-seek');
           phase='ended';

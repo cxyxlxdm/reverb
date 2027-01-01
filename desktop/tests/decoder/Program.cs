@@ -28,6 +28,7 @@ try {
     if (bytes.Length < 65536 || !bytes.AsSpan(0,4).SequenceEqual("RIFF"u8) ||
         !bytes.AsSpan(8,4).SequenceEqual("WAVE"u8) || !bytes.Skip(4096).Any(x => x != 0))
         throw new IOException("No decoded audio");
+    File.WriteAllBytes(Path.ChangeExtension(guide.Path, ".wav"), bytes);
     Console.WriteLine($"Packaged guide decoded to PCM ({bytes.Length} bytes)");
 } finally {
     File.Delete(output.Path);

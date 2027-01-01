@@ -326,12 +326,12 @@ function siteResults(name,official) {
   if (page.items?.length) {
     if (page.followed) {
       const filter=node('input'),rows=node('div');
-      filter.type='search';filter.placeholder=t('followingUsers');
+      filter.type='search';filter.placeholder=t('searchFollowing');
       filter.value=page.filter||'';
       filter.oninput=()=>{
         page.filter=filter.value;
         rows.replaceChildren();
-        pageRows(rows,page.items.filter(e=>matches(page.filter,e.title,e.show)));
+        pageRows(rows,page.items.filter(e=>matches(page.filter,e.title,e.id,e.show)));
       };
       content.append(filter,rows);
       filter.oninput();

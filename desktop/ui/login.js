@@ -25,7 +25,7 @@ function signIn(provider,after) {
   let timer,finished=false;
   function cancel() {
     clearTimeout(timer);
-    sheet.removeEventListener('close',cancel);
+    sheet.removeEventListener('close',closed);
     if (activeLogin?.cancel===cancel) activeLogin=null;
     if (!finished) send('cancel').catch(()=>{});
     finished=true;
@@ -71,6 +71,8 @@ function signIn(provider,after) {
   },'soft'));
   modal(label,box);
   activeLogin={cancel};
-  sheet.addEventListener('close',cancel);
+  // A close event from the previous dialog may still be queued when we reopen it.
+  function closed() {if (!sheet.open) cancel();}
+  sheet.addEventListener('close',closed);
   step(true);
 }

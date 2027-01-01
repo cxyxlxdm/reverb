@@ -4,7 +4,7 @@
 function posterText(value) {
   return plainTitle(value).replace(/(?:file:|[a-z]:[\\/]|\/)[^\s]+/gi,'').trim();
 }
-function drawPoster(canvas,entry,quote,at,credit) {
+function drawPoster(canvas,entry,quote,at,credit,lyrics=false) {
   canvas.width=1080;
   canvas.height=1440;
   const ctx=canvas.getContext('2d');
@@ -56,7 +56,28 @@ function drawPoster(canvas,entry,quote,at,credit) {
     ctx.fillText(time(at),30,42);
   }
   const title=posterText(entry.title)||t('brand');
-  if (quote) {
+  if (lyrics) {
+    const rows=quote.split('\n').map(posterText);
+    let size=17,wrapped;
+    do {
+      ctx.font='500 '+size+'px '+font;
+      wrapped=[];
+      for (const row of rows) {
+        let line='';
+        for (const char of row) {
+          if (ctx.measureText(line+char).width>300) {wrapped.push(line);line='';}
+          line+=char;
+        }
+        wrapped.push(line);
+      }
+      if (wrapped.length*size*1.35<=165) break;
+      size--;
+    } while (size>=8);
+    ctx.fillStyle=ink;
+    wrapped.forEach((line,i)=>ctx.fillText(line,30,205+(i+1)*size*1.35));
+    lines(title,389,14,1,650,ink);
+    lines(entry.show,413,12,1,500,muted);
+  } else if (quote) {
     lines('“'+quote+'”',235,19,4,500,ink);
     lines(title,368,15,2,650,ink);
     lines(entry.show,415,12,1,500,muted);
@@ -75,11 +96,11 @@ function drawPoster(canvas,entry,quote,at,credit) {
     }
   }
 }
-function sharePoster(entry,quote='',at) {
+function sharePoster(entry,quote='',at,lyrics=false) {
   const canvas=node('canvas','','poster'),credit=node('input');
   credit.type='checkbox';
   credit.checked=true;
-  const refresh=()=>drawPoster(canvas,entry,quote,at,credit.checked);
+  const refresh=()=>drawPoster(canvas,entry,quote,at,credit.checked,lyrics);
   credit.onchange=refresh;
   refresh();
   const caption=node('label',t('credit'));

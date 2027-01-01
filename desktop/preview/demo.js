@@ -80,6 +80,16 @@ openFeed=async(show,add=false)=>{
   if (add && !state.feeds.includes(entry)) state.feeds.unshift(entry);
   showFeed(entry);
 };
+signIn=()=>modal('scanCode',node('p',t('demoSite')));
+$('#demoLyrics').onclick=()=>{
+  if (!state.prefs.music) return notice('disabledSite');
+  state.queue=[];
+  state.prefs.mode='order';
+  const tracks=[1011,1012].map((id,i)=>siteItem('song',id,'引导音频 · '+(i+1),{show:'余音'}));
+  if (audio) stop();
+  select(tracks[0],tracks);
+  playerPage('lyrics');
+};
 $('#demoOpen').onclick=()=>{current ||= state.history[0]||guide;playerPage();};
 $('#demoRead').onclick=()=>{
   current ||= state.history[0]||guide;

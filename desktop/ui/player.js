@@ -101,7 +101,11 @@ function timeline() {
     if (active!==old) {
       old?.classList.remove('current');
       active?.classList.add('current');
-      if (active && playerTab==='lyrics' && !audio?.paused) active.scrollIntoView({block:'center',behavior:'smooth'});
+      if (active && playerTab==='lyrics') {
+        const list=active.parentElement;
+        if (!list.querySelector('[aria-pressed]') && !(list.manualUntil>Date.now()))
+          list.scrollTo({top:active.offsetTop-(list.clientHeight-active.offsetHeight)/2,behavior:old?'smooth':'auto'});
+      }
     }
   }
 }
@@ -318,7 +322,7 @@ async function lyricsPage(box) {
     input.click();
   },'soft'));
   box.append(controls);
-  let cues=[];
+  let cues=[],failed=false;
   if (record) cues=parseLrc(record.text);
   else if (videoTrack(entry)) {
     const loading=node('p',t('loading'));
@@ -328,7 +332,8 @@ async function lyricsPage(box) {
       const {data}=await platformRequest('captions',ref);
       const subs=data?.subtitle?.subtitles||[];
       const preferred=subs.find(s=>s.lan?.startsWith(document.documentElement.lang.split('-')[0]))||subs[0];
-      const url=new URL(preferred?.subtitle_url,'https://www.bilibili.com');
+      if (!preferred?.subtitle_url) return box.append(node('p',t('noLyrics')));
+      const url=new URL(preferred.subtitle_url,'https://www.bilibili.com');
       if (!box.isConnected || current!==entry || url.protocol!=='https:' || url.username || url.password ||
           url.port || !url.hostname.endsWith('.hdslb.com')) throw Error();
       const text=await fetchText(url.href);
@@ -336,7 +341,7 @@ async function lyricsPage(box) {
       if (text.length<=1048576) cues=JSON.parse(text).body.slice(0,5000)
         .filter(c=>Number.isFinite(c.from) && c.from>=0 && typeof c.content==='string')
         .map(c=>({at:c.from,text:c.content})).sort((a,b)=>a.at-b.at);
-    } catch {} finally {loading.remove();}
+    } catch {failed=true;} finally {loading.remove();}
   } else if (cloudSong(entry)) {
     const loading=node('p',t('loading'));
     box.append(loading);
@@ -346,18 +351,51 @@ async function lyricsPage(box) {
       const text=data.lrc?.lyric;
       if (!data.nolyric && !data.uncollected && typeof text==='string' && text.length<=524288)
         cues=parseLrc(text);
-    } catch {} finally {loading.remove();}
+    } catch {failed=true;} finally {loading.remove();}
   }
+  if (failed) return box.append(command('retryLyrics',()=>playerPage('lyrics'),'soft'));
   if (!cues.length) return box.append(node('p',t('noLyrics')));
   if (record) controls.append(action('delete','close',()=>confirmAction('delete',()=>{
     state.lyrics=state.lyrics.filter(n=>n!==record);
     changed();
   })));
-  for (const cue of cues) {
-    const item=button(cue.text,()=>replay(entry,cue.at),'cue');
-    item.dataset.cue=cue.at;
-    box.append(item);
+  const lines=node('div','','lyricLines'),selected=new Set();
+  let picking=false;
+  const selectLines=command('selected',()=>setPicking(true),'soft');
+  const excerpt=command('shareLyrics',()=>{
+    const rows=cues.filter(cue=>selected.has(cue));
+    sharePoster(entry,rows.map(c=>c.text).join('\n'),rows[0].at,true);
+  },'primary');
+  const count=node('small'),cancel=command('cancel',()=>setPicking(false));
+  const selectBar=group(cancel,count,excerpt);
+  function setPicking(value) {
+    picking=value;
+    selected.clear();
+    lines.querySelectorAll('[aria-pressed]').forEach(b=>b.removeAttribute('aria-pressed'));
+    controls.hidden=value;
+    selectBar.hidden=!value;
+    excerpt.disabled=true;
+    count.textContent='0 / 6';
   }
+  controls.prepend(selectLines);
+  setPicking(false);
+  lines.addEventListener('wheel',()=>{lines.manualUntil=Date.now()+3500;},{passive:true});
+  for (const cue of cues) {
+    const item=button(cue.text,()=>{
+      if (!picking) {lines.manualUntil=0;return replay(entry,cue.at);}
+      if (!selected.delete(cue)) {
+        const length=[...selected,cue].reduce((n,c)=>n+Array.from(c.text).length,0);
+        if (selected.size>=6 || length>180) return notice('lyricsLimit');
+        selected.add(cue);
+      }
+      item.setAttribute('aria-pressed',String(selected.has(cue)));
+      excerpt.disabled=!selected.size;
+      count.textContent=selected.size+' / 6';
+    },'cue');
+    item.dataset.cue=cue.at;
+    lines.append(item);
+  }
+  box.append(selectBar,lines);
   timeline();
 }
 function playerPage(key='titlePlayback') {
@@ -368,12 +406,13 @@ function playerPage(key='titlePlayback') {
     ...(casting || (!current.online && !isAudius(current.media) && webUrl(current.media))?[action('cast','cast',()=>castPanel(),!!casting)]:[]),
     action('shareMoment','share',()=>sharePoster(current,'',current.live?undefined:audio?.currentTime??current.position??0)),
     action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)]);
-  const pages=['titlePlayback','details'];
+  const musicPages=current.local || siteTrack(current);
+  const pages=musicPages?['titlePlayback','lyrics','details']:['titlePlayback','details'];
   if (!current.live && !current.local && !current.guide && !current.online && !isAudius(current.media)) pages.push('transcript');
-  if (current.local || siteTrack(current)) pages.push('lyrics');
+
   const pane=node('div','','player'+(night?' night':''));
   const box=node('section','','reading');
-  const tabs=group(...pages.map(k=>command(k,()=>playerPage(k),k===key?'active':'')));
+  const tabs=group(...pages.map(k=>command(musicPages && k==='titlePlayback'?'cover':k,()=>playerPage(k),k===key?'active':'')));
   tabs.classList.add('pages');
   if (!pages.includes(key)) tabs.append(command(key,()=>playerPage(),'active'));
   pane.append(box,tabs);
@@ -387,11 +426,10 @@ function playerPage(key='titlePlayback') {
     if (target) playerPage(target);
     horizontal=0;swipeLock=Date.now()+400;
   };
-  if (key==='lyrics') lyricsPage(box);
-  else if (key==='details') {
+  if (key==='details') {
     box.append(node('h2',t('details')),node('p',current.summary||t('noDetails')));
   } else if (key==='notes' || key==='footprints') showNotes(key,box,current.media);
-  else if (key!=='titlePlayback') {
+  else if (key!=='titlePlayback' && key!=='lyrics') {
     cues(box,key);
     const mini=action('play','play',()=>select(current));
     mini.id='mainPlay';
@@ -410,7 +448,15 @@ function playerPage(key='titlePlayback') {
     play.id='mainPlay';
     const transport=group(play);
     transport.classList.add('transport');
-    box.append(cover,title);
+    if (key==='lyrics') {
+      const page=node('div','','lyricsPane');
+      box.append(page,title);
+      lyricsPage(page);
+    } else box.append(cover,title);
+    if (musicPages) {
+      tabs.classList.add('musicPages');
+      box.insertBefore(tabs,title);
+    }
     const volume=node('input');
     volume.type='range';volume.min=0;volume.max=1;volume.step=.01;volume.value=state.prefs.volume;
     label(volume,'volume');
