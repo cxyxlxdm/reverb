@@ -2,6 +2,8 @@ import AppKit
 import CoreImage
 
 // Local-only verification, independent of the installed app and its keychain.
+let linuxLab = CommandLine.arguments.contains("--ubuntu")
+let providers = CommandLine.arguments.dropFirst().filter { ["netease","bilibili"].contains($0) }
 final class Panel: NSObject {
     let box = NSStackView()
     let image = NSImageView()
@@ -35,8 +37,16 @@ final class Panel: NSObject {
         lastStatus = ""
         status.stringValue = "正在申请二维码…"
         let p = Process(), pipe = Pipe()
-        p.executableURL = URL(fileURLWithPath:"/usr/bin/python3")
-        p.arguments = ["desktop/tests/login-check.py", name]
+        if linuxLab {
+            let root = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Caches/Reverb-Desktop-QA/l/rv/ssh.config")
+            p.executableURL = URL(fileURLWithPath:"/usr/bin/ssh")
+            p.arguments = ["-T", "-F", root.path, "-o", "BatchMode=yes", "lima-rv",
+                           "cd /tmp && bash desktop/tests/linux-account.sh " + name]
+        } else {
+            p.executableURL = URL(fileURLWithPath:"/usr/bin/python3")
+            p.arguments = ["desktop/tests/login-check.py", name]
+        }
         p.standardOutput = pipe
         p.standardError = FileHandle.nullDevice
         task = p
@@ -45,7 +55,12 @@ final class Panel: NSObject {
             var partial = Data()
             while true {
                 let d = pipe.fileHandleForReading.availableData
-                if d.isEmpty { break }
+                if d.isEmpty {
+                    DispatchQueue.main.async {
+                        if p === self.task && self.lastStatus != "done" { self.update("network-error") }
+                    }
+                    break
+                }
                 partial += d
                 while let end = partial.firstIndex(of:10) {
                     let value = String(decoding:partial[..<end],as:UTF8.self)
@@ -105,19 +120,21 @@ final class Panel: NSObject {
     }
 }
 final class Host: NSObject, NSWindowDelegate {
-    let window = NSWindow(contentRect:NSRect(x:0,y:0,width:660,height:492),
+    let window = NSWindow(contentRect:NSRect(x:0,y:0,width:740,height:492),
                           styleMask:[.titled,.closable,.miniaturizable],backing:.buffered,defer:false)
     let panels = ["bilibili","netease"].filter {
-        CommandLine.arguments.count == 1 || CommandLine.arguments.dropFirst().contains($0)
+        providers.isEmpty || providers.contains($0)
     }.map { Panel($0, $0 == "bilibili" ? "哔哩哔哩" : "网易云音乐") }
     func show() {
-        window.title = "余音 · 桌面版扫码验收"
+        window.title = linuxLab ? "余音 · Ubuntu 登录与连播验收" : "余音 · 桌面版扫码验收"
         window.delegate = self
         window.isReleasedWhenClosed = false
         let root = NSStackView()
         root.orientation = .vertical
         root.spacing = 18
-        let text = NSTextField(labelWithString:"仅检查账号是否登录成功。凭据只在本机内存中短暂使用，不读取歌单。")
+        let text = NSTextField(labelWithString:linuxLab ?
+            "使用本机 Ubuntu 临时钥匙串验证登录和重启恢复，连播内置语音后清除。" :
+            "仅检查账号是否登录成功。凭据只在本机内存中短暂使用，不读取歌单。")
         let row = NSStackView(views:panels.map{$0.box})
         row.spacing = 32
         root.addArrangedSubview(text)

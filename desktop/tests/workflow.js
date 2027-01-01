@@ -25,7 +25,7 @@
   call=async(op,data)=>{
     try {return await send(op,data);}
     catch {
-      const cmd=['website','playback'].includes(op)?JSON.parse(data).cmd:'';
+      const cmd=op==='peer'?JSON.parse(data).op:['website','playback'].includes(op)?JSON.parse(data).cmd:'';
       throw Error(op+'-'+cmd+'-'+document.title.slice(0,35));
     }
   };

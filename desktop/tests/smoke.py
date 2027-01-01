@@ -235,9 +235,11 @@ def instrument(ui, port):
     sync_port = listener.getsockname()[1]
     listener.listen(1)
 
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        receive_port = probe.getsockname()[1]
+    # Keep the inbound test port reserved while the decoder builds and the
+    # browser opens outbound sockets, until just before we finish the echo.
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    receive_port = probe.getsockname()[1]
 
     def echo():
         with listener, listener.accept()[0] as conn:
@@ -245,6 +247,7 @@ def instrument(ui, port):
                 header = source.read(4)
                 body = source.read(int.from_bytes(header, "big"))
                 conn.sendall(header[:2])
+                probe.close()
                 conn.sendall(header[2:] + body)
         for _ in range(80):
             try:
