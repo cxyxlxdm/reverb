@@ -236,8 +236,9 @@ sealed partial class Reverb
                 float position=(preview??(float)N("value")/N("max"))*w;
                 using var line=new SolidBrush(Color.FromArgb(28,ink));
                 using var progress=new SolidBrush(accent);
-                g.FillRectangle(line,0,h/2-2,w,4);
-                g.FillRectangle(progress,0,h/2-2,position,4);
+                int thickness=hover || preview.HasValue?5:2;
+                g.FillRectangle(line,0,(h-thickness)/2,w,thickness);
+                g.FillRectangle(progress,0,(h-thickness)/2,position,thickness);
                 if (hover || preview.HasValue) g.FillEllipse(progress,position-5,h/2-5,10,10);
             }
             if (Flag("big")) {
@@ -274,6 +275,8 @@ sealed partial class Reverb
                 for(int r=20;r<=56;r+=6)g.DrawEllipse(ring,w-28-r,h/2-r,2*r,2*r);
                 Caption(S("text"),new(14,(h-48)/2,w-64,48),N("size"),Color.White,true);
                 g.Restore(state);
+            } else if(role=="source") {
+                Caption(S("text"),new(20,0,w-20,h),N("size"),accent);
             } else if(role=="disclosure") {
                 Caption(S("text"),new(0,0,w-22,h),N("size"),ink,true);
             } else if(role=="chip") {
@@ -332,10 +335,14 @@ sealed partial class Reverb
                         Caption(badge[i].GetString()!,new((w-bw)/2+4,h-bh-4+i*17,bw-8,17),12,Color.White,false,true);
                 }
             }
+            if(Flag("video")){
+                using var divider=new SolidBrush(Color.FromArgb(31,ink));
+                g.FillRectangle(divider,0,h-1,w,1);
+            }
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    sub?muted:Flag("current")?accent:ink,!sub&&!numbered,underline:titleFocus&&!sub);
+                    sub?muted:Flag("current")?accent:ink,!sub&&!numbered&&!Flag("video"),underline:titleFocus&&!sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");
@@ -347,7 +354,7 @@ sealed partial class Reverb
             if (item.TryGetProperty("symbol",out var symbol)) {
                 var rect=BoundsOf(symbol);
                 var color=Flag("big") || role=="genre" || role=="sidebar" && Flag("selected") ? Color.White :
-                    role=="sidebar" || Flag("selected") || Flag("current") ? accent :
+                    role=="source" || role=="sidebar" || Flag("selected") || Flag("current") ? accent :
                     role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };

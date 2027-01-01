@@ -117,6 +117,7 @@ class MainControls(Gtk.Overlay):
         self.wave = self.underline = None
         self.sheet_start = self.sheet_offset = 0
         self.wave_time = self.wave_tick = self.fade = self.appear = 0
+        self.bar_height = 84
         self.shards = []
         self.top = self.lyric_top = self.manual = self.start = 0
         self.destination = None
@@ -285,7 +286,7 @@ class MainControls(Gtk.Overlay):
         self.fade=time.monotonic()
         self.shards=[]
         for x in range(4,self.width,8):
-            for y in range(4,68,8):
+            for y in range(4,self.bar_height,8):
                 up=random.random()<.7
                 angle=random.uniform(-2.094,-1.047) if up else random.random()*math.tau
                 speed=random.uniform(200,560) if up else random.uniform(100,320)
@@ -305,7 +306,7 @@ class MainControls(Gtk.Overlay):
             shift=(1-math.exp(-2.4*t))/2.4
             color(ctx,paint,(1-p)**2.5)
             side=size*(1-.35*p)
-            ctx.rectangle(x+vx*shift,self.height-68+y+vy*shift,side,side)
+            ctx.rectangle(x+vx*shift,self.height-self.bar_height+y+vy*shift,side,side)
             ctx.fill()
         return False
 
@@ -364,7 +365,7 @@ class MainControls(Gtk.Overlay):
             ctx.rectangle(0,0,self.width,52)
             ctx.fill()
             color(ctx,s['sidebar'])
-            ctx.rectangle(0,52,self.left,self.height-52-(84 if s['footer'] else 0))
+            ctx.rectangle(0,52,self.left,self.height-52-(self.bar_height if s['footer'] else 0))
             ctx.fill()
             if self.search_box:
                 color(ctx,s['searchFill'])
@@ -372,7 +373,7 @@ class MainControls(Gtk.Overlay):
                 ctx.fill()
             if s['footer']:
                 color(ctx,s['ink'],.10)
-                ctx.rectangle(0,self.height-85,self.width,1)
+                ctx.rectangle(0,self.height-self.bar_height-1,self.width,1)
                 ctx.fill()
         self.paint_shards(view,ctx)
         if self.wave:
@@ -408,6 +409,7 @@ class MainControls(Gtk.Overlay):
         k=c['kind']
         if c.get('big'):return 54
         if c.get('role')=='art':return 52
+        if c.get('role')=='source':return self.measure(c)[0]+24
         if k=='media':return 36 if c['role']=='symbol' else 160
         if k in ('range','search'):return 152
         return max(32,min(230,self.measure(c)[0]+(40 if k=='choice' else 20)))
@@ -417,11 +419,14 @@ class MainControls(Gtk.Overlay):
         w,h=self.width,self.height
         self.fixed,self.items,self.lyrics=[],[],[]
         self.left=208 if s['side'] else 0
-        self.reserve=round(68*max(0,1-max(0,time.monotonic()-self.fade-.65)/.32)**3) if self.shards else 0
+        short=h<640
+        if s['footer']:self.bar_height=66 if short else 84
+        self.reserve=round(self.bar_height*max(0,1-max(0,time.monotonic()-self.fade-.65)/.32)**3) if self.shards else 0
         self.search_box=None
-        top,bottom=52,h-(84 if s['footer'] else self.reserve)
+        top,bottom=52,h-(self.bar_height if s['footer'] else self.reserve)
         x=self.left+32
         width=max(1,min(800 if s["music"] else 1080,w-x-32))
+        if s['video']:width=w-self.left-32
         x=(w+self.left-width)//2
         pad=0 if s["music"] else 24
         player=s['modal']=='playerWindow'
@@ -453,8 +458,10 @@ class MainControls(Gtk.Overlay):
                 top+=50
             if s['footer']:
                 seek,cover,track,*actions=s['footer']
-                self.fixed.extend([(seek,0,h-84,w,14),(cover,20,h-58,46,46),(track,78,h-58,w-310,46)])
-                for i,c in enumerate(actions):self.fixed.append((c,w-228+i*45,h-54,45,38))
+                art_size,mid=(40,h-26) if short else (46,h-35)
+                self.fixed.extend([(seek,0,bottom,w,14),(cover,20,mid-art_size//2,art_size,art_size),
+                                   (track,art_size+32,mid-23,w-art_size-264,46)])
+                for i,c in enumerate(actions):self.fixed.append((c,w-228+i*45,mid-19,45,38))
         self.vy,self.vh=top,max(1,bottom-top)
         y=pad
         for row in s['body']:
@@ -490,11 +497,13 @@ class MainControls(Gtk.Overlay):
                 if music:
                     widths=[self.measure(c)[0]+2 if c['kind']=='music' else cw for c,cw in zip(cells,widths)]
                 if t=='sectionMenu':widths=[width]
-                if t=='videoTabs':widths=[min(max(widths),width//len(cells))]*len(cells)
+                if t=='videoTabs':
+                    widths=[width//len(cells)]*len(cells)
+                    height=28
                 left=x+(width-sum(widths))//2 if t=='videoTabs' else x
-                top+=0 if music else 12
+                top+=0 if music else 16 if t=='videoTabs' else 12
                 for cell,cw in zip(cells,widths):
-                    if music and cell['kind']=='choice':left=x+width-cw
+                    if music and (cell['kind']=='choice' or cell.get('role')=='source'):left=x+width-cw
                     self.fixed.append((cell,left,top,cw,height))
                     left+=cw+gap
                 top+=height+12
@@ -565,8 +574,11 @@ class MainControls(Gtk.Overlay):
             if 'number' in c:
                 rh=max(54,2*c['size']+28)
                 widths=[width-40*(len(cells)-1)]+[40]*(len(cells)-1)
+            if c.get('video'):
+                rh=max(42,2*c['size']+16)
+                widths=[width-32*(len(cells)-1)]+[32]*(len(cells)-1)
             if c.get('role')=='disclosure':rh=44
-            gap=0 if 'number' in c else 5 if player else 9
+            gap=0 if 'number' in c or c.get('video') else 5 if player else 9
             avail=width-gap*(len(cells)-1)
             if t=='single':
                 widths=[rh if c.get('role')=='art' else 300 if c['kind']=='picture' else width]
@@ -582,7 +594,7 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(0 if 'number' in c else 3 if player else 1 if t=='line' else 12)
+            y+=rh+(0 if 'number' in c or c.get('video') else 3 if player else 1 if t=='line' else 12)
         self.requested.intersection_update(c['id'] for c,*_ in self.fixed+self.items)
         self.updating=True
         self.top=max(0,min(self.top,y+pad-self.vh))
@@ -620,7 +632,7 @@ class MainControls(Gtk.Overlay):
                 self.send(dict(id=c['id'],event='art'))
             visible.append(d)
         t=min(1,(time.monotonic()-self.appear)/.32)
-        lift=round(68*math.exp(-6*t)*math.cos(5*t)) if t<1 else 0
+        lift=round(self.bar_height*math.exp(-6*t)*math.cos(5*t)) if t<1 else 0
         for c,x,y,w,h in self.fixed:place(c,x,y+lift if c.get('bar') else y,w,h)
         for c,x,y,w,h in self.items:
             place(c,x+dx,self.vy+y-self.top,w,h,self.vy,self.vy+self.vh)
@@ -868,6 +880,7 @@ def media_rects(d,w,h):
         if d['role']=='genre':x,side=w-39,22
         if d['role']=='disclosure':x,side=w-16,16
         if d['role']=='sidebar':x,side=6,19
+        if d['role']=='source':x,side=1,16
         if 'number' in d:x,side=0,16
         d["symbol"]=[x,(h-side)//2,side,side]
         lead=30
@@ -876,6 +889,11 @@ def media_rects(d,w,h):
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
         lead+=side+12
+    if d.get('video'):
+        author_width=min(220,w//3)
+        d['lines']=[dict(d['lines'][0],rect=[0,1,w-author_width-10,h-3]),
+                    dict(d['lines'][1],rect=[w-author_width,(h-20)//2,author_width,20])]
+        return
     if 'number' in d:
         step=max(17,d['size']+4)
         d['lines']=[dict(line,rect=[38,h//2-step+step*i,max(1,w-98),step]) for i,line in enumerate(d['lines'])]

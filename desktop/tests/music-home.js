@@ -13,6 +13,11 @@
     const host=call;
     call=async(op,data)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return 'no';
+      if(op==='contextMenu'){
+        const {anchor,items}=JSON.parse(data);
+        if(anchor!==$('#musicSource').key || items.length!==2)throw Error('menu');
+        return musicSource==='netease'?'1':'0';
+      }
       if(op==='catalog')return JSON.stringify(sampleCatalog(JSON.parse(data)));
       if(['website','feed','browser','download','playback','login','cover'].includes(op))throw Error('offline-only');
       return host(op,data);
@@ -40,7 +45,15 @@
     await wait(()=>$('.episode[data-native=media]') && $('.siteSearch input[data-native=search]'),'native-recent');
     const rows=document.querySelectorAll('.episode');
     if(rows.length!==3 || rows[2].dataset.trackNumber!=='03' || rows[0].dataset.duration!=='3:12')throw Error('numbering');
-    if(!!$('.genreGrid') && toggle().getAttribute('aria-expanded')!==String(expanded))throw Error('toggle');
+    if(toggle().getAttribute('aria-expanded')!==String(expanded))throw Error('toggle');
+    const changeSource=()=>receive({control:{id:$('#musicSource').key,event:'click'}});
+    await changeSource();
+    await wait(()=>$('#musicSource').dataset.native==='media','audius-mounted');
+    if(musicSource!=='audius'||!$('[data-action=trending]'))throw Error('source');
+    await changeSource();
+    if(musicSource!=='netease'||toggle().getAttribute('aria-expanded')!==String(expanded))throw Error('source-return');
+    if(expanded)await wait(()=>$('.genreGrid button[data-native=media]'),'restored-genres');
+    await wait(()=>$('.episode[data-native=media]'),'restored-songs');
     if(audio)throw Error('playback');
     document.title='TEST-PASS music-home';
   }catch(error){document.title='TEST-FAIL music-home '+error.message;}

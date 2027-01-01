@@ -18,7 +18,7 @@ function accountStatus(name,onStatus) {
   const login=bili?action('biliLink','person',()=>signIn(name)):command('scanCode',()=>signIn(name));
   if (!bili) login.prepend(glyph('qr'));
   const manage=action('loginSaved','person',()=>modal(name,node('p',t('loginSaved')),
-    ...bili?[]:[command('cloudPlaylists',()=>{sheet.close();privateList('cloudPlaylists');})],forget));
+    ...(bili?[]:[command('cloudPlaylists',()=>{sheet.close();privateList('cloudPlaylists');})]),forget));
   const line=group(status,manage,login);
   line.classList.add('siteIdentity');
   manage.hidden=true;
@@ -176,6 +176,7 @@ function siteRow(e,open=()=>visitItem(e),index=0) {
   const playing=siteTrack(e) && current?.media===e.media && audio && !audio.paused;
   main.append(glyph(playing?'pause':e.kind==='playlist'?'queue':'play'),artwork(e),text);
   const line=row(main,action(siteFavorite(e)?'favoriteOff':'favorites','heart',()=>pinItem(e),siteFavorite(e)));
+  if (e.kind==='video') main.dataset.author=e.show||'';
   if (e.kind==='video' && !e.part) line.append(action('parts','info',()=>showVideo({id:e.id,part:e.part||1})));
   if (cloudSong(e)) numberTrack(main,e,index);
   line.append(action('moreActions','moreActions',event=>siteOptions(e,event)));

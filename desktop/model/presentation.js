@@ -70,12 +70,15 @@ function describe(el,kind){
     primary:has('primary'),text,action:el.dataset.action||el.id||'',strong:/^(H\d|STRONG)$/.test(tag)||!!el.closest('.musicTabs button'),muted:tag==='SMALL'||tag==='P'};
   bound.set(id,el);
   const numbered=el.dataset.trackNumber;
+  const video=el.dataset.author!==undefined && !el.closest('.siteHeadline');
+  if(video)icon=null;
   if(numbered)icon=current?(audio && !audio.paused?'wave':'pause'):null;
   if(icon==='moreActions' && el.parentNode?.querySelector('.episode')?.dataset.trackNumber)icon='vertical';
   if(el.dataset.action==='recommendedLists')icon='playlistNote';
   const expanded=el.getAttribute('aria-expanded')==='true';
   if(has('genreToggle'))icon=expanded?'up':'down';
-  const role=kind==='side'?'sidebar':has('exploreCard')?'genre':has('genreToggle')?'disclosure':
+  if(el.id==='musicSource')icon='down';
+  const role=el.id==='musicSource'?'source':kind==='side'?'sidebar':has('exploreCard')?'genre':has('genreToggle')?'disclosure':
     el.closest('.categoryTabs')?'chip':el.id==='seek'?'timeline':has('cue')?'lyric':has('tile')?'tile':
     el.matches('.episode,.resume,.record,.track,.guide')?'row':el.matches('.cover,.stampCover,.channelLink,#artwork')?'art':
     !kind&&icon&&symbols[icon]&&(!text||el.id==='lineup')?'symbol':null;
@@ -89,6 +92,11 @@ function describe(el,kind){
     if(role==='row'&&!item.lines.length)item.lines.push({text,sub:false,size});
     if(role==='timeline')Object.assign(item,{max:+el.max||0,value:+el.value||0});
     if(role==='sidebar')item.kind='side';
+    if(role==='source'){
+      item.passive=false;
+      item.text=el.children[el.selectedIndex].textContent;
+      item.label=label+' · '+item.text;
+    }
     if(role==='genre')item.gradient=genreColors[Number(el.dataset.tone)];
     if(role==='disclosure')item.label=text;
     if(numbered){
@@ -96,7 +104,12 @@ function describe(el,kind){
       item.duration=el.dataset.duration;
       item.lines[1].text=el.dataset.artist;
     }
-    if(art&&!numbered){
+    if(video){
+      item.video=true;
+      item.lines[0].size=Math.round(12*scale);
+      item.lines[1].text=el.dataset.author;
+    }
+    if(art&&!numbered&&!video){
       item.art=art.classList.contains('recordArt')?'record':art.dataset.art||'fallback';
       item.radius=role==='tile'?14:has('stampCover')?22:8;
       if(art.pendingArtwork)item.needsArt=true;
@@ -177,10 +190,11 @@ function renderNative(){
   if(!body.some(row=>row.type==='lyrics'))lyricToken='';
   const notice=$('#notice');
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
-  const frame={...palette(),music:!panel&&content.dataset.page==='music',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
+  const frame={...palette(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
     page:[tab,view,content.dataset.page,section,section==='music'?musicTab:'',panel?.id,view==='player'?playerTab:''].join('/'),
     pager:activePager?activePager.pages.indexOf(activePager.selected):-1,playing:!!audio&&!audio.paused,
-    header:panel?[]:[$('#heading'),$('nav'),$('#tools')].map((w,i)=>fields(w,i===1?'segment':undefined)),
+    header:panel?[]:[fields($('#heading')),fields($('nav'),'segment'),
+      fields($('#tools')).filter(c=>innerWidth>=960||c.action!=='shelf').sort((a,b)=>Number(b.action==='settings')-Number(a.action==='settings'))],
     side:panel||innerWidth<960?[]:fields(aside,'side'),search:panel||$('form').hidden?[]:[$('#query'),$('#add')].map(c=>describe(c)),
     footer:panel||foot.hidden?[]:['#seek','#artwork','.track','#back','#play','#next','#lineup','#dismiss'].map(q=>describe($(q))),
     body,center:centerId,restore:page.restore??(!panel?main.restore:undefined)};
@@ -233,6 +247,15 @@ function receive({id,value,control,preference,viewport,mounted}){
   }
   if(!el?.isConnected||el.disabled)return;
   if(event==='art')return fetchCover(el);
+  if((event==='click'||event==='context') && el.id==='musicSource'){
+    return itemMenu({currentTarget:el,preventDefault(){}},el.children.map((option,i)=>
+      button((i===el.selectedIndex?'✓  ':'')+option.textContent,()=>{
+        if(i===el.selectedIndex)return;
+        el.selectedIndex=i;
+        el.emit('change');
+        $('#musicSource')?.focus();
+      })));
+  }
   if(event==='click'){
     if(el.type==='checkbox'){el.checked=!el.checked;el.emit('change');}
     else el.click();

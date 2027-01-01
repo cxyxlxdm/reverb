@@ -114,8 +114,10 @@ def exercise_controls(pid, media=False):
         assert len(wide) == 1, buttons
         user.SendMessageW(wide[0], 0xf5, 0, 0)
         return
-    top = min(y for y, x, hwnd in buttons)
-    buttons = [(x, hwnd) for y, x, hwnd in buttons if abs(y-top) < 5 and bounds.left+125 < x < bounds.right-155]
+    # Exclude the taller toolbar icons before finding the navigation row.
+    middle = [(y, x, hwnd) for y, x, hwnd in buttons if bounds.left+125 < x < bounds.right-155]
+    top = min(y for y, x, hwnd in middle)
+    buttons = [(x, hwnd) for y, x, hwnd in middle if y == top]
     assert len(edits) == 1 and len(buttons) == 3, (len(edits), len(buttons))
     value = ctypes.create_unicode_buffer("reverb42")
     assert user.SendMessageW(edits[0], 12, 0, ctypes.addressof(value))  # WM_SETTEXT

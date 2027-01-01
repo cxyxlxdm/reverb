@@ -197,6 +197,7 @@ class MediaCell(Gtk.Button):
             color(ink)
             cr.move_to(x, y + (height-layout.get_pixel_size()[1])/2)
             PangoCairo.show_layout(cr, layout)
+            cr.new_path()
 
         hover = bool(self.get_state_flags() & Gtk.StateFlags.PRELIGHT)
         color('sidebar' if role=='sidebar' else 'searchFill' if d.get('inSearch') else
@@ -205,9 +206,10 @@ class MediaCell(Gtk.Button):
         if role == 'timeline':
             if d['max'] and not d['disabled']:
                 p = self.preview if self.preview is not None else d['value']/d['max']
+                thickness=5 if hover or self.preview is not None else 2
                 for width, ink, a in [(w, 'ink', .11), (w*p, 'accent', 1)]:
                     color(ink,a)
-                    cr.rectangle(0, h/2-2, width, 4)
+                    cr.rectangle(0, h/2-thickness/2, width, thickness)
                     cr.fill()
                 if hover or self.preview is not None:
                     cr.arc(w*p,h/2,5,0,2*pi)
@@ -249,8 +251,10 @@ class MediaCell(Gtk.Button):
             for r in range(20,57,6):
                 cr.arc(w-28,h/2,r,0,2*pi)
                 cr.stroke()
-            text(d['text'],(14,0,w-64,48),d['size'],'white',True)
+            text(d['text'],(14,(h-48)/2,w-64,48),d['size'],'white',True)
             cr.restore()
+        elif role=='source':
+            text(d['text'],(20,0,w-20,h),d['size'],'accent')
         elif role=='disclosure':
             text(d['text'],(0,0,w-22,h),d['size'],'ink',True)
         elif role=='chip':
@@ -265,9 +269,13 @@ class MediaCell(Gtk.Button):
             text(d['duration'],(w-55,0,55,h),small,'muted',False,True)
         if self.pic:
             self.paint_cover(cr, d, color, text)
+        if d.get('video'):
+            color('ink',.12)
+            cr.rectangle(0,h-1,w,1)
+            cr.fill()
         for line in d['lines']:
             text(line['text'],line['rect'],line['size'],'muted' if line['sub'] else
-                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d,underline=title_focus and not line['sub'])
+                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d and not d.get('video'),underline=title_focus and not line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']
             pad = 27 if d['picking'] else 8
@@ -278,7 +286,7 @@ class MediaCell(Gtk.Button):
         if 'symbol' in d:
             x,y,sw,sh = d['symbol']
             color('white' if d.get('big') or role=='genre' or role=='sidebar' and d['selected'] else
-                  'accent' if role=='sidebar' or d['selected'] or d['current'] else
+                  'accent' if role in ('sidebar','source') or d['selected'] or d['current'] else
                   'muted' if role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
             cr.save()
             cr.translate(x,y)
@@ -287,7 +295,8 @@ class MediaCell(Gtk.Button):
             cr.set_line_cap(1)
             cr.set_line_join(1)
             for path in d['strokes']:
-                for i in range(0,len(path),2):
+                cr.move_to(path[0],path[1])
+                for i in range(2,len(path),2):
                     cr.line_to(path[i],path[i+1])
                 if d['filled']:
                     cr.fill_preserve()
