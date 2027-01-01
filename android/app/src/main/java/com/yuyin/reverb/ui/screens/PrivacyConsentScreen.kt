@@ -94,10 +94,7 @@ fun PrivacyConsentScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
                         // (整棵树在 ReverbTheme 内)。
                         //
                         /**
-                         * 正文之后追加五段能力说明:「节目检索」「视频链接」「应用内更新」
-                         * 「离线语音转文字」「真实频谱(麦克风)」。
-                         *
-                         * Play 版覆盖更新说明，只描述 Google Play 分发和购买范围。
+                         * 正文之后按功能追加说明。应用更新由 Google Play 提供，不再访问站外更新源。
                          *
                          * 「视频链接」是 1.0.6 追加的第五段:它带来的是**新的网络访问地址**
                          * (视频站接口与它的 CDN),按本仓库的口径要进同意页,并且 PRIVACY_VERSION 要 +1

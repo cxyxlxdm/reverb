@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import ZipFile
 
-PACKAGE = "com.yuyin.reverb.android.play"
+PACKAGE = "com.yuyin.reverb.android"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 
@@ -22,12 +22,13 @@ def check_manifest(root):
     app = root.find("application")
     require(app is not None and app.get(ANDROID + "debuggable", "false") == "false", "调试包")
     authorities = {p.get(ANDROID + "authorities") for p in app.findall("provider")}
-    require({PACKAGE + ".fileprovider", PACKAGE + ".androidx-startup"} <= authorities, "Provider 未隔离")
+    require({PACKAGE + ".fileprovider", PACKAGE + ".androidx-startup"} <= authorities, "Provider authority 与正式包名不符")
     services = {s.get(ANDROID + "name") for s in app.findall("service")}
     require("com.yuyin.reverb.playback.PlaybackService" in services, "缺少播放服务")
     version = root.get(ANDROID + "versionName", "")
     code = root.get(ANDROID + "versionCode", "")
     require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version) and code.isdigit(), "版本格式错误")
+    require(int(code) > 31, "构建号必须高于历史 APK 1.2.4 (31)")
     return f"{version}-{code}"
 
 
@@ -71,7 +72,7 @@ def check_bundle(path, mapping, stage):
                           b"UpdateDownloadService", b"MANAGE_UNKNOWN_APP_SOURCES",
                           b"application/vnd.android.package-archive", b"reverb.apk",
                           b"cxyxl.cn/reverb/downloads/releases.json", b"api.github.com/repos/cxyxlxdm/reverb",
-                          b"update_action_install", b"set_check_update"):
+                          b"update_action_install", b"set_check_update", b"play_launcher_name"):
             require(forbidden not in payload, "残留站外更新：" + forbidden.decode())
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     (stage / "name").write_text(f"{version}-{digest[:12]}\n")

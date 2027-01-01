@@ -3,13 +3,7 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
-def keystorePropsFile = rootProject.file("keystore.properties")
-def keystoreProps = new Properties()
-if (keystorePropsFile.exists()) {
-    keystoreProps.load(new FileInputStream(keystorePropsFile))
-}
-
-// 与自分发签名分离。仅上传证书用于 Play Console，分发签名由 Play 管理。
+// AAB 只用上传密钥签名。Play 分发签名需与既有 APK 一致，旧私钥不参与本地构建。
 def uploadDir = file(System.getenv('REVERB_PLAY_UPLOAD_DIR') ?: "${System.getProperty('user.home')}/.config/reverb/play-upload")
 def uploadStore = new File(uploadDir, 'upload.p12')
 def uploadPassword = new File(uploadDir, 'password')
@@ -23,13 +17,12 @@ android {
     // + systemBarsPadding),真正要补的是局域网同步的 ACCESS_LOCAL_NETWORK 运行时授权。
     compileSdk 37
 
-    // 官网与 GitHub 共用原包名。Google Play 使用独立包名，保留 Kotlin 命名空间。
-    // 两个包可以共存，FileProvider 与 AndroidX Startup 均使用 applicationId 生成 authority。
+    // 沿用已分发 APK 的包名，便于通过 Play 原地升级。
     defaultConfig {
         applicationId "com.yuyin.reverb.android"
         minSdk 26
         targetSdk 37
-        versionCode 31
+        versionCode 33
         versionName "1.2.4"
         vectorDrawables {
             useSupportLibrary true
@@ -53,22 +46,6 @@ android {
                 keyPassword uploadPassword.text.trim()
             }
         }
-        release {
-            if (keystorePropsFile.exists()) {
-                storeFile file(keystoreProps['storeFile'])
-                storePassword keystoreProps['storePassword']
-                keyAlias keystoreProps['keyAlias']
-                keyPassword keystoreProps['keyPassword']
-                // 签名方案全开(v1 JAR + v2 + v3)。此前仅 v2:v2-only 对 Android 8+
-                // 装机完全正常,但部分国内风控的静态解析器只认 META-INF 里的 JAR
-                // 签名块,读不到证书时会走「未知签名 → 风险」分支 —— 在
-                // a.gray.BulimiaTGen.f 误报持续期间,这是零代价的包面收敛。
-                // v3 对当前判定无影响,先带上(证书未销毁前留一轮换位;真要轮换
-                // 还需旧证书签 rotation 声明,见 H82:这条路已永久关闭,勿指望)。
-                enableV1Signing true
-                enableV3Signing true
-            }
-        }
     }
 
     buildTypes {
@@ -76,40 +53,12 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            if (keystorePropsFile.exists()) {
-                signingConfig signingConfigs.release
-            }
-        }
-        play {
-            initWith release
-            applicationIdSuffix '.play'
-            matchingFallbacks = ['release']
-            // 未准备上传密钥时，绝不回退到免费版或调试签名。
+            // 缺上传材料时不回退到其他密钥。发行脚本还会对最终产物严格验签。
             signingConfig = canSignPlay ? signingConfigs.playUpload : null
         }
         debug {
             applicationIdSuffix ".debug"
             versionNameSuffix "-debug"
-        }
-    }
-
-    // 保留 assembleRelease 等既有任务。只让自分发构建编译站外更新模块。
-    sourceSets {
-        ['release', 'debug'].each { type ->
-            getByName(type).kotlin.srcDir 'src/direct/java'
-            getByName(type).manifest.srcFile 'src/direct/AndroidManifest.xml'
-            getByName("test${type.capitalize()}").kotlin.srcDir 'src/testDirect/java'
-        }
-    }
-
-    // AGP 9 删掉了 `android.applicationVariants` 这套老接口(未知属性),
-    // 产物改名走新的 Variants API。名字本身不是契约:build-release.sh 用 `find … -name '*.apk'`
-    // 取产物,人眼认的是拷进 dist/ 之后的名字。
-    androidComponents {
-        onVariants(selector().all()) { variant ->
-            variant.outputs.each { output ->
-                output.outputFileName.set("Reverb(余音).apk")
-            }
         }
     }
 

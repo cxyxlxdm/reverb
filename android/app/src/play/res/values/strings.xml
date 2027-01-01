@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="play_launcher_name">余音 · 商店版</string>
-    <string name="about_update_line">· 应用更新由 Google Play 提供</string>
-    <string name="privacy_consent_update">Google Play 版一次购买，由 Google Play 处理付款和更新。购买范围仅为余音应用，不包含第三方平台的会员或付费内容。</string>
-    <string name="about_p_philosophy">余音以水墨、青瓷和梁金为主色。订阅、历史和下载保存在设备上，不会自动上传给开发者。播客由发布方提供，第三方平台的内容以其授权范围为准。</string>
-</resources>

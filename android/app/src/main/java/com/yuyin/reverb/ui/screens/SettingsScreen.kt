@@ -82,7 +82,6 @@ import com.yuyin.reverb.playback.RadioStation
 import com.yuyin.reverb.widget.ReverbWidgetProvider
 import com.yuyin.reverb.playback.asr.AsrFactory
 import com.yuyin.reverb.ui.REGION_OPTIONS
-import com.yuyin.reverb.update.UpdateSettingRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -526,7 +525,6 @@ fun SettingsScreen(
             }
             LICENSES -> SettingRow(stringResource(R.string.set_licenses), onClick = onOpenLicenses)
             VERSION -> SettingRow(stringResource(R.string.set_version), value = BuildConfig.VERSION_NAME)
-            UPDATE -> UpdateSettingRow()
             ASR -> ModelRow(
                 title = title, status = modelStatus,
                 model = ModelCatalog.asr,

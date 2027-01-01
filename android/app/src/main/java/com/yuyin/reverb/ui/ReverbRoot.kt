@@ -101,7 +101,6 @@ import com.yuyin.reverb.ui.screens.QueueScreen
 import com.yuyin.reverb.ui.screens.FeedScreen
 import com.yuyin.reverb.ui.screens.SettingsScreen
 import com.yuyin.reverb.ui.screens.StampsScreen
-import com.yuyin.reverb.update.SelfUpdateHost
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -297,8 +296,6 @@ fun ReverbRoot(openPlayerSignal: Int = 0, openEpisodeId: String? = null) {
                     } }
                 ) { Text(stringResource(R.string.player_closed)) }
             }
-            // 只有自分发版显示应用更新弹窗。
-            SelfUpdateHost()
             // 卡片冷启动时从「首页」到「播放页」之间那一帧必须盖住。
             if (bootCover) {
                 Box(
