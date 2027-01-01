@@ -43,10 +43,10 @@ function pref(key,value) {
   else changed();
 }
 // Keep the editor draft local until Save. Page changes reuse the native settings window.
-let navEditor=null;
+let navEditor=null, layoutRevision=0;
 function layoutEditor() {
   const {scene,musicLanding}=state.prefs;
-  navEditor={scene,undo:[],draft:{items:layout().slice(),home:home(),landing:musicLanding[scene]||'last'}};
+  navEditor={revision:++layoutRevision,scene,undo:[],draft:{items:layout().slice(),home:home(),landing:musicLanding[scene]||'last'}};
   return settings(false);
 }
 function editorModel() {
@@ -67,6 +67,7 @@ function editorModel() {
     if (!next.items.includes(next.home)) next.home=next.items[0];
     if (JSON.stringify(next)===JSON.stringify(draft)) return;
     undo.push(draft);
+    navEditor.revision=++layoutRevision;
     navEditor.draft=next;
     settings(false);
   }
@@ -91,22 +92,32 @@ function editorModel() {
   if (items.includes('music')) tools.push(menu('musicLanding',t('musicLanding'),['last','online','local','mine'],
     id=>change(d=>{d.landing=id;}),draft.landing));
   groups.push({label:t(scene)+'  ·  '+items.length+' / 5',rows:tools,help:''});
+  // A drag belongs to one draft revision. Ignore external and stale drops.
+  handlers.set('moveRoute',payload=>{
+    if (payload?.revision!==navEditor.revision) return;
+    const from=items.indexOf(payload.from),to=items.indexOf(payload.to);
+    if (from<0 || to<0 || from===to) return;
+    change(d=>d.items.splice(to,0,...d.items.splice(from,1)));
+  });
   const order=items.map((id,i)=>{
     const actions=[];
     if (i) actions.push('moveUp');
     if (i<items.length-1) actions.push('moveDown');
     if (items.length===1) return {key:'only',kind:'text',label:t(id),value:t('home')};
     actions.push('removeRoute');
-    return menu('route.'+id,t(id),actions,key=>change(d=>{
+    const item=menu('route.'+id,t(id),actions,key=>change(d=>{
       d.items.splice(i,1);
       if (key!=='removeRoute') d.items.splice(key==='moveUp'?i-1:i+1,0,id);
     }));
+    item.route={id,revision:navEditor.revision,home:draft.home===id,dragLabel:t('dragRoute'),homeLabel:t('routeHome')};
+    handlers.set('home.'+id,()=>change(d=>{d.home=id;}));
+    return item;
   });
   if (items.length<5) order.push(menu('addRoute',t('addRoute'),routes.filter(id=>enabled(id)&&!items.includes(id)),
     id=>change(d=>d.items.push(id))));
   groups.push({label:t('pin'),rows:order,help:''});
   const buttons=[action('saveLayout',()=>commit(false)),action('cancel',back)];
-  if (undo.length) buttons.push(action('undo',()=>{navEditor.draft=undo.pop();settings(false);}));
+  if (undo.length) buttons.push(action('undo',()=>{navEditor.revision=++layoutRevision;navEditor.draft=undo.pop();settings(false);}));
   buttons.push(menu('reset',t('reset'),['cancel','reset'],id=>{if (id==='reset') commit(true);}));
   groups.push({label:t('custom'),rows:buttons,help:''});
   return {handlers,groups};

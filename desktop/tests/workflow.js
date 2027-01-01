@@ -537,6 +537,11 @@
         const edit=(key,i)=>preferenceModel().handlers.get(key)(i);
         edit('templates',0);
         check(navEditor.draft.landing==='mine' && layout().join()===original,'layout-draft');
+        const drop={revision:navEditor.revision,from:'music',to:'inbox'};
+        edit('moveRoute',drop);
+        edit('moveRoute',drop);
+        check(navEditor.undo.length===2 && navEditor.draft.items[1]==='music','drag-revision');
+        edit('undo');
         edit('route.music',0);
         check(navEditor.draft.items[1]==='music','layout-move');
         edit('undo');

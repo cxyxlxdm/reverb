@@ -158,7 +158,33 @@ function previewPreferences(form) {
       field.title=item.label;
       field.dataset.preference=key;
       field.setAttribute('aria-label',item.label);
-      card.append(row(node('span',item.label),field));
+      const line=row(node('span',item.label),field);
+      if (item.route) {
+        const r=item.route;
+        const grip=node('span','☰','routeGrip');
+        grip.draggable=true;
+        grip.title=r.dragLabel;
+        grip.ondragstart=e=>{
+          e.dataTransfer.setData('application/x-reverb-route',JSON.stringify({revision:r.revision,from:r.id}));
+          e.dataTransfer.effectAllowed='move';
+        };
+        line.ondragover=e=>{
+          if (!e.dataTransfer.types.includes('application/x-reverb-route')) return;
+          e.preventDefault();line.classList.add('dropTarget');
+        };
+        line.ondragleave=()=>line.classList.remove('dropTarget');
+        line.ondrop=e=>{
+          line.classList.remove('dropTarget');
+          e.preventDefault();
+          const data=e.dataTransfer.getData('application/x-reverb-route');
+          if (data) preferenceEvent({key:'moveRoute',value:{...JSON.parse(data),to:r.id}});
+        };
+        const home=button('⌂',()=>preferenceEvent({key:'home.'+r.id}),r.home?'active':'');
+        home.title=r.homeLabel;
+        line.prepend(grip);
+        field.before(home);
+      }
+      card.append(line);
     }
     if (section.help) dialog.append(node('small',section.help));
   }

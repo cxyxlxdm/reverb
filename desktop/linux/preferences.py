@@ -74,6 +74,39 @@ class Preferences(Gtk.Window):
             strip.add(button)
         return strip
 
+    def route_row(self, row, route):
+        # Limit the payload to this app. The main window verifies the draft revision.
+        target = Gtk.TargetEntry.new("application/x-reverb-route", Gtk.TargetFlags.SAME_APP, 1)
+        grip = Gtk.Button(label="☰", relief=Gtk.ReliefStyle.NONE)
+        grip.set_tooltip_text(route["dragLabel"])
+        grip.get_accessible().set_name(route["dragLabel"])
+        grip.drag_source_set(Gdk.ModifierType.BUTTON1_MASK, [target], Gdk.DragAction.MOVE)
+        grip.drag_source_set_icon_name("view-list-symbolic")
+
+        def provide(_, context, data, info, timestamp):
+            text = str(route["revision"]) + "/" + route["id"]
+            data.set(data.get_target(), 8, text.encode())
+
+        def receive(_, context, x, y, data, info, timestamp):
+            revision, _, source = data.get_data().decode().partition("/")
+            valid = revision == str(route["revision"]) and source != route["id"]
+            Gtk.drag_finish(context, valid, False, timestamp)
+            if valid:
+                self.notify("moveRoute", dict(revision=route["revision"], **{"from": source, "to": route["id"]}))
+
+        grip.connect("drag-data-get", provide)
+        row.drag_dest_set(Gtk.DestDefaults.ALL, [target], Gdk.DragAction.MOVE)
+        row.connect("drag-data-received", receive)
+        row.pack_start(grip, False, False, 0)
+        row.reorder_child(grip, 0)
+        home = Gtk.Button.new_from_icon_name("go-home-symbolic", Gtk.IconSize.BUTTON)
+        home.set_tooltip_text(route["homeLabel"])
+        home.get_accessible().set_name(route["homeLabel"])
+        if route["home"]:
+            home.get_style_context().add_class("route-home")
+        home.connect("clicked", lambda *_: self.notify("home." + route["id"], None))
+        row.pack_end(home, False, False, 0)
+
     def build(self, groups):
         for child in self.form.get_children():
             child.destroy()
@@ -130,6 +163,8 @@ class Preferences(Gtk.Window):
                 control.get_accessible().set_name(spec["label"])
                 label.set_mnemonic_widget(control)
                 row.pack_end(control, False, False, 0)
+                if "route" in spec:
+                    self.route_row(row, spec["route"])
                 self.controls[key] = control
                 if i:
                     card.pack_start(Gtk.Separator(), False, False, 0)
@@ -158,10 +193,12 @@ class Preferences(Gtk.Window):
             #reverb-preferences button:hover {{background:{edge};}}
             #reverb-preferences button.radio:checked {{background:alpha({accent},.16);border-color:transparent;}}
             #reverb-preferences scale highlight {{background:{accent};}}
+            #reverb-preferences button.route-home, #reverb-preferences box:drop(active) {{
+                background:alpha({accent},.20);border-radius:8px;}}
             #reverb-preferences switch:checked {{background:{accent};}}
             """
             self.styles.load_from_data(css.encode())
-            signature = [(r["key"], r["label"], r.get("options")) for g in groups for r in g["rows"]]
+            signature = [(r["key"], r["label"], r.get("options"), r.get("route")) for g in groups for r in g["rows"]]
             if signature != self.signature:
                 focus = self.get_focus()
                 key = next((k for k, w in self.controls.items() if w == focus), "theme")

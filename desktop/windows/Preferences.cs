@@ -101,6 +101,7 @@ sealed partial class Reverb
             var groups = spec.GetProperty("groups").EnumerateArray().ToArray();
             string layout = JsonSerializer.Serialize(groups.Select(g => g.GetProperty("rows").EnumerateArray()
                 .Select(r => new { key = r.GetProperty("key").GetString(), label = r.GetProperty("label").GetString(),
+                    route = r.TryGetProperty("route", out var drag) ? drag.GetRawText() : "",
                     options = r.TryGetProperty("options", out var list) ? list.GetRawText() : "" })));
             updating = true;
             try {
@@ -168,6 +169,64 @@ sealed partial class Reverb
                 strip.Controls.Add(option);
             }
             return strip;
+        }
+
+        // Keep drag state inside this editor, without accepting files or clipboard data.
+        sealed record RouteDrag(int Revision, string Id);
+
+        RouteDrag? dragging;
+
+        void AddRouteControls(Panel line, Label label, JsonElement route)
+        {
+            int Px(int n) => LogicalToDeviceUnits(n);
+            string id = route.GetProperty("id").GetString()!;
+            var source = new RouteDrag(route.GetProperty("revision").GetInt32(), id);
+            var grip = new Label {
+                Text = "☰", AccessibleName = route.GetProperty("dragLabel").GetString(),
+                Cursor = Cursors.SizeNS, TextAlign = ContentAlignment.MiddleCenter,
+                Bounds = new Rectangle(Px(6), 0, Px(40), line.Height)
+            };
+            var home = new Button {
+                Text = "⌂", FlatStyle = FlatStyle.Flat, AccessibleName = route.GetProperty("homeLabel").GetString(),
+                Bounds = new Rectangle(label.Right - Px(40), Px(4), Px(40), line.Height - Px(8)),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            home.FlatAppearance.BorderSize = 0;
+            if (route.GetProperty("home").GetBoolean()) home.BackColor = SystemColors.Highlight;
+            if (route.GetProperty("home").GetBoolean()) home.ForeColor = SystemColors.HighlightText;
+            home.Click += (_, _) => notify("home." + id, null);
+            label.SetBounds(grip.Right, 0, home.Left - grip.Right, line.Height);
+            line.Controls.AddRange([grip, home]);
+            Point origin = Point.Empty;
+            grip.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) origin = e.Location; };
+            grip.MouseMove += (_, e) => {
+                if (e.Button == MouseButtons.Left && grip.Capture &&
+                    (Math.Abs(e.X - origin.X) >= SystemInformation.DragSize.Width ||
+                     Math.Abs(e.Y - origin.Y) >= SystemInformation.DragSize.Height)) {
+                    dragging = source;
+                    try { grip.DoDragDrop("Reverb navigation", DragDropEffects.Move); }
+                    finally { dragging = null; }
+                }
+            };
+            line.AllowDrop = true;
+            Color original = Color.Empty;
+            line.DragEnter += (_, e) => {
+                if (dragging is RouteDrag other && other.Revision == source.Revision && other.Id != id) {
+                    e.Effect = DragDropEffects.Move;
+                    original = line.BackColor;
+                    line.BackColor = SystemColors.GradientActiveCaption;
+                }
+            };
+            void Restore() {
+                if (!original.IsEmpty) line.BackColor = original;
+                original = Color.Empty;
+            }
+            line.DragLeave += (_, _) => Restore();
+            line.DragDrop += (_, e) => {
+                Restore();
+                if (dragging is RouteDrag other && other.Revision == source.Revision && other.Id != id)
+                    notify("moveRoute", new { revision = source.Revision, from = other.Id, to = id });
+            };
         }
 
         void Build(JsonElement[] groups, bool editLayout)
@@ -262,6 +321,7 @@ sealed partial class Reverb
                         if (control is CheckBox check) title.Click += (_, _) => check.Checked = !check.Checked;
                         if (control is TrackBar) title.Width -= Px(52);
                         line.Controls.Add(title);
+                        if (row.TryGetProperty("route", out var routeSpec)) AddRouteControls(line, title, routeSpec);
                     }
                     var help = group.GetProperty("help").GetString();
                     if (!string.IsNullOrEmpty(help)) {

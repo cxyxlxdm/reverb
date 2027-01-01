@@ -393,3 +393,8 @@ main:has(form:not([hidden])) form { box-shadow:0 0 0 8px var(--paper) }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none!important;animation:none!important;scroll-behavior:auto!important }
 }
+
+#previewSettings { width:min(520px,95vw);height:min(620px,92vh) }
+.settingsBox .routeGrip { flex:0 0 32px;cursor:grab;text-align:center;color:var(--muted) }
+.settingsBox .routeGrip+span { flex:1 }
+.settingsBox .dropTarget { background:var(--chosen);border-radius:8px }

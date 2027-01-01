@@ -45,6 +45,8 @@
   "undo": "撤销",
   "saveLayout": "保存布局",
   "home": "启动页",
+  "dragRoute": "拖动排序",
+  "routeHome": "设为启动页",
   "moveUp": "上移",
   "moveDown": "下移",
   "removeRoute": "移出导航",
