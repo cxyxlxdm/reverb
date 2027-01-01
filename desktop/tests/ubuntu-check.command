@@ -19,9 +19,9 @@ cleanup() {
   rmdir "$root/check.lock"
 }
 trap cleanup EXIT
-python3 desktop/preview.py >/dev/null
+python3 desktop/build.py >/dev/null
 limactl start --yes rv
 COPYFILE_DISABLE=1 tar --no-xattrs --exclude __pycache__ -czf - desktop/linux desktop/build/Reverb/ui \
-  desktop/tests/continuous.js desktop/tests/linux-account.py desktop/tests/linux-account.sh |
+  desktop/tests/clock.js desktop/tests/continuous.js desktop/tests/linux-account.py desktop/tests/linux-account.sh |
   limactl shell --workdir /tmp rv -- tar xzf -
 /usr/bin/swift desktop/tests/login-check.swift --ubuntu "$@"

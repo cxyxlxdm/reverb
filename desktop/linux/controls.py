@@ -2,6 +2,7 @@
 import base64
 import io
 import math
+import random
 import time
 import cairo
 import gi
@@ -78,6 +79,10 @@ class MainControls(Gtk.Overlay):
         self.updating = False
         self.spec = None
         self.width = self.height = 0
+        self.wave = self.underline = None
+        self.wave_time = self.wave_tick = self.fade = self.appear = 0
+        self.shards = []
+        self.connect("draw",self.paint_shards)
         self.top = self.lyric_top = self.manual = self.start = 0
         self.destination = None
         self.adjust = Gtk.Adjustment()
@@ -114,11 +119,27 @@ class MainControls(Gtk.Overlay):
 
     def frame(self, spec):
         prev = self.spec
+        for row in spec['body']:
+            if row['type']=='lyrics' and row['cells'] is None:
+                old=next(r for r in prev['body'] if r.get('token')==row['token'])
+                row['cells']=old['cells']
+                if old['active']>=0:row['cells'][old['active']]['current']=False
+                if row['active']>=0:row['cells'][row['active']]['current']=True
         changed = not prev or prev['page'] != spec['page']
+        if not prev or not prev['modal']:
+            self.saved_top=self.top
+        if not self.reduced and prev and not spec['modal'] and not prev['modal']:
+            if prev['footer'] and not spec['footer']:
+                self.dissolve()
+            if spec['footer'] and not prev['footer']:
+                self.shards=[]
+                self.appear=time.monotonic()
+                self.animate()
         if changed:
+            self.old_line=self.underline
             self.manual = self.lyric_top = self.distance = 0
             self.destination = None
-            self.top = 0
+            self.top = self.saved_top if prev and prev["modal"] and not spec["modal"] else 0
             if prev and not self.reduced:
                 self.start = time.monotonic()
                 self.direction = -1 if spec['pager']<prev['pager'] else 1
@@ -193,10 +214,47 @@ class MainControls(Gtk.Overlay):
             self.send(dict(id=0,event="page",value=1 if delta>0 else -1))
         if not self.reduced:
             self.start=time.monotonic()
+            self.old_line=self.underline
             self.direction=-max(-1,min(1,delta/90))
             self.animate()
         self.display()
         return False
+
+    def dissolve(self):
+        self.fade=time.monotonic()
+        self.shards=[]
+        for x in range(4,self.width,8):
+            for y in range(4,68,8):
+                up=random.random()<.7
+                angle=random.uniform(-2.094,-1.047) if up else random.random()*math.tau
+                speed=random.uniform(200,560) if up else random.uniform(100,320)
+                paint=self.spec['accent'] if y==4 or x>self.width*.76 and random.random()<.3 else (
+                    '#363943' if x<self.width*.3 else '#8c8c8c')
+                self.shards.append((x,y,math.cos(angle)*speed,math.sin(angle)*speed,paint,
+                    random.uniform(3,7),random.uniform(.6,1),random.uniform(0,.06)))
+        self.animate()
+
+    def paint_shards(self,widget,ctx):
+        if not self.shards:return False
+        elapsed=time.monotonic()-self.fade
+        for x,y,vx,vy,paint,size,life,delay in self.shards:
+            t=elapsed-delay
+            if t<0 or t>=life:continue
+            p=t/life
+            shift=(1-math.exp(-2.4*t))/2.4
+            color(ctx,paint,(1-p)**2.5)
+            side=size*(1-.35*p)
+            ctx.rectangle(x+vx*shift,self.height-68+y+vy*shift,side,side)
+            ctx.fill()
+        return False
+
+    def ripple(self):
+        if not self.spec['playing'] or not self.wave or self.reduced:
+            self.wave_tick=0
+            return False
+        self.wave_time+=1/24
+        self.view.queue_draw()
+        return True
 
     def animate(self):
         if not self.tick:
@@ -208,8 +266,13 @@ class MainControls(Gtk.Overlay):
             self.lyric_top+=round(delta*.3)
             if abs(delta)<3:
                 self.lyric_top,self.destination=self.destination,None
+        now=time.monotonic()
+        if self.shards:
+            self.queue_draw_area(0,max(0,self.height-320),self.width,320)
+            if now-self.fade>=1.06:self.shards=[]
+            if now-self.fade>=.65 and self.reserve:self.layout()
         self.display()
-        if time.monotonic()-self.start<.32 or self.destination is not None:
+        if self.shards or now-self.appear<.32 or now-self.start<.16 or self.destination is not None:
             return True
         self.tick=0
         return False
@@ -234,6 +297,19 @@ class MainControls(Gtk.Overlay):
             ctx.rectangle(0,50,self.left,self.height-50)
             if s['footer']:ctx.rectangle(0,self.height-68,self.width,68)
             ctx.fill()
+        if self.wave:
+            x,y,w,h=self.wave
+            ctx.save()
+            ctx.rectangle(*self.box)
+            ctx.clip()
+            for r in range(3):
+                color(ctx,s['accent'],.18-.04*r)
+                ctx.set_line_width(2+r)
+                for i in range(0,w,6):
+                    phase=i/w*(1.2+.4*r)*math.tau+self.wave_time*(.6+.25*r)+r
+                    ctx.line_to(x+i,y+h*(.4+.12*r+.06*(r+1)*math.sin(phase)))
+                ctx.stroke()
+            ctx.restore()
         if self.underline:
             color(ctx,s['accent'])
             ctx.rectangle(*self.underline)
@@ -261,7 +337,8 @@ class MainControls(Gtk.Overlay):
         w,h=self.width,self.height
         self.fixed,self.items,self.lyrics=[],[],[]
         self.left=208 if s['side'] else 0
-        top,bottom=50,h-(68 if s['footer'] else 0)
+        self.reserve=round(68*max(0,1-max(0,time.monotonic()-self.fade-.65)/.32)**3) if self.shards else 0
+        top,bottom=50,h-(68 if s['footer'] else self.reserve)
         x=self.left+32
         width=max(1,min(1080,w-x-32))
         x=(w+self.left-width)//2
@@ -350,10 +427,11 @@ class MainControls(Gtk.Overlay):
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
             y+=rh+(3 if player else 1 if t=='line' else 11)
+        self.requested.intersection_update(c['id'] for c,*_ in self.fixed+self.items)
         self.updating=True
         self.top=max(0,min(self.top,y+pad-self.vh))
         self.adjust.configure(self.top,0,max(self.vh,y+pad),46,self.vh*.9,self.vh)
-        self.bar.bounds=(x+width+2,top,13,self.vh)
+        self.bar.bounds=(x+width+2 if s['modal'] else w-15,top,13,self.vh)
         self.bar.set_visible(y+pad>self.vh)
         self.updating=False
         s['center']=0
@@ -363,10 +441,10 @@ class MainControls(Gtk.Overlay):
     def display(self):
         s=self.spec
         if not s:return
-        phase=max(0,1-(time.monotonic()-self.start)/.32)
+        phase=max(0,1-(time.monotonic()-self.start)/.16)
         dx=round(phase**3*76*self.direction) if phase else 0
         dx-=max(-90,min(90,round(self.distance)))
-        self.underline=None
+        self.underline=self.wave=None
         visible=[]
         def place(c,x,y,w,h,lo=0,hi=None):
             if hi is None:hi=self.height
@@ -375,12 +453,18 @@ class MainControls(Gtk.Overlay):
             if shown<4 or w<1 or c['kind']=='check' and (shown<24 or w<24):return
             d=dict(c,x=x,y=y+offset,w=w,h=shown,offset=offset,full=h)
             if c['kind']=='music' and c['selected']:self.underline=(x+12,y+h,w-24,3)
+            if c.get('large'):
+                self.wave=(x-w//7,y,w+w*2//7,h)
+                if not self.wave_tick and s['playing'] and not self.reduced:
+                    self.wave_tick=GLib.timeout_add(42,self.ripple)
             if c['kind']=='media':media_rects(d,w,h)
             if c.get('needsArt') and c['id'] not in self.requested:
                 self.requested.add(c['id'])
                 self.send(dict(id=c['id'],event='art'))
             visible.append(d)
-        for row in self.fixed:place(*row)
+        t=min(1,(time.monotonic()-self.appear)/.32)
+        lift=round(68*math.exp(-6*t)*math.cos(5*t)) if t<1 else 0
+        for c,x,y,w,h in self.fixed:place(c,x,y+lift if c.get('bar') else y,w,h)
         for c,x,y,w,h in self.items:
             place(c,x+(0 if c['kind']=='music' else dx),self.vy+y-self.top,w,h,self.vy,self.vy+self.vh)
         if self.lyrics:
@@ -389,6 +473,10 @@ class MainControls(Gtk.Overlay):
             first=max(0,(self.lyric_top-h//2)//52)
             for i in range(first,min(len(self.lyrics),first+h//52+3)):
                 place(self.lyrics[i],x+dx,y+(h-52)//2+i*52-self.lyric_top,w,52,max(y,self.vy),min(y+h,self.vy+self.vh))
+        if self.underline:
+            a,b,w,h=self.underline
+            if phase and self.old_line:a+=int((self.old_line[0]-a)*phase**3)
+            self.underline=(a-round(self.distance*.35),b,w,h)
         self.apply(dict(s,fields=visible,paper=s['panel'] if s['modal'] else s['paper']))
         self.view.queue_draw()
 
@@ -568,6 +656,8 @@ class MainControls(Gtk.Overlay):
           border-radius:6px;text-shadow:none;}}
           button:hover {{background:mix({bg},{fg},0.06);}}
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
+        if kind == 'check':
+            css += 'checkbutton check { min-width:15px; min-height:15px; margin:4px; border:1px solid #888; }'
         if kind == "range":
             css = f"""scale {{padding:0 8px;background:{bg};min-height:16px;}}
               trough {{min-height:4px;}} highlight {{background:{spec["accent"]};}}

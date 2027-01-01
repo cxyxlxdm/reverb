@@ -179,6 +179,10 @@ class MediaCell(Gtk.Button):
                 if hover or self.preview is not None:
                     cr.arc(w*p,h/2,5,0,2*pi)
                     cr.fill()
+        if d.get('big'):
+            color('fill')
+            cr.arc(w/2,h/2,min(w,h)/2-1,0,2*pi)
+            cr.fill()
         if d['picked'] or hover or role == 'action':
             primary = d.get('primary')
             bg = 'fill' if primary else 'accent' if d['picked'] or role == 'action' else 'ink'
@@ -199,7 +203,7 @@ class MediaCell(Gtk.Button):
                 text('●' if d['picked'] else '○',(4,0,24,h),17,ink,False,True)
         if 'symbol' in d:
             x,y,sw,sh = d['symbol']
-            color('accent' if d['selected'] or d['current'] else 'muted' if d['context'] or d['disabled'] else 'ink')
+            color('white' if d.get('big') else 'accent' if d['selected'] or d['current'] else 'muted' if d['context'] or d['disabled'] else 'ink')
             cr.save()
             cr.translate(x,y)
             cr.scale(sw/24,sh/24)

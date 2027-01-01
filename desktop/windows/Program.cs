@@ -7,6 +7,10 @@ sealed partial class Reverb : Form
 {
     readonly Panel view = new Scene { Dock = DockStyle.Fill, TabStop = true };
     Process? model;
+    // Windows pipes can block both endpoints if a large frame and a save
+    // cross in flight. Drain replies in FIFO order off the window thread.
+    readonly System.Threading.Channels.Channel<string> replies =
+        System.Threading.Channels.Channel.CreateUnbounded<string>();
     readonly string home = Path.Combine(Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE") ?? Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "Reverb", "Desktop");
     readonly HttpClient client = new(new HttpClientHandler {
@@ -21,6 +25,12 @@ sealed partial class Reverb : Form
         using var instance = new Mutex(true, "Local\\ReverbDesktopPreview", out bool first);
         if (!first) return;
         ApplicationConfiguration.Initialize();
+        if (Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE") is string root) {
+            Application.ThreadException+=(_,e)=>{
+                File.AppendAllText(Path.Combine(root,"native-errors.txt"),e.Exception.ToString());
+                Application.Exit();
+            };
+        }
         Application.Run(new Reverb());
     }
 
@@ -34,7 +44,7 @@ sealed partial class Reverb : Form
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
         Shown += Start;
-        FormClosed += (_, _) => { if (model is {HasExited:false}) model.Kill(); model?.Dispose(); motion.Stop(); challenges.Clear(); StopNative(); offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
+        FormClosed += (_, _) => { replies.Writer.TryComplete(); if (model is {HasExited:false}) model.Kill(); motion.Stop(); challenges.Clear(); StopNative(); offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
     }
 
     async void Start(object? sender, EventArgs e)
@@ -58,19 +68,31 @@ sealed partial class Reverb : Form
             info.ArgumentList.Add(System.Globalization.CultureInfo.CurrentUICulture.Name);
             model=Process.Start(info)!;
             model.StandardInput.AutoFlush=true;
+            var sink=model.StandardInput;
+            _=Task.Run(async()=>{
+                try {
+                    await foreach (var line in replies.Reader.ReadAllAsync())
+                        await sink.WriteLineAsync(line);
+                } catch (IOException) { /* The child exited. Its stdout signals closure. */ }
+            });
             InitLayoutHost();
             while (await model.StandardOutput.ReadLineAsync() is string line && !IsDisposed)
                 Message(line);
             if (!IsDisposed) Close();
         } catch (Exception error) {
-            if (!IsDisposed) { MessageBox.Show(error.Message,"Reverb"); Close(); }
+            if (!IsDisposed) {
+                if(Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE") is string root)
+                    File.AppendAllText(Path.Combine(root,"native-errors.txt"),error.ToString());
+                else MessageBox.Show(error.Message,"Reverb");
+                Close();
+            }
         }
     }
 
     void Post(object payload)
     {
         if (!IsDisposed && !Disposing && model is {HasExited:false})
-            model.StandardInput.WriteLine(JsonSerializer.Serialize(payload));
+            replies.Writer.TryWrite(JsonSerializer.Serialize(payload));
     }
 
     static string ParseXml(string data)

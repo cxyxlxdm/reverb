@@ -35,7 +35,7 @@ function palette(){
     art:!!state.prefs.art,scale:Math.min(1.3,Math.max(.9,+fontScale/100||1)),fill,
     accent:dark?fill.replace(/[\da-f]{2}/gi,s=>Math.round(parseInt(s,16)*.48+132.6).toString(16)):fill};
 }
-let bound=new Map(), activePager, lastFrame='';
+let lyricToken='',bound=new Map(), activePager, lastFrame='';
 function describe(el,kind){
   const has=k=>el.classList.contains(k),tag=el.tagName,id=el.key;
   const icon=el.children.find(c=>c.tagName==='SVG')?.className?.match(/glyph-(\w+)/)?.[1];
@@ -96,11 +96,15 @@ function rows(el,out=[]){
   if(el.hidden||el.tagName==='DIALOG'||el.id==='notice')return out;
   const add=(type,cells)=>{if(cells.length)out.push({type,cells});};
   if(el.matches('.lyricLines')&&el.children.length){
-    const cues=el.children;
-    const i=cues.findIndex(c=>c.classList.contains('current'));
-    // Pass plain lines for native virtualization, keep their command IDs stable.
-    add('lyrics',cues.map(c=>describe(c)));
-    out.at(-1).active=i;
+    // Send immutable cue text once, then send just the active line. Only
+    // native scrolling knows which buttons are in the viewport.
+    const cues=el.children, active=cues.findIndex(c=>c.classList.contains('current'));
+    const token=[el.key,state.prefs.fontScale,el.className].join('/');
+    const picking=el.classList.contains('picking');
+    const cells=!picking && lyricToken===token?null:cues.map(c=>describe(c));
+    if(!cells)for(const c of cues)bound.set(c.key,c);
+    lyricToken=token;
+    out.push({type:'lyrics',cells,active,token});
   }else if(el.matches('.grid'))add('grid',fields(el));
   else if(el.matches('.row,.line,.group,.strip,.segments,.musicTabs,.actions,.pages'))add(
     el.matches('.line')?'line':el.matches('.musicTabs')?'tabs':el.matches('.group,.segments,.pages')?'center':'row',fields(el));
@@ -119,6 +123,7 @@ function renderNative(){
   activePager=panel?.querySelector('.player')?.pages||(!panel&&content.pages);
   if(!activePager?.body?.isConnected)activePager=null;
   const body=panel?panel.children.flatMap(c=>rows(c)):rows(content);
+  if(!body.some(row=>row.type==='lyrics'))lyricToken='';
   const notice=$('#notice');
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
   const frame={...palette(),title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
@@ -159,12 +164,22 @@ function receive({id,value,control,preference,viewport,mounted}){
   }
   const {event,value:v,revision}=control,el=bound.get(control.id);
   if(document.body.inert)return;
-  if(event==='scroll'){if(!sheet.open&&view!=='player')$('main').top=v;return;}
+  if(event==='scroll'){
+    const target=sheet.open?sheet:$('#playerWindow')||$('main');
+    target.top=v;
+    if(sheet.open && $('.queueRows'))$('.queueRows').top=v;
+    return;
+  }
   if(event==='escape'){
     if(sheet.open)sheet.close();else if(view==='player')closePlayer();else document.onkeydown({key:'Escape',target:document.body});return;
   }
   if(event==='shortcut')return document.onkeydown({key:v,code:v===' '?'Space':'',ctrlKey:v!==' ',target:document.body,preventDefault(){}});
-  if(event==='page'&&activePager){const {pages,selected,move}=activePager;const next=pages[pages.indexOf(selected)+v];if(next)move(next);return;}
+  if(event==='page'&&activePager?.body.isConnected){
+    const {pages,selected,move}=activePager;
+    const next=pages[pages.indexOf(selected)+v];
+    if(next){activePager=null;move(next);}
+    return;
+  }
   if(!el?.isConnected||el.disabled)return;
   if(event==='art')return fetchCover(el);
   if(event==='click'){

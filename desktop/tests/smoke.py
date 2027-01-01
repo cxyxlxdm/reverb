@@ -211,8 +211,8 @@ def choose_theme(pid):
 def run(app, stage):
     exe = app / ("Reverb.exe" if WINDOWS else "reverb")
     env = os.environ.copy()
-    arm = WINDOWS
-    if arm:
+    native_capture = WINDOWS
+    if native_capture:
         env["REVERB_TEST_VIEW"] = "1"
         picture = Path(env["REVERB_TEST_PROFILE"]) / "Reverb/Desktop/capture.png"
     proc = subprocess.Popen([exe], cwd=app, env=env)
@@ -239,7 +239,7 @@ def run(app, stage):
             if "TEST-PREFERENCES" in status and not selected:
                 settings_window = choose_theme(proc.pid)
                 selected = True
-            if "TEST-ENTER" in status and not arm:
+            if "TEST-ENTER" in status and not native_capture:
                 if WINDOWS:
                     import ctypes
                     user = ctypes.windll.user32
@@ -271,7 +271,7 @@ def run(app, stage):
                 break
         time.sleep(.5)
         image = BASE / "build" / (stage + ".png")
-        if arm:
+        if native_capture:
             for _ in range(50):
                 if picture.exists():
                     break
@@ -290,6 +290,9 @@ def run(app, stage):
         proc.terminate()
         proc.wait(timeout=10)
         if WINDOWS:
+            errors = Path(env["REVERB_TEST_PROFILE"]) / "native-errors.txt"
+            if errors.exists():
+                print(errors.read_text(encoding="utf8")[:2400])
             time.sleep(2)
 
 

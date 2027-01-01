@@ -18,7 +18,54 @@ sealed partial class Reverb
     JsonArray? lyrics;
     Rectangle clip, modal, lyricsBox, underline;
     Bitmap? behind;
-    int leftWidth, top, lyricOffset, distance, direction, destination=-1;
+    Rectangle oldLine,wave;
+    int reserve;
+    long fade,appear,wavePhase;
+    readonly System.Windows.Forms.Timer ripple=new(){Interval=42};
+    readonly List<(float x,float y,float vx,float vy,float size,Color color,int life,int delay)> shards=new();
+
+    void Dissolve(){
+        fade=Environment.TickCount64;
+        var random=Random.Shared;
+        int w=Dp(view.Width);
+        var accent=ColorTranslator.FromHtml(Str(frame!,"accent"));
+        for(int x=4;x<w;x+=8)for(int y=4;y<68;y+=8){
+            bool up=random.NextDouble()<.7;
+            double angle=up?random.Next(-120,-60)*Math.PI/180:random.NextDouble()*Math.Tau;
+            int speed=up?random.Next(200,560):random.Next(100,320);
+            var color=y==4 || x>w*.76 && random.NextDouble()<.3?accent:x<w*.3?Color.FromArgb(54,57,67):Color.Gray;
+            shards.Add((x,y,(float)(Math.Cos(angle)*speed),(float)(Math.Sin(angle)*speed),
+                random.Next(3,8),color,random.Next(600,1000),random.Next(60)));
+        }
+        motion.Start();
+    }
+
+    void Effects(Graphics g,Color accent){
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        if(!wave.IsEmpty){
+            for(int r=0;r<3;r++){
+                using var pen=new Pen(Color.FromArgb(46-10*r,accent),Px(2+r));
+                var points=new List<Point>();
+                for(int x=0;x<wave.Width;x+=6){
+                    double phase=x*(1.2+.4*r)*Math.Tau/wave.Width+wavePhase*.001*(.6+.25*r)+r;
+                    int y=(int)(wave.Height*(.4+.12*r+.06*(r+1)*Math.Sin(phase)));
+                    points.Add(new(Px(wave.X+x),Px(wave.Y+y)));
+                }
+                g.DrawLines(pen,points.ToArray());
+            }
+        }
+        var elapsed=Environment.TickCount64-fade;
+        foreach(var shard in shards){
+            var t=elapsed-shard.delay;
+            if(t<0||t>=shard.life)continue;
+            double p=(double)t/shard.life;
+            double shift=(1-Math.Exp(-.0024*t))/2.4;
+            using var brush=new SolidBrush(Color.FromArgb((int)(255*Math.Pow(1-p,2.5)),shard.color));
+            int size=Px((int)(shard.size*(1-.35*p)));
+            g.FillRectangle(brush,Px((int)(shard.x+shard.vx*shift)),view.Height-Px(68-(int)(shard.y+shard.vy*shift)),size,size);
+        }
+    }
+    int savedTop, leftWidth, top, lyricOffset, distance, direction, destination=-1;
     long started, manual, settle;
     bool isPlayer, layingOut;
     bool Reduced => !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast;
@@ -38,20 +85,24 @@ sealed partial class Reverb
         view.Paint+=Background;
         view.MouseClick+=(_,e)=>{if(!modal.IsEmpty && !ScaleRect(modal).Contains(e.Location))ActionEvent("escape");};
         view.Resize+=(_,_)=>ResizeScene();
-        view.Disposed+=(_,_)=>behind?.Dispose();
+        view.Disposed+=(_,_)=>{behind?.Dispose();ripple.Dispose();};
+        ripple.Tick+=(_,_)=>{wavePhase+=42;view.Invalidate(ScaleRect(wave));};
         motion.Tick+=(_,_)=>{
             long now=Environment.TickCount64;
             if(settle>0 && now>=settle) {
                 if(Math.Abs(distance)>=70)ActionEvent("page",Math.Sign(distance));
-                started=now;direction=-Math.Sign(distance);distance=0;settle=0;
+                oldLine=underline;started=now;direction=-Math.Sign(distance);distance=0;settle=0;
             }
             if(destination>=0) {
                 int diff=destination-lyricOffset;
                 lyricOffset+=diff/3;
                 if(Math.Abs(diff)<4){lyricOffset=destination;destination=-1;}
             }
-            DisplayScene();
-            if(now-started>=320 && destination<0 && settle==0)motion.Stop();
+            if(now-fade>1060)shards.Clear();
+            if(reserve>0 && now-fade>=650)LayoutScene();
+            else if(shards.Count>0)view.Invalidate();
+            else DisplayScene();
+            if(shards.Count==0 && now-appear>=320 && now-started>=160 && destination<0 && settle==0)motion.Stop();
         };
         Application.AddMessageFilter(new WheelFilter(this));
         ResizeScene();
@@ -93,6 +144,21 @@ sealed partial class Reverb
     void Frame(string data) {
         var next=JsonNode.Parse(data)!.AsObject();
         Text=Str(next,"title");
+        if(frame!=null)foreach(var row in next["body"]!.AsArray()) {
+            if(Str(row!,"type")!="lyrics" || row!["cells"]!=null)continue;
+            var old=frame["body"]!.AsArray().First(r=>Str(r!,"token")==Str(row,"token"))!;
+            var lines=old["cells"]!.AsArray();
+            old["cells"]=null;
+            row["cells"]=lines;
+            if(Num(old,"active")>=0)lines[Num(old,"active")]!["current"]=false;
+            if(Num(row,"active")>=0)lines[Num(row,"active")]!["current"]=true;
+        }
+        if(frame==null||Str(frame,"modal")=="")savedTop=top;
+        if(!Reduced && frame!=null && Str(frame,"modal")=="" && Str(next,"modal")==""){
+            bool had=frame["footer"]!.AsArray().Count>0,has=next["footer"]!.AsArray().Count>0;
+            if(had&&!has)Dissolve();
+            if(!had&&has){shards.Clear();appear=Environment.TickCount64;motion.Start();}
+        }
         if(frame==null || Str(next,"page")!=Str(frame,"page")) {
             if(frame!=null && Str(next,"modal")!="" && Str(frame,"modal")=="" && view.Width>0 && view.Height>0) {
                 behind?.Dispose();
@@ -100,8 +166,10 @@ sealed partial class Reverb
                 view.DrawToBitmap(behind,view.ClientRectangle);
             }
             if(Str(next,"modal")=="" || !consent){behind?.Dispose();behind=null;}
-            manual=settle=0;top=lyricOffset=distance=0;destination=-1;
+            manual=settle=0;lyricOffset=distance=0;destination=-1;
+            top=frame!=null && Str(frame,"modal")!="" && Str(next,"modal")=="" ? savedTop:0;
             if(frame!=null && !Reduced) {
+                oldLine=underline;
                 direction=Num(next,"pager")<Num(frame,"pager")?-1:1;
                 started=Environment.TickCount64;motion.Start();
             }
@@ -144,7 +212,8 @@ sealed partial class Reverb
             var side=frame["side"]!.AsArray();
             var foot=frame["footer"]!.AsArray();
             leftWidth=side.Count>0?208:0;
-            int y0=50,bottom=h-(foot.Count>0?68:0),pad=24;
+            reserve=shards.Count==0?0:(int)(68*Math.Pow(Math.Clamp(1-(Environment.TickCount64-fade-650)/320.0,0,1),3));
+            int y0=50,bottom=h-(foot.Count>0?68:reserve),pad=24;
             int width=Math.Max(1,Math.Min(1080,w-leftWidth-64)),x=(w+leftWidth-width)/2;
             isPlayer=Str(frame,"modal")=="playerWindow";
             void Fixed(JsonNode? c,int a,int b,int cw,int ch)=>cells.Add((c!,new(a,b,cw,ch),true));
@@ -229,12 +298,13 @@ sealed partial class Reverb
                 }
                 y+=rh+(isPlayer?3:type=="line"?1:11);
             }
+            requested.IntersectWith(cells.Select(row=>Num(row.Cell,"id")));
             frame["center"]=0;
             top=Math.Clamp(top,0,Math.Max(0,y+pad-clip.Height));
             scrollbar.Maximum=Math.Max(clip.Height,y+pad)-1;
             scrollbar.LargeChange=clip.Height;scrollbar.SmallChange=46;
             scrollbar.Value=top;
-            scrollbar.Bounds=ScaleRect(new(x+width+2,y0,15,clip.Height));
+            scrollbar.Bounds=ScaleRect(new(modal.IsEmpty?w-16:x+width+2,y0,15,clip.Height));
             scrollbar.Visible=y+pad>clip.Height;
         } finally {layingOut=false;}
         DisplayScene();
@@ -242,7 +312,11 @@ sealed partial class Reverb
     void DisplayScene(){
         if(frame==null)return;
         var visible=new JsonArray();
-        int shift=(int)(Math.Pow(Math.Max(0,1-(Environment.TickCount64-started)/320.0),3)*76*direction)-Math.Clamp(distance,-90,90);
+        double phase=Math.Pow(Math.Max(0,1-(Environment.TickCount64-started)/160.0),3);
+        int shift=(int)(phase*76*direction)-Math.Clamp(distance,-90,90);
+        double t=Math.Min(1,(Environment.TickCount64-appear)/320.0);
+        int lift=t<1?(int)(68*Math.Exp(-6*t)*Math.Cos(t*5)):0;
+        wave=Rectangle.Empty;
         underline=Rectangle.Empty;
         void Place(JsonNode cell,Rectangle r,int lo,int hi){
             int offset=Math.Max(0,lo-r.Y),shown=Math.Min(hi,r.Bottom)-r.Y-offset;
@@ -250,6 +324,7 @@ sealed partial class Reverb
             var d=cell.DeepClone().AsObject();
             d["x"]=r.X;d["y"]=r.Y+offset;d["w"]=r.Width;d["h"]=shown;d["offset"]=offset;d["full"]=r.Height;
             if(Str(d,"kind")=="music"&&Flag(d,"selected"))underline=new(r.X+12,r.Bottom,r.Width-24,3);
+            if(Flag(d,"large"))wave=new(r.X-r.Width/7,r.Y,r.Width*9/7,r.Height);
             if(Str(d,"kind")=="media")MediaRects(d,r.Width,r.Height);
             if(Flag(d,"needsArt") && requested.Add(Num(d,"id")))Post(new{control=new{id=Num(d,"id"),@event="art"}});
             visible.Add(d);
@@ -257,6 +332,7 @@ sealed partial class Reverb
         foreach(var (c,rect,fixedCell) in cells) {
             var r=rect;
             if(!fixedCell)r.Offset(Str(c,"kind")=="music"?0:shift,clip.Y-top);
+            if(fixedCell && Flag(c,"bar"))r.Offset(0,lift);
             Place(c,r,fixedCell?0:clip.Top,fixedCell?Dp(view.Height):clip.Bottom);
         }
         if(lyrics!=null){
@@ -265,6 +341,8 @@ sealed partial class Reverb
             for(int i=first;i<Math.Min(lyrics.Count,first+r.Height/52+3);i++)
                 Place(lyrics[i]!,new(r.X,r.Y+(r.Height-52)/2+i*52-lyricOffset,r.Width,52),Math.Max(clip.Top,r.Y),Math.Min(clip.Bottom,r.Bottom));
         }
+        ripple.Enabled=!wave.IsEmpty && Flag(frame,"playing") && !Reduced;
+        if(!underline.IsEmpty)underline.Offset((int)((oldLine.IsEmpty?0:oldLine.X-underline.X)*phase-distance*.35),0);
         var spec=new JsonObject{{"fields",visible}};
         foreach(string k in new[]{"ink","toolbar","panel","paper","muted","accent","fill"})spec[k]=Str(frame,k);
         if(!modal.IsEmpty)spec["paper"]=Str(frame,"panel");
@@ -310,6 +388,7 @@ sealed partial class Reverb
             if(frame["footer"]!.AsArray().Count>0)g.FillRectangle(toolbar,0,view.Height-Px(68),view.Width,Px(68));
         }
         using var tint=new SolidBrush(C("accent"));
+        Effects(g,C("accent"));
         if(!underline.IsEmpty)g.FillRectangle(tint,ScaleRect(underline));
     }
 

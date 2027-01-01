@@ -210,6 +210,11 @@ sealed partial class Reverb
                 g.FillRectangle(progress,0,h/2-2,position,4);
                 if (hover || preview.HasValue) g.FillEllipse(progress,position-5,h/2-5,10,10);
             }
+            if (Flag("big")) {
+                using var circle=new SolidBrush(solid);
+                int side=Math.Min(w,h)-2;
+                g.FillEllipse(circle,(w-side)/2,(h-side)/2,side,side);
+            }
             if (hover || Flag("picked") || role=="action") {
                 using var path=Round(0,1,w,h-2,10);
                 using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("picked")?30:15,
@@ -263,7 +268,7 @@ sealed partial class Reverb
             }
             if (item.TryGetProperty("symbol",out var symbol)) {
                 var rect=BoundsOf(symbol);
-                var color=Flag("selected") || Flag("current")?accent:Flag("context") || !Enabled?muted:ink;
+                var color=Flag("big")?Color.White:Flag("selected") || Flag("current")?accent:Flag("context") || !Enabled?muted:ink;
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };
                 using var fill=new SolidBrush(color);

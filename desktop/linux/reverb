@@ -2,6 +2,7 @@
 import base64
 import subprocess
 import threading
+import queue
 import locale
 import xml.etree.ElementTree as ET
 import hashlib
@@ -165,6 +166,8 @@ class Reverb:
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                                       encoding="utf8", env={k: v for k, v in os.environ.items()
                                                            if not k.startswith("NODE_")})
+        self.replies = queue.SimpleQueue()
+        threading.Thread(target=self.write_replies, daemon=True).start()
         threading.Thread(target=self.read_commands, daemon=True).start()
         self.window.show_all()
 
@@ -174,9 +177,15 @@ class Reverb:
         GLib.idle_add(self.window.destroy)
 
     def post(self, data):
-        if self.model.poll() is None:
-            self.model.stdin.write(json.dumps(data, ensure_ascii=False) + "\n")
-            self.model.stdin.flush()
+        self.replies.put(data)
+
+    def write_replies(self):
+        try:
+            while (data := self.replies.get()) is not None:
+                self.model.stdin.write(json.dumps(data, ensure_ascii=False) + "\n")
+                self.model.stdin.flush()
+        except BrokenPipeError:
+            return
 
     def reply(self, ident, value):
         self.post(dict(id=ident, value=value))
@@ -461,6 +470,7 @@ if __name__ == "__main__":
         partial.unlink(missing_ok=True)
     app = Reverb()
     Gtk.main()
+    app.replies.put(None)
     app.model.terminate()
     app.model.wait()
     app.login.clear()
