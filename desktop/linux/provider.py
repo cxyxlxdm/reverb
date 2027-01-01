@@ -7,7 +7,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 PATHS = {
     "ranking": "web-interface/ranking/v2", "videos": "web-interface/wbi/search/type", "video": "web-interface/view",
-    "following": "polymer/web-dynamic/v1/feed/all", "captions": "player/v2",
+    "biliProfile": "web-interface/nav", "following": "polymer/web-dynamic/v1/feed/all", "captions": "player/v2",
     "daily": "v3/discovery/recommend/songs", "profile": "nuser/account/get",
     "mine": "user/playlist", "myCollection": "v6/playlist/detail",
     "songs": "cloudsearch/pc", "tags": "playlist/catalogue", "selections": "playlist/list",
@@ -31,10 +31,10 @@ def catalog(data, accounts=None):
         raise ValueError("request too large")
     req = json.loads(data)
     op, fields = req["op"], urlencode(req["fields"])
-    bili = op in ("ranking", "videos", "video", "videoStream", "captions", "following")
+    bili = op in ("ranking", "videos", "video", "videoStream", "captions", "following", "biliProfile")
     url = ("https://api.bilibili.com/x/" if bili else "https://music.163.com/api/") + PATHS[op]
-    headers = {"User-Agent": "Reverb/0.6", "Referer": "https://www.bilibili.com/" if bili else "https://music.163.com/"}
-    private = op in ("daily", "profile", "mine", "myCollection", "following")
+    headers = {"User-Agent": "Reverb/0.7", "Referer": "https://www.bilibili.com/" if bili else "https://music.163.com/"}
+    private = op in ("daily", "profile", "mine", "myCollection", "following", "biliProfile")
     if private or (accounts and op in ("songStream", "videoStream")):
         name = "bilibili" if bili else "netease"
         token = accounts.read(name)

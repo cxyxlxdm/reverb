@@ -40,11 +40,13 @@ function accountStatus(name) {
       refreshView();
     } catch {notice('storage');}
   }),'soft');
-  const line=row(status,forget);
-  line.hidden=true;
+  const login=command('scanCode',()=>signIn(name),'soft');
+  const line=group(status,forget,login);
+  line.classList.add('siteIdentity');
+  forget.hidden=true;
   siteCall('saved',name).then(result=>{
-    if (result==='yes') {line.hidden=false;status.textContent=t('loginSaved');}
-  }).catch(()=>{line.hidden=false;status.textContent=t('loginError');});
+    if (result==='yes') {login.hidden=true;forget.hidden=false;status.textContent=t('loginSaved');}
+  }).catch(()=>{forget.hidden=false;status.textContent=t('loginError');});
   return line;
 }
 async function endSite() {
@@ -75,7 +77,7 @@ async function openSite(provider,url,title,item) {
   finally {openingSite=false;}
 }
 async function platformRequest(op,fields={}) {
-  const provider=['ranking','video','videos','videoStream','captions','following'].includes(op)?'bilibili':'netease';
+  const provider=['ranking','video','videos','videoStream','captions','following','biliProfile'].includes(op)?'bilibili':'netease';
   if (!siteEnabled(provider)) throw Error();
   const data=JSON.parse(await call('catalog',JSON.stringify({op,fields})));
   if (!siteEnabled(provider) || data.code!==(provider==='bilibili'?0:200)) throw Error();
@@ -461,7 +463,8 @@ function accountPage(kind,offset='') {
   },!!offset);
   sitePages[name].link=bili?biliHome:cloudHome;
 }
-function videos() {
+function videos(heading) {
+  heading.append(accountStatus('bilibili'));
   const name='bilibili',page=sitePages[name];
   const website=(url,title)=>openSite(name,url,t(title));
   siteSearch(name,'videoHint',term=>term?searchVideos(term,1,page.scope||'videoSearch'):resetSite(name));
@@ -478,7 +481,7 @@ function videos() {
     v.kind==='video'?v:siteItem('video',v.id,v.name));
   if (saved.length) {content.append(node('h3',t('favorites')));pageRows(content,saved);}
   recentSection(name);
-  content.append(accountStatus(name),node('p',t('webHelp')));
+
 }
 function cloudLists(tag) {
   nested('netease','',async()=>{
@@ -566,7 +569,7 @@ function onlineMusic() {
     }
     if (musicSource==='netease') searchCloud(term,0,page.scope||'songSearch');else searchAudio(term);
   });
-  $('.siteSearch').prepend(source);
+  $('.musicTabs').append(source);
   if (name==='audius') {
     if (siteResults(name)) return;
     const tags=['Electronic','Hip-Hop/Rap','Jazz','Pop','R&B/Soul','Rock','Classical','Lo-Fi','Ambient','Folk','Reggae','Alternative','Latin','Blues','World','Country','Metal','Punk','Soundtrack','House','Techno','Deep House','Trap','Dubstep'];
@@ -584,5 +587,5 @@ function onlineMusic() {
     pageRows(content,saved,e=>e.kind==='playlist'?openCollection(e):openArtist({id:e.id,name:e.title}));
   }
   recentSection(name);
-  content.append(accountStatus(name),node('p',t('webHelp')),command('siteAccount',()=>website(cloudHome,'netease'),'soft'));
+
 }

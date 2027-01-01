@@ -9,7 +9,7 @@ sealed partial class Reverb
     // requests can use the matching saved session. Redirects are disabled.
     static readonly Dictionary<string, string> catalogPaths = new() {
         ["ranking"]="web-interface/ranking/v2", ["videos"]="web-interface/wbi/search/type", ["video"]="web-interface/view",
-        ["following"]="polymer/web-dynamic/v1/feed/all", ["captions"]="player/v2",
+        ["biliProfile"]="web-interface/nav", ["following"]="polymer/web-dynamic/v1/feed/all", ["captions"]="player/v2",
         ["daily"]="v3/discovery/recommend/songs", ["profile"]="nuser/account/get",
         ["mine"]="user/playlist", ["myCollection"]="v6/playlist/detail",
         ["songs"]="cloudsearch/pc", ["tags"]="playlist/catalogue", ["selections"]="playlist/list",
@@ -24,18 +24,18 @@ sealed partial class Reverb
         var root = doc.RootElement;
         var op = root.GetProperty("op").GetString()!;
         var fields = root.GetProperty("fields").Deserialize<Dictionary<string,string>>()!;
-        var bili = op is "ranking" or "videos" or "video" or "videoStream" or "captions" or "following";
+        var bili = op is "ranking" or "videos" or "video" or "videoStream" or "captions" or "following" or "biliProfile";
         var url = (bili ? "https://api.bilibili.com/x/" : "https://music.163.com/api/") + catalogPaths[op];
         using var form = new FormUrlEncodedContent(fields);
         using var req = new HttpRequestMessage(bili ? HttpMethod.Get : HttpMethod.Post,
             bili ? url + "?" + await form.ReadAsStringAsync() : url);
         if (!bili) req.Content = form;
         req.Headers.Referrer = new Uri(bili ? "https://www.bilibili.com/" : "https://music.163.com/");
-        req.Headers.UserAgent.ParseAdd("Reverb/0.6");
+        req.Headers.UserAgent.ParseAdd("Reverb/0.7");
         using var http = new HttpClient(new HttpClientHandler {
             AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false, UseCookies = false
         }) { MaxResponseContentBufferSize = 8 << 20, Timeout = TimeSpan.FromSeconds(16) };
-        if (op is "songStream" or "videoStream" or "daily" or "profile" or "mine" or "myCollection" or "following") {
+        if (op is "songStream" or "videoStream" or "daily" or "profile" or "mine" or "myCollection" or "following" or "biliProfile") {
             var name = bili ? "bilibili" : "netease";
             if (Accounts.Read(name) is string token)
                 req.Headers.Add("Cookie", Sessions.Scope(name).key + "=" + token);
@@ -89,6 +89,7 @@ sealed partial class Reverb
         var name = Read("provider");
         if (cmd == "forget") {
             if (name == provider) DismissSite(true);
+            challenges.Remove(name);
             Accounts.Forget(name);
             return "ok";
         }

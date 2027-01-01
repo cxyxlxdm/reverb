@@ -25,7 +25,7 @@ sealed partial class Reverb : Form
 
     Reverb()
     {
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.6");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.7");
         Text = "Reverb";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         MinimumSize = new Size(780, 560);
@@ -33,7 +33,7 @@ sealed partial class Reverb : Form
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
         Shown += Start;
-        FormClosed += (_, _) => { StopNative(); offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
+        FormClosed += (_, _) => { challenges.Clear(); StopNative(); offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
     }
 
     async void Start(object? sender, EventArgs e)
@@ -117,6 +117,7 @@ sealed partial class Reverb : Form
                     using (var doc = JsonDocument.Parse(data)) {
                         bool accepted = doc.RootElement.GetProperty("consent").GetInt32() == 1;
                         if (!accepted) {
+                            challenges.Clear();
                             Accounts.Forget("bilibili");
                             Accounts.Forget("netease");
                         }
@@ -144,6 +145,9 @@ sealed partial class Reverb : Form
                     break;
                 case "playback" when consent:
                     value = await Playback(data);
+                    break;
+                case "login" when consent:
+                    value = await Login(data);
                     break;
                 case "website" when consent:
                     value = await Website(data);

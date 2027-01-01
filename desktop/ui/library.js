@@ -316,7 +316,7 @@ function library(key) {
       content.append(grid(state.feeds));
     } else content.append(node('p',t('emptyFeeds')),command('goDiscover',()=>go('discover'),'primary'));
   } else if (section==='notes' || section==='footprints') showNotes(section,content);
-  else if (section==='bilibili') videos();
+  else if (section==='bilibili') videos(heading);
   else if (section==='music') music(heading);
   else if (section==='radio') radio(heading);
   else if (section==='stats') listeningPage(heading);
@@ -394,7 +394,8 @@ async function importMusic() {
   } catch {notice('storage');}
 }
 function music(heading) {
-  heading.append(command('addMusic',importMusic,'primary'));
+  if (musicTab==='online' && musicSource==='netease') heading.append(accountStatus('netease'));
+  else heading.append(command('addMusic',importMusic,'primary'));
   const pages=['online','local','mine'];
   const tabs=group(...pages.map(key=>command(key,()=>{
     playlist='';musicTab=key;refreshView();

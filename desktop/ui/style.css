@@ -251,3 +251,8 @@ dialog>textarea { width:100%;min-height:128px;padding:12px;background:var(--pape
 .siteHeadline { background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 10px;margin:12px 0 }
 .siteHeadline .cover { width:62px }
 .siteHeadline .episode strong { font-size:1.08rem }
+.qrLogin { display:flex;align-items:center;flex-direction:column;gap:12px;padding:16px 12px;text-align:center }
+.qrLogin canvas { border-radius:12px;max-width:100%;image-rendering:pixelated }
+.qrLogin p { margin:0;color:var(--accent) }
+.siteIdentity { gap:10px }
+.musicTabs #musicSource { margin-left:auto }

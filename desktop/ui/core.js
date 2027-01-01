@@ -100,6 +100,7 @@ function group(...children) {
 }
 const sheet = $('#sheet');
 function modal(key,...children) {
+  if (!children.some(c=>c?.classList?.contains('qrLogin'))) activeLogin?.cancel();
   sheet.className = '';
   sheet.replaceChildren(row(node('h2',t(key)),action('close','close',() => sheet.close())),...children);
   if (!sheet.open) sheet.showModal();

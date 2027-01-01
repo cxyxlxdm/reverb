@@ -120,6 +120,7 @@ Object.assign(messages, catalog.labels, {
   loginError:["请先在官网登录，并确认系统钥匙串可用。", "請先在官網登入，並確認系統鑰匙圈可用。", "Sign in first and check your system keyring.", "Connectez-vous et vérifiez le trousseau du système.", "Inicia sesión y comprueba el llavero del sistema."],
   loginSaved:["登录已保存在本机", "登入已儲存於本機", "Sign-in saved on this device", "Connexion enregistrée sur cet appareil", "Sesión guardada en este equipo"],
   forgetLogin:["清除登录", "清除登入", "Clear sign-in", "Effacer la connexion", "Borrar sesión"],
+  qrInfo:['请使用对应的手机 App 扫码。确认后，登录凭据仅保存在本机，可随时清除。','請使用對應的手機 App 掃碼。確認後，登入憑證僅儲存在本機，可隨時清除。','Scan with the provider’s mobile app. Once confirmed, sign-in is saved only on this device. You can clear it anytime.','Scannez avec l’application du service. La connexion confirmée est enregistrée uniquement sur cet appareil et peut être effacée.','Escanea con la aplicación del servicio. La sesión confirmada solo se guarda en este equipo. Puedes borrarla cuando quieras.'],
   rememberLogin:["保存登录", "儲存登入", "Save sign-in", "Enregistrer la connexion", "Guardar sesión"],
   webHelp:["点播使用余音播放器，播放范围由平台决定。在官网登录后，点「收起网页」再选「保存登录」，下次可继续使用。", "點播使用餘音播放器，播放範圍由平台決定。在官網登入後，按「收合網頁」再選「儲存登入」，下次可繼續使用。", "Reverb plays tracks allowed by the provider. After signing in, choose Hide page, then Save sign-in to stay signed in.", "Reverb lit les titres autorisés. Après connexion, choisissez Masquer puis Enregistrer la connexion.", "Reverb reproduce las pistas autorizadas. Tras acceder, pulsa Ocultar y luego Guardar sesión."],
   returnApp:["收起网页", "收合網頁", "Hide page", "Masquer", "Ocultar"],

@@ -22,7 +22,7 @@ def deb(dist):
         control = root / "DEBIAN/control"
         control.parent.mkdir()
         control.write_text("""Package: reverb-desktop
-Version: 0.6.0~preview1
+Version: 0.7.0~preview1
 Architecture: all
 Maintainer: Reverb <noreply@github.com>
 Depends: python3 (>= 3.10), python3-gi, gir1.2-webkit2-4.1, gir1.2-gtk-3.0, libsecret-tools, gir1.2-soup-3.0, gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
@@ -41,7 +41,7 @@ Icon=/usr/lib/reverb-desktop/ui/reverb.svg
 Categories=AudioVideo;Audio;Player;
 Terminal=false
 """, encoding="utf8")
-        path = dist / "reverb-desktop_0.6.0~preview1_all.deb"
+        path = dist / "reverb-desktop_0.7.0~preview1_all.deb"
         subprocess.run(["dpkg-deb", "--root-owner-group", "--build", root, path], check=True)
         with tempfile.TemporaryDirectory() as check:
             subprocess.run(["dpkg-deb", "--extract", path, check], check=True)
@@ -60,6 +60,13 @@ def prepare_ui():
     if UI.exists():
         shutil.rmtree(UI)
     shutil.copytree(BASE / "ui", UI)
+    # The repository's QR encoder is plain ECMAScript apart from these ArkTS
+    # annotations. Keep one implementation and check the shared matrix in CI.
+    qr = (ROOT / "harmony/entry/src/main/ets/util/QrCode.ets").read_text(encoding="utf8")
+    qr = qr.replace("export class ", "class ").replace("private static readonly ", "static ")
+    qr = qr.replace("private static ", "static ").replace("readonly ", "")
+    qr = re.sub(r"(: | as )(?:boolean|number|string|void|QrMatrix)(?:\[\])*(?: \| null)?", "", qr)
+    (UI / "qr.js").write_text(qr, encoding="utf8")
     icon = (ROOT / "site/reverb/icon.png").read_bytes()
     (UI / "icon.png").write_bytes(icon)
     shutil.copyfile(ROOT / "shared/brand/reverb.svg", UI / "reverb.svg")
@@ -110,6 +117,7 @@ def main():
         shutil.copy2(BASE / "linux/provider.py", OUT)
         shutil.copy2(BASE / "linux/playback.py", OUT)
         shutil.copy2(BASE / "linux/sessions.py", OUT)
+        shutil.copy2(BASE / "linux/login.py", OUT)
     else:
         return
     dist = BASE / "dist"

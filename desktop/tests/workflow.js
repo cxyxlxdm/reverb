@@ -44,6 +44,7 @@
     await until(() => privacy.open || $('.tile'),'load');
     if (privacy.open) {
       const site=(cmd,url='https://music.163.com/',provider='netease')=>call('website',JSON.stringify({cmd,url,provider,hide:'Back',end:'Close'}));
+      check(await call('login',JSON.stringify({cmd:'poll',provider:'netease'})).then(()=>false,()=>true),'qr-consent');
       check(await site('validate').then(()=>false,()=>true),'web-consent');
       check(await offlineTool({action:'cancel'}).then(()=>false,()=>true),'offline-consent');
       check(await rendererCall('describe',url).then(()=>false,()=>true),'cast-consent');
@@ -99,6 +100,12 @@
           check(await site('validate',url).then(()=>false,()=>true),'web-host');
         }
         check(await site('validate','https://www.bilibili.com/video/BV1111111111','bilibili')==='ok','web-bili');
+        for (const provider of ['bilibili','netease']) {
+          const login=cmd=>call('login',JSON.stringify({provider,cmd}));
+          check(await login('cancel')==='ok' && await login('poll')==='expired','qr-cancelled');
+        }
+        const matrix=QrCode.encode('hello');
+        check(matrix.size===21 && matrix.modules[0].map(Number).join('')==='111111100101101111111','qr-matrix');
         check(await site('saved')==='no','clean-login');
         await site('prepare');
         check(await site('remember').then(()=>false,()=>true),'no-empty-session');

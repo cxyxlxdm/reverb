@@ -1,0 +1,81 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+sealed partial class Reverb
+{
+    // Only a QR issued by this window can be polled. Never accept a URL or key
+    // from the page. Closing the dialog invalidates even an outstanding request.
+    sealed class Challenge
+    {
+        internal string? Key;
+        internal readonly long Start = Environment.TickCount64;
+    }
+    readonly Dictionary<string, Challenge> challenges = new();
+    async Task<string> Login(string data)
+    {
+        using var input = JsonDocument.Parse(data);
+        var name = input.RootElement.GetProperty("provider").GetString()!;
+        var scope = Sessions.Scope(name);
+        var cmd = input.RootElement.GetProperty("cmd").GetString();
+        if (cmd == "cancel") { challenges.Remove(name); return "ok"; }
+        var bili = name == "bilibili";
+        var begin = cmd == "begin";
+        Challenge? challenge;
+        if (begin) challenges[name] = challenge = new();
+        else if (cmd != "poll" || !challenges.TryGetValue(name, out challenge) ||
+                 challenge.Key == null || Environment.TickCount64 - challenge.Start > 180000)
+            return "expired";
+        var target = bili ? "https://passport.bilibili.com/x/passport-login/web/qrcode/" +
+                (begin ? "generate?source=main-web" : "poll?qrcode_key=" + challenge.Key)
+            : "https://music.163.com/api/login/qrcode/" + (begin ? "unikey" : "client/login");
+        using var req = new HttpRequestMessage(bili ? HttpMethod.Get : HttpMethod.Post, target);
+        if (!bili) {
+            var fields = new Dictionary<string,string> { ["type"]="3" };
+            if (!begin) fields.Add("key",challenge.Key!);
+            req.Content = new FormUrlEncodedContent(fields);
+        }
+        req.Headers.Referrer = new Uri(scope.origin);
+        req.Headers.UserAgent.ParseAdd("Reverb/0.7");
+        using var http = new HttpClient(new HttpClientHandler {
+            AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false, UseCookies = false
+        }) { MaxResponseContentBufferSize = 256 << 10, Timeout = TimeSpan.FromSeconds(12) };
+        using var response = await http.SendAsync(req);
+        response.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        if (!consent || !challenges.TryGetValue(name, out var active) || active != challenge)
+            return "expired";
+        var root = doc.RootElement;
+        if (bili) {
+            if (root.GetProperty("code").GetInt32() != 0) throw new IOException();
+            root = root.GetProperty("data");
+        }
+        if (begin) {
+            var key = root.GetProperty(bili ? "qrcode_key" : "unikey").GetString()!;
+            if (!Regex.IsMatch(key, @"\A[A-Za-z0-9_-]{8,160}\z")) throw new IOException();
+            var qr = bili ? root.GetProperty("url").GetString()! : "https://music.163.com/login?codekey=" + key;
+            var uri = new Uri(qr);
+            if (bili && (uri.Scheme != "https" || uri.Authority != "account.bilibili.com" ||
+                         uri.UserInfo.Length != 0 || !uri.Query.Contains(key))) throw new IOException();
+            challenge.Key = key;
+            return qr;
+        }
+        var code = root.GetProperty("code").GetInt32();
+        if (code == (bili ? 86101 : 801)) return "waiting";
+        if (code == (bili ? 86090 : 802)) return "confirm";
+        challenges.Remove(name);
+        if (code == (bili ? 86038 : 800)) return "expired";
+        if (code != (bili ? 0 : 803)) throw new IOException();
+        var headers = response.Headers.TryGetValues("Set-Cookie", out var values) ? values.ToList() : new List<string>();
+        if (!bili && root.TryGetProperty("cookie", out var raw)) headers.Add(raw.GetString() ?? "");
+        foreach (var header in headers) {
+            var match = Regex.Match(header, @"(?:^|;\s*)" + scope.key + @"=([^;\s,]+)");
+            if (!match.Success) continue;
+            var ttl = Regex.Match(header, @"(?i);\s*max-age=(-?[0-9]+)");
+            long seconds = ttl.Success ? Math.Min(2592000L, long.Parse(ttl.Groups[1].Value)) : 2592000L;
+            Accounts.Save(name, match.Groups[1].Value, DateTimeOffset.UtcNow.ToUnixTimeSeconds() + seconds);
+            return "saved";
+        }
+        throw new IOException();
+    }
+}

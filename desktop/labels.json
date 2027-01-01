@@ -197,5 +197,17 @@
   "shareMoment": "分享此刻",
   "multi": "选择多集",
   "mergeParts": "选择要合并的内容",
-  "backupParts": "选择要备份的内容"
+  "backupParts": "选择要备份的内容",
+  "biliLogin": "关联 B 站账号",
+  "cloudLogin": "扫码登录网易云",
+  "qrRefresh": "刷新二维码",
+  "qrWaiting": "等待扫码",
+  "qrConfirm": "已扫码，请在手机上确认",
+  "qrExpired": "二维码已过期，请刷新",
+  "qrFailed": "登录失败，请重试",
+  "scanCode": "扫码登录",
+  "followingUsers": "我的关注",
+  "activity": "最新动态",
+  "recentSongs": "最近听过",
+  "followedArtists": "关注的歌手"
 }

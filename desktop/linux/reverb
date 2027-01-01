@@ -17,6 +17,7 @@ import renderer
 import provider
 from playback import Playback
 from sessions import Sessions
+from login import Login
 from offline import Offline
 import gi
 gi.require_version("Gtk", "3.0")
@@ -51,7 +52,7 @@ class Redirects(HTTPRedirectHandler):
 
 def fetch(url):
     check_url(url)
-    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.6"}), timeout=20) as stream:
+    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.7"}), timeout=20) as stream:
         data = stream.read(LIMIT + 1)
         if len(data) > LIMIT:
             raise ValueError("RSS too large")
@@ -75,7 +76,7 @@ def store_audio(source, local=False):
     tmp = target.with_suffix(".part")
     try:
         stream = open(source, "rb") if local else build_opener(Redirects).open(
-            Request(source, headers={"User-Agent": "Reverb/0.6"}), timeout=30)
+            Request(source, headers={"User-Agent": "Reverb/0.7"}), timeout=30)
         with closing(stream), tmp.open("xb") as out:
             if not local and stream.headers.get_content_type().startswith(("text/", "image/")):
                 raise ValueError("not audio")
@@ -159,6 +160,7 @@ class Reverb:
         stack.add_named(self.view, "library")
         self.playback = Playback(UI)
         self.accounts = Sessions(HOME)
+        self.login = Login(self.accounts)
         self.website = provider.Website(stack, self.view, self.accounts)
         self.window.add(stack)
         self.view.load_uri(PAGE)
@@ -208,6 +210,7 @@ class Reverb:
             if op == "save":
                 accepted = json.loads(data)["consent"] == 1
                 if not accepted:
+                    self.login.clear()
                     for name in ("bilibili", "netease"):
                         self.accounts.forget(name)
                 tmp = LIBRARY.with_suffix(".tmp")
@@ -227,7 +230,15 @@ class Reverb:
                 return self.reply(ident, None)
             if op == "playback":
                 return self.reply(ident, self.playback.run(data))
+            if op == "login":
+                if json.loads(data)["cmd"] == "cancel":
+                    return self.reply(ident, self.login.run(data))
+                self.pool.submit(self.login.run, data).add_done_callback(lambda job: GLib.idle_add(
+                    self.reply, ident, None if job.exception() else job.result()))
+                return
             if op == "website":
+                if json.loads(data)["cmd"] == "forget":
+                    self.login.clear(json.loads(data)["provider"])
                 return self.website.request(data, lambda value: self.reply(ident, value))
             if op == "offline":
                 args = json.loads(data)
@@ -314,6 +325,7 @@ if __name__ == "__main__":
         partial.unlink(missing_ok=True)
     app = Reverb()
     Gtk.main()
+    app.login.clear()
     app.playback.stop()
     if app.offline:
         app.offline.cancel()
