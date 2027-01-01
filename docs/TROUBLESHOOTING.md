@@ -739,3 +739,4 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H369 | [H-15](TROUBLESHOOTING-H-15.md) | Windows 11 ARM 开始菜单抢占桌面测试焦点 |
 | H370 | [H-15](TROUBLESHOOTING-H-15.md) | Windows 和 Linux 桌面预览读取大 RSS 失败 |
 | H371 | [H-15](TROUBLESHOOTING-H-15.md) | 桌面预览备份的电台与印记无法和 Mac 互通 |
+| H372 | [H-15](TROUBLESHOOTING-H-15.md) | 桌面预览离线时更新检查过于频繁 |
