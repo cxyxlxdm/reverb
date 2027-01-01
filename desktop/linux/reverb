@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 import base64
+import hashlib
 import fcntl
 import json
 import os
@@ -43,7 +44,7 @@ class Redirects(HTTPRedirectHandler):
 
 def fetch(url):
     check_url(url)
-    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.2"}), timeout=20) as stream:
+    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.3"}), timeout=20) as stream:
         data = stream.read(LIMIT + 1)
         if len(data) > LIMIT:
             raise ValueError("RSS too large")
@@ -67,7 +68,7 @@ def store_audio(source, local=False):
     tmp = target.with_suffix(".part")
     try:
         stream = open(source, "rb") if local else build_opener(Redirects).open(
-            Request(source, headers={"User-Agent": "Reverb/0.2"}), timeout=30)
+            Request(source, headers={"User-Agent": "Reverb/0.3"}), timeout=30)
         with closing(stream), tmp.open("xb") as out:
             if not local and stream.headers.get_content_type().startswith(("text/", "image/")):
                 raise ValueError("not audio")
@@ -93,6 +94,38 @@ def import_audio(paths):
         except (OSError, ValueError):
             continue
     return json.dumps(tracks)
+
+
+def reading(payload):
+    folder = HOME / "readings"
+    folder.mkdir(exist_ok=True)
+    if folder.is_symlink():
+        raise ValueError("invalid folder")
+    action = payload["action"]
+    if action == "clear":
+        for item in folder.iterdir():
+            if re.fullmatch(r"[0-9a-f]{64}\.(json|tmp)", item.name):
+                item.unlink()
+        return "ok"
+    path = folder / (hashlib.sha256(payload["key"].encode()).hexdigest() + ".json")
+    if action == "delete":
+        path.unlink(missing_ok=True)
+        return "ok"
+    if action == "load":
+        if path.is_symlink():
+            raise ValueError("invalid file")
+        return path.read_text(encoding="utf8") if path.exists() else ""
+    if action != "save" or len(payload["text"].encode()) > 4 << 20:
+        raise ValueError("invalid reading")
+    tmp = path.with_suffix(".tmp")
+    tmp.unlink(missing_ok=True)
+    try:
+        with tmp.open("x", encoding="utf8") as f:
+            f.write(payload["text"])
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return "ok"
 
 
 class Reverb:
@@ -179,12 +212,17 @@ class Reverb:
                     raise ValueError("invalid link")
                 Gtk.show_uri_on_window(self.window, data, 0)
                 return self.reply(ident, "ok")
+            if op == "reading":
+                return self.reply(ident, reading(json.loads(data)))
             if op == "export":
                 payload = json.loads(data)
-                ext = payload["type"] if payload["type"] in ("opml", "txt") else "json"
+                ext = payload["type"] if payload["type"] in ("opml", "txt", "md", "png") else "json"
                 paths = self.choose(Gtk.FileChooserAction.SAVE, "Reverb." + ext)
                 if paths:
-                    Path(paths[0]).write_text(payload["text"], encoding="utf8")
+                    if ext == "png":
+                        Path(paths[0]).write_bytes(base64.b64decode(payload["text"], validate=True))
+                    else:
+                        Path(paths[0]).write_text(payload["text"], encoding="utf8")
                 return self.reply(ident, "ok" if paths else "")
             if op in ("feed", "download", "music"):
                 if op == "music":

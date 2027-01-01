@@ -35,9 +35,10 @@
     check(atom.episodes[0].media === url.replace('feed.xml','audio.wav'),'atom');
     await until(() => privacy.open || $('.tile'),'load');
     if (privacy.open) {
+      check(await readingFile('load','x').then(()=>false,()=>true),'reading-consent');
       check(await call('feed',url).then(() => false, () => true),'consent');
       const migrated=normalize({consent:1,feeds:[{source:url,title:'Preview 0.1',episodes:[]}],history:[{media:'old',position:12}]});
-      check(migrated.history[0].position===12 && migrated.queue.length===0 && migrated.schemaVersion===2,'migration');
+      check(migrated.history[0].position===12 && migrated.queue.length===0 && migrated.schemaVersion===3,'migration');
       $('#agree').click();
       await until(() => $('.tile'),'catalog');
       const large = url.replace('feed.xml','large.xml');
@@ -97,12 +98,22 @@
       check(state.queue.length===1 && state.queue[0].media===second.media,'dequeue');
       playerPage('chapters');
       await until(()=>$('.cue')?.dataset.cue==='7','chapter-fetch');
+      $('#content [data-action=saveReading]').click();
+      await until(()=>$('#content [data-action=deleteReading]'),'chapter-save');
       playerPage('transcript');
       await until(()=>document.querySelectorAll('.cue').length===2,'vtt-fetch');
       const filter=$('.reading input');
       filter.value='Waves';
       filter.oninput();
       check(document.querySelectorAll('.cue').length===1 && $('.cue.current')?.dataset.cue==='8','vtt-search');
+      $('#content [data-action=saveReading]').click();
+      await until(()=>$('#content [data-action=deleteReading]'),'text-save');
+      $('#content [data-action=atCue]').click();
+      const draft=$('.notebook textarea');
+      draft.value='Unpublished';
+      draft.oninput();
+      check(drafts.get(readingKey(current,'notes')).at===8,'cue-anchor');
+      check(!JSON.stringify(backup()).includes('Unpublished'),'draft-private');
       playerPage();
       annotate();
       $('#sheet input').value='Test note';
@@ -130,6 +141,13 @@
       goBack();
       playerPage();
       check($('#expandedSeek').value==='8' && $('#mainPlay'),'player');
+      playerPage('transcript');
+      await until(()=>$('.cue'),'note-return');
+      $('#content [data-action=notebook]').click();
+      check($('.notebook textarea').value==='Unpublished','draft-return');
+      $('.notebook input').click();
+      check(!$('.notebook [data-action=exportNotes]').disabled && markdown(current,state.notes).includes('## 0:08'),'select-export');
+      if (window.chrome?.webview) playerPage();
       await call('load');
     } else if (current?.title==='From 0.1') {
       check(current.position===12 && state.feeds[0].title==='Preview 0.1' && !audio,'upgrade');
@@ -145,6 +163,15 @@
       check(!audio,'autoplay');
       check(state.favorites.length===1 && state.queue.length===1 && state.notes.length===1 && state.stamps.length===1,'restart');
       check(localUri(current)?.startsWith('file:'),'offline-restart');
+      playerPage('transcript');
+      await until(()=>$('#content [data-action=deleteReading]') && $('.cue.current')?.dataset.cue==='8','text-offline');
+      $('#content [data-action=notebook]').click();
+      check(!$('.notebook textarea').value,'draft-ephemeral');
+      playerPage('chapters');
+      await until(()=>$('.cue')?.dataset.cue==='7','chapter-offline');
+      await readingFile('clear');
+      check(!await readingFile('load',readingKey(current,'chapters')),'reading-clear');
+      goBack();
       await activate($('#play'));
       await until(() => audio.currentTime >= 8.1 && audio.currentTime < 11,'resume');
       $('#play').click();

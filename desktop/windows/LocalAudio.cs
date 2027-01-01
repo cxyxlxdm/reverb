@@ -60,14 +60,52 @@ sealed partial class Reverb
         return JsonSerializer.Serialize(tracks);
     }
 
+    // 稿件与每五秒写一次的播放记录分开。外部输入永远不作为文件名。
+    string Reading(string data)
+    {
+        using var doc = JsonDocument.Parse(data);
+        var payload = doc.RootElement;
+        var action = payload.GetProperty("action").GetString();
+        var folder = Path.Combine(home, "readings");
+        Directory.CreateDirectory(folder);
+        if (File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint)) throw new IOException();
+        if (action == "clear") {
+            foreach (var item in Directory.EnumerateFiles(folder))
+                if (Regex.IsMatch(Path.GetFileName(item), @"\A[0-9a-f]{64}\.(json|tmp)\z")) File.Delete(item);
+            return "ok";
+        }
+        var key = System.Text.Encoding.UTF8.GetBytes(payload.GetProperty("key").GetString()!);
+        var name = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(key));
+        var path = Path.Combine(folder, name + ".json");
+        if (action == "delete") { File.Delete(path); return "ok"; }
+        if (action == "load") {
+            if (!File.Exists(path)) return "";
+            if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new IOException();
+            return File.ReadAllText(path);
+        }
+        if (action != "save") throw new ArgumentException();
+        var text = payload.GetProperty("text").GetString()!;
+        if (System.Text.Encoding.UTF8.GetByteCount(text) > 4 << 20) throw new InvalidDataException();
+        var tmp = Path.ChangeExtension(path, ".tmp");
+        File.Delete(tmp);
+        try {
+            using (var writer = new StreamWriter(new FileStream(tmp, FileMode.CreateNew, FileAccess.Write)))
+                writer.Write(text);
+            File.Move(tmp, path, true);
+        } finally { File.Delete(tmp); }
+        return "ok";
+    }
+
     string Export(string data)
     {
         using var doc = JsonDocument.Parse(data);
-        var ext = doc.RootElement.GetProperty("type").GetString() switch { "opml" => "opml", "txt" => "txt", _ => "json" };
+        var ext = doc.RootElement.GetProperty("type").GetString() switch { "opml" => "opml", "txt" => "txt", "md" => "md", "png" => "png", _ => "json" };
         using var dialog = new SaveFileDialog { FileName = "Reverb." + ext, DefaultExt = ext,
             Filter = ext.ToUpperInvariant() + "|*." + ext };
         if (dialog.ShowDialog(this) != DialogResult.OK) return "";
-        File.WriteAllText(dialog.FileName, doc.RootElement.GetProperty("text").GetString());
+        var text = doc.RootElement.GetProperty("text").GetString()!;
+        if (ext == "png") File.WriteAllBytes(dialog.FileName, Convert.FromBase64String(text));
+        else File.WriteAllText(dialog.FileName, text);
         return "ok";
     }
 }

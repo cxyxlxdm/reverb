@@ -183,6 +183,7 @@ async function clearData(all) {
           await call('delete',id);
           delete files[id];
         }
+        await readingFile('clear');
         const empty={consent:0,feeds:[],history:[]};
         await call('save',JSON.stringify(empty));
         state=empty;
@@ -219,8 +220,11 @@ function settings() {
     link('exportOPML',()=>exportFile('opml')),link('importOPML',()=>importFile('opml'))]);
   panel.append(node('small',t('restoreHelp')));
   block('downloads',[['downloads',node('small',(state.downloads.reduce((n,e)=>n+e.size,0)/1048576).toFixed(1)+' MiB')],
+    link('clearReadings',()=>confirmAction('clearReadings',async()=>{
+      try {await readingFile('clear');transcriptCache.clear();notice('done');} catch {notice('storage');}
+    })),
     link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
-  block('aboutApp',[['brand',node('small','Desktop Preview 0.2')],link('privacyTitle',()=>{
+  block('aboutApp',[['brand',node('small','Desktop Preview 0.3')],link('privacyTitle',()=>{
     modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);

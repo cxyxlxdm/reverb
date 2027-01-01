@@ -212,8 +212,11 @@ function seek(seconds) {
   } else if (Number.isFinite(audio.duration)) audio.currentTime=Math.max(0,Math.min(seconds,audio.duration));
 }
 function replay(e,at) {
+  const keepReading=view==='player' && !audio && current?.media===e.media && ['transcript','chapters','lyrics'].includes(playerTab);
+  const page=playerTab;
   if (!audio || current.media!==e.media) select(e,[e]);
   else if (audio.paused) select(current);
+  if (keepReading && audio) playerPage(page);
   const target=audio;
   if (!target || current?.media!==e.media) return;
   if (target.readyState) seek(at);
@@ -250,49 +253,15 @@ setInterval(updateSleep,1000);
 function parseCues(text) {
   const seconds=value=>String(value).replace(',','.').split(':').reduce((n,p)=>n*60+Number(p),0);
   if (/^[\s]*[\[{]/.test(text)) {
-    const doc=JSON.parse(text);
-    return (doc.chapters||doc.segments||doc).map(c=>({at:seconds(c.startTime??c.start??0),text:c.title||c.body||c.text}));
+    let doc;
+    try {doc=JSON.parse(text);} catch {if (!text.includes('-->')) return [{at:0,text}];}
+    if (doc) return (doc.chapters||doc.segments||doc).map(c=>({at:seconds(c.startTime??c.start??0),text:c.title||c.body||c.text}));
   }
   if (!text.includes('-->')) return [{at:0,text}];
   return text.replace(/\r/g,'').split(/\n\s*\n/).flatMap(block=>{
     const match=block.match(/([\d:.,]+)\s*-->[^\n]*\n([\s\S]+)/);
     return match?[{at:seconds(match[1]),text:match[2].replace(/<[^>]+>/g,'')}]:[];
   });
-}
-async function cues(container,key) {
-  const url=webUrl(current[key]);
-  if (!url) {
-    const times=(current.summary||'').split('\n').filter(s=>/^(\d+:){1,2}\d{2}/.test(s));
-    if (key==='chapters' && times.length) {
-      for (const s of times) container.append(button(s,()=>seek(s.match(/^[\d:]+/)[0].split(':').reduce((n,p)=>n*60+Number(p),0))));
-    } else container.append(node('p',t(key==='chapters'?'noChapters':'emptyList')));
-    return;
-  }
-  container.append(node('p',t('loading')));
-  try {
-    const records=transcriptCache.get(url)||parseCues(await fetchText(url)).filter(c=>c.text && Number.isFinite(c.at)).sort((a,b)=>a.at-b.at);
-    if (!container.isConnected) return;
-    if (transcriptCache.size>=8) transcriptCache.delete(transcriptCache.keys().next().value);
-    transcriptCache.set(url,records);
-    const filter=node('input');
-    filter.type='search';
-    filter.placeholder=t('findText');
-    const lines=node('div');
-    const output=records.map(c=>time(c.at)+'  '+c.text).join('\n');
-    container.replaceChildren(row(filter,command('exportText',async()=>{
-      try {await call('export',JSON.stringify({type:'txt',text:output}));} catch {notice('storage');}
-    })),lines);
-    filter.oninput=()=>{
-      lines.replaceChildren();
-      for (const c of records.filter(c=>matches(filter.value,c.text))) {
-        const el=button(time(c.at)+'   '+c.text,()=>replay(current,c.at),'cue');
-        el.dataset.cue=c.at;
-        lines.append(el);
-      }
-      timeline();
-    };
-    filter.oninput();
-  } catch {container.replaceChildren(node('p',t('network')));}
 }
 function parseLrc(text) {
   const offset=Number(text.match(/\[offset:([+-]?\d+)\]/i)?.[1]||0)/1000;
@@ -347,7 +316,7 @@ function playerPage(key='titlePlayback') {
   playerTab=key;
   navigate('player',t('titlePlayback'),[action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)]);
   const pages=['titlePlayback','details'];
-  if (!current.live && current.transcript) pages.push('transcript');
+  if (!current.live && !current.local && !current.guide && !current.online && !isAudius(current.media)) pages.push('transcript');
   if (current.local) pages.push('lyrics');
   const pane=node('div','','player'+(night?' night':''));
   const box=node('section','','reading');
@@ -369,7 +338,14 @@ function playerPage(key='titlePlayback') {
   else if (key==='details') {
     box.append(node('h2',t('details')),node('p',current.summary||t('noDetails')));
   } else if (key==='notes' || key==='footprints') showNotes(key,box,current.media);
-  else if (key!=='titlePlayback') cues(box,key);
+  else if (key!=='titlePlayback') {
+    cues(box,key);
+    const mini=action('play','play',()=>select(current));
+    mini.id='mainPlay';
+    mini.classList.add('mini');
+    tabs.prepend(mini);
+    updateControls();
+  }
   else {
     box.classList.add('album');
     const cover=button('',()=>annotate(true),'stampCover');

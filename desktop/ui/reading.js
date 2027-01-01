@@ -1,0 +1,213 @@
+'use strict';
+
+// 草稿只在会话内保留。已保存的逐字稿独立存放，避免保存进度时重复写入。
+const drafts=new Map();
+const readingKey=(entry,kind)=>JSON.stringify([kind,entry.guid||entry.media,entry.media]);
+const readingFile=(action,key,text)=>call('reading',JSON.stringify({action,key,text}));
+function cueRecords(text) {
+  const records=parseCues(text).filter(c=>Number.isFinite(c.at) && c.at>=0 &&
+    typeof c.text==='string' && c.text.trim()).sort((a,b)=>a.at-b.at);
+  if (!records.length || records.length>30000) throw Error('invalid transcript');
+  return records;
+}
+async function exportText(type,text) {
+  try {
+    if (await call('export',JSON.stringify({type,text}))) notice('saved');
+  } catch {notice('storage');}
+}
+function plainTitle(text) {
+  return String(text||'').replace(/https?:\/\/\S+/gi,'').replace(/[\r\n]+/g,' ').trim();
+}
+function markdown(entry,records) {
+  const heading=plainTitle(entry.title).replace(/[\\<>*_#\[\]`]/g,'\\$&');
+  const title=heading?'# '+heading+'\n\n':'';
+  return title+[...records].sort((a,b)=>a.at-b.at).map(n=>
+    '## '+time(n.at)+'\n\n    '+n.text.replace(/\r?\n/g,'\n    ')).join('\n\n')+'\n';
+}
+function notebook(box,entry,close) {
+  const key=readingKey(entry,'notes');
+  const position=()=>Math.max(0,Math.floor(audio?.currentTime??entry.position??0));
+  const draft=drafts.get(key)||{at:position(),text:''};
+  const editor=node('textarea'),stamp=node('strong',time(draft.at)),list=node('div');
+  editor.value=draft.text;
+  editor.maxLength=8000;
+  editor.placeholder=t('note');
+  label(editor,'notebook');
+  const pin=at=>{
+    draft.at=at;
+    drafts.set(key,draft);
+    stamp.textContent=time(at);
+    editor.focus();
+  };
+  const commit=command('saveNote',async()=>{
+    const text=editor.value.trim();
+    if (!text || commit.disabled) return;
+    commit.disabled=true;
+    const record={id:crypto.randomUUID(),date:Date.now(),entry:{...entry},text,at:draft.at};
+    state.notes.unshift(record);
+    if (!await save()) {
+      state.notes=state.notes.filter(n=>n!==record);
+      commit.disabled=false;
+      return;
+    }
+    if (editor.value.trim()===text) {
+      drafts.delete(key);
+      editor.value='';
+      draft.text='';
+    }
+    renderList();
+    editor.oninput();
+  },'primary');
+  editor.oninput=()=>{
+    if (!drafts.has(key)) draft.at=position();
+    draft.text=editor.value;
+    stamp.textContent=time(draft.at);
+    if (draft.text) drafts.set(key,draft);
+    commit.disabled=!draft.text.trim();
+  };
+  editor.onkeydown=e=>{
+    if (e.isComposing || !(e.ctrlKey || e.metaKey)) return;
+    if (e.key==='Enter') {e.preventDefault();commit.click();}
+    if (e.shiftKey && e.key.toLowerCase()==='t') {e.preventDefault();pin(position());}
+  };
+  commit.disabled=!draft.text.trim();
+  function renderList() {
+    const rows=state.notes.filter(n=>readingKey(n.entry,'notes')===key).sort((a,b)=>a.at-b.at);
+    const selected=new Set();
+    const publish=command('exportNotes',()=>exportText('md',markdown(entry,selected)),'soft');
+    publish.disabled=true;
+    list.replaceChildren();
+    for (const note of rows) {
+      const input=node('input');
+      input.type='checkbox';
+      label(input,'chooseNote');
+      input.onchange=()=>{
+        if (input.checked) selected.add(note); else selected.delete(note);
+        publish.disabled=!selected.size;
+      };
+      list.append(row(button(time(note.at)+'  '+note.text,()=>replay(entry,note.at),'record'),input));
+    }
+    if (rows.length) list.append(publish);
+  }
+  renderList();
+  box.replaceChildren(row(node('h2',t('notebook')),action('hideNotes','close',close)),
+    row(stamp,command('anchor',()=>pin(position()))),editor,row(node('small',t('draft')),commit),list);
+  return pin;
+}
+async function cues(container,kind) {
+  const entry=current;
+  const key=readingKey(entry,kind);
+  const url=webUrl(entry[kind]);
+  const transcript=kind==='transcript';
+  const valid=()=>container.isConnected && current===entry;
+  const page=node('div','','reader'),side=node('section','','notebook'),tools=node('div','','readerTools');
+  const body=node('div','','lines');
+  const toggle=action('notebook','note',()=>showNotesPanel(side.hidden));
+  let pin;
+  function showNotesPanel(open) {
+    side.hidden=!open;
+    toggle.classList.toggle('active',open);
+    if (open && !pin) pin=notebook(side,entry,()=>showNotesPanel(false));
+  }
+  container.classList.add('split');
+  page.append(tools,body);
+  container.append(page,side);
+  showNotesPanel(false);
+  const filter=node('input');
+  filter.type='search';
+  filter.placeholder=t('findText');
+  const input=node('input');
+  input.type='file';
+  input.accept='.vtt,.srt,.txt,.json';
+  const importButton=action('importText','plus',()=>input.click());
+  input.onchange=async()=>{
+    const file=input.files[0];
+    if (!file) return;
+    try {
+      if (file.size>4*1024**2) throw Error();
+      const raw=await file.text();
+      const records=cueRecords(raw);
+      if (!valid()) return;
+      const replace=()=>persist(raw,records);
+      if (offline) confirmAction('importText',replace,t('replaceText')); else await replace();
+    } catch {notice('badReading');}
+    finally {input.value='';}
+  };
+  let offline=false;
+  async function persist(raw,records) {
+    if (!valid()) return;
+    try {
+      await readingFile('save',key,raw);
+      if (!valid()) return;
+      offline=true;
+      render(raw,records);
+      notice('saved');
+    } catch {notice('storage');}
+  }
+  function empty(reason) {
+    tools.replaceChildren(row(node('strong',entry.title),...(transcript?[importButton,toggle]:[])));
+    body.replaceChildren(node('p',t(reason)));
+    if (transcript && reason!=='readingHelp') body.append(node('p',t('readingHelp')));
+  }
+  function render(raw,records) {
+    const controls=[];
+    if (transcript) controls.push(importButton,toggle);
+    if (raw) controls.push(offline?action('deleteReading','close',()=>confirmAction('deleteReading',async()=>{
+      try {
+        await readingFile('delete',key);
+        transcriptCache.delete(url);
+        if (valid()) {offline=false;empty('emptyList');}
+      } catch {notice('storage');}
+    })):action('saveReading','download',()=>persist(raw,records)));
+    controls.push(button('TXT',()=>exportText('txt',records.map(c=>time(c.at)+'  '+c.text).join('\n'))),
+      button('MD',()=>exportText('md',markdown(entry,records))));
+    tools.replaceChildren(row(filter,...controls));
+    if (offline) tools.append(node('small',t('offlineText')));
+    filter.oninput=()=>{
+      const shown=records.filter(c=>matches(filter.value,c.text));
+      body.replaceChildren();
+      let count=0;
+      function more() {
+        for (const cue of shown.slice(count,count+160)) {
+          const el=button(time(cue.at)+'   '+cue.text,()=>replay(entry,cue.at),'cue');
+          el.dataset.cue=cue.at;
+          const line=row(el);
+          if (transcript) line.append(action('atCue','note',()=>{showNotesPanel(true);pin(cue.at);}));
+          body.append(line);
+        }
+        count+=160;
+        if (count<shown.length) {
+          const next=command('more',()=>{next.remove();more();});
+          body.append(next);
+        }
+        timeline();
+      }
+      more();
+      if (!shown.length) body.append(node('p',t('noMatch')));
+    };
+    filter.oninput();
+  }
+  body.append(node('p',t('loading')));
+  try {
+    const local=await readingFile('load',key);
+    if (!valid()) return;
+    if (local) {
+      offline=true;
+      return render(local,cueRecords(local));
+    }
+    if (!url) {
+      if (!transcript) {
+        const times=(entry.summary||'').split('\n').filter(s=>/^(\d+:){1,2}\d{2}/.test(s));
+        if (times.length) return render('',times.map(s=>({
+          at:s.match(/^[\d:]+/)[0].split(':').reduce((n,p)=>n*60+Number(p),0),text:s.replace(/^[\d:]+\s*/,'')||s})));
+      }
+      return empty(transcript?'readingHelp':'noChapters');
+    }
+    const raw=transcriptCache.get(url)||await fetchText(url);
+    if (!valid()) return;
+    const records=cueRecords(raw);
+    if (transcriptCache.size>=8) transcriptCache.delete(transcriptCache.keys().next().value);
+    transcriptCache.set(url,raw);
+    render(raw,records);
+  } catch {if (valid()) empty(offline?'badReading':'network');}
+}

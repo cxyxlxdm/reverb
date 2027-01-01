@@ -25,7 +25,7 @@ sealed partial class Reverb : Form
 
     Reverb()
     {
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.2");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.3");
         Text = "Reverb";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         MinimumSize = new Size(780, 560);
@@ -142,6 +142,9 @@ sealed partial class Reverb : Form
                         @"\Ahttps://(?:www\.bilibili\.com/video/BV[A-Za-z0-9]{10}|search\.bilibili\.com/all\?keyword=[^\s]+|music\.163\.com/\#/search/m/\?s=[^\s]+)\z")) break;
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(data) { UseShellExecute = true });
                     value = "ok";
+                    break;
+                case "reading" when consent:
+                    value = Reading(data);
                     break;
                 case "export" when consent:
                     value = Export(data);

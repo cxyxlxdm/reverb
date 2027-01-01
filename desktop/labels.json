@@ -180,5 +180,19 @@
   "netease": "网易云",
   "tracks": "我喜欢的音乐",
   "songFilter": "搜索曲名或歌手",
-  "titleRadio": "电台"
+  "titleRadio": "电台",
+  "notebook": "我的笔记",
+  "anchor": "插入当前时间",
+  "draft": "切集后保留草稿",
+  "saveNote": "保存笔记",
+  "atCue": "用这句的时间写笔记",
+  "hideNotes": "收起笔记栏",
+  "chooseNote": "选择导出的笔记",
+  "exportNotes": "导出所选笔记为 Markdown",
+  "channel": "频道",
+  "unknownChannel": "未知频道",
+  "emptyStats": "还没有收听记录",
+  "shareImage": "分享图片",
+  "saveImage": "保存图片",
+  "shareMoment": "分享此刻"
 }
