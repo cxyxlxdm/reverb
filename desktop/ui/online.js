@@ -33,7 +33,7 @@ function directory() {
   const search=term=>load(async()=>{
     const query=new URLSearchParams({limit:'25',order:'clickcount',reverse:'true',hidebroken:'true'});
     if (term) query.set('name',term);
-    else query.set('countrycode',state.prefs.region.toUpperCase());
+    else query.set('countrycode',catalogRegion().toUpperCase());
     for (const host of ['de1','de2']) {
       try {
         const data=await fetchData('https://'+host+'.api.radio-browser.info/json/stations/search?'+query);

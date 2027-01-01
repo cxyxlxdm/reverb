@@ -10,9 +10,6 @@
 :root.blue { --accent:#2e6e99;--fill:#2e6e99 }
 :root.red { --accent:#ab4746;--fill:#ab4746 }
 :root.green { --accent:#4a772b;--fill:#4a772b }
-:root.size12 { font-size:12px }
-:root.size16 { font-size:16px }
-:root.size18 { font-size:18px }
 :root.dark { color-scheme:dark }
 @media(prefers-color-scheme:dark) { :root.system { color-scheme:dark } }
 :root.dark,body:has(.night) {

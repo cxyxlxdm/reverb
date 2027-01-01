@@ -14,6 +14,11 @@
     localize();
     const keys=preferenceModel().form.groups.flatMap(g=>g.rows.map(r=>r.key));
     if (new Set(keys).size!==keys.length) throw Error('duplicate-control');
+    const form=preferenceModel().form.groups.flatMap(g=>g.rows);
+    if (form[0].kind!=='segments' || form.find(r=>r.key==='region').options.length!==12 ||
+        form.find(r=>r.key==='fontScale').options.join()!=='85%,90%,95%,100%,105%,110%,115%,120%,125%,130%')
+      throw Error('settings-options');
+    if (normalize({feeds:[],history:[],prefs:{size:'16'}}).prefs.fontScale!==115) throw Error('upgrade-size');
     const restored=current;
     musicTab='local';
     go('music');
@@ -46,6 +51,13 @@
     await wait(()=>state.prefs.theme==='light','native-combo');
     if (!document.documentElement.classList.contains('light') || view!=='discover' || current?.media!==track)
       throw Error('main-state');
+    preferenceEvent({key:'fontScale',value:9});
+    if (state.prefs.fontScale!==130 || parseFloat(getComputedStyle(document.documentElement).fontSize)<16)
+      throw Error('font-scale');
+    preferenceEvent({key:'fontScale',value:3});
+    preferenceEvent({key:'language',value:4});
+    if (await settings()!=='updated' || document.documentElement.lang!=='fr') throw Error('localize');
+    preferenceEvent({key:'language',value:3});
     await save();
     await closePreferences();
     if (await settings()!=='opened') throw Error('reopen');

@@ -123,26 +123,41 @@ function previewPreferences(form) {
   }
   const top=dialog.scrollTop,focus=document.activeElement?.dataset.preference;
   dialog.replaceChildren(row(node('h2',form.title),action('close','close',closePreferences)));
-  for (const group of form.groups) {
+  for (const section of form.groups) {
     const card=node('div','','settingsBox');
-    dialog.append(node('h3',group.label),card);
-    for (const item of group.rows) {
+    dialog.append(node('h3',section.label),card);
+    for (const item of section.rows) {
       const {key,kind,value}=item;
       const change=value=>preferenceEvent({key,value});
       let field;
       if (kind==='choice') field=picker(item.options.map((text,i)=>[String(i),text]),value,v=>change(+v),key);
-      else if (kind==='toggle') {
+      else if (kind==='segments') {
+        field=group(...item.options.map((name,i)=>button(name,()=>{
+          if (i!==value && confirm(item.confirm+' · '+name)) change(i);
+        },i===value?'active':'')));
+        card.append(field);
+        continue;
+      } else if (kind==='routes') {
+        field=picker([['',item.label],...item.options.map((name,i)=>[String(i),name])],'',v=>{if (v) change(+v);},key);
+      } else if (kind==='slider') {
+        const slider=node('input'),text=node('span',item.options[value]);
+        slider.type='range';slider.min=0;slider.max=item.options.length-1;slider.value=value;
+        slider.setAttribute('aria-label',item.label);
+        slider.oninput=()=>{text.textContent=item.options[slider.value];};
+        slider.onchange=()=>change(+slider.value);
+        field=group(text,slider);
+      } else if (kind==='toggle') {
         field=node('input');
         field.type='checkbox';
         field.checked=value;
         field.onchange=()=>change(field.checked);
       } else if (kind==='text') field=node('small',value);
-      else field=action(key,'right',()=>change(null));
+      else field=action(key.slice('action.'.length),'right',()=>change(null));
       field.dataset.preference=key;
       field.setAttribute('aria-label',item.label);
       card.append(row(node('span',item.label),field));
     }
-    if (group.help) dialog.append(node('small',group.help));
+    if (section.help) dialog.append(node('small',section.help));
   }
   if (!dialog.open) dialog.showModal();
   dialog.querySelector('[data-preference="'+focus+'"]')?.focus({preventScroll:true});

@@ -59,7 +59,7 @@ function discover(term=query) {
   $('#query').value=query;
   navigate('discover',t('discover'),[action('refresh','refresh',()=>discover()),action('mix','shuffle',mix)]);
   const request=generation;
-  const region=state.prefs.region;
+  const region=catalogRegion();
   if (!term) {
     const pending=state.history.filter(e=>e.position>=10 && e.total && e.position<=e.total*.95 && !state.played.includes(e.media)).slice(0,15);
     if (pending.length) {
@@ -83,7 +83,7 @@ function discover(term=query) {
   const results=node('div');
   content.append(header,results);
   const localShows=term ? unique([...state.feeds,...Object.values(catalog.seeds).flat()].filter(s=>matches(term,s.title,s.author)),'source')
-    : catalog.seeds[region+':'+genre] || [];
+    : catalog.seeds[seedRegion()+':'+genre] || [];
   const localEpisodes=term?allEpisodes().filter(e=>matches(term,e.title,e.show)):[];
   function render(shows,items) {
     results.replaceChildren();
@@ -107,7 +107,7 @@ function discover(term=query) {
 async function mix() {
   const items=allEpisodes().filter(e=>!state.played.includes(e.media));
   if (items.length) return select(items[Math.floor(Math.random()*items.length)],items);
-  const shows=catalog.seeds[state.prefs.region+':0'];
+  const shows=catalog.seeds[seedRegion()+':0'];
   await openFeed(shows[Math.floor(Math.random()*shows.length)]);
 }
 async function openFeed(show,add=false,refresh=false) {

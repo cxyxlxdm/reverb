@@ -42,6 +42,33 @@ class Preferences(Gtk.Window):
         if not self.updating:
             self.notify(key, widget.get_active())
 
+    def scenes(self, spec):
+        strip = Gtk.Box(spacing=2, homogeneous=True, margin=3)
+
+        def select(button, index):
+            if self.updating or not button.get_active():
+                return
+            dialog = Gtk.MessageDialog(transient_for=self, modal=True, destroy_with_parent=True,
+                                       text=spec["confirm"], secondary_text=spec["options"][index])
+            dialog.add_button(spec["cancel"], Gtk.ResponseType.CANCEL)
+            dialog.add_button(spec["accept"], Gtk.ResponseType.OK)
+            accepted = dialog.run() == Gtk.ResponseType.OK
+            dialog.destroy()
+            if accepted:
+                self.notify(spec["key"], index)
+            else:
+                self.updating = True
+                strip.get_children()[strip.selected].set_active(True)
+                self.updating = False
+
+        for i, name in enumerate(spec["options"]):
+            button = Gtk.RadioButton.new_with_label_from_widget(strip.get_children()[0] if i else None, name)
+            button.set_mode(False)
+            button.set_size_request(-1, 44)
+            button.connect("toggled", select, i)
+            strip.add(button)
+        return strip
+
     def build(self, groups):
         for child in self.form.get_children():
             child.destroy()
@@ -55,6 +82,10 @@ class Preferences(Gtk.Window):
             self.form.pack_start(card, False, False, 0)
             for i, spec in enumerate(group["rows"]):
                 key, kind = spec["key"], spec["kind"]
+                if kind == "segments":
+                    self.controls[key] = self.scenes(spec)
+                    card.pack_start(self.controls[key], False, False, 0)
+                    continue
                 row = Gtk.Box(spacing=12, margin_start=14, margin_end=14)
                 row.set_size_request(-1, 46)
                 label = Gtk.Label(label=spec["label"], xalign=0, wrap=True, max_width_chars=26)
@@ -64,6 +95,23 @@ class Preferences(Gtk.Window):
                     for text in spec["options"]:
                         control.append_text(text)
                     control.connect("changed", self.change, key)
+                elif kind == "slider":
+                    control = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, len(spec["options"])-1, 1)
+                    control.set_size_request(225, -1)
+                    control.set_value_pos(Gtk.PositionType.LEFT)
+                    control.set_digits(0)
+                    control.connect("format-value", lambda _, n, values=spec["options"]: values[round(n)])
+                    control.connect("value-changed", lambda w, k=key: None if self.updating else self.notify(k, round(w.get_value())))
+                elif kind == "routes":
+                    control = Gtk.MenuButton()
+                    control.set_relief(Gtk.ReliefStyle.NONE)
+                    menu = Gtk.Menu()
+                    for index, text in enumerate(spec["options"]):
+                        item = Gtk.MenuItem(label=text)
+                        item.connect("activate", lambda _, j=index, k=key: self.notify(k, j))
+                        menu.append(item)
+                    menu.show_all()
+                    control.set_popup(menu)
                 elif kind == "toggle":
                     control = Gtk.Switch()
                     control.connect("notify::active", lambda w, _, k=key: self.change(w, k))
@@ -103,6 +151,8 @@ class Preferences(Gtk.Window):
             #reverb-preferences separator {{background:{edge};min-height:1px;}}
             #reverb-preferences button {{background:{panel};border-color:{edge};color:{ink};box-shadow:none;text-shadow:none;}}
             #reverb-preferences button:hover {{background:{edge};}}
+            #reverb-preferences button.radio:checked {{background:alpha({accent},.16);border-color:transparent;}}
+            #reverb-preferences scale highlight {{background:{accent};}}
             #reverb-preferences switch:checked {{background:{accent};}}
             """
             self.styles.load_from_data(css.encode())
@@ -121,6 +171,11 @@ class Preferences(Gtk.Window):
                     w = self.controls[row["key"]]
                     if row["kind"] in ("choice", "toggle"):
                         w.set_active(row["value"])
+                    elif row["kind"] == "segments":
+                        w.selected = row["value"]
+                        w.get_children()[w.selected].set_active(True)
+                    elif row["kind"] == "slider":
+                        w.set_value(row["value"])
                     elif row["kind"] == "text":
                         w.set_text(row["value"])
         finally:

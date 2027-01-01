@@ -1,9 +1,21 @@
 'use strict';
 
 const themes=['system','light','dark','white'], accents=['celadon','blue','red','green'];
+const regions=['auto','cn','hk','tw','us','jp','kr','gb','sg','au','ca','de'];
+function catalogRegion() {
+  if (state.prefs.region!=='auto' && regions.includes(state.prefs.region)) return state.prefs.region;
+  let country;
+  // WebKitGTK may report C or POSIX when no desktop locale has been set.
+  try {country=new Intl.Locale(navigator.language).maximize().region?.toLowerCase();} catch {}
+  return regions.includes(country)?country:systemLocale<2?'cn':'us';
+}
+// Only the bundled fallback is split into Chinese / English collections.
+function seedRegion() {return ['cn','hk','tw'].includes(catalogRegion())?'cn':'us';}
+const fontScales=Array.from({length:10},(_,i)=>85+i*5);
 function applyTheme() {
-  const {theme,accent,size}=state.prefs;
-  document.documentElement.className=theme+' '+accent+' size'+size;
+  const {theme,accent,fontScale}=state.prefs;
+  document.documentElement.className=theme+' '+accent;
+  document.documentElement.style.fontSize=(13*(fontScales.includes(fontScale)?fontScale:100)/100)+'px';
   $('#artwork').dataset.media='';
 }
 function pref(key,value) {
@@ -27,7 +39,7 @@ function pref(key,value) {
   if (!enabled(tab)) tab='library';
   applyTheme();
   if (key==='scene' || !layout().includes(tab)) {save();go(home());}
-  else if (sheet.open || ['theme','accent','size','speed','autoRefresh','autoCheck'].includes(key)) save();
+  else if (sheet.open || ['theme','accent','fontScale','speed','autoRefresh','autoCheck'].includes(key)) save();
   else changed();
 }
 function layoutEditor() {
@@ -270,7 +282,7 @@ function preferenceModel() {
     const values=pairs.map(o=>String(o[0]));
     handlers.set(key,index=>{
       if (Number.isInteger(index) && values[index]!==undefined)
-        pref(key,key==='skipBack'||key==='skipAhead'?Number(values[index]):values[index]);
+        pref(key,['skipBack','skipAhead','fontScale'].includes(key)?Number(values[index]):values[index]);
     });
     return {key,label:t(title),kind:'choice',options:pairs.map(o=>o[1]),value:Math.max(0,values.indexOf(String(p[key])))};
   }
@@ -284,27 +296,35 @@ function preferenceModel() {
     return {key,label:t(title),kind:'action'};
   }
   const info=(key,value)=>({key,label:t(key),kind:'text',value});
-  const skips=[5,10,15,20,30,45,60].map(n=>[n,n+' '+t('seconds')]);
+  const skips=(key,options)=>choice(key,[...new Set([...options,p[key]])].map(n=>[n,n+' '+t('seconds')]));
+  const available=routes.filter(enabled);
+  handlers.set('quickAccess',index=>{
+    const route=available[index];
+    if (route) {closePreferences();go(route);}
+  });
+  group('scene',[{...choice('scene',Object.keys(scenes)),kind:'segments',confirm:t('switchScene'),
+    accept:t('switchNow'),cancel:t('cancel')},link('custom',layoutEditor),
+    {key:'quickAccess',label:t('quickAccess'),kind:'routes',options:available.map(t)}]);
   group('appearance',[choice('theme',themes),choice('accent',accents),
     choice('language',[['system',t('system')],...locales.map((id,i)=>[id,['简体中文','繁體中文','English','Français','Español'][i]])]),
-    choice('size',[12,14,16,18].map(n=>[n,n+' px']))]);
-  group('content',[choice('region',['cn','us']),choice('scene',Object.keys(scenes)),link('custom',layoutEditor),
+    {...choice('fontScale',fontScales.map(n=>[n,n+'%']),'size'),kind:'slider'}]);
+  group('content',[choice('region',regions.map(key=>[key,t('country_'+key)])),
     toggle('onlineCatalog'),toggle('autoRefresh'),toggle('art')]);
   const accounts=[];
   if (p.bilibili) accounts.push(link('bilibili',()=>accountPanel('bilibili')));
   if (p.music) accounts.push(link('netease',()=>accountPanel('netease')));
   if (accounts.length) group('accounts',accounts);
-  group('play',[choice('speed',speedOptions.map(s=>[s,s]),'defaultSpeed'),choice('skipBack',skips),choice('skipAhead',skips),
+  group('play',[choice('speed',speedOptions.map(s=>[s,s]),'defaultSpeed'),skips('skipBack',[5,10,15,30]),skips('skipAhead',[15,30,45,60]),
     ...(casting?[link('cast',()=>castPanel())]:[])]);
   group('footprints',[link('footprints',()=>{tab='library';library('footprints');})]);
   group('backup',[link('exportBackup',()=>exportFile('json')),link('importBackup',()=>importFile('json')),
     link('exportOPML',()=>exportFile('opml')),link('importOPML',()=>importFile('opml'))],t('restoreHelp'));
-  group('pairing',[link('pairing',pairing)]);
-  group('downloads',[info('downloads',(state.downloads.reduce((n,e)=>n+e.size,0)/1048576).toFixed(1)+' MiB'),
+  group('localNetwork',[link('pairing',pairing)]);
+  group('storageGroup',[info('downloads',(state.downloads.reduce((n,e)=>n+e.size,0)/1048576).toFixed(1)+' MiB'),
     link('clearReadings',()=>confirmAction('clearReadings',async()=>{
       try {await readingFile('clear');transcriptCache.clear();notice('done');} catch {notice('storage');}
     })),link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
-  group('settingsSwitch',[toggle('radio'),toggle('music'),toggle('bilibili')]);
+  group('features',[toggle('radio'),toggle('music'),toggle('bilibili')]);
   group('updates',[toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true))]);
   group('aboutApp',[info('brand','Desktop Preview 0.7 · 2'),link('privacyTitle',()=>{
     modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),node('p',t('devicesPrivacy')),node('p',t('localTools')),

@@ -166,7 +166,7 @@ function defaults() {
   return {schemaVersion:6,siteRecent:[],sitePins:[],tombstones:[],consent:1,feeds:[],history:[],favorites:[],queue:[],notes:[],stamps:[],played:[],
     downloads:[],tracks:[],lists:[],lyrics:[],stations:[],videos:[],searches:[],stats:[],listenStats:[],
     deviceId:Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),prefs:{
-      theme:'system',accent:'celadon',size:'14',region:systemLocale<2?'cn':'us',language:'system',
+      theme:'system',accent:'celadon',fontScale:100,region:'auto',language:'system',
       autoRefresh:false,autoCheck:false,onlineCatalog:false,art:false,scene:'daily',layouts:{},homes:{},skipBack:15,skipAhead:15,
       speed:'1×',volume:1,mode:'order',collapsed:false,bilibili:true,radio:true,music:true
     }};
@@ -182,6 +182,9 @@ function normalize(value) {
   }
   if (/^[a-f0-9]{32}$/.test(value.deviceId)) result.deviceId=value.deviceId;
   result.prefs = {...result.prefs,...value.prefs};
+  if (value.prefs?.size && !value.prefs.fontScale)
+    result.prefs.fontScale=({12:90,14:100,16:115,18:130})[value.prefs.size]||100;
+  delete result.prefs.size;
   return result;
 }
 function save() {

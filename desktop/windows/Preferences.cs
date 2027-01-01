@@ -31,7 +31,14 @@ sealed partial class Reverb
         }
         var panel = preferences!;
         panel.Apply(spec);
-        if (create) panel.Show(this);
+        if (create) {
+            var area = Screen.FromControl(this).WorkingArea;
+            panel.MinimumSize = new Size(Math.Min(panel.MinimumSize.Width, area.Width), Math.Min(panel.MinimumSize.Height, area.Height));
+            int w = Math.Min(area.Width, panel.Width), h = Math.Min(area.Height, panel.Height);
+            panel.SetBounds(Math.Clamp(Left + (Width - w) / 2, area.Left, area.Right - w),
+                            Math.Clamp(Top + (Height - h) / 2, area.Top, area.Bottom - h), w, h);
+            panel.Show(this);
+        }
         if (raise) {
             if (panel.WindowState == FormWindowState.Minimized) panel.WindowState = FormWindowState.Normal;
             panel.Activate();
@@ -67,7 +74,7 @@ sealed partial class Reverb
         {
             notify = send;
             heading = new Font(Font, FontStyle.Bold);
-            StartPosition = FormStartPosition.CenterParent;
+            StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.Dpi;
             MinimumSize = SizeFromClientSize(new Size(460, 560));
@@ -91,7 +98,8 @@ sealed partial class Reverb
             Text = spec.GetProperty("title").GetString();
             var groups = spec.GetProperty("groups").EnumerateArray().ToArray();
             string layout = JsonSerializer.Serialize(groups.Select(g => g.GetProperty("rows").EnumerateArray()
-                .Select(r => r.GetProperty("label").GetString())));
+                .Select(r => new { key = r.GetProperty("key").GetString(), label = r.GetProperty("label").GetString(),
+                    options = r.TryGetProperty("options", out var list) ? list.GetRawText() : "" })));
             updating = true;
             try {
                 if (layout != signature) {
@@ -102,11 +110,27 @@ sealed partial class Reverb
                 BackColor = dark ? Color.FromArgb(36, 36, 36) : Color.FromArgb(245, 245, 245);
                 ForeColor = dark ? Color.WhiteSmoke : Color.FromArgb(32, 32, 32);
                 var card = dark ? Color.FromArgb(50, 50, 50) : Color.White;
+                var accent = ColorTranslator.FromHtml(spec.GetProperty("accent").GetString()!);
                 foreach (var group in groups) {
                     foreach (var row in group.GetProperty("rows").EnumerateArray()) {
                         var field = fields[row.GetProperty("key").GetString()!];
                         field.Parent!.BackColor = card;
                         switch (field) {
+                            case TrackBar slider:
+                                slider.Value = row.GetProperty("value").GetInt32();
+                                slider.BackColor = card;
+                                ((Label)slider.Tag!).Text = row.GetProperty("options")[slider.Value].GetString();
+                                break;
+                            case TableLayoutPanel segments:
+                                int selected = row.GetProperty("value").GetInt32();
+                                foreach (RadioButton b in segments.Controls) {
+                                    b.Checked = b.TabIndex == selected;
+                                    b.TabStop = b.Checked;
+                                    b.FlatAppearance.CheckedBackColor = Color.FromArgb(
+                                        (card.R * 4 + accent.R) / 5, (card.G * 4 + accent.G) / 5, (card.B * 4 + accent.B) / 5);
+                                    b.ForeColor = b.Checked && !dark ? accent : ForeColor;
+                                }
+                                break;
                             case ComboBox combo:
                                 combo.BackColor = card;
                                 combo.ForeColor = ForeColor;
@@ -124,6 +148,26 @@ sealed partial class Reverb
             } finally { updating = false; }
         }
 
+        Control Scenes(JsonElement row, string key)
+        {
+            var choices = row.GetProperty("options").EnumerateArray().Select(s => s.GetString()!).ToArray();
+            var prompt = row.GetProperty("confirm").GetString();
+            var strip = new TableLayoutPanel { RowCount = 1, ColumnCount = choices.Length, Dock = DockStyle.Fill };
+            foreach (var name in choices) {
+                int index = strip.Controls.Count;
+                strip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / choices.Length));
+                var option = new RadioButton { Text = name, Appearance = Appearance.Button, TabIndex = index,
+                    FlatStyle = FlatStyle.Flat, AutoCheck = false, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
+                option.FlatAppearance.BorderSize = 0;
+                option.Click += (_, _) => {
+                    if (!option.Checked && MessageBox.Show(this, name, prompt, MessageBoxButtons.OKCancel,
+                        MessageBoxIcon.Question) == DialogResult.OK) notify(key, index);
+                };
+                strip.Controls.Add(option);
+            }
+            return strip;
+        }
+
         void Build(JsonElement[] groups)
         {
             var focus = fields.FirstOrDefault(kv => kv.Value.ContainsFocus).Key ?? "theme";
@@ -135,7 +179,7 @@ sealed partial class Reverb
                 while (scroll.Controls.Count > 0) scroll.Controls[0].Dispose();
                 int Px(int n) => LogicalToDeviceUnits(n);
                 int y = Px(18), margin = Px(18);
-                int width = scroll.ClientSize.Width - 2 * margin - (scroll.VerticalScroll.Visible ? 0 : SystemInformation.VerticalScrollBarWidth);
+                int width = scroll.ClientSize.Width - 2 * margin;
                 foreach (var group in groups) {
                     var caption = new Label {
                         Text = group.GetProperty("label").GetString(), Font = heading, AutoSize = true,
@@ -150,6 +194,19 @@ sealed partial class Reverb
                             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
                         Control control;
                         switch (row.GetProperty("kind").GetString()) {
+                            case "segments":
+                                control = Scenes(row, key);
+                                break;
+                            case "slider":
+                                var percent = new Label { Width = Px(47), Height = line.Height, Left = width - Px(242),
+                                    Anchor = AnchorStyles.Top | AnchorStyles.Right, TextAlign = ContentAlignment.MiddleRight };
+                                line.Controls.Add(percent);
+                                var slider = new TrackBar { Minimum = 0, Maximum = row.GetProperty("options").GetArrayLength() - 1,
+                                    Tag = percent, LargeChange = 1, Width = Px(176), TickStyle = TickStyle.None,
+                                    AutoSize = false, Height = Px(26) };
+                                slider.ValueChanged += (_, _) => { if (!updating) notify(key, slider.Value); };
+                                control = slider;
+                                break;
                             case "choice":
                                 var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Px(184) };
                                 foreach (var opt in row.GetProperty("options").EnumerateArray()) combo.Items.Add(opt.GetString()!);
@@ -161,10 +218,19 @@ sealed partial class Reverb
                                 toggle.CheckedChanged += (_, _) => { if (!updating) notify(key, toggle.Checked); };
                                 control = toggle;
                                 break;
+                            case "routes":
                             case "action":
                                 var button = new Button { Text = "›", Size = new Size(Px(36), Px(30)), FlatStyle = FlatStyle.Flat };
                                 button.FlatAppearance.BorderSize = 0;
-                                button.Click += (_, _) => notify(key, null);
+                                if (row.TryGetProperty("options", out var routes)) {
+                                    var menu = new ContextMenuStrip { ShowImageMargin = false };
+                                    foreach (var route in routes.EnumerateArray()) {
+                                        int index = menu.Items.Count;
+                                        menu.Items.Add(route.GetString(), null, (_, _) => notify(key, index));
+                                    }
+                                    button.Disposed += (_, _) => menu.Dispose();
+                                    button.Click += (_, _) => menu.Show(button, new Point(0, button.Height));
+                                } else button.Click += (_, _) => notify(key, null);
                                 control = button;
                                 break;
                             default:
@@ -175,6 +241,9 @@ sealed partial class Reverb
                         control.AccessibleName = label;
                         control.Name = key;
                         line.Controls.Add(control);
+                        scroll.Controls.Add(line);
+                        y += line.Height + 1;
+                        if (control is TableLayoutPanel) continue;
                         control.Anchor = AnchorStyles.Top | AnchorStyles.Right;
                         control.Location = new Point(width - control.Width - Px(14), (line.Height - control.Height) / 2);
                         var title = new Label { Text = label, UseMnemonic = false, AutoEllipsis = true,
@@ -183,9 +252,8 @@ sealed partial class Reverb
                             Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right };
                         if (control is Button btn) title.Click += (_, _) => btn.PerformClick();
                         if (control is CheckBox check) title.Click += (_, _) => check.Checked = !check.Checked;
+                        if (control is TrackBar) title.Width -= Px(52);
                         line.Controls.Add(title);
-                        scroll.Controls.Add(line);
-                        y += line.Height + 1;
                     }
                     var help = group.GetProperty("help").GetString();
                     if (!string.IsNullOrEmpty(help)) {
