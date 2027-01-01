@@ -536,13 +536,13 @@
         layoutEditor();
         const edit=(key,i)=>preferenceModel().handlers.get(key)(i);
         edit('templates',0);
-        check(editor.draft.landing==='mine' && layout().join()===original,'layout-draft');
+        check(navEditor.draft.landing==='mine' && layout().join()===original,'layout-draft');
         edit('route.music',0);
-        check(editor.draft.items[1]==='music','layout-move');
+        check(navEditor.draft.items[1]==='music','layout-move');
         edit('undo');
-        check(editor.draft.items[0]==='music','layout-undo');
+        check(navEditor.draft.items[0]==='music','layout-undo');
         edit('cancel');
-        check(!editor && layout().join()===original,'layout-cancel');
+        check(!navEditor && layout().join()===original,'layout-cancel');
       }
       state.prefs.language=window.chrome?.webview?'system':'zh-Hans';
       localize();

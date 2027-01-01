@@ -53,9 +53,9 @@
       throw Error('main-state');
     preferenceEvent({key:'action.custom'});
     preferenceEvent({key:'templates',value:0});
-    if (await settings()!=='updated' || !editor || editor.draft.landing!=='mine') throw Error('editor');
+    if (await settings()!=='updated' || !navEditor || navEditor.draft.landing!=='mine') throw Error('navEditor');
     preferenceEvent({key:'cancel'});
-    if (await settings()!=='updated' || editor) throw Error('editor-return');
+    if (await settings()!=='updated' || navEditor) throw Error('navEditor-return');
     preferenceEvent({key:'fontScale',value:9});
     if (state.prefs.fontScale!==130 || parseFloat(getComputedStyle(document.documentElement).fontSize)<16)
       throw Error('font-scale');

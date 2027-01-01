@@ -43,14 +43,14 @@ function pref(key,value) {
   else changed();
 }
 // Keep the editor draft local until Save. Page changes reuse the native settings window.
-let editor=null;
+let navEditor=null;
 function layoutEditor() {
   const {scene,musicLanding}=state.prefs;
-  editor={scene,undo:[],draft:{items:layout().slice(),home:home(),landing:musicLanding[scene]||'last'}};
+  navEditor={scene,undo:[],draft:{items:layout().slice(),home:home(),landing:musicLanding[scene]||'last'}};
   return settings(false);
 }
 function editorModel() {
-  const {scene,undo,draft}=editor;
+  const {scene,undo,draft}=navEditor;
   const {items}=draft;
   const handlers=new Map(),groups=[];
   function action(key,fn) {
@@ -67,10 +67,10 @@ function editorModel() {
     if (!next.items.includes(next.home)) next.home=next.items[0];
     if (JSON.stringify(next)===JSON.stringify(draft)) return;
     undo.push(draft);
-    editor.draft=next;
+    navEditor.draft=next;
     settings(false);
   }
-  const back=()=>{editor=null;settings(false);};
+  const back=()=>{navEditor=null;settings(false);};
   function commit(reset) {
     const p=state.prefs;
     if (reset) {
@@ -78,7 +78,7 @@ function editorModel() {
     } else {
       p.layouts[scene]=items;p.homes[scene]=draft.home;p.musicLanding[scene]=draft.landing;
     }
-    editor=null;
+    navEditor=null;
     save();
     if (!layout().includes(tab)) go(home());
     else refreshView();
@@ -106,7 +106,7 @@ function editorModel() {
     id=>change(d=>d.items.push(id))));
   groups.push({label:t('pin'),rows:order,help:''});
   const buttons=[action('saveLayout',()=>commit(false)),action('cancel',back)];
-  if (undo.length) buttons.push(action('undo',()=>{editor.draft=undo.pop();settings(false);}));
+  if (undo.length) buttons.push(action('undo',()=>{navEditor.draft=undo.pop();settings(false);}));
   buttons.push(menu('reset',t('reset'),['cancel','reset'],id=>{if (id==='reset') commit(true);}));
   groups.push({label:t('custom'),rows:buttons,help:''});
   return {handlers,groups};
@@ -376,8 +376,8 @@ function preferenceModel() {
     modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),node('p',t('devicesPrivacy')),node('p',t('localTools')),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);
-  const model=editor?editorModel():{handlers,groups};
-  return {handlers:model.handlers,form:{title:t(editor?'custom':'settings'),editing:!!editor,groups:model.groups, dark:p.theme==='dark'||(p.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches),
+  const model=navEditor?editorModel():{handlers,groups};
+  return {handlers:model.handlers,form:{title:t(navEditor?'custom':'settings'),editing:!!navEditor,groups:model.groups, dark:p.theme==='dark'||(p.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches),
     accent:getComputedStyle(document.documentElement).getPropertyValue('--fill').trim()}};
 }
 async function accountPanel(name) {
@@ -387,12 +387,12 @@ async function accountPanel(name) {
   } catch {notice('loginError');}
 }
 function preferenceEvent({key,value}) {
-  if (key==='closed') {editor=null;preferencesOpen=false;lastPreferences='';return;}
+  if (key==='closed') {navEditor=null;preferencesOpen=false;lastPreferences='';return;}
   if (!state.consent || !preferencesOpen) return;
   preferenceModel().handlers.get(key)?.(value);
 }
 function closePreferences() {
-  editor=null;
+  navEditor=null;
   preferencesOpen=false;
   lastPreferences='';
   if (typeof bridge==='undefined') return $('#previewSettings')?.close();
