@@ -380,7 +380,7 @@ function radio(heading) {
     title.placeholder=t('name');url.placeholder=t('stream');
     modal('stationAdd',title,url,command('save',()=>{
       const media=webUrl(url.value);
-      if (!media) {url.focus();url.setCustomValidity(t('invalid'));url.reportValidity();url.oninput=()=>url.setCustomValidity('');return;}
+      if (!media) {url.focus();notice('invalid');return;}
       if (!findEntry(state.stations,{media})) state.stations.unshift({media,title:title.value.trim()||new URL(media).hostname,live:true});
       radioTab='stations';changed();
     },'primary'));

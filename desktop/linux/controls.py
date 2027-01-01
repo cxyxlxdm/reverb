@@ -82,7 +82,6 @@ class MainControls(Gtk.Overlay):
         self.wave = self.underline = None
         self.wave_time = self.wave_tick = self.fade = self.appear = 0
         self.shards = []
-        self.connect("draw",self.paint_shards)
         self.top = self.lyric_top = self.manual = self.start = 0
         self.destination = None
         self.adjust = Gtk.Adjustment()
@@ -268,7 +267,7 @@ class MainControls(Gtk.Overlay):
                 self.lyric_top,self.destination=self.destination,None
         now=time.monotonic()
         if self.shards:
-            self.queue_draw_area(0,max(0,self.height-320),self.width,320)
+            self.view.queue_draw_area(0,max(0,self.height-320),self.width,320)
             if now-self.fade>=1.06:self.shards=[]
             if now-self.fade>=.65 and self.reserve:self.layout()
         self.display()
@@ -297,6 +296,7 @@ class MainControls(Gtk.Overlay):
             ctx.rectangle(0,50,self.left,self.height-50)
             if s['footer']:ctx.rectangle(0,self.height-68,self.width,68)
             ctx.fill()
+        self.paint_shards(view,ctx)
         if self.wave:
             x,y,w,h=self.wave
             ctx.save()
@@ -328,6 +328,7 @@ class MainControls(Gtk.Overlay):
     def natural(self, c):
         k=c['kind']
         if c.get('big'):return 54
+        if c.get('role')=='art':return 52
         if k=='media':return 36 if c['role']=='symbol' else 160
         if k in ('range','search'):return 152
         return max(32,min(230,self.measure(c)[0]+(40 if k=='choice' else 20)))
@@ -511,7 +512,8 @@ class MainControls(Gtk.Overlay):
             widget = Gtk.DrawingArea()
             widget.connect("draw",lambda w,cr:paint_picture(cr,w.item,w.get_allocated_width(),w.get_allocated_height()))
         elif kind == "check":
-            widget = Gtk.CheckButton()
+            widget = Gtk.CheckButton.new_with_label(item["text"])
+            widget.get_child().set_ellipsize(Pango.EllipsizeMode.END)
             widget.connect("clicked", lambda *_: send("click"))
         elif kind == "search" and item["multi"]:
             widget = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR)
@@ -608,6 +610,7 @@ class MainControls(Gtk.Overlay):
             w.queue_draw()
             return
         if kind == "label":
+            w.set_ellipsize(Pango.EllipsizeMode.NONE if item["wrap"] else Pango.EllipsizeMode.END)
             w.set_text(item["text"])
         if kind in ("segment","music","side","button","check"):
             if w.get_label()!=item["text"]:w.set_label(item["text"])
@@ -637,7 +640,7 @@ class MainControls(Gtk.Overlay):
             w.set_range(0, max(1, item["max"]))
             w.set_value(item["value"])
         selected = item["selected"]
-        bg = spec["paper"]
+        bg = spec["toolbar"] if item.get("header") else spec["paper"]
         fg = spec["ink"]
         if kind == "segment":
             bg = spec["panel"] if selected else f'mix({spec["toolbar"]},{fg},0.05)'
@@ -657,7 +660,7 @@ class MainControls(Gtk.Overlay):
           button:hover {{background:mix({bg},{fg},0.06);}}
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
         if kind == 'check':
-            css += 'checkbutton check { min-width:15px; min-height:15px; margin:4px; border:1px solid #888; }'
+            css = f"checkbutton {{color:{fg};font-size:{item['size']}px;padding:0;}}"
         if kind == "range":
             css = f"""scale {{padding:0 8px;background:{bg};min-height:16px;}}
               trough {{min-height:4px;}} highlight {{background:{spec["accent"]};}}

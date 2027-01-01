@@ -167,7 +167,7 @@ class MediaCell(Gtk.Button):
             PangoCairo.show_layout(cr, layout)
 
         hover = bool(self.get_state_flags() & Gtk.StateFlags.PRELIGHT)
-        color('toolbar' if d['bar'] else 'panel' if d.get('resume') else 'paper')
+        color('toolbar' if d['bar'] or d['header'] else 'panel' if d.get('resume') else 'paper')
         cr.paint()
         if role == 'timeline':
             if d['max'] and not d['disabled']:

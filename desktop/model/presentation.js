@@ -43,7 +43,7 @@ function describe(el,kind){
   const label=el.getAttribute('aria-label')||el.placeholder||el.title||text;
   const selected=has('active'),current=has('current');
   const size=Math.round(palette().scale*({H1:23,H2:18,H3:15,SMALL:12}[tag]|| (has('cue')?16:14)));
-  const item={id,label,size,selected,current,disabled:!!el.disabled,focus:focusId===id,
+  const item={id,label,size,selected,current,wrap:tag==='P',header:!!el.closest('header'),disabled:!!el.disabled,focus:focusId===id,
     primary:has('primary'),text,action:el.dataset.action||el.id||'',strong:/^(H\d|STRONG)$/.test(tag),muted:tag==='SMALL'||tag==='P'};
   bound.set(id,el);
   const role=el.id==='seek'?'timeline':has('cue')?'lyric':has('tile')?'tile':

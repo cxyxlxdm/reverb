@@ -199,7 +199,7 @@ sealed partial class Reverb
         return Dp(width>0?result.Height:result.Width);
     }
     int Natural(JsonNode c) => Flag(c,"big")?54:Str(c,"kind") switch {
-        "media"=>Str(c,"role")=="symbol"?36:160, "range" or "search"=>152,
+        "media"=>Str(c,"role")=="symbol"?36:Str(c,"role")=="art"?52:160, "range" or "search"=>152,
         _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
     };
 

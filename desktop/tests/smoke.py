@@ -231,6 +231,8 @@ def run(app, stage):
                 exercise_controls(proc.pid)
                 exercised = True
             if "TEST-MEDIA" in status and not expanded:
+                # The title moves into the client area during its 320 ms spring.
+                time.sleep(.48)
                 exercise_controls(proc.pid, True)
                 expanded = True
             if "TEST-DRAG" in status and not dragged and WINDOWS and os.getenv("GITHUB_ACTIONS"):
@@ -239,34 +241,6 @@ def run(app, stage):
             if "TEST-PREFERENCES" in status and not selected:
                 settings_window = choose_theme(proc.pid)
                 selected = True
-            if "TEST-ENTER" in status and not native_capture:
-                if WINDOWS:
-                    import ctypes
-                    user = ctypes.windll.user32
-                    from ctypes import wintypes as w
-                    hwnd = user.FindWindowW(None, "TEST-ENTER")
-                    owner = w.DWORD()
-                    user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
-                    if owner.value != proc.pid:
-                        continue
-                    # Windows 11 云镜像启动时可能展开开始菜单。只操作测试进程的标题栏。
-                    if user.GetForegroundWindow() != hwnd and os.getenv("GITHUB_ACTIONS"):
-                        rect = w.RECT()
-                        user.GetWindowRect(hwnd, ctypes.byref(rect))
-                        user.SetCursorPos(rect.left + 90, rect.top + 16)
-                        time.sleep(.15)
-                        if user.GetAncestor(user.WindowFromPoint(w.POINT(rect.left + 90, rect.top + 16)), 2) == hwnd:
-                            user.mouse_event(2, 0, 0, 0, 0)
-                            user.mouse_event(4, 0, 0, 0, 0)
-                    user.SetForegroundWindow(hwnd)
-                    time.sleep(.25)
-                    if user.GetForegroundWindow() == hwnd:
-                        user.keybd_event(13, 0, 0, 0)
-                        user.keybd_event(13, 0, 2, 0)
-                else:
-                    subprocess.run(["xdotool", "search", "--name", "^TEST-ENTER$",
-                                    "windowfocus", "--sync", "key", "Return"], check=True, timeout=5)
-                time.sleep(.4)
             if "TEST-FAIL" in status or "TEST-PASS" in status:
                 break
         time.sleep(.5)
@@ -349,7 +323,7 @@ def fixture(root):
     </channel></rss>""", encoding="utf8")
     (root / "test.vtt").write_text("WEBVTT\n\n00:01.000 --> 00:04.000\nWind\n\n00:08.000 --> 00:10.000\nWaves", encoding="utf8")
     (root / "chapters.json").write_text('{"chapters":[{"startTime":7,"title":"Sea"}]}', encoding="utf8")
-    # 部分日更节目的完整 RSS 超过 10 MiB，检查从网络到原生窗口 的整个传递过程。
+    # 部分日更节目的完整 RSS 超过 10 MiB，检查从网络到原生窗口的整个传递过程。
     small = (root / "feed.xml").read_text(encoding="utf8")
     padding = "<item><description>" + "x" * 32768 + "</description></item>"
     (root / "large.xml").write_text(small.replace("</channel>", padding * 352 + "</channel>"), encoding="utf8")

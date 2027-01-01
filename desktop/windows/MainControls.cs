@@ -150,6 +150,7 @@ sealed partial class Reverb
                 w.AccessibleName = TextOf("label");
                 w.ForeColor = kind == "music" ? selected ? accent : Palette("muted") : ink;
                 w.BackColor = kind switch {
+                    "label" when item.GetProperty("header").GetBoolean() => toolbar,
                     "side" => selected ? Tint(10) : toolbar,
                     "segment" => selected ? panel : Tint(5),
                     "search" => panel,
@@ -178,7 +179,7 @@ sealed partial class Reverb
                         label.TextAlign=isPlayer?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
                         break;
                     case MediaCell cell:
-                        cell.UpdateCell(item,ink,accent,Palette("fill"),Palette("muted"),item.GetProperty("bar").GetBoolean() ?
+                        cell.UpdateCell(item,ink,accent,Palette("fill"),Palette("muted"),item.GetProperty("bar").GetBoolean() || item.GetProperty("header").GetBoolean() ?
                             toolbar : item.GetProperty("resume").GetBoolean() ? panel : paper,thumbnails);
                         break;
                     case TextBox input:
