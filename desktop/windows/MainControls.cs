@@ -6,8 +6,16 @@ sealed partial class Reverb
     // Keep the original editor for IME, selection, accessibility and shortcuts.
     sealed class SiteSearchBox : TextBox
     {
-        public string Hint { get; set; } = "";
-        public Color HintColor { get; set; }
+        string hint = "";
+        Color hintColor;
+
+        internal void SetHint(string text, Color color)
+        {
+            if (hint==text && hintColor==color) return;
+            hint=text;
+            hintColor=color;
+            Invalidate();
+        }
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
         protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         protected override void WndProc(ref Message message)
@@ -15,10 +23,10 @@ sealed partial class Reverb
             const int PaintClient=0x000F, PrintWindow=0x0317, PrintClient=0x0318;
             base.WndProc(ref message);
             if(message.Msg is not (PaintClient or PrintWindow or PrintClient) ||
-               Focused || TextLength!=0 || string.IsNullOrEmpty(Hint))return;
+               Focused || TextLength!=0 || string.IsNullOrEmpty(hint))return;
             if(message.Msg!=PaintClient && message.WParam==IntPtr.Zero)return;
             using var g=message.Msg==PaintClient?CreateGraphics():Graphics.FromHdc(message.WParam);
-            TextRenderer.DrawText(g,Hint,Font,ClientRectangle,HintColor,BackColor,
+            TextRenderer.DrawText(g,hint,Font,ClientRectangle,hintColor,BackColor,
                 TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|
                 TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
         }
@@ -216,9 +224,7 @@ sealed partial class Reverb
                         break;
                     case TextBox input:
                         if(input is SiteSearchBox query) {
-                            query.Hint=TextOf("placeholder");
-                            query.HintColor=Palette("muted");
-                            query.Invalidate();
+                            query.SetHint(TextOf("placeholder"),Palette("muted"));
                         } else input.PlaceholderText = TextOf("placeholder");
                         if (field.Revision <= Read("revision") && input.Text != TextOf("value")) {
                             field.Revision = Read("revision");
