@@ -73,3 +73,14 @@ jobs:
           path: desktop/dist/*
           retention-days: 7
           if-no-files-found: error
+
+      - name: Check MediaPlayer against a signed virtual render endpoint
+        if: runner.os == 'Windows' && github.event_name == 'push' && github.ref == 'refs/heads/codex/windows-linux-desktop' && contains(github.event.head_commit.message, '[audio-test]')
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'amd64' }
+          cmd /c "call `"$vs\Common7\Tools\VsDevCmd.bat`" -arch=$arch && cl /nologo /std:c++17 /EHsc /O2 /DREVERB_DISPOSABLE_VM desktop\tests\decoder\endpoint.cpp /Fe:`"$env:RUNNER_TEMP\setup-test-audio.exe`""
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./desktop/tests/virtual-output.ps1

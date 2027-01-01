@@ -22,6 +22,18 @@ sealed partial class Reverb(Sessions accounts)
         }
     }
 
+    sealed class VideoReply(string data, bool save=false) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken token)
+        {
+            if (message.RequestUri?.Host != "passport.bilibili.com" || message.Method != HttpMethod.Get ||
+                message.Headers.Contains("Cookie")) throw new IOException("Unexpected Bilibili scope");
+            var result = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(data) };
+            if (save) result.Headers.Add("Set-Cookie", "SESSDATA=video-test; Path=/; Max-Age=900");
+            return Task.FromResult(result);
+        }
+    }
+
     internal async Task CheckLogin()
     {
         Task<string> Send(string cmd, string json, string? identity = null, string? issue = null) =>
@@ -45,5 +57,16 @@ sealed partial class Reverb(Sessions accounts)
         await Send("begin",begin);
         if (await Send("poll","""{"code":803}""") != "no-session" || Accounts.Read("netease") != null)
             throw new IOException("Missing session");
+
+        Task<string> Video(string cmd, string data, bool save=false) =>
+            Login(JsonSerializer.Serialize(new { provider="bilibili", cmd }), new VideoReply(data, save));
+        const string start = """{"code":0,"data":{"qrcode_key":"testVideo123","url":"https://account.bilibili.com/h5-app/passport/login/scan?key=testVideo123"}}""";
+        if (!(await Video("begin",start)).StartsWith("https://account.bilibili.com/") ||
+            await Video("poll","""{"code":0,"data":{"code":86101}}""") != "waiting" ||
+            await Video("poll","""{"code":0,"data":{"code":86090}}""") != "confirm" ||
+            Accounts.Read("bilibili") != null ||
+            await Video("poll","""{"code":0,"data":{"code":0}}""",true) != "saved" ||
+            await Send("begin",begin) == "invalid-qr" || await Send("poll",success) != "saved")
+            throw new IOException("Concurrent session fixtures");
     }
 }

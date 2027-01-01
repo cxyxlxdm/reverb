@@ -2,6 +2,16 @@ using Windows.Media.MediaProperties;
 using Windows.Media.Transcoding;
 using Windows.Storage;
 
+if (args is ["--restore", var folder]) {
+    var fresh = new Sessions(folder);
+    if (fresh.Read("bilibili") != "video-test" || fresh.Read("netease") != "test-sample")
+        throw new IOException("DPAPI restart");
+    fresh.Forget("netease");
+    if (fresh.Read("bilibili") != "video-test" || fresh.Read("netease") != null)
+        throw new IOException("DPAPI provider isolation");
+    fresh.Forget("bilibili");
+    return;
+}
 var home = Directory.CreateTempSubdirectory();
 try {
     var vault = new Sessions(home.FullName);
@@ -13,7 +23,14 @@ try {
     vault.Forget("bilibili");
     if (vault.Read("bilibili") != null) throw new IOException("Forget");
     await new Reverb(vault).CheckLogin();
-    Console.WriteLine("Windows QR and protected session round trip passed");
+    var restart = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute=false };
+    restart.ArgumentList.Add("--restore");
+    restart.ArgumentList.Add(home.FullName);
+    using var child = System.Diagnostics.Process.Start(restart)!;
+    if (!child.WaitForExit(15000) || child.ExitCode != 0 ||
+        vault.Read("netease") != null || vault.Read("bilibili") != null || Directory.EnumerateFiles(home.FullName).Any())
+        throw new IOException("DPAPI restart cleanup");
+    Console.WriteLine("Windows QR fixtures and two-provider DPAPI restart, isolation and logout passed");
 } finally { home.Delete(true); }
 
 // A cloud image without a render endpoint can still decode the packaged
