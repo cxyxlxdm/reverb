@@ -3,6 +3,9 @@ import base64
 import fcntl
 import json
 import os
+import re
+import uuid
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -17,6 +20,8 @@ UI = Path(__file__).resolve().parent / "ui"
 PAGE = (UI / "index.html").as_uri()
 HOME = Path(GLib.get_user_data_dir()) / "reverb-desktop"
 LIBRARY = HOME / "library-v1.json"
+MEDIA = HOME / "media"
+AUDIO = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus", ".webm")
 LIMIT = 16 << 20
 
 
@@ -38,11 +43,56 @@ class Redirects(HTTPRedirectHandler):
 
 def fetch(url):
     check_url(url)
-    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.1"}), timeout=20) as stream:
+    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.2"}), timeout=20) as stream:
         data = stream.read(LIMIT + 1)
         if len(data) > LIMIT:
             raise ValueError("RSS too large")
         return json.dumps(dict(url=stream.geturl(), body=base64.b64encode(data).decode("ascii")))
+
+
+def media_file(name):
+    # 界面只保存宿主生成的文件名。不能通过备份内容指定任意本机路径。
+    if not re.fullmatch(r"[0-9a-f]{32}\.[a-z0-9]+", name) or Path(name).suffix not in AUDIO:
+        raise ValueError("invalid file")
+    return MEDIA / name
+
+
+def store_audio(source, local=False):
+    suffix = Path(source if local else urlsplit(source).path).suffix.lower()
+    if not local:
+        check_url(source)
+    if suffix not in AUDIO:
+        suffix = ".mp3"
+    target = media_file(uuid.uuid4().hex + suffix)
+    tmp = target.with_suffix(".part")
+    try:
+        stream = open(source, "rb") if local else build_opener(Redirects).open(
+            Request(source, headers={"User-Agent": "Reverb/0.2"}), timeout=30)
+        with closing(stream), tmp.open("xb") as out:
+            if not local and stream.headers.get_content_type().startswith(("text/", "image/")):
+                raise ValueError("not audio")
+            while chunk := stream.read(128 * 1024):
+                out.write(chunk)
+                if out.tell() > 1024**3:
+                    raise ValueError("audio too large")
+            if not out.tell() or (not local and stream.headers.get("Content-Length") and
+                                  out.tell() != int(stream.headers["Content-Length"])):
+                raise ValueError("partial audio")
+        tmp.replace(target)
+        return dict(id=target.name, uri=target.as_uri(), size=target.stat().st_size)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def import_audio(paths):
+    tracks = []
+    for path in paths:
+        try:
+            if Path(path).suffix.lower() in AUDIO:
+                tracks.append(dict(**store_audio(path, True), title=Path(path).stem))
+        except (OSError, ValueError):
+            continue
+    return json.dumps(tracks)
 
 
 class Reverb:
@@ -81,6 +131,21 @@ class Reverb:
             self.view.evaluate_javascript("window.receive(" + payload + ")", -1, None, None, None, None, None)
         return False
 
+    def choose(self, action, filename=None):
+        dialog = Gtk.FileChooserNative.new("Reverb", self.window, action, None, None)
+        if filename:
+            dialog.set_current_name(filename)
+            dialog.set_do_overwrite_confirmation(True)
+        else:
+            dialog.set_select_multiple(True)
+            audio = Gtk.FileFilter()
+            audio.add_mime_type("audio/*")
+            dialog.add_filter(audio)
+        try:
+            return dialog.get_filenames() if dialog.run() == Gtk.ResponseType.ACCEPT else []
+        finally:
+            dialog.destroy()
+
     def message(self, manager, result):
         if self.view.get_uri() != PAGE:
             return
@@ -100,8 +165,27 @@ class Reverb:
                 tmp.replace(LIBRARY)
                 self.consent = accepted
                 return self.reply(ident, "ok")
-            if op == "feed" and self.consent:
-                self.pool.submit(fetch, data).add_done_callback(lambda job: GLib.idle_add(
+            if not self.consent:
+                return self.reply(ident, None)
+            if op == "files":
+                files = {p.name: p.as_uri() for p in MEDIA.iterdir() if p.is_file() and not p.is_symlink()
+                         and p.suffix in AUDIO}
+                return self.reply(ident, json.dumps(files))
+            if op == "delete":
+                media_file(data).unlink(missing_ok=True)
+                return self.reply(ident, "ok")
+            if op == "export":
+                payload = json.loads(data)
+                ext = "opml" if payload["type"] == "opml" else "json"
+                paths = self.choose(Gtk.FileChooserAction.SAVE, "Reverb." + ext)
+                if paths:
+                    Path(paths[0]).write_text(payload["text"], encoding="utf8")
+                return self.reply(ident, "ok" if paths else "")
+            if op in ("feed", "download", "music"):
+                if op == "music":
+                    data = self.choose(Gtk.FileChooserAction.OPEN)
+                work = {"feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
+                self.pool.submit(work[op], data).add_done_callback(lambda job: GLib.idle_add(
                     self.reply, ident, None if job.exception() else job.result()))
                 return
         except (ValueError, OSError, KeyError):
@@ -112,11 +196,14 @@ class Reverb:
 if __name__ == "__main__":
     os.umask(0o077)
     HOME.mkdir(parents=True, exist_ok=True)
+    MEDIA.mkdir(exist_ok=True)
     lock = (HOME / ".lock").open("a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         raise SystemExit(0)
+    for partial in MEDIA.glob("*.part"):
+        partial.unlink(missing_ok=True)
     app = Reverb()
     Gtk.main()
     app.pool.shutdown(wait=False, cancel_futures=True)

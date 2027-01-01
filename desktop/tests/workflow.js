@@ -45,6 +45,16 @@
       check(state.feeds.length === 1,'duplicate');
       await subscribe(url, true);
       check(state.feeds[0].source === url && state.feeds.length === 1,'failed-refresh');
+      const offline = JSON.parse(await call('download', url.replace('feed.xml','audio.wav')));
+      check(offline.size > 1000 && JSON.parse(await call('files'))[offline.id] === offline.uri,'download');
+      check(await call('delete','../library-v1.json').then(() => false, () => true),'delete-boundary');
+      const local = new Audio(offline.uri);
+      local.preload = 'metadata';
+      await until(() => local.duration === 25, 'local-file');
+      local.removeAttribute('src');
+      local.load();
+      await call('delete',offline.id);
+      check(!JSON.parse(await call('files'))[offline.id], 'delete');
       await activate($('.episode'));
       await until(() => audio?.currentTime > .2,'playing');
       $('#speed').value = '1.5×';

@@ -2,7 +2,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Text.Json;
 
-sealed class Reverb : Form
+sealed partial class Reverb : Form
 {
     readonly WebView2 view = new() { Dock = DockStyle.Fill };
     readonly string page = new Uri(Path.Combine(AppContext.BaseDirectory, "ui", "index.html")).AbsoluteUri;
@@ -25,7 +25,7 @@ sealed class Reverb : Form
 
     Reverb()
     {
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.1");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.2");
         Text = "Reverb";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         MinimumSize = new Size(780, 560);
@@ -45,7 +45,8 @@ sealed class Reverb : Form
         MinimumSize = new Size(Math.Min(MinimumSize.Width, width), Math.Min(MinimumSize.Height, height));
         SetBounds(area.Left + (area.Width - width) / 2, area.Top + (area.Height - height) / 2, width, height);
         try {
-            Directory.CreateDirectory(home);
+            Directory.CreateDirectory(Media);
+            foreach (var partial in Directory.EnumerateFiles(Media, "*.part")) File.Delete(partial);
             view.CreationProperties = new CoreWebView2CreationProperties {
                 UserDataFolder = Path.Combine(home, "WebView"), IsInPrivateModeEnabled = true
             };
@@ -120,6 +121,24 @@ sealed class Reverb : Form
                         consent = accepted;
                     }
                     value = "ok";
+                    break;
+                case "download" when consent:
+                    value = JsonSerializer.Serialize(await StoreAudio(data, false));
+                    break;
+                case "music" when consent:
+                    value = await ImportAudio();
+                    break;
+                case "files" when consent:
+                    value = JsonSerializer.Serialize(Directory.EnumerateFiles(Media)
+                        .Where(p => AudioFormats.Contains(Path.GetExtension(p)) && !File.GetAttributes(p).HasFlag(FileAttributes.ReparsePoint))
+                        .ToDictionary(p => Path.GetFileName(p), p => new Uri(p).AbsoluteUri));
+                    break;
+                case "delete" when consent:
+                    File.Delete(MediaFile(data));
+                    value = "ok";
+                    break;
+                case "export" when consent:
+                    value = Export(data);
                     break;
                 case "feed" when consent:
                     var url = new Uri(data);
