@@ -64,13 +64,34 @@ def run(app, stage):
                 break
         time.sleep(.5)
         capture(BASE / "build" / (stage + ".png"))
-        if not WINDOWS:
-            subprocess.run(["xwininfo", "-root", "-tree"])
+        print(ascii(status))
         assert "TEST-PASS" in status, ascii(status)
         print(stage, "passed")
     finally:
         proc.terminate()
         proc.wait(timeout=10)
+        if WINDOWS:
+            time.sleep(2)
+
+
+class FixtureHandler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path != "/audio.wav":
+            return super().do_GET()
+        audio = (Path(self.directory) / "audio.wav").read_bytes()
+        partial = self.headers.get("Range")
+        start, end = 0, len(audio) - 1
+        if partial:
+            left, right = partial.removeprefix("bytes=").split("-")
+            start, end = int(left or 0), min(end, int(right or end))
+        self.send_response(206 if partial else 200)
+        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.send_header("Accept-Ranges", "bytes")
+        if partial:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{len(audio)}")
+        self.end_headers()
+        self.wfile.write(audio[start:end+1])
 
 
 def fixture(root):
@@ -84,7 +105,7 @@ def fixture(root):
     with wave.open(str(root / "audio.wav"), "wb") as wav:
         wav.setparams((1, 2, 16000, 0, "NONE", ""))
         wav.writeframes(bytes(16000 * 2 * 25))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(SimpleHTTPRequestHandler, directory=str(root)))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(FixtureHandler, directory=str(root)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -98,7 +119,9 @@ def instrument(ui, port):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["XDG_DATA_HOME"] = tmp
-        os.environ["REVERB_TEST_PROFILE"] = tmp
+        os.environ["REVERB_TEST_PROFILE"] = str(Path(tmp) / "profile")
+        # 自动点击不带真实鼠标手势。只给测试进程放开播放限制。
+        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--autoplay-policy=no-user-gesture-required"
         shutil.unpack_archive(next((BASE / "dist").glob("Reverb-*")), tmp)
         app = Path(tmp) / "Reverb"
         root = Path(tmp) / "rss"

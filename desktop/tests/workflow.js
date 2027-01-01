@@ -7,8 +7,13 @@
       if (condition()) return;
       await new Promise(r => setTimeout(r,100));
     }
-    throw Error(step + ' ' + $('#notice').textContent + ' ' + audio?.error?.message);
+    throw Error(step + ' ' + $('#notice').textContent + ' ' + audio?.error?.message + ' ' + playError);
   }
+  let playError = '';
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function() {
+    return play.call(this).catch(error => { playError = error.message; throw error; });
+  };
   const url = 'http://127.0.0.1:PORT/feed.xml';
   try {
     for (const [key,arr] of Object.entries(messages)) {

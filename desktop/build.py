@@ -5,6 +5,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 
 BASE = Path(__file__).resolve().parent
 ROOT = BASE.parent
@@ -43,7 +44,7 @@ def main():
     windows = sys.platform == "win32"
     name = "Reverb-Windows-x64" if windows else "Reverb-Linux"
     archive = shutil.make_archive(str(dist / name), "zip" if windows else "gztar", OUT.parent, OUT.name)
-    with __import__('tempfile').TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
         shutil.unpack_archive(archive, tmp)
         for path in OUT.rglob("*"):
             if path.is_file():
