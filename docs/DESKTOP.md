@@ -131,12 +131,12 @@ Windows 使用 WinForms，Linux 使用 GTK。主窗口的顶部导航、音阁�
 从仓库根目录执行 `python3 desktop/build.py`。目标系统生成 `desktop/build/Reverb` 与 `desktop/dist`，在 Mac 仅准备共享资源。Windows 目标为 Windows 10 2004 及以上版本，构建需要 Python 3.10+、.NET 10 SDK 及与目标架构匹配的 Node.js 24 官方发行包（node.exe 旁需有 LICENSE）。Linux 使用发行版提供的 Python 3.10+、Node.js 18+、GTK 3 和 GStreamer。检测到 dpkg-deb 时额外生成架构无关的安装包。
 
 ```sh
-sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 nodejs libsecret-tools gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 librsvg2-common nodejs libsecret-tools gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
 python3 desktop/build.py
 desktop/build/Reverb/reverb
 ```
 
-[工作流](../.github/workflows/desktop.yml) 在 Windows Server x64、Windows 11 ARM64 和 Ubuntu 24.04 两种架构上构建，解包比对后在临时目录对副本追加测试脚本。请在独立图形会话中运行 `python3 desktop/tests/smoke.py`，它会操作窗口并截图。Windows 两种架构都通过 WinForms 的 DrawToBitmap 截取原生控件，设置窗单独截图。Linux 的 Xvfb 和音频服务见工作流。
+[工作流](../.github/workflows/desktop.yml) 在 Windows Server x64、Windows 11 ARM64 和 Ubuntu 24.04 两种架构上构建，解包比对后在临时目录对副本追加测试脚本。请在独立图形会话中运行 `python3 desktop/tests/smoke.py`，它会操作窗口并截图。Windows 两种架构都通过 WinForms 的 DrawToBitmap 截取原生控件，设置窗单独截图。Linux 的 Xvfb 和音频服务见工作流。两端都会把哔哩哔哩与网易云页面滚到长列表末尾，核对切换栏仍在原生控件树内且首行已移出视口。
 
 | 测试阶段 | 验收重点 |
 |---|---|
