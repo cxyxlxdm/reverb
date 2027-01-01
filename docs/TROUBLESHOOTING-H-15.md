@@ -1069,3 +1069,10 @@ channel 标题与 Apple 一致、各 15 条 item 带 `media.xyzcdn.net` enclosur
 - **根因**　批量替换版本时，WebView2 的 `1.0.4022.49` 也被改成了不存在的 `1.0.5022.49`。新建应用内网页时误用了 `WebView2CreationProperties` 类型。
 - **修法**　保留应用版本 `0.5.0-preview`，恢复原依赖，沿用主窗口的 `CoreWebView2CreationProperties`。两种 Windows 架构重新还原、编译，通过窗口与临时会话测试。
 - **教训**　升版时只改项目的 Version 元素，单独检查依赖差异。还原通过后继续跑完整编译和窗口测试。
+
+### H374. 云桌面解码成功仍可能没有音频输出
+
+- **现象**　Windows x64 和 ARM64 打开随包引导音频均报 `SourceNotSupported-C00D36FA`。Ubuntu ARM64 进入播放态后首次采样位置仍为零。
+- **根因**　Windows 两台云机枚举到的输出设备数均为零。[Windows SDK](https://github.com/microsoft/win32metadata/blob/main/generation/WinSDK/RecompiledIdlHeaders/um/Mferror.h) 将该错误定义为 `MF_E_CANNOT_CREATE_SINK`。Linux 播放状态和时钟开始推进存在时间差。
+- **修法**　Windows 额外使用系统 Media Foundation 解码同一份 M4A，断言输出包含实际 PCM 数据。仅在无输出设备并遇到指定错误码时单独记录输出限制。有音频端点的测试轮询真实位置，再暂停、跳转并检查结束事件。
+- **教训**　云桌面的音频解码、进度推进和扬声器出声需要分开记录。系统报告进入播放态后还要观察时间变化。
