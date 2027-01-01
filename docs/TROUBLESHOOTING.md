@@ -744,3 +744,4 @@ iOS 先点 Jazz 再手动删去末尾字母并补回，点放大镜后搜索标�
 | H374 | [H-15](TROUBLESHOOTING-H-15.md) | 无输出设备的云机无法创建 Windows 音频输出，Linux 首读进度可能为零 |
 | H375 | [H-15](TROUBLESHOOTING-H-15.md) | 用真实媒体时钟验证歌词和连播 |
 | H376 | [H-15](TROUBLESHOOTING-H-15.md) | 手机确认后网易云仍未登录，B 站投稿返回 412 |
+| H377 | [H-15](TROUBLESHOOTING-H-15.md) | 切歌后音频继续但歌词浮层消失 |

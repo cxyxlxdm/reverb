@@ -134,6 +134,8 @@
         check(await peerIO('read')==='余音'.repeat(100000),'peer-frame');
         await peerIO('close');
         await peerIO('listen','127.0.0.1:RECEIVE_PORT');
+        document.title='TEST-WAIT-inbound';
+        check(await fetchText(url.replace('feed.xml','peer-ready'))==='ready','peer-ready');
         await peerIO('accept');
         check(await peerIO('read')==='test','peer-accept');
         await peerIO('close');

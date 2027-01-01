@@ -136,6 +136,13 @@ class FixtureHandler(SimpleHTTPRequestHandler):
         self.wfile.write(("<" + action + "Response/>").encode())
 
     def do_GET(self):
+        if self.path == "/peer-ready":
+            self.server.peer_ready.set()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.end_headers()
+            self.wfile.write(b"ready")
+            return
         if self.path != "/audio.wav":
             return super().do_GET()
         audio = (Path(self.directory) / "audio.wav").read_bytes()
@@ -177,6 +184,7 @@ def fixture(root):
         wav.setparams((1, 2, 16000, 0, "NONE", ""))
         wav.writeframes(bytes(16000 * 2 * 25))
     server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(FixtureHandler, directory=str(root)))
+    server.peer_ready = threading.Event()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -228,7 +236,8 @@ else:
     os.environ["REVERB_WHISPER_MODEL"] = str(model)
 
 
-def instrument(ui, port):
+def instrument(ui, server):
+    port = server.server_port
     import socket
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
@@ -249,13 +258,17 @@ def instrument(ui, port):
                 conn.sendall(header[:2])
                 probe.close()
                 conn.sendall(header[2:] + body)
-        for _ in range(80):
-            try:
-                with socket.create_connection(("127.0.0.1", receive_port), timeout=.5) as conn:
-                    conn.sendall(b"\x00\x00\x00\x04test")
-                    return
-            except OSError:
-                time.sleep(.1)
+                conn.settimeout(10)
+                try:
+                    assert source.read(1) == b""
+                except ConnectionResetError:
+                    pass  # Windows may reset an already consumed stream on disposal.
+        # Do not race an unbound port. The host explicitly signals after listen()
+        # and closes each stream once the complete frame has been read.
+        assert server.peer_ready.wait(15)
+        with socket.create_connection(("127.0.0.1", receive_port), timeout=10) as conn:
+            conn.sendall(b"\x00\x00\x00\x04test")
+            assert conn.recv(1) == b""
     threading.Thread(target=echo, daemon=True).start()
     script = (BASE / "tests/workflow.js").read_text(encoding="utf8")
     outputs = 1
@@ -284,7 +297,7 @@ if __name__ == "__main__":
         offline_fixture(Path(tmp))
         server = fixture(root)
         original = (app / "ui/app.js").read_text(encoding="utf8")
-        headless = instrument(app / "ui", server.server_port)
+        headless = instrument(app / "ui", server)
         run(app, "podcast")
         server.shutdown()
         server.server_close()
