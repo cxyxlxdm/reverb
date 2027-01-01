@@ -1,6 +1,6 @@
 // Injected into a temporary model. Exercise the native music home without an account or media requests.
 (async()=>{
-  const expanded=SHOW_GENRES;
+  const expanded=SHOW_GENRES,compact=SMALL_WINDOW;
   const wait=async(fn,error)=>{
     for(let i=0;i<120;i++){
       if(fn())return;
@@ -10,6 +10,10 @@
   };
   try {
     await wait(()=>$('.tile'),'start');
+    if(compact){
+      document.title='TEST-COMPACT';
+      await wait(()=>innerWidth<960 && innerHeight<640,'compact-bounds');
+    }
     const host=call;
     call=async(op,data)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return 'no';
@@ -32,6 +36,13 @@
     library('music');
     const toggle=()=>$('[data-action=listGenres]');
     await wait(()=>$('[data-action=recommendedLists][data-native=media]'),'native-recommendations');
+    const field=$('#songQuery');
+    receive({control:{id:field.key,event:'input',value:'清晨',revision:1}});
+    const clear=()=>$('.siteSearch [data-action=erase]');
+    await wait(()=>clear()?.dataset.native==='media','clear-visible');
+    receive({control:{id:clear().key,event:'click'}});
+    if(field.value || !clear().hidden || focusId!==field.key)throw Error('clear-search');
+    if(compact && !$('.dropdown[data-native=choice]'))throw Error('compact-library');
     if(toggle().getAttribute('aria-expanded')!=='false')throw Error('default-expanded');
     $('[data-action=recommendedLists]').click();
     await wait(()=>sitePages.netease.items?.length===3,'recommended-lists');

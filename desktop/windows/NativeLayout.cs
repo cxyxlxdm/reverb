@@ -353,14 +353,17 @@ sealed partial class Reverb
                     continue;
                 }
                 if(type=="siteSearch") {
-                    var trailing=list.Skip(2).Select(i=>Str(i!,"role")=="symbol"?44:Natural(i!)).ToArray();
+                    bool clear=list.Count>2 && Flag(list[2]!,"inSearch");
+                    int firstAction=clear?3:2;
+                    var trailing=list.Skip(firstAction).Select(i=>Str(i!,"role")=="symbol"?44:Natural(i!)).ToArray();
                     int fieldWidth=Math.Max(110,width-trailing.Sum()-trailing.Length*10);
                     searchBox=new(x,y0,fieldWidth,44);
                     Fixed(list[0],x+8,y0+8,28,28);
-                    Fixed(list[1],x+42,y0+8,fieldWidth-54,28);
+                    Fixed(list[1],x+42,y0+8,fieldWidth-(clear?80:54),28);
+                    if(clear)Fixed(list[2],x+fieldWidth-36,y0+8,28,28);
                     int accountX=x+fieldWidth;
                     for(int i=0;i<trailing.Length;i++){
-                        Fixed(list[i+2],accountX+10,y0,trailing[i],44);
+                        Fixed(list[i+firstAction],accountX+10,y0,trailing[i],44);
                         accountX+=trailing[i]+10;
                     }
                     y0+=64;

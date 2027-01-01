@@ -512,12 +512,15 @@ class MainControls(Gtk.Overlay):
                 continue
             if t=='siteSearch':
                 # The search field belongs to the fixed header, not the results viewport.
-                trailing=[44 if c.get('role')=='symbol' else self.natural(c) for c in cells[2:]]
+                clear=len(cells)>2 and cells[2].get('inSearch')
+                extra=cells[3:] if clear else cells[2:]
+                trailing=[44 if c.get('role')=='symbol' else self.natural(c) for c in extra]
                 field_width=max(110,width-sum(trailing)-10*len(trailing))
                 self.search_box=(x,top,field_width,44)
-                self.fixed.extend([(cells[0],x+8,top+8,28,28),(cells[1],x+42,top+8,field_width-54,28)])
+                self.fixed.extend([(cells[0],x+8,top+8,28,28),(cells[1],x+42,top+8,field_width-(80 if clear else 54),28)])
+                if clear:self.fixed.append((cells[2],x+field_width-36,top+8,28,28))
                 pos=x+field_width
-                for cell,cw in zip(cells[2:],trailing):
+                for cell,cw in zip(extra,trailing):
                     self.fixed.append((cell,pos+10,top,cw,44))
                     pos+=cw+10
                 top+=64
@@ -695,13 +698,15 @@ class MainControls(Gtk.Overlay):
         elif kind == "search":
             widget = Gtk.Entry(placeholder_text=item["placeholder"], max_length=item["limit"])
             widget.set_width_chars(1)
-            widget.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if item['value'] else None)
+            if not item.get('inSearch'):
+                widget.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if item['value'] else None)
             widget.connect("icon-release", lambda w, *_: w.set_text(""))
             widget.connect("activate", lambda w: send("enter", w.get_text()))
             widget.connect("focus-in-event", lambda *_: send("focus"))
 
             def edit(entry):
-                entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if entry.get_text() else None)
+                if not item.get('inSearch'):
+                    entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if entry.get_text() else None)
                 if not self.updating:
                     entry.revision += 1
                     send("input", entry.get_text())

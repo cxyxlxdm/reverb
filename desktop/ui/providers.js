@@ -390,12 +390,20 @@ function siteSearch(name,key,submit) {
   field.id=name==='bilibili'?'videoId':'songQuery';
   field.maxLength=8192;
   field.value=page.draft??page.query??'';
+  const clear=action('erase','close',()=>{
+    field.value='';
+    field.oninput();
+    $('#'+field.id)?.focus();
+  });
+  clear.hidden=!field.value;
   field.oninput=()=>{
+    clear.hidden=!field.value;
     page.draft=field.value;
     if (!field.value && page.task) {submit('');$('#'+field.id)?.focus();}
   };
   const search=action(key,'search',()=>submit(field.value.trim()));
   const box=row(search,field);
+  if (typeof nativeModel!=='undefined') box.append(clear);
   search.classList.add('submitQuery');
   if (name!=='bilibili') box.append(accountSlot(name));
 

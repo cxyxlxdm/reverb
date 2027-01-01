@@ -211,6 +211,22 @@ def choose_theme(pid):
     return window
 
 
+def compact_window(pid):
+    if WINDOWS:
+        import ctypes
+        from ctypes import wintypes as w
+        user = ctypes.windll.user32
+        user.FindWindowW.restype = w.HWND
+        window = w.HWND(user.FindWindowW(None, "TEST-COMPACT"))
+        owner = w.DWORD()
+        user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        assert window and owner.value == pid
+        assert user.MoveWindow(window, 0, 0, 840, 620, True)
+    else:
+        subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(pid), "--name",
+                        "^TEST-COMPACT$", "windowsize", "820", "580"], check=True, timeout=5)
+
+
 def run(app, stage):
     exe = app / ("Reverb.exe" if WINDOWS else "reverb")
     env = os.environ.copy()
@@ -225,11 +241,15 @@ def run(app, stage):
         exercised = False
         expanded = False
         selected = False
+        resized = False
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
+            if "TEST-COMPACT" in status and not resized:
+                compact_window(proc.pid)
+                resized = True
             if "TEST-CONTROLS" in status and not exercised:
                 exercise_controls(proc.pid)
                 exercised = True
@@ -492,10 +512,11 @@ if __name__ == "__main__":
             run(app, provider)
 
         checks = (BASE / "tests/music-home.js").read_text(encoding="utf8")
-        for expanded in (False, True):
-            (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" +
-                checks.replace("SHOW_GENRES", json.dumps(expanded)), encoding="utf8")
-            run(app, "music-genres" if expanded else "music-home")
+        for stage in ("music-home", "music-genres", "music-compact"):
+            test = checks.replace("SHOW_GENRES", json.dumps(stage == "music-genres"))
+            test = test.replace("SMALL_WINDOW", json.dumps(stage == "music-compact"))
+            (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
+            run(app, stage)
         continuous(app, original, headless)
         checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")
         if WINDOWS and os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH") == "X64":

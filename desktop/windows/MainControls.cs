@@ -2,6 +2,28 @@ using System.Text.Json;
 
 sealed partial class Reverb
 {
+    // A borderless Windows EDIT may omit its cue on a tinted background.
+    // Keep the original editor for IME, selection, accessibility and shortcuts.
+    sealed class SiteSearchBox : TextBox
+    {
+        public string Hint { get; set; } = "";
+        public Color HintColor { get; set; }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+        protected override void WndProc(ref Message message)
+        {
+            const int PaintClient=0x000F, PrintWindow=0x0317, PrintClient=0x0318;
+            base.WndProc(ref message);
+            if(message.Msg is not (PaintClient or PrintWindow or PrintClient) ||
+               Focused || TextLength!=0 || string.IsNullOrEmpty(Hint))return;
+            if(message.Msg!=PaintClient && message.WParam==IntPtr.Zero)return;
+            using var g=message.Msg==PaintClient?CreateGraphics():Graphics.FromHdc(message.WParam);
+            TextRenderer.DrawText(g,Hint,Font,ClientRectangle,HintColor,BackColor,
+                TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|
+                TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+        }
+    }
+
     sealed class MainField(Control control, string kind)
     {
         public Control Widget { get; } = control;
@@ -43,7 +65,11 @@ sealed partial class Reverb
         } else if (kind == "check") {
             widget = new CheckBox { UseMnemonic=false };
         } else if (kind == "search") {
-            widget = new TextBox { Multiline=spec.GetProperty("multi").GetBoolean(), BorderStyle = BorderStyle.None, MaxLength = spec.GetProperty("limit").GetInt32() };
+            TextBox editor=spec.TryGetProperty("inSearch",out _)?new SiteSearchBox():new TextBox();
+            editor.Multiline=spec.GetProperty("multi").GetBoolean();
+            editor.BorderStyle=BorderStyle.None;
+            editor.MaxLength=spec.GetProperty("limit").GetInt32();
+            widget=editor;
         } else if (kind == "choice") {
             widget = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, IntegralHeight = true };
         } else if (kind == "range") {
@@ -189,7 +215,11 @@ sealed partial class Reverb
                             toolbar : item.GetProperty("resume").GetBoolean() ? panel : paper,thumbnails);
                         break;
                     case TextBox input:
-                        input.PlaceholderText = TextOf("placeholder");
+                        if(input is SiteSearchBox query) {
+                            query.Hint=TextOf("placeholder");
+                            query.HintColor=Palette("muted");
+                            query.Invalidate();
+                        } else input.PlaceholderText = TextOf("placeholder");
                         if (field.Revision <= Read("revision") && input.Text != TextOf("value")) {
                             field.Revision = Read("revision");
                             input.Text = TextOf("value");

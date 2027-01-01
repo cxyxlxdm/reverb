@@ -130,7 +130,7 @@ function describe(el,kind){
   if(!item.text)item.text=label;
   if(el.matches('.stampCover'))item.large=true;
   if(el.matches('.episode')&&el.closest('.line')&&!current&&!item.resume&&item.art)delete item.strokes;
-  if(el.closest('.siteSearch') && (tag==='INPUT'||has('submitQuery')))item.inSearch=true;
+  if(el.closest('.siteSearch') && (tag==='INPUT'||has('submitQuery')||item.action==='erase'))item.inSearch=true;
   if(el.id==='mainPlay')item.big=true;
   if(el.id==='bigTotal')item.end=true;
   if(el.matches('.musicTabs button'))item.kind='music';
