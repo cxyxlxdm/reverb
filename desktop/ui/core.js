@@ -250,14 +250,17 @@ function navigate(page, title, actions=[]) {
     heading.append(action('goBack','left',goBack));
   }
   heading.append(node('strong',title));
-  const compact=(layout().length>3 && innerWidth<960) || layout().some(id=>t(id).length>13);
+  const compact=!layout().includes(tab) || (layout().length>3 && innerWidth<960) || layout().some(id=>t(id).length>13);
   $('nav').replaceChildren(...layout().map(id=>{
     const b=command(id,()=>go(id),tab===id?'active':'');
     b.id=id;
     b.setAttribute('aria-pressed',String(id===tab));
     return b;
   }));
-  if (compact) $('nav').replaceChildren(keys(layout(),layout().includes(tab)?tab:home(),go,'custom'));
+  if (compact) {
+    const routes=layout();
+    $('nav').replaceChildren(keys(routes.includes(tab)?routes:[tab,...routes],tab,go,'custom'));
+  }
   if (!layout().includes('library')) actions.push(action('library','shelf',()=>go('library')));
   actions.push(action('settings','gear',()=>go('settings')));
   $('#tools').replaceChildren(...actions);

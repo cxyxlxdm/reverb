@@ -96,7 +96,7 @@ class Website:
     def dismiss(self, end):
         if not self.panel:
             return
-        self.stack.set_visible_child(self.app)
+        self.stack.set_visible_child_name("library")
         if end:
             self.view.stop_loading()
             self.panel.destroy()

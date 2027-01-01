@@ -19,6 +19,12 @@
         form.find(r=>r.key==='fontScale').options.join()!=='85%,90%,95%,100%,105%,110%,115%,120%,125%,130%')
       throw Error('settings-options');
     if (normalize({feeds:[],history:[],prefs:{size:'16'}}).prefs.fontScale!==115) throw Error('upgrade-size');
+    go('discover');
+    await wait(()=>$('#query').dataset.native==='search' && $('#library')?.dataset.native==='segment','native-bound');
+    document.title='TEST-CONTROLS';
+    await wait(()=>$('#query').value==='reverb42','native-search');
+    await wait(()=>tab==='library' && ($('aside [data-native=side]')||$('.dropdown[data-native=choice]')),'native-library');
+    document.title='TEST-WAIT-gestures';
     const restored=current;
     musicTab='local';
     go('music');

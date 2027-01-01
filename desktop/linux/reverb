@@ -26,6 +26,7 @@ gi.require_version("Soup", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, WebKit2
 from preferences import Preferences
+from controls import MainControls
 
 UI = Path(__file__).resolve().parent / "ui"
 PAGE = (UI / "index.html").as_uri()
@@ -160,7 +161,8 @@ class Reverb:
         manager.connect("script-message-received::reverb", self.message)
         manager.register_script_message_handler("reverb")
         stack = Gtk.Stack()
-        stack.add_named(self.view, "library")
+        self.main_controls = MainControls(self.view, self.control_event)
+        stack.add_named(self.main_controls, "library")
         self.playback = Playback(UI)
         self.accounts = Sessions(HOME)
         self.login = Login(self.accounts)
@@ -223,6 +225,11 @@ class Reverb:
         rect.x, rect.y = spec["x"], spec["y"]
         rect.width = rect.height = 1
         menu.popup_at_rect(self.view.get_window(), rect, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
+
+    def control_event(self, action):
+        if self.consent and self.view.get_uri() == PAGE and not self.window.in_destruction():
+            event = json.dumps({"control": action})
+            self.view.evaluate_javascript("window.receive(" + event + ")", -1, None, None, None, None, None)
 
     def preference_event(self, key, value):
         if key == "closed":
@@ -288,6 +295,7 @@ class Reverb:
                 tmp.replace(LIBRARY)
                 self.consent = accepted
                 if not accepted:
+                    self.main_controls.clear()
                     self.preferences_command("close")
                     self.playback.stop()
                     self.website.dismiss(True)
@@ -299,6 +307,8 @@ class Reverb:
                 return self.reply(ident, "ok")
             if not self.consent:
                 return self.reply(ident, None)
+            if op == "controls":
+                return self.reply(ident, self.main_controls.apply(json.loads(data)))
             if op == "contextMenu":
                 return self.item_menu(ident, json.loads(data))
             if op == "preferences":

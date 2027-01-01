@@ -2,9 +2,11 @@
 
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function slideIn(element,from) {
-  if (element && from && !reducedMotion.matches)
-    element.animate([{transform:'translateX('+from+'px)'},{transform:'translateX(0)'}],
-      {duration:160,easing:'ease-out'});
+  if (!element || !from || reducedMotion.matches) return;
+  element.dataset.sliding='1';
+  const animation=element.animate([{transform:'translateX('+from+'px)'},{transform:'translateX(0)'}],
+    {duration:160,easing:'ease-out'});
+  animation.onfinish=animation.oncancel=()=>delete element.dataset.sliding;
 }
 
 // Let horizontal strips and vertical lists keep their own scrolling. Settle only

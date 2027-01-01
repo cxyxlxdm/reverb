@@ -55,6 +55,51 @@ def title(pid):
                           capture_output=True, text=True).stdout
 
 
+def exercise_controls(pid):
+    # Enter a query in a real native edit, then activate the third route.
+    if not WINDOWS:
+        window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                                          "--name", "^TEST-CONTROLS$"], text=True).split()[0]
+        geometry = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", window], text=True)
+        width = int(dict(line.split("=", 1) for line in geometry.splitlines())["WIDTH"])
+        subprocess.run(["xdotool", "windowfocus", "--sync", window, "mousemove", "--window", window,
+                        str(width // 2), "76", "click", "1", "type", "--delay", "50", "reverb42"], check=True)
+        subprocess.run(["xdotool", "mousemove", "--window", window, str(width // 2 + 100), "25",
+                        "click", "1"], check=True)
+        return
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = w.HWND
+    user.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+    user.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(w.RECT)]
+    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    window = user.FindWindowW(None, "TEST-CONTROLS")
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    assert window and owner.value == pid
+    edits, buttons = [], []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def visit(hwnd, _):
+        name = ctypes.create_unicode_buffer(256)
+        user.GetClassNameW(hwnd, name, len(name))
+        cls = name.value.lower()
+        rect = w.RECT()
+        user.GetWindowRect(hwnd, ctypes.byref(rect))
+        if "windowsforms" in cls and ".edit." in cls:
+            edits.append(hwnd)
+        if "windowsforms" in cls and ".button." in cls:
+            buttons.append((rect.left, hwnd))
+        return True
+    user.EnumChildWindows(w.HWND(window), visit, 0)
+    assert len(edits) == 1 and len(buttons) == 3, (len(edits), len(buttons))
+    user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    value = ctypes.create_unicode_buffer("reverb42")
+    assert user.SendMessageW(edits[0], 12, 0, ctypes.addressof(value))  # WM_SETTEXT
+    user.SendMessageW(max(buttons)[1], 0xf5, 0, 0)  # BM_CLICK
+
+
 def choose_theme(pid):
     # Drive the separate OS window, not a DOM replacement or injected event.
     if not WINDOWS:
@@ -106,12 +151,16 @@ def run(app, stage):
         picture = Path(env["REVERB_TEST_PROFILE"]) / "Reverb/Desktop/capture.png"
     proc = subprocess.Popen([exe], cwd=app, env=env)
     try:
+        exercised = False
         selected = False
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
+            if "TEST-CONTROLS" in status and not exercised:
+                exercise_controls(proc.pid)
+                exercised = True
             if "TEST-PREFERENCES" in status and not selected:
                 choose_theme(proc.pid)
                 selected = True

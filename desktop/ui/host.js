@@ -3,7 +3,8 @@
 const bridge = window.chrome?.webview || window.webkit.messageHandlers.reverb;
 const pending = new Map();
 let sequence = 0;
-window.receive = ({id, value, preference}) => {
+window.receive = ({id, value, preference, control}) => {
+  if (control) return desktopControls.receive(control);
   if (preference) return preferenceEvent(preference);
   const request = pending.get(id);
   if (!request) return;

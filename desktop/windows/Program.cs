@@ -88,7 +88,7 @@ sealed partial class Reverb : Form
                         using var bitmap = new Bitmap(panel.Width, panel.Height);
                         panel.DrawToBitmap(bitmap, new Rectangle(0, 0, panel.Width, panel.Height));
                         bitmap.Save(file, System.Drawing.Imaging.ImageFormat.Png);
-                    } else await browser.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, file);
+                    } else await CaptureMain(file);
                 }
                 File.Move(Path.Combine(home, "capture.tmp"), Path.Combine(home, "capture.png"), true);
             }
@@ -148,9 +148,12 @@ sealed partial class Reverb : Form
                         File.WriteAllText(file + ".tmp", data);
                         File.Move(file + ".tmp", file, true);
                         consent = accepted;
-                        if (!consent) { preferences?.Close(); DismissSite(true); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
+                        if (!consent) { foreach (int field in mainFields.Keys.ToArray()) RemoveField(field); preferences?.Close(); DismissSite(true); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
                     }
                     value = "ok";
+                    break;
+                case "controls" when consent:
+                    value = ApplyControls(data);
                     break;
                 case "contextMenu" when consent:
                     value = await ItemMenu(data);

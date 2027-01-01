@@ -112,6 +112,7 @@ def main():
             compile(script.read_bytes(), str(script), "exec")
         shutil.copy2(BASE / "linux/reverb", OUT)
         shutil.copy2(BASE / "linux/preferences.py", OUT)
+        shutil.copy2(BASE / "linux/controls.py", OUT)
         shutil.copy2(BASE / "linux/peer.py", OUT)
         shutil.copy2(BASE / "linux/renderer.py", OUT)
         shutil.copy2(BASE / "linux/offline.py", OUT)

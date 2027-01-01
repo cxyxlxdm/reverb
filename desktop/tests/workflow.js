@@ -45,7 +45,7 @@
     if (privacy.open) {
       const site=(cmd,url='https://music.163.com/',provider='netease')=>call('website',JSON.stringify({cmd,url,provider,hide:'Back',end:'Close'}));
       check(await call('login',JSON.stringify({cmd:'poll',provider:'netease'})).then(()=>false,()=>true),'qr-consent');
-      for (const op of ['preferences','contextMenu','importBackup'])
+      for (const op of ['preferences','contextMenu','importBackup','controls'])
         check(await call(op,'close').then(()=>false,()=>true),op+'-consent');
       check(await site('validate').then(()=>false,()=>true),'web-consent');
       check(await offlineTool({action:'cancel'}).then(()=>false,()=>true),'offline-consent');
