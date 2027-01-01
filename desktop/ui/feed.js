@@ -10,7 +10,7 @@ function webUrl(value, base) {
   } catch { return ''; }
 }
 
-function readFeed(source, response) {
+function decode(response) {
   const {url, body} = JSON.parse(response);
   // 旧系统没有 fromBase64。大源逐字节写入，避免先分配数百万个数组元素。
   let bytes;
@@ -22,7 +22,11 @@ function readFeed(source, response) {
   }
   const encoding = new TextDecoder().decode(bytes.slice(0, 160))
     .match(/^\s*<\?xml[^>]*encoding\s*=\s*["']([\w.-]+)["']/i)?.[1] || 'utf-8';
-  const xml = new TextDecoder(encoding).decode(bytes);
+  return {url, text:new TextDecoder(encoding).decode(bytes)};
+}
+
+function readFeed(source, response) {
+  const {url,text:xml} = decode(response);
   if (/<!DOCTYPE/i.test(xml)) throw Error('invalid');
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   if (doc.querySelector('parsererror')) throw Error('invalid');
@@ -32,6 +36,16 @@ function readFeed(source, response) {
   const atom = root.localName === 'feed';
   const channel = atom ? root : children(root, 'channel')[0];
   if (!channel) throw Error('invalid');
+  const address = (node, key) => {
+    const el = children(node,key)[0];
+    return webUrl(el?.getAttribute('url') || el?.getAttribute('href'),url);
+  };
+  const art = node => address(node,'image') || webUrl(field(node,'logo') ||
+    children(node,'image')[0]?.querySelector('url')?.textContent,url);
+  const summary = node => (children(node,'description')[0] || children(node,'summary')[0] ||
+      children(node,'content')[0])?.textContent.slice(0,5000)
+    .replace(/<(br|\/p|\/div)\b[^>]*>/gi,'\n').replace(/<[^>]*>/g,'')
+    .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').trim() || '';
   const episodes = [], seen = new Set();
   for (const item of children(channel, atom ? 'entry' : 'item')) {
     const links = atom ? children(item, 'link').filter(el => el.getAttribute('rel') === 'enclosure')
@@ -42,10 +56,11 @@ function readFeed(source, response) {
     seen.add(media);
     const date = Date.parse(field(item, 'pubDate') || field(item, 'published') || field(item, 'updated'));
     episodes.push({media, title: field(item, 'title') || media, date: Number.isFinite(date) ? date : 0,
-      duration: field(item, 'duration').slice(0, 16)});
+      duration: field(item, 'duration').slice(0, 16), art:art(item),
+      summary:summary(item), transcript:address(item,'transcript'), chapters:address(item,'chapters')});
     if (episodes.length === 200) break;
   }
   if (!episodes.length) throw Error('empty');
   return {source, title: field(channel, 'title') || new URL(source).hostname,
-    author: field(channel, 'author'), episodes};
+    author: field(channel, 'author'), art:art(channel), summary:summary(channel), episodes};
 }

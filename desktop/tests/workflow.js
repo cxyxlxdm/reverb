@@ -29,9 +29,11 @@
     check(!webUrl('javascript:alert(1)') && !webUrl('file:///etc/passwd') && !webUrl('https://a:b@example.org/'),'unsafe-url');
     const atom = readFeed(url,JSON.stringify({url,body:btoa('<feed><title>Atom</title><entry><link rel="enclosure" href="audio.wav"/></entry></feed>')}));
     check(atom.episodes[0].media === url.replace('feed.xml','audio.wav'),'atom');
-    await until(() => privacy.open || $('.episode'),'load');
+    await until(() => privacy.open || $('.tile'),'load');
     if (privacy.open) {
       check(await call('feed',url).then(() => false, () => true),'consent');
+      const migrated=normalize({consent:1,feeds:[{source:url,title:'Preview 0.1',episodes:[]}],history:[{media:'old',position:12}]});
+      check(migrated.history[0].position===12 && migrated.queue.length===0 && migrated.schemaVersion===2,'migration');
       $('#agree').click();
       await until(() => $('.tile'),'catalog');
       const large = url.replace('feed.xml','large.xml');
@@ -55,6 +57,29 @@
       local.load();
       await call('delete',offline.id);
       check(!JSON.parse(await call('files'))[offline.id], 'delete');
+      check(parseOPML(opml())[0].source===url,'OPML');
+      check(parseCues('WEBVTT\n\n00:01.000 --> 00:04.000\nCue')[0].at===1,'transcript');
+      check(parseCues('{"chapters":[{"startTime":7,"title":"Two"}]}')[0].at===7,'chapters');
+      go('inbox');
+      check(document.querySelectorAll('.episode').length===2,'inbox');
+      const [first,second]=allEpisodes();
+      toggleFavorite(first);
+      enqueue(second);
+      enqueue(first,true);
+      check(state.queue[0].media===first.media,'queue-order');
+      go('library');
+      library('favorites');
+      check(document.querySelectorAll('.episode').length===1,'favorite');
+      library('queue');
+      check(document.querySelectorAll('.episode').length===2,'queue');
+      go('settings');
+      pref('theme','dark');
+      pref('scene','commute');
+      check($('#music') && document.documentElement.classList.contains('dark'),'layout');
+      pref('theme','system');
+      pref('scene','daily');
+      go('discover');
+      await subscribe(url);
       await activate($('.episode'));
       await until(() => audio?.currentTime > .2,'playing');
       $('#speed').value = '1.5×';
@@ -65,14 +90,35 @@
       $('#seek').value = 8;
       $('#seek').dispatchEvent(new Event('change'));
       await until(() => state.history[0]?.position === 8,'seek');
+      check(state.queue.length===1 && state.queue[0].media===second.media,'dequeue');
+      playerPage();
+      annotate();
+      $('#sheet input').value='Test note';
+      $('#sheet [data-action=save]').click();
+      check(state.notes[0].at===8,'note');
+      annotate(true);
+      $('#sheet [data-action=happy]').click();
+      check(state.stamps[0].at===8,'stamp');
+      const copy=mergeBackup(backup());
+      check(copy.feeds.length===1 && copy.favorites.length===1 && copy.notes.length===1 && copy.history.length===1,'merge');
+      check(backup().history[0].positionMs===8000,'history-unit');
+      await download(first);
+      check(state.downloads.length===1 && localUri(first).startsWith('file:'),'offline');
+      goBack();
       await call('load');
     } else {
       check(state.feeds.length === 1 && state.history[0]?.position === 8,'restore');
       check(!audio,'autoplay');
+      check(state.favorites.length===1 && state.queue.length===1 && state.notes.length===1 && state.stamps.length===1,'restart');
+      check(localUri(current)?.startsWith('file:'),'offline-restart');
       await activate($('#play'));
       await until(() => audio.currentTime >= 8.1 && audio.currentTime < 11,'resume');
       $('#play').click();
+      check(audio.currentSrc.startsWith('file:'),'offline-source');
       $('#discover').click();
+      for (const k of Object.keys(sections)) library(k);
+      go('library');
+      library('favorites');
     }
     document.title = 'TEST-PASS';
   } catch (error) {

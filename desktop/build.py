@@ -1,6 +1,7 @@
 """在目标系统制作可搬移目录。测试工具和本机数据不进包。"""
 import json
 import os
+import re
 import platform
 from pathlib import Path
 import shutil
@@ -21,7 +22,7 @@ def deb(dist):
         control = root / "DEBIAN/control"
         control.parent.mkdir()
         control.write_text("""Package: reverb-desktop
-Version: 0.1.0~preview1
+Version: 0.2.0~preview1
 Architecture: all
 Maintainer: Reverb <noreply@github.com>
 Depends: python3 (>= 3.10), python3-gi, gir1.2-webkit2-4.1, gir1.2-gtk-3.0, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
@@ -40,7 +41,7 @@ Icon=/usr/lib/reverb-desktop/ui/reverb.svg
 Categories=AudioVideo;Audio;Player;
 Terminal=false
 """, encoding="utf8")
-        path = dist / "reverb-desktop_0.1.0~preview1_all.deb"
+        path = dist / "reverb-desktop_0.2.0~preview1_all.deb"
         subprocess.run(["dpkg-deb", "--root-owner-group", "--build", root, path], check=True)
         with tempfile.TemporaryDirectory() as check:
             subprocess.run(["dpkg-deb", "--extract", path, check], check=True)
@@ -63,11 +64,19 @@ def main():
     (UI / "icon.png").write_bytes(icon)
     shutil.copyfile(ROOT / "shared/brand/reverb.svg", UI / "reverb.svg")
     lists = json.loads((ROOT / "shared/seed/seed_podcasts.json").read_text(encoding="utf8"))["lists"]
-    # 只打包标题、作者、订阅地址，浏览本地清单不访问封面 CDN。
-    seeds = {region: list({p["feedUrl"]: [p["title"], p.get("author", ""), p["feedUrl"]]
-             for key, entries in lists.items() if key.startswith(region + ":")
-             for p in entries}.values()) for region in ("cn", "us")}
-    (UI / "seeds.js").write_text("const seeds = " + json.dumps(seeds) + ";\n", encoding="utf8")
+    shutil.copyfile(ROOT / "shared/guide/guide_intro.m4a", UI / "guide.m4a")
+    seeds = {key: [dict(title=p["title"], author=p.get("author", ""), source=p["feedUrl"],
+                         art=p.get("artworkUrl", "")) for p in entries] for key, entries in lists.items()}
+    stations = json.loads((ROOT / "shared/radio/stations.json").read_text(encoding="utf8"))["stations"]
+    # 逐键复用 Mac 端的翻译。限定打包键集，遗漏时直接让构建失败。
+    translations = {}
+    for language in ("zh-Hant", "en", "fr", "es"):
+        source = ROOT / f"macos/Localization/{language}.lproj/Localizable.strings"
+        translations[language] = dict(re.findall(r'^"([^"]+)"\s*=\s*"([^"]+)";', source.read_text(encoding="utf8"), re.M))
+    keys = json.loads((BASE / "labels.json").read_text(encoding="utf8"))
+    labels = {key: [text] + [table[text] for table in translations.values()] for key, text in keys.items()}
+    catalog = dict(seeds=seeds, stations=stations, labels=labels)
+    (UI / "seeds.js").write_text("const catalog = " + json.dumps(catalog) + ";\n", encoding="utf8")
     if sys.platform == "win32":
         arch = os.getenv("RUNNER_ARCH", platform.machine()).lower()
         rid = "win-arm64" if arch == "arm64" else "win-x64"

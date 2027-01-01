@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [master, 'codex/windows-linux-desktop']
-    paths: ['desktop/**', '.github/workflows/desktop.yml', 'shared/seed/**', 'shared/brand/**', 'site/reverb/icon.png']
+    paths: ['desktop/**', '.github/workflows/desktop.yml', 'shared/seed/**', 'shared/radio/**', 'shared/guide/**', 'macos/Localization/**', 'shared/brand/**', 'site/reverb/icon.png']
   pull_request:
-    paths: ['desktop/**', '.github/workflows/desktop.yml', 'shared/seed/**', 'shared/brand/**', 'site/reverb/icon.png']
+    paths: ['desktop/**', '.github/workflows/desktop.yml', 'shared/seed/**', 'shared/radio/**', 'shared/guide/**', 'macos/Localization/**', 'shared/brand/**', 'site/reverb/icon.png']
 permissions:
   contents: read
 concurrency:

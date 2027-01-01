@@ -44,6 +44,22 @@ const messages = {
   storage:['无法读写本地数据，请检查磁盘空间和权限。','無法讀寫本機資料，請檢查磁碟空間和權限。','Check disk space and file permissions.','Vérifiez l’espace disque et les droits d’accès.','Revisa el espacio de disco y los permisos.']
 };
 const lang = navigator.language.toLowerCase();
-const locale = lang.startsWith('zh') ? (/hant|tw|mo|hk/.test(lang) ? 1 : 0)
+const systemLocale = lang.startsWith('zh') ? (/hant|tw|mo|hk/.test(lang) ? 1 : 0)
   : lang.startsWith('fr') ? 3 : lang.startsWith('es') ? 4 : 2;
+let locale = systemLocale;
+Object.assign(messages, catalog.labels, {
+  input:['搜索节目、单集或粘贴 RSS 地址','搜尋節目、單集或貼上 RSS 網址','Search podcasts, episodes or paste an RSS URL','Rechercher une émission, un épisode ou coller un flux RSS','Busca programas o episodios, o pega una URL RSS'],
+  onlineHelp:['开启在线目录后，搜索词和地区会发送至 Apple，封面由内容提供方加载。下载和导入的音频副本、收藏、待播、批注、印记和收听时长仅保存在本机。播放电台、查看章节或逐字稿会访问相应提供方。','開啟線上目錄後，搜尋詞和地區會傳給 Apple，封面由內容提供者載入。下載和匯入的音訊副本、收藏、待播、批註、印記和收聽時長只儲存在本機。播放電台、檢視章節或逐字稿會存取相關提供者。','Online searches send terms and region to Apple. Artwork, radio, chapters and transcripts contact their providers. Downloads, imported copies, favorites, queue, notes, stamps and listening time stay on this device.','Les recherches en ligne envoient les mots et la région à Apple. Pochettes, radio, chapitres et transcriptions contactent leurs fournisseurs. Téléchargements, copies importées, favoris, file, notes, empreintes et durée restent sur cet appareil.','Las búsquedas en línea envían los términos y la región a Apple. Portadas, radio, capítulos y transcripciones contactan con sus proveedores. Descargas, copias importadas, favoritos, cola, notas, huellas y tiempo se guardan en este dispositivo.'],
+  guideLength:['30 秒 · 内置音频，不联网也能播','30 秒 · 內建音訊，離線也能播放','30 seconds · Available offline','30 secondes · Disponible hors ligne','30 segundos · Disponible sin conexión'],
+  onlineCatalog:['在线榜单和搜索','線上排行榜和搜尋','Online charts and search','Classements et recherche en ligne','Listas y búsqueda en línea'],
+  art:['显示网络封面','顯示網路封面','Load remote artwork','Charger les pochettes en ligne','Cargar portadas en línea'],
+  saved:['已保存','已儲存','Saved','Enregistré','Guardado'],
+  failCount:['未能更新','未能更新','Could not refresh','Échec de mise à jour','Error al actualizar'],
+  volume:['音量','音量','Volume','Volume','Volumen'],
+  restoreHelp:['合并订阅、收藏、播放记录等数据，不包含音频文件。新订阅需手动刷新。备份可能包含私人链接。','合併訂閱、收藏與播放紀錄等資料，不含音訊檔案。新訂閱需手動重新整理。備份可能含私人連結。','Merge subscriptions, favorites and listening records. Refresh imported feeds manually. Backups omit audio and may contain private links.','Fusion des abonnements, favoris et écoutes. Actualisez les flux importés. Sauvegarde sans audio, avec des liens potentiellement privés.','Se combinan suscripciones, favoritos e historial. Actualiza los canales importados. La copia no incluye audio y puede contener enlaces privados.'],
+  seconds:['秒','秒','s','s','s'], stationAdd:['添加电台','加入電台','Add station','Ajouter une station','Añadir emisora'],
+  copied:['导入的是副本，删除不会影响原文件。','匯入的是副本，刪除不影響原始檔案。','Removing imported copies leaves the originals intact.','La suppression des copies conserve les originaux.','Eliminar las copias no afecta a los originales.'],
+  budget:['剩余时间','剩餘時間','Time remaining','Temps restant','Tiempo restante'],
+  closeHelp:['清除记录也会删除本机下载和导入的音频副本。','清除紀錄也會刪除本機下載和匯入的音訊副本。','Clearing data also removes downloads and imported copies.','Effacer les données supprime aussi les téléchargements et les copies importées.','Borrar los datos también elimina descargas y copias importadas.']
+});
 const t = key => messages[key][locale];

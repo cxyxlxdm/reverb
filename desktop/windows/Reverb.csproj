@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>0.1.0-preview</Version>
+    <Version>0.2.0-preview</Version>
     <ApplicationIcon>../build/Reverb.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

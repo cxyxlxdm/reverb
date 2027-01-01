@@ -1,0 +1,198 @@
+'use strict';
+
+const themes=['system','light','dark','white'], accents=['celadon','blue','red','green'];
+function applyTheme() {
+  const {theme,accent,size}=state.prefs;
+  document.documentElement.className=theme+' '+accent+' size'+size;
+  $('#artwork').dataset.media='';
+}
+function pref(key,value) {
+  const p=state.prefs;
+  p[key]=value;
+  if (key==='language') localize();
+  if (key==='speed') {
+    $('#speed').value=value;
+    if (audio && !current.live) audio.playbackRate=parseFloat(value);
+  }
+  if (key==='onlineCatalog' && !value) genre='0';
+  if (!value && ((key==='music' && current?.local) || (key==='radio' && current?.live))) stop();
+  if (!enabled(tab)) tab='library';
+  applyTheme();
+  changed();
+}
+function flag(key) {
+  const input=node('input');
+  input.type='checkbox';
+  input.checked=state.prefs[key];
+  input.onchange=()=>pref(key,input.checked);
+  label(input,key);
+  return input;
+}
+function layoutEditor() {
+  const {scene,layouts,homes}=state.prefs;
+  const items=layout().slice();
+  const update=()=>{
+    layouts[scene]=items;
+    if (!items.includes(homes[scene])) homes[scene]=items[0];
+    save();
+    settings();
+    layoutEditor();
+  };
+  const lines=[row(node('span',t('home')),keys(items,home(),v=>{homes[scene]=v;update();},'home'))];
+  for (const [i,key] of items.entries()) {
+    const line=row(node('strong',t(key)));
+    if (i>0) line.append(action('moveUp','up',()=>{items.splice(i-1,0,...items.splice(i,1));update();}));
+    if (items.length>1) line.append(action('removeRoute','close',()=>{items.splice(i,1);update();}));
+    lines.push(line);
+  }
+  if (items.length<5) {
+    const add=group(...routes.filter(key=>enabled(key)&&!items.includes(key)).map(key=>command(key,()=>{items.push(key);update();},'soft')));
+    lines.push(node('h3',t('pin')),add);
+  }
+  modal('custom',...lines,command('reset',()=>{state.prefs.layouts={};state.prefs.homes={};changed();}));
+}
+function opml() {
+  const doc=document.implementation.createDocument(null,'opml');
+  doc.documentElement.setAttribute('version','2.0');
+  const body=doc.createElement('body');
+  for (const feed of state.feeds) {
+    const el=doc.createElement('outline');
+    el.setAttribute('type','rss');
+    el.setAttribute('text',feed.title);
+    el.setAttribute('xmlUrl',feed.source);
+    body.append(el);
+  }
+  doc.documentElement.append(body);
+  return new XMLSerializer().serializeToString(doc);
+}
+function parseOPML(text) {
+  if (/<!DOCTYPE/i.test(text)) throw Error();
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  if (doc.documentElement.localName!=='opml'||doc.querySelector('parsererror')) throw Error();
+  return unique(Array.from(doc.querySelectorAll('outline')).map(el=>({
+    source:webUrl(el.getAttribute('xmlUrl')||el.getAttribute('xmlurl')),
+    title:el.getAttribute('text')||el.getAttribute('title'),episodes:[]
+  })),'source');
+}
+// Mac 的播放历史按秒记更新时间，批注时间以毫秒表示。媒体和文件路径不跨设备。
+function backup() {
+  const publicEntry=e=>!!webUrl(e.media);
+  const episode=e=>({id:e.media,audioUrl:e.media,title:e.title,description:e.summary||'',artworkUrl:e.art||'',
+    podcastTitle:e.show||'',feedUrl:e.source||'',durationSec:Math.round(duration(e))||0,isLive:!!e.live,
+    pubDate:e.date?new Date(e.date).toISOString():'',transcriptUrl:e.transcript||'',chaptersUrl:e.chapters||''});
+  return {version:1,subscriptions:state.feeds.map(f=>({id:f.source,title:f.title,feedUrl:f.source,
+    author:f.author||'',artworkUrl:f.art||''})),
+    favorites:state.favorites.filter(publicEntry).map(episode),
+    history:state.history.filter(publicEntry).map(e=>({episode:episode(e),positionMs:Math.round((e.position||0)*1000),
+      updatedAt:(e.updated||0)/1000,durationMs:Math.round(duration(e)*1000)||0,played:state.played.includes(e.media)})),
+    notes:state.notes.filter(n=>publicEntry(n.entry)).map(n=>({noteId:n.id||'desktop-'+n.date,createdAt:n.date,
+      text:n.text,positionMs:Math.round(n.at*1000),episode:episode(n.entry)})),
+    stations:{items:state.stations.map(e=>({id:e.media,name:e.title,url:e.media,logo:'',group:'',country:'',source:'manual'}))},
+    desktop:{queue:state.queue.filter(publicEntry).map(episode),stats:state.stats,
+      stamps:state.stamps.filter(n=>publicEntry(n.entry)).map(n=>({...n,entry:episode(n.entry)}))}};
+}
+function mergeBackup(payload) {
+  if (payload.version!==1) throw Error();
+  const valid=raw=>typeof raw==='string'?webUrl(raw):'';
+  const read=e=>({media:valid(e.audioUrl),title:String(e.title||''),source:valid(e.feedUrl),show:String(e.podcastTitle||''),
+    art:valid(e.artworkUrl),date:Date.parse(e.pubDate)||0,summary:String(e.description||'').slice(0,5000),
+    transcript:valid(e.transcriptUrl),chapters:valid(e.chaptersUrl),duration:Number(e.durationSec)||0,live:e.isLive===true});
+  const feeds=(payload.subscriptions||[]).map(f=>({title:String(f.title||''),source:valid(f.feedUrl),author:String(f.author||''),
+    art:valid(f.artworkUrl),episodes:[]}));
+  const history=(payload.history||[]).map(h=>({...read(h.episode),updated:+h.updatedAt*1000||0,
+    position:Math.max(0,+h.positionMs/1000||0),total:+h.durationMs/1000||0,played:h.played===true}));
+  const notes=(payload.notes||[]).map(n=>({id:String(n.noteId),date:+n.createdAt||0,text:String(n.text),
+    entry:read(n.episode),at:Math.max(0,+n.positionMs/1000||0)})).filter(n=>n.entry.media);
+  const stamps=(payload.desktop?.stamps||[]).filter(n=>Object.hasOwn(messages,n.text)).map(n=>({
+    entry:read(n.entry),text:n.text,at:+n.at||0,date:+n.date||0})).filter(n=>n.entry.media);
+  const stations=(payload.stations?.items||[]).map(s=>({media:valid(s.url),title:String(s.name),live:true}));
+  const merged={...state};
+  merged.feeds=unique([...feeds,...state.feeds],'source');
+  merged.history=unique([...history,...state.history].sort((a,b)=>(a.updated||0)-(b.updated||0)),'media').reverse();
+  merged.played=[...new Set([...state.played,...merged.history.filter(e=>e.played).map(e=>e.media)])];
+  merged.notes=unique([...notes,...state.notes].map(n=>({...n,id:n.id||'desktop-'+n.date})),'id');
+  merged.stamps=unique([...stamps,...state.stamps],'date');
+  merged.stations=unique([...stations,...state.stations],'media');
+  merged.favorites=unique([...(payload.favorites||[]).map(read),...state.favorites],'media');
+  merged.queue=unique([...state.queue,...(payload.desktop?.queue||[]).map(read)],'media');
+  const days=new Map(state.stats.map(s=>[s.date,s.seconds]));
+  for (const s of payload.desktop?.stats||[]) {
+    if (/^\d{4}-\d\d-\d\d$/.test(s.date) && Number.isFinite(s.seconds))
+      days.set(s.date,Math.max(days.get(s.date)||0,s.seconds));
+  }
+  merged.stats=Array.from(days,([date,seconds])=>({date,seconds})).sort((a,b)=>b.date.localeCompare(a.date));
+  return merged;
+}
+async function exportFile(type) {
+  try {
+    const text=type==='opml'?opml():JSON.stringify(backup());
+    if (await call('export',JSON.stringify({type,text}))) notice('saved');
+  } catch {notice('storage');}
+}
+function importFile(type) {
+  const input=node('input');
+  input.type='file';
+  input.accept=type==='opml'?'.opml,.xml':'.json';
+  input.onchange=async()=>{
+    try {
+      const file=input.files[0];
+      if (!file || file.size>32*1024**2) throw Error();
+      const text=await file.text();
+      const payload=type==='opml'?{version:1,subscriptions:parseOPML(text).map(f=>({feedUrl:f.source,title:f.title||f.source}))}:JSON.parse(text);
+      mergeBackup(payload);
+      confirmAction('restore',()=>{
+        state=mergeBackup(payload);
+        save();
+        tab='library';
+        library('subscriptions');
+      },t('restoreHelp'));
+    } catch {notice('restoreError');}
+  };
+  input.click();
+}
+async function clearData(all) {
+  if (busy || jobs.size) return notice('downloading');
+  if (all) stop();
+  try {
+    if (all) {
+      state.consent=0;
+      for (const id of Object.keys(files)) await call('delete',id);
+      state={consent:0,feeds:[],history:[]};
+      if (await save()) location.reload();
+    } else {
+      for (const item of [...state.downloads]) await eraseFile(item);
+      changed();
+    }
+  } catch {notice('storage');}
+}
+function settings() {
+  navigate('settings',t('settings'));
+  const p=state.prefs;
+  const panel=node('div','','settings');
+  content.append(panel);
+  function block(key,entries) {
+    const box=node('div','','settingsBox');
+    for (const [k,control] of entries) box.append(row(node('span',t(k)),control));
+    panel.append(node('h3',t(key)),box);
+  }
+  const choose=(k,items)=>[k,keys(items,p[k],v=>pref(k,v),k)];
+  const pick=(k,items)=>[k,picker(items,p[k],v=>pref(k,v),k)];
+  const toggle=k=>[k,flag(k)];
+  const link=(k,fn)=>[k,action(k,'right',fn)];
+  block('appearance',[choose('theme',themes),choose('accent',accents),pick('size',[12,14,16,18].map(n=>[n,n+' px'])),
+    pick('language',[['system',t('system')],...locales.map((id,i)=>[id,['简体中文','繁體中文','English','Français','Español'][i]])]),
+    choose('scene',Object.keys(scenes)),link('custom',layoutEditor)]);
+  block('content',[choose('region',['cn','us']),toggle('onlineCatalog'),toggle('art'),toggle('radio'),toggle('music')]);
+  const skips=[5,10,15,20,30,45,60].map(n=>[n,n+' '+t('seconds')]);
+  block('play',[['defaultSpeed',picker(speedOptions.map(s=>[s,s]),p.speed,v=>pref('speed',v),'defaultSpeed')],
+    ...['skipBack','skipAhead'].map(k=>[k,picker(skips,p[k],v=>pref(k,+v),k)])]);
+  block('backup',[link('exportBackup',()=>exportFile('json')),link('importBackup',()=>importFile('json')),
+    link('exportOPML',()=>exportFile('opml')),link('importOPML',()=>importFile('opml'))]);
+  panel.append(node('small',t('restoreHelp')));
+  block('downloads',[['downloads',node('small',(state.downloads.reduce((n,e)=>n+e.size,0)/1048576).toFixed(1)+' MiB')],
+    link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
+  block('aboutApp',[['brand',node('small','Desktop Preview 0.2')],link('privacyTitle',()=>{
+    modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),
+      command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
+  })]);
+}

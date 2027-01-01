@@ -1,319 +1,234 @@
 'use strict';
 
-const $ = sel => document.querySelector(sel);
-const content = $('#content');
-const privacy = $('#privacy');
-const bridge = window.chrome?.webview || window.webkit.messageHandlers.reverb;
-const pending = new Map();
-let sequence = 0;
-window.receive = ({id, value}) => {
-  const request = pending.get(id);
-  if (!request) return;
-  pending.delete(id);
-  value === null ? request.reject(Error('network')) : request.resolve(value);
-};
-window.chrome?.webview?.addEventListener('message', e => window.receive(e.data));
-function call(op, data = '') {
-  return new Promise((resolve, reject) => {
-    const id = ++sequence;
-    pending.set(id, {resolve, reject});
-    bridge.postMessage(JSON.stringify({id, op, data}));
-  });
+const genres=['0','1489','1321','1318','1324','1533','1304','1303','1512','1487','1545','1306','1320','1499','1517','1301','1310','1305','1309'];
+let genre='0', query='', lastList=[];
+const guide = {guide:true,title:'Reverb',media:'guide',show:'Reverb'};
+const fetchText = async url => decode(await call('feed',url)).text;
+const fetchData = async url => JSON.parse(await fetchText(url));
+const getFeed = async url => readFeed(url,await call('feed',url));
+function unique(list,field) {
+  return Array.from(new Map(list.filter(e=>e[field]).map(e=>[e[field],e])).values());
 }
-
-const paths = {
-  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM16 8l-3 6-5 2 2-5Z',
-  clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
-  info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v6M12 7v.2',
-  play:'M7 4l13 8-13 8Z', pause:'M8 5v14M16 5v14',
-  back:'M4 10a8 8 0 1 0 3-5L4 8m0-5v5h5',
-  next:'M20 10a8 8 0 1 1-3-5l3 3m0-5v5h-5'
-};
-function icon(name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('viewBox','0 0 24 24');
-  svg.setAttribute('aria-hidden','true');
-  const path = document.createElementNS(svg.namespaceURI,'path');
-  path.setAttribute('d',paths[name]);
-  svg.append(path);
-  if (name === 'back' || name === 'next') {
-    const text = document.createElementNS(svg.namespaceURI,'text');
-    text.setAttribute('x','12'); text.setAttribute('y','16');
-    text.textContent = '15';
-    svg.append(text);
+function matches(term,...values) {
+  return values.join(' ').toLowerCase().includes(term.toLowerCase());
+}
+function grid(shows) {
+  const el=node('div','','grid');
+  for (const show of shows) {
+    const tile=button('',()=>openFeed(show),'tile');
+    tile.title=show.title;
+    tile.append(artwork(show),node('strong',show.title),node('small',show.author));
+    el.append(tile);
   }
-  return svg;
-}
-function node(tag, text = '', className = '') {
-  const el = document.createElement(tag);
-  el.textContent = text;
-  el.className = className;
   return el;
 }
-function button(text, action, cls) {
-  const el = node('button', text, cls);
-  el.onclick = action;
-  return el;
+function appleShows(results) {
+  return results.filter(p=>webUrl(p.feedUrl)).map(p=>({source:webUrl(p.feedUrl),title:p.collectionName||p.trackName,
+    author:p.artistName,art:p.artworkUrl600||p.artworkUrl100}));
 }
-function label(el, key) {
-  el.title = t(key);
-  el.setAttribute('aria-label', t(key));
+async function onlineResults(term,region,category) {
+  const base='https://itunes.apple.com/';
+  if (term) {
+    const search=entity=>fetchData(base+'search?media=podcast&entity='+entity+'&country='+region+
+      '&limit=30&term='+encodeURIComponent(term)).then(res=>res.results);
+    const [shows,items]=await Promise.allSettled([search('podcast'),search('podcastEpisode')]);
+    if (shows.status==='rejected' && items.status==='rejected') throw Error();
+    return [appleShows(shows.value||[]),(items.value||[]).filter(e=>webUrl(e.episodeUrl)).map(e=>({
+      media:webUrl(e.episodeUrl),source:webUrl(e.feedUrl),show:e.collectionName,title:e.trackName,
+      art:e.artworkUrl600,summary:e.description?.slice(0,5000),date:Date.parse(e.releaseDate)||0,
+      duration:String(Math.floor(e.trackTimeMillis/1000)||'')}))];
+  }
+  const ids = category==='0'
+    ? (await fetchData('https://rss.marketingtools.apple.com/api/v2/'+region+'/podcasts/top/30/podcasts.json')).feed.results.map(i=>i.id)
+    : (await fetchData(base+region+'/rss/toppodcasts/limit=30/genre='+category+'/json')).feed.entry.map(i=>i.id.attributes['im:id']);
+  const results=(await fetchData(base+'lookup?entity=podcast&country='+region+'&id='+ids.filter(id=>/^\d+$/.test(id)).join(','))).results;
+  return [appleShows(results),[]];
 }
-function notice(key) {
-  $('#notice').textContent = key ? t(key) : '';
-  $('#notice').hidden = !key;
-}
-function save() {
-  return call('save', JSON.stringify(state)).catch(() => {
-    notice('storage');
-    return false;
-  });
-}
-
-let state, screen, region = locale < 2 ? 'cn' : 'us', generation = 0;
-let audio, current, checkpoint = 0;
-const time = seconds => {
-  const s = Math.floor(seconds || 0);
-  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-};
-function navigate(page, title) {
+function searchHistory() {
+  if ($('#query').value || !state.searches.length || view!=='discover') return;
+  const list = node('div','','history');
+  list.append(row(node('h2',t('searchHistory')),command('erase',()=>{
+    state.searches=[];save();discover('');
+  })));
+  state.searches.forEach(text=>list.append(button(text,()=>discover(text))));
+  content.replaceChildren(list);
   generation++;
-  screen = page;
-  notice();
-  $('#add').disabled = false;
-  $('main').scrollTop = 0;
-  content.replaceChildren(node('h1', title));
-  for (const id of ['discover','recent','about']) $('#' + id).classList.toggle('active', id === page);
-  $('#subscriptions').replaceChildren(...state.feeds.map(feed => {
-    const item = button('', () => showFeed(feed), feed.source === page ? 'active' : '');
-    item.append(node('span',feed.title));
-    item.title = feed.title;
-    return item;
-  }));
 }
-
-function discover(term = '') {
-  navigate('discover', t('discover'));
-  const heading = node('div', '', 'row');
-  heading.append(node('h2',t('catalog')));
-  if (!term) for (const key of ['cn','us']) {
-    heading.append(button(t(key), () => { region = key; discover(); }, key === region ? 'active' : ''));
+function discover(term=query) {
+  query=term;
+  $('#query').value=query;
+  navigate('discover',t('discover'),[action('refresh','refresh',()=>discover()),action('mix','shuffle',mix)]);
+  const request=generation;
+  const region=state.prefs.region;
+  if (!term) {
+    const pending=state.history.filter(e=>e.position>=10 && e.total && e.position<=e.total*.95 && !state.played.includes(e.media)).slice(0,15);
+    if (pending.length) {
+      const strip=node('div','','strip');
+      for (const e of pending) {
+        const item=button('',()=>select(e),'resume');
+        item.append(artwork(e),group(node('strong',e.title),node('small',e.show+' · '+time(e.position))));
+        strip.append(item);
+      }
+      content.append(node('h2',t('continue')),strip);
+    } else if (!state.feeds.length && !state.history.length) {
+      const intro=button('',()=>select({...guide,title:t('guide')}),'guide');
+      intro.append(glyph('play'),group(node('strong',t('guide')),node('small',t('guideLength'))));
+      content.append(intro);
+    }
   }
-  const grid = node('div','','grid');
-  content.append(heading, grid);
-  const list = term ? [...seeds.cn, ...seeds.us].filter(([title, author]) =>
-    (title + ' ' + author).toLowerCase().includes(term.toLowerCase())) : seeds[region];
-  for (const [title,author,url] of list) {
-    const feed = state.feeds.find(f => f.source === url);
-    const tile = button('', () => feed ? showFeed(feed) : subscribe(url), 'tile');
-    const details = node('div');
-    details.append(node('strong',title),node('small',author));
-    tile.append(node('b',Array.from(title)[0], 'cover'),details,node('span',feed ? '›' : '+'));
-    tile.title = feed ? title : t('subscribe') + ' · ' + title;
-    grid.append(tile);
+  const title=node('h2',t(term?'showResults':'catalog'));
+  const header=row(title);
+  if (!term) header.append(keys(['cn','us'],region,v=>{state.prefs.region=v;save();discover();},'region'),
+    keys(state.prefs.onlineCatalog?genres:genres.slice(0,6),genre,v=>{genre=v;discover();},'category'));
+  const results=node('div');
+  content.append(header,results);
+  const localShows=term ? unique([...state.feeds,...Object.values(catalog.seeds).flat()].filter(s=>matches(term,s.title,s.author)),'source')
+    : catalog.seeds[region+':'+genre] || [];
+  const localEpisodes=term?allEpisodes().filter(e=>matches(term,e.title,e.show)):[];
+  function render(shows,items) {
+    results.replaceChildren();
+    if (shows.length) results.append(grid(shows));
+    if (items.length) {
+      results.append(node('h2',t('episodeResults')));
+      episodes(items,results);
+    }
+    if (!shows.length && !items.length) results.append(node('p',t(term?'noMatch':'emptyList')));
   }
-  if (!list.length) content.append(node('p',t('noMatch')));
+  render(localShows,localEpisodes);
+  if (!state.prefs.onlineCatalog) return;
+  title.classList.add('loading');
+  onlineResults(term,region,genre).then(([shows,items])=>{
+    if (generation!==request) return;
+    if (!term && !shows.length) throw Error();
+    if (!term) title.textContent=t('charts');
+    render(term?unique([...localShows,...shows],'source'):shows,unique([...localEpisodes,...items],'media'));
+  }).catch(()=>{if (generation===request) notice('network');}).finally(()=>title.classList.remove('loading'));
 }
-async function subscribe(address, refresh = false) {
-  if (!state.consent) return;
-  const url = webUrl(address);
-  if (!url) return notice('invalid');
-  const existing = state.feeds.find(f => f.source === url);
+async function mix() {
+  const items=allEpisodes().filter(e=>!state.played.includes(e.media));
+  if (items.length) return select(items[Math.floor(Math.random()*items.length)],items);
+  const shows=catalog.seeds[state.prefs.region+':0'];
+  await openFeed(shows[Math.floor(Math.random()*shows.length)]);
+}
+async function openFeed(show,add=false,refresh=false) {
+  const source=webUrl(show.source);
+  if (!source || !state.consent) return notice('invalid');
+  const existing=state.feeds.find(f=>f.source===source);
   if (existing && !refresh) return showFeed(existing);
-  const request = ++generation;
+  const request=++generation;
   notice('loading');
-  $('#add').disabled = true;
   try {
-    const response = await call('feed', url);
-    // 离开节目页或撤回授权后，迟到的结果不能把旧订阅写回来。
-    if (request !== generation) return;
-    const feed = readFeed(url,response);
-    if (existing) state.feeds[state.feeds.indexOf(existing)] = feed;
-    else state.feeds.unshift(feed);
-    $('#query').value = '';
+    const feed=await getFeed(source);
+    if (request!==generation) return;
+    feed.art ||= show.art;
+    if (existing) state.feeds[state.feeds.indexOf(existing)]=feed;
+    else if (add) state.feeds.unshift(feed);
+    if (existing || add) save();
     showFeed(feed);
-    save();
-  } catch (error) {
-    if (request === generation) notice(['invalid','empty'].includes(error.message) ? error.message : 'network');
-  } finally {
-    if (request === generation) $('#add').disabled = false;
-  }
+  } catch { if (request===generation) notice('network'); }
 }
-function episodes(entries) {
-  const list = node('div','','episodes');
-  for (const entry of entries) {
-    const {title, media, date, duration, show} = entry;
-    const item = button('', () => select(entry),'episode');
-    item.dataset.media = media;
-    const progress = state.history.find(e => e.media === media)?.position;
-    const meta = [screen === 'recent' ? show : '', date ? new Date(date).toLocaleDateString() : '',
-      duration && /^\d+$/.test(duration) ? time(+duration) : duration,
-      progress ? '▶ ' + time(progress) : ''].filter(Boolean);
-    const details = node('div');
-    details.append(node('strong',title),node('small',meta.join('  ·  ')));
-    item.append(icon('play'),details);
-    list.append(item);
-  }
-  content.append(list);
-  updateControls();
+function subscribe(address,refresh=false) {
+  return openFeed({source:address},true,refresh);
 }
 function showFeed(feed) {
-  navigate(feed.source,feed.title);
-  const row = node('div','','row');
-  row.append(node('small',feed.author || new URL(feed.source).hostname),
-    button(t('refresh'), () => subscribe(feed.source,true),'active'),
-    button(t('remove'), () => {
-      state.feeds = state.feeds.filter(f => f !== feed);
-      discover();
-      save();
-    }));
-  content.append(row);
-  episodes(feed.episodes.map(e => ({...e, show:feed.title})));
+  detail=feed;
+  const subscribed=state.feeds.some(f=>f.source===feed.source);
+  navigate('detail',feed.title,[action('refresh','refresh',()=>openFeed(feed,false,true))]);
+  const summary=node('div','','summary');
+  const meta=node('div');
+  const follow=command(subscribed?'remove':'subscribe',()=>{
+    if (subscribed) state.feeds=state.feeds.filter(f=>f.source!==feed.source);
+    else state.feeds.unshift(feed);
+    save();
+    showFeed(feed);
+  },subscribed?'soft':'primary');
+  meta.append(node('h1',feed.title),node('small',feed.author||new URL(feed.source).hostname),
+    node('p',feed.summary||''),follow);
+  summary.append(artwork(feed),meta);
+  content.append(summary);
+  const entries=feedEntries(feed);
+  const filter=node('input');
+  filter.type='search';
+  filter.placeholder=t('episodeResults');
+  const list=node('div');
+  filter.oninput=()=>{list.replaceChildren();episodes(entries.filter(e=>matches(filter.value,e.title)),list);};
+  content.append(row(node('h2',t('episodeResults')+' · '+entries.length),filter),list);
+  episodes(entries,list);
 }
-function recent() {
-  navigate('recent',t('recent'));
-  if (!state.history.length) content.append(node('p',t('noHistory')));
-  episodes(state.history);
-}
-function about() {
-  navigate('about',t('about'));
-  content.append(node('h2','Reverb · Desktop Preview 0.1'), node('p',t('privacy')));
-  const clear = button(t('clear'), () => {
-    clear.replaceWith(button(t('cancel'), about),button(t('clear'), async () => {
-      generation++;
-      stop();
-      state = {consent:0, feeds:[], history:[]};
-      if (await save()) location.reload();
-    },'danger'));
-  },'danger');
-  content.append(clear);
-}
-
-function updateControls() {
-  const playing = audio && !audio.paused;
-  $('#play').replaceChildren(icon(playing ? 'pause' : 'play'));
-  label($('#play'),playing ? 'pause' : 'play');
-  $('#play').disabled = !current;
-  $('#track').textContent = current?.title || t('idle');
-  $('#show').textContent = current?.show || '';
-  document.querySelectorAll('.episode').forEach(el => {
-    const active = el.dataset.media === current?.media;
-    el.classList.toggle('current',active);
-    el.firstChild.replaceWith(icon(active && playing ? 'pause' : 'play'));
-  });
-  timeline();
-}
-function timeline() {
-  const total = Number.isFinite(audio?.duration) ? audio.duration : 0;
-  const position = audio?.currentTime ?? current?.position ?? 0;
-  $('#elapsed').textContent = time(position);
-  $('#duration').textContent = time(total);
-  for (const id of ['back','next','seek']) $('#' + id).disabled = !total;
-  $('#seek').max = Math.floor(total);
-  $('#seek').value = Math.floor(position);
-}
-function remember(ended = false) {
-  if (!audio || !current || audio.readyState < 1) return;
-  current.position = ended || audio.ended ? 0 : Math.floor(audio.currentTime);
-  checkpoint = current.position;
-  state.history = [current, ...state.history.filter(e => e.media !== current.media)].slice(0,100);
-  save();
-}
-function stop() {
-  const old = audio;
-  audio = current = null;
-  if (old) {
-    old.pause();
-    old.removeAttribute('src');
-    old.load();
+function submit(event) {
+  event.preventDefault();
+  const term=$('#query').value.trim();
+  if (/^[\w+.-]+:/.test(term)) {
+    const address=webUrl(term);
+    if (!address) return notice('invalid');
+    if (/\.(mp3|ogg|wav|m4a|aac|flac|m3u8)$/i.test(new URL(address).pathname)) {
+      return select({media:address,title:new URL(address).hostname,show:t('stream'),live:address.includes('.m3u8')});
+    }
+    return subscribe(address);
   }
-  updateControls();
-}
-function select(entry) {
-  if (!state.consent || !entry || !webUrl(entry.media)) return;
-  notice();
-  if (audio && current.media === entry.media && !audio.error) {
-    if (audio.paused) audio.play().catch(() => notice('playback'));
-    else audio.pause();
-    return;
+  if (term) {
+    state.searches=[term,...state.searches.filter(x=>x!==term)].slice(0,20);
+    save();
   }
-  remember();
-  stop();
-  const saved = state.history.find(e => e.media === entry.media);
-  current = {...entry, position:saved?.position || 0};
-  checkpoint = current.position;
-  // 每次换集独立绑定，上一集迟到的 ended / pause 不得污染新进度。
-  const player = audio = new Audio();
-  const on = (event, handler) => player.addEventListener(event, () => {
-    if (player === audio) handler();
-  });
-  on('loadedmetadata', () => {
-    if (current.position && current.position < player.duration) player.currentTime = current.position;
-    timeline();
-  });
-  on('playing', () => { remember(); updateControls(); });
-  on('pause', () => { remember(); updateControls(); });
-  on('ended', () => { remember(true); updateControls(); });
-  on('error', () => { notice('playback'); updateControls(); });
-  on('seeked', () => { remember(); timeline(); });
-  on('timeupdate', () => {
-    timeline();
-    if (Math.abs(player.currentTime - checkpoint) >= 5) remember();
-  });
-  player.defaultPlaybackRate = parseFloat($('#speed').value);
-  player.src = entry.media;
-  player.playbackRate = player.defaultPlaybackRate;
-  player.play().catch(() => { if (player === audio) notice('playback'); });
-  updateControls();
+  discover(term);
 }
-function seek(seconds) {
-  if (audio && Number.isFinite(audio.duration)) audio.currentTime = Math.max(0,Math.min(seconds,audio.duration));
+function localize() {
+  const index=locales.indexOf(state.prefs.language);
+  locale=index<0?systemLocale:index;
+  document.documentElement.lang=locales[locale];
+  document.title=t('brand');
+  document.querySelectorAll('[data-i]').forEach(el=>el.textContent=t(el.dataset.i));
+  $('#query').placeholder=t('input');
+  label($('#query'),'input');
+  label($('#add'),'add');
+  $('#add').replaceChildren(glyph('right'));
+  $('#searchIcon').replaceChildren(glyph('search'));
+  applyTheme();
 }
-
-function start() {
+async function start() {
+  const owner=state;
+  try { files=JSON.parse(await call('files')); }
+  catch { return notice('storage'); }
+  if (owner!==state) return;
   if (privacy.open) privacy.close();
-  current = state.history[0];
-  updateControls();
-  if (current) recent();
-  else discover();
+  localize();
+  current=state.history[0];
+  setupPlayer();
+  go(home());
 }
 async function init() {
-  document.documentElement.lang = locales[locale];
-  document.title = t('brand');
-  document.querySelectorAll('[data-i]').forEach(el => el.textContent = t(el.dataset.i));
-  document.querySelectorAll('[data-icon]').forEach(el => el.prepend(icon(el.dataset.icon)));
-  for (const id of ['back','next','seek','speed']) label($('#' + id),id);
-  $('#query').placeholder = t('input');
-  label($('#query'),'input');
-  $('#discover').onclick = () => { $('#query').value = ''; discover(); };
-  $('#recent').onclick = recent;
-  $('#about').onclick = about;
-  $('form').onsubmit = e => {
-    e.preventDefault();
-    const text = $('#query').value.trim();
-    if (/^[\w+.-]+:/.test(text)) subscribe(text);
-    else discover(text);
+  state=defaults();
+  localize();
+  $('form').onsubmit=submit;
+  $('#query').onfocus=searchHistory;
+  $('#query').oninput=e=>{if (!e.target.value) discover('');};
+  privacy.oncancel=e=>e.preventDefault();
+  $('#decline').onclick=()=>call('quit');
+  $('#agree').onclick=async()=>{
+    if (await save()) await start();
+    else $('#storageError').hidden=false;
   };
-  $('#play').onclick = () => select(current);
-  $('#back').onclick = () => seek(audio.currentTime - 15);
-  $('#next').onclick = () => seek(audio.currentTime + 15);
-  $('#seek').onchange = e => seek(+e.target.value);
-  $('#speed').onchange = e => { if (audio) audio.playbackRate = parseFloat(e.target.value); };
-  privacy.oncancel = e => e.preventDefault();
-  $('#decline').onclick = () => call('quit');
-  $('#agree').onclick = async () => {
-    state = {consent:1, feeds:[], history:[]};
-    if (await save()) start();
-    else $('#storageError').hidden = false;
+  document.onkeydown=e=>{
+    if (sheet.open || privacy.open || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !state.consent) return;
+    if (e.key==='Escape' && ['player','detail','settings'].includes(view)) goBack();
+    if (e.code==='Space' && current && e.target.tagName!=='BUTTON') {e.preventDefault();select(current);}
+    if (e.ctrlKey || e.metaKey) {
+      const route=layout()[+e.key-1];
+      if (route) {e.preventDefault();go(route);}
+      if (e.key===',') go('settings');
+      if (e.key==='f') {e.preventDefault();go('discover');$('#query').focus();}
+    }
   };
   try {
-    state = JSON.parse(await call('load'));
-    if (state.consent === 1 && Array.isArray(state.feeds) && Array.isArray(state.history)) start();
-    else privacy.showModal();
+    const saved=JSON.parse(await call('load'));
+    if (saved.consent===1) {
+      state=normalize(saved);
+      await start();
+    } else privacy.showModal();
   } catch {
     privacy.showModal();
-    $('#agree').disabled = true;
-    $('#storageError').hidden = false;
+    $('#agree').disabled=true;
+    $('#storageError').hidden=false;
   }
 }
 init();
