@@ -8,6 +8,24 @@ const desktopControls=(()=>{
   let serial=0, bound=new Map(), previous='', scheduled=false, running=false, dirty=false;
   let focus=null;
   const selector=mediaSelector+',nav button,nav select,aside button,#query,main input[type=search],main select,main .segments button,.musicPages button,.musicTabs button,#playerWindow input[type=range]';
+  // Avoid measuring thousands of offscreen cues on every frame of a smooth
+  // scroll. Rows can wrap, so locate the first visible one by its real offset.
+  function* candidates(frame) {
+    if (frame?.id!=='playerWindow') {
+      yield* (frame||document).querySelectorAll(selector);
+      return;
+    }
+    yield* frame.querySelectorAll('.stampCover,.lyricsPane>.group button,.musicPages button,input[type=range],.record');
+    const lines=frame.querySelector('.lyricLines');
+    if (!lines) return;
+    const rows=lines.children,top=lines.scrollTop,end=top+lines.clientHeight;
+    let lo=0,hi=rows.length;
+    while (lo<hi) {
+      const mid=(lo+hi)>>1,el=rows[mid];
+      if (el.offsetTop+el.offsetHeight<=top) lo=mid+1;else hi=mid;
+    }
+    for (let i=lo;i<rows.length && rows[i].offsetTop<end;i++) yield rows[i];
+  }
   function spec(el,frame) {
     if (frame && !frame.contains(el)) return;
     const r=el.getBoundingClientRect();
@@ -63,7 +81,7 @@ const desktopControls=(()=>{
     const frame=$('#sheet[open]')||$('#privacy[open]')||$('#playerWindow[open]');
     const fields=[],next=new Map();
     if (!document.body.inert && !document.hidden && (!frame || frame.id==='playerWindow' || frame.classList.contains('queueSheet'))) {
-      for (const el of (frame||document).querySelectorAll(selector)) {
+      for (const el of candidates(frame)) {
         const item=spec(el,frame);
         if (!item) continue;
         fields.push(item);
@@ -72,8 +90,13 @@ const desktopControls=(()=>{
     }
     const root=getComputedStyle(document.body);
     const color=k=>root.getPropertyValue('--'+k).trim();
+    // The native color parsers only accept literals. Resolve the dark theme's
+    // 48% accent / 52% white mix separately from the solid button fill.
+    const fill=color('fill');
+    const accent=color('accent').startsWith('color-mix')?
+      fill.replace(/[0-9a-f]{2}/gi,pair=>Math.round(parseInt(pair,16)*.48+255*.52).toString(16)):color('accent');
     const payload=JSON.stringify({fields,ink:color('ink'),paper:color('paper'),panel:color('panel'),
-      toolbar:color('toolbar'),accent:color('fill'),muted:color('muted'),art:!!state.prefs.art});
+      toolbar:color('toolbar'),accent,fill,muted:color('muted'),art:!!state.prefs.art});
     if (payload===previous) return;
     focus=null;
     running=true;

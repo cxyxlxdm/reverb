@@ -71,7 +71,7 @@ class MediaCell(Gtk.Button):
             self.get_accessible().set_role(Atk.Role.IMAGE)
 
     def update_cell(self, item, spec, artwork):
-        colors = {k: spec[k] for k in ('accent', 'muted', 'ink', 'paper', 'toolbar', 'panel')}
+        colors = {k: spec[k] for k in ('accent', 'fill', 'muted', 'ink', 'paper', 'toolbar', 'panel')}
         if self.item == item and getattr(self, 'colors', None) == colors:
             return
         self.pic = artwork.image(item['art']) if 'art' in item else None
@@ -181,7 +181,8 @@ class MediaCell(Gtk.Button):
                     cr.fill()
         if d['picked'] or hover or role == 'action':
             primary = d.get('primary')
-            color('accent' if d['picked'] or role == 'action' else 'ink', 1 if primary else .12 if d['picked'] else .06)
+            bg = 'fill' if primary else 'accent' if d['picked'] or role == 'action' else 'ink'
+            color(bg, 1 if primary else .12 if d['picked'] else .06)
             rounded(cr,0,1,w,h-2,10)
             cr.fill()
         if self.pic:

@@ -59,7 +59,7 @@ sealed partial class Reverb
     sealed class MediaCell : Button
     {
         JsonElement item;
-        Color ink, accent, muted;
+        Color ink, accent, solid, muted;
         string role = "", imageKey = "";
         // Decode bundled images only once. Each new visible cell owns a
         // clone so disposing a scrolled-out row cannot invalidate its siblings.
@@ -87,12 +87,12 @@ sealed partial class Reverb
             hold.Tick += (_,_) => { hold.Stop(); held = true; send("context",null); };
         }
 
-        public void UpdateCell(JsonElement data, Color foreground, Color tint, Color secondary,
+        public void UpdateCell(JsonElement data, Color foreground, Color tint, Color fill, Color secondary,
                                Color background, Dictionary<string,byte[]> cache)
         {
             item = data.Clone();
             role = S("role");
-            ink = foreground; accent = tint; muted = secondary;
+            ink = foreground; accent = tint; solid = fill; muted = secondary;
             BackColor = background;
             TabStop = !Flag("passive");
             AccessibleRole = role == "timeline" ? AccessibleRole.Slider :
@@ -213,7 +213,7 @@ sealed partial class Reverb
             if (hover || Flag("picked") || role=="action") {
                 using var path=Round(0,1,w,h-2,10);
                 using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("picked")?30:15,
-                    Flag("picked") || role=="action" ? accent : ink));
+                    Flag("primary") ? solid : Flag("picked") || role=="action" ? accent : ink));
                 g.FillPath(bg,path);
             }
             if (item.TryGetProperty("image",out var image)) {

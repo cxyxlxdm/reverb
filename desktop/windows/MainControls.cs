@@ -151,7 +151,7 @@ sealed partial class Reverb
                 int width = Px(Read("w")), height = Px(Read("h")), y = Px(Read("y"));
                 switch (w) {
                     case MediaCell cell:
-                        cell.UpdateCell(item,ink,accent,Palette("muted"),item.GetProperty("bar").GetBoolean() ?
+                        cell.UpdateCell(item,ink,accent,Palette("fill"),Palette("muted"),item.GetProperty("bar").GetBoolean() ?
                             toolbar : item.GetProperty("resume").GetBoolean() ? panel : paper,thumbnails);
                         break;
                     case TextBox input:
