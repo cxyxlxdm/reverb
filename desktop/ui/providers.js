@@ -1,48 +1,11 @@
 'use strict';
 
-// Public metadata only. The host creates the provider's website in a separate
-// browser context, without access to this page, the library or the native bridge.
-let activeSite, openingSite=false;
-const siteBar=$('#siteBar');
-const siteCall=(cmd,provider='',url='')=>call('website',JSON.stringify({
-  cmd,provider,url,verify:!!activeSite?.verify,
-  hide:t(activeSite?.verify?'saveVerified':'returnApp'),end:t('endSession')
-}));
+const siteCall=(cmd,provider,url='')=>call('website',JSON.stringify({cmd,provider,url}));
 function siteEnabled(provider) {
   return !!state.consent && !!state.prefs[provider==='bilibili'?'bilibili':'music'];
 }
-function siteEvent(event) {
-  siteBar.hidden=true;
-  if (event==='end') activeSite=null;
-  if (event!=='hide' || !activeSite) return;
-  const {provider,title,verify,after}=activeSite;
-  const owner=activeSite;
-  const remember=async()=>{
-    if (owner.saving || owner!==activeSite) return;
-    owner.saving=true;
-    try {
-      const result=await siteCall('remember',provider);
-      if (activeSite!==owner) return;
-      if (result!=='ok') return notice('verifyFailed');
-      sitePages[provider]={};
-      await endSite();
-      refreshView();
-      notice('loginSaved');
-      after?.();
-    } catch {if (owner===activeSite) notice(verify?'verifyFailed':'loginError');}
-    finally {owner.saving=false;}
-  };
-  siteBar.replaceChildren(glyph(provider==='bilibili'?'play':'music'),
-    node('strong',t(provider)+'  ·  '+title),
-    command('backSite',()=>openSite(provider,'',title)),
-    command(verify?'saveVerified':'rememberLogin',remember),
-    action('endSession','close',endSite));
-  siteBar.hidden=false;
-  if (verify) remember();
-}
 const forgetAccount=name=>confirmAction('forgetLogin',async()=>{
     try {
-      if (activeSite?.provider===name) await endSite();
       if (current?.provider===name) stop();
       await siteCall('forget',name);
       sitePages[name]={};
@@ -67,32 +30,15 @@ function accountStatus(name,onStatus) {
   }).catch(()=>{status.textContent=t('loginError');manage.hidden=false;});
   return line;
 }
-async function endSite() {
-  if (!activeSite) return;
-  try {await siteCall('end');} catch {notice('siteError');}
-  siteEvent('end');
-}
-async function openSite(provider,url,title,item,verify=false,after) {
-  if (openingSite || !siteEnabled(provider)) return;
-  if (activeSite && activeSite.provider!==provider) {
-    return confirmAction('endSession',async()=>{await endSite();await openSite(provider,url,title,item,verify,after);},t('switchSite'));
-  }
-  openingSite=true;
+async function openSite(provider,url,title,item) {
+  if (!siteEnabled(provider)) return;
   try {
-    sheet.close();
-    audio?.pause();
-    const old=activeSite;
-    activeSite=url?{provider,title,verify,after}:old;
-    try {
-      await siteCall(url?'open':'resume',provider,url);
-    } catch (error) {activeSite=old;throw error;}
+    await siteCall('open',provider,url);
     if (item && siteEnabled(provider)) {
       state.siteRecent=[item,...state.siteRecent.filter(x=>x.media!==item.media)].slice(0,60);
       save();
     }
-    if (!siteEnabled(provider)) await endSite();
   } catch {notice('siteError');}
-  finally {openingSite=false;}
 }
 async function platformRequest(op,fields={}) {
   const provider=['ranking','video','videos','videoStream','captions','following','biliProfile','creators','uploads'].includes(op)?'bilibili':'netease';

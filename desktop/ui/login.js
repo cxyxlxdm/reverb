@@ -4,6 +4,11 @@ function drawCode(canvas,text) {
   const matrix=QrCode.encode(text);
   const scale=Math.max(4,Math.floor(280/(matrix.size+8)));
   canvas.height=canvas.width=(matrix.size+8)*scale;
+  if (typeof nativeModel!=='undefined') {
+    canvas.qr=matrix.modules.map(row=>row.map(Number).join(''));
+    invalidate();
+    return;
+  }
   const ctx=canvas.getContext('2d');
   ctx.fillStyle='#fff';
   ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -15,9 +20,6 @@ function drawCode(canvas,text) {
 let activeLogin;
 function signIn(provider,after) {
   if (!siteEnabled(provider)) return;
-  if (activeSite) return confirmAction('endSession',async()=>{
-    await endSite();signIn(provider,after);
-  },t('switchSite'));
   activeLogin?.cancel();
   const canvas=node('canvas'),status=node('p',t('loading')),box=node('div','','qrLogin');
   const label=provider==='bilibili'?'biliLogin':'cloudLogin';
@@ -45,9 +47,7 @@ function signIn(provider,after) {
       if (!visible()) return cancel();
       if (result==='official-login' && provider==='netease') {
         retry('qrOfficial');
-        refresh.hidden=true;
-        official.className='primary';
-        official.textContent=t('verifyOnline');
+        refresh.hidden=false;
         return;
       }
       const failure={'invalid-qr':'qrInvalid','no-session':'qrNoSession','storage-error':'qrStorage',
@@ -74,7 +74,7 @@ function signIn(provider,after) {
   const refresh=command('qrRefresh',()=>signIn(provider,after),'primary');
   refresh.hidden=canvas.hidden=true;
   status.setAttribute('role','status');
-  const official=command('siteAccount',()=>{
+  const official=command('openSite',()=>{
     cancel();
     const verify=provider==='netease';
     openSite(provider,verify?cloudHome+'login':biliHome,t(provider),null,verify,after);

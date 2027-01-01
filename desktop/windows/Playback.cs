@@ -2,8 +2,7 @@ using System.Text.Json;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 
-// Only the packaged guide and HTTPS media hosts returned by each provider.
-// The page never passes filesystem paths or authentication headers to the decoder.
+// Local media is addressed by library ID only. Provider streams retain separate host restrictions.
 sealed partial class Reverb
 {
     MediaPlayer? native;
@@ -12,11 +11,17 @@ sealed partial class Reverb
     volatile string? terminal;
     bool ready;
     string? playbackCode;
-    static Uri StreamUri(string provider, string source)
+    Uri StreamUri(string provider, string source)
     {
         if (provider == "guide" && source == "guide")
             return new Uri(Path.Combine(AppContext.BaseDirectory, "ui", "guide.m4a"));
+        if (provider == "local") {
+            string file = MediaFile(source);
+            if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) throw new IOException();
+            return new Uri(file);
+        }
         var uri = new Uri(source);
+        if (provider == "podcast" && uri.Scheme is ("http" or "https") && uri.UserInfo.Length == 0) return uri;
         if (uri.Scheme != "https" || !uri.IsDefaultPort || uri.UserInfo.Length != 0 ||
             !(provider == "bilibili" && (uri.Host.EndsWith(".bilivideo.com") || uri.Host.EndsWith(".bilivideo.cn")) ||
               provider == "netease" && (uri.Host.EndsWith(".music.126.net") || uri.Host.EndsWith(".music.163.com"))))

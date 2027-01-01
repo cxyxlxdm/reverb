@@ -114,7 +114,7 @@ def exercise_controls(pid, media=False):
         user.SendMessageW(wide[0], 0xf5, 0, 0)
         return
     top = min(y for y, x, hwnd in buttons)
-    buttons = [(x, hwnd) for y, x, hwnd in buttons if abs(y-top) < 3]
+    buttons = [(x, hwnd) for y, x, hwnd in buttons if abs(y-top) < 5 and bounds.left+125 < x < bounds.right-155]
     assert len(edits) == 1 and len(buttons) == 3, (len(edits), len(buttons))
     value = ctypes.create_unicode_buffer("reverb42")
     assert user.SendMessageW(edits[0], 12, 0, ctypes.addressof(value))  # WM_SETTEXT
@@ -211,7 +211,7 @@ def choose_theme(pid):
 def run(app, stage):
     exe = app / ("Reverb.exe" if WINDOWS else "reverb")
     env = os.environ.copy()
-    arm = WINDOWS and env.get("RUNNER_ARCH") == "ARM64"
+    arm = WINDOWS
     if arm:
         env["REVERB_TEST_VIEW"] = "1"
         picture = Path(env["REVERB_TEST_PROFILE"]) / "Reverb/Desktop/capture.png"
@@ -233,7 +233,7 @@ def run(app, stage):
             if "TEST-MEDIA" in status and not expanded:
                 exercise_controls(proc.pid, True)
                 expanded = True
-            if "TEST-DRAG" in status and not dragged and WINDOWS and not arm and os.getenv("GITHUB_ACTIONS"):
+            if "TEST-DRAG" in status and not dragged and WINDOWS and os.getenv("GITHUB_ACTIONS"):
                 drag_navigation(proc.pid, settings_window)
                 dragged = True
             if "TEST-PREFERENCES" in status and not selected:
@@ -280,7 +280,7 @@ def run(app, stage):
                 # Windows 的临时配置在 C 盘，工作区可能挂载在 D 盘。
                 shutil.move(str(picture), str(image))
             else:
-                raise AssertionError("Missing WebView2 screenshot: " + ascii(status))
+                raise AssertionError("Missing native screenshot: " + ascii(status))
         else:
             capture(image)
         print(ascii(status))
@@ -346,7 +346,7 @@ def fixture(root):
     </channel></rss>""", encoding="utf8")
     (root / "test.vtt").write_text("WEBVTT\n\n00:01.000 --> 00:04.000\nWind\n\n00:08.000 --> 00:10.000\nWaves", encoding="utf8")
     (root / "chapters.json").write_text('{"chapters":[{"startTime":7,"title":"Sea"}]}', encoding="utf8")
-    # 部分日更节目的完整 RSS 超过 10 MiB，检查从网络到 WebView 的整个传递过程。
+    # 部分日更节目的完整 RSS 超过 10 MiB，检查从网络到原生窗口 的整个传递过程。
     small = (root / "feed.xml").read_text(encoding="utf8")
     padding = "<item><description>" + "x" * 32768 + "</description></item>"
     (root / "large.xml").write_text(small.replace("</channel>", padding * 352 + "</channel>"), encoding="utf8")
@@ -451,8 +451,8 @@ def instrument(ui, server):
         if not outputs:
             print("No audio endpoint. Check native error and queue behavior separately from output.")
             script = script.replace("const headless=false", "const headless=true")
-    with (ui / "app.js").open("a", encoding="utf8") as out:
-        out.write("\n" + script.replace("SYNC_PORT", str(sync_port)).replace("RECEIVE_PORT", str(receive_port)).replace("PORT", str(port)))
+    with (ui / "model.cjs").open("a", encoding="utf8") as out:
+        out.write("\n" + (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + script.replace("SYNC_PORT", str(sync_port)).replace("RECEIVE_PORT", str(receive_port)).replace("PORT", str(port)))
     return not outputs
 
 
@@ -466,7 +466,7 @@ if __name__ == "__main__":
         root.mkdir()
         offline_fixture(Path(tmp))
         server = fixture(root)
-        original = (app / "ui/app.js").read_text(encoding="utf8")
+        original = (app / "ui/model.cjs").read_text(encoding="utf8")
         headless = instrument(app / "ui", server)
         run(app, "podcast")
         server.shutdown()
@@ -487,18 +487,18 @@ if __name__ == "__main__":
         catalog = (BASE / "preview/catalog.js").read_text(encoding="utf8")
         checks = (BASE / "tests/providers.js").read_text(encoding="utf8")
         for provider in ("bilibili", "netease"):
-            (app / "ui/app.js").write_text(original + "\n" + catalog + "\n" +
+            (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" +
                 checks.replace("PROVIDER_NAME", provider), encoding="utf8")
             run(app, provider)
 
-        checks = (BASE / "tests/continuous.js").read_text(encoding="utf8")
+        checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/continuous.js").read_text(encoding="utf8")
         if headless:
             checks = checks.replace("const noOutput=false", "const noOutput=true")
-        (app / "ui/app.js").write_text(original + "\n" + checks, encoding="utf8")
+        (app / "ui/model.cjs").write_text(original + "\n" + checks, encoding="utf8")
         run(app, "lyrics")
         checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")
         if WINDOWS and os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH") == "X64":
             checks = checks.replace("const testDrag=false", "const testDrag=true")
-        (app / "ui/app.js").write_text(original + "\n" + checks, encoding="utf8")
+        (app / "ui/model.cjs").write_text(original + "\n" + checks, encoding="utf8")
         run(app, "preferences")
         assert json.loads(library.read_text(encoding="utf8"))["prefs"]["theme"] == "light"

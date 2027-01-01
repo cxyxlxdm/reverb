@@ -1,4 +1,4 @@
-"""Optional standalone local tools. No shell, executable names or paths from the WebView."""
+"""Optional standalone local tools. No shell, executable names or paths from the UI."""
 import os
 from pathlib import Path
 import subprocess

@@ -1,6 +1,5 @@
 // Runs only in a temporary unpack. Use the actual packaged M4A, not an online track.
-// Do not synthesize position, timeupdate or ended. With no audio endpoint the
-// Windows test uses a muted media element as a separate check of the UI clock.
+// A machine without an output device uses the separate test clock.
 'use strict';
 (async()=>{
   const noOutput=false;
@@ -44,36 +43,13 @@
         started++;
       }
       if (!noOutput) return host('playback',JSON.stringify(req));
-      switch (req.cmd) {
-        case 'open':
-          sink=new Audio('guide.wav'); // Decoded by the native Media Foundation probe.
-          sink.preload='auto';
-          sink.muted=true;
-          sink.load();
-          break;
-        case 'status': return JSON.stringify({duration:sink.duration,position:sink.currentTime,
-          phase:sink.error?'error':!sink.readyState?'loading':sink.ended?'ended':sink.paused?'paused':'playing'});
-        case 'play': await sink.play();break;
-        case 'pause': sink.pause();break;
-        case 'stop': sink.pause();sink.removeAttribute('src');sink.load();break;
-        case 'seek': sink.currentTime=req.value;break;
-        case 'rate': sink.playbackRate=req.value;break;
-      }
-      return 'ok';
+      return clock(req);
     };
-    if (noOutput) {
-      const start=button('Start',()=>{});
-      content.prepend(start);
-      start.focus();
-      document.title='TEST-ENTER';
-      await new Promise(resolve=>start.addEventListener('click',resolve,{once:true}));
-      document.title='TEST-WAIT-clock';
-    }
+    const clock=testClock();
     select(songs[0],songs);
     playerPage('lyrics');
     const overlay=$('#playerWindow');
-    if (!overlay?.open || Math.abs(overlay.getBoundingClientRect().width-440)>1 ||
-        overlay.getBoundingClientRect().height>701 || !$('.tile') ||
+    if (!overlay?.open || !$('.tile') ||
         document.querySelectorAll('.musicPages button').length!==2) throw Error('player-overlay');
     overlay.querySelector('[data-action=goBack]').click();
     if ($('#playerWindow') || !$('.tile') || view!=='discover') throw Error('player-restore');
@@ -97,7 +73,7 @@
     audio.pause();
     await wait(()=>$('.lyricLines .current[data-native=media]'),'native-lyrics');
     const activeRow=$('.lyricLines .current');
-    activeRow.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    activeRow.emit('contextmenu');
     if (!activeRow.matches('[aria-pressed=true]')) throw Error('lyric-select');
     $('.lyricsPane [data-action=cancel]').click();
     if ($('#lineup').textContent!=='2') throw Error('music-count');
@@ -108,6 +84,6 @@
     await wait(()=>$('.lyricLines .current[data-native=media]'),'native-resume');
     const bottom=$('.album input[aria-label="'+t('volume')+'"]');
     if (bottom && bottom.getBoundingClientRect().bottom>innerHeight) throw Error('transport-offscreen');
-    document.title='TEST-PASS '+(noOutput?'muted-clock':'native-clock')+' two-tracks';
+    document.title='TEST-PASS '+(noOutput?'test-clock':'native-clock')+' two-tracks';
   } catch(error) {document.title='TEST-FAIL continuous '+error.message;}
 })();

@@ -25,7 +25,7 @@ def deb(dist):
 Version: 0.7.0~preview2
 Architecture: all
 Maintainer: Reverb <noreply@github.com>
-Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-webkit2-4.1, gir1.2-gtk-3.0, libsecret-tools, gir1.2-soup-3.0, gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
+Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, nodejs (>= 18), gir1.2-gtk-3.0, libsecret-tools, gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
 Description: Reverb desktop podcast player (preview)
 """, encoding="utf8")
         shutil.copytree(OUT, root / "usr/lib/reverb-desktop")
@@ -91,6 +91,17 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     prepare_ui()
+    scripts = ["widgets", "seeds", "strings", "feed", "core", "online", "qr", "login", "providers",
+               "library", "poster", "listening", "reading", "native", "player", "settings", "renderer",
+               "updates", "sync", "presentation", "app"]
+    def module(name):
+        source = BASE / "model" / (name + ".js")
+        return (source if source.exists() else UI / (name + ".js")).read_text(encoding="utf8")
+    (UI / "model.cjs").write_text("\n".join(map(module, scripts)), encoding="utf8")
+    for path in UI.iterdir():
+        if path.suffix in (".js", ".html", ".css"):
+            path.unlink()
+    subprocess.run(["node", "--check", UI / "model.cjs"], check=True)
     icon = (UI / "icon.png").read_bytes()
     if sys.platform == "win32":
         arch = os.getenv("RUNNER_ARCH", platform.machine()).lower()
@@ -102,7 +113,10 @@ def main():
                         "-r", rid, "--self-contained", "true", "-o", OUT,
                         "-p:DebugType=None", "-p:DebugSymbols=false"], check=True)
         # 本机可通过仿真启动 x64，启动成功并不能证明包是 ARM64。
-        for name in ("Reverb.exe", "WebView2Loader.dll", "coreclr.dll"):
+        runtime = Path(shutil.which("node")).resolve()
+        shutil.copyfile(runtime, OUT / "node.exe")
+        shutil.copyfile(runtime.parent / "LICENSE", OUT / "Node-LICENSE.txt")
+        for name in ("Reverb.exe", "node.exe", "coreclr.dll"):
             binary = (OUT / name).read_bytes()
             pe = struct.unpack_from("<I", binary, 0x3c)[0]
             assert binary[pe:pe+4] == b"PE\0\0"
@@ -124,6 +138,8 @@ def main():
         shutil.copy2(BASE / "linux/login.py", OUT)
     else:
         return
+    assert not any("webview" in p.name.lower() or "webkit" in p.name.lower()
+                   or p.suffix in (".html", ".css") for p in OUT.rglob("*"))
     dist = BASE / "dist"
     dist.mkdir(exist_ok=True)
     windows = sys.platform == "win32"

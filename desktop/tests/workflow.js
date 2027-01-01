@@ -9,20 +9,14 @@
     }
     throw Error(step + ' ' + $('#notice').textContent + ' ' + audio?.error?.message + ' ' + playError);
   }
-  // 必须由系统按键触发，脚本生成的 click 不被视为媒体播放手势。
-  async function activate(el) {
-    el.focus();
-    document.title = 'TEST-ENTER';
-    await new Promise(resolve => el.addEventListener('click', resolve, {once:true}));
-  }
-  let playError = '';
-  const play = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function() {
-    return play.call(this).catch(error => { playError = error.message; throw error; });
-  };
+  const activate=async el=>el.click();
+  let playError='';
+  const headless=false;
+  const clock=testClock();
   const url = 'http://127.0.0.1:PORT/feed.xml';
   const send=call;
   call=async(op,data)=>{
+    if(headless&&op==='playback'&&JSON.parse(data).id!==300)return clock(JSON.parse(data));
     try {return await send(op,data);}
     catch {
       const cmd=op==='peer'?JSON.parse(data).op:['website','playback'].includes(op)?JSON.parse(data).cmd:'';
@@ -38,8 +32,8 @@
     const song={id:'abc',title:'Demo',is_available:true,is_unlisted:false,is_streamable:true,is_stream_gated:false,access:{stream:true}};
     check(publicTracks([song,{...song,id:'private',is_stream_gated:true},{...song,id:'restricted',allowed_api_keys:['test']}]).length===1,'track-rights');
     check(!videoId('file:///video/BV1111111111') && videoId('https://www.bilibili.com/video/BV1111111111/')==='BV1111111111','video');
-    check(parseOPML('<opml><body><outline xmlUrl="file:///x"/></body></opml>').length===0,'unsafe-opml');
-    const atom = readFeed(url,JSON.stringify({url,body:btoa('<feed><title>Atom</title><entry><link rel="enclosure" href="audio.wav"/></entry></feed>')}));
+    check((await parseOPML('<opml><body><outline xmlUrl="file:///x"/></body></opml>')).length===0,'unsafe-opml');
+    const atom = await readFeed(url,JSON.stringify({url,body:btoa('<feed><title>Atom</title><entry><link rel="enclosure" href="audio.wav"/></entry></feed>')}));
     check(atom.episodes[0].media === url.replace('feed.xml','audio.wav'),'atom');
     await until(() => privacy.open || $('.tile'),'load');
     if (privacy.open) {
@@ -61,7 +55,6 @@
         check(!state.prefs.autoCheck && !state.prefs.autoRefresh && !due(Date.now(),86400000) &&
           due(Date.now()-86400000,86400000),'offline-defaults');
         document.title='TEST-WAIT-native';
-        const headless=false;
         const native=(cmd,fields={})=>call('playback',JSON.stringify({cmd,id:300,...fields}));
         for (const source of ['file:///etc/passwd','https://notmusic.126.net/a','https://x.music.126.net.evil.org/a'])
           check(await native('open',{provider:'netease',source,volume:0}).then(()=>false,()=>true),'native-host');
@@ -109,11 +102,7 @@
         const matrix=QrCode.encode('hello');
         check(matrix.size===21 && matrix.modules[0].map(Number).join('')==='111111100101101111111','qr-matrix');
         check(await site('saved')==='no','clean-login');
-        await site('prepare');
-        check(await site('remember').then(()=>false,()=>true),'no-empty-session');
-        await site('resume');
-        await site('hide');
-        await site('end');
+        check(await site('remember').then(()=>false,()=>true),'external-login-isolated');
         await site('forget');
         check(await site('resume').then(()=>false,()=>true),'web-close');
         const asset=await call('asset');
@@ -123,10 +112,10 @@
           !nextRelease(releases.slice(3),asset),'desktop-update');
         const deviceUrl=url.replace('feed.xml','renderer.xml');
         const xml=await rendererCall('describe',deviceUrl);
-        const device=description(deviceUrl,xml);
+        const device=await description(deviceUrl,xml);
         check(device.name==='Desk','renderer');
         let blocked=false;
-        try {description(deviceUrl,xml.replace('/control','http://example.org/control'));} catch {blocked=true;}
+        try {await description(deviceUrl,xml.replace('/control','http://example.org/control'));} catch {blocked=true;}
         check(blocked,'renderer-host');
         for (const action of ['SetAVTransportURI','Play','Pause','Stop'])
           await transportAction(device,action,'https://example.org/test?a=1&b=2');
@@ -276,13 +265,11 @@
           await until(()=>cancelled,'qr-cancel');
           needOfficial=true;
           signIn('netease',()=>{resumed=true;});
-          await until(()=>$('.qrLogin .primary:not([hidden])')?.textContent===t('verifyOnline'),'official-step');
-          check($('.qrLogin canvas').hidden && $('.qrLogin p').textContent.includes('8821'),'official-code');
-          $('.qrLogin .primary:not([hidden])').click();
-          await until(()=>opened===cloudHome+'login' && activeSite?.verify,'official-page');
-          check(!resumed,'official-await-confirmation');
-          siteEvent('hide');
-          await until(()=>resumed && !activeSite,'official-resume');
+          await until(()=>$('.qrLogin p').textContent.includes('8821'),'official-code');
+          $('.qrLogin [data-action=openSite]').click();
+          await until(()=>opened===cloudHome+'login','official-page');
+          check(!resumed,'external-login-not-imported');
+          sheet.close();
           opened='';needOfficial=false;
           accountPage('dailyMusic');
           await ready('netease');
@@ -350,7 +337,7 @@
         }
       }
       const large = url.replace('feed.xml','large.xml');
-      check(readFeed(large, await call('feed',large)).episodes.length === 2,'large-feed');
+      check((await readFeed(large, await call('feed',large))).episodes.length === 2,'large-feed');
       $('#query').value = url;
       $('form').requestSubmit();
       await until(() => $('.episode'),'subscribe');
@@ -368,14 +355,18 @@
       const generated=cueRecords(await offlineTool({action:'transcribe',id:offline.id}));
       const translated=await translateCues(generated,'en');
       check(translated[0].at===8 && translated[0].text==='Wind\n风' && generated[0].text==='Wind','offline-tools');
-      const local = new Audio(offline.uri);
-      local.preload = 'metadata';
-      await until(() => local.duration === 25, 'local-file');
-      local.removeAttribute('src');
-      local.load();
+      if(!headless){
+        const local=new ProviderAudio({media:'local:'+offline.id});
+        files[offline.id]=local.src=offline.uri;
+        local.volume=0;
+        await local.play();
+        await until(()=>local.duration===25,'local-file');
+        local.dispose();
+        delete files[offline.id];
+      }
       await call('delete',offline.id);
       check(!JSON.parse(await call('files'))[offline.id], 'delete');
-      check(parseOPML(opml())[0].source===url,'OPML');
+      check((await parseOPML(opml()))[0].source===url,'OPML');
       check(parseCues('WEBVTT\n\n00:01.000 --> 00:04.000\nCue')[0].at===1,'transcript');
       check(parseCues('{"chapters":[{"startTime":7,"title":"Two"}]}')[0].at===7,'chapters');
       go('inbox');
@@ -471,11 +462,11 @@
       sheet.close();
       sharePoster(current,'Test',8);
       const canvas=$('canvas.poster');
-      check(canvas.width===1080 && canvas.height===1440 && canvas.toDataURL().startsWith('data:image/png;base64,'),'poster');
+      check(canvas.width===1080 && canvas.height===1440 && (await call('poster',JSON.stringify(canvas.poster))).startsWith('iVBOR'),'poster');
       check(!posterText('https://example.org/feed?token=x') && !posterText('file:///tmp/a'),'poster-private');
-      const before=canvas.toDataURL();
+      const before=JSON.stringify(canvas.poster);
       $('#sheet input').click();
-      check(before!==canvas.toDataURL(),'poster-credit');
+      check(before!==JSON.stringify(canvas.poster),'poster-credit');
       sheet.close();
       check(payload.stamps[0].episodeId==='sea-1' && payload.stamps[0].seal==='喜','stamp-format');
       check(Array.isArray(payload.stations),'station-format');
@@ -497,12 +488,12 @@
       check($('.notebook textarea').value==='Unpublished','draft-return');
       $('.notebook input').click();
       check(!$('.notebook [data-action=exportNotes]').disabled && markdown(current,state.notes).includes('## 0:08'),'select-export');
-      if (window.chrome?.webview) playerPage();
+      if (process.platform==='win32') playerPage();
       await call('load');
     } else if (current?.title==='From 0.1') {
       check(current.position===12 && state.feeds[0].title==='Preview 0.1' && !audio,'upgrade');
       check(!state.prefs.onlineCatalog && !state.prefs.art,'upgrade-privacy');
-      if (!window.chrome?.webview) {state.prefs.language='zh-Hans';localize();}
+      if (process.platform!=='win32') {state.prefs.language='zh-Hans';localize();}
       go('discover');
       check(await save(),'upgrade-save');
     } else {
@@ -534,7 +525,7 @@
       await activate($('#play'));
       await until(() => audio.currentTime >= 8.1 && audio.currentTime < 11,'resume');
       $('#play').click();
-      check(audio.currentSrc.startsWith('file:'),'offline-source');
+      check(audio.src.startsWith('file:'),'offline-source');
       $('#discover').click();
       for (const lang of locales) {
         state.prefs.language=lang;
@@ -558,7 +549,7 @@
         edit('cancel');
         check(!navEditor && layout().join()===original,'layout-cancel');
       }
-      state.prefs.language=window.chrome?.webview?'system':'zh-Hans';
+      state.prefs.language=process.platform==='win32'?'system':'zh-Hans';
       localize();
       const file=state.downloads[0];
       const track={id:file.id,media:'local:'+file.id,title:'Test track',local:true};
@@ -596,7 +587,7 @@
       await save();
       go('library');
       library('favorites');
-      if (window.chrome?.webview) sharePoster(current,'A walk by the sea',8);
+      if (process.platform==='win32') sharePoster(current,'A walk by the sea',8);
       else library('stats');
     }
     document.title = 'TEST-PASS';

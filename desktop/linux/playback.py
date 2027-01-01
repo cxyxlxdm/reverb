@@ -11,6 +11,8 @@ def stream_uri(provider, source, ui):
     if provider == "guide" and source == "guide":
         return (ui / "guide.m4a").as_uri()
     uri = urlsplit(source)
+    if provider == "podcast" and uri.scheme in ("http", "https") and uri.hostname and uri.username is None:
+        return source
     suffixes = {"bilibili": (".bilivideo.com", ".bilivideo.cn"),
                 "netease": (".music.126.net", ".music.163.com")}
     if (uri.scheme != "https" or uri.username is not None or uri.port not in (None, 443)
@@ -20,7 +22,8 @@ def stream_uri(provider, source, ui):
 
 
 class Playback:
-    def __init__(self, ui):
+    def __init__(self, ui, media_file=None):
+        self.media_file = media_file
         self.ui = ui
         self.player = None
 
@@ -33,7 +36,13 @@ class Playback:
         args = json.loads(data)
         cmd, track = args["cmd"], args["id"]
         if cmd == "open":
-            uri = stream_uri(args["provider"], args["source"], self.ui)
+            if args["provider"] == "local":
+                path = self.media_file(args["source"])
+                if not path.is_file() or path.is_symlink():
+                    raise ValueError()
+                uri = path.as_uri()
+            else:
+                uri = stream_uri(args["provider"], args["source"], self.ui)
             self.stop()
             Gst.init(None)
             self.track, self.terminal, self.rate = track, None, 1.

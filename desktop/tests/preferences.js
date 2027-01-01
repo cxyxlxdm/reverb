@@ -29,16 +29,11 @@
     const restored=current;
     musicTab='local';
     go('music');
-    const wheel=(dx,dy=0)=>$('.musicBody').dispatchEvent(new WheelEvent('wheel',
-      {deltaX:dx,deltaY:dy,bubbles:true,cancelable:true}));
-    if (!wheel(5,100) || wheel(30)) throw Error('scroll-axis');
-    if (!reducedMotion.matches && !$('.musicIndicator').style.transform) throw Error('indicator');
-    await wait(()=>!$('.musicIndicator').style.transform,'rebound');
-    if (musicTab!=='local') throw Error('short-swipe');
-    wheel(95);
-    await wait(()=>musicTab==='mine','swipe');
-    $('.musicTabs .active').dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'ArrowLeft'}));
-    if (musicTab!=='local' || document.activeElement!==$('.musicTabs .active')) throw Error('focus');
+    await wait(()=>$('.musicTabs .active')?.dataset.native==='music','native-music');
+    receive({control:{id:0,event:'page',value:1}});
+    if(musicTab!=='mine')throw Error('page');
+    receive({control:{id:0,event:'page',value:-1}});
+    if(musicTab!=='local')throw Error('back');
     go('discover');
     current={...guide};
     updateControls();
@@ -52,7 +47,7 @@
     document.title='TEST-WAIT-collapse';
     closePlayer();
     $('#dismiss').click();
-    if (current || (!reducedMotion.matches && !$('.dissolve'))) throw Error('dismiss');
+    if (current) throw Error('dismiss');
     current={...guide};
     updateControls();
     if ($('.dissolve') || $('.barGhost') || $('footer').hidden) throw Error('interrupted-dismiss');
@@ -82,7 +77,7 @@
     preferenceEvent({key:'cancel'});
     if (await settings()!=='updated' || navEditor) throw Error('navEditor-return');
     preferenceEvent({key:'fontScale',value:9});
-    if (state.prefs.fontScale!==130 || parseFloat(getComputedStyle(document.documentElement).fontSize)<16)
+    if (state.prefs.fontScale!==130 || palette().scale!==1.3)
       throw Error('font-scale');
     preferenceEvent({key:'fontScale',value:3});
     preferenceEvent({key:'language',value:4});

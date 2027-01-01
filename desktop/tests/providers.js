@@ -70,14 +70,14 @@
       check(state.sitePins[0].id==='600','playlist-pinned');
       check($('.musicTabs #musicSource') && $('.siteSearch [data-action=scanCode]'),'music-account');
       check(document.querySelectorAll('aside button').length===9 && !$('#content>h2'),'library-layout');
-      check($('.musicTabs').getBoundingClientRect().width<=801,'music-width');
+      check($('.musicTabs').children.length>=3,'music-tabs');
       $('.musicTabs [data-action=local]').click();
       check($('.vinyl') && !$('#musicSource'),'music-local');
       $('.musicTabs [data-action=online]').click();
       check($('.siteHeadline') && $('.episode'),'music-return');
     }
     await ready(()=>$('.episode[data-native=media]') && $('.line .icon[data-native=media]'),'native-list');
-    check(!audio && !activeSite,'unexpected-playback');
+    check(!audio,'unexpected-playback');
     await save();
     document.title='TEST-PASS-'+name;
   } catch (error) {

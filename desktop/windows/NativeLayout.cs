@@ -1,0 +1,357 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Drawing.Drawing2D;
+
+// Native logical units. Keep in sync with Theme.Metrics, RootView and GTK.
+sealed partial class Reverb
+{
+    sealed class Scene : Panel
+    {
+        public Scene() { DoubleBuffered=true; }
+    }
+
+    readonly VScrollBar scrollbar = new();
+    readonly System.Windows.Forms.Timer motion = new() { Interval=16 };
+    readonly List<(JsonNode Cell,Rectangle Rect,bool Fixed)> cells = new();
+    readonly HashSet<int> requested = new();
+    JsonObject? frame;
+    JsonArray? lyrics;
+    Rectangle clip, modal, lyricsBox, underline;
+    Bitmap? behind;
+    int leftWidth, top, lyricOffset, distance, direction, destination=-1;
+    long started, manual, settle;
+    bool isPlayer, layingOut;
+    bool Reduced => !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast;
+    int Px(int value) => (int)Math.Round(value*view.DeviceDpi/96.0);
+    int Dp(int value) => (int)Math.Round(value*96.0/view.DeviceDpi);
+    Rectangle ScaleRect(Rectangle r) => new(Px(r.X),Px(r.Y),Px(r.Width),Px(r.Height));
+    static string Str(JsonNode n,string k) => n[k]?.ToString()??"";
+    static bool Flag(JsonNode n,string k) => n[k]?.GetValue<bool>()==true;
+    static int Num(JsonNode n,string k) => n[k]?.GetValue<int>()??0;
+    void ActionEvent(string name,object? value=null) => Post(new{control=new{id=0,@event=name,value}});
+
+    void InitLayoutHost()
+    {
+        view.Controls.Add(scrollbar);
+        scrollbar.Visible=false;
+        scrollbar.ValueChanged+=(_,_)=>{if(!layingOut)ScrollPage(scrollbar.Value-top);};
+        view.Paint+=Background;
+        view.MouseClick+=(_,e)=>{if(!modal.IsEmpty && !ScaleRect(modal).Contains(e.Location))ActionEvent("escape");};
+        view.Resize+=(_,_)=>ResizeScene();
+        view.Disposed+=(_,_)=>behind?.Dispose();
+        motion.Tick+=(_,_)=>{
+            long now=Environment.TickCount64;
+            if(settle>0 && now>=settle) {
+                if(Math.Abs(distance)>=70)ActionEvent("page",Math.Sign(distance));
+                started=now;direction=-Math.Sign(distance);distance=0;settle=0;
+            }
+            if(destination>=0) {
+                int diff=destination-lyricOffset;
+                lyricOffset+=diff/3;
+                if(Math.Abs(diff)<4){lyricOffset=destination;destination=-1;}
+            }
+            DisplayScene();
+            if(now-started>=320 && destination<0 && settle==0)motion.Stop();
+        };
+        Application.AddMessageFilter(new WheelFilter(this));
+        ResizeScene();
+    }
+    sealed class WheelFilter(Reverb owner) : IMessageFilter
+    {
+        public bool PreFilterMessage(ref Message m) {
+            if(m.Msg is not (0x20a or 0x20e) || owner.frame==null ||
+               Control.FromChildHandle(m.HWnd)?.FindForm()!=owner) return false;
+            int delta=(short)(m.WParam.ToInt64()>>16);
+            bool horizontal=m.Msg==0x20e;
+            if ((ModifierKeys&Keys.Shift)!=0) horizontal=true;
+            owner.Wheel(horizontal, (int)Math.Round(delta*(m.Msg==0x20e?1:-1)*52/120.0));
+            return true;
+        }
+    }
+    void ResizeScene() {
+        if(view.Width<100 || view.Height<100)return;
+        Post(new{viewport=new{width=Dp(view.Width),height=Dp(view.Height),dark=SystemColors.Window.GetBrightness()<.5,reduced=Reduced}});
+        LayoutScene();
+    }
+    void Wheel(bool horizontal,int delta) {
+        if(horizontal && Num(frame!,"pager")>=0) {
+            distance+=delta;settle=Environment.TickCount64+90;motion.Start();DisplayScene();
+        } else if(lyrics!=null && ScaleRect(lyricsBox).Contains(view.PointToClient(Cursor.Position))) {
+            manual=Environment.TickCount64+3500;
+            destination=-1;
+            lyricOffset=Math.Clamp(lyricOffset+delta,0,(lyrics.Count-1)*52);
+            DisplayScene();
+        } else ScrollPage(delta);
+    }
+    void ScrollPage(int delta) {
+        if(layingOut||frame==null)return;
+        top=Math.Clamp(top+delta,0,Math.Max(0,scrollbar.Maximum-scrollbar.LargeChange+1));
+        layingOut=true;scrollbar.Value=top;layingOut=false;
+        ActionEvent("scroll",top);
+        DisplayScene();
+    }
+    void Frame(string data) {
+        var next=JsonNode.Parse(data)!.AsObject();
+        Text=Str(next,"title");
+        if(frame==null || Str(next,"page")!=Str(frame,"page")) {
+            if(frame!=null && Str(next,"modal")!="" && Str(frame,"modal")=="" && view.Width>0 && view.Height>0) {
+                behind?.Dispose();
+                behind=new Bitmap(view.Width,view.Height);
+                view.DrawToBitmap(behind,view.ClientRectangle);
+            }
+            if(Str(next,"modal")=="" || !consent){behind?.Dispose();behind=null;}
+            manual=settle=0;top=lyricOffset=distance=0;destination=-1;
+            if(frame!=null && !Reduced) {
+                direction=Num(next,"pager")<Num(frame,"pager")?-1:1;
+                started=Environment.TickCount64;motion.Start();
+            }
+        }
+        frame=next;
+        if(frame.ContainsKey("restore"))top=Num(frame,"restore");
+        LayoutScene();
+        Post(new{mounted=mainFields.Select(p=>new object[]{p.Key,p.Value.Kind}).ToArray()});
+        if(Text.StartsWith("TEST-PASS") && Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE")!=null &&
+           Environment.GetEnvironmentVariable("REVERB_TEST_VIEW")=="1") CaptureTest();
+    }
+
+    async void CaptureTest(){
+        await Task.Delay(420);
+        if(IsDisposed || File.Exists(Path.Combine(home,"capture.png")))return;
+        Control panel=preferences is {Visible:true}?preferences:view;
+        using var bitmap=new Bitmap(panel.Width,panel.Height);
+        panel.DrawToBitmap(bitmap,new Rectangle(Point.Empty,panel.Size));
+        bitmap.Save(Path.Combine(home,"capture.tmp"),System.Drawing.Imaging.ImageFormat.Png);
+        File.Move(Path.Combine(home,"capture.tmp"),Path.Combine(home,"capture.png"),true);
+    }
+
+    int Measure(JsonNode c,int width=0) {
+        using var f=new Font(Font.FontFamily,Math.Max(8,Px(Num(c,"size"))),GraphicsUnit.Pixel);
+        var flags=TextFormatFlags.NoPrefix | (width>0?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine);
+        var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
+        return Dp(width>0?result.Height:result.Width);
+    }
+    int Natural(JsonNode c) => Flag(c,"big")?54:Str(c,"kind") switch {
+        "media"=>Str(c,"role")=="symbol"?36:160, "range" or "search"=>152,
+        _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
+    };
+
+    void LayoutScene() {
+        if(frame==null || layingOut || view.Width<100 || view.Height<100)return;
+        layingOut=true;
+        try {
+            int w=Dp(view.Width),h=Dp(view.Height);
+            cells.Clear();lyrics=null;modal=Rectangle.Empty;
+            var side=frame["side"]!.AsArray();
+            var foot=frame["footer"]!.AsArray();
+            leftWidth=side.Count>0?208:0;
+            int y0=50,bottom=h-(foot.Count>0?68:0),pad=24;
+            int width=Math.Max(1,Math.Min(1080,w-leftWidth-64)),x=(w+leftWidth-width)/2;
+            isPlayer=Str(frame,"modal")=="playerWindow";
+            void Fixed(JsonNode? c,int a,int b,int cw,int ch)=>cells.Add((c!,new(a,b,cw,ch),true));
+            if(Str(frame,"modal")!="") {
+                width=Math.Min(w-32,isPlayer?440:Flag(frame,"queue")?480:610);
+                int height=Math.Min(h-24,isPlayer?700:Flag(frame,"queue")?540:720);
+                modal=new((w-width)/2,(h-height)/2,width,height);
+                y0=modal.Y+12;bottom=modal.Bottom-12;x=modal.X+18;width-=36;pad=0;
+            } else {
+                var header=frame["header"]!.AsArray();
+                var nav=header[1]!.AsArray();
+                int n=Math.Clamp((w-440)/Math.Max(1,nav.Count),76,110),a=(w-nav.Count*n)/2;
+                for(int i=0;i<nav.Count;i++)Fixed(nav[i],a+i*n,10,n,30);
+                int lead=14;
+                foreach(var c in header[0]!.AsArray()) {
+                    int size=Str(c!,"kind")=="media"?36:Math.Max(24,a-lead-10);
+                    Fixed(c,lead,7,size,36);lead+=size;
+                }
+                var tools=header[2]!.AsArray();
+                for(int i=0;i<tools.Count;i++)Fixed(tools[tools.Count-1-i],w-52-i*40,7,36,36);
+                for(int i=0;i<side.Count;i++)Fixed(side[i],10,60+i*38,188,37);
+                var search=frame["search"]!.AsArray();
+                if(search.Count>0){Fixed(search[0],w/2-260,58,477,34);Fixed(search[1],w/2+219,58,40,34);y0+=50;}
+                if(foot.Count>0) {
+                    Fixed(foot[0],0,h-74,w,14);Fixed(foot[1],20,h-58,46,46);Fixed(foot[2],77,h-58,w-326,48);
+                    for(int i=3;i<foot.Count;i++)Fixed(foot[i],w-238+(i-3)*45,h-52,45,38);
+                }
+            }
+            clip=new(x,y0,width,Math.Max(1,bottom-y0));
+            int y=pad;
+            foreach(var row in frame["body"]!.AsArray()) {
+                var list=row!["cells"]!.AsArray();
+                if(list.Count==0)continue;
+                var type=Str(row,"type");
+                if(type=="grid") {
+                    int count=Math.Max(1,(width+24)/234),size=Math.Min(260,(width+24)/count-24);
+                    for(int i=0;i<list.Count;i++)cells.Add((list[i]!,new(x+i%count*(size+24),y+i/count*(size+84),size,size+60),false));
+                    y+=(list.Count+count-1)/count*(size+84);
+                    continue;
+                }
+                if(type=="lyrics") {
+                    lyrics=list;
+                    int height=Math.Clamp(clip.Height-355,128,292);
+                    lyricsBox=new(x,y0+y,width,height);
+                    int active=Num(row,"active");
+                    if(Num(frame,"center")!=0 && active>=0 && Environment.TickCount64>=manual) {
+                        int dest=active*52;
+                        if(Reduced||Math.Abs(dest-lyricOffset)>height*2)lyricOffset=dest;
+                        else {destination=dest;motion.Start();}
+                    }
+                    y+=height;
+                    continue;
+                }
+                var c=list[0]!;
+                int rh=type=="line" || Str(c,"role")=="row"?64:34;
+                if(Flag(c,"large"))rh=Math.Clamp(clip.Height-330,164,310);
+                else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?288:400;
+                else if(Str(c,"kind")=="label"&&list.Count==1)rh=Math.Max(24,Measure(c,width)+4);
+                else if(Flag(c,"multi"))rh=110;
+                else if(list.Any(i=>Flag(i!,"big")))rh=54;
+                else if(type=="single"&&Str(c,"kind")=="range")rh=23;
+                else if(Str(c,"role")=="art")rh=144;
+                int gap=isPlayer?5:9,avail=Math.Max(1,width-gap*(list.Count-1));
+                int[] widths=list.Select(i=>Natural(i!)).ToArray();
+                if(type=="single")widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?300:width;
+                else if(type!="tabs"&&type!="center") {
+                    int flex=Array.FindIndex(list.ToArray(),i=>Str(i!,"kind")=="search"||Str(i!,"role")=="row");
+                    if(Str(c,"role")=="symbol"&&list.Count>1)flex=1;
+                    flex=Math.Max(0,flex);
+                    widths[flex]=Math.Max(30,widths[flex]+avail-widths.Sum());
+                }
+                int sum=widths.Sum();
+                if(sum>avail)for(int i=0;i<widths.Length;i++)widths[i]=Math.Max(1,widths[i]*avail/sum);
+                int pos=x+((type=="single"||type=="center")?(avail-widths.Sum())/2:0);
+                for(int i=0;i<list.Count;i++){
+                    var cell=list[i]!;
+                    if(type=="tabs"&&Str(cell,"kind")=="choice")pos=x+width-widths[i];
+                    int ch=Str(cell,"role")=="symbol"&&!Flag(cell,"big")?Math.Min(rh,34):rh;
+                    cells.Add((cell,new(pos,y+(rh-ch)/2,widths[i],ch),false));
+                    if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
+                    pos+=widths[i]+gap;
+                }
+                y+=rh+(isPlayer?3:type=="line"?1:11);
+            }
+            frame["center"]=0;
+            top=Math.Clamp(top,0,Math.Max(0,y+pad-clip.Height));
+            scrollbar.Maximum=Math.Max(clip.Height,y+pad)-1;
+            scrollbar.LargeChange=clip.Height;scrollbar.SmallChange=46;
+            scrollbar.Value=top;
+            scrollbar.Bounds=ScaleRect(new(x+width+2,y0,15,clip.Height));
+            scrollbar.Visible=y+pad>clip.Height;
+        } finally {layingOut=false;}
+        DisplayScene();
+    }
+    void DisplayScene(){
+        if(frame==null)return;
+        var visible=new JsonArray();
+        int shift=(int)(Math.Pow(Math.Max(0,1-(Environment.TickCount64-started)/320.0),3)*76*direction)-Math.Clamp(distance,-90,90);
+        underline=Rectangle.Empty;
+        void Place(JsonNode cell,Rectangle r,int lo,int hi){
+            int offset=Math.Max(0,lo-r.Y),shown=Math.Min(hi,r.Bottom)-r.Y-offset;
+            if(shown<4 || r.Width<1)return;
+            var d=cell.DeepClone().AsObject();
+            d["x"]=r.X;d["y"]=r.Y+offset;d["w"]=r.Width;d["h"]=shown;d["offset"]=offset;d["full"]=r.Height;
+            if(Str(d,"kind")=="music"&&Flag(d,"selected"))underline=new(r.X+12,r.Bottom,r.Width-24,3);
+            if(Str(d,"kind")=="media")MediaRects(d,r.Width,r.Height);
+            if(Flag(d,"needsArt") && requested.Add(Num(d,"id")))Post(new{control=new{id=Num(d,"id"),@event="art"}});
+            visible.Add(d);
+        }
+        foreach(var (c,rect,fixedCell) in cells) {
+            var r=rect;
+            if(!fixedCell)r.Offset(Str(c,"kind")=="music"?0:shift,clip.Y-top);
+            Place(c,r,fixedCell?0:clip.Top,fixedCell?Dp(view.Height):clip.Bottom);
+        }
+        if(lyrics!=null){
+            var r=lyricsBox;r.Offset(shift,-top);
+            int first=Math.Max(0,(lyricOffset-r.Height/2)/52);
+            for(int i=first;i<Math.Min(lyrics.Count,first+r.Height/52+3);i++)
+                Place(lyrics[i]!,new(r.X,r.Y+(r.Height-52)/2+i*52-lyricOffset,r.Width,52),Math.Max(clip.Top,r.Y),Math.Min(clip.Bottom,r.Bottom));
+        }
+        var spec=new JsonObject{{"fields",visible}};
+        foreach(string k in new[]{"ink","toolbar","panel","paper","muted","accent","fill"})spec[k]=Str(frame,k);
+        if(!modal.IsEmpty)spec["paper"]=Str(frame,"panel");
+        ApplyControls(spec.ToJsonString());
+        view.Invalidate();
+    }
+    static void MediaRects(JsonObject d,int w,int h) {
+        bool tile=Str(d,"role")=="tile";
+        int lead=0;
+        if(d["strokes"]!=null){
+            int size=Flag(d,"big")?32:19;
+            d["symbol"]=new JsonArray(Str(d,"role")=="row"||d["count"]!=null?4:(w-size)/2,(h-size)/2,size,size);
+            lead=30;
+        }
+        if(d["art"]!=null){
+            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(46,h);
+            d["image"]=new JsonArray(lead,tile?0:(h-side)/2,side,side);
+            d["radius"]=Math.Min(Num(d,"radius"),side/2);
+            lead+=side+12;
+        }
+        int index=0;
+        foreach(var line in d["lines"]!.AsArray()){
+            line!["rect"]=tile?new JsonArray(0,w+5+24*index,w,23):new JsonArray(lead,(h-44)/2+22*index,Math.Max(1,w-lead-4),22);
+            index++;
+        }
+    }
+
+    void Background(object? sender,PaintEventArgs e){
+        if(frame==null)return;
+        var g=e.Graphics;
+        Color C(string k)=>ColorTranslator.FromHtml(Str(frame,k));
+        g.Clear(C("paper"));
+        using var toolbar=new SolidBrush(C("toolbar"));
+        if(!modal.IsEmpty){
+            if(behind!=null)g.DrawImage(behind,view.ClientRectangle);
+            using var shade=new SolidBrush(Color.FromArgb(82,21,37,43));
+            g.FillRectangle(shade,view.ClientRectangle);
+            using var panel=new SolidBrush(C("panel"));
+            g.FillRectangle(panel,ScaleRect(modal));
+        } else {
+            g.FillRectangle(toolbar,0,0,view.Width,Px(50));
+            g.FillRectangle(toolbar,0,0,Px(leftWidth),view.Height);
+            if(frame["footer"]!.AsArray().Count>0)g.FillRectangle(toolbar,0,view.Height-Px(68),view.Width,Px(68));
+        }
+        using var tint=new SolidBrush(C("accent"));
+        if(!underline.IsEmpty)g.FillRectangle(tint,ScaleRect(underline));
+    }
+
+    static Bitmap PaintPicture(JsonElement item){
+        if(item.ValueKind==JsonValueKind.Array){
+            int count=item.GetArrayLength(),size=(count+8)*6;
+            var code=new Bitmap(size,size);
+            using var pen=Graphics.FromImage(code);
+            pen.Clear(Color.White);
+            int y=4;
+            foreach(var row in item.EnumerateArray()){
+                int x=4;
+                foreach(char bit in row.GetString()!){
+                    if(bit=='1')pen.FillRectangle(Brushes.Black,x*6,y*6,6,6);
+                    x++;
+                }
+                y++;
+            }
+            return code;
+        }
+        var image=new Bitmap(1080,1440);
+        using var g=Graphics.FromImage(image);
+        g.Clear(Color.FromArgb(250,246,235));
+        using var cover=Image.FromFile(Path.Combine(AppContext.BaseDirectory,"ui","mountain_echo.jpg"));
+        g.DrawImage(cover,new Rectangle(0,0,1080,585),new Rectangle(0,cover.Height/5,cover.Width,cover.Height/2),GraphicsUnit.Pixel);
+        void Write(string text,int y,int size,int height,Brush color){
+            using var f=new Font(SystemFonts.DefaultFont.FontFamily,size*3,GraphicsUnit.Pixel);
+            g.DrawString(text,f,color,new RectangleF(90,y*3,900,height*3));
+        }
+        string Get(string k)=>item.GetProperty(k).GetString()!;
+        Write(Get("time"),20,14,28,Brushes.Wheat);
+        Write(Get("quote"),208,15,143,Brushes.DarkSlateGray);
+        Write(Get("title"),Get("quote")==""?220:356,18,48,Brushes.DarkSlateGray);
+        Write(Get("author"),411,13,24,Brushes.DarkSlateGray);
+        if(item.GetProperty("credit").GetBoolean())Write("Reverb",448,12,21,Brushes.DarkSlateGray);
+        return image;
+    }
+    static string Poster(string data){
+        using var doc=JsonDocument.Parse(data);
+        using var image=PaintPicture(doc.RootElement);
+        using var ms=new MemoryStream();
+        image.Save(ms,System.Drawing.Imaging.ImageFormat.Png);
+        return Convert.ToBase64String(ms.ToArray());
+    }
+}

@@ -1,5 +1,9 @@
 #!/usr/bin/python3
 import base64
+import subprocess
+import threading
+import locale
+import xml.etree.ElementTree as ET
 import hashlib
 import fcntl
 import json
@@ -21,15 +25,12 @@ from login import Login
 from offline import Offline
 import gi
 gi.require_version("Gtk", "3.0")
-gi.require_version("WebKit2", "4.1")
-gi.require_version("Soup", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk, WebKit2
+from gi.repository import Gdk, GLib, Gtk
 from preferences import Preferences
-from controls import MainControls
+from controls import MainControls, poster
 
 UI = Path(__file__).resolve().parent / "ui"
-PAGE = (UI / "index.html").as_uri()
 HOME = Path(GLib.get_user_data_dir()) / "reverb-desktop"
 LIBRARY = HOME / "library-v1.json"
 MEDIA = HOME / "media"
@@ -153,39 +154,32 @@ class Reverb:
         self.window.set_size_request(760, 560)
         self.window.set_icon_from_file(str(UI / "icon.png"))
         self.window.connect("destroy", Gtk.main_quit)
-        context = WebKit2.WebContext.new_ephemeral()
-        context.connect("download-started", lambda _, download: download.cancel())
-        self.view = WebKit2.WebView.new_with_context(context)
-        self.view.get_settings().set_media_playback_requires_user_gesture(False)
-        self.view.connect("decide-policy", self.policy)
-        self.view.connect("context-menu", lambda *_: True)
-        self.view.connect("notify::title", lambda view, _: self.window.set_title(view.get_title() or "Reverb"))
-        manager = self.view.get_user_content_manager()
-        manager.connect("script-message-received::reverb", self.message)
-        manager.register_script_message_handler("reverb")
-        stack = Gtk.Stack()
-        self.main_controls = MainControls(self.view, self.control_event)
-        stack.add_named(self.main_controls, "library")
-        self.playback = Playback(UI)
+        self.view = self.main_controls = MainControls(self.control_event, self.post)
+        self.window.add(self.view)
+        self.window.connect("key-press-event", self.view.hotkey)
+        self.playback = Playback(UI, media_file)
         self.accounts = Sessions(HOME)
         self.login = Login(self.accounts)
-        self.website = provider.Website(stack, self.view, self.accounts, self.pool)
-        self.window.add(stack)
-        self.view.load_uri(PAGE)
+        language = (locale.getlocale()[0] or "en").replace("_", "-")
+        self.model = subprocess.Popen(["/usr/bin/node", str(UI / "model.cjs"), language],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                      encoding="utf8", env={k: v for k, v in os.environ.items()
+                                                           if not k.startswith("NODE_")})
+        threading.Thread(target=self.read_commands, daemon=True).start()
         self.window.show_all()
 
-    def policy(self, view, decision, kind):
-        if kind == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION or (
-                kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION and
-                decision.get_navigation_action().get_request().get_uri() != PAGE):
-            decision.ignore()
-            return True
-        return False
+    def read_commands(self):
+        for line in self.model.stdout:
+            GLib.idle_add(self.message, json.loads(line))
+        GLib.idle_add(self.window.destroy)
+
+    def post(self, data):
+        if self.model.poll() is None:
+            self.model.stdin.write(json.dumps(data, ensure_ascii=False) + "\n")
+            self.model.stdin.flush()
 
     def reply(self, ident, value):
-        if self.view.get_uri() == PAGE:
-            payload = json.dumps(dict(id=ident, value=value))
-            self.view.evaluate_javascript("window.receive(" + payload + ")", -1, None, None, None, None, None)
+        self.post(dict(id=ident, value=value))
         return False
 
     def choose(self, action, filename=None):
@@ -257,16 +251,13 @@ class Reverb:
         self.images.submit(load).add_done_callback(lambda job: GLib.idle_add(done, job))
 
     def control_event(self, action):
-        if self.consent and self.view.get_uri() == PAGE and not self.window.in_destruction():
-            event = json.dumps({"control": action})
-            self.view.evaluate_javascript("window.receive(" + event + ")", -1, None, None, None, None, None)
+        self.post({"control": action})
 
     def preference_event(self, key, value):
         if key == "closed":
             self.preferences = None
-        if self.consent and not self.window.in_destruction() and self.view.get_uri() == PAGE:
-            event = json.dumps({"preference": {"key": key, "value": value}})
-            self.view.evaluate_javascript("window.receive(" + event + ")", -1, None, None, None, None, None)
+        if self.consent and not self.window.in_destruction():
+            self.post({"preference": {"key": key, "value": value}})
 
     def preferences_command(self, data):
         if data == "close":
@@ -284,12 +275,12 @@ class Reverb:
         return "opened" if new else "updated"
 
     def import_backup(self, kind):
-        if kind not in ("opml", "json"):
+        if kind not in ("opml", "json", "lrc", "transcript"):
             raise ValueError("format")
         dialog = Gtk.FileChooserNative.new("Reverb", self.window, Gtk.FileChooserAction.OPEN, None, None)
         extensions = Gtk.FileFilter()
         extensions.set_name(kind.upper())
-        for ext in (("opml", "xml") if kind == "opml" else ("json",)):
+        for ext in {"opml": ("opml", "xml"), "transcript": ("vtt", "srt", "txt", "json")}.get(kind, (kind,)):
             extensions.add_pattern("*." + ext)
         dialog.add_filter(extensions)
         try:
@@ -302,10 +293,12 @@ class Reverb:
         finally:
             dialog.destroy()
 
-    def message(self, manager, result):
-        if self.view.get_uri() != PAGE:
+    def message(self, req):
+        if req["op"] == "frame":
+            frame = json.loads(req["data"])
+            self.window.set_title(frame["title"])
+            self.view.frame(frame)
             return
-        req = json.loads(result.get_js_value().to_string())
         ident, op, data = req["id"], req["op"], req["data"]
         try:
             if op == "quit":
@@ -334,19 +327,26 @@ class Reverb:
                     self.main_controls.clear()
                     self.preferences_command("close")
                     self.playback.stop()
-                    self.website.dismiss(True)
                 if not accepted and self.offline:
                     self.offline.cancel()
                 if not accepted and self.peer:
                     self.peer.close()
                     self.peer = None
                 return self.reply(ident, "ok")
-            if not self.consent:
+            if not self.consent and op != "xml":
                 return self.reply(ident, None)
             if op == "cover" and self.allow_art:
                 return self.cover(ident, data)
-            if op == "controls":
-                return self.reply(ident, self.main_controls.apply(json.loads(data)))
+            if op == "xml":
+                if "<!DOCTYPE" in data.upper():
+                    raise ValueError()
+                def convert(e, depth=0):
+                    if depth > 80:
+                        raise ValueError()
+                    return [e.tag.split("}")[-1], e.attrib, e.text or "", [convert(c, depth+1) for c in e]]
+                return self.reply(ident, json.dumps(convert(ET.fromstring(data)), ensure_ascii=False))
+            if op == "poster":
+                return self.reply(ident, poster(json.loads(data)))
             if op == "contextMenu":
                 return self.item_menu(ident, json.loads(data))
             if op == "preferences":
@@ -362,9 +362,20 @@ class Reverb:
                     self.reply, ident, None if job.exception() else job.result()))
                 return
             if op == "website":
-                if json.loads(data)["cmd"] == "forget":
-                    self.login.clear(json.loads(data)["provider"])
-                return self.website.request(data, lambda value: self.reply(ident, value))
+                request = json.loads(data)
+                name, cmd = request["provider"], request["cmd"]
+                if cmd == "validate" and provider.allowed(name,request["url"]):
+                    return self.reply(ident,"ok")
+                if cmd == "saved":
+                    return self.reply(ident, "yes" if self.accounts.read(name) else "no")
+                if cmd == "forget":
+                    self.login.clear(name)
+                    self.accounts.forget(name)
+                elif cmd == "open" and provider.allowed(name, request["url"]):
+                    Gtk.show_uri_on_window(self.window, request["url"], 0)
+                else:
+                    raise ValueError()
+                return self.reply(ident, "ok")
             if op == "offline":
                 args = json.loads(data)
                 if args["action"] == "cancel":
@@ -432,7 +443,7 @@ class Reverb:
                 self.pool.submit(work[op], data).add_done_callback(lambda job: GLib.idle_add(
                     self.reply, ident, None if job.exception() else job.result()))
                 return
-        except (ValueError, OSError, KeyError, GLib.Error, TypeError, OverflowError):
+        except (ET.ParseError, ValueError, OSError, KeyError, GLib.Error, TypeError, OverflowError):
             pass
         self.reply(ident, None)
 
@@ -450,6 +461,8 @@ if __name__ == "__main__":
         partial.unlink(missing_ok=True)
     app = Reverb()
     Gtk.main()
+    app.model.terminate()
+    app.model.wait()
     app.login.clear()
     app.playback.stop()
     if app.offline:

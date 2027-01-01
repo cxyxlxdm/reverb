@@ -3,9 +3,9 @@
 const rendererCall=(action,url,xml)=>call('cast',JSON.stringify({action,url,xml}));
 const serviceType='urn:schemas-upnp-org:service:AVTransport:1';
 let casting;
-function description(url,text) {
+async function description(url,text) {
   if (/<!DOCTYPE/i.test(text)) throw Error();
-  const doc=new DOMParser().parseFromString(text,'application/xml');
+  const doc=await readXML(text);
   const get=(root,key)=>root.getElementsByTagNameNS('*',key)[0]?.textContent.trim();
   for (const service of doc.getElementsByTagNameNS('*','service')) {
     if (get(service,'serviceType')!==serviceType) continue;

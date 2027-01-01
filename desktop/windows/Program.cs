@@ -1,11 +1,12 @@
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
+using System.Diagnostics;
+using System.Text;
+using System.Xml.Linq;
 using System.Text.Json;
 
 sealed partial class Reverb : Form
 {
-    readonly WebView2 view = new() { Dock = DockStyle.Fill };
-    readonly string page = new Uri(Path.Combine(AppContext.BaseDirectory, "ui", "index.html")).AbsoluteUri;
+    readonly Panel view = new Scene { Dock = DockStyle.Fill, TabStop = true };
+    Process? model;
     readonly string home = Path.Combine(Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE") ?? Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "Reverb", "Desktop");
     readonly HttpClient client = new(new HttpClientHandler {
@@ -33,7 +34,7 @@ sealed partial class Reverb : Form
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
         Shown += Start;
-        FormClosed += (_, _) => { challenges.Clear(); StopNative(); offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
+        FormClosed += (_, _) => { if (model is {HasExited:false}) model.Kill(); model?.Dispose(); motion.Stop(); challenges.Clear(); StopNative(); offline?.Cancel(); peer?.Dispose(); client.Dispose(); };
     }
 
     async void Start(object? sender, EventArgs e)
@@ -47,57 +48,40 @@ sealed partial class Reverb : Form
         try {
             Directory.CreateDirectory(Media);
             foreach (var partial in Directory.EnumerateFiles(Media, "*.part")) File.Delete(partial);
-            view.CreationProperties = new CoreWebView2CreationProperties {
-                // A native row click is not a DOM gesture. Only the locked local
-                // page uses this environment. Provider windows have separate profiles.
-                AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required",
-                UserDataFolder = Path.Combine(home, "WebView"), IsInPrivateModeEnabled = true
+            var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"node.exe")) {
+                CreateNoWindow=true, UseShellExecute=false, RedirectStandardOutput=true, RedirectStandardInput=true,
+                StandardOutputEncoding=new UTF8Encoding(false), StandardInputEncoding=new UTF8Encoding(false)
             };
-            await view.EnsureCoreWebView2Async();
-            var browser = view.CoreWebView2;
-            browser.Settings.AreDevToolsEnabled = false;
-            browser.Settings.AreDefaultContextMenusEnabled = false;
-            browser.Settings.IsPasswordAutosaveEnabled = false;
-            browser.Settings.IsGeneralAutofillEnabled = false;
-            browser.NavigationStarting += (_, args) => args.Cancel = args.Uri != page;
-            browser.NewWindowRequested += (_, args) => args.Handled = true;
-            browser.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
-            browser.DownloadStarting += (_, args) => args.Cancel = true;
-            browser.DocumentTitleChanged += (_, _) => Text = browser.DocumentTitle;
-            // H369：无桌面焦点的 ARM 测试机只操作隔离配置中的本地页面，不监听调试端口。
-            if (Environment.GetEnvironmentVariable("REVERB_TEST_PROFILE") != null &&
-                Environment.GetEnvironmentVariable("REVERB_TEST_VIEW") == "1")
-                browser.DocumentTitleChanged += TestView;
-            browser.WebMessageReceived += Message;
-            browser.Navigate(page);
+            foreach (var key in info.Environment.Keys.Where(k=>k.StartsWith("NODE_",StringComparison.OrdinalIgnoreCase)).ToArray())
+                info.Environment.Remove(key);
+            info.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory,"ui","model.cjs"));
+            info.ArgumentList.Add(System.Globalization.CultureInfo.CurrentUICulture.Name);
+            model=Process.Start(info)!;
+            model.StandardInput.AutoFlush=true;
+            InitLayoutHost();
+            while (await model.StandardOutput.ReadLineAsync() is string line && !IsDisposed)
+                Message(line);
+            if (!IsDisposed) Close();
         } catch (Exception error) {
-            MessageBox.Show(error.Message, "Reverb · Microsoft Edge WebView2");
-            Close();
+            if (!IsDisposed) { MessageBox.Show(error.Message,"Reverb"); Close(); }
         }
     }
 
-    async void TestView(object? sender, object args)
+    void Post(object payload)
     {
-        var browser = view.CoreWebView2;
-        if (browser.Source != page) return;
-        try {
-            if (browser.DocumentTitle == "TEST-ENTER") {
-                await browser.CallDevToolsProtocolMethodAsync("Runtime.evaluate",
-                    """{"expression":"document.activeElement.click()","userGesture":true}""");
-            } else if (browser.DocumentTitle.StartsWith("TEST-PASS") || browser.DocumentTitle.StartsWith("TEST-FAIL")) {
-                await Task.Delay(300);
-                using (var file = File.Create(Path.Combine(home, "capture.tmp"))) {
-                    if (preferences is { Visible: true } panel && browser.DocumentTitle == "TEST-PASS preferences") {
-                        using var bitmap = new Bitmap(panel.Width, panel.Height);
-                        panel.DrawToBitmap(bitmap, new Rectangle(0, 0, panel.Width, panel.Height));
-                        bitmap.Save(file, System.Drawing.Imaging.ImageFormat.Png);
-                    } else await CaptureMain(file);
-                }
-                File.Move(Path.Combine(home, "capture.tmp"), Path.Combine(home, "capture.png"), true);
-            }
-        } catch (Exception error) {
-            Text = "TEST-FAIL " + error.Message;
+        if (!IsDisposed && !Disposing && model is {HasExited:false})
+            model.StandardInput.WriteLine(JsonSerializer.Serialize(payload));
+    }
+
+    static string ParseXml(string data)
+    {
+        if (data.Contains("<!DOCTYPE",StringComparison.OrdinalIgnoreCase)) throw new IOException();
+        object Read(XElement element,int depth) {
+            if (depth>80) throw new IOException();
+            return new object[]{element.Name.LocalName,element.Attributes().ToDictionary(a=>a.Name.ToString(),a=>a.Value),
+                element.FirstNode is XText text ? text.Value : "",element.Elements().Select(c=>Read(c,depth+1)).ToArray()};
         }
+        return JsonSerializer.Serialize(Read(XElement.Parse(data),0),new JsonSerializerOptions{MaxDepth=180});
     }
 
     async Task<string> ItemMenu(string data)
@@ -114,19 +98,17 @@ sealed partial class Reverb : Form
         var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         menu.ItemClicked += (_, e) => result.TrySetResult(menu.Items.IndexOf(e.ClickedItem!).ToString());
         menu.Closed += (_, _) => result.TrySetResult("");
-        int Offset(string key) => (int)Math.Round(spec.GetProperty(key).GetInt32() * view.DeviceDpi / 96.0 * view.ZoomFactor);
-        menu.Show(view, new Point(Offset("x"), Offset("y")));
+        menu.Show(Cursor.Position);
         return await result.Task;
     }
 
-    async void Message(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    async void Message(string line)
     {
-        if (e.Source != page) return;
         int id = 0;
         string? value = null;
         var file = Path.Combine(home, "library-v1.json");
         try {
-            using var request = JsonDocument.Parse(e.TryGetWebMessageAsString());
+            using var request = JsonDocument.Parse(line);
             var root = request.RootElement;
             id = root.GetProperty("id").GetInt32();
             var data = root.GetProperty("data").GetString()!;
@@ -155,15 +137,21 @@ sealed partial class Reverb : Form
                         consent = accepted;
                         allowArt = accepted && ArtworkEnabled(doc.RootElement);
                         if (!allowArt) thumbnails.Clear();
-                        if (!consent) { foreach (int field in mainFields.Keys.ToArray()) RemoveField(field); preferences?.Close(); DismissSite(true); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
+                        if (!consent) { foreach (int field in mainFields.Keys.ToArray()) RemoveField(field); preferences?.Close(); StopNative(); offline?.Cancel(); peer?.Dispose(); peer = null; }
                     }
                     value = "ok";
                     break;
                 case "cover" when consent && allowArt:
                     value = await LoadArtwork(data);
                     break;
-                case "controls" when consent:
-                    value = ApplyControls(data);
+                case "frame":
+                    Frame(data);
+                    return;
+                case "xml":
+                    value = await Task.Run(()=>ParseXml(data));
+                    break;
+                case "poster" when consent:
+                    value = Poster(data);
                     break;
                 case "contextMenu" when consent:
                     value = await ItemMenu(data);
@@ -196,7 +184,7 @@ sealed partial class Reverb : Form
                     value = await Login(data);
                     break;
                 case "website" when consent:
-                    value = await Website(data);
+                    value = Website(data);
                     break;
                 case "catalog" when consent:
                     value = await Catalog(data);
@@ -239,8 +227,8 @@ sealed partial class Reverb : Form
                     }
                     break;
             }
-        } catch (Exception) { value = null; }
+        } catch (Exception) when(id!=0) { value = null; }
         if (!IsDisposed && !view.IsDisposed)
-            view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, value }));
+            Post(new { id, value });
     }
 }

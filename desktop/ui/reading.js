@@ -312,8 +312,8 @@ async function chapterArc(cover,entry,open,caption) {
   const outline=node('canvas','','chapterArc'),badge=node('span','','chapterBadge');
   outline.width=outline.height=620;
   outline.setAttribute('aria-hidden','true');
-  const ctx=outline.getContext('2d');
-  const showArc=state.prefs.chapterArc && ctx?.roundRect;
+  const ctx=typeof nativeModel==='undefined' && outline.getContext('2d');
+  const showArc=state.prefs.chapterArc && (typeof nativeModel!=='undefined'||ctx?.roundRect);
   const name=node('span'),clock=node('span');
   badge.append(name,clock);
   if (showArc) cover.append(outline,badge);
@@ -356,6 +356,7 @@ async function chapterArc(cover,entry,open,caption) {
     if (clock.textContent!==text) clock.textContent=text;
     const ratio=(position-rows[i].at)/(end-rows[i].at);
     cover.chapterProgress=ratio;
+    if (!ctx) return;
     const length=4*(612-2*46)+2*Math.PI*46;
     ctx.clearRect(0,0,620,620);
     ctx.beginPath();

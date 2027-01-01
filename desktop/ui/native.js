@@ -86,17 +86,24 @@ class ProviderAudio extends EventTarget {
     } else if (!this.started) {
       this.started=true;
       try {
-        this.sources=await streamCandidates(this.entry);
+        if (siteTrack(this.entry)) {
+          this.provider=this.entry.provider;
+          this.sources=await streamCandidates(this.entry);
+        } else {
+          const local=Object.keys(files).find(id=>files[id]===this.src);
+          this.provider=this.entry.media==='guide'?'guide':local?'local':'podcast';
+          this.sources=[this.provider==='guide'?'guide':local||this.src];
+        }
         if (!this.closed) await this.openNext();
       } catch {this.fail();}
     }
   }
   async openNext() {
-    if (!this.sources.length || !siteEnabled(this.entry.provider)) return this.fail();
+    if (!this.sources.length || siteTrack(this.entry) && !siteEnabled(this.entry.provider)) return this.fail();
     this.id=++nativeSequence;
     this.start=performance.now();
     try {
-      await this.command('open',null,{provider:this.entry.provider,source:this.sources.shift(),volume:this.level});
+      await this.command('open',null,{provider:this.provider,source:this.sources.shift(),volume:this.level});
     } catch {
       if (!this.closed && this.sources.length) return this.openNext();
       return this.fail();

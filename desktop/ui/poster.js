@@ -7,6 +7,12 @@ function posterText(value) {
 function drawPoster(canvas,entry,quote,at,credit,lyrics=false) {
   canvas.width=1080;
   canvas.height=1440;
+  if(typeof nativeModel!=='undefined'){
+    canvas.poster={title:posterText(entry.title),author:posterText(entry.show||entry.author),
+      quote:quote.split('\n').map(posterText).join('\n'),time:Number.isFinite(at)?time(at):'',credit};
+    invalidate();
+    return;
+  }
   const ctx=canvas.getContext('2d');
   ctx.scale(3,3);
   const dark=document.documentElement.classList.contains('dark') || night ||
@@ -107,7 +113,7 @@ function sharePoster(entry,quote='',at,lyrics=false) {
   caption.prepend(credit);
   const saveImage=command('saveImage',async()=>{
     try {
-      const text=canvas.toDataURL('image/png').split(',')[1];
+      const text=canvas.poster?await call('poster',JSON.stringify(canvas.poster)):canvas.toDataURL('image/png').split(',')[1];
       if (await call('export',JSON.stringify({type:'png',text}))) {
         sheet.close();
         notice('saved');

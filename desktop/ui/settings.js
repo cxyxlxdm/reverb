@@ -5,7 +5,7 @@ const regions=['auto','cn','hk','tw','us','jp','kr','gb','sg','au','ca','de'];
 function catalogRegion() {
   if (state.prefs.region!=='auto' && regions.includes(state.prefs.region)) return state.prefs.region;
   let country;
-  // WebKitGTK may report C or POSIX when no desktop locale has been set.
+  // The system may report C or POSIX when no desktop locale has been set.
   try {country=new Intl.Locale(navigator.language).maximize().region?.toLowerCase();} catch {}
   return regions.includes(country)?country:systemLocale<2?'cn':'us';
 }
@@ -21,13 +21,12 @@ function applyTheme() {
 function pref(key,value) {
   const p=state.prefs;
   p[key]=value;
-  if (key==='language') {localize();if(activeSite) siteEvent('hide');}
+  if (key==='language') {localize();}
   if (!value && (key==='bilibili'||key==='music')) {
     const name=key==='music'?'netease':'bilibili';
     sitePages[name]={};
     if (key==='music') sitePages.audius={};
     else uploadPages.clear();
-    if (activeSite?.provider===name) endSite();
     if (current?.provider===name) stop();
   }
   if (key==='speed') {
@@ -123,22 +122,13 @@ function editorModel() {
   return {handlers,groups};
 }
 function opml() {
-  const doc=document.implementation.createDocument(null,'opml');
-  doc.documentElement.setAttribute('version','2.0');
-  const body=doc.createElement('body');
-  for (const feed of state.feeds) {
-    const el=doc.createElement('outline');
-    el.setAttribute('type','rss');
-    el.setAttribute('text',feed.title);
-    el.setAttribute('xmlUrl',feed.source);
-    body.append(el);
-  }
-  doc.documentElement.append(body);
-  return new XMLSerializer().serializeToString(doc);
+  const attr=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  return '<opml version="2.0"><body>'+state.feeds.map(f=>
+    '<outline type="rss" text="'+attr(f.title)+'" xmlUrl="'+attr(f.source)+'"/>').join('')+'</body></opml>';
 }
-function parseOPML(text) {
+async function parseOPML(text) {
   if (/<!DOCTYPE/i.test(text)) throw Error();
-  const doc=new DOMParser().parseFromString(text,'application/xml');
+  const doc=await readXML(text);
   if (doc.documentElement.localName!=='opml'||doc.querySelector('parsererror')) throw Error();
   return unique(Array.from(doc.querySelectorAll('outline')).map(el=>({
     source:webUrl(el.getAttribute('xmlUrl')||el.getAttribute('xmlurl')),
@@ -280,15 +270,15 @@ async function exportFile(type) {
   } catch {notice('storage');}
 }
 async function importFile(type) {
-  function parse(text) {
-    const payload=type==='opml'?{version:1,subscriptions:parseOPML(text).map(f=>({feedUrl:f.source,title:f.title,episodes:[]}))}:JSON.parse(text);
+  async function parse(text) {
+    const payload=type==='opml'?{version:1,subscriptions:(await parseOPML(text)).map(f=>({feedUrl:f.source,title:f.title,episodes:[]}))}:JSON.parse(text);
     if (payload?.version!==1) throw Error();
     pickSections(payload,true);
   }
   if (typeof bridge!=='undefined') {
     try {
       const text=await call('importBackup',type);
-      if (text) parse(text);
+      if (text) await parse(text);
     } catch {notice('restoreError');}
     return;
   }
@@ -299,14 +289,14 @@ async function importFile(type) {
     try {
       const file=input.files[0];
       if (!file || file.size>32*1024**2) throw Error();
-      parse(await file.text());
+      await parse(await file.text());
     } catch {notice('restoreError');}
   };
   input.click();
 }
 async function clearData(all) {
   if (busy || jobs.size) return notice('downloading');
-  if (all) {stop();await endSite();}
+  if (all) {stop();}
   try {
     if (all) {
       generation++;

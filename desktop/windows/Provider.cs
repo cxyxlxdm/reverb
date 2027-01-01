@@ -1,7 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
 
 sealed partial class Reverb
 {
@@ -68,10 +66,6 @@ sealed partial class Reverb
         return await response.Content.ReadAsStringAsync();
     }
 
-    WebView2? siteView;
-    Panel? sitePanel;
-    string? provider;
-
     static bool AllowedSite(string name, string? text)
     {
         if (!Uri.TryCreate(text, UriKind.Absolute, out var url) || url.Scheme != "https" ||
@@ -85,130 +79,24 @@ sealed partial class Reverb
         };
     }
 
-    void DismissSite(bool end)
-    {
-        if (sitePanel == null) return;
-        sitePanel.Hide();
-        if (end) {
-            siteView?.CoreWebView2?.CookieManager.DeleteAllCookies();
-            sitePanel.Dispose();
-            sitePanel = null;
-            siteView = null;
-            provider = null;
-        }
-        view.Focus();
-        if (!IsDisposed && !view.IsDisposed && view.CoreWebView2?.Source == page)
-            _ = view.CoreWebView2.ExecuteScriptAsync(end ? "siteEvent('end')" : "siteEvent('hide')");
-    }
-
-    async Task<string> Website(string data)
+    string Website(string data)
     {
         using var doc = JsonDocument.Parse(data);
         var root = doc.RootElement;
-        string Read(string key) => root.GetProperty(key).GetString()!;
-        var cmd = Read("cmd");
-        if (cmd is "end" or "hide") { DismissSite(cmd == "end"); return "ok"; }
-        var name = Read("provider");
-        if (cmd == "forget") {
-            if (name == provider) DismissSite(true);
-            challenges.Remove(name);
-            Accounts.Forget(name);
-            return "ok";
+        string provider = root.GetProperty("provider").GetString()!;
+        switch (root.GetProperty("cmd").GetString()) {
+            case "saved": return Accounts.Read(provider) == null ? "no" : "yes";
+            case "forget":
+                challenges.Remove(provider);
+                Accounts.Forget(provider);
+                return "ok";
+            case "validate" when AllowedSite(provider,root.GetProperty("url").GetString()): return "ok";
+            case "open":
+                string url = root.GetProperty("url").GetString()!;
+                if (!AllowedSite(provider, url)) throw new IOException();
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+                return "ok";
+            default: throw new IOException();
         }
-        var (key, domain, origin) = Sessions.Scope(name);
-        if (cmd == "saved") return Accounts.Read(name) == null ? "no" : "yes";
-        if (cmd == "remember") {
-            var active = siteView;
-            if (provider != name || active == null) throw new IOException();
-            var cookies = await active.CoreWebView2.CookieManager.GetCookiesAsync(origin);
-            if (!consent || siteView != active) throw new IOException();
-            var cookie = cookies.First(c => c.Name == key);
-            var until = cookie.IsSession ? DateTimeOffset.UtcNow.AddDays(30) : new DateTimeOffset(cookie.Expires);
-            if (name == "netease") {
-                using var result = JsonDocument.Parse(await Catalog("""{"op":"profile","fields":{}}""", cookie.Value));
-                if (!consent || siteView != active) throw new IOException();
-                var profile = result.RootElement;
-                bool HasId(string field, string id) => profile.TryGetProperty(field, out var obj)
-                    && obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(id, out var value)
-                    && long.TryParse(value.ToString(), out var number) && number > 0;
-                if (profile.GetProperty("code").GetInt32() != 200 || !(HasId("account", "id") || HasId("profile", "userId")))
-                    return "unverified";
-            }
-            Accounts.Save(name, cookie.Value, until.ToUnixTimeSeconds());
-            return "ok";
-        }
-        string target = Read("url");
-        if (name is not ("bilibili" or "netease") || (cmd != "resume" && !AllowedSite(name, target)))
-            throw new IOException();
-        if (cmd == "validate") return "ok";
-        if (cmd is not ("open" or "prepare" or "resume") || (cmd == "resume" && provider != name))
-            throw new IOException();
-        if (provider != null && provider != name) throw new IOException();
-        if (sitePanel == null) {
-            provider = name;
-            var panel = sitePanel = new Panel { Dock = DockStyle.Fill };
-            var site = siteView = new WebView2 { Dock = DockStyle.Fill };
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4) };
-            var host = new Label { Text = new Uri(target).Host, AutoSize = true, Margin = new Padding(10, 9, 10, 3) };
-            void Add(string title, Action click)
-            {
-                var button = new Button { Text = title, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
-                button.Click += (_, _) => click();
-                bar.Controls.Add(button);
-            }
-            Add("←", () => { if (site.CanGoBack) site.GoBack(); });
-            Add("→", () => { if (site.CanGoForward) site.GoForward(); });
-            Add("↻", () => site.CoreWebView2?.Reload());
-            bar.Controls.Add(host);
-            Add(Read("hide"), () => DismissSite(false));
-            Add(Read("end"), () => DismissSite(true));
-            site.CreationProperties = new CoreWebView2CreationProperties {
-                UserDataFolder = Path.Combine(home, "PrivateSite", name), IsInPrivateModeEnabled = true
-            };
-            panel.Controls.Add(site);
-            panel.Controls.Add(bar);
-            Controls.Add(panel);
-            try {
-                await site.EnsureCoreWebView2Async();
-                if (!consent || site != siteView) throw new IOException();
-                var web = site.CoreWebView2;
-                if (Accounts.Read(name) is string token) {
-                    var manager = web.CookieManager;
-                    var cookie = manager.CreateCookie(key, token, domain, "/");
-                    cookie.IsSecure = true;
-                    cookie.IsHttpOnly = true;
-                    manager.AddOrUpdateCookie(cookie);
-                }
-                if (root.TryGetProperty("verify", out var verify) && verify.ValueKind == JsonValueKind.True)
-                    web.IsMuted = true;
-                web.Settings.IsWebMessageEnabled = false;
-                web.Settings.AreHostObjectsAllowed = false;
-                web.Settings.AreDevToolsEnabled = false;
-                web.Settings.IsPasswordAutosaveEnabled = false;
-                web.Settings.IsGeneralAutofillEnabled = false;
-                web.Settings.AreDefaultContextMenusEnabled = false;
-                web.Settings.AreDefaultScriptDialogsEnabled = false;
-                web.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
-                web.DownloadStarting += (_, e) => e.Cancel = true;
-                web.NavigationStarting += (_, e) => e.Cancel = !AllowedSite(name, e.Uri);
-                web.SourceChanged += (_, _) => {
-                    if (AllowedSite(name, web.Source)) host.Text = new Uri(web.Source).Host;
-                };
-                web.NewWindowRequested += (_, e) => {
-                    e.Handled = true;
-                    if (e.IsUserInitiated && AllowedSite(name, e.Uri)) web.Navigate(e.Uri);
-                };
-                web.WindowCloseRequested += (_, _) => { if (site == siteView) DismissSite(true); };
-            } catch {
-                if (site == siteView) DismissSite(true);
-                throw;
-            }
-        }
-        if (cmd == "prepare") return "ok";
-        sitePanel.Show();
-        sitePanel.BringToFront();
-        if (cmd == "open") siteView!.CoreWebView2.Navigate(target);
-        siteView!.Focus();
-        return "ok";
     }
 }

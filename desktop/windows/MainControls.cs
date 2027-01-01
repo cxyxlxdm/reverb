@@ -2,8 +2,6 @@ using System.Text.Json;
 
 sealed partial class Reverb
 {
-    // Each control belongs to a single element in the packaged library. Nothing
-    // is mounted on the provider WebView or allowed to receive provider messages.
     sealed class MainField(Control control, string kind)
     {
         public Control Widget { get; } = control;
@@ -18,11 +16,9 @@ sealed partial class Reverb
 
     void SendControl(int id, string action, object? value = null)
     {
-        if (updatingControls || !consent || IsDisposed || Disposing || view.IsDisposed ||
-            sitePanel is { Visible: true } || view.CoreWebView2.Source != page ||
-            !mainFields.TryGetValue(id, out var field)) return;
+        if (updatingControls || IsDisposed || Disposing || !mainFields.TryGetValue(id,out var field)) return;
         var control = new { id, @event = action, value, revision = field.Revision };
-        view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { control }));
+        Post(new { control });
     }
 
     void RemoveField(int id)
@@ -39,8 +35,15 @@ sealed partial class Reverb
         Control widget;
         if (kind == "media") {
             widget = new MediaCell((evt,value) => SendControl(id,evt,value));
+        } else if (kind == "picture") {
+            widget = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom };
+            widget.Disposed += (_, _) => ((PictureBox)widget).Image?.Dispose();
+        } else if (kind == "label") {
+            widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
+        } else if (kind == "check") {
+            widget = new CheckBox { UseMnemonic=false };
         } else if (kind == "search") {
-            widget = new TextBox { BorderStyle = BorderStyle.None, MaxLength = spec.GetProperty("limit").GetInt32() };
+            widget = new TextBox { Multiline=spec.GetProperty("multi").GetBoolean(), BorderStyle = BorderStyle.None, MaxLength = spec.GetProperty("limit").GetInt32() };
         } else if (kind == "choice") {
             widget = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, IntegralHeight = true };
         } else if (kind == "range") {
@@ -60,7 +63,7 @@ sealed partial class Reverb
                     if (!updatingControls) { field.Revision++; SendControl(id, "input", input.Text); }
                 };
                 input.KeyDown += (_, e) => {
-                    if (e.KeyCode != Keys.Enter) return;
+                    if (e.KeyCode != Keys.Enter || input.Multiline && !e.Control) return;
                     e.SuppressKeyPress = true;
                     SendControl(id, "enter", input.Text);
                 };
@@ -77,14 +80,18 @@ sealed partial class Reverb
                 widget.Click += (_, _) => SendControl(id, "click");
                 break;
         }
-        if (widget is not TrackBar) widget.MouseWheel += (_, e) => SendControl(id, "scroll", -e.Delta / 2);
-        Controls.Add(widget);
+        view.Controls.Add(widget);
         widget.BringToFront();
         return field;
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (keyData==Keys.Escape) { ActionEvent("escape"); return true; }
+        if (keyData is Keys.PageUp or Keys.PageDown) { ScrollPage((keyData==Keys.PageUp?-1:1)*clip.Height);return true; }
+        if (keyData==Keys.Space && view.Focused) { ActionEvent("shortcut"," "); return true; }
+        if (keyData==(Keys.Control|Keys.F)) {ActionEvent("shortcut","f");return true;}
+        if (keyData==(Keys.Control|Keys.Oemcomma)) {ActionEvent("shortcut",",");return true;}
         var field = mainFields.FirstOrDefault(kv => kv.Value.Widget.ContainsFocus);
         if (field.Value != null && field.Value.Widget is not ComboBox { DroppedDown: true }) {
             var key = keyData & Keys.KeyCode;
@@ -118,9 +125,9 @@ sealed partial class Reverb
             int Mix(int a, int b) => (a * (100 - percent) + b * percent) / 100;
             return Color.FromArgb(Mix(toolbar.R,ink.R), Mix(toolbar.G,ink.G), Mix(toolbar.B,ink.B));
         }
-        int Px(int n) => (int)Math.Round(n * view.DeviceDpi / 96.0 * view.ZoomFactor);
+        int Px(int n) => (int)Math.Round(n * view.DeviceDpi / 96.0);
         updatingControls = true;
-        SuspendLayout();
+        view.SuspendLayout();
         try {
             foreach (int id in mainFields.Keys.Except(wanted).ToArray()) RemoveField(id);
             foreach (var item in items) {
@@ -132,7 +139,7 @@ sealed partial class Reverb
                 int Read(string key) => item.GetProperty(key).GetInt32();
                 string TextOf(string key) => item.GetProperty(key).GetString()!;
                 bool selected = item.GetProperty("selected").GetBoolean();
-                var fontStyle = selected ? FontStyle.Bold : FontStyle.Regular;
+                var fontStyle = selected || item.GetProperty("strong").GetBoolean() ? FontStyle.Bold : FontStyle.Regular;
                 int size = Math.Max(8, Px(Read("size")));
                 if (field.Font == null || field.Font.Size != size || field.Font.Style != fontStyle) {
                     var old = field.Font;
@@ -148,8 +155,28 @@ sealed partial class Reverb
                     "search" => panel,
                     _ => paper
                 };
+                if (item.GetProperty("muted").GetBoolean()) w.ForeColor = Palette("muted");
+                if (kind=="button") w.ForeColor=accent;
+                if (item.GetProperty("primary").GetBoolean()) {w.ForeColor=Color.White;w.BackColor=Palette("fill");}
                 int width = Px(Read("w")), height = Px(Read("h")), y = Px(Read("y"));
                 switch (w) {
+                    case PictureBox picture:
+                        var source=item.TryGetProperty("qr",out var matrix)?matrix:item.GetProperty("poster");
+                        string key=source.GetRawText();
+                        if (picture.Tag as string != key) {
+                            picture.Image?.Dispose();
+                            picture.Image=PaintPicture(source);
+                            picture.Tag=key;
+                        }
+                        break;
+                    case CheckBox check:
+                        check.Text=TextOf("text");
+                        check.Checked=item.GetProperty("checked").GetBoolean();
+                        break;
+                    case Label label:
+                        label.Text=TextOf("text");
+                        label.TextAlign=isPlayer?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
+                        break;
                     case MediaCell cell:
                         cell.UpdateCell(item,ink,accent,Palette("fill"),Palette("muted"),item.GetProperty("bar").GetBoolean() ?
                             toolbar : item.GetProperty("resume").GetBoolean() ? panel : paper,thumbnails);
@@ -161,7 +188,7 @@ sealed partial class Reverb
                             input.Text = TextOf("value");
                             input.SelectionStart = input.TextLength;
                         }
-                        height = input.PreferredHeight;
+                        if(!input.Multiline)height = input.PreferredHeight;
                         break;
                     case ComboBox menu:
                         string[] options = item.GetProperty("options").EnumerateArray().Select(o => o.GetString()!).ToArray();
@@ -180,40 +207,21 @@ sealed partial class Reverb
                         }
                         break;
                     default:
-                        w.Text = w.AccessibleName;
+                        w.Text = TextOf("text");
                         break;
                 }
                 w.SetBounds(Px(Read("x")), y + (Px(Read("h"))-height)/2, width, height);
                 if (item.GetProperty("focus").GetBoolean() && !w.Focused && ContainsFocus) w.Focus();
             }
-            sitePanel?.BringToFront();
+            scrollbar.BringToFront();
         } catch {
             foreach (int id in mainFields.Keys.ToArray()) RemoveField(id);
             throw;
         } finally {
-            ResumeLayout();
+            view.ResumeLayout();
             updatingControls = false;
         }
         return mainFields.Count.ToString();
     }
 
-    // WebView2's capture excludes sibling HWNDs. Include their actual rendered
-    // bitmaps when an isolated, non-interactive ARM runner captures the window.
-    async Task CaptureMain(Stream file)
-    {
-        using var image = new MemoryStream();
-        await view.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png, image);
-        image.Position = 0;
-        using var bitmap = new Bitmap(image);
-        using (var graphics = Graphics.FromImage(bitmap)) {
-            foreach (var field in mainFields.Values) {
-                var w = field.Widget;
-                if (!w.Visible || w.Width == 0 || w.Height == 0) continue;
-                using var part = new Bitmap(w.Width, w.Height);
-                w.DrawToBitmap(part, new Rectangle(Point.Empty, w.Size));
-                graphics.DrawImageUnscaled(part, w.Location);
-            }
-        }
-        bitmap.Save(file, System.Drawing.Imaging.ImageFormat.Png);
-    }
 }

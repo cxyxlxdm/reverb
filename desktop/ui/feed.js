@@ -25,10 +25,10 @@ function decode(response) {
   return {url, text:new TextDecoder(encoding).decode(bytes)};
 }
 
-function readFeed(source, response) {
+async function readFeed(source, response) {
   const {url,text:xml} = decode(response);
   if (/<!DOCTYPE/i.test(xml)) throw Error('invalid');
-  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const doc = await readXML(xml);
   if (doc.querySelector('parsererror')) throw Error('invalid');
   const root = doc.documentElement;
   const children = (node, tag) => Array.from(node.children).filter(c => c.localName === tag);
@@ -63,4 +63,20 @@ function readFeed(source, response) {
   if (!episodes.length) throw Error('empty');
   return {source, title: field(channel, 'title') || new URL(source).hostname,
     author: field(channel, 'author'), art:art(channel), summary:summary(channel), episodes};
+}
+
+async function readXML(text) {
+  if (typeof nativeModel==='undefined') return new DOMParser().parseFromString(text,'application/xml');
+  const convert=([localName,attrs,value,children])=>{
+    const node=new Widget(localName);
+    node.localName=localName;
+    node.attrs=attrs;
+    node._text=value;
+    node.children=children.map(convert);
+    node.getElementsByTagNameNS=(_,tag)=>node.querySelectorAll(tag);
+    return node;
+  };
+  const doc=convert(['doc',{},'',[JSON.parse(await call('xml',text))]]);
+  doc.documentElement=doc.firstChild;
+  return doc;
 }

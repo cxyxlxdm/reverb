@@ -179,7 +179,7 @@ function timeline() {
       if (active && playerTab==='lyrics') {
         const list=active.parentElement;
         if (!list.classList.contains('picking') && !(list.manualUntil>Date.now()))
-          list.scrollTo({top:active.offsetTop-(list.clientHeight-active.offsetHeight)/2,behavior:old && !reducedMotion.matches?'smooth':'auto'});
+          if (typeof nativeModel!=='undefined') active.scrollIntoView(); else list.scrollTo({top:active.offsetTop-(list.clientHeight-active.offsetHeight)/2,behavior:old && !reducedMotion.matches?'smooth':'auto'});
       }
     }
   }
@@ -227,9 +227,6 @@ function select(entry,list) {
   if (!state.consent || !entry) return;
   const native=siteTrack(entry);
   if (native && !siteEnabled(entry.provider)) return notice('disabledSite');
-  if (activeSite) return confirmAction('endSession',async()=>{
-    await endSite();select(entry,list);
-  },t('switchSite'));
   if ((!native && !state.prefs.music && (entry.local || entry.online || isAudius(entry.media))) ||
     (!state.prefs.radio && entry.live)) return notice('playback');
   const uri=native?'':localUri(entry)||webUrl(entry.media);
@@ -251,7 +248,7 @@ function select(entry,list) {
   const saved=findEntry(state.history,entry);
   current={...entry,position:saved?.position||0};
   checkpoint=current.position;
-  const player=audio=native?new ProviderAudio(entry):new Audio();
+  const player=audio=native||typeof nativeModel!=='undefined'?new ProviderAudio(entry):new Audio();
   // 旧播放器的 pause / ended 可能在换集后才到达。
   const on=(event,fn)=>player.addEventListener(event,()=>{if (audio===player) fn();});
   on('loadedmetadata',()=>{
@@ -479,6 +476,7 @@ async function lyricsPage(box) {
     lines.append(item);
   }
   box.append(selectBar,lines);
+  if (typeof nativeModel!=='undefined') { timeline(); return; }
   const observer=new ResizeObserver(()=>{
     if (!lines.isConnected) return observer.disconnect();
     lines.style.paddingBlock=Math.max(0,(lines.clientHeight-48)/2)+'px';

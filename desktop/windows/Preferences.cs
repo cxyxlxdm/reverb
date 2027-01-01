@@ -6,8 +6,8 @@ sealed partial class Reverb
 
     void PreferenceEvent(string key, object? value)
     {
-        if (!consent || IsDisposed || Disposing || view.IsDisposed || view.CoreWebView2.Source != page) return;
-        view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { preference = new { key, value } }));
+        if (!consent || IsDisposed || Disposing) return;
+        Post(new { preference = new { key, value } });
     }
 
     string ShowPreferences(string data)
@@ -50,6 +50,8 @@ sealed partial class Reverb
     {
         using var dialog = new OpenFileDialog {
             Filter = kind switch {
+                "lrc" => "LRC (*.lrc)|*.lrc",
+                "transcript" => "Transcript|*.vtt;*.srt;*.txt;*.json",
                 "json" => "JSON (*.json)|*.json",
                 "opml" => "OPML (*.opml, *.xml)|*.opml;*.xml",
                 _ => throw new ArgumentException()
