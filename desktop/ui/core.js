@@ -152,7 +152,7 @@ const routes = ['discover','inbox','library',...Object.keys(sections)];
 const speedOptions = ['0.5×','0.75×','1×','1.25×','1.5×','1.75×','2×','2.5×','3×'];
 const findEntry = (list,e) => list.find(item=>item.media===e.media);
 function defaults() {
-  return {schemaVersion:3,consent:1,feeds:[],history:[],favorites:[],queue:[],notes:[],stamps:[],played:[],
+  return {schemaVersion:4,tombstones:[],consent:1,feeds:[],history:[],favorites:[],queue:[],notes:[],stamps:[],played:[],
     downloads:[],tracks:[],lists:[],lyrics:[],stations:[],videos:[],searches:[],stats:[],listenStats:[],
     deviceId:Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),prefs:{
       theme:'system',accent:'celadon',size:'14',region:systemLocale<2?'cn':'us',language:'system',
@@ -161,7 +161,7 @@ function defaults() {
     }};
 }
 function normalize(value) {
-  if (value.schemaVersion > 3 || !Array.isArray(value.feeds) || !Array.isArray(value.history)) throw Error();
+  if (value.schemaVersion > 4 || !Array.isArray(value.feeds) || !Array.isArray(value.history)) throw Error();
   const result = defaults();
   for (const key of Object.keys(result)) {
     if (Array.isArray(result[key]) && key in value) {
@@ -174,6 +174,7 @@ function normalize(value) {
   return result;
 }
 function save() {
+  trackChanges();
   return call('save', JSON.stringify(state)).catch(() => {
     notice('storage');
     return false;

@@ -22,7 +22,7 @@ def deb(dist):
         control = root / "DEBIAN/control"
         control.parent.mkdir()
         control.write_text("""Package: reverb-desktop
-Version: 0.3.0~preview1
+Version: 0.4.0~preview1
 Architecture: all
 Maintainer: Reverb <noreply@github.com>
 Depends: python3 (>= 3.10), python3-gi, gir1.2-webkit2-4.1, gir1.2-gtk-3.0, gstreamer1.0-plugins-good, gstreamer1.0-libav, ca-certificates
@@ -41,7 +41,7 @@ Icon=/usr/lib/reverb-desktop/ui/reverb.svg
 Categories=AudioVideo;Audio;Player;
 Terminal=false
 """, encoding="utf8")
-        path = dist / "reverb-desktop_0.3.0~preview1_all.deb"
+        path = dist / "reverb-desktop_0.4.0~preview1_all.deb"
         subprocess.run(["dpkg-deb", "--root-owner-group", "--build", root, path], check=True)
         with tempfile.TemporaryDirectory() as check:
             subprocess.run(["dpkg-deb", "--extract", path, check], check=True)
@@ -102,6 +102,7 @@ def main():
             assert machine == (0xaa64 if rid == "win-arm64" else 0x8664), (name, rid, machine)
     elif sys.platform == "linux":
         shutil.copy2(BASE / "linux/reverb", OUT)
+        shutil.copy2(BASE / "linux/peer.py", OUT)
     else:
         return
     dist = BASE / "dist"

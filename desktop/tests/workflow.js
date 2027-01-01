@@ -35,12 +35,37 @@
     check(atom.episodes[0].media === url.replace('feed.xml','audio.wav'),'atom');
     await until(() => privacy.open || $('.tile'),'load');
     if (privacy.open) {
+      check(await peerIO('addresses').then(()=>false,()=>true),'peer-consent');
       check(await readingFile('load','x').then(()=>false,()=>true),'reading-consent');
       check(await call('feed',url).then(() => false, () => true),'consent');
       const migrated=normalize({consent:1,feeds:[{source:url,title:'Preview 0.1',episodes:[]}],history:[{media:'old',position:12}]});
-      check(migrated.history[0].position===12 && migrated.queue.length===0 && migrated.schemaVersion===3,'migration');
+      check(migrated.history[0].position===12 && migrated.queue.length===0 && migrated.schemaVersion===4,'migration');
       $('#agree').click();
       await until(() => $('.tile'),'catalog');
+      {
+      document.title='TEST-WAIT-pair';
+      await peerIO('connect','127.0.0.1:SYNC_PORT');
+      await peerIO('write','余音'.repeat(100000));
+      check(await peerIO('read')==='余音'.repeat(100000),'peer-frame');
+      await peerIO('close');
+      const pins=[],merged=[];
+      const pipes=[new TransformStream(),new TransformStream()];
+      const pairTest=i=>{
+        const writer=pipes[i].writable.getWriter(),reader=pipes[1-i].readable.getReader();
+        return exchange(async(op,data)=>{
+          if (op==='write') {writer.write(data);return;}
+          return (await reader.read()).value;
+        },!!i,pin=>{pins.push(pin);return true;},data=>merged.push(data.sender),
+        ()=>({sender:i,text:'测试'.repeat(60000)}));
+      };
+      await Promise.all([pairTest(0),pairTest(1)]);
+      check(pins.length===2 && pins[0]===pins[1] && merged.join()==='0,1','encrypted-sync');
+      const payload={version:1,subscriptions:[{feedUrl:url,title:'Synced'}],stations:[{url}],desktop:{queue:[{audioUrl:url}]}};
+      const result=syncMerge(payload);
+      check(result.feeds.length===1 && !result.stations.length && !result.queue.length,'sync-scope');
+      payload.tombstones=[{kind:'subscriptions',id:url,deletedAt:Date.now()}];
+      check(!syncMerge(payload).feeds.length && !syncSnapshot().desktop,'sync-delete');
+      }
       const large = url.replace('feed.xml','large.xml');
       check(readFeed(large, await call('feed',large)).episodes.length === 2,'large-feed');
       $('#query').value = url;

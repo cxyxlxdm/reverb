@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener, Request
 
+import peer
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
@@ -44,7 +45,7 @@ class Redirects(HTTPRedirectHandler):
 
 def fetch(url):
     check_url(url)
-    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.3"}), timeout=20) as stream:
+    with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.4"}), timeout=20) as stream:
         data = stream.read(LIMIT + 1)
         if len(data) > LIMIT:
             raise ValueError("RSS too large")
@@ -68,7 +69,7 @@ def store_audio(source, local=False):
     tmp = target.with_suffix(".part")
     try:
         stream = open(source, "rb") if local else build_opener(Redirects).open(
-            Request(source, headers={"User-Agent": "Reverb/0.3"}), timeout=30)
+            Request(source, headers={"User-Agent": "Reverb/0.4"}), timeout=30)
         with closing(stream), tmp.open("xb") as out:
             if not local and stream.headers.get_content_type().startswith(("text/", "image/")):
                 raise ValueError("not audio")
@@ -130,6 +131,7 @@ def reading(payload):
 
 class Reverb:
     def __init__(self):
+        self.peer = None
         self.consent = False
         self.pool = ThreadPoolExecutor(max_workers=2)
         self.window = Gtk.Window(title="Reverb")
@@ -197,9 +199,29 @@ class Reverb:
                 tmp.write_text(data, encoding="utf8")
                 tmp.replace(LIBRARY)
                 self.consent = accepted
+                if not accepted and self.peer:
+                    self.peer.close()
+                    self.peer = None
                 return self.reply(ident, "ok")
             if not self.consent:
                 return self.reply(ident, None)
+            if op == "peer":
+                payload = json.loads(data)
+                action = payload["op"]
+                if action == "addresses":
+                    return self.reply(ident, peer.addresses())
+                if action == "close":
+                    if self.peer:
+                        self.peer.close()
+                        self.peer = None
+                    return self.reply(ident, "ok")
+                if action in ("listen", "connect") and not self.peer:
+                    self.peer = peer.Peer()
+                elif not self.peer or action not in ("read", "write", "accept"):
+                    raise ValueError("invalid peer")
+                self.pool.submit(self.peer.run, payload).add_done_callback(lambda job: GLib.idle_add(
+                    self.reply, ident, None if job.exception() else job.result()))
+                return
             if op == "files":
                 files = {p.name: p.as_uri() for p in MEDIA.iterdir() if p.is_file() and not p.is_symlink()
                          and p.suffix in AUDIO}
@@ -249,4 +271,6 @@ if __name__ == "__main__":
         partial.unlink(missing_ok=True)
     app = Reverb()
     Gtk.main()
+    if app.peer:
+        app.peer.close()
     app.pool.shutdown(wait=False, cancel_futures=True)

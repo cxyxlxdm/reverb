@@ -194,6 +194,7 @@ function localize() {
   applyTheme();
 }
 async function start() {
+  tracked=syncIndex(state);
   const owner=state;
   try { files=JSON.parse(await call('files')); }
   catch { return notice('storage'); }

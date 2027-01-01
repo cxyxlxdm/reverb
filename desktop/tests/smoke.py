@@ -167,9 +167,23 @@ def fixture(root):
 
 
 def instrument(ui, port):
+    import socket
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    sync_port = listener.getsockname()[1]
+    listener.listen(1)
+
+    def echo():
+        with listener, listener.accept()[0] as conn:
+            with conn.makefile("rb") as source:
+                header = source.read(4)
+                body = source.read(int.from_bytes(header, "big"))
+                conn.sendall(header[:2])
+                conn.sendall(header[2:] + body)
+    threading.Thread(target=echo, daemon=True).start()
     script = (BASE / "tests/workflow.js").read_text(encoding="utf8")
     with (ui / "app.js").open("a", encoding="utf8") as out:
-        out.write("\n" + script.replace("PORT", str(port)))
+        out.write("\n" + script.replace("SYNC_PORT", str(sync_port)).replace("PORT", str(port)))
 
 
 if __name__ == "__main__":
@@ -196,4 +210,4 @@ if __name__ == "__main__":
         library.write_text(json.dumps(old), encoding="utf8")
         run(app, "upgrade")
         upgraded = json.loads(library.read_text(encoding="utf8"))
-        assert upgraded["schemaVersion"] == 3 and upgraded["history"] == old["history"] and upgraded["feeds"] == old["feeds"]
+        assert upgraded["schemaVersion"] == 4 and upgraded["history"] == old["history"] and upgraded["feeds"] == old["feeds"]

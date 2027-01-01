@@ -25,7 +25,7 @@ sealed partial class Reverb : Form
 
     Reverb()
     {
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.3");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Reverb/0.4");
         Text = "Reverb";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         MinimumSize = new Size(780, 560);
@@ -33,7 +33,7 @@ sealed partial class Reverb : Form
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(view);
         Shown += Start;
-        FormClosed += (_, _) => client.Dispose();
+        FormClosed += (_, _) => { peer?.Dispose(); client.Dispose(); };
     }
 
     async void Start(object? sender, EventArgs e)
@@ -119,6 +119,7 @@ sealed partial class Reverb : Form
                         File.WriteAllText(file + ".tmp", data);
                         File.Move(file + ".tmp", file, true);
                         consent = accepted;
+                        if (!consent) { peer?.Dispose(); peer = null; }
                     }
                     value = "ok";
                     break;
@@ -142,6 +143,9 @@ sealed partial class Reverb : Form
                         @"\Ahttps://(?:www\.bilibili\.com/video/BV[A-Za-z0-9]{10}|search\.bilibili\.com/all\?keyword=[^\s]+|music\.163\.com/\#/search/m/\?s=[^\s]+)\z")) break;
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(data) { UseShellExecute = true });
                     value = "ok";
+                    break;
+                case "peer" when consent:
+                    value = await Pair(data);
                     break;
                 case "reading" when consent:
                     value = Reading(data);

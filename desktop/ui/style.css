@@ -226,3 +226,4 @@ dialog>textarea { width:100%;min-height:128px;padding:12px;background:var(--pape
 .batch { max-height:48vh;overflow:auto }
 .batch label { display:flex;gap:10px;align-items:center;overflow-wrap:anywhere }
 .batch input { flex:none }
+.pairCode { display:block; text-align:center; font-size:2rem; font-variant-numeric:tabular-nums; letter-spacing:.2em; color:var(--accent) }

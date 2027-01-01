@@ -267,7 +267,7 @@ function settings() {
   const skips=[5,10,15,20,30,45,60].map(n=>[n,n+' '+t('seconds')]);
   block('play',[['defaultSpeed',picker(speedOptions.map(s=>[s,s]),p.speed,v=>pref('speed',v),'defaultSpeed')],
     ...['skipBack','skipAhead'].map(k=>[k,picker(skips,p[k],v=>pref(k,+v),k)])]);
-  block('backup',[link('exportBackup',()=>exportFile('json')),link('importBackup',()=>importFile('json')),
+  block('backup',[link('pairing',pairing),link('exportBackup',()=>exportFile('json')),link('importBackup',()=>importFile('json')),
     link('exportOPML',()=>exportFile('opml')),link('importOPML',()=>importFile('opml'))]);
   panel.append(node('small',t('restoreHelp')));
   block('downloads',[['downloads',node('small',(state.downloads.reduce((n,e)=>n+e.size,0)/1048576).toFixed(1)+' MiB')],
@@ -275,8 +275,8 @@ function settings() {
       try {await readingFile('clear');transcriptCache.clear();notice('done');} catch {notice('storage');}
     })),
     link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
-  block('aboutApp',[['brand',node('small','Desktop Preview 0.3')],link('privacyTitle',()=>{
-    modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),
+  block('aboutApp',[['brand',node('small','Desktop Preview 0.4')],link('privacyTitle',()=>{
+    modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);
 }
