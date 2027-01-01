@@ -139,7 +139,7 @@ sealed partial class Reverb : Form
                     value = "ok";
                     break;
                 case "playback" when consent:
-                    value = Playback(data);
+                    value = await Playback(data);
                     break;
                 case "website" when consent:
                     value = await Website(data);

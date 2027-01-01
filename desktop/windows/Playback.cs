@@ -11,6 +11,7 @@ sealed partial class Reverb
     int track;
     volatile string? terminal;
     bool ready;
+    string? playbackCode;
     static Uri StreamUri(string provider, string source)
     {
         if (provider == "guide" && source == "guide")
@@ -32,7 +33,7 @@ sealed partial class Reverb
         nativeSource = null;
     }
 
-    string Playback(string data)
+    async Task<string> Playback(string data)
     {
         using var doc = JsonDocument.Parse(data);
         var args = doc.RootElement;
@@ -50,10 +51,17 @@ sealed partial class Reverb
                     BeginInvoke(() => { if (native == player) action(); });
             }
             player.MediaOpened += (_, _) => Update(() => ready = true);
-            player.MediaFailed += (_, _) => Update(() => terminal = "error");
+            player.MediaFailed += (_, failure) => {
+                string code = $"{failure.Error}-{failure.ExtendedErrorCode?.HResult:X8}";
+                Update(() => { terminal = "error"; playbackCode = code; });
+            };
             player.MediaEnded += (_, _) => Update(() => terminal = "ended");
             player.Volume = Math.Clamp(args.GetProperty("volume").GetDouble(), 0, 1);
-            player.Source = nativeSource = MediaSource.CreateFromUri(uri);
+            var source = uri.IsFile
+                ? MediaSource.CreateFromStorageFile(await Windows.Storage.StorageFile.GetFileFromPathAsync(uri.LocalPath))
+                : MediaSource.CreateFromUri(uri);
+            if (native != player) { source.Dispose(); throw new IOException(); }
+            player.Source = nativeSource = source;
             return "ok";
         }
         if (native == null || track != id) throw new IOException();
@@ -70,7 +78,7 @@ sealed partial class Reverb
                 return JsonSerializer.Serialize(new {
                     phase = terminal ?? (!ready ? "loading" :
                         session.PlaybackState == MediaPlaybackState.Playing ? "playing" : "paused"),
-                    position = session.Position.TotalSeconds, duration = session.NaturalDuration.TotalSeconds
+                    code = playbackCode, position = session.Position.TotalSeconds, duration = session.NaturalDuration.TotalSeconds
                 });
             default: throw new IOException();
         }

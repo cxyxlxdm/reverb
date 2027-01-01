@@ -60,11 +60,14 @@
           if (progress.phase!=='loading') break;
           await new Promise(r=>setTimeout(r,100));
         }
-        check(progress.phase==='paused' && progress.duration>3,'native-open-'+progress.phase);
+        check(progress.phase==='paused' && progress.duration>3,'native-open-'+progress.phase+'-'+progress.code);
         await native('play');
-        await new Promise(r=>setTimeout(r,900));
-        progress=JSON.parse(await native('status'));
-        check(progress.phase==='playing' && progress.position>0,'native-progress-'+progress.phase);
+        for (let i=0;i<70;i++) {
+          await new Promise(r=>setTimeout(r,100));
+          progress=JSON.parse(await native('status'));
+          if (progress.phase==='error' || progress.phase==='playing' && progress.position>.2) break;
+        }
+        check(progress.phase==='playing' && progress.position>0,'native-progress-'+progress.phase+'-'+progress.position+'-'+progress.code);
         await native('pause');
         await native('seek',{value:2});
         await native('rate',{value:1.5});
