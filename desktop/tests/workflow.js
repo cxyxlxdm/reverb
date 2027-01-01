@@ -21,6 +21,14 @@
     return play.call(this).catch(error => { playError = error.message; throw error; });
   };
   const url = 'http://127.0.0.1:PORT/feed.xml';
+  const send=call;
+  call=async(op,data)=>{
+    try {return await send(op,data);}
+    catch {
+      const cmd=['website','playback'].includes(op)?JSON.parse(data).cmd:'';
+      throw Error(op+'-'+cmd+'-'+document.title.slice(0,35));
+    }
+  };
   try {
     for (const [key,arr] of Object.entries(messages)) {
       check(arr.length === 5 && arr.every(s => s.trim()),key);
@@ -149,6 +157,9 @@
         const song={id:99,name:'Sea',dt:62000,ar:[{id:5,name:'Artist'}]};
         let opened='',resolveSlow,streamId,phase,position=0;
         call=async(op,data)=>{
+          if (op==='website' && JSON.parse(data).cmd==='saved') return 'yes';
+          if (op==='feed' && data==='https://i0.hdslb.com/mock.json') return JSON.stringify({url:data,
+            body:btoa(JSON.stringify({body:[{from:0,content:'intro'},{from:2,content:'second'}]}))});
           if (op==='website') {opened=JSON.parse(data).url;return 'ok';}
           if (op==='playback') {
             const req=JSON.parse(data);
@@ -163,6 +174,11 @@
           const request=JSON.parse(data);
           if (request.op==='songs' && request.fields.s==='slow') await new Promise(r=>{resolveSlow=r;});
           return JSON.stringify({
+            following:{code:0,data:{items:[{modules:{module_dynamic:{major:{archive:fakeVideo}}}}]}},
+            captions:{code:0,data:{subtitle:{subtitles:[{subtitle_url:'//i0.hdslb.com/mock.json'}]}}},
+            profile:{code:200,account:{id:555}},mine:{code:200,playlist:[{id:123,name:'Private'}]},
+            myCollection:{code:200,playlist:{id:123,name:'Private',trackIds:[{id:99}]}},
+            daily:{code:200,data:{dailySongs:[song]}},
             videoStream:{code:0,data:{dash:{audio:[{baseUrl:'https://test.bilivideo.com/'+request.fields.cid}]}}},
             songStream:{code:200,data:[{code:200,id:99,url:'https://test.music.126.net/99'},
               {code:200,id:60,url:'https://test.music.126.net/60'}]},
@@ -190,9 +206,23 @@
           await until(()=>audio?.playing && streamId.endsWith('/101'),'native-first-part');
           phase='ended';
           await until(()=>audio?.playing && streamId.endsWith('/102'),'native-second-part');
+          playerPage('lyrics');
+          await until(()=>document.querySelectorAll('.cue').length===2,'bili-caption');
           check(!opened && current.part===2 && state.siteRecent.length===2,'play-without-page');
-          stop();
+          stop();go('bilibili');
+          accountPage('following');
+          await ready('bilibili');
+          check(sitePages.bilibili.items[0].id===fakeVideo.bvid,'following');
           musicTab='online';go('music');
+          accountPage('dailyMusic');
+          await ready('netease');
+          check(sitePages.netease.items[0].id==='99','daily-songs');
+          accountPage('cloudPlaylists');
+          await ready('netease');
+          $('.episode').click();
+          await ready('netease');
+          check(sitePages.netease.items.length===1 && sitePages.netease.entry.personal,'my-collection');
+          resetSite('netease');
           $('[data-action=listGenres]').click();
           await ready('netease');
           $('.siteChoices button').click();

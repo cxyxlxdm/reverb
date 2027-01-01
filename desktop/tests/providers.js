@@ -15,6 +15,7 @@
     localize();
     const oldCall=call;
     call=(op,data)=>{
+      if (op==='website' && JSON.parse(data).cmd==='saved') return Promise.resolve('no');
       if (op==='catalog') return Promise.resolve(JSON.stringify(sampleCatalog(JSON.parse(data))));
       if (['website','feed','browser','download'].includes(op)) throw Error('offline-only');
       return oldCall(op,data);

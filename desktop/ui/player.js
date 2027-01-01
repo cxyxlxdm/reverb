@@ -67,6 +67,7 @@ function updateControls() {
   }
   for (const item of document.querySelectorAll('.episode')) {
     const active=current?.media===item.dataset.media;
+    if (!item.dataset.media) continue;
     item.classList.toggle('current',active);
     item.firstChild.replaceWith(glyph(active && playing?'pause':'play'));
   }
@@ -319,11 +320,28 @@ async function lyricsPage(box) {
   box.append(controls);
   let cues=[];
   if (record) cues=parseLrc(record.text);
-  else if (cloudSong(entry)) {
+  else if (videoTrack(entry)) {
     const loading=node('p',t('loading'));
     box.append(loading);
     try {
-      const data=await publicCatalog('lyrics',{id:entry.id,lv:'-1',tv:'-1',kv:'-1'});
+      const ref=await videoPart(entry);
+      const {data}=await platformRequest('captions',ref);
+      const subs=data?.subtitle?.subtitles||[];
+      const preferred=subs.find(s=>s.lan?.startsWith(document.documentElement.lang.split('-')[0]))||subs[0];
+      const url=new URL(preferred?.subtitle_url,'https://www.bilibili.com');
+      if (!box.isConnected || current!==entry || url.protocol!=='https:' || url.username || url.password ||
+          url.port || !url.hostname.endsWith('.hdslb.com')) throw Error();
+      const text=await fetchText(url.href);
+      if (!box.isConnected || current!==entry) return;
+      if (text.length<=1048576) cues=JSON.parse(text).body.slice(0,5000)
+        .filter(c=>Number.isFinite(c.from) && c.from>=0 && typeof c.content==='string')
+        .map(c=>({at:c.from,text:c.content})).sort((a,b)=>a.at-b.at);
+    } catch {} finally {loading.remove();}
+  } else if (cloudSong(entry)) {
+    const loading=node('p',t('loading'));
+    box.append(loading);
+    try {
+      const data=await platformRequest('lyrics',{id:entry.id,lv:'-1',tv:'-1',kv:'-1'});
       if (!box.isConnected || current!==entry) return;
       const text=data.lrc?.lyric;
       if (!data.nolyric && !data.uncollected && typeof text==='string' && text.length<=524288)
@@ -400,7 +418,8 @@ function playerPage(key='titlePlayback') {
     volume.onchange=save;
     const timer=command('timer',sleepTimer);
     timer.id='timer';
-    const controls=group(action('favorites','heart',()=>toggleFavorite(current),!!findEntry(state.favorites,current)),timer,
+    const controls=group(action('favorites','heart',()=>videoTrack(current)?pinItem(current):toggleFavorite(current),
+      videoTrack(current)?siteFavorite(current):!!findEntry(state.favorites,current)),timer,
       action('queue','queue',()=>{tab='library';library('queue');}),action('moreActions','moreActions',()=>options(current)));
     if (!current.live) {
       const seekbar=node('input'),position=node('small'),total=node('small');

@@ -6,9 +6,12 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 PATHS = {
-    "ranking": "ranking/v2", "videos": "wbi/search/type", "video": "view",
+    "ranking": "web-interface/ranking/v2", "videos": "web-interface/wbi/search/type", "video": "web-interface/view",
+    "following": "polymer/web-dynamic/v1/feed/all", "captions": "player/v2",
+    "daily": "v3/discovery/recommend/songs", "profile": "nuser/account/get",
+    "mine": "user/playlist", "myCollection": "v6/playlist/detail",
     "songs": "cloudsearch/pc", "tags": "playlist/catalogue", "selections": "playlist/list",
-    "videoStream": "../player/playurl", "songStream": "song/enhance/player/url", "lyrics": "song/lyric",
+    "videoStream": "player/playurl", "songStream": "song/enhance/player/url", "lyrics": "song/lyric",
     "collection": "v6/playlist/detail", "details": "v3/song/detail"
 }
 HOSTS = {
@@ -28,14 +31,15 @@ def catalog(data, accounts=None):
         raise ValueError("request too large")
     req = json.loads(data)
     op, fields = req["op"], urlencode(req["fields"])
-    bili = op in ("ranking", "videos", "video", "videoStream")
-    url = ("https://api.bilibili.com/x/web-interface/" if bili else "https://music.163.com/api/") + PATHS[op]
-    if op == "videoStream":
-        url = "https://api.bilibili.com/x/player/playurl"
+    bili = op in ("ranking", "videos", "video", "videoStream", "captions", "following")
+    url = ("https://api.bilibili.com/x/" if bili else "https://music.163.com/api/") + PATHS[op]
     headers = {"User-Agent": "Reverb/0.6", "Referer": "https://www.bilibili.com/" if bili else "https://music.163.com/"}
-    if accounts and op in ("songStream", "videoStream"):
+    private = op in ("daily", "profile", "mine", "myCollection", "following")
+    if private or (accounts and op in ("songStream", "videoStream")):
         name = "bilibili" if bili else "netease"
         token = accounts.read(name)
+        if private and not token:
+            raise ValueError()
         if token:
             headers["Cookie"] = SCOPES[name][0] + "=" + token
     request = Request(url + "?" + fields if bili else url, None if bili else fields.encode(), headers)
@@ -109,7 +113,9 @@ class Website:
             return
         if cmd == "open" and not self.view and allowed(name, args["url"]):
             token = self.accounts.read(name)
-            if token:
+            if private and not token:
+            raise ValueError()
+        if token:
                 self.run(json.dumps(dict(args, cmd="prepare")))
                 view = self.view
                 cookie = Soup.Cookie.new(key, token, domain, "/", -1)

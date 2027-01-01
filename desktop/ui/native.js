@@ -15,18 +15,22 @@ function streamAddress(provider,raw) {
     return url.href;
   } catch {return '';}
 }
+async function videoPart(e) {
+  const {data}=await platformRequest('video',e.id.startsWith('av')?{aid:e.id.slice(2)}:{bvid:e.id});
+  const cid=data?.pages?.find(p=>+p.page===(e.part||1))?.cid;
+  if (!validNumber(cid) || !data.bvid || videoId(data.bvid)!==data.bvid) throw Error();
+  return {bvid:data.bvid,cid:String(cid)};
+}
 async function streamCandidates(e) {
   let urls=[];
   if (cloudSong(e)) {
-    const result=await publicCatalog('songStream',{ids:'['+e.id+']',br:'320000'});
+    const result=await platformRequest('songStream',{ids:'['+e.id+']',br:'320000'});
     const item=result.data?.find(x=>String(x.id)===e.id);
     if (item?.code===200 && !item.freeTrialInfo && !item.freeTrialPrivilege?.trial && !item.drm)
       urls=[item.url];
   } else if (videoTrack(e)) {
-    const {data}=await publicCatalog('video',e.id.startsWith('av')?{aid:e.id.slice(2)}:{bvid:e.id});
-    const cid=data?.pages?.find(p=>+p.page===(e.part||1))?.cid;
-    if (!validNumber(cid) || !data.bvid || videoId(data.bvid)!==data.bvid) throw Error();
-    const result=await publicCatalog('videoStream',{bvid:data.bvid,cid:String(cid),fnval:'16',fnver:'0',fourk:'0'});
+    const ref=await videoPart(e);
+    const result=await platformRequest('videoStream',{...ref,fnval:'16',fnver:'0',fourk:'0'});
     const tracks=result.data?.dash?.audio||[];
     urls=tracks.filter(t=>!t.drm && !t.contentProtection).sort((a,b)=>b.bandwidth-a.bandwidth)
       .flatMap(t=>[t.baseUrl||t.base_url,...(t.backupUrl||t.backup_url||[])]);
@@ -62,6 +66,7 @@ class ProviderAudio extends EventTarget {
     this.seeking=true;
     this.position=at;
     this.emit('seeking');
+    this.ended=false;
     this.change('seek',at);
     if (this.readyState) this.schedule();
   }

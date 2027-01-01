@@ -5,12 +5,15 @@ using Microsoft.Web.WebView2.WinForms;
 
 sealed partial class Reverb
 {
-    // Public catalog and lyrics stay anonymous. Only the two playback URL
+    // Public catalog and lyrics stay anonymous. Only account lists and playback
     // requests can use the matching saved session. Redirects are disabled.
     static readonly Dictionary<string, string> catalogPaths = new() {
-        ["ranking"]="ranking/v2", ["videos"]="wbi/search/type", ["video"]="view",
+        ["ranking"]="web-interface/ranking/v2", ["videos"]="web-interface/wbi/search/type", ["video"]="web-interface/view",
+        ["following"]="polymer/web-dynamic/v1/feed/all", ["captions"]="player/v2",
+        ["daily"]="v3/discovery/recommend/songs", ["profile"]="nuser/account/get",
+        ["mine"]="user/playlist", ["myCollection"]="v6/playlist/detail",
         ["songs"]="cloudsearch/pc", ["tags"]="playlist/catalogue", ["selections"]="playlist/list",
-        ["videoStream"]="../player/playurl", ["songStream"]="song/enhance/player/url", ["lyrics"]="song/lyric",
+        ["videoStream"]="player/playurl", ["songStream"]="song/enhance/player/url", ["lyrics"]="song/lyric",
         ["collection"]="v6/playlist/detail", ["details"]="v3/song/detail"
     };
     Sessions Accounts => new(home);
@@ -21,8 +24,8 @@ sealed partial class Reverb
         var root = doc.RootElement;
         var op = root.GetProperty("op").GetString()!;
         var fields = root.GetProperty("fields").Deserialize<Dictionary<string,string>>()!;
-        var bili = op is "ranking" or "videos" or "video" or "videoStream";
-        var url = (bili ? "https://api.bilibili.com/x/web-interface/" : "https://music.163.com/api/") + catalogPaths[op];
+        var bili = op is "ranking" or "videos" or "video" or "videoStream" or "captions" or "following";
+        var url = (bili ? "https://api.bilibili.com/x/" : "https://music.163.com/api/") + catalogPaths[op];
         using var form = new FormUrlEncodedContent(fields);
         using var req = new HttpRequestMessage(bili ? HttpMethod.Get : HttpMethod.Post,
             bili ? url + "?" + await form.ReadAsStringAsync() : url);
@@ -32,10 +35,11 @@ sealed partial class Reverb
         using var http = new HttpClient(new HttpClientHandler {
             AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false, UseCookies = false
         }) { MaxResponseContentBufferSize = 8 << 20, Timeout = TimeSpan.FromSeconds(16) };
-        if (op is "songStream" or "videoStream") {
+        if (op is "songStream" or "videoStream" or "daily" or "profile" or "mine" or "myCollection" or "following") {
             var name = bili ? "bilibili" : "netease";
             if (Accounts.Read(name) is string token)
                 req.Headers.Add("Cookie", Sessions.Scope(name).key + "=" + token);
+            else if (op is not ("songStream" or "videoStream")) throw new IOException();
         }
         using var response = await http.SendAsync(req);
         response.EnsureSuccessStatusCode();
