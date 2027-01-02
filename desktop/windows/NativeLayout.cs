@@ -329,6 +329,8 @@ sealed partial class Reverb
                 for(int i=0;i<nav.Count;i++)Fixed(nav[i],a+i*n,12,n,28);
                 int lead=unifiedTitle?90:14;
                 foreach(var c in header[0]!.AsArray()) {
+                    // Compensate for the WinForms label's internal text inset only.
+                    if (unifiedTitle && Str(c!,"kind")=="label") lead-=2;
                     int size=Str(c!,"kind")=="media"?36:Math.Max(24,a-lead-10);
                     Fixed(c,lead,7,size,36);lead+=size;
                 }

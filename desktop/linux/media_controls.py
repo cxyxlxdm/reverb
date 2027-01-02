@@ -261,7 +261,7 @@ class MediaCell(Gtk.Button):
                 color('selection')
                 rounded(cr,0,0,w,h,6)
                 cr.fill()
-            text(d['text'],(31,0,w-36,h),d['size'],'white' if d['selected'] else 'ink',d['selected'])
+            text(d['text'],(30,0,w-35,h),d['size'],'white' if d['selected'] else 'ink',d['selected'])
         elif role=='genre':
             cr.save()
             rounded(cr,0,0,w,h,16)

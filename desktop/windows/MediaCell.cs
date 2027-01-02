@@ -275,7 +275,7 @@ sealed partial class Reverb
                     using var blue=new SolidBrush(selection);
                     g.FillPath(blue,row);
                 }
-                Caption(S("text"),new(31,0,w-36,h),N("size"),Flag("selected")?Color.White:ink,Flag("selected"));
+                Caption(S("text"),new(30,0,w-35,h),N("size"),Flag("selected")?Color.White:ink,Flag("selected"));
             } else if(role=="genre") {
                 var colors=item.GetProperty("gradient");
                 using var card=Round(0,0,w,h,16);
