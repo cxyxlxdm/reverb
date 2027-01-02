@@ -460,7 +460,7 @@ class MainControls(Gtk.Overlay):
         return True
 
     def frame(self, spec):
-        select_script(spec.get("traditional",False))
+        select_script(spec.get("traditional",False),spec.get("latin",False))
         if self.update_prompt(spec):
             return
         prev = self.spec

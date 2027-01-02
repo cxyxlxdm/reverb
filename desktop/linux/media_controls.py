@@ -13,20 +13,26 @@ UI = Path(__file__).resolve().parent / 'ui'
 
 
 _cjk = 'Noto Sans CJK SC'
+_latin = False
 
 
-def select_script(traditional):
-    global _cjk
+def select_script(traditional, latin=False):
+    global _cjk, _latin
+    _latin = latin
     _cjk = 'Noto Sans CJK TC' if traditional else 'Noto Sans CJK SC'
 
 
 def font_stack():
-    return f'Inter,"Noto Sans","{_cjk}",sans-serif'
+    # Minimal Ubuntu often only has Noto CJK. Keep curly apostrophes and
+    # accented Latin letters in one face for English, French and Spanish.
+    fallback = '"DejaVu Sans",' if _latin else ''
+    return f'Inter,"Noto Sans",{fallback}"{_cjk}",sans-serif'
 
 
 def typeface(size, bold=False):
     # One fallback order and weight for measurement, lists and poster exports.
-    font = Pango.FontDescription.from_string(f"Inter, Noto Sans, {_cjk}, Sans")
+    fallback = "DejaVu Sans, " if _latin else ""
+    font = Pango.FontDescription.from_string(f"Inter, Noto Sans, {fallback}{_cjk}, Sans")
     font.set_absolute_size(size*Pango.SCALE)
     font.set_weight(Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL)
     return font

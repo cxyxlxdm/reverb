@@ -108,7 +108,7 @@ function palette(){
     {paper:theme==='white'?'#ffffff':'#ececec',panel:'#ffffff',toolbar:'#f5f4f4',ink:'#292929',muted:'#797979'}),
     tertiary:dark?'#636568':theme==='white'?'#bdbdbd':'#aeaeae',
     sidebar:dark?'#272727':'#d5d5d5',searchFill:dark?'#343434':'#e1e1e1',selection:dark?'#185bb5':'#086bce',
-    traditional:locales[locale]==='zh-Hant',art:!!state.prefs.art,scale:Math.min(1.3,Math.max(.85,+fontScale/100||1)),fill,
+    latin:locale>=2,traditional:locales[locale]==='zh-Hant',art:!!state.prefs.art,scale:Math.min(1.3,Math.max(.85,+fontScale/100||1)),fill,
     accent:dark?fill.replace(/[\da-f]{2}/gi,s=>Math.round(parseInt(s,16)*.48+132.6).toString(16)):fill};
 }
 let activeReading='';

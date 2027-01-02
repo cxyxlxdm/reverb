@@ -409,10 +409,15 @@ sealed partial class Reverb
                         TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
                     // Center native single-line glyphs on the SwiftUI line box.
                     // Wrapped text retains all of GDI's measured lines.
-                    int advance=measured>line.Font.Height+1 || SystemInformation.HighContrast
-                        ? measured : Px((int)line.Tag!);
-                    line.Bounds=new Rectangle(Px(22),y-(measured-advance+1)/2,width,measured);
-                    y+=advance;
+                    // Measure both with GDI. Font.Height comes from GDI+ and
+                    // can be smaller even when there is no line break.
+                    int single=TextRenderer.MeasureText(line.Text,line.Font,new Size(int.MaxValue,int.MaxValue),
+                        TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Height;
+                    int box=SystemInformation.HighContrast?single:Px((int)line.Tag!);
+                    int leading=(single-box)/2;
+                    int baseline=line.Font==articleTitle || SystemInformation.HighContrast?0:Px(2);
+                    line.Bounds=new Rectangle(Px(22),y-leading+baseline,width,measured);
+                    y+=box+Math.Max(0,measured-single);
                 }
                 column.Size=new Size(width+Px(44),y+Px(24));
                 column.ResumeLayout(true);

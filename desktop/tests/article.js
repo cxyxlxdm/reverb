@@ -14,7 +14,8 @@
       localize();
       for(const page of ['aboutApp','licenseTitle']){
         const article=settingsArticle(page);
-        check(article.lines.every(l=>l.text && !l.text.includes('%@')),'translation '+id);
+        check(article.lines.every(l=>l.text && !l.text.includes('%@') && !/\b(Mac|macOS|AppKit|AVFoundation)\b/.test(l.text)),
+          'translation '+id);
       }
     }
     state.prefs.language='zh-Hans';

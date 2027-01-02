@@ -128,6 +128,9 @@ sealed partial class Reverb
                 int offset=pane.PointToClient(first.PointToScreen(Point.Empty)).Y;
                 int backHeight=pane.Controls[0].Controls.OfType<Button>().Sum(button=>button.Height+Px(8));
                 Check(offset>=Px(18)+backHeight && offset<=Px(28)+backHeight,"article starts at top");
+                var second=pane.Controls[0].Controls.OfType<Label>().Skip(1).First();
+                if(!SystemInformation.HighContrast)
+                    Check(second.Top-first.Top==Px(15)+Px(6),"article body pitch");
                 if(count>3)pane.AutoScrollPosition=new Point(0,Px(220));
                 settings.Apply(data.RootElement);
                 Check(ReferenceEquals(custom,Field("action.custom")) && custom.Visible,"restore root controls");
