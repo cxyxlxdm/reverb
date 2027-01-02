@@ -34,7 +34,7 @@ sealed partial class Reverb
     int chipOffset,chipLimit;
     Bitmap? behind;
     Rectangle oldLine,wave;
-    int reserve, barHeight=84;
+    int reserve, barHeight=84, lyricPitch=48;
     long fade,appear,wavePhase,sheetStart;
     int sheetOffset, returnFocus;
     readonly System.Windows.Forms.Timer ripple=new(){Interval=42};
@@ -234,7 +234,7 @@ sealed partial class Reverb
         } else if(lyrics!=null && ScaleRect(lyricsBox).Contains(view.PointToClient(Cursor.Position))) {
             manual=Environment.TickCount64+3500;
             destination=-1;
-            lyricOffset=Math.Clamp(lyricOffset+delta,0,(lyrics.Count-1)*52);
+            lyricOffset=Math.Clamp(lyricOffset+delta,0,(lyrics.Count-1)*lyricPitch);
             DisplayScene();
         } else ScrollPage(delta);
     }
@@ -418,7 +418,8 @@ sealed partial class Reverb
                     int artSize=shortWindow?40:46, mid=h-(shortWindow?26:35);
                     Fixed(foot[0],0,bottom,w,14);Fixed(foot[1],20,mid-artSize/2,artSize,artSize);
                     Fixed(foot[2],artSize+32,mid-23,w-artSize-264,46);
-                    for(int i=3;i<foot.Count;i++)Fixed(foot[i],w-228+(i-3)*45,mid-19,45,38);
+                    int[] offsets={201,156,111,66,28};
+                    for(int i=3;i<foot.Count;i++)Fixed(foot[i],w-offsets[i-3]-19,mid-19,38,38);
                 }
             }
             var gate=frame["consentGate"];
@@ -461,6 +462,27 @@ sealed partial class Reverb
                     int paragraphHeight=check?26:Measure(paragraph,width);
                     cells.Add((paragraph,new(x,y,width,paragraphHeight),false));
                     y+=paragraphHeight+14;
+                    continue;
+                }
+                if(type=="playerBand"){
+                    string band=Str(row,"name");
+                    int bandHeight=Num(row,"height");
+                    if(band=="song"){
+                        var title=list[0]!;
+                        int line=Num(title,"size")+6;
+                        bandHeight+=Math.Clamp(Measure(title,Num(title,"playerWidth"))-line,0,2*line);
+                    }
+                    foreach(var item in list){
+                        int cw=Num(item!,"playerWidth"),ch=band=="art"?cw:bandHeight;
+                        int start=modal.X+Num(item!,"playerX");
+                        if(band=="header")Fixed(item,start,y0,cw,ch);
+                        else cells.Add((item!,new(start,y+(bandHeight-ch)/2,cw,ch),false));
+                    }
+                    if(band=="header"){
+                        y0+=bandHeight;
+                        clip=new(x,y0,width,Math.Max(1,bottom-y0));
+                    }else y+=bandHeight;
+                    y+=Num(row,"after");
                     continue;
                 }
                 if(type=="libraryBlank"){
@@ -736,15 +758,18 @@ sealed partial class Reverb
                 }
                 if(type=="lyrics") {
                     lyrics=list;
-                    int height=Math.Clamp(clip.Height-355,128,292);
-                    lyricsBox=new(x,y0+y,width,height);
+                    bool musicLyrics=row["playerWidth"]!=null;
+                    lyricPitch=musicLyrics?48:52;
+                    int height=musicLyrics?Num(row,"height"):Math.Clamp(clip.Height-355,128,292);
+                    int cw=musicLyrics?Num(row,"playerWidth"):width;
+                    lyricsBox=new(musicLyrics?modal.X+Num(row,"playerX"):x+(width-cw)/2,y0+y,cw,height);
                     int active=Num(row,"active");
                     if(Num(frame,"center")!=0 && active>=0 && Environment.TickCount64>=manual) {
-                        int dest=active*52;
+                        int dest=active*lyricPitch;
                         if(Reduced||Math.Abs(dest-lyricOffset)>height*2)lyricOffset=dest;
                         else {destination=dest;motion.Start();}
                     }
-                    y+=height;
+                    y+=height+Num(row,"after");
                     continue;
                 }
                 var c=list[0]!;
@@ -931,7 +956,10 @@ sealed partial class Reverb
                 centers.Add(r.X+r.Width/2);
                 if(Flag(d,"selected"))underline=new(r.X+r.Width/2-14,r.Bottom+1,28,3);
             }
-            if(Flag(d,"large"))wave=new(r.X-r.Width/7,r.Y,r.Width*9/7,r.Height);
+            if(Flag(d,"large")){
+                int waveWidth=d["waveWidth"]!=null?Num(d,"waveWidth"):r.Width*9/7;
+                wave=new(r.X-(waveWidth-r.Width)/2,r.Y,waveWidth,r.Height);
+            }
             if(Str(d,"kind") is "media" or "side")MediaRects(d,r.Width,r.Height);
             if((Flag(d,"needsArt") || Flag(d,"onAppear")) && requested.Add(Num(d,"id")))
                 Post(new{control=new{id=Num(d,"id"),@event=Flag(d,"onAppear")?"appeared":"art"}});
@@ -948,9 +976,9 @@ sealed partial class Reverb
         }
         if(lyrics!=null){
             var r=lyricsBox;r.Offset(shift,-top);
-            int first=Math.Max(0,(lyricOffset-r.Height/2)/52);
-            for(int i=first;i<Math.Min(lyrics.Count,first+r.Height/52+3);i++)
-                Place(lyrics[i]!,new(r.X,r.Y+(r.Height-52)/2+i*52-lyricOffset,r.Width,52),Math.Max(clip.Top,r.Y),Math.Min(clip.Bottom,r.Bottom));
+            int first=Math.Max(0,(lyricOffset-r.Height/2)/lyricPitch);
+            for(int i=first;i<Math.Min(lyrics.Count,first+r.Height/lyricPitch+3);i++)
+                Place(lyrics[i]!,new(r.X,r.Y+(r.Height-lyricPitch)/2+i*lyricPitch-lyricOffset,r.Width,lyricPitch),Math.Max(clip.Top,r.Y),Math.Min(clip.Bottom,r.Bottom));
         }
         ripple.Enabled=!wave.IsEmpty && Flag(frame,"playing") && !Reduced;
         if(!underline.IsEmpty && page>=0 && page<centers.Count && !Reduced){
@@ -1057,6 +1085,9 @@ sealed partial class Reverb
             } else if(d["number"]!=null) {
                 int step=Math.Max(17,Num(d,"size")+4);
                 line!["rect"]=new JsonArray(38,h/2-step+(step+2)*index,Math.Max(1,w-98),step);
+            } else if(Flag(d,"bar") && Str(d,"role")=="row"){
+                int step=Math.Max(16,Num(d,"size")+3);
+                line!["rect"]=new JsonArray(0,h/2-step+index*step+1,w,step);
             } else line!["rect"]=tile?new JsonArray(0,w+5+24*index,w,23):new JsonArray(lead,(h-44)/2+22*index,Math.Max(1,w-lead-4),22);
             index++;
         }

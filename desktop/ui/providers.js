@@ -216,8 +216,8 @@ function siteRow(e,open=()=>visitItem(e),index=0,list,headline=false) {
   line.classList.add('line');
   return line;
 }
-function siteOptions(e,event,list,queueActions) {
-  const items=[node('strong',e.title)];
+function siteOptions(e,event,list,queueActions,extra=[]) {
+  const items=[node('strong',e.title),...extra];
   if (siteTrack(e)) items.push(command('play',()=>visitItem(e,list),'primary'));
   else items.push(command('openSite',()=>openSite(e.provider,siteAddress(e),e.title),'primary'));
   if (siteTrack(e)) items.push(...queueCommands(e,queueActions));

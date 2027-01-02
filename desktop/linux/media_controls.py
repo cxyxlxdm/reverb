@@ -324,12 +324,20 @@ class MediaCell(Gtk.Button):
         if role == 'timeline':
             if d['max'] and not d['disabled']:
                 p = self.preview if self.preview is not None else d['value']/d['max']
-                thickness=5 if hover or self.preview is not None else 2
+                thickness=6 if d.get('expanded') else 5 if hover or self.preview is not None else 2
                 for width, ink, a in [(w, 'ink', .11), (w*p, 'accent', 1)]:
                     color(ink,a)
                     cr.rectangle(0, h/2-thickness/2, width, thickness)
                     cr.fill()
-                if hover or self.preview is not None:
+                if d.get('expanded'):
+                    left=max(0,min(w-20,w*p-10))
+                    color('ink',.09)
+                    rounded(cr,left,h/2-7,20,16,8)
+                    cr.fill()
+                    color('white')
+                    rounded(cr,left,h/2-8,20,16,8)
+                    cr.fill()
+                elif hover or self.preview is not None:
                     cr.arc(w*p,h/2,5,0,2*pi)
                     cr.fill()
         if d.get('big'):
@@ -500,14 +508,14 @@ class MediaCell(Gtk.Button):
                 rounded(cr,x-radius,y+3+3*self.hover-radius,w+2*radius,h+2*radius,d['radius']+radius)
                 cr.fill()
         if d['art']=='record':
-            cr.translate(x+w/2,y+h/2+.5)
+            cr.translate(x+w/2,y+h/2+(0 if d.get("large") else .5))
             color('accent',.08)
             cr.arc(0,0,w*.5,0,2*pi)
             cr.fill()
             # 与 MusicRecord 使用相同的角向渐变、六条刻纹和唱片标签比例。
             shades=(.09,.27,.09,.09,.27,.09,.09)
             cr.save()
-            cr.arc(0,0,w*.435,0,2*pi)
+            cr.arc(0,0,w*(.433 if d.get("large") else .435),0,2*pi)
             cr.clip()
             for i in range(180):
                 k,n=divmod(i,30)

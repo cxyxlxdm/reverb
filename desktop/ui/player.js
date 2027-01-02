@@ -816,7 +816,9 @@ function playerPage(key='titlePlayback') {
     ...(!musicPlaying()?[action('shareMoment','share',()=>sharePoster(current,'',current.live?undefined:audio?.currentTime??current.position??0))]:[]),
     action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)));
   toolbar.classList.add('playerToolbar');
-  const musicPages=current.local || siteTrack(current);
+  const musicPages=musicPlaying() || siteTrack(current);
+  // The dialog survives page changes. Drop detached controls on every rebuild.
+  panel.musicLayout=null;
   const pages=musicPages?['titlePlayback','lyrics']:['titlePlayback','details'];
   if (!current.live && !current.local && !current.guide && !current.online && !isAudius(current.media)) pages.push('transcript');
 
@@ -856,14 +858,14 @@ function playerPage(key='titlePlayback') {
   else {
     box.classList.add('album');
     const cover=button('',()=>annotate(true),'stampCover');
-    const musicArt=current.local || cloudSong(current) || isAudius(current.media);
+    const musicArt=musicPlaying();
     cover.append(inkWave(),musicArt && !current.art?node('span','','recordArt'):artwork(current));
     label(cover,'stamp');
     const title=node('div');
     const entry=current;
     const channel=entry.source && !entry.online && !entry.local && !entry.live?
       button(entry.show,()=>{closePlayer(false);openFeed({source:entry.source});},'showLink'):
-      node('small',entry.show);
+      node('small',[entry.show,cloudSong(entry)?t('netease'):isAudius(entry.media)?'Audius':''].filter(Boolean).join(' · '));
     title.append(node('h2',entry.title),channel);
     const play=action('play','play',()=>select(current));
     play.id='mainPlay';
@@ -888,7 +890,19 @@ function playerPage(key='titlePlayback') {
     timer.id='timer';
     const favorite=action('favorites','heart',()=>videoTrack(current)?pinItem(current):toggleFavorite(current),
       videoTrack(current)?siteFavorite(current):!!findEntry(state.favorites,current));
-    const more=action('moreActions','moreActions',event=>options(current,event));
+    const nativeMusic=musicPlaying() && typeof nativeModel!=='undefined';
+    const more=action('moreActions','moreActions',event=>{
+      if(!nativeMusic)return options(current,event);
+      // Keep desktop-only actions reachable without adding a second control
+      // row below MusicActions or reducing the lyrics viewport.
+      const extra=[command('details',()=>playerPage('details')),
+        command(night?'stopNight':'night',()=>{night=!night;playerPage(key);}),
+        button(sleepUntil?t('timer')+' · '+timer.textContent:t('timer'),sleepTimer),
+        command('volume',()=>modal('volume',volume))];
+      const lrc=box.querySelector('[data-action=importLrc]');
+      if(lrc && box.querySelector('.lyricLines'))extra.push(command('importLrc',()=>lrc.click()));
+      return options(current,event,undefined,extra);
+    });
     const controls=group(favorite,timer,action('queue','queue',showQueue),more);
     if (musicPlaying()) {
       const mode=command('order',()=>{
@@ -904,7 +918,10 @@ function playerPage(key='titlePlayback') {
       updateMode();
       controls.replaceChildren(favorite,mode,action('shareSong','share',()=>sharePoster(current)),
         action('musicQueue','queue',showQueue));
-      toolbar.lastChild.append(more);
+      if(nativeMusic){
+        const route=toolbar.querySelector('[data-action=cast]');
+        toolbar.lastChild.replaceChildren(...(route?[route]:[]),more);
+      }else toolbar.lastChild.append(more);
     }
     if (!current.live) {
       const seekbar=node('input'),position=node('small'),total=node('small');
@@ -936,7 +953,13 @@ function playerPage(key='titlePlayback') {
       if (!music) controls.append(action('note','note',()=>annotate()),action('notes','queue',()=>playerPage('notes')),
         action('stamp','stamp',()=>annotate(true)));
     }
-    box.append(transport,controls,group(musicPlaying()?timer:keys(playModes,playbackMode(),setPlaybackMode,'order'),volume));
+    box.append(transport,controls);
+    if(nativeMusic){
+      // The sleep timer still updates while its menu is closed.
+      timer.hidden=true;
+      box.append(timer);
+      panel.musicLayout={toolbar,cover,tabs,title,transport,controls,box};
+    }else box.append(group(musicPlaying()?timer:keys(playModes,playbackMode(),setPlaybackMode,'order'),volume));
     updateControls();
     updateSleep();
   }

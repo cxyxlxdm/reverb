@@ -47,7 +47,13 @@ enum Reference {
             let window = NSWindow(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
             window.contentView = view
             window.orderFrontRegardless()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.45))
+            // Advance only once the real ScrollViewReader has loaded its rows.
+            // This mirrors the first time update of the second track in continuous.js.
+            if name.hasSuffix("-lyrics") {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.45))
+                env.player.offlineTick(1000)
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.65))
             view.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
             let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
@@ -190,7 +196,7 @@ enum Reference {
                 let track = Episode(id: "netease-track:201", title: lyrics ? "引导音频 · 2" : "听见余音",
                                     description: "", audioUrl: "netease://track/201", artworkUrl: "",
                                     podcastTitle: lyrics ? "余音" : "余音 · 声音实验室", durationSec: lyrics ? 32 : 120)
-                env.player.offlinePlayback(track, at: lyrics ? 1 : 35, last: lyrics)
+                env.player.offlinePlayback(track, at: lyrics ? 0 : 35, last: lyrics)
                 env.player.setPlayMode(lyrics ? .sequential : .shuffle, for: "music")
                 let player = PlayerView(onClose: {})
                     .environmentObject(env.transcripts).environmentObject(env.translator)

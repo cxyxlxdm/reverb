@@ -103,8 +103,8 @@ function queueCommands(e,edits) {
   });
   return [next,toggle];
 }
-function options(e,event,queueActions) {
-  if (siteTrack(e)) return siteOptions(e,event,undefined,queueActions);
+function options(e,event,queueActions,extra=[]) {
+  if (siteTrack(e)) return siteOptions(e,event,undefined,queueActions,extra);
   const done=state.played.includes(e.media);
   const actions=[
     command(findEntry(state.favorites,e)?'favoriteOff':'favorites',()=>toggleFavorite(e)),
@@ -129,8 +129,8 @@ function options(e,event,queueActions) {
     actions.push(...stationActions(findEntry(state.stations,e)));
   }
   actions.push(command('shareImage',()=>sharePoster(e)));
-  if (event && typeof bridge!=='undefined') return itemMenu(event,actions);
-  modal('moreActions',node('strong',e.title),...actions);
+  if (event && typeof bridge!=='undefined') return itemMenu(event,[...extra,...actions]);
+  modal('moreActions',node('strong',e.title),...extra,...actions);
 }
 // Each page owns its selection. Filtering and loading another page must not
 // change the order in which the chosen episodes will be enqueued.

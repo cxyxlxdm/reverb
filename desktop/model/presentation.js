@@ -203,7 +203,7 @@ function describe(el,kind){
   if(has('genreToggle'))icon=expanded?'up':'down';
   if(el.id==='musicSource')icon='down';
   const role=item.blankSymbol?'symbol':icon==='qr' && el.closest('.siteSearch')?'scan':el.id==='musicSource'?'source':kind==='side'?'sidebar':has('exploreCard')?'genre':has('genreToggle')||has('categoryMenu')?'disclosure':
-    el.closest('.categoryTabs')?'chip':el.id==='seek'?'timeline':has('cue')?'lyric':has('tile')?'tile':
+    el.closest('.categoryTabs')?'chip':(el.id==='seek'||el.id==='expandedSeek' && el.closest('.album') && musicPlaying())?'timeline':has('cue')?'lyric':has('tile')?'tile':
     el.matches('.episode,.resume,.record,.track,.guide,.categoryItem,.resumeTime,.resumeRewind')?'row':el.matches('.cover,.vinyl,.stampCover,.channelLink,#artwork')?'art':
     !kind&&icon&&symbols[icon]&&(!text||el.id==='lineup'||item.fitStep)?'symbol':null;
   if(role){
@@ -336,6 +336,8 @@ function describe(el,kind){
     }else if(symbols[icon]){
       Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
         weight:icon==='pause'?4:icon==='vertical'?4.5:icon==='moreActions'?3.8:1.8});
+      if(item.bar && (icon==='prev' || icon==='skip'))
+        item.strokes=item.strokes.map(path=>path.map((v,i)=>i%2?v:12+(v-12)*1.18));
       if(item.fitStep){
         item.weight=3;
         item.strokes=[item.fitStep==='up'?[3,16,12,7,21,16]:[3,8,12,17,21,8]];
@@ -467,6 +469,77 @@ function rows(el,out=[]){
   }else for(const child of el.children)rows(child,out);
   return out;
 }
+// PlayerView uses a 440 pt sheet. The cover and lyrics occupy the same
+// viewport. Both hosts measure wrapped text with their own native fonts.
+function musicPlayerRows({toolbar,cover,tabs,title,transport,controls,box}){
+  const out=[],scale=palette().scale;
+  const height=Math.min(700,innerHeight-24),compact=height-38<610;
+  // The regular stack needs 680 pt including both outer insets. SwiftUI
+  // reserves a scroller on short sheets, while the header stays full width.
+  const gutter=!compact && height<680?17:0;
+  const side=compact?208:300,pad=compact?12:32,gap=compact?12:16;
+  const bodyWidth=368-gutter,points=n=>Math.round(scale*n);
+  function band(name,cells,height,after,slots){
+    for(const [i,c] of cells.entries()){
+      const [center,width]=slots[i];
+      c.playerX=Math.round(220+center-width/2-(name==='header'?0:gutter/2));
+      c.playerWidth=width;
+    }
+    out.push({type:'playerBand',name,cells,height,after});
+  }
+  const header=fields(toolbar);
+  band('header',header,26,pad,[[-193,34],[0,244],...header.slice(2).map((_,i)=>[191-34*(header.length-3-i),34])]);
+  const lyrics=box.querySelector('.lyricsPane');
+  if(lyrics){
+    const list=lyrics.querySelector('.lyricLines');
+    const tools=lyrics.children.filter(e=>e.matches('.group')&&!e.hidden).flatMap(e=>fields(e));
+    const picking=list?.classList.contains('picking');
+    const buttons=list&&!picking?tools.filter(c=>c.action!=='importLrc'):tools;
+    for(const c of buttons)c.size=points(12);
+    if(buttons.length===1 && list)buttons[0].text='❝  '+buttons[0].text;
+    const actionWidth=list && locale<2?64:156;
+    const slots=buttons.length===3?[[-119,130],[0,90],[119,130]]:
+      buttons.length===2?[[-74,148],[74,148]]:[[bodyWidth/2-actionWidth/2,actionWidth]];
+    band('lyricTools',buttons,40,0,slots);
+    if(list){
+      rows(list,out);
+      Object.assign(out.at(-1),{height:side-40,after:10,playerWidth:bodyWidth,playerX:36});
+    }else{
+      const empty=lyrics.children.filter(el=>!el.matches('.group')).flatMap(el=>fields(el));
+      band('lyricPlaceholder',empty,side-40,10,[[0,bodyWidth]]);
+    }
+  }else{
+    const art=describe(cover),size=Math.round(side*.8);
+    art.radius=18;art.waveWidth=bodyWidth;
+    band('art',[art],side,10,[[0,size]]);
+  }
+  const pages=fields(tabs);
+  const tabWidth=Math.min(Math.floor(bodyWidth/2),points(locale<2?47:90));
+  band('musicTabs',pages,24,gap,[[-tabWidth/2,tabWidth],[tabWidth/2,tabWidth]]);
+  const song=describe(title.firstChild),artist=describe(title.lastChild);
+  song.size=points(15);
+  song.centered=song.wrap=true;
+  artist.size=points(12);
+  band('song',[song],song.size+3,6,[[0,bodyWidth]]);
+  band('artist',[artist],artist.size+4,gap-2,[[0,bodyWidth]]);
+  const seek=describe($('#expandedSeek'));
+  seek.expanded=true;
+  band('seek',[seek],20,2,[[0,bodyWidth]]);
+  const time=[describe($('#bigTime')),describe($('#bigTotal'))];
+  for(const c of time)c.size=points(10);
+  time[0].align='left';time[1].align='right';
+  band('time',time,time[0].size+3,gap+3,[[40-bodyWidth/2,80],[bodyWidth/2-40,80]]);
+  const transportItems=fields(transport);
+  for(const item of transportItems)if(!item.big)item.strokes=item.strokes.map(path=>path.map((v,i)=>i%2?v:12+(v-12)*1.54));
+  band('transport',transportItems,60,gap+4,[[-76,44],[0,60],[76,44]]);
+  const actions=fields(controls);
+  actions[3].strokes=[[3,7,12,7],[3,11,12,11],[3,15,10,15],[16,18,16,5,21,4,21,7,16,8],circlePath(13,18,2.5)];
+  actions[1].size=points(12);
+  actions[1].text=actions[1].label=controls.children[1].textContent;
+  const modeWidth=Math.min(164,locale<2?points(48):points(98));
+  band('actions',actions,44,0,[[-modeWidth/2-62,38],[-31,modeWidth],[modeWidth/2+3,44],[modeWidth/2+59,44]]);
+  return out;
+}
 function renderNative(){
   if(!state)return;
   if(activeLogin?.provider && (!state.consent || !siteEnabled(activeLogin.provider))){
@@ -481,7 +554,7 @@ function renderNative(){
   activePager=panel?.querySelector('.player')?.pages||(!panel&&content.pages);
   if(!activePager?.body?.isConnected)activePager=null;
   const gate=panel===privacy;
-  const body=gate?rows($('#consentCopy')):panel?panel.children.flatMap(c=>rows(c)):rows(content);
+  const body=gate?rows($('#consentCopy')):panel?.musicLayout?musicPlayerRows(panel.musicLayout):panel?panel.children.flatMap(c=>rows(c)):rows(content);
   if(gate){
     for(const row of body)row.cells[0].selectable=true;
     for(const cell of fields($('#permission')))body.push({type:'single',cells:[cell]});
@@ -546,7 +619,7 @@ function renderNative(){
     cell.tabDivider=!!group[index+1] && !cell.selected && !group[index+1].selected;
   }
   frame.header[1]?.forEach(segment);
-  for(const row of body)if(row.type==='videoTabs')row.cells.forEach(segment);
+  for(const row of body)if(row.type==='videoTabs'||row.name==='musicTabs')row.cells.forEach(segment);
   // Native modal windows own typing until submission. Keep the command's
   // unique key so a late reply cannot accept a replacement dialog.
   if(panel===sheet && sheet.prompt){

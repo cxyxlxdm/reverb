@@ -895,7 +895,8 @@ class MainControls(Gtk.Overlay):
                 art_size,mid=(40,h-26) if short else (46,h-35)
                 self.fixed.extend([(seek,0,bottom,w,14),(cover,20,mid-art_size//2,art_size,art_size),
                                    (track,art_size+32,mid-23,w-art_size-264,46)])
-                for i,c in enumerate(actions):self.fixed.append((c,w-228+i*45,mid-19,45,38))
+                for c,offset in zip(actions,(201,156,111,66,28)):
+                    self.fixed.append((c,w-offset-19,mid-18,38,38))
         gate=s.get('consentGate')
         if gate:
             # PrivacyConsentView keeps the policy actions outside the scroll view.
@@ -931,6 +932,28 @@ class MainControls(Gtk.Overlay):
                 rh=26 if cell['kind']=='check' else self.measure(cell,width)[1]
                 self.items.append((cell,x,y,width,rh))
                 y+=rh+14
+                continue
+            if t=='playerBand':
+                name=row['name']
+                rh=row['height']
+                if name=='song':
+                    # Native CJK and Latin glyph advances differ. Reserve up
+                    # to three actual lines without moving the other page.
+                    title=cells[0]
+                    line=self.measure(dict(title,text='音Ag'))[1]
+                    rh+=min(2*line,max(0,self.measure(title,title['playerWidth'])[1]-line))
+                if name=='header':
+                    for item in cells:
+                        self.fixed.append((item,self.box[0]+item['playerX'],top+1,item['playerWidth'],rh))
+                    top+=rh
+                    self.vy,self.vh=top,max(1,bottom-top)
+                    y+=row['after']
+                    continue
+                for item in cells:
+                    cw=item['playerWidth']
+                    ch=cw if name=='art' else rh
+                    self.items.append((item,self.box[0]+item['playerX'],y+(rh-ch)//2+int(name=='artist'),cw,ch))
+                y+=rh+row['after']
                 continue
             if t=='libraryBlank':
                 heights=[i['symbolHeight'] if i.get('blankSymbol') else 30 if i['kind']=='button' else
@@ -1170,15 +1193,17 @@ class MainControls(Gtk.Overlay):
                 y+=math.ceil(len(cells)/count)*(size+84)
                 continue
             if t=='lyrics':
-                height=max(128,min(292,self.vh-355))
+                height=row.get('height',max(128,min(292,self.vh-355)))
                 self.lyrics=cells
-                self.lyric_box=x,top+y,width,height
-                self.lyric_max=(len(cells)-1)*52
+                cw=row.get('playerWidth',width)
+                self.lyric_box=self.box[0]+row['playerX'] if 'playerX' in row else x+(width-cw)//2,top+y,cw,height
+                self.lyric_pitch=48 if 'playerWidth' in row else 52
+                self.lyric_max=(len(cells)-1)*self.lyric_pitch
                 if s['center'] and row['active']>=0 and time.monotonic()>=self.manual:
-                    dest=row['active']*52
+                    dest=row['active']*self.lyric_pitch
                     if self.reduced or abs(dest-self.lyric_top)>height*2:self.lyric_top=dest
                     else:self.destination=dest;self.animate()
-                y+=height
+                y+=height+row.get('after',0)
                 continue
             c=cells[0]
             y+=c.get('topInset',0)
@@ -1325,7 +1350,8 @@ class MainControls(Gtk.Overlay):
                 centers.append(x+w//2)
                 if c['selected']:self.underline=(centers[-1]-14,y+h+1,28,3)
             if c.get('large'):
-                self.wave=(x-w//7,y,w+w*2//7,h)
+                wave_width=c.get('waveWidth',w+w*2//7)
+                self.wave=(x-(wave_width-w)//2,y,wave_width,h)
                 if not self.wave_tick and s['playing'] and not self.reduced:
                     self.wave_tick=GLib.timeout_add(42,self.ripple)
             if c['kind'] in ('media','side'):media_rects(d,w,h)
@@ -1356,9 +1382,10 @@ class MainControls(Gtk.Overlay):
         if self.lyrics:
             x,y,w,h=self.lyric_box
             y-=self.top
-            first=max(0,(self.lyric_top-h//2)//52)
-            for i in range(first,min(len(self.lyrics),first+h//52+3)):
-                place(self.lyrics[i],x+dx,y+(h-52)//2+i*52-self.lyric_top,w,52,max(y,self.vy),min(y+h,self.vy+self.vh))
+            pitch=self.lyric_pitch
+            first=max(0,(self.lyric_top-h//2)//pitch)
+            for i in range(first,min(len(self.lyrics),first+h//pitch+3)):
+                place(self.lyrics[i],x+dx,y+(h-pitch)//2+i*pitch-self.lyric_top,w,pitch,max(y,self.vy),min(y+h,self.vy+self.vh))
         if self.underline:
             a,b,w,h=self.underline
             if not self.reduced and 0<=s['pager']<len(centers):
@@ -1550,7 +1577,7 @@ class MainControls(Gtk.Overlay):
             w.queue_draw()
             return
         if kind == "label":
-            w.set_xalign(.5 if item.get('centered') or self.spec['modal']=='playerWindow' else 0)
+            w.set_xalign({'left':0,'right':1}.get(item.get('align'),.5 if item.get('centered') or self.spec['modal']=='playerWindow' else 0))
             w.set_justify(Gtk.Justification.CENTER if item.get('centered') else Gtk.Justification.LEFT)
             w.set_ellipsize(Pango.EllipsizeMode.NONE if item["wrap"] else Pango.EllipsizeMode.END)
             w.set_text(item["text"])
@@ -1790,6 +1817,10 @@ def media_rects(d,w,h):
     if 'number' in d:
         step=max(17,d['size']+4)
         d['lines']=[dict(line,rect=[38,h//2-step+(step+2)*i,max(1,w-98),step]) for i,line in enumerate(d['lines'])]
+        return
+    if d.get('bar') and d['role']=='row':
+        step=max(16,d['size']+3)
+        d['lines']=[dict(line,rect=[0,h//2-step+i*step,w,step]) for i,line in enumerate(d['lines'])]
         return
     d["lines"]=[dict(line,rect=[0,w+5+24*i,w,23] if tile else
         [lead,(h-44)//2+22*i,max(1,w-lead-4),22]) for i,line in enumerate(d["lines"])]

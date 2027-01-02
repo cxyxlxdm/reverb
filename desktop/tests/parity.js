@@ -15,6 +15,11 @@
     let requests=0,accountMenu;
     call=async(op,data)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return stage==='following'?'yes':'no';
+      if(op==='contextMenu' && stage==='modes'){
+        const {items}=JSON.parse(data);
+        accountMenu=items;
+        return String(items.findIndex(item=>item.text===t('volume')));
+      }
       if(op==='contextMenu' && stage==='following'){accountMenu=JSON.parse(data);return '';}
       if(op==='catalog' && stage==='following'){
         const {op:method,fields}=JSON.parse(data);
@@ -43,6 +48,13 @@
       state.history=[];
       current=songs[1];sourceList=songs;
       playerPage();
+      check($('#playerWindow').textContent.includes('余音 · 声音实验室 · '+t('netease')),'music-source');
+      $('.playerToolbar [data-action=moreActions]').click();
+      await wait(()=>sheet.open && sheet.querySelector('input'),'music-volume');
+      check(['details','night','timer','volume'].every(key=>accountMenu.some(item=>item.text===t(key))),'music-actions');
+      const volume=sheet.querySelector('input');
+      check(volume.getAttribute('aria-label')===t('volume') && +volume.value===state.prefs.volume,'volume-value');
+      sheet.close();
       const mode=$('#musicMode');
       check(mode && mode.textContent===t('order'),'mode-control');
       mode.click();

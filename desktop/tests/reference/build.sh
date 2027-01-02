@@ -80,6 +80,7 @@ extension PlayerController {
         musicQueue = songs
         current = songs.first
     }
+    func offlineTick(_ milliseconds: Int) { positionMs = milliseconds }
     func offlinePlayback(_ item: Episode, at seconds: Int, last: Bool = false) {
         current = item
         positionMs = seconds * 1000

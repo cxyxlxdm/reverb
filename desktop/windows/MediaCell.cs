@@ -338,10 +338,15 @@ sealed partial class Reverb
                 float position=(preview??(float)N("value")/N("max"))*w;
                 using var line=new SolidBrush(Color.FromArgb(28,ink));
                 using var progress=new SolidBrush(accent);
-                int thickness=hover || preview.HasValue?5:2;
+                int thickness=Flag("expanded")?6:hover || preview.HasValue?5:2;
                 g.FillRectangle(line,0,(h-thickness)/2,w,thickness);
                 g.FillRectangle(progress,0,(h-thickness)/2,position,thickness);
-                if (hover || preview.HasValue) g.FillEllipse(progress,position-5,h/2-5,10,10);
+                if (Flag("expanded")) {
+                    int left=Math.Clamp((int)position-10,0,Math.Max(w-20,0));
+                    using var thumb=Round(left,h/2-8,20,16,8);
+                    g.FillPath(Brushes.White,thumb);
+                    g.DrawPath(Pens.Gainsboro,thumb);
+                } else if (hover || preview.HasValue) g.FillEllipse(progress,position-5,h/2-5,10,10);
             }
             if (Flag("big")) {
                 using var circle=new SolidBrush(solid);
@@ -423,7 +428,7 @@ sealed partial class Reverb
                     using var halo=new SolidBrush(Color.FromArgb(20,accent));
                     g.FillEllipse(halo,Disc(1));
                     int[] shades={23,69,23,23,69,23,23};
-                    var vinyl=Disc(.87f);
+                    var vinyl=Disc(Flag("large") ? .866f : .87f);
                     using var surface=new SolidBrush(Color.Black);
                     g.FillEllipse(surface,vinyl);
                     for(int i=0;i<180;i++){
