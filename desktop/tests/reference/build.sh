@@ -43,7 +43,9 @@ SWIFT
 # 仅替换临时副本的初始状态，复用正式视图的导航、滚动和布局。禁止访问实际账号。
 music="$src/UI/OnlineMusicView.swift"
 sed -i '' 's/@State private var cloud = MusicSearchState()/@State private var cloud = MusicSearchState(query: Reference.query, items: Reference.results)/;s/@State private var categories: \[NeteaseSource.Category\]?$/@State private var categories: [NeteaseSource.Category]? = Reference.tags/;s/@State private var expanded: Bool?$/@State private var expanded: Bool? = Reference.tags == nil ? nil : true/' "$music"
-for field in Reference.query Reference.tags Reference.results; do grep -Fq "$field" "$music"; done
+# 离屏窗口首次布局可能把 scrollPosition 回写成第 0 页。等待布局完成后定位指定标签。
+sed -i '' 's/reader.scrollTo(selected, anchor: .center)/try? await Task.sleep(nanoseconds: 100_000_000); selected = Reference.musicTab; reader.scrollTo(Reference.musicTab, anchor: .center)/' "$music"
+for field in Reference.musicTab Reference.query Reference.tags Reference.results; do grep -Fq "$field" "$music"; done
 cat >>"$music" <<'SWIFT'
 
 extension MusicDiscovery {

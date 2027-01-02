@@ -386,7 +386,7 @@ class MediaCell(Gtk.Button):
                 color(ink,opacity)
                 rounded(cr,0,h-10,length,10,min(5,length/2))
                 cr.fill()
-        if d.get('fitChoice') or d.get('video') or d.get('destination'):
+        if d.get('fitChoice') or d.get('video') or (d.get('destination') and not d.get('discovery')):
             color('ink',.12)
             cr.rectangle(0,h-1,w,1)
             cr.fill()
@@ -458,9 +458,31 @@ class MediaCell(Gtk.Button):
                 rounded(cr,x-radius,y+3+3*self.hover-radius,w+2*radius,h+2*radius,d['radius']+radius)
                 cr.fill()
         if d['art']=='record':
-            for factor,ink in [(.5,'#232527'),(.44,'#353539'),(.42,'#19191b'),(.2,'accent'),(.04,'paper')]:
+            cr.translate(x+w/2,y+h/2)
+            color('accent',.08)
+            cr.arc(0,0,w*.5,0,2*pi)
+            cr.fill()
+            # 与 MusicRecord 使用相同的角向渐变、六条刻纹和唱片标签比例。
+            shades=(.09,.27,.09,.09,.27,.09,.09)
+            cr.save()
+            cr.arc(0,0,w*.435,0,2*pi)
+            cr.clip()
+            for i in range(180):
+                k,n=divmod(i,30)
+                level=shades[k]+(shades[k+1]-shades[k])*n/30
+                cr.set_source_rgb(level,level,level)
+                cr.move_to(0,0)
+                cr.arc(0,0,w*.46,i*pi/90,(i+2)*pi/90)
+                cr.fill()
+            cr.restore()
+            cr.set_source_rgba(1,1,1,.12)
+            cr.set_line_width(1)
+            for i in range(4,10):
+                cr.arc(0,0,w*(.06+.0375*i),0,2*pi)
+                cr.stroke()
+            for factor,ink in [(.175,'accent'),(.0375,'#171717')]:
                 color(ink)
-                cr.arc(x+w/2,y+h/2,w*factor,0,2*pi)
+                cr.arc(0,0,w*factor,0,2*pi)
                 cr.fill()
         else:
             rounded(cr,x,y,w,h,d['radius'])

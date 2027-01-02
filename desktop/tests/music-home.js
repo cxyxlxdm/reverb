@@ -55,7 +55,7 @@
     if(toggle().getAttribute('aria-expanded')!=='false')throw Error('default-expanded');
     $('[data-action=recommendedLists]').click();
     await wait(()=>sitePages.netease.items?.length===3,'recommended-lists');
-    $('.siteHeading [data-action=goBack]').click();
+    $('#heading [data-action=goBack]').click();
     toggle().click();
     await wait(()=>$('.genreGrid button[data-native=media]'),'native-genres');
     $('.categoryTabs').children[1].click();

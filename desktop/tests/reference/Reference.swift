@@ -5,6 +5,7 @@ import SwiftUI
 // Only the app's content area is captured, with its macOS toolbar excluded.
 @main @MainActor
 enum Reference {
+    static var musicTab = 0
     static var query = ""
     static var results: [Episode] = []
     static var tags: [NeteaseSource.Category]?
@@ -123,18 +124,19 @@ enum Reference {
                 .environment(\.libraryReading, reading), width-209, height)
             for personal in [false, true] {
                 let page = MusicDiscovery(offlineLists: lists, personal: personal)
-                try capture(os + (personal ? "-music-cloud" : "-music-recommended"), navigable(page), width-209, height)
+                try capture(os + (personal ? "-music-cloud" : "-music-recommended"), navigable(page), width, height)
             }
         }
         func music(_ name: String, page: Int = 0, filter: String = "*") throws {
             for (os, width, height) in sizes {
                 let reading = LibraryReading()
+                musicTab = page
                 reading.musicPage = page
                 reading.musicFilter = filter
                 let store = NavigationStore.shared
                 store.remember(page, scene: store.value.activeScene)
                 let view = MusicLibraryView().environment(\.libraryReading, reading)
-                try capture(os + "-" + name, navigable(view), width-209, height)
+                try capture(os + "-" + name, navigable(view), width-209, name == "local-empty" ? height-84 : height)
             }
         }
         try music("music-home")

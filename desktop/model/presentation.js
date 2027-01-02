@@ -221,6 +221,7 @@ function describe(el,kind){
     if(role==='disclosure')item.label=text;
     if(el.dataset.destination){
       item.destination=el.dataset.destination;
+      item.discovery=content.dataset.page==='musicDestination';
       item.context=true;
     }
     if((item.bar || item.queueEpisode) && role==='row'){
@@ -316,18 +317,16 @@ function describe(el,kind){
     if(item.blankSymbol){
       item.strokes=emptySymbols[icon]||sidebarSymbols[icon]||symbols[icon];
       item.filled=false;
-      // SF Symbols at 40 pt have different ink bounds. Preserve the shared
-      // 24-unit coordinate space used by both native path renderers.
-      // The third value is the symbol's line box in StateView. Its height
-      // affects the following caption even at the same 40-point font size.
-      const [sx,sy,height]=({
-        books:[1.16,1.18,52],tray:[1.12,1.16,46],heart:[.94,.98,44],
-        download:[.96,.96,48],clock:[1.05,.96,48],plainClock:[.96,.96,48],
-        note:[1,1.07,50],seal:[1.06,1.06,54],stats:[1.22,1,44]
+      // 40 点图标的字面边界与行框分开。末两项是 46 点画布上的视觉中心补偿，
+      // 保持文字基线不动。两端都以像素边缘为原点，允许半点偏移。
+      const [sx,sy,height,dx=0,dy=0]=({
+        books:[1.18,1.18,52,.5],tray:[1.12,1.16,46,0,1],heart:[.95,1,44,.5,-.5],
+        download:[.96,.96,48,1],clock:[1.05,.96,48,-1],plainClock:[.96,.96,48],
+        note:[1.04,1.07,50,.25,3],seal:[1.06,1.06,54],stats:[1.22,.99,44,0,-.5]
       })[icon]||[1,1,46];
       item.symbolHeight=height;
-      const cy=icon==='note'?13:12;
-      item.strokes=item.strokes.map(path=>path.map((v,i)=>i%2?cy+(v-12)*sy:12+(v-12)*sx));
+      const cx=12+dx*24/46,cy=12+dy*24/46;
+      item.strokes=item.strokes.map(path=>path.map((v,i)=>i%2?cy+(v-12)*sy:cx+(v-12)*sx));
       item.weight=1.45;
     }else if(symbols[icon]){
       Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
@@ -372,6 +371,8 @@ function rows(el,out=[]){
   if(el.hidden||el.tagName==='DIALOG'||el.id==='notice')return out;
   const add=(type,cells)=>{if(cells.length)out.push({type,cells});};
   if(el.matches('.libraryBlank'))add('libraryBlank',el.children.map(child=>describe(child)));
+  else if(el.matches('.musicResults'))add('musicResults',fields(el));
+  else if(el.matches('.musicActions'))add('musicActions',fields(el));
   else if(el.matches('.fitControls')){
     // 原生复选框和摘要的点击区自带上下留白。统一扣除后，首条结果不会被下推，见 G21。
     const cells=fields(el);
@@ -452,6 +453,10 @@ function renderNative(){
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
   const frame={...palette(),windowLabels:windowLabels(),
     fitSheet:!!panel?.classList.contains('fitSheet'),
+    musicDestination:!panel&&content.dataset.page==='musicDestination',
+    videoResults:!panel&&content.dataset.page==='bilibili'&&!!sitePages.bilibili.scope,
+    musicMine:!panel&&content.dataset.page==='music'&&musicTab==='mine',
+    musicResults:!panel&&!!content.querySelector('.musicResults'),
     stats:!panel&&content.dataset.page==='stats',
     roomyList:!panel&&['inbox','favorites','downloads','recent'].includes(content.dataset.page),
     replaySheet:!!panel?.classList.contains('replaySheet'),

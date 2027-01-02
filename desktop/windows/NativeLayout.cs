@@ -326,6 +326,7 @@ sealed partial class Reverb
             searchBox=Rectangle.Empty;
             int y0=52,bottom=h-(foot.Count>0?barHeight:reserve),pad=Flag(frame,"roomyList")?8:24;
             int width=Math.Max(1,Math.Min(Flag(frame,"music")?800:1080,w-leftWidth-64)),x=(w+leftWidth-width)/2;
+            if(Flag(frame,"musicDestination")){width=Math.Min(w-40,800);x=(w-width)/2;pad=12;}
             if(Flag(frame,"stats")){width=w-48;x=24;}
             if(Flag(frame,"video")){width=w-leftWidth-32;x=leftWidth+16;}
             isPlayer=Str(frame,"modal")=="playerWindow";
@@ -470,7 +471,7 @@ sealed partial class Reverb
                     continue;
                 }
                 if(type=="vinyl"){
-                    y+=Math.Max(16,(clip.Height-390)/2);
+                    y+=Math.Max(16,(clip.Height-368)/2);
                     cells.Add((list[0]!,new(x+(width-150)/2,y,150,150),false));
                     y+=174;
                     continue;
@@ -540,8 +541,25 @@ sealed partial class Reverb
                         Fixed(list[i+firstAction],accountX+10,y0,trailing[i],44);
                         accountX+=trailing[i]+10;
                     }
-                    y0+=Flag(frame,"video")?46:64;
+                    y0+=Flag(frame,"videoResults")?38:Flag(frame,"video")?46:Flag(frame,"musicResults")?52:64;
                     clip=new(x,y0,width,Math.Max(1,bottom-y0));
+                    continue;
+                }
+                if(type=="musicResults"){
+                    int titleHeight=Math.Max(22,Num(list[0]!,"size")+10);
+                    cells.Add((list[0]!,new(x,y,width,titleHeight),false));
+                    y+=titleHeight+4;
+                    continue;
+                }
+                if(type=="musicActions"){
+                    int actionHeight=Math.Max(24,Num(list[0]!,"size")+10),end=x+width;
+                    for(int i=list.Count-1;i>=0;i--){
+                        var action=list[i]!;
+                        int cw=Math.Min(end-x,Str(action,"kind") switch {"button"=>Natural(action),"label"=>width,_=>30});
+                        end-=cw;
+                        cells.Add((action,new(end,y,cw,actionHeight),false));
+                    }
+                    y+=actionHeight+12;
                     continue;
                 }
                 if(type=="genres"){
@@ -554,14 +572,14 @@ sealed partial class Reverb
                     continue;
                 }
                 if(type=="chips"){
-                    int chipX=0;
+                    int chipX=0,chip=Flag(frame,"musicMine")?32:36;
                     foreach(var element in list){
                         int chipWidth=Math.Min(width,Measure(element!)+28);
-                        if(chipX+chipWidth>width){chipX=0;y+=44;}
-                        cells.Add((element!,new(x+chipX,y,chipWidth,36),false));
+                        if(chipX+chipWidth>width){chipX=0;y+=chip+8;}
+                        cells.Add((element!,new(x+chipX,y,chipWidth,chip),false));
                         chipX+=chipWidth+8;
                     }
-                    y+=48;
+                    y+=chip+12;
                     continue;
                 }
                 if(type=="resumeDeck"){
@@ -758,7 +776,7 @@ sealed partial class Reverb
             d["x"]=r.X;d["y"]=r.Y+offset+sheetOffset;d["w"]=r.Width;d["h"]=shown;d["offset"]=offset;d["full"]=r.Height;
             if(Str(d,"kind")=="music"){
                 centers.Add(r.X+r.Width/2);
-                if(Flag(d,"selected"))underline=new(r.X+r.Width/2-14,r.Bottom,28,3);
+                if(Flag(d,"selected"))underline=new(r.X+r.Width/2-14,r.Bottom+1,28,3);
             }
             if(Flag(d,"large"))wave=new(r.X-r.Width/7,r.Y,r.Width*9/7,r.Height);
             if(Str(d,"kind") is "media" or "side")MediaRects(d,r.Width,r.Height);

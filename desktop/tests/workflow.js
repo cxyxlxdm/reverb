@@ -300,7 +300,7 @@
           await ready('netease');
           const tracks=sitePages.netease.items;
           check(tracks.map(x=>x.id).join()==='99,60' && tracks[0].duration===62,'track-order');
-          $('#content [data-action=selected]').click();
+          $('#tools [data-action=selected]').click();
           $('#sheet [data-action=allSelected]').click();
           $('#sheet [data-action=addList]').click();
           $('#sheet [data-action=newList]').click();

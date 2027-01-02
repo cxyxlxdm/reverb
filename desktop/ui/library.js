@@ -457,6 +457,15 @@ function period(which) {
 }
 function library(key) {
   section=enabled(key)?key:'subscriptions';
+  // MusicDiscovery 在音阁导航栈中独占一页，返回时再恢复目录、标签与滚动位置。
+  const page=sitePages.netease;
+  if(typeof nativeModel!=='undefined' && section==='music' && musicTab==='online' && musicSource==='netease' && page.destination){
+    navigate('library',page.title||page.destination);
+    $('aside').hidden=true;
+    content.dataset.page='musicDestination';
+    siteResults('netease',()=>openSite('netease',page.link||cloudHome,t('netease')));
+    return;
+  }
   const list=Object.keys(sections).filter(k=>enabled(k) && !['footprints','stats'].includes(k));
   const directory=tab==='library' && list.includes(section);
   if (directory) libraryRoot=section;
@@ -731,24 +740,31 @@ function musicPage(heading) {
     for (const item of [...state.lists].sort((a,b)=>a.name.localeCompare(b.name))) {
       filters.append(button(item.name,()=>show('favorites',item.name),item===list?'active':''));
     }
-    const cloud=command('cloudPlaylists',()=>{
+    const native=typeof nativeModel!=='undefined';
+    const openCloud=()=>{
+      musicOffsets.set('mine',$('main').scrollTop);
       musicTab='online';musicSource='netease';
       library('music');
-      privateList('cloudPlaylists');
-    },'soft');
-    content.append(row(cloud,command('newList',()=>ask('listName',name=>{
+      privateList('cloudPlaylists','mine');
+    };
+    const create=()=>ask('listName',name=>{
       if (!playlistInput(name).valid) return notice('badName');
       state.lists.push({name,items:[]});
       playlist=name;changed();
-    }))),filters);
+    });
+    if(native)$('#tools').append(action('cloudPlaylists','playlistNote',openCloud),action('newList','plus',create));
+    else content.append(row(command('cloudPlaylists',openCloud,'soft'),command('newList',create)));
+    content.append(filters);
     if (list) {
-      content.append(row(node('h3',list.name),action('rename','note',()=>ask('rename',name=>{
+      const actions=row(node('h3',list.name),action('rename','note',()=>ask('rename',name=>{
         if (!playlistInput(name,list).valid) return notice('badName');
         playlist=list.name=name;
         changed();
       },list.name)),action('delete','close',()=>confirmAction('delete',()=>{
         state.lists.splice(state.lists.indexOf(list),1);playlist='';changed();
-      }))));
+      })));
+      actions.classList.add('musicActions');
+      content.append(actions);
       const tracks=new Map([...state.tracks,...(list.online||[])].map(e=>[e.media,e]));
       entries=list.items.map(media=>tracks.get(media)).filter(Boolean);
     } else if (mineSource==='musicQueue') {
@@ -760,7 +776,7 @@ function musicPage(heading) {
         state.siteRecent=state.siteRecent.filter(e=>!isMusicItem(e));
         if (state.resumeList?.some(isMusicItem)) state.resumeList=[];
         changed();
-      }),'soft'));
+      }),'soft musicActions'));
     } else entries=state.favorites.filter(isMusicItem);
     if (!entries.length) {
       const message=list?'noTracks':{favorites:'emptyMusicFavorites',musicQueue:'emptyMusicQueue',recent:'emptyMusicHistory'}[mineSource];
@@ -782,7 +798,7 @@ function musicPage(heading) {
     box.replaceChildren();
     episodes(entries.filter(e=>matches(field.value,e.title,e.show)),box);
   };
-  const pick=command('selected',()=>{
+  const selectTracks=()=>{
     const chosen=new Set();
     const submit=command('addList',()=>choosePlaylist([...chosen]),'primary');
     submit.disabled=true;
@@ -796,8 +812,16 @@ function musicPage(heading) {
       label.append(check,e.title);
       box.append(label);
     }
-  });
-  pick.hidden=!entries.length;
-  content.append(row(field,pick),box);
+  };
+  if(!local && typeof nativeModel!=='undefined'){
+    const filter=row(field);
+    filter.hidden=true;
+    $('#tools').append(action('songFilter','search',()=>{
+      filter.hidden=!filter.hidden;
+      if(filter.hidden){field.value='';field.oninput();}
+      else field.focus();
+    }),action('selected','check',selectTracks));
+    content.append(filter,box);
+  }else content.append(row(field,command('selected',selectTracks)),box);
   field.oninput();
 }

@@ -305,7 +305,7 @@ async function init() {
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key==='Escape' && view!=='player') {
       if (view==='detail' || (view==='library' && ['stats','footprints'].includes(section) && tab==='library')) goBack();
-      else if (view==='library') $('.siteHeading [data-action=goBack]')?.click();
+      else if (view==='library') ($('#heading [data-action=goBack]')||$('#tools [data-action=goBack]')||$('.siteHeading [data-action=goBack]'))?.click();
     }
     if (e.code==='Space' && current && e.target.tagName!=='BUTTON') {e.preventDefault();select(current);}
     if (view!=='player' && (e.ctrlKey || e.metaKey)) {

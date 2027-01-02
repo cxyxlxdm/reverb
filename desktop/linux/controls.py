@@ -767,10 +767,11 @@ class MainControls(Gtk.Overlay):
         top,bottom=52,h-(self.bar_height if s['footer'] else self.reserve)
         x=self.left+32
         width=max(1,min(800 if s["music"] else 1080,w-x-32))
+        if s.get('musicDestination'):width=min(w-40,800)
         if s['video']:width=w-self.left-32
         x=(w+self.left-width)//2
         if s.get('stats'):x,width=24,w-48
-        pad=0 if s['music'] else 8 if s.get('roomyList') else 24
+        pad=12 if s.get('musicDestination') else 0 if s['music'] else 8 if s.get('roomyList') else 24
         for i,button in enumerate(self.window_buttons):
             button.set_visible(not s['modal'])
             key=3 if i==2 and self.get_toplevel().is_maximized() else i
@@ -902,7 +903,7 @@ class MainControls(Gtk.Overlay):
                     y+=36
                 continue
             if t=='vinyl':
-                y+=max(16,(self.vh-390)//2)
+                y+=max(16,(self.vh-368)//2)
                 self.items.append((cells[0],x+(width-150)//2,y,150,150))
                 y+=174
                 continue
@@ -967,8 +968,23 @@ class MainControls(Gtk.Overlay):
                 for cell,cw in zip(extra,trailing):
                     self.fixed.append((cell,pos+10,top,cw,44))
                     pos+=cw+10
-                top+=46 if s['video'] else 64
+                top+=38 if s.get('videoResults') else 46 if s['video'] else 52 if s.get('musicResults') else 64
                 self.vy,self.vh=top,max(1,bottom-top)
+                continue
+            if t=='musicResults':
+                rh=max(22,cells[0]['size']+10)
+                self.items.append((cells[0],x,y,width,rh))
+                y+=rh+5
+                continue
+            if t=='musicActions':
+                rh=max(24,cells[0]['size']+10)
+                end=x+width
+                for cell in reversed(cells):
+                    cw=min(end-x,self.natural(cell) if cell['kind']=='button' else 30)
+                    if cell['kind']=='label':cw=end-x
+                    end-=cw
+                    self.items.append((cell,end,y,cw,rh))
+                y+=rh+13
                 continue
             if t=='genres':
                 count=min(len(cells),max(1,(width+12)//147))
@@ -981,14 +997,15 @@ class MainControls(Gtk.Overlay):
                 continue
             if t=='chips':
                 pos=0
+                chip=32 if s.get('musicMine') else 36
                 for cell in cells:
                     cw=min(width,self.measure(cell)[0]+28)
                     if pos+cw>width:
                         pos=0
-                        y+=44
-                    self.items.append((cell,x+pos,y,cw,36))
+                        y+=chip+8
+                    self.items.append((cell,x+pos,y,cw,chip))
                     pos+=cw+8
-                y+=48
+                y+=chip+12
                 continue
             if t=='resumeDeck':
                 for cell in cells:
@@ -1153,7 +1170,7 @@ class MainControls(Gtk.Overlay):
             d=dict(c,x=x,y=y+offset+self.sheet_offset,w=w,h=shown,offset=offset,full=h)
             if c['kind']=='music':
                 centers.append(x+w//2)
-                if c['selected']:self.underline=(centers[-1]-14,y+h,28,3)
+                if c['selected']:self.underline=(centers[-1]-14,y+h+1,28,3)
             if c.get('large'):
                 self.wave=(x-w//7,y,w+w*2//7,h)
                 if not self.wave_tick and s['playing'] and not self.reduced:
@@ -1517,7 +1534,7 @@ def media_rects(d,w,h):
         y=0
         for i,line in enumerate(d['lines']):
             height=d['titleHeight'] if not i else line['size']+5
-            line['rect']=[0,y,w,height]
+            line['rect']=[0,y,w,height-(1 if i==0 else 0)]
             y+=height+2
         return
     if d.get('channelEpisode') and not d.get('note'):

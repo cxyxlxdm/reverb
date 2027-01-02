@@ -401,12 +401,28 @@ sealed partial class Reverb
                     }
                 }
                 if (imageKey=="record") {
-                    foreach (var (factor,color) in new[]{(1f,Color.FromArgb(35,37,39)),(.88f,Color.DimGray),
-                        (.84f,Color.FromArgb(25,25,27)),(.4f,accent),(.08f,BackColor)}) {
-                        float size=rect.Width*factor;
-                        using var brush=new SolidBrush(color);
-                        g.FillEllipse(brush,rect.X+(rect.Width-size)/2,rect.Y+(rect.Height-size)/2,size,size);
+                    // MusicRecord 的六段角向渐变，描边和标签随直径缩放。
+                    RectangleF Disc(float ratio){
+                        float side=rect.Width*ratio;
+                        return new(rect.X+(rect.Width-side)/2,rect.Y+(rect.Height-side)/2,side,side);
                     }
+                    using var halo=new SolidBrush(Color.FromArgb(20,accent));
+                    g.FillEllipse(halo,Disc(1));
+                    int[] shades={23,69,23,23,69,23,23};
+                    var vinyl=Disc(.87f);
+                    using var surface=new SolidBrush(Color.Black);
+                    g.FillEllipse(surface,vinyl);
+                    for(int i=0;i<180;i++){
+                        int k=i/30,level=shades[k]+(shades[k+1]-shades[k])*(i%30)/30;
+                        surface.Color=Color.FromArgb(level,level,level);
+                        g.FillPie(surface,vinyl.X,vinyl.Y,vinyl.Width,vinyl.Height,2*i,4);
+                    }
+                    using var groove=new Pen(Color.FromArgb(31,Color.White));
+                    for(int i=4;i<=9;i++)g.DrawEllipse(groove,Disc(.12f+.075f*i));
+                    surface.Color=accent;
+                    g.FillEllipse(surface,Disc(.35f));
+                    surface.Color=Color.FromArgb(23,23,23);
+                    g.FillEllipse(surface,Disc(.075f));
                 } else if (picture!=null) {
                     using var mask=Round(rect.X,rect.Y,rect.Width,rect.Height,N("radius"));
                     var saved=g.Save();
@@ -451,7 +467,7 @@ sealed partial class Reverb
                 g.FillPath(railBrush,rail);
                 g.FillPath(timeBrush,durationBar);
             }
-            if(Flag("fitChoice") || Flag("video") || destination){
+            if(Flag("fitChoice") || Flag("video") || destination && !Flag("discovery")){
                 using var divider=new SolidBrush(Color.FromArgb(31,ink));
                 g.FillRectangle(divider,0,h-1,w,1);
             }
@@ -469,6 +485,9 @@ sealed partial class Reverb
             }
             if (item.TryGetProperty("symbol",out var symbol)) {
                 var rect=BoundsOf(symbol);
+                // GDI+ 默认把整数坐标放在像素中心，空状态的图标和 Cairo 相差半点。
+                var oldOffset = g.PixelOffsetMode;
+                if (Flag("blankSymbol")) g.PixelOffsetMode = PixelOffsetMode.Half;
                 if(Flag("episodePlay")) {
                     using var disk=new SolidBrush(Color.FromArgb(26,ink));
                     g.FillEllipse(disk,(w-30)/2,(h-30)/2,30,30);
@@ -494,6 +513,7 @@ sealed partial class Reverb
                     if (Flag("filled")) g.FillPolygon(fill,line);
                     g.DrawLines(pen,line);
                 }
+                g.PixelOffsetMode = oldOffset;
                 if (item.TryGetProperty("count",out var count))
                     Caption(count.GetString()!,new(rect.Right+3,0,w-rect.Right-3,h),11,count.GetString()=="0"?muted:accent,false,true);
             }

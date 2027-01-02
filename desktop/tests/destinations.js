@@ -93,18 +93,25 @@
       action('recommendedLists').click();
       await ready();
       check($('.episode small').textContent==='7','count');
+      check($('aside').hidden && !$('.musicTabs') && !$('.siteSearch') && $('#heading [data-action=goBack]'),'destination');
       $('.episode').click();await ready();
       check(page().items.length===7,'open');
       action('goBack').click();
       check(page().items.length===3,'back');
+      receive({control:{event:'escape'}});
+      check(!$('aside').hidden && $('.musicTabs') && action('recommendedLists'),'restore-directory');
+      action('recommendedLists').click();await ready();
     }else if(stage==='music-cloud'){
       action('mine').click();
-      $('#content [data-action=cloudPlaylists]').click();
+      $('#tools [data-action=cloudPlaylists]').click();
       await ready();
       check($('.episode').dataset.destination==='personal' && page().items[2].subscribed,'personal');
       $('.episode').click();await ready();
       check(content.textContent.includes(t('trackLimit')),'limit');
       action('goBack').click();
+      action('goBack').click();
+      check(musicTab==='mine' && $('.categoryTabs'),'restore-mine');
+      action('cloudPlaylists').click();await ready();
     }else if(stage==='music-history'){
       const songs=parseCloud(sampleCatalog({op:'songs',fields:{s:''}}).result.songs);
       const video=siteItem('video','BV1000000001','视频');
@@ -124,6 +131,15 @@
       check(document.querySelectorAll('.episode').length===1,'music-favorites');
       state.history=[...songs,video,guide];
       filter('recent');
+      action('songFilter').click();
+      const field=$('.musicBody input');
+      field.value=songs[0].title;field.oninput();
+      check(document.querySelectorAll('.episode').length===1,'filter-history');
+      action('songFilter').click();
+      check(document.querySelectorAll('.episode').length===7,'restore-history');
+      action('selected').click();
+      check(action('allSelected') && action('addList').disabled,'batch-history');
+      action('cancel').click();
       updateControls();
     }else if(stage==='music-mine'){
       check(state.lists.length===3 && state.lists.every(l=>l.items.length===1 && l.online.length===1),'restart');

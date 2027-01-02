@@ -33,7 +33,7 @@ class Preferences(Gtk.Window):
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.add(self.scroll)
-        self.form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9, margin=20, margin_top=17)
+        self.form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9, margin=20, margin_top=18)
         self.scroll.add(self.form)
         self.connect("key-press-event", self.key_pressed)
         self.connect("destroy", self.closed)
@@ -237,7 +237,7 @@ class Preferences(Gtk.Window):
                 if i:
                     card.pack_start(Gtk.Separator(margin_start=10, margin_end=10), False, False, 0)
                 if kind == "slider":
-                    row.set_size_request(-1, 32)
+                    row.set_size_request(-1, 31)
                     card.pack_start(row, False, False, 0)
                     control.set_halign(Gtk.Align.END)
                     control.set_margin_end(10)
