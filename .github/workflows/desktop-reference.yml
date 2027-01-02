@@ -1,0 +1,28 @@
+name: Desktop macOS reference
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/desktop-library-parity']
+    paths: ['desktop/tests/reference/**', '.github/workflows/desktop-reference.yml']
+  pull_request:
+    paths: ['desktop/tests/reference/**', '.github/workflows/desktop-reference.yml']
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Render SwiftUI content using disposable offline data
+        env:
+          REVERB_RUNNER_KIND: ${{ runner.environment }}
+        run: bash desktop/tests/reference/build.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: SwiftUI-reference
+          path: desktop/build/macos-reference/*.png
+          if-no-files-found: error
+          retention-days: 7
