@@ -55,7 +55,7 @@
     localize();
     tab='library';musicTab='online';musicSource='netease';
     const bili=stage.startsWith('bili-');
-    library(bili?'bilibili':'music');
+    if(!stage.startsWith('discover-'))library(bili?'bilibili':'music');
     if(stage.startsWith('discover-')){
       stop();
       state.feeds=[];state.history=[];state.played=[];state.searches=[];
@@ -97,7 +97,7 @@
       };
       tab='discover';discover('');
       await wait(()=>$('.guide')?.dataset.native==='media','first-run');
-      check(!requests&&!videoPages&&!reads,'offline');
+      check(!requests&&!videoPages&&!reads,'offline feed='+requests+' videos='+videoPages+' reads='+reads);
       if(stage==='discover-order'){
         send($('.categoryMenu'),'click');
         await wait(()=>sheet.querySelector('.categoryItem')?.dataset.native==='media','order-window');

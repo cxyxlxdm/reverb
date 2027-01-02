@@ -706,8 +706,18 @@ if __name__ == "__main__":
             run(app, stage)
 
         checks = (BASE / "tests/interaction.js").read_text(encoding="utf8")
-        for stage in ("discover-guide", "discover-resume", "discover-history", "discover-results", "discover-order",
-                      "radio-home", "radio-search", "radio-edit", "queue-library", "queue-sheet", "queue-stop", "channel-detail", "channel-pick", "list-inbox", "list-favorites", "list-downloads", "list-recent",
+        # Searching saves onlineCatalog. Never let a subsequent offline scenario
+        # start a real catalog refresh before the mock transport is mounted.
+        baseline = library.read_bytes()
+        try:
+            for stage in ("discover-guide", "discover-resume", "discover-history", "discover-results", "discover-order"):
+                library.write_text(json.dumps(dict(consent=1, feeds=[], history=[], prefs=dict(onlineCatalog=False))), encoding="utf8")
+                test = checks.replace("INTERACTION_STAGE", stage)
+                (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
+                run(app, stage)
+        finally:
+            library.write_bytes(baseline)
+        for stage in ("radio-home", "radio-search", "radio-edit", "queue-library", "queue-sheet", "queue-stop", "channel-detail", "channel-pick", "list-inbox", "list-favorites", "list-downloads", "list-recent",
                       "local-empty", "bili-login", "music-login", "bili-sms", "bili-refused", "bili-code"):
             test = checks.replace("INTERACTION_STAGE", stage)
             if stage=="queue-library" and (not WINDOWS or
