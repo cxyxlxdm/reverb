@@ -126,9 +126,9 @@ class Preferences(Gtk.Window):
         home.connect("clicked", lambda *_: self.notify("home." + route["id"], None))
         row.pack_end(home, False, False, 0)
 
-    def navigation(self, row, spec, label, control, card):
+    def navigation(self, row, spec, label, control, card, index):
         # 和 Mac 一样让图标、文字和空白处都可以打开编辑器或快捷菜单。
-        custom = spec["key"] == "action.custom"
+        key = spec["key"]
         control.set_relief(Gtk.ReliefStyle.NONE)
         child = control.get_child()
         if child:
@@ -141,7 +141,30 @@ class Preferences(Gtk.Window):
             tint = widget.get_style_context().get_color(widget.get_state_flags())
             Gdk.cairo_set_source_rgba(cr, tint)
             cr.set_line_width(1.25)
-            if custom:
+            if key == "action.aboutApp":
+                cr.arc(12, 12, 7, 0, math.tau)
+                cr.move_to(12, 10)
+                cr.line_to(12, 16)
+                cr.move_to(12, 7)
+                cr.line_to(12, 8.5)
+            elif key == "action.licenseTitle":
+                cr.rectangle(5, 4, 11, 15)
+                for y in (8, 11):
+                    cr.move_to(8, y)
+                    cr.line_to(13, y)
+                cr.new_sub_path()
+                cr.arc(15, 15, 3, 0, math.tau)
+                cr.move_to(17, 17)
+                cr.line_to(20, 20)
+            elif key == "action.privacyTitle":
+                cr.move_to(5, 5)
+                for point in [(12, 3), (19, 5), (19, 12), (16, 17), (12, 20), (8, 17), (5, 12)]:
+                    cr.line_to(*point)
+                cr.close_path()
+                cr.move_to(8, 11)
+                cr.line_to(11, 14)
+                cr.line_to(16, 8)
+            elif key == "action.custom":
                 for x, y in [(9, 8), (15, 12), (9, 16)]:
                     cr.move_to(5, y)
                     cr.line_to(x-1.5, y)
@@ -168,13 +191,15 @@ class Preferences(Gtk.Window):
             text.add(hint)
             row.pack_start(text, True, True, 0)
             control.get_accessible().set_description(spec["hint"])
-        arrow = Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU)
+        arrow = (Gtk.Label(label="↗") if key == "action.privacyTitle" else
+                 Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU))
         arrow.get_style_context().add_class("hint")
         row.pack_end(arrow, False, False, 0)
         control.add(row)
         control.get_style_context().add_class("nav-row")
-        if not custom:
+        if index:
             card.pack_start(Gtk.Separator(margin_start=46, margin_end=10), False, False, 0)
+        if key == "quickAccess":
             control.set_margin_bottom(10)
         card.pack_start(control, False, False, 0)
 
@@ -207,6 +232,11 @@ class Preferences(Gtk.Window):
                     dot.end_index = dot.start_index + len("·".encode())
                     attrs.insert(Pango.attr_letter_spacing_new(-Pango.SCALE // 2))
                     attrs.change(dot)
+                if line["text"].startswith("· ") and any("\u4e00" <= c <= "\u9fff" for c in line["text"]):
+                    # Reduce the advance of the full-width CJK dot without changing line height.
+                    bullet = Pango.attr_font_features_new("halt")
+                    bullet.end_index = len("·".encode())
+                    attrs.insert(bullet)
                 label.set_attributes(attrs)
             label.get_style_context().add_class("article-" + line["style"])
             if line.get("detail"):
@@ -231,6 +261,8 @@ class Preferences(Gtk.Window):
         for child in self.form.get_children():
             child.destroy()
         self.controls.clear()
+        # Let GTK reserve the scrollbar gutter when the article overflows.
+        self.scroll.set_overlay_scrolling(not article)
         self.form.set_spacing(0 if article else 9)
         self.form.set_margin_top(24 if article else 18)
         self.form.set_margin_start(24 if article else 20)
@@ -253,7 +285,8 @@ class Preferences(Gtk.Window):
                     card.pack_start(self.controls[key], False, False, 0)
                     continue
                 row = Gtk.Box(spacing=12, margin_start=10, margin_end=10)
-                navigation = key in ("action.custom", "quickAccess")
+                navigation = key in ("action.custom", "quickAccess", "action.aboutApp",
+                                     "action.privacyTitle", "action.licenseTitle")
                 row.set_size_request(-1, 48 if navigation else 46 if self.editing else 37)
                 label = Gtk.Label(label=spec["label"], xalign=0, wrap=True, max_width_chars=26)
                 row.pack_start(label, True, True, 0)
@@ -296,7 +329,7 @@ class Preferences(Gtk.Window):
                 label.set_mnemonic_widget(control)
                 self.controls[key] = control
                 if navigation:
-                    self.navigation(row, spec, label, control, card)
+                    self.navigation(row, spec, label, control, card, i)
                     continue
                 if i:
                     card.pack_start(Gtk.Separator(margin_start=10, margin_end=10), False, False, 0)

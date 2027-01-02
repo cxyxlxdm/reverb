@@ -121,12 +121,26 @@ const messages = {
   componentNote:['余音桌面版使用以下系统能力和开源组件。右侧列出主要许可，各组件及其依赖的完整许可和版权声明见对应软件包。','桌面版使用以下元件。各元件及其相依項目的授權與著作權聲明請見對應軟體套件。','These components power the desktop app. See their packages for complete licenses and copyright notices, including dependencies.','Voici les composants de la version de bureau. Leurs paquets contiennent les licences et les mentions de droits d’auteur, y compris celles des dépendances.','La aplicación de escritorio usa estos componentes. Sus paquetes incluyen las licencias y los avisos de derechos de autor de cada componente y sus dependencias.'],
   about:['关于与隐私','關於與隱私','About & privacy','À propos et vie privée','Información y privacidad'],
   welcome:['欢迎使用余音','歡迎使用餘音','Welcome to Reverb','Bienvenue dans Reverb','Te damos la bienvenida a Reverb'],
+  searchPrivacy:[
+    '发现页会在本机保留最近 20 个搜索词。点击空白搜索框，可逐条删除或一次清空。选择同时搜索视频时，关键词也会发给哔哩哔哩。查找电台时，Radio Browser 会收到你输入的电台名，浏览热门电台时会收到所选地区。',
+    '探索頁會在本機保留最近 20 個搜尋詞。點選空白搜尋框，可逐筆刪除或一次清空。選擇同時搜尋影片時，關鍵字也會傳給嗶哩嗶哩。搜尋電台時，Radio Browser 會收到輸入的電台名稱，瀏覽熱門電台時會收到所選地區。',
+    'Discover keeps the last 20 searches on this device. Click the empty search field to remove one or clear all. Including videos sends the query to Bilibili too. Radio Browser receives the station name you search for or the selected region when you browse popular stations.',
+    'Découvrir conserve les 20 dernières recherches sur cet appareil. Cliquez dans le champ vide pour en supprimer une ou tout effacer. Inclure les vidéos envoie aussi la recherche à Bilibili. Radio Browser reçoit le nom de la station recherchée ou la région choisie pour les stations populaires.',
+    'Descubrir guarda las últimas 20 búsquedas en este dispositivo. Haz clic en el campo vacío para borrar una o todas. Si incluyes vídeos, la búsqueda también se envía a Bilibili. Radio Browser recibe el nombre de la emisora que buscas o la región elegida al consultar las emisoras populares.'
+  ],
+  accountPrivacy:[
+    '登录由对应平台验证。哔哩哔哩支持扫码或短信登录，网易云音乐支持扫码登录。选择短信登录时，系统浏览器会加载极验的滑块验证。余音将手机号、验证结果和你输入的短信验证码提交给哔哩哔哩。退出账号会删除本机保存的该平台登录凭据。',
+    '登入由對應平台驗證。嗶哩嗶哩支援掃碼或簡訊登入，網易雲音樂支援掃碼登入。選擇簡訊登入時，系統瀏覽器會載入極驗的滑塊驗證。餘音將手機號碼、驗證結果和輸入的簡訊驗證碼提交給嗶哩嗶哩。登出會刪除本機儲存的該平台登入憑證。',
+    'Bilibili and NetEase Cloud Music verify QR sign-ins. Bilibili also supports SMS. If you choose SMS, your browser loads the GeeTest slider. Reverb sends your phone number, verification result and SMS code to Bilibili. Signing out removes the saved session for that service from this device.',
+    'Bilibili et NetEase Cloud Music vérifient les connexions par code QR. Bilibili propose aussi le SMS. Dans ce cas, le navigateur charge le curseur GeeTest. Reverb transmet votre numéro, le résultat de la vérification et le code SMS à Bilibili. La déconnexion supprime la session enregistrée sur cet appareil pour ce service.',
+    'Bilibili y NetEase Cloud Music verifican el acceso por QR. Bilibili también admite SMS. Si eliges SMS, el navegador carga la prueba deslizante de GeeTest. Reverb envía tu número, el resultado de la verificación y el código SMS a Bilibili. Al cerrar sesión se elimina la sesión guardada para ese servicio en este dispositivo.'
+  ],
   privacy:[
-    '订阅、单集列表和播放进度保存在本机。浏览内置清单无需联网。订阅或刷新时直接请求节目源，播放时连接音频站点，站点可看到你的 IP 地址和请求信息。使用 HTTP 时内容未经加密。无需账号，无广告或统计上报。你可以随时在这里撤回同意并清除本地记录。',
-    '訂閱、單集清單和播放進度儲存在本機。瀏覽內建清單無需連網。訂閱或重新整理時直接請求節目來源，播放時連接音訊網站，網站可看到你的 IP 位址和請求資訊。使用 HTTP 時內容未加密。無需帳號，無廣告或統計回報。你可以隨時在這裡撤回同意並清除本機紀錄。',
-    'Subscriptions, episode lists and progress stay on this device. Browsing the built-in catalog works offline. Subscribing or refreshing contacts feed providers. Playing contacts audio hosts. They see your IP and request details. HTTP traffic is unencrypted. No account, ads or analytics. You can withdraw consent and clear local records here.',
-    'Abonnements, épisodes et progression restent sur cet appareil. Le catalogue intégré est hors ligne. Les abonnements et actualisations contactent les fournisseurs de flux, la lecture contacte les hébergeurs audio. Ils voient votre IP et la requête. HTTP est non chiffré. Aucun compte, publicité ou suivi. Vous pouvez retirer votre accord et effacer vos données ici.',
-    'Las suscripciones, los episodios y el progreso se guardan en este dispositivo. El catálogo funciona sin conexión. Al suscribirte o actualizar contactas al proveedor del canal y al reproducir contactas al servidor de audio. Ven tu IP y los datos de la solicitud. HTTP no está cifrado. Sin cuenta, anuncios ni seguimiento. Puedes retirar el consentimiento y borrar tus datos aquí.'
+    '订阅、单集列表和播放进度保存在本机。浏览内置清单无需联网。订阅或刷新时直接请求节目源，播放时连接音频站点，站点可看到你的 IP 地址和请求信息。使用 HTTP 时内容未经加密。无需账号，无广告或统计上报。可在「设置 → 存储 → 隐私政策与数据说明」撤回同意并清除本地记录。',
+    '訂閱、單集清單和播放進度儲存在本機。瀏覽內建清單無需連網。訂閱或重新整理時直接請求節目來源，播放時連接音訊網站，網站可看到你的 IP 位址和請求資訊。使用 HTTP 時內容未加密。無需帳號，無廣告或統計回報。可在「設定 → 儲存空間 → 隱私政策與資料說明」撤回同意並清除本機紀錄。',
+    'Subscriptions, episode lists and progress stay on this device. Browsing the built-in catalog works offline. Subscribing or refreshing contacts feed providers. Playing contacts audio hosts. They see your IP and request details. HTTP traffic is unencrypted. No account, ads or analytics. To withdraw consent and clear local records, open the privacy notice under Storage in Settings.',
+    'Abonnements, épisodes et progression restent sur cet appareil. Le catalogue intégré est hors ligne. Les abonnements et actualisations contactent les fournisseurs de flux, la lecture contacte les hébergeurs audio. Ils voient votre IP et la requête. HTTP est non chiffré. Aucun compte, publicité ou suivi. Pour retirer votre accord et effacer vos données, ouvrez la notice de confidentialité dans les réglages de stockage.',
+    'Las suscripciones, los episodios y el progreso se guardan en este dispositivo. El catálogo funciona sin conexión. Al suscribirte o actualizar contactas al proveedor del canal y al reproducir contactas al servidor de audio. Ven tu IP y los datos de la solicitud. HTTP no está cifrado. Sin cuenta, anuncios ni seguimiento. Para retirar tu consentimiento y borrar tus datos, abre el aviso de privacidad en los ajustes de almacenamiento.'
   ],
   agree:['同意并继续','同意並繼續','Agree and continue','Accepter et continuer','Aceptar y continuar'],
   decline:['暂不同意','暫不同意','Decline','Refuser','Rechazar'],

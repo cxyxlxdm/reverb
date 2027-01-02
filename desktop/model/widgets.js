@@ -173,7 +173,7 @@ function shell(){
   const gate=mount(document.body,'dialog','privacy');
   mount(gate,'h2').dataset.i='consentTitle';
   const copy=mount(gate,'div','consentCopy');
-  for(const k of ['privacy','onlineHelp','providerHelp','readingPrivacy','pairPrivacy','devicesPrivacy','localTools','consentNote'])
+  for(const k of ['privacy','onlineHelp','searchPrivacy','providerHelp','accountPrivacy','readingPrivacy','pairPrivacy','devicesPrivacy','localTools','consentNote'])
     mount(copy,'p').dataset.i=k;
   mount(gate,'div','permission');
   for(const k of ['readPolicy','decline','agree'])

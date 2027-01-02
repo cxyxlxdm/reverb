@@ -307,7 +307,7 @@ sealed partial class Reverb
         }
 
         // 原生按钮保留 Tab、空格与读屏语义。整行共享一次点击，图标不单独抢焦点。
-        void NavigationButton(Button button, string title, string? hint)
+        void NavigationButton(Button button, string key, string title, string? hint)
         {
             button.Text = "";
             button.AccessibleDescription=hint;
@@ -318,7 +318,20 @@ sealed partial class Reverb
                 g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
                 using var pen=new Pen(navTint,Math.Max(1,DeviceDpi/96f * 1.4f));
                 int mid=button.Height/2;
-                if(hint==null){
+                if(key=="action.aboutApp"){
+                    g.DrawEllipse(pen,Px(15),mid-Px(7),Px(14),Px(14));
+                    g.DrawLine(pen,Px(22),mid-Px(2),Px(22),mid+Px(4));
+                    g.DrawLine(pen,Px(22),mid-Px(5),Px(22),mid-Px(4));
+                }else if(key=="action.licenseTitle"){
+                    g.DrawRectangle(pen,Px(15),mid-Px(8),Px(11),Px(15));
+                    foreach(int dy in new[]{-4,-1})g.DrawLine(pen,Px(18),mid+Px(dy),Px(23),mid+Px(dy));
+                    g.DrawEllipse(pen,Px(22),mid,Px(6),Px(6));
+                    g.DrawLine(pen,Px(27),mid+Px(5),Px(30),mid+Px(8));
+                }else if(key=="action.privacyTitle"){
+                    Point P(int x,int y)=>new(Px(22+x),mid+Px(y));
+                    g.DrawPolygon(pen,new[]{P(-7,-7),P(0,-9),P(7,-7),P(7,0),P(4,5),P(0,8),P(-4,5),P(-7,0)});
+                    g.DrawLines(pen,new[]{P(-4,-1),P(-1,2),P(4,-4)});
+                }else if(hint==null){
                     for(int i=0;i<3;i++){
                         int y=mid+Px(4)*(i-1), x=Px(i==1?25:19);
                         g.DrawLine(pen,Px(15),y,x-Px(2),y);
@@ -332,7 +345,10 @@ sealed partial class Reverb
                 int right=button.Width-Px(12);
                 var muted=BackColor.GetBrightness()<.5f?Color.LightGray:Color.DimGray;
                 pen.Color=muted;
-                g.DrawLines(pen,new Point[]{new(right-Px(4),mid-Px(4)),new(right,mid),new(right-Px(4),mid+Px(4))});
+                if(key=="action.privacyTitle"){
+                    g.DrawLine(pen,right-Px(9),mid+Px(5),right,mid-Px(4));
+                    g.DrawLines(pen,new Point[]{new(right-Px(8),mid-Px(4)),new(right,mid-Px(4)),new(right,mid+Px(4))});
+                }else g.DrawLines(pen,new Point[]{new(right-Px(4),mid-Px(4)),new(right,mid),new(right-Px(4),mid+Px(4))});
                 var format=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|
                     TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter;
                 int left=Px(46),width=right-left-Px(14);
@@ -353,6 +369,31 @@ sealed partial class Reverb
             }
             control.SizeChanged+=(_,_)=>Clip();
             Clip();
+        }
+
+        // GDI adds external leading to every wrapped line. Keep its word breaks
+        // and accessibility text, drawing each line in the callout's line box.
+        sealed class ArticleLabel : Label
+        {
+            public int LineHeight, Pitch;
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                if(SystemInformation.HighContrast){base.OnPaint(e);return;}
+                var g=e.Graphics;
+                g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                if(Pitch<=0 || Pitch>=LineHeight || Height<=LineHeight){base.OnPaint(e);return;}
+                int inset=(LineHeight-Pitch)/2;
+                int count=1+(Height-LineHeight)/Pitch;
+                for(int i=0;i<count;i++){
+                    var state=g.Save();
+                    int top=i==0?0:i*Pitch+inset;
+                    int bottom=i==count-1?Height:(i+1)*Pitch+inset;
+                    g.SetClip(new Rectangle(0,top,Width,bottom-top),System.Drawing.Drawing2D.CombineMode.Intersect);
+                    TextRenderer.DrawText(g,Text,Font,new Rectangle(0,i*(Pitch-LineHeight),Width,count*LineHeight),
+                        ForeColor,TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.PreserveGraphicsClipping);
+                    g.Restore(state);
+                }
+            }
         }
 
         void BuildArticle(JsonElement article)
@@ -388,7 +429,7 @@ sealed partial class Reverb
             foreach(var line in article.GetProperty("lines").EnumerateArray()){
                 string style=line.GetProperty("style").GetString()!;
                 string text=line.GetProperty("text").GetString()!;
-                var label=new Label {
+                var label=new ArticleLabel {
                     TextAlign=ContentAlignment.MiddleLeft, UseMnemonic=false,
                     Text=style=="title"?text.Replace(" · ","\u2009·\u2009"):text,
                     Tag=style switch {"title"=>26, "body"=>15, "caption"=>13, _=>16},
@@ -440,11 +481,17 @@ sealed partial class Reverb
                     bool license=articleKey=="action.licenseTitle";
                     int baseline=SystemInformation.HighContrast || line.Font==articleTitle || line.Font==body?0:
                         line.Font==captionFont?(license?0:Px(1)):line.Font==heading && !license?0:Px(2);
+                    if(!SystemInformation.HighContrast && !license && line.Font==sceneFont &&
+                        label is ArticleLabel callout && single>box && measured%single==0){
+                        callout.LineHeight=single;
+                        callout.Pitch=box;
+                        measured=single+(measured/single-1)*box;
+                    }
                     line.Bounds=new Rectangle(Px(22),y-leading+baseline,available,measured);
                     int extra=Math.Max(0,measured-single);
                     // Absorb GDI's additional leading in the following paragraph
                     // gap, never inside the label's native hit or drawing area.
-                    if(!SystemInformation.HighContrast && extra>0 && (line.Font==sceneFont || line.Font==captionFont)){
+                    if(!SystemInformation.HighContrast && extra>0 && (license && line.Font==sceneFont || line.Font==captionFont)){
                         int allowance=license && line.Font==sceneFont?1:3;
                         extra-=Math.Min(Px(allowance),Math.Max(0,single-box)*(measured/single-1));
                     }
@@ -491,9 +538,10 @@ sealed partial class Reverb
                     foreach (var row in rows.EnumerateArray()) {
                         var key = row.GetProperty("key").GetString()!;
                         var label = row.GetProperty("label").GetString()!;
-                        bool navigation = key is "quickAccess" or "action.custom";
+                        bool navigation = key is "quickAccess" or "action.custom" or "action.aboutApp"
+                            or "action.privacyTitle" or "action.licenseTitle";
                         int height = key switch {
-                            "scene"=>66, "quickAccess"=>58, "action.custom"=>48, "fontScale"=>58,
+                            "scene"=>66, "quickAccess"=>58, "action.custom" or "action.aboutApp" or "action.privacyTitle" or "action.licenseTitle"=>48, "fontScale"=>58,
                             _=>editLayout?46:37
                         };
                         var line = new Panel { Bounds = new Rectangle(margin, y, width, Px(height)),
@@ -563,7 +611,7 @@ sealed partial class Reverb
                                 } else button.Click += (_, _) => notify(key, null);
                                 if(navigation){
                                     if(key=="quickAccess")line.Padding=new Padding(0,0,0,Px(10));
-                                    NavigationButton(button,label,row.TryGetProperty("hint",out var hint)?hint.GetString():null);
+                                    NavigationButton(button,key,label,row.TryGetProperty("hint",out var hint)?hint.GetString():null);
                                 }
                                 control = button;
                                 break;

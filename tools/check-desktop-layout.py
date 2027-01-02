@@ -100,14 +100,18 @@ def measure(image, key):
                     firstLine=top(77, 116, 20, 240), policy=top(h-52, h-15, 20, 220),
                     accept=h-66+buttons[-1][0])
     if key == 'about':
-        lines = [(a, b) for a, b in spans(ink[:215, 14:235].any(axis=1)) if b-a >= 6]
+        lines = [(a, b) for a, b in spans(ink[:301, 14:235].any(axis=1)) if b-a >= 6]
         # Check the gap before the first section as well. A missing version or
         # registration line must not pass by shifting later captions up a slot.
-        if len(lines) < 6 or lines[0][1]-lines[0][0] < 16 or lines[4][0]-lines[3][1] < 14:
+        # In the fixed Chinese capture the introduction wraps once. Check
+        # actual line positions as well as gaps between the feature entries.
+        if len(lines) < 13 or lines[0][1]-lines[0][0] < 16 or lines[4][0]-lines[3][1] < 14:
             raise ValueError('missing app or section heading')
         title, slogan, version, registration, intro = [a for a, b in lines[:5]]
         return dict(title=title, slogan=slogan, version=version, registration=registration,
-                    intro=intro, firstLine=lines[5][0])
+                    intro=intro, firstLine=lines[5][0], introPitch=lines[6][0]-lines[5][0],
+                    features=lines[7][0], searchFeature=lines[9][0], searchWrap=lines[10][0],
+                    videoFeature=lines[11][0], videoWrap=lines[12][0])
     if key == 'licenses':
         # 说明和组件名按平台变化。依据实际行数定位首段后的分组间距。
         lines = [(a, b) for a, b in spans(ink[:210, 12:360].any(axis=1)) if b-a >= 5]

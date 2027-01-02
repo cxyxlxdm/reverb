@@ -27,6 +27,9 @@
       await pause();
       check(locale===(index?index-1:systemLocale) && language.selectedIndex===index,'locale');
       for(const el of privacy.querySelectorAll('[data-i]'))check(el.textContent===t(el.dataset.i),'copy');
+      const summary=$('#consentCopy').querySelectorAll('p[data-i]').map(el=>el.textContent);
+      check(summary.includes(t('accountPrivacy')) && summary.includes(t('searchPrivacy')) &&
+        t('searchPrivacy').includes('Radio Browser') && t('accountPrivacy').includes(locale<2?['极验','極驗'][locale]:'GeeTest'),'disclosures');
       check(state.prefs.onlineCatalog===(stage==='privacy-bottom') && state.prefs.art===state.prefs.onlineCatalog,'permissions');
     }
     receive({control:{event:'escape'}});

@@ -38,6 +38,23 @@
     check(root.map(r=>r.key).join()==='action.aboutApp,action.privacyTitle,action.licenseTitle,versionLabel','order');
     check(root.at(-1).value===desktopVersion(),'version');
     check(await settings()==='opened','settings');
+    preferenceEvent({key:'action.consentTitle'});
+    check(sheet.open && !preferencesOpen && sheet.querySelector('[data-action=clear]') &&
+      sheet.querySelectorAll('p').map(p=>p.textContent).join()===
+      $('#consentCopy').querySelectorAll('p[data-i]').filter(p=>p.dataset.i!=='consentNote').map(p=>p.textContent).join(),
+      'offline summary');
+    sheet.close();
+    check(await settings()==='opened','settings after summary');
+    const host=call;
+    let opened=0;
+    call=async(op,data='')=>{
+      if(op!=='privacyPolicy'||data!=='')throw Error('unexpected '+op);
+      opened++;
+    };
+    preferenceEvent({key:'action.privacyTitle'});
+    await pause();
+    call=host;
+    check(opened===1 && preferencesOpen && !sheet.open && !settingsPage && root[1].hint===t('policyHint'),'policy');
     preferenceEvent({key:'action.aboutApp'});
     check(await settings()==='updated' && settingsPage==='aboutApp','about');
     document.title='TEST-ARTICLE-BACK';

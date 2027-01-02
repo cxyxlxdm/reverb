@@ -159,12 +159,18 @@ class LayoutChecks(unittest.TestCase):
     def test_settings_articles(self):
         ref = np.full((680, 520, 3), 255, dtype=np.int16)
         screen = np.zeros((659, 536, 3), dtype=np.int16)
-        for top, height in [(27, 20), (54, 12), (73, 10), (88, 10), (121, 13), (143, 12), (158, 12)]:
+        for top, height in [(27, 20), (54, 12), (73, 10), (88, 10), (121, 13), (143, 12), (158, 12),
+                            (193, 13), (215, 12), (236, 12), (251, 12), (272, 12), (287, 12)]:
             ref[top:top+height, 24:220] = 20
         screen[60:651, 8:528] = ref[:591]
         _, host = layout['contents'](screen, ref, 'about', False)
         self.assertEqual(layout['measure'](host, 'about'),
-                         dict(title=27, slogan=54, version=73, registration=88, intro=121, firstLine=143))
+                         dict(title=27, slogan=54, version=73, registration=88, intro=121, firstLine=143,
+                              introPitch=15, features=193, searchFeature=236, searchWrap=251,
+                              videoFeature=272, videoWrap=287))
+        host[250:266] = np.roll(host[250:266], 2, axis=0)
+        self.assertEqual(layout['measure'](host, 'about')['searchWrap'], 253)
+        self.assertEqual(layout['measure'](host, 'about')['videoFeature'], 272)
         with self.assertRaises(ValueError):
             layout['contents'](screen, ref[:620], 'licenses', False)
         host[88:98] = 255

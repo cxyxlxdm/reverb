@@ -339,7 +339,7 @@ async function clearData(all) {
 }
 // One writable library in the main window. The OS form receives labels and preference
 // values only. Its events are resolved against the current control definitions.
-let preferencesOpen=false, lastPreferences='', settingsPage='';
+let preferencesOpen=false, lastPreferences='', settingsPage='', preferencesClosing;
 function desktopVersion(){return desktopTag.replace(/^desktop-v/,'');}
 
 function settingsArticle(page){
@@ -434,7 +434,13 @@ function preferenceModel() {
   group('storageGroup',[info('downloads',(state.downloads.reduce((n,e)=>n+e.size,0)/1048576).toFixed(1)+' MiB'),
     link('clearReadings',()=>confirmAction('clearReadings',async()=>{
       try {await readingFile('clear');transcriptCache.clear();notice('done');} catch {notice('storage');}
-    })),link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
+    })),link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false))),
+    link('consentTitle',()=>{
+      const copy=Array.from($('#consentCopy').querySelectorAll('p[data-i]'))
+        .filter(el=>el.dataset.i!=='consentNote').map(el=>node('p',t(el.dataset.i)));
+      modal('consentTitle',...copy,command('readPolicy',readPolicy),
+        command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
+    })]);
   group('features',[toggle('onlineCatalog'),toggle('autoRefresh'),toggle('art'),toggle('radio'),toggle('music'),toggle('bilibili')]);
   group('updates',[toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true))]);
   function article(key){
@@ -442,11 +448,11 @@ function preferenceModel() {
     handlers.set(action,()=>{settingsPage=key;return settings(false);});
     return {key:action,label:t(key),kind:'action'};
   }
-  group('aboutSection',[article('aboutApp'),link('privacyTitle',()=>{
-    modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),node('p',t('devicesPrivacy')),node('p',t('localTools')),
-      command('readPolicy',readPolicy),
-      command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
-  }),article('licenseTitle'),info('versionLabel',desktopVersion())]);
+  // Opening the public policy leaves the independent settings window in place.
+  handlers.set('action.privacyTitle',readPolicy);
+  group('aboutSection',[article('aboutApp'),
+    {key:'action.privacyTitle',label:t('privacyTitle'),hint:t('policyHint'),kind:'action'},
+    article('licenseTitle'),info('versionLabel',desktopVersion())]);
   const model=settingsPage?{handlers:new Map([['cancel',()=>{settingsPage='';return settings(false);}]]),groups:[]}:
     navEditor?editorModel():{handlers,groups};
   return {handlers:model.handlers,form:{windowLabels:windowLabels(),title:t(settingsPage||(navEditor?'custom':'settings')),
@@ -470,9 +476,16 @@ function closePreferences() {
   preferencesOpen=false;
   lastPreferences='';
   if (typeof bridge==='undefined') return $('#previewSettings')?.close();
-  return call('preferences','close').catch(()=>notice('storage'));
+  if (!preferencesClosing) {
+    preferencesClosing=call('preferences','close').catch(()=>notice('storage'))
+      .finally(()=>{preferencesClosing=undefined;});
+  }
+  return preferencesClosing;
 }
 async function settings(raise=true) {
+  // Native close animations can outlive a quick dismissal of the next sheet.
+  // Wait for the old window's closed event before creating a new one.
+  if(raise && preferencesClosing)await preferencesClosing;
   if (!state.consent || !raise && !preferencesOpen) return;
   const {form}=preferenceModel(),payload=JSON.stringify(form);
   if (!raise && payload===lastPreferences) return;
