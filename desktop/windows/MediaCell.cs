@@ -336,7 +336,7 @@ sealed partial class Reverb
                 int side=Math.Min(w,h)-2;
                 g.FillEllipse(circle,(w-side)/2,(h-side)/2,side,side);
             }
-            if (highlight>0 && role!="tile" || Flag("picked") || role=="action") {
+            if (highlight>0 && role!="tile" && !Flag("passive") || Flag("picked") || role=="action") {
                 using var path=Round(0,1,w,h-2,10);
                 using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("picked")?30:role=="action"?15:(int)(15*highlight),
                     Flag("primary") ? solid : Flag("picked") || role=="action" ? accent : ink));
@@ -436,14 +436,23 @@ sealed partial class Reverb
                 using var arrow=new Pen(Color.FromArgb(191,muted),1.6f);
                 g.DrawLines(arrow,new Point[]{new(w-12,h/2-5),new(w-7,h/2),new(w-12,h/2+5)});
             }
-            if(Flag("video") || destination){
+            if(item.TryGetProperty("listenRatio",out var listenRatio)){
+                float filledWidth=Math.Max(6,w*listenRatio.GetSingle());
+                using var rail=Round(0,h-10,w,10,5);
+                using var durationBar=Round(0,h-10,filledWidth,10,Math.Min(5,filledWidth/2));
+                using var railBrush=new SolidBrush(Color.FromArgb(20,ink));
+                using var timeBrush=new SolidBrush(accent);
+                g.FillPath(railBrush,rail);
+                g.FillPath(timeBrush,durationBar);
+            }
+            if(Flag("fitChoice") || Flag("video") || destination){
                 using var divider=new SolidBrush(Color.FromArgb(31,ink));
                 g.FillRectangle(divider,0,h-1,w,1);
             }
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    sub?muted:Flag("current")||part=="time"?accent:ink,!sub&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub);
+                    line.TryGetProperty("accent",out _)?accent:sub?muted:Flag("current")||part=="time"?accent:ink,!sub&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");

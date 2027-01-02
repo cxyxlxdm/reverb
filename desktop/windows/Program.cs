@@ -249,7 +249,7 @@ sealed partial class Reverb : ReverbWindow
                     break;
                 case "files" when consent:
                     value = JsonSerializer.Serialize(Directory.EnumerateFiles(Media)
-                        .Where(p => AudioFormats.Contains(Path.GetExtension(p)) && !File.GetAttributes(p).HasFlag(FileAttributes.ReparsePoint))
+                        .Where(p => AudioFormats.Contains(Path.GetExtension(p)) && !File.GetAttributes(p).HasFlag(FileAttributes.ReparsePoint) && new FileInfo(p).Length > 0)
                         .ToDictionary(p => Path.GetFileName(p), p => new Uri(p).AbsoluteUri));
                     break;
                 case "delete" when consent:

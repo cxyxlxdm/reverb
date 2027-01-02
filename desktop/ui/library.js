@@ -1,7 +1,7 @@
 'use strict';
 
 let mineSource='favorites';
-let hideFinished=false, range='all', budget=0, onlyOffline=false, musicTab='online', playlist='', busy=false;
+let hideFinished=false, range='all', onlyOffline=false, musicTab='online', playlist='', busy=false;
 const jobs=new Map();
 const allEpisodes=()=>unique(state.feeds.flatMap(feedEntries),'media').sort((a,b)=>b.date-a.date);
 const duration=e=>String(e.total||e.duration||0).split(':').reduce((n,p)=>n*60+Number(p),0);
@@ -184,7 +184,11 @@ function selectableEpisodes(entries,parent=content,search=null) {
     drawn=Math.max(drawn,box.querySelectorAll('.episode').length);
     visible=entries.filter(e=>(!selecting||!e.live)&&matches(filter.value,e.title,search?'':e.show));
     visible.roomy=true;
-    if(view==='inbox')visible.inbox=true;
+    if(view==='inbox'){
+      visible.inbox=true;
+      const filters=content.querySelector('.inboxFilters');
+      if(filters)filters.hidden=selecting;
+    }
     if(entries.channel)visible.channel=entries.channel;
     if(entries.shelf)visible.shelf=entries.shelf;
     box.replaceChildren();
@@ -354,13 +358,12 @@ function inbox() {
     return;
   }
   const offline=command('offline',()=>{onlyOffline=!onlyOffline;inbox();},onlyOffline?'active':'');
-  const limits=picker([['0',t('budget')],...[10,20,30,45,60].map(n=>[n,n+' '+t('minutes')])],budget,v=>{budget=+v;inbox();},'budget');
-  const entries=allEpisodes().filter(e=>{
-    const left=duration(e)-(findEntry(state.history,e)?.position||0);
-    return (!hideFinished || !state.played.includes(e.media)) && (!onlyOffline || localUri(e)) && (!budget || (left>0 && left<=budget*60*parseFloat(state.prefs.speed)));
-  });
+  const all=allEpisodes();
+  const entries=all.filter(e=>(!hideFinished || !state.played.includes(e.media)) && (!onlyOffline || localUri(e)));
+  const fit=command('fitTime',timeBudgetSheet);
+  fit.hidden=!all.length;
   const unfinished=command('unplayedOnly',()=>{hideFinished=!hideFinished;inbox();},hideFinished?'active':'');
-  const filters=group(limits,unfinished,offline);
+  const filters=group(fit,unfinished,offline);
   filters.classList.add('inboxFilters');
   content.append(filters);
   if (entries.length) selectableEpisodes(entries);

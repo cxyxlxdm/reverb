@@ -313,16 +313,17 @@ sealed partial class Reverb
             searchBox=Rectangle.Empty;
             int y0=52,bottom=h-(foot.Count>0?barHeight:reserve),pad=24;
             int width=Math.Max(1,Math.Min(Flag(frame,"music")?800:1080,w-leftWidth-64)),x=(w+leftWidth-width)/2;
+            if(Flag(frame,"stats")){width=w-48;x=24;}
             if(Flag(frame,"video")){width=w-leftWidth-32;x=leftWidth+16;}
             isPlayer=Str(frame,"modal")=="playerWindow";
             void Fixed(JsonNode? c,int a,int b,int cw,int ch)=>cells.Add((c!,new(a,b,cw,ch),true));
             bool sharing=Flag(frame,"posterSheet"),assigning=Flag(frame,"trackLists");
             string login=Str(frame,"login");
             if(Str(frame,"modal")!="") {
-                width=Math.Min(w-32,login=="netease"?360:login!=""?420:Flag(frame,"replaySheet")?460:Flag(frame,"categoryEditor")?380:Flag(frame,"stationEditor")?460:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
-                int height=Math.Min(h-24,login!=""?Num(frame,"loginHeight"):Flag(frame,"replaySheet")?500:Flag(frame,"categoryEditor")?480:Flag(frame,"stationEditor")?344:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
+                width=Math.Min(w-32,login=="netease"?360:login!=""?420:Flag(frame,"fitSheet")?470:Flag(frame,"replaySheet")?460:Flag(frame,"categoryEditor")?380:Flag(frame,"stationEditor")?460:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
+                int height=Math.Min(h-24,login!=""?Num(frame,"loginHeight"):Flag(frame,"fitSheet")?570:Flag(frame,"replaySheet")?500:Flag(frame,"categoryEditor")?480:Flag(frame,"stationEditor")?344:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
                 modal=new((w-width)/2,(h-height)/2,width,height);
-                int inset=login!=""?Num(frame,"loginInset"):12, horizontal=login!=""?inset:18;
+                int inset=login!=""?Num(frame,"loginInset"):Flag(frame,"fitSheet")?20:12, horizontal=login!=""||Flag(frame,"fitSheet")?inset:18;
                 y0=modal.Y+inset;bottom=modal.Bottom-inset;x=modal.X+horizontal;width-=2*horizontal;pad=0;
             } else {
                 var header=frame["header"]!.AsArray();
@@ -386,6 +387,19 @@ sealed partial class Reverb
                 var list=row!["cells"]!.AsArray();
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
+                if(type=="fitControls"){
+                    int controlHeight=Str(list[0]!,"kind")=="range"?26:32;
+                    int right=x+width;
+                    for(int i=list.Count-1;i>0;i--){
+                        int cw=Natural(list[i]!);
+                        Fixed(list[i],right-cw,y0,cw,controlHeight);
+                        right-=cw+6;
+                    }
+                    Fixed(list[0],x,y0,Math.Max(1,right-x),controlHeight);
+                    y0+=controlHeight+8;
+                    clip=new(x,y0,width,Math.Max(1,bottom-y0));
+                    continue;
+                }
                 if(Flag(frame,"stationEditor") && Str(list[^1]!,"action")=="save")y=Math.Max(y,clip.Height-46);
                 if(Flag(frame,"categoryEditor") && Str(list[^1]!,"action")=="done"){
                     int right=x+width;
@@ -574,6 +588,22 @@ sealed partial class Reverb
                 if(list.Any(i=>Flag(i!,"channelEpisode")))rh=Math.Max(85,Num(c,"size")*2+59);
                 var note=list.FirstOrDefault(v=>Flag(v!,"note"));
                 if(note!=null)rh=Num(note,"noteHeight");
+                if(Flag(c,"statsEmpty")){
+                    rh=40;
+                    y=Math.Max(0,(clip.Height-76)/2);
+                }
+                if(c["listenRatio"]!=null){
+                    rh=58;
+                    c["durationWidth"]=Measure(c["lines"]![1]!)+3;
+                }
+                if(Flag(c,"fitChoice")){
+                    var fitLines=c["lines"]!.AsArray();
+                    var headline=fitLines[0]!;
+                    headline["strong"]=true;
+                    int fitTitle=(Num(headline,"size")+6)*(Measure(headline)>width?2:1);
+                    c["titleHeight"]=fitTitle;
+                    rh=fitTitle+Num(fitLines[1]!,"size")+Num(fitLines[2]!,"size")+32;
+                }
                 if(Flag(c,"replayEntry"))rh=44;
                 if(Flag(c,"categoryItem"))rh=36;
                 if(Flag(c,"searchAgain"))rh=40;
@@ -619,12 +649,12 @@ sealed partial class Reverb
                 int pos=x+((type=="single"||type=="center")?(avail-widths.Sum())/2:0);
                 for(int i=0;i<list.Count;i++){
                     var cell=list[i]!;
-                    int ch=Str(cell,"role")=="symbol"&&!Flag(cell,"big")?Math.Min(rh,numbered?44:34):rh;
+                    int ch=Str(cell,"role")=="symbol"&&!Flag(cell,"big")&&!Flag(cell,"statsEmpty")?Math.Min(rh,numbered?44:34):rh;
                     cells.Add((cell,new(pos,y+(rh-ch)/2,widths[i],ch),false));
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
-                y+=rh+(login!=""?Num(row,"loginGap"):numbered || video || isDestination || note!=null?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
+                y+=rh+(login!=""?Num(row,"loginGap"):c["listenRatio"]!=null?18:numbered || video || isDestination || note!=null?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
             }
             if(loginStart>=0 && y<clip.Height) {
                 for(int i=loginStart;i<cells.Count;i++) {
@@ -700,7 +730,7 @@ sealed partial class Reverb
         bool tile=Str(d,"role")=="tile";
         int lead=0;
         if(d["strokes"]!=null){
-            int size=Flag(d,"big")?32:Flag(d,"trackAction")?15:19;
+            int size=Flag(d,"statsEmpty")?40:Flag(d,"big")?32:Flag(d,"trackAction")?15:19;
             int x=Str(d,"role")=="row"||d["count"]!=null?4:(w-size)/2;
             if(Str(d,"role")=="genre"){x=w-39;size=22;}
             if(Str(d,"role")=="disclosure"){x=w-16;size=16;}
@@ -719,9 +749,21 @@ sealed partial class Reverb
             d["radius"]=Math.Min(Num(d,"radius"),side/2);
             lead+=side+(Flag(d,"channelEpisode")?16:12);
         }
+        if(d["listenRatio"]!=null){
+            if(d["art"]!=null)d["image"]=new JsonArray(0,0,40,40);
+            lead=d["art"]!=null?52:0;
+            int duration=Num(d,"durationWidth");
+            d["lines"]![0]!["rect"]=new JsonArray(lead,8,Math.Max(1,w-lead-duration-8),24);
+            d["lines"]![1]!["rect"]=new JsonArray(w-duration,9,duration,22);
+            return;
+        }
         int index=0;
         foreach(var line in d["lines"]!.AsArray()){
-            if(Flag(d,"note")){
+            if(Flag(d,"fitChoice")){
+                int title=Num(d,"titleHeight");
+                int start=index==0?0:title+4+(index==2?Num(d["lines"]![1]!,"size")+9:0);
+                line!["rect"]=new JsonArray(0,start,w,index==0?title:Num(line!,"size")+5);
+            }else if(Flag(d,"note")){
                 int left=d["order"]!=null?34:0;
                 int title=Num(d["lines"]![0]!,"size")*2+10;
                 int sub=Num(d["lines"]![1]!,"size")+5;

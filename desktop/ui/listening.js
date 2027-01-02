@@ -39,39 +39,41 @@ function durationLabel(seconds) {
   const whole=Math.round(seconds);
   return whole<3600?time(whole):Math.floor(whole/3600)+':'+time(whole%3600).padStart(5,'0');
 }
-let statsMode='';
-function listeningPage(heading) {
-  const mode=statsMode || (state.listenStats.length?'channel':'byDay');
-  heading.append(group(...['channel','byDay'].map(k=>command(k,()=>{
-    statsMode=k;refreshView();
-  },mode===k?'active':''))));
+let statsMode='channel',statsRange='all';
+function listeningPage(heading){
+  const daily=statsMode==='byDay';
+  const toggle=action(daily?'channel':'byDay',daily?'stats':'clock',()=>{
+    statsMode=daily?'channel':'byDay';
+    library('stats');
+  });
+  $('#tools').append(toggle);
   let data;
-  if (mode==='byDay') {
-    heading.append(keys(['all','week','month'],range,v=>{range=v;refreshView();},'filter'));
-    data=state.stats.filter(s=>range==='all'||s.date>=day(new Date(period(range))));
-  } else {
+  if(daily){
+    heading.append(keys(['all','week','month'],statsRange,v=>{statsRange=v;refreshView();},'filter'));
+    data=state.stats.filter(s=>statsRange==='all'||s.date>=day(new Date(period(statsRange))));
+    if(data.length)content.append(node('h1',durationLabel(data.reduce((n,item)=>n+item.seconds,0))),node('small',t('dayHelp')));
+  }else{
     data=state.listenStats.map(item=>({...item,seconds:listenedMs(item)/1000}))
-      .sort((a,b)=>b.seconds-a.seconds);
+      .filter(c=>c.seconds>0).sort((a,b)=>b.seconds-a.seconds);
   }
-  if (!data.length) return content.append(node('p',t('emptyStats')));
-  const total=data.reduce((n,item)=>n+item.seconds,0);
-  content.append(node('h1',durationLabel(total)),node('small',t(mode==='channel'?'channelHelp':'dayHelp')));
-  const list=node('div','','listening');
+  if(!data.length){
+    const empty=node('div','','localEmpty');
+    const icon=node('span','','statsEmpty');
+    icon.append(glyph('stats'));
+    empty.append(icon,node('p',t('emptyStats')));
+    return content.append(empty);
+  }
   const max=data.reduce((n,c)=>Math.max(n,c.seconds),1);
-  for (const item of data) {
-    const bar=node('progress');
-    bar.max=max;
-    bar.value=item.seconds;
+  const feeds=new Map(state.feeds.map(f=>[f.source,f]));
+  for(const item of data){
     const title=item.date||item.title||t('unknownChannel');
-    bar.setAttribute('aria-label',title);
-    const body=node('div');
-    body.append(row(node('strong',title),node('span',durationLabel(item.seconds))),bar);
-    const line=node('div','','statLine');
-    if (!item.date) line.append(artwork({title,art:item.artworkUrl}));
-    line.append(body);
-    const feed=state.feeds.find(f=>f.source===item.feedUrl);
-    if (feed) line.append(action('expand','right',()=>openFeed(feed)));
-    list.append(line);
+    const total=daily?durationLabel(item.seconds):episodeDuration(item.seconds);
+    const feed=!daily&&feeds.get(item.feedUrl);
+    const line=feed?button('',()=>openFeed(feed),'record statLine'):node('span','','record statLine');
+    line.ratio=Math.max(0,item.seconds/max);
+    line.setAttribute('aria-label',title+' · '+total);
+    if(!daily)line.append(artwork({title,art:item.artworkUrl}));
+    line.append(node('strong',title),node('small',total));
+    content.append(line);
   }
-  content.append(list);
 }
