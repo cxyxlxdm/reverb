@@ -1,0 +1,155 @@
+"""对比 Desktop preview 与 SwiftUI-reference 的离线截图。
+
+按工作流原图的 1 倍尺寸测量。Pillow 和 NumPy 仅供开发机使用。
+不缩放、不按内容自动对齐，以免掩盖整页偏移。
+"""
+import argparse
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+SYSTEMS = ('ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2025', 'windows-11-arm')
+PAGES = ('preferences', 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
+         'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
+         'inbox-empty', 'subscriptions-empty', 'favorites-empty', 'downloads-empty',
+         'recent-empty', 'notes-empty', 'stamps-empty', 'stats-empty')
+
+
+def read(path):
+    with Image.open(path) as image:
+        return np.array(image.convert('RGB'), dtype=np.int16)
+
+
+def contents(screen, reference, key, linux):
+    # smoke.py 在 Xvfb 截取含 5 点边框的整屏，Windows 仅截窗口。独立设置窗另算标题栏。
+    expected = (900, 1360) if linux else (659, 536) if key == 'preferences' else (690, 994)
+    if screen.shape[:2] != expected:
+        raise ValueError(f'unexpected screenshot size {screen.shape[:2]}, expected {expected}')
+    h, w = reference.shape[:2]
+    pad = 5 if linux else 0
+    width, height = (1240, 860) if linux else (994, 690)
+    if key == 'preferences':
+        x, y = (365, 150) if linux else (8, 60)
+        h = 620 if linux else 591
+    elif key in ('bili-sms', 'fit-time'):
+        x, y = pad + (width-w)//2, pad + (height-h)//2
+    else:
+        if w not in (width, width-209) or h != height-52:
+            raise ValueError('unexpected SwiftUI content dimensions')
+        x, y = pad + width-w, pad + 52
+    host = screen[y:y+h, x:x+w]
+    if host.shape != reference[:h].shape:
+        raise ValueError('incomplete capture')
+    return reference[:h], host
+
+
+def spans(mask):
+    edges = np.flatnonzero(np.diff(np.r_[0, mask, 0]))
+    return list(zip(edges[::2], edges[1::2]))
+
+
+def measure(image, key):
+    h, w = image.shape[:2]
+    # 各自取背景色，减少窗口材质对字形边缘判定的影响。
+    ink = np.abs(image-image[3, 11]).max(axis=2) > 40
+
+    def top(y, bottom, left, right):
+        return y + np.flatnonzero(ink[y:bottom, left:right].any(axis=1))[0]
+
+    if key == 'preferences':
+        # 用深色字形判定标题位置，避开卡片浅色边缘。
+        ink = image.max(axis=2) < 140
+        return {name: top(y, y+36, 28, 119)
+                for name, y in [('scenes', 10), ('appearance', 238), ('content', 500)]}
+    if key == 'bili-sms':
+        # 圆角面板改在内部取色，避开边缘抗锯齿。
+        ink = np.abs(image-image[22, 200]).max(axis=2) > 51
+        return dict(smsTitle=top(145, 230, 14, 380))
+    if key == 'bilibili':
+        titles = [a+43 for a, b in spans(ink[43:208, 13:174].any(axis=1)) if b-a >= 6]
+        if len(titles) != 5:
+            raise ValueError(f'expected 5 video titles, found {len(titles)}')
+        byline = ink[45:70, -180:].any(axis=0)
+        return dict(firstTitle=titles[0], pitch=(titles[-1]-titles[0])/4,
+                    authorInset=len(byline)-1-np.flatnonzero(byline)[-1])
+    if key == 'music-home':
+        card, end = next((a, b) for a, b in spans(ink[:, 50:200].any(axis=1)) if b-a >= 60)
+        first = top(295, 325, 50, 200)
+        last = top(401, 431, 50, 200)
+        return dict(card=card, height=end-card, firstTitle=first, pitch=(last-first)/2,
+                    guestTip=top(454, 490, 50, 200))
+    if key == 'stats-channel':
+        red, green, blue = image.transpose(2, 0, 1)
+        accent = (green-red > 27) & (blue-red > 22) & (red < 155)
+        bands = [(a, b) for a, b in spans(accent.sum(axis=1) > 100) if b-a > 5]
+        if len(bands) != 3:
+            raise ValueError('expected three long bars')
+        widths = []
+        for a, b in bands:
+            widths.append(max(j-i for i, j in spans(accent[(a+b)//2])))
+        start, end = bands[0]
+        return dict(top=start, height=end-start, pitch=bands[1][0]-start,
+                    full=widths[0], half=widths[1], quarter=widths[2])
+    if key == 'fit-time':
+        ink = np.abs(image-image[22, 250]).max(axis=2) > 55
+        # 每行按标题、节目、预计时长排列。排除不同原生控件的分隔线。
+        ys = [a+171 for a, b in spans(ink[171:550, 17:181].any(axis=1)) if b-a >= 5]
+        if len(ys) != 15:
+            raise ValueError(f'expected 15 lines, found {len(ys)}')
+        return dict(title=ys[0], podcast=ys[1], estimate=ys[2],
+                    pitch=(ys[12]-ys[0])/4, lastEstimate=ys[-1])
+    if key.startswith('list-'):
+        # 从圆角内侧找封面上下沿，再沿水平中线找左右沿。
+        probe = max(32, (w-1080)//2) + 14
+        covers = [(a, b) for a, b in spans(ink[:, probe]) if 49 <= b-a <= 55]
+        y, end = covers[0]
+        left, right = next((a, b) for a, b in spans(ink[y+25]) if a < probe < b)
+        lines = spans(ink[y:end, left+68:left+185].any(axis=1))
+        if len(lines) < 2:
+            raise ValueError('missing title or subtitle')
+        return dict(left=left, top=y, width=right-left, height=end-y, pitch=covers[1][0]-y,
+                    title=y+lines[0][0], subtitle=y+lines[-1][0])
+    y = h//2-100
+    center = ink[y:y+200, w//2-45:w//2+45]
+    groups = [(a, b) for a, b in spans(center.any(axis=1)) if b-a > 6]
+    start, end = groups[0]
+    xs = np.flatnonzero(center[start:end].any(axis=0))
+    return dict(iconWidth=xs[-1]-xs[0]+1, iconHeight=end-start,
+                iconCenter=y+(start+end)/2, title=y+groups[1][0])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('reference', type=Path, help='SwiftUI-reference directory')
+    parser.add_argument('screenshots', type=Path, help='parent of Screenshots-<runner> directories')
+    parser.add_argument('--tolerance', type=float, default=2, help='largest allowed offset in logical pixels')
+    args = parser.parse_args()
+    if not 0 <= args.tolerance < float('inf'):
+        parser.error('invalid tolerance')
+    failures = 0
+    for system in SYSTEMS:
+        linux = system.startswith('ubuntu')
+        folder = args.screenshots / ('Screenshots-' + system)
+        if not folder.exists():
+            folder = args.screenshots / system / 'Screenshots'
+        for key in PAGES:
+            prefix = '' if key in ('preferences', 'bili-sms', 'fit-time') else 'linux-' if linux else 'windows-'
+            try:
+                ref = read(args.reference / (prefix+key+'.png'))
+                shot = read(folder / (key+'.png'))
+                left, right = (measure(pic, key) for pic in contents(shot, ref, key, linux))
+                delta = {k: right[k]-v for k, v in left.items()}
+                passed = max(map(abs, delta.values())) <= args.tolerance
+                print('PASS' if passed else 'FAIL', system, key,
+                      ' '.join(f'{k}={v:+g}' for k, v in delta.items()))
+                failures += int(not passed)
+            except (OSError, ValueError, IndexError, StopIteration) as error:
+                failures += 1
+                print('FAIL', system, key, 'missing image or landmark', repr(error))
+    print(f'{failures} failed out of {len(SYSTEMS)*len(PAGES)} comparisons')
+    return int(failures != 0)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

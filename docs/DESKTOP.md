@@ -57,6 +57,14 @@
 
 `Desktop macOS reference` 在 GitHub 的临时 Mac 上用离线样本渲染 SwiftUI 内容区。运行产物 `SwiftUI-reference` 包含两种窗口尺寸的列表、空状态、收听时长及独立面板等参考图。音阁内容区扣除 209 点侧栏，参考图不含主窗口的系统装饰。B 站公开热门、短信登录和网易云首页使用离线样例，Mac 截图进程禁止向外建立 IP 连接。对照时应单独检查控件坐标、文字和交互，不能将图片数量当作像素一致的证明。本地可用 `bash desktop/tests/reference/build.sh --compile-only` 检查编译，脚本只改临时源码副本。
 
+可用 [布局检查工具](../tools/check-desktop-layout.py) 复核 18 个固定场景。将两套工作流的截图附件按原名解压到同一目录，保留 `SwiftUI-reference` 和四个 `Screenshots-<runner>` 子目录。开发机需有 Python 3、Pillow 和 NumPy。
+
+```bash
+python3 tools/check-desktop-layout.py /path/to/artifacts/SwiftUI-reference /path/to/artifacts
+```
+
+输出为桌面端减去 SwiftUI 的逻辑像素差。工具检查四种单集列表、八种空状态，以及设置、哔哩哔哩热门、短信登录、网易云首页、剩余时间筛选和收听时长的部分控件。默认任一测量值相差超过 2 点或缺少图像时返回非零。用 `--tolerance 0` 列出所有不完全重合的测量组。该对照只适用于工作流原始比例的浅色截图，无法判断字体轮廓、颜色或转场是否相同。
+
 ### 追更与收听时长
 
 - 追更页的「按剩余时间筛选」默认 18 分钟，滑杆和加减按钮可选 1 到 180 分钟。按追更、历史、待播、下载的顺序合并同一音频，优先用当前进度和实测时长，播客按播放倍速，音乐按原速。跳过直播、已播完和未知时长的条目。「只看离线」会重新检查下载目录，排除缺失及空文件。点选正在播放的结果只关闭面板。
