@@ -424,21 +424,21 @@ sealed partial class Reverb
             var gate=frame["consentGate"];
             if(gate!=null){
                 // PrivacyConsentView keeps the policy actions outside the scroll view.
-                x=28;width=w-56;pad=20;
-                Fixed(gate["title"],x-2,y0+28,width-172,21);
+                x=28;width=w-56;pad=18;
+                Fixed(gate["title"],x-2,y0+26,width-172,21);
                 Fixed(gate["language"],w-188,y0+26,160,25);
                 y0+=64;
                 bottom-=52;
                 int right=w-x;
                 foreach(var button in new[]{gate["agree"]!,gate["decline"]!}){
                     int cw=Natural(button);
-                    Fixed(button,right-cw,bottom,cw,24);
+                    Fixed(button,right-cw,bottom-1,cw,24);
                     right-=cw+16;
                 }
                 var link=gate["policy"]!;
                 int linkWidth=Measure(link)+4;
                 if(right-x<linkWidth)bottom-=32;
-                Fixed(link,x-2,bottom,linkWidth,24);
+                Fixed(link,x-4,bottom-1,linkWidth,24);
                 if(gate["error"] is JsonNode error){
                     int rh=Measure(error,width)+8;
                     bottom-=rh;
@@ -459,7 +459,7 @@ sealed partial class Reverb
                     var paragraph=list[0]!;
                     bool check=Str(paragraph,"kind")=="check";
                     int paragraphHeight=check?26:Measure(paragraph,width);
-                    cells.Add((paragraph,new(check?x:x-2,y,width,paragraphHeight),false));
+                    cells.Add((paragraph,new(x,y,width,paragraphHeight),false));
                     y+=paragraphHeight+14;
                     continue;
                 }
@@ -470,6 +470,7 @@ sealed partial class Reverb
                         var blank=list[i]!;
                         int cw=Str(blank,"kind")=="button"?Math.Min(width,Natural(blank)+14):width;
                         int offset=Flag(blank,"blankSymbol")?(list.Count==2?3:6):0;
+                        if(i==1 && Str(list[0]!,"blankIcon") is "heart" or "download")offset++;
                         cells.Add((blank,new(x+(width-cw)/2,y+offset,cw,heights[i]),false));
                         y+=heights[i]+12;
                     }

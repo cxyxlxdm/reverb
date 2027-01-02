@@ -339,7 +339,42 @@ async function clearData(all) {
 }
 // One writable library in the main window. The OS form receives labels and preference
 // values only. Its events are resolved against the current control definitions.
-let preferencesOpen=false, lastPreferences='';
+let preferencesOpen=false, lastPreferences='', settingsPage='';
+function desktopVersion(){return desktopTag.replace(/^desktop-v/,'');}
+
+function settingsArticle(page){
+  const lines=[];
+  const add=(style,text,gap=6)=>lines.push({style,text,gap});
+  const heading=key=>add('heading',t(key),20);
+  if(page==='aboutApp'){
+    add('title',locale<2?t('brand')+' · Reverb':t('brand'),0);
+    add('body',t('slogan'),2);
+    add('caption',t('releaseVersion').replace('%@',desktopVersion()),4);
+    add('caption','浙ICP备2026068045号-1A',2);
+    heading('whatIs');
+    add('body',t('aboutDesktop'));
+    heading('mainFeatures');
+    for(const key of ['aboutDiscover','aboutMix','aboutShelf','aboutOffline','aboutNotes','aboutChapter','aboutBackup','aboutLAN','aboutLook'])
+      add('body',t(key));
+    heading('design');
+    add('body',t('aboutIcon'));
+    add('body',t('aboutPrivacy'));
+  }else{
+    add('body',t('componentNote'),0);
+    heading('capabilities');
+    const native=typeof nativeModel!=='undefined';
+    if(native){
+      const components=process.platform==='win32'
+        ?['.NET / Windows Forms · MIT','Windows Media Foundation']
+        :['Python · PSF','GTK 3 / PyGObject · LGPL','GStreamer · LGPL'];
+      for(const line of [...components,'Node.js · MIT'])add('entry',line,12);
+    }
+    heading('contentSources');
+    for(const line of ['Apple iTunes Search / Marketing RSS',t('publisherRSS'),'Radio Browser','Audius',t('bilibili'),t('netease')])
+      add('entry',line,12);
+  }
+  return {key:'action.'+page,back:t('goBack'),lines};
+}
 function preferenceModel() {
   const p=state.prefs, groups=[], handlers=new Map();
   const group=(key,rows,help='')=>groups.push({label:t(key),rows,help});
@@ -394,13 +429,20 @@ function preferenceModel() {
     })),link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
   group('features',[toggle('onlineCatalog'),toggle('autoRefresh'),toggle('art'),toggle('radio'),toggle('music'),toggle('bilibili')]);
   group('updates',[toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true))]);
-  group('aboutApp',[info('brand','Desktop Preview 0.7 · 2'),link('privacyTitle',()=>{
+  function article(key){
+    const action='action.'+key;
+    handlers.set(action,()=>{settingsPage=key;return settings(false);});
+    return {key:action,label:t(key),kind:'action'};
+  }
+  group('aboutSection',[article('aboutApp'),link('privacyTitle',()=>{
     modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),node('p',t('devicesPrivacy')),node('p',t('localTools')),
       command('readPolicy',readPolicy),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
-  })]);
-  const model=navEditor?editorModel():{handlers,groups};
-  return {handlers:model.handlers,form:{windowLabels:windowLabels(),title:t(navEditor?'custom':'settings'),editing:!!navEditor,groups:model.groups, dark:p.theme==='dark'||(p.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches),
+  }),article('licenseTitle'),info('versionLabel',desktopVersion())]);
+  const model=settingsPage?{handlers:new Map([['cancel',()=>{settingsPage='';return settings(false);}]]),groups:[]}:
+    navEditor?editorModel():{handlers,groups};
+  return {handlers:model.handlers,form:{windowLabels:windowLabels(),title:t(settingsPage||(navEditor?'custom':'settings')),
+    article:settingsPage?settingsArticle(settingsPage):undefined,editing:!!(navEditor||settingsPage),groups:model.groups, dark:p.theme==='dark'||(p.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches),
     accent:getComputedStyle(document.documentElement).getPropertyValue('--fill').trim()}};
 }
 async function accountPanel(name) {
@@ -410,11 +452,12 @@ async function accountPanel(name) {
   } catch {notice('loginError');}
 }
 function preferenceEvent({key,value}) {
-  if (key==='closed') {navEditor=null;preferencesOpen=false;lastPreferences='';return;}
+  if (key==='closed') {settingsPage='';navEditor=null;preferencesOpen=false;lastPreferences='';return;}
   if (!state.consent || !preferencesOpen) return;
   preferenceModel().handlers.get(key)?.(value);
 }
 function closePreferences() {
+  settingsPage='';
   navEditor=null;
   preferencesOpen=false;
   lastPreferences='';

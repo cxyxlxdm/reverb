@@ -78,6 +78,9 @@ sealed partial class Reverb
         Color navTint;
         bool updating, editing;
         int rootScroll;
+        string returnKey = "action.custom";
+        readonly Button articleBack = new() { Text = "‹", FlatStyle=FlatStyle.Flat, Visible=false };
+        Font? articleTitle;
         string? signature;
 
         public PreferencesWindow(Action<string, object?> send)
@@ -104,8 +107,11 @@ sealed partial class Reverb
                 ResizeRedraw = true;
             }
             Controls.Add(scroll);
+            articleBack.FlatAppearance.BorderSize = 0;
+            articleBack.Click += (_,_) => notify("cancel",null);
+            Controls.Add(articleBack);
             FormClosed += (_, _) => {
-                heading?.Dispose(); body?.Dispose(); captionFont?.Dispose(); sceneFont?.Dispose();
+                articleTitle?.Dispose(); heading?.Dispose(); body?.Dispose(); captionFont?.Dispose(); sceneFont?.Dispose();
             };
         }
 
@@ -124,7 +130,8 @@ sealed partial class Reverb
         {
             Text = spec.GetProperty("title").GetString();
             var groups = spec.GetProperty("groups").EnumerateArray().ToArray();
-            string layout = JsonSerializer.Serialize(groups.Select(g => g.GetProperty("rows").EnumerateArray()
+            bool reading = spec.TryGetProperty("article", out var article);
+            string layout = reading ? article.GetRawText() : JsonSerializer.Serialize(groups.Select(g => g.GetProperty("rows").EnumerateArray()
                 .Select(r => new { key = r.GetProperty("key").GetString(), label = r.GetProperty("label").GetString(),
                     route = r.TryGetProperty("route", out var drag) ? drag.GetRawText() : "",
                     options = r.TryGetProperty("options", out var list) ? list.GetRawText() : "" })));
@@ -146,10 +153,6 @@ sealed partial class Reverb
                     oldBody?.Dispose();
                     oldHeading?.Dispose();
                 }
-                if (layout != signature) {
-                    Build(groups, spec.GetProperty("editing").GetBoolean());
-                    signature = layout;
-                }
                 bool dark = spec.GetProperty("dark").GetBoolean();
                 BackColor = dark ? Color.FromArgb(36, 36, 36) : Color.White;
                 ForeColor = dark ? Color.WhiteSmoke : Color.FromArgb(32, 32, 32);
@@ -158,6 +161,10 @@ sealed partial class Reverb
                 var card = dark ? Color.FromArgb(50, 50, 50) : Color.FromArgb(247,247,247);
                 var accent = ColorTranslator.FromHtml(spec.GetProperty("accent").GetString()!);
                 navTint=dark ? Color.FromArgb((accent.R+255)/2,(accent.G+255)/2,(accent.B+255)/2) : accent;
+                if (layout != signature) {
+                    Build(groups, spec.GetProperty("editing").GetBoolean(), reading ? article : null);
+                    signature = layout;
+                }
                 foreach (var group in groups) {
                     foreach (var row in group.GetProperty("rows").EnumerateArray()) {
                         var field = fields[row.GetProperty("key").GetString()!];
@@ -330,15 +337,69 @@ sealed partial class Reverb
             Clip();
         }
 
-        void Build(JsonElement[] groups, bool editLayout)
+        void BuildArticle(JsonElement article)
+        {
+            int Px(int n) => LogicalToDeviceUnits(n);
+            articleBack.AccessibleName=article.GetProperty("back").GetString();
+            articleBack.Bounds=new Rectangle(Px(86),Px(10),Px(32),Px(32));
+            articleBack.ForeColor=navTint;
+            articleBack.Visible=unifiedTitle;
+            articleBack.BringToFront();
+            articleBack.Font=Font;
+            articleTitle?.Dispose();
+            articleTitle=Typeface(Text,Px(22),true);
+            articleBack.Font=articleTitle;
+            var muted=Color.FromArgb((ForeColor.R*62+BackColor.R*38)/100,
+                (ForeColor.G*62+BackColor.G*38)/100,(ForeColor.B*62+BackColor.B*38)/100);
+            var column=new FlowLayoutPanel {
+                FlowDirection=FlowDirection.TopDown, WrapContents=false, AutoSize=true,
+                AutoSizeMode=AutoSizeMode.GrowAndShrink, Location=new Point(Px(22),Px(24)), Margin=Padding.Empty
+            };
+            if (!unifiedTitle) {
+                var back=new Button { Text=articleBack.AccessibleName, AutoSize=true };
+                back.Click+=(_,_)=>notify("cancel",null);
+                column.Controls.Add(back);
+            }
+            foreach(var line in article.GetProperty("lines").EnumerateArray()){
+                string style=line.GetProperty("style").GetString()!;
+                column.Controls.Add(new Label {
+                    TextAlign=ContentAlignment.MiddleLeft, UseMnemonic=false, Text=line.GetProperty("text").GetString(),
+                    Tag=style switch {"title"=>26, "body"=>15, "caption"=>13, _=>16},
+                    Font=style switch {"title"=>articleTitle,"heading"=>heading,"body"=>sceneFont,"caption"=>captionFont,_=>body} ?? Font,
+                    ForeColor=SystemInformation.HighContrast || style is not ("body" or "caption")?ForeColor:muted,
+                    Margin=new Padding(0,Px(line.GetProperty("gap").GetInt32()),0,0)
+                });
+            }
+            void Reflow(){
+                column.SuspendLayout();
+                int width=Math.Max(1,scroll.ClientSize.Width-Px(44));
+                foreach(Label line in column.Controls.OfType<Label>()){
+                    int height=TextRenderer.MeasureText(line.Text,line.Font,new Size(width,int.MaxValue),
+                        TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+                    line.Size=new Size(width,Math.Max(Px((int)line.Tag!),height));
+                }
+                column.ResumeLayout(true);
+            }
+            void ResizeColumn(object? sender,EventArgs e)=>Reflow();
+            scroll.ClientSizeChanged+=ResizeColumn;
+            column.Disposed+=(_,_)=>scroll.ClientSizeChanged-=ResizeColumn;
+            Reflow();
+            scroll.Controls.Add(column);
+            if(unifiedTitle)articleBack.Select();
+        }
+
+        void Build(JsonElement[] groups, bool editLayout, JsonElement? article)
         {
             var focus = fields.FirstOrDefault(kv => kv.Value.ContainsFocus).Key ?? "theme";
             int top = -scroll.AutoScrollPosition.Y;
             if (editing != editLayout) {
                 editing = editLayout;
-                if (editing) rootScroll = top;
+                if (editing) {
+                    rootScroll = top;
+                    returnKey = article?.GetProperty("key").GetString() ?? "action.custom";
+                }
                 top = editing ? 0 : rootScroll;
-                focus = editing ? "templates" : "action.custom";
+                focus = editing ? "templates" : returnKey;
             }
             scroll.SuspendLayout();
             try {
@@ -346,6 +407,11 @@ sealed partial class Reverb
                 fields.Clear();
                 while (scroll.Controls.Count > 0) scroll.Controls[0].Dispose();
                 int Px(int n) => LogicalToDeviceUnits(n);
+                if(article.HasValue){
+                    BuildArticle(article.Value);
+                    return;
+                }
+                articleBack.Hide();
                 int y = Px(20), margin = Px(20);
                 int width = scroll.ClientSize.Width - 2 * margin;
                 foreach (var group in groups) {

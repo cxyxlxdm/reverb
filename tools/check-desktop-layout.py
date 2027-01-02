@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 SYSTEMS = ('ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2025', 'windows-11-arm')
-PAGES = ('preferences', 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
+PAGES = ('privacy', 'preferences', 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
          'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
@@ -41,8 +41,8 @@ def contents(screen, reference, key, linux):
         x, y = pad + (width-w)//2, pad + (height-h)//2
     else:
         # 歌单进入独立导航页。本地音乐的居中空状态按可见正文高度计算，扣除播放栏。
-        if key in ('music-cloud', 'music-recommended', 'music-pinned') and w != width:
-            raise ValueError('expected full-window playlist')
+        if key in ('privacy', 'music-cloud', 'music-recommended', 'music-pinned') and w != width:
+            raise ValueError('expected full-window content')
         if w not in (width, width-209) or h != height-52-(84 if key == 'local-empty' else 0):
             raise ValueError('unexpected SwiftUI content dimensions')
         x, y = pad + width-w, pad + 52
@@ -65,6 +65,20 @@ def measure(image, key):
     def top(y, bottom, left, right):
         return y + np.flatnonzero(ink[y:bottom, left:right].any(axis=1))[0]
 
+    if key == 'privacy':
+        # 正文针对各平台撰写。比较相同的页头、正文起点和两端操作，不计段落长度。
+        mark = ink[54:77, 12:100]
+        ys, xs = np.nonzero(mark)
+        # 无焦点的 SwiftUI 窗口按钮为浅灰色，活动窗口为强调色。
+        # 从底部往上找横贯按钮中段的色带，避开滚动区露出的末行。
+        strip = np.abs(image[-66:-12, -86:-40]-image[3, 11]).max(axis=2) > 10
+        buttons = [(a,b) for a,b in spans(strip.mean(axis=1) > .60) if b-a >= 14]
+        if not buttons:
+            raise ValueError('missing consent action')
+        return dict(title=top(18, 53, 18, 300), left=xs.min()+12, top=ys.min()+54,
+                    width=xs.max()-xs.min()+1, height=ys.max()-ys.min()+1,
+                    firstLine=top(77, 116, 20, 240), policy=top(h-52, h-15, 20, 220),
+                    accept=h-66+buttons[-1][0])
     if key == 'preferences':
         # 用深色字形判定标题位置，避开卡片浅色边缘。
         ink = image.max(axis=2) < 140

@@ -125,6 +125,11 @@ function previewPreferences(form) {
   const top=dialog.dataset.editing===String(form.editing)?dialog.scrollTop:0,focus=document.activeElement?.dataset.preference;
   dialog.dataset.editing=form.editing;
   dialog.replaceChildren(row(node('h2',form.title),action('close','close',closePreferences)));
+  if(form.article){
+    dialog.append(button('‹ '+form.article.back,()=>preferenceEvent({key:'cancel'})));
+    for(const {style,text} of form.article.lines)
+      dialog.append(node(({title:'h2',heading:'h3',caption:'small'})[style]||'p',text));
+  }
   for (const section of form.groups) {
     const card=node('div','','settingsBox');
     dialog.append(node('h3',section.label),card);

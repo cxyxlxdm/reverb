@@ -137,6 +137,9 @@ sealed partial class Reverb
         } else if (kind == "picture") {
             widget = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom };
             widget.Disposed += (_, _) => ((PictureBox)widget).Image?.Dispose();
+        } else if (kind == "label" && spec.TryGetProperty("selectable",out _)) {
+            widget = new TextBox { ReadOnly=true, Multiline=true, WordWrap=true, AutoSize=false,
+                BorderStyle=BorderStyle.None, TabStop=false, ScrollBars=ScrollBars.None };
         } else if (kind == "label") {
             widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "check") {
@@ -158,7 +161,7 @@ sealed partial class Reverb
             bool segment=kind=="segment" && (spec.GetProperty("header").GetBoolean() || spec.TryGetProperty("panelTab",out _));
             bool primaryLogin=spec.TryGetProperty("loginButton",out _) && spec.GetProperty("primary").GetBoolean();
             bool rounded=segment || primaryLogin || spec.TryGetProperty("queueButton",out _) || spec.TryGetProperty("sharing",out _);
-            Button button = kind=="music" ? new RoundedButton { Borderless=true } :
+            Button button = kind=="music" || spec.TryGetProperty("action",out var action) && action.GetString()=="readPolicy" ? new RoundedButton { Borderless=true } :
                 rounded ? new RoundedButton() : new Button();
             button.FlatStyle=FlatStyle.Flat;
             button.UseMnemonic=false;
@@ -170,6 +173,7 @@ sealed partial class Reverb
         var field = new MainField(widget, kind);
         switch (widget) {
             case MediaCell: break;
+            case TextBox { ReadOnly:true }: break;
             case TextBox input:
                 input.GotFocus += (_, _) => SendControl(id, "focus");
                 input.TextChanged += (_, _) => {
@@ -328,6 +332,16 @@ sealed partial class Reverb
                             kind=="side" ? Palette("sidebar") : item.TryGetProperty("inSearch",out _) ? Palette("searchFill") : item.GetProperty("header").GetBoolean() ?
                             toolbar : item.GetProperty("resume").GetBoolean() ? panel : paper,thumbnails);
                         break;
+                    case TextBox { ReadOnly:true } paragraph:
+                        if(paragraph.Text!=TextOf("text"))paragraph.Text=TextOf("text");
+                        // Clip the paragraph at the viewport edges without reflowing the
+                        // first line in place of the lines already scrolled out of view.
+                        int offset=Px(Read("offset")), full=Px(Read("full"));
+                        var oldRegion=paragraph.Region;
+                        paragraph.Region=offset>0 || full>height ? new Region(new Rectangle(0,offset,width,height)) : null;
+                        oldRegion?.Dispose();
+                        paragraph.SetBounds(Px(Read("x")),y-offset,width,full);
+                        continue;
                     case TextBox input:
                         if(input is SiteSearchBox query) {
                             query.SetHint(TextOf("placeholder"),Palette("muted"));

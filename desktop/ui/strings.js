@@ -59,6 +59,8 @@ const messages = {
   discover:['发现','探索','Discover','Découvrir','Descubrir'],
   recent:['最近收听','最近收聽','Recently played','Écoutes récentes','Recientes'],
   library:['我的订阅','我的訂閱','Subscriptions','Abonnements','Suscripciones'],
+  aboutDesktop:['余音是一款轻量的播客客户端。发现节目、订阅收听、离线下载，随时从上次的位置继续播放。','餘音是一款輕量的 Podcast 用戶端。探索節目、訂閱收聽、離線下載，隨時從上次的位置繼續播放。','Reverb is a lightweight podcast player. Find and follow shows, download episodes and pick up where you left off.','Reverb est un lecteur de podcasts léger. Découvrez des émissions, abonnez-vous, téléchargez des épisodes et reprenez votre écoute.','Reverb es un reproductor de podcasts ligero. Descubre programas, suscríbete, descarga episodios y retoma la escucha donde la dejaste.'],
+  componentNote:['桌面版使用以下组件。各组件及其依赖的许可和版权声明见对应软件包。','桌面版使用以下元件。各元件及其相依項目的授權與著作權聲明請見對應軟體套件。','These components power the desktop app. See their packages for complete licenses and copyright notices, including dependencies.','Voici les composants de la version de bureau. Leurs paquets contiennent les licences et les mentions de droits d’auteur, y compris celles des dépendances.','La aplicación de escritorio usa estos componentes. Sus paquetes incluyen las licencias y los avisos de derechos de autor de cada componente y sus dependencias.'],
   about:['关于与隐私','關於與隱私','About & privacy','À propos et vie privée','Información y privacidad'],
   welcome:['欢迎使用余音','歡迎使用餘音','Welcome to Reverb','Bienvenue dans Reverb','Te damos la bienvenida a Reverb'],
   privacy:[

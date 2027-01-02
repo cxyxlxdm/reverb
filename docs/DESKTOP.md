@@ -59,7 +59,7 @@
 
 `Desktop macOS reference` 在 GitHub 的临时 Mac 上用离线样本渲染 SwiftUI 内容区。运行产物 `SwiftUI-reference` 包含两种窗口尺寸的列表、空状态、收听时长及独立面板等参考图。音阁目录页扣除 209 点侧栏，独立歌单页使用整窗宽度，参考图不含主窗口的系统装饰。B 站搜索、热门、短信登录、音乐搜索和歌单使用离线样例，Mac 截图进程禁止向外建立 IP 连接。对照时应单独检查控件坐标、文字和交互，不能将图片数量当作像素一致的证明。本地可用 `bash desktop/tests/reference/build.sh --compile-only` 检查编译，脚本只改临时源码副本。
 
-可用 [布局检查工具](../tools/check-desktop-layout.py) 复核 29 个固定场景。将两套工作流的截图附件按原名解压到同一目录，保留 `SwiftUI-reference` 和四个 `Screenshots-<runner>` 子目录。开发机需有 Python 3、Pillow 和 NumPy。
+可用 [布局检查工具](../tools/check-desktop-layout.py) 复核 30 个固定场景。首次启动页分别检查标题、短线、正文起点、完整政策链接和同意按钮。将两套工作流的截图附件按原名解压到同一目录，保留 `SwiftUI-reference` 和四个 `Screenshots-<runner>` 子目录。开发机需有 Python 3、Pillow 和 NumPy。
 
 ```bash
 python3 tools/check-desktop-layout.py /path/to/artifacts/SwiftUI-reference /path/to/artifacts
@@ -191,6 +191,8 @@ Windows 的单行媒体标题与原生控件共用 GDI 排字，Linux 通过 Pan
 投播只在点击查找设备时发出 SSDP 查询。确认设备名称与地址后再投播，完整音频地址会以明文发给播放器，切勿投播带令牌的私有源。关闭面板后可在播放器或设置中停止投播。
 
 ## 数据、隐私和备份
+
+设置窗口的「关于」分区包含关于余音、隐私政策、开源许可和版本。「关于余音」与「开源许可」在原窗口内打开。点击返回或按 Esc 回到之前的位置。版本号使用桌面更新标签，组件和数据来源按桌面端实际情况列出。
 
 首次打开时，隐私说明占满内容区。标题、语言选择和底部操作保持可见，中间正文可滚动。支持跟随系统、简体中文、繁體中文、English、Français 和 Español，未支持的系统语言回退到英文。只有同意后才保存语言和两个默认关闭的联网选项。不同意会退出。点击「阅读完整隐私政策」会用系统浏览器打开官网，也可在设置的隐私说明里找到。
 

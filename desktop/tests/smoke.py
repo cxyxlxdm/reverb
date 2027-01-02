@@ -56,22 +56,22 @@ def title(pid):
                           capture_output=True, text=True).stdout
 
 
-def page_down(pid):
+def window_key(pid, caption="TEST-PAGEDOWN", key="Page_Down", code=0x22):
     if not WINDOWS:
         subprocess.run(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
-                        "--name", "^TEST-PAGEDOWN$", "windowfocus", "--sync", "key", "Page_Down"],
+                        "--name", "^" + caption + "$", "windowfocus", "--sync", "key", key],
                        check=True, timeout=5)
         return
     import ctypes
     from ctypes import wintypes as w
     user = ctypes.windll.user32
     user.FindWindowW.restype = w.HWND
-    window = w.HWND(user.FindWindowW(None, "TEST-PAGEDOWN"))
+    window = w.HWND(user.FindWindowW(None, caption))
     owner = w.DWORD()
     user.GetWindowThreadProcessId(window, ctypes.byref(owner))
     assert window and owner.value == pid
-    assert user.PostMessageW(window, 0x100, 0x22, 1)  # WM_KEYDOWN, VK_NEXT
-    assert user.PostMessageW(window, 0x101, 0x22, 0)
+    assert user.PostMessageW(window, 0x100, code, 1)  # WM_KEYDOWN
+    assert user.PostMessageW(window, 0x101, code, 0)
 
 
 def swipe(pid, marker):
@@ -392,8 +392,11 @@ def run(app, stage):
             time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
+            if "TEST-ARTICLE-BACK" in status and "article" not in clicked:
+                window_key(proc.pid, "关于余音", "Escape", 0x1b)
+                clicked.add("article")
             if "TEST-PAGEDOWN" in status and "page-down" not in clicked:
-                page_down(proc.pid)
+                window_key(proc.pid)
                 clicked.add("page-down")
             if "TEST-CHIP-" in status and "chip" not in clicked:
                 key = status.split("TEST-CHIP-")[1].split()[0]
@@ -646,6 +649,14 @@ def instrument(ui, server):
     return not outputs
 
 
+def article_tests(app, original):
+    checks = (BASE / "tests/article.js").read_text(encoding="utf8")
+    for stage in ("about", "licenses"):
+        test = checks.replace("ARTICLE_STAGE", stage)
+        (app / "ui/model.cjs").write_text(original + "\n" + test, encoding="utf8")
+        run(app, stage)
+
+
 def consent_tests(app, original, library):
     checks = (BASE / "tests/consent.js").read_text(encoding="utf8")
     model = app / "ui/model.cjs"
@@ -797,6 +808,7 @@ if __name__ == "__main__":
             checks = checks.replace("const testDrag=false", "const testDrag=true")
         (app / "ui/model.cjs").write_text(original + "\n" + checks, encoding="utf8")
         run(app, "preferences")
+        article_tests(app, original)
         assert json.loads(library.read_text(encoding="utf8"))["prefs"]["theme"] == "light"
 
         widget_tests(app, original, headless)

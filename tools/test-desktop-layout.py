@@ -12,6 +12,29 @@ layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py'))
 
 
 class LayoutChecks(unittest.TestCase):
+    def test_consent_footer_stays_visible(self):
+        # 标题、短线和首段不变时也要独立检查左右两边的操作。
+        screen = np.full((690, 994, 3), 240, dtype=np.int16)
+        view = screen[52:]
+        view[30:47, 28:210] = 0
+        view[61:64, 28:68] = 0
+        view[87:101, 28:850] = 0
+        view[-48:-35, 28:140] = 0
+        view[-62:-54, -96:-50] = 0  # 末行文字
+        view[-52:-28, -115:-28] = 220  # 未激活窗口
+        ref, host = layout['contents'](screen, view.copy(), 'privacy', False)
+        self.assertEqual(layout['measure'](host, 'privacy'),
+                         dict(title=30, left=28, top=61, width=40, height=3,
+                              firstLine=87, policy=590, accept=586))
+        view[-60:, -160:] = np.roll(view[-60:, -160:], 8, axis=0)
+        self.assertEqual(layout['measure'](host, 'privacy')['accept'] -
+                         layout['measure'](ref, 'privacy')['accept'], 8)
+        view[-60:] = 240
+        with self.assertRaises(ValueError):
+            layout['measure'](host, 'privacy')
+        with self.assertRaises(ValueError):
+            layout['contents'](screen, ref[:, 209:], 'privacy', False)
+
     def test_full_width_playlist(self):
         # Windows 截图的标题栏为 52 点，列表正文在整窗居中。
         ref = np.full((638, 994, 3), 255, dtype=np.int16)

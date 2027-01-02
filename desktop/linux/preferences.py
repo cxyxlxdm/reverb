@@ -2,7 +2,7 @@
 import math
 import re
 from controls import make_window_buttons, font_stack
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk, Pango
 
 
 class Preferences(Gtk.Window):
@@ -17,6 +17,14 @@ class Preferences(Gtk.Window):
             for button in self.window_buttons:
                 lights.pack_start(button,False,False,0)
             self.header.pack_start(lights)
+        self.article_back = Gtk.Button.new_from_icon_name("go-previous-symbolic", Gtk.IconSize.MENU)
+        self.article_back.set_relief(Gtk.ReliefStyle.NONE)
+        self.article_back.set_valign(Gtk.Align.CENTER)
+        self.article_back.set_size_request(32, 32)
+        self.article_back.set_no_show_all(True)
+        self.article_back.connect("clicked", lambda *_: self.notify("cancel", None))
+        self.header.pack_start(self.article_back)
+        self.return_key = "action.custom"
         self.set_titlebar(self.header)
         self.set_default_size(520, 620)
         self.set_size_request(460, 560)
@@ -170,10 +178,35 @@ class Preferences(Gtk.Window):
             control.set_margin_bottom(10)
         card.pack_start(control, False, False, 0)
 
-    def build(self, groups):
+    def build_article(self, article):
+        self.article_back.get_accessible().set_name(article["back"])
+        self.article_back.set_tooltip_text(article["back"])
+        self.article_back.show()
+        for line in article["lines"]:
+            label = Gtk.Label(label=line["text"], xalign=0, wrap=True, selectable=True,
+                              margin_top=line["gap"], max_width_chars=50)
+            # Match the title, callout, caption and headline line boxes, keeping
+            # native wrapping and selection. Older Pango uses its natural leading.
+            if hasattr(Pango, "attr_line_height_new_absolute"):
+                height = {"title": 26, "body": 15, "caption": 13}.get(line["style"], 16)
+                attrs = Pango.AttrList()
+                attrs.insert(Pango.attr_line_height_new_absolute(height * Pango.SCALE))
+                label.set_attributes(attrs)
+            label.get_style_context().add_class("article-" + line["style"])
+            self.form.pack_start(label, False, False, 0)
+        self.show_all()
+
+    def build(self, groups, article):
         for child in self.form.get_children():
             child.destroy()
         self.controls.clear()
+        self.form.set_spacing(0 if article else 9)
+        self.form.set_margin_top(24 if article else 18)
+        self.form.set_margin_start(24 if article else 20)
+        self.form.set_margin_end(24 if article else 20)
+        if article:
+            return self.build_article(article)
+        self.article_back.hide()
         for index, group in enumerate(groups):
             title = Gtk.Label(label=group["label"], xalign=0, margin_start=10, margin_top=18 if index else 0)
             title.set_size_request(-1, 17)
@@ -276,7 +309,10 @@ class Preferences(Gtk.Window):
             #reverb-preferences headerbar .title {{color:{ink};font-weight:600;font-size:15px;}}
             #reverb-preferences decoration {{border:1px solid {edge};background:{bg};}}
             #reverb-preferences label {{color:{ink};font-family:{font_stack()};font-size:13px;}}
-            #reverb-preferences .heading {{font-weight:600;}}
+            #reverb-preferences .heading, #reverb-preferences .article-heading {{font-weight:600;}}
+            #reverb-preferences .article-title {{font-size:22px;font-weight:600;}}
+            #reverb-preferences .article-body {{font-size:12px;color:alpha({ink},.62);}}
+            #reverb-preferences .article-caption {{font-size:10px;color:alpha({ink},.62);}}
             #reverb-preferences .card {{background-color:{panel};border-radius:12px;}}
             #reverb-preferences .hint {{color:alpha({ink},.62);font-size:10px;}}
             #reverb-preferences .nav-icon {{color:{tint};}}
@@ -304,6 +340,9 @@ class Preferences(Gtk.Window):
             """
             self.styles.load_from_data(css.encode())
             signature = [(r["key"], r["label"], r.get("options"), r.get("route")) for g in groups for r in g["rows"]]
+            article = spec.get("article")
+            if article:
+                signature = article
             if signature != self.signature:
                 focus = self.get_focus()
                 key = next((k for k, w in self.controls.items() if w == focus), "theme")
@@ -313,11 +352,15 @@ class Preferences(Gtk.Window):
                     self.editing = spec["editing"]
                     if self.editing:
                         self.root_scroll = top
+                        self.return_key = article["key"] if article else "action.custom"
                     top = 0 if self.editing else self.root_scroll
-                    key = "templates" if self.editing else "action.custom"
+                    key = "templates" if self.editing else self.return_key
                 self.signature = signature
-                self.build(groups)
-                self.controls.get(key, next(iter(self.controls.values()))).grab_focus()
+                self.build(groups, article)
+                if article:
+                    self.article_back.grab_focus()
+                else:
+                    self.controls.get(key, next(iter(self.controls.values()))).grab_focus()
                 GLib.idle_add(scroll.set_value, top)
             for group in groups:
                 for row in group["rows"]:

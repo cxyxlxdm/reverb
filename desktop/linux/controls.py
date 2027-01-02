@@ -760,8 +760,16 @@ class MainControls(Gtk.Overlay):
             rounded(ctx,*self.underline,1.5)
             ctx.fill()
 
+    @staticmethod
+    def paragraph_attributes(item):
+        attrs=Pango.AttrList()
+        if hasattr(Pango, 'attr_line_height_new_absolute'):
+            attrs.insert(Pango.attr_line_height_new_absolute((item["size"]+3)*Pango.SCALE))
+        return attrs
+
     def measure(self, c, width=0):
         layout=self.create_pango_layout(c['text'])
+        if c.get('selectable'):layout.set_attributes(self.paragraph_attributes(c))
         layout.set_font_description(typeface(c['size'], c['strong'] or c['selected']))
         if width:
             layout.set_width(width*Pango.SCALE)
@@ -874,8 +882,8 @@ class MainControls(Gtk.Overlay):
         gate=s.get('consentGate')
         if gate:
             # PrivacyConsentView keeps the policy actions outside the scroll view.
-            x,width,pad=28,w-56,20
-            self.fixed.extend([(gate['title'],x,top+28,width-172,21),
+            x,width,pad=28,w-56,19  # Pango includes a pixel of leading above the first baseline.
+            self.fixed.extend([(gate['title'],x,top+27,width-172,21),
                                (gate['language'],w-188,top+26,160,25)])
             top+=64
             bottom-=52
@@ -887,7 +895,7 @@ class MainControls(Gtk.Overlay):
             link=gate['policy']
             cw=self.measure(link)[0]+4
             if right-x<cw:bottom-=32
-            self.fixed.append((link,x,bottom,cw,24))
+            self.fixed.append((link,x,bottom-1,cw,24))
             if gate['error']:
                 rh=self.measure(gate['error'],width)[1]+8
                 bottom-=rh
@@ -1472,6 +1480,7 @@ class MainControls(Gtk.Overlay):
             w.set_justify(Gtk.Justification.CENTER if item.get('centered') else Gtk.Justification.LEFT)
             w.set_ellipsize(Pango.EllipsizeMode.NONE if item["wrap"] else Pango.EllipsizeMode.END)
             w.set_text(item["text"])
+            if item.get('selectable'):w.set_attributes(self.paragraph_attributes(item))
         if kind=="check" and item.get("toggleSwitch"):
             w.caption.set_label(item["text"])
             label=w.caption.get_child()

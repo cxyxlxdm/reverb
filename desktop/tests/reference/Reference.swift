@@ -172,6 +172,7 @@ enum Reference {
         }
         try capture("preferences", SettingsView(), 520, 680)
         try capture("about", AboutView(), 520, 680)
+        try capture("licenses", LicensesView(), 520, 680)
         env.player.offlineQueue(songs)
         try capture("music-queue", MusicQueueSheet(), 480, 540)
     }
