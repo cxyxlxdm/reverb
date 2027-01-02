@@ -266,7 +266,7 @@ function resetSite(name) {
 async function loadPage(name,query,task,more=false,destination='',returnTab='') {
   const old=sitePages[name],top=more?$('main').scrollTop:0;
   const page=sitePages[name]={query,busy:true,task,destination:more?old.destination:destination,returnTab:more?old.returnTab:returnTab,prev:more?old.prev:null,mode:old.mode,tabs:old.tabs};
-  if (more) Object.assign(page,{items:old.items,more:old.more,scope:old.scope,entry:old.entry,title:old.title,followed:old.followed,filter:old.filter,link:old.link,draft:old.draft});
+  if (more) Object.assign(page,{returnSource:old.returnSource,items:old.items,more:old.more,scope:old.scope,entry:old.entry,title:old.title,followed:old.followed,filter:old.filter,link:old.link,draft:old.draft});
   redrawSite(name);
   if (top) $('main').scrollTop=top;
   try {
@@ -378,6 +378,7 @@ function siteResults(name,official) {
   const backToParent=()=>{
     sitePages[name]=page.prev||{};
     if(page.returnTab){
+      musicSource=page.returnSource;
       musicTab=page.returnTab;
       library('music');
     }else redrawSite(name);
@@ -460,7 +461,7 @@ function siteResults(name,official) {
     if (page.failed) content.append(command('refresh',()=>{
       if (page.more) return page.more();
       loadPage(name,page.query,page.task,false,page.destination,page.returnTab);
-      Object.assign(sitePages[name],{link:page.link,prev:page.prev});
+      Object.assign(sitePages[name],{returnSource:page.returnSource,link:page.link,prev:page.prev});
     }));
   } else if (page.more) {
     const next=command('more',page.more,'soft');
@@ -541,7 +542,7 @@ function nested(name,query,task,destination='') {
   const prev=sitePages[name];
   prev.scroll=$('main').scrollTop;
   loadPage(name,query,task,false,destination);
-  if ((prev.task || prev.mode || prev.draft || prev.scroll) && !prev.busy) {
+  if ((prev.task || prev.mode || prev.draft || prev.expanded!==undefined || prev.scroll) && !prev.busy) {
     // A result may link back to itself. Retain only a short navigation trail.
     sitePages[name].prev={...prev,prev:prev.prev?{...prev.prev,prev:null}:null};
   }
@@ -616,9 +617,18 @@ async function privateList(kind,returnTab='') {
   const name=['following','followingUsers'].includes(kind)?'bilibili':'netease';
   try {
     const saved=await siteCall('saved',name);
-    if (!sitePageActive(name)) return;
-    if (saved==='yes') return accountPage(kind,'',returnTab);
-    signIn(name,()=>accountPage(kind,'',returnTab));
+    // 在登录完成前保持原标签，用户取消或切换页面时不丢失歌单和搜索状态。
+    const active=()=>returnTab?view==='library' && section==='music' && musicTab===returnTab:sitePageActive(name);
+    const open=()=>{
+      if(!active())return;
+      const source=musicSource,prev=sitePages[name];
+      if(returnTab){musicTab='online';musicSource=name;}
+      accountPage(kind,'',returnTab);
+      if(returnTab)Object.assign(sitePages[name],{prev,returnSource:source});
+    };
+    if (!active()) return;
+    if (saved==='yes') return open();
+    signIn(name,open);
   } catch {notice('loginError');}
 }
 // Keep only recent, successful public pages. A failed result must remain retryable.
@@ -643,14 +653,15 @@ function openCreator(e,pn=1) {
   else loadPage('bilibili','',task,true);
   sitePages.bilibili.link=siteAddress(e);
 }
-function tagPicker(tags) {
+function tagPicker(tags,page) {
   const box=node('section'),tabs=node('div','','categoryTabs'),items=node('div','','genreGrid');
   function show(group) {
+    if(page)page.genreGroup=group.title;
     tabs.replaceChildren(...tags.map(g=>button(g.title,()=>show(g),g===group?'active':'soft')));
     items.replaceChildren(...group.items.map((tag,i)=>genreCard(tag,()=>cloudLists(tag),i)));
   }
   box.append(tabs,items);
-  show(tags.find(g=>g.title==='风格')||tags[0]);
+  show(tags.find(g=>g.title===(page?.genreGroup||'风格'))||tags[0]);
   return box;
 }
 function genreCard(title,fn,index=0) {
@@ -831,8 +842,8 @@ function onlineMusic() {
     if (tags.hidden || tags.childElementCount) return;
     tags.textContent=t('finding');
     try {
-      const groups=await cloudTags();
-      if (tags.isConnected) tags.replaceChildren(tagPicker(groups));
+      const groups=page.genreGroups||await cloudTags();
+      if (tags.isConnected){page.genreGroups=groups;tags.replaceChildren(tagPicker(groups,page));}
     } catch {
       tags.replaceChildren(node('p',t('catalogError')),command('refresh',()=>{
         tags.replaceChildren();tags.hidden=true;expand.click();

@@ -57,15 +57,15 @@
 
 音阁在本窗口内按条目记住各列表的阅读位置。切换栏目再回来时，即使顶部插入了新内容，也会找到离开前看到的第一项。该项已删除时回到顶部。播放历史的全部、本周和本月分别记录，本地音乐保留搜索词。追更将时钟入口固定在列表上方，右键可选择隐藏已播完或只看离线。
 
-`Desktop macOS reference` 在 GitHub 的临时 Mac 上用离线样本渲染 SwiftUI 内容区。运行产物 `SwiftUI-reference` 包含两种窗口尺寸的列表、空状态、收听时长及独立面板等参考图。音阁内容区扣除 209 点侧栏，参考图不含主窗口的系统装饰。B 站公开热门、短信登录和网易云首页使用离线样例，Mac 截图进程禁止向外建立 IP 连接。对照时应单独检查控件坐标、文字和交互，不能将图片数量当作像素一致的证明。本地可用 `bash desktop/tests/reference/build.sh --compile-only` 检查编译，脚本只改临时源码副本。
+`Desktop macOS reference` 在 GitHub 的临时 Mac 上用离线样本渲染 SwiftUI 内容区。运行产物 `SwiftUI-reference` 包含两种窗口尺寸的列表、空状态、收听时长及独立面板等参考图。音阁目录页扣除 209 点侧栏，独立歌单页使用整窗宽度，参考图不含主窗口的系统装饰。B 站搜索、热门、短信登录、音乐搜索和歌单使用离线样例，Mac 截图进程禁止向外建立 IP 连接。对照时应单独检查控件坐标、文字和交互，不能将图片数量当作像素一致的证明。本地可用 `bash desktop/tests/reference/build.sh --compile-only` 检查编译，脚本只改临时源码副本。
 
-可用 [布局检查工具](../tools/check-desktop-layout.py) 复核 18 个固定场景。将两套工作流的截图附件按原名解压到同一目录，保留 `SwiftUI-reference` 和四个 `Screenshots-<runner>` 子目录。开发机需有 Python 3、Pillow 和 NumPy。
+可用 [布局检查工具](../tools/check-desktop-layout.py) 复核 26 个固定场景。将两套工作流的截图附件按原名解压到同一目录，保留 `SwiftUI-reference` 和四个 `Screenshots-<runner>` 子目录。开发机需有 Python 3、Pillow 和 NumPy。
 
 ```bash
 python3 tools/check-desktop-layout.py /path/to/artifacts/SwiftUI-reference /path/to/artifacts
 ```
 
-输出为桌面端减去 SwiftUI 的逻辑像素差。工具检查四种单集列表、八种空状态，以及设置、哔哩哔哩热门、短信登录、网易云首页、剩余时间筛选和收听时长的部分控件。默认任一测量值相差超过 2 点或缺少图像时返回非零。用 `--tolerance 0` 列出所有不完全重合的测量组。该对照只适用于工作流原始比例的浅色截图，无法判断字体轮廓、颜色或转场是否相同。
+输出为桌面端减去 SwiftUI 的逻辑像素差。工具检查四种单集列表、八种音阁和追更空状态、本地音乐空页、设置、哔哩哔哩热门和搜索、短信登录、网易云首页和分类、推荐与个人歌单、歌曲搜索、播放历史、自建歌单、剩余时间筛选和收听时长的部分控件。默认任一测量值相差超过 2 点或缺少图像时返回非零。用 `--tolerance 0` 列出所有不完全重合的测量组。该对照只适用于工作流原始比例的浅色截图，无法判断字体轮廓、颜色或转场是否相同。
 
 ### 追更与收听时长
 

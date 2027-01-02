@@ -60,6 +60,10 @@
     await wait(()=>$('.genreGrid button[data-native=media]'),'native-genres');
     $('.categoryTabs').children[1].click();
     if($('.genreGrid button').textContent!=='清晨')throw Error('switch-group');
+    $('.genreGrid button').click();
+    await wait(()=>sitePages.netease.items?.length===3,'genre-list');
+    receive({control:{event:'escape'}});
+    if($('.genreGrid button')?.textContent!=='清晨' || toggle().getAttribute('aria-expanded')!=='true')throw Error('genre-return');
     $('.categoryTabs').children[0].click();
     if(!expanded)toggle().click();
     await wait(()=>$('.episode[data-native=media]') && $('.siteSearch input[data-native=search]'),'native-recent');

@@ -458,7 +458,7 @@ class MediaCell(Gtk.Button):
                 rounded(cr,x-radius,y+3+3*self.hover-radius,w+2*radius,h+2*radius,d['radius']+radius)
                 cr.fill()
         if d['art']=='record':
-            cr.translate(x+w/2,y+h/2)
+            cr.translate(x+w/2,y+h/2+.5)
             color('accent',.08)
             cr.arc(0,0,w*.5,0,2*pi)
             cr.fill()

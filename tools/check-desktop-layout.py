@@ -11,6 +11,8 @@ from PIL import Image
 
 SYSTEMS = ('ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2025', 'windows-11-arm')
 PAGES = ('preferences', 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
+         'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-search',
+         'local-empty', 'music-history', 'music-mine',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
          'inbox-empty', 'subscriptions-empty', 'favorites-empty', 'downloads-empty',
          'recent-empty', 'notes-empty', 'stamps-empty', 'stats-empty')
@@ -35,7 +37,10 @@ def contents(screen, reference, key, linux):
     elif key in ('bili-sms', 'fit-time'):
         x, y = pad + (width-w)//2, pad + (height-h)//2
     else:
-        if w not in (width, width-209) or h != height-52:
+        # 歌单进入独立导航页。本地音乐的居中空状态按可见正文高度计算，扣除播放栏。
+        if key in ('music-cloud', 'music-recommended') and w != width:
+            raise ValueError('expected full-window MusicDiscovery')
+        if w not in (width, width-209) or h != height-52-(84 if key == 'local-empty' else 0):
             raise ValueError('unexpected SwiftUI content dimensions')
         x, y = pad + width-w, pad + 52
     host = screen[y:y+h, x:x+w]
@@ -73,6 +78,43 @@ def measure(image, key):
         byline = ink[45:70, -180:].any(axis=0)
         return dict(firstTitle=titles[0], pitch=(titles[-1]-titles[0])/4,
                     authorInset=len(byline)-1-np.flatnonzero(byline)[-1])
+    if key == 'bili-search':
+        first = top(85, 120, 16, 200)
+        author = np.flatnonzero(ink[85:120, -180:].any(axis=0))
+        return dict(firstTitle=first, authorInset=179-author[-1])
+    if key == 'music-recommended':
+        # 首张封面应位于整窗居中的列表，顶部保留 12+8 点。
+        x = (w-800)//2 + 15
+        covers = [(a, b) for a, b in spans(ink[:260, x]) if b-a >= 45]
+        if len(covers) != 3:
+            raise ValueError('expected three playlist covers')
+        y, end = covers[0]
+        left, right = next((a, b) for a, b in spans(ink[y+30]) if a < x < b)
+        return dict(left=left, top=y, width=right-left, height=end-y, pitch=(covers[-1][0]-y)/2)
+    if key == 'music-cloud':
+        x = (w-800)//2 + 42
+        first = top(12, 44, x, x+120)
+        return dict(firstTitle=first, subtitle=top(44, 68, x, x+120),
+                    pitch=(top(132, 164, x, x+120)-first)/2)
+    if key == 'local-empty':
+        # 从中心竖带检测深色唱片，外层半透明光晕不计入直径。
+        disc, end = next((a, b) for a, b in spans(ink[:, w//2-10:w//2+10].any(axis=1)) if b-a > 90)
+        return dict(disc=disc, diameter=end-disc, title=top(end+15, end+65, w//2-70, w//2+70),
+                    formats=top(end+150, end+190, w//2-70, w//2+70))
+    if key in ('music-search', 'music-history', 'music-mine', 'music-genres'):
+        x = max(32, (w-800)//2)
+        if key == 'music-genres':
+            start, end = next((a+260, b+260) for a, b in spans(ink[260:410].sum(axis=1) > w//3) if b-a > 55)
+            return dict(genre=start, height=end-start, recent=top(400, 440, x, x+150),
+                        firstTitle=top(440, 464, x+38, x+180))
+        if ink[130:160, x+30:x+180].mean() > .6:
+            raise ValueError('music home cards visible instead of requested tab')
+        title = top(135, 164, x+38, x+180)
+        result = dict(heading=top(100, 130, x, w-x), firstTitle=title,
+                      artist=top(164, 186, x+38, x+180))
+        if key != 'music-mine':
+            result['pitch'] = top(190, 219, x+38, x+180)-title
+        return result
     if key == 'music-home':
         card, end = next((a, b) for a, b in spans(ink[:, 50:200].any(axis=1)) if b-a >= 60)
         first = top(295, 325, 50, 200)
@@ -138,7 +180,7 @@ def main():
             try:
                 ref = read(args.reference / (prefix+key+'.png'))
                 shot = read(folder / (key+'.png'))
-                left, right = (measure(pic, key) for pic in contents(shot, ref, key, linux))
+                left, right = [measure(pic, key) for pic in contents(shot, ref, key, linux)]
                 delta = {k: right[k]-v for k, v in left.items()}
                 passed = max(map(abs, delta.values())) <= args.tolerance
                 print('PASS' if passed else 'FAIL', system, key,

@@ -459,7 +459,7 @@ sealed partial class Reverb
                 g.DrawLines(arrow,new Point[]{new(w-12,h/2-5),new(w-7,h/2),new(w-12,h/2+5)});
             }
             if(item.TryGetProperty("listenRatio",out var listenRatio)){
-                float filledWidth=Math.Max(6,w*listenRatio.GetSingle());
+                float filledWidth=Math.Max(6,MathF.Floor(w*listenRatio.GetSingle()));
                 using var rail=Round(0,h-10,w,10,5);
                 using var durationBar=Round(0,h-10,filledWidth,10,Math.Min(5,filledWidth/2));
                 using var railBrush=new SolidBrush(Color.FromArgb(20,ink));

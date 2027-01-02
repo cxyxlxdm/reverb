@@ -397,7 +397,14 @@ function rows(el,out=[]){
         [i===0?0:width+36,Math.floor((height+16)/2),28,28];
     });
     out.push({type:'resumeDeck',cells,height:height+44});
-  }else if(el.matches('.vinyl'))add('vinyl',[describe(el)]);
+  }else if(el.matches('.emptyLibrary.localEmpty')){
+    const cells=el.children.map(child=>describe(child));
+    const [,title,help,button,formats]=cells;
+    button.text='+  '+button.text;
+    formats.size=Math.round(10*palette().scale);
+    // MusicLibraryView 的唱片下方和导入按钮上方各有一层额外留白。
+    out.push({type:'vinyl',cells,heights:[150,title.size+5,help.size+4,button.size+23,formats.size+2],gaps:[24,12,24,12,0]});
+  }
   else if(el.matches('.genreGrid,.categoryTabs,.siteSearch') || el.matches('.siteChoices') && el.querySelector('.exploreCard')){
     add(el.matches('.categoryTabs')?'chips':el.matches('.siteSearch')?'siteSearch':'genres',fields(el));
   }else if(el.matches('.summary') && el.parentNode===content && view==='detail'){

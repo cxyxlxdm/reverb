@@ -153,7 +153,7 @@ enum Reference {
         for song in songs.reversed() { MusicShelf.shared.record(song) }
         MusicShelf.shared.toggle(songs[2])
         try music("music-history", page: 2, filter: "history")
-        MusicShelf.shared.assign(songs[0], to: ["安静的夜晚", "午后书房"])
+        MusicShelf.shared.assign(songs[0], to: ["安静的夜晚", "午后书房", "清晨散步"])
         try music("music-mine", page: 2, filter: "list/安静的夜晚")
         try capture("privacy", PrivacyConsentView(), 610, 720)
         try capture("preferences", SettingsView(), 520, 680)

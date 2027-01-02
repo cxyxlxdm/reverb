@@ -282,7 +282,7 @@ function episodes(entries,parent=content,byDate=false,selection=null,initial=60)
       line.classList.add('line');
       const playingList=view==='library' && section==='music' && musicTab==='mine' &&
         state.lists.find(l=>l.name===playlist);
-      if (playingList) {
+      if (playingList && playingList.items.length>1) {
         const order=playingList.items;
         for (const [key,name,delta] of [['moveUp','up',-1],['moveDown','down',1]]) {
           const index=order.indexOf(e.media);
@@ -743,8 +743,6 @@ function musicPage(heading) {
     const native=typeof nativeModel!=='undefined';
     const openCloud=()=>{
       musicOffsets.set('mine',$('main').scrollTop);
-      musicTab='online';musicSource='netease';
-      library('music');
       privateList('cloudPlaylists','mine');
     };
     const create=()=>ask('listName',name=>{
@@ -756,13 +754,19 @@ function musicPage(heading) {
     else content.append(row(command('cloudPlaylists',openCloud,'soft'),command('newList',create)));
     content.append(filters);
     if (list) {
-      const actions=row(node('h3',list.name),action('rename','note',()=>ask('rename',name=>{
+      const rename=()=>ask('rename',name=>{
         if (!playlistInput(name,list).valid) return notice('badName');
         playlist=list.name=name;
         changed();
-      },list.name)),action('delete','close',()=>confirmAction('delete',()=>{
+      },list.name);
+      const remove=()=>confirmAction('delete',()=>{
         state.lists.splice(state.lists.indexOf(list),1);playlist='';changed();
-      })));
+      });
+      const actions=row(node('h3',list.name));
+      if(native)actions.append(action('moreActions','moreActions',event=>itemMenu(event,[
+        command('rename',rename),command('delete',remove,'danger')
+      ])));
+      else actions.append(action('rename','note',rename),action('delete','close',remove));
       actions.classList.add('musicActions');
       content.append(actions);
       const tracks=new Map([...state.tracks,...(list.online||[])].map(e=>[e.media,e]));

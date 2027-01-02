@@ -903,9 +903,14 @@ class MainControls(Gtk.Overlay):
                     y+=36
                 continue
             if t=='vinyl':
-                y+=max(16,(self.vh-368)//2)
-                self.items.append((cells[0],x+(width-150)//2,y,150,150))
-                y+=174
+                heights,gaps=row['heights'][:],row['gaps']
+                for i in (1,2,4):
+                    heights[i]+=max(0,self.measure(cells[i],width)[1]-self.measure(cells[i])[1])
+                y+=max(16,(self.vh-60-sum(heights)-sum(gaps))//2)
+                for i,(cell,rh,gap) in enumerate(zip(cells,heights,gaps)):
+                    cw=150 if i==0 else min(width,max(122,self.natural(cell)+24)) if i==3 else width
+                    self.items.append((cell,x+(width-cw)//2,y,cw,rh))
+                    y+=rh+gap
                 continue
             if t=='channel':
                 cover,title,author,follow,*extra=cells
@@ -973,7 +978,7 @@ class MainControls(Gtk.Overlay):
                 continue
             if t=='musicResults':
                 rh=max(22,cells[0]['size']+10)
-                self.items.append((cells[0],x,y,width,rh))
+                self.items.append((cells[0],x,y+1,width,rh))
                 y+=rh+5
                 continue
             if t=='musicActions':
@@ -983,7 +988,7 @@ class MainControls(Gtk.Overlay):
                     cw=min(end-x,self.natural(cell) if cell['kind']=='button' else 30)
                     if cell['kind']=='label':cw=end-x
                     end-=cw
-                    self.items.append((cell,end,y,cw,rh))
+                    self.items.append((cell,end,y-1,cw,rh))
                 y+=rh+13
                 continue
             if t=='genres':
@@ -1005,7 +1010,7 @@ class MainControls(Gtk.Overlay):
                         y+=chip+8
                     self.items.append((cell,x+pos,y,cw,chip))
                     pos+=cw+8
-                y+=chip+12
+                y+=chip+(10 if s['music'] and not s.get('musicMine') else 12)
                 continue
             if t=='resumeDeck':
                 for cell in cells:
@@ -1077,7 +1082,7 @@ class MainControls(Gtk.Overlay):
             if c.get('searchAgain'):rh=40
             if c.get('guideCard'):rh=62
             if c.get('stationEpisode'):rh=max(48,c['size']*2+14)
-            if c.get('recentHeading'):rh=c['size']+6
+            if c.get('recentHeading'):rh=c['size']+2
             if 'number' in c:
                 rh=max(53,2*c['size']+27)
                 widths=[width]+[38 if i.get('trackAction') and i['action']!='moreActions' else 40 for i in cells[1:]]
@@ -1133,7 +1138,7 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(row['loginGap'] if login else 18 if 'listenRatio' in c else 0 if 'number' in c or c.get('video') or c.get('destination') or note or episode else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
+            y+=rh+(row['loginGap'] if login else 18 if 'listenRatio' in c else 0 if 'number' in c or c.get('video') or c.get('destination') or note or episode else 3 if player else 1 if t=='line' else 14 if c.get('recentHeading') else 12)
         if login_start is not None and y<self.vh:
             shift=(self.vh-y)//2
             if s.get('phoneEntry'):shift+=min(18,shift)
@@ -1577,7 +1582,7 @@ def media_rects(d,w,h):
     if d.get('destination'):
         step=max(19,d['size']+5)
         start=(h-step*len(d['lines']))//2
-        d['lines']=[dict(line,rect=[lead,start+i*step,max(1,w-lead-26),step]) for i,line in enumerate(d['lines'])]
+        d['lines']=[dict(line,rect=[lead,start+i*(step+1),max(1,w-lead-26),step]) for i,line in enumerate(d['lines'])]
         return
     if d.get('video'):
         author_width=d['authorWidth']
@@ -1586,7 +1591,7 @@ def media_rects(d,w,h):
         return
     if 'number' in d:
         step=max(17,d['size']+4)
-        d['lines']=[dict(line,rect=[38,h//2-step+step*i,max(1,w-98),step]) for i,line in enumerate(d['lines'])]
+        d['lines']=[dict(line,rect=[38,h//2-step+(step+2)*i,max(1,w-98),step]) for i,line in enumerate(d['lines'])]
         return
     d["lines"]=[dict(line,rect=[0,w+5+24*i,w,23] if tile else
         [lead,(h-44)//2+22*i,max(1,w-lead-4),22]) for i,line in enumerate(d["lines"])]

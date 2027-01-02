@@ -16,6 +16,7 @@
     const host=call;
     call=async(op,data)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return stage==='music-cloud'?'yes':'no';
+      if(op==='login' && stage==='music-history')return 'waiting';
       if(op==='contextMenu'){
         const {anchor,items}=JSON.parse(data);
         const index=items.findIndex(item=>item.text===t('parts'));
@@ -119,6 +120,10 @@
       state.history=[...songs,video,guide];state.siteRecent=[songs[1],video];
       state.favorites=[video,songs[2]];
       action('mine').click();
+      action('cloudPlaylists').click();
+      await wait(()=>sheet.open && $('.qrLogin'),'guest-login');
+      receive({control:{event:'escape'}});
+      check(!sheet.open && musicTab==='mine' && $('.categoryTabs'),'cancel-guest-login');
       const filter=key=>$('.categoryTabs [data-action='+key+']').click();
       filter('musicQueue');
       check(document.querySelectorAll('.episode').length===7,'music-queue');
@@ -154,6 +159,7 @@
       $('#sheet [data-action=done]').click();
       check(!state.lists[0].items.length && !state.lists[0].online.length && state.lists[1].items.length===1,'remove-one');
       choose(state.lists[1].name);
+      check(!action('moveUp') && !action('moveDown'),'single-track-order');
     }else{
       searchCloud('星野');await ready();
       check($('.siteHeading strong').textContent.includes('搜索结果'),'query-title');
