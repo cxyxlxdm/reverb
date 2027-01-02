@@ -7,7 +7,7 @@ sealed partial class Reverb
     Bitmap SharePoster(JsonElement item)
     {
         string Get(string key)=>item.GetProperty(key).GetString()!;
-        bool song=Get("layout")=="song", lyrics=Get("layout")=="lyrics", dark=song||lyrics;
+        bool song=Get("layout")=="song", lyrics=Get("layout")=="lyrics", stamps=Get("layout") is "month" or "seals", dark=song||lyrics||stamps;
         var image=new Bitmap(1080,1440);
         using var g=Graphics.FromImage(image);
         g.ScaleTransform(3,3);
@@ -42,7 +42,28 @@ sealed partial class Reverb
                 return;
             }
         }
-        if (song) {
+        if (stamps) {
+            bool month=Get("layout")=="month";
+            TextBlock(Get("title"),16,19,328,36,23,ink,true,true);
+            TextBlock(Get("author"),16,55,328,23,13,sub,false,true);
+            using var tint=new SolidBrush(Hex("#183f41"));
+            int i=0;
+            foreach(var entry in item.GetProperty("cells").EnumerateArray()){
+                string title=entry[0].GetString()!, value=entry[1].GetString()!;
+                if(month){
+                    int x=19+i%7*46,y=85+i/7*45;
+                    TextBlock(title,x,y,46,20,12,sub,false,true);
+                    TextBlock(value,x,y+18,46,24,14,gold,true,true,10);
+                }else{
+                    int x=18+i%3*108,y=88+i/3*80;
+                    using var shape=MediaCell.Round(x+34,y,40,40,10);
+                    g.FillPath(tint,shape);
+                    TextBlock(title,x,y,108,40,22,sub,true,true);
+                    TextBlock(value,x+3,y+42,102,32,10,ink,false,true);
+                }
+                i++;
+            }
+        } else if (song) {
             using var bg=new LinearGradientBrush(new Rectangle(0,0,360,480),Hex("#1a3838"),Hex("#0d1417"),50f);
             g.FillRectangle(bg,0,0,360,480);
             g.FillEllipse(Brushes.Black,109,55,218,218);

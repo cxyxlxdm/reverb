@@ -361,6 +361,9 @@ function updateControls() {
     item.classList.toggle('current',active);
     item.firstChild.replaceWith(glyph(active && playing?'pause':'play'));
   }
+  for(const control of document.querySelectorAll('.noteRow,.noteJump')){
+    control.classList.toggle('current',current?.media===control.dataset.media);
+  }
   for(const control of document.querySelectorAll('.episodePlay')){
     const icon=playing && current?.media===control.dataset.media?'pause':'play';
     control.replaceChildren(glyph(icon));

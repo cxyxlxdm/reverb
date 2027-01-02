@@ -173,6 +173,7 @@ class Reverb:
         self.view.attach_titlebar(self.window)
         self.window.connect("key-press-event", self.view.hotkey)
         self.playback = Playback(UI, media_file)
+        self.note_playback = Playback(UI, media_file)
         self.accounts = Sessions(HOME)
         self.login = Login(self.accounts)
         language = (locale.getlocale()[0] or "en").replace("_", "-")
@@ -441,6 +442,7 @@ class Reverb:
                     self.main_controls.clear()
                     self.preferences_command("close")
                     self.playback.stop()
+                    self.note_playback.stop()
                 if not accepted and self.offline:
                     self.offline.cancel()
                 if not accepted and self.peer:
@@ -478,6 +480,8 @@ class Reverb:
                 return self.reply(ident, self.preferences_command(data))
             if op == "importBackup":
                 return self.reply(ident, self.import_backup(data))
+            if op == "notePlayback":
+                return self.reply(ident, self.note_playback.run(data))
             if op == "playback":
                 return self.reply(ident, self.playback.run(data))
             if op == "login":
@@ -604,6 +608,7 @@ if __name__ == "__main__":
     app.model.wait()
     app.login.clear()
     app.playback.stop()
+    app.note_playback.stop()
     if app.offline:
         app.offline.cancel()
     if app.peer:

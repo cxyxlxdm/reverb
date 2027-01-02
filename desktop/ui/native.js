@@ -42,9 +42,10 @@ async function streamCandidates(e) {
 // provider streams. A delayed open, poll or EOS cannot affect a newer player.
 let nativeSequence=0;
 class ProviderAudio extends EventTarget {
-  constructor(entry) {
+  constructor(entry,channel="playback") {
     super();
     this.entry=entry;
+    this.channel=channel;
     this.paused=true;
     this.readyState=0;
     this.duration=NaN;
@@ -53,9 +54,9 @@ class ProviderAudio extends EventTarget {
     this.level=1;
   }
   emit(type) {this.dispatchEvent(new Event(type));}
-  command(cmd,value,more) {return call('playback',JSON.stringify({id:this.id,cmd,value,...more}));}
+  command(cmd,value,more) {return call(this.channel,JSON.stringify({id:this.id,cmd,value,...more}));}
   change(cmd,value) {
-    if (this.readyState && !this.closed) this.command(cmd,value).catch(()=>{if (!this.closed) notice('playback');});
+    if (this.readyState && !this.closed) this.command(cmd,value).catch(()=>{if (this.channel==='notePlayback') this.fail();else if (!this.closed) notice('playback');});
   }
   get playbackRate() {return this.rate;}
   set playbackRate(value) {this.rate=value;this.change('rate',value);}
@@ -113,7 +114,7 @@ class ProviderAudio extends EventTarget {
   schedule() {
     clearTimeout(this.timer);
     if (!this.closed && !this.ended)
-      this.timer=setTimeout(()=>this.poll(),this.readyState?200:80);
+      this.timer=setTimeout(()=>this.poll(),this.readyState && this.channel==='playback'?200:80);
   }
   async poll() {
     if (this.busy || this.closed) return;
@@ -130,6 +131,7 @@ class ProviderAudio extends EventTarget {
       if (!this.readyState) {
         this.readyState=4;
         this.emit('loadedmetadata');
+        if(this.closed)return;
         if (this.rate!==1) this.change('rate',this.rate);
         this.change('volume',this.level);
         if (!this.paused) this.change('play');

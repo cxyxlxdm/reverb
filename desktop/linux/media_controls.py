@@ -240,7 +240,7 @@ class MediaCell(Gtk.Button):
                 attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
                 layout.set_attributes(attrs)
             layout.set_width(width*Pango.SCALE)
-            layout.set_height(-2 if (d.get("queueEpisode") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
+            layout.set_height(-2 if (d.get("note") or d.get("stamp") or d.get("queueEpisode") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
             layout.set_ellipsize(Pango.EllipsizeMode.END)
             if center:
@@ -259,6 +259,30 @@ class MediaCell(Gtk.Button):
         color('sidebar' if role=='sidebar' else 'searchFill' if d.get('inSearch') else
               'toolbar' if d['header'] else 'panel' if d.get('resume') else 'paper')
         cr.paint()
+        if 'order' in d:
+            text(str(d['order'] or '○'),(0,0,26,h),16,'accent' if d['order'] else 'muted',bool(d['order']),True)
+            color('ink',.10)
+            cr.rectangle(0,h-1,w,1)
+            cr.fill()
+        if d.get('stamp'):
+            if d['stamp']=='seal':
+                color('ink',.09 if hover else .05)
+                rounded(cr,0,0,w,h,16)
+                cr.fill()
+                color('accent',.16)
+                rounded(cr,w//2-32,12,64,64,14)
+                cr.fill()
+                text(d['seal'],(0,12,w,64),34,'accent',True,True)
+                for i,line in enumerate(d['lines'][:2]):
+                    text(line['text'],(6,86 if not i else 128,w-12,38 if not i else 20),line['size'],'muted' if i else 'ink',False,True)
+            else:
+                if d['selected'] or hover and d['seal']:
+                    color('accent',.16 if d['selected'] else .08)
+                    rounded(cr,0,0,w,h,8)
+                    cr.fill()
+                text(d['day'],(0,0,w,24),12,'muted',False,True)
+                text(d['seal'],(0,22,w,28),16,'accent',True,True)
+            return True
         part=d.get('cardSection')
         if part or d.get('guideCard'):
             color('accent',.07 if part else .08)

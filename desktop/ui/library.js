@@ -369,12 +369,18 @@ function inbox() {
 function showNotes(key,box,media) {
   const records=key==='notes'?state.notes:state.stamps;
   const rows=records.filter(n=>!media || n.entry.media===media);
-  if (!rows.length) box.append(node('p',t('emptyList')));
-  if (key==='notes' && rows.length) box.append(command('notesText',async()=>{
-    const text=rows.map(n=>[n.entry.show,n.entry.title,time(n.at)+'  '+n.text].filter(Boolean).join('\n')).join('\n\n');
-    try {if (await call('export',JSON.stringify({type:'txt',text}))) notice('saved');}
-    catch {notice('storage');}
-  },'soft'));
+  if (!media && key==='footprints')return stampGallery(rows,box);
+  if (!rows.length) box.append(node('p',t(key==='notes'?'noNotes':'noStamps')));
+  if (key==='notes' && rows.length) {
+    const exportNotes=async()=>{
+      const text=rows.map(n=>[n.entry.show,n.entry.title,time(n.at)+'  '+n.text].filter(Boolean).join('\n')).join('\n\n');
+      try {if (await call('export',JSON.stringify({type:'txt',text}))) notice('saved');}
+      catch {notice('storage');}
+    };
+    if(media)box.append(command('notesText',exportNotes,'soft'));
+    else $('#tools').append(action('notesText','download',exportNotes));
+  }
+  if(!media && key==='notes' && rows.length)return noteRows(rows,box);
   for (const item of rows) {
     const jump=button('',()=>replay(item.entry,item.at),'record');
     jump.disabled=!item.entry.media;
@@ -387,8 +393,8 @@ function showNotes(key,box,media) {
     },item.text)));
     line.append(action('shareImage','share',()=>sharePoster(item.entry,key==='notes'?item.text:t(item.text),item.at)));
     line.append(action('delete','close',()=>confirmAction('delete',()=>{
-      records.splice(records.indexOf(item),1);changed();
-    })));
+      const i=records.indexOf(item);if(i>=0){records.splice(i,1);changed();}
+    },key==='notes'?t('deleteNoteHint').replace('%@',()=>item.text):t('irreversible'),t(key==='notes'?'deleteNote':'delete'))));
     box.append(line);
   }
 }

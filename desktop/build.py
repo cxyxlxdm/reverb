@@ -80,7 +80,9 @@ def prepare_ui():
     translations = {}
     for language in ("zh-Hant", "en", "fr", "es"):
         source = ROOT / f"macos/Localization/{language}.lproj/Localizable.strings"
-        translations[language] = dict(re.findall(r'^"([^"]+)"\s*=\s*"([^"]+)";', source.read_text(encoding="utf8"), re.M))
+        # Preserve escaped quotes and line breaks in destructive confirmation prompts.
+        pairs = re.findall(r'^("(?:\\.|[^"\\])*")\s*=\s*("(?:\\.|[^"\\])*");', source.read_text(encoding="utf8"), re.M)
+        translations[language] = {json.loads(k): json.loads(v) for k,v in pairs}
     keys = json.loads((BASE / "labels.json").read_text(encoding="utf8"))
     labels = {key: [text] + [table[text] for table in translations.values()] for key, text in keys.items()}
     catalog = dict(seeds=seeds, stations=stations, labels=labels)
@@ -93,7 +95,7 @@ def main():
     prepare_ui()
     scripts = ["widgets", "seeds", "strings", "feed", "core", "online", "radio", "qr", "login", "sms", "providers",
                "library", "poster", "listening", "reading", "native", "player", "settings", "renderer",
-               "updates", "sync", "presentation", "discovery", "app"]
+               "updates", "sync", "presentation", "discovery", "notes", "app"]
     def module(name):
         source = BASE / "model" / (name + ".js")
         return (source if source.exists() else UI / (name + ".js")).read_text(encoding="utf8")
