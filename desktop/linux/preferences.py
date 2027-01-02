@@ -32,7 +32,7 @@ class Preferences(Gtk.Window):
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.add(self.scroll)
-        self.form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7, margin=20)
+        self.form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=9, margin=20, margin_top=17)
         self.scroll.add(self.form)
         self.connect("key-press-event", self.key_pressed)
         self.connect("destroy", self.closed)
@@ -56,7 +56,9 @@ class Preferences(Gtk.Window):
             self.notify(key, widget.get_active())
 
     def scenes(self, spec):
-        strip = Gtk.Box(spacing=2, homogeneous=True, margin=3)
+        strip = Gtk.Box(spacing=2, homogeneous=True, margin_start=10, margin_end=10,
+                        margin_top=10, margin_bottom=6)
+        strip.get_style_context().add_class("scenes")
 
         def select(button, index):
             if self.updating or not button.get_active():
@@ -115,12 +117,45 @@ class Preferences(Gtk.Window):
         home.connect("clicked", lambda *_: self.notify("home." + route["id"], None))
         row.pack_end(home, False, False, 0)
 
+    def navigation(self, row, spec, label, control, card):
+        # 和 Mac 一样让图标、文字和空白处都可以打开编辑器或快捷菜单。
+        custom = spec["key"] == "action.custom"
+        control.set_relief(Gtk.ReliefStyle.NONE)
+        child = control.get_child()
+        if child:
+            control.remove(child)
+        icon = Gtk.Image.new_from_icon_name("preferences-system-symbolic" if custom else
+                                            "view-grid-symbolic", Gtk.IconSize.MENU)
+        icon.set_size_request(24, -1)
+        icon.get_style_context().add_class("nav-icon")
+        row.pack_start(icon, False, False, 0)
+        row.reorder_child(icon, 0)
+        if "hint" in spec:
+            row.remove(label)
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, valign=Gtk.Align.CENTER)
+            text.add(label)
+            hint = Gtk.Label(label=spec["hint"], xalign=0, wrap=True, max_width_chars=40)
+            hint.get_style_context().add_class("hint")
+            text.add(hint)
+            row.pack_start(text, True, True, 0)
+            control.get_accessible().set_description(spec["hint"])
+        arrow = Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU)
+        arrow.get_style_context().add_class("hint")
+        row.pack_end(arrow, False, False, 0)
+        control.add(row)
+        control.get_style_context().add_class("nav-row")
+        if not custom:
+            card.pack_start(Gtk.Separator(margin_start=46, margin_end=10), False, False, 0)
+            control.set_margin_bottom(10)
+        card.pack_start(control, False, False, 0)
+
     def build(self, groups):
         for child in self.form.get_children():
             child.destroy()
         self.controls.clear()
-        for group in groups:
-            title = Gtk.Label(label=group["label"], xalign=0, margin_top=9)
+        for index, group in enumerate(groups):
+            title = Gtk.Label(label=group["label"], xalign=0, margin_start=10, margin_top=18 if index else 0)
+            title.set_size_request(-1, 17)
             title.get_style_context().add_class("heading")
             self.form.pack_start(title, False, False, 0)
             card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -132,8 +167,9 @@ class Preferences(Gtk.Window):
                     self.controls[key] = self.scenes(spec)
                     card.pack_start(self.controls[key], False, False, 0)
                     continue
-                row = Gtk.Box(spacing=12, margin_start=14, margin_end=14)
-                row.set_size_request(-1, 46)
+                row = Gtk.Box(spacing=12, margin_start=10, margin_end=10)
+                navigation = key in ("action.custom", "quickAccess")
+                row.set_size_request(-1, 48 if navigation else 46 if self.editing else 37)
                 label = Gtk.Label(label=spec["label"], xalign=0, wrap=True, max_width_chars=26)
                 row.pack_start(label, True, True, 0)
                 if kind == "choice":
@@ -143,10 +179,13 @@ class Preferences(Gtk.Window):
                     control.connect("changed", self.change, key)
                 elif kind == "slider":
                     control = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, len(spec["options"])-1, 1)
-                    control.set_size_request(225, -1)
-                    control.set_value_pos(Gtk.PositionType.LEFT)
-                    control.set_digits(0)
-                    control.connect("format-value", lambda _, n, values=spec["options"]: values[round(n)])
+                    control.set_draw_value(False)
+                    for tick in range(len(spec["options"])):
+                        control.add_mark(tick, Gtk.PositionType.BOTTOM, None)
+                    control.set_size_request(252, -1)
+                    control.percent = Gtk.Label(xalign=1)
+                    control.percent.get_style_context().add_class("hint")
+                    row.pack_end(control.percent, False, False, 0)
                     control.connect("value-changed", lambda w, k=key: None if self.updating else self.notify(k, round(w.get_value())))
                 elif kind == "routes":
                     control = Gtk.MenuButton()
@@ -170,12 +209,23 @@ class Preferences(Gtk.Window):
                 control.set_valign(Gtk.Align.CENTER)
                 control.get_accessible().set_name(spec["label"])
                 label.set_mnemonic_widget(control)
+                self.controls[key] = control
+                if navigation:
+                    self.navigation(row, spec, label, control, card)
+                    continue
+                if i:
+                    card.pack_start(Gtk.Separator(margin_start=10, margin_end=10), False, False, 0)
+                if kind == "slider":
+                    row.set_size_request(-1, 32)
+                    card.pack_start(row, False, False, 0)
+                    control.set_halign(Gtk.Align.END)
+                    control.set_margin_end(10)
+                    control.set_margin_bottom(10)
+                    card.pack_start(control, False, False, 0)
+                    continue
                 row.pack_end(control, False, False, 0)
                 if "route" in spec:
                     self.route_row(row, spec["route"])
-                self.controls[key] = control
-                if i:
-                    card.pack_start(Gtk.Separator(), False, False, 0)
                 card.pack_start(row, False, False, 0)
             if group["help"]:
                 self.form.pack_start(Gtk.Label(label=group["help"], wrap=True, xalign=0,
@@ -193,7 +243,7 @@ class Preferences(Gtk.Window):
         try:
             accent = spec["accent"] if re.fullmatch("#[0-9a-fA-F]{6}", spec["accent"]) else "#29776a"
             bg, panel, ink, edge = ("#232323", "#313131", "#f4f4f4", "#464646") if spec["dark"] else (
-                "#f5f5f5", "#ffffff", "#242424", "#dedede")
+                "#ffffff", "#f7f7f7", "#242424", "#eaeaea")
             css = f"""
             #reverb-preferences {{background-color:{bg};}}
             #reverb-preferences headerbar {{background:{bg};color:{ink};border-bottom:1px solid {edge};
@@ -202,13 +252,27 @@ class Preferences(Gtk.Window):
             #reverb-preferences decoration {{border:1px solid {edge};background:{bg};}}
             #reverb-preferences label {{color:{ink};font-family:{font_stack()};font-size:13px;}}
             #reverb-preferences .heading {{font-weight:600;}}
-            #reverb-preferences .card {{background-color:{panel};border:1px solid {edge};border-radius:12px;}}
+            #reverb-preferences .card {{background-color:{panel};border-radius:12px;}}
+            #reverb-preferences .hint {{color:alpha({ink},.62);font-size:10px;}}
+            #reverb-preferences .nav-icon {{color:{accent};}}
+            #reverb-preferences button.nav-row {{padding:0;border:0;border-radius:10px;}}
+            #reverb-preferences .scenes {{background:alpha({ink},.06);border-radius:13px;padding:3px;}}
+            #reverb-preferences .scenes button {{border:0;padding:0;background:transparent;border-radius:10px;}}
+            #reverb-preferences .scenes button label {{color:alpha({ink},.68);font-size:12px;}}
+            #reverb-preferences .scenes button:checked {{background:alpha({accent},.15);}}
+            #reverb-preferences .scenes button:checked label {{color:{accent};font-weight:600;}}
+            #reverb-preferences .scenes button:hover {{background:alpha({accent},.09);}}
+            #reverb-preferences combobox button {{border-color:transparent;padding:0 2px;}}
+            #reverb-preferences scale {{padding:1px 8px 6px;}}
             #reverb-preferences separator {{background:{edge};min-height:1px;}}
             #reverb-preferences button {{background:{panel};border-color:{edge};color:{ink};box-shadow:none;text-shadow:none;}}
             #reverb-preferences headerbar button {{min-height:20px;min-width:20px;margin:0;padding:0;border:0;}}
             #reverb-preferences button:hover {{background:{edge};}}
             #reverb-preferences button.radio:checked {{background:alpha({accent},.16);border-color:transparent;}}
-            #reverb-preferences scale highlight {{background:{accent};}}
+            #reverb-preferences scale highlight {{background:alpha({ink},.18);border:0;}}
+            #reverb-preferences scale trough {{background:alpha({ink},.1);border:0;min-height:6px;}}
+            #reverb-preferences scale slider {{background:{panel};border:1px solid {edge};border-radius:10px;}}
+            #reverb-preferences scale mark indicator {{min-height:2px;}}
             #reverb-preferences button.route-home, #reverb-preferences box:drop(active) {{
                 background:alpha({accent},.20);border-radius:8px;}}
             #reverb-preferences switch:checked {{background:{accent};}}
@@ -240,6 +304,7 @@ class Preferences(Gtk.Window):
                         w.get_children()[w.selected].set_active(True)
                     elif row["kind"] == "slider":
                         w.set_value(row["value"])
+                        w.percent.set_text(row["options"][row["value"]])
                     elif row["kind"] == "text":
                         w.set_text(row["value"])
         finally:
