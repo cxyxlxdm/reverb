@@ -155,6 +155,14 @@ enum Reference {
         try music("music-history", page: 2, filter: "history")
         MusicShelf.shared.assign(songs[0], to: ["安静的夜晚", "午后书房", "清晨散步"])
         try music("music-mine", page: 2, filter: "list/安静的夜晚")
+        for song in songs[1...2] { MusicShelf.shared.assign(song, to: ["清晨散步"]) }
+        try music("music-pin", page: 2, filter: "list/清晨散步")
+        if let id = MusicShelf.shared.data.listIDs?["清晨散步"] {
+            for (os, width, height) in sizes {
+                let view = PinnedDestination(route: NavRoute("playlist:" + id))
+                try capture(os + "-music-pinned", navigable(view), width, height)
+            }
+        }
         try capture("privacy", PrivacyConsentView(), 610, 720)
         try capture("preferences", SettingsView(), 520, 680)
         try capture("about", AboutView(), 520, 680)

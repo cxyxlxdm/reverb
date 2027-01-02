@@ -796,6 +796,17 @@ if __name__ == "__main__":
             (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
             run(app, stage)
 
+        checks = (BASE / "tests/playlist-nav.js").read_text(encoding="utf8")
+        baseline = library.read_bytes()
+        try:
+            library.write_text(json.dumps(dict(consent=1, feeds=[], history=[])), encoding="utf8")
+            for stage in ("music-pin", "music-pinned"):
+                test = checks.replace("PLAYLIST_STAGE", stage)
+                (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
+                run(app, stage)
+        finally:
+            library.write_bytes(baseline)
+
         checks = (BASE / "tests/interaction.js").read_text(encoding="utf8")
         # Searching saves onlineCatalog. Never let a subsequent offline scenario
         # start a real catalog refresh before the mock transport is mounted.

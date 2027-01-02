@@ -326,6 +326,7 @@ sealed partial class Reverb
             searchBox=Rectangle.Empty;
             int y0=52,bottom=h-(foot.Count>0?barHeight:reserve),pad=Flag(frame,"roomyList")?8:24;
             int width=Math.Max(1,Math.Min(Flag(frame,"music")?800:1080,w-leftWidth-64)),x=(w+leftWidth-width)/2;
+            if(Flag(frame,"pinnedPlaylist")){x=0;width=w;pad=0;}
             if(Flag(frame,"musicDestination")){width=Math.Min(w-40,800);x=(w-width)/2;pad=12;}
             if(Flag(frame,"stats")){width=w-48;x=24;}
             if(Flag(frame,"video")){width=w-leftWidth-32;x=leftWidth+16;}
@@ -477,7 +478,7 @@ sealed partial class Reverb
                     y+=Math.Max(16,(clip.Height-60-heights.Sum()-gaps.Sum())/2);
                     for(int i=0;i<list.Count;i++){
                         int cw=i==0?150:i==3?Math.Min(width,Math.Max(122,Natural(list[i]!)+24)):width;
-                        cells.Add((list[i]!,new(x+(width-cw)/2,y,cw,heights[i]),false));
+                        cells.Add((list[i]!,new(x+(width-cw)/2,y-(i==0?0:1),cw,heights[i]),false));
                         y+=heights[i]+gaps[i];
                     }
                     continue;
@@ -563,7 +564,7 @@ sealed partial class Reverb
                         var action=list[i]!;
                         int cw=Math.Min(end-x,Str(action,"kind") switch {"button"=>Natural(action),"label"=>width,_=>30});
                         end-=cw;
-                        cells.Add((action,new(end,y+(Str(action,"kind")=="button"?-2:0),cw,actionHeight),false));
+                        cells.Add((action,new(end,y+(Str(action,"kind")=="button"?-2:-1),cw,actionHeight),false));
                     }
                     y+=actionHeight+12;
                     continue;
@@ -732,7 +733,7 @@ sealed partial class Reverb
                 for(int i=0;i<list.Count;i++){
                     var cell=list[i]!;
                     int ch=Str(cell,"role")=="symbol"&&!Flag(cell,"big")?Math.Min(rh,numbered?44:34):rh;
-                    cells.Add((cell,new(pos,y+(rh-ch)/2,widths[i],ch),false));
+                    cells.Add((cell,new(pos,y+(rh-ch)/2-(Flag(cell,"recentHeading")?2:0),widths[i],ch),false));
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
@@ -753,6 +754,7 @@ sealed partial class Reverb
             int anchor=Num(frame,"readingTarget");
             frame.Remove("readingTarget");
             if(anchor!=0)top=cells.FirstOrDefault(r=>!r.Fixed && Num(r.Cell,"id")==anchor).Rect.Top;
+            if(Flag(frame,"pinnedPlaylist"))pad=90;
             top=Math.Clamp(top,0,Math.Max(0,y+pad-clip.Height));
             if(anchor!=0)ReportScroll();
             scrollbar.Maximum=Math.Max(clip.Height,y+pad)-1;

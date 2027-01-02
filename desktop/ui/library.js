@@ -12,6 +12,7 @@ function forgetVideoReading(){
 }
 function episodeList(){
   if(view!=='library')return '';
+  if(pinnedPlaylist(tab))return tab;
   if(section==='recent')return 'recent-'+range;
   if(section==='music')return musicTab==='local'?'local':musicTab==='mine'?'mine':'';
   return ['favorites','downloads'].includes(section)?section:'';
@@ -111,14 +112,7 @@ function options(e,event,queueActions) {
   if (e.source) actions.push(command('expand',()=>{sheet.close();openFeed({source:e.source});}));
   if (e.local || isAudius(e.media)) {
     actions.push(command('addList',()=>choosePlaylist([e])));
-    if (playlist && section==='music') actions.push(command('removeEntry',()=>{
-      const list=state.lists.find(l=>l.name===playlist);
-      if (list) {
-        list.items=list.items.filter(id=>id!==e.media);
-        list.online=list.online?.filter(item=>item.media!==e.media);
-      }
-      changed();
-    }));
+    actions.push(...playlistCommands(e));
     if (e.local) actions.push(command('delete',()=>removeFile(e),'danger'));
   } else if (!e.live && !e.guide && !e.online && !isAudius(e.media)) {
     const file=findEntry(state.downloads,e);
@@ -280,20 +274,6 @@ function episodes(entries,parent=content,byDate=false,selection=null,initial=60)
         line.classList.add('hasChannel');
       }
       line.classList.add('line');
-      const playingList=view==='library' && section==='music' && musicTab==='mine' &&
-        state.lists.find(l=>l.name===playlist);
-      if (playingList && playingList.items.length>1) {
-        const order=playingList.items;
-        for (const [key,name,delta] of [['moveUp','up',-1],['moveDown','down',1]]) {
-          const index=order.indexOf(e.media);
-          const move=action(key,name,()=>{
-            order.splice(index+delta,0,...order.splice(index,1));
-            changed();
-          });
-          move.disabled=index+delta<0||index+delta>=order.length;
-          line.append(move);
-        }
-      }
       if(selection){
         const input=node('input','','episodeCheck');
         input.type='checkbox';
@@ -456,6 +436,18 @@ function period(which) {
   return date.getTime();
 }
 function library(key) {
+  const fixed=pinnedPlaylist(tab);
+  if (fixed && enabled('music')) {
+    section='music';
+    navigate('library',fixed.name,[playlistPin(fixed)]);
+    content.dataset.page='pinnedPlaylist';
+    $('aside').hidden=true;
+    const entries=playlistTracks(fixed);
+    if (entries.length!==fixed.items.length)
+      content.append(row(node('p',t('routeUnavailable')),command('retryLyrics',refreshView)));
+    episodes(entries);
+    return;
+  }
   section=enabled(key)?key:'subscriptions';
   // MusicDiscovery 在音阁导航栈中独占一页，返回时再恢复目录、标签与滚动位置。
   const page=sitePages.netease;
@@ -551,6 +543,47 @@ function addToList(list,entries) {
   // 在线歌单只保存公开曲目的元信息。取消收藏不会影响歌单。
   list.online=unique([...(list.online||[]),...entries.filter(e=>isAudius(e.media)||cloudSong(e))],'media');
   list.items=[...new Set([...list.items,...entries.map(e=>e.media)])];
+}
+function playlistTracks(list) {
+  const tracks=new Map([...state.tracks,...(list.online||[])].map(e=>[e.media,e]));
+  return list.items.map(media=>tracks.get(media)).filter(Boolean);
+}
+function playlistPin(list,rename,remove) {
+  const {pinned,only,toggle,canStart,askHome}=navigationPin(list,'playlist');
+  const key=pinned?'pinnedRoute':'pin';
+  const pin=action('moreActions',pinned?'pin':'moreActions',event=>{
+    const entry=command(key,toggle);
+    entry.disabled=only;
+    const actions=[entry];
+    if (canStart) actions.push(command('routeHome',askHome));
+    if (rename) actions.push(command('rename',rename),command('delete',remove,'danger'));
+    return itemMenu(event,actions);
+  },pinned);
+  label(pin,key);
+  pin.setAttribute('aria-pressed',String(pinned));
+  return pin;
+}
+function playlistCommands(e) {
+  if (view!=='library' || section!=='music') return [];
+  const list=pinnedPlaylist(tab) || (musicTab==='mine' && state.lists.find(l=>l.name===playlist));
+  if (!list || !list.items.includes(e.media)) return [];
+  const commands=[];
+  for (const [key,delta] of [['moveUp',-1],['moveDown',1]]) {
+    const valid=()=>list.items.indexOf(e.media)>=0 && list.items.indexOf(e.media)+delta>=0 &&
+      list.items.indexOf(e.media)+delta<list.items.length;
+    if (valid()) commands.push(command(key,()=>{
+      if (!valid()) return;
+      const i=list.items.indexOf(e.media);
+      list.items.splice(i+delta,0,...list.items.splice(i,1));
+      changed();
+    }));
+  }
+  commands.push(command('removeEntry',()=>{
+    list.items=list.items.filter(id=>id!==e.media);
+    list.online=list.online?.filter(item=>item.media!==e.media);
+    changed();
+  }));
+  return commands;
 }
 function playlistInput(draft,except) {
   const name=draft.trim();
@@ -760,17 +793,17 @@ function musicPage(heading) {
         changed();
       },list.name);
       const remove=()=>confirmAction('delete',()=>{
+        if (!state.lists.includes(list)) return;
+        removePinnedRoute(list.navId,Object.keys(state.prefs.layouts));
+        libraryReading.delete(list.navId);
         state.lists.splice(state.lists.indexOf(list),1);playlist='';changed();
       });
       const actions=row(node('h3',list.name));
-      if(native)actions.append(action('moreActions','moreActions',event=>itemMenu(event,[
-        command('rename',rename),command('delete',remove,'danger')
-      ])));
+      if(native)actions.append(playlistPin(list,rename,remove));
       else actions.append(action('rename','note',rename),action('delete','close',remove));
       actions.classList.add('musicActions');
       content.append(actions);
-      const tracks=new Map([...state.tracks,...(list.online||[])].map(e=>[e.media,e]));
-      entries=list.items.map(media=>tracks.get(media)).filter(Boolean);
+      entries=playlistTracks(list);
     } else if (mineSource==='musicQueue') {
       entries=musicPlaying()?musicQueue().filter(isMusicItem):[];
     } else if (mineSource==='recent') {

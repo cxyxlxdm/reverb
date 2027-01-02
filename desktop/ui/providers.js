@@ -232,14 +232,7 @@ function siteOptions(e,event,list,queueActions) {
   }
   if (cloudSong(e)) {
     items.push(command('addList',()=>choosePlaylist([e])));
-    if (musicTab==='mine' && playlist && view==='library' && section==='music') items.push(command('removeEntry',()=>{
-      const list=state.lists.find(l=>l.name===playlist);
-      if (list) {
-        list.items=list.items.filter(id=>id!==e.media);
-        list.online=list.online?.filter(item=>item.media!==e.media);
-      }
-      changed();
-    }));
+    items.push(...playlistCommands(e));
     for (const a of e.credits||[]) items.push(button(a.name,()=>{sheet.close();openArtist(a);}));
   }
   items.push(command(siteFavorite(e)?'favoriteOff':'favorites',()=>pinItem(e)));
@@ -250,7 +243,7 @@ const sitePages={bilibili:{},netease:{},audius:{}};
 let musicSource='netease';
 function sitePageActive(name) {
   return view==='library' && (name==='bilibili'?section==='bilibili':
-    section==='music' && musicTab==='online' && musicSource===name);
+    !pinnedPlaylist(tab) && section==='music' && musicTab==='online' && musicSource===name);
 }
 function redrawSite(name) {
   if (sitePageActive(name)) {

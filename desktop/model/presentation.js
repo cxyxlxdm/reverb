@@ -460,6 +460,7 @@ function renderNative(){
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
   const frame={...palette(),windowLabels:windowLabels(),
     fitSheet:!!panel?.classList.contains('fitSheet'),
+    pinnedPlaylist:!panel&&content.dataset.page==='pinnedPlaylist',
     musicDestination:!panel&&content.dataset.page==='musicDestination',
     videoResults:!panel&&content.dataset.page==='bilibili'&&!!sitePages.bilibili.scope,
     musicMine:!panel&&content.dataset.page==='music'&&musicTab==='mine',

@@ -772,6 +772,7 @@ class MainControls(Gtk.Overlay):
         x=(w+self.left-width)//2
         if s.get('stats'):x,width=24,w-48
         pad=12 if s.get('musicDestination') else 0 if s['music'] else 8 if s.get('roomyList') else 24
+        if s.get('pinnedPlaylist'):x,width,pad=0,w,0
         for i,button in enumerate(self.window_buttons):
             button.set_visible(not s['modal'])
             key=3 if i==2 and self.get_toplevel().is_maximized() else i
@@ -1089,6 +1090,7 @@ class MainControls(Gtk.Overlay):
             if c.get('video'):
                 widths=[width]
                 title,author=c['lines'][:2]
+                if s.get('videoResults'):widths[0]-=1
                 c['authorWidth']=min(widths[0]//3,self.measure(dict(author,strong=False,selected=False))[0]+2)
                 title_width=self.measure(dict(title,strong=False,selected=False))[0]
                 lines=2 if title_width>widths[0]-c['authorWidth']-10 else 1
@@ -1148,6 +1150,7 @@ class MainControls(Gtk.Overlay):
         anchor=s.pop('readingTarget',None)
         if anchor:
             self.top=next((cy for cell,_,cy,_,_ in self.items if cell['id']==anchor),0)
+        if s.get("pinnedPlaylist"):pad=90
         self.top=max(0,min(self.top,y+pad-self.vh))
         if anchor:self.report_scroll()
         self.adjust.configure(self.top,0,max(self.vh,y+pad),46,self.vh*.9,self.vh)

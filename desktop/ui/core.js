@@ -247,11 +247,18 @@ function pinnedFeed(route) {
   if (typeof route==='string' && /^channel-[a-f0-9-]{36}$/.test(route))
     return state.feeds.find(f=>f.navId===route);
 }
+function pinnedPlaylist(route) {
+  if (typeof route==='string' && /^playlist-[a-f0-9-]{36}$/.test(route))
+    return state.lists.find(list=>list.navId===route);
+}
 function routeTitle(id) {
+  const list=pinnedPlaylist(id);
+  if (list) return list.name;
   const feed=pinnedFeed(id);
   return feed?feed.title||t('subscriptions'):messages[id]?t(id):t('subscriptions');
 }
 function enabled(route) {
+  if (pinnedPlaylist(route)) return state.prefs.music!==false;
   if (pinnedFeed(route)) return true;
   return routes.includes(route) && state.prefs[route]!==false;
 }

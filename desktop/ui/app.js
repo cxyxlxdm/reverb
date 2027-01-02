@@ -119,7 +119,7 @@ async function openFeed(show,add=false,refresh=false) {
 function subscribe(address,refresh=false) {
   return openFeed({source:address},true,refresh);
 }
-function removeChannelRoute(id,scenes) {
+function removePinnedRoute(id,scenes) {
   if (!id) return;
   const {layouts,homes}=state.prefs;
   for (const scene of scenes) {
@@ -133,35 +133,67 @@ function removeChannelRoute(id,scenes) {
   columnScroll.delete(id);
   if (tab===id && !layout().includes(id)) tab=home();
 }
-function channelPin(feed) {
-  const {scene,layouts,homes}=state.prefs;
-  const items=layout(),id=feed.navId;
-  const pinned=!!id && items.includes(id);
-  const commit=(old,start=false)=>{
-    const live=state.feeds.find(f=>f.source===feed.source);
-    if (!live || navEditor || state.prefs.scene!==scene || layout().join()!==items.join()) return refreshView();
-    if (start) homes[scene]=id;
-    else if (pinned) removeChannelRoute(id,[scene]);
-    else {
-      live.navId||='channel-'+crypto.randomUUID();
-      if (old) {
-        layouts[scene]=items.map(route=>route===old?live.navId:route);
-        if (homes[scene]===old) homes[scene]=live.navId;
-        if (tab===old) tab=live.navId;
-      } else layouts[scene]=[...items,live.navId];
+// Pin changes can outlive a native menu or confirmation. Check the scene again
+// before saving and avoid restoring an old layout over a newer edit on failure.
+function navigationPin(item,kind) {
+  const prefs=state.prefs,{scene,layouts,homes}=prefs;
+  let items=layout(),start=home();
+  const pinned=items.includes(item.navId);
+  const list=kind==='playlist';
+  const live=()=>!navEditor && prefs===state.prefs && scene===prefs.scene &&
+    (list?enabled('music') && state.lists.includes(item):state.feeds.includes(item)) &&
+    layout().join()===items.join() && home()===start;
+  function askHome() {
+    confirmAction('routeHome',()=>commit(null,true),routeTitle(item.navId));
+    sheet.prompt.confirm.classList.remove('danger');
+  }
+  async function commit(old,makeHome=false) {
+    if (!live()) return notice('layoutNotSaved');
+    const before=layouts[scene],previous=homes[scene],source=tab;
+    item.navId||=kind+'-'+crypto.randomUUID();
+    const id=item.navId;
+    if (makeHome) homes[scene]=id;
+    else if (pinned) {
+      if (items.length===1) return;
+      removePinnedRoute(id,[scene]);
+    } else {
+      layouts[scene]=old?items.map(route=>route===old?id:route):[...items,id];
+      if (old===start) homes[scene]=id;
+      if (tab===old) tab=id;
     }
-    save();
-    refreshView();
-  };
-  const b=action(pinned?'removeRoute':'pin','pin',()=>{
+    if (!list) {save();refreshView();return;}
+    items=layout();
+    start=home();
+    const target=tab,saved=await save();
+    if (!live()) return;
+    if (saved===false) {
+      if (before) layouts[scene]=before; else delete layouts[scene];
+      if (previous) homes[scene]=previous; else delete homes[scene];
+      if (tab===target) tab=source;
+      refreshView();
+      return notice('layoutNotSaved');
+    }
+    if (tab!==target && tab!==source) return;
+    if (tab!==source) go(tab);
+    else refreshView();
+    if (saved!==false && !pinned && !makeHome && start!==id && !sheet.open) askHome();
+  }
+  function toggle() {
+    if (pinned && list) return confirmAction('removeRoute',()=>commit(),item.name);
     if (pinned || items.length<5) return commit();
-    modal('replaceRoute',...items.map(old=>button((old===home()?t('home')+' · ':'')+
+    modal('replaceRoute',...items.map(old=>button((old===start?t('home')+' · ':'')+
       routeTitle(old),()=>{sheet.close();commit(old);})));
-  },pinned);
-  b.disabled=pinned && items.length===1;
+  }
+  return {pinned,toggle,askHome,only:pinned && items.length===1,
+    canStart:pinned && start!==item.navId,setHome:()=>commit(null,true)};
+}
+function channelPin(feed) {
+  const {pinned,toggle,only,canStart,setHome}=navigationPin(feed,'channel');
+  const b=action(pinned?'removeRoute':'pin','pin',toggle,pinned);
+  b.disabled=only;
   b.setAttribute('aria-pressed',String(pinned));
-  if (pinned && home()!==id) b.oncontextmenu=event=>itemMenu(event,[
-    command('routeHome',()=>commit(null,true))]);
+  if (canStart) b.oncontextmenu=event=>itemMenu(event,[
+    command('routeHome',setHome)]);
   return b;
 }
 function showFeed(feed) {
@@ -185,7 +217,7 @@ function showFeed(feed) {
   const meta=node('div');
   const follow=command(subscribed?'subscribed':'subscribe',()=>{
     if (subscribed) {
-      removeChannelRoute(subscribed.navId,Object.keys(state.prefs.layouts));
+      removePinnedRoute(subscribed.navId,Object.keys(state.prefs.layouts));
       state.feeds=state.feeds.filter(f=>f.source!==feed.source);
     }
     else state.feeds.unshift(feed);

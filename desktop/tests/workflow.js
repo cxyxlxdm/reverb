@@ -625,16 +625,18 @@
       playlist='Playlist';
       library('music');
       check(document.querySelectorAll('.episode').length===2,'playlist-sources');
-      $('#content [data-action=moveDown]').click();
-      check(state.lists[0].items[0]===remote.media,'playlist-move');
       const previousCall=call;
       try{
         call=async(op,data)=>{
           if(op!=='contextMenu')return previousCall(op,data);
           const {items}=JSON.parse(data);
-          check(items.length===2 && items[0].text===t('rename') && items[1].danger,'playlist-menu');
-          return '0';
+          const move=items.findIndex(i=>i.text===t('moveDown'));
+          if(move>=0)return String(move);
+          check(items[0].text===t('pin') && items.at(-1).danger,'playlist-menu');
+          return String(items.findIndex(i=>i.text===t('rename')));
         };
+        $('.line').oncontextmenu({currentTarget:$('.episode'),preventDefault(){}});
+        await until(()=>state.lists[0].items[0]===remote.media,'playlist-move');
         $('.musicActions [data-action=moreActions]').click();
         await until(()=>$('#sheet input'),'playlist-rename-prompt');
       }finally{call=previousCall;}
