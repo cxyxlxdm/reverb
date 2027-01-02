@@ -876,7 +876,7 @@ class MainControls(Gtk.Overlay):
                     self.fixed.append((control,right-cw,top,cw,rh))
                     right-=cw+6
                 self.fixed.append((cells[0],x,top,max(1,right-x),rh))
-                top+=rh+8
+                top+=rh+row['gap']
                 self.vy,self.vh=top,max(1,bottom-top)
                 continue
             if s.get('stationEditor') and cells[-1].get('action')=='save':y=max(y,self.vh-46)
@@ -1026,6 +1026,7 @@ class MainControls(Gtk.Overlay):
                 y+=height
                 continue
             c=cells[0]
+            y+=c.get('topInset',0)
             rh=64 if t=='line' or c.get('role')=='row' else 34
             if c.get('large'):rh=max(164,min(310,self.vh-330))
             elif c['kind']=='picture':rh=240 if 'qr' in c else 240 if stack_share else 304
@@ -1517,7 +1518,7 @@ def media_rects(d,w,h):
         for i,line in enumerate(d['lines']):
             height=d['titleHeight'] if not i else line['size']+5
             line['rect']=[0,y,w,height]
-            y+=height+4
+            y+=height+2
         return
     if d.get('channelEpisode') and not d.get('note'):
         title=d['lines'][0]

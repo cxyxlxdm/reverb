@@ -436,7 +436,7 @@ sealed partial class Reverb
                         right-=cw+6;
                     }
                     Fixed(list[0],x,y0,Math.Max(1,right-x),controlHeight);
-                    y0+=controlHeight+8;
+                    y0+=controlHeight+Num(row,"gap");
                     clip=new(x,y0,width,Math.Max(1,bottom-y0));
                     continue;
                 }
@@ -604,6 +604,7 @@ sealed partial class Reverb
                     continue;
                 }
                 var c=list[0]!;
+                y+=Num(c,"topInset");
                 int rh=type=="line" || Str(c,"role")=="row"?64:34;
                 if(Flag(c,"large"))rh=Math.Clamp(clip.Height-330,164,310);
                 else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?240:stackShare?240:304;
@@ -842,7 +843,7 @@ sealed partial class Reverb
         foreach(var line in d["lines"]!.AsArray()){
             if(Flag(d,"fitChoice")){
                 int title=Num(d,"titleHeight");
-                int start=index==0?0:title+4+(index==2?Num(d["lines"]![1]!,"size")+9:0);
+                int start=index==0?0:title+2+(index==2?Num(d["lines"]![1]!,"size")+7:0);
                 line!["rect"]=new JsonArray(0,start,w,index==0?title:Num(line!,"size")+5);
             }else if(Flag(d,"note")){
                 int left=d["order"]!=null?34:0;
@@ -866,7 +867,7 @@ sealed partial class Reverb
                 line!["rect"]=new JsonArray(lead,start+index*step,Math.Max(1,w-lead-26),step);
             } else if(Flag(d,"video")){
                 int byline=Num(d,"authorWidth");
-                line!["rect"]=index==0?new JsonArray(0,2,w-byline-10,h-3):new JsonArray(w-byline,(h-20)/2,byline,20);
+                line!["rect"]=index==0?new JsonArray(0,3,w-byline-10,h-3):new JsonArray(w-byline-1,(h-20)/2+1,byline,20);
             } else if(d["number"]!=null) {
                 int step=Math.Max(17,Num(d,"size")+4);
                 line!["rect"]=new JsonArray(38,h/2-step+step*index,Math.Max(1,w-98),step);

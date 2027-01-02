@@ -372,7 +372,13 @@ function rows(el,out=[]){
   if(el.hidden||el.tagName==='DIALOG'||el.id==='notice')return out;
   const add=(type,cells)=>{if(cells.length)out.push({type,cells});};
   if(el.matches('.libraryBlank'))add('libraryBlank',el.children.map(child=>describe(child)));
-  else if(el.matches('.fitControls'))add('fitControls',fields(el));
+  else if(el.matches('.fitControls')){
+    // 原生复选框和摘要的点击区自带上下留白。统一扣除后，首条结果不会被下推，见 G21。
+    const cells=fields(el);
+    if(!cells.length)return out;
+    const gap=cells[0].kind==='range'?10:cells[0].kind==='check'?4:cells.at(-1).kind==='label'?6:8;
+    out.push({type:'fitControls',cells,gap});
+  }
   else if(el.matches('.statLine'))add('single',[describe(el)]);
   else if(el.matches('.resumeStrip')){
     const cells=fields(el);
@@ -418,7 +424,12 @@ function rows(el,out=[]){
   else if(el.matches('.row,.line,.group,.strip,.segments,.musicTabs,.actions,.pages'))add(
     el.matches('.line')?'line':el.matches('.musicTabs')?'tabs':el.matches('.group,.segments,.pages')?'center':'row',fields(el));
   else if(el.matches('button,select,label,input,textarea,canvas,.cover,h1,h2,h3,p,small,strong,span,summary')||!el.children.length){
-    if(el.textContent||el.matches('button,input,textarea,select,.cover,canvas,label'))add('single',fields(el));
+    if(el.textContent||el.matches('button,input,textarea,select,.cover,canvas,label')){
+      const cells=fields(el);
+      // 连续曲目之间不留空，切换到访客提示时需恢复分组间距。
+      if(el.matches('.cloudTip') && out.at(-1)?.cells?.[0]?.number)cells[0].topInset=6;
+      add('single',cells);
+    }
   }else for(const child of el.children)rows(child,out);
   return out;
 }

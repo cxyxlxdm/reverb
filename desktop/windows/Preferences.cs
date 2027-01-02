@@ -394,13 +394,17 @@ sealed partial class Reverb
                                     combo.ItemHeight = Font.Height + Px(2);
                                     combo.DrawItem += (_, e) => {
                                         if (e.Index < 0) return;
-                                        e.DrawBackground();
                                         bool current = e.State.HasFlag(DrawItemState.ComboBoxEdit);
+                                        // 收起时系统也会给当前项加选区色，保留键盘焦点框即可。
+                                        if (current) {
+                                            using var fill = new SolidBrush(combo.BackColor);
+                                            e.Graphics.FillRectangle(fill, e.Bounds);
+                                        } else e.DrawBackground();
                                         var format = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
                                             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
                                             (current ? TextFormatFlags.Right : TextFormatFlags.Left);
                                         TextRenderer.DrawText(e.Graphics, combo.GetItemText(combo.Items[e.Index]),
-                                            combo.Font, e.Bounds, e.ForeColor, format);
+                                            combo.Font, e.Bounds, current ? combo.ForeColor : e.ForeColor, format);
                                         e.DrawFocusRectangle();
                                     };
                                 }
