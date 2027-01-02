@@ -317,10 +317,8 @@ function showQueue(restoreTop) {
   rows.updateLocator=updateLocator;
   if (!items.length) rows.append(node('p',t('emptyQueue')));
   for (const [index,entry] of items.entries()) {
-    const button=command('play',()=>{
-      sheet.close();
-      select(entry,items);
-    },'episode');
+    // MusicQueueSheet keeps the list and its scroll position while switching tracks.
+    const button=command('play',()=>select(entry,items),'episode');
     button.dataset.media=entry.media;
     const info=node('div');
     info.append(node('strong',entry.title),node('small',[entry.show,duration(entry)?time(duration(entry)):''].filter(Boolean).join('  ·  ')));
@@ -804,7 +802,9 @@ function playerPage(key='titlePlayback') {
   if (view!=='player') previous=view;
   const oldPage=view==='player'?playerTab:null;
   playerTab=key;
-  if (sheet.open) sheet.close();
+  // Rebuild the underlying cover or lyrics on an advance without dismissing
+  // the music queue. The queue owns its viewport until the user leaves it.
+  if (sheet.open && !(musicPlaying() && sheet.querySelector('.queueRows'))) sheet.close();
   view='player';
   let panel=$('#playerWindow');
   if (!panel) {

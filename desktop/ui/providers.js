@@ -150,20 +150,21 @@ function parseCloud(rows) {
       credits,art:siteArt((r.al||r.album)?.picUrl),duration:Math.max(0,Math.round((r.dt||r.duration||0)/1000))});
   }),'media');
 }
-async function songDetails(ids) {
+async function songDetails(ids,page=sitePages.netease) {
   const result=new Map();
   const valid=ids.filter(validNumber).slice(0,500).map(String);
-  for (let i=0;i<valid.length;i+=100) {
+  for (let i=0;i<valid.length && page===sitePages.netease;i+=100) {
     const c=JSON.stringify(valid.slice(i,i+100).map(id=>({id})));
     for (const song of parseCloud((await platformRequest('details',{c})).songs)) result.set(song.id,song);
   }
   return valid.map(id=>result.get(id)).filter(Boolean);
 }
 async function collectionSongs(id,personal=false) {
+  const page=sitePages.netease;
   const data=await platformRequest(personal?'myCollection':'collection',{id,n:'0'});
   const list=data.playlist;
   if (!list || String(list.id)!==id) throw Error();
-  const songs=list.trackIds?.length?await songDetails(list.trackIds.map(row=>row.id)):parseCloud((list.tracks||[]).slice(0,500));
+  const songs=list.trackIds?.length?await songDetails(list.trackIds.map(row=>row.id),page):parseCloud((list.tracks||[]).slice(0,500));
   return {songs,entry:siteItem('playlist',id,list.name,{count:list.trackCount??list.trackIds?.length??list.tracks?.length,art:siteArt(list.coverImgUrl),show:cleanName(list.creator?.nickname)})};
 }
 function siteFavorite(e) {
@@ -210,7 +211,7 @@ function siteRow(e,open=()=>visitItem(e),index=0,list,headline=false) {
   }
   const line=row(main,action(siteFavorite(e)?'favoriteOff':'favorites','heart',()=>pinItem(e),siteFavorite(e)));
   if (e.kind==='video' && !e.part) line.append(action('parts','info',()=>showVideo({id:e.id,part:e.part||1})));
-  if (cloudSong(e)) numberTrack(main,e,index);
+  if (cloudSong(e)) numberTrack(main,e,index,content.dataset.page==='musicDestination');
   line.append(action('moreActions','moreActions',event=>cloudSong(e)?trackLists(e,list):siteOptions(e,event,list)));
   line.oncontextmenu=event=>siteOptions(e,event,list);
   line.classList.add('line');
@@ -757,7 +758,7 @@ function openCollection(e) {
   nested('netease','',async()=>{
     const {entry,songs}=await collectionSongs(e.id,e.personal);
     return {entry:e.personal?{...entry,personal:true}:entry,title:entry.title,items:songs};
-  },sitePages.netease.destination?e.title:'');
+  },e.title);
   sitePages.netease.link=siteAddress(e);
 }
 function openArtist(a) {
@@ -777,10 +778,22 @@ function searchCloud(term,page=0,scope='songSearch') {
   if (links.length===1 && links[0].kind==='playlist') return openCollection(links[0]);
   if (links.length) {
     loadPage('netease',term,async()=>{
+      const requestPage=sitePages.netease;
       const songs=await songDetails(links.filter(x=>x.kind==='song').map(x=>x.id));
-      const items=links.map(x=>x.kind==='song'?songs.find(s=>s.id===x.id)||siteItem(x.kind,x.id,x.title):
-        siteItem(x.kind,x.id,x.title));
-      return {items,title:t('cloudLinks')};
+      // Match OnlineMusicView's pasted order. Batch individual song lookups,
+      // expand each playlist in place and keep the first occurrence of a song.
+      const found=new Map(songs.map(song=>[song.id,song]));
+      const items=[];
+      for(const link of links){
+        if(sitePages.netease!==requestPage)return;
+        if(link.kind==='playlist'){
+          const collection=await collectionSongs(link.id);
+          items.push(...collection.songs);
+        }else if(link.kind==='song'){
+          if(found.has(link.id))items.push(found.get(link.id));
+        }else items.push(siteItem(link.kind,link.id,link.title));
+      }
+      return {items:unique(items,'media'),title:t('cloudLinks')};
     });
     sitePages.netease.link=siteAddress(links[0]);
     return;

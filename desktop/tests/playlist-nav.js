@@ -78,6 +78,17 @@
       showQueue();
       await wait(()=>$('.queueRows .episode')?.dataset.native==='media','queue-open');
       check($('.queueRows .episode').dataset.trackNumber==='01' && $('.queueRows .episode').dataset.artist.startsWith(t('netease')),'queue-source');
+      const originalSelect=select;
+      let switched;
+      select=(entry,items)=>{switched=items;current=entry;updateControls();};
+      sheet.scrollTop=42;
+      const lines=document.querySelectorAll('.queueRows .episode');
+      lines[1].click();
+      check(sheet.open && switched===songs && lines[1].classList.contains('current') &&
+        !lines[0].classList.contains('current') && sheet.scrollTop===42,'switch-in-place');
+      lines[0].click();
+      sheet.scrollTop=0;
+      select=originalSelect;
       const favorite=$('.queueRows [data-action=favorites]');
       favorite.click();
       check(sheet.open && findEntry(state.favorites,current),'favorite-in-place');

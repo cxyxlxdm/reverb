@@ -1387,9 +1387,12 @@ sealed partial class Reverb
         }
     }
 
-    Bitmap PaintPicture(JsonElement item){
+    Bitmap PaintPicture(JsonElement item,int size=0){
         if(item.ValueKind==JsonValueKind.Array){
-            int count=item.GetArrayLength(),size=(count+8)*6;
+            int modules=item.GetArrayLength()+8;
+            if(size<=0)size=modules*6;
+            // Round adjacent module edges on the same pixel grid without interpolation.
+            int Edge(int i)=>(i*size+modules/2)/modules;
             var code=new Bitmap(size,size);
             using var pen=Graphics.FromImage(code);
             pen.Clear(Color.White);
@@ -1397,7 +1400,7 @@ sealed partial class Reverb
             foreach(var row in item.EnumerateArray()){
                 int x=4;
                 foreach(char bit in row.GetString()!){
-                    if(bit=='1')pen.FillRectangle(Brushes.Black,x*6,y*6,6,6);
+                    if(bit=='1')pen.FillRectangle(Brushes.Black,Edge(x),Edge(y),Edge(x+1)-Edge(x),Edge(y+1)-Edge(y));
                     x++;
                 }
                 y++;

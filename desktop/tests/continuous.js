@@ -84,7 +84,15 @@
     const active=()=>$('.cue.current')?.dataset.cue;
     await wait(()=>active()==='1' && audio.currentTime>=1,'first-line');
     if (audio.playbackRate!==(bili?1.5:1) || !$('#back').disabled || $('#next').disabled) throw Error('first-controls');
-    audio.pause();
+    if(bili)audio.pause();
+    else {
+      showQueue();
+      await wait(()=>$('.queueRows .episode.current[data-native=media]'),'queue-first');
+      $('.queueRows .episode.current').click();
+      await wait(()=>sheet.open && audio.paused,'queue-pause');
+      sheet.close();
+      await wait(()=>$('.lyricLines .current[data-native=media]'),'return-paused-lyrics');
+    }
     await new Promise(r=>setTimeout(r,400));
     const at=audio.currentTime;
     await new Promise(r=>setTimeout(r,420));
@@ -95,7 +103,15 @@
     const slider=$('#expandedSeek');
     if (!slider || slider.disabled || slider.dataset.native!==(bili?'range':'media')) throw Error('native-seek');
     receive({control:{id:slider.key,event:'choose',value:Math.floor(audio.duration)-1}});
+    if(!bili){
+      showQueue();
+      await wait(()=>$('.queueRows .episode.current[data-native=media]'),'before-advance');
+    }
     await wait(()=>current.media===songs[1].media && audio.playing && started===2,'auto-next');
+    if(!bili){
+      await wait(()=>sheet.open && $('.queueRows .episode.current')?.dataset.media===songs[1].media,'queue-advanced');
+      sheet.close();
+    }
     if (!$('#playerWindow')?.open || !$('.lyricsPane')) throw Error('lost-lyrics-on-advance');
     await wait(()=>active()==='1' && signal,'second-line');
     if (!state.played.includes(songs[0].media) || playerTab!=='lyrics' || /fixture\.|127\.0\.0\.1:\d+\/guide/.test(JSON.stringify(state)))

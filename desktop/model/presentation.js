@@ -815,6 +815,7 @@ function renderNative(){
       const c=row.cells[0],picker=c.kind==='segment';
       if(picker)row.cells.forEach(segment);
       const heading=row.cells.some(v=>v.action==='close'||v.action==='cancel');
+      if(heading && cloud)row.cells.at(-1).queueButton=true;
       if(heading && !cloud){
         c.loginTitle=true;
         const close=row.cells.find(v=>v.action==='close'||v.action==='cancel');

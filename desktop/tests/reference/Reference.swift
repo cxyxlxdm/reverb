@@ -144,6 +144,7 @@ enum Reference {
         }
         let lists = ["通勤 · 清晨的第一班车", "专注 · 午后书房", "晚安 · 安静的夜航"]
         for song in songs.prefix(3).reversed() { MusicShelf.shared.record(song) }
+        try capture("music-login", NeteaseLoginView(), 360, 400)
         try capture("bili-sms", BilibiliFollowSheet(offlineVideos: videos, sms: true), 420, 440)
         let sizes = [("linux", 1240, 808), ("windows", 994, 638)]
         for (os, width, height) in sizes {
@@ -156,6 +157,8 @@ enum Reference {
             reading.videoTab = 1
             try capture(os + "-bili-search", BilibiliFollowSheet(offlineVideos: videos, search: "城市")
                 .environment(\.libraryReading, reading), width-209, height)
+            // providers.js retains the restored podcast bar from the upgrade test.
+            try capture(os + "-netease", navigable(MusicDiscovery(offlineSongs: songs)), width, height-84)
             for personal in [false, true] {
                 let names = personal ? lists + [String(repeating: "晨间收听与傍晚散步", count: 10)] : lists
                 let page = MusicDiscovery(offlineLists: names, personal: personal)

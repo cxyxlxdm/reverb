@@ -14,8 +14,8 @@ from PIL import Image
 
 SYSTEMS = ('ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2025', 'windows-11-arm')
 SETTINGS = ('preferences', 'about', 'licenses')
-PANELS = ('bili-sms', 'fit-time', 'music-queue', 'radio-edit', 'notes-pick', 'queue-sheet', 'queue-stop')
-PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
+PANELS = ('music-login', 'bili-sms', 'fit-time', 'music-queue', 'radio-edit', 'notes-pick', 'queue-sheet', 'queue-stop')
+PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-login', 'netease', 'music-home', 'stats-channel', 'fit-time',
          'bili-search', 'bili-uploads', 'music-recommended', 'music-cloud', 'music-genres', 'music-audius', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
          'modes', 'lyrics', 'playback-bar', 'notes-marks', 'radio-home', 'radio-search', 'radio-edit',
@@ -57,12 +57,14 @@ def contents(screen, reference, key, linux):
             raise ValueError('unexpected queue dimensions')
         x, y = pad + (width-w)//2, pad + (height-540)//2 + 56
     elif key in PANELS:
+        if key == 'music-login' and (w, h) != (360, 400):
+            raise ValueError('unexpected login dimensions')
         x, y = pad + (width-w)//2, pad + (height-h)//2
     else:
         # 歌单进入独立导航页。本地音乐的居中空状态按可见正文高度计算，扣除播放栏。
-        if key in ('privacy', 'bili-uploads', 'music-cloud', 'music-recommended', 'music-pinned') and w != width:
+        if key in ('privacy', 'bili-uploads', 'netease', 'music-cloud', 'music-recommended', 'music-pinned') and w != width:
             raise ValueError('expected full-window content')
-        if w not in (width, width-209) or h != height-52-(84 if key in ('local-empty', 'radio-home', 'queue-library') else 0):
+        if w not in (width, width-209) or h != height-52-(84 if key in ('local-empty', 'netease', 'radio-home', 'queue-library') else 0):
             raise ValueError('unexpected SwiftUI content dimensions')
         x, y = pad + width-w, pad + 52
     host = screen[y:y+h, x:x+w]
@@ -136,6 +138,25 @@ def measure(image, key):
         ink = image.max(axis=2) < 140
         return {name: top(y, y+36, 28, 119)
                 for name, y in [('scenes', 10), ('appearance', 238), ('content', 500)]}
+    if key == 'music-login':
+        ink = np.abs(image-image[22, 200]).max(axis=2) > 40
+        ys, xs = np.nonzero(image[52:312, 56:304].max(axis=2) < 60)
+        if not len(xs) or np.ptp(xs) < 143 or np.ptp(xs) != np.ptp(ys):
+            raise ValueError('missing or clipped login QR')
+        return dict(loginTitle=top(14, 52, 14, 180),
+                    qrX=56+(xs.min()+xs.max()+1)/2, qrY=52+(ys.min()+ys.max()+1)/2,
+                    qrSize=np.ptp(xs)+1, hintTop=top(312, 349, 70, 290),
+                    statusTop=top(349, 389, 60, 300))
+    if key == 'netease':
+        # The playlist opens outside the sidebar with seven two-line rows.
+        x = (w-800)//2
+        lines = spans(ink[:, x+38:x+180].any(axis=1))
+        if len(lines) != 14:
+            raise ValueError('expected seven songs with artist credits')
+        a, b = lines[0]
+        return dict(songLeft=x+30+np.nonzero(ink[a:b, x+30:x+180])[1].min(),
+                    songTop=a, creditTop=lines[1][0], songStep=lines[2][0]-a,
+                    lastSongTop=lines[-2][0], lastCreditTop=lines[-1][0])
     if key == 'bili-sms':
         # 圆角面板改在内部取色，避开边缘抗锯齿。
         ink = np.abs(image-image[22, 200]).max(axis=2) > 51

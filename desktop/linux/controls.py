@@ -98,15 +98,23 @@ def draw_minutes(scale, cr):
 def paint_picture(ctx, item, w, h, artwork):
     if 'qr' in item:
         rows = item['qr']
-        unit = max(1, min(w, h)//(len(rows)+8))
+        # Render directly at display size. Keep four quiet modules and
+        # round shared edges only once, also for a partially scrolled QR.
+        h = item.get('full', h)
+        ctx.translate(0, -item.get('offset', 0))
+        modules = len(rows)+8
+        size = min(w, h)
+        if 'kind' not in item:  # printed poster
+            size = max(1, size//modules)*modules
+        edges = [(i*size+modules//2)//modules for i in range(4, modules-3)]
         color(ctx, 'white')
         ctx.paint()
         color(ctx, 'black')
-        ctx.translate((w-unit*len(rows))//2, (h-unit*len(rows))//2)
+        ctx.translate((w-size)//2, (h-size)//2)
         for y, row in enumerate(rows):
             for x, bit in enumerate(row):
                 if bit == '1':
-                    ctx.rectangle(x*unit, y*unit, unit, unit)
+                    ctx.rectangle(edges[x], edges[y], edges[x+1]-edges[x], edges[y+1]-edges[y])
         ctx.fill()
         return
     data = item['poster']

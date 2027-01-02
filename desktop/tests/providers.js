@@ -14,8 +14,10 @@
     state.prefs.language='zh-Hans';
     localize();
     const oldCall=call;
+    let collections=0;
     call=(op,data)=>{
       if (op==='website' && JSON.parse(data).cmd==='saved') return Promise.resolve('no');
+      if (op==='catalog' && JSON.parse(data).op==='collection')collections++;
       if (op==='catalog') return Promise.resolve(JSON.stringify(sampleCatalog(JSON.parse(data))));
       if (['website','feed','browser','download'].includes(op)) throw Error('offline-only');
       return oldCall(op,data);
@@ -50,7 +52,15 @@
       submit('分享： https://music.163.com/#/song?id=100');
       await results();
       check(sitePages[name].items[0].title==='天亮前的车站','song-from-link');
+      submit('https://music.163.com/song?id=102 https://music.163.com/playlist?id=600 https://music.163.com/song?id=101');
+      await results();
+      check(sitePages[name].items.map(x=>x.id).join()==='102,100,101,103,104,105,106','mixed-link-order');
+      const before=collections;
+      searchCloud('https://music.163.com/song?id=100 https://music.163.com/playlist?id=600');
+      const obsolete=sitePages[name];
       searchCloud('云');
+      await ready(()=>!obsolete.busy,'stale-page');
+      check(collections===before && before===1,'skip-stale-playlist');
       await results();
       $('[data-action=artistSearch]').click();
       await results();
@@ -63,20 +73,26 @@
       $('[data-action=playlist]').click();
       await results();
       check(sitePages[name].items.length===1 && sitePages[name].items[0].kind==='playlist','list-search');
+      const resultsPage=sitePages[name];
       $('.episode').click();
       await results();
-      check(sitePages[name].items.length===7,'playlist');
-      $('.siteHeadline [data-action=favorites]').click();
+      check(sitePages[name].items.length===7 && $('aside').hidden && !$('.musicTabs') &&
+        !$('.siteHeadline') && $('#heading strong').textContent===sitePages[name].entry.title,'playlist');
+      check($('.episode').dataset.artist===t('netease')+' · 星野来信' && $('#tools [data-action=selected]'),'source');
+      $('#tools [data-action=favorites]').click();
       check(state.sitePins[0].id==='600','playlist-pinned');
+      receive({control:{event:'escape'}});
+      check(sitePages[name].items===resultsPage.items,'return-results');
+      check($('#songQuery').value==='通勤' && !$('aside').hidden,'return-query');
       check($('.musicTabs #musicSource') && $('.siteSearch [data-action=scanCode]'),'music-account');
       check(document.querySelectorAll('aside button').length===9 && !$('#content>h2'),'library-layout');
       check($('.musicTabs').children.length>=3,'music-tabs');
       $('.musicTabs [data-action=local]').click();
       check($('.vinyl') && !$('#musicSource'),'music-local');
       $('.musicTabs [data-action=online]').click();
-      check($('.siteHeadline') && $('.episode'),'music-return');
+      check($('#songQuery').value==='通勤' && $('.episode'),'music-return');
     }
-    await ready(()=>$('.episode[data-native=media]') && (name==='bilibili'?$('.line').children.length===1:$('.line .icon[data-native=media]')),'native-list');
+    await ready(()=>$('.episode[data-native=media]') && (name==='bilibili'?$('.line').children.length===1:$('.episode').dataset.destination==='playlist'),'native-list');
     // Inspect the native viewport, not stale bindings from the first frame.
     const tabs=$(name==='bilibili'?'.biliTabs':'.musicTabs');
     const extra=Array.from({length:70},(_,i)=>node('p',String(i)));
@@ -97,6 +113,12 @@
     receive=forward;
     extra.forEach(el=>el.remove());
     $('main').scrollTop=0;
+    if(name==='netease'){
+      $('.episode').click();
+      await results();
+      await ready(()=>$('.episode[data-native=media]') && $('.line .icon[data-native=media]') && $('#tools [data-action=favoriteOff]'),'return-detail');
+      check(document.querySelectorAll('.episode').length===7 && !$('.siteSearch'),'track-count');
+    }
     check(!audio,'unexpected-playback');
     await save();
     document.title='TEST-PASS-'+name;

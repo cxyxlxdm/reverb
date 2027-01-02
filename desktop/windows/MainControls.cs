@@ -475,16 +475,28 @@ sealed partial class Reverb
                     }
                 }
                 int width = Px(Read("w")), height = Px(Read("h")), y = Px(Read("y"));
+                // Scroll full-size content under the viewport without resampling
+                // images or reflowing paragraphs at the clipping boundary.
+                void SetClippedBounds() {
+                    int offset=Px(Read("offset")), full=Px(Read("full"));
+                    var oldRegion=w.Region;
+                    w.Region=offset>0 || full>height ? new Region(new Rectangle(0,offset,width,height)) : null;
+                    oldRegion?.Dispose();
+                    w.SetBounds(Px(Read("x")),y-offset,width,full);
+                }
                 switch (w) {
                     case PictureBox picture:
                         var source=item.TryGetProperty("qr",out var matrix)?matrix:item.GetProperty("poster");
-                        string key=source.GetRawText();
+                        int side=source.ValueKind==JsonValueKind.Array?Math.Min(width,Px(Read("full"))):0;
+                        string key=side+":"+source.GetRawText();
                         if (picture.Tag as string != key) {
                             picture.Image?.Dispose();
-                            picture.Image=PaintPicture(source);
+                            picture.SizeMode=side>0?PictureBoxSizeMode.CenterImage:PictureBoxSizeMode.Zoom;
+                            picture.Image=PaintPicture(source,side);
                             picture.Tag=key;
                         }
-                        break;
+                        SetClippedBounds();
+                        continue;
                     case CheckBox check:
                         if (check is ToggleSwitch toggle) {
                             toggle.Accent=Palette("fill");
@@ -507,13 +519,7 @@ sealed partial class Reverb
                         break;
                     case PolicyParagraph paragraph:
                         paragraph.SetContent(TextOf("text"),Read("size")+3);
-                        // Clip the paragraph at the viewport edges without reflowing the
-                        // first line in place of the lines already scrolled out of view.
-                        int offset=Px(Read("offset")), full=Px(Read("full"));
-                        var oldRegion=paragraph.Region;
-                        paragraph.Region=offset>0 || full>height ? new Region(new Rectangle(0,offset,width,height)) : null;
-                        oldRegion?.Dispose();
-                        paragraph.SetBounds(Px(Read("x")),y-offset,width,full);
+                        SetClippedBounds();
                         continue;
                     case TextBox input:
                         if(input is SiteSearchBox query) {

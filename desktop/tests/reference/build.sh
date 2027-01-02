@@ -79,9 +79,25 @@ sed -i '' 's/@State private var cloud = MusicSearchState()/@State private var cl
 # 固定采集目标子视图，复用原有标签、焦点环境和内容布局。横向手势另由桌面交互测试验证。
 sed -i '' 's/^            pages$/            if Reference.musicTab == 2 { musicPageContent(2, mine()).onAppear { scroll.page = 2 } } else if Reference.musicTab == 1 { musicPageContent(1, local()).onAppear { scroll.page = 1 } } else { pages }/' "$music"
 for field in Reference.musicTab Reference.query Reference.tags Reference.results; do grep -Fq "$field" "$music"; done
+# Render the real login sheet with a non-login fixture matching interaction.js.
+# The reference copy must never ask the provider for a key or poll it.
+sed -i '' '
+s/^private struct NeteaseLoginView:/struct NeteaseLoginView:/
+s|@State private var key: String?$|@State private var key: String? = "https://example.invalid/preview/2"|
+s|Self.qrImage("https://music.163.com/login?codekey=.*") {|Self.qrImage(key) {|
+s/Text(statusText)/Text(verbatim: "离线样例 · 无法登录")/
+/^        \.task(id: nonce) {$/,/^        }$/d
+' "$music"
+grep -Fq 'Self.qrImage(key)' "$music"
+grep -Fq 'https://example.invalid/preview/2' "$music"
+if grep -Fq 'env.netease.qrKey()' "$music"; then exit 1; fi
 cat >>"$music" <<'SWIFT'
 
 extension MusicDiscovery {
+    init(offlineSongs: [Episode]) {
+        self.init(root: .playlist(id: "600", title: "通勤 · 清晨的第一班车"))
+        _content = State(initialValue: .songs(offlineSongs))
+    }
     init(offlineLists: [String], personal: Bool) {
         self.init(root: personal ? .cloud : .lists)
         if personal {

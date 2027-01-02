@@ -12,6 +12,37 @@ layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py'))
 
 
 class LayoutChecks(unittest.TestCase):
+    def test_login_code_and_independent_labels(self):
+        panel = np.full((400, 360, 3), 255, dtype=np.int16)
+        panel[26:39, 20:111] = 34
+        panel[90:278, 86:274] = 0
+        panel[324:336, 113:247] = 51
+        panel[359:369, 130:229] = 145
+        m = layout['measure'](panel, 'music-login')
+        self.assertEqual((m['qrX'], m['qrY'], m['qrSize'], m['hintTop'], m['statusTop']),
+                         (180, 184, 188, 324, 359))
+        panel[265:278] = 255
+        with self.assertRaises(ValueError):
+            layout['measure'](panel, 'music-login')
+
+    def test_search_playlist_needs_full_width_and_seven_credits(self):
+        view = np.full((554, 994, 3), 255, dtype=np.int16)
+        for i in range(7):
+            y = 23+53*i
+            view[y:y+13, 135:227] = 22
+            view[y+20:y+31, 135:242] = 115
+        screen = np.full((690, 994, 3), 255, dtype=np.int16)
+        screen[52:-84] = view
+        _, body = layout['contents'](screen, view, 'netease', False)
+        m = layout['measure'](body, 'netease')
+        self.assertEqual((m['songLeft'], m['songStep'], m['lastCreditTop']), (135, 53, 361))
+        with self.assertRaises(ValueError):
+            layout['contents'](screen, view[:, 209:], 'netease', False)
+        body[361:] = 255
+        with self.assertRaises(ValueError):
+            layout['measure'](body, 'netease')
+
+
     def test_sms_phone_and_disabled_button_are_separate(self):
         panel = np.full((440, 420, 3), 255, dtype=np.int16)
         panel[208:220, 164:255] = 34
