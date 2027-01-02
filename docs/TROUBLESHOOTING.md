@@ -133,6 +133,13 @@
 
 模型曾生成独立的 progress 元素，原生排版只收到了文字和封面。现在将比例、标题和时长放进同一个原生行，WinForms 和 GTK 都按行的实际宽度绘制。用 stats-channel 对比最长、二分之一、四分之一和短时长的横条，同时检查窄窗口不截断时长。
 
+### G14. 桌面音阁返回列表丢失阅读位置，部分 Linux 环境筛选历史时报错
+
+- 现场。收藏翻页后切走再回来，原先看到的条目不在窗口内。Ubuntu 的 C 语言环境下切到本周还会报 `Incorrect locale information provided`。
+- 原因。滚动距离无法表达条目身份，列表插入或分页会使旧偏移失效。系统返回的语言也可能不符合 Intl.Locale 的格式。
+- 处理。`desktop/ui/library.js` 与 `desktop/model/presentation.js` 在内存中按列表及分段保存首个可见项。GTK 和 WinForms 回传行控件标识，返回时先补足分页再定位，缺项回到顶部。设备地区不可解析时用界面语言确定周起始日。
+- 回归。`desktop/tests/library.js` 配合 `smoke.py` 发送系统翻页按键，检查插入、删除、切换日期范围与本地搜索词。仅验证滚动距离大于零会漏掉定位错误。
+
 ---
 
 ## Android

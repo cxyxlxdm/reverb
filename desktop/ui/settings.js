@@ -28,7 +28,7 @@ function pref(key,value) {
     const name=key==='music'?'netease':'bilibili';
     sitePages[name]={};
     if (key==='music') sitePages.audius={};
-    else uploadPages.clear();
+    else {uploadPages.clear();forgetVideoReading();}
     if (current?.provider===name) stop();
   }
   if (key==='speed') {
@@ -314,6 +314,9 @@ async function clearData(all) {
         await readingFile('clear');
         const empty={consent:0,feeds:[],history:[]};
         await call('save',JSON.stringify(empty));
+        libraryReading.clear();
+        localMusicQuery='';
+        onlyOffline=hideFinished=false;
         state=empty;
         location.reload();
       } finally {document.body.inert=false;}

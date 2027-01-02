@@ -8,6 +8,7 @@ const forgetAccount=name=>confirmAction('forgetLogin',async()=>{
     try {
       if (current?.provider===name) stop();
       await siteCall('forget',name);
+      if(name==='bilibili')forgetVideoReading();
       sitePages[name]={};
       refreshView();
     } catch {notice('storage');}
@@ -251,6 +252,7 @@ function redrawSite(name) {
   }
 }
 function resetSite(name) {
+  if(name==='bilibili')forgetVideoReading();
   sitePages[name]={};
   redrawSite(name);
 }
@@ -278,12 +280,17 @@ async function loadPage(name,query,task,more=false) {
     }
   }
 }
-function pageRows(box,items,open) {
+function pageRows(box,items,open,reading) {
   let count=0;
   function more() {
-    for (const [offset,e] of items.slice(count,count+50).entries())
-      box.append(siteRow(e,open?()=>open(e):()=>visitItem(e,items),count+offset,items));
-    count+=50;
+    const anchor=!count&&libraryReading.get(reading);
+    const end=anchor?Math.max(50,Math.ceil((items.findIndex(e=>e.media===anchor)+1)/50)*50):count+50;
+    for (const [offset,e] of items.slice(count,end).entries()){
+      const line=siteRow(e,open?()=>open(e):()=>visitItem(e,items),count+offset,items);
+      if(reading)readingRow(line.querySelector('.episode')||line,reading,e.media);
+      box.append(line);
+    }
+    count=end;
     if (count<items.length) {
       const next=command('more',()=>{next.remove();more();},'soft');
       next.onappear=next.onclick;
@@ -341,7 +348,7 @@ function followingRows(page) {
     clear.hidden=!field.value;
     const results=page.items.filter(e=>matches(term,e.title,e.id,e.show));
     rows.replaceChildren();
-    pageRows(rows,results);
+    pageRows(rows,results,null,term?'':'followingUsers');
     status.replaceChildren();
     if (failed) status.append(node('p',t('catalogError')),command('refresh',more));
     else if (busy || term && page.followNext) {
@@ -409,7 +416,7 @@ function siteResults(name,official) {
         if (e.kind==='playlist') openCollection(e);
         else if (e.kind==='artist' && e.title!==e.id) openArtist({id:e.id,name:e.title});
         else visitItem(e,page.items);
-      });
+      },name==='bilibili'&&page.mode==='activity'&&!page.entry?'activity':'');
     }
   }
   if (!page.busy && !page.failed && page.entry?.kind==='creator' && !page.items?.length)

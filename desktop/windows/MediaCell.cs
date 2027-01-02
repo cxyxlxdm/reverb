@@ -336,6 +336,11 @@ sealed partial class Reverb
                 int side=Math.Min(w,h)-2;
                 g.FillEllipse(circle,(w-side)/2,(h-side)/2,side,side);
             }
+            if(Flag("fitEntry")){
+                using var capsuleFit=Round(0,0,w,h,7);
+                using var fillFit=new SolidBrush(Flag("selected")?Color.FromArgb(33,accent):Color.FromArgb(18,ink));
+                g.FillPath(fillFit,capsuleFit);
+            }
             if (highlight>0 && role!="tile" && !Flag("passive") || Flag("picked") || role=="action") {
                 using var path=Round(0,1,w,h-2,10);
                 using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("picked")?30:role=="action"?15:(int)(15*highlight),
@@ -452,7 +457,7 @@ sealed partial class Reverb
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    line.TryGetProperty("accent",out _)?accent:sub?muted:Flag("current")||part=="time"?accent:ink,!sub&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub);
+                    line.TryGetProperty("accent",out _)?accent:sub||line.TryGetProperty("muted",out _)?muted:Flag("current")||part=="time"?accent:ink,!sub&&!Flag("fitEntry")&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");

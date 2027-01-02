@@ -18,6 +18,7 @@ function drawCode(canvas,text) {
 }
 
 function loginSuccess(provider,after){
+  if(provider==='bilibili')forgetVideoReading();
   sitePages[provider]={};
   refreshView();
   notice('loginSaved');

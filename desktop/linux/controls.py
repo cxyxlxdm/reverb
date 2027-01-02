@@ -520,8 +520,13 @@ class MainControls(Gtk.Overlay):
         if self.updating or not self.spec:
             return
         self.top = round(adjustment.get_value())
-        self.send(dict(id=0,event="scroll",value=self.top))
+        self.report_scroll()
         self.display()
+
+    def report_scroll(self):
+        anchor=next((c['id'] for c,_,y,_,height in self.items if c.get('readingRow')
+                     and y+height>self.top+1 and y<self.top+self.vh),0)
+        self.send(dict(id=anchor,event="scroll",value=self.top))
 
     def hotkey(self, window, e):
         key = Gdk.keyval_name(e.keyval)
@@ -760,7 +765,7 @@ class MainControls(Gtk.Overlay):
         if s['video']:width=w-self.left-32
         x=(w+self.left-width)//2
         if s.get('stats'):x,width=24,w-48
-        pad=0 if s["music"] else 24
+        pad=0 if s['music'] else 8 if s.get('roomyList') else 24
         for i,button in enumerate(self.window_buttons):
             button.set_visible(not s['modal'])
             key=3 if i==2 and self.get_toplevel().is_maximized() else i
@@ -834,8 +839,25 @@ class MainControls(Gtk.Overlay):
         for row in s['body']:
             cells,t=row['cells'],row['type']
             if not cells:continue
+            if t=='libraryBlank':
+                heights=[46 if i.get('blankSymbol') else 30 if i['kind']=='button' else
+                         max(16,self.measure(i,width)[1]+2) for i in cells]
+                y=max(0,(self.vh-sum(heights)-12*(len(cells)-1))//2)
+                for cell,rh in zip(cells,heights):
+                    cw=min(width,self.natural(cell)+14) if cell['kind']=='button' else width
+                    self.items.append((cell,x+(width-cw)//2,y,cw,rh))
+                    y+=rh+12
+                continue
+            if cells[0].get('fitEntry'):
+                fit=cells[0]
+                cw=min(width,max(138,self.measure(fit)[0]+46))
+                ch=max(24,fit['size']+9)
+                self.fixed.append((fit,x+(width-cw)//2,top+5,cw,ch))
+                top+=ch+10
+                self.vy,self.vh=top,max(1,bottom-top)
+                continue
             if t=='fitControls':
-                rh=26 if cells[0]['kind']=='range' else 32
+                rh=24 if cells[0]['kind']=='range' else max(24,cells[0]['size']+10)
                 right=x+width
                 for control in reversed(cells[1:]):
                     cw=self.natural(control)
@@ -1013,16 +1035,13 @@ class MainControls(Gtk.Overlay):
             if any(i.get('channelEpisode') for i in cells):rh=max(85,c['size']*2+59)
             note=next((v for v in cells if v.get('note')),None)
             if note:rh=note['noteHeight']
-            if c.get('statsEmpty'):
-                rh=40
-                y=max(0,(self.vh-76)//2)
             if 'listenRatio' in c:
                 rh=58
                 c['durationWidth']=self.measure(dict(c['lines'][1],strong=False,selected=False))[0]+3
             if c.get('fitChoice'):
                 title,show,estimate=c['lines']
                 c['titleHeight']=(title['size']+6)*(2 if self.measure(dict(title,strong=True))[0]>width else 1)
-                rh=c['titleHeight']+show['size']+estimate['size']+32
+                rh=c['titleHeight']+show['size']+estimate['size']+24
             if c.get('replayEntry'):rh=44
             if c.get('categoryItem'):rh=36
             if c.get('searchAgain'):rh=40
@@ -1059,11 +1078,18 @@ class MainControls(Gtk.Overlay):
             if s.get('stationEditor') and len(cells)==2 and cells[1]['kind'] in ('search','choice'):
                 caption=min(avail//2,max(115,self.measure(c)[0]+5))
                 widths=[caption,avail-caption]
+            episode=next((i for i in cells if i.get('channelEpisode') and not i.get('note')),None)
+            if episode:
+                space=widths[cells.index(episode)]-(70 if 'art' in episode else 0)-(24 if episode['current'] else 0)
+                title,meta=episode['lines'][:2]
+                double=self.measure(dict(title,strong=True))[0]>space
+                episode['titleHeight']=(title['size']+6)*(2 if double else 1)
+                rh=max(rh,episode['titleHeight']+meta['size']+39)
             if sum(widths)>avail:
                 widths=[max(1,int(val*avail/sum(widths))) for val in widths]
             left=x+((avail-sum(widths))//2 if t in ('center','single') else 0)
             for i,(cell,cw) in enumerate(zip(cells,widths)):
-                ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') and not cell.get('statsEmpty') else rh
+                ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') else rh
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
@@ -1073,7 +1099,11 @@ class MainControls(Gtk.Overlay):
             self.items[login_start:]=[(c,x,cy+shift,cw,ch) for c,x,cy,cw,ch in self.items[login_start:]]
         self.requested.intersection_update(c['id'] for c,*_ in self.fixed+self.items)
         self.updating=True
+        anchor=s.pop('readingTarget',None)
+        if anchor:
+            self.top=next((cy for cell,_,cy,_,_ in self.items if cell['id']==anchor),0)
         self.top=max(0,min(self.top,y+pad-self.vh))
+        if anchor:self.report_scroll()
         self.adjust.configure(self.top,0,max(self.vh,y+pad),46,self.vh*.9,self.vh)
         self.bar.bounds=(x+width+2 if s['modal'] else w-15,top,13,self.vh)
         self.bar.set_visible(y+pad>self.vh)
@@ -1419,7 +1449,7 @@ def media_rects(d,w,h):
     tile=d["role"]=="tile"
     lead=0
     if "strokes" in d:
-        side=40 if d.get("statsEmpty") else 32 if d.get("big") else 15 if d.get("trackAction") else 19
+        side=46 if d.get("blankSymbol") else 32 if d.get("big") else 15 if d.get("trackAction") else 19
         x=4 if d["role"]=="row" or "count" in d else (w-side)//2
         if d['role']=='genre':x,side=w-39,22
         if d['role']=='disclosure':x,side=w-16,16
@@ -1428,8 +1458,12 @@ def media_rects(d,w,h):
         if 'number' in d:x,side=0,16
         if d.get('destination')=='personal':x,side=0,30
         if d.get('guideCard'):x,side=14,22
+        if d.get('fitEntry'):x,side=11,16
         d["symbol"]=[x,(h-side)//2,side,side]
         lead=side+12 if d.get("destination") else 30
+    if d.get('fitEntry'):
+        d['lines'][0]['rect']=[33,0,w-38,h]
+        return
     if d.get('guideCard'):lead=48
     if "art" in d:
         side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 54 if d.get('channelEpisode') else 44 if d.get('queueEpisode') else 40 if d.get('stationEpisode') else 46,h)
@@ -1449,6 +1483,20 @@ def media_rects(d,w,h):
             height=d['titleHeight'] if not i else line['size']+5
             line['rect']=[0,y,w,height]
             y+=height+4
+        return
+    if d.get('channelEpisode') and not d.get('note'):
+        title=d['lines'][0]
+        full=d.get('titleHeight',title['size']+6)
+        small=d['lines'][1]['size']+5
+        start=(h-full-small-3)//2
+        if d.get('current'):
+            if 'art' in d:
+                d['image'][0]=0
+                lead-=30
+            d['symbol']=[lead,start,18,18]
+        indent=24 if d.get('current') else 0
+        title['rect']=[lead+indent,start,max(1,w-lead-indent),full]
+        d['lines'][1]['rect']=[lead,start+full+3,max(1,w-lead),small]
         return
     if d.get('note'):
         left=34 if 'order' in d else 0

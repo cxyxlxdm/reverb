@@ -130,6 +130,7 @@ function noteRows(rows,box){
     const play=action('replay','play',jump);
     play.classList.add('noteJump');
     const text=button('',jump,'record noteRow channelEpisode');
+    readingRow(text,'notes',n.noteId||JSON.stringify([e.media,n.date,n.at]));
     play.dataset.media=text.dataset.media=e.media;
     for(const el of [text,play])el.classList.toggle('current',current?.media===e.media);
     const cover=button('',webUrl(e.source)?()=>openFeed({source:e.source}):jump,'channelLink');

@@ -56,6 +56,24 @@ def title(pid):
                           capture_output=True, text=True).stdout
 
 
+def page_down(pid):
+    if not WINDOWS:
+        subprocess.run(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                        "--name", "^TEST-PAGEDOWN$", "windowfocus", "--sync", "key", "Page_Down"],
+                       check=True, timeout=5)
+        return
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = w.HWND
+    window = w.HWND(user.FindWindowW(None, "TEST-PAGEDOWN"))
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    assert window and owner.value == pid
+    assert user.PostMessageW(window, 0x100, 0x22, 1)  # WM_KEYDOWN, VK_NEXT
+    assert user.PostMessageW(window, 0x101, 0x22, 0)
+
+
 def swipe(pid, marker):
     # Use the OS event queue, including WinForms' message filter.
     sign = -1 if marker == "BACK" else 1
@@ -374,6 +392,9 @@ def run(app, stage):
             time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
+            if "TEST-PAGEDOWN" in status and "page-down" not in clicked:
+                page_down(proc.pid)
+                clicked.add("page-down")
             if "TEST-ENTRY-" in status:
                 entry=status.split("TEST-ENTRY-")[1].split()[0]
                 if entry not in clicked:
@@ -618,6 +639,20 @@ def instrument(ui, server):
     return not outputs
 
 
+def library_tests(app, original, library):
+    checks = (BASE / "tests/library.js").read_text(encoding="utf8")
+    baseline = library.read_bytes()
+    try:
+        for stage in ("inbox-empty", "inbox-unavailable", "subscriptions-empty", "favorites-empty",
+                      "downloads-empty", "recent-empty", "notes-empty", "stamps-empty", "reading-return"):
+            library.write_text(json.dumps(dict(consent=1, feeds=[], history=[])), encoding="utf8")
+            test = checks.replace("LIBRARY_STAGE", stage)
+            (app / "ui/model.cjs").write_text(original + "\n" + test, encoding="utf8")
+            run(app, stage)
+    finally:
+        library.write_bytes(baseline)
+
+
 def listening_tests(app, original, library):
     checks = (BASE / "tests/listening.js").read_text(encoding="utf8")
     baseline = library.read_bytes()
@@ -716,6 +751,7 @@ if __name__ == "__main__":
             test = test.replace("SMALL_WINDOW", json.dumps(stage == "music-compact"))
             (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
             run(app, stage)
+        library_tests(app, original, library)
         listening_tests(app, original, library)
         notes_tests(app, original, library, headless)
         continuous(app, original, headless)

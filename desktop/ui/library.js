@@ -1,5 +1,21 @@
 'use strict';
 
+// Per-window row identities live only in the model. The hosts see transient control IDs.
+const libraryReading=new Map();
+let localMusicQuery='';
+function readingRow(widget,list,key){
+  if(view==='library' && list && key)widget.reading={list,key};
+}
+function forgetVideoReading(){
+  libraryReading.delete('activity');
+  libraryReading.delete('followingUsers');
+}
+function episodeList(){
+  if(view!=='library')return '';
+  if(section==='recent')return 'recent-'+range;
+  if(section==='music')return musicTab==='local'?'local':musicTab==='mine'?'mine':'';
+  return ['favorites','downloads'].includes(section)?section:'';
+}
 let mineSource='favorites';
 let hideFinished=false, range='all', onlyOffline=false, musicTab='online', playlist='', busy=false;
 const jobs=new Map();
@@ -213,7 +229,12 @@ function episodes(entries,parent=content,byDate=false,selection=null,initial=60)
   const list=node('div','','episodes');
   if (!entries.length) {parent.append(node('p',t('emptyList')));return;}
   const history=new Map(state.history.map(e=>[e.media,e]));
-  const dates=new Intl.DateTimeFormat(locales[locale],{year:'numeric',month:'long',day:'numeric'});
+  const dates=new Intl.DateTimeFormat(locales[locale],{year:'numeric',month:entries.roomy?'short':'long',day:'numeric'});
+  const reading=episodeList(),anchor=libraryReading.get(reading);
+  if(anchor){
+    const i=entries.findIndex(e=>e.media===anchor);
+    if(i>=initial)initial=60*Math.ceil((i+1)/60);
+  }
   let count=0,date='';
   function more() {
     const end=count+(count?60:initial);
@@ -225,10 +246,20 @@ function episodes(entries,parent=content,byDate=false,selection=null,initial=60)
       const item=button('',()=>selection?selection.toggle(e):select(e,entries),'episode');
       if(entries.roomy)item.classList.add('channelEpisode');
       item.dataset.media=e.media;
+      if(!selection)readingRow(item,reading,e.media);
       const progress=history.get(e.media)?.position;
-      const meta=[entries.discovery&&videoTrack(e)?t('videoSource'):'',view!=='detail'?e.show:'',!byDate && (!entries.roomy||entries.channel||view==='inbox'||view==='discover') && e.date?dates.format(new Date(e.date)):'',
-        e.live?t('live'):duration(e)?(entries.roomy?episodeDuration(duration(e)):time(duration(e))):'',state.played.includes(e.media)?t('finished'):progress?'▶ '+time(progress):'',
-        findEntry(state.downloads,e)?t('downloads'):''].filter(Boolean);
+      const done=state.played.includes(e.media);
+      if(entries.roomy)item.classList.toggle('finishedEpisode',done);
+      const showDate=!byDate && (!entries.roomy || entries.channel || view==='inbox' || view==='discover');
+      const meta=[
+        entries.roomy&&done?t('episodePlayed'):'',
+        entries.discovery&&videoTrack(e)?t('videoSource'):'',
+        view!=='detail'?e.show:'',
+        showDate && e.date?dates.format(new Date(e.date)):'',
+        e.live?t('live'):duration(e)?(entries.roomy?episodeDuration(duration(e)):time(duration(e))):'',
+        entries.roomy?'':done?t('finished'):progress?'▶ '+time(progress):'',
+        !entries.roomy&&findEntry(state.downloads,e)?t('downloads'):''
+      ].filter(Boolean);
       const details=node('div');
       details.append(node('strong',e.title),node('small',meta.join('  ·  ')));
       item.append(glyph('play'));
@@ -344,34 +375,46 @@ async function refreshFeeds(addresses,automatic=false) {
     if (await save() && !automatic) notice(failed?'failCount':'done',failed?' · '+failed:'');
   } finally {busy=false;}
 }
-function emptySubscriptions() {
-  const box=node('div','','emptyLibrary');
-  box.append(glyph('subscriptions'),node('h2',t('emptyFeeds')),command('goDiscover',()=>{
-    columnDetails.delete('discover');go('discover');
-  },'primary'));
+function libraryBlank(icon,key,action,hint){
+  const box=node('div','','localEmpty libraryBlank');
+  const mark=node('span','','blankSymbol');
+  if(icon==='stats')mark.classList.add('statsEmpty');
+  mark.append(glyph(icon));
+  box.append(mark,node(action?'strong':'p',t(key)));
+  if(hint)box.append(node('p',t(hint)));
+  if(action)box.append(action);
   content.append(box);
 }
 function inbox() {
-  navigate('inbox',t('inbox'),[action('refresh','refresh',()=>refreshFeeds(state.feeds.map(f=>f.source)))]);
-  if (!state.feeds.length) {
-    emptySubscriptions();
-    return;
-  }
-  const offline=command('offline',()=>{onlyOffline=!onlyOffline;inbox();},onlyOffline?'active':'');
   const all=allEpisodes();
+  const refresh=()=>refreshFeeds(state.feeds.map(f=>f.source));
+  navigate('inbox',t('inbox'),all.length?[action('refresh','refresh',refresh)]:[]);
+  if(!state.feeds.length){
+    return libraryBlank('tray','emptyFeeds',command('goDiscover',()=>{
+      columnDetails.delete('discover');go('discover');
+    },'primary'),'inboxHint');
+  }
+  if(!all.length)return libraryBlank('tray','noSubs',command('refresh',refresh,'primary'));
   const entries=all.filter(e=>(!hideFinished || !state.played.includes(e.media)) && (!onlyOffline || localUri(e)));
-  const fit=command('fitTime',timeBudgetSheet);
-  fit.hidden=!all.length;
-  const unfinished=command('unplayedOnly',()=>{hideFinished=!hideFinished;inbox();},hideFinished?'active':'');
-  const filters=group(fit,unfinished,offline);
+  const fit=command('fitTime',timeBudgetSheet,'record fitEntry');
+  fit.oncontextmenu=event=>{
+    const toggle=(key,on,change)=>button((on?'✓  ':'')+t(key),()=>{change();inbox();});
+    return itemMenu(event,[
+      toggle('unplayedOnly',hideFinished,()=>hideFinished=!hideFinished),
+      toggle('offline',onlyOffline,()=>onlyOffline=!onlyOffline)
+    ]);
+  };
+  if(hideFinished || onlyOffline)fit.classList.add('active');
+  const filters=group(fit);
   filters.classList.add('inboxFilters');
   content.append(filters);
-  if (entries.length) selectableEpisodes(entries);
-  else content.append(node('p',t('noSubs')));
+  if(entries.length)selectableEpisodes(entries);
+  else libraryBlank('tray','noSubs',command('fitClear',()=>{hideFinished=onlyOffline=false;inbox();},'primary'));
 }
 function showNotes(key,box,media) {
   const records=key==='notes'?state.notes:state.stamps;
   const rows=records.filter(n=>!media || n.entry.media===media);
+  if(!media && !rows.length)return key==='notes'?libraryBlank('note','noNotes'):libraryBlank('seal','noStamps');
   if (!media && key==='footprints')return stampGallery(rows,box);
   if (!rows.length) box.append(node('p',t(key==='notes'?'noNotes':'noStamps')));
   if (key==='notes' && rows.length) {
@@ -405,7 +448,11 @@ function period(which) {
   if (which==='all') return 0;
   const date=new Date();
   date.setHours(0,0,0,0);
-  date.setDate(which==='month'?1:date.getDate()-(date.getDay()+6)%7);
+  let region;
+  try{region=new Intl.Locale(navigator.language.replace('_','-'));}
+  catch{region=new Intl.Locale(locales[locale]);}
+  const first=region.getWeekInfo?.().firstDay??region.weekInfo?.firstDay??1;
+  date.setDate(which==='month'?1:date.getDate()-(date.getDay()-first+7)%7);
   return date.getTime();
 }
 function library(key) {
@@ -441,7 +488,7 @@ function library(key) {
     if (state.feeds.length) {
       heading.append(action('refresh','refresh',()=>refreshFeeds(state.feeds.map(f=>f.source))));
       content.append(grid(state.feeds));
-    } else emptySubscriptions();
+    } else libraryBlank('books','emptyFeeds');
   } else if (section==='notes' || section==='footprints') {
     if (section==='notes') heading.append(command('footprints',()=>library('footprints')));
     showNotes(section,content);
@@ -458,7 +505,12 @@ function library(key) {
       const ranges=keys(['all','week','month'],range,v=>{range=v;refreshView();},'filter');
       ranges.dataset.action='historyRange';
       $('#tools').append(ranges);
-      if(range!=='all')entries=entries.filter(e=>(e.updated||0)>=period(range));
+      if(range!=='all'){
+        const start=period(range),end=new Date(start);
+        if(range==='week')end.setDate(end.getDate()+7);
+        else end.setMonth(end.getMonth()+1);
+        entries=entries.filter(e=>e.updated>=start && e.updated<end.getTime());
+      }
     }
     if (history && range==='all' && entries.length) {
       $('#tools').append(action('clearMusicHistory','trash',()=>confirmAction('erase',()=>{
@@ -477,6 +529,11 @@ function library(key) {
       if(id==='favorites'||id==='downloads'){
         entries=Object.assign(entries.slice(),{shelf:id});
         $('#tools').append(modeButton(()=>shelfMode(id),mode=>setShelfMode(id,mode),'shelfMode'));
+      }
+      if(!entries.length){
+        if(history)return state.history.length?libraryBlank('plainClock','emptyRange'):libraryBlank('clock','emptyHistory');
+        if(id==='favorites')return libraryBlank('heart','emptyFavorites');
+        if(id==='downloads')return libraryBlank('download','emptyDownloads');
       }
       selectableEpisodes(entries);
     }
@@ -715,7 +772,17 @@ function musicPage(heading) {
   const box=node('div'),field=node('input');
   field.type='search';
   field.placeholder=t('songFilter');
-  field.oninput=()=>{box.replaceChildren();episodes(entries.filter(e=>matches(field.value,e.title,e.show)),box);};
+  const local=musicTab==='local';
+  if(local)field.value=localMusicQuery;
+  field.oninput=()=>{
+    if(local && field.value!==localMusicQuery){
+      localMusicQuery=field.value;
+      libraryReading.delete('local');
+      $('main').scrollTop=0;
+    }
+    box.replaceChildren();
+    episodes(entries.filter(e=>matches(field.value,e.title,e.show)),box);
+  };
   const pick=command('selected',()=>{
     const chosen=new Set();
     const submit=command('addList',()=>choosePlaylist([...chosen]),'primary');

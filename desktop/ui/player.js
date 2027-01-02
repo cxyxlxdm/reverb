@@ -243,6 +243,7 @@ function renderManualQueue(rows,tools) {
       if(panel)sheet.close();
       playQueued(entry);
     },'episode queueEpisode');
+    if(!panel)readingRow(play,'queue',entry.media);
     play.dataset.media=entry.media;
     play.replaceChildren(glyph('play'));
     const line=row(play);

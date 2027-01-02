@@ -66,7 +66,7 @@
       tool('multi').click();
       check($('.inboxFilters').hidden,'multi');
       tool('done').click();
-      await wait(()=>tool('fitTime')?.dataset.native==='button','inbox-ready');
+      await wait(()=>tool('fitTime')?.dataset.native==='media','inbox-ready');
       tool('fitTime').click();
       const [slider,offline]=sheet.querySelectorAll('input');
       const choices=()=>sheet.querySelectorAll('.fitChoice');

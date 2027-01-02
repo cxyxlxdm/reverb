@@ -56,13 +56,7 @@ function listeningPage(heading){
     data=state.listenStats.map(item=>({...item,seconds:listenedMs(item)/1000}))
       .filter(c=>c.seconds>0).sort((a,b)=>b.seconds-a.seconds);
   }
-  if(!data.length){
-    const empty=node('div','','localEmpty');
-    const icon=node('span','','statsEmpty');
-    icon.append(glyph('stats'));
-    empty.append(icon,node('p',t('emptyStats')));
-    return content.append(empty);
-  }
+  if(!data.length)return libraryBlank('stats','emptyStats');
   const max=data.reduce((n,c)=>Math.max(n,c.seconds),1);
   const feeds=new Map(state.feeds.map(f=>[f.source,f]));
   for(const item of data){

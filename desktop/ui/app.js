@@ -16,6 +16,7 @@ function grid(shows) {
   const el=node('div','','grid');
   for (const show of shows) {
     const tile=button('',()=>openFeed(show),'tile');
+    if(section==='subscriptions')readingRow(tile,'subscriptions',show.source);
     tile.title=show.title;
     tile.append(artwork(show),node('strong',show.title),node('small',show.author));
     el.append(tile);

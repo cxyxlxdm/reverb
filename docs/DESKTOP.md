@@ -53,6 +53,10 @@
 
 ## 对照 macOS
 
+音阁在本窗口内按条目记住各列表的阅读位置。切换栏目再回来时，即使顶部插入了新内容，也会找到离开前看到的第一项。该项已删除时回到顶部。播放历史的全部、本周和本月分别记录，本地音乐保留搜索词。追更将时钟入口固定在列表上方，右键可选择隐藏已播完或只看离线。
+
+`Desktop macOS reference` 在 GitHub 的临时 Mac 上用离线样本渲染 SwiftUI 内容区。运行产物 `SwiftUI-reference` 包含两种窗口尺寸的列表、空状态、收听时长及独立面板等参考图。音阁内容区扣除 209 点侧栏，参考图不含主窗口的系统装饰。对照时应单独检查控件坐标、文字和交互，不能将图片数量当作像素一致的证明。本地可用 `bash desktop/tests/reference/build.sh --compile-only` 检查编译，脚本只改临时源码副本。
+
 ### 追更与收听时长
 
 - 追更页的「按剩余时间筛选」默认 18 分钟，滑杆和加减按钮可选 1 到 180 分钟。按追更、历史、待播、下载的顺序合并同一音频，优先用当前进度和实测时长，播客按播放倍速，音乐按原速。跳过直播、已播完和未知时长的条目。「只看离线」会重新检查下载目录，排除缺失及空文件。点选正在播放的结果只关闭面板。
@@ -213,6 +217,9 @@ desktop/build/Reverb/reverb
 
 | 测试阶段 | 验收重点 |
 |---|---|
+| reading-return | 原生 Page Down 后切换栏目，验证新增和删除、深分页、播放历史分段与本地音乐搜索词。 |
+| inbox-empty / inbox-unavailable | 验证去发现、刷新入口、右键过滤与清除筛选。 |
+| subscriptions-empty / favorites-empty / downloads-empty / recent-empty / notes-empty / stamps-empty | 验证音阁各栏的空状态图标与文案。 |
 | fit-time / fit-offline | 核对首尾分钟、倍速、暂停保护、多来源去重，缩窄窗口后以随包引导录音、空文件和缺失文件验证离线过滤。 |
 | stats-channel / stats-day / stats-empty | 核对跨设备累计、时长排序、条形比例、空状态和日期视图。 |
 | notes-list / notes-pick / notes-playing | 删除前确认、选择顺序、离线过滤、片段首尾边界、跳过、继续整集和恢复主播放。用随包引导录音检查两条播放通道，Windows 无输出设备时使用测试专用 PCM 接收器，虚拟设备任务另测 MediaPlayer。 |
@@ -254,7 +261,7 @@ set "REVERB_PCM_TEST=%TEMP%\pcm.exe"
 python3 desktop/tests/smoke.py
 ```
 
-向 `codex/windows-linux-desktop`、`codex/desktop-widgets`、`codex/desktop-playback-parity`、`codex/desktop-radio-parity`、`codex/desktop-discover-parity`、`codex/desktop-notes-parity` 或 `codex/desktop-stats-parity` 推送带 `[audio-test]` 标记的代码提交时，Windows 任务会在上传预览包后额外验证系统音频输出。仅在 GitHub 托管的临时云机上下载 [VB-CABLE](https://vb-audio.com/Cable/)，校验压缩包 SHA-256 和驱动目录签名后创建虚拟输出设备。用客户端的 MediaPlayer 播放余音引导录音，检查系统混音后的峰值随播放、暂停和恢复而变化。再用回环 HTTP 流跑网易云歌词和哔哩哔哩字幕两组测试，要求每组在自动切换前后都测到非零输出。此步骤不录音，不使用真实账号，也不测试实体扬声器。[四组云机验收记录](https://github.com/cxyxlxdm/reverb/actions/runs/53159399520)包括宽窗和紧凑窗口、歌词、字幕与音频输出测试。
+向 `codex/windows-linux-desktop`、`codex/desktop-widgets`、`codex/desktop-playback-parity`、`codex/desktop-radio-parity`、`codex/desktop-discover-parity`、`codex/desktop-notes-parity`、`codex/desktop-stats-parity` 或 `codex/desktop-library-parity` 推送带 `[audio-test]` 标记的代码提交时，Windows 任务会在上传预览包后额外验证系统音频输出。仅在 GitHub 托管的临时云机上下载 [VB-CABLE](https://vb-audio.com/Cable/)，校验压缩包 SHA-256 和驱动目录签名后创建虚拟输出设备。用客户端的 MediaPlayer 播放余音引导录音，检查系统混音后的峰值随播放、暂停和恢复而变化。再用回环 HTTP 流跑网易云歌词和哔哩哔哩字幕两组测试，要求每组在自动切换前后都测到非零输出。此步骤不录音，不使用真实账号，也不测试实体扬声器。[四组云机验收记录](https://github.com/cxyxlxdm/reverb/actions/runs/53159399520)包括宽窗和紧凑窗口、歌词、字幕与音频输出测试。
 
 Linux 用 GStreamer 和 PulseAudio 测试。Windows DPAPI 与 Linux 独立测试钥匙串使用虚构内容检查写入、读取、跨平台隔离和清除。Windows 还会在独立进程中恢复两站模拟凭据，依次退出并核对另一站状态与最终文件清理。另覆盖扫码界面取消、临时标识续用、删除标记过滤、模拟确认、重启与清除、投稿页 412 重试和限制提示，目录、授权结果、字幕和歌词均使用测试样例。
 

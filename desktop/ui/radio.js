@@ -93,6 +93,7 @@ function stationRow(entry,mine) {
     select(live,[live]);
   };
   const item=button('',play,'episode stationEpisode');
+  readingRow(item,'radio',(mine?'mine:':entry.stationSource+':')+entry.media);
   item.dataset.media=entry.media;
   item.classList.toggle('current',current?.media===entry.media);
   const source=entry.stationSource==='seed'?'stationSeed':entry.stationSource==='directory'?'directory':'manual';
