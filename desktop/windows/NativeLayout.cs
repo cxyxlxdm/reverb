@@ -364,8 +364,8 @@ sealed partial class Reverb
             bool sharing=Flag(frame,"posterSheet"),assigning=Flag(frame,"trackLists");
             string login=Str(frame,"login");
             if(Str(frame,"modal")!="") {
-                width=Math.Min(w-32,login=="netease"?360:login!=""?420:Flag(frame,"fitSheet")?470:Flag(frame,"replaySheet")?460:Flag(frame,"categoryEditor")?380:Flag(frame,"stationEditor")?460:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
-                int height=Math.Min(h-24,login!=""?Num(frame,"loginHeight"):Flag(frame,"fitSheet")?570:Flag(frame,"replaySheet")?500:Flag(frame,"categoryEditor")?480:Flag(frame,"stationEditor")?344:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
+                width=Math.Min(w-32,Flag(frame,"volumeSheet")?340:login=="netease"?360:login!=""?420:Flag(frame,"fitSheet")?470:Flag(frame,"replaySheet")?460:Flag(frame,"categoryEditor")?380:Flag(frame,"stationEditor")?460:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
+                int height=Math.Min(h-24,Flag(frame,"volumeSheet")?120:login!=""?Num(frame,"loginHeight"):Flag(frame,"fitSheet")?570:Flag(frame,"replaySheet")?500:Flag(frame,"categoryEditor")?480:Flag(frame,"stationEditor")?344:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
                 modal=new((w-width)/2,(h-height)/2,width,height);
                 int inset=login!=""?Num(frame,"loginInset"):Flag(frame,"fitSheet")?20:12, horizontal=login!=""||Flag(frame,"fitSheet")?inset:18;
                 y0=modal.Y+inset;bottom=modal.Bottom-inset;x=modal.X+horizontal;width-=2*horizontal;pad=0;

@@ -237,6 +237,17 @@ class LayoutChecks(unittest.TestCase):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'music home cards'):
                 layout['measure'](ref, key)
 
+    def test_zoom_finds_mismatches_at_edges_and_includes_small_changes(self):
+        diff = np.zeros((39, 63), dtype=np.int16)
+        points = layout['difference_points']
+        self.assertEqual(points(diff), [])
+        diff[-1, -1] = 1
+        self.assertEqual(points(diff), [[62, 38]])
+        diff[:19, :31] = 255
+        diff[19, 31] = 41
+        self.assertEqual(points(diff), [[0, 0], [31, 19], [62, 38]])
+        self.assertEqual(points(diff, limit=1), [[0, 0]])
+
     def test_report_keeps_unmodified_pixels(self):
         ref = np.full((2, 2, 3), 255, dtype=np.int16)
         host = ref.copy()
@@ -245,6 +256,7 @@ class LayoutChecks(unittest.TestCase):
         host[1, 1] = 0
         entry = layout['report_entry']('ubuntu-24.04', 'music-home', (ref, host), {'pitch': 0})
         self.assertEqual((entry['exact'], entry['visible'], entry['total']), (1, 2, 4))
+        self.assertEqual(entry['differences'], [[1, 1]])
         with Image.open(io.BytesIO(base64.b64decode(entry['host'].split(',')[1]))) as img:
             np.testing.assert_array_equal(np.asarray(img), host)
         absent = layout['report_entry']('windows-2025', 'preferences', None, None)

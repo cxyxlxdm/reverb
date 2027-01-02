@@ -54,6 +54,12 @@
       check(['details','night','timer','volume'].every(key=>accountMenu.some(item=>item.text===t(key))),'music-actions');
       const volume=sheet.querySelector('input');
       check(volume.getAttribute('aria-label')===t('volume') && +volume.value===state.prefs.volume,'volume-value');
+      await wait(()=>volume.dataset.native==='range','native-volume');
+      check(JSON.parse(lastFrame).volumeSheet,'compact-volume');
+      const originalLevel=+volume.value;
+      receive({control:{id:volume.key,event:'choose',value:50}});
+      check(state.prefs.volume===.5 && sheet.querySelector('h2').textContent.endsWith('50%'),'volume-change');
+      receive({control:{id:volume.key,event:'choose',value:Math.round(originalLevel*100)}});
       sheet.close();
       const mode=$('#musicMode');
       check(mode && mode.textContent===t('order'),'mode-control');

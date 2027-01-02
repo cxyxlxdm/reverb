@@ -842,8 +842,8 @@ class MainControls(Gtk.Overlay):
         login=s.get('login')
         player=s['modal']=='playerWindow'
         if s['modal']:
-            width=min(w-32,360 if login=='netease' else 420 if login else 470 if s.get('fitSheet') else 460 if s.get('replaySheet') else 380 if s.get('categoryEditor') else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
-            height=min(h-24,s['loginHeight'] if login else 570 if s.get('fitSheet') else 500 if s.get('replaySheet') else 480 if s.get('categoryEditor') else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
+            width=min(w-32,340 if s.get('volumeSheet') else 360 if login=='netease' else 420 if login else 470 if s.get('fitSheet') else 460 if s.get('replaySheet') else 380 if s.get('categoryEditor') else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
+            height=min(h-24,120 if s.get('volumeSheet') else s['loginHeight'] if login else 570 if s.get('fitSheet') else 500 if s.get('replaySheet') else 480 if s.get('categoryEditor') else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height

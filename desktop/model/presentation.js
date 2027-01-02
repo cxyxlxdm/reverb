@@ -577,6 +577,7 @@ function renderNative(){
     musicResults:!panel&&!!content.querySelector('.musicResults'),
     stats:!panel&&content.dataset.page==='stats',
     roomyList:!panel&&['inbox','favorites','downloads','recent'].includes(content.dataset.page),
+    volumeSheet:!!panel?.classList.contains('volumeSheet'),
     replaySheet:!!panel?.classList.contains('replaySheet'),
     categoryEditor:!!panel?.classList.contains('categoryEditor'),
     stationEditor:!!panel?.classList.contains("stationEditor"),

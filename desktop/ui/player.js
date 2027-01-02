@@ -884,7 +884,12 @@ function playerPage(key='titlePlayback') {
     const volume=node('input');
     volume.type='range';volume.min=0;volume.max=1;volume.step=.01;volume.value=state.prefs.volume;
     label(volume,'volume');
-    volume.oninput=()=>{state.prefs.volume=+volume.value;if(audio) audio.volume=+volume.value;};
+    const volumeLabel=()=>t('volume')+' · '+Math.round(+volume.value*100)+'%';
+    volume.oninput=()=>{
+      state.prefs.volume=+volume.value;
+      if(audio)audio.volume=+volume.value;
+      if(sheet.open && sheet.classList.contains('volumeSheet'))sheet.querySelector('h2').textContent=volumeLabel();
+    };
     volume.onchange=save;
     const timer=command('timer',sleepTimer);
     timer.id='timer';
@@ -898,7 +903,11 @@ function playerPage(key='titlePlayback') {
       const extra=[command('details',()=>playerPage('details')),
         command(night?'stopNight':'night',()=>{night=!night;playerPage(key);}),
         button(sleepUntil?t('timer')+' · '+timer.textContent:t('timer'),sleepTimer),
-        command('volume',()=>modal('volume',volume))];
+        command('volume',()=>{
+          modal('volume',volume);
+          sheet.classList.add('volumeSheet');
+          sheet.querySelector('h2').textContent=volumeLabel();
+        })];
       const lrc=box.querySelector('[data-action=importLrc]');
       if(lrc && box.querySelector('.lyricLines'))extra.push(command('importLrc',()=>lrc.click()));
       return options(current,event,undefined,extra);

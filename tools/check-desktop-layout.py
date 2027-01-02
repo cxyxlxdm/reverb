@@ -324,6 +324,27 @@ def screenshot(array):
     return 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode('ascii')
 
 
+def difference_points(diff, limit=8):
+    """Find distinct areas with the largest total RGB differences for the 31x19 zoom view."""
+    height, width = diff.shape
+    rows, cols = np.arange(0, height, 19), np.arange(0, width, 31)
+    scores = np.add.reduceat(np.add.reduceat(diff, rows, axis=0), cols, axis=1)
+    points = []
+    for index in np.argsort(-scores, axis=None, kind='stable'):
+        row, col = np.unravel_index(index, scores.shape)
+        if not scores[row, col] or len(points) == limit:
+            break
+        y, x = rows[row], cols[col]
+        area = diff[y:y+19, x:x+31]
+        dy, dx = np.unravel_index(area.argmax(), area.shape)
+        # Center the magnifier on a genuinely different pixel, including the
+        # last partial tile. Skip overlapping samples of a single edge.
+        point = [int(x+dx), int(y+dy)]
+        if all(abs(a-point[0]) >= 31 or abs(b-point[1]) >= 19 for a, b in points):
+            points.append(point)
+    return points
+
+
 def report_entry(system, key, images, delta):
     entry = dict(system=system, page=key, shifts=delta)
     if images:
@@ -332,7 +353,7 @@ def report_entry(system, key, images, delta):
         diff = np.abs(host-reference).max(axis=2)
         entry.update(reference=screenshot(reference), host=screenshot(host),
                      exact=int(np.count_nonzero(diff == 0)), total=diff.size,
-                     visible=int(np.count_nonzero(diff > 40)))
+                     visible=int(np.count_nonzero(diff > 40)), differences=difference_points(diff))
     return entry
 
 
@@ -341,13 +362,15 @@ def main():
     parser.add_argument('reference', type=Path, help='SwiftUI-reference directory')
     parser.add_argument('screenshots', type=Path, help='parent of Screenshots-<runner> directories')
     parser.add_argument('--tolerance', type=float, default=2, help='largest allowed offset in logical pixels')
+    parser.add_argument('--exact-pixels', action='store_true',
+                        help='also fail on any RGB difference, regardless of layout tolerance')
     parser.add_argument('--report', type=Path, help='write a self-contained offline comparison HTML file')
     args = parser.parse_args()
     if args.report and args.report.suffix.lower() != '.html':
         parser.error('report must be an HTML file')
     if not 0 <= args.tolerance < float('inf'):
         parser.error('invalid tolerance')
-    failures = 0
+    failures = identical = compared = 0
     entries = []
     for system in SYSTEMS:
         linux = system.startswith('ubuntu')
@@ -363,10 +386,15 @@ def main():
                 source = 'local-empty' if key == 'playback-bar' else key
                 shot = read(folder / (source+'.png'))
                 images = contents(shot, ref, key, linux)
+                same = np.array_equal(*images)
+                compared += 1
+                identical += int(same)
                 left, right = [measure(pic, key) for pic in images]
                 delta = {k: float(right[k]-v) for k, v in left.items()}
                 passed = max(map(abs, delta.values())) <= args.tolerance
-                print('PASS' if passed else 'FAIL', system, key,
+                if args.exact_pixels and not same:
+                    passed = False
+                print('PASS' if passed else 'FAIL', system, key, 'RGB=equal' if same else 'RGB=different',
                       ' '.join(f'{k}={v:+g}' for k, v in delta.items()))
                 failures += int(not passed)
             except (OSError, ValueError, IndexError, StopIteration) as error:
@@ -378,6 +406,7 @@ def main():
         template = Path(__file__).with_name('desktop-layout-report.html').read_text(encoding='utf-8')
         data = json.dumps(dict(entries=entries, tolerance=args.tolerance), separators=(',', ':'))
         args.report.write_text(template.replace('/*DATA*/null', data), encoding='utf-8')
+    print(f'{identical} RGB-identical out of {compared} image pairs')
     print(f'{failures} failed out of {len(SYSTEMS)*len(PAGES)} comparisons')
     return int(failures != 0)
 

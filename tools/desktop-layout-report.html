@@ -38,6 +38,7 @@ img{width:100%;display:block}
   <select aria-label="页面" id="page"></select>
   <button id="next">下一处位置偏差</button>
   <button id="inspect" aria-pressed="false" aria-controls="detail">局部放大</button>
+  <button id="difference" aria-controls="detail">定位像素差异</button>
   <span id="status" role="status"></span>
 </nav>
 <section id="modes">
@@ -105,7 +106,9 @@ const maxDelta=row=>row.shifts?Math.max(...Object.values(row.shifts).map(Math.ab
 const within=entries.filter(row=>maxDelta(row)<=data.tolerance).length;
 const exact=entries.filter(row=>maxDelta(row)===0).length;
 const missing=entries.filter(row=>!row.shifts).length;
-$('summary').textContent=entries.length+' 组对照中，'+exact+' 组所测位置完全重合，'+within+' 组在 '+data.tolerance+' 点以内，'+missing+' 组缺图或无法定位。';
+const pairs=entries.filter(row=>row.reference);
+const identical=pairs.filter(row=>row.exact===row.total).length;
+$('summary').textContent=entries.length+' 组对照中，'+exact+' 组所测位置完全重合，'+within+' 组在 '+data.tolerance+' 点以内，'+missing+' 组缺图或无法定位。'+pairs.length+' 组有效截图中，'+identical+' 组所有像素的 RGB 完全相同。';
 for(const key of new Set(entries.map(e=>e.system)))$('platform').add(new Option(names[key]||key,key));
 for(const key of new Set(entries.map(e=>e.page)))$('page').add(new Option(pages[key]||key,key));
 let mode='split';
@@ -123,7 +126,7 @@ function showMode(value){
 function current(){
   return entries.find(e=>e.system===$('platform').value && e.page===$('page').value);
 }
-let inspecting=false, point;
+let inspecting=false, point, differenceIndex=0;
 function detail(){
   const source=$('host'), reference=$('mac');
   const ready=inspecting && !$('stack').hidden && [source,reference].every(img=>img.complete && img.naturalWidth);
@@ -156,6 +159,14 @@ $('inspect').onclick=()=>{
   detail();
   if(inspecting)$('stack').focus({preventScroll:true});
 };
+$('difference').onclick=()=>{
+  const points=current().differences;
+  point=[...points[differenceIndex]];
+  $('difference').textContent='定位像素差异 '+(differenceIndex+1)+' / '+points.length;
+  differenceIndex=(differenceIndex+1)%points.length;
+  if(!inspecting)$('inspect').click();
+  else detail();
+};
 $('stack').onclick=e=>{
   if(!inspecting)return;
   const r=$('stack').getBoundingClientRect();
@@ -179,6 +190,9 @@ function render(){
   $('status').classList.toggle('bad',max>data.tolerance);
   $('stack').hidden=$('modes').hidden=!row.reference;
   $('inspect').disabled=!row.reference;
+  differenceIndex=0;
+  $('difference').disabled=!row.differences?.length;
+  $('difference').textContent='定位像素差异';
   $('detail').hidden=true;
   point=null;
   $('metrics').replaceChildren();
