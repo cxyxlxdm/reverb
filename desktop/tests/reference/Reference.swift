@@ -5,6 +5,17 @@ import SwiftUI
 // Only the app's content area is captured, with its macOS toolbar excluded.
 @main @MainActor
 enum Reference {
+    static var query = ""
+    static var results: [Episode] = []
+    static var tags: [NeteaseSource.Category]?
+
+    // 单独渲染 NavigationLink 时 SwiftUI 会把卡片置灰。提供与音阁相同的导航目标类型。
+    static func navigable<V: View>(_ page: V) -> some View {
+        NavigationStack {
+            page.navigationDestination(for: DesktopPage.self) { _ in EmptyView() }
+        }.environment(\.columnActive, false)
+    }
+
     static func main() throws {
         let vars = ProcessInfo.processInfo.environment
         precondition(vars["GITHUB_ACTIONS"] == "true" && vars["REVERB_RUNNER_KIND"] == "github-hosted")
@@ -93,15 +104,55 @@ enum Reference {
                       ("在家搭一间小小的录音室", "轻舟工作室")].enumerated().map { i, row in
             episode(100+i, row.0, 1300+93*i, row.1)
         }
-        for (i, row) in [("天亮前的车站", "星野来信"), ("松针与露水", "云层之间"), ("午后慢行", "湖畔三重奏")].enumerated().reversed() {
-            MusicShelf.shared.record(Episode(id: "netease-track:\(100+i)", title: row.0, description: "",
-                audioUrl: "netease://track/\(100+i)", artworkUrl: "", podcastTitle: row.1, durationSec: 192+7*i))
+        let artists = ["星野来信", "云层之间", "湖畔三重奏", "远山", "散步的人"]
+        let titles = ["天亮前的车站", "松针与露水", "午后慢行", "屋檐听雨", "小岛来信", "十月的林荫道", "晚风停靠"]
+        let songs: [Episode] = titles.enumerated().map { i, title in
+            Episode(id: "netease-track:\(100+i)", title: title, description: "",
+                    audioUrl: "netease://track/\(100+i)", artworkUrl: "",
+                    podcastTitle: artists[i % artists.count], durationSec: 192+7*i)
         }
+        let lists = ["通勤 · 清晨的第一班车", "专注 · 午后书房", "晚安 · 安静的夜航"]
+        for song in songs.prefix(3).reversed() { MusicShelf.shared.record(song) }
         try capture("bili-sms", BilibiliFollowSheet(offlineVideos: videos, sms: true), 420, 440)
-        for (os, width, height) in [("linux", 1240, 808), ("windows", 994, 638)] {
+        let sizes = [("linux", 1240, 808), ("windows", 994, 638)]
+        for (os, width, height) in sizes {
             try capture(os + "-bilibili", BilibiliFollowSheet(offlineVideos: videos), width-209, height)
-            try capture(os + "-music-home", MusicLibraryView().environment(\.columnActive, false), width-209, height)
+            let reading = LibraryReading()
+            reading.videoTab = 1
+            try capture(os + "-bili-search", BilibiliFollowSheet(offlineVideos: videos, search: "城市")
+                .environment(\.libraryReading, reading), width-209, height)
+            for personal in [false, true] {
+                let page = MusicDiscovery(offlineLists: lists, personal: personal)
+                try capture(os + (personal ? "-music-cloud" : "-music-recommended"), navigable(page), width-209, height)
+            }
         }
+        func music(_ name: String, page: Int = 0, filter: String = "*") throws {
+            for (os, width, height) in sizes {
+                let reading = LibraryReading()
+                reading.musicPage = page
+                reading.musicFilter = filter
+                let store = NavigationStore.shared
+                store.remember(page, scene: store.value.activeScene)
+                let view = MusicLibraryView().environment(\.libraryReading, reading)
+                try capture(os + "-" + name, navigable(view), width-209, height)
+            }
+        }
+        try music("music-home")
+        tags = [.init(id: "风格", tags: ["流行", "民谣", "古典", "爵士"]),
+                .init(id: "场景", tags: ["清晨", "旅行", "学习", "夜晚"])]
+        try music("music-genres")
+        tags = nil
+        query = "星野"
+        results = songs.filter { $0.podcastTitle.contains(query) }
+        try music("music-search")
+        query = ""
+        results = []
+        try music("local-empty", page: 1)
+        for song in songs.reversed() { MusicShelf.shared.record(song) }
+        MusicShelf.shared.toggle(songs[2])
+        try music("music-history", page: 2, filter: "history")
+        MusicShelf.shared.assign(songs[0], to: ["安静的夜晚", "午后书房"])
+        try music("music-mine", page: 2, filter: "list/安静的夜晚")
         try capture("privacy", PrivacyConsentView(), 610, 720)
         try capture("preferences", SettingsView(), 520, 680)
         try capture("about", AboutView(), 520, 680)

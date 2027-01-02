@@ -30,10 +30,36 @@ grep -q 'if !embedded { loginDialog }' "$bili"
 cat >>"$bili" <<'SWIFT'
 
 extension BilibiliFollowSheet {
-    init(offlineVideos: [Episode], sms: Bool = false) {
+    init(offlineVideos: [Episode], sms: Bool = false, search: String = "") {
         self.init(embedded: !sms)
         _hot = State(initialValue: offlineVideos)
+        _query = State(initialValue: search)
+        _searched = State(initialValue: !search.isEmpty)
+        _results = State(initialValue: offlineVideos.filter { $0.podcastTitle.contains(search) })
         _loginMode = State(initialValue: .sms)
+    }
+}
+SWIFT
+# 仅替换临时副本的初始状态，复用正式视图的导航、滚动和布局。禁止访问实际账号。
+music="$src/UI/OnlineMusicView.swift"
+sed -i '' 's/@State private var cloud = MusicSearchState()/@State private var cloud = MusicSearchState(query: Reference.query, items: Reference.results)/;s/@State private var categories: \[NeteaseSource.Category\]?$/@State private var categories: [NeteaseSource.Category]? = Reference.tags/;s/@State private var expanded: Bool?$/@State private var expanded: Bool? = Reference.tags == nil ? nil : true/' "$music"
+for field in Reference.query Reference.tags Reference.results; do grep -Fq "$field" "$music"; done
+cat >>"$music" <<'SWIFT'
+
+extension MusicDiscovery {
+    init(offlineLists: [String], personal: Bool) {
+        self.init(root: personal ? .cloud : .lists)
+        if personal {
+            let items = offlineLists.enumerated().map { index, title in
+                NeteaseSource.Collection(id: String(600+index), name: title, liked: index == 0, subscribed: index == 2)
+            }
+            _content = State(initialValue: .library(items))
+        } else {
+            let items = offlineLists.enumerated().map { index, title in
+                NeteaseSource.Selection(id: String(600+index), title: title, cover: "", count: 7)
+            }
+            _content = State(initialValue: .lists(items))
+        }
     }
 }
 SWIFT
