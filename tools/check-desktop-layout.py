@@ -152,7 +152,13 @@ def measure(image, key):
                       qrX=x0+(xs.min()+xs.max()+1)/2, qrY=y0+(ys.min()+ys.max()+1)/2,
                       qrSize=np.ptp(xs)+1)
         if bili:
-            return dict(result, hintTop=top(72, 110, 90, 330), statusTop=top(355, 392, 100, 320),
+            # The empty SwiftUI picker label occupies space before both tabs.
+            delta = np.abs(image-image[22, 200]).max(axis=2)
+            tabs = np.flatnonzero((delta[53:60, 80:340] > 9).any(axis=0))
+            if len(tabs) < 120:
+                raise ValueError('incomplete login mode picker')
+            return dict(result, pickerLeft=80+tabs[0], pickerWidth=tabs[-1]-tabs[0]+1,
+                        hintTop=top(72, 110, 90, 330), statusTop=top(355, 392, 100, 320),
                         refreshTop=top(392, 435, 175, 245))
         return dict(result, hintTop=top(312, 349, 70, 290), statusTop=top(349, 389, 60, 300))
     if key == 'bili-code':

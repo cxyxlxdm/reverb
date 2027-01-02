@@ -1519,11 +1519,12 @@ class MainControls(Gtk.Overlay):
             if sum(widths)>avail:
                 widths=[max(1,int(val*avail/sum(widths))) for val in widths]
             left=x+((avail-sum(widths))//2 if t in ('center','single') or row.get('phone') else 0)
+            if login and c['kind']=='segment':left+=min(4,(avail-sum(widths))//2)
             for i,(cell,cw) in enumerate(zip(cells,widths)):
                 ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') else rh
                 if c.get('cloudTitle') and i>0:ch=min(ch,max(24,cell['size']+9))
                 rule=list_divider(cell)
-                cy=y+(rh-ch)//2-(3 if cell.get("loginTitle") else 1 if cell.get("cloudTitle") else 0)
+                cy=y+(rh-ch)//2-(7 if cell.get("loginTitle") else 1 if cell.get("cloudTitle") else 0)
                 self.items.append((cell,left,cy,cw,ch-int(rule)))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
@@ -1880,7 +1881,7 @@ class MainControls(Gtk.Overlay):
         if item.get("action")=="readPolicy":fg=spec.get("link",fg)
         if item.get("queueButton"):bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.085)',spec["ink"]
         if item["primary"]:bg,fg=spec["fill"],"white"
-        if item.get("loginButton") and item["primary"] and item["disabled"]:
+        if item.get("loginButton") and (item["primary"] or item.get("queueButton")) and item["disabled"]:
             bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.05)',spec["muted"]
         weight = 600 if selected and kind!="segment" or item["strong"] else 400
         css = f"""* {{font-family:{font_stack()};font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;

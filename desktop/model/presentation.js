@@ -818,6 +818,8 @@ function renderNative(){
     const codeEntry=sms && body.some(row=>row.cells[0].secret);
     // BilibiliFollowSheet uses one stable frame for both modes. NetEase has no picker.
     frame.loginHeight=cloud?400:440;
+    frame.codeEntry=codeEntry;
+    frame.biliQR=hasQR && !cloud;
     frame.phoneEntry=sms && body.some(row=>row.cells[0].action==='smsNext');
     frame.loginInset=cloud?20:16;
     let contentStart=body.length;
@@ -845,8 +847,12 @@ function renderNative(){
       if(sms && row.cells.some(v=>v.sms && !v.secret))row.phone=true;
       row.loginHeight=c.qr?240:heading&&!cloud?20:picker?24:heading?24:row.type==='single'&&c.kind==='label'?16:28;
       row.loginGap=i===body.length-1?0:heading&&!cloud?6:heading||picker?12:cloud?16:sms?14:10;
-      if(hasQR && !cloud && row.loginContent){
-        if(row.loginGap)row.loginGap=14;
+      // Match the visible spacing of the segmented picker, mixed-size labels
+      // and native controls. The SMS phone-entry view has a separate layout.
+      if(picker && codeEntry)row.loginGap=9;
+      if(picker && hasQR)row.loginGap=11;
+      if(frame.biliQR && row.loginContent){
+        if(row.loginGap)row.loginGap=c.qr?13:11;
         if(c.action==='qrRefresh'){
           c.queueButton=true;
           c.primary=false;
@@ -859,6 +865,7 @@ function renderNative(){
         if(c.scanHint && row.loginGap)row.loginGap=14;
       }
       if(codeEntry && row.loginContent){
+        if(row.loginGap)row.loginGap=c.kind==='label' && !c.strong?11:12;
         if(c.secret)row.loginHeight=26;
         if(c.action==='smsResend'){
           c.queueButton=true;

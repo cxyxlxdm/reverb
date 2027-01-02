@@ -15,12 +15,17 @@ class LayoutChecks(unittest.TestCase):
     def test_bili_qr_and_sms_code_have_distinct_content(self):
         panel = np.full((440, 420, 3), 255, dtype=np.int16)
         panel[18:30, 16:110] = 34
+        panel[44:68, 141:287] = 235
         panel[85:97, 130:290] = 112
         panel[132:336, 108:312] = 0
         panel[371:381, 164:256] = 145
         panel[402:414, 177:243] = 34
         m = layout['measure'](panel, 'bili-login')
         self.assertEqual((m['qrX'], m['qrY'], m['qrSize'], m['refreshTop']), (210, 234, 204, 402))
+        self.assertEqual((m['pickerLeft'], m['pickerWidth']), (141, 146))
+        panel[44:68] = 255
+        with self.assertRaises(ValueError):
+            layout['measure'](panel, 'bili-login')
         panel[72:] = 255
         panel[193:206, 164:255] = 34
         panel[226:236, 150:270] = 142

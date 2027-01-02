@@ -1040,17 +1040,21 @@ sealed partial class Reverb
                 int sum=widths.Sum();
                 if(sum>avail)for(int i=0;i<widths.Length;i++)widths[i]=Math.Max(1,widths[i]*avail/sum);
                 int pos=x+((type=="single"||type=="center"||Flag(row,"phone"))?(avail-widths.Sum())/2:0);
+                if(login!="" && Str(c,"kind")=="segment")pos+=Math.Min(4,(avail-widths.Sum())/2);
                 for(int i=0;i<list.Count;i++){
                     var cell=list[i]!;
                     int ch=Str(cell,"role")=="symbol"&&!Flag(cell,"big")?Math.Min(rh,numbered?44:34):rh;
                     if(Flag(c,"cloudTitle") && i>0)ch=Math.Min(ch,Math.Max(24,Num(cell,"size")+9));
                     bool rule=ListDivider(cell);
-                    int cy=y+(rh-ch)/2-(Flag(cell,"recentHeading")?2:Flag(cell,"loginTitle")?3:0);
+                    int cy=y+(rh-ch)/2-(Flag(cell,"recentHeading")?2:Flag(cell,"loginTitle")?5:0);
                     // WinForms labels include glyph padding. Match the GTK and SwiftUI baselines.
                     int leading=Flag(cell,"cloudTitle")?4:0;
                     if(leading>0)cy--;
-                    if(login=="netease" && Flag(row,"loginContent") && Str(cell,"kind")=="label")
-                        cy+=Flag(cell,"scanHint")?2:1;
+                    if(Flag(row,"loginContent")){
+                        if(login=="netease" && Str(cell,"kind")=="label")cy+=Flag(cell,"scanHint")?2:1;
+                        if(Flag(frame,"codeEntry") || (Flag(frame,"biliQR") && !Flag(cell,"scanHint")))
+                            cy+=Str(cell,"kind")=="button"?2:1;
+                    }
                     cells.Add((cell,new(pos-leading,cy,widths[i]+leading,ch-(rule?1:0)),false));
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
