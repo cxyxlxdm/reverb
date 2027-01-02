@@ -344,7 +344,7 @@ function desktopVersion(){return desktopTag.replace(/^desktop-v/,'');}
 
 function settingsArticle(page){
   const lines=[];
-  const add=(style,text,gap=6)=>lines.push({style,text,gap});
+  const add=(style,text,gap=6,detail)=>lines.push({style,text,gap,detail});
   const heading=key=>add('heading',t(key),20);
   if(page==='aboutApp'){
     add('title',locale<2?t('brand')+' · Reverb':t('brand'),0);
@@ -371,13 +371,14 @@ function settingsArticle(page){
     const native=typeof nativeModel!=='undefined';
     if(native){
       const components=process.platform==='win32'
-        ?['.NET / Windows Forms · MIT','Windows Media Foundation']
-        :['Python · PSF','GTK 3 / PyGObject · LGPL','GStreamer · LGPL'];
-      for(const line of [...components,'Node.js · MIT'])add('entry',line,12);
+        ?[['.NET','MIT'],['Windows Forms','MIT'],['Windows Media Foundation',t('systemFramework')]]
+        :[['Python','PSF'],['GTK 3 / PyGObject','LGPL'],['GStreamer','LGPL']];
+      for(const [name,license] of [...components,['Node.js','MIT']])add('entry',name,12,license);
     }
-    heading('contentSources');
-    for(const line of ['Apple iTunes Search / Marketing RSS',t('publisherRSS'),'Radio Browser','Audius',t('bilibili'),t('netease')])
-      add('entry',line,12);
+    add('heading',t('contentSources'),22);
+    add('caption',t('sourceNote'),6);
+    const sources=['Apple iTunes Search / Marketing RSS',t('publisherRSS'),'Radio Browser','Audius',t('bilibili'),t('netease')];
+    sources.forEach((name,i)=>add('entry',name,i===0?6:12));
   }
   return {key:'action.'+page,back:t('goBack'),lines};
 }

@@ -302,6 +302,7 @@ sealed partial class Reverb
                 };
                 if (item.GetProperty("muted").GetBoolean()) w.ForeColor = Palette("muted");
                 if (kind=="button" && !item.TryGetProperty("transportMode",out _)) w.ForeColor=accent;
+                if (spec.TryGetProperty("link",out _) && item.TryGetProperty("action",out var action) && action.GetString()=="readPolicy") w.ForeColor=Palette("link");
                 if (item.TryGetProperty("queueButton",out _)) {w.BackColor=Tint(8);w.ForeColor=ink;}
                 if (item.GetProperty("primary").GetBoolean()) {w.ForeColor=Color.White;w.BackColor=Palette("fill");}
                 if (kind=="button" && item.TryGetProperty("sharing",out _) && !item.GetProperty("primary").GetBoolean()) {

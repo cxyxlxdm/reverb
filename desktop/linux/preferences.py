@@ -200,9 +200,31 @@ class Preferences(Gtk.Window):
                 height = {"title": 26, "body": 15, "caption": 13}.get(line["style"], 16)
                 attrs = Pango.AttrList()
                 attrs.insert(Pango.attr_line_height_new_absolute(height * Pango.SCALE))
+                if line["style"] == "title" and " · " in line["text"]:
+                    # A CJK font gives the middle dot a full ideograph's advance.
+                    dot = Pango.attr_letter_spacing_new(-14 * Pango.SCALE)
+                    dot.start_index = len(line["text"].split("·")[0].encode())
+                    dot.end_index = dot.start_index + len("·".encode())
+                    attrs.insert(Pango.attr_letter_spacing_new(-Pango.SCALE // 2))
+                    attrs.change(dot)
                 label.set_attributes(attrs)
             label.get_style_context().add_class("article-" + line["style"])
-            self.form.pack_start(label, False, False, 0)
+            if line.get("detail"):
+                row = Gtk.Box(spacing=16, margin_top=gap)
+                label.set_margin_top(0)
+                label.set_valign(Gtk.Align.CENTER)
+                row.pack_start(label, True, True, 0)
+                detail = Gtk.Label(label=line["detail"], xalign=1, selectable=True,
+                                   valign=Gtk.Align.CENTER, margin_top=1)
+                if hasattr(Pango, "attr_line_height_new_absolute"):
+                    attrs = Pango.AttrList()
+                    attrs.insert(Pango.attr_line_height_new_absolute(13 * Pango.SCALE))
+                    detail.set_attributes(attrs)
+                detail.get_style_context().add_class("article-caption")
+                row.pack_end(detail, False, False, 0)
+                self.form.pack_start(row, False, False, 0)
+            else:
+                self.form.pack_start(label, False, False, 0)
         self.show_all()
 
     def build(self, groups, article):

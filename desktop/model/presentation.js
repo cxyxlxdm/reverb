@@ -594,6 +594,8 @@ function renderNative(){
   if(gate){
     // A first-run page has no underlying navigation or dismissible sheet.
     frame.modal='';
+    frame.paper=frame.panel;
+    frame.link=frame.paper==='#ffffff'?'#0066cc':'#64b5ff';
     frame.header=[[],[],[]];
     const error=$('#storageError').hidden?notice:$('#storageError');
     const decline=describe($('#decline')),agree=describe($('#agree'));

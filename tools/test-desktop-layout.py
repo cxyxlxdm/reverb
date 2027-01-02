@@ -132,7 +132,16 @@ class LayoutChecks(unittest.TestCase):
                 ref[26+n*15:38+n*15, 24:320] = 30
             for y in (46, 72, 100):
                 ref[y+wrap*15:y+wrap*15+12, 24:150] = 30
-            self.assertEqual(layout['measure'](ref, 'licenses'), dict(firstLine=26, sectionGap=23, pitch=28))
+            with self.assertRaisesRegex(ValueError, 'component caption'):
+                layout['measure'](ref, 'licenses')
+            first = 72+wrap*15
+            for y in range(first, first+112, 28):
+                ref[y+2:y+11, 456:496] = 120
+            self.assertEqual(layout['measure'](ref, 'licenses'),
+                             dict(firstLine=26, sectionGap=23, pitch=28, captionPitch=28))
+            ref[first+54:first+69, 456:496] = 255
+            with self.assertRaisesRegex(ValueError, 'component caption'):
+                layout['measure'](ref, 'licenses')
 
     def test_personal_playlist_symbols_and_wrapping(self):
         image = np.full((638, 994, 3), 255, dtype=np.int16)

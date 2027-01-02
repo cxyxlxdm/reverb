@@ -18,7 +18,14 @@
           const features=article.lines.filter(l=>l.text.startsWith('· ')).map(l=>l.text);
           check(new Set(features).size===20 && features[1].includes('RSS') &&
             features[2].includes('BV') && features[8].includes('Audius') &&
-            features[13].includes('Markdown'),'feature order '+id);
+            features[5].includes('DLNA') && features[13].includes('Markdown'),'feature order '+id);
+        }else{
+          const components=article.lines.filter(l=>l.detail);
+          check(components.length===4 && components.every(l=>l.style==='entry' && !l.text.includes(' · ')) &&
+            components.at(-1).detail==='MIT','component captions '+id);
+          const sources=article.lines.findIndex(l=>l.text===t('contentSources'));
+          check(sources>0 && article.lines[sources+1].style==='caption' &&
+            article.lines[sources+1].text.includes('RSS') && article.lines.slice(sources+2).length===6,'sources '+id);
         }
         check(article.lines.every(l=>l.text && !l.text.includes('%@') && !/\b(Mac|macOS|AppKit|AVFoundation)\b/.test(l.text)),
           'translation '+id);

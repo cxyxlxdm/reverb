@@ -384,28 +384,50 @@ sealed partial class Reverb
                 back.Click+=(_,_)=>notify("cancel",null);
                 column.Controls.Add(back);
             }
+            var details=new Dictionary<Label,Label>();
             foreach(var line in article.GetProperty("lines").EnumerateArray()){
                 string style=line.GetProperty("style").GetString()!;
-                column.Controls.Add(new Label {
-                    TextAlign=ContentAlignment.MiddleLeft, UseMnemonic=false, Text=line.GetProperty("text").GetString(),
+                string text=line.GetProperty("text").GetString()!;
+                var label=new Label {
+                    TextAlign=ContentAlignment.MiddleLeft, UseMnemonic=false,
+                    Text=style=="title"?text.Replace(" · ","\u2009·\u2009"):text,
                     Tag=style switch {"title"=>26, "body"=>15, "caption"=>13, _=>16},
                     Font=style switch {"title"=>articleTitle,"heading"=>heading,"body"=>sceneFont,"caption"=>captionFont,_=>body} ?? Font,
                     ForeColor=SystemInformation.HighContrast || style is not ("body" or "caption")?ForeColor:muted,
                     Margin=new Padding(0,Px(line.GetProperty("gap").GetInt32()),0,0)
-                });
+                };
+                column.Controls.Add(label);
+                if(line.TryGetProperty("detail",out var detail)){
+                    details[label]=new Label {
+                        TextAlign=ContentAlignment.MiddleRight, UseMnemonic=false,
+                        Text=detail.GetString(), Font=captionFont??Font,
+                        ForeColor=SystemInformation.HighContrast?ForeColor:muted
+                    };
+                }
             }
+            // Reflow only the main column. Its secondary captions share the row.
+            var rows=column.Controls.Cast<Control>().ToArray();
+            foreach(var detail in details.Values)column.Controls.Add(detail);
             void Reflow(){
                 int width=Math.Max(1,viewport.ClientSize.Width-Px(44));
                 int y=Px(24);
                 column.SuspendLayout();
-                foreach(Control line in column.Controls){
-                    if(line is not Label){
+                foreach(var line in rows){
+                    if(line is not Label label){
                         line.Location=new Point(Px(22),y);
                         y+=line.Height+Px(8);
                         continue;
                     }
                     y+=line.Margin.Top;
-                    int measured=TextRenderer.MeasureText(line.Text,line.Font,new Size(width,int.MaxValue),
+                    int available=width;
+                    if(details.TryGetValue(label,out var detail)){
+                        int right=Math.Max(1,Math.Min(width/2,TextRenderer.MeasureText(detail.Text,detail.Font).Width));
+                        available=Math.Max(1,width-right-Px(16));
+                        int height=TextRenderer.MeasureText(detail.Text,detail.Font,new Size(right,int.MaxValue),
+                            TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+                        detail.Bounds=new Rectangle(Px(22)+width-right,y+Math.Max(0,Px(10)-height/2),right,height);
+                    }
+                    int measured=TextRenderer.MeasureText(line.Text,line.Font,new Size(available,int.MaxValue),
                         TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
                     // Center native single-line glyphs on the SwiftUI line box.
                     // Wrapped text retains all of GDI's measured lines.
@@ -417,10 +439,17 @@ sealed partial class Reverb
                     int leading=(single-box)/2;
                     int baseline=SystemInformation.HighContrast || line.Font==articleTitle?0:
                         line.Font==captionFont?Px(1):line.Font==heading && articleKey=="action.aboutApp"?0:Px(2);
-                    line.Bounds=new Rectangle(Px(22),y-leading+baseline,width,measured);
-                    y+=box+Math.Max(0,measured-single);
+                    line.Bounds=new Rectangle(Px(22),y-leading+baseline,available,measured);
+                    int extra=Math.Max(0,measured-single);
+                    // Absorb GDI's additional leading in the following paragraph
+                    // gap, never inside the label's native hit or drawing area.
+                    if(!SystemInformation.HighContrast && line.Font==sceneFont && articleKey=="action.aboutApp")
+                        extra-=Math.Min(Px(3),Math.Max(0,single-box)*(measured/single-1));
+                    y+=Math.Max(box+extra,detail?.Height??0);
                 }
-                column.Size=new Size(width+Px(44),y+Px(24));
+                // Leave the trailing inset outside the scrollable child. Otherwise
+                // showing the vertical scrollbar also creates a horizontal range.
+                column.Size=new Size(width+Px(22),y+Px(24));
                 column.ResumeLayout(true);
             }
             viewport.ClientSizeChanged+=(_,_)=>Reflow();

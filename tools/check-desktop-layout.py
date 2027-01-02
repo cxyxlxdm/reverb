@@ -104,8 +104,14 @@ def measure(image, key):
         # 说明和组件名按平台变化。依据实际行数定位首段后的分组间距。
         lines = [(a, b) for a, b in spans(ink[:210, 12:360].any(axis=1)) if b-a >= 5]
         section = next(i for i in range(1, len(lines)-2) if lines[i][0]-lines[i-1][1] >= 14)
+        # Four component names have a separate license/framework caption on
+        # the right. Text and glyph widths vary, but each row has its own detail.
+        first = lines[section+1][0]
+        details = [(a, b) for a, b in spans(ink[first-5:first+105, 410:501].any(axis=1)) if b-a >= 5]
+        if len(details) != 4 or any(abs(a - 5 - i*28) > 6 for i, (a, b) in enumerate(details)):
+            raise ValueError('missing or misplaced component caption')
         return dict(firstLine=lines[0][0], sectionGap=lines[section][0]-lines[section-1][1],
-                    pitch=lines[section+2][0]-lines[section+1][0])
+                    pitch=lines[section+2][0]-lines[section+1][0], captionPitch=details[1][0]-details[0][0])
     if key == 'preferences':
         # 用深色字形判定标题位置，避开卡片浅色边缘。
         ink = image.max(axis=2) < 140

@@ -1646,6 +1646,7 @@ class MainControls(Gtk.Overlay):
             bg=f'mix({spec["paper"]},{fg},{.18 if selected else .055})'
         if item["muted"]:fg=spec["muted"]
         if kind=="button" and not item.get("transportMode"):fg=spec["accent"]
+        if item.get("action")=="readPolicy":fg=spec.get("link",fg)
         if item.get("queueButton"):bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.085)',spec["ink"]
         if item["primary"]:bg,fg=spec["fill"],"white"
         if item.get("loginButton") and item["primary"] and item["disabled"]:

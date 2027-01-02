@@ -997,6 +997,7 @@ sealed partial class Reverb
         }
         var spec=new JsonObject{{"fields",visible}};
         foreach(string k in new[]{"ink","toolbar","panel","paper","muted","accent","fill","sidebar","selection","searchFill"})spec[k]=Str(frame,k);
+        if(frame["link"]!=null)spec["link"]=Str(frame,"link");
         if(!modal.IsEmpty)spec["paper"]=Str(frame,"panel");
         ApplyControls(spec.ToJsonString());
         view.Invalidate();
