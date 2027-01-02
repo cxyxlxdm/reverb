@@ -12,6 +12,26 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo, Atk
 UI = Path(__file__).resolve().parent / 'ui'
 
 
+_cjk = 'Noto Sans CJK SC'
+
+
+def select_script(traditional):
+    global _cjk
+    _cjk = 'Noto Sans CJK TC' if traditional else 'Noto Sans CJK SC'
+
+
+def font_stack():
+    return f'Inter,"Noto Sans","{_cjk}",sans-serif'
+
+
+def typeface(size, bold=False):
+    # One fallback order and weight for measurement, lists and poster exports.
+    font = Pango.FontDescription.from_string(f"Inter, Noto Sans, {_cjk}, Sans")
+    font.set_absolute_size(size*Pango.SCALE)
+    font.set_weight(Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL)
+    return font
+
+
 class Artwork:
     def __init__(self):
         self.local = {key: GdkPixbuf.Pixbuf.new_from_file_at_scale(str(UI / name), 640, 640, True)
@@ -52,6 +72,16 @@ def rounded(ctx, x, y, w, h, r):
 class MediaCell(Gtk.Button):
     def __init__(self, item, send):
         super().__init__()
+        # Keep glyph coverage independent of LCD stripe order on composited
+        # surfaces. Fractional advances avoid accumulating per-glyph rounding.
+        if 'highcontrast' not in Gtk.Settings.get_default().get_property('gtk-theme-name').lower():
+            ctx=self.get_pango_context()
+            options=cairo.FontOptions()
+            options.set_antialias(cairo.ANTIALIAS_GRAY)
+            options.set_hint_style(cairo.HINT_STYLE_SLIGHT)
+            PangoCairo.context_set_font_options(ctx,options)
+            if hasattr(ctx,'set_round_glyph_positions'):
+                ctx.set_round_glyph_positions(False)
         self.item, self.send = item, send
         self.held = False
         self.hover = self.hover_start = self.hover_from = self.hover_goal = 0
@@ -69,10 +99,31 @@ class MediaCell(Gtk.Button):
         self.connect('clicked', self.activate_cell)
         self.connect('key-press-event', self.key)
         self.connect('destroy', self.cancel_timer)
+        if item.get('queueEpisode'):
+            target=Gtk.TargetEntry.new('application/x-reverb-queue',Gtk.TargetFlags.SAME_APP,1)
+            self.drag_source_set(Gdk.ModifierType.BUTTON1_MASK,[target],Gdk.DragAction.MOVE)
+            self.drag_source_set_icon_name('view-list-symbolic')
+            self.drag_dest_set(Gtk.DestDefaults.ALL,[target],Gdk.DragAction.MOVE)
+            self.connect('drag-begin',self.queue_drag)
+            self.connect('drag-data-get',self.queue_data)
+            self.connect('drag-data-received',self.queue_drop)
         if item['role'] == 'timeline':
             self.get_accessible().set_role(Atk.Role.SLIDER)
         if item['passive']:
             self.get_accessible().set_role(Atk.Role.IMAGE)
+
+    def queue_drag(self, *_):
+        self.held=True
+
+    def queue_data(self, widget, context, data, info, timestamp):
+        data.set(data.get_target(),8,str(self.item['id']).encode())
+
+    def queue_drop(self, widget, context, x, y, data, info, timestamp):
+        source=int(data.get_data())
+        valid=source!=self.item['id']
+        Gtk.drag_finish(context,valid,False,timestamp)
+        if valid:
+            self.send('queueDrop',source)
 
     def hover_changed(self, widget, previous):
         target = int(bool(widget.get_state_flags() & Gtk.StateFlags.PRELIGHT))
@@ -106,6 +157,9 @@ class MediaCell(Gtk.Button):
         self.queue_draw()
 
     def key(self, _, e):
+        if self.item.get('queueEpisode') and e.keyval==Gdk.KEY_Delete:
+            self.send('queueRemove')
+            return True
         if e.keyval == Gdk.KEY_Menu or (e.keyval == Gdk.KEY_F10 and e.state & Gdk.ModifierType.SHIFT_MASK):
             self.send('context')
             return True
@@ -180,22 +234,24 @@ class MediaCell(Gtk.Button):
             if width < 1 or height < 1:
                 return
             layout = self.create_pango_layout(value)
-            font = Pango.FontDescription.from_string('Inter, Noto Sans, Noto Sans CJK SC, Sans')
-            font.set_absolute_size(size*Pango.SCALE)
-            font.set_weight(Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL)
-            layout.set_font_description(font)
+            layout.set_font_description(typeface(size, bold))
             if underline:
                 attrs = Pango.AttrList()
                 attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
                 layout.set_attributes(attrs)
             layout.set_width(width*Pango.SCALE)
-            layout.set_height(height*Pango.SCALE)
+            layout.set_height(-2 if d.get("queueEpisode") and height>=size*2 else height*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
             layout.set_ellipsize(Pango.EllipsizeMode.END)
             if center:
                 layout.set_alignment(Pango.Alignment.CENTER)
             color(ink)
-            cr.move_to(x, y + (height-layout.get_pixel_size()[1])/2)
+            offset=(height-layout.get_pixel_size()[1])/2
+            if layout.get_line_count()==1 and (role in ('sidebar','source','scan','chip') or 'number' in d):
+                bounds=layout.get_pixel_extents()[0]
+                if bounds.height:
+                    offset=(height-bounds.height)/2-bounds.y
+            cr.move_to(x, y + round(offset))
             PangoCairo.show_layout(cr, layout)
             cr.new_path()
 
@@ -229,7 +285,7 @@ class MediaCell(Gtk.Button):
                 color('selection')
                 rounded(cr,0,0,w,h,6)
                 cr.fill()
-            text(d['text'],(31,0,w-36,h),d['size'],'white' if d['selected'] else 'ink',d['selected'])
+            text(d['text'],(30,0,w-35,h),d['size'],'white' if d['selected'] else 'ink',d['selected'])
         elif role=='genre':
             cr.save()
             rounded(cr,0,0,w,h,16)
@@ -253,7 +309,7 @@ class MediaCell(Gtk.Button):
                 cr.stroke()
             text(d['text'],(14,(h-48)/2,w-64,48),d['size'],'white',True)
             cr.restore()
-        elif role=='source':
+        elif role in ('source','scan'):
             text(d['text'],(20,0,w-20,h),d['size'],'accent')
         elif role=='disclosure':
             text(d['text'],(0,0,w-22,h),d['size'],'ink',True)
@@ -264,18 +320,25 @@ class MediaCell(Gtk.Button):
             cr.fill()
             text(d['text'],(6,0,w-12,h),d['size'],tint,False,True)
         if 'number' in d:
-            small=max(10,d['size']-2)
+            small=d['captionSize']
             if not d['current']:text(d['number'],(0,0,34,h),small,'muted')
             text(d['duration'],(w-55,0,55,h),small,'muted',False,True)
         if self.pic:
             self.paint_cover(cr, d, color, text)
-        if d.get('video'):
+        if d.get('destination'):
+            color('muted',.75)
+            cr.set_line_width(1.6)
+            cr.move_to(w-12,h/2-5)
+            cr.line_to(w-7,h/2)
+            cr.line_to(w-12,h/2+5)
+            cr.stroke()
+        if d.get('video') or d.get('destination'):
             color('ink',.12)
             cr.rectangle(0,h-1,w,1)
             cr.fill()
         for line in d['lines']:
             text(line['text'],line['rect'],line['size'],'muted' if line['sub'] else
-                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d and not d.get('video'),underline=title_focus and not line['sub'])
+                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d and not d.get('video') and not d.get('destination'),underline=title_focus and not line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']
             pad = 27 if d['picking'] else 8
@@ -285,22 +348,38 @@ class MediaCell(Gtk.Button):
                 text('●' if d['picked'] else '○',(4,0,24,h),17,ink,False,True)
         if 'symbol' in d:
             x,y,sw,sh = d['symbol']
+            if d.get('episodePlay'):
+                color('ink',.10)
+                cr.arc(w/2,h/2,15,0,2*pi)
+                cr.fill()
             color('white' if d.get('big') or role=='genre' or role=='sidebar' and d['selected'] else
-                  'accent' if role in ('sidebar','source') or d['selected'] or d['current'] else
-                  'muted' if role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
+                  'accent' if role in ('sidebar','source','scan') or d.get('destination')=='personal' or d['selected'] or d['current'] else
+                  'muted' if d.get('muted') or role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
             cr.save()
             cr.translate(x,y)
             cr.scale(sw/24,sh/24)
             cr.set_line_width(d['weight'])
             cr.set_line_cap(1)
             cr.set_line_join(1)
-            for path in d['strokes']:
-                cr.move_to(path[0],path[1])
-                for i in range(2,len(path),2):
-                    cr.line_to(path[i],path[i+1])
-                if d['filled']:
-                    cr.fill_preserve()
-                cr.stroke()
+            if d.get('signedIn'):
+                color('accent')
+                cr.arc(12,12,8,0,2*pi)
+                cr.fill()
+                color('toolbar' if d['header'] else 'paper')
+                cr.arc(12,9,3,0,2*pi)
+                cr.fill()
+                cr.translate(12,15.5)
+                cr.scale(1,.5)
+                cr.arc(0,0,5,0,2*pi)
+                cr.fill()
+            else:
+                for path in d['strokes']:
+                    cr.move_to(path[0],path[1])
+                    for i in range(2,len(path),2):
+                        cr.line_to(path[i],path[i+1])
+                    if d['filled']:
+                        cr.fill_preserve()
+                    cr.stroke()
             cr.restore()
             if 'count' in d:
                 text(d['count'],(x+sw+3,0,w-x-sw-3,h),11,'accent' if d['count']!='0' else 'muted',False,True)

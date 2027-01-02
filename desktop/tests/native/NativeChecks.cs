@@ -1,0 +1,118 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Windows.ApplicationModel.DataTransfer;
+
+// Compiled only into the test program. Exercise the production controls
+// without starting the model, invoking a share target or opening an account.
+internal static class NativeChecks
+{
+    [STAThread]
+    static int Main()
+    {
+        ApplicationConfiguration.Initialize();
+        return Reverb.CheckWindow();
+    }
+}
+
+sealed partial class Reverb
+{
+    internal static int CheckWindow()
+    {
+        using var app = new Reverb();
+        app.Shown -= app.Start;
+        int result = 1;
+        app.Shown += async (_,_) => {
+            try {
+                await app.CheckNative();
+                result = 0;
+            } catch (Exception error) {
+                Console.Error.WriteLine(error);
+            } finally {
+                Application.ExitThread();
+            }
+        };
+        Application.Run(app);
+        return result;
+    }
+
+    async Task CheckNative()
+    {
+        static void Check(bool ok,string name) {
+            if (!ok) throw new InvalidOperationException(name);
+        }
+        Check(PageStep(0,3,-104)==0 && PageStep(2,3,104)==0 && PageStep(1,3,52)==0 &&
+              PageStep(1,3,104)==1 && PageStep(1,3,-104)==-1,"pager limits");
+        Check(TabMarker([20,60,120],1,70)==90 && TabMarker([20,60,120],0,-90)==20 &&
+              DragOffset(52,1,3)==-26 && DragOffset(52,2,3)==-8,"interactive marker");
+        Console.WriteLine("WinForms tab interpolation and edge resistance passed");
+        if (unifiedTitle) {
+            frame=JsonNode.Parse("""{"windowLabels":["Close","Minimize","Zoom","Restore"],"toolbar":"#f5f4f4"}""")!.AsObject();
+            WindowButtons(frame);
+            Check(windowButtons.Count==3 && windowButtons[0].Visible,"window controls");
+            var screen=view.PointToScreen(new Point(Px(126),Px(24)));
+            var hit=System.Windows.Forms.Message.Create(Handle,0x84,0,(IntPtr)((screen.Y<<16)|(screen.X&65535)));
+            WndProc(ref hit);
+            Check(hit.Result==2,"draggable caption");
+            Check((CreateParams.Style & 0x00C00000)==0,"single titlebar");
+            using (var capture=new Bitmap(Width,Height)) {
+                DrawToBitmap(capture,new Rectangle(Point.Empty,Size));
+                Point dot=windowButtons[0].PointToScreen(new Point(Px(10),Px(10)));
+                int red=0;
+                for (int y=-Px(6);y<=Px(6);y++) {
+                    var pixel=capture.GetPixel(dot.X-Left,dot.Y-Top+y);
+                    if (pixel.R>200 && pixel.G<145 && pixel.B<145) red++;
+                }
+                Check(red>=Px(10),"unobstructed title controls");
+            }
+            windowButtons[2].PerformClick();
+            Check(WindowState==FormWindowState.Maximized,"zoom");
+            windowButtons[2].PerformClick();
+            Check(WindowState==FormWindowState.Normal,"restore");
+            Console.WriteLine("Title drag hit test, maximize and restore passed");
+        }
+        var palette=new JsonObject {["panel"]="#ffffff",["ink"]="#292929",["scale"]=1.0};
+        foreach (bool editing in new[]{true,false}) {
+            var request=new JsonObject {["title"]=editing?"重命名":"清空音乐播放历史？",
+                ["cancel"]="取消",["ok"]=editing?"重命名":"清空播放历史"};
+            if(editing){request["value"]="清晨散步";request["limit"]=500;}
+            else request["message"]="此操作无法撤销。";
+            using var dialog=new NativePrompt(request,palette);
+            Exception? failure=null;
+            dialog.Shown+=(_,_)=>dialog.BeginInvoke(new Action(()=>{
+                try {
+                    Check(dialog.Text==request["title"]!.GetValue<string>(),"prompt title");
+                    Check(dialog.Owner==this && dialog.Modal,"modal owner");
+                    using var bitmap=new Bitmap(dialog.Width,dialog.Height);
+                    dialog.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));
+                    string shots=Path.Combine(Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")??Environment.CurrentDirectory,"desktop","build");
+                    Directory.CreateDirectory(shots);
+                    bitmap.Save(Path.Combine(shots,editing?"prompt-rename.png":"prompt-clear.png"),
+                        System.Drawing.Imaging.ImageFormat.Png);
+                    if(editing){
+                        var input=dialog.Controls.OfType<TextBox>().Single();
+                        Check(input.SelectedText=="清晨散步","selected input");
+                        input.Text="  ";
+                        Check(!((Button)dialog.AcceptButton!).Enabled,"empty input");
+                        input.Text="午后书房";
+                    } else Check(dialog.AcceptButton==dialog.CancelButton,"safe default");
+                    dialog.AcceptButton!.PerformClick();
+                } catch(Exception error) {failure=error;dialog.Close();}
+            }));
+            var result=dialog.ShowDialog(this);
+            if(failure!=null)throw failure;
+            Check(editing?result==DialogResult.OK && dialog.Draft=="午后书房":result==DialogResult.Cancel,"prompt reply");
+        }
+        Console.WriteLine("WinForms native prompt focus, submit and safe cancellation passed");
+        var text = (await SharePackage(JsonSerializer.SerializeToElement(new {title="Share text",text="余音 Reverb"}))).GetView();
+        Check(await text.GetTextAsync()=="余音 Reverb" && !text.Contains(StandardDataFormats.Bitmap),"text package");
+        var image = (await SharePackage(JsonSerializer.SerializeToElement(new {
+            title="Share image",poster=new {layout="song",title="余音",author="Reverb",cover="guide",credit=false}
+        }))).GetView();
+        Check(!image.Contains(StandardDataFormats.Text),"image only");
+        var bitmap=await image.GetBitmapAsync();
+        using var stream=await bitmap.OpenReadAsync();
+        var decoder=await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
+        Check(decoder.PixelWidth==1080 && decoder.PixelHeight==1440,"image size");
+        Console.WriteLine("Windows share text and bitmap passed");
+    }
+}

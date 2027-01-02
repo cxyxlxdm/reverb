@@ -3,7 +3,7 @@ using System.Text;
 using System.Xml.Linq;
 using System.Text.Json;
 
-sealed partial class Reverb : Form
+sealed partial class Reverb : ReverbWindow
 {
     readonly Panel view = new Scene { Dock = DockStyle.Fill, TabStop = true };
     Process? model;
@@ -140,7 +140,7 @@ sealed partial class Reverb : Form
         if (!mainFields.TryGetValue(spec.GetProperty("anchor").GetInt32(), out var field) || frame == null)
             return "";
         Color C(string key) => ColorTranslator.FromHtml(Str(frame,key));
-        using var menuFont = new Font(Font.FontFamily, Px((int)Math.Round(13*frame["scale"]!.GetValue<double>())), GraphicsUnit.Pixel);
+        using var menuFont = Typeface(string.Concat(items.EnumerateArray().Select(i=>i.GetProperty("text").GetString())), Px((int)Math.Round(13*frame["scale"]!.GetValue<double>())),false);
         using var menu = new ContextMenuStrip { ShowImageMargin = false, Font = menuFont,
             Padding = new Padding(Px(5)), BackColor = C("panel"), ForeColor = C("ink"),
             Renderer = new MenuRenderer(C("panel"), C("ink"), C("fill")) };
@@ -216,6 +216,18 @@ sealed partial class Reverb : Form
                     return;
                 case "xml":
                     value = await Task.Run(()=>ParseXml(data));
+                    break;
+                case "share" when consent:
+                    value = await ShowShare(data);
+                    break;
+                case "copyCaption" when consent:
+                    Clipboard.SetText(data);
+                    value="ok";
+                    break;
+                case "copyPoster" when consent:
+                    using (var card=JsonDocument.Parse(data))
+                    using (var image=SharePoster(card.RootElement)) Clipboard.SetImage(image);
+                    value="ok";
                     break;
                 case "poster" when consent:
                     value = Poster(data);

@@ -43,17 +43,249 @@ function setupPlayer() {
   }
   updateControls();
 }
+function isMusicItem(e) {
+  return !!e && (e.local || cloudSong(e) || isAudius(e.media));
+}
 function musicPlaying() {
-  return !!current && (current.local || cloudSong(current) || isAudius(current.media));
+  return isMusicItem(current);
+}
+// Keep the visible list in album order. The shuffled traversal is stable
+// across redraws, pauses and manual back/forward, and ends after one pass.
+const playModes=['order','loop','shuffle'];
+let shuffledSource,shuffledOrder=[];
+function modeButton(read,write,cls) {
+  const button=action(read(),'queue',()=>{
+    write(playModes[(playModes.indexOf(read())+1)%playModes.length]);
+    button.updateMode();
+  });
+  button.classList.add(cls);
+  button.updateMode=()=>{
+    const value=read();
+    button.dataset.action=value;
+    label(button,value);
+    button.replaceChildren(glyph(value==='order'?'queue':value==='loop'?'repeatOne':'shuffle'));
+  };
+  button.updateMode();
+  return button;
+}
+function shelfMode(id) {
+  const mode=state.prefs[id+'Mode'];
+  return playModes.includes(mode)?mode:'order';
+}
+function setShelfMode(id,mode) {
+  state.prefs[id+'Mode']=mode;
+  if(view==='library'&&section===id)$('.shelfMode')?.updateMode();
+  if(sourceList.shelf===id){shuffledSource=null;updateControls();}
+  save();
+}
+function channelMode(feed) {
+  const mode=(state.feeds.find(f=>f.source===feed.source)||feed).playMode;
+  return playModes.includes(mode)?mode:'order';
+}
+function setChannelMode(feed,mode) {
+  const saved=state.feeds.find(f=>f.source===feed.source);
+  feed.playMode=mode;
+  if(saved){saved.playMode=mode;save();}
+  if(detail?.source===feed.source)$('.channelMode')?.updateMode();
+  if(sourceList.channel?.source===feed.source){
+    sourceList.channel.playMode=mode;
+    shuffledSource=null;
+    updateControls();
+  }
+}
+function playbackMode() {
+  if (sourceList.shelf) return shelfMode(sourceList.shelf);
+  if (sourceList.channel) return channelMode(sourceList.channel);
+  const mode=musicPlaying()?state.prefs.musicMode??state.prefs.mode:state.prefs.mode;
+  return playModes.includes(mode)?mode:'order';
+}
+function setPlaybackMode(mode) {
+  if (!playModes.includes(mode)) return;
+  if (sourceList.shelf) return setShelfMode(sourceList.shelf,mode);
+  if (sourceList.channel) return setChannelMode(sourceList.channel,mode);
+  const prefs=state.prefs;
+  prefs.musicMode??=prefs.mode;
+  prefs[musicPlaying()?'musicMode':'mode']=mode;
+  shuffledSource=null;
+  updateControls();
+  save();
+}
+function playbackOrder() {
+  let order=sourceList;
+  if (playbackMode()==='shuffle') {
+    if (shuffledSource!==sourceList) {
+      const rest=unique(sourceList.filter(e=>e.media!==current.media),'media');
+      for(let i=rest.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [rest[i],rest[j]]=[rest[j],rest[i]];
+      }
+      shuffledOrder=[current,...rest];
+      shuffledSource=sourceList;
+    }
+    order=shuffledOrder;
+  }
+  return order;
+}
+function adjacent(step) {
+  if (!current || !sourceList.length) return;
+  const order=playbackOrder();
+  const at=order.findIndex(e=>e.media===current.media);
+  if (at>=0) return order[at+step];
+}
+function restorePlayback() {
+  current=state.history[0];
+  sourceList=[];
+  shuffledSource=null;
+  if (!current) return;
+  // Restore only a matching local queue, never resolve a stream at startup.
+  const shelf=state.prefs.resumeShelf;
+  if((shelf==='favorites'||shelf==='downloads') && findEntry(state[shelf],current)){
+    sourceList=Object.assign(state[shelf].slice(),{shelf});
+    return;
+  }
+  if (state.resumeList?.some(e=>e.media===current.media)) {
+    const local=new Map(state.tracks.map(e=>[e.media,e]));
+    sourceList=state.resumeList.map(e=>e.local?local.get(e.media):e).filter(e=>e && (e.local ||
+      siteTrack(e) && siteEnabled(e.provider) || isAudius(e.media)));
+  }
+  if (!sourceList.length && current.source) {
+    const feed=state.feeds.find(f=>f.source===current.source);
+    if (feed?.episodes?.some(e=>e.media===current.media)) sourceList=Object.assign(feedEntries(feed),{channel:feed});
+  }
 }
 function musicQueue() {
   return sourceList.some(e=>e.media===current.media)?sourceList:[current];
 }
+function canContinue() {
+  return current && !current.live && !musicPlaying();
+}
+function continuationLabel() {
+  if(playbackMode()==='loop')return t('loop')+' · '+(state.queue.at(-1)||current).title;
+  const order=playbackOrder(),at=order.findIndex(e=>e.media===current.media);
+  const reserved=new Set(state.queue.map(e=>e.media));
+  const next=at>=0 && order.slice(at+1).find(e=>!reserved.has(e.media));
+  if(!next)return t('stopAfterQueue');
+  return t(sourceList.shelf||(sourceList.inbox?'inbox':'sourceList'))+' · '+
+    (playbackMode()==='shuffle'?t('unknownNext'):next.title);
+}
+// Insert once at the cursor of each traversal. The original shelf and its
+// shuffle order survive a detour through episodes from another channel.
+function queueContext(entry) {
+  const insert=order=>{
+    const at=order.findIndex(e=>e.media===current.media);
+    if(at<0)return [entry];
+    const keep=e=>e.media!==entry.media;
+    return [...order.slice(0,at+1).filter(keep),entry,...order.slice(at+1).filter(keep)];
+  };
+  if(!canContinue())return [entry];
+  const list=insert(sourceList);
+  for(const key of ['shelf','channel','inbox'])if(sourceList[key])list[key]=sourceList[key];
+  if(playbackMode()==='shuffle'){
+    shuffledOrder=insert(playbackOrder());
+    shuffledSource=list;
+  }
+  return list;
+}
+function playQueued(entry) {
+  select(entry,null,'queued');
+}
+function showManualQueue() {
+  const rows=node('div','','manualRows');
+  modal('queue',rows);
+  sheet.classList.add('queueSheet');
+  sheet.firstChild.replaceChildren(node('h2',t('queue')),command('done',()=>sheet.close(),'soft'));
+  renderManualQueue(rows,sheet.firstChild);
+}
+function refreshManualQueue() {
+  const rows=content.querySelector('.manualRows');
+  if(rows)renderManualQueue(rows,$('#tools'));
+  const panel=sheet.open && sheet.querySelector('.manualRows');
+  if(panel)renderManualQueue(panel,sheet.firstChild);
+}
+function renderManualQueue(rows,tools) {
+  const panel=tools===sheet.firstChild;
+  tools.querySelector('[data-action=clearQueue]')?.remove();
+  if(state.queue.length){
+    const clear=action('clearQueue','trash',()=>{
+      confirmAction('erase',()=>{
+        state.queue=[];
+        save();
+        refreshManualQueue();
+        updateControls();
+        if(panel)showManualQueue();
+      },t('clearQueueNote'),t('clearQueuePrompt'));
+      if(panel)sheet.prompt.onCancel=showManualQueue;
+    });
+    if(panel)tools.lastChild.before(clear);else tools.append(clear);
+  }
+  rows.replaceChildren();
+  const heading=text=>node('h3',text,'queueHeading');
+  if(current){
+    rows.append(heading(t('titlePlayback')),node('strong',current.title,'queueTitle'));
+    if(canContinue()){
+      const stop=node('input','','queueStop'),label=node('label');
+      stop.type='checkbox';
+      stop.checked=sleepUntil===-1;
+      stop.onchange=()=>{
+        sleepUntil=stop.checked?-1:0;
+        updateSleep();
+        refreshManualQueue();
+      };
+      label.append(stop,t('stopAfterEpisode'));
+      rows.append(label);
+    }
+  }
+  rows.append(heading(t('manualQueue')+' · '+state.queue.length));
+  if(!state.queue.length)rows.append(node('p',t('emptyManual')));
+  const buttons=[];
+  for(const [i,entry] of state.queue.entries()){
+    const play=command('play',()=>{
+      if(panel)sheet.close();
+      playQueued(entry);
+    },'episode queueEpisode');
+    play.dataset.media=entry.media;
+    play.replaceChildren(glyph('play'));
+    const line=row(play);
+    line.classList.add('line');
+    if(webUrl(entry.source)){
+      const cover=button('',()=>{
+        if(panel)sheet.close();
+        openFeed({source:entry.source});
+      },'channelLink queueCover');
+      cover.title=t('expand');
+      cover.append(artwork(entry));
+      line.prepend(cover);
+    }else play.append(artwork(entry));
+    play.append(node('strong',entry.title));
+    if(entry.show)play.append(node('small',entry.show));
+    function edit(from,to){
+      if(!play.isConnected||from<0||from===to||to>=buttons.length)return;
+      const [moved]=state.queue.splice(from,1);
+      if(to>=0)state.queue.splice(to,0,moved);
+      save();
+      refreshManualQueue();
+      updateControls();
+      rows.querySelectorAll('.queueEpisode')[Math.min(to<0?from:to,state.queue.length-1)]?.focus();
+    }
+    play.queueDrop=id=>edit(buttons.findIndex(b=>b.key===id),i);
+    play.queueRemove=()=>edit(i,-1);
+    line.oncontextmenu=event=>{
+      const up=command('moveUp',()=>edit(i,i-1)),down=command('moveDown',()=>edit(i,i+1));
+      up.disabled=i===0;
+      down.disabled=i===buttons.length-1;
+      options(entry,event,[up,down,command('removeEntry',play.queueRemove)]);
+    };
+    buttons.push(play);
+    rows.append(line);
+  }
+  if(canContinue() && sleepUntil!==-1)rows.append(heading(t('continuation')),node('span',continuationLabel(),'queueTitle queueNext'));
+}
 function showQueue() {
   if (!current) return;
-  const music=musicPlaying(),items=music?musicQueue():state.queue;
+  if(!musicPlaying())return showManualQueue();
+  const items=musicQueue();
   const rows=node('div','','queueRows');
-  modal(music?'musicQueue':'manualQueue',rows);
+  modal('musicQueue',rows);
   sheet.classList.add('queueSheet');
   sheet.addEventListener('close',()=>{if (!sheet.open) rows.remove();},{once:true});
   const locate=command('titlePlayback',()=>jump('smooth'),'soft');
@@ -70,10 +302,10 @@ function showQueue() {
   rows.onscroll=updateLocator;
   rows.updateLocator=updateLocator;
   if (!items.length) rows.append(node('p',t('emptyQueue')));
-  for (const [index,entry] of items.entries()) {
+  for (const entry of items) {
     const button=command('play',()=>{
       sheet.close();
-      select(entry,music?items:sourceList);
+      select(entry,items);
     },'episode');
     button.dataset.media=entry.media;
     const info=node('div');
@@ -82,23 +314,6 @@ function showQueue() {
     const line=row(button);
     line.classList.add('line');
     line.oncontextmenu=event=>options(entry,event);
-    if (!music) {
-      for (const [name,symbol,delta] of [['moveUp','up',-1],['moveDown','down',1],['removeEntry','close',0]]) {
-        const edit=action(name,symbol,()=>{
-          const at=items.indexOf(entry);
-          if (at<0) return;
-          const top=rows.scrollTop;
-          items.splice(at,1);
-          if (delta) items.splice(at+delta,0,entry);
-          save();
-          if (view==='library' && section==='queue') refreshView();
-          showQueue();
-          sheet.querySelector('.queueRows').scrollTop=top;
-        });
-        edit.disabled=index+delta<0 || index+delta>=items.length;
-        line.append(edit);
-      }
-    }
     line.append(action('moreActions','moreActions',event=>options(entry,event)));
     rows.append(line);
   }
@@ -130,10 +345,8 @@ function updateControls() {
       $('#artwork').replaceChildren(artwork(current));
     }
     $('#speed').disabled=!!current.live || music;
-    const at=sourceList.findIndex(e=>e.media===current.media);
-    const random=state.prefs.mode==='shuffle' && sourceList.length>1;
-    const prev=!current.live && (random || at>0);
-    const next=!current.live && (random || (at>=0 && at+1<sourceList.length) || (!music && state.queue.length>0));
+    const prev=!current.live && !!adjacent(-1);
+    const next=!current.live && (!!adjacent(1) || (!music && state.queue.length>0));
     for (const control of [$('#back'),$('#expandedBack')]) if (control) control.disabled=!prev;
     for (const control of [$('#next'),$('#expandedNext')]) if (control) control.disabled=!next;
     const big=$('#mainPlay');
@@ -147,6 +360,11 @@ function updateControls() {
     if (!item.dataset.media) continue;
     item.classList.toggle('current',active);
     item.firstChild.replaceWith(glyph(active && playing?'pause':'play'));
+  }
+  for(const control of document.querySelectorAll('.episodePlay')){
+    const icon=playing && current?.media===control.dataset.media?'pause':'play';
+    control.replaceChildren(glyph(icon));
+    label(control,icon);
   }
   if (sheet.open) sheet.querySelector('.queueRows')?.updateLocator?.();
   timeline();
@@ -196,38 +414,45 @@ function remember(ended=false) {
   current.updated=Date.now();
   checkpoint=current.position;
   if (ended && !state.played.includes(current.media)) state.played.push(current.media);
+  state.prefs.resumeShelf=sourceList.shelf;
+  if (current.media!==state.history[0]?.media || !state.resumeList?.length) {
+    // Only display metadata and stable IDs. Do not persist signed stream URLs.
+    state.resumeList=sourceList.length>1 && sourceList.length<=500 && (musicPlaying() || videoTrack(current))?
+      sourceList.flatMap(e=>{
+        if(e.local)return [{local:true,media:e.media}];
+        if(siteTrack(e))return [siteItem(e.kind,e.id,e.title,{part:e.part,creator:e.creator,show:e.show,
+          art:e.art,duration:e.duration,credits:e.credits})];
+        if(isAudius(e.media))return [{media:e.media,online:true,title:e.title,show:e.show,art:e.art,duration:e.duration}];
+        return [];
+      }):[];
+  }
   state.history=[current,...state.history.filter(e=>e.media!==current.media)].slice(0,500);
   save();
 }
 function stop({switching=false}={}) {
   const old=audio;
   current=audio=null;
-  sourceList=[];
+  if (!switching) {sourceList=[];shuffledSource=null;shuffledOrder=[];}
   sleepUntil=0;
   if (old instanceof ProviderAudio) old.dispose();
   else if (old) {old.pause();old.removeAttribute('src');old.load();}
   if (navigator.mediaSession) navigator.mediaSession.metadata=null;
   if (!switching && view==='player') closePlayer();
+  if (!switching) refreshManualQueue();
   updateControls();
 }
 function advance(direction,ended=false) {
   if (!current || current.live) return;
-  if (ended && sleepUntil===-1) {sleepUntil=0;return;}
+  if (ended && sleepUntil===-1) {sleepUntil=0;updateSleep();refreshManualQueue();return;}
   let entry;
-  if (direction>0 && !musicPlaying() && state.queue.length) entry=state.queue[0];
-  else if (ended && state.prefs.mode==='loop') entry=current;
-  else if (state.prefs.mode==='shuffle' && sourceList.length>1) {
-    const other=sourceList.filter(e=>e.media!==current.media);
-    entry=other[Math.floor(Math.random()*other.length)];
-  } else {
-    const i=sourceList.findIndex(e=>e.media===current.media);
-    if (i>=0) entry=sourceList[i+direction];
-  }
-  if (entry) select(entry,sourceList);
+  if (direction>0 && !musicPlaying() && state.queue.length) return playQueued(state.queue[0]);
+  else if (ended && playbackMode()==='loop') entry=current;
+  else entry=adjacent(direction);
+  if (entry) select(entry,sourceList,'adjacent');
   else if (direction<0) seek(0);
   else if (!ended) notice('emptyQueue');
 }
-function select(entry,list) {
+function select(entry,list,traversing=null) {
   if (!state.consent || !entry) return;
   const native=siteTrack(entry);
   if (native && !siteEnabled(entry.provider)) return notice('disabledSite');
@@ -236,8 +461,8 @@ function select(entry,list) {
   const uri=native?'':localUri(entry)||webUrl(entry.media);
   if (!native && !uri) return notice('playback');
   notice();
-  if (audio && current.media===entry.media && !audio.error) {
-    if (list) sourceList=list;
+  if (!traversing && audio && current.media===entry.media && !audio.error) {
+    if (list && list!==sourceList) { sourceList=list; state.resumeList=[]; }
     if (audio.ended) audio.currentTime=0;
     if (audio.paused) audio.play().catch(()=>notice('playback'));
     else audio.pause();
@@ -245,7 +470,9 @@ function select(entry,list) {
   }
   remember();
   const timer=sleepUntil;
-  const context=list||sourceList;
+  if(traversing==='queued')list=queueContext(entry);
+  const context=list||(sourceList.some(e=>e.media===entry.media)?sourceList:[entry]);
+  if (!traversing && list) shuffledSource=null;
   stop({switching:true});
   sleepUntil=timer;
   sourceList=context.length?context:[entry];
@@ -269,7 +496,7 @@ function select(entry,list) {
     state.queue=state.queue.filter(e=>e.media!==entry.media);
     state.played=state.played.filter(id=>id!==entry.media);
     remember();
-    if (!sheet.open && view==='library' && section==='queue') library('queue');
+    refreshManualQueue();
     updateControls();
   });
   on('pause',()=>{remember();updateControls();});
@@ -524,7 +751,7 @@ function playerPage(key='titlePlayback') {
   }
   const toolbar=row(action('goBack','down',goBack),node('strong',t('titlePlayback')),group(
     ...(casting || (!current.online && !isAudius(current.media) && webUrl(current.media))?[action('cast','cast',()=>castPanel(),!!casting)]:[]),
-    action('shareMoment','share',()=>sharePoster(current,'',current.live?undefined:audio?.currentTime??current.position??0)),
+    ...(!musicPlaying()?[action('shareMoment','share',()=>sharePoster(current,'',current.live?undefined:audio?.currentTime??current.position??0))]:[]),
     action(night?'stopNight':'night','moon',()=>{night=!night;playerPage(key);},night)));
   toolbar.classList.add('playerToolbar');
   const musicPages=current.local || siteTrack(current);
@@ -597,9 +824,26 @@ function playerPage(key='titlePlayback') {
     volume.onchange=save;
     const timer=command('timer',sleepTimer);
     timer.id='timer';
-    const controls=group(action('favorites','heart',()=>videoTrack(current)?pinItem(current):toggleFavorite(current),
-      videoTrack(current)?siteFavorite(current):!!findEntry(state.favorites,current)),timer,
-      action('queue','queue',showQueue),action('moreActions','moreActions',event=>options(current,event)));
+    const favorite=action('favorites','heart',()=>videoTrack(current)?pinItem(current):toggleFavorite(current),
+      videoTrack(current)?siteFavorite(current):!!findEntry(state.favorites,current));
+    const more=action('moreActions','moreActions',event=>options(current,event));
+    const controls=group(favorite,timer,action('queue','queue',showQueue),more);
+    if (musicPlaying()) {
+      const mode=command('order',()=>{
+        setPlaybackMode(playModes[(playModes.indexOf(playbackMode())+1)%playModes.length]);
+        updateMode();
+      });
+      mode.id='musicMode';
+      function updateMode() {
+        const value=playbackMode();
+        mode.textContent=t(value==='loop'?'repeatSong':value);
+        mode.dataset.action=value;
+      }
+      updateMode();
+      controls.replaceChildren(favorite,mode,action('shareSong','share',()=>sharePoster(current)),
+        action('musicQueue','queue',showQueue));
+      toolbar.lastChild.append(more);
+    }
     if (!current.live) {
       const seekbar=node('input'),position=node('small'),total=node('small');
       seekbar.type='range';seekbar.id='expandedSeek';seekbar.value=0;
@@ -630,9 +874,7 @@ function playerPage(key='titlePlayback') {
       if (!music) controls.append(action('note','note',()=>annotate()),action('notes','queue',()=>playerPage('notes')),
         action('stamp','stamp',()=>annotate(true)));
     }
-    box.append(transport,controls,group(keys(['order','loop','shuffle'],state.prefs.mode,v=>{
-      state.prefs.mode=v;updateControls();save();
-    },'order'),volume));
+    box.append(transport,controls,group(musicPlaying()?timer:keys(playModes,playbackMode(),setPlaybackMode,'order'),volume));
     updateControls();
     updateSleep();
   }

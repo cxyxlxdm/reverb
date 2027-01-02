@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 import base64
+import tempfile
+import time
 import subprocess
 import threading
 import queue
@@ -27,9 +29,9 @@ from offline import Offline
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 from preferences import Preferences
-from controls import MainControls, poster, window_motion
+from controls import MainControls, poster, window_motion, font_stack
 from desktop_widget import DesktopWidget
 
 UI = Path(__file__).resolve().parent / "ui"
@@ -158,6 +160,7 @@ class Reverb:
         self.window.connect("destroy", Gtk.main_quit)
         self.view = self.main_controls = MainControls(self.control_event, self.post)
         self.window.add(self.view)
+        self.view.attach_titlebar(self.window)
         self.window.connect("key-press-event", self.view.hotkey)
         self.playback = Playback(UI, media_file)
         self.accounts = Sessions(HOME)
@@ -252,7 +255,7 @@ class Reverb:
         style.load_from_data(f"""
             menu {{background:{palette['panel']};border:1px solid alpha({palette['ink']},.12);
                     border-radius:{radius}px;padding:5px;}}
-            menuitem {{color:{palette['ink']};font-size:{size}px;padding:5px 12px;border-radius:6px;}}
+            menuitem {{font-family:{font_stack()};color:{palette['ink']};font-size:{size}px;padding:5px 12px;border-radius:6px;}}
             menuitem.danger {{color:#e24d47;}} menuitem:disabled {{color:{palette['muted']};}}
             menuitem:hover {{color:white;background:{palette['fill']};}}
             separator {{background:alpha({palette['ink']},.14);margin:4px 7px;min-height:1px;}}
@@ -356,6 +359,42 @@ class Reverb:
         finally:
             dialog.destroy()
 
+    def share(self, item):
+        # Let the desktop choose the handler. Create a private file only
+        # after confirmation, never launch the default app on cancel.
+        image = "poster" in item
+        dialog = Gtk.AppChooserDialog.new_for_content_type(
+            self.window, Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT,
+            "image/png" if image else "text/plain")
+        dialog.set_title(item["title"])
+        try:
+            if dialog.run() != Gtk.ResponseType.OK:
+                return "cancel"
+            app = dialog.get_app_info()
+        finally:
+            dialog.destroy()
+        if not app or not self.consent:
+            return "unavailable"
+        data = (base64.b64decode(poster(item["poster"], self.main_controls.artwork))
+                if image else item["text"].encode("utf-8"))
+        root = Path(GLib.get_user_runtime_dir()) / "reverb-share"
+        root.mkdir(mode=0o700, exist_ok=True)
+        for old in root.glob("reverb-*"):
+            if old.is_file() and time.time() - old.stat().st_mtime > 3600:
+                old.unlink(missing_ok=True)
+        with tempfile.NamedTemporaryFile(dir=root, prefix="reverb-", suffix=".png" if image else ".txt",
+                                         delete=False) as out:
+            path = Path(out.name)
+            out.write(data)
+        try:
+            context = self.window.get_display().get_app_launch_context()
+            app.launch([Gio.File.new_for_path(str(path))], context)
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        GLib.timeout_add_seconds(3600, lambda: path.unlink(missing_ok=True))
+        return "ok"
+
     def message(self, req):
         if req["op"] == "frame":
             frame = json.loads(req["data"])
@@ -410,8 +449,15 @@ class Reverb:
                         raise ValueError()
                     return [e.tag.split("}")[-1], e.attrib, e.text or "", [convert(c, depth+1) for c in e]]
                 return self.reply(ident, json.dumps(convert(ET.fromstring(data)), ensure_ascii=False))
-            if op == "poster":
-                return self.reply(ident, poster(json.loads(data)))
+            if op == "copyCaption":
+                clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+                clipboard.set_text(data, -1)
+                clipboard.store()
+                return self.reply(ident, "ok")
+            if op == "share":
+                return self.reply(ident, self.share(json.loads(data)))
+            if op in ("poster", "copyPoster"):
+                return self.reply(ident, poster(json.loads(data), self.main_controls.artwork, op == "copyPoster"))
             if op == "contextMenu":
                 return self.item_menu(ident, json.loads(data))
             if op == "preferences":
@@ -426,6 +472,12 @@ class Reverb:
                 return self.reply(ident, self.playback.run(data))
             if op == "login":
                 request = json.loads(data)
+                if request["cmd"] == "sms-browser" and request["provider"] == "bilibili":
+                    target = request["url"]
+                    if not self.login.allow_slider(request["flow"], target):
+                        return self.reply(ident, "expired")
+                    Gtk.show_uri_on_window(self.window, target, 0)
+                    return self.reply(ident, "ok")
                 if request["cmd"] == "verify" and request["provider"] == "netease":
                     target = self.login.verification()
                     if not target:

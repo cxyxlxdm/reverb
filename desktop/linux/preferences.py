@@ -1,5 +1,6 @@
 """Native modeless preferences. The library and all mutations stay in the main window."""
 import re
+from controls import make_window_buttons, font_stack
 from gi.repository import Gdk, GLib, Gtk
 
 
@@ -7,7 +8,14 @@ class Preferences(Gtk.Window):
     def __init__(self, owner, notify):
         super().__init__(transient_for=owner, destroy_with_parent=True)
         self.set_name("reverb-preferences")
-        self.header = Gtk.HeaderBar(show_close_button=True)
+        system = "highcontrast" in Gtk.Settings.get_default().get_property("gtk-theme-name").lower()
+        self.header = Gtk.HeaderBar(show_close_button=system)
+        self.window_buttons = [] if system else make_window_buttons(self)
+        if self.window_buttons:
+            lights = Gtk.Box(valign=Gtk.Align.CENTER)
+            for button in self.window_buttons:
+                lights.pack_start(button,False,False,0)
+            self.header.pack_start(lights)
         self.set_titlebar(self.header)
         self.set_default_size(520, 620)
         self.set_size_request(460, 560)
@@ -177,6 +185,9 @@ class Preferences(Gtk.Window):
     def apply(self, spec):
         self.set_title(spec["title"])
         self.header.set_title(spec["title"])
+        for i,button in enumerate(self.window_buttons):
+            key=3 if i==2 and self.is_maximized() else i
+            button.get_accessible().set_name(spec["windowLabels"][key])
         groups = spec["groups"]
         self.updating = True
         try:
@@ -186,14 +197,15 @@ class Preferences(Gtk.Window):
             css = f"""
             #reverb-preferences {{background-color:{bg};}}
             #reverb-preferences headerbar {{background:{bg};color:{ink};border-bottom:1px solid {edge};
-                box-shadow:none;text-shadow:none;}}
-            #reverb-preferences headerbar .title {{color:{ink};font-weight:600;}}
+                box-shadow:none;text-shadow:none;min-height:51px;padding:0 16px;}}
+            #reverb-preferences headerbar .title {{color:{ink};font-weight:600;font-size:15px;}}
             #reverb-preferences decoration {{border:1px solid {edge};background:{bg};}}
-            #reverb-preferences label {{color:{ink};font-family:Inter,"Noto Sans","Noto Sans CJK SC",sans-serif;font-size:13px;}}
+            #reverb-preferences label {{color:{ink};font-family:{font_stack()};font-size:13px;}}
             #reverb-preferences .heading {{font-weight:600;}}
             #reverb-preferences .card {{background-color:{panel};border:1px solid {edge};border-radius:12px;}}
             #reverb-preferences separator {{background:{edge};min-height:1px;}}
             #reverb-preferences button {{background:{panel};border-color:{edge};color:{ink};box-shadow:none;text-shadow:none;}}
+            #reverb-preferences headerbar button {{min-height:20px;min-width:20px;margin:0;padding:0;border:0;}}
             #reverb-preferences button:hover {{background:{edge};}}
             #reverb-preferences button.radio:checked {{background:alpha({accent},.16);border-color:transparent;}}
             #reverb-preferences scale highlight {{background:{accent};}}

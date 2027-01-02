@@ -32,12 +32,72 @@ sealed partial class Reverb
         }
     }
 
+    // SwiftUI leaves 12 points between the text bounds. Both measurement
+    // and painting must exclude GDI's automatic glyph overhang padding.
+    const TextFormatFlags MusicTabText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+
+    sealed class RoundedButton : Button
+    {
+        public Color Surface;
+        public bool Borderless, HeaderTab, LeftEnd, RightEnd, Divider;
+        bool hover, down;
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover=true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover=down=false; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); down=true; Invalidate(); }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); down=false; Invalidate(); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (SystemInformation.HighContrast || Height<4 || Width<4) { base.OnPaint(e); return; }
+            var g=e.Graphics;
+            g.Clear(Surface);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float unit=DeviceDpi/96f;
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            float inset=unit/2, left=HeaderTab&&!LeftEnd?-7*unit:0, right=HeaderTab&&!RightEnd?7*unit:0;
+            using var path=MediaCell.Round(left+inset,inset,Width-left+right-unit,Height-unit,6*unit);
+            using var fill=new SolidBrush(BackColor);
+            using var edge=new Pen(Color.FromArgb(HeaderTab?19:26,ForeColor),unit);
+            g.FillPath(fill,path);
+            if (hover || down) {
+                using var tint=new SolidBrush(Color.FromArgb(down?30:14,ForeColor));
+                g.FillPath(tint,path);
+            }
+            if (!Borderless) g.DrawPath(edge,path);
+            if (HeaderTab && Divider) g.DrawLine(edge,Width-unit,4*unit,Width-unit,Height-4*unit);
+            var flags=Borderless ? MusicTabText : TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix;
+            TextRenderer.DrawText(g,Text,Font,ClientRectangle,Enabled?ForeColor:SystemColors.GrayText,
+                flags|TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(ClientRectangle,-3,-3));
+        }
+    }
+
+    sealed class ToggleSwitch : CheckBox
+    {
+        public Color Accent;
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g=e.Graphics;
+            g.Clear(BackColor);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float unit=DeviceDpi/96f, x=Width-34*unit, y=(Height-18*unit)/2;
+            using var track=new Pen(Checked?Accent:Color.FromArgb(75,ForeColor),18*unit) {
+                StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round };
+            g.DrawLine(track,x+9*unit,y+9*unit,x+23*unit,y+9*unit);
+            g.FillEllipse(Brushes.White,x+(Checked?16:2)*unit,y+2*unit,14*unit,14*unit);
+            TextRenderer.DrawText(g,Text,Font,new Rectangle(0,0,Math.Max(1,(int)(x-6*unit)),Height),
+                ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,ClientRectangle);
+        }
+    }
+
     sealed class MainField(Control control, string kind)
     {
         public Control Widget { get; } = control;
         public string Kind { get; } = kind;
         public int Revision;
         public Font? Font;
+        public string? Face;
+        public bool Strong;
         public bool Tracking;
     }
 
@@ -71,11 +131,12 @@ sealed partial class Reverb
         } else if (kind == "label") {
             widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "check") {
-            widget = new CheckBox { UseMnemonic=false };
+            widget = spec.TryGetProperty("toggleSwitch",out _) ? new ToggleSwitch() : new CheckBox { UseMnemonic=false };
         } else if (kind == "search") {
             TextBox editor=spec.TryGetProperty("inSearch",out _)?new SiteSearchBox():new TextBox();
             editor.Multiline=spec.GetProperty("multi").GetBoolean();
-            editor.BorderStyle=BorderStyle.None;
+            editor.UseSystemPasswordChar=spec.TryGetProperty("secret",out var secret) && secret.GetBoolean();
+            editor.BorderStyle=spec.TryGetProperty("sms",out _)?BorderStyle.FixedSingle:BorderStyle.None;
             editor.MaxLength=spec.GetProperty("limit").GetInt32();
             widget=editor;
         } else if (kind == "choice") {
@@ -83,8 +144,15 @@ sealed partial class Reverb
         } else if (kind == "range") {
             widget = new TrackBar { TickStyle = TickStyle.None, Minimum = 0, AutoSize = false };
         } else {
-            var button = new Button { FlatStyle = FlatStyle.Flat, UseMnemonic = false, AutoEllipsis = true,
-                TextAlign = kind == "side" ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleCenter };
+            bool segment=kind=="segment" && (spec.GetProperty("header").GetBoolean() || spec.TryGetProperty("loginButton",out _));
+            bool primaryLogin=spec.TryGetProperty("loginButton",out _) && spec.GetProperty("primary").GetBoolean();
+            bool rounded=segment || primaryLogin || spec.TryGetProperty("sharing",out _);
+            Button button = kind=="music" ? new RoundedButton { Borderless=true } :
+                rounded ? new RoundedButton() : new Button();
+            button.FlatStyle=FlatStyle.Flat;
+            button.UseMnemonic=false;
+            button.AutoEllipsis=true;
+            button.TextAlign=ContentAlignment.MiddleCenter;
             button.FlatAppearance.BorderSize = 0;
             widget = button;
         }
@@ -178,18 +246,21 @@ sealed partial class Reverb
                 int Read(string key) => item.GetProperty(key).GetInt32();
                 string TextOf(string key) => item.GetProperty(key).GetString()!;
                 bool selected = item.GetProperty("selected").GetBoolean();
-                var fontStyle = selected || item.GetProperty("strong").GetBoolean() ? FontStyle.Bold : FontStyle.Regular;
+                bool strong = selected && kind!="segment" || item.GetProperty("strong").GetBoolean();
+                string face = Face(TextOf("text"), strong);
                 int size = Math.Max(8, Px(Read("size")));
-                if (field.Font == null || field.Font.Size != size || field.Font.Style != fontStyle) {
+                if (field.Font == null || field.Font.Size != size || field.Face!=face || field.Strong!=strong) {
                     var old = field.Font;
-                    w.Font = field.Font = new Font(Font.FontFamily, size, fontStyle, GraphicsUnit.Pixel);
+                    field.Face=face;
+                    field.Strong=strong;
+                    w.Font = field.Font = Typeface(TextOf("text"),size,strong);
                     old?.Dispose();
                 }
                 w.Enabled = !item.GetProperty("disabled").GetBoolean();
                 w.AccessibleName = TextOf("label");
                 w.ForeColor = kind == "music" ? selected ? accent : Palette("muted") : ink;
                 w.BackColor = kind switch {
-                    "label" when item.GetProperty("header").GetBoolean() => toolbar,
+                    "label" or "button" or "choice" when item.GetProperty("header").GetBoolean() => toolbar,
                     "side" => Palette("sidebar"),
                     "segment" => selected ? panel : Tint(5),
                     "search" => item.TryGetProperty("inSearch",out _) ? Palette("searchFill") : panel,
@@ -198,6 +269,30 @@ sealed partial class Reverb
                 if (item.GetProperty("muted").GetBoolean()) w.ForeColor = Palette("muted");
                 if (kind=="button") w.ForeColor=accent;
                 if (item.GetProperty("primary").GetBoolean()) {w.ForeColor=Color.White;w.BackColor=Palette("fill");}
+                if (kind=="button" && item.TryGetProperty("sharing",out _) && !item.GetProperty("primary").GetBoolean()) {
+                    w.BackColor=Tint(3);
+                    w.ForeColor=ink;
+                }
+                if (w is RoundedButton rounded) {
+                    rounded.Surface=kind=="segment" && item.GetProperty("header").GetBoolean()?toolbar:paper;
+                    if (item.TryGetProperty("loginButton",out _)) {
+                        if (kind=="segment") {
+                            w.BackColor=selected?Color.FromArgb((paper.R*7+accent.R)/8,(paper.G*7+accent.G)/8,(paper.B*7+accent.B)/8):paper;
+                            w.ForeColor=selected?accent:Palette("muted");
+                        } else if (!w.Enabled) w.BackColor=Tint(9);
+                    }
+                    rounded.HeaderTab=kind=="segment" && (item.GetProperty("header").GetBoolean() || item.TryGetProperty("loginButton",out _));
+                    if (rounded.HeaderTab) {
+                        rounded.LeftEnd=selected || item.GetProperty("firstTab").GetBoolean();
+                        rounded.RightEnd=selected || item.GetProperty("lastTab").GetBoolean();
+                        rounded.Divider=item.GetProperty("tabDivider").GetBoolean();
+                        rounded.Invalidate();
+                        if (item.GetProperty("header").GetBoolean()) {
+                            w.BackColor=selected?Tint(6):toolbar;
+                            w.ForeColor=selected?ink:Palette("muted");
+                        }
+                    }
+                }
                 int width = Px(Read("w")), height = Px(Read("h")), y = Px(Read("y"));
                 switch (w) {
                     case PictureBox picture:
@@ -210,12 +305,13 @@ sealed partial class Reverb
                         }
                         break;
                     case CheckBox check:
+                        if (check is ToggleSwitch toggle) toggle.Accent=Palette("fill");
                         check.Text=TextOf("text");
                         check.Checked=item.GetProperty("checked").GetBoolean();
                         break;
                     case Label label:
                         label.Text=TextOf("text");
-                        label.TextAlign=isPlayer?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
+                        label.TextAlign=isPlayer || item.TryGetProperty("centered",out _)?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
                         break;
                     case MediaCell cell:
                         cell.UpdateCell(item,ink,accent,Palette("fill"),Palette("muted"),Palette("selection"),

@@ -15,10 +15,15 @@
       await wait(()=>innerWidth<960 && innerHeight<640,'compact-bounds');
     }
     const host=call;
+    let signedIn=false,accountMenu=false;
     call=async(op,data)=>{
-      if(op==='website' && JSON.parse(data).cmd==='saved')return 'no';
+      if(op==='website' && JSON.parse(data).cmd==='saved')return signedIn?'yes':'no';
       if(op==='contextMenu'){
         const {anchor,items}=JSON.parse(data);
+        if(anchor===$('[data-action=loginSaved]')?.key){
+          accountMenu=items.length===2 && items[0].text===t('cloudPlaylists') && items[1].danger;
+          return '';
+        }
         if(anchor!==$('#musicSource').key || items.length!==2)throw Error('menu');
         return musicSource==='netease'?'1':'0';
       }
@@ -36,7 +41,11 @@
     library('music');
     const toggle=()=>$('[data-action=listGenres]');
     await wait(()=>$('[data-action=recommendedLists][data-native=media]'),'native-recommendations');
+    await wait(()=>$('.siteSearch [data-action=scanCode]')?.dataset.native==='media','native-music-account');
+    if($('.siteSearch [data-action=scanCode]').textContent!==t('scanCode') || $('.cloudTip').hidden ||
+       !$('.recentHeading') || $('.recentHeading button'))throw Error('guest-home');
     const field=$('#songQuery');
+    if(field.placeholder!==t('cloudHint'))throw Error('hint');
     receive({control:{id:field.key,event:'input',value:'清晨',revision:1}});
     const clear=()=>$('.siteSearch [data-action=erase]');
     await wait(()=>clear()?.dataset.native==='media','clear-visible');
@@ -65,6 +74,14 @@
     if(musicSource!=='netease'||toggle().getAttribute('aria-expanded')!==String(expanded))throw Error('source-return');
     if(expanded)await wait(()=>$('.genreGrid button[data-native=media]'),'restored-genres');
     await wait(()=>$('.episode[data-native=media]'),'restored-songs');
+    if(!expanded&&!compact){
+      signedIn=true;
+      library('music');
+      await wait(()=>$('[data-action=loginSaved]')?.dataset.native==='media','account');
+      if(!$('.cloudTip').hidden || !$('.siteSearch [data-action=scanCode]').hidden)throw Error('saved-home');
+      $('[data-action=loginSaved]').click();
+      await wait(()=>accountMenu,'account-menu');
+    }
     if(audio)throw Error('playback');
     document.title='TEST-PASS music-home';
   }catch(error){document.title='TEST-FAIL music-home '+error.message;}

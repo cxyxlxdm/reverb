@@ -13,12 +13,21 @@ const forgetAccount=name=>confirmAction('forgetLogin',async()=>{
     } catch {notice('storage');}
   });
 function accountStatus(name,onStatus) {
-  const status=node('small'),forget=command('forgetLogin',()=>forgetAccount(name),'soft');
+  const status=node('small'),forget=command('forgetLogin',()=>forgetAccount(name),'danger');
   const bili=name==='bilibili';
-  const login=bili?action('biliLink','person',()=>signIn(name)):command('scanCode',()=>signIn(name));
-  if (!bili) login.prepend(glyph('qr'));
-  const manage=action('loginSaved','person',()=>modal(name,node('p',t('loginSaved')),
-    ...(bili?[]:[command('cloudPlaylists',()=>{sheet.close();privateList('cloudPlaylists');})]),forget));
+  const login=action(bili?'biliLink':'scanCode',bili?'person':'qr',()=>signIn(name));
+  if (!bili) login.append(node('span',t('scanCode')));
+  const manage=action('loginSaved','person',event=>{
+    const actions=[];
+    const nickname=sitePages[name]?.nickname;
+    if (nickname || bili) {
+      const identity=button(nickname || t('loginSaved'),()=>{});
+      identity.disabled=true;
+      actions.push(identity);
+    }
+    if (!bili) actions.push(command('cloudPlaylists',()=>{if(sheet.open)sheet.close();privateList('cloudPlaylists');}));
+    itemMenu(event,[...actions,forget]);
+  });
   const line=group(status,manage,login);
   line.classList.add('siteIdentity');
   manage.hidden=true;
@@ -124,9 +133,13 @@ function parseVideos(rows) {
     siteItem('video',r.bvid,r.title,{art:siteArt(r.pic),show:cleanName(r.author||r.owner?.name),
       creator:String(r.mid||r.owner?.mid||''),duration:r.duration||0})),'media');
 }
+function trackCountText(count) {
+  return Number.isInteger(count) && count>=0?t('trackCount').replace('%d',count):'';
+}
 function parseCollections(rows) {
   return unique(rows.filter(p=>validNumber(p.id)&&cleanName(p.name)).map(p=>
-    siteItem('playlist',p.id,p.name,{art:siteArt(p.coverImgUrl||p.picUrl),show:cleanName(p.creator?.nickname)})),'media');
+    siteItem('playlist',p.id,p.name,{art:siteArt(p.coverImgUrl||p.picUrl),show:cleanName(p.creator?.nickname),
+      count:p.trackCount??p.trackIds?.length,subscribed:!!p.subscribed,liked:p.specialType===5||p.name.endsWith('喜欢的音乐')})),'media');
 }
 function parseCloud(rows) {
   return unique(rows.filter(r=>r && validNumber(r.id) && cleanName(r.name)).map(r=>{
@@ -149,8 +162,8 @@ async function collectionSongs(id,personal=false) {
   const data=await platformRequest(personal?'myCollection':'collection',{id,n:'0'});
   const list=data.playlist;
   if (!list || String(list.id)!==id) throw Error();
-  const songs=list.trackIds?.length?await songDetails(list.trackIds.map(row=>row.id)):parseCloud(list.tracks||[]);
-  return {songs,entry:siteItem('playlist',id,list.name,{art:siteArt(list.coverImgUrl),show:cleanName(list.creator?.nickname)})};
+  const songs=list.trackIds?.length?await songDetails(list.trackIds.map(row=>row.id)):parseCloud((list.tracks||[]).slice(0,500));
+  return {songs,entry:siteItem('playlist',id,list.name,{count:list.trackCount??list.trackIds?.length??list.tracks?.length,art:siteArt(list.coverImgUrl),show:cleanName(list.creator?.nickname)})};
 }
 function siteFavorite(e) {
   if (cloudSong(e)) return !!findEntry(state.favorites,e);
@@ -165,11 +178,22 @@ function pinItem(e) {
   } else state.sitePins=siteFavorite(e)?state.sitePins.filter(p=>p.media!==e.media):[e,...state.sitePins];
   changed();
 }
-function siteRow(e,open=()=>visitItem(e),index=0) {
+function siteRow(e,open=()=>visitItem(e),index=0,list) {
   const main=button('',open,'episode'),text=node('div');
   if (siteTrack(e)) {
     main.dataset.media=e.media;
     main.classList.toggle('current',current?.media===e.media);
+  }
+  if (list && ['creator','playlist','artist'].includes(e.kind)) {
+    main.dataset.destination=e.personal?'personal':e.kind;
+    if (e.kind==='playlist' && !e.personal) main.append(artwork(e));
+    if (e.personal) main.append(glyph(e.liked?'heart':'playlistNote'));
+    text.append(node('strong',e.personal && e.liked?t('tracks'):e.title));
+    if (e.kind==='playlist' && e.personal) text.append(node('small',t(e.subscribed?'subscribedList':'createdList')));
+    if (e.kind==='playlist' && !e.personal && e.count>0) text.append(node('small',String(e.count)));
+    main.append(text);
+    main.oncontextmenu=event=>siteOptions(e,event);
+    return main;
   }
   const meta=[e.show,duration(e)?time(duration(e)):''].filter(Boolean).join('  ·  ');
   text.append(node('strong',e.title),node('small',meta));
@@ -179,20 +203,17 @@ function siteRow(e,open=()=>visitItem(e),index=0) {
   if (e.kind==='video') main.dataset.author=e.show||'';
   if (e.kind==='video' && !e.part) line.append(action('parts','info',()=>showVideo({id:e.id,part:e.part||1})));
   if (cloudSong(e)) numberTrack(main,e,index);
-  line.append(action('moreActions','moreActions',event=>siteOptions(e,event)));
-  line.oncontextmenu=event=>siteOptions(e,event);
+  line.append(action('moreActions','moreActions',event=>cloudSong(e)?trackLists(e,list):siteOptions(e,event,list)));
+  line.oncontextmenu=event=>siteOptions(e,event,list);
   line.classList.add('line');
   return line;
 }
-function siteOptions(e,event) {
+function siteOptions(e,event,list,queueActions) {
   const items=[node('strong',e.title)];
-  if (siteTrack(e)) items.push(command('play',()=>visitItem(e),'primary'));
+  if (siteTrack(e)) items.push(command('play',()=>visitItem(e,list),'primary'));
   else items.push(command('openSite',()=>openSite(e.provider,siteAddress(e),e.title),'primary'));
-  if (siteTrack(e)) items.push(command('nextPlay',()=>enqueue(e,true)),
-    command(findEntry(state.queue,e)?'removeEntry':'queueAdd',()=>{
-      if (findEntry(state.queue,e)) {state.queue=state.queue.filter(item=>item.media!==e.media);changed();}
-      else enqueue(e);
-    }));
+  if (siteTrack(e)) items.push(...queueCommands(e,queueActions));
+  if (siteTrack(e)) items.push(command(cloudSong(e)?'shareSong':'shareImage',()=>sharePoster(e)));
   if (e.kind==='video') {
     items.push(command('parts',()=>{sheet.close();showVideo({id:e.id,part:e.part||1});}));
     if (validNumber(e.creator)) {
@@ -235,14 +256,18 @@ function resetSite(name) {
 }
 async function loadPage(name,query,task,more=false) {
   const old=sitePages[name],top=more?$('main').scrollTop:0;
-  const page=sitePages[name]={query,busy:true,task,prev:more?old.prev:null,mode:name==='bilibili'?old.mode:null};
-  if (more) Object.assign(page,{items:old.items,more:old.more,scope:old.scope,entry:old.entry,title:old.title,followed:old.followed,filter:old.filter});
+  const page=sitePages[name]={query,busy:true,task,prev:more?old.prev:null,mode:old.mode,tabs:old.tabs};
+  if (more) Object.assign(page,{items:old.items,more:old.more,scope:old.scope,entry:old.entry,title:old.title,followed:old.followed,filter:old.filter,link:old.link,draft:old.draft});
   redrawSite(name);
+  if (top) $('main').scrollTop=top;
   try {
     const result=await task();
     if (sitePages[name]!==page) return;
     Object.assign(page,result);
-    if (more) page.items=unique([...old.items,...result.items],'media');
+    if (more) {
+      page.items=unique([...old.items,...result.items],'media');
+      if (page.items.length===old.items.length) page.more=null;
+    }
   } catch (error) {
     page.failed=['uploadsUnavailable','uploadsDenied'].includes(error?.message)?error.message:'catalogError';
   } finally {
@@ -257,10 +282,11 @@ function pageRows(box,items,open) {
   let count=0;
   function more() {
     for (const [offset,e] of items.slice(count,count+50).entries())
-      box.append(siteRow(e,open?()=>open(e):()=>visitItem(e,items),count+offset));
+      box.append(siteRow(e,open?()=>open(e):()=>visitItem(e,items),count+offset,items));
     count+=50;
     if (count<items.length) {
       const next=command('more',()=>{next.remove();more();},'soft');
+      next.onappear=next.onclick;
       box.append(next);
     }
   }
@@ -269,10 +295,67 @@ function pageRows(box,items,open) {
 function recentSection(name) {
   const items=state.siteRecent.filter(e=>e.provider===name && (name!=='netease'||cloudSong(e)));
   if (!items.length) return;
-  content.append(row(node('h3',t(name==='netease'?'recentTracks':'siteRecent')),action('erase','close',()=>confirmAction('erase',()=>{
+  if (name==='netease') content.append(node('h3',t('recentTracks'),'recentHeading'));
+  else content.append(row(node('h3',t('siteRecent')),action('erase','close',()=>confirmAction('erase',()=>{
     state.siteRecent=state.siteRecent.filter(e=>e.provider!==name);changed();
   }))));
   pageRows(content,items);
+}
+async function followingPage(uid,pn) {
+  const {data}=await platformRequest('creators',{vmid:uid,pn:String(pn),ps:'50',order:'desc'});
+  const items=data.list.filter(r=>validNumber(r.mid)).map(r=>siteItem('creator',r.mid,r.uname,
+    {art:siteArt(r.face),show:cleanName(r.sign)}));
+  return {items,followNext:items.length && +data.total>pn*50?()=>followingPage(uid,pn+1):null};
+}
+// Keep the native field mounted while additional pages arrive. The search is
+// local, including UID matches. Never send the search term to the platform.
+function followingRows(page) {
+  const field=node('input'),rows=node('div'),status=node('div');
+  field.type='search';field.placeholder=t('searchFollowing');field.value=page.filter||'';
+  field.id='followingFilter';
+  const search=action('searchFollowing','search',()=>field.focus());
+  search.classList.add('submitQuery');
+  const clear=action('erase','close',()=>{field.value='';field.oninput();field.focus();});
+  const box=row(search,field,clear);
+  box.classList.add('siteSearch');
+  content.append(box,rows,status);
+  let timer,busy=false,failed=false;
+  const active=()=>field.isConnected && sitePages.bilibili===page && sitePageActive('bilibili') && siteEnabled('bilibili');
+  async function more() {
+    if (!active() || busy || !page.followNext) return;
+    busy=true;failed=false;
+    render();
+    try {
+      const next=await page.followNext();
+      if (!active()) return;
+      const combined=unique([...page.items,...next.items],'media');
+      page.followNext=combined.length>page.items.length?next.followNext:null;
+      page.items=combined;
+    } catch {failed=true;}
+    finally {busy=false;if(active())render();}
+  }
+  function render() {
+    clearTimeout(timer);
+    const term=field.value.trim();
+    page.filter=field.value;
+    clear.hidden=!field.value;
+    const results=page.items.filter(e=>matches(term,e.title,e.id,e.show));
+    rows.replaceChildren();
+    pageRows(rows,results);
+    status.replaceChildren();
+    if (failed) status.append(node('p',t('catalogError')),command('refresh',more));
+    else if (busy || term && page.followNext) {
+      status.append(node('p',t('finding')));
+      if (!busy) timer=setTimeout(more,300);
+    } else if (page.followNext) {
+      const next=command('more',more,'soft');
+      if (page.items.length>=50) next.onappear=more;
+      status.append(next);
+    }
+    else if (!results.length) status.append(node('p',t('noCreator')));
+  }
+  field.oninput=()=>{render();$('main').scrollTop=0;};
+  render();
 }
 function siteResults(name,official) {
   const page=sitePages[name];
@@ -291,36 +374,35 @@ function siteResults(name,official) {
     filters.classList.add('searchScopes');
     content.append(filters);
   }
-  const caption=page.entry?({video:t('parts'),playlist:t('playlist'),artist:t('artistSearch'),creator:t('creator')}[page.entry.kind]||t(name)):
+  const caption=page.scope && name==='netease'?t('queryResults').replace('%s',()=>page.query):
+    page.entry?.kind==='video'?page.title:page.entry?.kind==='creator'?page.entry.title:
+    page.entry?.kind==='playlist'?t('playlist'):page.entry?.kind==='artist'?t('artistSearch'):
     page.title||page.query||t(name);
   const heading=row(node('strong',caption),back);
   heading.classList.add('siteHeading');
   if (name!=='bilibili' || page.entry || page.prev || page.failed) content.append(heading);
-  if (page.entry) {
+  if (page.entry?.kind==='creator') {
+    const creator=page.entry;
+    heading.insertBefore(action(siteFavorite(creator)?'unpinCreator':'pinCreator','pin',()=>pinItem(creator),siteFavorite(creator)),back);
+    heading.insertBefore(action('moreActions','moreActions',event=>siteOptions(creator,event)),back);
+  } else if (page.entry) {
     const header=siteRow(page.entry,()=>{
-      if (['playlist','artist','creator'].includes(page.entry.kind) && page.items?.length) return select(page.items[0],page.items);
-      if (page.entry.kind==='creator') return siteOptions(page.entry);
+      if (['playlist','artist'].includes(page.entry.kind) && page.items?.length) return select(page.items[0],page.items);
       visitItem(page.entry,page.parts);
-    });
+    },0,page.parts);
     header.classList.add('siteHeadline');
     content.append(header);
+    if (page.entry.kind==='playlist' && page.entry.count>500) content.append(node('p',t('trackLimit')));
   }
   if (page.summary) content.append(node('p',page.summary,'siteSummary'));
   if (page.parts) pageRows(content,page.parts.filter(part=>part.part!==(page.entry.part||1)),part=>visitItem(part,page.parts));
   if (page.tags?.length) content.append(tagPicker(page.tags));
+  if (page.followed) {
+    followingRows(page);
+    return true;
+  }
   if (page.items?.length) {
-    if (page.followed) {
-      const filter=node('input'),rows=node('div');
-      filter.type='search';filter.placeholder=t('searchFollowing');
-      filter.value=page.filter||'';
-      filter.oninput=()=>{
-        page.filter=filter.value;
-        rows.replaceChildren();
-        pageRows(rows,page.items.filter(e=>matches(page.filter,e.title,e.id,e.show)));
-      };
-      content.append(filter,rows);
-      filter.oninput();
-    } else if (name==='audius') episodes(page.items);
+    if (name==='audius') episodes(page.items);
     else {
       if (page.items.every(cloudSong)) heading.insertBefore(command('selected',()=>pickSongs(page.items),'soft'),back);
       pageRows(content,page.items,e=>{
@@ -330,6 +412,8 @@ function siteResults(name,official) {
       });
     }
   }
+  if (!page.busy && !page.failed && page.entry?.kind==='creator' && !page.items?.length)
+    content.append(node('p',t('emptyList'),'emptyState'));
   if (page.busy) content.append(node('p',t('finding')));
   else if (page.failed || !(page.items?.length || page.tags?.length || page.entry)) {
     content.append(node('p',t(page.failed||'emptyList')));
@@ -339,7 +423,11 @@ function siteResults(name,official) {
       loadPage(name,page.query,page.task);
       Object.assign(sitePages[name],{link:page.link,prev:page.prev});
     }));
-  } else if (page.more) content.append(command('more',page.more,'soft'));
+  } else if (page.more) {
+    const next=command('more',page.more,'soft');
+    if (page.entry?.kind==='creator' || page.mode==='activity') next.onappear=page.more;
+    content.append(next);
+  }
   return true;
 }
 function pickSongs(items) {
@@ -379,13 +467,7 @@ function groupBox(buttons) {
   return box;
 }
 
-function accountSlot(name) {
-  return name==='netease'?accountStatus(name,saved=>{
-    const tip=$('.cloudTip');
-    if (tip) tip.hidden=saved;
-  }):document.createDocumentFragment();
-}
-function siteSearch(name,key,submit) {
+function siteSearch(name,key,submit,onStatus) {
   const page=sitePages[name],field=searchInput(key,submit);
   field.id=name==='bilibili'?'videoId':'songQuery';
   field.maxLength=8192;
@@ -405,7 +487,7 @@ function siteSearch(name,key,submit) {
   const box=row(search,field);
   if (typeof nativeModel!=='undefined') box.append(clear);
   search.classList.add('submitQuery');
-  if (name!=='bilibili') box.append(accountSlot(name));
+  if (name==='netease') box.append(accountStatus(name,onStatus));
 
   box.classList.add('siteSearch');
   content.append(box);
@@ -420,7 +502,7 @@ function nested(name,query,task) {
   const prev=sitePages[name];
   prev.scroll=$('main').scrollTop;
   loadPage(name,query,task);
-  if (prev.task && !prev.busy) {
+  if ((prev.task || prev.mode || prev.draft || prev.scroll) && !prev.busy) {
     // A result may link back to itself. Retain only a short navigation trail.
     sitePages[name].prev={...prev,prev:prev.prev?{...prev.prev,prev:null}:null};
   }
@@ -435,7 +517,7 @@ function showVideo({id,part}) {
     const parts=(data.pages||[]).filter(p=>validNumber(p.page)).map(p=>
       ({...video,part:+p.page,title:'P'+p.page+' · '+cleanName(p.part),duration:p.duration,
         media:'bilibili:video:'+video.id+(+p.page>1?':'+p.page:'')}));
-    const entry=part>1?parts.find(p=>p.part===part):video;
+    const entry=parts.length>1?parts.find(p=>p.part===(part||1)):video;
     return {entry:entry||video,title:video.title,parts:parts.length>1?parts:null,summary:cleanName(data.desc)};
   });
   sitePages.bilibili.link=siteAddress({kind:'video',id,part});
@@ -466,12 +548,7 @@ function accountPage(kind,offset='') {
     if (kind==='followingUsers') {
       const {data:profile}=await platformRequest('biliProfile');
       if (!profile.isLogin || !validNumber(profile.mid)) throw Error();
-      const pn=Number(offset)||1;
-      const {data}=await platformRequest('creators',{vmid:String(profile.mid),pn:String(pn),ps:'50',order:'desc'});
-      const items=data.list.filter(r=>validNumber(r.mid)).map(r=>siteItem('creator',r.mid,r.uname,
-        {art:siteArt(r.face),show:cleanName(r.sign)}));
-      return {items,title:t(kind),followed:true,more:items.length && +data.total>pn*50?
-        ()=>accountPage(kind,String(pn+1)):null};
+      return {title:t(kind),nickname:cleanName(profile.uname||''),followed:true,...await followingPage(String(profile.mid),1)};
     }
     if (bili) {
       const {data}=await platformRequest('following',{type:'video',page:'1',offset});
@@ -491,7 +568,7 @@ function accountPage(kind,offset='') {
     if (!validNumber(uid)) throw Error();
     const result=await platformRequest('mine',{uid:String(uid),limit:'200',offset:offset||'0'});
     const items=parseCollections(result.playlist).map(e=>({...e,personal:true}));
-    return {items,title:t(kind),more:items.length && result.more && +offset<9800?
+    return {items,title:t(kind),nickname:cleanName(profile.profile?.nickname||''),more:items.length && result.more && +offset<9800?
       ()=>accountPage(kind,String(+offset+result.playlist.length)):null};
   },!!offset);
   sitePages[name].link=bili?biliHome:cloudHome;
@@ -548,13 +625,22 @@ function videos() {
   const tools=$('#tools'),tabs=node('div','','segments biliTabs');
   const savedVideos=state.videos.length || state.sitePins.some(e=>e.kind==='creator') ||
     state.siteRecent.some(e=>e.provider===name);
-  const choose=mode=>{
-    if (mode==='hotVideos') searchVideos('');
-    else if (mode==='activity' || mode==='followingUsers') privateList(mode==='activity'?'following':mode);
+  // Keep a bounded session history per tab. Clearing the provider drops it all.
+  const choose=(mode,clear=false)=>{
+    if (page!==sitePages[name] || mode===page.mode && !clear) return;
+    const tabs=page.tabs||{};
+    if (page.mode && !page.busy && !page.failed && !clear) {
+      tabs[page.mode]={...page,tabs:undefined,scroll:$('main').scrollTop};
+    }
+    const cached=clear?null:tabs[mode];
+    delete tabs[mode];
+    sitePages[name]={...cached,mode,tabs};
+    if (!cached && mode==='hotVideos') searchVideos('');
+    else if (!cached && (mode==='activity' || mode==='followingUsers')) accountPage(mode==='activity'?'following':mode);
     else {
-      sitePages[name]={mode};
       redrawSite(name);
-      if (mode==='biliSearch') $('#videoId')?.focus();
+      if (cached?.scroll) $('main').scrollTop=cached.scroll;
+      if (mode==='biliSearch' && !cached?.task) $('#videoId')?.focus();
     }
   };
   function segments(saved) {
@@ -576,7 +662,7 @@ function videos() {
   if (savedVideos) tools.prepend(action('favorites','heart',()=>choose('favorites'),page.mode==='favorites'));
   if (!page.entry) content.append(tabs);
   if (page.mode==='biliSearch' && !page.entry)
-    siteSearch(name,'videoHint',term=>term?searchVideos(term,1,page.scope||'videoSearch'):choose('biliSearch'));
+    siteSearch(name,'videoHint',term=>term?searchVideos(term,1,page.scope||'videoSearch'):choose('biliSearch',true));
   const official=()=>openSite(name,page.link||(page.query?'https://search.bilibili.com/all?keyword='+encodeURIComponent(page.query):
     biliHome+'v/popular/all/'),t(name));
   if (siteResults(name,official)) return;
@@ -678,14 +764,16 @@ function onlineMusic() {
     musicSource=id;redrawSite(id);
   },'musicSource');
   source.id='musicSource';
-  siteSearch(name,name==='netease'?'cloudHint':'searchSong',term=>{
+  const tip=node('small',t('cloudTip'),'cloudTip');
+  tip.hidden=true;
+  siteSearch(name,name==='netease'?'cloudHint':'songFilter',term=>{
     if (!term) return resetSite(name);
     if (term.includes('://') && name==='audius') {
       if (!cloudLinks(term).length) return notice('cloudHint');
       musicSource='netease';
     }
     if (musicSource==='netease') searchCloud(term,0,page.scope||'songSearch');else searchAudio(term);
-  });
+  },saved=>{tip.hidden=saved;});
   $('.musicTabs').append(source,glyph('down'));
   if (name==='audius') {
     if (siteResults(name)) return;
@@ -726,6 +814,5 @@ function onlineMusic() {
     content.append(node('h3',t(key)));
     pageRows(content,saved,e=>e.kind==='playlist'?openCollection(e):openArtist({id:e.id,name:e.title}));
   }
-  content.append(node('small',t('cloudTip'),'cloudTip'));
-
+  content.append(tip);
 }

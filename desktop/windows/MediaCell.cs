@@ -81,6 +81,8 @@ sealed partial class Reverb
         readonly Action<string,object?> send;
         readonly System.Windows.Forms.Timer hold = new() { Interval = 500 };
         bool held, hover;
+        Point queueOrigin;
+        static int? draggingQueueId;
         readonly System.Windows.Forms.Timer hoverTimer = new() { Interval = 16 };
         long hoverStart;
         float highlight, highlightFrom;
@@ -110,6 +112,7 @@ sealed partial class Reverb
         {
             item = data.Clone();
             role = S("role");
+            AllowDrop=Flag("queueEpisode");
             ink = foreground; accent = tint; solid = fill; muted = secondary; selection=selectedBackground;
             BackColor = background;
             TabStop = !Flag("passive");
@@ -157,13 +160,35 @@ sealed partial class Reverb
             }
             if (e.Button != MouseButtons.Left) return;
             held=false;
+            queueOrigin=e.Location;
             if (role=="lyric") hold.Start();
             if (role=="timeline") { preview=Fraction(e.X); Capture=true; Invalidate(); }
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            if (AllowDrop && Capture && !held && e.Button==MouseButtons.Left &&
+                (Math.Abs(e.X-queueOrigin.X)>=SystemInformation.DragSize.Width ||
+                 Math.Abs(e.Y-queueOrigin.Y)>=SystemInformation.DragSize.Height)) {
+                held=true;
+                draggingQueueId=N("id");
+                try { DoDragDrop("Reverb queue",DragDropEffects.Move); }
+                finally { draggingQueueId=null; }
+            }
             if (preview.HasValue) { preview=Fraction(e.X); Invalidate(); }
+        }
+        protected override void OnDragEnter(DragEventArgs e)
+        {
+            if (draggingQueueId is int source && source!=N("id")) {
+                e.Effect=DragDropEffects.Move;
+                HoverChanged(true);
+            }
+        }
+        protected override void OnDragLeave(EventArgs e) => HoverChanged(false);
+        protected override void OnDragDrop(DragEventArgs e)
+        {
+            HoverChanged(false);
+            if (draggingQueueId is int source && source!=N("id")) send("queueDrop",source);
         }
         protected override void OnMouseUp(MouseEventArgs e)
         {
@@ -187,6 +212,7 @@ sealed partial class Reverb
         }
         protected override bool ProcessCmdKey(ref Message msg, Keys key)
         {
+            if (AllowDrop && key==Keys.Delete) { send("queueRemove",null); return true; }
             if (key == Keys.Apps || key == (Keys.Shift|Keys.F10)) { send("context",null); return true; }
             if (role=="timeline" && key is Keys.Left or Keys.Right or Keys.Home or Keys.End) {
                 int n = key switch {Keys.Home => 0, Keys.End => N("max"), Keys.Left => N("value")-5, _ => N("value")+5};
@@ -222,9 +248,24 @@ sealed partial class Reverb
             bool titleFocus=role=="row" && Flag("bar") && Focused && ShowFocusCues;
             void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false,bool underline=false)
             {
-                var style=bold?FontStyle.Bold:FontStyle.Regular;
-                if(underline)style|=FontStyle.Underline;
-                using var font=new Font(Font.FontFamily,size,style,GraphicsUnit.Pixel);
+                if(rect.Width<=0 || rect.Height<=0 || text.Length==0)return;
+                // Single-line captions use the same GDI rasterizer as native controls.
+                // Convert logical bounds (including clipped rows) to device pixels once.
+                if(rect.Height<size*2 || role=="sidebar" || role=="source" || role=="chip") {
+                    Point[] corners=[rect.Location,new Point(rect.Right,rect.Bottom)];
+                    using(var transform=g.Transform)transform.TransformPoints(corners);
+                    var bounds=Rectangle.FromLTRB(corners[0].X,corners[0].Y,corners[1].X,corners[1].Y);
+                    using var face=Typeface(text,LogicalToDeviceUnits(size),bold,underline);
+                    var flags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|
+                        TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis;
+                    if(center)flags|=TextFormatFlags.HorizontalCenter;
+                    var saved=g.Save();
+                    g.ResetTransform();
+                    TextRenderer.DrawText(g,text,face,bounds,color,flags);
+                    g.Restore(saved);
+                    return;
+                }
+                using var font=Typeface(text,size,bold,underline);
                 using var brush=new SolidBrush(color);
                 using var format=new StringFormat {
                     LineAlignment=StringAlignment.Center,
@@ -260,7 +301,7 @@ sealed partial class Reverb
                     using var blue=new SolidBrush(selection);
                     g.FillPath(blue,row);
                 }
-                Caption(S("text"),new(31,0,w-36,h),N("size"),Flag("selected")?Color.White:ink,Flag("selected"));
+                Caption(S("text"),new(30,0,w-35,h),N("size"),Flag("selected")?Color.White:ink,Flag("selected"));
             } else if(role=="genre") {
                 var colors=item.GetProperty("gradient");
                 using var card=Round(0,0,w,h,16);
@@ -277,7 +318,7 @@ sealed partial class Reverb
                 for(int r=20;r<=56;r+=6)g.DrawEllipse(ring,w-28-r,h/2-r,2*r,2*r);
                 Caption(S("text"),new(14,(h-48)/2,w-64,48),N("size"),Color.White,true);
                 g.Restore(state);
-            } else if(role=="source") {
+            } else if(role is "source" or "scan") {
                 Caption(S("text"),new(20,0,w-20,h),N("size"),accent);
             } else if(role=="disclosure") {
                 Caption(S("text"),new(0,0,w-22,h),N("size"),ink,true);
@@ -290,7 +331,7 @@ sealed partial class Reverb
             }
             bool numbered=item.TryGetProperty("number",out var number);
             if(numbered){
-                int small=Math.Max(10,N("size")-2);
+                int small=N("captionSize");
                 if(!Flag("current"))Caption(number.GetString()!,new(0,0,34,h),small,muted);
                 Caption(S("duration"),new(w-55,0,55,h),small,muted,false,true);
             }
@@ -337,14 +378,19 @@ sealed partial class Reverb
                         Caption(badge[i].GetString()!,new((w-bw)/2+4,h-bh-4+i*17,bw-8,17),12,Color.White,false,true);
                 }
             }
-            if(Flag("video")){
+            bool destination=item.TryGetProperty("destination",out _);
+            if(destination){
+                using var arrow=new Pen(Color.FromArgb(191,muted),1.6f);
+                g.DrawLines(arrow,new Point[]{new(w-12,h/2-5),new(w-7,h/2),new(w-12,h/2+5)});
+            }
+            if(Flag("video") || destination){
                 using var divider=new SolidBrush(Color.FromArgb(31,ink));
                 g.FillRectangle(divider,0,h-1,w,1);
             }
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    sub?muted:Flag("current")?accent:ink,!sub&&!numbered&&!Flag("video"),underline:titleFocus&&!sub);
+                    sub?muted:Flag("current")?accent:ink,!sub&&!numbered&&!Flag("video")&&!destination,underline:titleFocus&&!sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");
@@ -355,13 +401,24 @@ sealed partial class Reverb
             }
             if (item.TryGetProperty("symbol",out var symbol)) {
                 var rect=BoundsOf(symbol);
+                if(Flag("episodePlay")) {
+                    using var disk=new SolidBrush(Color.FromArgb(26,ink));
+                    g.FillEllipse(disk,(w-30)/2,(h-30)/2,30,30);
+                }
                 var color=Flag("big") || role=="genre" || role=="sidebar" && Flag("selected") ? Color.White :
-                    role=="source" || role=="sidebar" || Flag("selected") || Flag("current") ? accent :
-                    role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
+                    role=="source" || role=="scan" || role=="sidebar" || destination && S("destination")=="personal" || Flag("selected") || Flag("current") ? accent :
+                    Flag("muted") || role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };
                 using var fill=new SolidBrush(color);
-                foreach (var points in item.GetProperty("strokes").EnumerateArray()) {
+                if (Flag("signedIn")) {
+                    float scale=rect.Width/24f;
+                    using var circle=new SolidBrush(accent);
+                    using var face=new SolidBrush(BackColor);
+                    g.FillEllipse(circle,rect.X+4*scale,rect.Y+4*scale,16*scale,16*scale);
+                    g.FillEllipse(face,rect.X+9*scale,rect.Y+6*scale,6*scale,6*scale);
+                    g.FillEllipse(face,rect.X+7*scale,rect.Y+13*scale,10*scale,5*scale);
+                } else foreach (var points in item.GetProperty("strokes").EnumerateArray()) {
                     var line=new PointF[points.GetArrayLength()/2];
                     for (int i=0;i<line.Length;i++)
                         line[i]=new PointF(rect.X+points[2*i].GetSingle()*rect.Width/24,rect.Y+points[2*i+1].GetSingle()*rect.Height/24);

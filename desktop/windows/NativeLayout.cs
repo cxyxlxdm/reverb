@@ -5,9 +5,22 @@ using System.Drawing.Drawing2D;
 // Native logical units. Keep in sync with Theme.Metrics, RootView and GTK.
 sealed partial class Reverb
 {
+    bool CanDragTitle => unifiedTitle && frame != null && modal.IsEmpty;
+
     sealed class Scene : Panel
     {
         public Scene() { DoubleBuffered=true; }
+        protected override void WndProc(ref Message m)
+        {
+            // Let the top-level window handle titlebar dragging, the system
+            // menu and double-click zoom. Interactive children retain hits.
+            if (m.Msg==0x84 && FindForm() is Reverb owner && owner.CanDragTitle &&
+                PointToClient(new Point((short)m.LParam.ToInt64(),(short)(m.LParam.ToInt64()>>16))).Y<owner.Px(52)) {
+                m.Result=-1;
+                return;
+            }
+            base.WndProc(ref m);
+        }
     }
 
     readonly VScrollBar scrollbar = new();
@@ -66,7 +79,7 @@ sealed partial class Reverb
             g.FillRectangle(brush,Px((int)(shard.x+shard.vx*shift)),view.Height-Px(barHeight-(int)(shard.y+shard.vy*shift)),size,size);
         }
     }
-    int savedTop, leftWidth, top, lyricOffset, distance, direction, destination=-1;
+    int savedTop, leftWidth, top, lyricOffset, distance, travel, destination=-1;
     long started, manual, settle;
     bool isPlayer, layingOut;
     bool Reduced => !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast;
@@ -78,7 +91,7 @@ sealed partial class Reverb
     static int Num(JsonNode n,string k) => n[k]?.GetValue<int>()??0;
     void ActionEvent(string name,object? value=null) => Post(new{control=new{id=0,@event=name,value}});
 
-    // Windows owns caption buttons and hit testing. Unsupported attributes
+    // Secondary windows and system resize borders use DWM. Unsupported attributes
     // retain the system appearance, as do high contrast themes.
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr handle, int attribute, ref int value, int size);
@@ -87,6 +100,12 @@ sealed partial class Reverb
     {
         if (SystemInformation.HighContrast || !window.IsHandleCreated) return;
         const int useImmersiveDarkMode = 20;
+        // Opt in to compositor corners, preserving the native resize frame.
+        if (window is ReverbWindow) {
+            int corner=2, border=dark ? 0x494949 : 0xD4D4D4;
+            DwmSetWindowAttribute(window.Handle,33,ref corner,sizeof(int));
+            DwmSetWindowAttribute(window.Handle,34,ref border,sizeof(int));
+        }
         int enabled = dark ? 1 : 0;
         DwmSetWindowAttribute(window.Handle, useImmersiveDarkMode, ref enabled, sizeof(int));
     }
@@ -130,8 +149,12 @@ sealed partial class Reverb
         motion.Tick+=(_,_)=>{
             long now=Environment.TickCount64;
             if(settle>0 && now>=settle) {
-                if(Math.Abs(distance)>=70)ActionEvent("page",Math.Sign(distance));
-                oldLine=underline;started=now;direction=-Math.Sign(distance);distance=0;settle=0;
+                int step=PageStep(Num(frame!,"pager"),Num(frame!,"pagerCount"),distance);
+                if(step!=0)ActionEvent("page",step);
+                oldLine=underline;
+                travel=DragOffset(distance,Num(frame!,"pager"),Num(frame!,"pagerCount"));
+                started=Reduced?0:now;
+                distance=0;settle=0;
             }
             if(destination>=0) {
                 int diff=destination-lyricOffset;
@@ -164,9 +187,21 @@ sealed partial class Reverb
         Post(new{viewport=new{width=Dp(view.Width),height=Dp(view.Height),dark=SystemColors.Window.GetBrightness()<.5,reduced=Reduced}});
         LayoutScene();
     }
+    // Wheel input is normalized to 52 logical pixels per detent. A single
+    // detent rebounds, two advance. Never send a page beyond the end.
+    static int PageStep(int page,int count,int delta) =>
+        Math.Abs(delta)>=70 && page+Math.Sign(delta)>=0 && page+Math.Sign(delta)<count ? Math.Sign(delta) : 0;
+    static int DragOffset(int delta,int page,int count) {
+        bool edge=page+Math.Sign(delta)<0 || page+Math.Sign(delta)>=count;
+        return -Math.Clamp(delta, -140,140)/(edge?6:2);
+    }
+    static int TabMarker(List<int> centers,int page,int delta) {
+        int neighbor=Math.Clamp(page+Math.Sign(delta),0,centers.Count-1);
+        return centers[page]+(int)Math.Round((centers[neighbor]-centers[page])*Math.Min(1,Math.Abs(delta)/140.0));
+    }
     void Wheel(bool horizontal,int delta) {
         if(horizontal && Num(frame!,"pager")>=0) {
-            distance+=delta;settle=Environment.TickCount64+90;motion.Start();DisplayScene();
+            distance=Math.Clamp(distance+delta,-140,140);started=0;settle=Environment.TickCount64+160;motion.Start();DisplayScene();
         } else if(lyrics!=null && ScaleRect(lyricsBox).Contains(view.PointToClient(Cursor.Position))) {
             manual=Environment.TickCount64+3500;
             destination=-1;
@@ -183,6 +218,7 @@ sealed partial class Reverb
     }
     void Frame(string data) {
         var next=JsonNode.Parse(data)!.AsObject();
+        Traditional=Flag(next,"traditional");
         bool returning=frame!=null && Str(frame,"modal")!="" && Str(next,"modal")=="";
         if(frame!=null && Str(frame,"modal")=="" && Str(next,"modal")!="")
             returnFocus=mainFields.FirstOrDefault(pair=>pair.Value.Widget.Focused).Key;
@@ -190,6 +226,7 @@ sealed partial class Reverb
             CaptionTheme(this, ColorTranslator.FromHtml(Str(next,"toolbar")).GetBrightness() < .5);
         UpdateWidget(next);
         Text=Str(next,"title");
+        if(UpdatePrompt(next))return;
         if(frame!=null)foreach(var row in next["body"]!.AsArray()) {
             if(Str(row!,"type")!="lyrics" || row!["cells"]!=null)continue;
             var old=frame["body"]!.AsArray().First(r=>Str(r!,"token")==Str(row,"token"))!;
@@ -212,14 +249,14 @@ sealed partial class Reverb
                 view.DrawToBitmap(behind,view.ClientRectangle);
             }
             if(Str(next,"modal")=="" || !consent){behind?.Dispose();behind=null;}
-            manual=settle=0;lyricOffset=distance=0;destination=-1;
+            manual=settle=started=0;lyricOffset=distance=0;destination=-1;
             top=frame!=null && Str(frame,"modal")!="" && Str(next,"modal")=="" ? savedTop:0;
             if(frame!=null && Str(next,"modal")!=Str(frame,"modal")) {
                 started=sheetStart=0;
                 if(!Reduced && Str(next,"modal")!="") {sheetStart=Environment.TickCount64;motion.Start();}
             } else if(frame!=null && !Reduced && (Num(next,"pager")<0 || Math.Abs(Num(next,"pager")-Num(frame,"pager"))==1)) {
                 oldLine=underline;
-                direction=Num(next,"pager")<Num(frame,"pager")?-1:1;
+                travel=Num(next,"pager")<Num(frame,"pager")?-76:76;
                 started=Environment.TickCount64;motion.Start();
             }
         }
@@ -244,12 +281,14 @@ sealed partial class Reverb
     }
 
     int Measure(JsonNode c,int width=0) {
-        using var f=new Font(Font.FontFamily,Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")||Flag(c,"strong")?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+        using var f=Typeface(Str(c,"text"),Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")||Flag(c,"strong"));
         var flags=TextFormatFlags.NoPrefix | (width>0?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine);
+        if (width==0 && Str(c,"kind")=="music") flags=MusicTabText;
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
     }
-    int Natural(JsonNode c) => Str(c,"role")=="source"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
+    int Natural(JsonNode c) => Flag(c,"episodeCheck")?26:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(80,Measure(c)+24):
+        Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
         "media"=>Str(c,"role")=="symbol"?36:Str(c,"role")=="art"?52:160, "range" or "search"=>152,
         _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
     };
@@ -263,7 +302,7 @@ sealed partial class Reverb
             cells.Clear();lyrics=null;modal=Rectangle.Empty;
             var side=frame["side"]!.AsArray();
             var foot=frame["footer"]!.AsArray();
-            leftWidth=side.Count>0?208:0;
+            leftWidth=side.Count>0?209:0; // LibraryView.Directory.width plus Divider
             bool shortWindow=h<640;
             if(foot.Count>0)barHeight=shortWindow?66:84;
             reserve=shards.Count==0?0:(int)(barHeight*Math.Pow(Math.Clamp(1-(Environment.TickCount64-fade-650)/320.0,0,1),3));
@@ -273,23 +312,43 @@ sealed partial class Reverb
             if(Flag(frame,"video")){width=w-leftWidth-32;x=leftWidth+16;}
             isPlayer=Str(frame,"modal")=="playerWindow";
             void Fixed(JsonNode? c,int a,int b,int cw,int ch)=>cells.Add((c!,new(a,b,cw,ch),true));
+            bool sharing=Flag(frame,"posterSheet"),assigning=Flag(frame,"trackLists");
+            string login=Str(frame,"login");
             if(Str(frame,"modal")!="") {
-                width=Math.Min(w-32,isPlayer?440:Flag(frame,"queue")?480:610);
-                int height=Math.Min(h-24,isPlayer?700:Flag(frame,"queue")?540:720);
+                width=Math.Min(w-32,login=="netease"?360:login!=""?420:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
+                int height=Math.Min(h-24,login!=""?Num(frame,"loginHeight"):assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
                 modal=new((w-width)/2,(h-height)/2,width,height);
-                y0=modal.Y+12;bottom=modal.Bottom-12;x=modal.X+18;width-=36;pad=0;
+                int inset=login!=""?Num(frame,"loginInset"):12, horizontal=login!=""?inset:18;
+                y0=modal.Y+inset;bottom=modal.Bottom-inset;x=modal.X+horizontal;width-=2*horizontal;pad=0;
             } else {
                 var header=frame["header"]!.AsArray();
                 var nav=header[1]!.AsArray();
-                int n=Math.Clamp((w-440)/Math.Max(1,nav.Count),76,100),a=(w-nav.Count*n)/2;
+                int n=nav.Count==1 && Str(nav[0]!,"kind")=="choice"
+                    ? Math.Clamp(Natural(nav[0]!),100,220)
+                    : Math.Clamp((w-440)/Math.Max(1,nav.Count),76,100);
+                int a=(w-nav.Count*n)/2;
                 for(int i=0;i<nav.Count;i++)Fixed(nav[i],a+i*n,12,n,28);
-                int lead=14;
+                int lead=unifiedTitle?90:14;
                 foreach(var c in header[0]!.AsArray()) {
+                    // Compensate for the WinForms label's internal text inset only.
+                    if (unifiedTitle && Str(c!,"kind")=="label") lead-=2;
                     int size=Str(c!,"kind")=="media"?36:Math.Max(24,a-lead-10);
                     Fixed(c,lead,7,size,36);lead+=size;
                 }
                 var tools=header[2]!.AsArray();
-                for(int i=0;i<tools.Count;i++)Fixed(tools[tools.Count-1-i],w-52-i*40,7,36,36);
+                if(tools.Any(tool=>Flag(tool!,"pickCount") || Str(tool!,"action")=="historyRange")){
+                    var sizes=tools.Select(tool=>Str(tool!,"role")=="symbol"?28:Natural(tool!)).ToArray();
+                    double factor=Math.Min(1,(double)(a-6)/sizes.Sum());
+                    int offset=a+nav.Count*n+2;
+                    for(int i=0;i<tools.Count;i++){
+                        int cw=(int)(sizes[i]*factor);
+                        Fixed(tools[i],offset,11,cw,30);
+                        offset+=cw;
+                    }
+                }else{
+                    int stride=Math.Min(30,(a-6)/Math.Max(1,tools.Count));
+                    for(int i=0;i<tools.Count;i++)Fixed(tools[i],a+nav.Count*n+2+i*stride,11,stride,30);
+                }
                 for(int i=0;i<side.Count;i++)Fixed(side[i],10,64+(int)Math.Round(i*35.5),188,35);
                 var search=frame["search"]!.AsArray();
                 if(search.Count>0){Fixed(search[0],w/2-260,58,477,34);Fixed(search[1],w/2+219,58,40,34);y0+=50;}
@@ -300,18 +359,48 @@ sealed partial class Reverb
                     for(int i=3;i<foot.Count;i++)Fixed(foot[i],w-228+(i-3)*45,mid-19,45,38);
                 }
             }
+            if(assigning)bottom-=48;
             clip=new(x,y0,width,Math.Max(1,bottom-y0));
-            int y=pad;
-            foreach(var row in frame["body"]!.AsArray()) {
+            int y=pad, loginStart=-1;
+            var rows=frame["body"]!.AsArray();
+            bool stackShare=sharing && rows.Any(r=>Str(r!,"type")=="center" &&
+                r!["cells"]!.AsArray().Sum(button=>Natural(button!)+9)-9>width);
+            foreach(var row in rows) {
                 var list=row!["cells"]!.AsArray();
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
+                if(assigning && Str(list[0]!,"action")=="done"){
+                    Fixed(list[0],x,bottom+10,width,34);
+                    continue;
+                }
+                if(assigning && list.Count==2 && (Str(list[1]!,"action") is "close" or "moreActions")){
+                    Fixed(list[0],x,y0,width-36,34);
+                    Fixed(list[1],x+width-32,y0,32,34);
+                    y0+=36;
+                    clip=new(x,y0,width,Math.Max(1,bottom-y0));
+                    continue;
+                }
+                if(stackShare && type=="center") {
+                    int actionWidth=Math.Min(width,list.Max(button=>Natural(button!)));
+                    foreach(var button in list) {
+                        cells.Add((button!,new(x+(width-actionWidth)/2,y,actionWidth,30),false));
+                        y+=36;
+                    }
+                    continue;
+                }
+                if(type=="vinyl"){
+                    y+=Math.Max(16,(clip.Height-390)/2);
+                    cells.Add((list[0]!,new(x+(width-150)/2,y,150,150),false));
+                    y+=174;
+                    continue;
+                }
                 if(type=="channel") {
                     int artSide=Math.Min(180,width/3), startY=y;
                     int infoX=x+artSide+28, infoWidth=width-artSide-28;
                     cells.Add((list[0]!,new(x,y,artSide,artSide),false));
                     for(int index=1;index<=2;index++) {
                         var line=list[index]!;
+                        if(index==2 && Str(line,"text")=="")continue;
                         int linesHeight=Math.Min(Measure(line,infoWidth)+4,Num(line,"size")*(index==1?5:2));
                         cells.Add((line,new(infoX,y,infoWidth,linesHeight),false));
                         y+=linesHeight+12;
@@ -325,7 +414,7 @@ sealed partial class Reverb
                     }
                     y+=40;
                     for(int index=offset;index<list.Count;index++) {
-                        int linesHeight=Measure(list[index]!,infoWidth)+4;
+                        int linesHeight=Math.Min(Measure(list[index]!,infoWidth)+4,(Num(list[index]!,"size")+6)*5);
                         cells.Add((list[index]!,new(infoX,y,infoWidth,linesHeight),false));
                         y+=linesHeight+12;
                     }
@@ -338,7 +427,7 @@ sealed partial class Reverb
                     int height=music?44:34;
                     var sizes=list.Select(i=>Natural(i!)).ToArray();
                     if(music)for(int i=0;i<list.Count;i++)
-                        if(Str(list[i]!,"kind")=="music")sizes[i]=Measure(list[i]!)+14;
+                        if(Str(list[i]!,"kind")=="music")sizes[i]=Measure(list[i]!)+12;
                     if(type=="sectionMenu")sizes[0]=width;
                     if(type=="videoTabs"){Array.Fill(sizes,width/list.Count);height=28;}
                     int left=type=="videoTabs"?x+(width-sizes.Sum())/2:x;
@@ -346,7 +435,8 @@ sealed partial class Reverb
                     else y0+=type=="videoTabs"?16:12;
                     for(int i=0;i<list.Count;i++) {
                         if(music&&(Str(list[i]!,"kind")=="choice"||Str(list[i]!,"role")=="source"))left=x+width-sizes[i];
-                        Fixed(list[i],left,y0,sizes[i],height);
+                        if(Str(list[i]!,"kind")=="music")Fixed(list[i],left,y0+4,sizes[i],height-8);
+                        else Fixed(list[i],left,y0,sizes[i],height);
                         left+=sizes[i];
                     }
                     y0+=height+12;
@@ -357,18 +447,19 @@ sealed partial class Reverb
                 if(type=="siteSearch") {
                     bool clear=list.Count>2 && Flag(list[2]!,"inSearch");
                     int firstAction=clear?3:2;
-                    var trailing=list.Skip(firstAction).Select(i=>Str(i!,"role")=="symbol"?44:Natural(i!)).ToArray();
+                    var trailing=list.Skip(firstAction).Select(i=>Flag(i!,"signedIn")?22:Str(i!,"role")=="symbol"?44:Natural(i!)).ToArray();
                     int fieldWidth=Math.Max(110,width-trailing.Sum()-trailing.Length*10);
-                    searchBox=new(x,y0,fieldWidth,44);
-                    Fixed(list[0],x+8,y0+8,28,28);
-                    Fixed(list[1],x+42,y0+8,fieldWidth-(clear?80:54),28);
-                    if(clear)Fixed(list[2],x+fieldWidth-36,y0+8,28,28);
+                    int inset=Flag(frame,"video")?3:8;
+                    searchBox=new(x,y0,fieldWidth,28+2*inset);
+                    Fixed(list[0],x+inset,y0+inset,28,28);
+                    Fixed(list[1],x+34+inset,y0+inset,fieldWidth-(clear?80:54),28);
+                    if(clear)Fixed(list[2],x+fieldWidth-28-inset,y0+inset,28,28);
                     int accountX=x+fieldWidth;
                     for(int i=0;i<trailing.Length;i++){
                         Fixed(list[i+firstAction],accountX+10,y0,trailing[i],44);
                         accountX+=trailing[i]+10;
                     }
-                    y0+=64;
+                    y0+=Flag(frame,"video")?46:64;
                     clip=new(x,y0,width,Math.Max(1,bottom-y0));
                     continue;
                 }
@@ -414,28 +505,57 @@ sealed partial class Reverb
                 var c=list[0]!;
                 int rh=type=="line" || Str(c,"role")=="row"?64:34;
                 if(Flag(c,"large"))rh=Math.Clamp(clip.Height-330,164,310);
-                else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?288:400;
+                else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?240:stackShare?240:304;
                 else if(Str(c,"kind")=="label"&&list.Count==1)rh=Math.Max(24,Measure(c,width)+4);
                 else if(Flag(c,"multi"))rh=110;
                 else if(list.Any(i=>Flag(i!,"big")))rh=54;
                 else if(type=="single"&&Str(c,"kind")=="range")rh=23;
                 else if(Str(c,"role")=="art")rh=144;
                 bool numbered=c["number"]!=null;
-                if(numbered)rh=Math.Max(54,Num(c,"size")*2+28);
+                bool queueRow=list.Any(i=>Flag(i!,"queueEpisode"));
+                if(c["queueLines"]!=null)rh=Math.Min(rh,Num(c,"queueLines")*(Num(c,"size")+5)+4);
+                if(queueRow){
+                    var episode=list[^1]!;
+                    var lines=episode["lines"]!.AsArray();
+                    var first=lines[0]!;
+                    first["strong"]=true;
+                    int titleHeight=Measure(first)>width-56?2*(Num(first,"size")+6):Num(first,"size")+4;
+                    episode["titleHeight"]=titleHeight;
+                    int subtitle=lines.Count>1?Num(lines[1]!,"size")+7:0;
+                    rh=Math.Max(52,titleHeight+subtitle+8);
+                }
+                if(list.Any(i=>Flag(i!,"channelEpisode")))rh=Math.Max(85,Num(c,"size")*2+59);
+                if(Flag(c,"recentHeading"))rh=Num(c,"size")+6;
+                if(numbered)rh=Math.Max(53,Num(c,"size")*2+27);
                 if(Str(c,"role")=="disclosure")rh=44;
+                bool isDestination=c["destination"]!=null;
+                if(isDestination)rh=Str(c,"destination") switch {"playlist"=>76,"personal"=>60,_=>44};
+                if(assigning && Str(c,"kind")=="check")rh=38;
                 bool video=Flag(c,"video");
                 if(video)rh=Math.Max(42,Num(c,"size")*2+16);
-                int gap=numbered || video?0:isPlayer?5:9,avail=Math.Max(1,width-gap*(list.Count-1));
+                if(login!="") {
+                    if(loginStart<0 && Flag(row,"loginContent"))loginStart=cells.Count;
+                    rh=Num(row,"loginHeight");
+                    if(Str(c,"kind")=="label" && list.Count==1)rh=Math.Max(rh,Measure(c,width));
+                    else if(c["qr"]==null)rh=Math.Max(rh,Num(c,"size")+9);
+                }
+                int gap=numbered || video || login!="" && Str(c,"kind")=="segment"?0:queueRow?12:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
-                if(numbered)Array.Fill(widths,40);
+                if(sharing && Str(c,"kind")=="check")widths[0]=Math.Min(width,Measure(c)+50);
+                if(numbered)for(int i=1;i<list.Count;i++)
+                    widths[i]=Flag(list[i]!,"trackAction") && Str(list[i]!,"action")!="moreActions"?38:40;
                 if(video)Array.Fill(widths,32);
-                if(type=="single")widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?300:width;
-                else if(type!="center") {
+                if(type=="single" && !(sharing && Str(c,"kind")=="check"))widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?(sharing?rh*3/4:300):width;
+                else if(type!="center" && type!="single") {
                     int flex=Array.FindIndex(list.ToArray(),i=>Str(i!,"kind")=="search"||Str(i!,"role")=="row");
                     if(Str(c,"role")=="symbol"&&list.Count>1)flex=1;
                     flex=Math.Max(0,flex);
                     widths[flex]=Math.Max(30,widths[flex]+avail-widths.Sum());
                 }
+                if(type=="single" && Flag(c,"centered") && Str(c,"kind")=="button")
+                    widths[0]=Math.Min(width,Math.Max(120,Natural(c)+20));
+                if(login!="" && Str(c,"kind")=="segment")Array.Fill(widths,avail/list.Count);
+                if(c["qr"]!=null)widths[0]=rh;
                 int sum=widths.Sum();
                 if(sum>avail)for(int i=0;i<widths.Length;i++)widths[i]=Math.Max(1,widths[i]*avail/sum);
                 int pos=x+((type=="single"||type=="center")?(avail-widths.Sum())/2:0);
@@ -446,8 +566,16 @@ sealed partial class Reverb
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
-                y+=rh+(numbered || video?0:isPlayer?3:type=="line"?1:12);
+                y+=rh+(login!=""?Num(row,"loginGap"):numbered || video || isDestination?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
             }
+            if(loginStart>=0 && y<clip.Height) {
+                for(int i=loginStart;i<cells.Count;i++) {
+                    var entry=cells[i];
+                    entry.Rect.Offset(0,(clip.Height-y)/2);
+                    cells[i]=entry;
+                }
+            }
+            WindowButtons(frame);
             requested.IntersectWith(cells.Select(row=>Num(row.Cell,"id")));
             frame["center"]=0;
             top=Math.Clamp(top,0,Math.Max(0,y+pad-clip.Height));
@@ -464,7 +592,9 @@ sealed partial class Reverb
         var visible=new JsonArray();
         sheetOffset=(int)Math.Round(14*Math.Pow(Math.Max(0,1-(Environment.TickCount64-sheetStart)/180.0),3));
         double phase=Math.Pow(Math.Max(0,1-(Environment.TickCount64-started)/160.0),3);
-        int shift=(int)(phase*76*direction)-Math.Clamp(distance,-90,90);
+        int page=Num(frame,"pager");
+        int shift=Reduced?0:(int)Math.Round(phase*travel)+DragOffset(distance,page,Num(frame,"pagerCount"));
+        var centers=new List<int>(3);
         double t=Math.Min(1,(Environment.TickCount64-appear)/320.0);
         int lift=t<1?(int)(barHeight*Math.Exp(-6*t)*Math.Cos(t*5)):0;
         wave=Rectangle.Empty;
@@ -474,10 +604,14 @@ sealed partial class Reverb
             if(shown<4 || r.Width<1)return;
             var d=cell.DeepClone().AsObject();
             d["x"]=r.X;d["y"]=r.Y+offset+sheetOffset;d["w"]=r.Width;d["h"]=shown;d["offset"]=offset;d["full"]=r.Height;
-            if(Str(d,"kind")=="music"&&Flag(d,"selected"))underline=new(r.X+6,r.Bottom,r.Width-12,3);
+            if(Str(d,"kind")=="music"){
+                centers.Add(r.X+r.Width/2);
+                if(Flag(d,"selected"))underline=new(r.X+r.Width/2-14,r.Bottom,28,3);
+            }
             if(Flag(d,"large"))wave=new(r.X-r.Width/7,r.Y,r.Width*9/7,r.Height);
             if(Str(d,"kind") is "media" or "side")MediaRects(d,r.Width,r.Height);
-            if(Flag(d,"needsArt") && requested.Add(Num(d,"id")))Post(new{control=new{id=Num(d,"id"),@event="art"}});
+            if((Flag(d,"needsArt") || Flag(d,"onAppear")) && requested.Add(Num(d,"id")))
+                Post(new{control=new{id=Num(d,"id"),@event=Flag(d,"onAppear")?"appeared":"art"}});
             visible.Add(d);
         }
         foreach(var (c,rect,fixedCell) in cells) {
@@ -493,7 +627,10 @@ sealed partial class Reverb
                 Place(lyrics[i]!,new(r.X,r.Y+(r.Height-52)/2+i*52-lyricOffset,r.Width,52),Math.Max(clip.Top,r.Y),Math.Min(clip.Bottom,r.Bottom));
         }
         ripple.Enabled=!wave.IsEmpty && Flag(frame,"playing") && !Reduced;
-        if(!underline.IsEmpty)underline.Offset((int)((oldLine.IsEmpty?0:oldLine.X-underline.X)*phase-distance*.35),0);
+        if(!underline.IsEmpty && page>=0 && page<centers.Count && !Reduced){
+            underline.X=TabMarker(centers,page,distance)-14;
+            if(!oldLine.IsEmpty)underline.X+=(int)Math.Round((oldLine.X-underline.X)*phase);
+        }
         var spec=new JsonObject{{"fields",visible}};
         foreach(string k in new[]{"ink","toolbar","panel","paper","muted","accent","fill","sidebar","selection","searchFill"})spec[k]=Str(frame,k);
         if(!modal.IsEmpty)spec["paper"]=Str(frame,"panel");
@@ -504,25 +641,39 @@ sealed partial class Reverb
         bool tile=Str(d,"role")=="tile";
         int lead=0;
         if(d["strokes"]!=null){
-            int size=Flag(d,"big")?32:19;
+            int size=Flag(d,"big")?32:Flag(d,"trackAction")?15:19;
             int x=Str(d,"role")=="row"||d["count"]!=null?4:(w-size)/2;
             if(Str(d,"role")=="genre"){x=w-39;size=22;}
             if(Str(d,"role")=="disclosure"){x=w-16;size=16;}
             if(Str(d,"role")=="sidebar"){x=6;size=19;}
-            if(Str(d,"role")=="source"){x=1;size=16;}
+            if(Str(d,"role") is "source" or "scan"){x=1;size=16;}
             if(d["number"]!=null){x=0;size=16;}
+            if(Str(d,"destination")=="personal"){x=0;size=30;}
             d["symbol"]=new JsonArray(x,(h-size)/2,size,size);
-            lead=30;
+            lead=d["destination"]!=null?size+12:30;
         }
         if(d["art"]!=null){
-            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(46,h);
+            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(Str(d,"destination")=="playlist"?60:Flag(d,"channelEpisode")?54:Flag(d,"queueEpisode")?44:46,h);
             d["image"]=new JsonArray(lead,tile?0:(h-side)/2,side,side);
             d["radius"]=Math.Min(Num(d,"radius"),side/2);
-            lead+=side+12;
+            lead+=side+(Flag(d,"channelEpisode")?16:12);
         }
         int index=0;
         foreach(var line in d["lines"]!.AsArray()){
-            if(Flag(d,"video")){
+            if(Str(d,"destination")=="playlist"){
+                int count=d["lines"]!.AsArray().Count>1?64:0;
+                line!["rect"]=index==0?new JsonArray(lead,(h-44)/2,Math.Max(1,w-lead-26-count),44):
+                    new JsonArray(w-26-count,(h-20)/2,count,20);
+            } else if(Flag(d,"queueEpisode")){
+                var lines=d["lines"]!.AsArray();
+                int title=Num(d,"titleHeight"), sub=lines.Count>1?Num(lines[1]!,"size")+7:0;
+                int start=(h-title-sub)/2;
+                line!["rect"]=new JsonArray(lead,index==0?start:start+title+3,Math.Max(1,w-lead),index==0?title:sub-3);
+            } else if(d["destination"]!=null){
+                int step=Math.Max(19,Num(d,"size")+5);
+                int start=(h-step*d["lines"]!.AsArray().Count)/2;
+                line!["rect"]=new JsonArray(lead,start+index*step,Math.Max(1,w-lead-26),step);
+            } else if(Flag(d,"video")){
                 int byline=Math.Min(220,w/3);
                 line!["rect"]=index==0?new JsonArray(0,1,w-byline-10,h-3):new JsonArray(w-byline,(h-20)/2,byline,20);
             } else if(d["number"]!=null) {
@@ -559,25 +710,46 @@ sealed partial class Reverb
             g.FillRectangle(toolbar,0,0,view.Width,Px(52));
             bool footer=frame["footer"]!.AsArray().Count>0;
             using var side=new SolidBrush(C("sidebar"));
-            g.FillRectangle(side,0,Px(52),Px(leftWidth),view.Height-Px(52)-(footer?Px(barHeight):0));
+            if (leftWidth>0) {
+                int height=view.Height-Px(52)-(footer?Px(barHeight):0);
+                g.FillRectangle(side,0,Px(52),Px(leftWidth-1),height);
+                using var edge=new SolidBrush(Color.FromArgb(26,C("ink")));
+                g.FillRectangle(edge,Px(leftWidth-1),Px(52),Px(leftWidth)-Px(leftWidth-1),height);
+            }
             if(footer){
                 using var divider=new SolidBrush(Color.FromArgb(26,C("ink")));
                 g.FillRectangle(divider,0,view.Height-Px(barHeight+1),view.Width,Px(1));
             }
             if(!searchBox.IsEmpty){
                 g.SmoothingMode=SmoothingMode.AntiAlias;
+                var previous=g.PixelOffsetMode;
+                g.PixelOffsetMode=PixelOffsetMode.Half;
                 var field=ScaleRect(searchBox);
-                using var shape=MediaCell.Round(field.X,field.Y,field.Width,field.Height,Px(14));
-                using var brush=new SolidBrush(C("searchFill"));
-                g.FillPath(brush,shape);
+                using var shape=MediaCell.Round(field.X,field.Y,field.Width,field.Height,Px(Flag(frame,"video")?8:14));
+                if(Flag(frame,"video")){
+                    using var outline=new Pen(Color.FromArgb(89,C("muted")),Px(1));
+                    g.DrawPath(outline,shape);
+                } else {
+                    using var brush=new SolidBrush(C("searchFill"));
+                    g.FillPath(brush,shape);
+                }
+                g.PixelOffsetMode=previous;
             }
         }
         using var tint=new SolidBrush(C("accent"));
         Effects(g,C("accent"));
-        if(!underline.IsEmpty)g.FillRectangle(tint,ScaleRect(underline));
+        if(!underline.IsEmpty){
+            var mark=ScaleRect(underline);
+            using var stroke=MediaCell.Round(mark.X,mark.Y,mark.Width,mark.Height,mark.Height/2f);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            var previous=g.PixelOffsetMode;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
+            g.FillPath(tint,stroke);
+            g.PixelOffsetMode=previous;
+        }
     }
 
-    static Bitmap PaintPicture(JsonElement item){
+    Bitmap PaintPicture(JsonElement item){
         if(item.ValueKind==JsonValueKind.Array){
             int count=item.GetArrayLength(),size=(count+8)*6;
             var code=new Bitmap(size,size);
@@ -594,24 +766,9 @@ sealed partial class Reverb
             }
             return code;
         }
-        var image=new Bitmap(1080,1440);
-        using var g=Graphics.FromImage(image);
-        g.Clear(Color.FromArgb(250,246,235));
-        using var cover=Image.FromFile(Path.Combine(AppContext.BaseDirectory,"ui","mountain_echo.jpg"));
-        g.DrawImage(cover,new Rectangle(0,0,1080,585),new Rectangle(0,cover.Height/5,cover.Width,cover.Height/2),GraphicsUnit.Pixel);
-        void Write(string text,int y,int size,int height,Brush color){
-            using var f=new Font(SystemFonts.DefaultFont.FontFamily,size*3,GraphicsUnit.Pixel);
-            g.DrawString(text,f,color,new RectangleF(90,y*3,900,height*3));
-        }
-        string Get(string k)=>item.GetProperty(k).GetString()!;
-        Write(Get("time"),20,14,28,Brushes.Wheat);
-        Write(Get("quote"),208,15,143,Brushes.DarkSlateGray);
-        Write(Get("title"),Get("quote")==""?220:356,18,48,Brushes.DarkSlateGray);
-        Write(Get("author"),411,13,24,Brushes.DarkSlateGray);
-        if(item.GetProperty("credit").GetBoolean())Write("Reverb",448,12,21,Brushes.DarkSlateGray);
-        return image;
+        return SharePoster(item);
     }
-    static string Poster(string data){
+    string Poster(string data){
         using var doc=JsonDocument.Parse(data);
         using var image=PaintPicture(doc.RootElement);
         using var ms=new MemoryStream();

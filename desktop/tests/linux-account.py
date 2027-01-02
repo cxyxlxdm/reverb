@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -84,6 +85,36 @@ def verify():
     return 'persistent'
 
 
+def sms():
+    if name != 'bilibili' or sys.stdin.isatty():
+        return 'cancelled'
+    auth = Login(vault)
+    flow = secrets.token_hex(16)
+
+    def step(cmd, **fields):
+        return auth.run(json.dumps(dict(provider=name, cmd=cmd, flow=flow, **fields)))
+
+    print('ready', flush=True)
+    tel = input()
+    if not (tel.isascii() and tel.isdecimal() and len(tel) == 11 and tel.startswith('1') and tel[1] >= '3'):
+        return 'cancelled'
+    challenge = step('sms-begin')
+    if not challenge.startswith('{'):
+        return challenge
+    # Only public challenge parameters go to the local browser helper.
+    print(challenge, flush=True)
+    proof = json.loads(input())
+    if not proof:
+        return 'verify-failed'
+    result = step('sms-send', tel=tel, **proof)
+    if result != 'sent':
+        return result
+    while result in ('sent', 'wrong-code'):
+        print(result, flush=True)
+        result = step('sms-code', code=input())
+    return verify() if result == 'saved' else result
+
+
 def run():
     qr = Login(vault)
     def send(cmd):
@@ -108,7 +139,9 @@ if sys.argv[2:] == ['restore']:
 if sys.argv[2:] == ['play']:
     sys.exit(0 if interop() else 1)
 try:
-    status = run()
+    status = sms() if sys.argv[2:] == ['sms'] else run()
+except EOFError:
+    status = 'cancelled'
 except Exception:
     status = 'network-error'
 finally:

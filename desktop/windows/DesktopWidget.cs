@@ -186,7 +186,7 @@ sealed partial class Reverb
             }
             foreach (string key in new[]{"title","show","time"}) {
                 bool title=key=="title";
-                using var font=new Font(Font.FontFamily,Px(layout[key][4]),title?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+                using var font=Typeface(Str(card,key),Px(layout[key][4]),title);
                 var flags=TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding;
                 flags|=title && Str(card,"size")!="strip"?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter;
                 var box=Box(key);

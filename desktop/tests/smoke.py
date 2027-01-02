@@ -56,12 +56,44 @@ def title(pid):
                           capture_output=True, text=True).stdout
 
 
-def exercise_controls(pid, media=False):
+def swipe(pid, marker):
+    # Use the OS event queue, including WinForms' message filter.
+    sign = -1 if marker == "BACK" else 1
+    count = 1 if marker == "SHORT" else 2
+    title = "TEST-SWIPE-" + marker
+    if not WINDOWS:
+        window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                                          "--name", "^" + title + "$"], text=True).split()[0]
+        subprocess.run(["xdotool", "windowfocus", "--sync", window, "mousemove", "--window", window, "510", "320",
+                        "keydown", "Shift_L", "click", "--repeat", str(count), "--delay", "35",
+                        "5" if sign > 0 else "4", "keyup", "Shift_L"], check=True, timeout=5)
+        return
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = w.HWND
+    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    user.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    window = user.FindWindowW(None, title)
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    assert window and owner.value == pid
+    for _ in range(count):
+        assert user.PostMessageW(window, 0x20E, (sign * 120 & 65535) << 16, 0)
+        time.sleep(.035)
+
+
+def exercise_controls(pid, media=False, entry=None):
     # Find real child widgets on the isolated test desktop.
-    marker = "TEST-MEDIA" if media else "TEST-CONTROLS"
+    marker = "TEST-ENTRY-"+entry if entry else "TEST-MEDIA" if media else "TEST-CONTROLS"
+    digits = "13000000000" if entry=="PHONE" else "111111"
     if not WINDOWS:
         window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
                                           "--name", "^" + marker + "$"], text=True).split()[0]
+        if entry:
+            subprocess.run(["xdotool","windowfocus","--sync",window,"type","--delay","35",digits],
+                           check=True,timeout=5)
+            return
         geometry = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", window], text=True)
         bounds = dict(line.split("=", 1) for line in geometry.splitlines())
         width, height = int(bounds["WIDTH"]), int(bounds["HEIGHT"])
@@ -104,10 +136,18 @@ def exercise_controls(pid, media=False):
             elif not media:
                 # Border and caption height differ on the two Windows runners.
                 # Get the topmost button row, independent of the media rows below.
-                buttons.append((rect.top, rect.left, hwnd))
+                if rect.right-rect.left >= 65:
+                    buttons.append((rect.top, rect.left, hwnd))
         return True
     user.EnumChildWindows(w.HWND(window), visit, 0)
     user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    if entry:
+        assert len(edits)==1
+        if entry=="CODE":
+            assert user.SendMessageW(edits[0],0xd2,0,0)!=0, "SMS code must be masked"
+        for digit in digits:
+            user.SendMessageW(edits[0],0x102,ord(digit),1)
+        return
     if media:
         # The title is the only wide button below the progress strip.
         wide = [hwnd for width, hwnd in buttons if 210 < width < bounds.right-bounds.left-70]
@@ -124,7 +164,25 @@ def exercise_controls(pid, media=False):
     user.SendMessageW(max(buttons)[1], 0xf5, 0, 0)  # BM_CLICK
 
 
-def drag_navigation(pid, window):
+def drag_queue(pid):
+    if WINDOWS:
+        import ctypes
+        from ctypes import wintypes as w
+        user=ctypes.windll.user32
+        user.FindWindowW.restype=w.HWND
+        drag_rows(pid, user.FindWindowW(None, "TEST-QUEUE-DRAG"), queue=True)
+        return
+    window=subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                                    "--name", "^TEST-QUEUE-DRAG$"], text=True).split()[0]
+    # 100% text, full sidebar, first to third 52-point row.
+    move=["mousemove","--window",window,"480"]
+    cmd=["xdotool","windowfocus","--sync",window,*move,"260","mousedown","1"]
+    for y in range(270,371,10):
+        cmd.extend([*move,str(y),"sleep","0.05"])
+    subprocess.run([*cmd,"mouseup","1"],check=True,timeout=5)
+
+
+def drag_rows(pid, window, queue=False):
     """Exercise actual OLE drag/drop on the interactive x64 CI desktop."""
     import ctypes
     from ctypes import wintypes as w
@@ -143,9 +201,9 @@ def drag_navigation(pid, window):
     def visit(hwnd, _):
         text = ctypes.create_unicode_buffer(64)
         user.SendMessageW(hwnd, 0x000d, len(text), ctypes.addressof(text))  # WM_GETTEXT
-        if text.value == "☰":
-            r = w.RECT()
-            user.GetWindowRect(hwnd, ctypes.byref(r))
+        r = w.RECT()
+        user.GetWindowRect(hwnd, ctypes.byref(r))
+        if (queue and r.bottom-r.top==52 and r.right-r.left>220) or (not queue and text.value=="☰"):
             handles.append(((r.top + r.bottom) // 2, (r.left + r.right) // 2))
         return True
 
@@ -153,6 +211,7 @@ def drag_navigation(pid, window):
     assert len(handles) == 3, handles
     handles.sort()
     first, x = handles[0]
+    if queue:x = handles[-1][1]
     last = handles[-1][0]
     for y in (first, last):
         target = user.WindowFromPoint(w.POINT(x, y))
@@ -315,6 +374,17 @@ def run(app, stage):
             time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
+            if "TEST-ENTRY-" in status:
+                entry=status.split("TEST-ENTRY-")[1].split()[0]
+                if entry not in clicked:
+                    time.sleep(.2)
+                    exercise_controls(proc.pid,entry=entry)
+                    clicked.add(entry)
+            if "TEST-SWIPE-" in status:
+                marker = status.split("TEST-SWIPE-")[1].split()[0]
+                if marker not in clicked:
+                    swipe(proc.pid, marker)
+                    clicked.add(marker)
             if "TEST-WIDGET-" in status:
                 action = status.split("TEST-WIDGET-")[1].split()[0]
                 if action not in clicked:
@@ -332,8 +402,12 @@ def run(app, stage):
                 time.sleep(.48)
                 exercise_controls(proc.pid, True)
                 expanded = True
+            if "TEST-QUEUE-DRAG" in status and not dragged:
+                time.sleep(.45)
+                drag_queue(proc.pid)
+                dragged=True
             if "TEST-DRAG" in status and not dragged and WINDOWS and os.getenv("GITHUB_ACTIONS"):
-                drag_navigation(proc.pid, settings_window)
+                drag_rows(proc.pid, settings_window)
                 dragged = True
             if "TEST-PREFERENCES" in status and not selected:
                 settings_window = choose_theme(proc.pid)
@@ -614,3 +688,31 @@ if __name__ == "__main__":
         assert json.loads(library.read_text(encoding="utf8"))["prefs"]["theme"] == "light"
 
         widget_tests(app, original, headless)
+
+        checks = (BASE / "tests/parity.js").read_text(encoding="utf8")
+        profile = Path(os.environ["REVERB_TEST_PROFILE"])
+        profile.mkdir(parents=True, exist_ok=True)
+        for stage in ("modes", "following", "poster-song", "poster-lyrics", "poster-scaled"):
+            (app / "ui/model.cjs").write_text(original + "\n" + checks.replace("PARITY_STAGE", stage), encoding="utf8")
+            run(app, stage)
+            if os.getenv("GITHUB_ACTIONS") and stage.startswith("poster-"):
+                shutil.copyfile(profile / (stage + ".png"), BASE / "build" / (stage + "-export.png"))
+
+        checks = (BASE / "tests/destinations.js").read_text(encoding="utf8")
+        for stage in ("bili-search", "bili-creator", "bili-uploads", "bili-parts", "music-recommended",
+                      "music-cloud", "music-search", "music-lists", "music-mine", "music-history"):
+            test = checks.replace("DESTINATION_STAGE", stage)
+            (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
+            run(app, stage)
+
+        checks = (BASE / "tests/interaction.js").read_text(encoding="utf8")
+        for stage in ("queue-library", "queue-sheet", "queue-stop", "channel-detail", "channel-pick", "list-inbox", "list-favorites", "list-downloads", "list-recent",
+                      "local-empty", "bili-login", "music-login", "bili-sms", "bili-refused", "bili-code"):
+            test = checks.replace("INTERACTION_STAGE", stage)
+            if stage=="queue-library" and (not WINDOWS or
+                    os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH")=="X64"):
+                test="const nativeQueueDrag=true;\n"+test
+            if stage=="bili-code":
+                test="const nativeSmsInput=true;\n"+test
+            (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
+            run(app, stage)

@@ -8,7 +8,7 @@ import cairo
 import gi
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gtk, Gdk, Pango, PangoCairo, GLib
-from media_controls import Artwork, MediaCell, rounded
+from media_controls import Artwork, MediaCell, rounded, typeface, select_script, font_stack
 
 
 def window_motion(window):
@@ -51,7 +51,7 @@ def color(ctx, value, alpha=1):
     ctx.set_source_rgba(rgba.red, rgba.green, rgba.blue, alpha)
 
 
-def paint_picture(ctx, item, w, h):
+def paint_picture(ctx, item, w, h, artwork):
     if 'qr' in item:
         rows = item['qr']
         unit = max(1, min(w, h)//(len(rows)+8))
@@ -67,39 +67,188 @@ def paint_picture(ctx, item, w, h):
         return
     data = item['poster']
     ctx.scale(w/360, h/480)
-    color(ctx, '#faf6eb')
+    song, lyrics = data['layout'] == 'song', data['layout'] == 'lyrics'
+    ink, sub, gold = ('#ffffff', '#a6d6cc', '#e9c779') if song or lyrics else ('#183f41', '#55706a', '#e9c779')
+    color(ctx, '#0e1416' if song or lyrics else '#faf6eb')
     ctx.paint()
-    cover = Artwork().local['fallback']
-    ctx.save()
-    ctx.rectangle(0, 0, 360, 195)
-    ctx.clip()
-    ctx.scale(360/cover.get_width(), 360/cover.get_height())
-    Gdk.cairo_set_source_pixbuf(ctx, cover, 0, -75)
-    ctx.paint()
-    ctx.restore()
-    for value, y, size, height in [(data['time'], 20, 14, 28), (data['quote'], 208, 15, 143),
-                                   (data['title'], 356 if data['quote'] else 220, 18, 48),
-                                   (data['author'], 411, 13, 24), ('Reverb' if data['credit'] else '', 448, 12, 21)]:
+
+    def picture(key, x, y, width, height, radius=0):
+        pix = artwork.image(key)
+        iw, ih = pix.get_width(), pix.get_height()
+        scale = max(width/iw, height/ih)
+        ctx.save()
+        if radius:
+            rounded(ctx, x, y, width, height, radius)
+        else:
+            ctx.rectangle(x, y, width, height)
+        ctx.clip()
+        ctx.translate(x+(width-iw*scale)/2, y+(height-ih*scale)/2)
+        ctx.scale(scale, scale)
+        Gdk.cairo_set_source_pixbuf(ctx, pix, 0, 0)
+        ctx.paint()
+        ctx.restore()
+
+    def text(value, x, y, width, height, size, tone, bold=False, center=False, minimum=0):
+        if not value:
+            return
         layout = PangoCairo.create_layout(ctx)
-        font = Pango.FontDescription()
-        font.set_absolute_size(size * Pango.SCALE)
-        layout.set_font_description(font)
-        layout.set_width(300 * Pango.SCALE)
-        layout.set_height(height * Pango.SCALE)
-        layout.set_ellipsize(Pango.EllipsizeMode.END)
+        layout.set_width(width*Pango.SCALE)
         layout.set_wrap(Pango.WrapMode.WORD_CHAR)
         layout.set_text(value, -1)
-        color(ctx, '#ffedbd' if y == 20 else '#183f41')
-        ctx.move_to(30, y)
+        if center:
+            layout.set_alignment(Pango.Alignment.CENTER)
+        for pt in range(size, (minimum or size)-1, -1):
+            layout.set_font_description(typeface(pt, bold))
+            if layout.get_pixel_size()[1] <= height:
+                break
+        layout.set_height(height*Pango.SCALE)
+        layout.set_ellipsize(Pango.EllipsizeMode.END)
+        color(ctx, tone)
+        ctx.save()
+        ctx.rectangle(x, y, width, height)
+        ctx.clip()
+        ctx.move_to(x, y+max(0, (height-layout.get_pixel_size()[1])/2))
         PangoCairo.show_layout(ctx, layout)
+        ctx.restore()
+
+    if song:
+        bg = cairo.LinearGradient(0, 0, 360, 480)
+        bg.add_color_stop_rgb(0, .10, .22, .22)
+        bg.add_color_stop_rgb(1, .05, .08, .09)
+        ctx.set_source(bg)
+        ctx.paint()
+        for r, tone in ((109, '#000000'), (39, gold), (4, '#000000')):
+            color(ctx, tone)
+            ctx.arc(218, 164, r, 0, math.tau)
+            ctx.fill()
+        color(ctx, '#242628')
+        ctx.set_line_width(.7)
+        for r in range(47, 108, 3):
+            ctx.arc(218, 164, r, 0, math.tau)
+            ctx.stroke()
+        picture(data['cover'], 34, 64, 200, 200, 14)
+        text(data['title'], 20, 287, 320, 57, 20, ink, True, True)
+        text(data['author'], 20, 348, 320, 44, 15, sub, center=True)
+    elif lyrics:
+        picture(data['cover'], 0, 0, 360, 160)
+        fade = cairo.LinearGradient(0, 65, 0, 160)
+        fade.add_color_stop_rgba(0, .055, .078, .086, 0)
+        fade.add_color_stop_rgba(1, .055, .078, .086, 1)
+        ctx.set_source(fade)
+        ctx.rectangle(0, 65, 360, 96)
+        ctx.fill()
+        text('“', 22, 120, 65, 74, 56, gold, True)
+        text(data['quote'], 30, 181, 300, 148, 21, ink, minimum=10)
+        color(ctx, gold)
+        ctx.rectangle(30, 339, 28, 1.5)
+        ctx.fill()
+        text(data['title'], 30, 349, 300, 39, 15, sub, True)
+        text(data['author'], 30, 390, 300, 20, 13, ink)
+    else:
+        picture(data['cover'], 0, 0, 360, 195)
+        if data['time']:
+            color(ctx, '#0a2628', .61)
+            rounded(ctx, 20, 18, 90, 28, 14)
+            ctx.fill()
+            text(data['time'], 20, 18, 90, 28, 14, 'white', center=True)
+        quote = data['quote']
+        text(quote, 30, 209, 300, 109, 17, ink, minimum=10)
+        text(data['title'], 30, 322 if quote else 228, 300, 54 if quote else 88, 17 if quote else 22, ink, True)
+        text(data['author'], 30, 378 if quote else 322, 300, 29, 14, sub)
+    if data['credit']:
+        picture('guide', 20, 428, 36, 36, 8)
+        text('余音 · Reverb', 64, 426, 210, 21, 13, ink, True)
+        text(data['scan'], 64, 447, 210, 18, 11, sub)
+        ctx.save()
+        ctx.translate(280, 416)
+        ctx.scale(1/3, 1/3)
+        ctx.rectangle(0, 0, 180, 180)
+        ctx.clip()
+        paint_picture(ctx, {'qr': data['code']}, 180, 180, artwork)
+        ctx.restore()
 
 
-def poster(data):
+def poster(data, artwork, copy=False):
     image = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1080, 1440)
-    paint_picture(cairo.Context(image), {'poster': data}, 1080, 1440)
+    paint_picture(cairo.Context(image), {'poster': data}, 1080, 1440, artwork)
+    if copy:
+        clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        clipboard.set_image(Gdk.pixbuf_get_from_surface(image, 0, 0, 1080, 1440))
+        clipboard.store()
+        return 'ok'
     stream = io.BytesIO()
     image.write_to_png(stream)
     return base64.b64encode(stream.getvalue()).decode()
+
+
+
+def zoom_window(window):
+    if window.is_maximized():
+        window.unmaximize()
+    else:
+        window.maximize()
+
+
+def make_window_buttons(window):
+    buttons = []
+    hovered = False
+    dim = False
+
+    def activation(*_):
+        nonlocal dim
+        dim = not window.is_active()
+        for button in buttons:
+            button.queue_draw()
+    window.connect("notify::is-active",activation)
+
+    def hover(_, event):
+        nonlocal hovered
+        hovered = event.type == Gdk.EventType.ENTER_NOTIFY
+        for button in buttons:
+            button.queue_draw()
+
+    def paint(button, cr, index):
+        rgb = [(255,95,87),(255,189,46),(40,200,64)][index]
+        if dim and not hovered:
+            level=92 if button.get_style_context().get_color(Gtk.StateFlags.NORMAL).red>.6 else 202
+            rgb=(level,level,level)
+        cr.translate(button.get_allocated_width()/2-10, button.get_allocated_height()/2-10)
+        cr.new_path()
+        cr.arc(10,10,6,0,math.tau)
+        cr.set_source_rgb(*(c/255 for c in rgb))
+        cr.fill_preserve()
+        cr.set_line_width(.75)
+        cr.set_source_rgba(0,0,0,.14)
+        cr.stroke()
+        if hovered or button.has_visible_focus():
+            cr.set_source_rgba(0,0,0,.65)
+            cr.set_line_width(1.3)
+            if index == 0:
+                cr.move_to(7,7); cr.line_to(13,13)
+                cr.move_to(13,7); cr.line_to(7,13)
+            elif index == 1:
+                cr.move_to(6,10); cr.line_to(14,10)
+            else:
+                a,b=(9,5) if window.is_maximized() else (7,12)
+                cr.move_to(a,a); cr.line_to(a,b); cr.line_to(b,a); cr.close_path()
+                cr.move_to(20-a,20-a); cr.line_to(20-a,20-b); cr.line_to(20-b,20-a); cr.close_path()
+                cr.fill()
+            cr.stroke()
+        return True
+
+    css = Gtk.CssProvider()
+    css.load_from_data(b"button { min-width:20px; min-height:20px; margin:0; padding:0; border:0; }")
+    for i, action in enumerate((window.close, window.iconify, lambda: zoom_window(window))):
+        button = Gtk.Button(valign=Gtk.Align.CENTER)
+        button.set_size_request(20,20)
+        button.bounds = (16+i*20,16,20,20)
+        button.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        button.connect("draw", paint, i)
+        button.connect("enter-notify-event", hover)
+        button.connect("leave-notify-event", hover)
+        button.connect("clicked", lambda _, fn=action: fn())
+        buttons.append(button)
+    return buttons
 
 
 class MainControls(Gtk.Overlay):
@@ -112,6 +261,8 @@ class MainControls(Gtk.Overlay):
         self.fields, self.requested = {}, set()
         self.updating = False
         self.spec = None
+        self.prompt = None
+        self.prompt_id = 0
         self.return_focus = None
         self.width = self.height = 0
         self.wave = self.underline = None
@@ -132,11 +283,28 @@ class MainControls(Gtk.Overlay):
         self.view.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK | Gdk.EventMask.BUTTON_PRESS_MASK)
         self.view.connect("scroll-event", self.wheel, None)
         self.view.connect("button-press-event", self.outside)
-        self.distance = self.tick = self.settle = 0
+        self.travel = self.distance = self.tick = self.settle = 0
         settings = Gtk.Settings.get_default()
         self.reduced = not settings.get_property("gtk-enable-animations")
         signal = settings.connect("notify::gtk-enable-animations", self.motion_setting)
         self.connect("destroy", lambda *_: settings.disconnect(signal))
+
+    def attach_titlebar(self, window):
+        self.window_buttons = []
+        if "highcontrast" in Gtk.Settings.get_default().get_property("gtk-theme-name").lower():
+            return
+        # Client-side decorations keep the compositor's resize handles and
+        # shadow. The actual title and navigation live in the same 52 px.
+        header = Gtk.Box()
+        header.set_no_show_all(True)
+        style = Gtk.CssProvider()
+        style.load_from_data(b"* { min-height:0; padding:0; border:0; margin:0; }")
+        header.get_style_context().add_provider(style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        window.set_titlebar(header)
+        header.hide()
+        self.window_buttons = make_window_buttons(window)
+        for button in self.window_buttons:
+            self.add_overlay(button)
 
     def motion_setting(self, settings, _):
         self.reduced = not settings.get_property("gtk-enable-animations")
@@ -149,6 +317,15 @@ class MainControls(Gtk.Overlay):
             self.layout()
 
     def outside(self, _, e):
+        if self.spec and not self.spec['modal'] and e.y<52 and self.window_buttons:
+            window = self.get_toplevel()
+            if e.button==1 and e.type==Gdk.EventType.DOUBLE_BUTTON_PRESS:
+                zoom_window(window)
+            elif e.button==1:
+                window.begin_move_drag(1,int(e.x_root),int(e.y_root),e.time)
+            elif e.button==3:
+                window.get_window().show_window_menu(e)
+            return True
         if self.spec and self.spec['modal'] and not self.inside(e.x, e.y, self.box):
             self.send(dict(id=0, event="escape"))
 
@@ -166,7 +343,106 @@ class MainControls(Gtk.Overlay):
         if self.spec:
             self.layout()
 
+    def update_prompt(self, spec):
+        request=spec.get("prompt")
+        key=request["id"] if request else 0
+        if key==self.prompt_id:
+            return bool(key)
+        self.prompt_id=key
+        if self.prompt:
+            self.prompt.destroy()
+            self.prompt=None
+        if not request:
+            return False
+        dialog=Gtk.Dialog(title=request["title"], transient_for=self.get_toplevel(),
+                          modal=True, destroy_with_parent=True)
+        self.prompt=dialog
+        dialog.set_resizable(False)
+        dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
+        dialog.set_border_width(12)
+        system='highcontrast' in Gtk.Settings.get_default().get_property('gtk-theme-name').lower()
+        if not system:
+            # A real GTK titlebar keeps the alert movable and visible without
+            # relying on a separate window manager to paint the caption.
+            titlebar=Gtk.HeaderBar(title=request["title"],show_close_button=False)
+            titlebar.set_has_subtitle(False)
+            titlebar.set_size_request(-1,44)
+            dialog.set_titlebar(titlebar)
+            titlebar.show()
+            theme=Gtk.CssProvider()
+            panel=spec.get('panel','#ffffff')
+            ink=spec.get('ink','#292929')
+            theme.load_from_data(f"""
+                headerbar {{background:{panel};border:none;box-shadow:none;padding:0 12px;
+                    min-height:44px;color:{ink};text-shadow:none;}}
+                window {{background:{panel};color:{ink};border:none;box-shadow:none;}}
+                """.encode())
+            for w in (dialog,titlebar,dialog.get_content_area()):
+                w.get_style_context().add_provider(theme,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            heading=Gtk.Label(label=request["title"])
+            heading.set_line_wrap(True)
+            heading.set_max_width_chars(38)
+            heading.set_justify(Gtk.Justification.CENTER)
+            attributes=Pango.AttrList()
+            attributes.insert(Pango.attr_font_desc_new(typeface(round(15*spec["scale"]),True)))
+            heading.set_attributes(attributes)
+            titlebar.set_custom_title(heading)
+            heading.show()
+        content=dialog.get_content_area()
+        content.set_spacing(16)
+        content.set_size_request(320,-1)
+        cancel=dialog.add_button(request["cancel"],Gtk.ResponseType.CANCEL)
+        ok=dialog.add_button(request["ok"],Gtk.ResponseType.OK)
+        for button in (cancel,ok):
+            button.set_use_underline(False)
+            button.set_size_request(104,32)
+        entry=None
+        if "value" in request:
+            entry=Gtk.Entry()
+            entry.set_max_length(request["limit"])
+            entry.set_text(request["value"])
+            entry.get_accessible().set_name(request["title"])
+            entry.connect("changed",lambda field:ok.set_sensitive(bool(field.get_text().strip())))
+            ok.set_sensitive(bool(entry.get_text().strip()))
+            entry.set_activates_default(True)
+            content.pack_start(entry,False,False,10)
+            dialog.set_default_response(Gtk.ResponseType.OK)
+            ok.get_style_context().add_class("suggested-action")
+        else:
+            label=Gtk.Label(label=request["message"],xalign=0)
+            label.set_line_wrap(True)
+            label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+            label.set_max_width_chars(42)
+            content.pack_start(label,False,False,10)
+            ok.get_style_context().add_class("destructive-action")
+            dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        css=Gtk.CssProvider()
+        css.load_from_data(("* {font-family:"+font_stack()+";"
+                            "font-size:%dpx;}" % round(13*spec["scale"])).encode())
+        for w in (cancel.get_child(),ok.get_child(),entry or label):
+            w.get_style_context().add_provider(css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        def respond(widget,response):
+            if self.prompt is not widget:
+                return
+            self.prompt=None
+            value=None
+            if response==Gtk.ResponseType.OK and ok.get_sensitive():
+                value=entry.get_text() if entry else ""
+            widget.destroy()
+            self.send(dict(id=key,event="prompt",value=value))
+        dialog.connect("response",respond)
+        dialog.show_all()
+        if entry:
+            entry.grab_focus()
+            entry.select_region(0,-1)
+        else:
+            cancel.grab_focus()
+        return True
+
     def frame(self, spec):
+        select_script(spec.get("traditional",False))
+        if self.update_prompt(spec):
+            return
         prev = self.spec
         for row in spec['body']:
             if row['type']=='lyrics' and row['cells'] is None:
@@ -189,6 +465,10 @@ class MainControls(Gtk.Overlay):
                 self.animate()
         if changed:
             self.old_line=self.underline
+            self.start=0
+            if self.settle:
+                GLib.source_remove(self.settle)
+                self.settle=0
             self.manual = self.lyric_top = self.distance = 0
             self.destination = None
             self.top = self.saved_top if prev and prev["modal"] and not spec["modal"] else 0
@@ -199,7 +479,7 @@ class MainControls(Gtk.Overlay):
                     self.animate()
             elif prev and not self.reduced and (spec['pager'] < 0 or abs(spec['pager'] - prev['pager']) == 1):
                 self.start = time.monotonic()
-                self.direction = -1 if spec['pager']<prev['pager'] else 1
+                self.travel = -76 if spec['pager']<prev['pager'] else 76
                 self.animate()
         if not prev or not spec['modal'] or spec['modal']=='privacy':
             self.behind=None
@@ -253,10 +533,11 @@ class MainControls(Gtk.Overlay):
         if event.state & Gdk.ModifierType.SHIFT_MASK:
             dx,dy=dy,0
         if abs(dx)>abs(dy) and self.spec['pager']>=0:
-            self.distance += dx*52
+            self.start=0
+            self.distance=max(-140,min(140,self.distance+dx*52))
             if self.settle:
                 GLib.source_remove(self.settle)
-            self.settle=GLib.timeout_add(90,self.finish_swipe)
+            self.settle=GLib.timeout_add(160,self.finish_swipe)
             self.display()
             return True
         x,y = widget.translate_coordinates(self.view,int(event.x),int(event.y)) or (0,0)
@@ -269,15 +550,26 @@ class MainControls(Gtk.Overlay):
             self.adjust.set_value(self.top+dy*52)
         return True
 
+    def within_pages(self, delta):
+        return 0 <= self.spec['pager']+(1 if delta>0 else -1) < self.spec['pagerCount']
+
+    def drag_offset(self, delta):
+        return -int(delta/(2 if self.within_pages(delta) else 6))
+
+    @staticmethod
+    def tab_marker(centers, page, delta):
+        neighbor=max(0,min(len(centers)-1,page+(1 if delta>0 else -1)))
+        return centers[page]+round((centers[neighbor]-centers[page])*min(1,abs(delta)/140))
+
     def finish_swipe(self):
         self.settle=0
         delta,self.distance=self.distance,0
-        if abs(delta)>=70:
+        if abs(delta)>=70 and self.within_pages(delta):
             self.send(dict(id=0,event="page",value=1 if delta>0 else -1))
         if not self.reduced:
             self.start=time.monotonic()
             self.old_line=self.underline
-            self.direction=-max(-1,min(1,delta/90))
+            self.travel=self.drag_offset(delta)
             self.animate()
         self.display()
         return False
@@ -364,13 +656,24 @@ class MainControls(Gtk.Overlay):
             color(ctx,s['toolbar'])
             ctx.rectangle(0,0,self.width,52)
             ctx.fill()
-            color(ctx,s['sidebar'])
-            ctx.rectangle(0,52,self.left,self.height-52-(self.bar_height if s['footer'] else 0))
-            ctx.fill()
-            if self.search_box:
-                color(ctx,s['searchFill'])
-                rounded(ctx,*self.search_box,14)
+            if self.left:
+                height=self.height-52-(self.bar_height if s['footer'] else 0)
+                color(ctx,s['sidebar'])
+                ctx.rectangle(0,52,self.left-1,height)
                 ctx.fill()
+                color(ctx,s['ink'],.10)
+                ctx.rectangle(self.left-1,52,1,height)
+                ctx.fill()
+            if self.search_box:
+                if s['video']:
+                    color(ctx,s['muted'],.35)
+                    rounded(ctx,*self.search_box,8)
+                    ctx.set_line_width(1)
+                    ctx.stroke()
+                else:
+                    color(ctx,s['searchFill'])
+                    rounded(ctx,*self.search_box,14)
+                    ctx.fill()
             if s['footer']:
                 color(ctx,s['ink'],.10)
                 ctx.rectangle(0,self.height-self.bar_height-1,self.width,1)
@@ -391,15 +694,12 @@ class MainControls(Gtk.Overlay):
             ctx.restore()
         if self.underline:
             color(ctx,s['accent'])
-            ctx.rectangle(*self.underline)
+            rounded(ctx,*self.underline,1.5)
             ctx.fill()
 
     def measure(self, c, width=0):
         layout=self.create_pango_layout(c['text'])
-        font=Pango.FontDescription.from_string('Inter, Noto Sans, Noto Sans CJK SC, Sans')
-        if c['strong'] or c['selected']:font.set_weight(Pango.Weight.SEMIBOLD)
-        font.set_absolute_size(c['size']*Pango.SCALE)
-        layout.set_font_description(font)
+        layout.set_font_description(typeface(c['size'], c['strong'] or c['selected']))
         if width:
             layout.set_width(width*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
@@ -407,9 +707,13 @@ class MainControls(Gtk.Overlay):
 
     def natural(self, c):
         k=c['kind']
+        if c.get('episodeCheck'):return 26
+        if c.get('queueCover'):return 44
+        if c.get('roomyCover'):return 54
         if c.get('big'):return 54
+        if c.get('action') in ('smsSubmit','smsResend'):return max(80,self.measure(c)[0]+24)
         if c.get('role')=='art':return 52
-        if c.get('role')=='source':return self.measure(c)[0]+24
+        if c.get('role') in ('source','scan'):return self.measure(c)[0]+24
         if k=='media':return 36 if c['role']=='symbol' else 160
         if k in ('range','search'):return 152
         return max(32,min(230,self.measure(c)[0]+(40 if k=='choice' else 20)))
@@ -418,7 +722,7 @@ class MainControls(Gtk.Overlay):
         s=self.spec
         w,h=self.width,self.height
         self.fixed,self.items,self.lyrics=[],[],[]
-        self.left=208 if s['side'] else 0
+        self.left=209 if s['side'] else 0  # LibraryView.Directory.width plus Divider
         short=h<640
         if s['footer']:self.bar_height=66 if short else 84
         self.reserve=round(self.bar_height*max(0,1-max(0,time.monotonic()-self.fade-.65)/.32)**3) if self.shards else 0
@@ -429,29 +733,49 @@ class MainControls(Gtk.Overlay):
         if s['video']:width=w-self.left-32
         x=(w+self.left-width)//2
         pad=0 if s["music"] else 24
+        for i,button in enumerate(self.window_buttons):
+            button.set_visible(not s['modal'])
+            key=3 if i==2 and self.get_toplevel().is_maximized() else i
+            button.get_accessible().set_name(s['windowLabels'][key])
+        sharing=s['posterSheet']
+        assigning=s['trackLists']
+        login=s.get('login')
         player=s['modal']=='playerWindow'
         if s['modal']:
-            width=min(w-32,440 if player else 480 if s['queue'] else 610)
-            height=min(h-24,700 if player else 540 if s['queue'] else 720)
+            width=min(w-32,360 if login=='netease' else 420 if login else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
+            height=min(h-24,s['loginHeight'] if login else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height
-            top+=12
-            bottom=top+height-24
-            x+=18
-            width-=36
+            inset=s.get('loginInset',12)
+            top+=inset
+            bottom=top+height-2*inset
+            x+=s.get('loginInset',18)
+            width-=2*s.get('loginInset',18)
             pad=0
         else:
             heading,nav,tools=s['header']
             n=min(100, max(76,(w-440)//max(1,len(nav))))
+            if len(nav)==1 and nav[0]['kind']=='choice':
+                n=max(100,min(220,self.natural(nav[0])))
             a=(w-len(nav)*n)//2
             for i,c in enumerate(nav):self.fixed.append((c,a+i*n,12,n,28))
-            left=14
+            left=90 if self.window_buttons else 14
             for c in heading:
                 size=36 if c["kind"]=="media" else max(24,a-left-10)
                 self.fixed.append((c,left,7,size,36))
                 left+=size
-            for i,c in enumerate(reversed(tools)):self.fixed.append((c,w-52-40*i,7,36,36))
+            if any(c.get('pickCount') or c['action']=='historyRange' for c in tools):
+                widths=[28 if c.get('role')=='symbol' else self.natural(c) for c in tools]
+                factor=min(1,(a-6)/sum(widths))
+                offset=a+len(nav)*n+2
+                for c,size in zip(tools,widths):
+                    cw=int(size*factor)
+                    self.fixed.append((c,offset,11,cw,30))
+                    offset+=cw
+            else:
+                stride=min(30,(a-6)//max(1,len(tools)))
+                for i,c in enumerate(tools):self.fixed.append((c,a+len(nav)*n+2+i*stride,11,stride,30))
             for i,c in enumerate(s['side']):self.fixed.append((c,10,64+round(35.5*i),188,35))
             if s['search']:
                 self.fixed.extend([(s['search'][0],w//2-260,58,477,34),(s['search'][1],w//2+219,58,40,34)])
@@ -462,11 +786,34 @@ class MainControls(Gtk.Overlay):
                 self.fixed.extend([(seek,0,bottom,w,14),(cover,20,mid-art_size//2,art_size,art_size),
                                    (track,art_size+32,mid-23,w-art_size-264,46)])
                 for i,c in enumerate(actions):self.fixed.append((c,w-228+i*45,mid-19,45,38))
+        if assigning:bottom-=48
         self.vy,self.vh=top,max(1,bottom-top)
         y=pad
+        stack_share=sharing and any(row['type']=='center' and
+            sum(self.natural(c)+9 for c in row['cells'])-9>width for row in s['body'])
+        login_start=None
         for row in s['body']:
             cells,t=row['cells'],row['type']
             if not cells:continue
+            if assigning and cells[0].get('action')=='done':
+                self.fixed.append((cells[0],x,bottom+10,width,34))
+                continue
+            if assigning and len(cells)==2 and cells[1].get('action') in ('close','moreActions'):
+                self.fixed.extend([(cells[0],x,top,width-36,34),(cells[1],x+width-32,top,32,34)])
+                top+=36
+                self.vy,self.vh=top,max(1,bottom-top)
+                continue
+            if stack_share and t=='center':
+                action_width=min(width,max(self.natural(c) for c in cells))
+                for button in cells:
+                    self.items.append((button,x+(width-action_width)//2,y,action_width,30))
+                    y+=36
+                continue
+            if t=='vinyl':
+                y+=max(16,(self.vh-390)//2)
+                self.items.append((cells[0],x+(width-150)//2,y,150,150))
+                y+=174
+                continue
             if t=='channel':
                 cover,title,author,follow,*extra=cells
                 side=min(180,width//3)
@@ -475,6 +822,7 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cover,x,y,side,side))
                 cover_top=y
                 for cell in (title,author):
+                    if cell is author and not cell['text']:continue
                     height=min(self.measure(cell,available)[1]+4,cell['size']*(5 if cell is title else 2))
                     self.items.append((cell,left,y,available,height))
                     y+=height+12
@@ -484,7 +832,7 @@ class MainControls(Gtk.Overlay):
                     self.items.append((extra.pop(0),left+button_width+8,y,28,28))
                 y+=40
                 for cell in extra:
-                    height=self.measure(cell,available)[1]+4
+                    height=min(self.measure(cell,available)[1]+4,(cell['size']+6)*5)
                     self.items.append((cell,left,y,available,height))
                     y+=height+12
                 y=max(cover_top+side,y-12)+32
@@ -492,20 +840,23 @@ class MainControls(Gtk.Overlay):
             # Keep module tabs outside the scroll viewport, including in compact mode.
             if t in ('tabs','videoTabs','sectionMenu'):
                 music=t=='tabs'
-                height,gap=(44,12) if music else (34,0)
+                height=44 if music else 34
                 widths=[self.natural(c) for c in cells]
                 if music:
-                    widths=[self.measure(c)[0]+2 if c['kind']=='music' else cw for c,cw in zip(cells,widths)]
+                    # The 12 pt gap is clickable, six points on each side.
+                    widths=[self.measure(c)[0]+12 if c['kind']=='music' else cw for c,cw in zip(cells,widths)]
                 if t=='sectionMenu':widths=[width]
                 if t=='videoTabs':
                     widths=[width//len(cells)]*len(cells)
                     height=28
                 left=x+(width-sum(widths))//2 if t=='videoTabs' else x
-                top+=0 if music else 16 if t=='videoTabs' else 12
+                if music:left-=6
+                else:top+=16 if t=='videoTabs' else 12
                 for cell,cw in zip(cells,widths):
                     if music and (cell['kind']=='choice' or cell.get('role')=='source'):left=x+width-cw
-                    self.fixed.append((cell,left,top,cw,height))
-                    left+=cw+gap
+                    if cell['kind']=='music':self.fixed.append((cell,left,top+4,cw,height-8))
+                    else:self.fixed.append((cell,left,top,cw,height))
+                    left+=cw
                 top+=height+12
                 self.vy,self.vh=top,max(1,bottom-top)
                 y=pad=0
@@ -514,16 +865,17 @@ class MainControls(Gtk.Overlay):
                 # The search field belongs to the fixed header, not the results viewport.
                 clear=len(cells)>2 and cells[2].get('inSearch')
                 extra=cells[3:] if clear else cells[2:]
-                trailing=[44 if c.get('role')=='symbol' else self.natural(c) for c in extra]
+                trailing=[22 if c.get('signedIn') else 44 if c.get('role')=='symbol' else self.natural(c) for c in extra]
                 field_width=max(110,width-sum(trailing)-10*len(trailing))
-                self.search_box=(x,top,field_width,44)
-                self.fixed.extend([(cells[0],x+8,top+8,28,28),(cells[1],x+42,top+8,field_width-(80 if clear else 54),28)])
-                if clear:self.fixed.append((cells[2],x+field_width-36,top+8,28,28))
+                inset=3 if s['video'] else 8
+                self.search_box=(x,top,field_width,28+2*inset)
+                self.fixed.extend([(cells[0],x+inset,top+inset,28,28),(cells[1],x+34+inset,top+inset,field_width-(80 if clear else 54),28)])
+                if clear:self.fixed.append((cells[2],x+field_width-28-inset,top+inset,28,28))
                 pos=x+field_width
                 for cell,cw in zip(extra,trailing):
                     self.fixed.append((cell,pos+10,top,cw,44))
                     pos+=cw+10
-                top+=64
+                top+=46 if s['video'] else 64
                 self.vy,self.vh=top,max(1,bottom-top)
                 continue
             if t=='genres':
@@ -567,24 +919,47 @@ class MainControls(Gtk.Overlay):
             c=cells[0]
             rh=64 if t=='line' or c.get('role')=='row' else 34
             if c.get('large'):rh=max(164,min(310,self.vh-330))
-            elif c['kind']=='picture':rh=288 if 'qr' in c else 400
+            elif c['kind']=='picture':rh=240 if 'qr' in c else 240 if stack_share else 304
             elif c['kind']=='label' and len(cells)==1:rh=max(24,self.measure(c,width)[1]+4)
             elif c.get('multi'):rh=110
             elif any(i.get('big') for i in cells):rh=54
             elif t=='single' and c['kind']=='range':rh=23
             elif c.get('role')=='art':rh=144
             widths=[self.natural(i) for i in cells]
+            manual=any(i.get('queueEpisode') for i in cells)
+            if c.get('queueLines'):rh=min(rh,c['queueLines']*(c['size']+5)+4)
+            if manual:
+                episode=cells[-1]
+                title=episode['lines'][0]
+                long=self.measure(dict(title,strong=True))[0]>width-56
+                episode['titleHeight']=2*(title['size']+6) if long else title['size']+4
+                sub=episode['lines'][1]['size']+7 if len(episode['lines'])>1 else 0
+                rh=max(52,episode['titleHeight']+sub+8)
+            if any(i.get('channelEpisode') for i in cells):rh=max(85,c['size']*2+59)
+            if c.get('recentHeading'):rh=c['size']+6
             if 'number' in c:
-                rh=max(54,2*c['size']+28)
-                widths=[width-40*(len(cells)-1)]+[40]*(len(cells)-1)
+                rh=max(53,2*c['size']+27)
+                widths=[width]+[38 if i.get('trackAction') and i['action']!='moreActions' else 40 for i in cells[1:]]
             if c.get('video'):
                 rh=max(42,2*c['size']+16)
                 widths=[width-32*(len(cells)-1)]+[32]*(len(cells)-1)
+            if c.get('destination'):
+                rh={'playlist':76,'personal':60}.get(c['destination'],44)
+            if assigning and c['kind']=='check':rh=38
             if c.get('role')=='disclosure':rh=44
-            gap=0 if 'number' in c or c.get('video') else 5 if player else 9
+            if login:
+                if login_start is None and row['loginContent']:login_start=len(self.items)
+                rh=row['loginHeight']
+                if c['kind']=='label' and len(cells)==1:rh=max(rh,self.measure(c,width)[1])
+                elif 'qr' not in c:rh=max(rh,c['size']+9)
+            gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 12 if manual else 5 if player else 16 if c.get('roomyCover') else 9
             avail=width-gap*(len(cells)-1)
+            if login and c['kind']=='segment':widths=[avail//len(cells)]*len(cells)
             if t=='single':
-                widths=[rh if c.get('role')=='art' else 300 if c['kind']=='picture' else width]
+                widths=[rh if c.get('role')=='art' else (rh*3//4 if sharing else 300) if c['kind']=='picture' else width]
+                if c.get('centered') and c['kind']=='button':widths=[min(width,max(120,self.natural(c)+20))]
+                if 'qr' in c:widths=[rh]
+                if sharing and c['kind']=='check':widths=[min(width,self.measure(c)[0]+78)]
             elif t!='center':
                 flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
                 if c.get('role')=='symbol' and len(cells)>1 and cells[1]['kind']!='media':flex=1
@@ -597,7 +972,10 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(0 if 'number' in c or c.get('video') else 3 if player else 1 if t=='line' else 12)
+            y+=rh+(row['loginGap'] if login else 0 if 'number' in c or c.get('video') or c.get('destination') else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
+        if login_start is not None and y<self.vh:
+            shift=(self.vh-y)//2
+            self.items[login_start:]=[(c,x,cy+shift,cw,ch) for c,x,cy,cw,ch in self.items[login_start:]]
         self.requested.intersection_update(c['id'] for c,*_ in self.fixed+self.items)
         self.updating=True
         self.top=max(0,min(self.top,y+pad-self.vh))
@@ -614,8 +992,8 @@ class MainControls(Gtk.Overlay):
         if not s:return
         self.sheet_offset = round(14 * max(0, 1-(time.monotonic()-self.sheet_start)/.18)**3)
         phase=max(0,1-(time.monotonic()-self.start)/.16)
-        dx=round(phase**3*76*self.direction) if phase else 0
-        dx-=max(-90,min(90,round(self.distance)))
+        dx=0 if self.reduced else round(phase**3*self.travel)+self.drag_offset(self.distance)
+        centers=[]
         self.underline=self.wave=None
         visible=[]
         def place(c,x,y,w,h,lo=0,hi=None):
@@ -624,15 +1002,17 @@ class MainControls(Gtk.Overlay):
             shown=min(hi,y+h)-y-offset
             if shown<4 or w<1 or c['kind']=='check' and (shown<24 or w<24):return
             d=dict(c,x=x,y=y+offset+self.sheet_offset,w=w,h=shown,offset=offset,full=h)
-            if c['kind']=='music' and c['selected']:self.underline=(x,y+h,w,3)
+            if c['kind']=='music':
+                centers.append(x+w//2)
+                if c['selected']:self.underline=(centers[-1]-14,y+h,28,3)
             if c.get('large'):
                 self.wave=(x-w//7,y,w+w*2//7,h)
                 if not self.wave_tick and s['playing'] and not self.reduced:
                     self.wave_tick=GLib.timeout_add(42,self.ripple)
             if c['kind'] in ('media','side'):media_rects(d,w,h)
-            if c.get('needsArt') and c['id'] not in self.requested:
+            if (c.get('needsArt') or c.get('onAppear')) and c['id'] not in self.requested:
                 self.requested.add(c['id'])
-                self.send(dict(id=c['id'],event='art'))
+                self.send(dict(id=c['id'],event='appeared' if c.get('onAppear') else 'art'))
             visible.append(d)
         t=min(1,(time.monotonic()-self.appear)/.32)
         lift=round(self.bar_height*math.exp(-6*t)*math.cos(5*t)) if t<1 else 0
@@ -647,8 +1027,10 @@ class MainControls(Gtk.Overlay):
                 place(self.lyrics[i],x+dx,y+(h-52)//2+i*52-self.lyric_top,w,52,max(y,self.vy),min(y+h,self.vy+self.vh))
         if self.underline:
             a,b,w,h=self.underline
-            if phase and self.old_line:a+=int((self.old_line[0]-a)*phase**3)
-            self.underline=(a-round(self.distance*.35),b+self.sheet_offset,w,h)
+            if not self.reduced and 0<=s['pager']<len(centers):
+                a=self.tab_marker(centers,s['pager'],self.distance)-14
+                if phase and self.old_line:a+=round((self.old_line[0]-a)*phase**3)
+            self.underline=(a,b+self.sheet_offset,w,h)
         self.apply(dict(s,fields=visible,paper=s['panel'] if s['modal'] else s['paper']))
         self.view.queue_draw()
 
@@ -683,10 +1065,22 @@ class MainControls(Gtk.Overlay):
             widget.set_ellipsize(Pango.EllipsizeMode.END)
         elif kind == "picture":
             widget = Gtk.DrawingArea()
-            widget.connect("draw",lambda w,cr:paint_picture(cr,w.item,w.get_allocated_width(),w.get_allocated_height()))
+            widget.connect("draw",lambda w,cr:paint_picture(cr,w.item,w.get_allocated_width(),w.get_allocated_height(),self.artwork))
+        elif kind == "check" and item.get("toggleSwitch"):
+            widget = Gtk.Box(spacing=8)
+            widget.caption = Gtk.Button(relief=Gtk.ReliefStyle.NONE, can_focus=False)
+            widget.toggle = Gtk.Switch(valign=Gtk.Align.CENTER)
+            widget.pack_start(widget.caption,True,True,0)
+            widget.pack_end(widget.toggle,False,False,0)
+            widget.caption.connect("clicked", lambda *_: send("click"))
+            widget.toggle.connect("notify::active", lambda *_: send("click"))
+            widget.toggle.connect("key-press-event",self.key,send)
         elif kind == "check":
-            widget = Gtk.CheckButton.new_with_label(item["text"])
-            widget.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+            if item.get("episodeCheck"):
+                widget = Gtk.CheckButton()
+            else:
+                widget = Gtk.CheckButton.new_with_label(item["text"])
+                widget.get_child().set_ellipsize(Pango.EllipsizeMode.END)
             widget.connect("clicked", lambda *_: send("click"))
         elif kind == "search" and item["multi"]:
             widget = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR)
@@ -697,6 +1091,9 @@ class MainControls(Gtk.Overlay):
             widget.get_buffer().connect("changed",edit_text)
         elif kind == "search":
             widget = Gtk.Entry(placeholder_text=item["placeholder"], max_length=item["limit"])
+            if item.get("sms"):
+                widget.set_input_purpose(Gtk.InputPurpose.DIGITS)
+                widget.set_visibility(not item.get("secret"))
             widget.set_width_chars(1)
             if not item.get('inSearch'):
                 widget.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if item['value'] else None)
@@ -746,6 +1143,9 @@ class MainControls(Gtk.Overlay):
         widget.revision = 0
         widget.style_key = None
         widget.css = Gtk.CssProvider()
+        if kind=="check" and item.get("toggleSwitch"):
+            for child in (widget.caption,widget.toggle):
+                child.get_style_context().add_provider(widget.css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         if kind in ("media","side"):
             widget.css.load_from_data(b"button { padding:0; border:0; min-width:0; min-height:0; }")
         widget.get_style_context().add_provider(widget.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -784,11 +1184,26 @@ class MainControls(Gtk.Overlay):
             w.queue_draw()
             return
         if kind == "label":
+            w.set_xalign(.5 if item.get('centered') or self.spec['modal']=='playerWindow' else 0)
+            w.set_justify(Gtk.Justification.CENTER if item.get('centered') else Gtk.Justification.LEFT)
             w.set_ellipsize(Pango.EllipsizeMode.NONE if item["wrap"] else Pango.EllipsizeMode.END)
             w.set_text(item["text"])
-        if kind in ("segment","music","button","check"):
-            if w.get_label()!=item["text"]:w.set_label(item["text"])
-            if kind=="check":w.set_active(item["checked"])
+        if kind=="check" and item.get("toggleSwitch"):
+            w.caption.set_label(item["text"])
+            label=w.caption.get_child()
+            label.set_xalign(.5 if item.get('sharing') else 0)
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            attrs=Pango.AttrList()
+            attrs.insert(Pango.attr_font_desc_new(typeface(item["size"])))
+            label.set_attributes(attrs)
+            w.toggle.set_active(item["checked"])
+            w.toggle.get_accessible().set_name(item["text"])
+            w.caption.set_tooltip_text(item["text"])
+        elif kind in ("segment","music","button","check"):
+            if not item.get("episodeCheck") and w.get_label()!=item["text"]:w.set_label(item["text"])
+            if kind=="check":
+                w.set_active(item["checked"])
+                if item.get("episodeCheck"):w.get_accessible().set_name(item["label"])
         if kind=="search" and item["multi"]:
             buf=w.get_buffer()
             if w.revision<=item["revision"] and buf.get_text(*buf.get_bounds(),False)!=item["value"]:
@@ -820,20 +1235,47 @@ class MainControls(Gtk.Overlay):
         fg = spec["ink"]
         if kind == "segment":
             bg = spec["panel"] if selected else f'mix({spec["toolbar"]},{fg},0.05)'
+            if item["header"]:
+                bg=f'mix({spec["toolbar"]},{fg},0.06)' if selected else spec["toolbar"]
+                if not selected:fg=spec["muted"]
         elif kind == "music":
             fg = spec["accent"] if selected else spec["muted"]
         elif kind == "search":
             bg = spec["searchFill"] if item.get("inSearch") else spec["panel"]
+        if kind=="segment" and item.get("loginButton"):
+            bg=f'mix({spec["paper"]},{spec["accent"]},0.13)' if selected else spec["paper"]
+            fg=spec["accent"] if selected else spec["muted"]
         if item["muted"]:fg=spec["muted"]
         if kind=="button":fg=spec["accent"]
         if item["primary"]:bg,fg=spec["fill"],"white"
-        weight = 600 if selected or item["strong"] else 400
-        css = f"""* {{font-family:Inter,"Noto Sans","Noto Sans CJK SC",sans-serif;font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;
+        if item.get("loginButton") and item["primary"] and item["disabled"]:
+            bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.09)',spec["muted"]
+        weight = 600 if selected and kind!="segment" or item["strong"] else 400
+        css = f"""* {{font-family:{font_stack()};font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;
           min-height:0;min-width:0;background:{bg};color:{fg};box-shadow:none;border:0;
           border-radius:6px;text-shadow:none;}}
           button:hover {{background:mix({bg},{fg},0.06);}}
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
-        if kind == 'check':
+        if item.get("sms"):
+            css+=f"entry {{border:1px solid alpha({fg},.24);padding:0 10px;}}"
+        if kind=="segment" and (item["header"] or item.get("loginButton")):
+            left=selected or item.get("firstTab")
+            right=selected or item.get("lastTab")
+            l,r=('6px' if left else '0'),('6px' if right else '0')
+            css+=f"""button {{border:1px solid alpha({fg},0.08);
+                border-left-width:{int(left)}px;border-right-width:{int(right)}px;
+                border-radius:{l} {r} {r} {l};}}
+                button label {{background:transparent;}}"""
+            if item.get("tabDivider"):
+                css+=f"button {{box-shadow:inset -1px 0 alpha({fg},.10);}}"
+        if kind=="button" and item.get("sharing") and not item["primary"]:
+            css+=f"button {{color:{spec['ink']};background:mix({bg},{spec['ink']},.04);border:1px solid alpha({spec['ink']},.15);}}"
+        if kind=="check" and item.get("toggleSwitch"):
+            css=f"""button {{min-height:0; padding:0; background:none; border:0; color:{fg}; font-size:{item['size']}px;}}
+                    switch {{min-width:34px; min-height:18px; border-radius:12px;}}
+                    switch slider {{min-width:14px;min-height:14px;padding:0;margin:1px;}}
+                    switch:checked {{background:{spec['fill']};}}"""
+        elif kind == 'check':
             css = f"checkbutton {{color:{fg};font-size:{item['size']}px;padding:0;}}"
         if kind == "range":
             css = f"""scale {{padding:0 8px;background:{bg};min-height:16px;}}
@@ -880,20 +1322,38 @@ def media_rects(d,w,h):
     tile=d["role"]=="tile"
     lead=0
     if "strokes" in d:
-        side=32 if d.get("big") else 19
+        side=32 if d.get("big") else 15 if d.get("trackAction") else 19
         x=4 if d["role"]=="row" or "count" in d else (w-side)//2
         if d['role']=='genre':x,side=w-39,22
         if d['role']=='disclosure':x,side=w-16,16
         if d['role']=='sidebar':x,side=6,19
-        if d['role']=='source':x,side=1,16
+        if d['role'] in ('source','scan'):x,side=1,16
         if 'number' in d:x,side=0,16
+        if d.get('destination')=='personal':x,side=0,30
         d["symbol"]=[x,(h-side)//2,side,side]
-        lead=30
+        lead=side+12 if d.get("destination") else 30
     if "art" in d:
-        side=w if tile else min(w,h) if d["role"]=="art" else min(46,h)
+        side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 54 if d.get('channelEpisode') else 44 if d.get('queueEpisode') else 46,h)
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
-        lead+=side+12
+        lead+=side+(16 if d.get('channelEpisode') else 12)
+    if d.get('queueEpisode'):
+        title=d['titleHeight']
+        sub=d['lines'][1]['size']+7 if len(d['lines'])>1 else 0
+        start=(h-title-sub)//2
+        d['lines'][0]['rect']=[lead,start,max(1,w-lead),title]
+        if sub:d['lines'][1]['rect']=[lead,start+title+3,max(1,w-lead),sub-3]
+        return
+    if d.get('destination')=='playlist':
+        count=64 if len(d['lines'])>1 else 0
+        d['lines'][0]['rect']=[lead,(h-44)//2,max(1,w-lead-26-count),44]
+        if count:d['lines'][1]['rect']=[w-26-count,(h-20)//2,count,20]
+        return
+    if d.get('destination'):
+        step=max(19,d['size']+5)
+        start=(h-step*len(d['lines']))//2
+        d['lines']=[dict(line,rect=[lead,start+i*step,max(1,w-lead-26),step]) for i,line in enumerate(d['lines'])]
+        return
     if d.get('video'):
         author_width=min(220,w//3)
         d['lines']=[dict(d['lines'][0],rect=[0,1,w-author_width-10,h-3]),

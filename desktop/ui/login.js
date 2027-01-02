@@ -17,11 +17,19 @@ function drawCode(canvas,text) {
     if (matrix.at(x,y)) ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale);
 }
 
+function loginSuccess(provider,after){
+  sitePages[provider]={};
+  refreshView();
+  notice('loginSaved');
+  after?.();
+}
+
 let activeLogin;
 function signIn(provider,after) {
   if (!siteEnabled(provider)) return;
   activeLogin?.cancel();
   const canvas=node('canvas'),status=node('p',t('loading')),box=node('div','','qrLogin');
+  const waiting=provider==='netease'?'cloudLoginHint':'qrWaiting';
   const label=provider==='bilibili'?'biliLogin':'cloudLogin';
   const send=cmd=>call('login',JSON.stringify({cmd,provider}));
   let timer,finished=false;
@@ -37,6 +45,7 @@ function signIn(provider,after) {
   function retry(key) {
     cancel();
     confirmLogin.hidden=verify.hidden=canvas.hidden=true;
+    official.hidden=hint.hidden=false;
     status.textContent=t(key);
     refresh.hidden=false;
   }
@@ -49,6 +58,7 @@ function signIn(provider,after) {
         // 8821 is a challenge, not a session. Resume only after a user action.
         canvas.hidden=true;
         status.textContent=t(result==='verify-site'?'qrSitePrompt':'qrPhonePrompt');
+        official.hidden=false;
         verify.hidden=result!=='verify-site';
         confirmLogin.hidden=refresh.hidden=false;
         timer=setTimeout(()=>{if(visible())retry('qrExpired');},Math.max(0,expires-Date.now()));
@@ -65,19 +75,18 @@ function signIn(provider,after) {
       if (first && result.startsWith('https://')) {
         drawCode(canvas,result);
         canvas.hidden=false;
-        status.textContent=t('qrWaiting');
+        refresh.hidden=provider!=='bilibili';
+        status.textContent=t(waiting);
       } else if (result==='saved') {
         finished=true;
         cancel();
         sheet.close();
-        sitePages[provider]={};
-        refreshView();
-        notice('loginSaved');
-        after?.();
+        loginSuccess(provider,after);
         return;
       } else if (result==='confirm' || result==='waiting') {
         canvas.hidden=false;
-        status.textContent=t(result==='confirm'?'qrConfirm':'qrWaiting');
+        official.hidden=true;
+        status.textContent=t(result==='confirm'?'qrConfirm':waiting);
       }
       else if (result!=='waiting') throw Error();
       timer=setTimeout(()=>step(false),provider==='netease'?2500:2000);
@@ -107,9 +116,15 @@ function signIn(provider,after) {
     const verify=provider==='netease';
     openSite(provider,verify?cloudHome+'login':biliHome,t(provider),null,verify,after);
   },'soft');
-  box.append(canvas,status,verify,confirmLogin,refresh,node('small',t('qrInfo')),official);
+  official.hidden=true;
+  const hint=node('small',t(provider==='bilibili'?'scanBili':'scanCloud'),'scanHint');
+  if(provider==='bilibili' && typeof nativeModel!=='undefined')box.append(loginTabs(false,after));
+  box.append(...(provider==='bilibili'?[hint,canvas]:[canvas,hint]),status,verify,confirmLogin,refresh);
+  box.append(official);
   modal(label,box);
-  activeLogin={cancel};
+  sheet.classList.add('loginSheet');
+  box.dataset.provider=provider;
+  activeLogin={cancel,provider};
   // A close event from the previous dialog may still be queued when we reopen it.
   function closed() {if (!sheet.open) cancel();}
   sheet.addEventListener('close',closed);

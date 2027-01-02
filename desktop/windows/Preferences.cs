@@ -69,12 +69,12 @@ sealed partial class Reverb
         return File.ReadAllText(dialog.FileName);
     }
 
-    sealed class PreferencesWindow : Form
+    sealed class PreferencesWindow : ReverbWindow
     {
         readonly Action<string, object?> notify;
         readonly Panel scroll = new() { AutoScroll = true, Dock = DockStyle.Fill };
         readonly Dictionary<string, Control> fields = new();
-        readonly Font heading;
+        Font? heading,body;
         bool updating, editing;
         int rootScroll;
         string? signature;
@@ -84,14 +84,26 @@ sealed partial class Reverb
             notify = send;
             HandleCreated += (_,_) => CaptionTheme(this, BackColor.GetBrightness() < .5f);
             BackColorChanged += (_,_) => CaptionTheme(this, BackColor.GetBrightness() < .5f);
-            heading = new Font(Font, FontStyle.Bold);
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.Dpi;
             MinimumSize = SizeFromClientSize(new Size(460, 560));
             ClientSize = new Size(520, 620);
+            if (unifiedTitle) {
+                Padding = new Padding(0, LogicalToDeviceUnits(52), 0, 0);
+                Paint += (_,e) => {
+                    using var titleFont=Typeface(Text,LogicalToDeviceUnits(15),true);
+                    int side=LogicalToDeviceUnits(84);
+                    TextRenderer.DrawText(e.Graphics,Text,titleFont,
+                        new Rectangle(side,0,Math.Max(0,ClientSize.Width-side*2),Padding.Top),ForeColor,
+                        TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|
+                        TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+                };
+                TextChanged += (_,_) => Invalidate();
+                ResizeRedraw = true;
+            }
             Controls.Add(scroll);
-            FormClosed += (_, _) => heading.Dispose();
+            FormClosed += (_, _) => { heading?.Dispose(); body?.Dispose(); };
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys key)
@@ -115,6 +127,18 @@ sealed partial class Reverb
                     options = r.TryGetProperty("options", out var list) ? list.GetRawText() : "" })));
             updating = true;
             try {
+                // Use the same 13-point logical body and semibold headings as the main window.
+                int pixels=LogicalToDeviceUnits(13);
+                if (!SystemInformation.HighContrast && (body==null || body.Size!=pixels ||
+                    body.Name!=Face(Text,false) || heading?.Name!=Face(Text,true))) {
+                    var oldBody=body;
+                    var oldHeading=heading;
+                    Font=body=Typeface(Text,pixels,false);
+                    heading=Typeface(Text,pixels,true);
+                    signature=null;
+                    oldBody?.Dispose();
+                    oldHeading?.Dispose();
+                }
                 if (layout != signature) {
                     Build(groups, spec.GetProperty("editing").GetBoolean());
                     signature = layout;
@@ -122,6 +146,8 @@ sealed partial class Reverb
                 bool dark = spec.GetProperty("dark").GetBoolean();
                 BackColor = dark ? Color.FromArgb(36, 36, 36) : Color.FromArgb(245, 245, 245);
                 ForeColor = dark ? Color.WhiteSmoke : Color.FromArgb(32, 32, 32);
+                var labels=spec.GetProperty("windowLabels");
+                SetTitleControls(this,true,BackColor,i=>labels[i].GetString()!);
                 var card = dark ? Color.FromArgb(50, 50, 50) : Color.White;
                 var accent = ColorTranslator.FromHtml(spec.GetProperty("accent").GetString()!);
                 foreach (var group in groups) {
@@ -261,7 +287,7 @@ sealed partial class Reverb
                 int width = scroll.ClientSize.Width - 2 * margin;
                 foreach (var group in groups) {
                     var caption = new Label {
-                        Text = group.GetProperty("label").GetString(), Font = heading, AutoSize = true,
+                        Text = group.GetProperty("label").GetString(), Font = heading ?? Font, AutoSize = true,
                         Location = new Point(margin, y), UseMnemonic = false
                     };
                     scroll.Controls.Add(caption);

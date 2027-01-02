@@ -240,7 +240,7 @@ function pickSections(payload,restore) {
       if (busy || jobs.size) {sheet.close();return notice('downloading');}
       const next=mergeBackup(selection);
       state=next;
-      if (!audio) current=state.history[0];
+      if (!audio) restorePlayback();
       tab='library';
       section='subscriptions';
       save();
@@ -385,7 +385,7 @@ function preferenceModel() {
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);
   const model=navEditor?editorModel():{handlers,groups};
-  return {handlers:model.handlers,form:{title:t(navEditor?'custom':'settings'),editing:!!navEditor,groups:model.groups, dark:p.theme==='dark'||(p.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches),
+  return {handlers:model.handlers,form:{windowLabels:windowLabels(),title:t(navEditor?'custom':'settings'),editing:!!navEditor,groups:model.groups, dark:p.theme==='dark'||(p.theme==='system'&&matchMedia('(prefers-color-scheme:dark)').matches),
     accent:getComputedStyle(document.documentElement).getPropertyValue('--fill').trim()}};
 }
 async function accountPanel(name) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Interactive local Linux test only. The pipe carries a temporary QR URL to
+# Interactive local Linux test only. Private pipes carry temporary sign-in data to
 # the local display. Do not run on CI, redirect to a file, or use shell tracing.
 set -eu
 [[ ! -t 1 && -z "${CI:-}" && ( "${1:-}" == bilibili || "${1:-}" == netease ) ]] || exit 2
@@ -13,5 +13,5 @@ ulimit -c 0
 dbus-run-session -- bash -ec '
   python3 -c "import secrets;print(secrets.token_hex(32),end=chr(10))" |
       gnome-keyring-daemon --unlock --components=secrets >/dev/null
-  python3 desktop/tests/linux-account.py "$1"
-' -- "$1"
+  python3 desktop/tests/linux-account.py "$1" "$2"
+' -- "$1" "${2:-qr}"

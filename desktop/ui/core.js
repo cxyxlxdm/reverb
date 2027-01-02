@@ -42,6 +42,9 @@ function label(el, key) {
   el.setAttribute('aria-label', t(key));
 }
 Object.assign(paths,{
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
+  checklist:'M9 5h12M9 12h12M9 19h12M2 4l2 2 3-4M2 11l2 2 3-4M2 18l2 2 3-4',
+  repeatOne:'M3 11V8q0-3 3-3h14m-3-3 3 3-3 3M21 13v3q0 3-3 3H4m3 3-3-3 3-3M10 11l2-2v6',
   pin:'M6 3h12v2l-2 2v5l3 3v1H5v-1l3-3V7L6 5ZM12 16v6',
   mic:'M9 6a3 3 0 1 1 6 0v5a3 3 0 1 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4M9 22h6',
   leaf:'M5 18Q-2 7 20 3Q22 24 5 18ZM3 22 16 8',
@@ -112,13 +115,16 @@ const sheet = $('#sheet');
 function modal(key,...children) {
   if (!children.some(c=>c?.classList?.contains('qrLogin'))) activeLogin?.cancel();
   sheet.className = '';
-  sheet.replaceChildren(row(node('h2',t(key)),action('close','close',() => sheet.close())),...children);
+  sheet.prompt=null;
+  const dismiss=key==='cloudLogin'?command('cancel',()=>sheet.close(),'soft'):action('close','close',()=>sheet.close());
+  sheet.replaceChildren(row(node('h2',t(key)),dismiss),...children);
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
 }
-function confirmAction(key,fn,text=t('irreversible')) {
-  modal(key,node('p',text),row(node('span'),command('cancel',()=>sheet.close()),
-    command(key,()=>{ sheet.close(); fn(); },'danger')));
+function confirmAction(key,fn,text=t('irreversible'),title=t(key==='clearMusicHistory'?'clearMusicHistoryPrompt':key)) {
+  const confirm=command(key,()=>{sheet.close();fn();},'danger');
+  modal(key,node('p',text),row(node('span'),command('cancel',()=>sheet.close()),confirm));
+  sheet.prompt={confirm,title,message:text};
 }
 function ask(key,fn,value='') {
   const field = node(key==='edit'?'textarea':'input');
@@ -131,15 +137,18 @@ function ask(key,fn,value='') {
     fn(field.value.trim());
   };
   field.onkeydown=e=>{if (!e.isComposing && e.key==='Enter' && (key!=='edit'||e.ctrlKey||e.metaKey)) submit();};
-  modal(key,field,row(node('span'),command('save',submit,'primary')));
+  const confirm=command('save',submit,'primary');
+  if (key==='rename') confirm.textContent=t('rename');
+  modal(key,field,row(node('span'),confirm));
+  if (key!=='edit') sheet.prompt={confirm,title:t(key),field};
   field.focus();
 }
 let toast;
-function notice(key,suffix='') {
+function notice(key,suffix='',count) {
   clearTimeout(toast);
-  $('#notice').textContent = key ? t(key) + suffix : '';
+  $('#notice').textContent = key ? (count===undefined?t(key):t(key).replace('%lld',count)) + suffix : '';
   $('#notice').hidden = !key;
-  if (key && key !== 'loading') toast=setTimeout(()=>notice(),4800);
+  if (key && key !== 'loading') toast=setTimeout(()=>notice(),key==='episodesAdded'||key==='episodesQueued'?2200:4800);
 }
 
 let state, files = {}, generation = 0;
@@ -164,7 +173,7 @@ const routes = ['discover','inbox','library',...Object.keys(sections)];
 const speedOptions = ['0.5×','0.75×','1×','1.25×','1.5×','1.75×','2×','2.5×','3×'];
 const findEntry = (list,e) => list.find(item=>item.media===e.media);
 function defaults() {
-  return {schemaVersion:6,siteRecent:[],sitePins:[],tombstones:[],consent:1,feeds:[],history:[],favorites:[],queue:[],notes:[],stamps:[],played:[],
+  return {schemaVersion:6,resumeList:[],siteRecent:[],sitePins:[],tombstones:[],consent:1,feeds:[],history:[],favorites:[],queue:[],notes:[],stamps:[],played:[],
     downloads:[],tracks:[],lists:[],lyrics:[],stations:[],videos:[],searches:[],stats:[],listenStats:[],
     deviceId:Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),prefs:{
       desktopWidget:'off',theme:'system',accent:'celadon',fontScale:100,region:'auto',language:'system',
@@ -248,6 +257,9 @@ function layout() {
 function home() {
   const start=state.prefs.homes[state.prefs.scene];
   return layout().includes(start)?start:layout()[0];
+}
+function windowLabels() {
+  return ['close','minimizeWindow','maximizeWindow','restoreWindow'].map(key=>t(key));
 }
 function navigate(page, title, actions=[]) {
   if (view==='player') closePlayer(false);
