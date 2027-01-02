@@ -23,15 +23,18 @@ cat >>"$src/UI/TimeBudget.swift" <<'SWIFT'
 SWIFT
 # Preload the guest list before the view appears. Rendering the SMS picker
 # directly avoids mounting the QR pane, which would request a live login.
-cat >>"$src/UI/BilibiliFollowSheet.swift" <<'SWIFT'
+# Resolve loginDialog inside body, after SwiftUI installs its environment.
+bili="$src/UI/BilibiliFollowSheet.swift"
+sed -i '' 's/^        if let profile {$/        if !embedded { loginDialog } else if let profile {/' "$bili"
+grep -q 'if !embedded { loginDialog }' "$bili"
+cat >>"$bili" <<'SWIFT'
 
 extension BilibiliFollowSheet {
-    init(offlineVideos: [Episode]) {
-        self.init(embedded: true)
+    init(offlineVideos: [Episode], sms: Bool = false) {
+        self.init(embedded: !sms)
         _hot = State(initialValue: offlineVideos)
         _loginMode = State(initialValue: .sms)
     }
-    var referenceSMS: some View { loginDialog }
 }
 SWIFT
 cp desktop/tests/reference/Reference.swift "$src/"

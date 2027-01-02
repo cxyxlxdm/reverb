@@ -16,6 +16,7 @@ enum Reference {
         let out = URL(fileURLWithPath: CommandLine.arguments[1])
         precondition(env.subscriptions.subscriptions.isEmpty && env.history.history.isEmpty)
         func capture<V: View>(_ name: String, _ page: V, _ width: Int, _ height: Int) throws {
+            NSLog("Rendering %@", name)
             let root = page
                 .environmentObject(env).environmentObject(env.player).environmentObject(env.settings)
                 .environmentObject(env.downloads).environmentObject(env.downloadManager)
@@ -96,7 +97,7 @@ enum Reference {
             MusicShelf.shared.record(Episode(id: "netease-track:\(100+i)", title: row.0, description: "",
                 audioUrl: "netease://track/\(100+i)", artworkUrl: "", podcastTitle: row.1, durationSec: 192+7*i))
         }
-        try capture("bili-sms", BilibiliFollowSheet(offlineVideos: videos).referenceSMS, 420, 440)
+        try capture("bili-sms", BilibiliFollowSheet(offlineVideos: videos, sms: true), 420, 440)
         for (os, width, height) in [("linux", 1240, 808), ("windows", 994, 638)] {
             try capture(os + "-bilibili", BilibiliFollowSheet(offlineVideos: videos), width-209, height)
             try capture(os + "-music-home", MusicLibraryView().environment(\.columnActive, false), width-209, height)

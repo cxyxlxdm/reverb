@@ -148,6 +148,12 @@
 - 回归。同尺寸对比首项坐标和相邻行距，另以长标题检查换行与省略号。只测行距无法发现行内错位。
 - 空页复测。不同符号共用 46 点行框时，图标下的文字相对 SwiftUI 最多偏移 4 点。在共享图标定义里标明每种符号的行框高度，两端仍按实际文字高度居中，保留大字号换行。
 
+### G16. Mac 离线对照程序打开短信面板时缺少设置对象
+
+- 现场。云机已完成收藏和历史样例，进入短信面板前报错 No ObservableObject of type SettingsStore found。
+- 根因。截图程序在创建 NSHostingView 之前就求值了 loginDialog，而该属性读取 SwiftUI 环境里的主题设置。
+- 处理。desktop/tests/reference/build.sh 只在临时源码里让非内嵌的 B 站视图从 body 进入短信面板。由 SwiftUI 注入环境后再求值，并按页记录渲染进度。正式 Mac 代码不变。
+
 ---
 
 ## Android
