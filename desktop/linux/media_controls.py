@@ -468,7 +468,12 @@ class MediaCell(Gtk.Button):
                 y=(h-sh)/2
             elif d.get('destination')=='personal':
                 if d['filled']:x+=.5
-                else:y+=1
+                else:
+                    # Keep the rounded ends of the note's horizontal strokes
+                    # inside the same optical column as the filled heart.
+                    x+=.25
+                    sw-=.25
+                    y+=1
             cr.translate(x,y)
             cr.scale(sw/24,sh/24)
             cr.set_line_width(d['weight'])

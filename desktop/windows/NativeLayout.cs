@@ -478,9 +478,14 @@ sealed partial class Reverb
                         // Align GDI line boxes with the optical baseline of SF's
                         // headline, title and callout styles, keeping the stack stride.
                         if(band=="header")Fixed(item,start,y0+1,cw,ch);
-                        else if(band=="song" || band=="artist")
-                            cells.Add((item!,new(start,y+(band=="artist"?1:-1),cw,ch),false));
-                        else cells.Add((item!,new(start,y+(bandHeight-ch)/2,cw,ch),false));
+                        else {
+                            int baseline=band switch {
+                                "song" or "actions" => -1,
+                                "artist" => 1,
+                                _ => 0
+                            };
+                            cells.Add((item!,new(start,y+(bandHeight-ch)/2+baseline,cw,ch),false));
+                        }
                     }
                     if(band=="header"){
                         y0+=bandHeight;
