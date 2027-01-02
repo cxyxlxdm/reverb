@@ -100,6 +100,12 @@ sealed partial class Reverb
     {
         if (SystemInformation.HighContrast || !window.IsHandleCreated) return;
         const int useImmersiveDarkMode = 20;
+        // Opt in to compositor corners, preserving the native resize frame.
+        if (window is ReverbWindow) {
+            int corner=2, border=dark ? 0x494949 : 0xD4D4D4;
+            DwmSetWindowAttribute(window.Handle,33,ref corner,sizeof(int));
+            DwmSetWindowAttribute(window.Handle,34,ref border,sizeof(int));
+        }
         int enabled = dark ? 1 : 0;
         DwmSetWindowAttribute(window.Handle, useImmersiveDarkMode, ref enabled, sizeof(int));
     }
@@ -212,6 +218,7 @@ sealed partial class Reverb
     }
     void Frame(string data) {
         var next=JsonNode.Parse(data)!.AsObject();
+        Traditional=Flag(next,"traditional");
         bool returning=frame!=null && Str(frame,"modal")!="" && Str(next,"modal")=="";
         if(frame!=null && Str(frame,"modal")=="" && Str(next,"modal")!="")
             returnFocus=mainFields.FirstOrDefault(pair=>pair.Value.Widget.Focused).Key;
@@ -308,7 +315,7 @@ sealed partial class Reverb
             string login=Str(frame,"login");
             if(Str(frame,"modal")!="") {
                 width=Math.Min(w-32,login=="netease"?360:login!=""?420:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
-                int height=Math.Min(h-24,login!=""?500:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
+                int height=Math.Min(h-24,login=="sms"?340:login!=""?500:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
                 modal=new((w-width)/2,(h-height)/2,width,height);
                 y0=modal.Y+12;bottom=modal.Bottom-12;x=modal.X+18;width-=36;pad=0;
             } else {
@@ -510,6 +517,7 @@ sealed partial class Reverb
                 }
                 if(type=="single" && Flag(c,"centered") && Str(c,"kind")=="button")
                     widths[0]=Math.Min(width,Math.Max(120,Natural(c)+20));
+                if(login!="" && Str(c,"kind")=="segment")Array.Fill(widths,avail/list.Count);
                 if(c["qr"]!=null)widths[0]=rh;
                 int sum=widths.Sum();
                 if(sum>avail)for(int i=0;i<widths.Length;i++)widths[i]=Math.Max(1,widths[i]*avail/sum);

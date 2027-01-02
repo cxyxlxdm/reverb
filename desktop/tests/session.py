@@ -36,6 +36,43 @@ for name, (cookie, _, _) in SCOPES.items():
             assert request.call_args_list[3].args[2] == (None if bili else 'second')
             assert vault.read(name) is None
             assert send('poll') == 'saved' and send('poll') == 'expired'
+        if bili:
+            from email.message import Message
+            from io import BytesIO
+            flow = '1'*32
+            def step(cmd):
+                return login.run(json.dumps(dict(provider=name, cmd=cmd, flow=flow, tel='10000000000',
+                                                  code='000000',validate='test-proof',seccode='test-only')))
+            def response(code, data=None, save=False):
+                stream=BytesIO(json.dumps(dict(code=code,data=data)).encode())
+                stream.headers=Message()
+                if save:
+                    stream.headers['Set-Cookie']=header
+                return stream
+            def start():
+                return response(0,dict(geetest=dict(gt='sample',challenge='test-slider'),token='test-token'))
+            vault.forget(name)
+            with patch('login.build_opener') as opener:
+                http=opener.return_value.open
+                http.side_effect=[start(),start(),response(-2032),start(),response(0,dict(captcha_key='test-key')),
+                                  response(120),response(0,save=True)]
+                assert 'test-token' not in step('sms-begin')
+                local='http://127.0.0.1:12345/'+'a'*48
+                assert login.allow_slider(flow,local) and not login.allow_slider(flow,local+'.invalid')
+                assert step('cancel')=='ok' and step('sms-send')=='expired'
+                assert 'test-slider' in step('sms-begin') and step('sms-send')=='too-frequent'
+                assert step('sms-send')=='expired' and 'sample' in step('sms-begin')
+                assert step('sms-send')=='sent' and step('sms-send')=='expired'
+                assert step('sms-code')=='wrong-code' and vault.read(name) is None
+                assert step('sms-code')=='saved' and vault.read(name)==marker and step('sms-code')=='expired'
+                for invocation in http.call_args_list:
+                    req=invocation.args[0]
+                    assert req.host=='passport.bilibili.com' and not req.has_header('Cookie')
+                    assert '10000000000' not in req.full_url
+                    if req.data:
+                        assert req.get_method()=='POST' and b'tel=10000000000' in req.data
+                        assert (b'token=test-token' if req.full_url.endswith('/sms/send') else b'captcha_key=test-key') in req.data
+            print('Bilibili SMS native flow, cancellation, retry and session passed')
         assert marker not in vault.path(name).read_text()
         if not bili:
             with patch('login.request', side_effect=[(challenge, []), (dict(code=8821), [])]):

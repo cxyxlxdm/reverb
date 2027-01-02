@@ -665,7 +665,7 @@ if __name__ == "__main__":
             run(app, stage)
 
         checks = (BASE / "tests/interaction.js").read_text(encoding="utf8")
-        for stage in ("local-empty", "bili-login", "music-login"):
+        for stage in ("local-empty", "bili-login", "music-login", "bili-sms", "bili-code"):
             test = checks.replace("INTERACTION_STAGE", stage)
             (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
             run(app, stage)

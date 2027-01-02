@@ -1,4 +1,4 @@
-"""First-party QR sign-in. Only the displayed QR address and status go to the UI."""
+"""First-party sign-in. Session credentials always stay in the native host."""
 import json
 import re
 import threading
@@ -89,7 +89,8 @@ class Login:
     def run(self, raw):
         args = json.loads(raw)
         name, cmd = args['provider'], args['cmd']
-        token_name = SCOPES[name][0]
+        if name == 'bilibili' and cmd.startswith('sms-'):
+            return self.sms(args)
         bili = name == 'bilibili'
         if cmd == 'cancel':
             self.clear(name)
@@ -146,11 +147,84 @@ class Login:
                 return 'expired'
             if code != (0 if bili else 803):
                 return 'rejected'
-            value, ttl = cookie_value(headers + [data.get('cookie')], token_name)
-            if not value:
-                return 'no-session'
-            try:
-                self.accounts.save(name, value, int(time.time()) + ttl)
-            except (OSError, ValueError):
-                return 'storage-error'
-            return 'saved'
+            return self.save(name, headers + [data.get('cookie')])
+
+    def allow_slider(self, flow, target):
+        with self.lock:
+            pending = self.active.get('bilibili', {})
+            return ('token' in pending and pending['flow'] == flow and time.monotonic()-pending['start'] <= 180
+                    and re.fullmatch(r'http://127\.0\.0\.1:[0-9]{4,5}/[a-f0-9]{48}', target))
+
+    def sms(self, args):
+        name = 'bilibili'
+        cmd, flow = args['cmd'], args['flow']
+        if not re.fullmatch('[a-f0-9]{32}', flow):
+            raise ValueError()
+        with self.lock:
+            if cmd == 'sms-begin':
+                pending = {'start': time.monotonic(), 'flow': flow}
+                self.active[name] = pending
+                path, form = 'captcha?source=main_web', None
+            else:
+                pending = self.active.get(name)
+                if not pending or pending.get('flow') != flow or time.monotonic()-pending['start'] > 180:
+                    return 'expired'
+                if cmd == 'sms-send':
+                    if 'token' not in pending or not re.fullmatch(r'1[0-9]{10}', args['tel']):
+                        return 'expired'
+                    if not all(re.fullmatch(r'[!-~]{1,512}', args[k]) for k in ('validate','seccode')):
+                        return 'verify-failed'
+                    # Consume the human verification exactly once, including on network errors.
+                    pending['tel'] = args['tel']
+                    path, form = 'sms/send', dict(cid='1', source='main_web', tel=args['tel'],
+                        token=pending.pop('token'), challenge=pending['challenge'],
+                        validate=args['validate'], seccode=args['seccode'])
+                elif cmd == 'sms-code':
+                    if 'sms_key' not in pending or not re.fullmatch(r'[0-9]{6}', args['code']):
+                        return 'expired'
+                    path, form = 'login/sms', dict(cid='1', source='main_web', tel=pending['tel'],
+                        code=args['code'], keep='true', captcha_key=pending['sms_key'])
+                else:
+                    raise ValueError()
+        req = Request('https://passport.bilibili.com/x/passport-login/web/' + path,
+                      urlencode(form).encode() if form else None,
+                      headers={'User-Agent':'Reverb/0.7', 'Referer':SCOPES[name][2],
+                               'Origin':'https://passport.bilibili.com'})
+        with build_opener(NoRedirect).open(req, timeout=12) as stream:
+            result = json.loads(stream.read(256 * 1024))
+            headers = stream.headers.get_all('Set-Cookie', [])
+        with self.lock:
+            if self.active.get(name) is not pending or time.monotonic()-pending['start'] > 180:
+                return 'expired'
+            status = result['code']
+            if status in (-2032, -3009):
+                return 'too-frequent'
+            if status != 0:
+                if cmd == 'sms-code' and status in (-2001, 120):
+                    return 'wrong-code'
+                return 'verify-failed' if status in (-105, -2001) else 'rejected'
+            if cmd == 'sms-begin':
+                data = result['data']
+                slider = data['geetest']
+                if not data['token'] or not slider['gt'] or not slider['challenge']:
+                    return 'verify-failed'
+                pending.update(token=data['token'], challenge=slider['challenge'])
+                return json.dumps(dict(gt=slider['gt'], challenge=slider['challenge']))
+            if cmd == 'sms-send':
+                key = result['data']['captcha_key']
+                if not key:
+                    return 'rejected'
+                pending.update(sms_key=key, start=time.monotonic())
+                return 'sent'
+            self.active.pop(name, None)
+            return self.save(name, headers)
+
+    def save(self, name, headers):
+        value, ttl = cookie_value(headers, SCOPES[name][0])
+        if not value:
+            return 'no-session'
+        try:
+            self.accounts.save(name, value, int(time.time()) + ttl)
+        except (OSError, ValueError):
+            return 'storage-error'
+        return 'saved'

@@ -12,9 +12,21 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo, Atk
 UI = Path(__file__).resolve().parent / 'ui'
 
 
+_cjk = 'Noto Sans CJK SC'
+
+
+def select_script(traditional):
+    global _cjk
+    _cjk = 'Noto Sans CJK TC' if traditional else 'Noto Sans CJK SC'
+
+
+def font_stack():
+    return f'Inter,"Noto Sans","{_cjk}",sans-serif'
+
+
 def typeface(size, bold=False):
     # One fallback order and weight for measurement, lists and poster exports.
-    font = Pango.FontDescription.from_string("Inter, Noto Sans, Noto Sans CJK SC, Sans")
+    font = Pango.FontDescription.from_string(f"Inter, Noto Sans, {_cjk}, Sans")
     font.set_absolute_size(size*Pango.SCALE)
     font.set_weight(Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL)
     return font
@@ -200,7 +212,7 @@ class MediaCell(Gtk.Button):
             if center:
                 layout.set_alignment(Pango.Alignment.CENTER)
             color(ink)
-            cr.move_to(x, y + (height-layout.get_pixel_size()[1])/2)
+            cr.move_to(x, y + round((height-layout.get_pixel_size()[1])/2))
             PangoCairo.show_layout(cr, layout)
             cr.new_path()
 

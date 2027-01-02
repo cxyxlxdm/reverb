@@ -1,6 +1,6 @@
 """Native modeless preferences. The library and all mutations stay in the main window."""
 import re
-from controls import make_window_buttons
+from controls import make_window_buttons, font_stack
 from gi.repository import Gdk, GLib, Gtk
 
 
@@ -198,9 +198,9 @@ class Preferences(Gtk.Window):
             #reverb-preferences {{background-color:{bg};}}
             #reverb-preferences headerbar {{background:{bg};color:{ink};border-bottom:1px solid {edge};
                 box-shadow:none;text-shadow:none;min-height:51px;padding:0 16px;}}
-            #reverb-preferences headerbar .title {{color:{ink};font-weight:600;}}
+            #reverb-preferences headerbar .title {{color:{ink};font-weight:600;font-size:15px;}}
             #reverb-preferences decoration {{border:1px solid {edge};background:{bg};}}
-            #reverb-preferences label {{color:{ink};font-family:Inter,"Noto Sans","Noto Sans CJK SC",sans-serif;font-size:13px;}}
+            #reverb-preferences label {{color:{ink};font-family:{font_stack()};font-size:13px;}}
             #reverb-preferences .heading {{font-weight:600;}}
             #reverb-preferences .card {{background-color:{panel};border:1px solid {edge};border-radius:12px;}}
             #reverb-preferences separator {{background:{edge};min-height:1px;}}

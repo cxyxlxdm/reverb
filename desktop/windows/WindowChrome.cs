@@ -39,9 +39,21 @@ abstract class ReverbWindow : Form
         }
     }
 
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        foreach(var button in windowButtons) { button.Dim=false; button.Invalidate(); }
+    }
+
+    protected override void OnDeactivate(EventArgs e)
+    {
+        base.OnDeactivate(e);
+        foreach(var button in windowButtons) { button.Dim=true; button.Invalidate(); }
+    }
+
     protected sealed class WindowButton(int index) : Button
     {
-        public bool Hover;
+        public bool Hover, Dim;
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -50,6 +62,7 @@ abstract class ReverbWindow : Form
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.ScaleTransform(Width/20f,Height/20f);
             var tint = index switch { 0=>0xff5f57, 1=>0xffbd2e, _=>0x28c840 };
+            if (Dim && !Hover) tint=BackColor.GetBrightness()<.5 ? 0x5c5c5c : 0xcacaca;
             using var fill = new SolidBrush(Color.FromArgb(tint | unchecked((int)0xff000000)));
             using var edge = new Pen(Color.FromArgb(36,Color.Black),.75f);
             g.FillEllipse(fill,4,4,12,12);
@@ -57,9 +70,13 @@ abstract class ReverbWindow : Form
             if (Hover || (Focused && ShowFocusCues)) {
                 using var ink = new Pen(Color.FromArgb(159,Color.Black),1.3f);
                 if (index == 0) { g.DrawLine(ink,7,7,13,13); g.DrawLine(ink,7,13,13,7); }
+                else if(index==1)g.DrawLine(ink,6,10,14,10);
                 else {
-                    g.DrawLine(ink,6,10,14,10);
-                    if (index == 2) g.DrawLine(ink,10,6,10,14);
+                    using var arrow=new SolidBrush(ink.Color);
+                    bool restore=FindForm()?.WindowState==FormWindowState.Maximized;
+                    int a=restore?9:7, b=restore?5:12;
+                    g.FillPolygon(arrow,new Point[]{new(a,a),new(b,a),new(a,b)});
+                    g.FillPolygon(arrow,new Point[]{new(20-a,20-a),new(20-b,20-a),new(20-a,20-b)});
                 }
             }
             if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,new Rectangle(1,1,18,18));

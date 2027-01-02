@@ -17,6 +17,13 @@ function drawCode(canvas,text) {
     if (matrix.at(x,y)) ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale);
 }
 
+function loginSuccess(provider,after){
+  sitePages[provider]={};
+  refreshView();
+  notice('loginSaved');
+  after?.();
+}
+
 let activeLogin;
 function signIn(provider,after) {
   if (!siteEnabled(provider)) return;
@@ -71,10 +78,7 @@ function signIn(provider,after) {
         finished=true;
         cancel();
         sheet.close();
-        sitePages[provider]={};
-        refreshView();
-        notice('loginSaved');
-        after?.();
+        loginSuccess(provider,after);
         return;
       } else if (result==='confirm' || result==='waiting') {
         canvas.hidden=false;
@@ -109,7 +113,10 @@ function signIn(provider,after) {
     openSite(provider,verify?cloudHome+'login':biliHome,t(provider),null,verify,after);
   },'soft');
   const hint=node('small',t(provider==='bilibili'?'scanBili':'scanCloud'));
-  box.append(...(provider==='bilibili'?[hint,canvas]:[canvas,hint]),status,verify,confirmLogin,refresh,node('small',t('qrInfo')),official);
+  if(provider==='bilibili' && typeof nativeModel!=='undefined')box.append(loginTabs(false,after));
+  box.append(...(provider==='bilibili'?[hint,canvas]:[canvas,hint]),status,verify,confirmLogin,refresh);
+  if(provider!=='bilibili')box.append(node('small',t('qrInfo')));
+  box.append(official);
   modal(label,box);
   sheet.classList.add('loginSheet');
   box.dataset.provider=provider;

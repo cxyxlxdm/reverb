@@ -77,7 +77,7 @@ function palette(){
   return {...(dark?{paper:'#1d1e20',panel:'#2d2f31',toolbar:'#28292b',ink:'#f6f6f4',muted:'#b1b4b4'}:
     {paper:theme==='white'?'#ffffff':'#ececec',panel:'#ffffff',toolbar:'#f5f4f4',ink:'#292929',muted:'#797979'}),
     sidebar:dark?'#272727':'#d5d5d5',searchFill:dark?'#343434':'#e1e1e1',selection:dark?'#185bb5':'#086bce',
-    art:!!state.prefs.art,scale:Math.min(1.3,Math.max(.85,+fontScale/100||1)),fill,
+    traditional:locales[locale]==='zh-Hant',art:!!state.prefs.art,scale:Math.min(1.3,Math.max(.85,+fontScale/100||1)),fill,
     accent:dark?fill.replace(/[\da-f]{2}/gi,s=>Math.round(parseInt(s,16)*.48+132.6).toString(16)):fill};
 }
 let lyricToken='',bound=new Map(), activePager, lastFrame='';
@@ -104,6 +104,10 @@ function describe(el,kind){
     item.centered=true;
     if(tag==='SMALL')item.wrap=true;
     if(tag==='P')item.size=Math.round((login?10:12)*scale);
+  }
+  if(login && tag==='INPUT'){
+    item.sms=true;
+    item.secret=el.maxLength===6;
   }
   const numbered=el.dataset.trackNumber;
   const video=el.dataset.author!==undefined && !el.closest('.siteHeadline');
@@ -231,6 +235,10 @@ function rows(el,out=[]){
 }
 function renderNative(){
   if(!state)return;
+  if(activeLogin?.provider && (!state.consent || !siteEnabled(activeLogin.provider))){
+    activeLogin.cancel();
+    if(sheet.open)sheet.close();
+  }
   bound=new Map();
   const panel=privacy.open?privacy:sheet.open?sheet:$('#playerWindow');
   const p=panel?.id||'';
@@ -258,7 +266,7 @@ function renderNative(){
     frame.prompt={id:confirm.key,title,ok:confirm.textContent,cancel:t('cancel'),message,
       value:field?.value,limit:field?.maxLength};
   }
-  if(panel===sheet && panel.classList.contains('loginSheet'))frame.login=panel.querySelector('.qrLogin').dataset.provider;
+  if(panel===sheet && panel.classList.contains('loginSheet'))frame.login=panel.querySelector('.smsLogin')?'sms':panel.querySelector('.qrLogin').dataset.provider;
   frame.pagerCount=activePager?.pages.length||0;
   if(frame.video)frame.searchFill=frame.paper;
   centerId=focusId=0;

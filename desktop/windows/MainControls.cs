@@ -132,7 +132,8 @@ sealed partial class Reverb
         } else if (kind == "search") {
             TextBox editor=spec.TryGetProperty("inSearch",out _)?new SiteSearchBox():new TextBox();
             editor.Multiline=spec.GetProperty("multi").GetBoolean();
-            editor.BorderStyle=BorderStyle.None;
+            editor.UseSystemPasswordChar=spec.TryGetProperty("secret",out var secret) && secret.GetBoolean();
+            editor.BorderStyle=spec.TryGetProperty("sms",out _)?BorderStyle.FixedSingle:BorderStyle.None;
             editor.MaxLength=spec.GetProperty("limit").GetInt32();
             widget=editor;
         } else if (kind == "choice") {
@@ -141,7 +142,7 @@ sealed partial class Reverb
             widget = new TrackBar { TickStyle = TickStyle.None, Minimum = 0, AutoSize = false };
         } else {
             Button button = kind=="music" ? new RoundedButton { Borderless=true } :
-                kind=="segment" && spec.GetProperty("header").GetBoolean() ||
+                kind=="segment" && (spec.GetProperty("header").GetBoolean() || spec.TryGetProperty("centered",out _)) ||
                 spec.TryGetProperty("sharing",out _) ? new RoundedButton() : new Button();
             button.FlatStyle=FlatStyle.Flat;
             button.UseMnemonic=false;
@@ -268,8 +269,8 @@ sealed partial class Reverb
                     w.ForeColor=ink;
                 }
                 if (w is RoundedButton rounded) {
-                    rounded.Surface=kind=="segment"?toolbar:paper;
-                    if (kind=="segment") {
+                    rounded.Surface=kind=="segment" && item.GetProperty("header").GetBoolean()?toolbar:paper;
+                    if (kind=="segment" && item.GetProperty("header").GetBoolean()) {
                         w.BackColor=selected?Tint(6):toolbar;
                         w.ForeColor=selected?ink:Palette("muted");
                     }

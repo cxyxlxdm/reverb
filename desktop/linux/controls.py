@@ -8,7 +8,7 @@ import cairo
 import gi
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gtk, Gdk, Pango, PangoCairo, GLib
-from media_controls import Artwork, MediaCell, rounded, typeface
+from media_controls import Artwork, MediaCell, rounded, typeface, select_script, font_stack
 
 
 def window_motion(window):
@@ -192,6 +192,14 @@ def zoom_window(window):
 def make_window_buttons(window):
     buttons = []
     hovered = False
+    dim = False
+
+    def activation(*_):
+        nonlocal dim
+        dim = not window.is_active()
+        for button in buttons:
+            button.queue_draw()
+    window.connect("notify::is-active",activation)
 
     def hover(_, event):
         nonlocal hovered
@@ -201,6 +209,9 @@ def make_window_buttons(window):
 
     def paint(button, cr, index):
         rgb = [(255,95,87),(255,189,46),(40,200,64)][index]
+        if dim and not hovered:
+            level=92 if button.get_style_context().get_color(Gtk.StateFlags.NORMAL).red>.6 else 202
+            rgb=(level,level,level)
         cr.translate(button.get_allocated_width()/2-10, button.get_allocated_height()/2-10)
         cr.new_path()
         cr.arc(10,10,6,0,math.tau)
@@ -215,10 +226,13 @@ def make_window_buttons(window):
             if index == 0:
                 cr.move_to(7,7); cr.line_to(13,13)
                 cr.move_to(13,7); cr.line_to(7,13)
-            else:
+            elif index == 1:
                 cr.move_to(6,10); cr.line_to(14,10)
-                if index == 2:
-                    cr.move_to(10,6); cr.line_to(10,14)
+            else:
+                a,b=(9,5) if window.is_maximized() else (7,12)
+                cr.move_to(a,a); cr.line_to(a,b); cr.line_to(b,a); cr.close_path()
+                cr.move_to(20-a,20-a); cr.line_to(20-a,20-b); cr.line_to(20-b,20-a); cr.close_path()
+                cr.fill()
             cr.stroke()
         return True
 
@@ -375,7 +389,7 @@ class MainControls(Gtk.Overlay):
             ok.get_style_context().add_class("destructive-action")
             dialog.set_default_response(Gtk.ResponseType.CANCEL)
         css=Gtk.CssProvider()
-        css.load_from_data(("* {font-family:Inter,\"Noto Sans\",\"Noto Sans CJK SC\",sans-serif;"
+        css.load_from_data(("* {font-family:"+font_stack()+";"
                             "font-size:%dpx;}" % round(13*spec["scale"])).encode())
         for w in (cancel.get_child(),ok.get_child(),entry or label):
             w.get_style_context().add_provider(css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -398,6 +412,7 @@ class MainControls(Gtk.Overlay):
         return True
 
     def frame(self, spec):
+        select_script(spec.get("traditional",False))
         if self.update_prompt(spec):
             return
         prev = self.spec
@@ -696,7 +711,7 @@ class MainControls(Gtk.Overlay):
         player=s['modal']=='playerWindow'
         if s['modal']:
             width=min(w-32,360 if login=='netease' else 420 if login else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
-            height=min(h-24,500 if login else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
+            height=min(h-24,340 if login=="sms" else 500 if login else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height
@@ -879,6 +894,7 @@ class MainControls(Gtk.Overlay):
             if c.get('role')=='disclosure':rh=44
             gap=0 if 'number' in c or c.get('video') else 5 if player else 9
             avail=width-gap*(len(cells)-1)
+            if login and c['kind']=='segment':widths=[avail//len(cells)]*len(cells)
             if t=='single':
                 widths=[rh if c.get('role')=='art' else (rh*3//4 if sharing else 300) if c['kind']=='picture' else width]
                 if c.get('centered') and c['kind']=='button':widths=[min(width,max(120,self.natural(c)+20))]
@@ -1009,6 +1025,9 @@ class MainControls(Gtk.Overlay):
             widget.get_buffer().connect("changed",edit_text)
         elif kind == "search":
             widget = Gtk.Entry(placeholder_text=item["placeholder"], max_length=item["limit"])
+            if item.get("sms"):
+                widget.set_input_purpose(Gtk.InputPurpose.DIGITS)
+                widget.set_visibility(not item.get("secret"))
             widget.set_width_chars(1)
             if not item.get('inSearch'):
                 widget.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if item['value'] else None)
@@ -1158,11 +1177,13 @@ class MainControls(Gtk.Overlay):
         if kind=="button":fg=spec["accent"]
         if item["primary"]:bg,fg=spec["fill"],"white"
         weight = 600 if selected and kind!="segment" or item["strong"] else 400
-        css = f"""* {{font-family:Inter,"Noto Sans","Noto Sans CJK SC",sans-serif;font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;
+        css = f"""* {{font-family:{font_stack()};font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;
           min-height:0;min-width:0;background:{bg};color:{fg};box-shadow:none;border:0;
           border-radius:6px;text-shadow:none;}}
           button:hover {{background:mix({bg},{fg},0.06);}}
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
+        if item.get("sms"):
+            css+=f"entry {{border:1px solid alpha({fg},.24);padding:0 10px;}}"
         if kind=="segment" and item["header"]:
             css+=f"button {{border:1px solid alpha({fg},0.12);}}"
         if kind=="button" and item.get("sharing") and not item["primary"]:

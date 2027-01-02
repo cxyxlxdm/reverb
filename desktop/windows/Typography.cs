@@ -12,11 +12,15 @@ sealed partial class Reverb
         return names;
     }
 
+    static bool Traditional;
     static string Face(string text, bool bold)
     {
-        if (text.Any(c => c is >= '\u3400' and <= '\u9fff')) {
+        if (text.Any(c => c is >= '\u3000' and <= '\u9fff' or >= '\uff01' and <= '\uff60')) {
+            if (Traditional && Faces.Contains("Microsoft JhengHei UI")) return "Microsoft JhengHei UI";
             if (Faces.Contains("Microsoft YaHei UI")) return "Microsoft YaHei UI";
             if (Faces.Contains("Microsoft JhengHei UI")) return "Microsoft JhengHei UI";
+            if (Traditional && Faces.Contains("Noto Sans CJK TC")) return "Noto Sans CJK TC";
+            if (Faces.Contains("Noto Sans CJK SC")) return "Noto Sans CJK SC";
         }
         return bold && Faces.Contains("Segoe UI Semibold") ? "Segoe UI Semibold" : "Segoe UI";
     }

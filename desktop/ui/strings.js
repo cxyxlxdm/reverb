@@ -2,6 +2,22 @@
 // 顺序与 locales 一致。未使用浏览器的在线翻译，节目标题沿用原文。
 const locales = ['zh-Hans','zh-Hant','en','fr','es'];
 const messages = {
+  smsTab:['短信登录','簡訊登入','SMS','SMS','SMS'],
+  smsHeading:['短信验证码登录','簡訊驗證碼登入','Sign in by SMS','Connexion par SMS','Iniciar sesión por SMS'],
+  smsPhone:['手机号（+86）','手機號碼（+86）','Phone number (+86)','Téléphone (+86)','Teléfono (+86)'],
+  smsNext:['下一步','下一步','Continue','Continuer','Continuar'],
+  smsHint:['在系统浏览器中完成滑块验证后，B 站会向该号码发送短信。','在系統瀏覽器完成滑塊驗證後，B 站會向此號碼發送簡訊。','Complete the slider in your browser to receive an SMS from Bilibili.','Terminez la vérification dans votre navigateur pour recevoir un SMS de Bilibili.','Completa la verificación en el navegador para recibir un SMS de Bilibili.'],
+  smsBrowser:['请在系统浏览器中完成验证，然后返回余音。','請在系統瀏覽器中完成驗證，然後返回餘音。','Finish verification in your browser, then return to Reverb.','Terminez la vérification dans le navigateur et revenez à Reverb.','Completa la verificación en el navegador y vuelve a Reverb.'],
+  smsSlide:['请完成滑块验证','請完成滑塊驗證','Complete the slider challenge','Déplacez le curseur de vérification','Completa la verificación deslizante'],
+  smsReturn:['已提交验证，请返回余音。','已提交驗證，請返回餘音。','Verification submitted. Return to Reverb.','Vérification envoyée. Revenez à Reverb.','Verificación enviada. Vuelve a Reverb.'],
+  smsFailure:['验证未完成，请返回余音重试。','驗證未完成，請返回餘音重試。','Verification incomplete. Try again in Reverb.','Vérification incomplète. Réessayez dans Reverb.','Verificación incompleta. Vuelve a intentarlo en Reverb.'],
+  smsDigits:['6 位验证码','6 位驗證碼','6-digit code','Code à 6 chiffres','Código de 6 dígitos'],
+  smsSent:['验证码已发送，请查收短信','驗證碼已發送，請查收簡訊','Check your messages for the code.','Consultez vos SMS pour le code.','Consulta el código en tus mensajes.'],
+  smsSubmit:['登录','登入','Sign in','Connexion','Iniciar sesión'],
+  smsWrong:['验证码错误或已过期','驗證碼錯誤或已過期','Invalid or expired code','Code invalide ou expiré','Código incorrecto o caducado'],
+  smsExpired:['验证码已过期，请重新发送','驗證碼已過期，請重新發送','Code expired. Request a new code.','Code expiré. Demandez un autre code.','Código caducado. Solicita otro código.'],
+  smsLimit:['发送太频繁，请稍后再试','傳送太頻繁，請稍後再試','Too many requests. Try again later.','Trop de demandes. Réessayez plus tard.','Demasiadas solicitudes. Inténtalo más tarde.'],
+  smsRestart:['重新输入手机号','重新輸入手機號碼','Start over','Recommencer','Volver a empezar'],
   trackCount:['%d 首','%d 首','%d tracks','%d titres','%d canciones'],
   trackLimit:['仅显示前 500 首歌曲','僅顯示前 500 首歌曲','Showing the first 500 tracks','Les 500 premiers titres sont affichés','Se muestran las primeras 500 canciones'],
   queryResults:['“%s”的搜索结果','「%s」的搜尋結果','Results for “%s”','Résultats pour « %s »','Resultados de «%s»'],

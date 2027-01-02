@@ -31,7 +31,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk
 from preferences import Preferences
-from controls import MainControls, poster, window_motion
+from controls import MainControls, poster, window_motion, font_stack
 from desktop_widget import DesktopWidget
 
 UI = Path(__file__).resolve().parent / "ui"
@@ -255,7 +255,7 @@ class Reverb:
         style.load_from_data(f"""
             menu {{background:{palette['panel']};border:1px solid alpha({palette['ink']},.12);
                     border-radius:{radius}px;padding:5px;}}
-            menuitem {{color:{palette['ink']};font-size:{size}px;padding:5px 12px;border-radius:6px;}}
+            menuitem {{font-family:{font_stack()};color:{palette['ink']};font-size:{size}px;padding:5px 12px;border-radius:6px;}}
             menuitem.danger {{color:#e24d47;}} menuitem:disabled {{color:{palette['muted']};}}
             menuitem:hover {{color:white;background:{palette['fill']};}}
             separator {{background:alpha({palette['ink']},.14);margin:4px 7px;min-height:1px;}}
@@ -472,6 +472,12 @@ class Reverb:
                 return self.reply(ident, self.playback.run(data))
             if op == "login":
                 request = json.loads(data)
+                if request["cmd"] == "sms-browser" and request["provider"] == "bilibili":
+                    target = request["url"]
+                    if not self.login.allow_slider(request["flow"], target):
+                        return self.reply(ident, "expired")
+                    Gtk.show_uri_on_window(self.window, target, 0)
+                    return self.reply(ident, "ok")
                 if request["cmd"] == "verify" and request["provider"] == "netease":
                     target = self.login.verification()
                     if not target:

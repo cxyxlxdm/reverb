@@ -12,7 +12,8 @@ sealed partial class Reverb
         internal string? Identity;
         internal string? Device;
         internal string? Verification;
-        internal readonly long Start = Environment.TickCount64;
+        internal string? Flow, Slider, Token, Tel, SmsKey;
+        internal long Start = Environment.TickCount64;
     }
     readonly Dictionary<string, Challenge> challenges = new();
     static (string? value, long seconds) LoginCookie(IEnumerable<string> headers, string name)
@@ -36,10 +37,11 @@ sealed partial class Reverb
     {
         using var input = JsonDocument.Parse(data);
         var name = input.RootElement.GetProperty("provider").GetString()!;
-        var scope = Sessions.Scope(name);
+        _ = Sessions.Scope(name);
         var cmd = input.RootElement.GetProperty("cmd").GetString();
         if (cmd == "cancel") { challenges.Remove(name); return "ok"; }
         var bili = name == "bilibili";
+        if (bili && cmd!=null && cmd.StartsWith("sms-")) return await Sms(input.RootElement,cmd,transport);
         var begin = cmd == "begin";
         Challenge? challenge;
         if (begin) challenges[name] = challenge = new() { Device = bili ? null : Accounts.DeviceId() };
@@ -66,13 +68,7 @@ sealed partial class Reverb
             if (challenge.Identity != null) cookie += "; NMTID=" + challenge.Identity;
             req.Headers.Add("Cookie", cookie);
         }
-        req.Headers.Referrer = new Uri(scope.origin);
-        req.Headers.UserAgent.ParseAdd("Reverb/0.7");
-        using var http = new HttpClient(transport ?? new HttpClientHandler {
-            AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false, UseCookies = false
-        }) { MaxResponseContentBufferSize = 256 << 10, Timeout = TimeSpan.FromSeconds(12) };
-        using var response = await http.SendAsync(req);
-        response.EnsureSuccessStatusCode();
+        using var response=await LoginRequest(req,name,transport);
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         if (!consent || !challenges.TryGetValue(name, out var active) || active != challenge)
             return "expired";
@@ -120,7 +116,12 @@ sealed partial class Reverb
         if (code != (bili ? 0 : 803)) return "rejected";
         if (!bili && root.TryGetProperty("cookie", out var raw) && raw.ValueKind == JsonValueKind.String)
             headers.Add(raw.GetString()!);
-        var (value, seconds) = LoginCookie(headers, scope.key);
+        return SaveLogin(name,headers);
+    }
+
+    string SaveLogin(string name,IEnumerable<string> headers)
+    {
+        var (value, seconds) = LoginCookie(headers, Sessions.Scope(name).key);
         if (value == null) return "no-session";
         try {
             Accounts.Save(name, value, DateTimeOffset.UtcNow.ToUnixTimeSeconds() + seconds);
@@ -129,4 +130,93 @@ sealed partial class Reverb
         }
         return "saved";
     }
+
+    static async Task<HttpResponseMessage> LoginRequest(HttpRequestMessage req,string name,HttpMessageHandler? transport)
+    {
+        req.Headers.Referrer = new Uri(Sessions.Scope(name).origin);
+        req.Headers.UserAgent.ParseAdd("Reverb/0.7");
+        using var http = new HttpClient(transport ?? new HttpClientHandler {
+            AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false, UseCookies = false
+        }) { MaxResponseContentBufferSize = 256 << 10, Timeout = TimeSpan.FromSeconds(12) };
+        var response = await http.SendAsync(req);
+        if (!response.IsSuccessStatusCode) { response.Dispose(); throw new IOException(); }
+        return response;
+    }
+
+    async Task<string> Sms(JsonElement args, string cmd, HttpMessageHandler? transport)
+    {
+        const string name = "bilibili";
+        string Input(string key) => args.GetProperty(key).GetString()!;
+        string flow=Input("flow");
+        if (!Regex.IsMatch(flow,@"\A[a-f0-9]{32}\z")) return "expired";
+        Challenge? pending;
+        string path;
+        Dictionary<string,string>? form=null;
+        if (cmd=="sms-begin") {
+            challenges[name]=pending=new() { Flow=flow };
+            path="captcha?source=main_web";
+        } else {
+            if (!challenges.TryGetValue(name,out pending) || pending.Flow!=flow ||
+                Environment.TickCount64-pending.Start>180000) return "expired";
+            if (cmd=="sms-browser" && pending.Token!=null) {
+                string page=Input("url");
+                if (!Regex.IsMatch(page,@"\Ahttp://127\.0\.0\.1:[0-9]{4,5}/[a-f0-9]{48}\z")) return "expired";
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page) { UseShellExecute=true });
+                return "ok";
+            }
+            form=new() { ["cid"]="1", ["source"]="main_web" };
+            if (cmd=="sms-send" && pending.Token!=null && Regex.IsMatch(Input("tel"),@"\A1[0-9]{10}\z")) {
+                path="sms/send";
+                foreach (string key in new[]{"validate","seccode"}) {
+                    if (!Regex.IsMatch(Input(key),@"\A[!-~]{1,512}\z")) return "verify-failed";
+                    form[key]=Input(key);
+                }
+                form["tel"]=pending.Tel=Input("tel");
+                form["challenge"]=pending.Slider!;
+                form["token"]=pending.Token;
+                pending.Token=null;
+            } else if (cmd=="sms-code" && pending.SmsKey!=null && Regex.IsMatch(Input("code"),@"\A[0-9]{6}\z")) {
+                path="login/sms";
+                form["tel"]=pending.Tel!;
+                form["code"]=Input("code");
+                form["captcha_key"]=pending.SmsKey;
+                form["keep"]="true";
+            } else return "expired";
+        }
+        using var req=new HttpRequestMessage(form==null?HttpMethod.Get:HttpMethod.Post,
+            "https://passport.bilibili.com/x/passport-login/web/"+path);
+        if (form!=null) req.Content=new FormUrlEncodedContent(form);
+        req.Headers.Add("Origin","https://passport.bilibili.com");
+        using var response=await LoginRequest(req,name,transport);
+        using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        if (!consent || !challenges.TryGetValue(name,out var active) || active!=pending ||
+            Environment.TickCount64-pending.Start>180000) return "expired";
+        var root=doc.RootElement;
+        int status=root.GetProperty("code").GetInt32();
+        if (status is -2032 or -3009) return "too-frequent";
+        if (status!=0) {
+            if (cmd=="sms-code" && status is -2001 or 120) return "wrong-code";
+            return status is -105 or -2001 ? "verify-failed" : "rejected";
+        }
+        if (cmd=="sms-begin") {
+            var data=root.GetProperty("data");
+            var slider=data.GetProperty("geetest");
+            string? gt=slider.GetProperty("gt").GetString();
+            pending.Slider=slider.GetProperty("challenge").GetString();
+            pending.Token=data.GetProperty("token").GetString();
+            if (string.IsNullOrEmpty(pending.Token)||string.IsNullOrEmpty(gt)||string.IsNullOrEmpty(pending.Slider))
+                return "verify-failed";
+            return JsonSerializer.Serialize(new {gt,challenge=pending.Slider});
+        }
+        if (cmd=="sms-send") {
+            var key=root.GetProperty("data").GetProperty("captcha_key").GetString();
+            if (string.IsNullOrEmpty(key)) return "rejected";
+            pending.SmsKey=key;
+            pending.Start=Environment.TickCount64;
+            return "sent";
+        }
+        challenges.Remove(name);
+        return SaveLogin(name,response.Headers.TryGetValues("Set-Cookie",out var cookies)?cookies:[]);
+    }
+
 }

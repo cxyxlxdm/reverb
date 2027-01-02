@@ -222,6 +222,23 @@ sealed partial class Reverb
             bool titleFocus=role=="row" && Flag("bar") && Focused && ShowFocusCues;
             void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false,bool underline=false)
             {
+                if(rect.Width<=0 || rect.Height<=0 || text.Length==0)return;
+                // Single-line captions use the same GDI rasterizer as native controls.
+                // Convert logical bounds (including clipped rows) to device pixels once.
+                if(rect.Height<size*2 || role=="sidebar" || role=="source" || role=="chip") {
+                    Point[] corners=[rect.Location,new Point(rect.Right,rect.Bottom)];
+                    using(var transform=g.Transform)transform.TransformPoints(corners);
+                    var bounds=Rectangle.FromLTRB(corners[0].X,corners[0].Y,corners[1].X,corners[1].Y);
+                    using var face=Typeface(text,LogicalToDeviceUnits(size),bold,underline);
+                    var flags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|
+                        TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis;
+                    if(center)flags|=TextFormatFlags.HorizontalCenter;
+                    var saved=g.Save();
+                    g.ResetTransform();
+                    TextRenderer.DrawText(g,text,face,bounds,color,flags);
+                    g.Restore(saved);
+                    return;
+                }
                 using var font=Typeface(text,size,bold,underline);
                 using var brush=new SolidBrush(color);
                 using var format=new StringFormat {

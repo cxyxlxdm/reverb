@@ -11,10 +11,34 @@
     await wait(()=>$('.tile'),'ready');
     const host=call;
     let refreshes=0,cancels=0;
+    async function sliderFixture(url){
+      const {origin}=new URL(url);
+      const page=await (await fetch(url)).text();
+      check(page.includes("gt:'sample'")&&!page.includes('10000000000'),'browser-scope');
+      check((await fetch(origin+'/unknown')).status===404,'route');
+      const post=from=>fetch(url,{method:'POST',headers:{'content-type':'application/json',origin:from},
+        body:JSON.stringify({validate:'test-proof',seccode:'test-only'})});
+      check((await post('https://example.invalid')).status===403,'origin');
+      check((await post(origin)).status===204,'return');
+      return 'ok';
+    }
+    let sent=0,attempts=0,hold=false,held;
+
     call=async(op,data)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return 'no';
       if(op==='login'){
-        const {cmd}=JSON.parse(data);
+        const {cmd,url,code,tel,validate}=JSON.parse(data);
+        if(cmd==='sms-begin')return JSON.stringify({gt:'sample',challenge:'fixture'});
+        if(cmd==='sms-browser'){
+          if(hold){held=url;return 'ok';}
+          return sliderFixture(url);
+        }
+        if(cmd==='sms-send'){
+          check(tel==='10000000000'&&validate==='test-proof','verified');
+          sent++;
+          return 'sent';
+        }
+        if(cmd==='sms-code')return ++attempts===1?'wrong-code':code==='111111'?'saved':'rejected';
         if(cmd==='cancel'){cancels++;return 'ok';}
         if(cmd==='begin')return 'https://example.invalid/preview/'+(++refreshes);
         if(cmd==='poll')return 'waiting';
@@ -27,7 +51,7 @@
     state.tracks=[];
     localize();
     tab='library';musicTab='online';musicSource='netease';
-    const bili=stage==='bili-login';
+    const bili=stage.startsWith('bili-');
     library(bili?'bilibili':'music');
     if(stage==='local-empty'){
       await wait(()=>$('#musicSource')?.dataset.native==='media','online-tab');
@@ -71,6 +95,49 @@
       await wait(ready,'reopen');
       $('.qrLogin p').textContent='离线样例 · 无法登录';
       check(!JSON.stringify(state).includes('example.invalid/preview'),'ephemeral');
+      if(stage==='bili-sms'||stage==='bili-code'){
+        const click=key=>$('.qrLogin [data-action='+key+']').click();
+        const entry=()=>$('.smsLogin input');
+        const type=value=>receive({control:{id:entry().key,event:'input',value,revision:1}});
+        click('smsTab');
+        await wait(()=>entry()?.dataset.native==='search','sms-field');
+        check(cancels===refreshes,'stop-qr');
+        type('100');
+        check($('.smsLogin .primary').disabled,'short-phone');
+        type('10000000000');
+        hold=true;
+        click('smsNext');
+        await wait(()=>held,'opened');
+        click('scanCode');
+        await wait(ready,'back-qr');
+        check(!sent,'cancel-sms');
+        hold=false;
+        click('smsTab');
+        await wait(()=>entry()?.dataset.native==='search','again');
+        type('10000000000');
+        click('smsNext');
+        await wait(()=>entry()?.maxLength===6||$('.smsLogin p')?.textContent===t('smsFailure'),'sms-response');
+        check(sent===1,'sms-sent');
+        type('123');
+        check($('.smsLogin .primary').disabled,'short-code');
+        type('000000');
+        click('smsSubmit');
+        await wait(()=>$('.smsLogin p')?.textContent===t('smsWrong'),'wrong-code');
+        check(!entry().value,'cleared');
+        type('111111');
+        click('smsSubmit');
+        await wait(()=>!sheet.open,'sms-saved');
+        check(!JSON.stringify(state).includes('10000000000'),'not-persisted');
+        $(selector).click();
+        await wait(ready,'open-again');
+        click('smsTab');
+        await wait(()=>entry()?.dataset.native==='search','field');
+        if(stage==='bili-code'){
+          type('10000000000');
+          click('smsNext');
+          await wait(()=>entry()?.maxLength===6 && entry()?.dataset.native==='search','empty-code');
+        }
+      }
     }
     document.title='TEST-PASS '+stage;
   }catch(error){

@@ -34,6 +34,48 @@ sealed partial class Reverb(Sessions accounts)
         }
     }
 
+    sealed class SmsReply(string route,string json,bool save) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message,CancellationToken token)
+        {
+            if(message.RequestUri?.AbsoluteUri!="https://passport.bilibili.com/x/passport-login/web/"+route ||
+                message.Headers.Contains("Cookie"))throw new IOException("SMS request scope");
+            if(route.StartsWith("captcha")) {
+                if(message.Method!=HttpMethod.Get || message.Content!=null)throw new IOException("captcha");
+            } else {
+                var body=await message.Content!.ReadAsStringAsync(token);
+                if(message.Method!=HttpMethod.Post || !body.Contains("tel=10000000000") ||
+                    !body.Contains(route=="sms/send"?"token=test-token":"captcha_key=test-key"))
+                    throw new IOException("SMS fields");
+            }
+            var result=new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)};
+            if(save)result.Headers.Add("Set-Cookie","SESSDATA=video-test; Max-Age=900; Secure");
+            return result;
+        }
+    }
+
+    async Task CheckSms()
+    {
+        const string flow="11111111111111111111111111111111";
+        Task<string> Step(string cmd,string route,string json,bool save=false) =>
+            Login(JsonSerializer.Serialize(new {provider="bilibili",cmd,flow,tel="10000000000",code="000000",
+                validate="test-proof",seccode="test-only"}),new SmsReply(route,json,save));
+        Task<string> Start() => Step("sms-begin","captcha?source=main_web",
+            """{"code":0,"data":{"geetest":{"gt":"sample","challenge":"test-slider"},"token":"test-token"}}""");
+        Task<string> Send() => Step("sms-send","sms/send","""{"code":0,"data":{"captcha_key":"test-key"}}""");
+        Accounts.Forget("bilibili");
+        if ((await Start()).Contains("test-token") || await Step("cancel","","")!="ok" ||
+            await Send()!="expired" || !(await Start()).Contains("test-slider") ||
+            await Step("sms-send","sms/send","""{"code":-2032}""")!="too-frequent" ||
+            await Send()!="expired" || !(await Start()).Contains("sample") || await Send()!="sent" ||
+            await Send()!="expired" || await Step("sms-code","login/sms","""{"code":120}""")!="wrong-code" ||
+            Accounts.Read("bilibili")!=null || await Step("sms-code","login/sms","""{"code":0}""",true)!="saved" ||
+            Accounts.Read("bilibili")!="video-test" || await Step("sms-code","","")!="expired")
+            throw new IOException("SMS fixture");
+        Console.WriteLine("Bilibili SMS native flow, cancellation, retry and session passed");
+    }
+
+
     internal async Task CheckLogin()
     {
         Task<string> Send(string cmd, string json, string? identity = null, string? issue = null) =>
@@ -68,5 +110,6 @@ sealed partial class Reverb(Sessions accounts)
             await Video("poll","""{"code":0,"data":{"code":0}}""",true) != "saved" ||
             await Send("begin",begin) == "invalid-qr" || await Send("poll",success) != "saved")
             throw new IOException("Concurrent session fixtures");
+        await CheckSms();
     }
 }
