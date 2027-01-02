@@ -87,6 +87,17 @@ const pages={
   'notes-empty':'批注 · 空状态','stamps-empty':'听觉足迹 · 空状态','stats-empty':'收听时长 · 空状态'
 };
 const labels={
+  artLeft:'封面左沿',artTop:'封面上沿',artWidth:'封面宽度',artHeight:'封面高度',
+  author:'作者',listened:'收听时长',description:'节目简介',firstTop:'首集上沿',rowPitch:'单集行距',
+  message:'状态提示',retry:'重试',playCenter:'播放键横向中心',downloadCenter:'下载键横向中心',
+  chartLeft:'图表左沿',chartRight:'图表右沿',firstLeft:'首项左沿',firstRight:'首项右沿',lastRight:'末项右沿',
+  pickerLeft:'切换控件左沿',pickerWidth:'切换控件宽度',qrX:'二维码横向中心',qrY:'二维码纵向中心',qrSize:'二维码边长',
+  loginTitle:'登录标题',refreshTop:'刷新上沿',statusTop:'状态上沿',phoneCenter:'手机号框纵向中心',nextCenter:'下一步纵向中心',
+  codeCenter:'验证码框纵向中心',codeTitle:'验证码标题',resendTop:'重新发送上沿',sentTop:'发送提示上沿',
+  songTop:'第一首歌上沿',creditTop:'首行歌手上沿',lastSongTop:'末首歌曲上沿',lastCreditTop:'末行歌手上沿',
+  songLeft:'歌名左沿',songStep:'歌曲行距',firstComponent:'首个组件',captionPitch:'说明行距',
+  dailyLeft:'每日推荐左沿',dailyRight:'每日推荐右沿',recommendedLeft:'推荐歌单左沿',recommendedRight:'推荐歌单右沿',
+  authorInset0:'首行作者右侧留白',authorInset1:'次行作者右侧留白',
   secondCover:'第二张封面上沿',lastCover:'末张封面上沿',secondDivider:'第二条分隔线',
   startTop:'开始回听上沿',startLeft:'开始回听左沿',startHeight:'开始回听高度',startWidth:'开始回听宽度',
   savedTitle:'已收藏电台',section:'第二组标题',size:'封面宽度',artwork:'封面上沿',seed:'精选标题',
@@ -114,6 +125,10 @@ const labels={
 const entries=data.entries;
 for(const [key,label] of Object.entries({heart:'喜欢',note:'歌单音符',chevron:'右箭头'})){
   for(const [edge,suffix] of Object.entries({Left:'左沿',Top:'上沿',Width:'宽度',Height:'高度'}))labels[key+edge]=label+suffix;
+}
+for(let i=1;i<=4;i++){
+  labels['genre'+i+'Left']='分类 '+i+' 左沿';
+  labels['genre'+i+'Right']='分类 '+i+' 右沿';
 }
 const maxDelta=row=>row.shifts?Math.max(...Object.values(row.shifts).map(Math.abs)):Infinity;
 const within=entries.filter(row=>maxDelta(row)<=data.tolerance).length;
@@ -231,13 +246,35 @@ $('next').onclick=()=>{
     if(maxDelta(row)===0)continue;
     $('platform').value=row.system;
     $('page').value=row.page;
-    render();
+    selectComparison();
     break;
   }
 };
-$('platform').onchange=$('page').onchange=render;
+// A local #system/page link opens the same comparison without a server.
+let addressUpdate;
+function restoreComparison(){
+  clearTimeout(addressUpdate);
+  const row=entries.find(r=>location.hash==='#'+r.system+'/'+r.page);
+  if(row){
+    $('platform').value=row.system;
+    $('page').value=row.page;
+  }
+  render();
+}
+function selectComparison(){
+  const row=current();
+  render();
+  // Coalesce rapid keyboard navigation. The comparison also works in
+  // sandboxed file previews that disallow History API writes.
+  clearTimeout(addressUpdate);
+  addressUpdate=setTimeout(()=>{
+    try{history.replaceState(null,'','#'+row.system+'/'+row.page);}catch{}
+  },100);
+}
+window.addEventListener('hashchange',restoreComparison);
+$('platform').onchange=$('page').onchange=selectComparison;
 $('split').oninput=()=>showMode('split');
 for(const button of $('modes').querySelectorAll('button'))button.onclick=()=>showMode(button.dataset.mode);
-render();
+restoreComparison();
 </script>
 </html>

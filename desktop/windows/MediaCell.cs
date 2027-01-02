@@ -635,12 +635,23 @@ sealed partial class Reverb
                 } else if (picture!=null) {
                     using var mask=Round(rect.X,rect.Y,rect.Width,rect.Height,N("radius"));
                     var saved=g.Save();
-                    if(Flag("stationEpisode"))g.PixelOffsetMode=PixelOffsetMode.Half;
-                    g.SetClip(mask);
                     g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-                    float scale=Math.Max((float)rect.Width/picture.Width,(float)rect.Height/picture.Height);
+                    float scale=Math.Max(rect.Width/picture.Width,rect.Height/picture.Height);
                     float pw=picture.Width*scale, ph=picture.Height*scale;
-                    g.DrawImage(picture,rect.X+(rect.Width-pw)/2,rect.Y+(rect.Height-ph)/2,pw,ph);
+                    float originX=rect.X+(rect.Width-pw)/2, originY=rect.Y+(rect.Height-ph)/2;
+                    if(Flag("channelCover") || Flag("detailEpisode")){
+                        // A GDI+ clip region has binary edges even in antialias mode.
+                        // Fill the rounded path with the same centre-cropped image.
+                        g.PixelOffsetMode=PixelOffsetMode.Half;
+                        using var texture=new TextureBrush(picture,WrapMode.TileFlipXY);
+                        texture.TranslateTransform(originX,originY);
+                        texture.ScaleTransform(scale,scale);
+                        g.FillPath(texture,mask);
+                    }else{
+                        if(Flag("stationEpisode"))g.PixelOffsetMode=PixelOffsetMode.Half;
+                        g.SetClip(mask);
+                        g.DrawImage(picture,originX,originY,pw,ph);
+                    }
                     g.Restore(saved);
                 }
                 if (Flag("stationLive")) {

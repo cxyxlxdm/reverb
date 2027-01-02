@@ -767,7 +767,7 @@ sealed partial class Reverb
                         }
                         else if(Flag(list[index]!,"listeningIcon")){
                             y+=2;
-                            cells.Add((list[index]!,new(infoX,y,15,16),false));
+                            cells.Add((list[index]!,new(infoX,y-1,15,16),false));
                             continue;
                         }
                         else span-=23;

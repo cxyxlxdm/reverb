@@ -614,6 +614,9 @@ function rows(el,out=[]){
     const cells=fields(el);
     cells[0].radius=18;
     cells[0].channelCover=true;
+    // The channel pin shows selection in the glyph. Reserve the full
+    // pressed background for rows selected in batch mode.
+    if(cells[4]?.action==='removeRoute')cells[4].picked=false;
     cells[1].selectable=true;
     cells[3].queueButton=cells[3].channelButton=true;
     cells[3].text=(cells[3].action==='subscribed'?'✓  ':'+  ')+cells[3].text;
