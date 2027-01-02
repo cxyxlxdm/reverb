@@ -196,9 +196,6 @@ def exercise_controls(pid, media=False, entry=None):
         window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
                                           "--name", "^" + marker + "$"], text=True).split()[0]
         if entry:
-            if entry == "RADIO":
-                window_key(pid, marker, "ctrl+f")
-                time.sleep(.2)
             subprocess.run(["xdotool","windowfocus","--sync",window,"type","--delay","35",sample],
                            check=True,timeout=5)
             return
@@ -509,6 +506,9 @@ def run(app, stage):
                 time.sleep(.45)
                 exercise_mark_list(proc.pid)
                 clicked.add("marks")
+            if "TEST-FIND-RADIO" in status and "radio-find" not in clicked:
+                window_key(proc.pid, "TEST-FIND-RADIO", "ctrl+f")
+                clicked.add("radio-find")
             if "TEST-RADIO-CLEAR" in status and "radio-clear" not in clicked:
                 window_key(proc.pid, "TEST-RADIO-CLEAR", "Escape", 0x1b)
                 clicked.add("radio-clear")

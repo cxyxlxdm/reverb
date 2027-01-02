@@ -483,7 +483,7 @@ sealed partial class Reverb
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
                 if(type=="stationHeading"){
-                    cells.Add((list[0]!,new(x-2,y+Num(row,"headingOffset")+1,width+2,26),false));
+                    cells.Add((list[0]!,new(x,y+Num(row,"headingOffset")+1,width,26),false));
                     y+=Num(row,"height");
                     continue;
                 }

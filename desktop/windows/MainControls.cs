@@ -36,7 +36,7 @@ sealed partial class Reverb
     // and painting must exclude GDI's automatic glyph overhang padding.
     const TextFormatFlags MusicTabText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
 
-    sealed class PlaylistHeading : Label
+    sealed class MeasuredHeading : Label
     {
         readonly TitleMetrics metrics=new();
         protected override void OnPaint(PaintEventArgs e)
@@ -155,8 +155,8 @@ sealed partial class Reverb
         } else if (kind == "label" && spec.TryGetProperty("selectable",out _)) {
             widget = new TextBox { ReadOnly=true, Multiline=true, WordWrap=true, AutoSize=false,
                 BorderStyle=BorderStyle.None, TabStop=false, ScrollBars=ScrollBars.None };
-        } else if (kind == "label" && spec.TryGetProperty("playlistHeading",out _)) {
-            widget = new PlaylistHeading { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
+        } else if (kind == "label" && (spec.TryGetProperty("playlistHeading",out _) || spec.TryGetProperty("sectionHeading",out _))) {
+            widget = new MeasuredHeading { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "label") {
             widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "check") {

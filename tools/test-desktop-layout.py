@@ -14,6 +14,8 @@ layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py'))
 class LayoutChecks(unittest.TestCase):
     def test_timeline_requires_the_grouped_note(self):
         ref = np.full((88, 994, 3), 240, dtype=np.int16)
+        ref[:, :2] = 150  # Native focus halo on the active slider.
+        ref[[0, 17], :] = 150
         ref[7:11, :352] = (36, 105, 94)
         for x in (70, 196, 419, 736):
             ref[3:15, x-2:x+2] = 30

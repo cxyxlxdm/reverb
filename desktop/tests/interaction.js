@@ -220,6 +220,12 @@
           // native EDIT. Exercise the shortcut routing before sending them.
           receive({control:{event:'shortcut',value:'f'}});
           check(focusId===field().key,'radio-find');
+        }else{
+          let focused=false;
+          field().onfocus=()=>{focused=true;};
+          document.title='TEST-FIND-RADIO';
+          await wait(()=>focused,'radio-native-focus');
+          field().onfocus=null;
         }
         document.title='TEST-ENTRY-RADIO';
         await wait(()=>field()?.value==='city' && radioPage.term==='city','radio-input');

@@ -550,6 +550,17 @@ class MainControls(Gtk.Overlay):
             return True
         if e.state & Gdk.ModifierType.CONTROL_MASK:
             c = chr(Gdk.keyval_to_unicode(e.keyval)).lower()
+            if c=='f' and self.spec and self.spec.get('radioSearch'):
+                # Focus the already mounted entry before the next GDK key.
+                # A round trip through the model can lose rapid keystrokes.
+                field=self.spec['radioSearch'][1]
+                entry=self.fields.get(field['id'])
+                if isinstance(entry,Gtk.Entry):
+                    entry.grab_focus()
+                    if window.get_focus() is entry:
+                        entry.select_region(0,-1)
+                        self.send(dict(id=field['id'],event='focus'))
+                        return True
             if c in ",12345f":
                 self.send(dict(id=0,event="shortcut",value=c))
                 return True

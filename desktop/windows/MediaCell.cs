@@ -186,6 +186,8 @@ sealed partial class Reverb
             Invalidate();
         }
         void DrawMarks(Graphics g,int w,int h,float fraction){
+            var offset=g.PixelOffsetMode;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
             float span=TrackWidth, cy=h/2f;
             using var tint=new SolidBrush(accent);
             using var text=new SolidBrush(ink);
@@ -194,7 +196,8 @@ sealed partial class Reverb
             g.FillRectangle(line,0,cy-2,span,4);
             g.FillRectangle(tint,0,cy-2,span*fraction,4);
             foreach(var mark in item.GetProperty("marks").EnumerateArray()){
-                float x=6+mark[0].GetSingle()*(span-12);
+                float raw=6+mark[0].GetSingle()*(span-12);
+                float x=mark[1].GetBoolean()?MathF.Floor(raw)+.5f:MathF.Round(raw);
                 if(mark[1].GetBoolean()){
                     var state=g.Save();
                     g.TranslateTransform(x,cy);
@@ -212,6 +215,7 @@ sealed partial class Reverb
                 g.FillRectangle(text,w-N("markButton")/2-7,cy+dy-1,2,2);
                 g.FillRectangle(text,w-N("markButton")/2-3,cy+dy-1,10,1.5f);
             }
+            g.PixelOffsetMode=offset;
         }
         float Fraction(int x) {
             float inset=Flag("expanded")?10*Width/(float)Math.Max(1,N("w")):0;

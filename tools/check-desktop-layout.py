@@ -178,11 +178,13 @@ def measure(image, key):
     if key == 'notes-marks':
         # The two chapter ticks and both note diamonds extend above the
         # horizontal bar. Require all four, including the grouped marker.
-        marks = spans((image[1:6, :w-30].max(axis=2) < 180).any(axis=0))
+        # The keyboard focus outline can cover the first two columns.
+        # Ticks have a six-point inset, so the entire first tick is retained.
+        marks = [(a+3, b+3) for a, b in spans((image[1:6, 3:w-30].max(axis=2) < 180).any(axis=0))]
         if len(marks) != 4:
             raise ValueError(f'expected four marker groups, found {len(marks)}')
         xs = [(a+b+1)//2 for a,b in marks]
-        track = np.flatnonzero(image[:18, 20:w//20].mean(axis=(1,2)) < 180)
+        track = 2 + np.flatnonzero(image[2:16, 20:w//20].mean(axis=(1,2)) < 180)
         return dict(progress=track.min(), thickness=np.ptp(track)+1, firstChapter=xs[0],
                     groupMark=xs[1], noteMark=xs[2], lastChapter=xs[3])
     if key == 'playback-bar':

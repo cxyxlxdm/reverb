@@ -399,7 +399,10 @@ class MediaCell(Gtk.Button):
                             cr.fill()
                     for at,note,multiple,_ in d['marks']:
                         cr.save()
-                        cr.translate(6+(span-12)*at,cy)
+                        # Snap the unrotated 9-point diamond or 2-point tick
+                        # to the pixel grid before rotating around its centre.
+                        x=6+(span-12)*at
+                        cr.translate(int(x)+.5 if note else round(x),cy)
                         color('accent' if note else 'ink')
                         if note:cr.rotate(pi/4)
                         if note:rounded(cr,-4.5,-4.5,9,9,1)
