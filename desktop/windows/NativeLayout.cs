@@ -501,13 +501,15 @@ sealed partial class Reverb
                         int spare=width-numberWidth-8-(step?36:8);
                         int unitWidth=Math.Min(Measure(list[2]!),Math.Max(1,spare/2));
                         int captionWidth=Math.Max(1,Math.Min(Measure(list[0]!),spare-unitWidth));
-                        int numberX=x+captionWidth+3;
-                        int unitX=step?numberX+numberWidth+3:x+width-unitWidth;
-                        Fixed(list[0],x-3,y0,captionWidth,controlHeight);
-                        Fixed(list[1],numberX,y0,numberWidth,controlHeight);
-                        Fixed(list[2],unitX,y0,unitWidth,controlHeight);
+                        // Labels already include GDI overhang space on both sides.
+                        int numberX=x+captionWidth-3;
+                        int unitX=step?numberX+numberWidth+2:x+width-unitWidth+4;
+                        int labelY=step?y0-1:y0;
+                        Fixed(list[0],x-4,labelY,captionWidth,controlHeight);
+                        Fixed(list[1],numberX,labelY,numberWidth,controlHeight);
+                        Fixed(list[2],unitX,y0-1,unitWidth,controlHeight);
                         if(step){
-                            int stepX=unitX+unitWidth+5;
+                            int stepX=unitX+unitWidth+2;
                             Fixed(list[3],stepX,y0,20,controlHeight/2);
                             Fixed(list[4],stepX,y0+controlHeight/2,20,controlHeight-controlHeight/2);
                         }
@@ -770,7 +772,7 @@ sealed partial class Reverb
                     headline["strong"]=true;
                     int fitTitle=(Num(headline,"size")+6)*(Measure(headline)>width?2:1);
                     c["titleHeight"]=fitTitle;
-                    rh=fitTitle+Num(fitLines[1]!,"size")+Num(fitLines[2]!,"size")+24;
+                    rh=fitTitle+Num(fitLines[1]!,"size")+Num(fitLines[2]!,"size")+26;
                 }
                 if(Flag(c,"replayEntry"))rh=44;
                 if(Flag(c,"categoryItem"))rh=36;
@@ -849,7 +851,7 @@ sealed partial class Reverb
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
-                y+=rh+(login!=""?Num(row,"loginGap"):c["listenRatio"]!=null?18:numbered || video || isDestination || note!=null || roomy!=null?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?13:12);
+                y+=rh+(login!=""?Num(row,"loginGap"):Flag(c,"fitChoice")?10:c["listenRatio"]!=null?18:numbered || video || isDestination || note!=null || roomy!=null?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?13:12);
             }
             if(loginStart>=0 && y<clip.Height) {
                 int shift=(clip.Height-y)/2;
@@ -866,9 +868,9 @@ sealed partial class Reverb
             int anchor=Num(frame,"readingTarget");
             frame.Remove("readingTarget");
             if(anchor!=0)top=cells.FirstOrDefault(r=>!r.Fixed && Num(r.Cell,"id")==anchor).Rect.Top;
-            // The last result has no following row. Exclude the inter-row gap
+            // The last result has no following row. Exclude its divider and gap
             // from scroll extent, or five results acquire a spurious scrollbar.
-            if(Flag(frame,"fitSheet") && cells.Any(r=>Flag(r.Cell,"fitChoice")))y-=12;
+            if(Flag(frame,"fitSheet") && cells.Any(r=>Flag(r.Cell,"fitChoice")))y-=11;
             if(gate!=null)y-=14;
             if(Flag(frame,"pinnedPlaylist"))pad=90;
             top=Math.Clamp(top,0,Math.Max(0,y+pad-clip.Height));
@@ -1019,7 +1021,11 @@ sealed partial class Reverb
             } else if(Str(d,"destination")=="personal"){
                 int title=Num(d,"titleHeight"),small=Num(d["lines"]![1]!,"size")+9;
                 int start=(h-title-small)/2+2;
-                line!["rect"]=new JsonArray(lead,index==0?start:start+title,Math.Max(1,w-lead-26),index==0?title:small);
+                // GDI+ wraps into two shorter lines. Keep the subtitle close
+                // without moving the row's icon or the next hit target.
+                bool wraps=title>Num(d["lines"]![0]!,"size")+6;
+                int inset=wraps?1:0;
+                line!["rect"]=new JsonArray(lead,index==0?start+inset:start+title-inset,Math.Max(1,w-lead-26),index==0?title:small);
             } else if(d["destination"]!=null){
                 int step=Math.Max(19,Num(d,"size")+5);
                 int start=(h-step*d["lines"]!.AsArray().Count)/2;

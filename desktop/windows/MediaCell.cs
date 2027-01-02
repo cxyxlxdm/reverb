@@ -486,8 +486,11 @@ sealed partial class Reverb
                 g.PixelOffsetMode=barOffsetMode;
             }
             if(Flag("fitChoice") || Flag("video") || destination && !Flag("discovery")){
-                using var divider=new SolidBrush(Color.FromArgb(31,ink));
+                var previous=g.PixelOffsetMode;
+                g.PixelOffsetMode=PixelOffsetMode.Half;
+                using var divider=new SolidBrush(Color.FromArgb(29,ink));
                 g.FillRectangle(divider,0,h-1,w,1);
+                g.PixelOffsetMode=previous;
             }
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
@@ -507,7 +510,10 @@ sealed partial class Reverb
                 var rect=BoundsOf(symbol);
                 // GDI+ 默认把整数坐标放在像素中心，空状态的图标和 Cairo 相差半点。
                 var oldOffset = g.PixelOffsetMode;
-                if (destination && S("destination")=="personal")g.PixelOffsetMode=PixelOffsetMode.Half;
+                if (destination && S("destination")=="personal"){
+                    g.PixelOffsetMode=PixelOffsetMode.Half;
+                    if(!Flag("filled"))rect.Height++;
+                }
                 if (Flag("blankSymbol")) {
                     g.PixelOffsetMode = PixelOffsetMode.Half;
                     // GDI+ clips the outer antialiased edge on these outlines.

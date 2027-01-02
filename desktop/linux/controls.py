@@ -953,7 +953,7 @@ class MainControls(Gtk.Overlay):
                     pos=x
                     for i,cw in enumerate(sizes):
                         if i==2 and not step:pos=x+width-cw
-                        self.fixed.append((cells[i],pos,top,cw,rh))
+                        self.fixed.append((cells[i],pos,top-int(step),cw,rh))
                         pos+=cw+8
                     if step:
                         self.fixed.append((cells[3],pos,top,20,rh//2))
@@ -1182,7 +1182,7 @@ class MainControls(Gtk.Overlay):
             if c.get('fitChoice'):
                 title,show,estimate=c['lines']
                 c['titleHeight']=(title['size']+6)*(2 if self.measure(dict(title,strong=True))[0]>width else 1)
-                rh=c['titleHeight']+show['size']+estimate['size']+24
+                rh=c['titleHeight']+show['size']+estimate['size']+26
             if c.get('replayEntry'):rh=44
             if c.get('categoryItem'):rh=36
             if c.get('searchAgain'):rh=40
@@ -1250,7 +1250,7 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(row['loginGap'] if login else 18 if 'listenRatio' in c else 0 if 'number' in c or c.get('video') or c.get('destination') or note or episode else 3 if player else 1 if t=='line' else 14 if c.get('recentHeading') else 12)
+            y+=rh+(row['loginGap'] if login else 10 if c.get('fitChoice') else 18 if 'listenRatio' in c else 0 if 'number' in c or c.get('video') or c.get('destination') or note or episode else 3 if player else 1 if t=='line' else 14 if c.get('recentHeading') else 12)
         if login_start is not None and y<self.vh:
             shift=(self.vh-y)//2
             if s.get('phoneEntry'):shift+=min(18,shift)
@@ -1260,7 +1260,8 @@ class MainControls(Gtk.Overlay):
         anchor=s.pop('readingTarget',None)
         if anchor:
             self.top=next((cy for cell,_,cy,_,_ in self.items if cell['id']==anchor),0)
-        if s.get('fitSheet') and any(c.get('fitChoice') for c,*_ in self.items):y-=12
+        # Omit the final divider and gap from the scroll extent.
+        if s.get('fitSheet') and any(c.get('fitChoice') for c,*_ in self.items):y-=11
         if gate:y-=14
         if s.get("pinnedPlaylist"):pad=90
         self.top=max(0,min(self.top,y+pad-self.vh))
@@ -1449,7 +1450,23 @@ class MainControls(Gtk.Overlay):
                 if not item.get('liveRange'):send("choose", round(widget.get_value()))
             widget.connect("button-press-event", begin)
             widget.connect("button-release-event", end)
-            widget.connect("value-changed", lambda w: None if w.dragging and not item.get("liveRange") else send("choose", round(w.get_value())))
+            if item.get('liveRange'):
+                # A fast exit can deliver GDK_LEAVE_NOTIFY with no last motion
+                # event. Update the boundary while the pointer is still down.
+                def edge(scale,event):
+                    if not scale.dragging or not event.state & Gdk.ModifierType.BUTTON1_MASK:
+                        return False
+                    if 0 <= event.x < scale.get_allocated_width():
+                        return False
+                    rtl=scale.get_flippable() and scale.get_direction()==Gtk.TextDirection.RTL
+                    upper=(event.x>=scale.get_allocated_width()) ^ rtl ^ scale.get_inverted()
+                    adjust=scale.get_adjustment()
+                    scale.set_value(adjust.get_upper() if upper else adjust.get_lower())
+                    return False
+                widget.connect("leave-notify-event",edge)
+                widget.connect("value-changed",lambda w:send("choose",round(w.get_value())))
+            else:
+                widget.connect("value-changed",lambda w:None if w.dragging else send("choose",round(w.get_value())))
         else:
             widget = Gtk.Button.new_with_label(item["label"])
             widget.set_relief(Gtk.ReliefStyle.NONE)
@@ -1724,8 +1741,9 @@ def media_rects(d,w,h):
         full=d['titleHeight']
         small=subtitle['size']+9
         start=(h-full-small)//2
-        title['rect']=[lead,start,max(1,w-lead-26),full]
-        subtitle['rect']=[lead,start+full+1,max(1,w-lead-26),small]
+        wrapped=full>title['size']+6
+        title['rect']=[lead,start+int(wrapped),max(1,w-lead-26),full]
+        subtitle['rect']=[lead,start+full+int(not wrapped),max(1,w-lead-26),small]
         return
     if d.get('destination'):
         step=max(19,d['size']+5)

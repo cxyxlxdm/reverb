@@ -79,6 +79,9 @@ const pages={
   'notes-empty':'批注 · 空状态','stamps-empty':'听觉足迹 · 空状态','stats-empty':'收听时长 · 空状态'
 };
 const labels={
+  wrapFirst:'长标题首行',wrapSecond:'长标题第二行',wrapSubtitle:'长标题下的说明',
+  stepLeft:'步进箭头左沿',stepTop:'步进箭头上沿',stepWidth:'步进箭头宽度',stepHeight:'步进箭头总高',
+  timeLabel:'可用时间',summary:'能听完',speed:'倍速',divider:'首条分隔线',lastDivider:'末条分隔线',
   slogan:'副标题',version:'版本',registration:'备案号',intro:'介绍标题',sectionGap:'分组间距',
   firstLine:'正文首行',policy:'完整政策链接',accept:'同意按钮',scenes:'场景',appearance:'外观',content:'内容',smsTitle:'短信标题',heading:'栏目标题',
   menu:'歌单菜单',chipLeft:'首标签左沿',chipEnd:'末标签右沿',
@@ -90,6 +93,9 @@ const labels={
   iconWidth:'图标宽度',iconHeight:'图标高度',iconCenter:'图标纵向中心'
 };
 const entries=data.entries;
+for(const [key,label] of Object.entries({heart:'喜欢',note:'歌单音符',chevron:'右箭头'})){
+  for(const [edge,suffix] of Object.entries({Left:'左沿',Top:'上沿',Width:'宽度',Height:'高度'}))labels[key+edge]=label+suffix;
+}
 const maxDelta=row=>row.shifts?Math.max(...Object.values(row.shifts).map(Math.abs)):Infinity;
 const within=entries.filter(row=>maxDelta(row)<=data.tolerance).length;
 const exact=entries.filter(row=>maxDelta(row)===0).length;

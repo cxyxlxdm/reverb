@@ -78,7 +78,20 @@
       receive({control:{id:tool('fitLess').key,event:'click'}});
       check(choices().length===4,'less');
       tool('fitMore').click();
-      slider.value=179;slider.emit('change');
+      if(stage==='fit-time'){
+        // Exercise the packaged widget. On GTK, assert both ends of the drag
+        // while the button is held, so a release-only handler cannot pass.
+        if(process.platform==='linux'){
+          document.title='TEST-FIT-drag';
+          await wait(()=>+slider.value>80 && choices().length===6,'live-drag');
+          document.title='TEST-FIT-edge';
+          await wait(()=>+slider.value===0 && !choices().length,'drag-outside');
+        }
+        document.title='TEST-FIT-end';
+        await wait(()=>+slider.value===179 && choices().length===6,'end-key');
+      }else{
+        slider.value=179;slider.emit('change');
+      }
       check(tool('fitMore').disabled&&choices().length===6,'max');
       slider.value=0;slider.emit('change');
       check(tool('fitLess').disabled&&!choices().length&&sheet.textContent.includes(t('fitNone')),'min');

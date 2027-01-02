@@ -253,6 +253,11 @@ class MediaCell(Gtk.Button):
             layout.set_height(-2 if (d.get("channelEpisode") or d.get("video") or d.get("fitChoice") or d.get("note") or d.get("stamp") or d.get("queueEpisode") or d.get("destination") in ("personal","playlist") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
             layout.set_ellipsize(Pango.EllipsizeMode.END)
+            if d.get('destination')=='personal' and height>=size*2 and layout.get_line_count()==2:
+                # Noto CJK's natural line advance includes generous leading.
+                # Keep the 16 point body pitch without changing the font size.
+                advance=layout.get_pixel_size()[1]//2
+                layout.set_spacing(min(0,size+3-advance)*Pango.SCALE)
             if right:
                 layout.set_alignment(Pango.Alignment.RIGHT)
                 layout.set_height(-1)
@@ -389,12 +394,15 @@ class MediaCell(Gtk.Button):
             self.paint_cover(cr, d, color, text)
         if d.get('destination'):
             color('muted',.75)
+            cr.save()
+            if d.get('discovery'):cr.translate(.5,.5)
             inset=8 if d.get('discovery') else 12
             cr.set_line_width(1.2 if d.get('discovery') else 1.6)
             cr.move_to(w-inset,h/2-5)
             cr.line_to(w-inset+5,h/2)
             cr.line_to(w-inset,h/2+5)
             cr.stroke()
+            cr.restore()
         if 'listenRatio' in d:
             fill=max(6,w*d['listenRatio'])
             for length,ink,opacity in [(w,'ink',.08),(fill,'accent',1)]:
@@ -436,6 +444,12 @@ class MediaCell(Gtk.Button):
                   'muted' if d.get('muted') or role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
             if d.get('symbolColor'):color(d['symbolColor'])
             cr.save()
+            if d.get('fitStep'):
+                x+=.5
+                y=(h-sh)/2
+            elif d.get('destination')=='personal':
+                if d['filled']:x+=.5
+                else:y+=1
             cr.translate(x,y)
             cr.scale(sw/24,sh/24)
             cr.set_line_width(d['weight'])

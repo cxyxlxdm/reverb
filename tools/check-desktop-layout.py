@@ -129,8 +129,24 @@ def measure(image, key):
     if key == 'music-cloud':
         x = (w-800)//2 + 42
         first = top(12, 44, x, x+120)
-        return dict(firstTitle=first, subtitle=top(44, 68, x, x+120),
-                    pitch=(top(132, 164, x, x+120)-first)/2)
+        # The symbol sits in a 30 point column. A full-width glyph and a
+        # body-sized glyph have identical text coordinates, so measure both.
+        result = dict(firstTitle=first, subtitle=top(44, 68, x, x+120),
+                      pitch=(top(132, 164, x, x+120)-first)/2)
+        for name, y, start, end in [('heart', 12, -42, -12), ('note', 72, -42, -12),
+                                    ('chevron', 12, 740, 758)]:
+            ys, xs = np.nonzero(ink[y:y+60, x+start:x+end])
+            if not len(xs):
+                raise ValueError(f'missing {name} icon')
+            result[name+'Left'] = start+xs.min()+42
+            result[name+'Top'] = y+ys.min()
+            result[name+'Width'] = xs.max()-xs.min()+1
+            result[name+'Height'] = ys.max()-ys.min()+1
+        lines = [191+a for a, b in spans(ink[191:257, x:x+270].any(axis=1)) if b-a >= 5]
+        if len(lines) != 3:
+            raise ValueError('expected a two-line playlist title and its subtitle')
+        result.update(wrapFirst=lines[0], wrapSecond=lines[1], wrapSubtitle=lines[2])
+        return result
     if key == 'local-empty':
         # 从中心竖带检测深色唱片，外层半透明光晕不计入直径。
         disc, end = next((a, b) for a, b in spans(ink[:, w//2-10:w//2+10].any(axis=1)) if b-a > 90)
@@ -196,8 +212,22 @@ def measure(image, key):
         ys = [a+171 for a, b in spans(ink[171:550, 17:181].any(axis=1)) if b-a >= 5]
         if len(ys) != 15:
             raise ValueError(f'expected 15 lines, found {len(ys)}')
+        # Ignore the digits to the left and the slider below the stepper.
+        arrows, columns = np.nonzero(ink[50:86, 108:200])
+        if not len(columns) or arrows.min() >= 16 or arrows.max() < 20:
+            raise ValueError('expected paired minute arrows next to the time label')
+        # A single-pixel divider crosses the middle of the pane. A hover
+        # background or a missing last row must not count as another rule.
+        rules = np.abs(image[171:550, 60:402]-image[22, 250]).max(axis=2) > 18
+        dividers = [a+171 for a, b in spans(rules.sum(axis=1)>315) if b-a <= 2]
+        if len(dividers) != 4:
+            raise ValueError(f'expected four visible dividers, found {len(dividers)}')
         return dict(title=ys[0], podcast=ys[1], estimate=ys[2],
-                    pitch=(ys[12]-ys[0])/4, lastEstimate=ys[-1])
+                    pitch=(ys[12]-ys[0])/4, lastEstimate=ys[-1],
+                    stepLeft=108+columns.min(), stepTop=50+arrows.min(),
+                    stepWidth=columns.max()-columns.min()+1, stepHeight=arrows.max()-arrows.min()+1,
+                    timeLabel=top(50, 86, 15, 102), summary=top(142, 168, 20, 110),
+                    speed=top(142, 168, 390, 454), divider=dividers[0], lastDivider=dividers[-1])
     if key.startswith('list-'):
         # 从圆角内侧找封面上下沿，再沿水平中线找左右沿。
         probe = max(32, (w-1080)//2) + 14

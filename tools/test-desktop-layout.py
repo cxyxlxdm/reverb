@@ -58,6 +58,47 @@ class LayoutChecks(unittest.TestCase):
                 ref[y+wrap*15:y+wrap*15+12, 24:150] = 30
             self.assertEqual(layout['measure'](ref, 'licenses'), dict(firstLine=26, sectionGap=23, pitch=28))
 
+    def test_personal_playlist_symbols_and_wrapping(self):
+        image = np.full((638, 994, 3), 255, dtype=np.int16)
+        for y in (28, 48, 88, 108, 148, 168, 200, 216, 236):
+            image[y:y+10, 139:300] = 0
+        for y in (36, 96):
+            image[y:y+12, 106:119] = 0
+        image[37:48, 889:895] = 0
+        read = lambda: layout['measure'](image, 'music-cloud')
+        values = read()
+        self.assertEqual((values['heartWidth'], values['noteTop'], values['chevronLeft']), (13, 96, 792))
+        self.assertEqual((values['wrapFirst'], values['wrapSecond'], values['wrapSubtitle']), (200, 216, 236))
+        image[29:56, 98:125] = 0
+        self.assertEqual(read()['heartWidth'], 27)
+        image[216:226] = 255
+        with self.assertRaisesRegex(ValueError, 'two-line'):
+            read()
+
+    def test_time_stepper_and_separators(self):
+        image = np.full((570, 470, 3), 255, dtype=np.int16)
+        for y in (63, 153):
+            image[y:y+12, 20:98] = 0
+        for y in (59, 72):
+            image[y:y+7, 117:128] = 0
+        image[154:163, 420:449] = 0
+        for i in range(5):
+            for y in (180, 200, 217):
+                image[y+77*i:y+77*i+10, 20:120] = 0
+        image[254:318, 22:430] = np.minimum(image[254:318, 22:430], 242)  # hovered
+        for y in (242, 319, 396, 473):
+            image[y, 20:433] = 230
+        read = lambda: layout['measure'](image, 'fit-time')
+        values = read()
+        self.assertEqual((values['stepWidth'], values['stepHeight'], values['lastDivider']), (11, 20, 473))
+        image[548, 20:433] = 230
+        with self.assertRaisesRegex(ValueError, 'dividers'):
+            read()
+        image[548] = 255
+        image[72:79, 117:128] = 255
+        with self.assertRaisesRegex(ValueError, 'minute arrows'):
+            read()
+
     def test_full_width_playlist(self):
         # Windows 截图的标题栏为 52 点，列表正文在整窗居中。
         ref = np.full((638, 994, 3), 255, dtype=np.int16)

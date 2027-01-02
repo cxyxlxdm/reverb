@@ -336,7 +336,10 @@ function describe(el,kind){
     }else if(symbols[icon]){
       Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
         weight:icon==='pause'?4:icon==='vertical'?4.5:icon==='moreActions'?3.8:1.8});
-      if(item.fitStep)item.weight=3;
+      if(item.fitStep){
+        item.weight=3;
+        item.strokes=[item.fitStep==='up'?[3,16,12,7,21,16]:[3,8,12,17,21,8]];
+      }
       if(el.closest('.musicActions') && ['moreActions','pin'].includes(icon)){
         item.playlistMenu=true;
         item.weight=1.9;

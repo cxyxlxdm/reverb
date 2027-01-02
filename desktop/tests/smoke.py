@@ -101,6 +101,53 @@ def swipe(pid, marker):
         time.sleep(.035)
 
 
+def exercise_time_slider(pid, action):
+    marker = "TEST-FIT-" + action
+    if not WINDOWS:
+        window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                                          "--name", "^" + marker + "$"], text=True).split()[0]
+        bounds = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", window], text=True)
+        geometry = dict(line.split("=", 1) for line in bounds.splitlines())
+        x = (int(geometry["WIDTH"])-470)//2
+        y = (int(geometry["HEIGHT"])-570)//2+102
+        def move(dx):
+            return ["mousemove", "--window", window, str(x+dx), str(y)]
+        if action == "drag":
+            commands = [*move(68), "mousedown", "1", "sleep", ".1", *move(322)]
+        elif action == "edge":
+            commands = [*move(57), "sleep", ".12", *move(-15)]
+        else:
+            commands = ["mouseup", "1", "windowfocus", "--sync", window, "key", "End"]
+        subprocess.run(["xdotool", *commands], check=True, timeout=5)
+        return
+
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = w.HWND
+    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    user.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+    user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    window = user.FindWindowW(None, marker)
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    assert window and owner.value == pid and action == "end"
+    sliders = []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def find_slider(hwnd, _):
+        name = ctypes.create_unicode_buffer(256)
+        user.GetClassNameW(hwnd, name, len(name))
+        if "msctls_trackbar32" in name.value.lower():
+            sliders.append(hwnd)
+        return True
+
+    user.EnumChildWindows(w.HWND(window), find_slider, 0)
+    assert len(sliders) == 1, sliders
+    for message in (0x100, 0x101):  # WM_KEYDOWN / WM_KEYUP, VK_END
+        user.SendMessageW(sliders[0], message, 0x23, 0)
+
+
 def exercise_controls(pid, media=False, entry=None):
     # Find real child widgets on the isolated test desktop.
     marker = "TEST-ENTRY-"+entry if entry else "TEST-MEDIA" if media else "TEST-CONTROLS"
@@ -405,6 +452,12 @@ def run(app, stage):
                                 "--name", "^TEST-CHIP-" + key + "$", "windowfocus", "--sync", "key", key],
                                check=True, timeout=5)
                 clicked.add("chip")
+            if "TEST-FIT-" in status:
+                action = status.split("TEST-FIT-")[1].split()[0]
+                if action not in clicked:
+                    time.sleep(.3)
+                    exercise_time_slider(proc.pid, action)
+                    clicked.add(action)
             if "TEST-ENTRY-" in status:
                 entry=status.split("TEST-ENTRY-")[1].split()[0]
                 if entry not in clicked:
@@ -472,6 +525,8 @@ def run(app, stage):
         assert "TEST-PASS" in status, ascii(status)
         print(stage, "passed")
     finally:
+        if not WINDOWS and stage == "fit-time" and "drag" in clicked and "end" not in clicked:
+            subprocess.run(["xdotool", "mouseup", "1"], timeout=5)
         proc.terminate()
         proc.wait(timeout=10)
         if WINDOWS:
