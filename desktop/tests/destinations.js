@@ -114,6 +114,7 @@
       check(musicTab==='mine' && $('.categoryTabs'),'restore-mine');
       action('cloudPlaylists').click();await ready();
     }else if(stage==='music-history'){
+      state.lists=[]; // Same fixture as SwiftUI, before the first custom playlist.
       const songs=parseCloud(sampleCatalog({op:'songs',fields:{s:''}}).result.songs);
       const video=siteItem('video','BV1000000001','视频');
       current=songs[0];sourceList=songs;

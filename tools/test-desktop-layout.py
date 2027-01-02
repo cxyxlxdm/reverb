@@ -26,10 +26,24 @@ class LayoutChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             layout['contents'](screen, ref[:, 209:], key, False)
 
+    def test_pinned_playlist(self):
+        ref = np.full((808, 1240, 3), 255, dtype=np.int16)
+        for y in (11, 64):
+            ref[y:y+12, 39:110] = 0
+            ref[y+20:y+29, 39:80] = 0
+        screen = np.pad(ref, ((57, 35), (5, 115), (0, 0)))
+        key = 'music-pinned'
+        _, view = layout['contents'](screen, ref, key, True)
+        self.assertEqual(layout['measure'](view, key), dict(left=39, firstTitle=11, artist=31, pitch=53))
+        with self.assertRaises(ValueError):
+            layout['contents'](screen, ref[:, 209:], key, True)
+        with self.assertRaises(IndexError):
+            layout['measure'](np.roll(view, 209, axis=1), key)
+
     def test_wrong_music_tab(self):
         ref = np.full((808, 1031, 3), 255, dtype=np.int16)
         ref[120:200, 115:509] = 40
-        for key in ('music-search', 'music-history', 'music-mine'):
+        for key in ('music-search', 'music-history', 'music-mine', 'music-pin'):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'music home cards'):
                 layout['measure'](ref, key)
 

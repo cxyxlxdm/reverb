@@ -163,6 +163,9 @@ class MediaCell(Gtk.Button):
         if e.keyval == Gdk.KEY_Menu or (e.keyval == Gdk.KEY_F10 and e.state & Gdk.ModifierType.SHIFT_MASK):
             self.send('context')
             return True
+        if self.item['role']=='chip' and e.keyval in (Gdk.KEY_Left,Gdk.KEY_Right):
+            self.send('arrow',-1 if e.keyval==Gdk.KEY_Left else 1)
+            return True
         if self.item['role'] == 'timeline':
             n = self.item['value']
             value = {Gdk.KEY_Left:n-5, Gdk.KEY_Right:n+5, Gdk.KEY_Home:0, Gdk.KEY_End:self.item['max']}.get(e.keyval)
@@ -221,7 +224,8 @@ class MediaCell(Gtk.Button):
             return False
         d = self.item
         w, h, role = d['w'], d['full'], d['role']
-        cr.translate(0, -d['offset'])
+        w=d.get('fullWidth',w)
+        cr.translate(-d.get('clipLeft',0), -d['offset'])
         def color(name, opacity=1):
             c = Gdk.RGBA()
             c.parse(self.colors.get(name, name))
@@ -402,6 +406,16 @@ class MediaCell(Gtk.Button):
                 text('●' if d['picked'] else '○',(4,0,24,h),17,ink,False,True)
         if 'symbol' in d:
             x,y,sw,sh = d['symbol']
+            if d.get('playlistMenu'):
+                color('ink',.075)
+                rounded(cr,0,0,w,h,5)
+                cr.fill()
+                color('ink')
+                cr.set_line_width(1.3)
+                cr.move_to(w-16,h/2-1)
+                cr.line_to(w-13,h/2+2)
+                cr.line_to(w-10,h/2-1)
+                cr.stroke()
             if d.get('episodePlay'):
                 color('ink',.10)
                 cr.arc(w/2,h/2,15,0,2*pi)

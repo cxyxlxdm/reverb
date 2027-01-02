@@ -279,6 +279,9 @@ class MainControls(Gtk.Overlay):
         self.updating = False
         self.spec = None
         self.prompt = None
+        self.chip_box = None
+        self.chip_selection = None
+        self.chip_offset = self.chip_limit = 0
         self.prompt_id = 0
         self.return_focus = None
         self.width = self.height = 0
@@ -558,6 +561,10 @@ class MainControls(Gtk.Overlay):
             dy = {Gdk.ScrollDirection.UP:-1,Gdk.ScrollDirection.DOWN:1}.get(event.direction,0)
         if event.state & Gdk.ModifierType.SHIFT_MASK:
             dx,dy=dy,0
+        x,y = widget.translate_coordinates(self.view,int(event.x),int(event.y)) or (0,0)
+        if self.scroll_chips(x,y,round((dx if abs(dx)>abs(dy) else dy)*52)):
+            self.display()
+            return True
         if abs(dx)>abs(dy) and self.spec['pager']>=0:
             self.start=0
             self.distance=max(-140,min(140,self.distance+dx*52))
@@ -566,7 +573,6 @@ class MainControls(Gtk.Overlay):
             self.settle=GLib.timeout_add(160,self.finish_swipe)
             self.display()
             return True
-        x,y = widget.translate_coordinates(self.view,int(event.x),int(event.y)) or (0,0)
         if self.lyrics and self.inside(x,y,self.lyric_box):
             self.manual = time.monotonic()+3.5
             self.destination = None
@@ -575,6 +581,29 @@ class MainControls(Gtk.Overlay):
         else:
             self.adjust.set_value(self.top+dy*52)
         return True
+
+    def scroll_chips(self,x,y,delta):
+        if not self.chip_box or not self.chip_limit or not self.vy<=y<self.vy+self.vh:
+            return False
+        if not self.inside(x,y-self.vy+self.top,self.chip_box):
+            return False
+        self.chip_offset=max(0,min(self.chip_limit,self.chip_offset+delta))
+        return True
+
+    def playlist_strip(self,cells,x,y,width,height):
+        self.chip_box=(x,y,width,height)
+        end=0
+        for cell in cells:
+            cw=min(width,208,self.measure(dict(cell,selected=False))[0]+28)
+            self.items.append((cell,x+end,y,cw,height))
+            if cell['selected']:
+                key=(cell['text'],end,width,cw)
+                if key!=self.chip_selection:
+                    self.chip_selection=key
+                    self.chip_offset=max(end+cw-width,min(end,self.chip_offset))
+            end+=cw+8
+        self.chip_limit=max(0,end-8-width)
+        self.chip_offset=min(self.chip_offset,self.chip_limit)
 
     def within_pages(self, delta):
         return 0 <= self.spec['pager']+(1 if delta>0 else -1) < self.spec['pagerCount']
@@ -759,6 +788,7 @@ class MainControls(Gtk.Overlay):
         s=self.spec
         w,h=self.width,self.height
         self.fixed,self.items,self.lyrics=[],[],[]
+        self.chip_box=None
         self.left=209 if s['side'] else 0  # LibraryView.Directory.width plus Divider
         short=h<640
         if s['footer']:self.bar_height=66 if short else 84
@@ -772,7 +802,7 @@ class MainControls(Gtk.Overlay):
         x=(w+self.left-width)//2
         if s.get('stats'):x,width=24,w-48
         pad=12 if s.get('musicDestination') else 0 if s['music'] else 8 if s.get('roomyList') else 24
-        if s.get('pinnedPlaylist'):x,width,pad=0,w,0
+        if s.get('pinnedPlaylist'):x,width,pad=0,w,1
         for i,button in enumerate(self.window_buttons):
             button.set_visible(not s['modal'])
             key=3 if i==2 and self.get_toplevel().is_maximized() else i
@@ -982,11 +1012,22 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cells[0],x,y+1,width,rh))
                 y+=rh+5
                 continue
+            if t=='musicQueueHeader':
+                right=x+width
+                for action in reversed(cells[1:]):
+                    cw=min(width//3,self.natural(action))
+                    right-=cw
+                    self.fixed.append((action,right,top+8,cw,24))
+                    right-=8
+                self.fixed.append((cells[0],x,top+8,right-x,24))
+                top+=48
+                self.vy,self.vh=top,max(1,bottom-top)
+                continue
             if t=='musicActions':
                 rh=max(24,cells[0]['size']+10)
                 end=x+width
                 for cell in reversed(cells):
-                    cw=min(end-x,self.natural(cell) if cell['kind']=='button' else 30)
+                    cw=min(end-x,self.natural(cell) if cell['kind']=='button' else 63 if cell.get('playlistMenu') else 30)
                     if cell['kind']=='label':cw=end-x
                     end-=cw
                     self.items.append((cell,end,y-1,cw,rh))
@@ -1003,7 +1044,11 @@ class MainControls(Gtk.Overlay):
                 continue
             if t=='chips':
                 pos=0
-                chip=32 if s.get('musicMine') else 36
+                if s.get('musicMine'):
+                    self.playlist_strip(cells,x,y,width,32)
+                    y+=44
+                    continue
+                chip=36
                 for cell in cells:
                     cw=min(width,self.measure(cell)[0]+28)
                     if pos+cw>width:
@@ -1090,7 +1135,6 @@ class MainControls(Gtk.Overlay):
             if c.get('video'):
                 widths=[width]
                 title,author=c['lines'][:2]
-                if s.get('videoResults'):widths[0]-=1
                 c['authorWidth']=min(widths[0]//3,self.measure(dict(author,strong=False,selected=False))[0]+2)
                 title_width=self.measure(dict(title,strong=False,selected=False))[0]
                 lines=2 if title_width>widths[0]-c['authorWidth']-10 else 1
@@ -1108,6 +1152,7 @@ class MainControls(Gtk.Overlay):
                 elif 'qr' not in c:rh=max(rh,c['size']+9)
             gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 12 if manual or note else 5 if player else 16 if c.get('roomyCover') else 9
             avail=width-gap*(len(cells)-1)
+            if c.get("video") and s.get("videoResults"):avail-=1
             if login and c['kind']=='segment':widths=self.picker_widths(cells,avail)
             if t=='single':
                 widths=[rh if c.get('role')=='art' else (rh*3//4 if sharing else 300) if c['kind']=='picture' else width]
@@ -1184,15 +1229,29 @@ class MainControls(Gtk.Overlay):
                 if not self.wave_tick and s['playing'] and not self.reduced:
                     self.wave_tick=GLib.timeout_add(42,self.ripple)
             if c['kind'] in ('media','side'):media_rects(d,w,h)
+            if s.get('pinnedPlaylist') and 'number' in c:
+                for line in d['lines']:line['rect'][0]-=1
             if (c.get('needsArt') or c.get('onAppear')) and c['id'] not in self.requested:
                 self.requested.add(c['id'])
                 self.send(dict(id=c['id'],event='appeared' if c.get('onAppear') else 'art'))
             visible.append(d)
         t=min(1,(time.monotonic()-self.appear)/.32)
         lift=round(self.bar_height*math.exp(-6*t)*math.cos(5*t)) if t<1 else 0
-        for c,x,y,w,h in self.fixed:place(c,x,y+lift if c.get('bar') else y,w,h)
+        for c,x,y,w,h in self.fixed:
+            if c.get('action')=='titlePlayback' and s['queue'] and any(
+                row.get('current') and 'number' in row and ry+rh>self.top and ry<self.top+self.vh
+                for row,_,ry,_,rh in self.items):continue
+            place(c,x,y+lift if c.get('bar') else y,w,h)
         for c,x,y,w,h in self.items:
             shift=0 if s['search'] and s['pager']>=0 and not c.get('cardSection') else dx
+            if self.chip_box and c.get('role')=='chip':
+                left,_,width,_=self.chip_box
+                x-=self.chip_offset
+                start=max(x,left)
+                visible_width=min(x+w,left+width)-start
+                if visible_width<1:continue
+                c=dict(c,clipLeft=start-x,fullWidth=w)
+                x,w=start,visible_width
             place(c,x+shift,self.vy+y-self.top,w,h,self.vy,self.vy+self.vh)
         if self.lyrics:
             x,y,w,h=self.lyric_box
@@ -1520,6 +1579,7 @@ def media_rects(d,w,h):
         if d.get('destination')=='personal':x,side=0,30
         if d.get('guideCard'):x,side=14,22
         if d.get('fitEntry'):x,side=11,16
+        if d.get('playlistMenu'):x,side=12,15
         d["symbol"]=[x,(h-side)//2,side,side]
         lead=side+12 if d.get("destination") else 30
     if d.get('fitEntry'):

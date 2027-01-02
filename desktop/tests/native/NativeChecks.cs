@@ -53,6 +53,16 @@ sealed partial class Reverb
         Check(TabMarker([20,60,120],1,70)==90 && TabMarker([20,60,120],0,-90)==20 &&
               DragOffset(52,1,3)==-26 && DragOffset(52,2,3)==-8,"interactive marker");
         Console.WriteLine("WinForms tab interpolation and edge resistance passed");
+        var chips=new JsonArray();
+        for(int i=0;i<5;i++)chips.Add(new JsonObject{
+            ["text"]=new string((char)('A'+i),60),["size"]=13,["selected"]=i==4});
+        clip=new(0,52,500,400);top=10;
+        PlaylistStrip(chips,20,60,400,32);
+        Check(cells.All(c=>c.Rect.Y==60 && c.Rect.Width==208) && chipOffset==672 && chipLimit==672,"playlist cap");
+        Check(!ScrollChips(new(24,98),-52) && ScrollChips(new(24,108),-52) && chipOffset==620,"playlist wheel");
+        Check(ScrollChips(new(24,108),-2000) && chipOffset==0,"playlist edge");
+        cells.Clear();clip=chipBox=Rectangle.Empty;top=0;
+        Console.WriteLine("WinForms horizontal playlist strip passed");
         if (unifiedTitle) {
             frame=JsonNode.Parse("""{"windowLabels":["Close","Minimize","Zoom","Restore"],"toolbar":"#f5f4f4"}""")!.AsObject();
             WindowButtons(frame);

@@ -800,7 +800,7 @@ if __name__ == "__main__":
         baseline = library.read_bytes()
         try:
             library.write_text(json.dumps(dict(consent=1, feeds=[], history=[])), encoding="utf8")
-            for stage in ("music-pin", "music-pinned"):
+            for stage in ("music-pin", "music-pinned", "music-queue"):
                 test = checks.replace("PLAYLIST_STAGE", stage)
                 (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
                 run(app, stage)

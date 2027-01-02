@@ -282,29 +282,33 @@ function renderManualQueue(rows,tools) {
   }
   if(canContinue() && sleepUntil!==-1)rows.append(heading(t('continuation')),node('span',continuationLabel(),'queueTitle queueNext'));
 }
-function showQueue() {
+function showQueue(restoreTop) {
   if (!current) return;
   if(!musicPlaying())return showManualQueue();
   const items=musicQueue();
   const rows=node('div','','queueRows');
   modal('musicQueue',rows);
   sheet.classList.add('queueSheet');
+  sheet.firstChild.classList.add('musicQueueHeader');
+  sheet.firstChild.replaceChildren(node('h3',t('musicQueue')),command('done',()=>sheet.close(),'soft'));
   sheet.addEventListener('close',()=>{if (!sheet.open) rows.remove();},{once:true});
   const locate=command('titlePlayback',()=>jump('smooth'),'soft');
-  locate.hidden=true;
+  locate.hidden=typeof nativeModel==='undefined';
   sheet.firstChild.lastChild.before(locate);
   const playing=()=>rows.querySelector('.current');
   function jump(behavior) {
     playing()?.scrollIntoView({block:'center',behavior:reducedMotion.matches?'instant':behavior});
   }
   function updateLocator() {
+    // Desktop hosts know the clipped viewport and update this on every scroll.
+    if (typeof nativeModel!=='undefined') return;
     const active=playing()?.getBoundingClientRect(),bounds=rows.getBoundingClientRect();
     locate.hidden=!active || active.top<bounds.bottom && active.bottom>bounds.top;
   }
   rows.onscroll=updateLocator;
   rows.updateLocator=updateLocator;
   if (!items.length) rows.append(node('p',t('emptyQueue')));
-  for (const entry of items) {
+  for (const [index,entry] of items.entries()) {
     const button=command('play',()=>{
       sheet.close();
       select(entry,items);
@@ -312,15 +316,36 @@ function showQueue() {
     button.dataset.media=entry.media;
     const info=node('div');
     info.append(node('strong',entry.title),node('small',[entry.show,duration(entry)?time(duration(entry)):''].filter(Boolean).join('  ·  ')));
-    button.replaceChildren(glyph('play'),artwork(entry),info);
+    button.replaceChildren(glyph('play'),info);
+    numberTrack(button,entry,index,true);
     const line=row(button);
     line.classList.add('line');
     line.oncontextmenu=event=>options(entry,event);
-    line.append(action('moreActions','moreActions',event=>options(entry,event)));
+    const heart=action('favorites','heart',()=>{
+      const liked=flipFavorite(entry);
+      heart.classList.toggle('active',liked);
+      if (!rows.favoriteChanged) {
+        rows.favoriteChanged=true;
+        const origin=generation;
+        sheet.addEventListener('close',()=>queueMicrotask(()=>{
+          if (!sheet.open && sheet.classList.contains('queueSheet') && generation===origin && view==='library' && section==='music') refreshView();
+        }),{once:true});
+      }
+      label(heart,liked?'favoriteOff':'favorites');
+      save();
+    },!!findEntry(state.favorites,entry));
+    line.append(heart,action('moreActions','moreActions',()=>{
+      const top=sheet.scrollTop;
+      trackLists(entry,items,()=>{
+        if (view==='library' && section==='music') refreshView();
+        showQueue(top);
+      });
+    }));
     rows.append(line);
   }
   updateControls();
-  jump('instant');
+  if (Number.isFinite(restoreTop)) sheet.scrollTop=restoreTop;
+  else jump('instant');
   updateLocator();
 }
 function updateControls() {

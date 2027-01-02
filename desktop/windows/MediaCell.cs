@@ -214,6 +214,10 @@ sealed partial class Reverb
         {
             if (AllowDrop && key==Keys.Delete) { send("queueRemove",null); return true; }
             if (key == Keys.Apps || key == (Keys.Shift|Keys.F10)) { send("context",null); return true; }
+            if (role=="chip" && key is Keys.Left or Keys.Right) {
+                send("arrow", key==Keys.Left?-1:1);
+                return true;
+            }
             if (role=="timeline" && key is Keys.Left or Keys.Right or Keys.Home or Keys.End) {
                 int n = key switch {Keys.Home => 0, Keys.End => N("max"), Keys.Left => N("value")-5, _ => N("value")+5};
                 send("choose", Math.Clamp(n,0,N("max")));
@@ -244,7 +248,12 @@ sealed partial class Reverb
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             int w=N("w"), h=N("full");
             g.ScaleTransform((float)Width/w,(float)Height/N("h"));
-            g.TranslateTransform(0,-N("offset"));
+            int clipLeft=0;
+            if(item.TryGetProperty("fullWidth",out var fullWidth)){
+                w=fullWidth.GetInt32();
+                clipLeft=N("clipLeft");
+            }
+            g.TranslateTransform(-clipLeft,-N("offset"));
             bool titleFocus=role=="row" && Flag("bar") && Focused && ShowFocusCues;
             void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false,bool underline=false,bool right=false)
             {
@@ -488,6 +497,13 @@ sealed partial class Reverb
                 // GDI+ 默认把整数坐标放在像素中心，空状态的图标和 Cairo 相差半点。
                 var oldOffset = g.PixelOffsetMode;
                 if (Flag("blankSymbol")) g.PixelOffsetMode = PixelOffsetMode.Half;
+                if(Flag("playlistMenu")){
+                    using var background=new SolidBrush(Color.FromArgb(19,ink));
+                    using var shape=Round(0,0,w,h,5);
+                    using var chevron=new Pen(ink,1.3f);
+                    g.FillPath(background,shape);
+                    g.DrawLines(chevron,new Point[]{new(w-16,h/2-1),new(w-13,h/2+2),new(w-10,h/2-1)});
+                }
                 if(Flag("episodePlay")) {
                     using var disk=new SolidBrush(Color.FromArgb(26,ink));
                     g.FillEllipse(disk,(w-30)/2,(h-30)/2,30,30);

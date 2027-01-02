@@ -56,6 +56,19 @@ settings.destroy()
 print("GTK preferences full rows, menu, slider and mix passed")
 print("GTK unified titlebar passed", origin, sizes)
 assert view.tab_marker([20,60,120],1,70)==90 and view.tab_marker([20,60,120],0,-90)==20
+view.items=[]
+view.vy,view.vh,view.top=52,400,10
+chips=[dict(text=str(i)*60,size=13,strong=False,selected=i==4) for i in range(5)]
+view.playlist_strip(chips,20,60,400,32)
+assert all(y==60 and w==208 for _,x,y,w,h in view.items)
+assert view.chip_offset==view.chip_limit==672
+assert not view.scroll_chips(24,98,-52) and view.scroll_chips(24,108,-52)
+assert view.chip_offset==620 and view.scroll_chips(24,108,-2000) and view.chip_offset==0
+view.items=[]
+view.playlist_strip(chips[:1],20,60,400,32)
+assert not view.scroll_chips(24,108,52)
+view.top=0
+print("GTK horizontal playlist strip passed")
 view.spec={"pager":1, "pagerCount":3}
 assert view.drag_offset(52)==-26 and view.within_pages(-104)
 view.spec["pager"]=2

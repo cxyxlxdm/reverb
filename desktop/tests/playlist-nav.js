@@ -40,6 +40,17 @@
       const list=state.lists[2];
       addToList(list,songs.slice(1,3));
       mine(list);
+      function step(value){
+        const active=$('.categoryTabs .active');
+        receive({control:{id:active.key,event:'arrow',value}});
+      }
+      await wait(()=>$('.categoryTabs .active')?.dataset.native==='media','category-ready');
+      const index=$('.categoryTabs').children.findIndex(c=>c.textContent===list.name);
+      const delta=index===3?1:-1;
+      step(delta);
+      await wait(()=>playlist!==list.name && $('.categoryTabs .active')?.dataset.native==='media','next-list');
+      step(-delta);
+      check(playlist===list.name,'previous-list');
       fail=true;
       await choose('pin');
       await wait(()=>!layout().includes(list.navId) && !$('#notice').hidden,'failed-save');
@@ -55,6 +66,27 @@
       answer('清晨散步');
       check(routeTitle(home())==='清晨散步' && !JSON.stringify(p.layouts).includes(list.name),'rename');
       await save();
+    }else if(stage==='music-queue'){
+      const songs=parseCloud(sampleCatalog({op:'songs',fields:{s:''}}).result.songs);
+      current=songs[0];sourceList=songs;
+      showQueue();
+      await wait(()=>$('.queueRows .episode')?.dataset.native==='media','queue-open');
+      check($('.queueRows .episode').dataset.trackNumber==='01' && $('.queueRows .episode').dataset.artist.startsWith(t('netease')),'queue-source');
+      const favorite=$('.queueRows [data-action=favorites]');
+      favorite.click();
+      check(sheet.open && findEntry(state.favorites,current),'favorite-in-place');
+      favorite.click();
+      check(sheet.open && !findEntry(state.favorites,current),'unfavorite-in-place');
+      $('.queueRows [data-action=moreActions]').click();
+      check(sheet.classList.contains('trackLists'),'edit');
+      receive({control:{event:'escape'}});
+      await wait(()=>sheet.open && $('.queueRows .episode')?.dataset.native==='media','restore-cancel');
+      $('.queueRows [data-action=moreActions]').click();
+      const checkboxes=sheet.querySelectorAll('label input');
+      checkboxes.at(-1).click();
+      $('#sheet [data-action=done]').click();
+      await wait(()=>sheet.open && $('.queueRows .episode')?.dataset.native==='media','restore-saved');
+      check(sourceList===songs && document.querySelectorAll('.queueRows .episode').length===songs.length,'queue-unchanged');
     }else{
       const list=state.lists[2],id=list.navId;
       check(tab===id && home()===id && $('aside').hidden && routeTitle(id)==='清晨散步','restore');
@@ -67,6 +99,7 @@
         target.parentNode.oncontextmenu({currentTarget:target,preventDefault(){}});
         await wait(()=>list.items[0]!==first,'reorder-'+key);
       }
+      check($('.episode').dataset.artist===t('netease')+' · '+list.online[0].show,'music-source');
       const oldSelect=select;
       let queue;
       select=(e,items)=>{queue=items.map(i=>i.media);};

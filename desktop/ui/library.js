@@ -33,10 +33,14 @@ function refreshView() {
   updateControls();
 }
 function changed() {sheet.close();save();refreshView();}
-function toggleFavorite(e) {
+function flipFavorite(e) {
   const existing=findEntry(state.favorites,e);
   if (existing) state.favorites.splice(state.favorites.indexOf(existing),1);
   else state.favorites.unshift(e);
+  return !existing;
+}
+function toggleFavorite(e) {
+  flipFavorite(e);
   changed();
 }
 function enqueue(entry,first=false) {
@@ -209,10 +213,11 @@ function selectableEpisodes(entries,parent=content,search=null) {
   filter.oninput=render;
   render();
 }
-function numberTrack(item,entry,index) {
+function numberTrack(item,entry,index,showSource=false) {
   item.dataset.trackNumber=String(index+1).padStart(2,'0');
   item.dataset.duration=duration(entry)?time(duration(entry)):'';
-  item.dataset.artist=entry.show||'';
+  const source=cloudSong(entry)?t('netease'):isAudius(entry.media)?'Audius':t('local');
+  item.dataset.artist=[showSource?source:'',entry.show].filter(Boolean).join(' · ');
 }
 function episodeDuration(seconds){
   const mins=Math.floor(seconds/60);
@@ -267,7 +272,7 @@ function episodes(entries,parent=content,byDate=false,selection=null,initial=60)
         channelLink=link;
       } else item.append(artwork(e));
       item.append(details);
-      if (view==='library' && section==='music') numberTrack(item,e,count+offset);
+      if (view==='library' && section==='music') numberTrack(item,e,count+offset,!!pinnedPlaylist(tab) || musicTab==='mine');
       const line=row(item);
       if (channelLink) {
         line.prepend(channelLink);
@@ -564,7 +569,7 @@ function playlistPin(list,rename,remove) {
   return pin;
 }
 function playlistCommands(e) {
-  if (view!=='library' || section!=='music') return [];
+  if (view!=='library' || section!=='music' || sheet.open) return [];
   const list=pinnedPlaylist(tab) || (musicTab==='mine' && state.lists.find(l=>l.name===playlist));
   if (!list || !list.items.includes(e.media)) return [];
   const commands=[];
@@ -592,7 +597,7 @@ function playlistInput(draft,except) {
   return {name,count,duplicate,valid:!!name && name!=='*' && count<=80 && !duplicate};
 }
 // Stage membership locally. No changes to the library until the sheet is confirmed.
-function trackLists(e,source) {
+function trackLists(e,source,returnToQueue) {
   const artists=e.credits||[],checks=new Map(),box=node('div'),field=node('input');
   const count=node('small'),feedback=node('small');
   const create=command('newList',()=>{editing(true);field.focus();});
@@ -639,7 +644,10 @@ function trackLists(e,source) {
         list.online=list.online?.filter(song=>song.media!==e.media);
       }
     }
-    changed();
+    if (returnToQueue) {
+      save();
+      sheet.close();
+    } else changed();
   },'primary');
   field.oninput=update;
   field.onkeydown=ev=>{if (ev.key==='Enter' && !ev.isComposing) submit.click();};
@@ -679,6 +687,16 @@ function trackLists(e,source) {
   const more=action('moreActions','moreActions',()=>cloudSong(e)?siteOptions(e,null,source):options(e));
   modal(artists.length?'artistLists':'addList',row(node('small',e.title),more),box,submit);
   sheet.classList.add('trackLists');
+  if (returnToQueue) {
+    // A link to an artist or another dialog takes precedence over the queue.
+    const origin=generation;
+    sheet.addEventListener('close',()=>{
+      if (!sheet.classList.contains('trackLists')) return;
+      queueMicrotask(()=>{
+        if (!sheet.open && origin===generation && musicPlaying()) returnToQueue();
+      });
+    },{once:true});
+  }
   editing(cancel.hidden);
   if (cancel.hidden) field.focus();
 }
@@ -770,7 +788,7 @@ function musicPage(heading) {
     for (const key of ['favorites','musicQueue','recent']) {
       filters.append(command(key,()=>show(key),!list && mineSource===key?'active':''));
     }
-    for (const item of [...state.lists].sort((a,b)=>a.name.localeCompare(b.name))) {
+    for (const item of [...state.lists].sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)) {
       filters.append(button(item.name,()=>show('favorites',item.name),item===list?'active':''));
     }
     const native=typeof nativeModel!=='undefined';

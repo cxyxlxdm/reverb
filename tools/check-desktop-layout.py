@@ -15,7 +15,7 @@ from PIL import Image
 SYSTEMS = ('ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2025', 'windows-11-arm')
 PAGES = ('preferences', 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
          'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-search',
-         'local-empty', 'music-history', 'music-mine',
+         'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
          'inbox-empty', 'subscriptions-empty', 'favorites-empty', 'downloads-empty',
          'recent-empty', 'notes-empty', 'stamps-empty', 'stats-empty')
@@ -37,12 +37,12 @@ def contents(screen, reference, key, linux):
     if key == 'preferences':
         x, y = (365, 150) if linux else (8, 60)
         h = 620 if linux else 591
-    elif key in ('bili-sms', 'fit-time'):
+    elif key in ('bili-sms', 'fit-time', 'music-queue'):
         x, y = pad + (width-w)//2, pad + (height-h)//2
     else:
         # 歌单进入独立导航页。本地音乐的居中空状态按可见正文高度计算，扣除播放栏。
-        if key in ('music-cloud', 'music-recommended') and w != width:
-            raise ValueError('expected full-window MusicDiscovery')
+        if key in ('music-cloud', 'music-recommended', 'music-pinned') and w != width:
+            raise ValueError('expected full-window playlist')
         if w not in (width, width-209) or h != height-52-(84 if key == 'local-empty' else 0):
             raise ValueError('unexpected SwiftUI content dimensions')
         x, y = pad + width-w, pad + 52
@@ -104,7 +104,18 @@ def measure(image, key):
         disc, end = next((a, b) for a, b in spans(ink[:, w//2-10:w//2+10].any(axis=1)) if b-a > 90)
         return dict(disc=disc, diameter=end-disc, title=top(end+15, end+65, w//2-70, w//2+70),
                     formats=top(end+150, end+190, w//2-70, w//2+70))
-    if key in ('music-search', 'music-history', 'music-mine', 'music-genres'):
+    if key == 'music-queue':
+        ink = np.abs(image-image[8, 180]).max(axis=2) > 40
+        title = top(60, 90, 50, 190)
+        return dict(heading=top(14, 48, 12, 110), firstTitle=title, artist=top(90, 112, 50, 190),
+                    pitch=top(113, 143, 50, 190)-title)
+    if key == 'music-pinned':
+        # 独立歌单从窗口左侧开始。避开最左边的序号，以前后两行标题测量行距。
+        title = top(4, 26, 38, 180)
+        left = np.flatnonzero(ink[4:26, 30:180].any(axis=0))[0] + 30
+        return dict(left=left, firstTitle=title, artist=top(27, 49, 38, 180),
+                    pitch=top(57, 79, 38, 180)-title)
+    if key in ('music-search', 'music-history', 'music-mine', 'music-pin', 'music-genres'):
         x = max(32, (w-800)//2)
         if key == 'music-genres':
             start, end = next((a+260, b+260) for a, b in spans(ink[260:410].sum(axis=1) > w//3) if b-a > 55)
@@ -113,8 +124,12 @@ def measure(image, key):
         if ink[130:160, x+30:x+180].mean() > .6:
             raise ValueError('music home cards visible instead of requested tab')
         title = top(135, 164, x+38, x+180)
-        result = dict(heading=top(100, 130, x, w-x), firstTitle=title,
+        # 标题和右侧的图钉分别测量，避免图标改变时把它误判为文字偏移。
+        end = x+160 if key in ('music-mine', 'music-pin') else w-x
+        result = dict(heading=top(100, 130, x, end), firstTitle=title,
                       artist=top(164, 186, x+38, x+180))
+        if key in ('music-mine', 'music-pin'):
+            result['menu'] = top(99, 130, w-x-65, w-x)
         if key != 'music-mine':
             result['pitch'] = top(190, 219, x+38, x+180)-title
         return result
@@ -201,7 +216,7 @@ def main():
         if not folder.exists():
             folder = args.screenshots / system / 'Screenshots'
         for key in PAGES:
-            prefix = '' if key in ('preferences', 'bili-sms', 'fit-time') else 'linux-' if linux else 'windows-'
+            prefix = '' if key in ('preferences', 'bili-sms', 'fit-time', 'music-queue') else 'linux-' if linux else 'windows-'
             images = delta = None
             try:
                 ref = read(args.reference / (prefix+key+'.png'))

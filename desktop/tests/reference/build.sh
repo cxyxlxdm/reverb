@@ -66,6 +66,16 @@ extension MusicDiscovery {
     }
 }
 SWIFT
+# Render only the queue's public metadata. Do not prepare an AVPlayer item.
+cat >>"$src/Playback/PlayerController.swift" <<'SWIFT'
+
+extension PlayerController {
+    func offlineQueue(_ songs: [Episode]) {
+        musicQueue = songs
+        current = songs.first
+    }
+}
+SWIFT
 cp desktop/tests/reference/Reference.swift "$src/"
 swift build --package-path "$work" --product Reverb
 if [[ ${1:-} == --compile-only ]]; then exit 0; fi

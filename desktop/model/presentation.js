@@ -331,6 +331,11 @@ function describe(el,kind){
     }else if(symbols[icon]){
       Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
         weight:icon==='pause'?4:icon==='vertical'?4.5:icon==='moreActions'?3.8:1.8});
+      if(el.closest('.musicActions') && ['moreActions','pin'].includes(icon)){
+        item.playlistMenu=true;
+        item.weight=1.9;
+        if(icon==='moreActions')item.strokes=[circlePath(12,12,10),...[7,12,17].map(x=>[x,12,x+.4,12])];
+      }
       if(has('stationCopy'))item.strokes=[circlePath(12,12,10),...(icon==='check'?[[7,12,11,16,17,9]]:symbols.plus)];
       if(has('episodeFile'))item.strokes=icon==='download'?sidebarSymbols.download:[circlePath(12,12,10),symbols.check[0]];
       if(el.id==='lineup')item.count=text;
@@ -372,6 +377,11 @@ function rows(el,out=[]){
   const add=(type,cells)=>{if(cells.length)out.push({type,cells});};
   if(el.matches('.libraryBlank'))add('libraryBlank',el.children.map(child=>describe(child)));
   else if(el.matches('.musicResults'))add('musicResults',fields(el));
+  else if(el.matches('.musicQueueHeader')){
+    const cells=fields(el);
+    cells[0].size=Math.round(13*palette().scale);
+    add('musicQueueHeader',cells);
+  }
   else if(el.matches('.musicActions'))add('musicActions',fields(el));
   else if(el.matches('.fitControls')){
     // 原生复选框和摘要的点击区自带上下留白。统一扣除后，首条结果不会被下推，见 G21。
@@ -629,9 +639,10 @@ function receive({id,value,control,preference,viewport,mounted}){
   if(event==='arrow'){
     const siblings=el.parentNode.children;
     const next=siblings[siblings.indexOf(el)+v];if(next?.tagName==='BUTTON'&&!next.disabled&&!next.hidden){
+      const chip=next.closest('.categoryTabs');
       const action=next.dataset.action;
       next.click();
-      const target=next.isConnected?next:$('.musicTabs .active')||$('aside .active');
+      const target=next.isConnected?next:chip?$('.categoryTabs .active'):$('.musicTabs .active')||$('aside .active');
       if(target&&target.dataset.action===action)target.focus();
     }
   }

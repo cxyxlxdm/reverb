@@ -29,7 +29,9 @@ sealed partial class Reverb
     readonly HashSet<int> requested = new();
     JsonObject? frame;
     JsonArray? lyrics;
-    Rectangle clip, modal, lyricsBox, underline;
+    Rectangle clip, modal, lyricsBox, underline, chipBox;
+    (string Text,int Position,int Width,int Size)? chipSelection;
+    int chipOffset,chipLimit;
     Bitmap? behind;
     Rectangle oldLine,wave;
     int reserve, barHeight=84;
@@ -199,7 +201,34 @@ sealed partial class Reverb
         int neighbor=Math.Clamp(page+Math.Sign(delta),0,centers.Count-1);
         return centers[page]+(int)Math.Round((centers[neighbor]-centers[page])*Math.Min(1,Math.Abs(delta)/140.0));
     }
+    bool ScrollChips(Point pointer,int delta) {
+        if(chipBox.IsEmpty || chipLimit==0 || !clip.Contains(pointer))return false;
+        if(!chipBox.Contains(pointer.X,pointer.Y-clip.Y+top))return false;
+        chipOffset=Math.Clamp(chipOffset+delta,0,chipLimit);
+        return true;
+    }
+    void PlaylistStrip(JsonArray list,int x,int y,int width,int height) {
+        chipBox=new(x,y,width,height);
+        int end=0;
+        foreach(var element in list){
+            var cell=element!;
+            int cw=Math.Min(Math.Min(width,208),Measure(cell)+28);
+            cells.Add((cell,new(x+end,y,cw,height),false));
+            if(Flag(cell,"selected")){
+                var key=(Str(cell,"text"),end,width,cw);
+                if(chipSelection!=key){
+                    chipSelection=key;
+                    chipOffset=Math.Clamp(chipOffset,Math.Max(0,end+cw-width),end);
+                }
+            }
+            end+=cw+8;
+        }
+        chipLimit=Math.Max(0,end-8-width);
+        chipOffset=Math.Min(chipOffset,chipLimit);
+    }
     void Wheel(bool horizontal,int delta) {
+        var point=view.PointToClient(Cursor.Position);
+        if(ScrollChips(new(Dp(point.X),Dp(point.Y)),delta)){DisplayScene();return;}
         if(horizontal && Num(frame!,"pager")>=0) {
             distance=Math.Clamp(distance+delta,-140,140);started=0;settle=Environment.TickCount64+160;motion.Start();DisplayScene();
         } else if(lyrics!=null && ScaleRect(lyricsBox).Contains(view.PointToClient(Cursor.Position))) {
@@ -294,9 +323,9 @@ sealed partial class Reverb
     }
 
     int Measure(JsonNode c,int width=0) {
-        using var f=Typeface(Str(c,"text"),Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")&&!Flag(c,"panelTab")||Flag(c,"strong"));
+        using var f=Typeface(Str(c,"text"),Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")&&!Flag(c,"panelTab")&&Str(c,"role")!="chip"||Flag(c,"strong"));
         var flags=TextFormatFlags.NoPrefix | (width>0?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine);
-        if (width==0 && (Str(c,"kind")=="music" || Flag(c,"panelTab"))) flags=MusicTabText;
+        if (width==0 && (Str(c,"kind")=="music" || Str(c,"role")=="chip" || Flag(c,"panelTab"))) flags=MusicTabText;
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
     }
@@ -316,7 +345,7 @@ sealed partial class Reverb
         layingOut=true;
         try {
             int w=Dp(view.Width),h=Dp(view.Height);
-            cells.Clear();lyrics=null;modal=Rectangle.Empty;
+            cells.Clear();lyrics=null;modal=chipBox=Rectangle.Empty;
             var side=frame["side"]!.AsArray();
             var foot=frame["footer"]!.AsArray();
             leftWidth=side.Count>0?209:0; // LibraryView.Directory.width plus Divider
@@ -558,11 +587,24 @@ sealed partial class Reverb
                     y+=titleHeight+4;
                     continue;
                 }
+                if(type=="musicQueueHeader"){
+                    int right=x+width;
+                    for(int i=list.Count-1;i>0;i--){
+                        int cw=Math.Min(width/3,Natural(list[i]!));
+                        right-=cw;
+                        Fixed(list[i],right,y0+8,cw,24);
+                        right-=8;
+                    }
+                    Fixed(list[0],x,y0+8,right-x,24);
+                    y0+=48;
+                    clip=new(x,y0,width,Math.Max(1,bottom-y0));
+                    continue;
+                }
                 if(type=="musicActions"){
                     int actionHeight=Math.Max(24,Num(list[0]!,"size")+10),end=x+width;
                     for(int i=list.Count-1;i>=0;i--){
                         var action=list[i]!;
-                        int cw=Math.Min(end-x,Str(action,"kind") switch {"button"=>Natural(action),"label"=>width,_=>30});
+                        int cw=Math.Min(end-x,Str(action,"kind") switch {"button"=>Natural(action),"label"=>width,_=>Flag(action,"playlistMenu")?63:30});
                         end-=cw;
                         cells.Add((action,new(end,y+(Str(action,"kind")=="button"?-2:-1),cw,actionHeight),false));
                     }
@@ -579,7 +621,12 @@ sealed partial class Reverb
                     continue;
                 }
                 if(type=="chips"){
-                    int chipX=0,chip=Flag(frame,"musicMine")?32:36;
+                    if(Flag(frame,"musicMine")){
+                        PlaylistStrip(list,x,y,width,32);
+                        y+=44;
+                        continue;
+                    }
+                    int chipX=0,chip=36;
                     foreach(var element in list){
                         int chipWidth=Math.Min(width,Measure(element!)+28);
                         if(chipX+chipWidth>width){chipX=0;y+=chip+8;}
@@ -782,6 +829,13 @@ sealed partial class Reverb
             if(shown<4 || r.Width<1)return;
             var d=cell.DeepClone().AsObject();
             d["x"]=r.X;d["y"]=r.Y+offset+sheetOffset;d["w"]=r.Width;d["h"]=shown;d["offset"]=offset;d["full"]=r.Height;
+            if(!chipBox.IsEmpty && Str(d,"role")=="chip"){
+                int left=chipBox.Left+shift;
+                r.X-=chipOffset;
+                int start=Math.Max(r.X,left),shownWidth=Math.Min(r.Right,left+chipBox.Width)-start;
+                if(shownWidth<1)return;
+                d["x"]=start;d["w"]=shownWidth;d["clipLeft"]=start-r.X;d["fullWidth"]=r.Width;
+            }
             if(Str(d,"kind")=="music"){
                 centers.Add(r.X+r.Width/2);
                 if(Flag(d,"selected"))underline=new(r.X+r.Width/2-14,r.Bottom+1,28,3);
@@ -796,6 +850,9 @@ sealed partial class Reverb
             var r=rect;
             if(!fixedCell)r.Offset(frame["search"]!.AsArray().Count>0 && Num(frame,"pager")>=0 && c["cardSection"]==null?0:shift,clip.Y-top);
             if(fixedCell && Flag(c,"bar"))r.Offset(0,lift);
+            if(fixedCell && Str(c,"action")=="titlePlayback" && Flag(frame,"queue") &&
+               cells.Any(row=>row.Cell["number"]!=null && Flag(row.Cell,"current") &&
+                   row.Rect.Bottom>top && row.Rect.Top<top+clip.Height))continue;
             Place(c,r,fixedCell?0:clip.Top,fixedCell?Dp(view.Height):clip.Bottom);
         }
         if(lyrics!=null){
@@ -830,6 +887,7 @@ sealed partial class Reverb
             if(Str(d,"destination")=="personal"){x=0;size=30;}
             if(Flag(d,"guideCard")){x=14;size=22;}
             if(Flag(d,"fitEntry")){x=11;size=16;}
+            if(Flag(d,"playlistMenu")){x=12;size=15;}
             d["symbol"]=new JsonArray(x,(h-size)/2,size,size);
             lead=d["destination"]!=null?size+12:30;
         }
