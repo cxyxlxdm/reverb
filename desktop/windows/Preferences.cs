@@ -378,52 +378,50 @@ sealed partial class Reverb
             public int LineHeight, Pitch;
             protected override void OnPaint(PaintEventArgs e)
             {
-                if(SystemInformation.HighContrast || Pitch<=0 || Pitch>=LineHeight || Width<=0 || Height<LineHeight){
+                if(SystemInformation.HighContrast || Pitch<=0 || Height<=LineHeight || Width<=0){
                     base.OnPaint(e);
                     return;
                 }
                 int count=1+(Height-LineHeight)/Pitch;
-                // Shape once at the native line height, keeping punctuation and
-                // fallback faces together. Never re-wrap a substring in isolation.
-                // GDI doesn't preserve the alpha channel of an ARGB DIB.
-                // Use the article's opaque surface so antialiasing is applied once.
-                using var page=new Bitmap(Width,count*LineHeight,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-                using(var g=Graphics.FromImage(page)){
-                    g.Clear(BackColor);
-                    g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                    TextRenderer.DrawText(g,Text,Font,new Rectangle(Point.Empty,page.Size),ForeColor,
-                        TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix);
-                }
-                // CJK fallback can add another pixel of top bearing on lines
-                // starting with punctuation. Align the ink within the em box.
-                bool han=Text.Any(c=>c is >= '\u4e00' and <= '\u9fff');
                 int inset=(LineHeight-Pitch)/2;
-                var leading=new int[count];
-                if(han){
-                    // The panel already includes the callout baseline offset.
-                    // Inspect the native row buffer only for the leading above each line.
-                    int contrast=Math.Max(1,Math.Abs(BackColor.G-ForeColor.G)/4);
-                    int paper=BackColor.G;
-                    int[] pixels=new int[Width];
-                    var data=page.LockBits(new Rectangle(Point.Empty,page.Size),
-                        System.Drawing.Imaging.ImageLockMode.ReadOnly,page.PixelFormat);
+                var bounds=new Rectangle(0,0,Width,count*LineHeight);
+                const TextFormatFlags flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|
+                    TextFormatFlags.PreserveGraphicsClipping;
+                const System.Drawing.Text.TextRenderingHint hint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                var offsets=new int[count];
+                if(Text.Any(c=>c is >= '\u4e00' and <= '\u9fff')){
+                    // Measure only. A wrapped CJK line can start a pixel lower
+                    // when punctuation or font fallback changes its ascenders.
+                    using var sample=new Bitmap(Width,bounds.Height);
+                    using(var probe=Graphics.FromImage(sample)){
+                        probe.Clear(Color.White);
+                        probe.TextRenderingHint=hint;
+                        TextRenderer.DrawText(probe,Text,Font,bounds,Color.Black,flags);
+                    }
+                    var pixels=new int[Width];
+                    var data=sample.LockBits(bounds,System.Drawing.Imaging.ImageLockMode.ReadOnly,sample.PixelFormat);
                     try{
                         for(int i=0;i<count;i++){
-                            while(leading[i]<LineHeight-Pitch){
-                                int y=i*LineHeight+leading[i];
+                            for(int dy=0;dy<LineHeight/2;dy++){
+                                int y=i*LineHeight+dy;
                                 System.Runtime.InteropServices.Marshal.Copy(data.Scan0+y*data.Stride,pixels,0,Width);
-                                if(pixels.Any(pixel=>Math.Abs(((pixel>>8)&255)-paper)>=contrast))break;
-                                leading[i]++;
+                                if(pixels.Any(pixel=>(pixel&255)<192)){offsets[i]=dy;break;}
                             }
                         }
-                    }finally{page.UnlockBits(data);}
+                    }finally{sample.UnlockBits(data);}
                 }
+                // Draw directly to the label. Keep GDI's original word breaks
+                // and first baseline and remove excess leading between lines.
+                var g=e.Graphics;
+                g.TextRenderingHint=hint;
                 for(int i=0;i<count;i++){
-                    int origin=i*LineHeight;
-                    int top=han?leading[i]:inset;
-                    int height=i==count-1 ? LineHeight-Math.Max(inset,top) : Pitch;
-                    var dest=new Rectangle(0,i*Pitch+inset,Width,height);
-                    e.Graphics.DrawImage(page,dest,0,origin+top,Width,height,GraphicsUnit.Pixel);
+                    var state=g.Save();
+                    int top=i==0?0:i*Pitch+inset;
+                    int bottom=i==count-1?Height:(i+1)*Pitch+inset;
+                    g.SetClip(new Rectangle(0,top,Width,bottom-top),System.Drawing.Drawing2D.CombineMode.Intersect);
+                    bounds.Y=i*(Pitch-LineHeight)-Math.Clamp(offsets[i]-offsets[0],0,Math.Min(1,inset));
+                    TextRenderer.DrawText(g,Text,Font,bounds,ForeColor,flags);
+                    g.Restore(state);
                 }
             }
         }
