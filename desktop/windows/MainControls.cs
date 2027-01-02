@@ -4,10 +4,9 @@ sealed partial class Reverb
 {
     // A borderless Windows EDIT may omit its cue on a tinted background.
     // Keep the original editor for IME, selection, accessibility and shortcuts.
-    sealed class SiteSearchBox : TextBox
+    sealed class SiteSearchBox(bool hintOnFocus = false) : TextBox
     {
         string hint = "";
-        internal bool HintOnFocus { get; init; }
         Color hintColor;
 
         internal void SetHint(string text, Color color)
@@ -24,7 +23,7 @@ sealed partial class Reverb
             const int PaintClient=0x000F, PrintWindow=0x0317, PrintClient=0x0318;
             base.WndProc(ref message);
             if(message.Msg is not (PaintClient or PrintWindow or PrintClient) ||
-               (Focused && !HintOnFocus) || TextLength!=0 || string.IsNullOrEmpty(hint))return;
+               (Focused && !hintOnFocus) || TextLength!=0 || string.IsNullOrEmpty(hint))return;
             if(message.Msg!=PaintClient && message.WParam==IntPtr.Zero)return;
             using var g=message.Msg==PaintClient?CreateGraphics():Graphics.FromHdc(message.WParam);
             TextRenderer.DrawText(g,hint,Font,ClientRectangle,hintColor,BackColor,
@@ -145,7 +144,7 @@ sealed partial class Reverb
         } else if (kind == "search") {
             bool phone=spec.TryGetProperty("sms",out _) && spec.GetProperty("limit").GetInt32()==11;
             TextBox editor=phone || spec.TryGetProperty("inSearch",out _)
-                ? new SiteSearchBox {HintOnFocus=phone} : new TextBox();
+                ? new SiteSearchBox(phone) : new TextBox();
             editor.Multiline=spec.GetProperty("multi").GetBoolean();
             editor.UseSystemPasswordChar=spec.TryGetProperty("secret",out var secret) && secret.GetBoolean();
             editor.BorderStyle=spec.TryGetProperty("sms",out _)?BorderStyle.FixedSingle:BorderStyle.None;
