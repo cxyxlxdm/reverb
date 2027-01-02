@@ -509,7 +509,7 @@ sealed partial class Reverb
                         Fixed(list[1],numberX,labelY,numberWidth,controlHeight);
                         Fixed(list[2],unitX,y0-1,unitWidth,controlHeight);
                         if(step){
-                            int stepX=unitX+unitWidth+2;
+                            int stepX=unitX+unitWidth+3;
                             Fixed(list[3],stepX,y0,20,controlHeight/2);
                             Fixed(list[4],stepX,y0+controlHeight/2,20,controlHeight-controlHeight/2);
                         }
@@ -770,7 +770,16 @@ sealed partial class Reverb
                     var fitLines=c["lines"]!.AsArray();
                     var headline=fitLines[0]!;
                     headline["strong"]=true;
-                    int fitTitle=(Num(headline,"size")+6)*(Measure(headline)>width?2:1);
+                    int fitTitle=Num(headline,"size")+6;
+                    string caption=Str(headline,"text");
+                    if(Measure(headline)>width || caption.Contains('\n')){
+                        // Match the multiline GDI+ renderer in MediaCell, in
+                        // logical units. Leave single-line GDI metrics alone.
+                        using var g=view.CreateGraphics();
+                        using var font=Typeface(caption,Num(headline,"size"),true);
+                        int wrapped=(int)Math.Ceiling(g.MeasureString(caption,font,width).Height);
+                        fitTitle=Math.Max(2*fitTitle,wrapped);
+                    }
                     c["titleHeight"]=fitTitle;
                     rh=fitTitle+Num(fitLines[1]!,"size")+Num(fitLines[2]!,"size")+26;
                 }
@@ -961,6 +970,7 @@ sealed partial class Reverb
             if(Flag(d,"fitEntry")){x=11;size=16;}
             if(Flag(d,"playlistMenu")){x=12;size=Flag(d,"selected")?15:13;}
             int offsetY=Flag(d,"playlistMenu")&&!Flag(d,"selected")?1:0;
+            if(Str(d,"fitStep")=="up")offsetY--;
             d["symbol"]=new JsonArray(x,(h-size)/2+offsetY,size,size);
             lead=Str(d,"destination")=="personal"?42:d["destination"]!=null?size+12:30;
         }

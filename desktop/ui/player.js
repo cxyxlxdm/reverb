@@ -69,7 +69,7 @@ function modeButton(read,write,cls) {
   return button;
 }
 function shelfMode(id) {
-  const mode=state.prefs[id+'Mode'];
+  const mode=state.prefs[id+'Mode']??state.prefs.mode;
   return playModes.includes(mode)?mode:'order';
 }
 function setShelfMode(id,mode) {
@@ -79,7 +79,7 @@ function setShelfMode(id,mode) {
   save();
 }
 function channelMode(feed) {
-  const mode=(state.feeds.find(f=>f.source===feed.source)||feed).playMode;
+  const mode=(state.feeds.find(f=>f.source===feed.source)||feed).playMode??state.prefs.mode;
   return playModes.includes(mode)?mode:'order';
 }
 function setChannelMode(feed,mode) {
@@ -139,6 +139,14 @@ function restorePlayback() {
   if (!current) return;
   // Restore only a matching local queue, never resolve a stream at startup.
   const shelf=state.prefs.resumeShelf;
+  if(shelf==='inbox'){
+    // Restore from local subscriptions. A filtered list must not silently
+    // become the full channel when the download or subscription is gone.
+    const inboxFilters=state.prefs.resumeInboxFilters||{};
+    const entries=inboxEntries(allEpisodes(),inboxFilters,current.media);
+    if(findEntry(entries,current))sourceList=Object.assign(entries,{shelf,inboxFilters});
+    return;
+  }
   if((shelf==='favorites'||shelf==='downloads') && findEntry(state[shelf],current)){
     sourceList=Object.assign(state[shelf].slice(),{shelf});
     return;
@@ -166,7 +174,7 @@ function continuationLabel() {
   const reserved=new Set(state.queue.map(e=>e.media));
   const next=at>=0 && order.slice(at+1).find(e=>!reserved.has(e.media));
   if(!next)return t('stopAfterQueue');
-  return t(sourceList.shelf||(sourceList.inbox?'inbox':'sourceList'))+' · '+
+  return t(sourceList.shelf||'sourceList')+' · '+
     (playbackMode()==='shuffle'?t('unknownNext'):next.title);
 }
 // Insert once at the cursor of each traversal. The original shelf and its
@@ -180,7 +188,7 @@ function queueContext(entry) {
   };
   if(!canContinue())return [entry];
   const list=insert(sourceList);
-  for(const key of ['shelf','channel','inbox'])if(sourceList[key])list[key]=sourceList[key];
+  for(const key of ['shelf','channel','inboxFilters'])if(sourceList[key])list[key]=sourceList[key];
   if(playbackMode()==='shuffle'){
     shuffledOrder=insert(playbackOrder());
     shuffledSource=list;
@@ -446,6 +454,7 @@ function remember(ended=false) {
   checkpoint=current.position;
   if (ended && !state.played.includes(current.media)) state.played.push(current.media);
   state.prefs.resumeShelf=sourceList.shelf;
+  state.prefs.resumeInboxFilters=sourceList.inboxFilters;
   if (current.media!==state.history[0]?.media || !state.resumeList?.length) {
     // Only display metadata and stable IDs. Do not persist signed stream URLs.
     state.resumeList=sourceList.length>1 && sourceList.length<=500 && (musicPlaying() || videoTrack(current))?

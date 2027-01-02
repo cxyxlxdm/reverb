@@ -354,8 +354,14 @@ function settingsArticle(page){
     heading('whatIs');
     add('body',t('aboutDesktop'));
     heading('mainFeatures');
-    for(const key of ['aboutDiscover','aboutMix','aboutShelf','aboutOffline','aboutNotes','aboutChapter','aboutBackup','aboutLAN','aboutLook'])
-      add('body',t(key));
+    // AboutView.features, in the same reading order. Describe desktop
+    // storage and playback capabilities in the platform-specific entries.
+    for(const key of [
+      'aboutDiscover','aboutSearch','aboutVideo','aboutShare','aboutMix',
+      'aboutRadio','aboutInbox','aboutShelf','aboutMusic','aboutBatch',
+      'aboutOffline','aboutStorage','aboutPlay','aboutTranscript','aboutNotes',
+      'aboutSummary','aboutChapter','aboutBackup','aboutLAN','aboutLook'
+    ])add('body',t(key));
     heading('design');
     add('body',t('aboutIcon'));
     add('body',t('aboutPrivacy'));

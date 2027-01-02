@@ -250,9 +250,12 @@ class MediaCell(Gtk.Button):
                 attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
                 layout.set_attributes(attrs)
             layout.set_width(width*Pango.SCALE)
-            layout.set_height(-2 if (d.get("channelEpisode") or d.get("video") or d.get("fitChoice") or d.get("note") or d.get("stamp") or d.get("queueEpisode") or d.get("destination") in ("personal","playlist") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
+            layout.set_height(-2 if (d.get("channelEpisode") or d.get("video") or d.get("note") or d.get("stamp") or d.get("queueEpisode") or d.get("destination") in ("personal","playlist") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
-            layout.set_ellipsize(Pango.EllipsizeMode.END)
+            if d.get('fitChoice') and bold:
+                layout.set_ellipsize(Pango.EllipsizeMode.NONE)
+            else:
+                layout.set_ellipsize(Pango.EllipsizeMode.END)
             if d.get('destination')=='personal' and height>=size*2 and layout.get_line_count()==2:
                 # Noto CJK's natural line advance includes generous leading.
                 # Keep the 16 point body pitch without changing the font size.

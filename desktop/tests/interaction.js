@@ -426,6 +426,43 @@
       check($('.shelfMode').dataset.action==='order','player-updates-shelf');
       const saved=normalize(JSON.parse(JSON.stringify(state)));
       check(saved.prefs.favoritesMode==='loop'&&saved.prefs.downloadsMode==='order','independent-save');
+      // Inbox mode is changed from the player, without another toolbar item.
+      go('inbox');
+      const realSelect=select;
+      let inboxList;
+      try {
+        select=(_,list)=>{inboxList=list;};
+        $('.episodePlay').click();
+      }finally{select=realSelect;}
+      check(inboxList?.shelf==='inbox' && inboxList.length===64,'inbox-list');
+      sourceList=inboxList;
+      delete state.prefs.inboxMode;
+      state.prefs.mode='loop';
+      check(playbackMode()==='loop' && channelMode(feed)==='loop','legacy-global-mode');
+      state.prefs.mode=base;
+      setPlaybackMode('shuffle');
+      check(state.prefs.inboxMode==='shuffle' && state.prefs.mode===base &&
+        shelfMode('favorites')==='loop' && shelfMode('downloads')==='order','inbox-independent');
+      check(queueContext(b).shelf==='inbox','inbox-queue-detour');
+      state.prefs.resumeShelf='inbox';
+      restorePlayback();
+      check(sourceList.shelf==='inbox' && playbackMode()==='shuffle' &&
+        sourceList[0].media===a.media && sourceList.length===64,'inbox-restore');
+      state.prefs.resumeInboxFilters={onlyOffline:true};
+      restorePlayback();
+      check(!sourceList.length,'inbox-offline-no-online-fallback');
+      state.prefs.resumeInboxFilters={hideFinished:true};
+      const played=state.played;
+      state.played=[a.media,c.media];
+      restorePlayback();
+      check(sourceList.length===63 && sourceList[0].media===b.media &&
+        findEntry(sourceList,current),'inbox-keep-current');
+      state.played=played;
+      delete state.prefs.resumeInboxFilters;
+      state.feeds=[];
+      restorePlayback();
+      check(!sourceList.length && playbackMode()===base,'inbox-missing-feed');
+      state.feeds=[feed];
       stop();
       // Keep the footer exit animation out of the still images.
       await sleep(1100);

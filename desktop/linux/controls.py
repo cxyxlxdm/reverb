@@ -295,6 +295,9 @@ class MainControls(Gtk.Overlay):
         self.adjust = Gtk.Adjustment()
         self.bar = Gtk.Scrollbar.new(Gtk.Orientation.VERTICAL, self.adjust)
         self.add_overlay(self.bar)
+        self.bar_style=Gtk.CssProvider()
+        self.bar_colors=None
+        self.bar.get_style_context().add_provider(self.bar_style,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.bar.set_no_show_all(True)
         self.adjust.connect("value-changed", self.scrolled)
         self.connect("get-child-position", self.position)
@@ -799,6 +802,20 @@ class MainControls(Gtk.Overlay):
     def layout(self):
         s=self.spec
         w,h=self.width,self.height
+        surface=s['panel'] if s['modal'] else s['paper']
+        high_contrast='highcontrast' in Gtk.Settings.get_default().get_property('gtk-theme-name').lower()
+        colors=(surface,s['ink'],high_contrast)
+        if self.bar_colors!=colors:
+            self.bar_colors=colors
+            # Keep the native scrollbar's hit area. A system-light GTK theme
+            # must not put a white trough inside a dark sheet.
+            self.bar_style.load_from_data(b'' if high_contrast else f'''
+                scrollbar, scrollbar trough {{background:{surface}; border:none; box-shadow:none;}}
+                scrollbar slider {{min-width:7px; margin:2px 3px; border-radius:5px;
+                    border:none; box-shadow:none; background:alpha({s['ink']},.32);}}
+                scrollbar slider:hover {{background:alpha({s['ink']},.48);}}
+                scrollbar slider:active {{background:alpha({s['ink']},.60);}}
+            '''.encode())
         self.fixed,self.items,self.lyrics=[],[],[]
         self.chip_box=None
         self.left=209 if s['side'] else 0  # LibraryView.Directory.width plus Divider
@@ -1181,7 +1198,12 @@ class MainControls(Gtk.Overlay):
                 c['durationWidth']=self.measure(dict(c['lines'][1],strong=False,selected=False))[0]+3
             if c.get('fitChoice'):
                 title,show,estimate=c['lines']
-                c['titleHeight']=(title['size']+6)*(2 if self.measure(dict(title,strong=True))[0]>width else 1)
+                # Unlike playlist names, the SwiftUI time filter does not
+                # limit episode titles to two lines. Measure at the actual width.
+                headline=dict(title,strong=True)
+                c['titleHeight']=title['size']+6
+                if self.measure(headline)[0]>width or '\n' in title['text']:
+                    c['titleHeight']=max(c['titleHeight'],self.measure(headline,width)[1]+1)
                 rh=c['titleHeight']+show['size']+estimate['size']+26
             if c.get('replayEntry'):rh=44
             if c.get('categoryItem'):rh=36

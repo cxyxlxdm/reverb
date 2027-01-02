@@ -14,6 +14,12 @@
       localize();
       for(const page of ['aboutApp','licenseTitle']){
         const article=settingsArticle(page);
+        if(page==='aboutApp'){
+          const features=article.lines.filter(l=>l.text.startsWith('· ')).map(l=>l.text);
+          check(new Set(features).size===20 && features[1].includes('RSS') &&
+            features[2].includes('BV') && features[8].includes('Audius') &&
+            features[13].includes('Markdown'),'feature order '+id);
+        }
         check(article.lines.every(l=>l.text && !l.text.includes('%@') && !/\b(Mac|macOS|AppKit|AVFoundation)\b/.test(l.text)),
           'translation '+id);
       }

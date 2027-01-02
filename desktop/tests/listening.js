@@ -59,6 +59,9 @@
       check(timeMatches(19).at(-1).rate===1,'music-speed');
       check(!timeMatches(17).some(m=>m.entry===file),'boundary');
       if(stage==='fit-offline'){
+        Object.assign(state.prefs,{theme:'dark',language:'fr',fontScale:130});
+        localize();
+        file.title='Une promenade au bord de la mer au coucher du soleil, entre les dunes et les maisons de pêcheurs du vieux port';
         document.title='TEST-COMPACT';
         await wait(()=>innerWidth<960&&innerHeight<640,'compact');
       }

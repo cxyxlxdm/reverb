@@ -72,6 +72,7 @@ async function eraseFile(entry) {
     const remaining=sourceList.filter(e=>e.media!==entry.media);
     if(sourceList.channel)remaining.channel=sourceList.channel;
     if(sourceList.shelf)remaining.shelf=sourceList.shelf;
+    if(sourceList.inboxFilters)remaining.inboxFilters=sourceList.inboxFilters;
     sourceList=remaining;
   }
   await call('delete',entry.id);
@@ -199,7 +200,8 @@ function selectableEpisodes(entries,parent=content,search=null) {
     visible=entries.filter(e=>(!selecting||!e.live)&&matches(filter.value,e.title,search?'':e.show));
     visible.roomy=true;
     if(view==='inbox'){
-      visible.inbox=true;
+      visible.shelf='inbox';
+      visible.inboxFilters={onlyOffline,hideFinished};
       const filters=content.querySelector('.inboxFilters');
       if(filters)filters.hidden=selecting;
     }
@@ -370,6 +372,11 @@ function libraryBlank(icon,key,action,hint){
   if(action)box.append(action);
   content.append(box);
 }
+function inboxEntries(all,filters,currentMedia){
+  const finished=filters.hideFinished?new Set(state.played):null;
+  return all.filter(e=>(!finished?.has(e.media) || e.media===currentMedia) &&
+    (!filters.onlyOffline || localUri(e)));
+}
 function inbox() {
   const all=allEpisodes();
   const refresh=()=>refreshFeeds(state.feeds.map(f=>f.source));
@@ -380,7 +387,7 @@ function inbox() {
     },'primary'),'inboxHint');
   }
   if(!all.length)return libraryBlank('tray','noSubs',command('refresh',refresh,'primary'));
-  const entries=all.filter(e=>(!hideFinished || !state.played.includes(e.media)) && (!onlyOffline || localUri(e)));
+  const entries=inboxEntries(all,{onlyOffline,hideFinished});
   const fit=command('fitTime',timeBudgetSheet,'record fitEntry');
   fit.oncontextmenu=event=>{
     const toggle=(key,on,change)=>button((on?'✓  ':'')+t(key),()=>{change();inbox();});
@@ -522,6 +529,7 @@ function library(key) {
         stop();
         state.resumeList=[];
         delete state.prefs.resumeShelf;
+        delete state.prefs.resumeInboxFilters;
         state.history=[];
         changed();
       },t('clearHistoryNote'),t('clearHistoryPrompt'))));

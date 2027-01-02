@@ -59,6 +59,55 @@ const messages = {
   discover:['发现','探索','Discover','Découvrir','Descubrir'],
   recent:['最近收听','最近收聽','Recently played','Écoutes récentes','Recientes'],
   library:['我的订阅','我的訂閱','Subscriptions','Abonnements','Suscripciones'],
+  aboutSearch:[
+    "· 搜索：按名字或直接粘贴 RSS 地址。点历史记录可再次搜索，也可以单条删除或一键清空",
+    "· 搜尋：輸入名稱或直接貼上 RSS 網址。點選歷史紀錄可再次搜尋，也可以逐筆刪除或一次清空",
+    "· Search by name or paste an RSS URL. Click a recent search to repeat it, remove one or clear the history.",
+    "· Recherchez un nom ou collez une adresse RSS. Cliquez sur une recherche récente pour la relancer, supprimez une entrée ou effacez tout l’historique.",
+    "· Busca por nombre o pega una dirección RSS. Pulsa una búsqueda reciente para repetirla, elimina una entrada o borra el historial."
+  ],
+  aboutVideo:[
+    "· 视频链接：粘贴 B 站视频链接或 BV 号，选择分 P 收听音轨",
+    "· 影片連結：貼上嗶哩嗶哩影片連結或 BV 號，選擇分段收聽音軌",
+    "· Video links: paste a Bilibili link or BV ID and choose a part to hear its audio.",
+    "· Vidéos : collez un lien Bilibili ou un identifiant BV et choisissez la partie à écouter.",
+    "· Vídeos: pega un enlace de Bilibili o un identificador BV y elige la parte que quieras escuchar."
+  ],
+  aboutRadio:[
+    "· 直播电台：手动添加常听的网络电台，搜索 Radio Browser 在线目录，或从精选中收藏。点一下直接听",
+    "· 直播電台：手動加入常聽的網路電台，搜尋 Radio Browser 線上目錄，或從精選中收藏。點一下直接收聽",
+    "· Live radio: add a station by hand, search Radio Browser or save a featured station. Click to listen.",
+    "· Radio en direct : ajoutez une station, cherchez dans Radio Browser ou enregistrez une station de la sélection. Cliquez pour écouter.",
+    "· Radio en directo: añade una emisora, busca en Radio Browser o guarda una de las destacadas. Pulsa para escuchar."
+  ],
+  aboutMusic:[
+    "· 在线音乐：在余音中搜索和播放网易云音乐与 Audius 曲目，查看同步歌词",
+    "· 線上音樂：在餘音中搜尋和播放網易雲音樂與 Audius 曲目，檢視同步歌詞",
+    "· Online music: search and play tracks from NetEase Cloud Music and Audius, and follow synced lyrics when available.",
+    "· Musique en ligne : cherchez et écoutez des titres sur NetEase Cloud Music et Audius. Suivez les paroles synchronisées si elles sont disponibles.",
+    "· Música en línea: busca y reproduce canciones de NetEase Cloud Music y Audius. Sigue la letra sincronizada cuando esté disponible."
+  ],
+  aboutStorage:[
+    "· 离线阅读：已保存的逐字稿与章节在断网时仍可查看。可在设置中单独清理阅读缓存或下载的音频",
+    "· 離線閱讀：已儲存的逐字稿與章節在離線時仍可查看。可在設定中分別清除閱讀快取或下載的音訊",
+    "· Offline reading: view saved transcripts and chapters offline. Clear reading data and downloaded audio separately in Settings.",
+    "· Lecture hors ligne : consultez les transcriptions et chapitres enregistrés. Effacez séparément ces données et les fichiers audio dans les réglages.",
+    "· Lectura sin conexión: consulta transcripciones y capítulos guardados. Borra los datos de lectura y el audio descargado por separado en los ajustes."
+  ],
+  aboutPlay:[
+    "· 播放：调节倍速、快进快退、设置睡眠定时，切换顺序播放、单曲循环或随机播放",
+    "· 播放：調整倍速、快轉倒轉、設定睡眠計時，切換循序播放、單曲循環或隨機播放",
+    "· Playback: adjust speed, skip forward or back, set a sleep timer and switch between in order, repeat one and shuffle.",
+    "· Lecture : changez la vitesse, avancez ou reculez et réglez la minuterie. Écoutez dans l’ordre, en boucle ou en mode aléatoire.",
+    "· Reproducción: cambia la velocidad, avanza o retrocede y programa el temporizador. Elige el orden normal, repetir una pista o el modo aleatorio."
+  ],
+  aboutTranscript:[
+    "· 逐字稿：查看发布方提供的逐字稿，或导入本机文件。可随播放进度跟读、搜索全文、按句跳转或导出 Markdown",
+    "· 逐字稿：查看發行方提供的逐字稿，或匯入本機檔案。可隨播放進度跟讀、搜尋全文、按句跳轉或匯出 Markdown",
+    "· Transcripts: read the publisher’s transcript or import a file. Follow along, search, jump to a line or export Markdown.",
+    "· Transcriptions : ouvrez celle de l’éditeur ou importez un fichier. Suivez la lecture, recherchez un passage, accédez à une phrase ou exportez en Markdown.",
+    "· Transcripciones: abre la del editor o importa un archivo. Sigue la reproducción, busca texto, salta a una frase o exporta a Markdown."
+  ],
   aboutOffline:['· 离线下载：下载的单集长期留在本机','· 離線下載：下載的單集會保留在這台電腦上','· Offline: downloaded episodes stay on this computer','· Hors ligne : les épisodes téléchargés restent sur cet ordinateur','· Sin conexión: los episodios descargados se guardan en este equipo'],
   aboutDesktop:['余音是一款轻量的播客客户端。发现节目、订阅收听、离线下载，随时从上次的位置继续播放。','餘音是一款輕量的 Podcast 用戶端。探索節目、訂閱收聽、離線下載，隨時從上次的位置繼續播放。','Reverb is a lightweight podcast player. Find and follow shows, download episodes and pick up where you left off.','Reverb est un lecteur de podcasts léger. Découvrez des émissions, abonnez-vous, téléchargez des épisodes et reprenez votre écoute.','Reverb es un reproductor de podcasts ligero. Descubre programas, suscríbete, descarga episodios y retoma la escucha donde la dejaste.'],
   componentNote:['桌面版使用以下组件。各组件及其依赖的许可和版权声明见对应软件包。','桌面版使用以下元件。各元件及其相依項目的授權與著作權聲明請見對應軟體套件。','These components power the desktop app. See their packages for complete licenses and copyright notices, including dependencies.','Voici les composants de la version de bureau. Leurs paquets contiennent les licences et les mentions de droits d’auteur, y compris celles des dépendances.','La aplicación de escritorio usa estos componentes. Sus paquetes incluyen las licencias y los avisos de derechos de autor de cada componente y sus dependencias.'],
