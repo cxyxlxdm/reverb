@@ -151,12 +151,15 @@ def exercise_time_slider(pid, action):
 def exercise_controls(pid, media=False, entry=None):
     # Find real child widgets on the isolated test desktop.
     marker = "TEST-ENTRY-"+entry if entry else "TEST-MEDIA" if media else "TEST-CONTROLS"
-    digits = "13000000000" if entry=="PHONE" else "111111"
+    sample = {"PHONE": "13000000000", "CODE": "111111", "RADIO": "city"}.get(entry, "")
     if not WINDOWS:
         window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
                                           "--name", "^" + marker + "$"], text=True).split()[0]
         if entry:
-            subprocess.run(["xdotool","windowfocus","--sync",window,"type","--delay","35",digits],
+            if entry == "RADIO":
+                window_key(pid, marker, "ctrl+f")
+                time.sleep(.2)
+            subprocess.run(["xdotool","windowfocus","--sync",window,"type","--delay","35",sample],
                            check=True,timeout=5)
             return
         geometry = subprocess.check_output(["xdotool", "getwindowgeometry", "--shell", window], text=True)
@@ -210,8 +213,12 @@ def exercise_controls(pid, media=False, entry=None):
         assert len(edits)==1
         if entry=="CODE":
             assert user.SendMessageW(edits[0],0xd2,0,0)!=0, "SMS code must be masked"
-        for digit in digits:
-            user.SendMessageW(edits[0],0x102,ord(digit),1)
+        if entry=="RADIO":
+            rect = w.RECT()
+            user.GetWindowRect(edits[0], ctypes.byref(rect))
+            assert rect.top < bounds.top+52 and rect.left > (bounds.left+bounds.right)//2, "radio search outside toolbar"
+        for char in sample:
+            user.SendMessageW(edits[0],0x102,ord(char),1)
         return
     if media:
         # The title is the only wide button below the progress strip.
@@ -458,6 +465,9 @@ def run(app, stage):
                     time.sleep(.3)
                     exercise_time_slider(proc.pid, action)
                     clicked.add(action)
+            if "TEST-RADIO-CLEAR" in status and "radio-clear" not in clicked:
+                window_key(proc.pid, "TEST-RADIO-CLEAR", "Escape", 0x1b)
+                clicked.add("radio-clear")
             if "TEST-ENTRY-" in status:
                 entry=status.split("TEST-ENTRY-")[1].split()[0]
                 if entry not in clicked:

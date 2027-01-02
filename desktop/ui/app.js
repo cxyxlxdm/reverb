@@ -360,6 +360,12 @@ async function init() {
     if ((e.ctrlKey || e.metaKey) && e.key===',') {e.preventDefault();return settings();}
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key==='Escape' && view!=='player') {
+      const radioSearch=$('#radioSearch');
+      if(radioSearch?.value){
+        radioSearch.value='';
+        radioSearch.oninput();
+        return;
+      }
       if (view==='detail' || (view==='library' && ['stats','footprints'].includes(section) && tab==='library')) goBack();
       else if (view==='library') ($('#heading [data-action=goBack]')||$('#tools [data-action=goBack]')||$('.siteHeading [data-action=goBack]'))?.click();
     }
@@ -367,7 +373,12 @@ async function init() {
     if (view!=='player' && (e.ctrlKey || e.metaKey)) {
       const route=layout()[+e.key-1];
       if (route) {e.preventDefault();go(route);}
-      if (e.key==='f') {e.preventDefault();go('discover');$('#query').focus();}
+      if (e.key==='f') {
+        e.preventDefault();
+        const radioSearch=$('#radioSearch');
+        if(radioSearch)radioSearch.focus();
+        else {go('discover');$('#query').focus();}
+      }
     }
   };
   try {

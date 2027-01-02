@@ -192,7 +192,8 @@
         }
         if(op==='stationHead'){
           probes++;
-          return JSON.stringify({type:data===url?'audio/mp4':'text/html',name:'城市之声'});
+          if(data===url+'/slow')await new Promise(resolve=>release=resolve);
+          return JSON.stringify({type:data===url||data===url+'/slow'?'audio/mp4':'text/html',name:'城市之声'});
         }
         if(op==='feed'){
           feeds++;
@@ -205,7 +206,7 @@
         }
         return offline(op,data);
       };
-      const send=(el,event,value)=>receive({control:{id:el.key,event,value}});
+      const send=(el,event,value)=>receive({control:{id:el.key,event,value,revision:el.revision}});
       const field=()=>content.querySelector('input');
       const mine=()=>content.querySelector('.myStation');
       const commandIn=(parent,key)=>parent.querySelectorAll('button').find(b=>b.dataset.action===key);
@@ -213,6 +214,20 @@
       library('radio');
       await wait(()=>field()?.dataset.native==='search','radio-mounted');
       check(!feeds&&content.textContent.includes(t('stationEmpty')),'offline-first');
+      if(stage==='radio-search'){
+        if(process.platform==='win32'){
+          // The unattended Windows desktop posts characters directly to the
+          // native EDIT. Exercise the shortcut routing before sending them.
+          receive({control:{event:'shortcut',value:'f'}});
+          check(focusId===field().key,'radio-find');
+        }
+        document.title='TEST-ENTRY-RADIO';
+        await wait(()=>field()?.value==='city' && radioPage.term==='city','radio-input');
+        document.title='TEST-RADIO-CLEAR';
+        await wait(()=>field()?.value==='' && !radioPage.term,'radio-clear');
+        check(!feeds && section==='radio','radio-shortcuts-offline');
+        document.title='TEST-WAIT-radio';
+      }
       send(field(),'enter','retry');
       await wait(()=>radioPage.results?.error,'radio-failure');
       commandIn(content,'retryLyrics').click();
@@ -224,6 +239,9 @@
       release();
       await sleep(40);
       check(!content.textContent.includes('stale'),'late-radio');
+      send(field(),'input','城市音乐');
+      check(content.textContent.includes('城市之夜'),'radio-keep-submitted');
+      send(field(),'input','城市');
       content.querySelector('.stationCopy').click();
       check(state.stations.length===1 && !audio && content.querySelector('.stationCopy').disabled,'copy-only');
       library('favorites');library('radio');
@@ -253,9 +271,16 @@
       check(sheet.textContent.includes(t('stationDuplicate'))&&!probes,'duplicate');
       send(inputs()[1],'enter',url+'/bad');
       await wait(()=>sheet.textContent.includes(t('stationFailed')),'station-html');
+      release=null;
+      send(inputs()[1],'enter',url+'/slow');
+      await wait(()=>release&&commandIn(sheet,'save').disabled,'station-pending');
+      send(inputs()[1],'input',url);
+      release();
+      await new Promise(resolve=>setImmediate(resolve));
+      check(sheet.open&&state.stations.length===1&&!commandIn(sheet,'save').disabled,'late-station-probe');
       send(inputs()[1],'enter',url);
       await wait(()=>state.stations.length===2&&mine()?.dataset.native==='media','station-saved');
-      check(state.stations[0].title==='城市之声'&&probes===2,'station-icy');
+      check(state.stations[0].title==='城市之声'&&probes===3,'station-icy');
       menu=1;
       send(mine(),'context');
       await wait(()=>sheet.prompt?.confirm,'remove-prompt');

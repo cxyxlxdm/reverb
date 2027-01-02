@@ -121,6 +121,8 @@ function radio() {
   const box=node('div');
   const submit=term=>{if(term)load('results',term);};
   const search=searchInput('searchRadio',submit);
+  search.id='radioSearch';
+  label(search,'searchRadio');
   search.value=page.term;
   const find=action('searchRadio','search',()=>submit(search.value.trim()));
   find.classList.add('submitQuery');
@@ -131,7 +133,13 @@ function radio() {
   search.oninput=()=>{
     page.term=search.value;
     clear.hidden=!page.term;
-    if(page.results && page.results.term!==page.term.trim()){page.results=null;render();}
+    // A submitted result remains visible while the next name is being typed.
+    // Clearing the field, or abandoning a pending request, restores the directory.
+    const draft=page.term.trim();
+    if(page.results && (!draft || page.results.pending && page.results.term!==draft)){
+      page.results=null;
+      render();
+    }
   };
   function load(key,term='') {
     const request=page[key]={term,pending:true};

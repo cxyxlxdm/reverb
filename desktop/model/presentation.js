@@ -170,7 +170,10 @@ function describe(el,kind){
   }
   if(has('queueEpisode')){item.queueEpisode=true;icon=null;}
   if(has('queueCover'))item.queueCover=true;
-  if(has('queueHeading')){item.muted=true;item.size=Math.round(11*scale);}
+  if(has('queueHeading')){
+    if(content.dataset.page==='radio' && !el.closest('dialog'))item.sectionHeading=true;
+    item.muted=true;item.size=Math.round(11*scale);
+  }
   if(has('queueTitle')){item.wrap=true;item.queueLines=has('queueNext')?3:2;}
   if(has('channelEpisode')){item.channelEpisode=true;icon=null;}
   if(has('episodePlay')||has('noteJump'))item.episodePlay=true;
@@ -350,7 +353,11 @@ function describe(el,kind){
         item.weight=1.9;
         if(icon==='moreActions')item.strokes=[circlePath(12,12,10),...[7,12,17].map(x=>[x,12,x+.4,12])];
       }
-      if(has('stationCopy'))item.strokes=[circlePath(12,12,10),...(icon==='check'?[[7,12,11,16,17,9]]:symbols.plus)];
+      if(has('stationCopy')){
+        item.savedStation=icon==='check';
+        item.strokes=item.savedStation?[[7,12,11,16,17,8]]:[circlePath(12,12,9),...symbols.plus];
+        item.weight=1.6;
+      }
       if(has('episodeFile'))item.strokes=icon==='download'?sidebarSymbols.download:[circlePath(12,12,10),symbols.check[0]];
       if(el.id==='lineup')item.count=text;
     }
@@ -660,6 +667,45 @@ function renderNative(){
     }
   }
   frame.pagerCount=activePager?.pages.length||0;
+  if(!panel && content.dataset.page==='radio'){
+    const search=body.findIndex(row=>row.type==='siteSearch');
+    if(search>=0){
+      frame.radioSearch=body.splice(search,1)[0].cells;
+      frame.searchFill=frame.panel;
+      // Inset List keeps one 52-point slot per station. The first section
+      // starts flush with the toolbar and has extra space below its header.
+      frame.paper=frame.panel;
+      for(const [i,row] of body.entries()){
+        const [first,action]=row.cells;
+        if(first?.stationEpisode){
+          row.type='station';
+          row.height=Math.max(52,first.size*2+24);
+          action.stationAction=true;
+        }else if(first?.sectionHeading){
+          row.type='stationHeading';
+          row.height=i?48:38;
+          row.headingOffset=i?20:0;
+        }
+      }
+    }
+  }
+  if(frame.stationEditor){
+    for(const row of body){
+      const cells=row.cells;
+      if(cells.at(-1)?.action==='save'){
+        row.type='stationButtons';
+        row.cells=cells.slice(-2);
+        for(const button of row.cells){button.queueButton=true;button.primary=false;}
+      }else if(cells[0]?.centered)row.type='stationTitle';
+      else if(cells.length===2){
+        row.type='stationField';
+        for(const field of cells)field.stationField=true;
+      }else if(cells[0]){
+        cells[0].stationError=cells[0].text!==t('stationChecking');
+        cells[0].wrap=true;
+      }
+    }
+  }
   if(frame.video)frame.searchFill=frame.paper;
   if(frame.search.length)frame.searchFill=frame.panel;
   centerId=focusId=0;

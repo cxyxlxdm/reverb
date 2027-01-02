@@ -12,6 +12,34 @@ layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py'))
 
 
 class LayoutChecks(unittest.TestCase):
+    def test_radio_sections_and_live_bar(self):
+        screen = np.zeros((690, 994, 3), dtype=np.int16)
+        ref = np.full((554, 785, 3), 255, dtype=np.int16)
+        for y in (9, 119, 323):
+            ref[y:y+10, 16:60] = 80
+        for y in (44, 144, 196):
+            ref[y:y+40, 16:56] = 30
+            ref[y+6:y+18, 68:120] = 40
+            ref[y+25:y+33, 68:110] = 80
+        screen[52:-84, 209:] = ref
+        a, b = layout['contents'](screen, ref, 'radio-home', False)
+        read = lambda image: layout['measure'](image, 'radio-home')
+        self.assertEqual(read(a), read(b))
+        self.assertEqual(read(a)['pitch'], 52)
+        b[190:250] = np.roll(b[190:250], 3, axis=0)
+        self.assertEqual(read(b)['pitch'], 55)
+        with self.assertRaises(ValueError):
+            layout['contents'](screen, ref, 'radio-search', False)
+
+    def test_station_editor_fields_and_footer(self):
+        image = np.full((344, 460, 3), 255, dtype=np.int16)
+        for x, y in ((204, 18), (30, 64), (30, 101), (30, 175), (406, 310)):
+            image[y:y+12, x:x+26] = 45
+        read = lambda: layout['measure'](image, 'radio-edit')
+        self.assertEqual(read(), dict(heading=18, name=64, fieldPitch=37, group=175, save=310))
+        image[300:] = np.roll(image[300:], 4, axis=0)
+        self.assertEqual(read()['save'], 314)
+
     def test_player_cover_and_lyrics_use_same_controls(self):
         measure = layout['measure']
         for linux, h, w in [(True, 700, 368), (False, 666, 351)]:

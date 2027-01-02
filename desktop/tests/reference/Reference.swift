@@ -199,6 +199,8 @@ enum Reference {
         let results = directory(["城市电台", "城市之夜"])
         let hot = directory(["晨间新闻", "声音漫游", "周末访谈"])
         var saved = results[0]
+        // SwiftUI List requires unique identities across sections, even when URLs match.
+        saved.id = "local:fixture"
         saved.name = "城市之声"
         saved.logo = "https://example.invalid/logo.png"
         saved.group = "talk"

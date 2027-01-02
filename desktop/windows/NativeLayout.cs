@@ -390,6 +390,22 @@ sealed partial class Reverb
                 }
                 int room=w-nav.Count*n;
                 int a=Math.Max(room/2,Math.Min(headingEnd,room-reserved));
+                // Match .searchable without colliding with translated headings
+                // or the window buttons. Compact layouts keep a separate row.
+                if(frame["radioSearch"] is JsonArray radio){
+                    int cw=Math.Min(212,room-Math.Max(lead+48,headingEnd)-reserved-22);
+                    int sx,sy;
+                    if(cw>=136){
+                        a=Math.Min(a,room-reserved-cw-22);
+                        sx=w-cw-14;sy=12;
+                    }else{
+                        sx=x;sy=y0+8;cw=width;y0+=44;
+                    }
+                    searchBox=new(sx,sy,cw,28);
+                    Fixed(radio[0],sx+2,sy+2,24,24);
+                    Fixed(radio[1],sx+27,sy+2,cw-(radio.Count>2?54:34),24);
+                    if(radio.Count>2)Fixed(radio[2],sx+cw-26,sy+2,24,24);
+                }
                 for(int i=0;i<nav.Count;i++)Fixed(nav[i],a+i*n,12,n,28);
                 foreach(var c in header[0]!.AsArray()) {
                     // Compensate for the WinForms label's internal text inset only.
@@ -452,15 +468,53 @@ sealed partial class Reverb
                 }
             }
             if(assigning||Flag(frame,"categoryEditor")||Flag(frame,"replaySheet"))bottom-=48;
+            var rows=frame["body"]!.AsArray();
+            if(frame["radioSearch"]!=null){
+                int gutter=rows.Sum(row=>row!["height"]==null?36:Num(row,"height"))>bottom-y0?17:0;
+                x=leftWidth+16;width=w-x-16-gutter;pad=0;
+            }
+            if(Flag(frame,"stationEditor"))bottom-=44;
             clip=new(x,y0,width,Math.Max(1,bottom-y0));
             int y=pad, loginStart=-1;
-            var rows=frame["body"]!.AsArray();
             bool stackShare=sharing && rows.Any(r=>Str(r!,"type")=="center" &&
                 r!["cells"]!.AsArray().Sum(button=>Natural(button!)+9)-9>width);
             foreach(var row in rows) {
                 var list=row!["cells"]!.AsArray();
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
+                if(type=="stationHeading"){
+                    cells.Add((list[0]!,new(x-2,y+Num(row,"headingOffset"),width+2,28),false));
+                    y+=Num(row,"height");
+                    continue;
+                }
+                if(type=="station"){
+                    int slot=Num(row,"height");
+                    cells.Add((list[0]!,new(x,y,width-32,slot),false));
+                    cells.Add((list[1]!,new(x+width-22,y,28,slot),false));
+                    y+=slot;
+                    continue;
+                }
+                if(type=="stationTitle"){
+                    cells.Add((list[0]!,new(x,0,width,24),false));
+                    y=40;
+                    continue;
+                }
+                if(type=="stationField"){
+                    int caption=Math.Min(width/2,Math.Max(100,Measure(list[0]!)+6));
+                    cells.Add((list[0]!,new(x+10,y,caption,36),false));
+                    cells.Add((list[1]!,new(x+12+caption,y+3,width-24-caption,30),false));
+                    y+=37;
+                    continue;
+                }
+                if(type=="stationButtons"){
+                    int right=x+width+2;
+                    foreach(var button in list.Reverse()){
+                        int cw=Math.Min(width/2-4,Math.Max(50,Measure(button!)+20));
+                        Fixed(button,right-cw,modal.Bottom-40,cw,24);
+                        right-=cw+8;
+                    }
+                    continue;
+                }
                 if(gate!=null){
                     var paragraph=list[0]!;
                     bool check=Str(paragraph,"kind")=="check";
@@ -574,7 +628,6 @@ sealed partial class Reverb
                     clip=new(x,y0,width,Math.Max(1,bottom-y0));
                     continue;
                 }
-                if(Flag(frame,"stationEditor") && Str(list[^1]!,"action")=="save")y=Math.Max(y,clip.Height-46);
                 if(Flag(frame,"categoryEditor") && Str(list[^1]!,"action")=="done"){
                     int right=x+width;
                     for(int i=list.Count-1;i>0;i--){
@@ -845,7 +898,6 @@ sealed partial class Reverb
                 if(Flag(c,"categoryItem"))rh=36;
                 if(Flag(c,"searchAgain"))rh=40;
                 if(Flag(c,"guideCard"))rh=62;
-                if(Flag(c,"stationEpisode"))rh=Math.Max(48,Num(c,"size")*2+14);
                 if(Flag(c,"recentHeading"))rh=Num(c,"size")+2;
                 if(numbered)rh=Math.Max(53,Num(c,"size")*2+27);
                 if(Str(c,"role")=="disclosure")rh=44;
@@ -894,10 +946,6 @@ sealed partial class Reverb
                     widths=[prefix,Math.Max(1,avail-prefix-32)];
                 }
                 if(c["qr"]!=null)widths[0]=rh;
-                if(Flag(frame,"stationEditor") && list.Count==2 && (Str(list[1]!,"kind") is "search" or "choice")){
-                    int caption=Math.Min(avail/2,Math.Max(115,Measure(c)+5));
-                    widths=[caption,avail-caption];
-                }
                 var roomy=list.FirstOrDefault(v=>Flag(v!,"channelEpisode") && !Flag(v!,"note"));
                 if(roomy!=null){
                     int space=widths[list.IndexOf(roomy)]-(roomy["art"]!=null?70:0)-(Flag(roomy,"current")?24:0);
@@ -1035,6 +1083,7 @@ sealed partial class Reverb
             if(d["fitStep"]!=null){size=12;x=(w-size)/2;}
             if(Flag(d,"guideCard")){x=14;size=22;}
             if(Flag(d,"fitEntry")){x=11;size=16;}
+            if(Flag(d,"stationAction")){x=6;size=16;}
             if(Flag(d,"playlistMenu")){x=12;size=Flag(d,"selected")?15:13;}
             int offsetY=Flag(d,"playlistMenu")&&!Flag(d,"selected")?1:0;
             if(Str(d,"fitStep")=="up")offsetY--;
@@ -1051,6 +1100,12 @@ sealed partial class Reverb
             d["image"]=new JsonArray(lead,tile?0:(h-side)/2,side,side);
             d["radius"]=Math.Min(Num(d,"radius"),side/2);
             lead+=side+(Flag(d,"channelEpisode")?16:12);
+        }
+        if(Flag(d,"stationEpisode")){
+            var lines=d["lines"]!.AsArray();
+            lines[0]!["rect"]=new JsonArray(lead,h/2-19,Math.Max(1,w-lead),20);
+            lines[1]!["rect"]=new JsonArray(lead,h/2-1,Math.Max(1,w-lead),20);
+            return;
         }
         if(Flag(d,"channelEpisode") && !Flag(d,"note")){
             var lines=d["lines"]!.AsArray();
@@ -1144,8 +1199,23 @@ sealed partial class Reverb
             using var card=MediaCell.Round(bounds.X,bounds.Y,bounds.Width,bounds.Height,Px(18));
             if(isPlayer)g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
             g.FillPath(panel,card);
+            if(Flag(frame,"stationEditor")){
+                using var group=MediaCell.Round(bounds.X+Px(20),bounds.Y+Px(52-top),bounds.Width-Px(40),Px(149),Px(12));
+                g.FillPath(toolbar,group);
+                using var line=new SolidBrush(Color.FromArgb(15,C("ink")));
+                for(int i=1;i<4;i++)g.FillRectangle(line,bounds.X+Px(30),bounds.Y+Px(51+37*i-top),bounds.Width-Px(60),Px(1));
+            }
         } else {
             g.FillRectangle(toolbar,0,0,view.Width,Px(52));
+            if(frame["radioSearch"]!=null){
+                using var line=new SolidBrush(Color.FromArgb(30,C("ink")));
+                foreach(var entry in cells){
+                    int lineY=clip.Y+entry.Rect.Bottom-1-top;
+                    if(lineY<clip.Y || lineY>=clip.Bottom)continue;
+                    if(Flag(entry.Cell,"sectionHeading"))g.FillRectangle(line,Px(clip.X),Px(lineY),Px(clip.Width),Px(1));
+                    if(Flag(entry.Cell,"stationEpisode"))g.FillRectangle(line,Px(clip.X+52),Px(lineY),Px(clip.Width-52),Px(1));
+                }
+            }
             if(frame["consentGate"]!=null){
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 var dashOffsetMode=g.PixelOffsetMode;
@@ -1172,7 +1242,7 @@ sealed partial class Reverb
                 var previous=g.PixelOffsetMode;
                 g.PixelOffsetMode=PixelOffsetMode.Half;
                 var field=ScaleRect(searchBox);
-                bool discovery=frame["search"]!.AsArray().Count>0;
+                bool discovery=frame["search"]!.AsArray().Count>0 || frame["radioSearch"]!=null;
                 using var shape=MediaCell.Round(field.X,field.Y,field.Width,field.Height,Px(Flag(frame,"video")||discovery?8:14));
                 if(Flag(frame,"video")||discovery){
                     if(discovery){

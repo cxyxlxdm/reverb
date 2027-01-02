@@ -164,7 +164,8 @@ sealed partial class Reverb
         } else if (kind == "search") {
             bool phone=spec.TryGetProperty("sms",out _) && spec.GetProperty("limit").GetInt32()==11;
             TextBox editor=phone || spec.TryGetProperty("inSearch",out _)
-                ? new SiteSearchBox(phone) : new TextBox();
+                ? new SiteSearchBox(phone || spec.TryGetProperty("action",out var searchAction) && searchAction.GetString()=="radioSearch") : new TextBox();
+            if(spec.TryGetProperty("stationField",out _))editor.TextAlign=HorizontalAlignment.Right;
             editor.Multiline=spec.GetProperty("multi").GetBoolean();
             editor.UseSystemPasswordChar=spec.TryGetProperty("secret",out var secret) && secret.GetBoolean();
             editor.BorderStyle=spec.TryGetProperty("sms",out _)?BorderStyle.FixedSingle:BorderStyle.None;
@@ -301,6 +302,9 @@ sealed partial class Reverb
                     _ => paper
                 };
                 if (item.GetProperty("muted").GetBoolean()) w.ForeColor = Palette("muted");
+                if (item.TryGetProperty("sectionHeading",out _) && paper.ToArgb()==Color.White.ToArgb()) w.ForeColor=Color.Gray;
+                if (item.TryGetProperty("stationField",out _)) w.BackColor=toolbar;
+                if (item.TryGetProperty("stationError",out var error) && error.GetBoolean()) w.ForeColor=Color.FromArgb(220,56,56);
                 if (kind=="button" && !item.TryGetProperty("transportMode",out _)) w.ForeColor=accent;
                 if (spec.TryGetProperty("link",out _) && item.TryGetProperty("action",out var action) && action.GetString()=="readPolicy") w.ForeColor=Palette("link");
                 if (item.TryGetProperty("queueButton",out _)) {w.BackColor=Tint(8);w.ForeColor=ink;}

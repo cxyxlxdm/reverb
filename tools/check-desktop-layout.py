@@ -17,7 +17,7 @@ SETTINGS = ('preferences', 'about', 'licenses')
 PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
          'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-audius', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
-         'modes', 'lyrics', 'playback-bar',
+         'modes', 'lyrics', 'playback-bar', 'radio-home', 'radio-search', 'radio-edit',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
          'inbox-empty', 'inbox-unavailable', 'subscriptions-empty', 'favorites-empty', 'downloads-empty',
          'recent-empty', 'notes-empty', 'stamps-empty', 'stats-empty')
@@ -49,13 +49,13 @@ def contents(screen, reference, key, linux):
         if (w, h) != (440, min(700, height-24)):
             raise ValueError('unexpected player dimensions')
         x, y = pad + (width-w)//2, pad + (height-h)//2
-    elif key in ('bili-sms', 'fit-time', 'music-queue'):
+    elif key in ('bili-sms', 'fit-time', 'music-queue', 'radio-edit'):
         x, y = pad + (width-w)//2, pad + (height-h)//2
     else:
         # 歌单进入独立导航页。本地音乐的居中空状态按可见正文高度计算，扣除播放栏。
         if key in ('privacy', 'music-cloud', 'music-recommended', 'music-pinned') and w != width:
             raise ValueError('expected full-window content')
-        if w not in (width, width-209) or h != height-52-(84 if key == 'local-empty' else 0):
+        if w not in (width, width-209) or h != height-52-(84 if key in ('local-empty', 'radio-home') else 0):
             raise ValueError('unexpected SwiftUI content dimensions')
         x, y = pad + width-w, pad + 52
     host = screen[y:y+h, x:x+w]
@@ -218,6 +218,26 @@ def measure(image, key):
             following = top(current+22, current+72, 120, 300)
             result.update(highlight=current, pitch=following-top(current-5, current+22, 120, 300))
         return result
+    if key in ('radio-home', 'radio-search'):
+        # Measure the straight edges of the artwork independently of the
+        # live dot. A station with a remote logo can have a blank placeholder.
+        tiles = spans(ink[135:300, :60].sum(axis=1) > 28)
+        first, end = tiles[0]
+        mid = 135 + (first+end)//2
+        left, right = spans(ink[mid, :60])[0]
+        result = dict(heading=top(2, 26, 10, 120), savedTitle=top(40, 66, 65, 200),
+                      section=top(104, 136, 10, 120), left=left, size=right-left,
+                      artwork=first+135, height=end-first, pitch=tiles[1][0]-first,
+                      title=top(140, 166, 65, 200), subtitle=top(166, 186, 65, 200))
+        if key == 'radio-home':
+            result['seed'] = top(305, 340, 10, 120)
+        return result
+    if key == 'radio-edit':
+        ink = np.abs(image-image[10, 150]).max(axis=2) > 40
+        name = top(55, 83, 25, 110)
+        return dict(heading=top(10, 38, 180, 280), name=name,
+                    fieldPitch=top(93, 119, 25, 110)-name,
+                    group=top(164, 197, 25, 110), save=top(301, 332, 399, 438))
     if key == 'music-queue':
         ink = np.abs(image-image[8, 180]).max(axis=2) > 40
         title = top(60, 90, 50, 190)
@@ -407,7 +427,7 @@ def main():
         if not folder.exists():
             folder = args.screenshots / system / 'Screenshots'
         for key in PAGES:
-            prefix = '' if key in (*SETTINGS, 'bili-sms', 'fit-time', 'music-queue') else 'linux-' if linux else 'windows-'
+            prefix = '' if key in (*SETTINGS, 'bili-sms', 'fit-time', 'music-queue', 'radio-edit') else 'linux-' if linux else 'windows-'
             images = delta = None
             try:
                 ref = read(args.reference / (prefix+key+'.png'))

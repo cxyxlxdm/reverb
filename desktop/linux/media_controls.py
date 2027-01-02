@@ -491,6 +491,10 @@ class MediaCell(Gtk.Button):
                 cr.arc(0,0,5,0,2*pi)
                 cr.fill()
             else:
+                if d.get('savedStation'):
+                    cr.arc(12,12,10,0,2*pi)
+                    cr.fill()
+                    color('paper')
                 for path in d['strokes']:
                     cr.move_to(path[0],path[1])
                     for i in range(2,len(path),2):

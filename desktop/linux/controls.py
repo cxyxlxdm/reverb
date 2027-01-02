@@ -710,10 +710,25 @@ class MainControls(Gtk.Overlay):
             color(ctx,s['panel'])
             rounded(ctx,x,y,w,h,18)
             ctx.fill()
+            if s.get('stationEditor'):
+                color(ctx,s['ink'],.04)
+                rounded(ctx,x+20,y+52-self.top,w-40,149,12)
+                ctx.fill()
+                color(ctx,s['ink'],.06)
+                for i in (1,2,3):ctx.rectangle(x+30,y+51+37*i-self.top,w-60,1)
+                ctx.fill()
         else:
             color(ctx,s['toolbar'])
             ctx.rectangle(0,0,self.width,52)
             ctx.fill()
+            if s.get('radioSearch'):
+                color(ctx,s['ink'],.12)
+                for cell,x,y,w,h in self.items:
+                    line=self.vy+y+h-1-self.top
+                    if not self.vy<=line<self.vy+self.vh:continue
+                    if cell.get('sectionHeading'):ctx.rectangle(x,line,w,1)
+                    if cell.get('stationEpisode'):ctx.rectangle(x+52,line,w-20,1)
+                ctx.fill()
             if s.get('consentGate'):
                 color(ctx,s['accent'])
                 rounded(ctx,28,113,40,3,1.5)
@@ -727,8 +742,8 @@ class MainControls(Gtk.Overlay):
                 ctx.rectangle(self.left-1,52,1,height)
                 ctx.fill()
             if self.search_box:
-                if s['video'] or s['search']:
-                    if s['search']:
+                if s['video'] or s['search'] or s.get('radioSearch'):
+                    if s['search'] or s.get('radioSearch'):
                         color(ctx,s['panel'])
                         rounded(ctx,*self.search_box,8)
                         ctx.fill()
@@ -868,6 +883,22 @@ class MainControls(Gtk.Overlay):
                 n=max(n,min(preferred,(w-heading_end-reserved)//len(nav)))
             room=w-len(nav)*n
             a=max(room//2,min(heading_end,room-reserved))
+            # SwiftUI .searchable lives alongside the tools. Slide the tabs
+            # left when required, falling back below the toolbar if it is full.
+            radio=s.get('radioSearch')
+            if radio:
+                available=room-max(lead+48,heading_end)-reserved-22
+                cw=min(212,available)
+                if cw>=136:
+                    a=min(a,room-reserved-cw-22)
+                    sx,sy=w-cw-14,12
+                else:
+                    sx,sy,cw=x,top+8,width
+                    top+=44
+                self.search_box=(sx,sy,cw,28)
+                self.fixed.extend([(radio[0],sx+2,sy+2,24,24),
+                                   (radio[1],sx+27,sy+2,cw-(54 if len(radio)>2 else 34),24)])
+                if len(radio)>2:self.fixed.append((radio[2],sx+cw-26,sy+2,24,24))
             for i,c in enumerate(nav):self.fixed.append((c,a+i*n,12,n,28))
             left=lead
             for c in heading:
@@ -921,6 +952,11 @@ class MainControls(Gtk.Overlay):
                 self.fixed.append((gate['error'],x,bottom,width,rh))
         if assigning or s.get('categoryEditor') or s.get('replaySheet'):bottom-=48
         self.vy,self.vh=top,max(1,bottom-top)
+        if s.get('radioSearch'):
+            pad=0
+            x=self.left+16
+            gutter=17 if sum(row.get('height',36) for row in s['body'])>self.vh else 0
+            width=w-x-16-gutter
         y=pad
         stack_share=sharing and any(row['type']=='center' and
             sum(self.natural(c)+9 for c in row['cells'])-9>width for row in s['body'])
@@ -928,6 +964,34 @@ class MainControls(Gtk.Overlay):
         for row in s['body']:
             cells,t=row['cells'],row['type']
             if not cells:continue
+            if t=='stationHeading':
+                self.items.append((cells[0],x,y+row['headingOffset']+2,width,26))
+                y+=row['height']
+                continue
+            if t=='station':
+                rh=row['height']
+                self.items.append((cells[0],x,y,width-32,rh))
+                self.items.append((cells[1],x+width-22,y,28,rh))
+                y+=rh
+                continue
+            if t=='stationTitle':
+                self.items.append((cells[0],x,0,width,22))
+                y=40
+                continue
+            if t=='stationField':
+                caption=min(width//2,max(100,self.measure(cells[0])[0]+6))
+                self.items.append((cells[0],x+12,y,caption,34))
+                self.items.append((cells[1],x+12+caption,y+2,width-24-caption,30))
+                y+=37
+                continue
+            if t=='stationButtons':
+                right=x+width+2
+                for button in reversed(cells):
+                    cw=min(width//2-4,max(50,self.measure(button)[0]+20))
+                    self.fixed.append((button,right-cw,bottom-29,cw,24))
+                    right-=cw+8
+                self.vh-=44
+                continue
             if gate:
                 cell=cells[0]
                 rh=26 if cell['kind']=='check' else self.measure(cell,width)[1]
@@ -1020,7 +1084,6 @@ class MainControls(Gtk.Overlay):
                 if group=='summary':width-=17
                 self.vy,self.vh=top,max(1,bottom-top)
                 continue
-            if s.get('stationEditor') and cells[-1].get('action')=='save':y=max(y,self.vh-46)
             if s.get('categoryEditor') and cells[-1].get('action')=='done':
                 right=x+width
                 for button in reversed(cells[1:]):
@@ -1249,7 +1312,6 @@ class MainControls(Gtk.Overlay):
             if c.get('categoryItem'):rh=36
             if c.get('searchAgain'):rh=40
             if c.get('guideCard'):rh=62
-            if c.get('stationEpisode'):rh=max(48,c['size']*2+14)
             if c.get('recentHeading'):rh=c['size']+2
             if 'number' in c:
                 rh=max(53,2*c['size']+27)
@@ -1294,9 +1356,6 @@ class MainControls(Gtk.Overlay):
             if row.get('phone'):
                 prefix=self.measure(c)[0]+2
                 widths=[prefix,max(1,avail-prefix-32)]
-            if s.get('stationEditor') and len(cells)==2 and cells[1]['kind'] in ('search','choice'):
-                caption=min(avail//2,max(115,self.measure(c)[0]+5))
-                widths=[caption,avail-caption]
             episode=next((i for i in cells if i.get('channelEpisode') and not i.get('note')),None)
             if episode:
                 space=widths[cells.index(episode)]-(70 if 'art' in episode else 0)-(24 if episode['current'] else 0)
@@ -1479,14 +1538,15 @@ class MainControls(Gtk.Overlay):
                         return False
                     widget.connect_after("draw",phone_hint)
             widget.set_width_chars(1)
-            if not item.get('inSearch'):
+            if item.get('stationField'):widget.set_alignment(1)
+            elif not item.get('inSearch'):
                 widget.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if item['value'] else None)
             widget.connect("icon-release", lambda w, *_: w.set_text(""))
             widget.connect("activate", lambda w: send("enter", w.get_text()))
             widget.connect("focus-in-event", lambda *_: send("focus"))
 
             def edit(entry):
-                if not item.get('inSearch'):
+                if not item.get('inSearch') and not item.get('stationField'):
                     entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if entry.get_text() else None)
                 if not self.updating:
                     entry.revision += 1
@@ -1631,6 +1691,7 @@ class MainControls(Gtk.Overlay):
                     menu.append(option)
                 menu.show_all()
                 w.set_popup(menu)
+            if item.get('stationField'):w.caption.set_xalign(1)
             w.caption.set_text(w.options[item["value"]] if item["value"] >= 0 else "")
         elif kind == "range" and not w.dragging:
             w.set_range(0, max(1, item["max"]))
@@ -1650,6 +1711,7 @@ class MainControls(Gtk.Overlay):
         if item.get("panelTab"):
             bg=f'mix({spec["paper"]},{fg},{.18 if selected else .055})'
         if item["muted"]:fg=spec["muted"]
+        if item.get("sectionHeading") and spec["paper"]=="#ffffff":fg="#808080"
         if kind=="button" and not item.get("transportMode"):fg=spec["accent"]
         if item.get("action")=="readPolicy":fg=spec.get("link",fg)
         if item.get("queueButton"):bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.085)',spec["ink"]
@@ -1662,6 +1724,9 @@ class MainControls(Gtk.Overlay):
           border-radius:6px;text-shadow:none;}}
           button:hover {{background:mix({bg},{fg},0.06);}}
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
+        if item.get('stationField'):
+            css+='* {background:transparent;} entry {padding:0;}'
+        if item.get('stationError'):css+='* {color:#dc3838;}'
         if item.get("sms"):
             css+=f"entry {{border:1px solid alpha({fg},.24);padding:0 10px;}}"
         if kind=="segment" and (item["header"] or item.get("panelTab")):
@@ -1743,6 +1808,7 @@ def media_rects(d,w,h):
         if d.get('fitStep'):x,side=(w-12)//2,12
         if d.get('guideCard'):x,side=14,22
         if d.get('fitEntry'):x,side=11,16
+        if d.get('stationAction'):x,side=6,16
         if d.get('playlistMenu'):x,side=12,15 if d['selected'] else 14
         dy=1 if d.get('playlistMenu') and not d['selected'] else 0
         d["symbol"]=[x,(h-side)//2+dy,side,side]
@@ -1756,6 +1822,10 @@ def media_rects(d,w,h):
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
         lead+=side+(16 if d.get('channelEpisode') else 12)
+    if d.get('stationEpisode'):
+        for line,dy in zip(d['lines'],(-9,10)):
+            line['rect']=[lead,(h-20)//2+dy,max(1,w-lead),20]
+        return
     if 'listenRatio' in d:
         if 'art' in d:d['image']=[0,0,40,40]
         lead=52 if 'art' in d else 0
