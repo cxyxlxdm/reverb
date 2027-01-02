@@ -388,7 +388,10 @@ sealed partial class Reverb
                 var tint=Flag("selected")?accent:ink;
                 using var capsule=Round(0,0,w,h,h/2);
                 using var bg=new SolidBrush(Color.FromArgb(Flag("selected")?31:17,tint));
+                var chipOffsetMode=g.PixelOffsetMode;
+                g.PixelOffsetMode=PixelOffsetMode.Half;
                 g.FillPath(bg,capsule);
+                g.PixelOffsetMode=chipOffsetMode;
                 Caption(S("text"),new(6,0,w-12,h),N("size"),tint,false,true);
             }
             bool numbered=item.TryGetProperty("number",out var number);
@@ -468,13 +471,16 @@ sealed partial class Reverb
                 g.DrawLines(arrow,new Point[]{new(w-12,h/2-5),new(w-7,h/2),new(w-12,h/2+5)});
             }
             if(item.TryGetProperty("listenRatio",out var listenRatio)){
-                float filledWidth=Math.Max(6,MathF.Floor(w*listenRatio.GetSingle()));
+                float filledWidth=Math.Max(6,MathF.Round(w*listenRatio.GetSingle(),MidpointRounding.AwayFromZero));
+                var barOffsetMode=g.PixelOffsetMode;
+                g.PixelOffsetMode=PixelOffsetMode.Half;
                 using var rail=Round(0,h-10,w,10,5);
                 using var durationBar=Round(0,h-10,filledWidth,10,Math.Min(5,filledWidth/2));
                 using var railBrush=new SolidBrush(Color.FromArgb(20,ink));
                 using var timeBrush=new SolidBrush(accent);
                 g.FillPath(railBrush,rail);
                 g.FillPath(timeBrush,durationBar);
+                g.PixelOffsetMode=barOffsetMode;
             }
             if(Flag("fitChoice") || Flag("video") || destination && !Flag("discovery")){
                 using var divider=new SolidBrush(Color.FromArgb(31,ink));
@@ -496,7 +502,18 @@ sealed partial class Reverb
                 var rect=BoundsOf(symbol);
                 // GDI+ 默认把整数坐标放在像素中心，空状态的图标和 Cairo 相差半点。
                 var oldOffset = g.PixelOffsetMode;
-                if (Flag("blankSymbol")) g.PixelOffsetMode = PixelOffsetMode.Half;
+                if (Flag("blankSymbol")) {
+                    g.PixelOffsetMode = PixelOffsetMode.Half;
+                    // GDI+ clips the outer antialiased edge on these outlines.
+                    // Expand the drawing box only, leaving the caption baseline intact.
+                    string icon=S("blankIcon");
+                    if(icon is "books" or "clock" or "seal")rect.Width++;
+                    if(icon=="tray")rect.Y--;
+                    if(icon is "books" or "clock" or "seal" or "download" or "note"){
+                        rect.Y--;
+                        rect.Height++;
+                    }
+                }
                 if(Flag("playlistMenu")){
                     using var background=new SolidBrush(Color.FromArgb(19,ink));
                     using var shape=Round(0,0,w,h,5);

@@ -180,6 +180,10 @@ sealed partial class Reverb : ReverbWindow
             id = root.GetProperty("id").GetInt32();
             var data = root.GetProperty("data").GetString()!;
             switch (root.GetProperty("op").GetString()) {
+                case "privacyPolicy" when data == "":
+                    Process.Start(new ProcessStartInfo("https://cxyxl.cn/reverb/privacy.html") { UseShellExecute = true });
+                    value = "ok";
+                    break;
                 case "quit":
                     QuitDesktop();
                     return;

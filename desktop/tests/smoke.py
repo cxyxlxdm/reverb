@@ -646,6 +646,19 @@ def instrument(ui, server):
     return not outputs
 
 
+def consent_tests(app, original, library):
+    checks = (BASE / "tests/consent.js").read_text(encoding="utf8")
+    model = app / "ui/model.cjs"
+    assert not library.exists()
+    try:
+        for stage in ("privacy", "privacy-bottom"):
+            model.write_text(original + "\n" + checks.replace("CONSENT_STAGE", stage), encoding="utf8")
+            run(app, stage)
+            assert not library.exists(), "a preference or failed save bypassed consent"
+    finally:
+        model.write_text(original, encoding="utf8")
+
+
 def library_tests(app, original, library):
     checks = (BASE / "tests/library.js").read_text(encoding="utf8")
     baseline = library.read_bytes()
@@ -743,13 +756,14 @@ if __name__ == "__main__":
         offline_fixture(Path(tmp))
         server = fixture(root)
         original = (app / "ui/model.cjs").read_text(encoding="utf8")
+        home = Path(os.environ["REVERB_TEST_PROFILE"]) / "Reverb/Desktop" if WINDOWS else Path(tmp) / "reverb-desktop"
+        consent_tests(app, original, home / "library-v1.json")
         headless = instrument(app / "ui", server)
         run(app, "podcast")
         server.shutdown()
         server.server_close()
         run(app, "restored")
         # 写入 0.1 的旧结构，走宿主读取、升级与保存，不复用当前的内存对象。
-        home = Path(os.environ["REVERB_TEST_PROFILE"]) / "Reverb/Desktop" if WINDOWS else Path(tmp) / "reverb-desktop"
         library = home / "library-v1.json"
         saved = json.loads(library.read_text(encoding="utf8"))
         assert len(saved["feeds"]) == 1 and saved["history"][0]["position"] >= 8

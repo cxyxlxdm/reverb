@@ -167,7 +167,9 @@ enum Reference {
             let view = PinnedDestination(route: route)
             try capture(os + "-music-pinned", navigable(view), width, height)
         }
-        try capture("privacy", PrivacyConsentView(), 610, 720)
+        for (os, width, height) in sizes {
+            try capture(os + "-privacy", PrivacyConsentView(), width, height)
+        }
         try capture("preferences", SettingsView(), 520, 680)
         try capture("about", AboutView(), 520, 680)
         env.player.offlineQueue(songs)

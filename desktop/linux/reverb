@@ -449,6 +449,9 @@ class Reverb:
                     self.peer.close()
                     self.peer = None
                 return self.reply(ident, "ok")
+            if op == "privacyPolicy" and data == "":
+                Gtk.show_uri_on_window(self.window, "https://cxyxl.cn/reverb/privacy.html", 0)
+                return self.reply(ident, "ok")
             if not self.consent and op != "xml":
                 return self.reply(ident, None)
             if op == "cover" and self.allow_art:

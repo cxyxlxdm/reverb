@@ -421,6 +421,30 @@ sealed partial class Reverb
                     for(int i=3;i<foot.Count;i++)Fixed(foot[i],w-228+(i-3)*45,mid-19,45,38);
                 }
             }
+            var gate=frame["consentGate"];
+            if(gate!=null){
+                // PrivacyConsentView keeps the policy actions outside the scroll view.
+                x=28;width=w-56;pad=20;
+                Fixed(gate["title"],x-2,y0+28,width-172,21);
+                Fixed(gate["language"],w-188,y0+26,160,25);
+                y0+=64;
+                bottom-=52;
+                int right=w-x;
+                foreach(var button in new[]{gate["agree"]!,gate["decline"]!}){
+                    int cw=Natural(button);
+                    Fixed(button,right-cw,bottom,cw,24);
+                    right-=cw+16;
+                }
+                var link=gate["policy"]!;
+                int linkWidth=Measure(link)+4;
+                if(right-x<linkWidth)bottom-=32;
+                Fixed(link,x-2,bottom,linkWidth,24);
+                if(gate["error"] is JsonNode error){
+                    int rh=Measure(error,width)+8;
+                    bottom-=rh;
+                    Fixed(error,x,bottom,width,rh);
+                }
+            }
             if(assigning||Flag(frame,"categoryEditor")||Flag(frame,"replaySheet"))bottom-=48;
             clip=new(x,y0,width,Math.Max(1,bottom-y0));
             int y=pad, loginStart=-1;
@@ -431,6 +455,14 @@ sealed partial class Reverb
                 var list=row!["cells"]!.AsArray();
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
+                if(gate!=null){
+                    var paragraph=list[0]!;
+                    bool check=Str(paragraph,"kind")=="check";
+                    int paragraphHeight=check?26:Measure(paragraph,width);
+                    cells.Add((paragraph,new(check?x:x-2,y,width,paragraphHeight),false));
+                    y+=paragraphHeight+14;
+                    continue;
+                }
                 if(type=="libraryBlank"){
                     var heights=list.Select(v=>Flag(v!,"blankSymbol")?Num(v!,"symbolHeight"):Str(v!,"kind")=="button"?30:Math.Max(16,Measure(v!,width)+2)).ToArray();
                     y=Math.Max(0,(clip.Height-heights.Sum()-12*(list.Count-1))/2);
@@ -804,6 +836,7 @@ sealed partial class Reverb
             int anchor=Num(frame,"readingTarget");
             frame.Remove("readingTarget");
             if(anchor!=0)top=cells.FirstOrDefault(r=>!r.Fixed && Num(r.Cell,"id")==anchor).Rect.Top;
+            if(gate!=null)y-=14;
             if(Flag(frame,"pinnedPlaylist"))pad=90;
             top=Math.Clamp(top,0,Math.Max(0,y+pad-clip.Height));
             if(anchor!=0)ReportScroll();
@@ -988,6 +1021,15 @@ sealed partial class Reverb
             g.FillPath(panel,card);
         } else {
             g.FillRectangle(toolbar,0,0,view.Width,Px(52));
+            if(frame["consentGate"]!=null){
+                g.SmoothingMode=SmoothingMode.AntiAlias;
+                var dashOffsetMode=g.PixelOffsetMode;
+                g.PixelOffsetMode=PixelOffsetMode.Half;
+                using var dash=MediaCell.Round(Px(28),Px(113),Px(40),Px(3),Px(3)/2f);
+                using var color=new SolidBrush(C("accent"));
+                g.FillPath(color,dash);
+                g.PixelOffsetMode=dashOffsetMode;
+            }
             bool footer=frame["footer"]!.AsArray().Count>0;
             using var side=new SolidBrush(C("sidebar"));
             if (leftWidth>0) {

@@ -171,11 +171,13 @@ function shell(){
   for(const key of ['back','play','next','lineup','dismiss'])mount(foot,'button',key);
   mount(document.body,'dialog','sheet');
   const gate=mount(document.body,'dialog','privacy');
-  for(const k of ['welcome','privacy','onlineHelp','providerHelp','readingPrivacy','pairPrivacy','devicesPrivacy','localTools'])
-    mount(gate,k==='welcome'?'h1':'p').dataset.i=k;
+  mount(gate,'h2').dataset.i='consentTitle';
+  const copy=mount(gate,'div','consentCopy');
+  for(const k of ['privacy','onlineHelp','providerHelp','readingPrivacy','pairPrivacy','devicesPrivacy','localTools','consentNote'])
+    mount(copy,'p').dataset.i=k;
   mount(gate,'div','permission');
-  const buttons=mount(gate,'div',null,'row');
-  for(const k of ['decline','agree'])mount(buttons,'button',k,k==='agree'?'primary':'').dataset.i=k;
+  for(const k of ['readPolicy','decline','agree'])
+    mount(gate,'button',k,k==='agree'?'primary':'').dataset.i=k==='decline'?'declineExit':k;
   mount(gate,'p','storageError','',true).dataset.i='storage';
 }
 shell();

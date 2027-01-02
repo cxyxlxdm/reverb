@@ -2,6 +2,16 @@
 
 const themes=['system','light','dark','white'], accents=['celadon','blue','red','green'];
 const regions=['auto','cn','hk','tw','us','jp','kr','gb','sg','au','ca','de'];
+function languageOptions() {
+  return [['system',t('system')],...locales.map((id,i)=>[id,['简体中文','繁體中文','English','Français','Español'][i]])];
+}
+async function readPolicy() {
+  try {await call('privacyPolicy');}
+  catch {
+    notice('siteError');
+    if(privacy.open)privacy.scrollTop=0;
+  }
+}
 function catalogRegion() {
   if (state.prefs.region!=='auto' && regions.includes(state.prefs.region)) return state.prefs.region;
   let country;
@@ -361,7 +371,7 @@ function preferenceModel() {
     accept:t('switchNow'),cancel:t('cancel')},link('custom',layoutEditor),
     {key:'quickAccess',label:t('quickAccess'),hint:t('quickHint'),kind:'routes',options:available.map(t)}]);
   const appearance=[choice('theme',themes),choice('accent',accents),
-    choice('language',[['system',t('system')],...locales.map((id,i)=>[id,['简体中文','繁體中文','English','Français','Español'][i]])]),
+    choice('language',languageOptions()),
     {...choice('fontScale',fontScales.map(n=>[n,n+'%']),'size'),kind:'slider'}];
   if (typeof nativeModel!=='undefined')
     appearance.push(choice('desktopWidget',Object.entries(widgetOptions).map(([key,label])=>[key,t(label)])));
@@ -386,6 +396,7 @@ function preferenceModel() {
   group('updates',[toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true))]);
   group('aboutApp',[info('brand','Desktop Preview 0.7 · 2'),link('privacyTitle',()=>{
     modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),node('p',t('devicesPrivacy')),node('p',t('localTools')),
+      command('readPolicy',readPolicy),
       command('clear',()=>confirmAction('clear',()=>clearData(true),t('closeHelp')),'danger'));
   })]);
   const model=navEditor?editorModel():{handlers,groups};

@@ -322,14 +322,38 @@ async function init() {
     el.type='checkbox';
     el.onchange=()=>state.prefs[key]=el.checked;
     const line=node('label');
-    line.append(el,t(key));
+    const caption=node('span',t(key));
+    caption.dataset.i=key;
+    line.append(el,caption);
     $('#permission').append(line);
+  }
+  if($('#readPolicy')){
+    $('#readPolicy').onclick=readPolicy;
+    // Keep language and optional network permissions in memory until acceptance.
+    const language=picker(languageOptions(),state.prefs.language,id=>{
+      state.prefs.language=id;
+      localize();
+      language.children[0].textContent=t('system');
+      label(language,'language');
+      privacy.scrollTop=0;
+    },'language');
+    privacy.append(language);
   }
   privacy.oncancel=e=>e.preventDefault();
   $('#decline').onclick=()=>call('quit');
   $('#agree').onclick=async()=>{
-    if (await save()) await start();
-    else $('#storageError').hidden=false;
+    if($('#agree').disabled)return;
+    const inputs=privacy.querySelectorAll('select,input,#agree,#decline');
+    for(const control of inputs)control.disabled=true;
+    try {
+      if(await save())await start();
+      if(privacy.open){
+        $('#storageError').hidden=false;
+        privacy.scrollTop=0;
+      }
+    } finally {
+      for(const control of inputs)control.disabled=false;
+    }
   };
   document.onkeydown=e=>{
     if (sheet.open || privacy.open || !state.consent) return;

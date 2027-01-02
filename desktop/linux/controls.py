@@ -711,6 +711,10 @@ class MainControls(Gtk.Overlay):
             color(ctx,s['toolbar'])
             ctx.rectangle(0,0,self.width,52)
             ctx.fill()
+            if s.get('consentGate'):
+                color(ctx,s['accent'])
+                rounded(ctx,28,113,40,3,1.5)
+                ctx.fill()
             if self.left:
                 height=self.height-52-(self.bar_height if s['footer'] else 0)
                 color(ctx,s['sidebar'])
@@ -867,6 +871,27 @@ class MainControls(Gtk.Overlay):
                 self.fixed.extend([(seek,0,bottom,w,14),(cover,20,mid-art_size//2,art_size,art_size),
                                    (track,art_size+32,mid-23,w-art_size-264,46)])
                 for i,c in enumerate(actions):self.fixed.append((c,w-228+i*45,mid-19,45,38))
+        gate=s.get('consentGate')
+        if gate:
+            # PrivacyConsentView keeps the policy actions outside the scroll view.
+            x,width,pad=28,w-56,20
+            self.fixed.extend([(gate['title'],x,top+28,width-172,21),
+                               (gate['language'],w-188,top+26,160,25)])
+            top+=64
+            bottom-=52
+            right=w-x
+            for button in (gate['agree'],gate['decline']):
+                cw=self.natural(button)
+                self.fixed.append((button,right-cw,bottom,cw,24))
+                right-=cw+16
+            link=gate['policy']
+            cw=self.measure(link)[0]+4
+            if right-x<cw:bottom-=32
+            self.fixed.append((link,x,bottom,cw,24))
+            if gate['error']:
+                rh=self.measure(gate['error'],width)[1]+8
+                bottom-=rh
+                self.fixed.append((gate['error'],x,bottom,width,rh))
         if assigning or s.get('categoryEditor') or s.get('replaySheet'):bottom-=48
         self.vy,self.vh=top,max(1,bottom-top)
         y=pad
@@ -876,6 +901,12 @@ class MainControls(Gtk.Overlay):
         for row in s['body']:
             cells,t=row['cells'],row['type']
             if not cells:continue
+            if gate:
+                cell=cells[0]
+                rh=26 if cell['kind']=='check' else self.measure(cell,width)[1]
+                self.items.append((cell,x,y,width,rh))
+                y+=rh+14
+                continue
             if t=='libraryBlank':
                 heights=[i['symbolHeight'] if i.get('blankSymbol') else 30 if i['kind']=='button' else
                          max(16,self.measure(i,width)[1]+2) for i in cells]
@@ -1197,6 +1228,7 @@ class MainControls(Gtk.Overlay):
         anchor=s.pop('readingTarget',None)
         if anchor:
             self.top=next((cy for cell,_,cy,_,_ in self.items if cell['id']==anchor),0)
+        if gate:y-=14
         if s.get("pinnedPlaylist"):pad=90
         self.top=max(0,min(self.top,y+pad-self.vh))
         if anchor:self.report_scroll()
@@ -1298,7 +1330,10 @@ class MainControls(Gtk.Overlay):
             widget = Gtk.Label(xalign=.5 if self.spec['modal']=='playerWindow' else 0)
             widget.set_line_wrap(True)
             widget.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
-            widget.set_ellipsize(Pango.EllipsizeMode.END)
+            if item.get('selectable'):
+                widget.set_selectable(True)
+            else:
+                widget.set_ellipsize(Pango.EllipsizeMode.END)
         elif kind == "picture":
             widget = Gtk.DrawingArea()
             widget.connect("draw",lambda w,cr:paint_picture(cr,w.item,w.get_allocated_width(),w.get_allocated_height(),self.artwork))
