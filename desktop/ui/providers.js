@@ -178,11 +178,9 @@ function siteRow(e,open=()=>visitItem(e),index=0,list) {
     main.dataset.destination=e.personal?'personal':e.kind;
     if (e.kind==='playlist' && !e.personal) main.append(artwork(e));
     if (e.personal) main.append(glyph(e.liked?'heart':'playlistNote'));
-    text.append(node('strong',e.title));
-    if (e.kind==='playlist') {
-      const byline=e.personal?t(e.subscribed?'subscribedList':'createdList'):e.show;
-      text.append(node('small',[byline,trackCountText(e.count)].filter(Boolean).join(' · ')));
-    }
+    text.append(node('strong',e.personal && e.liked?t('tracks'):e.title));
+    if (e.kind==='playlist' && e.personal) text.append(node('small',t(e.subscribed?'subscribedList':'createdList')));
+    if (e.kind==='playlist' && !e.personal && e.count>0) text.append(node('small',String(e.count)));
     main.append(text);
     main.oncontextmenu=event=>siteOptions(e,event);
     return main;
@@ -370,17 +368,21 @@ function siteResults(name,official) {
     content.append(filters);
   }
   const caption=page.scope && name==='netease'?t('queryResults').replace('%s',()=>page.query):
-    page.entry?.kind==='creator'?page.entry.title:page.entry?({video:t('parts'),playlist:t('playlist'),artist:t('artistSearch'),creator:t('creator')}[page.entry.kind]||t(name)):
+    page.entry?.kind==='video'?page.title:page.entry?.kind==='creator'?page.entry.title:
+    page.entry?.kind==='playlist'?t('playlist'):page.entry?.kind==='artist'?t('artistSearch'):
     page.title||page.query||t(name);
   const heading=row(node('strong',caption),back);
   heading.classList.add('siteHeading');
   if (name!=='bilibili' || page.entry || page.prev || page.failed) content.append(heading);
-  if (page.entry) {
+  if (page.entry?.kind==='creator') {
+    const creator=page.entry;
+    heading.insertBefore(action(siteFavorite(creator)?'unpinCreator':'pinCreator','pin',()=>pinItem(creator),siteFavorite(creator)),back);
+    heading.insertBefore(action('moreActions','moreActions',event=>siteOptions(creator,event)),back);
+  } else if (page.entry) {
     const header=siteRow(page.entry,()=>{
-      if (['playlist','artist','creator'].includes(page.entry.kind) && page.items?.length) return select(page.items[0],page.items);
-      if (page.entry.kind==='creator') return siteOptions(page.entry);
+      if (['playlist','artist'].includes(page.entry.kind) && page.items?.length) return select(page.items[0],page.items);
       visitItem(page.entry,page.parts);
-    });
+    },0,page.parts);
     header.classList.add('siteHeadline');
     content.append(header);
     if (page.entry.kind==='playlist' && page.entry.count>500) content.append(node('p',t('trackLimit')));
@@ -403,6 +405,8 @@ function siteResults(name,official) {
       });
     }
   }
+  if (!page.busy && !page.failed && page.entry?.kind==='creator' && !page.items?.length)
+    content.append(node('p',t('emptyList'),'emptyState'));
   if (page.busy) content.append(node('p',t('finding')));
   else if (page.failed || !(page.items?.length || page.tags?.length || page.entry)) {
     content.append(node('p',t(page.failed||'emptyList')));
@@ -509,7 +513,7 @@ function showVideo({id,part}) {
     const parts=(data.pages||[]).filter(p=>validNumber(p.page)).map(p=>
       ({...video,part:+p.page,title:'P'+p.page+' · '+cleanName(p.part),duration:p.duration,
         media:'bilibili:video:'+video.id+(+p.page>1?':'+p.page:'')}));
-    const entry=part>1?parts.find(p=>p.part===part):video;
+    const entry=parts.length>1?parts.find(p=>p.part===(part||1)):video;
     return {entry:entry||video,title:video.title,parts:parts.length>1?parts:null,summary:cleanName(data.desc)};
   });
   sitePages.bilibili.link=siteAddress({kind:'video',id,part});

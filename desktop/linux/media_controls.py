@@ -298,7 +298,7 @@ class MediaCell(Gtk.Button):
         if 'symbol' in d:
             x,y,sw,sh = d['symbol']
             color('white' if d.get('big') or role=='genre' or role=='sidebar' and d['selected'] else
-                  'accent' if role in ('sidebar','source') or d['selected'] or d['current'] else
+                  'accent' if role in ('sidebar','source') or d.get('destination')=='personal' or d['selected'] or d['current'] else
                   'muted' if role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
             cr.save()
             cr.translate(x,y)

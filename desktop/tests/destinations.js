@@ -55,53 +55,80 @@
       search.value='城市';search.oninput();search.onkeydown({key:'Enter'});
       await ready();
       const results=page().items;
+      $('main').scrollTop=112;
       action('hotVideos').click();
       check(page().items.length===5,'hot');
       action('biliSearch').click();
-      check(queries===1 && page().items===results && $('#videoId').value==='城市','restore-search');
+      check($('main').scrollTop===112 && queries===1 && page().items===results && $('#videoId').value==='城市','restore-search');
       $('.siteSearch [data-action=erase]').click();
       check($('#videoId') && !$('.episode'),'clear');
       searchVideos('城市');
       await ready();
-      if(stage==='bili-creator'){
+      if(stage==='bili-creator' || stage==='bili-uploads'){
         action('creatorSearch').click();
         await ready();
         $('.episode').click();
         await ready();
         await wait(()=>uploads===2 && page().items?.length===2,'visible-footer');
         check(!page().more && page().entry.title==='海岸观察室','creator');
-        action('goBack').click();
-        check(page().scope==='creatorSearch' && page().items.length===5,'back');
+        if(stage==='bili-creator'){
+          action('goBack').click();
+          check(page().scope==='creatorSearch' && page().items.length===5,'back');
+        }
       }else if(stage==='bili-parts'){
         action('parts').click();
         await ready();
-        check(page().parts?.length===3 && document.querySelectorAll('.episode').length===3,'parts');
+        check(page().entry.title.startsWith('P1') && page().parts?.length===3 && document.querySelectorAll('.episode').length===3,'parts');
       }
     }else if(stage==='music-recommended'){
       action('recommendedLists').click();
       await ready();
-      check($('.episode small').textContent.includes('7 首'),'count');
+      check($('.episode small').textContent==='7','count');
       $('.episode').click();await ready();
       check(page().items.length===7,'open');
       action('goBack').click();
       check(page().items.length===3,'back');
     }else if(stage==='music-cloud'){
-      accountPage('cloudPlaylists');await ready();
+      action('mine').click();
+      $('#content [data-action=cloudPlaylists]').click();
+      await ready();
       check($('.episode').dataset.destination==='personal' && page().items[2].subscribed,'personal');
       $('.episode').click();await ready();
       check(content.textContent.includes(t('trackLimit')),'limit');
       action('goBack').click();
+    }else if(stage==='music-history'){
+      const songs=parseCloud(sampleCatalog({op:'songs',fields:{s:''}}).result.songs);
+      const video=siteItem('video','BV1000000001','视频');
+      current=songs[0];sourceList=songs;
+      state.history=[...songs,video,guide];state.siteRecent=[songs[1],video];
+      state.favorites=[video,songs[2]];
+      action('mine').click();
+      const filter=key=>$('.categoryTabs [data-action='+key+']').click();
+      filter('musicQueue');
+      check(document.querySelectorAll('.episode').length===7,'music-queue');
+      filter('recent');
+      $('#content [data-action=clearMusicHistory]').click();
+      $('#sheet [data-action=clearMusicHistory]').click();
+      check(state.history.length===2 && state.history[0]===video && state.history[1]===guide &&
+        state.siteRecent.length===1 && state.siteRecent[0]===video && sourceList===songs,'clear-only-music');
+      filter('favorites');
+      check(document.querySelectorAll('.episode').length===1,'music-favorites');
+      state.history=[...songs,video,guide];
+      filter('recent');
+      updateControls();
     }else if(stage==='music-mine'){
       check(state.lists.length===3 && state.lists.every(l=>l.items.length===1 && l.online.length===1),'restart');
+      check(state.sitePins.some(e=>e.kind==='artist' && e.id==='300'),'artist-restart');
       action('mine').click();
-      playlist=state.lists[0].name;refreshView();
+      const choose=name=>$('.categoryTabs').children.find(c=>c.textContent===name).click();
+      choose(state.lists[0].name);
       $('.line [data-action=moreActions]').click();
       const first=$('#sheet label input');
       check(first.checked,'preselected');
       first.click();
       $('#sheet [data-action=done]').click();
       check(!state.lists[0].items.length && !state.lists[0].online.length && state.lists[1].items.length===1,'remove-one');
-      playlist=state.lists[1].name;refreshView();
+      choose(state.lists[1].name);
     }else{
       searchCloud('星野');await ready();
       check($('.siteHeading strong').textContent.includes('搜索结果'),'query-title');
@@ -126,8 +153,13 @@
         $('#sheet [data-action=newList]').click();
         type(' 午后书房 ');done().click();
         check(state.lists.length===3 && state.lists.every(l=>l.online?.length===1),'assign');
-        await save();
         open();
+        const follow=()=>$('#sheet [data-action=followArtist]');
+        follow().click();
+        $('#sheet [data-action=unfollowArtist]').click();
+        check(!state.sitePins.some(e=>e.kind==='artist' && e.id==='300'),'unfollow');
+        follow().click();
+        await save();
         $('#sheet .episode').click();
         await ready();
         check(page().entry?.kind==='artist' && page().items.length===2,'artist-link');

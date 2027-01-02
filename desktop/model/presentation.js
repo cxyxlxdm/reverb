@@ -148,7 +148,7 @@ function describe(el,kind){
     if(badge&&!badge.hidden){item.badge=badge.children.filter(c=>!c.hidden).map(c=>c.textContent);item.ratio=el.chapterProgress||0;}
     if(icon==='person' && el.closest('.siteSearch'))item.musicAccount=true;
     if(symbols[icon]){
-      Object.assign(item,{strokes:symbols[icon],filled:['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
+      Object.assign(item,{strokes:symbols[icon],filled:item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
         weight:icon==='pause'?4:['vertical','moreActions'].includes(icon)?3.8:1.8});
       if(el.id==='lineup')item.count=text;
     }

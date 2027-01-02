@@ -1,5 +1,6 @@
 'use strict';
 
+let mineSource='favorites';
 let hideFinished=false, range='all', budget=0, onlyOffline=false, musicTab='online', playlist='', busy=false;
 const jobs=new Map();
 const allEpisodes=()=>unique(state.feeds.flatMap(feedEntries),'media').sort((a,b)=>b.date-a.date);
@@ -474,8 +475,22 @@ function trackLists(e,source) {
     const link=button('',()=>{sheet.close();openArtist(artist);},'episode');
     link.dataset.destination='artist';
     link.append(node('strong',artist.name));
-    box.append(link);
+    const entry=siteItem('artist',artist.id,artist.name);
+    const follow=button('',()=>{
+      state.sitePins=siteFavorite(entry)?state.sitePins.filter(p=>p.media!==entry.media):[entry,...state.sitePins];
+      updateFollow();
+      save();
+    },'soft');
+    function updateFollow() {
+      const following=siteFavorite(entry);
+      follow.dataset.action=following?'unfollowArtist':'followArtist';
+      follow.textContent=(following?'✓  ':'+  ')+t(follow.dataset.action);
+      follow.classList.toggle('active',following);
+    }
+    updateFollow();
+    box.append(row(link,follow));
   }
+  if (artists.length) box.append(node('small',t('artistPrivacy')));
   box.append(create,editor,count,feedback,use);
   for (const list of state.lists) {
     const check=node('input'),line=node('label');
@@ -570,28 +585,60 @@ function musicPage(heading) {
   const list=state.lists.find(l=>l.name===playlist);
   let entries=state.tracks;
   if (musicTab==='mine') {
-    content.append(row(node('h3',t('playlist')),command('newList',()=>ask('listName',name=>{
+    const filters=node('div','','categoryTabs');
+    function show(source,name='') {
+      mineSource=source;
+      playlist=name;
+      refreshView();
+      $('main').scrollTop=0;
+    }
+    for (const key of ['favorites','musicQueue','recent']) {
+      filters.append(command(key,()=>show(key),!list && mineSource===key?'active':''));
+    }
+    for (const item of [...state.lists].sort((a,b)=>a.name.localeCompare(b.name))) {
+      filters.append(button(item.name,()=>show('favorites',item.name),item===list?'active':''));
+    }
+    const cloud=command('cloudPlaylists',()=>{
+      musicTab='online';musicSource='netease';
+      library('music');
+      privateList('cloudPlaylists');
+    },'soft');
+    content.append(row(cloud,command('newList',()=>ask('listName',name=>{
       if (!playlistInput(name).valid) return notice('badName');
-      state.lists.push({name,items:[]});changed();
-    }))));
-    for (const item of state.lists) content.append(row(button(item.name+' · '+item.items.length,()=>{
-      playlist=item.name;refreshView();
-    },item===list?'active':''),action('rename','note',()=>ask('rename',name=>{
-      if (!playlistInput(name,item).valid) return notice('badName');
-      if (item===list) playlist=name;
-      item.name=name;
-      changed();
-    },item.name)),action('delete','close',()=>confirmAction('delete',()=>{
-      state.lists.splice(state.lists.indexOf(item),1);playlist='';changed();
-    }))));
-    const tracks=new Map([...state.tracks,...(list?.online||[])].map(e=>[e.media,e]));
-    entries=list?list.items.map(media=>tracks.get(media)).filter(Boolean):state.favorites.filter(e=>e.local || e.online || isAudius(e.media));
-    content.append(node('h3',list?.name||t('favorites')));
+      state.lists.push({name,items:[]});
+      playlist=name;changed();
+    }))),filters);
+    if (list) {
+      content.append(row(node('h3',list.name),action('rename','note',()=>ask('rename',name=>{
+        if (!playlistInput(name,list).valid) return notice('badName');
+        playlist=list.name=name;
+        changed();
+      },list.name)),action('delete','close',()=>confirmAction('delete',()=>{
+        state.lists.splice(state.lists.indexOf(list),1);playlist='';changed();
+      }))));
+      const tracks=new Map([...state.tracks,...(list.online||[])].map(e=>[e.media,e]));
+      entries=list.items.map(media=>tracks.get(media)).filter(Boolean);
+    } else if (mineSource==='musicQueue') {
+      entries=musicPlaying()?musicQueue().filter(isMusicItem):[];
+    } else if (mineSource==='recent') {
+      entries=state.history.filter(isMusicItem);
+      if (entries.length) content.append(command('clearMusicHistory',()=>confirmAction('clearMusicHistory',()=>{
+        state.history=state.history.filter(e=>!isMusicItem(e));
+        state.siteRecent=state.siteRecent.filter(e=>!isMusicItem(e));
+        if (state.resumeList?.some(isMusicItem)) state.resumeList=[];
+        changed();
+      }),'soft'));
+    } else entries=state.favorites.filter(isMusicItem);
+    if (!entries.length) {
+      const message=list?'noTracks':{favorites:'emptyMusicFavorites',musicQueue:'emptyMusicQueue',recent:'emptyMusicHistory'}[mineSource];
+      content.append(node('p',t(message),'emptyState'));
+      return;
+    }
   } else content.append(node('small',t('copied')));
   const box=node('div'),field=node('input');
   field.type='search';
-  field.placeholder=t('songs');
-  field.oninput=()=>{box.replaceChildren();episodes(entries.filter(e=>matches(field.value,e.title)),box);};
+  field.placeholder=t('songFilter');
+  field.oninput=()=>{box.replaceChildren();episodes(entries.filter(e=>matches(field.value,e.title,e.show)),box);};
   const pick=command('selected',()=>{
     const chosen=new Set();
     const submit=command('addList',()=>choosePlaylist([...chosen]),'primary');
@@ -599,7 +646,7 @@ function musicPage(heading) {
     box.replaceChildren(command('allSelected',()=>{
       for (const input of box.querySelectorAll('input')) {input.checked=true;input.onchange();}
     }),submit,command('cancel',refreshView));
-    for (const e of entries.filter(e=>matches(field.value,e.title))) {
+    for (const e of entries.filter(e=>matches(field.value,e.title,e.show))) {
       const check=node('input');check.type='checkbox';
       check.onchange=()=>{if(check.checked) chosen.add(e);else chosen.delete(e);submit.disabled=!chosen.size;};
       const label=node('label');

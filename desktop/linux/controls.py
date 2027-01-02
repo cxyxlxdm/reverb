@@ -1129,6 +1129,11 @@ def media_rects(d,w,h):
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
         lead+=side+12
+    if d.get('destination')=='playlist':
+        count=64 if len(d['lines'])>1 else 0
+        d['lines'][0]['rect']=[lead,(h-44)//2,max(1,w-lead-26-count),44]
+        if count:d['lines'][1]['rect']=[w-26-count,(h-20)//2,count,20]
+        return
     if d.get('destination'):
         step=max(19,d['size']+5)
         start=(h-step*len(d['lines']))//2

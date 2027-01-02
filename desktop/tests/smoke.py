@@ -626,8 +626,8 @@ if __name__ == "__main__":
                 shutil.copyfile(profile / (stage + ".png"), BASE / "build" / (stage + "-export.png"))
 
         checks = (BASE / "tests/destinations.js").read_text(encoding="utf8")
-        for stage in ("bili-search", "bili-creator", "bili-parts", "music-recommended", "music-cloud",
-                      "music-search", "music-lists", "music-mine"):
+        for stage in ("bili-search", "bili-creator", "bili-uploads", "bili-parts", "music-recommended",
+                      "music-cloud", "music-search", "music-lists", "music-mine", "music-history"):
             test = checks.replace("DESTINATION_STAGE", stage)
             (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
             run(app, stage)

@@ -359,7 +359,7 @@ sealed partial class Reverb
             if (item.TryGetProperty("symbol",out var symbol)) {
                 var rect=BoundsOf(symbol);
                 var color=Flag("big") || role=="genre" || role=="sidebar" && Flag("selected") ? Color.White :
-                    role=="source" || role=="sidebar" || Flag("selected") || Flag("current") ? accent :
+                    role=="source" || role=="sidebar" || destination && S("destination")=="personal" || Flag("selected") || Flag("current") ? accent :
                     role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };

@@ -571,7 +571,11 @@ sealed partial class Reverb
         }
         int index=0;
         foreach(var line in d["lines"]!.AsArray()){
-            if(d["destination"]!=null){
+            if(Str(d,"destination")=="playlist"){
+                int count=d["lines"]!.AsArray().Count>1?64:0;
+                line!["rect"]=index==0?new JsonArray(lead,(h-44)/2,Math.Max(1,w-lead-26-count),44):
+                    new JsonArray(w-26-count,(h-20)/2,count,20);
+            } else if(d["destination"]!=null){
                 int step=Math.Max(19,Num(d,"size")+5);
                 int start=(h-step*d["lines"]!.AsArray().Count)/2;
                 line!["rect"]=new JsonArray(lead,start+index*step,Math.Max(1,w-lead-26),step);

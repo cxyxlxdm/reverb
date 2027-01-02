@@ -43,8 +43,11 @@ function setupPlayer() {
   }
   updateControls();
 }
+function isMusicItem(e) {
+  return !!e && (e.local || cloudSong(e) || isAudius(e.media));
+}
 function musicPlaying() {
-  return !!current && (current.local || cloudSong(current) || isAudius(current.media));
+  return isMusicItem(current);
 }
 // Keep the visible list in album order. The shuffled traversal is stable
 // across redraws, pauses and manual back/forward, and ends after one pass.
