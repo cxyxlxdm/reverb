@@ -301,7 +301,7 @@ function describe(el,kind){
     }
     if(video){
       item.video=true;
-      item.lines[0].size=Math.round(12*scale);
+      item.lines[0].size=Math.round(11*scale);
       item.lines[1].size=Math.round(10*scale);
       item.lines[1].text=el.dataset.author;
     }

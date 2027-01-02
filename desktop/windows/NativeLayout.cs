@@ -670,7 +670,7 @@ sealed partial class Reverb
                     c["authorWidth"]=author;
                     int lineCount=Measure(title)>width-author-10?2:1;
                     if(y==0)y=-8;
-                    rh=16+(Num(title,"size")+3)*lineCount;
+                    rh=16+(Num(title,"size")+4)*lineCount;
                 }
                 if(type=="single" && !(sharing && Str(c,"kind")=="check"))widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?(sharing?rh*3/4:300):width;
                 else if(type!="center" && type!="single") {
@@ -866,7 +866,7 @@ sealed partial class Reverb
                 line!["rect"]=new JsonArray(lead,start+index*step,Math.Max(1,w-lead-26),step);
             } else if(Flag(d,"video")){
                 int byline=Num(d,"authorWidth");
-                line!["rect"]=index==0?new JsonArray(0,1,w-byline-10,h-3):new JsonArray(w-byline,(h-20)/2,byline,20);
+                line!["rect"]=index==0?new JsonArray(0,2,w-byline-10,h-3):new JsonArray(w-byline,(h-20)/2,byline,20);
             } else if(d["number"]!=null) {
                 int step=Math.Max(17,Num(d,"size")+4);
                 line!["rect"]=new JsonArray(38,h/2-step+step*index,Math.Max(1,w-98),step);

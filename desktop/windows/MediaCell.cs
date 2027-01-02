@@ -246,12 +246,12 @@ sealed partial class Reverb
             g.ScaleTransform((float)Width/w,(float)Height/N("h"));
             g.TranslateTransform(0,-N("offset"));
             bool titleFocus=role=="row" && Flag("bar") && Focused && ShowFocusCues;
-            void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false,bool underline=false)
+            void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false,bool underline=false,bool right=false)
             {
                 if(rect.Width<=0 || rect.Height<=0 || text.Length==0)return;
                 // Single-line captions use the same GDI rasterizer as native controls.
                 // Convert logical bounds (including clipped rows) to device pixels once.
-                if(rect.Height<size*2 || role=="sidebar" || role=="source" || role=="chip") {
+                if(right || rect.Height<size*2 || role=="sidebar" || role=="source" || role=="chip") {
                     Point[] corners=[rect.Location,new Point(rect.Right,rect.Bottom)];
                     using(var transform=g.Transform)transform.TransformPoints(corners);
                     var bounds=Rectangle.FromLTRB(corners[0].X,corners[0].Y,corners[1].X,corners[1].Y);
@@ -259,6 +259,7 @@ sealed partial class Reverb
                     var flags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|
                         TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis;
                     if(center)flags|=TextFormatFlags.HorizontalCenter;
+                    if(right)flags|=TextFormatFlags.Right;
                     var saved=g.Save();
                     g.ResetTransform();
                     TextRenderer.DrawText(g,text,face,bounds,color,flags);
@@ -457,7 +458,7 @@ sealed partial class Reverb
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    line.TryGetProperty("accent",out _)?accent:sub||line.TryGetProperty("muted",out _)?muted:Flag("current")||part=="time"?accent:ink,!sub&&!Flag("fitEntry")&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub);
+                    line.TryGetProperty("accent",out _)?accent:sub||line.TryGetProperty("muted",out _)?muted:Flag("current")||part=="time"?accent:ink,!sub&&!Flag("fitEntry")&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub,right:Flag("video")&&sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");

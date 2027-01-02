@@ -1,4 +1,5 @@
 """Native modeless preferences. The library and all mutations stay in the main window."""
+import math
 import re
 from controls import make_window_buttons, font_stack
 from gi.repository import Gdk, GLib, Gtk
@@ -124,9 +125,29 @@ class Preferences(Gtk.Window):
         child = control.get_child()
         if child:
             control.remove(child)
-        icon = Gtk.Image.new_from_icon_name("preferences-system-symbolic" if custom else
-                                            "view-grid-symbolic", Gtk.IconSize.MENU)
-        icon.set_size_request(24, -1)
+        # 系统图标主题对同一个键可能给出扳手或齿轮，按 24 点槽位绘制滑杆和四宫格。
+        icon = Gtk.DrawingArea()
+        icon.set_size_request(24, 24)
+        icon.set_valign(Gtk.Align.CENTER)
+        def draw(widget, cr):
+            tint = widget.get_style_context().get_color(widget.get_state_flags())
+            Gdk.cairo_set_source_rgba(cr, tint)
+            cr.set_line_width(1.25)
+            if custom:
+                for x, y in [(9, 8), (15, 12), (9, 16)]:
+                    cr.move_to(5, y)
+                    cr.line_to(x-1.5, y)
+                    cr.move_to(x+1.5, y)
+                    cr.line_to(19, y)
+                    cr.new_sub_path()
+                    cr.arc(x, y, 1.5, 0, math.tau)
+            else:
+                for x in (6, 13):
+                    for y in (6, 13):
+                        cr.rectangle(x, y, 5, 5)
+            cr.stroke()
+            return True
+        icon.connect("draw", draw)
         icon.get_style_context().add_class("nav-icon")
         row.pack_start(icon, False, False, 0)
         row.reorder_child(icon, 0)
@@ -244,6 +265,10 @@ class Preferences(Gtk.Window):
             accent = spec["accent"] if re.fullmatch("#[0-9a-fA-F]{6}", spec["accent"]) else "#29776a"
             bg, panel, ink, edge = ("#232323", "#313131", "#f4f4f4", "#464646") if spec["dark"] else (
                 "#ffffff", "#f7f7f7", "#242424", "#eaeaea")
+            # 填充色用于浅色背景，深色窗口的文字与线条另取主窗口同款浅色。
+            tint = accent
+            if spec["dark"]:
+                tint = "#" + "".join(f"{round(int(accent[i:i+2], 16)*.48+132.6):02x}" for i in (1, 3, 5))
             css = f"""
             #reverb-preferences {{background-color:{bg};}}
             #reverb-preferences headerbar {{background:{bg};color:{ink};border-bottom:1px solid {edge};
@@ -254,13 +279,13 @@ class Preferences(Gtk.Window):
             #reverb-preferences .heading {{font-weight:600;}}
             #reverb-preferences .card {{background-color:{panel};border-radius:12px;}}
             #reverb-preferences .hint {{color:alpha({ink},.62);font-size:10px;}}
-            #reverb-preferences .nav-icon {{color:{accent};}}
+            #reverb-preferences .nav-icon {{color:{tint};}}
             #reverb-preferences button.nav-row {{padding:0;border:0;border-radius:10px;}}
             #reverb-preferences .scenes {{background:alpha({ink},.06);border-radius:13px;padding:3px;}}
             #reverb-preferences .scenes button {{border:0;padding:0;background:transparent;border-radius:10px;}}
             #reverb-preferences .scenes button label {{color:alpha({ink},.68);font-size:12px;}}
             #reverb-preferences .scenes button:checked {{background:alpha({accent},.15);}}
-            #reverb-preferences .scenes button:checked label {{color:{accent};font-weight:600;}}
+            #reverb-preferences .scenes button:checked label {{color:{tint};font-weight:600;}}
             #reverb-preferences .scenes button:hover {{background:alpha({accent},.09);}}
             #reverb-preferences combobox button {{border-color:transparent;padding:0 2px;}}
             #reverb-preferences scale {{padding:1px 8px 6px;}}
@@ -271,7 +296,7 @@ class Preferences(Gtk.Window):
             #reverb-preferences button.radio:checked {{background:alpha({accent},.16);border-color:transparent;}}
             #reverb-preferences scale highlight {{background:alpha({ink},.18);border:0;}}
             #reverb-preferences scale trough {{background:alpha({ink},.1);border:0;min-height:6px;}}
-            #reverb-preferences scale slider {{background:{panel};border:1px solid {edge};border-radius:10px;}}
+            #reverb-preferences scale slider {{background:#ffffff;border:1px solid {edge};border-radius:10px;}}
             #reverb-preferences scale mark indicator {{min-height:2px;}}
             #reverb-preferences button.route-home, #reverb-preferences box:drop(active) {{
                 background:alpha({accent},.20);border-radius:8px;}}

@@ -362,7 +362,7 @@ sealed partial class Reverb
                         var label = row.GetProperty("label").GetString()!;
                         bool navigation = key is "quickAccess" or "action.custom";
                         int height = key switch {
-                            "scene"=>66, "quickAccess"=>58, "action.custom"=>48, "fontScale"=>60,
+                            "scene"=>66, "quickAccess"=>58, "action.custom"=>48, "fontScale"=>58,
                             _=>editLayout?46:37
                         };
                         var line = new Panel { Bounds = new Rectangle(margin, y, width, Px(height)),
@@ -388,6 +388,22 @@ sealed partial class Reverb
                             case "choice":
                                 var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Px(184),
                                     FlatStyle = SystemInformation.HighContrast?FlatStyle.Standard:FlatStyle.Flat };
+                                if (!SystemInformation.HighContrast) {
+                                    // 仅把收起时的当前值靠右。展开后的菜单保持系统的选中、焦点和阅读顺序。
+                                    combo.DrawMode = DrawMode.OwnerDrawFixed;
+                                    combo.ItemHeight = Font.Height + Px(2);
+                                    combo.DrawItem += (_, e) => {
+                                        if (e.Index < 0) return;
+                                        e.DrawBackground();
+                                        bool current = e.State.HasFlag(DrawItemState.ComboBoxEdit);
+                                        var format = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                                            TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
+                                            (current ? TextFormatFlags.Right : TextFormatFlags.Left);
+                                        TextRenderer.DrawText(e.Graphics, combo.GetItemText(combo.Items[e.Index]),
+                                            combo.Font, e.Bounds, e.ForeColor, format);
+                                        e.DrawFocusRectangle();
+                                    };
+                                }
                                 foreach (var opt in row.GetProperty("options").EnumerateArray()) combo.Items.Add(opt.GetString()!);
                                 combo.SelectedIndexChanged += (_, _) => { if (!updating) notify(key, combo.SelectedIndex); };
                                 control = combo;

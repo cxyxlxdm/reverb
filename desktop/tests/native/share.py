@@ -21,16 +21,39 @@ while Gtk.events_pending():
 origin = view.translate_coordinates(owner.window, 0, 0)
 assert origin and origin[1] <= 10, origin
 assert len(view.window_buttons)==3
-settings = host["Preferences"](owner.window, lambda *_: None)
-settings.apply({"title": "Settings", "windowLabels": ["Close","Minimize","Zoom","Restore"],
-                "dark": False, "accent": "#29776a", "raise": True, "editing": False,
-                "groups": [{"label": "Settings", "help": "", "rows": [{"key": "theme", "kind": "choice",
-                            "options": ["Light","Dark"], "label": "Theme", "value": 0}]}]})
+changes = []
+settings = host["Preferences"](owner.window, lambda key,value: changes.append((key,value)))
+rows = [
+    dict(key="scene", kind="segments", label="Scenes", options=["Daily","Commute","Sleep"],
+         confirm="Change scene?", cancel="Cancel", accept="Switch", value=0),
+    dict(key="action.custom", kind="action", label="Customize navigation"),
+    dict(key="quickAccess", kind="routes", label="Quick access", options=["Discover","Library"], hint="Temporary"),
+    dict(key="theme", kind="choice", options=["Light","Dark"], label="Theme", value=0),
+    dict(key="fontScale", kind="slider", label="Scale", options=[str(i)+"%" for i in range(85,131,5)], value=3),
+    dict(key="contextualRadio", kind="choice", label="Mix", options=["Random","Contextual"], value=0)
+]
+spec = {"title":"Settings", "windowLabels":["Close","Minimize","Zoom","Restore"],
+        "dark":True, "accent":"#29776a", "raise":True, "editing":False,
+        "groups":[{"label":"Settings", "help":"", "rows":rows}]}
+settings.apply(spec)
 while Gtk.events_pending():
     Gtk.main_iteration_do(False)
 sizes = [(b.get_allocated_width(),b.get_allocated_height()) for b in settings.window_buttons]
 assert len(sizes)==3 and all(w>=20 and h>=20 for w,h in sizes), sizes
+controls = settings.controls
+assert not changes
+assert all(controls[key].get_allocated_width() > 400 for key in ("quickAccess","action.custom"))
+assert controls["quickAccess"].get_accessible().get_description()=="Temporary"
+controls["action.custom"].clicked()
+controls["quickAccess"].get_popup().get_children()[1].activate()
+controls["fontScale"].set_value(9)
+controls["contextualRadio"].set_active(1)
+assert changes == [("action.custom",None), ("quickAccess",1), ("fontScale",9), ("contextualRadio",1)]
+changes.clear()
+settings.apply(spec)
+assert not changes and controls["fontScale"].percent.get_text()=="100%"
 settings.destroy()
+print("GTK preferences full rows, menu, slider and mix passed")
 print("GTK unified titlebar passed", origin, sizes)
 assert view.tab_marker([20,60,120],1,70)==90 and view.tab_marker([20,60,120],0,-90)==20
 view.spec={"pager":1, "pagerCount":3}

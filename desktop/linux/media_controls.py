@@ -229,7 +229,7 @@ class MediaCell(Gtk.Button):
 
         title_focus = role == 'row' and d['bar'] and self.has_visible_focus()
 
-        def text(value, rect, size, ink, bold=False, center=False, underline=False):
+        def text(value, rect, size, ink, bold=False, center=False, underline=False, right=False):
             x,y,width,height = rect
             if width < 1 or height < 1:
                 return
@@ -243,7 +243,10 @@ class MediaCell(Gtk.Button):
             layout.set_height(-2 if (d.get("channelEpisode") or d.get("video") or d.get("fitChoice") or d.get("note") or d.get("stamp") or d.get("queueEpisode") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
             layout.set_ellipsize(Pango.EllipsizeMode.END)
-            if center:
+            if right:
+                layout.set_alignment(Pango.Alignment.RIGHT)
+                layout.set_height(-1)
+            elif center:
                 layout.set_alignment(Pango.Alignment.CENTER)
             color(ink)
             offset=(height-layout.get_pixel_size()[1])/2
@@ -389,7 +392,7 @@ class MediaCell(Gtk.Button):
             cr.fill()
         for line in d['lines']:
             text(line['text'],line['rect'],line['size'],'accent' if line.get('accent') else 'muted' if line['sub'] or line.get('muted') else
-                 'accent' if d['current'] or part=='time' else 'ink',not line['sub'] and not d.get('fitEntry') and part not in ('time','rewind') and not d.get('categoryItem') and not d.get('searchAgain') and 'number' not in d and not d.get('video') and not d.get('stationEpisode') and not d.get('destination'),underline=title_focus and not line['sub'])
+                 'accent' if d['current'] or part=='time' else 'ink',not line['sub'] and not d.get('fitEntry') and part not in ('time','rewind') and not d.get('categoryItem') and not d.get('searchAgain') and 'number' not in d and not d.get('video') and not d.get('stationEpisode') and not d.get('destination'),underline=title_focus and not line['sub'], right=d.get('video') and line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']
             pad = 27 if d['picking'] else 8

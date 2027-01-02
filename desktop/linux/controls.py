@@ -1071,7 +1071,7 @@ class MainControls(Gtk.Overlay):
                 lines=2 if title_width>widths[0]-c['authorWidth']-10 else 1
                 # SwiftUI has 8 points of space on both sides of each divider.
                 if y==0:y=-8
-                rh=16+(title['size']+3)*lines
+                rh=16+(title['size']+4)*lines
             if c.get('destination'):
                 rh={'playlist':76,'personal':60}.get(c['destination'],44)
             if assigning and c['kind']=='check':rh=38
@@ -1564,7 +1564,7 @@ def media_rects(d,w,h):
     if d.get('video'):
         author_width=d['authorWidth']
         d['lines']=[dict(d['lines'][0],rect=[0,1,w-author_width-10,h-3]),
-                    dict(d['lines'][1],rect=[w-author_width,(h-20)//2,author_width,20])]
+                    dict(d['lines'][1],rect=[w-author_width,(h-20)//2+1,author_width,20])]
         return
     if 'number' in d:
         step=max(17,d['size']+4)

@@ -78,6 +78,35 @@ sealed partial class Reverb
             Check(WindowState==FormWindowState.Normal,"restore");
             Console.WriteLine("Title drag hit test, maximize and restore passed");
         }
+        var events = new List<string>();
+        using (var settings = new PreferencesWindow((key,_)=>events.Add(key))) {
+            using var data=JsonDocument.Parse("""
+                {"title":"Settings","windowLabels":["Close","Minimize","Zoom","Restore"],
+                 "dark":true,"accent":"#29776a","editing":false,
+                 "groups":[{"label":"Scenes","help":"","rows":[
+                  {"key":"action.custom","kind":"action","label":"Customize navigation"},
+                  {"key":"quickAccess","kind":"routes","label":"Quick access","hint":"Temporary","options":["Library"]},
+                  {"key":"fontScale","kind":"slider","label":"Scale","options":["85%","100%","130%"],"value":1},
+                  {"key":"contextualRadio","kind":"choice","label":"Mix","options":["Random","Contextual"],"value":0}
+                 ]}]}
+                """);
+            settings.Apply(data.RootElement);
+            settings.Show(this);
+            Control Field(string name)=>settings.Controls.Find(name,true).Single();
+            Check(events.Count==0,"silent preference init");
+            var quick=Field("quickAccess");
+            var custom=(Button)Field("action.custom");
+            Check(quick.Width>Px(400) && custom.Width>Px(400) && quick.AccessibleDescription=="Temporary","navigation hit area");
+            custom.PerformClick();
+            ((TrackBar)Field("fontScale")).Value=2;
+            ((ComboBox)Field("contextualRadio")).SelectedIndex=1;
+            Check(string.Join(",",events)=="action.custom,fontScale,contextualRadio","preference dispatch");
+            events.Clear();
+            settings.Apply(data.RootElement);
+            Check(events.Count==0 && ((TrackBar)Field("fontScale")).Value==1,"silent preference refresh");
+            settings.Close();
+            Console.WriteLine("WinForms preferences full rows, slider and mix passed");
+        }
         var palette=new JsonObject {["panel"]="#ffffff",["ink"]="#292929",["scale"]=1.0};
         foreach (bool editing in new[]{true,false}) {
             var request=new JsonObject {["title"]=editing?"重命名":"清空音乐播放历史？",
