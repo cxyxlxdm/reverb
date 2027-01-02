@@ -1,14 +1,28 @@
 import Foundation
 
+/// 仅使用同一次手动验证的完整结果。验证过程中 challenge 可能更新。
+struct SmsProof {
+    let challenge, validate, seccode: String
+
+    init?(_ body: Any) {
+        guard let fields = body as? [String: String], fields["error"] == nil,
+              let challenge = fields["challenge"], challenge.wholeMatch(of: #/[a-zA-Z0-9_-]{1,256}/#) != nil,
+              let validate = fields["validate"], validate.wholeMatch(of: #/[!-~]{1,512}/#) != nil,
+              let seccode = fields["seccode"], seccode.wholeMatch(of: #/[!-~]{1,512}/#) != nil else { return nil }
+        self.challenge = challenge
+        self.validate = validate
+        self.seccode = seccode
+    }
+}
+
 /// 极验滑块验证页的 HTML。给 WKWebView 加载,用户滑一次后通过 JS 桥
-/// 把 validate / seccode 回调给原生,再交给 B 站短信发送接口。
+/// 把 challenge / validate / seccode 回调给原生,再交给 B 站短信发送接口。
 ///
 /// 极验是第三方 CAPTCHA,但这里**不接它的 SDK**:只是用系统 WebView 加载官方 H5 页面,
 /// 用户在网页里手动完成滑块 —— 与"分享走系统分享"同一类,系统是能力提供方。
 /// gt / challenge 由 B 站 captcha 接口下发,token 也来自那里。
 enum GeetestPage {
-    /// 用占位符构造完整 HTML。`__GT__` / `__CHALLENGE__` 由调用方替换。
-    /// 验证成功时调用 `window.webkit.messageHandlers.geetest.postMessage({validate, seccode})`;
+    /// 验证成功时调用 `window.webkit.messageHandlers.geetest.postMessage({challenge, validate, seccode})`;
     /// 加载或初始化失败时 postMessage({error})。
     static func html(gt: String, challenge: String) -> String {
         // 参数来自 B 站接口,可能含引号;塞进 JS 字符串前先转义。
@@ -46,8 +60,9 @@ enum GeetestPage {
             document.getElementById('msg').textContent='请完成滑块验证';
             captchaObj.onSuccess(function(){
               var r = captchaObj.getValidate();
-              if (!r || !r.geetest_validate){ fail(); return; }
-              done({validate: r.geetest_validate,
+              if (!r || !r.geetest_challenge || !r.geetest_validate || !r.geetest_seccode){ fail(); return; }
+              done({challenge: r.geetest_challenge,
+                    validate: r.geetest_validate,
                     seccode: r.geetest_seccode});
             });
             captchaObj.onError(function(){ fail(); });
@@ -67,6 +82,7 @@ enum GeetestPage {
             case "\n": out += "\\n"
             case "\r": out += "\\r"
             case "\t": out += "\\t"
+            case "<": out += "\\u003c"
             default:
                 if ch.value < 0x20 { out += String(format: "\\u%04x", ch.value) }
                 else { out.unicodeScalars.append(ch) }

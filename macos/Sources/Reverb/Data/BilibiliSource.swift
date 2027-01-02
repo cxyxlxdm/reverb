@@ -808,20 +808,115 @@ struct QrPoll {
     var message: String = ""
 }
 
-/// 短信登录第一步拿到的极验参数。WebView 用 gt + challenge 跑滑块,
-/// 成功后把 validate / seccode 回填,连同 token 一起发给 sms/send。
 struct SmsCaptcha {
     let gt: String
     let challenge: String
-    /// captcha 接口下发的 token,sms/send 要用。
     let token: String
-    /// 极验验证通过后由 WebView 回填。
-    var validate: String = ""
-    var seccode: String = ""
+}
+
+/// 与扫码登录隔离。验证码只进入 POST 表单，禁止缓存、共享 Cookie 和跟随重定向。
+enum BiliSms {
+    static func validPhone(_ value: String) -> Bool {
+        value.wholeMatch(of: #/1[3-9][0-9]{9}/#) != nil
+    }
+
+    static func validCode(_ value: String) -> Bool {
+        value.wholeMatch(of: #/[0-9]{6}/#) != nil
+    }
+
+    static var captcha: URLRequest { request("captcha?source=main-fe") }
+
+    static func send(tel: String, token: String, proof: SmsProof) -> URLRequest? {
+        guard validPhone(tel), !token.isEmpty else { return nil }
+        return request("web/sms/send", fields: [
+            ("tel", tel), ("token", token), ("challenge", proof.challenge),
+            ("validate", proof.validate), ("seccode", proof.seccode)
+        ])
+    }
+
+    static func login(tel: String, code: String, key: String) -> URLRequest? {
+        guard validPhone(tel), validCode(code), !key.isEmpty else { return nil }
+        return request("web/login/sms", fields: [("tel", tel), ("code", code), ("captcha_key", key)])
+    }
+
+    private static func request(_ path: String, fields: [(String, String)] = []) -> URLRequest {
+        let origin = "https://passport.bilibili.com"
+        var req = URLRequest(url: URL(string: origin + "/x/passport-login/" + path)!,
+                             cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        req.httpShouldHandleCookies = false
+        req.setValue(origin, forHTTPHeaderField: "Origin")
+        req.setValue(origin + "/login", forHTTPHeaderField: "Referer")
+        req.setValue("Reverb/1.0", forHTTPHeaderField: "User-Agent")
+        if !fields.isEmpty {
+            // cid 是电话区号，不是国家列表中中国大陆的记录 ID (1)。
+            let form = [("cid", "86"), ("source", "main_web"), ("go_url", "")] + fields
+            req.httpMethod = "POST"
+            req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            req.httpBody = Data(form.map { "\($0.0)=\(HTTP.encode($0.1))" }.joined(separator: "&").utf8)
+        }
+        return req
+    }
+
+    struct Response: Decodable {
+        struct Payload: Decodable {
+            struct Slider: Decodable { let gt: String, challenge: String }
+            let geetest: Slider?
+            let token: String?
+            let captcha_key: String?
+            let status: Int?
+        }
+        let code: Int
+        let data: Payload?
+        let message: String?
+
+        enum CodingKeys: CodingKey { case code, data, message }
+        init(from decoder: Decoder) throws {
+            let box = try decoder.container(keyedBy: CodingKeys.self)
+            code = try box.decode(Int.self, forKey: .code)
+            // 错误响应的 data 可能是空数组，不能因此丢掉错误码。
+            data = try? box.decode(Payload.self, forKey: .data)
+            message = try? box.decode(String.self, forKey: .message)
+        }
+
+        var sent: SmsSendState {
+            switch code {
+            case 0:
+                guard let key = data?.captcha_key, !key.isEmpty else { return .error("no-captcha-key") }
+                return .sent(captchaKey: key)
+            case -105, -2001, 2400, 2406: return .captchaFailed
+            case -2032, -3009, 86203, 1003: return .tooFrequent
+            case 86005:
+                switch message {
+                case "操作过于频繁", "短信发送过于频繁", "发送过于频繁，请稍后再试": return .tooFrequent
+                case "极验验证失败", "人机验证失败", "验证码验证失败": return .captchaFailed
+                default: return .rejected
+                }
+            default: return .error(String(code))
+            }
+        }
+    }
+
+    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest,
+                        completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
+    private static let session = URLSession(configuration: .ephemeral)
+    static func perform(_ request: URLRequest) async -> (Response, HTTPURLResponse)? {
+        guard !Task.isCancelled,
+              let (data, response) = try? await session.data(for: request, delegate: NoRedirect()),
+              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
+              let result = try? JSONDecoder().decode(Response.self, from: data) else { return nil }
+        return (result, http)
+    }
 }
 
 enum SmsSendState: Equatable {
-    case sent(captchaKey: String), captchaFailed, tooFrequent, error(String)
+    case sent(captchaKey: String), captchaFailed, tooFrequent, rejected, error(String)
 }
 
 enum SmsLoginState: Equatable {
@@ -879,72 +974,37 @@ extension BilibiliSource {
 
     // MARK: - 短信验证码登录 (1.1.4)
 
-    /// 第一步:取极验参数。WebView 拿 gt + challenge 跑滑块,
-    /// 回调里把 validate / seccode 填回 SmsCaptcha 再调 smsSend。
-    /// captcha 接口在未登录时正常下发(实测 code=0)。
     func smsCaptcha() async -> SmsCaptcha? {
-        guard let root = await getJson("\(Self.passport)/captcha?source=main_web"),
-              let data = Self.obj(root, "data"),
-              let geetest = Self.obj(data, "geetest") else { return nil }
-        let gt = Self.str(geetest, "gt")
-        let challenge = Self.str(geetest, "challenge")
-        let token = Self.str(data, "token")
-        guard !gt.isEmpty, !challenge.isEmpty, !token.isEmpty else { return nil }
-        return SmsCaptcha(gt: gt, challenge: challenge, token: token)
+        guard let (result, _) = await BiliSms.perform(BiliSms.captcha), result.code == 0,
+              let slider = result.data?.geetest, !slider.gt.isEmpty, !slider.challenge.isEmpty,
+              let token = result.data?.token, !token.isEmpty else { return nil }
+        return SmsCaptcha(gt: slider.gt, challenge: slider.challenge, token: token)
     }
 
-    /// 第二步:发短信。validate / seccode 来自极验滑块。
-    /// 成功返回 captcha_key(登录时要带);极验没过回 -105 → captchaFailed。
-    func smsSend(tel: String, cid: String = "1", captcha: SmsCaptcha) async -> SmsSendState {
-        let params: [(String, String)] = [
-            ("tel", HTTP.encode(tel)), ("cid", cid), ("source", "main_web"),
-            ("token", HTTP.encode(captcha.token)),
-            ("challenge", HTTP.encode(captcha.challenge)),
-            ("validate", HTTP.encode(captcha.validate)),
-            ("seccode", HTTP.encode(captcha.seccode))
-        ]
-        guard let resp = await HTTP.postForm("\(Self.passport)/sms/send",
-                                             params: params, headers: Self.headers),
-              let root = (try? JSONSerialization.jsonObject(with: resp.data)) as? [String: Any] else {
-            return .error("network")
-        }
-        switch Self.num(root, "code") {
-        case 0:
-            let key = Self.str(Self.obj(root, "data"), "captcha_key")
-            return key.isEmpty ? .error("no-captcha-key") : .sent(captchaKey: key)
-        case -105, -2001: return .captchaFailed
-        case -2032, -3009: return .tooFrequent
-        default: return .error("code=\(Self.num(root, "code"))")
-        }
+    func smsSend(tel: String, token: String, proof: SmsProof) async -> SmsSendState {
+        guard let req = BiliSms.send(tel: tel, token: token, proof: proof),
+              let (result, _) = await BiliSms.perform(req) else { return .error("network") }
+        return result.sent
     }
 
-    /// 第三步:用短信验证码登录。成功后从响应头取凭证存 authStore。
-    /// captcha_key 是 smsSend 返回的那个。
-    func smsLogin(tel: String, code: String, captchaKey: String,
-                  cid: String = "1") async -> SmsLoginState {
-        let params: [(String, String)] = [
-            ("cid", cid), ("tel", HTTP.encode(tel)), ("code", HTTP.encode(code)),
-            ("source", "main_web"), ("captcha_key", HTTP.encode(captchaKey)),
-            ("keep", "true")
-        ]
-        guard let resp = await HTTP.postForm("\(Self.passport)/login/sms",
-                                             params: params, headers: Self.headers),
-              let root = (try? JSONSerialization.jsonObject(with: resp.data)) as? [String: Any] else {
-            return .error("network")
-        }
-        switch Self.num(root, "code") {
+    func smsLogin(tel: String, code: String, captchaKey: String) async -> SmsLoginState {
+        guard let req = BiliSms.login(tel: tel, code: code, key: captchaKey),
+              let (result, http) = await BiliSms.perform(req) else { return .error("network") }
+        switch result.code {
         case 0:
-            let cookie = Self.cookieFrom(headers: resp.headers)
-            guard !cookie.isEmpty else { return .error("no-cookie") }
+            let cookie = Self.cookieFrom(headers: http.allHeaderFields)
+            guard let data = result.data, (data.status ?? 0) == 0, !Self.cookieValue(cookie, "SESSDATA").isEmpty else {
+                return .error("no-session")
+            }
             let profile = await navProfile(cookie)
             var mid = Self.cookieValue(cookie, "DedeUserID")
             if let p = profile, !p.mid.isEmpty { mid = p.mid }
-            guard !mid.isEmpty else { return .error("no-mid") }
+            guard !Task.isCancelled, !mid.isEmpty else { return .error("no-mid") }
             authStore.save(cookie: cookie, mid: mid,
                            uname: profile?.uname ?? "", face: profile?.face ?? "")
             return .success
         case -2001, 120: return .wrongCode
-        default: return .error("code=\(Self.num(root, "code"))")
+        default: return .error(String(result.code))
         }
     }
 
