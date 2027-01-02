@@ -5,6 +5,11 @@ import SwiftUI
 // Only the app's content area is captured, with its macOS toolbar excluded.
 @main @MainActor
 enum Reference {
+    static var showLyrics = false
+    static let guideCues = [(0, "正在播放余音内置引导音频"), (1000, "高亮会跟随播放进度"),
+                            (3500, "点击这一行可以回听"), (5000, "也可以拖动下方的进度条"),
+                            (9000, "时间标记支持毫秒精度"), (15000, "暂停时高亮会留在当前行"),
+                            (22000, "切换曲目后仍会停留在歌词页"), (28000, "即将自动播放下一首")]
     static var musicTab = 0
     static var query = ""
     static var results: [Episode] = []
@@ -177,5 +182,20 @@ enum Reference {
         try capture("licenses", LicensesView(), 520, 680)
         env.player.offlineQueue(songs)
         try capture("music-queue", MusicQueueSheet(), 480, 540)
+        for (os, width, height) in sizes {
+            env.player.offlinePlayback(episode(202, "山谷里的回声", 120, "余音手记"), at: 35)
+            try capture(os + "-playback-bar", NowPlayingBar(onExpand: {}), width, 84)
+            for lyrics in [false, true] {
+                showLyrics = lyrics
+                let track = Episode(id: "netease-track:201", title: lyrics ? "引导音频 · 2" : "听见余音",
+                                    description: "", audioUrl: "netease://track/201", artworkUrl: "",
+                                    podcastTitle: lyrics ? "余音" : "余音 · 声音实验室", durationSec: lyrics ? 32 : 120)
+                env.player.offlinePlayback(track, at: lyrics ? 1 : 35, last: lyrics)
+                env.player.setPlayMode(lyrics ? .sequential : .shuffle, for: "music")
+                let player = PlayerView(onClose: {})
+                    .environmentObject(env.transcripts).environmentObject(env.translator)
+                try capture(os + (lyrics ? "-lyrics" : "-modes"), player, 440, min(700, height + 52 - 24))
+            }
+        }
     }
 }

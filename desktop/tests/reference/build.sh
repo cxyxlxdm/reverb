@@ -66,13 +66,27 @@ extension MusicDiscovery {
     }
 }
 SWIFT
-# Render only the queue's public metadata. Do not prepare an AVPlayer item.
+# Use the production music pager and scrolling code with the same synthetic
+# timestamps as continuous.js. Only change the disposable copy's initial state.
+library="$src/UI/MusicLibraryView.swift"
+sed -i '' 's/@State private var page = 0$/@State private var page = Reference.showLyrics ? 1 : 0/;s/guard active, loading else { return }$/guard active, loading else { return }; if Reference.showLyrics { lines = Reference.guideCues; loading = false; return }/' "$library"
+grep -Fq 'Reference.showLyrics ? 1' "$library"
+grep -Fq 'lines = Reference.guideCues' "$library"
+# Render metadata only. Do not prepare an AVPlayer item.
 cat >>"$src/Playback/PlayerController.swift" <<'SWIFT'
 
 extension PlayerController {
     func offlineQueue(_ songs: [Episode]) {
         musicQueue = songs
         current = songs.first
+    }
+    func offlinePlayback(_ item: Episode, at seconds: Int, last: Bool = false) {
+        current = item
+        positionMs = seconds * 1000
+        durationMs = item.durationSec * 1000
+        hasPrev = last
+        hasNext = !last
+        userQueue = item.isMusic ? [] : [item, item]
     }
 }
 SWIFT

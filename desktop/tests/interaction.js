@@ -593,6 +593,16 @@
          $('.episodeFile')?.dataset.native==='media' && mode()?.dataset.native==='media','channel-native');
     }else if(stage==='local-empty'){
       await wait(()=>$('#musicSource')?.dataset.native==='media','online-tab');
+      // Use an explicit paused podcast for comparison with NowPlayingBar.
+      // The preceding channel tests may have left any episode in history.
+      const sample=i=>({media:'https://example.invalid/bar/'+i+'.wav',title:'山谷里的回声',show:'余音手记',
+        source:'https://example.invalid/sample',duration:120,total:120,position:35});
+      current=sample(0);
+      state.queue=[sample(1),sample(2)];
+      sourceList=[current];
+      updateControls();
+      check($('#lineup').textContent==='2' && $('#back').disabled && !$('#next').disabled &&
+        Number($('#seek').value)===35 && !audio,'bar-controls');
       const gestures=['SHORT','NEXT','NEXT2','EDGE','BACK'];
       for(const [i,expected] of ['online','local','mine','mine','local'].entries()){
         document.title='TEST-SWIPE-'+gestures[i];
