@@ -1,7 +1,50 @@
 using System.Text.Json;
+using System.Runtime.InteropServices;
 
 sealed partial class Reverb
 {
+    // Plain, selectable text. Rich Edit lets us set the same line pitch as
+    // PrivacyConsentView without splitting words into separate controls.
+    sealed class PolicyParagraph : RichTextBox
+    {
+        // PARAFORMAT2 has a fixed 32-element tab array. Only line spacing
+        // is set, leaving the native margins and paragraph direction intact.
+        [StructLayout(LayoutKind.Explicit,Size=188)]
+        struct ParagraphFormat {
+            [FieldOffset(0)] public int Size;
+            [FieldOffset(4)] public int Mask;
+            [FieldOffset(164)] public int Spacing;
+            [FieldOffset(170)] public byte Rule;
+        }
+        [DllImport("user32.dll", EntryPoint="SendMessageW")]
+        static extern nint SetParagraph(nint hwnd,int message,nint unused,ref ParagraphFormat format);
+
+        public PolicyParagraph()
+        {
+            DetectUrls=false;
+            ReadOnly=true;
+            BorderStyle=BorderStyle.None;
+            ScrollBars=RichTextBoxScrollBars.None;
+            TabStop=false;
+        }
+
+        int pitch;
+        public void SetContent(string text,int lineHeight)
+        {
+            if(pitch==lineHeight && Text==text)return;
+            Text=text;
+            pitch=lineHeight;
+            const int EM_SETPARAFORMAT=0x447, PFM_LINESPACING=0x100;
+            var format=new ParagraphFormat { Size=Marshal.SizeOf<ParagraphFormat>(),
+                Mask=PFM_LINESPACING, Rule=4, Spacing=lineHeight*15 }; // logical pixels to twips
+            SelectAll();
+            SetParagraph(Handle,EM_SETPARAFORMAT,0,ref format);
+            Select(0,0);
+        }
+
+        public int WrappedLines => GetLineFromCharIndex(Math.Max(0,TextLength-1))+1;
+    }
+
     // A borderless Windows EDIT may omit its cue on a tinted background.
     // Keep the original editor for IME, selection, accessibility and shortcuts.
     sealed class SiteSearchBox(bool hintOnFocus = false) : TextBox
@@ -245,8 +288,7 @@ sealed partial class Reverb
             widget = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom };
             widget.Disposed += (_, _) => ((PictureBox)widget).Image?.Dispose();
         } else if (kind == "label" && spec.TryGetProperty("selectable",out _)) {
-            widget = new TextBox { ReadOnly=true, Multiline=true, WordWrap=true, AutoSize=false,
-                BorderStyle=BorderStyle.None, TabStop=false, ScrollBars=ScrollBars.None };
+            widget = new PolicyParagraph();
         } else if (kind == "label" && (spec.TryGetProperty("playlistHeading",out _) || spec.TryGetProperty("sectionHeading",out _))) {
             widget = new MeasuredHeading { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "label") {
@@ -284,7 +326,7 @@ sealed partial class Reverb
         var field = new MainField(widget, kind);
         switch (widget) {
             case MediaCell: break;
-            case TextBox { ReadOnly:true }: break;
+            case PolicyParagraph: break;
             case TextBox input:
                 input.GotFocus += (_, _) => SendControl(id, "focus");
                 input.TextChanged += (_, _) => {
@@ -462,8 +504,8 @@ sealed partial class Reverb
                             kind=="side" ? Palette("sidebar") : item.TryGetProperty("inSearch",out _) ? Palette("searchFill") : item.GetProperty("header").GetBoolean() ?
                             toolbar : item.GetProperty("resume").GetBoolean() ? panel : paper,thumbnails);
                         break;
-                    case TextBox { ReadOnly:true } paragraph:
-                        if(paragraph.Text!=TextOf("text"))paragraph.Text=TextOf("text");
+                    case PolicyParagraph paragraph:
+                        paragraph.SetContent(TextOf("text"),Read("size")+3);
                         // Clip the paragraph at the viewport edges without reflowing the
                         // first line in place of the lines already scrolled out of view.
                         int offset=Px(Read("offset")), full=Px(Read("full"));

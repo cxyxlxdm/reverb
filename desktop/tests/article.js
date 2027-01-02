@@ -15,6 +15,8 @@
       for(const page of ['aboutApp','licenseTitle']){
         const article=settingsArticle(page);
         if(page==='aboutApp'){
+          check(article.lines.slice(-3).map(l=>l.text).join()===
+            [t('aboutIcon'),t('sourceNote'),t('aboutPrivacy')].join() && t('sourceNote').includes('RSS'),'design '+id);
           const features=article.lines.filter(l=>l.text.startsWith('· ')).map(l=>l.text);
           check(new Set(features).size===20 && features[1].includes('RSS') &&
             features[2].includes('BV') && features[8].includes('Audius') &&

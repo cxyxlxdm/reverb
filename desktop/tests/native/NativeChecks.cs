@@ -40,6 +40,22 @@ sealed partial class Reverb
         static void Check(bool ok,string name) {
             if (!ok) throw new InvalidOperationException(name);
         }
+        using (var reader=new PolicyParagraph { Width=Px(182), Height=Px(360) })
+        using (var font=Typeface("隐私",Px(13),false)) {
+            const string copy="隐私与数据 Privacy and permissions. Choisissez une langue. 最后一行。";
+            reader.Font=font;
+            reader.SetContent(copy,16);
+            int second=reader.GetFirstCharIndexFromLine(1);
+            Check(second>0 && reader.WrappedLines>=2 && reader.ReadOnly && !reader.DetectUrls,"privacy wrap");
+            int pitch=reader.GetPositionFromCharIndex(second).Y-reader.GetPositionFromCharIndex(0).Y;
+            Check(Math.Abs(pitch-Px(16))<=1,"privacy line pitch "+pitch);
+            reader.Select(0,5);
+            reader.SetContent(copy,16);
+            Check(reader.SelectedText=="隐私与数据","privacy selection on scroll");
+            reader.Width=Px(720);
+            Check(reader.WrappedLines==1,"privacy reflow");
+            Console.WriteLine("WinForms privacy wrap, selection and reflow passed");
+        }
         using (var editor=new TextBox { BorderStyle=BorderStyle.None, Width=64 }) {
             view.Controls.Add(editor);
             editor.CreateControl();

@@ -48,8 +48,13 @@
       document.title='TEST-COMPACT';
       for(let i=0;i<100&&innerWidth>=960;i++)await pause();
       check(innerWidth<960 && innerHeight<640,'resize');
-      privacy.scrollTop=100000;
+      privacy.scrollTop=0;
       await pause();
+      for(const [key,down] of [['PAGEDOWN',true],['PAGEUP',false],['END',true],['HOME',false],['END-AGAIN',true]]){
+        document.title='TEST-'+key;
+        for(let i=0;i<100 && (privacy.scrollTop>0)!==down;i++)await pause();
+        check((privacy.scrollTop>0)===down && privacy.open && !agree.disabled,'policy scroll '+key);
+      }
       check(permissions.every(input=>input.checked && input.dataset.native==='check'),'switches');
     }
     await pause();

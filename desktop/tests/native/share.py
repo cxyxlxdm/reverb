@@ -21,6 +21,25 @@ while Gtk.events_pending():
 origin = view.translate_coordinates(owner.window, 0, 0)
 assert origin and origin[1] <= 10, origin
 assert len(view.window_buttons)==3
+# This is a synthetic label in an isolated Xvfb session. Exercise the
+# selection across a partial scroll without reading any system clipboard.
+from controls import PolicyParagraph
+reader=PolicyParagraph()
+item=dict(text="隐私与数据 Privacy and permissions. Choisissez une langue.",w=182,full=100,offset=0,size=13)
+reader.set_content(item,view.paragraph_attributes(item))
+reader.bounds=(18,74,182,48)
+view.add_overlay(reader)
+reader.show_all()
+owner.window.check_resize()
+while Gtk.events_pending():
+    Gtk.main_iteration_do(False)
+reader.label.select_region(0,5)
+item["offset"]=29
+reader.set_content(item,view.paragraph_attributes(item))
+assert reader.label.get_selection_bounds()==(True,0,5)
+assert reader.get_vadjustment().get_value()==29
+reader.destroy()
+print("GTK privacy clip and selection passed")
 changes = []
 settings = host["Preferences"](owner.window, lambda key,value: changes.append((key,value)))
 rows = [

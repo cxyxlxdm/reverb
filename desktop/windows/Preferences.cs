@@ -378,6 +378,8 @@ sealed partial class Reverb
             public int LineHeight, Pitch;
             protected override void OnPaint(PaintEventArgs e)
             {
+                if(!SystemInformation.HighContrast)
+                    e.Graphics.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
                 if(SystemInformation.HighContrast || Pitch<=0 || Height<=LineHeight || Width<=0){
                     base.OnPaint(e);
                     return;

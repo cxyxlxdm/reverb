@@ -447,12 +447,13 @@ sealed partial class Reverb
                 }
             }
             var gate=frame["consentGate"];
+            using var measurePolicy=gate==null?null:new PolicyParagraph();
             if(gate!=null){
                 // PrivacyConsentView keeps the policy actions outside the scroll view.
-                x=28;width=w-56;pad=18;
+                x=28;width=w-56;pad=10;
                 Fixed(gate["title"],x-2,y0+26,width-172,21);
                 Fixed(gate["language"],w-188,y0+26,160,25);
-                y0+=64;
+                y0+=72;
                 bottom-=52;
                 int right=w-x;
                 foreach(var button in new[]{gate["agree"]!,gate["decline"]!}){
@@ -522,7 +523,20 @@ sealed partial class Reverb
                 if(gate!=null){
                     var paragraph=list[0]!;
                     bool check=Str(paragraph,"kind")=="check";
-                    int paragraphHeight=check?26:Measure(paragraph,width);
+                    int paragraphHeight=26;
+                    if(!check){
+                        // GDI word breaking differs from Rich Edit on mixed scripts.
+                        // Measure with the same width, font and wrapping as the reader.
+                        var probe=measurePolicy!;
+                        string text=Str(paragraph,"text");
+                        int size=Num(paragraph,"size"), pitch=size+3;
+                        using var font=Typeface(text,Px(size),false);
+                        probe.Font=font;
+                        probe.Size=new Size(Px(width),Px(clip.Height));
+                        probe.SetContent(text,pitch);
+                        paragraphHeight=probe.WrappedLines*pitch+2;
+                        probe.ResetFont();
+                    }
                     cells.Add((paragraph,new(x,y,width,paragraphHeight),false));
                     y+=paragraphHeight+14;
                     continue;
@@ -1052,7 +1066,7 @@ sealed partial class Reverb
             // The last result has no following row. Exclude its divider and gap
             // from scroll extent, or five results acquire a spurious scrollbar.
             if(Flag(frame,"fitSheet") && cells.Any(r=>Flag(r.Cell,"fitChoice")))y-=11;
-            if(gate!=null)y-=14;
+            if(gate!=null)y-=6; // Replace the final paragraph gap with 8 points above the footer.
             if(Flag(frame,"pinnedPlaylist"))pad=90;
             top=Math.Clamp(top,0,Math.Max(0,y+pad-clip.Height));
             if(anchor!=0)ReportScroll();

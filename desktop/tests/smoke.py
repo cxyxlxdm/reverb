@@ -520,9 +520,11 @@ def run(app, stage):
             if "TEST-ARTICLE-BACK" in status and "article" not in clicked:
                 window_key(proc.pid, "关于余音", "Escape", 0x1b)
                 clicked.add("article")
-            if "TEST-PAGEDOWN" in status and "page-down" not in clicked:
-                window_key(proc.pid)
-                clicked.add("page-down")
+            for marker, key, code in (("PAGEDOWN","Page_Down",0x22), ("PAGEUP","Page_Up",0x21),
+                                      ("END","End",0x23), ("HOME","Home",0x24), ("END-AGAIN","End",0x23)):
+                if "TEST-"+marker in status.split() and marker not in clicked:
+                    window_key(proc.pid, "TEST-"+marker, key, code)
+                    clicked.add(marker)
             if "TEST-CHIP-" in status and "chip" not in clicked:
                 key = status.split("TEST-CHIP-")[1].split()[0]
                 assert not WINDOWS and key in ("Left", "Right")

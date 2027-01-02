@@ -394,6 +394,7 @@ function settingsArticle(page){
     ])add('body',t(key));
     heading('design');
     add('body',t('aboutIcon'));
+    add('body',t('sourceNote'));
     add('body',t('aboutPrivacy'));
   }else{
     add('body',t('componentNote'),0);

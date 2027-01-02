@@ -316,6 +316,24 @@ def list_divider(cell):
     return 'order' in cell or cell.get('manualHeading') or cell.get('queueStop') or cell.get('queueLines')==2
 
 
+class PolicyParagraph(Gtk.Viewport):
+    """Clip a full-height native label without reflowing or losing selection."""
+    def __init__(self):
+        super().__init__(shadow_type=Gtk.ShadowType.NONE)
+        self.offset=0
+        self.label=Gtk.Label(xalign=0,selectable=True,wrap=True,wrap_mode=Pango.WrapMode.WORD_CHAR)
+        self.add(self.label)
+        self.connect_after("size-allocate",lambda *_: self.get_vadjustment().set_value(self.offset))
+
+    def set_content(self, item, attrs):
+        self.offset=item["offset"]
+        self.label.set_size_request(item["w"],item["full"])
+        self.label.set_attributes(attrs)
+        if self.label.get_text()!=item["text"]:
+            self.label.set_text(item["text"])
+        self.get_vadjustment().set_value(self.offset)
+
+
 class MainControls(Gtk.Overlay):
     def __init__(self, send, post):
         super().__init__()
@@ -1002,10 +1020,10 @@ class MainControls(Gtk.Overlay):
         gate=s.get('consentGate')
         if gate:
             # PrivacyConsentView keeps the policy actions outside the scroll view.
-            x,width,pad=28,w-56,19  # Pango includes a pixel of leading above the first baseline.
+            x,width,pad=28,w-56,11  # Pango includes a pixel of leading above the first baseline.
             self.fixed.extend([(gate['title'],x,top+27,width-172,21),
                                (gate['language'],w-188,top+26,160,25)])
-            top+=64
+            top+=72
             bottom-=52
             right=w-x
             for button in (gate['agree'],gate['decline']):
@@ -1504,7 +1522,7 @@ class MainControls(Gtk.Overlay):
         # Omit the final divider and gap from the scroll extent.
         if s.get('fitSheet') and any(c.get('fitChoice') for c,*_ in self.items):y-=11
         if s.get('musicHome'):y+=78  # 12 point row gap plus 78 = SwiftUI bottom padding
-        if gate:y-=14
+        if gate:y-=6  # Replace the final 14-point paragraph gap with 8 points above the footer.
         if s.get("pinnedPlaylist"):pad=90
         self.top=max(0,min(self.top,y+pad-self.vh))
         if anchor:self.report_scroll()
@@ -1605,14 +1623,13 @@ class MainControls(Gtk.Overlay):
 
         if kind in ("media","side"):
             widget = MediaCell(item, send)
+        elif kind=="label" and item.get("selectable"):
+            widget=PolicyParagraph()
         elif kind == "label":
             widget = Gtk.Label(xalign=.5 if self.spec['modal']=='playerWindow' else 0)
             widget.set_line_wrap(True)
             widget.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
-            if item.get('selectable'):
-                widget.set_selectable(True)
-            else:
-                widget.set_ellipsize(Pango.EllipsizeMode.END)
+            widget.set_ellipsize(Pango.EllipsizeMode.END)
         elif kind == "picture":
             widget = Gtk.DrawingArea()
             widget.connect("draw",lambda w,cr:paint_picture(cr,w.item,w.get_allocated_width(),w.get_allocated_height(),self.artwork))
@@ -1732,6 +1749,8 @@ class MainControls(Gtk.Overlay):
                 child.get_style_context().add_provider(widget.css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         if kind in ("media","side"):
             widget.css.load_from_data(b"button { padding:0; border:0; min-width:0; min-height:0; }")
+        if item.get('selectable'):
+            widget.get_child().get_style_context().add_provider(widget.css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         widget.get_style_context().add_provider(widget.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         widget.connect("key-press-event", self.key, send)
         # GtkButton owns a separate event window. Forward wheel events even
@@ -1772,11 +1791,13 @@ class MainControls(Gtk.Overlay):
             w.queue_draw()
             return
         if kind == "label":
-            w.set_xalign({'left':0,'right':1}.get(item.get('align'),.5 if item.get('centered') or self.spec['modal']=='playerWindow' else 0))
-            w.set_justify(Gtk.Justification.CENTER if item.get('centered') else Gtk.Justification.LEFT)
-            w.set_ellipsize(Pango.EllipsizeMode.NONE if item["wrap"] else Pango.EllipsizeMode.END)
-            w.set_text(item["text"])
-            if item.get('selectable'):w.set_attributes(self.paragraph_attributes(item))
+            if item.get("selectable"):
+                w.set_content(item,self.paragraph_attributes(item))
+            else:
+                w.set_xalign({'left':0,'right':1}.get(item.get('align'),.5 if item.get('centered') or self.spec['modal']=='playerWindow' else 0))
+                w.set_justify(Gtk.Justification.CENTER if item.get('centered') else Gtk.Justification.LEFT)
+                w.set_ellipsize(Pango.EllipsizeMode.NONE if item["wrap"] else Pango.EllipsizeMode.END)
+                w.set_text(item["text"])
         if kind=="check" and item.get("toggleSwitch"):
             w.caption.set_label(item["text"])
             label=w.caption.get_child()
@@ -1849,6 +1870,8 @@ class MainControls(Gtk.Overlay):
           border-radius:6px;text-shadow:none;}}
           button:hover {{background:mix({bg},{fg},0.06);}}
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
+        if item.get('selectable'):
+            css+=f"label selection {{background:{spec['accent']};color:white;}}"
         if item.get('stationField'):
             css+='* {background:transparent;} entry {padding:0;}'
         if item.get('stationError'):css+='* {color:#dc3838;}'
