@@ -183,7 +183,7 @@ sealed partial class Reverb
     sealed class RoundedButton : Button
     {
         public Color Surface;
-        public bool Borderless, HeaderTab, LeftEnd, RightEnd, Divider, PlayerTab;
+        public bool Borderless, HeaderTab, LeftEnd, RightEnd, Divider, SnapToPixels;
         bool hover, down;
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover=true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover=down=false; Invalidate(); }
@@ -195,7 +195,7 @@ sealed partial class Reverb
             var g=e.Graphics;
             g.Clear(Surface);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            if(PlayerTab)g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            if(SnapToPixels)g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
             float unit=DeviceDpi/96f;
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             float inset=unit/2, left=HeaderTab&&!LeftEnd?-7*unit:0, right=HeaderTab&&!RightEnd?7*unit:0;
@@ -289,7 +289,7 @@ sealed partial class Reverb
             widget.Disposed += (_, _) => ((PictureBox)widget).Image?.Dispose();
         } else if (kind == "label" && spec.TryGetProperty("selectable",out _)) {
             widget = new PolicyParagraph();
-        } else if (kind == "label" && (spec.TryGetProperty("phonePrefix",out _) || spec.TryGetProperty("playlistHeading",out _) || spec.TryGetProperty("sectionHeading",out _))) {
+        } else if (kind == "label" && (spec.TryGetProperty("loginTitle",out _) || spec.TryGetProperty("phonePrefix",out _) || spec.TryGetProperty("playlistHeading",out _) || spec.TryGetProperty("sectionHeading",out _))) {
             widget = new MeasuredHeading { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "label") {
             widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
@@ -402,9 +402,10 @@ sealed partial class Reverb
         var panel = Palette("panel");
         var paper = Palette("paper");
         var accent = Palette("accent");
-        Color Tint(int percent) {
+        Color Tint(int percent,Color? surface=null) {
+            Color background=surface??toolbar;
             int Mix(int a, int b) => (a * (100 - percent) + b * percent) / 100;
-            return Color.FromArgb(Mix(toolbar.R,ink.R), Mix(toolbar.G,ink.G), Mix(toolbar.B,ink.B));
+            return Color.FromArgb(Mix(background.R,ink.R), Mix(background.G,ink.G), Mix(background.B,ink.B));
         }
         int Px(int n) => (int)Math.Round(n * view.DeviceDpi / 96.0);
         updatingControls = true;
@@ -455,12 +456,12 @@ sealed partial class Reverb
                     w.ForeColor=ink;
                 }
                 if (w is RoundedButton rounded) {
-                    rounded.PlayerTab=isPlayer && kind=="segment";
+                    rounded.SnapToPixels=isPlayer && kind=="segment" || item.TryGetProperty("loginButton",out _);
                     rounded.Surface=kind=="segment" && item.GetProperty("header").GetBoolean()?toolbar:paper;
                     if (item.TryGetProperty("panelTab",out _)) {
                         w.BackColor=Tint(selected?18:6);
                         w.ForeColor=ink;
-                    } else if (item.TryGetProperty("loginButton",out _) && !w.Enabled) w.BackColor=Tint(5);
+                    } else if (item.TryGetProperty("loginButton",out _) && !w.Enabled) w.BackColor=Tint(5,panel);
                     rounded.HeaderTab=kind=="segment" && (item.GetProperty("header").GetBoolean() || item.TryGetProperty("panelTab",out _));
                     if (rounded.HeaderTab) {
                         rounded.LeftEnd=selected || item.GetProperty("firstTab").GetBoolean();

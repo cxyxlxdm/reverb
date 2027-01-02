@@ -1510,7 +1510,8 @@ class MainControls(Gtk.Overlay):
             for i,(cell,cw) in enumerate(zip(cells,widths)):
                 ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') else rh
                 rule=list_divider(cell)
-                self.items.append((cell,left,y+(rh-ch)//2,cw,ch-int(rule)))
+                cy=y+(rh-ch)//2-(3 if cell.get("loginTitle") else 0)
+                self.items.append((cell,left,cy,cw,ch-int(rule)))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
             y+=rh+(row['loginGap'] if login else 10 if c.get('fitChoice') else 18 if 'listenRatio' in c else 0 if s.get('manualQueue') or c.get('replayEntry') or 'number' in c or c.get('video') or c.get('destination') or note or episode else 3 if player else 1 if t=='line' else 14 if c.get('recentHeading') else 12)
@@ -1973,6 +1974,7 @@ def media_rects(d,w,h):
         if d.get('noteJump'):x,side=(w-15)//2,15
         if d.get('playlistMenu'):x,side=12,15 if d['selected'] else 14
         dy=1 if d.get('playlistMenu') and not d['selected'] else 0
+        if d.get("loginClose"):x,side,dy=w-16,16,-2
         d["symbol"]=[x,(h-side)//2+dy,side,side]
         lead=42 if d.get("destination")=="personal" else side+12 if d.get("destination") else 30
     if d.get('fitEntry'):

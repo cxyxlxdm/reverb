@@ -1041,7 +1041,7 @@ sealed partial class Reverb
                     var cell=list[i]!;
                     int ch=Str(cell,"role")=="symbol"&&!Flag(cell,"big")?Math.Min(rh,numbered?44:34):rh;
                     bool rule=ListDivider(cell);
-                    cells.Add((cell,new(pos,y+(rh-ch)/2-(Flag(cell,"recentHeading")?2:0),widths[i],ch-(rule?1:0)),false));
+                    cells.Add((cell,new(pos,y+(rh-ch)/2-(Flag(cell,"recentHeading")?2:Flag(cell,"loginTitle")?3:0),widths[i],ch-(rule?1:0)),false));
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
@@ -1168,6 +1168,7 @@ sealed partial class Reverb
             if(Flag(d,"playlistMenu")){x=12;size=Flag(d,"selected")?15:13;}
             int offsetY=Flag(d,"playlistMenu")&&!Flag(d,"selected")?1:0;
             if(Str(d,"fitStep")=="up")offsetY--;
+            if(Flag(d,"loginClose")){size=16;x=w-size;offsetY=-2;}
             d["symbol"]=new JsonArray(x,(h-size)/2+offsetY,size,size);
             lead=Str(d,"destination")=="personal"?42:d["destination"]!=null?size+12:30;
         }

@@ -815,6 +815,14 @@ function renderNative(){
       const c=row.cells[0],picker=c.kind==='segment';
       if(picker)row.cells.forEach(segment);
       const heading=row.cells.some(v=>v.action==='close'||v.action==='cancel');
+      if(heading && !cloud){
+        c.loginTitle=true;
+        const close=row.cells.find(v=>v.action==='close'||v.action==='cancel');
+        if(close.role==='symbol'){
+          close.loginClose=true;
+          close.strokes=[[8,8,16,16],[16,8,8,16]];
+        }
+      }
       if(heading||picker)contentStart=i+1;
       row.loginContent=i>=contentStart;
       if(sms && row.cells.some(v=>v.sms && !v.secret))row.phone=true;

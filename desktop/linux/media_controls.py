@@ -667,7 +667,8 @@ class MediaCell(Gtk.Button):
                 cr.arc(0,0,5,0,2*pi)
                 cr.fill()
             else:
-                if d.get('savedStation'):
+                if d.get('loginClose'):color('accent',.5)
+                if d.get('savedStation') or d.get('loginClose'):
                     cr.arc(12,12,10,0,2*pi)
                     cr.fill()
                     color('paper')
