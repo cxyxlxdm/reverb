@@ -91,7 +91,7 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     prepare_ui()
-    scripts = ["widgets", "seeds", "strings", "feed", "core", "online", "qr", "login", "sms", "providers",
+    scripts = ["widgets", "seeds", "strings", "feed", "core", "online", "radio", "qr", "login", "sms", "providers",
                "library", "poster", "listening", "reading", "native", "player", "settings", "renderer",
                "updates", "sync", "presentation", "app"]
     def module(name):

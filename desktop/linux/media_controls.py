@@ -338,7 +338,7 @@ class MediaCell(Gtk.Button):
             cr.fill()
         for line in d['lines']:
             text(line['text'],line['rect'],line['size'],'muted' if line['sub'] else
-                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d and not d.get('video') and not d.get('destination'),underline=title_focus and not line['sub'])
+                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d and not d.get('video') and not d.get('stationEpisode') and not d.get('destination'),underline=title_focus and not line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']
             pad = 27 if d['picking'] else 8
@@ -417,6 +417,13 @@ class MediaCell(Gtk.Button):
             Gdk.cairo_set_source_pixbuf(cr,self.pic,0,0)
             cr.paint()
         cr.restore()
+        if d.get('stationLive'):
+            color('accent')
+            cr.arc(x+w-5,y+h-5,4.5,0,2*pi)
+            cr.fill_preserve()
+            color('paper')
+            cr.set_line_width(2)
+            cr.stroke()
         if 'badge' in d:
             color('accent')
             rounded(cr,x+2,y+2,w-4,h-4,d['radius'])

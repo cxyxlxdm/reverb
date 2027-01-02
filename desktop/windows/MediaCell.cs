@@ -364,6 +364,12 @@ sealed partial class Reverb
                     g.DrawImage(picture,rect.X+(rect.Width-pw)/2,rect.Y+(rect.Height-ph)/2,pw,ph);
                     g.Restore(saved);
                 }
+                if (Flag("stationLive")) {
+                    using var liveDot=new SolidBrush(accent);
+                    using var ring=new Pen(BackColor,2);
+                    g.FillEllipse(liveDot,rect.Right-9.5f,rect.Bottom-9.5f,9,9);
+                    g.DrawEllipse(ring,rect.Right-9.5f,rect.Bottom-9.5f,9,9);
+                }
                 if (item.TryGetProperty("badge",out var badge)) {
                     float length=2*(rect.Width+rect.Height-8)+(2*MathF.PI-8)*N("radius");
                     using var arc=Round(rect.X+2,rect.Y+2,rect.Width-4,rect.Height-4,N("radius"));
@@ -390,7 +396,7 @@ sealed partial class Reverb
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    sub?muted:Flag("current")?accent:ink,!sub&&!numbered&&!Flag("video")&&!destination,underline:titleFocus&&!sub);
+                    sub?muted:Flag("current")?accent:ink,!sub&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");

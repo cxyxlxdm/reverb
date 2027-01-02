@@ -58,6 +58,16 @@ class Redirects(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def station_head(url):
+    check_url(url)
+    # Some live servers reject HEAD. Stop at the headers, even for an endless stream.
+    request = Request(url, headers={"User-Agent": "Reverb/0.7", "Icy-MetaData": "1", "Range": "bytes=0-0"})
+    with build_opener(Redirects).open(request, timeout=8) as response:
+        headers = response.headers
+        return json.dumps(dict(type=headers.get_content_type(), name=headers.get("icy-name", ""),
+                               icy=any(key.lower().startswith("icy-") for key in headers)))
+
+
 def fetch(url):
     check_url(url)
     with build_opener(Redirects).open(Request(url, headers={"User-Agent": "Reverb/0.7"}), timeout=20) as stream:
@@ -564,10 +574,10 @@ class Reverb:
                     else:
                         Path(paths[0]).write_text(payload["text"], encoding="utf8")
                 return self.reply(ident, "ok" if paths else "")
-            if op in ("feed", "download", "music", "cast", "catalog"):
+            if op in ("stationHead", "feed", "download", "music", "cast", "catalog"):
                 if op == "music":
                     data = self.choose(Gtk.FileChooserAction.OPEN)
-                work = {"catalog": lambda payload: provider.catalog(payload, self.accounts), "cast": renderer.cast, "feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
+                work = {"stationHead": station_head, "catalog": lambda payload: provider.catalog(payload, self.accounts), "cast": renderer.cast, "feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
                 self.pool.submit(work[op], data).add_done_callback(lambda job: GLib.idle_add(
                     self.reply, ident, None if job.exception() else job.result()))
                 return

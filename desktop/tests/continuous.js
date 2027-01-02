@@ -24,6 +24,8 @@
     state.queue=bili?[]:[{media:'guide',title:'待播'}];
     state.history=[];
     localize();
+    const head=JSON.parse(await call('stationHead','STREAM_BASE/guide1.m4a'));
+    if(head.type!=='audio/mp4'||head.icy)throw Error('station-header');
     const host=call;
     const songs=[101,102].map((id,i)=>bili?
       siteItem('video','BV1111111111','引导音频 · '+(i+1),{part:i+1,show:'余音'}):siteItem('song',id,'引导音频 · '+(i+1),{show:'余音'}));

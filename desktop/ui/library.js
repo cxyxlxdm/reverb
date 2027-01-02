@@ -109,9 +109,9 @@ function options(e,event,queueActions) {
     actions.push(file?command('eraseFile',()=>removeFile(file),'danger'):
       command(jobs.has(e.media)?'downloading':'download',()=>download(e)));
   } else if (e.live && !findEntry(state.stations,e)) {
-    actions.push(command('stationAdd',()=>{state.stations.unshift(e);changed();}));
-  } else if (e.live && findEntry(state.stations,e)) {
-    actions.push(command('delete',()=>{state.stations=state.stations.filter(item=>item.media!==e.media);changed();},'danger'));
+    actions.push(command('stationAdd',()=>addStation(e)));
+  } else if (e.live) {
+    actions.push(...stationActions(findEntry(state.stations,e)));
   }
   actions.push(command('shareImage',()=>sharePoster(e)));
   if (event && typeof bridge!=='undefined') return itemMenu(event,actions);
@@ -439,7 +439,7 @@ function library(key) {
   }
   else if (section==='bilibili') videos();
   else if (section==='music') music(heading);
-  else if (section==='radio') radio(heading);
+  else if (section==='radio') radio();
   else if (section==='stats') listeningPage(heading);
   else {
     const id=section==='recent'?'history':section;
@@ -472,32 +472,6 @@ function library(key) {
       selectableEpisodes(entries);
     }
   }
-}
-function radio(heading) {
-  heading.append(command('stationAdd',()=>{
-    const title=node('input'),url=node('input');
-    title.placeholder=t('name');url.placeholder=t('stream');
-    modal('stationAdd',title,url,command('save',()=>{
-      const media=webUrl(url.value);
-      if (!media) {url.focus();notice('invalid');return;}
-      if (!findEntry(state.stations,{media})) state.stations.unshift({media,title:title.value.trim()||new URL(media).hostname,live:true});
-      radioTab='stations';changed();
-    },'primary'));
-  }));
-  content.append(group(...['station','stations','directory'].map(k=>command(k,()=>{
-    radioTab=k;refreshView();
-  },k===radioTab?'active':''))));
-  if (radioTab==='directory') return directory();
-  const list=catalog.stations.map(s=>({title:s.name,media:s.url,art:s.logo,show:s.country,live:true}));
-  const filter=node('input'),box=node('div');
-  filter.placeholder=t('name');
-  filter.type='search';
-  filter.oninput=()=>{
-    box.replaceChildren();
-    episodes((radioTab==='stations'?state.stations:list).filter(e=>matches(filter.value,e.title,e.show)),box);
-  };
-  content.append(filter,box);
-  filter.oninput();
 }
 function addToList(list,entries) {
   // 在线歌单只保存公开曲目的元信息。取消收藏不会影响歌单。
