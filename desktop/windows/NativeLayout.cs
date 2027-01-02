@@ -512,9 +512,9 @@ sealed partial class Reverb
                 else if(type=="single"&&Str(c,"kind")=="range")rh=23;
                 else if(Str(c,"role")=="art")rh=144;
                 bool numbered=c["number"]!=null;
-                bool manual=list.Any(i=>Flag(i!,"queueEpisode"));
+                bool queueRow=list.Any(i=>Flag(i!,"queueEpisode"));
                 if(c["queueLines"]!=null)rh=Math.Min(rh,Num(c,"queueLines")*(Num(c,"size")+5)+4);
-                if(manual){
+                if(queueRow){
                     var episode=list[^1]!;
                     var lines=episode["lines"]!.AsArray();
                     var first=lines[0]!;
@@ -539,7 +539,7 @@ sealed partial class Reverb
                     if(Str(c,"kind")=="label" && list.Count==1)rh=Math.Max(rh,Measure(c,width));
                     else if(c["qr"]==null)rh=Math.Max(rh,Num(c,"size")+9);
                 }
-                int gap=numbered || video || login!="" && Str(c,"kind")=="segment"?0:manual?12:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
+                int gap=numbered || video || login!="" && Str(c,"kind")=="segment"?0:queueRow?12:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
                 if(sharing && Str(c,"kind")=="check")widths[0]=Math.Min(width,Measure(c)+50);
                 if(numbered)for(int i=1;i<list.Count;i++)
