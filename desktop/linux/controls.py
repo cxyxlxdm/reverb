@@ -753,7 +753,8 @@ class MainControls(Gtk.Overlay):
             for r in range(3):
                 color(ctx,s['accent'],.18-.04*r)
                 ctx.set_line_width(2+r)
-                for i in range(0,w,6):
+                ctx.move_to(x,y+h*(.4+.12*r))
+                for i in range(0,w+1,6):
                     phase=i/w*(1.2+.4*r)*math.tau+self.wave_time*(.6+.25*r)+r
                     ctx.line_to(x+i,y+h*(.4+.12*r+.06*(r+1)*math.sin(phase)))
                 ctx.stroke()
@@ -895,7 +896,7 @@ class MainControls(Gtk.Overlay):
                 art_size,mid=(40,h-26) if short else (46,h-35)
                 self.fixed.extend([(seek,0,bottom,w,14),(cover,20,mid-art_size//2,art_size,art_size),
                                    (track,art_size+32,mid-23,w-art_size-264,46)])
-                for c,offset in zip(actions,(201,156,111,66,28)):
+                for c,offset in zip(actions,(200,156,110,66,27)):
                     self.fixed.append((c,w-offset-19,mid-18,38,38))
         gate=s.get('consentGate')
         if gate:
@@ -1351,7 +1352,8 @@ class MainControls(Gtk.Overlay):
                 if c['selected']:self.underline=(centers[-1]-14,y+h+1,28,3)
             if c.get('large'):
                 wave_width=c.get('waveWidth',w+w*2//7)
-                self.wave=(x-(wave_width-w)//2,y,wave_width,h)
+                wave_height=c.get('waveHeight',h)
+                self.wave=(x-(wave_width-w)//2,y-(wave_height-h)//2,wave_width,wave_height)
                 if not self.wave_tick and s['playing'] and not self.reduced:
                     self.wave_tick=GLib.timeout_add(42,self.ripple)
             if c['kind'] in ('media','side'):media_rects(d,w,h)
@@ -1639,7 +1641,7 @@ class MainControls(Gtk.Overlay):
         if item.get("panelTab"):
             bg=f'mix({spec["paper"]},{fg},{.18 if selected else .055})'
         if item["muted"]:fg=spec["muted"]
-        if kind=="button":fg=spec["accent"]
+        if kind=="button" and not item.get("transportMode"):fg=spec["accent"]
         if item.get("queueButton"):bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.085)',spec["ink"]
         if item["primary"]:bg,fg=spec["fill"],"white"
         if item.get("loginButton") and item["primary"] and item["disabled"]:
@@ -1820,7 +1822,7 @@ def media_rects(d,w,h):
         return
     if d.get('bar') and d['role']=='row':
         step=max(16,d['size']+3)
-        d['lines']=[dict(line,rect=[0,h//2-step+i*step,w,step]) for i,line in enumerate(d['lines'])]
+        d['lines']=[dict(line,rect=[0,h//2-step+i*step+1,w,step]) for i,line in enumerate(d['lines'])]
         return
     d["lines"]=[dict(line,rect=[0,w+5+24*i,w,23] if tile else
         [lead,(h-44)//2+22*i,max(1,w-lead-4),22]) for i,line in enumerate(d["lines"])]

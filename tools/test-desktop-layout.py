@@ -12,6 +12,60 @@ layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py'))
 
 
 class LayoutChecks(unittest.TestCase):
+    def test_player_cover_and_lyrics_use_same_controls(self):
+        measure = layout['measure']
+        for linux, h, w in [(True, 700, 368), (False, 666, 351)]:
+            view = np.full((h, 440, 3), 255, dtype=np.int16)
+            view[:, 0] = 215  # GDI+ antialiased sheet edge
+            view[21:34, 192:244] = 30
+            view[116:324, 116:324] = 32
+            view[380:404, 173:267] = 235
+            view[422:437, 190:250] = 0
+            view[447:458, 160:280] = 112
+            view[481:487, 36:36+w] = 227
+            view[529:587, 191:249] = (23, 91, 85)
+            view[621:638, 128:302] = 100
+            screen = np.zeros((900, 1360, 3) if linux else (690, 994, 3), dtype=np.int16)
+            x, y = (405, 85) if linux else (277, 12)
+            screen[y:y+h, x:x+440] = view
+            _, host = layout['contents'](screen, view, 'modes', linux)
+            cover = measure(host, 'modes')
+            self.assertEqual((cover.pop('disc'), cover.pop('diameter')), (116, 208))
+            self.assertEqual((cover['seekWidth'], cover['playSize'], cover['tabWidth']), (w, 58, 94))
+            view[116:324] = 255
+            for top in (188, 236, 284):
+                view[top:top+12, 164:276] = (0, 120, 210) if top == 236 else 110
+            lyrics = measure(view, 'lyrics')
+            self.assertEqual((lyrics.pop('pitch'), lyrics.pop('highlight')), (48, 236))
+            self.assertEqual(cover, lyrics)
+            view[284:296, 164:276] = (10, 130, 110)
+            with self.assertRaises(ValueError):
+                measure(view, 'lyrics')
+            view[116:324] = 255
+            with self.assertRaises(ValueError):
+                measure(view, 'lyrics')
+
+    def test_playback_bar_below_local_library(self):
+        for linux, width, y, x in [(True, 1240, 781, 5), (False, 994, 606, 0)]:
+            bar = np.full((84, width, 3), 235, dtype=np.int16)
+            bar[6:8, :290] = 50
+            bar[26:72, 20:66] = 20
+            bar[36:47, 78:146] = 70
+            bar[53:62, 78:115] = 115
+            for center in (-201, -156, -111, -28):
+                bar[41:58, center-7:center+7] = 0
+            screen = np.zeros((900, 1360, 3) if linux else (690, 994, 3), dtype=np.int16)
+            screen[y:y+84, x:x+width] = bar
+            _, host = layout['contents'](screen, bar, 'playback-bar', linux)
+            result = layout['measure'](host, 'playback-bar')
+            self.assertEqual((result['progress'], result['played'], result['thickness']), (6, 290, 2))
+            self.assertEqual((result['title'], result['subtitle'], result['playX']), (36, 53, width-156))
+            with self.assertRaises(ValueError):
+                layout['contents'](screen, bar[:80], 'playback-bar', linux)
+            host[:14] = 235
+            with self.assertRaises(ValueError):
+                layout['measure'](host, 'playback-bar')
+
     def test_inbox_retry_and_discovery_use_distinct_layouts(self):
         view = np.full((638, 994, 3), 255, dtype=np.int16)
         view[268:302, 474:520] = 90

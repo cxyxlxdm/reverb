@@ -53,7 +53,7 @@ enum Reference {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.45))
                 env.player.offlineTick(1000)
             }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.65))
+            RunLoop.main.run(until: Date().addingTimeInterval(name.hasSuffix("-lyrics") ? 2.0 : 0.45))
             view.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
             let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!

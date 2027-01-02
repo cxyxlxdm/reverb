@@ -150,7 +150,10 @@ sealed partial class Reverb
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); HoverChanged(true); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); HoverChanged(false); }
-        float Fraction(int x) => Math.Clamp((float)x/Math.Max(1,Width),0,1);
+        float Fraction(int x) {
+            float inset=Flag("expanded")?10*Width/(float)Math.Max(1,N("w")):0;
+            return Math.Clamp((x-inset)/Math.Max(1,Width-2*inset),0,1);
+        }
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
@@ -247,6 +250,7 @@ sealed partial class Reverb
             g.Clear(BackColor);
             g.SmoothingMode=SmoothingMode.AntiAlias;
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            if(item.TryGetProperty("playerWidth",out _))g.PixelOffsetMode=PixelOffsetMode.Half;
             int w=N("w"), h=N("full");
             g.ScaleTransform((float)Width/w,(float)Height/N("h"));
             int clipLeft=0;
@@ -335,21 +339,32 @@ sealed partial class Reverb
                 g.FillRectangle(border,0,h-1,w,1);
             }
             if (role=="timeline" && Enabled && N("max")>0) {
-                float position=(preview??(float)N("value")/N("max"))*w;
+                bool expanded=Flag("expanded");
+                float fraction=preview??(float)N("value")/N("max");
+                float position=expanded?10+fraction*(w-20):fraction*w;
                 using var line=new SolidBrush(Color.FromArgb(28,ink));
-                using var progress=new SolidBrush(accent);
-                int thickness=Flag("expanded")?6:hover || preview.HasValue?5:2;
-                g.FillRectangle(line,0,(h-thickness)/2,w,thickness);
-                g.FillRectangle(progress,0,(h-thickness)/2,position,thickness);
-                if (Flag("expanded")) {
+                using var progress=new SolidBrush(expanded?Color.FromArgb(41,ink):accent);
+                if (expanded) {
+                    using var track=Round(0,h/2-3,w,6,3);
+                    using var played=Round(0,h/2-3,position,6,3);
+                    g.FillPath(line,track);
+                    g.FillPath(progress,played);
                     int left=Math.Clamp((int)position-10,0,Math.Max(w-20,0));
                     using var thumb=Round(left,h/2-8,20,16,8);
                     g.FillPath(Brushes.White,thumb);
                     g.DrawPath(Pens.Gainsboro,thumb);
-                } else if (hover || preview.HasValue) g.FillEllipse(progress,position-5,h/2-5,10,10);
+                } else {
+                    int thickness=hover || preview.HasValue?5:2;
+                    var offset=g.PixelOffsetMode;
+                    g.PixelOffsetMode=PixelOffsetMode.Half;
+                    g.FillRectangle(line,0,(h-thickness)/2,w,thickness);
+                    g.FillRectangle(progress,0,(h-thickness)/2,position,thickness);
+                    g.PixelOffsetMode=offset;
+                    if (hover || preview.HasValue) g.FillEllipse(progress,position-5,h/2-5,10,10);
+                }
             }
             if (Flag("big")) {
-                using var circle=new SolidBrush(solid);
+                using var circle=new SolidBrush(item.TryGetProperty("playerWidth",out _)?accent:solid);
                 int side=Math.Min(w,h)-2;
                 g.FillEllipse(circle,(w-side)/2,(h-side)/2,side,side);
             }
@@ -438,7 +453,7 @@ sealed partial class Reverb
                     }
                     using var groove=new Pen(Color.FromArgb(31,Color.White));
                     for(int i=4;i<=9;i++)g.DrawEllipse(groove,Disc(.12f+.075f*i));
-                    surface.Color=accent;
+                    surface.Color=Flag("large")?Color.FromArgb(219,accent):accent;
                     g.FillEllipse(surface,Disc(.35f));
                     surface.Color=Color.FromArgb(23,23,23);
                     g.FillEllipse(surface,Disc(.075f));
@@ -508,6 +523,8 @@ sealed partial class Reverb
                 bool active=Flag("picking")?Flag("picked"):Flag("current");
                 int pad=Flag("picking")?27:role=="action"?1:8;
                 var color=Flag("primary")?Color.White:active || role=="action"?accent:muted;
+                if (role=="lyric" && active && !Flag("picking"))
+                    color=BackColor.GetBrightness()<.5f?Color.FromArgb(10,132,255):Color.FromArgb(0,122,255);
                 Caption(S("label"),new(pad,0,w-pad-(role=="action"?1:8),h),N("size"),color,active,true);
                 if (Flag("picking")) Caption(Flag("picked")?"●":"○",new(4,0,24,h),17,color,false,true);
             }

@@ -53,7 +53,7 @@ sealed partial class Reverb
     sealed class RoundedButton : Button
     {
         public Color Surface;
-        public bool Borderless, HeaderTab, LeftEnd, RightEnd, Divider;
+        public bool Borderless, HeaderTab, LeftEnd, RightEnd, Divider, PlayerTab;
         bool hover, down;
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover=true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover=down=false; Invalidate(); }
@@ -65,6 +65,7 @@ sealed partial class Reverb
             var g=e.Graphics;
             g.Clear(Surface);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            if(PlayerTab)g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
             float unit=DeviceDpi/96f;
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             float inset=unit/2, left=HeaderTab&&!LeftEnd?-7*unit:0, right=HeaderTab&&!RightEnd?7*unit:0;
@@ -177,7 +178,7 @@ sealed partial class Reverb
             bool segment=kind=="segment" && (spec.GetProperty("header").GetBoolean() || spec.TryGetProperty("panelTab",out _));
             bool primaryLogin=spec.TryGetProperty("loginButton",out _) && spec.GetProperty("primary").GetBoolean();
             bool rounded=segment || primaryLogin || spec.TryGetProperty("queueButton",out _) || spec.TryGetProperty("sharing",out _);
-            Button button = kind=="music" || spec.TryGetProperty("action",out var action) && action.GetString()=="readPolicy" ? new RoundedButton { Borderless=true } :
+            Button button = kind=="music" || spec.TryGetProperty("transportMode",out _) || spec.TryGetProperty("action",out var action) && action.GetString()=="readPolicy" ? new RoundedButton { Borderless=true } :
                 rounded ? new RoundedButton() : new Button();
             button.FlatStyle=FlatStyle.Flat;
             button.UseMnemonic=false;
@@ -300,7 +301,7 @@ sealed partial class Reverb
                     _ => paper
                 };
                 if (item.GetProperty("muted").GetBoolean()) w.ForeColor = Palette("muted");
-                if (kind=="button") w.ForeColor=accent;
+                if (kind=="button" && !item.TryGetProperty("transportMode",out _)) w.ForeColor=accent;
                 if (item.TryGetProperty("queueButton",out _)) {w.BackColor=Tint(8);w.ForeColor=ink;}
                 if (item.GetProperty("primary").GetBoolean()) {w.ForeColor=Color.White;w.BackColor=Palette("fill");}
                 if (kind=="button" && item.TryGetProperty("sharing",out _) && !item.GetProperty("primary").GetBoolean()) {
@@ -308,6 +309,7 @@ sealed partial class Reverb
                     w.ForeColor=ink;
                 }
                 if (w is RoundedButton rounded) {
+                    rounded.PlayerTab=isPlayer && kind=="segment";
                     rounded.Surface=kind=="segment" && item.GetProperty("header").GetBoolean()?toolbar:paper;
                     if (item.TryGetProperty("panelTab",out _)) {
                         w.BackColor=Tint(selected?18:6);

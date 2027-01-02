@@ -210,7 +210,8 @@ class MediaCell(Gtk.Button):
         self.held = False
 
     def scrub(self, x):
-        self.preview = max(0, min(1, x / max(self.get_allocated_width(), 1)))
+        inset=10 if self.item.get('expanded') else 0
+        self.preview = max(0, min(1, (x-inset) / max(self.get_allocated_width()-2*inset, 1)))
         self.queue_draw()
 
     def motion(self, _, event):
@@ -325,9 +326,12 @@ class MediaCell(Gtk.Button):
             if d['max'] and not d['disabled']:
                 p = self.preview if self.preview is not None else d['value']/d['max']
                 thickness=6 if d.get('expanded') else 5 if hover or self.preview is not None else 2
-                for width, ink, a in [(w, 'ink', .11), (w*p, 'accent', 1)]:
+                expanded=d.get('expanded')
+                if expanded:p=(10+max(0,w-20)*p)/w
+                for width, ink, a in [(w, 'ink', .11), (w*p, 'ink' if expanded else 'accent', .16 if expanded else 1)]:
                     color(ink,a)
-                    cr.rectangle(0, h/2-thickness/2, width, thickness)
+                    if expanded:rounded(cr,0,h/2-thickness/2,width,thickness,3)
+                    else:cr.rectangle(0,h/2-thickness/2,width,thickness)
                     cr.fill()
                 if d.get('expanded'):
                     left=max(0,min(w-20,w*p-10))
@@ -341,7 +345,7 @@ class MediaCell(Gtk.Button):
                     cr.arc(w*p,h/2,5,0,2*pi)
                     cr.fill()
         if d.get('big'):
-            color('fill')
+            color('accent' if d.get('playerWidth') else 'fill')
             cr.arc(w/2,h/2,min(w,h)/2-1,0,2*pi)
             cr.fill()
         if d.get('fitStep'):
@@ -431,6 +435,8 @@ class MediaCell(Gtk.Button):
             active = d['picked'] if d['picking'] else d['current']
             pad = 27 if d['picking'] else 8
             ink = 'white' if d.get('primary') else 'accent' if active or role=='action' else 'muted'
+            if role=='lyric' and active and not d['picking']:
+                ink='#0a84ff' if self.colors['paper']=='#2d2f31' else '#007aff'
             text(d['label'],(pad,0,w-pad-8,h),d['size'],ink,active,True)
             if d['picking']:
                 text('●' if d['picked'] else '○',(4,0,24,h),17,ink,False,True)
@@ -531,7 +537,7 @@ class MediaCell(Gtk.Button):
                 cr.arc(0,0,w*(.06+.0375*i),0,2*pi)
                 cr.stroke()
             for factor,ink in [(.175,'accent'),(.0375,'#171717')]:
-                color(ink)
+                color(ink,.86 if d.get('large') and ink=='accent' else 1)
                 cr.arc(0,0,w*factor,0,2*pi)
                 cr.fill()
         else:

@@ -17,6 +17,7 @@ SETTINGS = ('preferences', 'about', 'licenses')
 PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
          'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
+         'modes', 'lyrics', 'playback-bar',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
          'inbox-empty', 'inbox-unavailable', 'subscriptions-empty', 'favorites-empty', 'downloads-empty',
          'recent-empty', 'notes-empty', 'stamps-empty', 'stats-empty')
@@ -40,6 +41,14 @@ def contents(screen, reference, key, linux):
             raise ValueError('unexpected settings content dimensions')
         x, y = (365, 150) if linux else (8, 60)
         h = 620 if linux else 591
+    elif key == 'playback-bar':
+        if (w, h) != (width, 84):
+            raise ValueError('unexpected playback bar dimensions')
+        x, y = pad, pad + height - h
+    elif key in ('modes', 'lyrics'):
+        if (w, h) != (440, min(700, height-24)):
+            raise ValueError('unexpected player dimensions')
+        x, y = pad + (width-w)//2, pad + (height-h)//2
     elif key in ('bili-sms', 'fit-time', 'music-queue'):
         x, y = pad + (width-w)//2, pad + (height-h)//2
     else:
@@ -152,6 +161,49 @@ def measure(image, key):
         disc, end = next((a, b) for a, b in spans(ink[:, w//2-10:w//2+10].any(axis=1)) if b-a > 90)
         return dict(disc=disc, diameter=end-disc, title=top(end+15, end+65, w//2-70, w//2+70),
                     formats=top(end+150, end+190, w//2-70, w//2+70))
+    if key == 'playback-bar':
+        ink = np.abs(image-image[70, 12]).max(axis=2) > 40
+        progress, length = np.nonzero(ink[:14])
+        ys, xs = np.nonzero(ink[14:, :74])
+        def button_center(start, stop):
+            marks = np.flatnonzero(ink[23:74, w-start:w-stop].any(axis=0))
+            return w-start + (marks.min()+marks.max()+1)//2
+        return dict(progress=progress.min(), thickness=np.ptp(progress)+1, played=length.max()+1,
+                    left=xs.min(), top=ys.min()+14, width=np.ptp(xs)+1, height=np.ptp(ys)+1,
+                    title=top(22, 50, 78, 148), subtitle=top(50, 73, 78, 148),
+                    previousX=button_center(223, 181), playX=button_center(178, 135),
+                    nextX=button_center(131, 89), closeX=button_center(44, 5))
+
+    if key in ('modes', 'lyrics'):
+        # Measure the stationary controls separately from the animated background.
+        contrast = np.abs(image-image[70, 12]).max(axis=2)
+        ink = contrast > 40
+        py, px = np.nonzero(ink[510:602, 164:262])
+        # The thumb casts a shadow. Only the track spans half the content width.
+        track = contrast[468:498] > 16
+        bars = np.flatnonzero(track.sum(axis=1) > w/2)
+        # Exclude the sheet's antialiased outer border. Keep the complete
+        # track including the gap occupied by the white thumb.
+        xs = 1 + np.flatnonzero(track[bars, 1:-1].any(axis=0))
+        tabs = 1 + np.flatnonzero((contrast[386:398, 1:-1] > 10).any(axis=0))
+        result = dict(heading=top(10, 48, 152, 288), tabLeft=tabs.min(), tabWidth=np.ptp(tabs)+1,
+                      title=top(412, 442, 152, 288), artist=top(442, 468, 152, 288),
+                      progress=468+bars.min(), thickness=np.ptp(bars)+1, seekLeft=xs.min(),
+                      seekWidth=np.ptp(xs)+1, playX=164+(px.min()+px.max()+1)//2,
+                      playTop=510+py.min(), playSize=np.ptp(py)+1, actions=top(602, 650, 118, 318))
+        if key == 'modes':
+            disc, end = next((a, b) for a, b in spans(ink[:, 205:227].any(axis=1)) if b-a > 100)
+            result.update(disc=disc, diameter=end-disc)
+        else:
+            # Locate the active cue by chroma, independent of the system accent.
+            colors = np.ptp(image[120:366, 120:300], axis=2)
+            active = np.flatnonzero((colors > 45).any(axis=1))
+            if not active.size or np.ptp(active) > 32:
+                raise ValueError('expected one highlighted lyric')
+            current = 120+active.min()
+            following = top(current+22, current+72, 120, 300)
+            result.update(highlight=current, pitch=following-top(current-5, current+22, 120, 300))
+        return result
     if key == 'music-queue':
         ink = np.abs(image-image[8, 180]).max(axis=2) > 40
         title = top(60, 90, 50, 190)
@@ -307,7 +359,9 @@ def main():
             images = delta = None
             try:
                 ref = read(args.reference / (prefix+key+'.png'))
-                shot = read(folder / (key+'.png'))
+                # Compare the bottom 84 pt of the same window separately from the library.
+                source = 'local-empty' if key == 'playback-bar' else key
+                shot = read(folder / (source+'.png'))
                 images = contents(shot, ref, key, linux)
                 left, right = [measure(pic, key) for pic in images]
                 delta = {k: float(right[k]-v) for k, v in left.items()}

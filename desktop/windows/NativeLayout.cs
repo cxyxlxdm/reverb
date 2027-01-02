@@ -61,8 +61,8 @@ sealed partial class Reverb
         if(!wave.IsEmpty){
             for(int r=0;r<3;r++){
                 using var pen=new Pen(Color.FromArgb(46-10*r,accent),Px(2+r));
-                var points=new List<Point>();
-                for(int x=0;x<wave.Width;x+=6){
+                var points=new List<Point>{new(Px(wave.X),Px(wave.Y+(int)(wave.Height*(.4+.12*r))))};
+                for(int x=0;x<=wave.Width;x+=6){
                     double phase=x*(1.2+.4*r)*Math.Tau/wave.Width+wavePhase*.001*(.6+.25*r)+r;
                     int y=(int)(wave.Height*(.4+.12*r+.06*(r+1)*Math.Sin(phase)));
                     points.Add(new(Px(wave.X+x),Px(wave.Y+y)));
@@ -475,7 +475,11 @@ sealed partial class Reverb
                     foreach(var item in list){
                         int cw=Num(item!,"playerWidth"),ch=band=="art"?cw:bandHeight;
                         int start=modal.X+Num(item!,"playerX");
-                        if(band=="header")Fixed(item,start,y0,cw,ch);
+                        // Align GDI line boxes with the optical baseline of SF's
+                        // headline, title and callout styles, keeping the stack stride.
+                        if(band=="header")Fixed(item,start,y0+1,cw,ch);
+                        else if(band=="song" || band=="artist")
+                            cells.Add((item!,new(start,y+(band=="artist"?1:-1),cw,ch),false));
                         else cells.Add((item!,new(start,y+(bandHeight-ch)/2,cw,ch),false));
                     }
                     if(band=="header"){
@@ -958,7 +962,8 @@ sealed partial class Reverb
             }
             if(Flag(d,"large")){
                 int waveWidth=d["waveWidth"]!=null?Num(d,"waveWidth"):r.Width*9/7;
-                wave=new(r.X-(waveWidth-r.Width)/2,r.Y,waveWidth,r.Height);
+                int waveHeight=d["waveHeight"]!=null?Num(d,"waveHeight"):r.Height;
+                wave=new(r.X-(waveWidth-r.Width)/2,r.Y-(waveHeight-r.Height)/2,waveWidth,waveHeight);
             }
             if(Str(d,"kind") is "media" or "side")MediaRects(d,r.Width,r.Height);
             if((Flag(d,"needsArt") || Flag(d,"onAppear")) && requested.Add(Num(d,"id")))
@@ -1087,7 +1092,7 @@ sealed partial class Reverb
                 line!["rect"]=new JsonArray(38,h/2-step+(step+2)*index,Math.Max(1,w-98),step);
             } else if(Flag(d,"bar") && Str(d,"role")=="row"){
                 int step=Math.Max(16,Num(d,"size")+3);
-                line!["rect"]=new JsonArray(0,h/2-step+index*step+1,w,step);
+                line!["rect"]=new JsonArray(0,h/2-step+index*step+(index==0?0:1),w,step);
             } else line!["rect"]=tile?new JsonArray(0,w+5+24*index,w,23):new JsonArray(lead,(h-44)/2+22*index,Math.Max(1,w-lead-4),22);
             index++;
         }
@@ -1114,6 +1119,7 @@ sealed partial class Reverb
             }
             using var panel=new SolidBrush(C("panel"));
             using var card=MediaCell.Round(bounds.X,bounds.Y,bounds.Width,bounds.Height,Px(18));
+            if(isPlayer)g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
             g.FillPath(panel,card);
         } else {
             g.FillRectangle(toolbar,0,0,view.Width,Px(52));

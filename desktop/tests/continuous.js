@@ -92,7 +92,9 @@
     document.querySelectorAll('.cue')[2].click();
     await wait(()=>active()==='3.5' && audio.currentTime>=3.45,'click-cue');
     await wait(()=>active()==='5','clock');
-    seek(audio.duration-1.3);
+    const slider=$('#expandedSeek');
+    if (!slider || slider.disabled || slider.dataset.native!==(bili?'range':'media')) throw Error('native-seek');
+    receive({control:{id:slider.key,event:'choose',value:Math.floor(audio.duration)-1}});
     await wait(()=>current.media===songs[1].media && audio.playing && started===2,'auto-next');
     if (!$('#playerWindow')?.open || !$('.lyricsPane')) throw Error('lost-lyrics-on-advance');
     await wait(()=>active()==='1' && signal,'second-line');
@@ -106,7 +108,9 @@
     $('.lyricsPane [data-action=cancel]').click();
     if ($('#lineup').textContent!==(bili?'0':'2') || $('#back').disabled || !$('#next').disabled)
       throw Error('last-controls');
+    // Let the native sheet replace the lyrics even on a fast headless host.
     showQueue();
+    await wait(()=>JSON.parse(lastFrame).modal===sheet.id,'queue-mounted');
     if (bili) {
       if (!sheet.textContent.includes(t('emptyManual'))) throw Error('manual-queue');
     } else {
@@ -114,6 +118,9 @@
       if (sheet.querySelectorAll('.episode').length!==2 || state.queue[0]?.media!=='guide') throw Error('music-queue');
     }
     sheet.close();
+    renderNative();
+    const restored=JSON.parse(lastFrame);
+    if (restored.modal!=='playerWindow' || restored.center!==activeRow.key) throw Error('resume-active-line');
     await wait(()=>$('.lyricLines .current[data-native=media]'),'native-resume');
     const bottom=$('.album input[aria-label="'+t('volume')+'"]');
     if (bottom && bottom.getBoundingClientRect().bottom>innerHeight) throw Error('transport-offscreen');

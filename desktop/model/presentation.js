@@ -103,13 +103,16 @@ function widgetAction(key){
 function palette(){
   const {theme,accent,fontScale}=state.prefs;
   const dark=theme==='dark'||night||theme==='system'&&systemDark;
-  const fill=({blue:'#2e6e99',red:'#ab4746',green:'#4a772b'})[accent]||'#29776a';
+  // Theme.swift uses a separate button fill for celadon, with a lighter
+  // foreground in dark mode. Preserve contrast on solid primary actions.
+  const tint=({blue:'#2e6e99',red:'#b0524f',green:'#4f8f42'})[accent];
+  const fill=tint||'#29776a';
   return {...(dark?{paper:'#1d1e20',panel:'#2d2f31',toolbar:'#28292b',ink:'#f6f6f4',muted:'#b1b4b4'}:
     {paper:theme==='white'?'#ffffff':'#ececec',panel:'#ffffff',toolbar:'#f5f4f4',ink:'#292929',muted:'#797979'}),
     tertiary:dark?'#636568':theme==='white'?'#bdbdbd':'#aeaeae',
     sidebar:dark?'#272727':'#d5d5d5',searchFill:dark?'#343434':'#e1e1e1',selection:dark?'#185bb5':'#086bce',
     latin:locale>=2,traditional:locales[locale]==='zh-Hant',art:!!state.prefs.art,scale:Math.min(1.3,Math.max(.85,+fontScale/100||1)),fill,
-    accent:dark?fill.replace(/[\da-f]{2}/gi,s=>Math.round(parseInt(s,16)*.48+132.6).toString(16)):fill};
+    accent:tint||(dark?'#7fd1c0':'#24695e')};
 }
 let activeReading='';
 let lyricToken='',bound=new Map(), activePager, lastFrame='';
@@ -450,6 +453,9 @@ function rows(el,out=[]){
     const token=[el.key,state.prefs.fontScale,el.className].join('/');
     const picking=el.classList.contains('picking');
     const cells=!picking && lyricToken===token?null:cues.map(c=>describe(c));
+    // Sheet replacement discards the native lyric viewport. The playback
+    // clock may stay paused, so there may be no next tick to center the line.
+    if(!lyricToken && !picking && active>=0)centerId=cues[active].key;
     if(!cells)for(const c of cues)bound.set(c.key,c);
     lyricToken=token;
     out.push({type:'lyrics',cells,active,token});
@@ -510,7 +516,7 @@ function musicPlayerRows({toolbar,cover,tabs,title,transport,controls,box}){
     }
   }else{
     const art=describe(cover),size=Math.round(side*.8);
-    art.radius=18;art.waveWidth=bodyWidth;
+    art.radius=18;art.waveWidth=bodyWidth;art.waveHeight=side;
     band('art',[art],side,10,[[0,size]]);
   }
   const pages=fields(tabs);
@@ -535,7 +541,7 @@ function musicPlayerRows({toolbar,cover,tabs,title,transport,controls,box}){
   const actions=fields(controls);
   actions[3].strokes=[[3,7,12,7],[3,11,12,11],[3,15,10,15],[16,18,16,5,21,4,21,7,16,8],circlePath(13,18,2.5)];
   actions[1].size=points(12);
-  actions[1].text=actions[1].label=controls.children[1].textContent;
+  actions[1].transportMode=true;
   const modeWidth=Math.min(164,locale<2?points(48):points(98));
   band('actions',actions,44,0,[[-modeWidth/2-62,38],[-31,modeWidth],[modeWidth/2+3,44],[modeWidth/2+59,44]]);
   return out;
