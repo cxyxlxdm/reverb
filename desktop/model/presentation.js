@@ -53,7 +53,7 @@ const symbols={
   check:[[4,12,9,17,20,6]],stats:[[5,20,5,14],[12,20,12,4],[19,20,19,10]],
   stamp:[[4,21,20,21],[5,17,5,14,10,11,9,6,12,3,15,6,14,11,19,14,19,17,5,17]],
   shelf:[[3,4,21,4,21,20,3,20,3,4],[9,4,9,20]],
-  person:[[3,20,6,16,12,15,18,16,21,20],[12,3,8,5,8,10,12,12,16,10,16,5,12,3]],
+  person:[circlePath(12,12,10),circlePath(12,9,3.5),[5,19,7,16,10,15,14,15,17,16,19,19]],
   download:[[12,3,12,15],[7,10,12,15,17,10],[4,16,4,21,20,21,20,16]],
   cast:[[3,10,3,4,21,4,21,20,15,20],[3,13,8,15,11,20],[3,18,5,20]]
 };
@@ -181,7 +181,7 @@ function describe(el,kind){
       if(art.pendingArtwork)item.needsArt=true;
     }
     if(badge&&!badge.hidden){item.badge=badge.children.filter(c=>!c.hidden).map(c=>c.textContent);item.ratio=el.chapterProgress||0;}
-    if(icon==='person' && el.closest('.siteSearch'))item.musicAccount=true;
+    if(icon==='person' && item.action==='loginSaved')item.signedIn=true;
     const sidebarIcon=role==='sidebar' && sidebarSymbols[icon];
     if(symbols[icon]){
       Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,

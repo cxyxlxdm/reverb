@@ -680,6 +680,7 @@ class MainControls(Gtk.Overlay):
     def natural(self, c):
         k=c['kind']
         if c.get('big'):return 54
+        if c.get('action') in ('smsSubmit','smsResend'):return max(80,self.measure(c)[0]+24)
         if c.get('role')=='art':return 52
         if c.get('role') in ('source','scan'):return self.measure(c)[0]+24
         if k=='media':return 36 if c['role']=='symbol' else 160
@@ -821,7 +822,7 @@ class MainControls(Gtk.Overlay):
                 # The search field belongs to the fixed header, not the results viewport.
                 clear=len(cells)>2 and cells[2].get('inSearch')
                 extra=cells[3:] if clear else cells[2:]
-                trailing=[22 if c.get('musicAccount') else 44 if c.get('role')=='symbol' else self.natural(c) for c in extra]
+                trailing=[22 if c.get('signedIn') else 44 if c.get('role')=='symbol' else self.natural(c) for c in extra]
                 field_width=max(110,width-sum(trailing)-10*len(trailing))
                 inset=3 if s['video'] else 8
                 self.search_box=(x,top,field_width,28+2*inset)

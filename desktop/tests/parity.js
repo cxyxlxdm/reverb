@@ -12,12 +12,13 @@
   try {
     await wait(()=>$('.tile'),'load');
     const host=call;
-    let requests=0;
+    let requests=0,accountMenu;
     call=async(op,data)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return stage==='following'?'yes':'no';
+      if(op==='contextMenu' && stage==='following'){accountMenu=JSON.parse(data);return '';}
       if(op==='catalog' && stage==='following'){
         const {op:method,fields}=JSON.parse(data);
-        if(method==='biliProfile')return JSON.stringify({code:0,data:{isLogin:true,mid:100}});
+        if(method==='biliProfile')return JSON.stringify({code:0,data:{isLogin:true,mid:100,uname:"测试账号"}});
         if(method==='creators'){
           requests++;
           if(requests===2)throw Error('fixture-retry');
@@ -72,6 +73,11 @@
       go('bilibili');
       accountPage('followingUsers');
       await wait(()=>$('#followingFilter')?.dataset.native==='search','search-control');
+      await wait(()=>$('#tools [data-action=loginSaved]')?.dataset.native==='media','account-control');
+      $('#tools [data-action=loginSaved]').click();
+      await wait(()=>accountMenu,'account-menu');
+      check(accountMenu.items[0].text==='测试账号' && !accountMenu.items[0].enabled &&
+        accountMenu.items[1].danger && !sheet.open && !JSON.stringify(state).includes('测试账号'),'identity');
       const filter=$('#followingFilter');
       filter.value='222';filter.oninput();
       await wait(()=>requests===2 && $('#content [data-action=refresh]'),'retry');

@@ -189,7 +189,7 @@ function smsLogin(after){
     restart.hidden=!code;
     message.textContent=t(code?'smsSent':'smsHint');
     // Both GTK and WinForms can hide placeholder text on initial focus.
-    const buttons=code ? row(command('smsResend',()=>{
+    const buttons=code ? group(command('smsResend',()=>{
       if(visible()&&!busy&&phone)requestCode();
     },'soft'),next) : next;
     pane.replaceChildren(row(node('span',caption),field),buttons);

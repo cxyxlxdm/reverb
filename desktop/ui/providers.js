@@ -18,8 +18,15 @@ function accountStatus(name,onStatus) {
   const login=action(bili?'biliLink':'scanCode',bili?'person':'qr',()=>signIn(name));
   if (!bili) login.append(node('span',t('scanCode')));
   const manage=action('loginSaved','person',event=>{
-    if (bili) return modal(name,node('p',t('loginSaved')),forget);
-    itemMenu(event,[command('cloudPlaylists',()=>{if(sheet.open)sheet.close();privateList('cloudPlaylists');}),forget]);
+    const actions=[];
+    const nickname=sitePages[name]?.nickname;
+    if (nickname || bili) {
+      const identity=button(nickname || t('loginSaved'),()=>{});
+      identity.disabled=true;
+      actions.push(identity);
+    }
+    if (!bili) actions.push(command('cloudPlaylists',()=>{if(sheet.open)sheet.close();privateList('cloudPlaylists');}));
+    itemMenu(event,[...actions,forget]);
   });
   const line=group(status,manage,login);
   line.classList.add('siteIdentity');
@@ -545,7 +552,7 @@ function accountPage(kind,offset='') {
     if (kind==='followingUsers') {
       const {data:profile}=await platformRequest('biliProfile');
       if (!profile.isLogin || !validNumber(profile.mid)) throw Error();
-      return {title:t(kind),followed:true,...await followingPage(String(profile.mid),1)};
+      return {title:t(kind),nickname:cleanName(profile.uname||''),followed:true,...await followingPage(String(profile.mid),1)};
     }
     if (bili) {
       const {data}=await platformRequest('following',{type:'video',page:'1',offset});
@@ -565,7 +572,7 @@ function accountPage(kind,offset='') {
     if (!validNumber(uid)) throw Error();
     const result=await platformRequest('mine',{uid:String(uid),limit:'200',offset:offset||'0'});
     const items=parseCollections(result.playlist).map(e=>({...e,personal:true}));
-    return {items,title:t(kind),more:items.length && result.more && +offset<9800?
+    return {items,title:t(kind),nickname:cleanName(profile.profile?.nickname||''),more:items.length && result.more && +offset<9800?
       ()=>accountPage(kind,String(+offset+result.playlist.length)):null};
   },!!offset);
   sitePages[name].link=bili?biliHome:cloudHome;

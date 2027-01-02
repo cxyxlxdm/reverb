@@ -318,11 +318,11 @@ class MediaCell(Gtk.Button):
             cr.set_line_width(d['weight'])
             cr.set_line_cap(1)
             cr.set_line_join(1)
-            if d.get('musicAccount'):
+            if d.get('signedIn'):
                 color('accent')
                 cr.arc(12,12,8,0,2*pi)
                 cr.fill()
-                color('paper')
+                color('toolbar' if d['header'] else 'paper')
                 cr.arc(12,9,3,0,2*pi)
                 cr.fill()
                 cr.translate(12,15.5)

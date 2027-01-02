@@ -287,7 +287,8 @@ sealed partial class Reverb
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
     }
-    int Natural(JsonNode c) => Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
+    int Natural(JsonNode c) => Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(80,Measure(c)+24):
+        Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
         "media"=>Str(c,"role")=="symbol"?36:Str(c,"role")=="art"?52:160, "range" or "search"=>152,
         _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
     };
@@ -431,7 +432,7 @@ sealed partial class Reverb
                 if(type=="siteSearch") {
                     bool clear=list.Count>2 && Flag(list[2]!,"inSearch");
                     int firstAction=clear?3:2;
-                    var trailing=list.Skip(firstAction).Select(i=>Flag(i!,"musicAccount")?22:Str(i!,"role")=="symbol"?44:Natural(i!)).ToArray();
+                    var trailing=list.Skip(firstAction).Select(i=>Flag(i!,"signedIn")?22:Str(i!,"role")=="symbol"?44:Natural(i!)).ToArray();
                     int fieldWidth=Math.Max(110,width-trailing.Sum()-trailing.Length*10);
                     int inset=Flag(frame,"video")?3:8;
                     searchBox=new(x,y0,fieldWidth,28+2*inset);

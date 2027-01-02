@@ -381,7 +381,7 @@ sealed partial class Reverb
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };
                 using var fill=new SolidBrush(color);
-                if (Flag("musicAccount")) {
+                if (Flag("signedIn")) {
                     float scale=rect.Width/24f;
                     using var circle=new SolidBrush(accent);
                     using var face=new SolidBrush(BackColor);
