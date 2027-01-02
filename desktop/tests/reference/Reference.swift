@@ -188,6 +188,36 @@ enum Reference {
         try capture("preferences", SettingsView(), 520, 680)
         try capture("about", AboutView(), 520, 680)
         try capture("licenses", LicensesView(), 520, 680)
+        // Use only metadata. The live marker uses the same inert playback
+        // state as the mini player, without resolving a stream.
+        func directory(_ titles: [String]) -> [Station] {
+            titles.enumerated().map { i, name in
+                Station(id: "rb:fixture\(i)", name: name, url: "https://example.invalid/live\(i)",
+                        country: "CN", source: Station.sourceDirectory)
+            }
+        }
+        let results = directory(["城市电台", "城市之夜"])
+        let hot = directory(["晨间新闻", "声音漫游", "周末访谈"])
+        var saved = results[0]
+        saved.name = "城市之声"
+        saved.logo = "https://example.invalid/logo.png"
+        saved.group = "talk"
+        precondition(env.stations.add(saved) && !env.stations.seedStations().isEmpty)
+        try capture("radio-edit", RadioEditorView(existing: saved), 460, 344)
+        for (os, width, height) in sizes {
+            let reading = LibraryReading()
+            reading.radioQuery = "城市"
+            reading.radioResults = results
+            try capture(os + "-radio-search", RadioView(offlinePopular: hot)
+                .environment(\.libraryReading, reading), width-209, height)
+        }
+        let live = Episode(id: "live:" + saved.url, title: saved.name, description: "",
+                           audioUrl: saved.url, artworkUrl: saved.logo, podcastTitle: "直播",
+                           durationSec: 0, pubDate: "", feedUrl: "", isLive: true)
+        env.player.offlinePlayback(live, at: 0)
+        for (os, width, height) in sizes {
+            try capture(os + "-radio-home", RadioView(offlinePopular: hot), width-209, height-84)
+        }
         env.player.offlineQueue(songs)
         try capture("music-queue", MusicQueueSheet(), 480, 540)
         for (os, width, height) in sizes {

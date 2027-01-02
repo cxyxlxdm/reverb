@@ -41,6 +41,19 @@ extension BilibiliFollowSheet {
 }
 SWIFT
 # 仅替换临时副本的初始状态，复用正式视图的导航、滚动和布局。禁止访问实际账号。
+# Match the temporary Radio Browser directory in interaction.js. Skip the
+# launch task in this disposable source tree so no directory request can run.
+radio="$src/UI/RadioView.swift"
+sed -i '' '/^        \.task { await loadPopular() }$/d' "$radio"
+if grep -Fq '.task { await loadPopular() }' "$radio"; then exit 1; fi
+cat >>"$radio" <<'SWIFT'
+
+extension RadioView {
+    init(offlinePopular: [Station]) {
+        _popular = State(initialValue: offlinePopular)
+    }
+}
+SWIFT
 music="$src/UI/OnlineMusicView.swift"
 sed -i '' 's/@State private var cloud = MusicSearchState()/@State private var cloud = MusicSearchState(query: Reference.query, items: Reference.results)/;s/@State private var categories: \[NeteaseSource.Category\]?$/@State private var categories: [NeteaseSource.Category]? = Reference.tags/;s/@State private var expanded: Bool?$/@State private var expanded: Bool? = Reference.tags == nil ? nil : true/' "$music"
 # 离屏 NSHostingView 偶尔只滚动了指示器，正文仍停在首页。
