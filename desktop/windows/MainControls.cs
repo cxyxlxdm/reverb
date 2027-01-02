@@ -32,12 +32,33 @@ sealed partial class Reverb
         }
     }
 
+    sealed class CreditSwitch : CheckBox
+    {
+        public Color Accent;
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g=e.Graphics;
+            g.Clear(BackColor);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float unit=DeviceDpi/96f, x=Width-34*unit, y=(Height-18*unit)/2;
+            using var track=new Pen(Checked?Accent:Color.FromArgb(75,ForeColor),18*unit) {
+                StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round };
+            g.DrawLine(track,x+9*unit,y+9*unit,x+23*unit,y+9*unit);
+            g.FillEllipse(Brushes.White,x+(Checked?16:2)*unit,y+2*unit,14*unit,14*unit);
+            TextRenderer.DrawText(g,Text,Font,new Rectangle(0,0,Math.Max(1,(int)(x-6*unit)),Height),
+                ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,ClientRectangle);
+        }
+    }
+
     sealed class MainField(Control control, string kind)
     {
         public Control Widget { get; } = control;
         public string Kind { get; } = kind;
         public int Revision;
         public Font? Font;
+        public string? Face;
+        public bool Strong;
         public bool Tracking;
     }
 
@@ -71,7 +92,7 @@ sealed partial class Reverb
         } else if (kind == "label") {
             widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "check") {
-            widget = new CheckBox { UseMnemonic=false };
+            widget = spec.TryGetProperty("sharing",out _) ? new CreditSwitch() : new CheckBox { UseMnemonic=false };
         } else if (kind == "search") {
             TextBox editor=spec.TryGetProperty("inSearch",out _)?new SiteSearchBox():new TextBox();
             editor.Multiline=spec.GetProperty("multi").GetBoolean();
@@ -178,11 +199,14 @@ sealed partial class Reverb
                 int Read(string key) => item.GetProperty(key).GetInt32();
                 string TextOf(string key) => item.GetProperty(key).GetString()!;
                 bool selected = item.GetProperty("selected").GetBoolean();
-                var fontStyle = selected || item.GetProperty("strong").GetBoolean() ? FontStyle.Bold : FontStyle.Regular;
+                bool strong = selected && kind!="segment" || item.GetProperty("strong").GetBoolean();
+                string face = Face(TextOf("text"), strong);
                 int size = Math.Max(8, Px(Read("size")));
-                if (field.Font == null || field.Font.Size != size || field.Font.Style != fontStyle) {
+                if (field.Font == null || field.Font.Size != size || field.Face!=face || field.Strong!=strong) {
                     var old = field.Font;
-                    w.Font = field.Font = new Font(Font.FontFamily, size, fontStyle, GraphicsUnit.Pixel);
+                    field.Face=face;
+                    field.Strong=strong;
+                    w.Font = field.Font = Typeface(TextOf("text"),size,strong);
                     old?.Dispose();
                 }
                 w.Enabled = !item.GetProperty("disabled").GetBoolean();
@@ -198,6 +222,12 @@ sealed partial class Reverb
                 if (item.GetProperty("muted").GetBoolean()) w.ForeColor = Palette("muted");
                 if (kind=="button") w.ForeColor=accent;
                 if (item.GetProperty("primary").GetBoolean()) {w.ForeColor=Color.White;w.BackColor=Palette("fill");}
+                if (kind=="button" && item.TryGetProperty("sharing",out _) && !item.GetProperty("primary").GetBoolean()) {
+                    w.BackColor=Tint(3);
+                    w.ForeColor=ink;
+                    ((Button)w).FlatAppearance.BorderSize=1;
+                    ((Button)w).FlatAppearance.BorderColor=Tint(16);
+                }
                 int width = Px(Read("w")), height = Px(Read("h")), y = Px(Read("y"));
                 switch (w) {
                     case PictureBox picture:
@@ -210,6 +240,7 @@ sealed partial class Reverb
                         }
                         break;
                     case CheckBox check:
+                        if (check is CreditSwitch toggle) toggle.Accent=Palette("fill");
                         check.Text=TextOf("text");
                         check.Checked=item.GetProperty("checked").GetBoolean();
                         break;

@@ -8,6 +8,18 @@ sealed partial class Reverb
     sealed class Scene : Panel
     {
         public Scene() { DoubleBuffered=true; }
+        protected override void WndProc(ref Message m)
+        {
+            // Let the top-level window handle titlebar dragging, the system
+            // menu and double-click zoom. Interactive children retain hits.
+            if (m.Msg==0x84 && FindForm() is Reverb owner && owner.unifiedTitle &&
+                owner.frame!=null && owner.modal.IsEmpty &&
+                PointToClient(new Point((short)m.LParam.ToInt64(),(short)(m.LParam.ToInt64()>>16))).Y<owner.Px(52)) {
+                m.Result=-1;
+                return;
+            }
+            base.WndProc(ref m);
+        }
     }
 
     readonly VScrollBar scrollbar = new();
@@ -244,7 +256,7 @@ sealed partial class Reverb
     }
 
     int Measure(JsonNode c,int width=0) {
-        using var f=new Font(Font.FontFamily,Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")||Flag(c,"strong")?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+        using var f=Typeface(Str(c,"text"),Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")||Flag(c,"strong"));
         var flags=TextFormatFlags.NoPrefix | (width>0?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine);
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
@@ -284,13 +296,14 @@ sealed partial class Reverb
                 var nav=header[1]!.AsArray();
                 int n=Math.Clamp((w-440)/Math.Max(1,nav.Count),76,100),a=(w-nav.Count*n)/2;
                 for(int i=0;i<nav.Count;i++)Fixed(nav[i],a+i*n,12,n,28);
-                int lead=14;
+                int lead=unifiedTitle?90:14;
                 foreach(var c in header[0]!.AsArray()) {
                     int size=Str(c!,"kind")=="media"?36:Math.Max(24,a-lead-10);
                     Fixed(c,lead,7,size,36);lead+=size;
                 }
                 var tools=header[2]!.AsArray();
-                for(int i=0;i<tools.Count;i++)Fixed(tools[tools.Count-1-i],w-52-i*40,7,36,36);
+                int stride=Math.Min(30,(a-6)/Math.Max(1,tools.Count));
+                for(int i=0;i<tools.Count;i++)Fixed(tools[i],a+nav.Count*n+2+i*stride,11,stride,30);
                 for(int i=0;i<side.Count;i++)Fixed(side[i],10,64+(int)Math.Round(i*35.5),188,35);
                 var search=frame["search"]!.AsArray();
                 if(search.Count>0){Fixed(search[0],w/2-260,58,477,34);Fixed(search[1],w/2+219,58,40,34);y0+=50;}
@@ -428,10 +441,11 @@ sealed partial class Reverb
                 if(video)rh=Math.Max(42,Num(c,"size")*2+16);
                 int gap=numbered || video?0:isPlayer?5:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
+                if(sharing && Str(c,"kind")=="check")widths[0]=Math.Min(width,Measure(c)+50);
                 if(numbered)Array.Fill(widths,40);
                 if(video)Array.Fill(widths,32);
-                if(type=="single")widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?(sharing?228:300):width;
-                else if(type!="center") {
+                if(type=="single" && !(sharing && Str(c,"kind")=="check"))widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?(sharing?228:300):width;
+                else if(type!="center" && type!="single") {
                     int flex=Array.FindIndex(list.ToArray(),i=>Str(i!,"kind")=="search"||Str(i!,"role")=="row");
                     if(Str(c,"role")=="symbol"&&list.Count>1)flex=1;
                     flex=Math.Max(0,flex);
@@ -449,6 +463,7 @@ sealed partial class Reverb
                 }
                 y+=rh+(numbered || video?0:isPlayer?3:type=="line"?1:12);
             }
+            WindowButtons(frame);
             requested.IntersectWith(cells.Select(row=>Num(row.Cell,"id")));
             frame["center"]=0;
             top=Math.Clamp(top,0,Math.Max(0,y+pad-clip.Height));

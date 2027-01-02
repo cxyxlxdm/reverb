@@ -8,7 +8,7 @@ import cairo
 import gi
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gtk, Gdk, Pango, PangoCairo, GLib
-from media_controls import Artwork, MediaCell, rounded
+from media_controls import Artwork, MediaCell, rounded, typeface
 
 
 def window_motion(window):
@@ -97,10 +97,8 @@ def paint_picture(ctx, item, w, h, artwork):
         layout.set_text(value, -1)
         if center:
             layout.set_alignment(Pango.Alignment.CENTER)
-        font = Pango.FontDescription("sans bold" if bold else "sans")
         for pt in range(size, (minimum or size)-1, -1):
-            font.set_absolute_size(pt*Pango.SCALE)
-            layout.set_font_description(font)
+            layout.set_font_description(typeface(pt, bold))
             if layout.get_pixel_size()[1] <= height:
                 break
         layout.set_height(height*Pango.SCALE)
@@ -220,6 +218,61 @@ class MainControls(Gtk.Overlay):
         signal = settings.connect("notify::gtk-enable-animations", self.motion_setting)
         self.connect("destroy", lambda *_: settings.disconnect(signal))
 
+    def attach_titlebar(self, window):
+        self.window_buttons = []
+        if "highcontrast" in Gtk.Settings.get_default().get_property("gtk-theme-name").lower():
+            return
+        # Client-side decorations keep the compositor's resize handles and
+        # shadow. The actual title and navigation live in the same 52 px.
+        window.set_titlebar(Gtk.Box())
+        self.hover_buttons = False
+
+        def hover(_, event):
+            self.hover_buttons = event.type == Gdk.EventType.ENTER_NOTIFY
+            for button in self.window_buttons:
+                button.queue_draw()
+
+        def paint(button, cr, index):
+            rgb = [(255,95,87),(255,189,46),(40,200,64)][index]
+            cr.arc(10,10,6,0,math.tau)
+            cr.set_source_rgb(*(c/255 for c in rgb))
+            cr.fill_preserve()
+            cr.set_line_width(.75)
+            cr.set_source_rgba(0,0,0,.14)
+            cr.stroke()
+            if self.hover_buttons or button.has_visible_focus():
+                cr.set_source_rgba(0,0,0,.65)
+                cr.set_line_width(1.3)
+                if index == 0:
+                    cr.move_to(7,7); cr.line_to(13,13)
+                    cr.move_to(13,7); cr.line_to(7,13)
+                else:
+                    cr.move_to(6,10); cr.line_to(14,10)
+                    if index == 2:
+                        cr.move_to(10,6); cr.line_to(10,14)
+                cr.stroke()
+            return True
+
+        css = Gtk.CssProvider()
+        css.load_from_data(b"button { min-width:0; min-height:0; padding:0; border:0; }")
+        for i, action in enumerate((window.close, window.iconify, self.zoom_window)):
+            button = Gtk.Button()
+            button.bounds = (16+i*20,16,20,20)
+            button.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            button.connect("draw", paint, i)
+            button.connect("enter-notify-event", hover)
+            button.connect("leave-notify-event", hover)
+            button.connect("clicked", lambda _, fn=action: fn())
+            self.window_buttons.append(button)
+            self.add_overlay(button)
+
+    def zoom_window(self):
+        window = self.get_toplevel()
+        if window.is_maximized():
+            window.unmaximize()
+        else:
+            window.maximize()
+
     def motion_setting(self, settings, _):
         self.reduced = not settings.get_property("gtk-enable-animations")
         if self.reduced:
@@ -231,6 +284,15 @@ class MainControls(Gtk.Overlay):
             self.layout()
 
     def outside(self, _, e):
+        if self.spec and not self.spec['modal'] and e.y<52 and self.window_buttons:
+            window = self.get_toplevel()
+            if e.button==1 and e.type==Gdk.EventType.DOUBLE_BUTTON_PRESS:
+                self.zoom_window()
+            elif e.button==1:
+                window.begin_move_drag(1,int(e.x_root),int(e.y_root),e.time)
+            elif e.button==3:
+                window.get_window().show_window_menu(e)
+            return True
         if self.spec and self.spec['modal'] and not self.inside(e.x, e.y, self.box):
             self.send(dict(id=0, event="escape"))
 
@@ -478,10 +540,7 @@ class MainControls(Gtk.Overlay):
 
     def measure(self, c, width=0):
         layout=self.create_pango_layout(c['text'])
-        font=Pango.FontDescription.from_string('Inter, Noto Sans, Noto Sans CJK SC, Sans')
-        if c['strong'] or c['selected']:font.set_weight(Pango.Weight.SEMIBOLD)
-        font.set_absolute_size(c['size']*Pango.SCALE)
-        layout.set_font_description(font)
+        layout.set_font_description(typeface(c['size'], c['strong'] or c['selected']))
         if width:
             layout.set_width(width*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
@@ -511,6 +570,10 @@ class MainControls(Gtk.Overlay):
         if s['video']:width=w-self.left-32
         x=(w+self.left-width)//2
         pad=0 if s["music"] else 24
+        for i,button in enumerate(self.window_buttons):
+            button.set_visible(not s['modal'])
+            key=3 if i==2 and self.get_toplevel().is_maximized() else i
+            button.get_accessible().set_name(s['windowLabels'][key])
         sharing=s['posterSheet']
         player=s['modal']=='playerWindow'
         if s['modal']:
@@ -529,12 +592,13 @@ class MainControls(Gtk.Overlay):
             n=min(100, max(76,(w-440)//max(1,len(nav))))
             a=(w-len(nav)*n)//2
             for i,c in enumerate(nav):self.fixed.append((c,a+i*n,12,n,28))
-            left=14
+            left=90 if self.window_buttons else 14
             for c in heading:
                 size=36 if c["kind"]=="media" else max(24,a-left-10)
                 self.fixed.append((c,left,7,size,36))
                 left+=size
-            for i,c in enumerate(reversed(tools)):self.fixed.append((c,w-52-40*i,7,36,36))
+            stride=min(30,(a-6)//max(1,len(tools)))
+            for i,c in enumerate(tools):self.fixed.append((c,a+len(nav)*n+2+i*stride,11,stride,30))
             for i,c in enumerate(s['side']):self.fixed.append((c,10,64+round(35.5*i),188,35))
             if s['search']:
                 self.fixed.extend([(s['search'][0],w//2-260,58,477,34),(s['search'][1],w//2+219,58,40,34)])
@@ -668,6 +732,7 @@ class MainControls(Gtk.Overlay):
             avail=width-gap*(len(cells)-1)
             if t=='single':
                 widths=[rh if c.get('role')=='art' else (228 if sharing else 300) if c['kind']=='picture' else width]
+                if sharing and c['kind']=='check':widths=[min(width,self.measure(c)[0]+56)]
             elif t!='center':
                 flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
                 if c.get('role')=='symbol' and len(cells)>1 and cells[1]['kind']!='media':flex=1
@@ -767,6 +832,15 @@ class MainControls(Gtk.Overlay):
         elif kind == "picture":
             widget = Gtk.DrawingArea()
             widget.connect("draw",lambda w,cr:paint_picture(cr,w.item,w.get_allocated_width(),w.get_allocated_height(),self.artwork))
+        elif kind == "check" and item.get("sharing"):
+            widget = Gtk.Box(spacing=8)
+            widget.caption = Gtk.Button(relief=Gtk.ReliefStyle.NONE, can_focus=False)
+            widget.toggle = Gtk.Switch(valign=Gtk.Align.CENTER)
+            widget.pack_start(widget.caption,True,True,0)
+            widget.pack_end(widget.toggle,False,False,0)
+            widget.caption.connect("clicked", lambda *_: send("click"))
+            widget.toggle.connect("notify::active", lambda *_: send("click"))
+            widget.toggle.connect("key-press-event",self.key,send)
         elif kind == "check":
             widget = Gtk.CheckButton.new_with_label(item["text"])
             widget.get_child().set_ellipsize(Pango.EllipsizeMode.END)
@@ -829,6 +903,9 @@ class MainControls(Gtk.Overlay):
         widget.revision = 0
         widget.style_key = None
         widget.css = Gtk.CssProvider()
+        if kind=="check" and item.get("sharing"):
+            for child in (widget.caption,widget.toggle):
+                child.get_style_context().add_provider(widget.css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         if kind in ("media","side"):
             widget.css.load_from_data(b"button { padding:0; border:0; min-width:0; min-height:0; }")
         widget.get_style_context().add_provider(widget.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -869,7 +946,11 @@ class MainControls(Gtk.Overlay):
         if kind == "label":
             w.set_ellipsize(Pango.EllipsizeMode.NONE if item["wrap"] else Pango.EllipsizeMode.END)
             w.set_text(item["text"])
-        if kind in ("segment","music","button","check"):
+        if kind=="check" and item.get("sharing"):
+            w.caption.set_label(item["text"])
+            w.toggle.set_active(item["checked"])
+            w.toggle.get_accessible().set_name(item["text"])
+        elif kind in ("segment","music","button","check"):
             if w.get_label()!=item["text"]:w.set_label(item["text"])
             if kind=="check":w.set_active(item["checked"])
         if kind=="search" and item["multi"]:
@@ -910,13 +991,19 @@ class MainControls(Gtk.Overlay):
         if item["muted"]:fg=spec["muted"]
         if kind=="button":fg=spec["accent"]
         if item["primary"]:bg,fg=spec["fill"],"white"
-        weight = 600 if selected or item["strong"] else 400
+        weight = 600 if selected and kind!="segment" or item["strong"] else 400
         css = f"""* {{font-family:Inter,"Noto Sans","Noto Sans CJK SC",sans-serif;font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;
           min-height:0;min-width:0;background:{bg};color:{fg};box-shadow:none;border:0;
           border-radius:6px;text-shadow:none;}}
           button:hover {{background:mix({bg},{fg},0.06);}}
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
-        if kind == 'check':
+        if kind=="button" and item.get("sharing") and not item["primary"]:
+            css+=f"button {{color:{spec['ink']};background:mix({bg},{spec['ink']},.04);border:1px solid alpha({spec['ink']},.15);}}"
+        if kind=="check" and item.get("sharing"):
+            css=f"""button {{min-height:0; padding:0; background:none; border:0; color:{fg}; font-size:{item['size']}px;}}
+                    switch {{min-width:34px; min-height:18px; border-radius:12px;}}
+                    switch:checked {{background:{spec['fill']};}}"""
+        elif kind == 'check':
             css = f"checkbutton {{color:{fg};font-size:{item['size']}px;padding:0;}}"
         if kind == "range":
             css = f"""scale {{padding:0 8px;background:{bg};min-height:16px;}}

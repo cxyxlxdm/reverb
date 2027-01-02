@@ -89,7 +89,8 @@ function describe(el,kind){
   const selected=has('active'),current=has('current');
   // Logical sizes follow the Mac title, headline, body, subheadline and caption styles.
   const scale=palette().scale;
-  const size=Math.round(scale*({H1:22,H2:17,H3:15,SMALL:11}[tag]||
+  const size=Math.round(scale*(el.closest('#heading')?15:el.closest('.posterSheet')?13:
+    {H1:22,H2:17,H3:15,SMALL:11}[tag]||
     (has('cue')?16:el.closest('.pages')?12:13)));
   const item={id,label,size,selected,current,wrap:tag==='P',header:!!el.closest('header'),disabled:!!el.disabled,focus:focusId===id,
     primary:has('primary'),text,action:el.dataset.action||el.id||'',strong:/^(H\d|STRONG)$/.test(tag)||!!el.closest('.musicTabs button'),muted:tag==='SMALL'||tag==='P'};
@@ -153,6 +154,10 @@ function describe(el,kind){
     revision:el.revision||0,limit:el.maxLength>0?el.maxLength:8192});
   else if(el.qr||el.poster)Object.assign(item,{kind:'picture',qr:el.qr,poster:el.poster});
   else item.kind=kind||(tag==='BUTTON'?(el.closest('.musicTabs')?'music':el.closest('.segments,.musicPages,.pages')?'segment':'button'):'label');
+  if(el.closest('.posterSheet')){
+    item.sharing=true;
+    if(item.kind==='check')item.label=item.text;
+  }
   if(!item.text)item.text=label;
   if(el.matches('.stampCover'))item.large=true;
   if(el.matches('.episode')&&el.closest('.line')&&!current&&!item.resume&&item.art)delete item.strokes;
@@ -216,7 +221,8 @@ function renderNative(){
   if(!body.some(row=>row.type==='lyrics'))lyricToken='';
   const notice=$('#notice');
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
-  const frame={...palette(),posterSheet:!!panel?.classList.contains('posterSheet'),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
+  const frame={...palette(),windowLabels:['close','minimizeWindow','maximizeWindow','restoreWindow'].map(key=>t(key)),
+    posterSheet:!!panel?.classList.contains('posterSheet'),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
     page:[tab,view,content.dataset.page,section,section==='music'?musicTab:'',panel?.id,view==='player'?playerTab:''].join('/'),
     pager:activePager?activePager.pages.indexOf(activePager.selected):-1,playing:!!audio&&!audio.paused,
     header:panel?[]:[fields($('#heading')),fields($('nav'),'segment'),

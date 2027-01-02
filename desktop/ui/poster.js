@@ -152,8 +152,23 @@ function sharePoster(entry,quote='',at,lyrics=false) {
       feedback(value==='ok'?'clipboardDone':'storage');
     } catch {feedback('storage');}
   }
+  let sharing=false;
+  async function share(image) {
+    if (sharing) return;
+    sharing=true;
+    try {
+      const data=canvas.poster;
+      const result=await call('share',JSON.stringify({title:t(image?'shareImage':'shareText'),
+        ...(image?{poster:data}:{text:posterCaption(entry,data)})}));
+      if (result!=='ok' && result!=='cancel') feedback('shareUnavailable');
+    } catch {feedback('shareUnavailable');}
+    finally {sharing=false;}
+  }
+  const more=action('moreActions','moreActions',()=>itemMenu({
+    currentTarget:more,preventDefault(){}
+  },[command('copyCaption',()=>copy(false)),command('copyImage',()=>copy(true))]));
   modal(title,canvas,caption,
-    group(saveImage,command('copyCaption',()=>copy(false)),command('copyImage',()=>copy(true),'primary')));
+    group(saveImage,command('shareText',()=>share(false)),command('shareImage',()=>share(true),'primary')));
   sheet.classList.add('posterSheet');
-  sheet.firstChild.replaceChildren(heading,command('done',()=>sheet.close()));
+  sheet.firstChild.replaceChildren(heading,more,command('done',()=>sheet.close()));
 }

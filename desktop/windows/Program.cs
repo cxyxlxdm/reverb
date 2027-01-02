@@ -217,6 +217,9 @@ sealed partial class Reverb : Form
                 case "xml":
                     value = await Task.Run(()=>ParseXml(data));
                     break;
+                case "share" when consent:
+                    value = await ShowShare(data);
+                    break;
                 case "copyCaption" when consent:
                     Clipboard.SetText(data);
                     value="ok";

@@ -12,6 +12,14 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo, Atk
 UI = Path(__file__).resolve().parent / 'ui'
 
 
+def typeface(size, bold=False):
+    # One fallback order and weight for measurement, lists and poster exports.
+    font = Pango.FontDescription.from_string("Inter, Noto Sans, Noto Sans CJK SC, Sans")
+    font.set_absolute_size(size*Pango.SCALE)
+    font.set_weight(Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL)
+    return font
+
+
 class Artwork:
     def __init__(self):
         self.local = {key: GdkPixbuf.Pixbuf.new_from_file_at_scale(str(UI / name), 640, 640, True)
@@ -180,10 +188,7 @@ class MediaCell(Gtk.Button):
             if width < 1 or height < 1:
                 return
             layout = self.create_pango_layout(value)
-            font = Pango.FontDescription.from_string('Inter, Noto Sans, Noto Sans CJK SC, Sans')
-            font.set_absolute_size(size*Pango.SCALE)
-            font.set_weight(Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL)
-            layout.set_font_description(font)
+            layout.set_font_description(typeface(size, bold))
             if underline:
                 attrs = Pango.AttrList()
                 attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))

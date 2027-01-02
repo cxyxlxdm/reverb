@@ -1,5 +1,7 @@
 #!/usr/bin/python3
 import base64
+import tempfile
+import time
 import subprocess
 import threading
 import queue
@@ -27,7 +29,7 @@ from offline import Offline
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 from preferences import Preferences
 from controls import MainControls, poster, window_motion
 from desktop_widget import DesktopWidget
@@ -158,6 +160,7 @@ class Reverb:
         self.window.connect("destroy", Gtk.main_quit)
         self.view = self.main_controls = MainControls(self.control_event, self.post)
         self.window.add(self.view)
+        self.view.attach_titlebar(self.window)
         self.window.connect("key-press-event", self.view.hotkey)
         self.playback = Playback(UI, media_file)
         self.accounts = Sessions(HOME)
@@ -356,6 +359,42 @@ class Reverb:
         finally:
             dialog.destroy()
 
+    def share(self, item):
+        # Let the desktop choose the handler. Create a private file only
+        # after confirmation, never launch the default app on cancel.
+        image = "poster" in item
+        dialog = Gtk.AppChooserDialog.new_for_content_type(
+            self.window, Gtk.DialogFlags.MODAL | Gtk.DialogFlags.DESTROY_WITH_PARENT,
+            "image/png" if image else "text/plain")
+        dialog.set_title(item["title"])
+        try:
+            if dialog.run() != Gtk.ResponseType.OK:
+                return "cancel"
+            app = dialog.get_app_info()
+        finally:
+            dialog.destroy()
+        if not app or not self.consent:
+            return "unavailable"
+        data = (base64.b64decode(poster(item["poster"], self.main_controls.artwork))
+                if image else item["text"].encode("utf-8"))
+        root = Path(GLib.get_user_runtime_dir()) / "reverb-share"
+        root.mkdir(mode=0o700, exist_ok=True)
+        for old in root.glob("reverb-*"):
+            if old.is_file() and time.time() - old.stat().st_mtime > 3600:
+                old.unlink(missing_ok=True)
+        with tempfile.NamedTemporaryFile(dir=root, prefix="reverb-", suffix=".png" if image else ".txt",
+                                         delete=False) as out:
+            path = Path(out.name)
+            out.write(data)
+        try:
+            context = self.window.get_display().get_app_launch_context()
+            app.launch([Gio.File.new_for_path(str(path))], context)
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        GLib.timeout_add_seconds(3600, lambda: path.unlink(missing_ok=True))
+        return "ok"
+
     def message(self, req):
         if req["op"] == "frame":
             frame = json.loads(req["data"])
@@ -415,6 +454,8 @@ class Reverb:
                 clipboard.set_text(data, -1)
                 clipboard.store()
                 return self.reply(ident, "ok")
+            if op == "share":
+                return self.reply(ident, self.share(json.loads(data)))
             if op in ("poster", "copyPoster"):
                 return self.reply(ident, poster(json.loads(data), self.main_controls.artwork, op == "copyPoster"))
             if op == "contextMenu":

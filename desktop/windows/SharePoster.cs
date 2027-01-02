@@ -36,7 +36,7 @@ sealed partial class Reverb
             using var format=new StringFormat { Trimming=StringTrimming.EllipsisCharacter,
                 Alignment=centered?StringAlignment.Center:StringAlignment.Near, LineAlignment=StringAlignment.Center };
             for (int pt=size;pt>=Math.Max(1,minimum);pt--) {
-                using var font=new Font(Font.FontFamily,pt,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+                using var font=Typeface(text,pt,bold);
                 if (minimum>0 && pt>minimum && g.MeasureString(text,font,w,format).Height>h) continue;
                 g.DrawString(text,font,color,new RectangleF(x,y,w,h),format);
                 return;

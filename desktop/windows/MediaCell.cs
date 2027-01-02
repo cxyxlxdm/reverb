@@ -222,9 +222,7 @@ sealed partial class Reverb
             bool titleFocus=role=="row" && Flag("bar") && Focused && ShowFocusCues;
             void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false,bool underline=false)
             {
-                var style=bold?FontStyle.Bold:FontStyle.Regular;
-                if(underline)style|=FontStyle.Underline;
-                using var font=new Font(Font.FontFamily,size,style,GraphicsUnit.Pixel);
+                using var font=Typeface(text,size,bold,underline);
                 using var brush=new SolidBrush(color);
                 using var format=new StringFormat {
                     LineAlignment=StringAlignment.Center,

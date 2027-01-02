@@ -104,7 +104,8 @@ def exercise_controls(pid, media=False):
             elif not media:
                 # Border and caption height differ on the two Windows runners.
                 # Get the topmost button row, independent of the media rows below.
-                buttons.append((rect.top, rect.left, hwnd))
+                if rect.right-rect.left >= 65:
+                    buttons.append((rect.top, rect.left, hwnd))
         return True
     user.EnumChildWindows(w.HWND(window), visit, 0)
     user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]

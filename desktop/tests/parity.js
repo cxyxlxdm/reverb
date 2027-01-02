@@ -90,12 +90,22 @@
       const canvas=$('canvas.poster');
       await wait(()=>canvas?.dataset.native==='picture','native-preview');
       await wait(()=>$('#sheet [data-action=done]')?.dataset.native==='button' &&
-        $('#sheet [data-action=copyImage]')?.dataset.native==='button','native-poster-actions');
+        $('#sheet [data-action=shareImage]')?.dataset.native==='button','native-poster-actions');
       const data=canvas.poster,caption=posterCaption(song,data);
       check(data.layout===(lyrics?'lyrics':'song') && data.code.length>20 && caption.endsWith(shareHome),'brand');
       check(caption.includes('music.163.com/#/song?id=201') && !caption.includes('private-test-marker'),'public-song');
       check(!posterCaption({...song,media:'file:///private'},data).includes('163.com'),'mismatched-id');
       check(posterCaption(siteItem('video','BV1111111111','test',{part:2}),data).includes('?p=2'),'video-part');
+      const handle=call,shares=[];
+      call=async(op,payload)=>{
+        if(op==='share'){shares.push(JSON.parse(payload));return 'cancel';}
+        return handle(op,payload);
+      };
+      await $('#sheet [data-action=shareText]').onclick();
+      await $('#sheet [data-action=shareImage]').onclick();
+      check(shares.length===2 && shares[0].text===caption && !shares[0].poster &&
+        !shares[1].text && shares[1].poster.title===data.title && sheet.open,'share-cancel');
+      call=handle;
       const png=await call('poster',JSON.stringify(data));
       check(png.startsWith('iVBOR'),'render');
       if(process.env.GITHUB_ACTIONS){
