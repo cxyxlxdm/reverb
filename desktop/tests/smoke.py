@@ -624,3 +624,10 @@ if __name__ == "__main__":
             run(app, stage)
             if os.getenv("GITHUB_ACTIONS") and stage.startswith("poster-"):
                 shutil.copyfile(profile / (stage + ".png"), BASE / "build" / (stage + "-export.png"))
+
+        checks = (BASE / "tests/destinations.js").read_text(encoding="utf8")
+        for stage in ("bili-search", "bili-creator", "bili-parts", "music-recommended", "music-cloud",
+                      "music-search", "music-lists", "music-mine"):
+            test = checks.replace("DESTINATION_STAGE", stage)
+            (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
+            run(app, stage)

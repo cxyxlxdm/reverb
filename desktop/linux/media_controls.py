@@ -274,13 +274,20 @@ class MediaCell(Gtk.Button):
             text(d['duration'],(w-55,0,55,h),small,'muted',False,True)
         if self.pic:
             self.paint_cover(cr, d, color, text)
-        if d.get('video'):
+        if d.get('destination'):
+            color('muted',.75)
+            cr.set_line_width(1.6)
+            cr.move_to(w-12,h/2-5)
+            cr.line_to(w-7,h/2)
+            cr.line_to(w-12,h/2+5)
+            cr.stroke()
+        if d.get('video') or d.get('destination'):
             color('ink',.12)
             cr.rectangle(0,h-1,w,1)
             cr.fill()
         for line in d['lines']:
             text(line['text'],line['rect'],line['size'],'muted' if line['sub'] else
-                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d and not d.get('video'),underline=title_focus and not line['sub'])
+                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d and not d.get('video') and not d.get('destination'),underline=title_focus and not line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']
             pad = 27 if d['picking'] else 8

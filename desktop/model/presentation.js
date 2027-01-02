@@ -95,6 +95,7 @@ function describe(el,kind){
   const item={id,label,size,selected,current,wrap:tag==='P',header:!!el.closest('header'),disabled:!!el.disabled,focus:focusId===id,
     primary:has('primary'),text,action:el.dataset.action||el.id||'',strong:/^(H\d|STRONG)$/.test(tag)||!!el.closest('.musicTabs button'),muted:tag==='SMALL'||tag==='P'};
   bound.set(id,el);
+  if (el.onappear) item.onAppear=true;
   const numbered=el.dataset.trackNumber;
   const video=el.dataset.author!==undefined && !el.closest('.siteHeadline');
   if(video)icon=null;
@@ -130,6 +131,10 @@ function describe(el,kind){
       item.duration=el.dataset.duration;
       item.lines[1].text=el.dataset.artist;
     }
+    if(el.dataset.destination){
+      item.destination=el.dataset.destination;
+      item.context=true;
+    }
     if(video){
       item.video=true;
       item.lines[0].size=Math.round(12*scale);
@@ -137,7 +142,7 @@ function describe(el,kind){
     }
     if(art&&!numbered&&!video){
       item.art=art.classList.contains('recordArt')?'record':art.dataset.art||'fallback';
-      item.radius=role==='tile'?14:has('stampCover')?22:8;
+      item.radius=item.destination==='playlist'?10:role==='tile'?14:has('stampCover')?22:8;
       if(art.pendingArtwork)item.needsArt=true;
     }
     if(badge&&!badge.hidden){item.badge=badge.children.filter(c=>!c.hidden).map(c=>c.textContent);item.ratio=el.chapterProgress||0;}
@@ -222,7 +227,7 @@ function renderNative(){
   const notice=$('#notice');
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
   const frame={...palette(),windowLabels:windowLabels(),
-    posterSheet:!!panel?.classList.contains('posterSheet'),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
+    trackLists:!!panel?.classList.contains('trackLists'),posterSheet:!!panel?.classList.contains('posterSheet'),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
     page:[tab,view,content.dataset.page,section,section==='music'?musicTab:'',panel?.id,view==='player'?playerTab:''].join('/'),
     pager:activePager?activePager.pages.indexOf(activePager.selected):-1,playing:!!audio&&!audio.paused,
     header:panel?[]:[fields($('#heading')),fields($('nav'),'segment'),
@@ -230,6 +235,7 @@ function renderNative(){
     side:panel||innerWidth<960?[]:fields(aside,'side'),search:panel||$('form').hidden?[]:[$('#query'),$('#add')].map(c=>describe(c)),
     footer:panel||foot.hidden?[]:['#seek','#artwork','.track','#back','#play','#next','#lineup','#dismiss'].map(q=>describe($(q))),
     body,center:centerId,restore:page.restore??(!panel?main.restore:undefined)};
+  if(frame.video)frame.searchFill=frame.paper;
   centerId=focusId=0;
   delete page.restore;if(!panel)delete main.restore;
   const text=JSON.stringify(frame);
@@ -279,6 +285,7 @@ function receive({id,value,control,preference,viewport,mounted}){
     return;
   }
   if(!el?.isConnected||el.disabled)return;
+  if(event==='appeared')return el.onappear?.();
   if(event==='art')return fetchCover(el);
   if((event==='click'||event==='context') && el.id==='musicSource'){
     return itemMenu({currentTarget:el,preventDefault(){}},el.children.map((option,i)=>

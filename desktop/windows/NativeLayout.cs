@@ -286,10 +286,10 @@ sealed partial class Reverb
             if(Flag(frame,"video")){width=w-leftWidth-32;x=leftWidth+16;}
             isPlayer=Str(frame,"modal")=="playerWindow";
             void Fixed(JsonNode? c,int a,int b,int cw,int ch)=>cells.Add((c!,new(a,b,cw,ch),true));
-            bool sharing=Flag(frame,"posterSheet");
+            bool sharing=Flag(frame,"posterSheet"),assigning=Flag(frame,"trackLists");
             if(Str(frame,"modal")!="") {
-                width=Math.Min(w-32,sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
-                int height=Math.Min(h-24,sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
+                width=Math.Min(w-32,assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
+                int height=Math.Min(h-24,assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
                 modal=new((w-width)/2,(h-height)/2,width,height);
                 y0=modal.Y+12;bottom=modal.Bottom-12;x=modal.X+18;width-=36;pad=0;
             } else {
@@ -318,6 +318,7 @@ sealed partial class Reverb
                     for(int i=3;i<foot.Count;i++)Fixed(foot[i],w-228+(i-3)*45,mid-19,45,38);
                 }
             }
+            if(assigning)bottom-=48;
             clip=new(x,y0,width,Math.Max(1,bottom-y0));
             int y=pad;
             var rows=frame["body"]!.AsArray();
@@ -327,6 +328,17 @@ sealed partial class Reverb
                 var list=row!["cells"]!.AsArray();
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
+                if(assigning && Str(list[0]!,"action")=="done"){
+                    Fixed(list[0],x,bottom+10,width,34);
+                    continue;
+                }
+                if(assigning && list.Count==2 && (Str(list[1]!,"action") is "close" or "moreActions")){
+                    Fixed(list[0],x,y0,width-36,34);
+                    Fixed(list[1],x+width-32,y0,32,34);
+                    y0+=36;
+                    clip=new(x,y0,width,Math.Max(1,bottom-y0));
+                    continue;
+                }
                 if(stackShare && type=="center") {
                     int actionWidth=Math.Min(width,list.Max(button=>Natural(button!)));
                     foreach(var button in list) {
@@ -388,16 +400,17 @@ sealed partial class Reverb
                     int firstAction=clear?3:2;
                     var trailing=list.Skip(firstAction).Select(i=>Flag(i!,"musicAccount")?22:Str(i!,"role")=="symbol"?44:Natural(i!)).ToArray();
                     int fieldWidth=Math.Max(110,width-trailing.Sum()-trailing.Length*10);
-                    searchBox=new(x,y0,fieldWidth,44);
-                    Fixed(list[0],x+8,y0+8,28,28);
-                    Fixed(list[1],x+42,y0+8,fieldWidth-(clear?80:54),28);
-                    if(clear)Fixed(list[2],x+fieldWidth-36,y0+8,28,28);
+                    int inset=Flag(frame,"video")?3:8;
+                    searchBox=new(x,y0,fieldWidth,28+2*inset);
+                    Fixed(list[0],x+inset,y0+inset,28,28);
+                    Fixed(list[1],x+34+inset,y0+inset,fieldWidth-(clear?80:54),28);
+                    if(clear)Fixed(list[2],x+fieldWidth-28-inset,y0+inset,28,28);
                     int accountX=x+fieldWidth;
                     for(int i=0;i<trailing.Length;i++){
                         Fixed(list[i+firstAction],accountX+10,y0,trailing[i],44);
                         accountX+=trailing[i]+10;
                     }
-                    y0+=64;
+                    y0+=Flag(frame,"video")?46:64;
                     clip=new(x,y0,width,Math.Max(1,bottom-y0));
                     continue;
                 }
@@ -452,6 +465,9 @@ sealed partial class Reverb
                 bool numbered=c["number"]!=null;
                 if(numbered)rh=Math.Max(54,Num(c,"size")*2+28);
                 if(Str(c,"role")=="disclosure")rh=44;
+                bool isDestination=c["destination"]!=null;
+                if(isDestination)rh=Str(c,"destination") switch {"playlist"=>76,"personal"=>60,_=>44};
+                if(assigning && Str(c,"kind")=="check")rh=38;
                 bool video=Flag(c,"video");
                 if(video)rh=Math.Max(42,Num(c,"size")*2+16);
                 int gap=numbered || video?0:isPlayer?5:9,avail=Math.Max(1,width-gap*(list.Count-1));
@@ -476,7 +492,7 @@ sealed partial class Reverb
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
-                y+=rh+(numbered || video?0:isPlayer?3:type=="line"?1:12);
+                y+=rh+(numbered || video || isDestination?0:isPlayer?3:type=="line"?1:12);
             }
             WindowButtons(frame);
             requested.IntersectWith(cells.Select(row=>Num(row.Cell,"id")));
@@ -508,7 +524,8 @@ sealed partial class Reverb
             if(Str(d,"kind")=="music"&&Flag(d,"selected"))underline=new(r.X+6,r.Bottom,r.Width-12,3);
             if(Flag(d,"large"))wave=new(r.X-r.Width/7,r.Y,r.Width*9/7,r.Height);
             if(Str(d,"kind") is "media" or "side")MediaRects(d,r.Width,r.Height);
-            if(Flag(d,"needsArt") && requested.Add(Num(d,"id")))Post(new{control=new{id=Num(d,"id"),@event="art"}});
+            if((Flag(d,"needsArt") || Flag(d,"onAppear")) && requested.Add(Num(d,"id")))
+                Post(new{control=new{id=Num(d,"id"),@event=Flag(d,"onAppear")?"appeared":"art"}});
             visible.Add(d);
         }
         foreach(var (c,rect,fixedCell) in cells) {
@@ -542,18 +559,23 @@ sealed partial class Reverb
             if(Str(d,"role")=="sidebar"){x=6;size=19;}
             if(Str(d,"role")=="source"){x=1;size=16;}
             if(d["number"]!=null){x=0;size=16;}
+            if(Str(d,"destination")=="personal"){x=0;size=30;}
             d["symbol"]=new JsonArray(x,(h-size)/2,size,size);
-            lead=30;
+            lead=d["destination"]!=null?size+12:30;
         }
         if(d["art"]!=null){
-            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(46,h);
+            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(Str(d,"destination")=="playlist"?60:46,h);
             d["image"]=new JsonArray(lead,tile?0:(h-side)/2,side,side);
             d["radius"]=Math.Min(Num(d,"radius"),side/2);
             lead+=side+12;
         }
         int index=0;
         foreach(var line in d["lines"]!.AsArray()){
-            if(Flag(d,"video")){
+            if(d["destination"]!=null){
+                int step=Math.Max(19,Num(d,"size")+5);
+                int start=(h-step*d["lines"]!.AsArray().Count)/2;
+                line!["rect"]=new JsonArray(lead,start+index*step,Math.Max(1,w-lead-26),step);
+            } else if(Flag(d,"video")){
                 int byline=Math.Min(220,w/3);
                 line!["rect"]=index==0?new JsonArray(0,1,w-byline-10,h-3):new JsonArray(w-byline,(h-20)/2,byline,20);
             } else if(d["number"]!=null) {
@@ -605,9 +627,14 @@ sealed partial class Reverb
                 var previous=g.PixelOffsetMode;
                 g.PixelOffsetMode=PixelOffsetMode.Half;
                 var field=ScaleRect(searchBox);
-                using var shape=MediaCell.Round(field.X,field.Y,field.Width,field.Height,Px(14));
-                using var brush=new SolidBrush(C("searchFill"));
-                g.FillPath(brush,shape);
+                using var shape=MediaCell.Round(field.X,field.Y,field.Width,field.Height,Px(Flag(frame,"video")?8:14));
+                if(Flag(frame,"video")){
+                    using var outline=new Pen(Color.FromArgb(89,C("muted")),Px(1));
+                    g.DrawPath(outline,shape);
+                } else {
+                    using var brush=new SolidBrush(C("searchFill"));
+                    g.FillPath(brush,shape);
+                }
                 g.PixelOffsetMode=previous;
             }
         }

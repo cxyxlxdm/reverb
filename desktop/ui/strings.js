@@ -2,6 +2,13 @@
 // 顺序与 locales 一致。未使用浏览器的在线翻译，节目标题沿用原文。
 const locales = ['zh-Hans','zh-Hant','en','fr','es'];
 const messages = {
+  trackCount:['%d 首','%d 首','%d tracks','%d titres','%d canciones'],
+  trackLimit:['仅显示前 500 首歌曲','僅顯示前 500 首歌曲','Showing the first 500 tracks','Les 500 premiers titres sont affichés','Se muestran las primeras 500 canciones'],
+  queryResults:['“%s”的搜索结果','「%s」的搜尋結果','Results for “%s”','Résultats pour « %s »','Resultados de «%s»'],
+  createdList:['自建歌单','自建歌單','Created by me','Créée par moi','Creada por mí'],
+  subscribedList:['收藏的歌单','收藏的歌單','Saved playlist','Playlist enregistrée','Lista guardada'],
+  artistLists:['歌手与歌单','歌手與歌單','Artists and playlists','Artistes et playlists','Artistas y listas'],
+  useExisting:['歌单已存在，选用此歌单','歌單已存在，選用此歌單','Select existing playlist','Choisir la playlist existante','Usar la lista existente'],
   desktopWidget:['桌面小组件','桌面小工具','Desktop widget','Widget de bureau','Widget de escritorio'],
   widgetSmall:['小号','小型','Small','Petit','Pequeño'],
   widgetMedium:['中号','中型','Medium','Moyen','Mediano'],

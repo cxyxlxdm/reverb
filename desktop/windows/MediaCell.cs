@@ -335,14 +335,19 @@ sealed partial class Reverb
                         Caption(badge[i].GetString()!,new((w-bw)/2+4,h-bh-4+i*17,bw-8,17),12,Color.White,false,true);
                 }
             }
-            if(Flag("video")){
+            bool destination=item.TryGetProperty("destination",out _);
+            if(destination){
+                using var arrow=new Pen(Color.FromArgb(191,muted),1.6f);
+                g.DrawLines(arrow,new Point[]{new(w-12,h/2-5),new(w-7,h/2),new(w-12,h/2+5)});
+            }
+            if(Flag("video") || destination){
                 using var divider=new SolidBrush(Color.FromArgb(31,ink));
                 g.FillRectangle(divider,0,h-1,w,1);
             }
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    sub?muted:Flag("current")?accent:ink,!sub&&!numbered&&!Flag("video"),underline:titleFocus&&!sub);
+                    sub?muted:Flag("current")?accent:ink,!sub&&!numbered&&!Flag("video")&&!destination,underline:titleFocus&&!sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");

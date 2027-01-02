@@ -217,7 +217,8 @@ function episodes(entries,parent=content,byDate=false) {
         }
       }
       line.append(action('favorites','heart',()=>toggleFavorite(e),!!findEntry(state.favorites,e)),
-        action('moreActions','moreActions',event=>options(e,event)));
+        action('moreActions','moreActions',event=>view==='library' && section==='music' && (e.local || cloudSong(e) || isAudius(e.media))?
+          trackLists(e,entries):options(e,event)));
       line.oncontextmenu=event=>options(e,event);
       list.append(line);
     }
@@ -406,16 +407,99 @@ function radio(heading) {
   content.append(filter,box);
   filter.oninput();
 }
-function choosePlaylist(entries) {
-  const add=list=>{
-    // 在线歌单只保存公开曲目的元信息。取消收藏不会影响歌单。
-    list.online=unique([...(list.online||[]),...entries.filter(e=>isAudius(e.media)||cloudSong(e))],'media');
-    list.items=[...new Set([...list.items,...entries.map(e=>e.media)])];
+function addToList(list,entries) {
+  // 在线歌单只保存公开曲目的元信息。取消收藏不会影响歌单。
+  list.online=unique([...(list.online||[]),...entries.filter(e=>isAudius(e.media)||cloudSong(e))],'media');
+  list.items=[...new Set([...list.items,...entries.map(e=>e.media)])];
+}
+function playlistInput(draft,except) {
+  const name=draft.trim();
+  const count=Array.from(new Intl.Segmenter().segment(draft)).length;
+  const duplicate=state.lists.find(l=>l!==except && l.name.normalize()===name.normalize());
+  return {name,count,duplicate,valid:!!name && name!=='*' && count<=80 && !duplicate};
+}
+// Stage membership locally. No changes to the library until the sheet is confirmed.
+function trackLists(e,source) {
+  const artists=e.credits||[],checks=new Map(),box=node('div'),field=node('input');
+  const count=node('small'),feedback=node('small');
+  const create=command('newList',()=>{editing(true);field.focus();});
+  const use=command('useExisting',()=>{
+    const {duplicate}=playlistInput(field.value);
+    if (duplicate) checks.get(duplicate).checked=true;
+    editing(false);
+  },'soft');
+  const cancel=action('cancel','close',()=>editing(false));
+  cancel.hidden=!state.lists.length && !artists.length;
+  const editor=row(field,cancel);
+  field.placeholder=t('newList');
+  field.maxLength=1024;
+  function editing(on) {
+    create.hidden=on;
+    editor.hidden=!on;
+    field.value='';
+    update();
+  }
+  function update() {
+    const input=playlistInput(field.value);
+    const pending=!editor.hidden;
+    count.hidden=!pending;
+    count.textContent=input.count+' / 80';
+    use.hidden=!pending || !input.duplicate || input.count>80;
+    feedback.hidden=!pending || input.valid || !use.hidden;
+    feedback.textContent=t(input.name?'badName':'listName');
+    submit.disabled=pending?!input.valid:!artists.length && ![...checks].some(([l,c])=>c.checked!==l.items.includes(e.media));
+  }
+  const submit=command('done',()=>{
+    if (submit.disabled) return;
+    const input=playlistInput(field.value);
+    if (!editor.hidden) {
+      if (!input.valid) return;
+      const list={name:input.name,items:[]};
+      addToList(list,[e]);
+      state.lists.push(list);
+    }
+    for (const [list,check] of checks) {
+      if (check.checked===list.items.includes(e.media)) continue;
+      if (check.checked) addToList(list,[e]);
+      else {
+        list.items=list.items.filter(id=>id!==e.media);
+        list.online=list.online?.filter(song=>song.media!==e.media);
+      }
+    }
     changed();
-  };
+  },'primary');
+  field.oninput=update;
+  field.onkeydown=ev=>{if (ev.key==='Enter' && !ev.isComposing) submit.click();};
+  for (const artist of artists) {
+    const link=button('',()=>{sheet.close();openArtist(artist);},'episode');
+    link.dataset.destination='artist';
+    link.append(node('strong',artist.name));
+    box.append(link);
+  }
+  box.append(create,editor,count,feedback,use);
+  for (const list of state.lists) {
+    const check=node('input'),line=node('label');
+    check.type='checkbox';
+    check.checked=list.items.includes(e.media);
+    checks.set(list,check);
+    check.onchange=()=>{
+      if (check.checked && playlistInput(field.value).duplicate===list) editing(false);
+      else update();
+    };
+    line.append(check,node('span',list.name+' · '+trackCountText(list.items.length)));
+    box.append(line);
+  }
+  const more=action('moreActions','moreActions',()=>cloudSong(e)?siteOptions(e,null,source):options(e));
+  modal(artists.length?'artistLists':'addList',row(node('small',e.title),more),box,submit);
+  sheet.classList.add('trackLists');
+  editing(cancel.hidden);
+  if (cancel.hidden) field.focus();
+}
+function choosePlaylist(entries) {
+  const add=list=>{addToList(list,entries);changed();};
   modal('addList',...state.lists.map(list=>button(list.name,()=>add(list))),
     command('newList',()=>ask('listName',name=>{
-      if (state.lists.some(l=>l.name===name)) return notice('badName');
+      if (!playlistInput(name).valid) return notice('badName');
       const list={name,items:[]};
       state.lists.push(list);
       add(list);
@@ -487,13 +571,13 @@ function musicPage(heading) {
   let entries=state.tracks;
   if (musicTab==='mine') {
     content.append(row(node('h3',t('playlist')),command('newList',()=>ask('listName',name=>{
-      if (state.lists.some(l=>l.name===name)) return notice('badName');
+      if (!playlistInput(name).valid) return notice('badName');
       state.lists.push({name,items:[]});changed();
     }))));
     for (const item of state.lists) content.append(row(button(item.name+' · '+item.items.length,()=>{
       playlist=item.name;refreshView();
     },item===list?'active':''),action('rename','note',()=>ask('rename',name=>{
-      if (state.lists.some(l=>l!==item && l.name===name)) return notice('badName');
+      if (!playlistInput(name,item).valid) return notice('badName');
       if (item===list) playlist=name;
       item.name=name;
       changed();
