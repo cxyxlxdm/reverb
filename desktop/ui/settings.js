@@ -156,7 +156,8 @@ function backup() {
       updatedAt:(e.updated||0)/1000,durationMs:Math.round(duration(e)*1000)||0,played:state.played.includes(e.media)})),
     notes:state.notes.filter(n=>publicEntry(n.entry)).map(n=>({noteId:n.id||'desktop-'+n.date,createdAt:n.date,
       text:n.text,positionMs:Math.round(n.at*1000),episode:episode(n.entry)})),
-    stations:state.stations.map(e=>({id:e.media,name:e.title,url:e.media,logo:e.art||'',group:'',country:'',source:'manual'})),
+    stations:state.stations.map(e=>({id:e.stationId||e.media,name:e.title,url:e.media,logo:e.art||'',
+      group:e.group||'',country:e.show||'',source:e.stationSource||'manual'})),
     stamps:state.stamps.filter(n=>n.entry.guid || publicEntry(n.entry)).map(n=>({episodeId:n.entry.guid||n.entry.media,
       seal:seals[n.text],title:n.entry.title,podcastTitle:n.entry.show||'',createdAt:n.date/1000})),
     listenStats:state.listenStats.map(item=>({...item,listenedMs:listenedMs(item)})),
@@ -175,7 +176,7 @@ function mergeBackup(payload) {
     entry:read(n.episode),at:Math.max(0,+n.positionMs/1000||0)})).filter(n=>n.entry.media);
   const stamps=(payload.desktop?.stamps||[]).filter(n=>Object.hasOwn(seals,n.text)).map(n=>({
     entry:read(n.entry),text:n.text,at:+n.at||0,date:+n.date||0})).filter(n=>n.entry.media);
-  const stations=(payload.stations?.items||payload.stations||[]).map(s=>({media:valid(s.url),title:String(s.name),art:valid(s.logo),live:true}));
+  const stations=(payload.stations?.items||payload.stations||[]).map(s=>stationEntry(s,s.source));
   const merged={...state};
   merged.feeds=unique([...feeds,...state.feeds],'source');
   const sorted=[...history,...state.history].sort((a,b)=>(a.updated||0)-(b.updated||0));

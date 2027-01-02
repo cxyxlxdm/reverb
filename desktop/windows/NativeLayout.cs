@@ -315,8 +315,8 @@ sealed partial class Reverb
             bool sharing=Flag(frame,"posterSheet"),assigning=Flag(frame,"trackLists");
             string login=Str(frame,"login");
             if(Str(frame,"modal")!="") {
-                width=Math.Min(w-32,login=="netease"?360:login!=""?420:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
-                int height=Math.Min(h-24,login!=""?Num(frame,"loginHeight"):assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
+                width=Math.Min(w-32,login=="netease"?360:login!=""?420:Flag(frame,"stationEditor")?460:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
+                int height=Math.Min(h-24,login!=""?Num(frame,"loginHeight"):Flag(frame,"stationEditor")?344:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
                 modal=new((w-width)/2,(h-height)/2,width,height);
                 int inset=login!=""?Num(frame,"loginInset"):12, horizontal=login!=""?inset:18;
                 y0=modal.Y+inset;bottom=modal.Bottom-inset;x=modal.X+horizontal;width-=2*horizontal;pad=0;
@@ -369,6 +369,7 @@ sealed partial class Reverb
                 var list=row!["cells"]!.AsArray();
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
+                if(Flag(frame,"stationEditor") && Str(list[^1]!,"action")=="save")y=Math.Max(y,clip.Height-46);
                 if(assigning && Str(list[0]!,"action")=="done"){
                     Fixed(list[0],x,bottom+10,width,34);
                     continue;
@@ -525,6 +526,7 @@ sealed partial class Reverb
                     rh=Math.Max(52,titleHeight+subtitle+8);
                 }
                 if(list.Any(i=>Flag(i!,"channelEpisode")))rh=Math.Max(85,Num(c,"size")*2+59);
+                if(Flag(c,"stationEpisode"))rh=Math.Max(48,Num(c,"size")*2+14);
                 if(Flag(c,"recentHeading"))rh=Num(c,"size")+6;
                 if(numbered)rh=Math.Max(53,Num(c,"size")*2+27);
                 if(Str(c,"role")=="disclosure")rh=44;
@@ -556,6 +558,10 @@ sealed partial class Reverb
                     widths[0]=Math.Min(width,Math.Max(120,Natural(c)+20));
                 if(login!="" && Str(c,"kind")=="segment")Array.Fill(widths,avail/list.Count);
                 if(c["qr"]!=null)widths[0]=rh;
+                if(Flag(frame,"stationEditor") && list.Count==2 && (Str(list[1]!,"kind") is "search" or "choice")){
+                    int caption=Math.Min(avail/2,Math.Max(115,Measure(c)+5));
+                    widths=[caption,avail-caption];
+                }
                 int sum=widths.Sum();
                 if(sum>avail)for(int i=0;i<widths.Length;i++)widths[i]=Math.Max(1,widths[i]*avail/sum);
                 int pos=x+((type=="single"||type=="center")?(avail-widths.Sum())/2:0);
@@ -653,7 +659,7 @@ sealed partial class Reverb
             lead=d["destination"]!=null?size+12:30;
         }
         if(d["art"]!=null){
-            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(Str(d,"destination")=="playlist"?60:Flag(d,"channelEpisode")?54:Flag(d,"queueEpisode")?44:46,h);
+            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(Str(d,"destination")=="playlist"?60:Flag(d,"channelEpisode")?54:Flag(d,"queueEpisode")?44:Flag(d,"stationEpisode")?40:46,h);
             d["image"]=new JsonArray(lead,tile?0:(h-side)/2,side,side);
             d["radius"]=Math.Min(Num(d,"radius"),side/2);
             lead+=side+(Flag(d,"channelEpisode")?16:12);

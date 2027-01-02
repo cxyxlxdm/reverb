@@ -134,6 +134,13 @@ function describe(el,kind){
   const numbered=el.dataset.trackNumber;
   const video=el.dataset.author!==undefined && !el.closest('.siteHeadline');
   if(has('episodeHeading'))item.size=Math.round(15*scale);
+  if(tag==='H2'&&el.closest('.stationEditor')){item.centered=true;item.size=Math.round(13*scale);}
+  if(has('stationEpisode')){
+    item.stationEpisode=true;
+    item.stationLive=current && has('myStation');
+    item.current=false;
+    icon=null;
+  }
   if(has('queueEpisode')){item.queueEpisode=true;icon=null;}
   if(has('queueCover'))item.queueCover=true;
   if(has('queueHeading')){item.muted=true;item.size=Math.round(11*scale);}
@@ -183,6 +190,10 @@ function describe(el,kind){
     if((item.bar || item.queueEpisode) && role==='row'){
       for(const line of item.lines)line.size=Math.round((line.sub?10:12)*scale);
     }
+    if(item.stationEpisode){
+      item.context=has('myStation');
+      item.lines[1].size=Math.round(10*scale);
+    }
     if(item.destination==='creator')item.lines[0].size=Math.round(12*scale);
     if((item.destination || numbered || video) && item.lines[1])item.lines[1].size=Math.round(10*scale);
     if(numbered){
@@ -207,6 +218,7 @@ function describe(el,kind){
     if(symbols[icon]){
       Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
         weight:icon==='pause'?4:icon==='vertical'?4.5:icon==='moreActions'?3.8:1.8});
+      if(has('stationCopy'))item.strokes=[circlePath(12,12,10),...(icon==='check'?[[7,12,11,16,17,9]]:symbols.plus)];
       if(has('episodeFile'))item.strokes=icon==='download'?sidebarSymbols.download:[circlePath(12,12,10),symbols.check[0]];
       if(el.id==='lineup')item.count=text;
     }
@@ -293,6 +305,7 @@ function renderNative(){
   const notice=$('#notice');
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
   const frame={...palette(),windowLabels:windowLabels(),
+    stationEditor:!!panel?.classList.contains("stationEditor"),
     trackLists:!!panel?.classList.contains('trackLists'),posterSheet:!!panel?.classList.contains('posterSheet'),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
     page:[tab,view,content.dataset.page,section,section==='music'?musicTab:'',panel?.id,view==='player'?playerTab:''].join('/'),
     pager:activePager?activePager.pages.indexOf(activePager.selected):-1,playing:!!audio&&!audio.paused,

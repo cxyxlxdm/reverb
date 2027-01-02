@@ -120,6 +120,15 @@ sealed partial class Reverb
         field.Font?.Dispose();
     }
 
+    // A native EDIT scrolls to the caret using its current client width.
+    // Apply the layout width before filling a fresh editor so short URLs start at the left edge.
+    static void SetEditorValue(TextBox input, int width, string value)
+    {
+        input.Width=width;
+        input.Text=value;
+        input.SelectionStart=input.TextLength;
+    }
+
     MainField CreateField(int id, string kind, JsonElement spec)
     {
         Control widget;
@@ -324,8 +333,7 @@ sealed partial class Reverb
                         } else input.PlaceholderText = TextOf("placeholder");
                         if (field.Revision <= Read("revision") && input.Text != TextOf("value")) {
                             field.Revision = Read("revision");
-                            input.Text = TextOf("value");
-                            input.SelectionStart = input.TextLength;
+                            SetEditorValue(input,width,TextOf("value"));
                         }
                         if(!input.Multiline)height = input.PreferredHeight;
                         break;

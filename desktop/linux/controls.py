@@ -742,8 +742,8 @@ class MainControls(Gtk.Overlay):
         login=s.get('login')
         player=s['modal']=='playerWindow'
         if s['modal']:
-            width=min(w-32,360 if login=='netease' else 420 if login else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
-            height=min(h-24,s['loginHeight'] if login else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
+            width=min(w-32,360 if login=='netease' else 420 if login else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
+            height=min(h-24,s['loginHeight'] if login else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height
@@ -795,6 +795,7 @@ class MainControls(Gtk.Overlay):
         for row in s['body']:
             cells,t=row['cells'],row['type']
             if not cells:continue
+            if s.get('stationEditor') and cells[-1].get('action')=='save':y=max(y,self.vh-46)
             if assigning and cells[0].get('action')=='done':
                 self.fixed.append((cells[0],x,bottom+10,width,34))
                 continue
@@ -936,6 +937,7 @@ class MainControls(Gtk.Overlay):
                 sub=episode['lines'][1]['size']+7 if len(episode['lines'])>1 else 0
                 rh=max(52,episode['titleHeight']+sub+8)
             if any(i.get('channelEpisode') for i in cells):rh=max(85,c['size']*2+59)
+            if c.get('stationEpisode'):rh=max(48,c['size']*2+14)
             if c.get('recentHeading'):rh=c['size']+6
             if 'number' in c:
                 rh=max(53,2*c['size']+27)
@@ -964,6 +966,9 @@ class MainControls(Gtk.Overlay):
                 flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
                 if c.get('role')=='symbol' and len(cells)>1 and cells[1]['kind']!='media':flex=1
                 widths[flex]=max(30,widths[flex]+avail-sum(widths))
+            if s.get('stationEditor') and len(cells)==2 and cells[1]['kind'] in ('search','choice'):
+                caption=min(avail//2,max(115,self.measure(c)[0]+5))
+                widths=[caption,avail-caption]
             if sum(widths)>avail:
                 widths=[max(1,int(val*avail/sum(widths))) for val in widths]
             left=x+((avail-sum(widths))//2 if t in ('center','single') else 0)
@@ -1333,7 +1338,7 @@ def media_rects(d,w,h):
         d["symbol"]=[x,(h-side)//2,side,side]
         lead=side+12 if d.get("destination") else 30
     if "art" in d:
-        side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 54 if d.get('channelEpisode') else 44 if d.get('queueEpisode') else 46,h)
+        side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 54 if d.get('channelEpisode') else 44 if d.get('queueEpisode') else 40 if d.get('stationEpisode') else 46,h)
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
         lead+=side+(16 if d.get('channelEpisode') else 12)

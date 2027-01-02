@@ -56,7 +56,115 @@
     tab='library';musicTab='online';musicSource='netease';
     const bili=stage.startsWith('bili-');
     library(bili?'bilibili':'music');
-    if(stage.startsWith('queue-')){
+    if(stage.startsWith('radio-')){
+      stop();
+      state.stations=[];
+      Object.assign(state.prefs,{radio:true,onlineCatalog:false});
+      const offline=call;
+      let probes=0,feeds=0,menu=0,release;
+      const url='https://example.invalid/live';
+      call=async(op,data)=>{
+        if(op==='contextMenu'){
+          check(JSON.parse(data).items.length===2,'radio-menu');
+          return String(menu);
+        }
+        if(op==='stationHead'){
+          probes++;
+          return JSON.stringify({type:data===url?'audio/mp4':'text/html',name:'城市之声'});
+        }
+        if(op==='feed'){
+          feeds++;
+          const term=new URL(data).searchParams.get('name');
+          if(term==='old')await new Promise(resolve=>release=resolve);
+          if(term==='retry'&&feeds<=2)throw Error('offline');
+          const items=(term?['城市电台','城市之夜']:['晨间新闻','声音漫游','周末访谈']).map((name,i)=>({
+            name:term==='old'?'stale':name,url_resolved:url+i,countrycode:'CN',stationuuid:'fixture'+i}));
+          return JSON.stringify({url:data,body:Buffer.from(JSON.stringify([...items,items[0],{name:'bad',url:'file:///tmp'}])).toString('base64')});
+        }
+        return offline(op,data);
+      };
+      const send=(el,event,value)=>receive({control:{id:el.key,event,value}});
+      const field=()=>content.querySelector('input');
+      const mine=()=>content.querySelector('.myStation');
+      const commandIn=(parent,key)=>parent.querySelectorAll('button').find(b=>b.dataset.action===key);
+      const editReady=()=>sheet.open&&sheet.querySelector('input')?.dataset.native==='search';
+      library('radio');
+      await wait(()=>field()?.dataset.native==='search','radio-mounted');
+      check(!feeds&&content.textContent.includes(t('stationEmpty')),'offline-first');
+      send(field(),'enter','retry');
+      await wait(()=>radioPage.results?.error,'radio-failure');
+      commandIn(content,'retryLyrics').click();
+      await wait(()=>radioPage.results?.items?.length===2,'radio-retry');
+      send(field(),'enter','old');
+      await wait(()=>release,'hold-search');
+      send(field(),'enter','城市');
+      await wait(()=>radioPage.results?.term==='城市'&&radioPage.results.items?.length===2,'radio-search');
+      release();
+      await sleep(40);
+      check(!content.textContent.includes('stale'),'late-radio');
+      content.querySelector('.stationCopy').click();
+      check(state.stations.length===1 && !audio && content.querySelector('.stationCopy').disabled,'copy-only');
+      library('favorites');library('radio');
+      check(field().value==='城市'&&mine()&&content.textContent.includes('城市之夜'),'radio-return');
+      await wait(()=>mine()?.dataset.native==='media','station-mounted');
+      send(mine(),'context');
+      await wait(editReady,'radio-edit');
+      const inputs=()=>sheet.querySelectorAll('input');
+      send(inputs()[0],'input','城市之声');
+      send(inputs()[2],'input','https://example.invalid/logo.png');
+      sheet.querySelector('select').value='talk';
+      send(inputs()[0],'enter','城市之声');
+      check(!probes&&!sheet.open&&state.stations[0].group==='talk','edit-no-probe');
+      const payload=backup();
+      state.stations=[];
+      state.stations=mergeBackup(payload).stations;
+      const restored=state.stations[0];
+      check(restored.stationSource==='directory'&&restored.stationId==='rb:fixture0'&&restored.show==='CN'&&
+        restored.group==='talk'&&restored.art.endsWith('logo.png'),'station-backup');
+      library('radio');
+      commandIn($('#tools'),'stationAdd').click();
+      await wait(editReady,'radio-add');
+      check(commandIn(sheet,'save').disabled,'blank-station');
+      send(inputs()[1],'enter','file:///tmp');
+      check(sheet.textContent.includes(t('stationUrl')),'station-url');
+      send(inputs()[1],'enter',restored.media);
+      check(sheet.textContent.includes(t('stationDuplicate'))&&!probes,'duplicate');
+      send(inputs()[1],'enter',url+'/bad');
+      await wait(()=>sheet.textContent.includes(t('stationFailed')),'station-html');
+      send(inputs()[1],'enter',url);
+      await wait(()=>state.stations.length===2&&mine()?.dataset.native==='media','station-saved');
+      check(state.stations[0].title==='城市之声'&&probes===2,'station-icy');
+      menu=1;
+      send(mine(),'context');
+      await wait(()=>sheet.prompt?.confirm,'remove-prompt');
+      check(state.stations.length===2&&sheet.prompt.message.includes('城市之声'),'delete-confirm');
+      sheet.prompt.confirm.click();
+      check(state.stations.length===1,'delete-one');
+      notice();
+      if(stage==='radio-home'){
+        await wait(()=>field()?.dataset.native==='search','radio-return');
+        commandIn(content,'erase').click();
+        commandIn(content,'popular').click();
+        await wait(()=>radioPage.hot?.items?.length===3,'popular');
+        check(content.textContent.includes(t('station'))&&field().value==='','clear-search');
+        const history=state.history.length;
+        const fixture=call;
+        let phase='playing';
+        call=async(op,data)=>op==='playback'?JSON.stringify({phase,position:8,duration:45}):fixture(op,data);
+        mine().click();
+        await wait(()=>audio?.playing,'radio-playing');
+        check(current.live&&current.show===t('live')&&sourceList.length===1&&$('#seek').disabled,'radio-controls');
+        remember();
+        check(state.history.length===history,'live-no-history');
+        phase='paused';
+        mine().click();
+      }else if(stage==='radio-edit'){
+        menu=0;
+        await wait(()=>mine()?.dataset.native==='media','edit-return');
+        send(mine(),'context');
+        await wait(editReady,'edit-again');
+      }
+    }else if(stage.startsWith('queue-')){
       stop();
       Object.assign(state.prefs,{mode:'order',scene:'daily',favoritesMode:'order'});
       state.prefs.layouts.daily=['discover','inbox','music','library'];

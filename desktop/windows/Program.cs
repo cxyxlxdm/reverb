@@ -293,6 +293,22 @@ sealed partial class Reverb : ReverbWindow
                 case "export" when consent:
                     value = Export(data);
                     break;
+                case "stationHead" when consent: {
+                    var station = new Uri(data);
+                    if (station.Scheme is not ("https" or "http") || station.UserInfo.Length != 0) break;
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                    using var probe = new HttpRequestMessage(HttpMethod.Get, station);
+                    probe.Headers.Range = new(0, 0);
+                    probe.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
+                    using var head = await client.SendAsync(probe, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                    head.EnsureSuccessStatusCode();
+                    value = JsonSerializer.Serialize(new {
+                        type = head.Content.Headers.ContentType?.MediaType ?? "",
+                        name = head.Headers.TryGetValues("icy-name", out var names) ? names.FirstOrDefault() : "",
+                        icy = head.Headers.Any(h => h.Key.StartsWith("icy-", StringComparison.OrdinalIgnoreCase))
+                    });
+                    break;
+                }
                 case "feed" when consent:
                     var url = new Uri(data);
                     if (url.Scheme is not ("https" or "http") || url.UserInfo.Length != 0) break;

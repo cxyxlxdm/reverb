@@ -148,7 +148,7 @@ function notice(key,suffix='',count) {
   clearTimeout(toast);
   $('#notice').textContent = key ? (count===undefined?t(key):t(key).replace('%lld',count)) + suffix : '';
   $('#notice').hidden = !key;
-  if (key && key !== 'loading') toast=setTimeout(()=>notice(),key==='episodesAdded'||key==='episodesQueued'?2200:4800);
+  if (key && key !== 'loading') toast=setTimeout(()=>notice(),key==='episodesAdded'||key==='episodesQueued'||key==='stationAdded'?2200:4800);
 }
 
 let state, files = {}, generation = 0;
