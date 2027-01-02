@@ -51,9 +51,13 @@ class MainActivity : ComponentActivity() {
                     ReverbRoot(openPlayerSignal = openPlayerSignal, openEpisodeId = openEpisodeId)
                 } else {
                     PrivacyConsentScreen(
-                        onAccept = {
+                        initialLanguage = settings.language.value,
+                        onAccept = { language ->
+                            val changed = language != settings.language.value
+                            if (changed) settings.setLanguage(language)
                             settings.acceptPrivacy()
-                            startGatedComponents()
+                            // 切换资源后再进入主界面，由新 Activity 启动受同意状态保护的组件。
+                            if (changed) recreate() else startGatedComponents()
                         },
                         onDecline = { finishAndRemoveTask() }
                     )

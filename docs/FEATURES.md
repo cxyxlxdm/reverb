@@ -102,7 +102,7 @@ iOS 使用 `AppStartup`。启动时只载入本地设置并注册系统要求的
 **隐私同意门四端一致**:`MainActivity` 里是无条件门控(`if (accepted) … else PrivacyConsentScreen`)。
 同意页正文如实说明麦克风权限那一条(见 `privacy_consent_mic`,只有一份,**恒显示**)。
 
-Android 关于页和隐私说明统一维护在 `src/main/res`，修改时核对五种语言。
+Android 在同意前可切换简体中文、繁體中文、English、Français、Español 和 한국어。前五种同时支持应用界面，韩语仅覆盖同意页，进入应用后显示英语。未支持的系统语言回退到英语。文案维护在 `src/main/res`，修改隐私说明时还要核对 `values-ko`，用 `ConsentLanguageTest` 检查六套告知内容。
 
 **当前开关状态**：Android 启用 `BuildConfig.CATALOG` 和 `BuildConfig.SPECTRUM`。订阅更新提醒与应用更新互相独立。
 `AsrFactory.HAS_ENGINE=true`;鸿蒙 `Features.CATALOG=false`(华为应用商店上架档,2026-12-19)、`Features.LOCAL_ASR=true`。
