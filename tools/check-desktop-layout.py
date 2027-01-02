@@ -4,6 +4,9 @@
 不缩放、不按内容自动对齐，以免掩盖整页偏移。
 """
 import argparse
+import base64
+import io
+import json
 from pathlib import Path
 
 import numpy as np
@@ -161,15 +164,37 @@ def measure(image, key):
                 iconCenter=y+(start+end)/2, title=y+groups[1][0])
 
 
+def screenshot(array):
+    buffer = io.BytesIO()
+    Image.fromarray(array.astype(np.uint8)).save(buffer, format='PNG')
+    return 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode('ascii')
+
+
+def report_entry(system, key, images, delta):
+    entry = dict(system=system, page=key, shifts=delta)
+    if images:
+        reference, host = images
+        # 保留内容区真实配色和焦点，不归一化调色，也不平移到最佳匹配位置。
+        diff = np.abs(host-reference).max(axis=2)
+        entry.update(reference=screenshot(reference), host=screenshot(host),
+                     exact=int(np.count_nonzero(diff == 0)), total=diff.size,
+                     visible=int(np.count_nonzero(diff > 40)))
+    return entry
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('reference', type=Path, help='SwiftUI-reference directory')
     parser.add_argument('screenshots', type=Path, help='parent of Screenshots-<runner> directories')
     parser.add_argument('--tolerance', type=float, default=2, help='largest allowed offset in logical pixels')
+    parser.add_argument('--report', type=Path, help='write a self-contained offline comparison HTML file')
     args = parser.parse_args()
+    if args.report and args.report.suffix.lower() != '.html':
+        parser.error('report must be an HTML file')
     if not 0 <= args.tolerance < float('inf'):
         parser.error('invalid tolerance')
     failures = 0
+    entries = []
     for system in SYSTEMS:
         linux = system.startswith('ubuntu')
         folder = args.screenshots / ('Screenshots-' + system)
@@ -177,11 +202,13 @@ def main():
             folder = args.screenshots / system / 'Screenshots'
         for key in PAGES:
             prefix = '' if key in ('preferences', 'bili-sms', 'fit-time') else 'linux-' if linux else 'windows-'
+            images = delta = None
             try:
                 ref = read(args.reference / (prefix+key+'.png'))
                 shot = read(folder / (key+'.png'))
-                left, right = [measure(pic, key) for pic in contents(shot, ref, key, linux)]
-                delta = {k: right[k]-v for k, v in left.items()}
+                images = contents(shot, ref, key, linux)
+                left, right = [measure(pic, key) for pic in images]
+                delta = {k: float(right[k]-v) for k, v in left.items()}
                 passed = max(map(abs, delta.values())) <= args.tolerance
                 print('PASS' if passed else 'FAIL', system, key,
                       ' '.join(f'{k}={v:+g}' for k, v in delta.items()))
@@ -189,6 +216,12 @@ def main():
             except (OSError, ValueError, IndexError, StopIteration) as error:
                 failures += 1
                 print('FAIL', system, key, 'missing image or landmark', repr(error))
+            if args.report:
+                entries.append(report_entry(system, key, images, delta))
+    if args.report:
+        template = Path(__file__).with_name('desktop-layout-report.html').read_text(encoding='utf-8')
+        data = json.dumps(dict(entries=entries, tolerance=args.tolerance), separators=(',', ':'))
+        args.report.write_text(template.replace('/*DATA*/null', data), encoding='utf-8')
     print(f'{failures} failed out of {len(SYSTEMS)*len(PAGES)} comparisons')
     return int(failures != 0)
 

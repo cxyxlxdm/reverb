@@ -1,0 +1,52 @@
+"""离线布局检查的正反例。不依赖云机或真实用户截图。"""
+import base64
+import io
+from pathlib import Path
+import runpy
+import unittest
+
+import numpy as np
+from PIL import Image
+
+layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py')))
+
+
+class LayoutChecks(unittest.TestCase):
+    def test_full_width_playlist(self):
+        # Windows 截图的标题栏为 52 点，列表正文在整窗居中。
+        ref = np.full((638, 994, 3), 255, dtype=np.int16)
+        for y in (20, 96, 172):
+            ref[y:y+60, 97:157] = 0
+        screen = np.pad(ref, ((52, 0), (0, 0), (0, 0)))
+        key = 'music-recommended'
+        _, view = layout['contents'](screen, ref, key, False)
+        self.assertEqual(layout['measure'](view, key), dict(left=97, top=20, width=60, height=60, pitch=76))
+        shifted = np.roll(view, 3, axis=0)
+        self.assertEqual(layout['measure'](shifted, key)['top'], 23)
+        with self.assertRaises(ValueError):
+            layout['contents'](screen, ref[:, 209:], key, False)
+
+    def test_wrong_music_tab(self):
+        ref = np.full((808, 1031, 3), 255, dtype=np.int16)
+        ref[120:200, 115:509] = 40
+        for key in ('music-search', 'music-history', 'music-mine'):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'music home cards'):
+                layout['measure'](ref, key)
+
+    def test_report_keeps_unmodified_pixels(self):
+        ref = np.full((2, 2, 3), 255, dtype=np.int16)
+        host = ref.copy()
+        host[0, 0, 0] -= 40
+        host[0, 1, 1] -= 41
+        host[1, 1] = 0
+        entry = layout['report_entry']('ubuntu-24.04', 'music-home', (ref, host), {'pitch': 0})
+        self.assertEqual((entry['exact'], entry['visible'], entry['total']), (1, 2, 4))
+        with Image.open(io.BytesIO(base64.b64decode(entry['host'].split(',')[1]))) as img:
+            np.testing.assert_array_equal(np.asarray(img), host)
+        absent = layout['report_entry']('windows-2025', 'preferences', None, None)
+        self.assertNotIn('host', absent)
+        self.assertIsNone(absent['shifts'])
+
+
+if __name__ == '__main__':
+    unittest.main()

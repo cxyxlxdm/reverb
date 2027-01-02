@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>余音 · 桌面内容区对照</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{font:15px/1.6 system-ui;background:#f4f6f5;color:#153830;margin:0 auto;padding:20px;max-width:1320px}
+h1{font-size:23px;margin:0}
+p{margin:6px 0 14px;color:#485f5a}
+nav,section{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+select,button{font:inherit;color:inherit;border:1px solid #b7c9c4;background:white;padding:6px 12px;border-radius:9px}
+button{cursor:pointer}
+button[aria-pressed=true]{color:white;background:#196a5c}
+input{accent-color:#196a5c;max-width:100%}
+#stack{position:relative;isolation:isolate;max-width:100%;margin:auto;outline:1px solid #b7c9c4}
+img{width:100%;display:block}
+#mac,#divider{position:absolute;inset:0}
+#divider{width:2px;background:#16877a}
+#status{font-weight:600}
+#status.bad{color:#ab2f2e}
+#metrics{font:14px/1.7 ui-monospace,monospace;overflow-wrap:anywhere}
+#metrics span{display:inline-block;margin-right:16px}
+#pixels{font-variant-numeric:tabular-nums}
+</style>
+<h1>余音 · 桌面内容区对照</h1>
+<p id="summary"></p>
+<nav>
+  <select aria-label="平台" id="platform"></select>
+  <select aria-label="页面" id="page"></select>
+  <button id="next">下一处位置偏差</button>
+  <span id="status" role="status"></span>
+</nav>
+<section id="modes">
+  <button data-mode="split">左右对照</button>
+  <button data-mode="mac">macOS</button>
+  <button data-mode="host" id="hostName">桌面端</button>
+  <button data-mode="diff">像素差值</button>
+  <input aria-label="分界位置" id="split" type="range" value="50">
+</section>
+<div id="stack">
+  <img id="host" alt="云机内容区">
+  <img id="mac" alt="SwiftUI 内容区">
+  <div id="divider"></div>
+</div>
+<p id="pixels"></p>
+<div id="metrics"></div>
+<p>左侧为 SwiftUI，右侧为所选平台。正值表示桌面端坐标或尺寸更大。差值图越亮，两侧颜色相差越大。比较使用截图的原始像素，窄屏仅缩小显示。</p>
+<p>范围限于当前样本的内容区或独立面板。窗口材质、系统字体、示例内容、鼠标悬停和播放栏都会影响像素统计。主窗口的系统装饰和转场不在测量范围内。</p>
+<script>
+'use strict';
+const data=/*DATA*/null;
+const $=id=>document.getElementById(id);
+const names={'ubuntu-24.04':'Ubuntu x64','ubuntu-24.04-arm':'Ubuntu Arm64',
+  'windows-2025':'Windows x64','windows-11-arm':'Windows Arm64'};
+const pages={
+  preferences:'设置',bilibili:'哔哩哔哩 · 公开热门','bili-sms':'短信登录','bili-search':'搜索节目',
+  'music-home':'网易云音乐','music-genres':'歌单分类','music-search':'歌曲搜索',
+  'music-recommended':'推荐歌单','music-cloud':'个人云歌单','music-mine':'自建歌单',
+  'music-history':'音乐播放历史','local-empty':'本地音乐 · 空状态','fit-time':'剩余时间筛选',
+  'stats-channel':'收听时长','list-inbox':'追更','list-favorites':'收藏','list-downloads':'下载',
+  'list-recent':'播放历史','inbox-empty':'追更 · 空状态','subscriptions-empty':'订阅 · 空状态',
+  'favorites-empty':'收藏 · 空状态','downloads-empty':'下载 · 空状态','recent-empty':'历史 · 空状态',
+  'notes-empty':'批注 · 空状态','stamps-empty':'听觉足迹 · 空状态','stats-empty':'收听时长 · 空状态'
+};
+const labels={
+  scenes:'场景',appearance:'外观',content:'内容',smsTitle:'短信标题',heading:'栏目标题',
+  firstTitle:'首行标题',pitch:'行距',authorInset:'作者右侧留白',left:'左沿',top:'上沿',
+  width:'宽度',height:'高度',subtitle:'副标题',disc:'唱片上沿',diameter:'唱片直径',
+  title:'标题',formats:'格式提示',genre:'分类卡片',recent:'最近听过',artist:'歌手',
+  card:'推荐卡片',guestTip:'访客提示',full:'最长时长条',half:'半长时长条',quarter:'四分之一时长条',
+  podcast:'节目名',estimate:'首集预计时长',lastEstimate:'末集预计时长',
+  iconWidth:'图标宽度',iconHeight:'图标高度',iconCenter:'图标纵向中心'
+};
+const entries=data.entries;
+const maxDelta=row=>row.shifts?Math.max(...Object.values(row.shifts).map(Math.abs)):Infinity;
+const within=entries.filter(row=>maxDelta(row)<=data.tolerance).length;
+const exact=entries.filter(row=>maxDelta(row)===0).length;
+const missing=entries.filter(row=>!row.shifts).length;
+$('summary').textContent=entries.length+' 组对照中，'+exact+' 组所测位置完全重合，'+within+' 组在 '+data.tolerance+' 点以内，'+missing+' 组缺图或无法定位。';
+for(const key of new Set(entries.map(e=>e.system)))$('platform').add(new Option(names[key]||key,key));
+for(const key of new Set(entries.map(e=>e.page)))$('page').add(new Option(pages[key]||key,key));
+let mode='split';
+function showMode(value){
+  mode=value;
+  for(const button of $('modes').querySelectorAll('button'))button.setAttribute('aria-pressed',button.dataset.mode===value);
+  const split=value==='split';
+  $('split').disabled=!split;
+  const percent=Number($('split').value);
+  $('divider').hidden=!split||percent===0||percent===100;
+  $('divider').style.left=percent+'%';
+  $('mac').style.mixBlendMode=value==='diff'?'difference':'normal';
+  $('mac').style.clipPath='inset(0 '+(split?100-percent:value==='host'?100:0)+'% 0 0)';
+}
+function current(){
+  return entries.find(e=>e.system===$('platform').value && e.page===$('page').value);
+}
+function render(){
+  const row=current(),max=maxDelta(row);
+  $('hostName').textContent=names[row.system]||row.system;
+  $('status').textContent=row.shifts?'最大位置或尺寸偏差 '+max+' 点':'缺图或无法定位';
+  $('status').classList.toggle('bad',max>data.tolerance);
+  $('stack').hidden=$('modes').hidden=!row.reference;
+  $('metrics').replaceChildren();
+  $('pixels').textContent='';
+  if(!row.reference)return;
+  $('host').src=row.host;
+  $('mac').src=row.reference;
+  $('pixels').textContent='RGB 完全相同 '+row.exact.toLocaleString()+' / '+row.total.toLocaleString()+' 像素，至少一个通道相差超过 40 的像素占 '+(100*row.visible/row.total).toFixed(2)+'%。';
+  for(const [name,shift] of Object.entries(row.shifts||{})){
+    const item=document.createElement('span');
+    item.textContent=(labels[name]||name)+' '+(shift>0?'+':'')+shift+' 点';
+    $('metrics').append(item);
+  }
+  showMode(mode);
+}
+$('host').onload=()=>{$('stack').style.width=$('host').naturalWidth+'px';};
+$('next').disabled=exact===entries.length;
+$('next').onclick=()=>{
+  const start=entries.indexOf(current());
+  for(let i=1;i<=entries.length;i++){
+    const row=entries[(start+i)%entries.length];
+    if(maxDelta(row)===0)continue;
+    $('platform').value=row.system;
+    $('page').value=row.page;
+    render();
+    break;
+  }
+};
+$('platform').onchange=$('page').onchange=render;
+$('split').oninput=()=>showMode('split');
+for(const button of $('modes').querySelectorAll('button'))button.onclick=()=>showMode(button.dataset.mode);
+render();
+</script>
+</html>
