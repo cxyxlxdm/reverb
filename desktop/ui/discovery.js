@@ -217,3 +217,87 @@ function continueListening(){
   }
   show(0);
 }
+
+// 随心听的候选只复用本次浏览过的榜单和内置分类，切换地区时不串用榜单。
+const mixCharts=new Map();
+let podcastMix=null;
+function mixGenres(hour) {
+  if(hour<5 || hour>=22)return ['1512','1310','1324'];
+  if(hour<9)return ['1489','1321','1533'];
+  if(hour<12)return ['1489','1318','1321'];
+  if(hour<14)return ['1303','1324','1306'];
+  if(hour<18)return ['1318','1533','1324'];
+  return ['1303','1310','1517','1324'];
+}
+function mixIcon(hour) {
+  return hour<5 || hour>=20?'moon':hour<11?'sunrise':hour<17?'sun':'sunset';
+}
+function updateMixButton() {
+  const button=$('#tools [data-action=mix]');
+  if(!button)return;
+  const contextual=podcastMix?.contextual??state.prefs.contextualRadio;
+  label(button,podcastMix?'mixNext':contextual?'contextMixAction':'randomMixAction');
+  button.replaceChildren(glyph(contextual?mixIcon(new Date().getHours()):'shuffle'));
+  button.oncontextmenu=podcastMix?event=>{
+    const session=podcastMix;
+    const end=command('endMix',()=>{if(session===podcastMix)stopMix();},'danger');
+    if(typeof bridge!=='undefined')itemMenu(event,[end]);
+    else {event.preventDefault();modal('mix',end);}
+  }:null;
+}
+function stopMix() {
+  if(!podcastMix)return;
+  podcastMix=null;
+  updateMixButton();
+  updateControls();
+  refreshManualQueue();
+}
+function mixPool(contextual,hour) {
+  const region=catalogRegion(),seed=seedRegion();
+  const shows=id=>(state.prefs.onlineCatalog && mixCharts.get(region+':'+id))||catalog.seeds[seed+':'+id]||[];
+  const pool=unique((contextual?mixGenres(hour):genres).flatMap(shows),'source');
+  return pool.length<10?unique([...pool,...shows('0')],'source'):pool;
+}
+function mixPick(items,history) {
+  const recent=history.slice(-40);
+  const candidates=items.filter(e=>webUrl(e.media) && !recent.some(old=>old.media===e.media ||
+    (e.guid && old.source===e.source && old.guid===e.guid)));
+  return candidates[Math.floor(Math.random()*candidates.length)];
+}
+async function nextMix(session) {
+  if(session.pending)return;
+  // 同一时刻只允许一次抽取。退回上集或手动选播之后，迟到的 RSS 不得抢回播放。
+  const token=session.pending={};
+  const valid=()=>state.consent && podcastMix===session && session.pending===token;
+  const pool=session.pool.slice();
+  let entry;
+  if(!state.prefs.onlineCatalog && !session.contextual)
+    entry=mixPick(allEpisodes().filter(e=>!state.played.includes(e.media)),session.history);
+  for(let attempt=0;!entry && pool.length && attempt<6;attempt++){
+    const [show]=pool.splice(Math.floor(Math.random()*pool.length),1);
+    const cached=state.feeds.find(f=>f.source===show.source && f.episodes?.length);
+    try {
+      const feed=cached||await getFeed(show.source);
+      if(!valid())return;
+      entry=mixPick(feedEntries(feed),session.history);
+    } catch {if(!valid())return;}
+  }
+  if(!valid())return;
+  session.pending=null;
+  if(!entry){stopMix();notice('emptyQueue');return;}
+  session.history.push(entry);
+  if(session.history.length>100)session.history.shift();
+  session.index=session.history.length-1;
+  select(entry,[entry],'mix');
+}
+function mix() {
+  if(!state.consent)return;
+  if(podcastMix){
+    if(podcastMix.index>=0)return advance(1);
+    return;
+  }
+  const contextual=state.prefs.contextualRadio;
+  podcastMix={contextual,pool:mixPool(contextual,new Date().getHours()),history:[],index:-1};
+  updateMixButton();
+  return nextMix(podcastMix);
+}

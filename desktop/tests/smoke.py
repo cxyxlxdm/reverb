@@ -689,6 +689,20 @@ def notes_tests(app, original, library, headless, audio_only=False):
         library.write_bytes(baseline)
 
 
+def podcast_mix(app, original, headless, library):
+    baseline = library.read_bytes()
+    try:
+        library.write_text(json.dumps(dict(consent=1, feeds=[], history=[])), encoding="utf8")
+        checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/mix.js").read_text(encoding="utf8")
+        if headless:
+            checks = checks.replace("const noOutput=false", "const noOutput=true")
+        with streams(app / "ui/guide.m4a") as url:
+            (app / "ui/model.cjs").write_text(original + "\n" + checks.replace("STREAM_BASE", url), encoding="utf8")
+            run(app, "discover-mix")
+    finally:
+        library.write_bytes(baseline)
+
+
 def continuous(app, original, headless):
     checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/continuous.js").read_text(encoding="utf8")
     if headless:
@@ -713,6 +727,7 @@ if __name__ == "__main__":
             (home / "library-v1.json").write_text(json.dumps(dict(consent=1,feeds=[],history=[])), encoding="utf8")
             original = (app / "ui/model.cjs").read_text(encoding="utf8")
             notes_tests(app, original, home / "library-v1.json", False, audio_only=True)
+            podcast_mix(app, original, False, home / "library-v1.json")
             continuous(app, original, False)
             widget_tests(app, original, False)
             sys.exit(0)
@@ -754,6 +769,7 @@ if __name__ == "__main__":
         library_tests(app, original, library)
         listening_tests(app, original, library)
         notes_tests(app, original, library, headless)
+        podcast_mix(app, original, headless, library)
         continuous(app, original, headless)
         checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")
         if WINDOWS and os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH") == "X64":

@@ -24,6 +24,7 @@ function pref(key,value) {
   p[key]=value;
   if (key==='desktopWidget') {save();invalidate();return;}
   if (key==='language') {localize();}
+  if (key==='contextualRadio') {save();updateMixButton();return;}
   if (!value && (key==='bilibili'||key==='music')) {
     const name=key==='music'?'netease':'bilibili';
     sitePages[name]={};
@@ -334,12 +335,11 @@ function preferenceModel() {
   const group=(key,rows,help='')=>groups.push({label:t(key),rows,help});
   function choice(key,options,title=key) {
     const pairs=options.map(o=>Array.isArray(o)?o:[o,t(o)]);
-    const values=pairs.map(o=>String(o[0]));
     handlers.set(key,index=>{
-      if (Number.isInteger(index) && values[index]!==undefined)
-        pref(key,['skipBack','skipAhead','fontScale'].includes(key)?Number(values[index]):values[index]);
+      if (Number.isInteger(index) && pairs[index])
+        pref(key,pairs[index][0]);
     });
-    return {key,label:t(title),kind:'choice',options:pairs.map(o=>o[1]),value:Math.max(0,values.indexOf(String(p[key])))};
+    return {key,label:t(title),kind:'choice',options:pairs.map(o=>o[1]),value:Math.max(0,pairs.findIndex(([value])=>String(value)===String(p[key])))};
   }
   function toggle(key) {
     handlers.set(key,value=>{if (typeof value==='boolean') pref(key,value);});
@@ -359,15 +359,15 @@ function preferenceModel() {
   });
   group('scene',[{...choice('scene',Object.keys(scenes)),kind:'segments',confirm:t('switchScene'),
     accept:t('switchNow'),cancel:t('cancel')},link('custom',layoutEditor),
-    {key:'quickAccess',label:t('quickAccess'),kind:'routes',options:available.map(t)}]);
+    {key:'quickAccess',label:t('quickAccess'),hint:t('quickHint'),kind:'routes',options:available.map(t)}]);
   const appearance=[choice('theme',themes),choice('accent',accents),
     choice('language',[['system',t('system')],...locales.map((id,i)=>[id,['简体中文','繁體中文','English','Français','Español'][i]])]),
     {...choice('fontScale',fontScales.map(n=>[n,n+'%']),'size'),kind:'slider'}];
   if (typeof nativeModel!=='undefined')
     appearance.push(choice('desktopWidget',Object.entries(widgetOptions).map(([key,label])=>[key,t(label)])));
   group('appearance',appearance);
-  group('content',[choice('region',regions.map(key=>[key,t('country_'+key)])),
-    toggle('onlineCatalog'),toggle('autoRefresh'),toggle('art')]);
+  const mixMode=choice('contextualRadio',[[false,t('randomMix')],[true,t('contextMix')]],'mix');
+  group('content',[choice('region',regions.map(key=>[key,t('country_'+key)])),mixMode]);
   const accounts=[];
   if (p.bilibili) accounts.push(link('bilibili',()=>accountPanel('bilibili')));
   if (p.music) accounts.push(link('netease',()=>accountPanel('netease')));
@@ -382,7 +382,7 @@ function preferenceModel() {
     link('clearReadings',()=>confirmAction('clearReadings',async()=>{
       try {await readingFile('clear');transcriptCache.clear();notice('done');} catch {notice('storage');}
     })),link('clearDownloads',()=>confirmAction('clearDownloads',()=>clearData(false)))]);
-  group('features',[toggle('radio'),toggle('music'),toggle('bilibili')]);
+  group('features',[toggle('onlineCatalog'),toggle('autoRefresh'),toggle('art'),toggle('radio'),toggle('music'),toggle('bilibili')]);
   group('updates',[toggle('autoCheck'),link('checkDesktop',()=>checkDesktop(true))]);
   group('aboutApp',[info('brand','Desktop Preview 0.7 · 2'),link('privacyTitle',()=>{
     modal('privacyTitle',node('p',t('privacy')),node('p',t('onlineHelp')),node('p',t('providerHelp')),node('p',t('readingPrivacy')),node('p',t('pairPrivacy')),node('p',t('devicesPrivacy')),node('p',t('localTools')),

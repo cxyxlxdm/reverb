@@ -84,12 +84,15 @@
     preferenceEvent({key:'fontScale',value:3});
     preferenceEvent({key:'language',value:4});
     if (await settings()!=='updated' || document.documentElement.lang!=='fr') throw Error('localize');
-    preferenceEvent({key:'language',value:3});
+    preferenceEvent({key:'language',value:1});
+    preferenceEvent({key:'contextualRadio',value:1});
+    if (!state.prefs.contextualRadio || !form.find(r=>r.key==='quickAccess').hint) throw Error('scene-and-mix');
+    preferenceEvent({key:'contextualRadio',value:0});
     await save();
     await closePreferences();
     if (await settings()!=='opened') throw Error('reopen');
     await wait(()=>preferencesOpen,'closed');
-    if (JSON.parse(await call('load')).prefs.theme!=='light')
+    if (document.documentElement.lang!=='zh-Hans' || JSON.parse(await call('load')).prefs.theme!=='light')
       throw Error('save');
     document.title='TEST-PASS preferences';
   } catch (error) {document.title='TEST-FAIL preferences '+error.message;}

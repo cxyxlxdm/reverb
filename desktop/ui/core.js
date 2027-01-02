@@ -71,6 +71,9 @@ Object.assign(paths,{
   refresh:'M20 10a8.5 8.5 0 1 0 0 5M20 4v6h-6',shuffle:'M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3',
   prev:'M4 5v14l9-7-9-7m9 7 8-7v14Z',skip:'M20 5v14l-9-7 9-7m-9 7-8-7v14Z',
   shelf:'M2 4h20v16H2ZM9 4v16', stamp:'M4 21h16M3 17v-3l6-2-1-7q4-5 8 0l-1 7 6 2v3Z',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  sunrise:'M2 18h20M6 18a6 6 0 0 1 12 0M12 9V2m-3 3 3-3 3 3M3 10l2 2m14 0 2-2',
+  sunset:'M2 18h20M6 18a6 6 0 0 1 12 0M12 2v7m-3-3 3 3 3-3M3 10l2 2m14 0 2-2',
   moon:'M21 14A10 10 0 0 1 10 3a9 9 0 1 0 11 11Z', up:'M5 15l7-7 7 7', down:'M5 9l7 7 7-7'
 });
 function glyph(name) {
@@ -178,7 +181,7 @@ function defaults() {
     downloads:[],tracks:[],lists:[],lyrics:[],stations:[],videos:[],searches:[],stats:[],listenStats:[],
     deviceId:Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''),prefs:{
       desktopWidget:'off',theme:'system',accent:'celadon',fontScale:100,region:'auto',language:'system',
-      chapterArc:true,autoRefresh:false,autoCheck:false,onlineCatalog:false,art:false,scene:'daily',layouts:{},homes:{},musicLanding:{},skipBack:15,skipAhead:15,
+      contextualRadio:false,chapterArc:true,autoRefresh:false,autoCheck:false,onlineCatalog:false,art:false,scene:'daily',layouts:{},homes:{},musicLanding:{},skipBack:15,skipAhead:15,
       speed:'1×',volume:1,mode:'order',collapsed:false,bilibili:true,radio:true,music:true
     }};
 }
@@ -195,6 +198,7 @@ function normalize(value) {
   result.prefs = {...result.prefs,...value.prefs};
   if (value.prefs?.size && !value.prefs.fontScale)
     result.prefs.fontScale=({12:90,14:100,16:115,18:130})[value.prefs.size]||100;
+  result.prefs.contextualRadio=value.prefs?.contextualRadio===true;
   result.searches=normalizedSearches(result.searches);
   delete result.prefs.size;
   return result;

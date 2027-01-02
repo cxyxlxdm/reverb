@@ -49,6 +49,7 @@ function discover(term=query) {
   query=term;
   $('#query').value=query;
   navigate('discover',t('discover'),[action('refresh','refresh',()=>discover()),action('mix','shuffle',mix)]);
+  updateMixButton();
   const request=generation;
   const region=catalogRegion();
   if(!term)continueListening();
@@ -88,15 +89,12 @@ function discover(term=query) {
   onlineResults(term,region,genre).then(([shows,items])=>{
     if (generation!==request) return;
     if (!term && !shows.length) throw Error();
-    if (!term) title.textContent=t('charts');
+    if (!term) {
+      mixCharts.set(region+':'+genre,shows);
+      title.textContent=t('charts');
+    }
     render(term?unique([...localShows,...shows],'source'):shows,unique([...localEpisodes,...items],'media'));
   }).catch(()=>{if (generation===request) notice('network');}).finally(()=>title.classList.remove('loading'));
-}
-async function mix() {
-  const items=allEpisodes().filter(e=>!state.played.includes(e.media));
-  if (items.length) return select(items[Math.floor(Math.random()*items.length)],items);
-  const shows=catalog.seeds[seedRegion()+':0'];
-  await openFeed(shows[Math.floor(Math.random()*shows.length)]);
 }
 async function openFeed(show,add=false,refresh=false) {
   const source=webUrl(show.source);
