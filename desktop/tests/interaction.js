@@ -602,6 +602,8 @@
         const type=value=>receive({control:{id:entry().key,event:'input',value,revision:1}});
         click('smsTab');
         await wait(()=>entry()?.dataset.native==='search','sms-field');
+        check(entry().placeholder===t('smsNumber') && entry().getAttribute('aria-label')===t('smsPhone') &&
+          entry().parentNode.textContent.includes('+86'),'phone-label');
         check(cancels===refreshes,'stop-qr');
         type('10000000000');
         check($('.smsLogin .primary').disabled,'invalid-prefix');

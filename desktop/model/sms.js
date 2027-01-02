@@ -197,11 +197,12 @@ function smsLogin(after){
     }
     restart.hidden=!code;
     message.textContent=code?'':t('smsHint');
-    // Both GTK and WinForms can hide placeholder text on initial focus.
+    // Keep the region code and full accessible name when the cue disappears on focus.
+    if(!code)field.placeholder=t('smsNumber');
     const resend=command('smsResend',()=>{
       if(visible()&&!busy&&phone&&Date.now()>=resendAt)requestCode();
     },'soft');
-    const input=row(node('span',caption),field);
+    const input=row(node('span',code?caption:'+86'),field);
     if(code)pane.replaceChildren(node('small',t('smsSent')),input,group(resend,next));
     else pane.replaceChildren(input,next);
     function tick(){

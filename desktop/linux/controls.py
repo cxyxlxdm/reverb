@@ -750,6 +750,11 @@ class MainControls(Gtk.Overlay):
         if k in ('range','search'):return 152
         return max(32,min(230,self.measure(c)[0]+(40 if k=='choice' else 20)))
 
+    def picker_widths(self,cells,width):
+        # Equal, intrinsic segments. Longer translations share the available width.
+        slot=max(73,max(self.measure(dict(i,selected=False))[0] for i in cells)+20)
+        return [min(slot,width//len(cells))]*len(cells)
+
     def layout(self):
         s=self.spec
         w,h=self.width,self.height
@@ -934,8 +939,8 @@ class MainControls(Gtk.Overlay):
                     widths=[self.measure(c)[0]+12 if c['kind']=='music' else cw for c,cw in zip(cells,widths)]
                 if t=='sectionMenu':widths=[width]
                 if t=='videoTabs':
-                    widths=[width//len(cells)]*len(cells)
-                    height=28
+                    widths=self.picker_widths(cells,width)
+                    height=max(24,cells[0]['size']+9)
                 left=x+(width-sum(widths))//2 if t=='videoTabs' else x
                 if music:left-=6
                 else:top+=16 if t=='videoTabs' else 12
@@ -1059,8 +1064,14 @@ class MainControls(Gtk.Overlay):
                 rh=max(53,2*c['size']+27)
                 widths=[width]+[38 if i.get('trackAction') and i['action']!='moreActions' else 40 for i in cells[1:]]
             if c.get('video'):
-                rh=max(42,2*c['size']+16)
                 widths=[width-32*(len(cells)-1)]+[32]*(len(cells)-1)
+                title,author=c['lines'][:2]
+                c['authorWidth']=min(widths[0]//3,self.measure(dict(author,strong=False,selected=False))[0]+2)
+                title_width=self.measure(dict(title,strong=False,selected=False))[0]
+                lines=2 if title_width>widths[0]-c['authorWidth']-10 else 1
+                # SwiftUI has 8 points of space on both sides of each divider.
+                if y==0:y=-8
+                rh=16+(title['size']+4)*lines
             if c.get('destination'):
                 rh={'playlist':76,'personal':60}.get(c['destination'],44)
             if assigning and c['kind']=='check':rh=38
@@ -1072,16 +1083,20 @@ class MainControls(Gtk.Overlay):
                 elif 'qr' not in c:rh=max(rh,c['size']+9)
             gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 12 if manual or note else 5 if player else 16 if c.get('roomyCover') else 9
             avail=width-gap*(len(cells)-1)
-            if login and c['kind']=='segment':widths=[avail//len(cells)]*len(cells)
+            if login and c['kind']=='segment':widths=self.picker_widths(cells,avail)
             if t=='single':
                 widths=[rh if c.get('role')=='art' else (rh*3//4 if sharing else 300) if c['kind']=='picture' else width]
-                if c.get('centered') and c['kind']=='button':widths=[min(width,max(120,self.natural(c)+20))]
+                if c.get('centered') and c['kind']=='button':
+                    widths=[min(width,max(64,self.natural(c)+5) if c['action']=='smsNext' else max(120,self.natural(c)+20))]
                 if 'qr' in c:widths=[rh]
                 if sharing and c['kind']=='check':widths=[min(width,self.measure(c)[0]+78)]
             elif t!='center':
                 flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
                 if c.get('role')=='symbol' and len(cells)>1 and cells[1]['kind']!='media':flex=1
                 widths[flex]=max(30,widths[flex]+avail-sum(widths))
+            if row.get('phone'):
+                prefix=self.measure(c)[0]+2
+                widths=[prefix,max(1,avail-prefix-32)]
             if s.get('stationEditor') and len(cells)==2 and cells[1]['kind'] in ('search','choice'):
                 caption=min(avail//2,max(115,self.measure(c)[0]+5))
                 widths=[caption,avail-caption]
@@ -1094,7 +1109,7 @@ class MainControls(Gtk.Overlay):
                 rh=max(rh,episode['titleHeight']+meta['size']+39)
             if sum(widths)>avail:
                 widths=[max(1,int(val*avail/sum(widths))) for val in widths]
-            left=x+((avail-sum(widths))//2 if t in ('center','single') else 0)
+            left=x+((avail-sum(widths))//2 if t in ('center','single') or row.get('phone') else 0)
             for i,(cell,cw) in enumerate(zip(cells,widths)):
                 ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') else rh
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
@@ -1103,6 +1118,7 @@ class MainControls(Gtk.Overlay):
             y+=rh+(row['loginGap'] if login else 18 if 'listenRatio' in c else 0 if 'number' in c or c.get('video') or c.get('destination') or note or episode else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
         if login_start is not None and y<self.vh:
             shift=(self.vh-y)//2
+            if s.get('phoneEntry'):shift+=min(18,shift)
             self.items[login_start:]=[(c,x,cy+shift,cw,ch) for c,x,cy,cw,ch in self.items[login_start:]]
         self.requested.intersection_update(c['id'] for c,*_ in self.fixed+self.items)
         self.updating=True
@@ -1227,6 +1243,19 @@ class MainControls(Gtk.Overlay):
             if item.get("sms"):
                 widget.set_input_purpose(Gtk.InputPurpose.DIGITS)
                 widget.set_visibility(not item.get("secret"))
+                if item["placeholder"] and not item.get("secret"):
+                    # GtkEntry suppresses its own cue on focus, including the initial focus.
+                    def phone_hint(entry,cr):
+                        if not entry.has_focus() or entry.get_text() or entry.get_layout().get_text():
+                            return False
+                        layout=entry.create_pango_layout(entry.get_placeholder_text())
+                        x,y=entry.get_layout_offsets()
+                        tint=entry.get_style_context().get_color(entry.get_state_flags())
+                        cr.set_source_rgba(tint.red,tint.green,tint.blue,.48)
+                        cr.move_to(x+2,y)
+                        PangoCairo.show_layout(cr,layout)
+                        return False
+                    widget.connect_after("draw",phone_hint)
             widget.set_width_chars(1)
             if not item.get('inSearch'):
                 widget.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, 'edit-clear-symbolic' if item['value'] else None)
@@ -1375,9 +1404,8 @@ class MainControls(Gtk.Overlay):
             fg = spec["accent"] if selected else spec["muted"]
         elif kind == "search":
             bg = spec["searchFill"] if item.get("inSearch") else spec["panel"]
-        if kind=="segment" and item.get("loginButton"):
-            bg=f'mix({spec["paper"]},{spec["accent"]},0.13)' if selected else spec["paper"]
-            fg=spec["accent"] if selected else spec["muted"]
+        if item.get("panelTab"):
+            bg=f'mix({spec["paper"]},{fg},{.18 if selected else .055})'
         if item["muted"]:fg=spec["muted"]
         if kind=="button":fg=spec["accent"]
         if item["primary"]:bg,fg=spec["fill"],"white"
@@ -1391,7 +1419,7 @@ class MainControls(Gtk.Overlay):
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
         if item.get("sms"):
             css+=f"entry {{border:1px solid alpha({fg},.24);padding:0 10px;}}"
-        if kind=="segment" and (item["header"] or item.get("loginButton")):
+        if kind=="segment" and (item["header"] or item.get("panelTab")):
             left=selected or item.get("firstTab")
             right=selected or item.get("lastTab")
             l,r=('6px' if left else '0'),('6px' if right else '0')
@@ -1534,7 +1562,7 @@ def media_rects(d,w,h):
         d['lines']=[dict(line,rect=[lead,start+i*step,max(1,w-lead-26),step]) for i,line in enumerate(d['lines'])]
         return
     if d.get('video'):
-        author_width=min(220,w//3)
+        author_width=d['authorWidth']
         d['lines']=[dict(d['lines'][0],rect=[0,1,w-author_width-10,h-3]),
                     dict(d['lines'][1],rect=[w-author_width,(h-20)//2,author_width,20])]
         return

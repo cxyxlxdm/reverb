@@ -295,7 +295,8 @@ function describe(el,kind){
     }
     if(video){
       item.video=true;
-      item.lines[0].size=Math.round(12*scale);
+      item.lines[0].size=Math.round(11*scale);
+      item.lines[1].size=Math.round(10*scale);
       item.lines[1].text=el.dataset.author;
     }
     if(art&&!numbered&&!video){
@@ -468,11 +469,13 @@ function renderNative(){
   // Hosts paint one continuous segmented control. Only its ends are rounded.
   function segment(cell,index,group){
     if(cell.kind!=='segment')return;
+    if(!cell.header)cell.panelTab=true;
     cell.firstTab=index===0;
     cell.lastTab=index===group.length-1;
     cell.tabDivider=!!group[index+1] && !cell.selected && !group[index+1].selected;
   }
   frame.header[1]?.forEach(segment);
+  for(const row of body)if(row.type==='videoTabs')row.cells.forEach(segment);
   // Native modal windows own typing until submission. Keep the command's
   // unique key so a late reply cannot accept a replacement dialog.
   if(panel===sheet && sheet.prompt){
@@ -494,8 +497,10 @@ function renderNative(){
       const heading=row.cells.some(v=>v.action==='close'||v.action==='cancel');
       if(heading||picker)contentStart=i+1;
       row.loginContent=i>=contentStart;
-      row.loginHeight=c.qr?240:heading?24:picker?28:row.type==='single'&&c.kind==='label'?16:28;
-      row.loginGap=i===body.length-1?0:heading||picker?12:cloud?16:sms?14:10;
+      if(sms && row.cells.some(v=>v.sms && !v.secret))row.phone=true;
+      if(sms && c.action==='smsNext')frame.phoneEntry=true;
+      row.loginHeight=c.qr?240:heading&&!cloud?20:picker?24:heading?24:row.type==='single'&&c.kind==='label'?16:28;
+      row.loginGap=i===body.length-1?0:heading&&!cloud?6:heading||picker?12:cloud?16:sms?14:10;
     }
   }
   frame.pagerCount=activePager?.pages.length||0;

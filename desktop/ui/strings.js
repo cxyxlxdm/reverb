@@ -7,6 +7,7 @@ const messages = {
   resumeNext:['向右翻','向右翻','Scroll right','Défiler à droite','Desplazar a la derecha'],
   smsTab:['短信登录','簡訊登入','SMS','SMS','SMS'],
   smsHeading:['短信验证码登录','簡訊驗證碼登入','Sign in by SMS','Connexion par SMS','Iniciar sesión por SMS'],
+  smsNumber:['手机号','手機號碼','Phone number','Téléphone','Teléfono'],
   smsPhone:['手机号（+86）','手機號碼（+86）','Phone number (+86)','Téléphone (+86)','Teléfono (+86)'],
   smsNext:['下一步','下一步','Continue','Continuer','Continuar'],
   smsHint:['在系统浏览器中完成滑块验证后，B 站会向该号码发送短信。','在系統瀏覽器完成滑塊驗證後，B 站會向此號碼發送簡訊。','Complete the slider in your browser to receive an SMS from Bilibili.','Terminez la vérification dans votre navigateur pour recevoir un SMS de Bilibili.','Completa la verificación en el navegador para recibir un SMS de Bilibili.'],

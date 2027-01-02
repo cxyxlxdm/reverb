@@ -294,11 +294,15 @@ sealed partial class Reverb
     }
 
     int Measure(JsonNode c,int width=0) {
-        using var f=Typeface(Str(c,"text"),Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")||Flag(c,"strong"));
+        using var f=Typeface(Str(c,"text"),Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")&&!Flag(c,"panelTab")||Flag(c,"strong"));
         var flags=TextFormatFlags.NoPrefix | (width>0?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine);
-        if (width==0 && Str(c,"kind")=="music") flags=MusicTabText;
+        if (width==0 && (Str(c,"kind")=="music" || Flag(c,"panelTab"))) flags=MusicTabText;
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
+    }
+    void PickerWidths(JsonArray list,int[] widths,int available) {
+        int slot=Math.Max(73,list.Max(cell=>Measure(cell!))+20);
+        Array.Fill(widths,Math.Min(slot,available/list.Count));
     }
     int Natural(JsonNode c) => Flag(c,"categoryMenu")?Measure(c)+28:Flag(c,"previewToggle")?44:Flag(c,"episodeCheck")?26:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(80,Measure(c)+24):
         Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
@@ -506,7 +510,7 @@ sealed partial class Reverb
                     if(music)for(int i=0;i<list.Count;i++)
                         if(Str(list[i]!,"kind")=="music")sizes[i]=Measure(list[i]!)+12;
                     if(type=="sectionMenu")sizes[0]=width;
-                    if(type=="videoTabs"){Array.Fill(sizes,width/list.Count);height=28;}
+                    if(type=="videoTabs"){PickerWidths(list,sizes,width);height=Math.Max(24,Num(list[0]!,"size")+9);}
                     int left=type=="videoTabs"?x+(width-sizes.Sum())/2:x;
                     if(music)left-=6;
                     else y0+=type=="videoTabs"?16:12;
@@ -648,7 +652,6 @@ sealed partial class Reverb
                 if(isDestination)rh=Str(c,"destination") switch {"playlist"=>76,"personal"=>60,_=>44};
                 if(assigning && Str(c,"kind")=="check")rh=38;
                 bool video=Flag(c,"video");
-                if(video)rh=Math.Max(42,Num(c,"size")*2+16);
                 if(login!="") {
                     if(loginStart<0 && Flag(row,"loginContent"))loginStart=cells.Count;
                     rh=Num(row,"loginHeight");
@@ -660,7 +663,16 @@ sealed partial class Reverb
                 if(sharing && Str(c,"kind")=="check")widths[0]=Math.Min(width,Measure(c)+50);
                 if(numbered)for(int i=1;i<list.Count;i++)
                     widths[i]=Flag(list[i]!,"trackAction") && Str(list[i]!,"action")!="moreActions"?38:40;
-                if(video)Array.Fill(widths,32);
+                if(video){
+                    Array.Fill(widths,32);
+                    var title=c["lines"]![0]!;
+                    int textArea=width-32*(list.Count-1);
+                    int author=Math.Min(textArea/3,Measure(c["lines"]![1]!));
+                    c["authorWidth"]=author;
+                    int lineCount=Measure(title)>textArea-author-10?2:1;
+                    if(y==0)y=-8;
+                    rh=16+(Num(title,"size")+4)*lineCount;
+                }
                 if(type=="single" && !(sharing && Str(c,"kind")=="check"))widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?(sharing?rh*3/4:300):width;
                 else if(type!="center" && type!="single") {
                     int flex=Array.FindIndex(list.ToArray(),i=>Str(i!,"kind")=="search"||Str(i!,"role")=="row");
@@ -669,8 +681,12 @@ sealed partial class Reverb
                     widths[flex]=Math.Max(30,widths[flex]+avail-widths.Sum());
                 }
                 if(type=="single" && Flag(c,"centered") && Str(c,"kind")=="button")
-                    widths[0]=Math.Min(width,Math.Max(120,Natural(c)+20));
-                if(login!="" && Str(c,"kind")=="segment")Array.Fill(widths,avail/list.Count);
+                    widths[0]=Math.Min(width,Str(c,"action")=="smsNext"?Math.Max(64,Natural(c)+5):Math.Max(120,Natural(c)+20));
+                if(login!="" && Str(c,"kind")=="segment")PickerWidths(list,widths,avail);
+                if(Flag(row,"phone")){
+                    int prefix=Measure(c)+2;
+                    widths=[prefix,Math.Max(1,avail-prefix-32)];
+                }
                 if(c["qr"]!=null)widths[0]=rh;
                 if(Flag(frame,"stationEditor") && list.Count==2 && (Str(list[1]!,"kind") is "search" or "choice")){
                     int caption=Math.Min(avail/2,Math.Max(115,Measure(c)+5));
@@ -688,7 +704,7 @@ sealed partial class Reverb
                 }
                 int sum=widths.Sum();
                 if(sum>avail)for(int i=0;i<widths.Length;i++)widths[i]=Math.Max(1,widths[i]*avail/sum);
-                int pos=x+((type=="single"||type=="center")?(avail-widths.Sum())/2:0);
+                int pos=x+((type=="single"||type=="center"||Flag(row,"phone"))?(avail-widths.Sum())/2:0);
                 for(int i=0;i<list.Count;i++){
                     var cell=list[i]!;
                     int ch=Str(cell,"role")=="symbol"&&!Flag(cell,"big")?Math.Min(rh,numbered?44:34):rh;
@@ -699,9 +715,11 @@ sealed partial class Reverb
                 y+=rh+(login!=""?Num(row,"loginGap"):c["listenRatio"]!=null?18:numbered || video || isDestination || note!=null || roomy!=null?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
             }
             if(loginStart>=0 && y<clip.Height) {
+                int shift=(clip.Height-y)/2;
+                if(Flag(frame,"phoneEntry"))shift+=Math.Min(18,shift);
                 for(int i=loginStart;i<cells.Count;i++) {
                     var entry=cells[i];
-                    entry.Rect.Offset(0,(clip.Height-y)/2);
+                    entry.Rect.Offset(0,shift);
                     cells[i]=entry;
                 }
             }
@@ -848,7 +866,7 @@ sealed partial class Reverb
                 int start=(h-step*d["lines"]!.AsArray().Count)/2;
                 line!["rect"]=new JsonArray(lead,start+index*step,Math.Max(1,w-lead-26),step);
             } else if(Flag(d,"video")){
-                int byline=Math.Min(220,w/3);
+                int byline=Num(d,"authorWidth");
                 line!["rect"]=index==0?new JsonArray(0,1,w-byline-10,h-3):new JsonArray(w-byline,(h-20)/2,byline,20);
             } else if(d["number"]!=null) {
                 int step=Math.Max(17,Num(d,"size")+4);

@@ -7,6 +7,7 @@ sealed partial class Reverb
     sealed class SiteSearchBox : TextBox
     {
         string hint = "";
+        internal bool HintOnFocus { get; init; }
         Color hintColor;
 
         internal void SetHint(string text, Color color)
@@ -23,7 +24,7 @@ sealed partial class Reverb
             const int PaintClient=0x000F, PrintWindow=0x0317, PrintClient=0x0318;
             base.WndProc(ref message);
             if(message.Msg is not (PaintClient or PrintWindow or PrintClient) ||
-               Focused || TextLength!=0 || string.IsNullOrEmpty(hint))return;
+               (Focused && !HintOnFocus) || TextLength!=0 || string.IsNullOrEmpty(hint))return;
             if(message.Msg!=PaintClient && message.WParam==IntPtr.Zero)return;
             using var g=message.Msg==PaintClient?CreateGraphics():Graphics.FromHdc(message.WParam);
             TextRenderer.DrawText(g,hint,Font,ClientRectangle,hintColor,BackColor,
@@ -142,7 +143,9 @@ sealed partial class Reverb
         } else if (kind == "check") {
             widget = spec.TryGetProperty("toggleSwitch",out _) ? new ToggleSwitch() : new CheckBox { UseMnemonic=false };
         } else if (kind == "search") {
-            TextBox editor=spec.TryGetProperty("inSearch",out _)?new SiteSearchBox():new TextBox();
+            bool phone=spec.TryGetProperty("sms",out _) && spec.GetProperty("limit").GetInt32()==11;
+            TextBox editor=phone || spec.TryGetProperty("inSearch",out _)
+                ? new SiteSearchBox {HintOnFocus=phone} : new TextBox();
             editor.Multiline=spec.GetProperty("multi").GetBoolean();
             editor.UseSystemPasswordChar=spec.TryGetProperty("secret",out var secret) && secret.GetBoolean();
             editor.BorderStyle=spec.TryGetProperty("sms",out _)?BorderStyle.FixedSingle:BorderStyle.None;
@@ -153,7 +156,7 @@ sealed partial class Reverb
         } else if (kind == "range") {
             widget = new TrackBar { TickStyle = TickStyle.None, Minimum = 0, AutoSize = false };
         } else {
-            bool segment=kind=="segment" && (spec.GetProperty("header").GetBoolean() || spec.TryGetProperty("loginButton",out _));
+            bool segment=kind=="segment" && (spec.GetProperty("header").GetBoolean() || spec.TryGetProperty("panelTab",out _));
             bool primaryLogin=spec.TryGetProperty("loginButton",out _) && spec.GetProperty("primary").GetBoolean();
             bool rounded=segment || primaryLogin || spec.TryGetProperty("sharing",out _);
             Button button = kind=="music" ? new RoundedButton { Borderless=true } :
@@ -284,13 +287,11 @@ sealed partial class Reverb
                 }
                 if (w is RoundedButton rounded) {
                     rounded.Surface=kind=="segment" && item.GetProperty("header").GetBoolean()?toolbar:paper;
-                    if (item.TryGetProperty("loginButton",out _)) {
-                        if (kind=="segment") {
-                            w.BackColor=selected?Color.FromArgb((paper.R*7+accent.R)/8,(paper.G*7+accent.G)/8,(paper.B*7+accent.B)/8):paper;
-                            w.ForeColor=selected?accent:Palette("muted");
-                        } else if (!w.Enabled) w.BackColor=Tint(9);
-                    }
-                    rounded.HeaderTab=kind=="segment" && (item.GetProperty("header").GetBoolean() || item.TryGetProperty("loginButton",out _));
+                    if (item.TryGetProperty("panelTab",out _)) {
+                        w.BackColor=Tint(selected?18:6);
+                        w.ForeColor=ink;
+                    } else if (item.TryGetProperty("loginButton",out _) && !w.Enabled) w.BackColor=Tint(9);
+                    rounded.HeaderTab=kind=="segment" && (item.GetProperty("header").GetBoolean() || item.TryGetProperty("panelTab",out _));
                     if (rounded.HeaderTab) {
                         rounded.LeftEnd=selected || item.GetProperty("firstTab").GetBoolean();
                         rounded.RightEnd=selected || item.GetProperty("lastTab").GetBoolean();
