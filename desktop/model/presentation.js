@@ -279,6 +279,13 @@ function renderNative(){
     side:panel||innerWidth<960?[]:fields(aside,'side'),search:panel||$('form').hidden?[]:[$('#query'),$('#add')].map(c=>describe(c)),
     footer:panel||foot.hidden?[]:['#seek','#artwork','.track','#back','#play','#next','#lineup','#dismiss'].map(q=>describe($(q))),
     body,center:centerId,restore:page.restore??(!panel?main.restore:undefined)};
+  // Hosts paint one continuous segmented control. Only its ends are rounded.
+  frame.header[1]?.forEach((cell,index,group)=>{
+    if(cell.kind!=='segment')return;
+    cell.firstTab=index===0;
+    cell.lastTab=index===group.length-1;
+    cell.tabDivider=!!group[index+1] && !cell.selected && !group[index+1].selected;
+  });
   // Native modal windows own typing until submission. Keep the command's
   // unique key so a late reply cannot accept a replacement dialog.
   if(panel===sheet && sheet.prompt){

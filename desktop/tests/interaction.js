@@ -34,7 +34,7 @@
           return sliderFixture(url);
         }
         if(cmd==='sms-send'){
-          check(tel==='10000000000'&&challenge==='completed'&&validate==='test-proof','verified');
+          check(tel==='10000000000'&&challenge===undefined&&validate==='test-proof','verified');
           sent++;
           return sent===1?'rejected:86005':'sent';
         }
@@ -95,7 +95,7 @@
       await wait(ready,'reopen');
       $('.qrLogin p').textContent='离线样例 · 无法登录';
       check(!JSON.stringify(state).includes('example.invalid/preview'),'ephemeral');
-      if(stage==='bili-sms'||stage==='bili-code'){
+      if(['bili-sms','bili-code','bili-refused'].includes(stage)){
         const click=key=>$('.qrLogin [data-action='+key+']').click();
         const entry=()=>$('.smsLogin input');
         const type=value=>receive({control:{id:entry().key,event:'input',value,revision:1}});
@@ -117,8 +117,20 @@
         type('10000000000');
         click('smsNext');
         await wait(()=>$('.smsLogin p')?.textContent.includes('86005'),'sms-refusal');
+        check($('.smsLogin .primary').dataset.action==='scanCode' && $('.smsLogin p').textContent.includes(t('smsDeclined')),'sms-fallback');
         check(sent===1 && !entry() && !JSON.stringify(state).includes('10000000000'),'refused');
-        click('smsRestart');
+        if(stage==='bili-refused'){
+          await wait(()=>$('.smsLogin .primary')?.dataset.native==='button','refusal-button');
+          check(sent===1 && !$('.qrLogin canvas'),'no-retry');
+          document.title='TEST-PASS '+stage;
+          return;
+        }
+        if(stage==='bili-sms'){
+          $('.smsLogin .primary').click();
+          await wait(ready,'manual-qr-after-refusal');
+          check(sent===1,'no-resend-on-qr');
+          click('smsTab');
+        }else click('smsRestart');
         await wait(()=>entry()?.dataset.native==='search','restart');
         if(typeof nativeSmsInput!=='undefined'){
           document.title='TEST-ENTRY-PHONE';
@@ -127,7 +139,15 @@
         click('smsNext');
         await wait(()=>entry()?.maxLength===6||$('.smsLogin p')?.textContent===t('smsFailure'),'sms-response');
         check(sent===2,'sms-sent');
+        const now=Date.now;
+        check($('.smsLogin [data-action=smsResend]').disabled,'resend-delay');
         click('smsResend');
+        check(sent===2 && entry()?.maxLength===6,'no-duplicate');
+        Date.now=()=>now()+61000;
+        try{
+          await wait(()=>!$('.smsLogin [data-action=smsResend]').disabled,'resend-enabled');
+          click('smsResend');
+        }finally{Date.now=now;}
         await wait(()=>sent===3 && entry()?.maxLength===6,'resend');
         check(!entry().value,'resend-cleared');
         type('123');

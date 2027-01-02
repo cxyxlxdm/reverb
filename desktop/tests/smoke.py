@@ -683,7 +683,7 @@ if __name__ == "__main__":
             run(app, stage)
 
         checks = (BASE / "tests/interaction.js").read_text(encoding="utf8")
-        for stage in ("local-empty", "bili-login", "music-login", "bili-sms", "bili-code"):
+        for stage in ("local-empty", "bili-login", "music-login", "bili-sms", "bili-refused", "bili-code"):
             test = checks.replace("INTERACTION_STAGE", stage)
             if stage=="bili-code":
                 test="const nativeSmsInput=true;\n"+test

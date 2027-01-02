@@ -39,7 +39,7 @@ sealed partial class Reverb
     sealed class RoundedButton : Button
     {
         public Color Surface;
-        public bool Borderless;
+        public bool Borderless, HeaderTab, LeftEnd, RightEnd, Divider;
         bool hover, down;
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover=true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover=down=false; Invalidate(); }
@@ -52,15 +52,18 @@ sealed partial class Reverb
             g.Clear(Surface);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             float unit=DeviceDpi/96f;
-            using var path=MediaCell.Round(.5f,.5f,Width-1,Height-1,6*unit);
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            float inset=unit/2, left=HeaderTab&&!LeftEnd?-7*unit:0, right=HeaderTab&&!RightEnd?7*unit:0;
+            using var path=MediaCell.Round(left+inset,inset,Width-left+right-unit,Height-unit,6*unit);
             using var fill=new SolidBrush(BackColor);
-            using var edge=new Pen(Color.FromArgb(26,ForeColor),unit);
+            using var edge=new Pen(Color.FromArgb(HeaderTab?19:26,ForeColor),unit);
             g.FillPath(fill,path);
             if (hover || down) {
                 using var tint=new SolidBrush(Color.FromArgb(down?30:14,ForeColor));
                 g.FillPath(tint,path);
             }
             if (!Borderless) g.DrawPath(edge,path);
+            if (HeaderTab && Divider) g.DrawLine(edge,Width-unit,4*unit,Width-unit,Height-4*unit);
             var flags=Borderless ? MusicTabText : TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix;
             TextRenderer.DrawText(g,Text,Font,ClientRectangle,Enabled?ForeColor:SystemColors.GrayText,
                 flags|TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
@@ -278,7 +281,12 @@ sealed partial class Reverb
                             w.ForeColor=selected?accent:Palette("muted");
                         } else if (!w.Enabled) w.BackColor=Tint(9);
                     }
-                    if (kind=="segment" && item.GetProperty("header").GetBoolean()) {
+                    rounded.HeaderTab=kind=="segment" && item.GetProperty("header").GetBoolean();
+                    if (rounded.HeaderTab) {
+                        rounded.LeftEnd=selected || item.GetProperty("firstTab").GetBoolean();
+                        rounded.RightEnd=selected || item.GetProperty("lastTab").GetBoolean();
+                        rounded.Divider=item.GetProperty("tabDivider").GetBoolean();
+                        rounded.Invalidate();
                         w.BackColor=selected?Tint(6):toolbar;
                         w.ForeColor=selected?ink:Palette("muted");
                     }

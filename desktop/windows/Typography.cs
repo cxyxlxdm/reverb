@@ -16,11 +16,15 @@ sealed partial class Reverb
     static string Face(string text, bool bold)
     {
         if (text.Any(c => c is >= '\u3000' and <= '\u9fff' or >= '\uff01' and <= '\uff60')) {
+            // Prefer the locale's UI face, including machines without the UI variants.
             if (Traditional && Faces.Contains("Microsoft JhengHei UI")) return "Microsoft JhengHei UI";
-            if (Faces.Contains("Microsoft YaHei UI")) return "Microsoft YaHei UI";
-            if (Faces.Contains("Microsoft JhengHei UI")) return "Microsoft JhengHei UI";
+            if (Traditional && Faces.Contains("Microsoft JhengHei")) return "Microsoft JhengHei";
             if (Traditional && Faces.Contains("Noto Sans CJK TC")) return "Noto Sans CJK TC";
+            if (Faces.Contains("Microsoft YaHei UI")) return "Microsoft YaHei UI";
+            if (Faces.Contains("Microsoft YaHei")) return "Microsoft YaHei";
             if (Faces.Contains("Noto Sans CJK SC")) return "Noto Sans CJK SC";
+            if (Faces.Contains("Microsoft JhengHei UI")) return "Microsoft JhengHei UI";
+            if (Faces.Contains("Microsoft JhengHei")) return "Microsoft JhengHei";
         }
         return bold && Faces.Contains("Segoe UI Semibold") ? "Segoe UI Semibold" : "Segoe UI";
     }

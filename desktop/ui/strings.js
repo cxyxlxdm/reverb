@@ -16,6 +16,7 @@ const messages = {
   smsSubmit:['登录','登入','Sign in','Connexion','Iniciar sesión'],
   smsWrong:['验证码错误或已过期','驗證碼錯誤或已過期','Invalid or expired code','Code invalide ou expiré','Código incorrecto o caducado'],
   smsExpired:['验证码已过期，请重新发送','驗證碼已過期，請重新發送','Code expired. Request a new code.','Code expiré. Demandez un autre code.','Código caducado. Solicita otro código.'],
+  smsDeclined:['B 站未确认短信发送，请稍后重试或切换扫码登录。','B 站未確認簡訊傳送，請稍後重試或切換掃碼登入。','Bilibili did not confirm sending the SMS. Try later or use QR sign-in.','Envoi du SMS non confirmé. Réessayez plus tard ou utilisez le code QR.','Bilibili no confirmó el envío. Inténtalo más tarde o usa el código QR.'],
   smsRejected:['哔哩哔哩未接受请求','嗶哩嗶哩未接受請求','Bilibili declined the request','Bilibili a refusé la demande','Bilibili rechazó la solicitud'],
   smsLimit:['发送太频繁，请稍后再试','傳送太頻繁，請稍後再試','Too many requests. Try again later.','Trop de demandes. Réessayez plus tard.','Demasiadas solicitudes. Inténtalo más tarde.'],
   smsResend:['重新发送','重新傳送','Resend','Renvoyer','Reenviar'],

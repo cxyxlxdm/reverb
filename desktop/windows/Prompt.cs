@@ -27,9 +27,29 @@ sealed partial class Reverb
         return true;
     }
 
-    sealed class NativePrompt : Form
+    sealed class NativePrompt : ReverbWindow
     {
         readonly Font bodyFont;
+        readonly Font? titleFont;
+        Rectangle titleBounds;
+        // Preserve the OS caption in high contrast. Otherwise the alert owns
+        // one title, inset above the input, with a draggable background.
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (unifiedTitle && m.Msg==0x84 && m.Result==1) {
+                var at=PointToClient(new Point((short)m.LParam.ToInt64(),(short)(m.LParam.ToInt64()>>16)));
+                if (at.Y<titleBounds.Bottom) m.Result=2;
+            }
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (titleFont==null) return;
+            TextRenderer.DrawText(e.Graphics,Text,titleFont,titleBounds,ForeColor,
+                TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|
+                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+        }
         readonly TextBox? editor;
         public string Draft => editor?.Text ?? "";
         public NativePrompt(JsonNode request, JsonNode palette)
@@ -55,6 +75,12 @@ sealed partial class Reverb
             int width=Math.Max(D(320),2*Math.Max(ok.PreferredSize.Width,cancel.PreferredSize.Width)+gap);
             int height=Math.Max(D(30),bodyFont.Height+D(12));
             int y=pad;
+            if (unifiedTitle) {
+                titleFont=Typeface(Text,D((int)Math.Round(15*scale)),true);
+                width=Math.Max(width,Math.Min(D(520),TextRenderer.MeasureText(Text,titleFont).Width));
+                titleBounds=new Rectangle(pad,y,width,titleFont.Height+D(4));
+                y=titleBounds.Bottom+D(12);
+            }
             if (destructive) {
                 var label=new Label { Text=message,UseMnemonic=false,AutoSize=true,MaximumSize=new(width,0),Location=new(pad,y) };
                 Controls.Add(label);
@@ -83,7 +109,7 @@ sealed partial class Reverb
         }
         protected override void Dispose(bool disposing)
         {
-            if (disposing) bodyFont.Dispose();
+            if (disposing) { bodyFont.Dispose(); titleFont?.Dispose(); }
             base.Dispose(disposing);
         }
     }

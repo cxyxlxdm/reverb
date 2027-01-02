@@ -174,13 +174,11 @@ class Login:
                         return 'expired'
                     if not all(re.fullmatch(r'[!-~]{1,512}', args[k]) for k in ('validate','seccode')):
                         return 'verify-failed'
-                    challenge = args.get('challenge',pending['challenge'])
-                    if not re.fullmatch(r'[a-zA-Z0-9_-]{1,256}', challenge):
-                        return 'verify-failed'
+                    # Keep the original passport token and challenge paired.
                     # Consume the human verification exactly once, including on network errors.
                     pending['tel'] = args['tel']
                     path, form = 'web/sms/send', dict(cid='1', source='main_web', tel=args['tel'],
-                        token=pending.pop('token'), challenge=challenge,
+                        token=pending.pop('token'), challenge=pending['challenge'],
                         validate=args['validate'], seccode=args['seccode'])
                 elif cmd == 'sms-code':
                     if 'sms_key' not in pending or not re.fullmatch(r'[0-9]{6}', args['code']):
@@ -191,7 +189,7 @@ class Login:
                     raise ValueError()
         req = Request('https://passport.bilibili.com/x/passport-login/' + path,
                       urlencode(form).encode() if form else None,
-                      headers={'User-Agent':'Reverb/0.7', 'Referer':SCOPES[name][2],
+                      headers={'User-Agent':'Reverb/0.7', 'Referer':'https://passport.bilibili.com/login',
                                'Origin':'https://passport.bilibili.com'})
         with build_opener(NoRedirect).open(req, timeout=12) as stream:
             result = json.loads(stream.read(256 * 1024))
@@ -200,16 +198,26 @@ class Login:
             if self.active.get(name) is not pending or time.monotonic()-pending['start'] > 180:
                 return 'expired'
             status = result['code']
-            if status in (-2032, -3009):
+            if status == 86005 and cmd == 'sms-send':
+                # Never return arbitrary service text, numbers or a user identifier.
+                reason = result.get('message')
+                if reason in ('操作过于频繁', '短信发送过于频繁', '发送过于频繁，请稍后再试'):
+                    return 'rejected:86005:limit'
+                if reason in ('极验验证失败', '人机验证失败', '验证码验证失败'):
+                    return 'rejected:86005:slider'
+                return 'rejected:86005'
+            if status in (-2032, -3009, 86203, 1003):
                 return 'too-frequent'
             if status != 0:
                 if cmd == 'sms-code' and status in (-2001, 120):
                     return 'wrong-code'
-                if status in (-105, -2001):
+                if status in (-105, -2001, 2400, 2406):
                     return 'verify-failed'
                 return f'rejected:{status}' if type(status) is int else 'rejected'
             if cmd == 'sms-begin':
                 data = result['data']
+                if data.get('type', 'geetest') != 'geetest':
+                    return 'verify-failed'
                 slider = data['geetest']
                 if not data['token'] or not slider['gt'] or not slider['challenge']:
                     return 'verify-failed'

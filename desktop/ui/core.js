@@ -120,7 +120,7 @@ function modal(key,...children) {
 function confirmAction(key,fn,text=t('irreversible')) {
   const confirm=command(key,()=>{sheet.close();fn();},'danger');
   modal(key,node('p',text),row(node('span'),command('cancel',()=>sheet.close()),confirm));
-  sheet.prompt={confirm,title:t(key),message:text};
+  sheet.prompt={confirm,title:t(key==='clearMusicHistory'?'clearMusicHistoryPrompt':key),message:text};
 }
 function ask(key,fn,value='') {
   const field = node(key==='edit'?'textarea':'input');
@@ -134,6 +134,7 @@ function ask(key,fn,value='') {
   };
   field.onkeydown=e=>{if (!e.isComposing && e.key==='Enter' && (key!=='edit'||e.ctrlKey||e.metaKey)) submit();};
   const confirm=command('save',submit,'primary');
+  if (key==='rename') confirm.textContent=t('rename');
   modal(key,field,row(node('span'),confirm));
   if (key!=='edit') sheet.prompt={confirm,title:t(key),field};
   field.focus();

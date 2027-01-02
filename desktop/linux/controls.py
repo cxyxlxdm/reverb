@@ -360,6 +360,34 @@ class MainControls(Gtk.Overlay):
         dialog.set_resizable(False)
         dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
         dialog.set_border_width(12)
+        system='highcontrast' in Gtk.Settings.get_default().get_property('gtk-theme-name').lower()
+        if not system:
+            # A real GTK titlebar keeps the alert movable and visible without
+            # relying on a separate window manager to paint the caption.
+            titlebar=Gtk.HeaderBar(title=request["title"],show_close_button=False)
+            titlebar.set_has_subtitle(False)
+            titlebar.set_size_request(-1,44)
+            dialog.set_titlebar(titlebar)
+            titlebar.show()
+            theme=Gtk.CssProvider()
+            panel=spec.get('panel','#ffffff')
+            ink=spec.get('ink','#292929')
+            theme.load_from_data(f"""
+                headerbar {{background:{panel};border:none;box-shadow:none;padding:0 12px;
+                    min-height:44px;color:{ink};text-shadow:none;}}
+                window {{background:{panel};color:{ink};border:none;box-shadow:none;}}
+                """.encode())
+            for w in (dialog,titlebar,dialog.get_content_area()):
+                w.get_style_context().add_provider(theme,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            heading=Gtk.Label(label=request["title"])
+            heading.set_line_wrap(True)
+            heading.set_max_width_chars(38)
+            heading.set_justify(Gtk.Justification.CENTER)
+            attributes=Pango.AttrList()
+            attributes.insert(Pango.attr_font_desc_new(typeface(round(15*spec["scale"]),True)))
+            heading.set_attributes(attributes)
+            titlebar.set_custom_title(heading)
+            heading.show()
         content=dialog.get_content_area()
         content.set_spacing(16)
         content.set_size_request(320,-1)
@@ -1192,7 +1220,15 @@ class MainControls(Gtk.Overlay):
         if item.get("sms"):
             css+=f"entry {{border:1px solid alpha({fg},.24);padding:0 10px;}}"
         if kind=="segment" and item["header"]:
-            css+=f"button {{border:1px solid alpha({fg},0.12);}}"
+            left=selected or item.get("firstTab")
+            right=selected or item.get("lastTab")
+            l,r=('6px' if left else '0'),('6px' if right else '0')
+            css+=f"""button {{border:1px solid alpha({fg},0.08);
+                border-left-width:{int(left)}px;border-right-width:{int(right)}px;
+                border-radius:{l} {r} {r} {l};}}
+                button label {{background:transparent;}}"""
+            if item.get("tabDivider"):
+                css+=f"button {{box-shadow:inset -1px 0 alpha({fg},.10);}}"
         if kind=="button" and item.get("sharing") and not item["primary"]:
             css+=f"button {{color:{spec['ink']};background:mix({bg},{spec['ink']},.04);border:1px solid alpha({spec['ink']},.15);}}"
         if kind=="check" and item.get("sharing"):

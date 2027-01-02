@@ -72,6 +72,16 @@ def rounded(ctx, x, y, w, h, r):
 class MediaCell(Gtk.Button):
     def __init__(self, item, send):
         super().__init__()
+        # Keep glyph coverage independent of LCD stripe order on composited
+        # surfaces. Fractional advances avoid accumulating per-glyph rounding.
+        if 'highcontrast' not in Gtk.Settings.get_default().get_property('gtk-theme-name').lower():
+            ctx=self.get_pango_context()
+            options=cairo.FontOptions()
+            options.set_antialias(cairo.ANTIALIAS_GRAY)
+            options.set_hint_style(cairo.HINT_STYLE_SLIGHT)
+            PangoCairo.context_set_font_options(ctx,options)
+            if hasattr(ctx,'set_round_glyph_positions'):
+                ctx.set_round_glyph_positions(False)
         self.item, self.send = item, send
         self.held = False
         self.hover = self.hover_start = self.hover_from = self.hover_goal = 0
@@ -212,7 +222,12 @@ class MediaCell(Gtk.Button):
             if center:
                 layout.set_alignment(Pango.Alignment.CENTER)
             color(ink)
-            cr.move_to(x, y + round((height-layout.get_pixel_size()[1])/2))
+            offset=(height-layout.get_pixel_size()[1])/2
+            if layout.get_line_count()==1 and (role in ('sidebar','source','scan','chip') or 'number' in d):
+                bounds=layout.get_pixel_extents()[0]
+                if bounds.height:
+                    offset=(height-bounds.height)/2-bounds.y
+            cr.move_to(x, y + round(offset))
             PangoCairo.show_layout(cr, layout)
             cr.new_path()
 

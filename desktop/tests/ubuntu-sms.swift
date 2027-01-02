@@ -89,11 +89,12 @@ final class Host: NSObject, NSWindowDelegate {
                     "storage-error":"钥匙串写入失败","verify-failed":"滑块验证失败","rejected":"平台未接受此次请求",
                     "too-frequent":"操作频繁，请稍后再试","expired":"验证码或挑战已过期","clear-error":"清理失败",
                     "network-error":"网络请求失败","disconnected":"连接已结束","cancelled":"已取消"]
-        let rejection = line.range(of:#"^rejected:-?[0-9]{1,10}$"#,options:.regularExpression) != nil
+        let rejection = line.range(of:#"^rejected:-?[0-9]{1,10}(?::(limit|slider))?$"#,options:.regularExpression) != nil
         let key = rejection ? "rejected" : text[line] != nil ? line : "disconnected"
         print(rejection ? line : key)
         fflush(stdout)
-        status.stringValue = text[key]! + (rejection ? " (\(line.dropFirst(9)))" : "")
+        let detail = line.hasSuffix(":limit") ? "平台提示操作过于频繁" : line.hasSuffix(":slider") ? "平台提示验证失败" : text[key]!
+        status.stringValue = detail + (rejection ? " (\(line.dropFirst(9).prefix(while: { $0 != ":" })))" : "")
         if ["ready","sent","wrong-code"].contains(key) {
             code = key != "ready"
             field.placeholderString = code ? "6 位验证码" : "11 位手机号"

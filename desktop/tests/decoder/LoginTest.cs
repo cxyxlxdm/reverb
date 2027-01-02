@@ -39,13 +39,15 @@ sealed partial class Reverb(Sessions accounts)
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message,CancellationToken token)
         {
             if(message.RequestUri?.AbsoluteUri!="https://passport.bilibili.com/x/passport-login/"+route ||
+                message.Headers.Referrer?.AbsoluteUri!="https://passport.bilibili.com/login" ||
                 message.Headers.Contains("Cookie"))throw new IOException("SMS request scope");
             if(route.StartsWith("captcha")) {
                 if(message.Method!=HttpMethod.Get || message.Content!=null)throw new IOException("captcha");
             } else {
                 var body=await message.Content!.ReadAsStringAsync(token);
                 if(message.Method!=HttpMethod.Post || !body.Contains("tel=10000000000") ||
-                    (route=="web/sms/send" && !body.Contains("challenge=completed")) ||
+                    (route=="web/sms/send" && (!body.Contains("challenge=test-slider") ||
+                     !body.Contains("validate=test-proof") || !body.Contains("seccode=test-only") || body.Contains("completed"))) ||
                     !body.Contains(route=="web/sms/send"?"token=test-token":"captcha_key=test-key"))
                     throw new IOException("SMS fields");
             }
@@ -65,7 +67,14 @@ sealed partial class Reverb(Sessions accounts)
             """{"code":0,"data":{"geetest":{"gt":"sample","challenge":"test-slider"},"token":"test-token"}}""");
         Task<string> Send() => Step("sms-send","web/sms/send","""{"code":0,"data":{"captcha_key":"test-key"}}""");
         Accounts.Forget("bilibili");
-        if (await Step("sms-begin","captcha?source=main_web","""{"code":-400}""")!="rejected:-400" ||
+        foreach(var (message,suffix) in new[]{("private-test-marker 10000000000",""),("人机验证失败",":slider"),("短信发送过于频繁",":limit")}) {
+            if(!(await Start()).Contains("test-slider") ||
+                await Step("sms-send","web/sms/send",JsonSerializer.Serialize(new{code=86005,message}))!="rejected:86005"+suffix ||
+                await Send()!="expired" || await Step("sms-code","","")!="expired" || Accounts.Read("bilibili")!=null)
+                throw new IOException("SMS rejection isolation");
+        }
+        if (await Step("sms-begin","captcha?source=main_web","""{"code":0,"data":{"type":"other"}}""")!="verify-failed" ||
+            await Step("sms-begin","captcha?source=main_web","""{"code":-400}""")!="rejected:-400" ||
             (await Start()).Contains("test-token") || await Step("cancel","","")!="ok" ||
             await Send()!="expired" || !(await Start()).Contains("test-slider") ||
             await Step("sms-send","web/sms/send","""{"code":-2032}""")!="too-frequent" ||

@@ -72,14 +72,15 @@ sealed partial class Reverb
         }
         var palette=new JsonObject {["panel"]="#ffffff",["ink"]="#292929",["scale"]=1.0};
         foreach (bool editing in new[]{true,false}) {
-            var request=new JsonObject {["title"]=editing?"重命名":"清空播放历史",
-                ["cancel"]="取消",["ok"]=editing?"保存":"清空播放历史"};
+            var request=new JsonObject {["title"]=editing?"重命名":"清空音乐播放历史？",
+                ["cancel"]="取消",["ok"]=editing?"重命名":"清空播放历史"};
             if(editing){request["value"]="清晨散步";request["limit"]=500;}
             else request["message"]="此操作无法撤销。";
             using var dialog=new NativePrompt(request,palette);
             Exception? failure=null;
             dialog.Shown+=(_,_)=>dialog.BeginInvoke(new Action(()=>{
                 try {
+                    Check(dialog.Text==request["title"]!.GetValue<string>(),"prompt title");
                     Check(dialog.Owner==this && dialog.Modal,"modal owner");
                     using var bitmap=new Bitmap(dialog.Width,dialog.Height);
                     dialog.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));

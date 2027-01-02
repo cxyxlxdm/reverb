@@ -45,8 +45,8 @@ replies=[]
 view.send=replies.append
 for editing in (True, False):
     key=1 if editing else 2
-    prompt={"id":key, "title":"重命名" if editing else "清空播放历史",
-            "cancel":"取消","ok":"保存" if editing else "清空播放历史"}
+    prompt={"id":key, "title":"重命名" if editing else "清空音乐播放历史？",
+            "cancel":"取消","ok":"重命名" if editing else "清空播放历史"}
     if editing:
         prompt.update(value="清晨散步",limit=500)
     else:
@@ -60,6 +60,7 @@ for editing in (True, False):
     loop=GLib.MainLoop()
     GLib.timeout_add(150,loop.quit)
     loop.run()
+    assert dialog.get_titlebar().get_custom_title().get_text()==prompt["title"]
     window=dialog.get_window()
     capture=Gdk.pixbuf_get_from_window(window,0,0,window.get_width(),window.get_height())
     capture.savev(str(root.parent/("prompt-rename.png" if editing else "prompt-clear.png")),"png",[],[])

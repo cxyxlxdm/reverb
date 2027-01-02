@@ -133,7 +133,7 @@ sealed partial class Reverb
 
     static async Task<HttpResponseMessage> LoginRequest(HttpRequestMessage req,string name,HttpMessageHandler? transport)
     {
-        req.Headers.Referrer = new Uri(Sessions.Scope(name).origin);
+        req.Headers.Referrer ??= new Uri(Sessions.Scope(name).origin);
         req.Headers.UserAgent.ParseAdd("Reverb/0.7");
         using var http = new HttpClient(transport ?? new HttpClientHandler {
             AutomaticDecompression = DecompressionMethods.All, AllowAutoRedirect = false, UseCookies = false
@@ -172,9 +172,8 @@ sealed partial class Reverb
                     form[key]=Input(key);
                 }
                 form["tel"]=pending.Tel=Input("tel");
-                var challenge=args.TryGetProperty("challenge",out var value)?value.GetString():pending.Slider;
-                if (challenge==null || !Regex.IsMatch(challenge,@"\A[a-zA-Z0-9_-]{1,256}\z")) return "verify-failed";
-                form["challenge"]=challenge;
+                // Send the challenge issued with this token, never one supplied by the browser.
+                form["challenge"]=pending.Slider!;
                 form["token"]=pending.Token;
                 pending.Token=null;
             } else if (cmd=="sms-code" && pending.SmsKey!=null && Regex.IsMatch(Input("code"),@"\A[0-9]{6}\z")) {
@@ -188,6 +187,7 @@ sealed partial class Reverb
         using var req=new HttpRequestMessage(form==null?HttpMethod.Get:HttpMethod.Post,
             "https://passport.bilibili.com/x/passport-login/"+path);
         if (form!=null) req.Content=new FormUrlEncodedContent(form);
+        req.Headers.Referrer=new Uri("https://passport.bilibili.com/login");
         req.Headers.Add("Origin","https://passport.bilibili.com");
         using var response=await LoginRequest(req,name,transport);
         using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -195,13 +195,24 @@ sealed partial class Reverb
             Environment.TickCount64-pending.Start>180000) return "expired";
         var root=doc.RootElement;
         int status=root.GetProperty("code").GetInt32();
-        if (status is -2032 or -3009) return "too-frequent";
+        if (status==86005 && cmd=="sms-send") {
+            // Only forward a fixed category, never the raw service message.
+            string? reason=root.TryGetProperty("message",out var message) && message.ValueKind==JsonValueKind.String
+                ? message.GetString() : null;
+            return reason switch {
+                "操作过于频繁" or "短信发送过于频繁" or "发送过于频繁，请稍后再试" => "rejected:86005:limit",
+                "极验验证失败" or "人机验证失败" or "验证码验证失败" => "rejected:86005:slider",
+                _ => "rejected:86005"
+            };
+        }
+        if (status is -2032 or -3009 or 86203 or 1003) return "too-frequent";
         if (status!=0) {
             if (cmd=="sms-code" && status is -2001 or 120) return "wrong-code";
-            return status is -105 or -2001 ? "verify-failed" : $"rejected:{status}";
+            return status is -105 or -2001 or 2400 or 2406 ? "verify-failed" : $"rejected:{status}";
         }
         if (cmd=="sms-begin") {
             var data=root.GetProperty("data");
+            if (data.TryGetProperty("type",out var kind) && kind.GetString()!="geetest") return "verify-failed";
             var slider=data.GetProperty("geetest");
             string? gt=slider.GetProperty("gt").GetString();
             pending.Slider=slider.GetProperty("challenge").GetString();

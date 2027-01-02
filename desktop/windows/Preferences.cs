@@ -74,7 +74,7 @@ sealed partial class Reverb
         readonly Action<string, object?> notify;
         readonly Panel scroll = new() { AutoScroll = true, Dock = DockStyle.Fill };
         readonly Dictionary<string, Control> fields = new();
-        readonly Font heading;
+        Font? heading,body;
         bool updating, editing;
         int rootScroll;
         string? signature;
@@ -84,7 +84,6 @@ sealed partial class Reverb
             notify = send;
             HandleCreated += (_,_) => CaptionTheme(this, BackColor.GetBrightness() < .5f);
             BackColorChanged += (_,_) => CaptionTheme(this, BackColor.GetBrightness() < .5f);
-            heading = new Font(Font, FontStyle.Bold);
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -104,7 +103,7 @@ sealed partial class Reverb
                 ResizeRedraw = true;
             }
             Controls.Add(scroll);
-            FormClosed += (_, _) => heading.Dispose();
+            FormClosed += (_, _) => { heading?.Dispose(); body?.Dispose(); };
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys key)
@@ -128,6 +127,18 @@ sealed partial class Reverb
                     options = r.TryGetProperty("options", out var list) ? list.GetRawText() : "" })));
             updating = true;
             try {
+                // Use the same 13-point logical body and semibold headings as the main window.
+                int pixels=LogicalToDeviceUnits(13);
+                if (!SystemInformation.HighContrast && (body==null || body.Size!=pixels ||
+                    body.Name!=Face(Text,false) || heading?.Name!=Face(Text,true))) {
+                    var oldBody=body;
+                    var oldHeading=heading;
+                    Font=body=Typeface(Text,pixels,false);
+                    heading=Typeface(Text,pixels,true);
+                    signature=null;
+                    oldBody?.Dispose();
+                    oldHeading?.Dispose();
+                }
                 if (layout != signature) {
                     Build(groups, spec.GetProperty("editing").GetBoolean());
                     signature = layout;
@@ -276,7 +287,7 @@ sealed partial class Reverb
                 int width = scroll.ClientSize.Width - 2 * margin;
                 foreach (var group in groups) {
                     var caption = new Label {
-                        Text = group.GetProperty("label").GetString(), Font = heading, AutoSize = true,
+                        Text = group.GetProperty("label").GetString(), Font = heading ?? Font, AutoSize = true,
                         Location = new Point(margin, y), UseMnemonic = false
                     };
                     scroll.Controls.Add(caption);
