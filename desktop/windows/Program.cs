@@ -140,7 +140,7 @@ sealed partial class Reverb : ReverbWindow
         if (!mainFields.TryGetValue(spec.GetProperty("anchor").GetInt32(), out var field) || frame == null)
             return "";
         Color C(string key) => ColorTranslator.FromHtml(Str(frame,key));
-        using var menuFont = new Font(Font.FontFamily, Px((int)Math.Round(13*frame["scale"]!.GetValue<double>())), GraphicsUnit.Pixel);
+        using var menuFont = Typeface(string.Concat(items.EnumerateArray().Select(i=>i.GetProperty("text").GetString())), Px((int)Math.Round(13*frame["scale"]!.GetValue<double>())),false);
         using var menu = new ContextMenuStrip { ShowImageMargin = false, Font = menuFont,
             Padding = new Padding(Px(5)), BackColor = C("panel"), ForeColor = C("ink"),
             Renderer = new MenuRenderer(C("panel"), C("ink"), C("fill")) };

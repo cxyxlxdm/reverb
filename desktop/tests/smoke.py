@@ -56,6 +56,33 @@ def title(pid):
                           capture_output=True, text=True).stdout
 
 
+def swipe(pid, marker):
+    # Use the OS event queue, including WinForms' message filter.
+    sign = -1 if marker == "BACK" else 1
+    count = 1 if marker == "SHORT" else 2
+    title = "TEST-SWIPE-" + marker
+    if not WINDOWS:
+        window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                                          "--name", "^" + title + "$"], text=True).split()[0]
+        subprocess.run(["xdotool", "windowfocus", "--sync", window, "mousemove", "--window", window, "510", "320",
+                        "keydown", "Shift_L", "click", "--repeat", str(count), "--delay", "35",
+                        "5" if sign > 0 else "4", "keyup", "Shift_L"], check=True, timeout=5)
+        return
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = w.HWND
+    user.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+    user.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    window = user.FindWindowW(None, title)
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    assert window and owner.value == pid
+    for _ in range(count):
+        assert user.PostMessageW(window, 0x20E, (sign * 120 & 65535) << 16, 0)
+        time.sleep(.035)
+
+
 def exercise_controls(pid, media=False):
     # Find real child widgets on the isolated test desktop.
     marker = "TEST-MEDIA" if media else "TEST-CONTROLS"
@@ -316,6 +343,11 @@ def run(app, stage):
             time.sleep(.25)
             assert proc.poll() is None, proc.returncode
             status = title(proc.pid)
+            if "TEST-SWIPE-" in status:
+                marker = status.split("TEST-SWIPE-")[1].split()[0]
+                if marker not in clicked:
+                    swipe(proc.pid, marker)
+                    clicked.add(marker)
             if "TEST-WIDGET-" in status:
                 action = status.split("TEST-WIDGET-")[1].split()[0]
                 if action not in clicked:
@@ -629,5 +661,11 @@ if __name__ == "__main__":
         for stage in ("bili-search", "bili-creator", "bili-uploads", "bili-parts", "music-recommended",
                       "music-cloud", "music-search", "music-lists", "music-mine", "music-history"):
             test = checks.replace("DESTINATION_STAGE", stage)
+            (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
+            run(app, stage)
+
+        checks = (BASE / "tests/interaction.js").read_text(encoding="utf8")
+        for stage in ("local-empty", "bili-login", "music-login"):
+            test = checks.replace("INTERACTION_STAGE", stage)
             (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
             run(app, stage)

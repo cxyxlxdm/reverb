@@ -79,7 +79,7 @@ sealed partial class Reverb
             g.FillRectangle(brush,Px((int)(shard.x+shard.vx*shift)),view.Height-Px(barHeight-(int)(shard.y+shard.vy*shift)),size,size);
         }
     }
-    int savedTop, leftWidth, top, lyricOffset, distance, direction, destination=-1;
+    int savedTop, leftWidth, top, lyricOffset, distance, travel, destination=-1;
     long started, manual, settle;
     bool isPlayer, layingOut;
     bool Reduced => !SystemInformation.IsMenuAnimationEnabled || SystemInformation.HighContrast;
@@ -143,8 +143,12 @@ sealed partial class Reverb
         motion.Tick+=(_,_)=>{
             long now=Environment.TickCount64;
             if(settle>0 && now>=settle) {
-                if(Math.Abs(distance)>=70)ActionEvent("page",Math.Sign(distance));
-                oldLine=underline;started=now;direction=-Math.Sign(distance);distance=0;settle=0;
+                int step=PageStep(Num(frame!,"pager"),Num(frame!,"pagerCount"),distance);
+                if(step!=0)ActionEvent("page",step);
+                oldLine=underline;
+                travel=DragOffset(distance,Num(frame!,"pager"),Num(frame!,"pagerCount"));
+                started=Reduced?0:now;
+                distance=0;settle=0;
             }
             if(destination>=0) {
                 int diff=destination-lyricOffset;
@@ -177,9 +181,21 @@ sealed partial class Reverb
         Post(new{viewport=new{width=Dp(view.Width),height=Dp(view.Height),dark=SystemColors.Window.GetBrightness()<.5,reduced=Reduced}});
         LayoutScene();
     }
+    // Wheel input is normalized to 52 logical pixels per detent. A single
+    // detent rebounds, two advance. Never send a page beyond the end.
+    static int PageStep(int page,int count,int delta) =>
+        Math.Abs(delta)>=70 && page+Math.Sign(delta)>=0 && page+Math.Sign(delta)<count ? Math.Sign(delta) : 0;
+    static int DragOffset(int delta,int page,int count) {
+        bool edge=page+Math.Sign(delta)<0 || page+Math.Sign(delta)>=count;
+        return -Math.Clamp(delta, -140,140)/(edge?6:2);
+    }
+    static int TabMarker(List<int> centers,int page,int delta) {
+        int neighbor=Math.Clamp(page+Math.Sign(delta),0,centers.Count-1);
+        return centers[page]+(int)Math.Round((centers[neighbor]-centers[page])*Math.Min(1,Math.Abs(delta)/140.0));
+    }
     void Wheel(bool horizontal,int delta) {
         if(horizontal && Num(frame!,"pager")>=0) {
-            distance+=delta;settle=Environment.TickCount64+90;motion.Start();DisplayScene();
+            distance=Math.Clamp(distance+delta,-140,140);started=0;settle=Environment.TickCount64+160;motion.Start();DisplayScene();
         } else if(lyrics!=null && ScaleRect(lyricsBox).Contains(view.PointToClient(Cursor.Position))) {
             manual=Environment.TickCount64+3500;
             destination=-1;
@@ -203,6 +219,7 @@ sealed partial class Reverb
             CaptionTheme(this, ColorTranslator.FromHtml(Str(next,"toolbar")).GetBrightness() < .5);
         UpdateWidget(next);
         Text=Str(next,"title");
+        if(UpdatePrompt(next))return;
         if(frame!=null)foreach(var row in next["body"]!.AsArray()) {
             if(Str(row!,"type")!="lyrics" || row!["cells"]!=null)continue;
             var old=frame["body"]!.AsArray().First(r=>Str(r!,"token")==Str(row,"token"))!;
@@ -225,14 +242,14 @@ sealed partial class Reverb
                 view.DrawToBitmap(behind,view.ClientRectangle);
             }
             if(Str(next,"modal")=="" || !consent){behind?.Dispose();behind=null;}
-            manual=settle=0;lyricOffset=distance=0;destination=-1;
+            manual=settle=started=0;lyricOffset=distance=0;destination=-1;
             top=frame!=null && Str(frame,"modal")!="" && Str(next,"modal")=="" ? savedTop:0;
             if(frame!=null && Str(next,"modal")!=Str(frame,"modal")) {
                 started=sheetStart=0;
                 if(!Reduced && Str(next,"modal")!="") {sheetStart=Environment.TickCount64;motion.Start();}
             } else if(frame!=null && !Reduced && (Num(next,"pager")<0 || Math.Abs(Num(next,"pager")-Num(frame,"pager"))==1)) {
                 oldLine=underline;
-                direction=Num(next,"pager")<Num(frame,"pager")?-1:1;
+                travel=Num(next,"pager")<Num(frame,"pager")?-76:76;
                 started=Environment.TickCount64;motion.Start();
             }
         }
@@ -287,9 +304,10 @@ sealed partial class Reverb
             isPlayer=Str(frame,"modal")=="playerWindow";
             void Fixed(JsonNode? c,int a,int b,int cw,int ch)=>cells.Add((c!,new(a,b,cw,ch),true));
             bool sharing=Flag(frame,"posterSheet"),assigning=Flag(frame,"trackLists");
+            string login=Str(frame,"login");
             if(Str(frame,"modal")!="") {
-                width=Math.Min(w-32,assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
-                int height=Math.Min(h-24,assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
+                width=Math.Min(w-32,login=="netease"?360:login!=""?420:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
+                int height=Math.Min(h-24,login!=""?500:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
                 modal=new((w-width)/2,(h-height)/2,width,height);
                 y0=modal.Y+12;bottom=modal.Bottom-12;x=modal.X+18;width-=36;pad=0;
             } else {
@@ -347,6 +365,12 @@ sealed partial class Reverb
                     }
                     continue;
                 }
+                if(type=="vinyl"){
+                    y+=Math.Max(16,(clip.Height-390)/2);
+                    cells.Add((list[0]!,new(x+(width-150)/2,y,150,150),false));
+                    y+=174;
+                    continue;
+                }
                 if(type=="channel") {
                     int artSide=Math.Min(180,width/3), startY=y;
                     int infoX=x+artSide+28, infoWidth=width-artSide-28;
@@ -387,7 +411,8 @@ sealed partial class Reverb
                     else y0+=type=="videoTabs"?16:12;
                     for(int i=0;i<list.Count;i++) {
                         if(music&&(Str(list[i]!,"kind")=="choice"||Str(list[i]!,"role")=="source"))left=x+width-sizes[i];
-                        Fixed(list[i],left,y0,sizes[i],height);
+                        if(Str(list[i]!,"kind")=="music")Fixed(list[i],left,y0+4,sizes[i],height-8);
+                        else Fixed(list[i],left,y0,sizes[i],height);
                         left+=sizes[i];
                     }
                     y0+=height+12;
@@ -456,7 +481,7 @@ sealed partial class Reverb
                 var c=list[0]!;
                 int rh=type=="line" || Str(c,"role")=="row"?64:34;
                 if(Flag(c,"large"))rh=Math.Clamp(clip.Height-330,164,310);
-                else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?288:stackShare?240:304;
+                else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?240:stackShare?240:304;
                 else if(Str(c,"kind")=="label"&&list.Count==1)rh=Math.Max(24,Measure(c,width)+4);
                 else if(Flag(c,"multi"))rh=110;
                 else if(list.Any(i=>Flag(i!,"big")))rh=54;
@@ -482,6 +507,9 @@ sealed partial class Reverb
                     flex=Math.Max(0,flex);
                     widths[flex]=Math.Max(30,widths[flex]+avail-widths.Sum());
                 }
+                if(type=="single" && Flag(c,"centered") && Str(c,"kind")=="button")
+                    widths[0]=Math.Min(width,Math.Max(120,Natural(c)+20));
+                if(c["qr"]!=null)widths[0]=rh;
                 int sum=widths.Sum();
                 if(sum>avail)for(int i=0;i<widths.Length;i++)widths[i]=Math.Max(1,widths[i]*avail/sum);
                 int pos=x+((type=="single"||type=="center")?(avail-widths.Sum())/2:0);
@@ -492,7 +520,7 @@ sealed partial class Reverb
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
-                y+=rh+(numbered || video || isDestination?0:isPlayer?3:type=="line"?1:12);
+                y+=rh+(login!=""?6:numbered || video || isDestination?0:isPlayer?3:type=="line"?1:12);
             }
             WindowButtons(frame);
             requested.IntersectWith(cells.Select(row=>Num(row.Cell,"id")));
@@ -511,7 +539,9 @@ sealed partial class Reverb
         var visible=new JsonArray();
         sheetOffset=(int)Math.Round(14*Math.Pow(Math.Max(0,1-(Environment.TickCount64-sheetStart)/180.0),3));
         double phase=Math.Pow(Math.Max(0,1-(Environment.TickCount64-started)/160.0),3);
-        int shift=(int)(phase*76*direction)-Math.Clamp(distance,-90,90);
+        int page=Num(frame,"pager");
+        int shift=Reduced?0:(int)Math.Round(phase*travel)+DragOffset(distance,page,Num(frame,"pagerCount"));
+        var centers=new List<int>(3);
         double t=Math.Min(1,(Environment.TickCount64-appear)/320.0);
         int lift=t<1?(int)(barHeight*Math.Exp(-6*t)*Math.Cos(t*5)):0;
         wave=Rectangle.Empty;
@@ -521,7 +551,10 @@ sealed partial class Reverb
             if(shown<4 || r.Width<1)return;
             var d=cell.DeepClone().AsObject();
             d["x"]=r.X;d["y"]=r.Y+offset+sheetOffset;d["w"]=r.Width;d["h"]=shown;d["offset"]=offset;d["full"]=r.Height;
-            if(Str(d,"kind")=="music"&&Flag(d,"selected"))underline=new(r.X+6,r.Bottom,r.Width-12,3);
+            if(Str(d,"kind")=="music"){
+                centers.Add(r.X+r.Width/2);
+                if(Flag(d,"selected"))underline=new(r.X+r.Width/2-14,r.Bottom,28,3);
+            }
             if(Flag(d,"large"))wave=new(r.X-r.Width/7,r.Y,r.Width*9/7,r.Height);
             if(Str(d,"kind") is "media" or "side")MediaRects(d,r.Width,r.Height);
             if((Flag(d,"needsArt") || Flag(d,"onAppear")) && requested.Add(Num(d,"id")))
@@ -541,7 +574,10 @@ sealed partial class Reverb
                 Place(lyrics[i]!,new(r.X,r.Y+(r.Height-52)/2+i*52-lyricOffset,r.Width,52),Math.Max(clip.Top,r.Y),Math.Min(clip.Bottom,r.Bottom));
         }
         ripple.Enabled=!wave.IsEmpty && Flag(frame,"playing") && !Reduced;
-        if(!underline.IsEmpty)underline.Offset((int)((oldLine.IsEmpty?0:oldLine.X-underline.X)*phase-distance*.35),0);
+        if(!underline.IsEmpty && page>=0 && page<centers.Count && !Reduced){
+            underline.X=TabMarker(centers,page,distance)-14;
+            if(!oldLine.IsEmpty)underline.X+=(int)Math.Round((oldLine.X-underline.X)*phase);
+        }
         var spec=new JsonObject{{"fields",visible}};
         foreach(string k in new[]{"ink","toolbar","panel","paper","muted","accent","fill","sidebar","selection","searchFill"})spec[k]=Str(frame,k);
         if(!modal.IsEmpty)spec["paper"]=Str(frame,"panel");
@@ -644,7 +680,12 @@ sealed partial class Reverb
         }
         using var tint=new SolidBrush(C("accent"));
         Effects(g,C("accent"));
-        if(!underline.IsEmpty)g.FillRectangle(tint,ScaleRect(underline));
+        if(!underline.IsEmpty){
+            var mark=ScaleRect(underline);
+            using var stroke=MediaCell.Round(mark.X,mark.Y,mark.Width,mark.Height,mark.Height/2f);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.FillPath(tint,stroke);
+        }
     }
 
     Bitmap PaintPicture(JsonElement item){

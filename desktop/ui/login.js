@@ -65,6 +65,7 @@ function signIn(provider,after) {
       if (first && result.startsWith('https://')) {
         drawCode(canvas,result);
         canvas.hidden=false;
+        refresh.hidden=provider!=='bilibili';
         status.textContent=t('qrWaiting');
       } else if (result==='saved') {
         finished=true;
@@ -107,8 +108,11 @@ function signIn(provider,after) {
     const verify=provider==='netease';
     openSite(provider,verify?cloudHome+'login':biliHome,t(provider),null,verify,after);
   },'soft');
-  box.append(canvas,status,verify,confirmLogin,refresh,node('small',t('qrInfo')),official);
+  const hint=node('small',t(provider==='bilibili'?'scanBili':'scanCloud'));
+  box.append(...(provider==='bilibili'?[hint,canvas]:[canvas,hint]),status,verify,confirmLogin,refresh,node('small',t('qrInfo')),official);
   modal(label,box);
+  sheet.classList.add('loginSheet');
+  box.dataset.provider=provider;
   activeLogin={cancel};
   // A close event from the previous dialog may still be queued when we reopen it.
   function closed() {if (!sheet.open) cancel();}

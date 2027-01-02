@@ -40,6 +40,11 @@ sealed partial class Reverb
         static void Check(bool ok,string name) {
             if (!ok) throw new InvalidOperationException(name);
         }
+        Check(PageStep(0,3,-104)==0 && PageStep(2,3,104)==0 && PageStep(1,3,52)==0 &&
+              PageStep(1,3,104)==1 && PageStep(1,3,-104)==-1,"pager limits");
+        Check(TabMarker([20,60,120],1,70)==90 && TabMarker([20,60,120],0,-90)==20 &&
+              DragOffset(52,1,3)==-26 && DragOffset(52,2,3)==-8,"interactive marker");
+        Console.WriteLine("WinForms tab interpolation and edge resistance passed");
         if (unifiedTitle) {
             frame=JsonNode.Parse("""{"windowLabels":["Close","Minimize","Zoom","Restore"],"toolbar":"#f5f4f4"}""")!.AsObject();
             WindowButtons(frame);
@@ -65,6 +70,38 @@ sealed partial class Reverb
             Check(WindowState==FormWindowState.Normal,"restore");
             Console.WriteLine("Title drag hit test, maximize and restore passed");
         }
+        var palette=new JsonObject {["panel"]="#ffffff",["ink"]="#292929",["scale"]=1.0};
+        foreach (bool editing in new[]{true,false}) {
+            var request=new JsonObject {["title"]=editing?"重命名":"清空播放历史",
+                ["cancel"]="取消",["ok"]=editing?"保存":"清空播放历史"};
+            if(editing){request["value"]="清晨散步";request["limit"]=500;}
+            else request["message"]="此操作无法撤销。";
+            using var dialog=new NativePrompt(request,palette);
+            Exception? failure=null;
+            dialog.Shown+=(_,_)=>dialog.BeginInvoke(new Action(()=>{
+                try {
+                    Check(dialog.Owner==this && dialog.Modal,"modal owner");
+                    using var bitmap=new Bitmap(dialog.Width,dialog.Height);
+                    dialog.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));
+                    string shots=Path.Combine(Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")??Environment.CurrentDirectory,"desktop","build");
+                    Directory.CreateDirectory(shots);
+                    bitmap.Save(Path.Combine(shots,editing?"prompt-rename.png":"prompt-clear.png"),
+                        System.Drawing.Imaging.ImageFormat.Png);
+                    if(editing){
+                        var input=dialog.Controls.OfType<TextBox>().Single();
+                        Check(input.SelectedText=="清晨散步","selected input");
+                        input.Text="  ";
+                        Check(!((Button)dialog.AcceptButton!).Enabled,"empty input");
+                        input.Text="午后书房";
+                    } else Check(dialog.AcceptButton==dialog.CancelButton,"safe default");
+                    dialog.AcceptButton!.PerformClick();
+                } catch(Exception error) {failure=error;dialog.Close();}
+            }));
+            var result=dialog.ShowDialog(this);
+            if(failure!=null)throw failure;
+            Check(editing?result==DialogResult.OK && dialog.Draft=="午后书房":result==DialogResult.Cancel,"prompt reply");
+        }
+        Console.WriteLine("WinForms native prompt focus, submit and safe cancellation passed");
         var text = (await SharePackage(JsonSerializer.SerializeToElement(new {title="Share text",text="余音 Reverb"}))).GetView();
         Check(await text.GetTextAsync()=="余音 Reverb" && !text.Contains(StandardDataFormats.Bitmap),"text package");
         var image = (await SharePackage(JsonSerializer.SerializeToElement(new {

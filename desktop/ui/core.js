@@ -112,13 +112,15 @@ const sheet = $('#sheet');
 function modal(key,...children) {
   if (!children.some(c=>c?.classList?.contains('qrLogin'))) activeLogin?.cancel();
   sheet.className = '';
+  sheet.prompt=null;
   sheet.replaceChildren(row(node('h2',t(key)),action('close','close',() => sheet.close())),...children);
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
 }
 function confirmAction(key,fn,text=t('irreversible')) {
-  modal(key,node('p',text),row(node('span'),command('cancel',()=>sheet.close()),
-    command(key,()=>{ sheet.close(); fn(); },'danger')));
+  const confirm=command(key,()=>{sheet.close();fn();},'danger');
+  modal(key,node('p',text),row(node('span'),command('cancel',()=>sheet.close()),confirm));
+  sheet.prompt={confirm,title:t(key),message:text};
 }
 function ask(key,fn,value='') {
   const field = node(key==='edit'?'textarea':'input');
@@ -131,7 +133,9 @@ function ask(key,fn,value='') {
     fn(field.value.trim());
   };
   field.onkeydown=e=>{if (!e.isComposing && e.key==='Enter' && (key!=='edit'||e.ctrlKey||e.metaKey)) submit();};
-  modal(key,field,row(node('span'),command('save',submit,'primary')));
+  const confirm=command('save',submit,'primary');
+  modal(key,field,row(node('span'),confirm));
+  if (key!=='edit') sheet.prompt={confirm,title:t(key),field};
   field.focus();
 }
 let toast;

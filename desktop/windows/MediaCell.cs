@@ -288,7 +288,7 @@ sealed partial class Reverb
             }
             bool numbered=item.TryGetProperty("number",out var number);
             if(numbered){
-                int small=Math.Max(10,N("size")-2);
+                int small=N("captionSize");
                 if(!Flag("current"))Caption(number.GetString()!,new(0,0,34,h),small,muted);
                 Caption(S("duration"),new(w-55,0,55,h),small,muted,false,true);
             }

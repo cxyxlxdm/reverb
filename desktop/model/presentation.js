@@ -89,13 +89,22 @@ function describe(el,kind){
   const selected=has('active'),current=has('current');
   // Logical sizes follow the Mac title, headline, body, subheadline and caption styles.
   const scale=palette().scale;
-  const size=Math.round(scale*(el.closest('#heading')?15:el.closest('.posterSheet')?13:
-    {H1:22,H2:17,H3:15,SMALL:11}[tag]||
-    (has('cue')?16:el.closest('.pages')?12:13)));
+  const inMusic=!!el.closest('.musicBody');
+  const login=!!el.closest('.loginSheet');
+  const points=el.closest('#heading')?15:el.closest('.posterSheet')?13:
+    login && tag==='H2'?13:el.closest('.siteHeading') && tag==='STRONG'?12:
+    {H1:22,H2:17,H3:inMusic?13:15,SMALL:login?10:11}[tag]||
+    (el.closest('.pages')?12:13);
+  const size=Math.round(scale*points);
   const item={id,label,size,selected,current,wrap:tag==='P',header:!!el.closest('header'),disabled:!!el.disabled,focus:focusId===id,
     primary:has('primary'),text,action:el.dataset.action||el.id||'',strong:/^(H\d|STRONG)$/.test(tag)||!!el.closest('.musicTabs button'),muted:tag==='SMALL'||tag==='P'};
   bound.set(id,el);
   if (el.onappear) item.onAppear=true;
+  if(el.closest('.localEmpty') || el.closest('.qrLogin')){
+    item.centered=true;
+    if(tag==='SMALL')item.wrap=true;
+    if(tag==='P')item.size=Math.round((login?10:12)*scale);
+  }
   const numbered=el.dataset.trackNumber;
   const video=el.dataset.author!==undefined && !el.closest('.siteHeadline');
   if(video)icon=null;
@@ -107,7 +116,7 @@ function describe(el,kind){
   if(el.id==='musicSource')icon='down';
   const role=el.id==='musicSource'?'source':kind==='side'?'sidebar':has('exploreCard')?'genre':has('genreToggle')?'disclosure':
     el.closest('.categoryTabs')?'chip':el.id==='seek'?'timeline':has('cue')?'lyric':has('tile')?'tile':
-    el.matches('.episode,.resume,.record,.track,.guide')?'row':el.matches('.cover,.stampCover,.channelLink,#artwork')?'art':
+    el.matches('.episode,.resume,.record,.track,.guide')?'row':el.matches('.cover,.vinyl,.stampCover,.channelLink,#artwork')?'art':
     !kind&&icon&&symbols[icon]&&(!text||el.id==='lineup')?'symbol':null;
   if(role){
     const art=has('cover')?el:el.querySelector('.cover,.recordArt');
@@ -126,14 +135,20 @@ function describe(el,kind){
     }
     if(role==='genre')item.gradient=genreColors[Number(el.dataset.tone)];
     if(role==='disclosure')item.label=text;
-    if(numbered){
-      item.number=numbered;
-      item.duration=el.dataset.duration;
-      item.lines[1].text=el.dataset.artist;
-    }
     if(el.dataset.destination){
       item.destination=el.dataset.destination;
       item.context=true;
+    }
+    if(item.bar && role==='row'){
+      for(const line of item.lines)line.size=Math.round((line.sub?10:12)*scale);
+    }
+    if(item.destination==='creator')item.lines[0].size=Math.round(12*scale);
+    if((item.destination || numbered || video) && item.lines[1])item.lines[1].size=Math.round(10*scale);
+    if(numbered){
+      item.captionSize=Math.round(10*scale);
+      item.number=numbered;
+      item.duration=el.dataset.duration;
+      item.lines[1].text=el.dataset.artist;
     }
     if(video){
       item.video=true;
@@ -183,7 +198,8 @@ function rows(el,out=[]){
   if(el.matches('.dropdown')&&!el.matches('.always')&&innerWidth>=960)return out;
   if(el.hidden||el.tagName==='DIALOG'||el.id==='notice')return out;
   const add=(type,cells)=>{if(cells.length)out.push({type,cells});};
-  if(el.matches('.genreGrid,.categoryTabs,.siteSearch') || el.matches('.siteChoices') && el.querySelector('.exploreCard')){
+  if(el.matches('.vinyl'))add('vinyl',[describe(el)]);
+  else if(el.matches('.genreGrid,.categoryTabs,.siteSearch') || el.matches('.siteChoices') && el.querySelector('.exploreCard')){
     add(el.matches('.categoryTabs')?'chips':el.matches('.siteSearch')?'siteSearch':'genres',fields(el));
   }else if(el.matches('.summary') && el.parentNode===content && view==='detail'){
     const cells=fields(el);
@@ -235,6 +251,15 @@ function renderNative(){
     side:panel||innerWidth<960?[]:fields(aside,'side'),search:panel||$('form').hidden?[]:[$('#query'),$('#add')].map(c=>describe(c)),
     footer:panel||foot.hidden?[]:['#seek','#artwork','.track','#back','#play','#next','#lineup','#dismiss'].map(q=>describe($(q))),
     body,center:centerId,restore:page.restore??(!panel?main.restore:undefined)};
+  // Native modal windows own typing until submission. Keep the command's
+  // unique key so a late reply cannot accept a replacement dialog.
+  if(panel===sheet && sheet.prompt){
+    const {confirm,title,message,field}=sheet.prompt;
+    frame.prompt={id:confirm.key,title,ok:confirm.textContent,cancel:t('cancel'),message,
+      value:field?.value,limit:field?.maxLength};
+  }
+  if(panel===sheet && panel.classList.contains('loginSheet'))frame.login=panel.querySelector('.qrLogin').dataset.provider;
+  frame.pagerCount=activePager?.pages.length||0;
   if(frame.video)frame.searchFill=frame.paper;
   centerId=focusId=0;
   delete page.restore;if(!panel)delete main.restore;
@@ -267,6 +292,16 @@ function receive({id,value,control,preference,viewport,mounted}){
   }
   const {event,value:v,revision}=control,el=bound.get(control.id);
   if(document.body.inert)return;
+  if(event==='prompt'){
+    if(!sheet.open || !sheet.prompt || control.id!==sheet.prompt.confirm.key)return;
+    if(typeof v!=='string')return sheet.close();
+    const {field,confirm}=sheet.prompt;
+    if(field){
+      if(!v.trim() || v.length>field.maxLength)return sheet.close();
+      field.value=v;
+    }
+    return confirm.click();
+  }
   if(event==='widget')return widgetAction(v);
   if(event==='scroll'){
     const target=sheet.open?sheet:$('#playerWindow')||$('main');

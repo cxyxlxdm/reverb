@@ -286,7 +286,7 @@ sealed partial class Reverb
                         break;
                     case Label label:
                         label.Text=TextOf("text");
-                        label.TextAlign=isPlayer?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
+                        label.TextAlign=isPlayer || item.TryGetProperty("centered",out _)?ContentAlignment.MiddleCenter:ContentAlignment.MiddleLeft;
                         break;
                     case MediaCell cell:
                         cell.UpdateCell(item,ink,accent,Palette("fill"),Palette("muted"),Palette("selection"),

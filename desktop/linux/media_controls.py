@@ -269,7 +269,7 @@ class MediaCell(Gtk.Button):
             cr.fill()
             text(d['text'],(6,0,w-12,h),d['size'],tint,False,True)
         if 'number' in d:
-            small=max(10,d['size']-2)
+            small=d['captionSize']
             if not d['current']:text(d['number'],(0,0,34,h),small,'muted')
             text(d['duration'],(w-55,0,55,h),small,'muted',False,True)
         if self.pic:

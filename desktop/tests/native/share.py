@@ -32,6 +32,50 @@ sizes = [(b.get_allocated_width(),b.get_allocated_height()) for b in settings.wi
 assert len(sizes)==3 and all(w>=20 and h>=20 for w,h in sizes), sizes
 settings.destroy()
 print("GTK unified titlebar passed", origin, sizes)
+assert view.tab_marker([20,60,120],1,70)==90 and view.tab_marker([20,60,120],0,-90)==20
+view.spec={"pager":1, "pagerCount":3}
+assert view.drag_offset(52)==-26 and view.within_pages(-104)
+view.spec["pager"]=2
+assert view.drag_offset(52)==-8 and not view.within_pages(104)
+view.spec=None
+print("GTK tab interpolation and edge resistance passed")
+
+from gi.repository import Gdk
+replies=[]
+view.send=replies.append
+for editing in (True, False):
+    key=1 if editing else 2
+    prompt={"id":key, "title":"重命名" if editing else "清空播放历史",
+            "cancel":"取消","ok":"保存" if editing else "清空播放历史"}
+    if editing:
+        prompt.update(value="清晨散步",limit=500)
+    else:
+        prompt["message"]="此操作无法撤销。"
+    frame={"scale":1,"prompt":prompt}
+    view.frame(frame)
+    dialog=view.prompt
+    assert dialog.get_transient_for()==owner.window and dialog.get_modal()
+    view.frame(frame)
+    assert view.prompt is dialog
+    loop=GLib.MainLoop()
+    GLib.timeout_add(150,loop.quit)
+    loop.run()
+    window=dialog.get_window()
+    capture=Gdk.pixbuf_get_from_window(window,0,0,window.get_width(),window.get_height())
+    capture.savev(str(root.parent/("prompt-rename.png" if editing else "prompt-clear.png")),"png",[],[])
+    if editing:
+        entry=next(c for c in dialog.get_content_area().get_children() if isinstance(c,Gtk.Entry))
+        assert entry.get_selection_bounds()==(0,4)
+        entry.set_text("  ")
+        assert not dialog.get_widget_for_response(Gtk.ResponseType.OK).get_sensitive()
+        entry.set_text("午后书房")
+        dialog.response(Gtk.ResponseType.OK)
+    else:
+        assert dialog.get_default_widget()==dialog.get_widget_for_response(Gtk.ResponseType.CANCEL)
+        dialog.response(Gtk.ResponseType.CANCEL)
+    assert replies[-1]==dict(id=key,event="prompt",value="午后书房" if editing else None)
+    assert view.prompt is None
+print("GTK native prompt focus, submit and safe cancellation passed")
 seen = []
 folder = Path(GLib.get_user_runtime_dir()) / "reverb-share"
 before = set(folder.glob("*"))

@@ -577,8 +577,11 @@ function musicPage(heading) {
   if (musicTab==='local' && state.tracks.length) heading.append(command('addMusic',importMusic,'primary'));
   if (musicTab==='online') return onlineMusic();
   if (musicTab==='local' && !state.tracks.length) {
-    const empty=node('div','','emptyLibrary');
-    empty.append(node('div','','vinyl'),node('h2',t('local')),node('p',t('copied')),command('addMusic',importMusic,'primary'));
+    const empty=node('div','','emptyLibrary localEmpty');
+    const disc=node('div','','vinyl');
+    disc.append(node('span','','recordArt'));
+    empty.append(disc,node('h2',t('localEmpty')),node('p',t('localHelp')),
+      command('addMusic',importMusic,'primary'),node('small','MP3  ·  M4A  ·  AAC  ·  FLAC  ·  WAV'));
     content.append(empty);
     return;
   }
