@@ -1,6 +1,7 @@
 package com.yuyin.reverb.ui.screens
 
 import android.app.Activity
+import com.yuyin.reverb.util.LocaleUtil
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -98,7 +99,7 @@ private val ACCENT_LABEL_RES = listOf(R.string.accent_celadon, R.string.accent_b
 internal val SPEED_VALUES = listOf(0.8f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 private val SKIP_BACK_OPTIONS = listOf(5, 10, 15, 30)
 private val SKIP_FWD_OPTIONS = listOf(15, 30, 45, 60)
-private val LANG_TAGS = listOf("", "zh-CN", "zh-TW", "en", "fr", "es")
+private val LANG_TAGS = listOf("") + LocaleUtil.appLanguages.keys
 
 @Composable
 fun SettingsScreen(
@@ -151,9 +152,7 @@ fun SettingsScreen(
     }
 
     // 语言显示名：跟随系统本地化，其余为各自母语写法
-    val langLabels = listOf(
-        stringResource(R.string.lang_system), "简体中文", "繁體中文", "English", "Français", "Español"
-    )
+    val langLabels = listOf(stringResource(R.string.lang_system)) + LocaleUtil.appLanguages.values
 
     val speechLabels = listOf(stringResource(R.string.pref_asr_default), "普通话", "English", "日本語", "한국어", "粵語")
     val speechIndex = SettingsStore.TRANSCRIPT_LANGUAGES.indexOf(speechLanguage).coerceAtLeast(0)
@@ -1057,7 +1056,8 @@ internal fun ChoiceDialog(
     selectedIndex: Int,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
-    hint: String? = null
+    hint: String? = null,
+    cancelLabel: String = stringResource(R.string.action_cancel)
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1081,7 +1081,7 @@ internal fun ChoiceDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(cancelLabel) } }
     )
 }
 
