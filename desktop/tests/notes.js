@@ -45,6 +45,11 @@
     check(replayRange(state.notes[2],true).end===26&&replayRange(state.notes[2],true).start===0,'lead-in');
     check(!replayRange(state.notes[1],true)&&replayRange(state.notes[1],false).url===other.media,'local-only');
     check(!replayRange({entry:e,at:31},true)&&!replayRange({entry:{...e,live:true},at:3},true),'invalid');
+    if(stage==='notes-list'){
+      // The library fixture uses a normal episode without remote artwork.
+      delete e.guide;
+      e.media='https://example.invalid/401.wav';
+    }
     tab='library';library('notes');
     await wait(()=>$('.noteRow')?.dataset.native==='media','note-list');
     if(stage==='notes-marks'){

@@ -317,10 +317,10 @@ def drag_queue(pid):
         return
     window=subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
                                     "--name", "^TEST-QUEUE-DRAG$"], text=True).split()[0]
-    # 100% text, full sidebar, first to third 52-point row.
+    # 100% text, full sidebar, first to third 60-point row.
     move=["mousemove","--window",window,"480"]
-    cmd=["xdotool","windowfocus","--sync",window,*move,"260","mousedown","1"]
-    for y in range(270,371,10):
+    cmd=["xdotool","windowfocus","--sync",window,*move,"224","mousedown","1"]
+    for y in range(234,345,10):
         cmd.extend([*move,str(y),"sleep","0.05"])
     subprocess.run([*cmd,"mouseup","1"],check=True,timeout=5)
 
@@ -346,7 +346,7 @@ def drag_rows(pid, window, queue=False):
         user.SendMessageW(hwnd, 0x000d, len(text), ctypes.addressof(text))  # WM_GETTEXT
         r = w.RECT()
         user.GetWindowRect(hwnd, ctypes.byref(r))
-        if (queue and r.bottom-r.top==52 and r.right-r.left>220) or (not queue and text.value=="☰"):
+        if (queue and r.bottom-r.top==60 and r.right-r.left>220) or (not queue and text.value=="☰"):
             handles.append(((r.top + r.bottom) // 2, (r.left + r.right) // 2))
         return True
 

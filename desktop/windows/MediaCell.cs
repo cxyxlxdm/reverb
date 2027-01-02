@@ -445,9 +445,8 @@ sealed partial class Reverb
             }
             if(item.TryGetProperty("order",out var order)){
                 int i=order.GetInt32();
-                Caption(i==0?"○":i.ToString(),new(0,0,26,h),16,i==0?muted:accent,i>0,true);
-                using var rule=new SolidBrush(Color.FromArgb(26,ink));
-                g.FillRectangle(rule,0,h-1,w,1);
+                var selectionInk=BackColor.GetBrightness()<.5f?Color.FromArgb(10,132,255):Color.FromArgb(0,122,255);
+                Caption(i==0?"○":i.ToString(),new(0,0,26,h-2),item.GetProperty("lines")[0].GetProperty("size").GetInt32(),i==0?muted:selectionInk,i>0,true);
             }
             if(item.TryGetProperty("stamp",out var stamp)){
                 using var wash=new SolidBrush(Color.FromArgb(41,accent));
@@ -534,7 +533,7 @@ sealed partial class Reverb
                 using var fillFit=new SolidBrush(Flag("selected")?Color.FromArgb(33,accent):Color.FromArgb(18,ink));
                 g.FillPath(fillFit,capsuleFit);
             }
-            if (highlight>0 && role!="tile" && !Flag("passive") && !Flag("fitChoice") || Flag("picked") || role=="action") {
+            if (!Flag("note") && !Flag("queueEpisode") && (highlight>0 && role!="tile" && !Flag("passive") && !Flag("fitChoice") || Flag("picked") || role=="action")) {
                 using var path=Round(0,1,w,h-2,10);
                 using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("picked")?30:role=="action"?15:(int)(15*highlight),
                     Flag("primary") ? solid : Flag("picked") || role=="action" ? accent : ink));
@@ -667,6 +666,11 @@ sealed partial class Reverb
                 g.FillPath(timeBrush,durationBar);
                 g.PixelOffsetMode=barOffsetMode;
             }
+            if(Flag("queueEpisode")){
+                int inset=item.TryGetProperty("art",out _)?56:0;
+                using var rule=new SolidBrush(Color.FromArgb(29,ink));
+                g.FillRectangle(rule,inset,h-1,w-inset,1);
+            }
             if(Flag("fitChoice") || Flag("video") || destination && !Flag("discovery")){
                 var previous=g.PixelOffsetMode;
                 g.PixelOffsetMode=PixelOffsetMode.Half;
@@ -674,12 +678,12 @@ sealed partial class Reverb
                 g.FillRectangle(divider,0,h-1,w,1);
                 g.PixelOffsetMode=previous;
             }
-            var link=Flag("fitChoice") && !SystemInformation.HighContrast?
+            var link=(Flag("fitChoice")||Flag("replayEntry")) && !SystemInformation.HighContrast?
                 (BackColor.GetBrightness()<.5f?Color.FromArgb(10,132,255):Color.FromArgb(0,122,255)):accent;
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    line.TryGetProperty("accent",out _)?link:sub||line.TryGetProperty("muted",out _)?muted:Flag("current")||part=="time"?accent:ink,!sub&&!Flag("fitEntry")&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub,right:Flag("video")&&sub,
+                    Flag("replayEntry")||line.TryGetProperty("accent",out _)?link:sub||line.TryGetProperty("muted",out _)?muted:Flag("current")||part=="time"?accent:ink,!sub&&!item.TryGetProperty("order",out _)&&!Flag("fitEntry")&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub,right:Flag("video")&&sub,
                     alignTitle:!sub && (Flag("video") || Flag("fitChoice") || Flag("channelEpisode") && !Flag("note") ||
                         destination && S("destination")=="personal"));
             }
@@ -727,7 +731,8 @@ sealed partial class Reverb
                 }
                 if(Flag("episodePlay")) {
                     using var disk=new SolidBrush(Color.FromArgb(26,ink));
-                    g.FillEllipse(disk,(w-30)/2,(h-30)/2,30,30);
+                    int diameter=Flag("noteJump")?28:30;
+                    g.FillEllipse(disk,(w-diameter)/2,(h-diameter)/2,diameter,diameter);
                 }
                 var color=Flag("big") || role=="genre" || role=="sidebar" && Flag("selected") ? Color.White :
                     part=="time" || Flag("guideCard") || role=="source" || role=="scan" || role=="sidebar" || destination && S("destination")=="personal" || Flag("selected") || Flag("current") ? accent :

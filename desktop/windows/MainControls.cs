@@ -176,16 +176,21 @@ sealed partial class Reverb
     sealed class ToggleSwitch : CheckBox
     {
         public Color Accent;
+        public bool QueueStop;
         protected override void OnPaint(PaintEventArgs e)
         {
             var g=e.Graphics;
             g.Clear(BackColor);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            float unit=DeviceDpi/96f, x=Width-34*unit, y=(Height-18*unit)/2;
-            using var track=new Pen(Checked?Accent:Color.FromArgb(75,ForeColor),18*unit) {
+            float unit=DeviceDpi/96f, x=Width-(QueueStop?54:34)*unit;
+            float radius=(QueueStop?12:9)*unit;
+            using var track=new Pen(Checked?Accent:Color.FromArgb(QueueStop?30:75,ForeColor),2*radius) {
                 StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round };
-            g.DrawLine(track,x+9*unit,y+9*unit,x+23*unit,y+9*unit);
-            g.FillEllipse(Brushes.White,x+(Checked?16:2)*unit,y+2*unit,14*unit,14*unit);
+            g.DrawLine(track,x+radius,Height/2f,Width-radius,Height/2f);
+            float thumb=(QueueStop?32:14)*unit;
+            float left=Checked?Width-thumb-2*unit:x+2*unit;
+            using var knob=MediaCell.Round(left,Height/2f-radius+2*unit,thumb,2*radius-4*unit,radius);
+            g.FillPath(Brushes.White,knob);
             TextRenderer.DrawText(g,Text,Font,new Rectangle(0,0,Math.Max(1,(int)(x-6*unit)),Height),
                 ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
             if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,ClientRectangle);
@@ -438,7 +443,10 @@ sealed partial class Reverb
                         }
                         break;
                     case CheckBox check:
-                        if (check is ToggleSwitch toggle) toggle.Accent=Palette("fill");
+                        if (check is ToggleSwitch toggle) {
+                            toggle.Accent=Palette("fill");
+                            toggle.QueueStop=item.TryGetProperty("queueStop",out _);
+                        }
                         check.Text=TextOf("text");
                         check.Checked=item.GetProperty("checked").GetBoolean();
                         break;

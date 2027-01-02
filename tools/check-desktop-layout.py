@@ -14,10 +14,12 @@ from PIL import Image
 
 SYSTEMS = ('ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2025', 'windows-11-arm')
 SETTINGS = ('preferences', 'about', 'licenses')
+PANELS = ('bili-sms', 'fit-time', 'music-queue', 'radio-edit', 'notes-pick', 'queue-sheet', 'queue-stop')
 PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
          'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-audius', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
          'modes', 'lyrics', 'playback-bar', 'notes-marks', 'radio-home', 'radio-search', 'radio-edit',
+         'notes-list', 'notes-pick', 'queue-library', 'queue-sheet', 'queue-stop',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
          'inbox-empty', 'inbox-unavailable', 'subscriptions-empty', 'favorites-empty', 'downloads-empty',
          'recent-empty', 'notes-empty', 'stamps-empty', 'stats-empty')
@@ -49,13 +51,18 @@ def contents(screen, reference, key, linux):
         if (w, h) != (440, min(700, height-24)):
             raise ValueError('unexpected player dimensions')
         x, y = pad + (width-w)//2, pad + (height-h)//2
-    elif key in ('bili-sms', 'fit-time', 'music-queue', 'radio-edit'):
+    elif key in ('queue-sheet', 'queue-stop'):
+        # The platform's toolbar is outside the 484-point QueueList body.
+        if (w, h) != (480, 484):
+            raise ValueError('unexpected queue dimensions')
+        x, y = pad + (width-w)//2, pad + (height-540)//2 + 56
+    elif key in PANELS:
         x, y = pad + (width-w)//2, pad + (height-h)//2
     else:
         # 歌单进入独立导航页。本地音乐的居中空状态按可见正文高度计算，扣除播放栏。
         if key in ('privacy', 'music-cloud', 'music-recommended', 'music-pinned') and w != width:
             raise ValueError('expected full-window content')
-        if w not in (width, width-209) or h != height-52-(84 if key in ('local-empty', 'radio-home') else 0):
+        if w not in (width, width-209) or h != height-52-(84 if key in ('local-empty', 'radio-home', 'queue-library') else 0):
             raise ValueError('unexpected SwiftUI content dimensions')
         x, y = pad + width-w, pad + 52
     host = screen[y:y+h, x:x+w]
@@ -179,6 +186,51 @@ def measure(image, key):
         disc, end = next((a, b) for a, b in spans(ink[:, w//2-10:w//2+10].any(axis=1)) if b-a > 90)
         return dict(disc=disc, diameter=end-disc, title=top(end+15, end+65, w//2-70, w//2+70),
                     formats=top(end+150, end+190, w//2-70, w//2+70))
+    if key in ('queue-library', 'queue-sheet', 'queue-stop', 'notes-list'):
+        # These fixtures contain three high-contrast covers. Read straight
+        # edges through their centres, avoiding rounded corners and text.
+        notes = key == 'notes-list'
+        mid = 58 if notes else 38
+        start = 48 if notes else 135
+        rows = [(a+start, b+start) for a,b in spans(ink[start:, mid]) if b-a >= 30]
+        if len(rows) != 3:
+            raise ValueError('expected three visible covers')
+        first, second, third = (row[0] for row in rows)
+        center = (first+rows[0][1])//2
+        edges = [(a,b) for a,b in spans(ink[center, :mid+32]) if a<=mid<b]
+        if not edges:
+            raise ValueError('missing first artwork')
+        left, right = edges[0]
+        result = dict(left=left, artwork=first, size=right-left, height=rows[0][1]-first,
+                      secondCover=second, lastCover=third)
+        if not notes:
+            continuation = ink[rows[-1][1]+15:440, 10:190].any()
+            if continuation != (key != 'queue-stop'):
+                raise ValueError('unexpected queue continuation')
+            if not ink[64:92, 12:155].any():
+                raise ValueError('missing stop-after-episode label')
+            if not (np.abs(image[64:92, w-75:w-14]-image[46, w-90]).max(axis=2)>15).any():
+                raise ValueError('missing stop-after-episode switch')
+        return result
+    if key == 'notes-pick':
+        # A selected index is blue. The first and last rows point to the
+        # local recording. The middle row must show its unavailable hint.
+        selection = image[115:350, 20:48]
+        indices = spans(((selection[:,:,2]-selection[:,:,0])>100).any(axis=1))
+        if len(indices)!=3:
+            raise ValueError('expected three replay order numbers')
+        if not ink[87:113, 160:300].any() or not ink[242:263, 54:110].any():
+            raise ValueError('missing local playback choice or unavailable hint')
+        rules = np.abs(image[120:360, 22:438]-image[118, 230]).max(axis=2)>15
+        dividers = [120+a for a,b in spans(rules.mean(axis=1)>.95) if b-a==1]
+        if len(dividers)!=3:
+            raise ValueError('expected three replay dividers')
+        button = np.abs(image[445:490, 120:340]-image[440, 230]).max(axis=2)>10
+        ys,xs = np.nonzero(button)
+        if len(xs)<300:
+            raise ValueError('missing start button')
+        return dict(divider=dividers[0], secondDivider=dividers[1], lastDivider=dividers[2],
+                    startTop=445+ys.min(), startLeft=120+xs.min(), startHeight=np.ptp(ys)+1, startWidth=np.ptp(xs)+1)
     if key == 'notes-marks':
         # The two chapter ticks and both note diamonds extend above the
         # horizontal bar. Require all four, including the grouped marker.
@@ -456,7 +508,7 @@ def main():
         if not folder.exists():
             folder = args.screenshots / system / 'Screenshots'
         for key in PAGES:
-            prefix = '' if key in (*SETTINGS, 'bili-sms', 'fit-time', 'music-queue', 'radio-edit') else 'linux-' if linux else 'windows-'
+            prefix = '' if key in (*SETTINGS, *PANELS) else 'linux-' if linux else 'windows-'
             images = delta = None
             try:
                 ref = read(args.reference / (prefix+key+'.png'))

@@ -116,6 +116,7 @@ function replayNotes() {
   choose();
   modal('noteReplay',node('p',t('replayHelp')),filter,list,start);
   sheet.classList.add('replaySheet');
+  sheet.firstChild.lastChild.replaceWith(command('close',()=>sheet.close(),'soft'));
   sheet.addEventListener('close',release,{once:true});
 }
 

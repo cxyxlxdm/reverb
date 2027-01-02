@@ -211,6 +211,42 @@ class LayoutChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'two-line'):
             read()
 
+    def test_manual_queue_wrap_and_stop(self):
+        image = np.full((484, 480, 3), 255, dtype=np.int16)
+        for y in (151, 212, 272):
+            image[y:y+44, 16:60] = 32
+        image[72:84, 16:145] = 60
+        image[66:90, 410:464] = 225
+        read = lambda key: layout['measure'](image, key)
+        self.assertEqual(read('queue-stop')['secondCover'], 212)
+        with self.assertRaisesRegex(ValueError, 'continuation'):
+            read('queue-sheet')
+        image[378:390, 16:165] = 32
+        self.assertEqual(read('queue-sheet')['size'], 44)
+        with self.assertRaisesRegex(ValueError, 'continuation'):
+            read('queue-stop')
+        image[66:90, 410:464] = 255
+        with self.assertRaisesRegex(ValueError, 'switch'):
+            read('queue-sheet')
+
+    def test_replay_selection(self):
+        image = np.full((500, 460, 3), 255, dtype=np.int16)
+        for y in (150, 230, 302):
+            image[y:y+9, 30:36] = (0, 122, 255)
+        for y in (193, 274, 337):
+            image[y, 20:440] = 230
+        image[92:108, 176:192] = 80
+        image[249:258, 54:120] = 128
+        image[456:480, 192:268] = 235
+        read = lambda: layout['measure'](image, 'notes-pick')
+        self.assertEqual((read()['divider'], read()['startWidth']), (193, 76))
+        image[193] = 255
+        with self.assertRaisesRegex(ValueError, 'dividers'):
+            read()
+        image[92:108] = 255
+        with self.assertRaisesRegex(ValueError, 'local playback'):
+            read()
+
     def test_time_stepper_and_separators(self):
         image = np.full((570, 470, 3), 255, dtype=np.int16)
         for y in (63, 153):

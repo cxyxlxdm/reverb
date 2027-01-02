@@ -312,6 +312,10 @@ def make_window_buttons(window):
     return buttons
 
 
+def list_divider(cell):
+    return 'order' in cell or cell.get('manualHeading') or cell.get('queueStop') or cell.get('queueLines')==2
+
+
 class MainControls(Gtk.Overlay):
     def __init__(self, send, post):
         super().__init__()
@@ -817,6 +821,13 @@ class MainControls(Gtk.Overlay):
                 color(ctx,s['ink'],.10)
                 ctx.rectangle(0,self.height-self.bar_height-1,self.width,1)
                 ctx.fill()
+        if s.get('manualQueue') or s.get('notePicker'):
+            color(ctx,s['ink'],.12)
+            for cell,x,y,w,h in self.items:
+                line=self.vy+y+h-self.top
+                if self.vy<=line<self.vy+self.vh and list_divider(cell):
+                    ctx.rectangle(x,line+self.sheet_offset,w,1)
+            ctx.fill()
         self.paint_shards(view,ctx)
         if self.wave:
             x,y,w,h=self.wave
@@ -905,6 +916,7 @@ class MainControls(Gtk.Overlay):
         x=(w+self.left-width)//2
         if s.get('stats'):x,width=24,w-48
         pad=12 if s.get('musicDestination') else 0 if s['music'] else 8 if s.get('roomyList') else 24
+        if s.get('manualQueue'):x,width,pad=self.left+16,w-self.left-32,0
         if s.get('pinnedPlaylist'):x,width,pad=0,w,1
         for i,button in enumerate(self.window_buttons):
             button.set_visible(not s['modal'])
@@ -920,10 +932,10 @@ class MainControls(Gtk.Overlay):
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height
-            inset=20 if s.get('fitSheet') else s.get('loginInset',12)
+            inset=20 if s.get('fitSheet') or s.get('replaySheet') else s.get('loginInset',12)
             top+=inset
             bottom=top+height-2*inset
-            horizontal=inset if login or s.get('fitSheet') else 18
+            horizontal=inset if login or s.get('fitSheet') or s.get('replaySheet') else 16 if s.get('manualQueue') else 18
             x+=horizontal
             width-=2*horizontal
             pad=0
@@ -1008,7 +1020,8 @@ class MainControls(Gtk.Overlay):
                 rh=self.measure(gate['error'],width)[1]+8
                 bottom-=rh
                 self.fixed.append((gate['error'],x,bottom,width,rh))
-        if assigning or s.get('categoryEditor') or s.get('replaySheet'):bottom-=48
+        if assigning or s.get('categoryEditor'):bottom-=48
+        if s.get('replaySheet'):bottom-=40
         self.vy,self.vh=top,max(1,bottom-top)
         if s.get('radioSearch'):
             pad=0
@@ -1149,10 +1162,30 @@ class MainControls(Gtk.Overlay):
                     self.fixed.append((button,right-bw,bottom+8,bw,34))
                     right-=bw+12
                 continue
-            if (assigning and cells[0].get('action')=='done') or (s.get('replaySheet') and cells[0].get('action') in ('startNotes','endNotes','restoreNotes')):
+            if s.get('replaySheet'):
+                action=cells[0].get('action')
+                if action=='startNotes':
+                    cw=min(width,max(76,self.natural(cells[0])))
+                    self.fixed.append((cells[0],x+(width-cw)//2,bottom+16,cw,24))
+                    continue
+                if len(cells)==2 and cells[1].get('action')=='close':
+                    cw=min(width//2,max(50,self.natural(cells[1])))
+                    self.fixed.extend([(cells[0],x,top,width-cw-8,24),(cells[1],x+width-cw,top,cw,24)])
+                    top+=40
+                    self.vy,self.vh=top,max(1,bottom-top)
+                    continue
+                if s.get('notePicker') and cells[0]['kind'] in ('label','check'):
+                    c=cells[0]
+                    cw=min(width,self.natural(c)+12) if c['kind']=='check' else width
+                    check=c['kind']=='check'
+                    rh=max(24,c['size']+10) if check else max(16,self.measure(c,width)[1])
+                    self.items.append((c,x+(width-cw)//2,y,cw,rh))
+                    y+=rh+(3 if check else 10)
+                    continue
+            if (assigning and cells[0].get('action')=='done') or (s.get('replaySheet') and cells[0].get('action') in ('endNotes','restoreNotes')):
                 self.fixed.append((cells[0],x,bottom+10,width,34))
                 continue
-            if (assigning or s.get('replaySheet')) and len(cells)==2 and cells[1].get('action') in ('close','moreActions'):
+            if assigning and len(cells)==2 and cells[1].get('action') in ('close','moreActions'):
                 self.fixed.extend([(cells[0],x,top,width-36,34),(cells[1],x+width-32,top,32,34)])
                 top+=36
                 self.vy,self.vh=top,max(1,bottom-top)
@@ -1241,6 +1274,17 @@ class MainControls(Gtk.Overlay):
                 rh=max(22,cells[0]['size']+10)
                 self.items.append((cells[0],x,y+1,width,rh))
                 y+=rh+5
+                continue
+            if t=='manualHeader':
+                right=x+width
+                for button in reversed(cells[1:]):
+                    cw=min(width//3,self.natural(button))
+                    right-=cw
+                    self.fixed.append((button,right,top,cw,32))
+                    right-=8
+                self.fixed.append((cells[0],x,top,right-x,32))
+                top+=44
+                self.vy,self.vh=top,max(1,bottom-top)
                 continue
             if t=='musicQueueHeader':
                 x=self.box[0]+16
@@ -1344,16 +1388,24 @@ class MainControls(Gtk.Overlay):
             elif c.get('role')=='art':rh=144
             widths=[self.natural(i) for i in cells]
             manual=any(i.get('queueEpisode') for i in cells)
-            if c.get('queueLines'):rh=min(rh,c['queueLines']*(c['size']+5)+4)
+            if c.get('manualHeading'):
+                if y:y+=20
+                rh=max(28,c['size']+12)
+            if c.get('queueLines'):
+                if c['queueLines']==2:y+=10
+                rh=min(rh,c['queueLines']*(c['size']+5)+4)
+            if c.get('queueStop'):rh=max(32,c['size']+10)
             if manual:
                 episode=cells[-1]
                 title=episode['lines'][0]
-                long=self.measure(dict(title,strong=True))[0]>width-56
-                episode['titleHeight']=2*(title['size']+6) if long else title['size']+4
+                long=self.measure(dict(title,strong=True))[0]>width-72
+                episode['titleHeight']=2*(title['size']+3) if long else title['size']+4
                 sub=episode['lines'][1]['size']+7 if len(episode['lines'])>1 else 0
-                rh=max(52,episode['titleHeight']+sub+8)
+                rh=max(60,episode['titleHeight']+sub+15)
             if any(i.get('channelEpisode') for i in cells):rh=max(86,c['size']*2+60)
             note=next((v for v in cells if v.get('note')),None)
+            if note and len(cells)>=3:
+                widths[-2:]=[28,16]
             if note:rh=note['noteHeight']
             if 'listenRatio' in c:
                 rh=58
@@ -1422,15 +1474,24 @@ class MainControls(Gtk.Overlay):
                 double=self.measure(dict(title,strong=True))[0]>space
                 episode['titleHeight']=(title['size']+6)*(2 if double else 1)
                 rh=max(rh,episode['titleHeight']+meta['size']+39)
+            if note:
+                title=note['lines'][0]
+                picker='order' in note
+                space=widths[cells.index(note)]-(34 if picker else 0)
+                long=self.measure(dict(title,strong=not picker,selected=False))[0]>space
+                note['titleHeight']=(title['size']+3)*(2 if long else 1)
+                if picker:
+                    rh=note['titleHeight']+(len(note['lines'])-1)*(note['lines'][1]['size']+8)+29
             if sum(widths)>avail:
                 widths=[max(1,int(val*avail/sum(widths))) for val in widths]
             left=x+((avail-sum(widths))//2 if t in ('center','single') or row.get('phone') else 0)
             for i,(cell,cw) in enumerate(zip(cells,widths)):
                 ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') else rh
-                self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
+                rule=list_divider(cell)
+                self.items.append((cell,left,y+(rh-ch)//2,cw,ch-int(rule)))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(row['loginGap'] if login else 10 if c.get('fitChoice') else 18 if 'listenRatio' in c else 0 if 'number' in c or c.get('video') or c.get('destination') or note or episode else 3 if player else 1 if t=='line' else 14 if c.get('recentHeading') else 12)
+            y+=rh+(row['loginGap'] if login else 10 if c.get('fitChoice') else 18 if 'listenRatio' in c else 0 if s.get('manualQueue') or c.get('replayEntry') or 'number' in c or c.get('video') or c.get('destination') or note or episode else 3 if player else 1 if t=='line' else 14 if c.get('recentHeading') else 12)
         if login_start is not None and y<self.vh:
             shift=(self.vh-y)//2
             if s.get('phoneEntry'):shift+=min(18,shift)
@@ -1810,6 +1871,10 @@ class MainControls(Gtk.Overlay):
                     switch {{min-width:34px; min-height:18px; border-radius:12px;}}
                     switch slider {{min-width:14px;min-height:14px;padding:0;margin:1px;}}
                     switch:checked {{background:{spec['fill']};}}"""
+            if item.get('queueStop'):
+                css+=f"""switch {{min-width:54px;min-height:24px;border:0;background:alpha({fg},.11);box-shadow:none;}}
+                    switch slider {{min-width:23px;min-height:20px;margin:2px;border:0;border-radius:10px;}}
+                    switch:checked {{background:{spec['fill']};}}"""
         elif kind == 'check':
             css = f"checkbutton {{color:{fg};font-size:{item['size']}px;padding:0;}}"
         if kind == "range":
@@ -1877,6 +1942,8 @@ def media_rects(d,w,h):
         if d.get('guideCard'):x,side=14,22
         if d.get('fitEntry'):x,side=11,16
         if d.get('stationAction'):x,side=6,16
+        if d.get('replayEntry'):x,side=0,16
+        if d.get('noteJump'):x,side=(w-15)//2,15
         if d.get('playlistMenu'):x,side=12,15 if d['selected'] else 14
         dy=1 if d.get('playlistMenu') and not d['selected'] else 0
         d["symbol"]=[x,(h-side)//2+dy,side,side]
@@ -1884,6 +1951,7 @@ def media_rects(d,w,h):
     if d.get('fitEntry'):
         d['lines'][0]['rect']=[33,0,w-38,h]
         return
+    if d.get('replayEntry'):lead=24
     if d.get('guideCard'):lead=48
     if "art" in d:
         side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 54 if d.get('channelEpisode') else 44 if d.get('queueEpisode') else 40 if d.get('stationEpisode') else 46,h)
@@ -1924,11 +1992,13 @@ def media_rects(d,w,h):
         return
     if d.get('note'):
         left=34 if 'order' in d else 0
-        start=7
+        title=d['titleHeight']
+        small=d['lines'][1]['size']+8
+        start=(h-title-small*(len(d['lines'])-1))//2
         for i,line in enumerate(d['lines']):
-            lh=line['size']+5 if i else line['size']*2+10
+            lh=small if i else title
             line['rect']=[left,start,max(1,w-left),lh]
-            start+=lh
+            start+=lh+(2 if left and i==0 else 0)
         return
     if d.get('replayEntry') or d.get('categoryItem') or d.get('searchAgain'):
         d['lines'][0]['rect']=[lead,(h-20)//2,max(1,w-lead),20]
@@ -1937,7 +2007,7 @@ def media_rects(d,w,h):
         title=d['titleHeight']
         sub=d['lines'][1]['size']+7 if len(d['lines'])>1 else 0
         start=(h-title-sub)//2
-        d['lines'][0]['rect']=[lead,start,max(1,w-lead),title]
+        d['lines'][0]['rect']=[lead,start,max(1,w-lead-16),title]
         if sub:d['lines'][1]['rect']=[lead,start+title+3,max(1,w-lead),sub-3]
         return
     if d.get('destination')=='playlist':
