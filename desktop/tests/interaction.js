@@ -143,7 +143,7 @@
       notice();
       if(stage==='radio-home'){
         await wait(()=>field()?.dataset.native==='search','radio-return');
-        send(field(),'input','');
+        commandIn(content,'erase').click();
         commandIn(content,'popular').click();
         await wait(()=>radioPage.hot?.items?.length===3,'popular');
         check(content.textContent.includes(t('station'))&&field().value==='','clear-search');
@@ -153,7 +153,7 @@
         call=async(op,data)=>op==='playback'?JSON.stringify({phase,position:8,duration:45}):fixture(op,data);
         mine().click();
         await wait(()=>audio?.playing,'radio-playing');
-        check(current.live&&sourceList.length===1&&$('#seek').disabled,'radio-controls');
+        check(current.live&&current.show===t('live')&&sourceList.length===1&&$('#seek').disabled,'radio-controls');
         remember();
         check(state.history.length===history,'live-no-history');
         phase='paused';

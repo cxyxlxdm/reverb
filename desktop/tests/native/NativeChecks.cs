@@ -40,6 +40,14 @@ sealed partial class Reverb
         static void Check(bool ok,string name) {
             if (!ok) throw new InvalidOperationException(name);
         }
+        using (var editor=new TextBox { BorderStyle=BorderStyle.None, Width=64 }) {
+            view.Controls.Add(editor);
+            editor.CreateControl();
+            const string url="https://example.invalid/live0";
+            SetEditorValue(editor,Px(310),url);
+            Check(editor.GetPositionFromCharIndex(0).X>=0 && editor.SelectionStart==url.Length,"prefilled editor URL");
+            Console.WriteLine("Prefilled editor URL origin passed");
+        }
         Check(PageStep(0,3,-104)==0 && PageStep(2,3,104)==0 && PageStep(1,3,52)==0 &&
               PageStep(1,3,104)==1 && PageStep(1,3,-104)==-1,"pager limits");
         Check(TabMarker([20,60,120],1,70)==90 && TabMarker([20,60,120],0,-90)==20 &&

@@ -88,7 +88,10 @@ async function stationDirectory(term,region) {
   throw Error();
 }
 function stationRow(entry,mine) {
-  const play=()=>select(entry,[entry]);
+  const play=()=>{
+    const live={...entry,show:t('live')};
+    select(live,[live]);
+  };
   const item=button('',play,'episode stationEpisode');
   item.dataset.media=entry.media;
   item.classList.toggle('current',current?.media===entry.media);
@@ -115,10 +118,18 @@ function radio() {
   if(page.region!==region){page.region=region;page.hot=null;}
   $('#tools').append(action('cast','cast',()=>castPanel()),action('stationAdd','plus',()=>stationEditor()));
   const box=node('div');
-  const search=searchInput('searchRadio',term=>{if(term)load('results',term);});
+  const submit=term=>{if(term)load('results',term);};
+  const search=searchInput('searchRadio',submit);
   search.value=page.term;
+  const find=action('searchRadio','search',()=>submit(search.value.trim()));
+  find.classList.add('submitQuery');
+  const clear=action('erase','close',()=>{search.value='';search.oninput();search.focus();});
+  clear.hidden=!page.term;
+  const bar=row(find,search,clear);
+  bar.classList.add('siteSearch');
   search.oninput=()=>{
     page.term=search.value;
+    clear.hidden=!page.term;
     if(page.results && page.results.term!==page.term.trim()){page.results=null;render();}
   };
   function load(key,term='') {
@@ -142,7 +153,7 @@ function radio() {
     if(!results && catalog.stations.length)box.append(node('h3',t('station'),'queueHeading'),
       ...catalog.stations.map(s=>stationRow(stationEntry(s,'seed'),false)));
   }
-  content.append(search,node('h3',t('stations'),'queueHeading'));
+  content.append(bar,node('h3',t('stations'),'queueHeading'));
   if(state.stations.length)content.append(...state.stations.map(e=>stationRow(e,true)));
   else content.append(node('p',t('stationEmpty')));
   content.append(box);
