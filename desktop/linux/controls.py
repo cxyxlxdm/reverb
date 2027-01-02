@@ -224,7 +224,13 @@ class MainControls(Gtk.Overlay):
             return
         # Client-side decorations keep the compositor's resize handles and
         # shadow. The actual title and navigation live in the same 52 px.
-        window.set_titlebar(Gtk.Box())
+        header = Gtk.Box()
+        header.set_no_show_all(True)
+        style = Gtk.CssProvider()
+        style.load_from_data(b"* { min-height:0; padding:0; border:0; margin:0; }")
+        header.get_style_context().add_provider(style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        window.set_titlebar(header)
+        header.hide()
         self.hover_buttons = False
 
         def hover(_, event):
@@ -611,9 +617,17 @@ class MainControls(Gtk.Overlay):
                 for i,c in enumerate(actions):self.fixed.append((c,w-228+i*45,mid-19,45,38))
         self.vy,self.vh=top,max(1,bottom-top)
         y=pad
+        stack_share=sharing and any(row['type']=='center' and
+            sum(self.natural(c)+9 for c in row['cells'])-9>width for row in s['body'])
         for row in s['body']:
             cells,t=row['cells'],row['type']
             if not cells:continue
+            if stack_share and t=='center':
+                action_width=min(width,max(self.natural(c) for c in cells))
+                for button in cells:
+                    self.items.append((button,x+(width-action_width)//2,y,action_width,30))
+                    y+=36
+                continue
             if t=='channel':
                 cover,title,author,follow,*extra=cells
                 side=min(180,width//3)
@@ -714,7 +728,7 @@ class MainControls(Gtk.Overlay):
             c=cells[0]
             rh=64 if t=='line' or c.get('role')=='row' else 34
             if c.get('large'):rh=max(164,min(310,self.vh-330))
-            elif c['kind']=='picture':rh=288 if 'qr' in c else 304
+            elif c['kind']=='picture':rh=288 if 'qr' in c else 240 if stack_share else 304
             elif c['kind']=='label' and len(cells)==1:rh=max(24,self.measure(c,width)[1]+4)
             elif c.get('multi'):rh=110
             elif any(i.get('big') for i in cells):rh=54
@@ -731,7 +745,7 @@ class MainControls(Gtk.Overlay):
             gap=0 if 'number' in c or c.get('video') else 5 if player else 9
             avail=width-gap*(len(cells)-1)
             if t=='single':
-                widths=[rh if c.get('role')=='art' else (228 if sharing else 300) if c['kind']=='picture' else width]
+                widths=[rh if c.get('role')=='art' else (rh*3//4 if sharing else 300) if c['kind']=='picture' else width]
                 if sharing and c['kind']=='check':widths=[min(width,self.measure(c)[0]+56)]
             elif t!='center':
                 flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
@@ -984,6 +998,9 @@ class MainControls(Gtk.Overlay):
         fg = spec["ink"]
         if kind == "segment":
             bg = spec["panel"] if selected else f'mix({spec["toolbar"]},{fg},0.05)'
+            if item["header"]:
+                bg=f'mix({spec["toolbar"]},{fg},0.06)' if selected else spec["toolbar"]
+                if not selected:fg=spec["muted"]
         elif kind == "music":
             fg = spec["accent"] if selected else spec["muted"]
         elif kind == "search":
@@ -997,6 +1014,8 @@ class MainControls(Gtk.Overlay):
           border-radius:6px;text-shadow:none;}}
           button:hover {{background:mix({bg},{fg},0.06);}}
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
+        if kind=="segment" and item["header"]:
+            css+=f"button {{border:1px solid alpha({fg},0.12);}}"
         if kind=="button" and item.get("sharing") and not item["primary"]:
             css+=f"button {{color:{spec['ink']};background:mix({bg},{spec['ink']},.04);border:1px solid alpha({spec['ink']},.15);}}"
         if kind=="check" and item.get("sharing"):

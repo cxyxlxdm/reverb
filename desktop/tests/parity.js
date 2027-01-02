@@ -30,7 +30,8 @@
         throw Error('unexpected-'+op);
       return host(op,data);
     };
-    state.prefs.language='zh-Hans';
+    state.prefs.language=stage==='poster-scaled'?'fr':'zh-Hans';
+    if(stage==='poster-scaled')state.prefs.fontScale=130;
     state.prefs.art=false;
     localize();
     const songs=['沿海公路','听见余音','窗边来信','山林深处'].map((title,i)=>

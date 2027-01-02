@@ -619,7 +619,7 @@ if __name__ == "__main__":
         checks = (BASE / "tests/parity.js").read_text(encoding="utf8")
         profile = Path(os.environ["REVERB_TEST_PROFILE"])
         profile.mkdir(parents=True, exist_ok=True)
-        for stage in ("modes", "following", "poster-song", "poster-lyrics"):
+        for stage in ("modes", "following", "poster-song", "poster-lyrics", "poster-scaled"):
             (app / "ui/model.cjs").write_text(original + "\n" + checks.replace("PARITY_STAGE", stage), encoding="utf8")
             run(app, stage)
             if os.getenv("GITHUB_ACTIONS") and stage.startswith("poster-"):

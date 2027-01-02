@@ -32,6 +32,37 @@ sealed partial class Reverb
         }
     }
 
+    sealed class RoundedButton : Button
+    {
+        public Color Surface;
+        bool hover, down;
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover=true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover=down=false; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); down=true; Invalidate(); }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); down=false; Invalidate(); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (SystemInformation.HighContrast || Height<4 || Width<4) { base.OnPaint(e); return; }
+            var g=e.Graphics;
+            g.Clear(Surface);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float unit=DeviceDpi/96f;
+            using var path=MediaCell.Round(.5f,.5f,Width-1,Height-1,6*unit);
+            using var fill=new SolidBrush(BackColor);
+            using var edge=new Pen(Color.FromArgb(26,ForeColor),unit);
+            g.FillPath(fill,path);
+            if (hover || down) {
+                using var tint=new SolidBrush(Color.FromArgb(down?30:14,ForeColor));
+                g.FillPath(tint,path);
+            }
+            g.DrawPath(edge,path);
+            TextRenderer.DrawText(g,Text,Font,ClientRectangle,Enabled?ForeColor:SystemColors.GrayText,
+                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|
+                TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(ClientRectangle,-3,-3));
+        }
+    }
+
     sealed class CreditSwitch : CheckBox
     {
         public Color Accent;
@@ -104,8 +135,12 @@ sealed partial class Reverb
         } else if (kind == "range") {
             widget = new TrackBar { TickStyle = TickStyle.None, Minimum = 0, AutoSize = false };
         } else {
-            var button = new Button { FlatStyle = FlatStyle.Flat, UseMnemonic = false, AutoEllipsis = true,
-                TextAlign = kind == "side" ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleCenter };
+            Button button = kind=="segment" && spec.GetProperty("header").GetBoolean() ||
+                spec.TryGetProperty("sharing",out _) ? new RoundedButton() : new Button();
+            button.FlatStyle=FlatStyle.Flat;
+            button.UseMnemonic=false;
+            button.AutoEllipsis=true;
+            button.TextAlign=ContentAlignment.MiddleCenter;
             button.FlatAppearance.BorderSize = 0;
             widget = button;
         }
@@ -225,8 +260,13 @@ sealed partial class Reverb
                 if (kind=="button" && item.TryGetProperty("sharing",out _) && !item.GetProperty("primary").GetBoolean()) {
                     w.BackColor=Tint(3);
                     w.ForeColor=ink;
-                    ((Button)w).FlatAppearance.BorderSize=1;
-                    ((Button)w).FlatAppearance.BorderColor=Tint(16);
+                }
+                if (w is RoundedButton rounded) {
+                    rounded.Surface=kind=="segment"?toolbar:paper;
+                    if (kind=="segment") {
+                        w.BackColor=selected?Tint(6):toolbar;
+                        w.ForeColor=selected?ink:Palette("muted");
+                    }
                 }
                 int width = Px(Read("w")), height = Px(Read("h")), y = Px(Read("y"));
                 switch (w) {

@@ -54,11 +54,15 @@ jobs:
           "REVERB_PCM_TEST=$exe" >> $env:GITHUB_ENV
       - name: Test the Windows window
         if: runner.os == 'Windows'
-        run: python3 desktop/tests/smoke.py
+        run: |
+          dotnet run --project desktop/tests/native/NativeChecks.csproj -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python3 desktop/tests/smoke.py
       - name: Test the Linux window
         if: runner.os == 'Linux'
         run: |
           bash desktop/tests/keyring.sh
+          timeout 30s xvfb-run -a dbus-run-session -- python3 desktop/tests/native/share.py
           pulseaudio --start
           xvfb-run -a -s '-screen 0 1360x900x24' dbus-run-session -- python3 desktop/tests/smoke.py
       - uses: actions/upload-artifact@v6

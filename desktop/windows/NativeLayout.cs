@@ -90,7 +90,7 @@ sealed partial class Reverb
     static int Num(JsonNode n,string k) => n[k]?.GetValue<int>()??0;
     void ActionEvent(string name,object? value=null) => Post(new{control=new{id=0,@event=name,value}});
 
-    // Windows owns caption buttons and hit testing. Unsupported attributes
+    // Secondary windows and system resize borders use DWM. Unsupported attributes
     // retain the system appearance, as do high contrast themes.
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr handle, int attribute, ref int value, int size);
@@ -316,10 +316,21 @@ sealed partial class Reverb
             }
             clip=new(x,y0,width,Math.Max(1,bottom-y0));
             int y=pad;
-            foreach(var row in frame["body"]!.AsArray()) {
+            var rows=frame["body"]!.AsArray();
+            bool stackShare=sharing && rows.Any(r=>Str(r!,"type")=="center" &&
+                r!["cells"]!.AsArray().Sum(button=>Natural(button!)+9)-9>width);
+            foreach(var row in rows) {
                 var list=row!["cells"]!.AsArray();
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
+                if(stackShare && type=="center") {
+                    int actionWidth=Math.Min(width,list.Max(button=>Natural(button!)));
+                    foreach(var button in list) {
+                        cells.Add((button!,new(x+(width-actionWidth)/2,y,actionWidth,30),false));
+                        y+=36;
+                    }
+                    continue;
+                }
                 if(type=="channel") {
                     int artSide=Math.Min(180,width/3), startY=y;
                     int infoX=x+artSide+28, infoWidth=width-artSide-28;
@@ -428,7 +439,7 @@ sealed partial class Reverb
                 var c=list[0]!;
                 int rh=type=="line" || Str(c,"role")=="row"?64:34;
                 if(Flag(c,"large"))rh=Math.Clamp(clip.Height-330,164,310);
-                else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?288:304;
+                else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?288:stackShare?240:304;
                 else if(Str(c,"kind")=="label"&&list.Count==1)rh=Math.Max(24,Measure(c,width)+4);
                 else if(Flag(c,"multi"))rh=110;
                 else if(list.Any(i=>Flag(i!,"big")))rh=54;
@@ -444,7 +455,7 @@ sealed partial class Reverb
                 if(sharing && Str(c,"kind")=="check")widths[0]=Math.Min(width,Measure(c)+50);
                 if(numbered)Array.Fill(widths,40);
                 if(video)Array.Fill(widths,32);
-                if(type=="single" && !(sharing && Str(c,"kind")=="check"))widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?(sharing?228:300):width;
+                if(type=="single" && !(sharing && Str(c,"kind")=="check"))widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?(sharing?rh*3/4:300):width;
                 else if(type!="center" && type!="single") {
                     int flex=Array.FindIndex(list.ToArray(),i=>Str(i!,"kind")=="search"||Str(i!,"role")=="row");
                     if(Str(c,"role")=="symbol"&&list.Count>1)flex=1;
