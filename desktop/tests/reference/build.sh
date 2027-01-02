@@ -104,6 +104,17 @@ extension PlayerController {
     }
 }
 SWIFT
+cat >>"$src/Data/ChapterStore.swift" <<'SWIFT'
+
+extension ChapterStore {
+    func offlineChapters(_ item: Episode) {
+        episodeId = item.id
+        chapters = [Chapter(startMs: 2000, title: "第一章"), Chapter(startMs: 6000, title: "第二章"),
+                    Chapter(startMs: 23000, title: "第三章")]
+        state = .done
+    }
+}
+SWIFT
 cp desktop/tests/reference/Reference.swift "$src/"
 swift build --package-path "$work" --product Reverb
 if [[ ${1:-} == --compile-only ]]; then exit 0; fi

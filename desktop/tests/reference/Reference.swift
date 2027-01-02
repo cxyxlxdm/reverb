@@ -220,6 +220,15 @@ enum Reference {
         for (os, width, height) in sizes {
             try capture(os + "-radio-home", RadioView(offlinePopular: hot), width-209, height-84)
         }
+        let marked = episode(203, "沿着海岸，听风穿过松林", 30, "岛屿来信")
+        env.player.offlinePlayback(marked, at: 11)
+        env.chapters.offlineChapters(marked)
+        for second in [6, 13] {
+            precondition(env.notes.add(marked, positionMs: second * 1000, text: "测试批注", at: second) != nil)
+        }
+        for (os, width, _) in sizes {
+            try capture(os + "-notes-marks", NowPlayingBar(onExpand: {}), width, 88)
+        }
         env.player.offlineQueue(songs)
         try capture("music-queue", MusicQueueSheet(), 480, 540)
         for (os, width, height) in sizes {

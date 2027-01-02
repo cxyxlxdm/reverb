@@ -2,6 +2,7 @@
 // 顺序与 locales 一致。未使用浏览器的在线翻译，节目标题沿用原文。
 const locales = ['zh-Hans','zh-Hant','en','fr','es'];
 const messages = {
+  audioMarks:['章节与批注','章節與批註','Chapters and notes','Chapitres et notes','Capítulos y notas'],
   includeVideos:['同时搜索哔哩哔哩','同時搜尋嗶哩嗶哩','Also search Bilibili','Rechercher aussi sur Bilibili','Buscar también en Bilibili'],
   resumePrev:['向左翻','向左翻','Scroll left','Défiler à gauche','Desplazar a la izquierda'],
   resumeNext:['向右翻','向右翻','Scroll right','Défiler à droite','Desplazar a la derecha'],

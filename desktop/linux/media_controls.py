@@ -113,7 +113,10 @@ class MediaCell(Gtk.Button):
             self.connect('drag-begin',self.queue_drag)
             self.connect('drag-data-get',self.queue_data)
             self.connect('drag-data-received',self.queue_drop)
+        self.mark_drag=None
         if item['role'] == 'timeline':
+            self.connect('focus-out-event',self.cancel_scrub)
+            self.connect('grab-broken-event',self.cancel_scrub)
             self.get_accessible().set_role(Atk.Role.SLIDER)
         if item['passive']:
             self.get_accessible().set_role(Atk.Role.IMAGE)
@@ -158,11 +161,25 @@ class MediaCell(Gtk.Button):
         if self.item == item and getattr(self, 'colors', None) == colors:
             return
         self.pic = artwork.image(item['art']) if 'art' in item else None
+        if self.item.get('markToken')!=item.get('markToken'):
+            self.cancel_scrub()
         self.item = item
         self.colors = colors
         self.queue_draw()
 
+    def cancel_scrub(self,*_):
+        if self.mark_drag is not None:
+            self.preview=self.mark_drag=None
+            self.cancel_timer()
+            self.queue_draw()
+            return True
+        return False
+
     def key(self, _, e):
+        if e.keyval==Gdk.KEY_Escape and self.cancel_scrub():return True
+        if self.item.get('marks') and e.keyval in (Gdk.KEY_Return,Gdk.KEY_space,Gdk.KEY_Menu):
+            self.send('markedSeek',[self.item['markToken'],0])
+            return True
         if self.item.get('queueEpisode') and e.keyval==Gdk.KEY_Delete:
             self.send('queueRemove')
             return True
@@ -186,6 +203,23 @@ class MediaCell(Gtk.Button):
             self.press_timer = 0
 
     def press(self, _, event):
+        if self.item.get('marks') and event.button in (1,3):
+            width=max(1,self.get_allocated_width()-self.item['markButton']-4)
+            if event.button==3 or event.x>width:
+                self.send('markedSeek',[self.item['markToken'],0])
+                return True
+            self.grab_focus()
+            self.mark_drag=[event.x,event.y,width,False,False]
+            self.preview=event.x/width
+            def fine():
+                self.press_timer=0
+                if self.mark_drag:
+                    self.mark_drag[3]=True
+                    self.scrub_mark(event.x,event.y)
+                return False
+            self.press_timer=GLib.timeout_add(380,fine)
+            self.queue_draw()
+            return False
         if event.button == 3:
             self.send('context', [round(event.x_root), round(event.y_root)])
             return True
@@ -214,12 +248,42 @@ class MediaCell(Gtk.Button):
         self.preview = max(0, min(1, (x-inset) / max(self.get_allocated_width()-2*inset, 1)))
         self.queue_draw()
 
+    def scrub_mark(self,x,y):
+        start,sy,width,fine,_=self.mark_drag
+        if y-sy>42:
+            self.cancel_scrub()
+            return
+        if abs(x-start)>6:
+            self.cancel_timer()
+            self.mark_drag[4]=True
+        target=x/width
+        if fine:
+            anchor=min(self.item['marks'],key=lambda m:abs(m[0]*width-start))[0]
+            if abs(anchor*width-start)>10:anchor=start/width
+            target=anchor+(x-start)*60/(width*self.item['max'])
+        self.preview=max(0,min(1,target))
+        self.queue_draw()
+
     def motion(self, _, event):
+        if self.item.get('marks'):
+            if self.mark_drag:self.scrub_mark(event.x,event.y)
+            width=max(1,self.get_allocated_width()-self.item['markButton']-4)
+            nearest=min(self.item['marks'],key=lambda m:abs(m[0]*width-event.x))
+            hint=self.item['label'] if event.x>width else nearest[3] if abs(nearest[0]*width-event.x)<=10 else None
+            if self.get_tooltip_text()!=hint:self.set_tooltip_text(hint)
+            return
         if self.preview is not None:
             self.scrub(event.x)
 
     def release(self, _, event):
         self.cancel_timer()
+        if self.mark_drag and event.button==1:
+            self.scrub_mark(event.x,event.y)
+            if self.mark_drag:
+                start,_,width,fine,moved=self.mark_drag
+                self.send('markedSeek',[self.item['markToken'],width,start/width,event.x/width,fine,moved])
+                self.cancel_scrub()
+            return False
         if self.preview is not None and event.button == 1:
             self.scrub(event.x)
             self.send('choose', round(self.preview * self.item['max']))
@@ -325,6 +389,42 @@ class MediaCell(Gtk.Button):
         if role == 'timeline':
             if d['max'] and not d['disabled']:
                 p = self.preview if self.preview is not None else d['value']/d['max']
+                if d.get('marks'):
+                    span=max(1,w-d['markButton']-4)
+                    cy=h/2
+                    for length,alpha in ((span,.18),(span*p,1)):
+                        color('accent',alpha)
+                        if length>0:
+                            rounded(cr,0,cy-2,length,4,min(length/2,2))
+                            cr.fill()
+                    for at,note,multiple,_ in d['marks']:
+                        cr.save()
+                        cr.translate(6+(span-12)*at,cy)
+                        color('accent' if note else 'ink')
+                        if note:cr.rotate(pi/4)
+                        if note:rounded(cr,-4.5,-4.5,9,9,1)
+                        else:rounded(cr,-1,-7,2,14,1)
+                        cr.fill()
+                        if multiple:
+                            color('paper')
+                            cr.arc(0,0,2,0,2*pi)
+                            cr.fill()
+                        cr.restore()
+                    radius=5 if d['bar'] else 8
+                    for r,key in ((radius,'paper'),(radius-2,'accent')):
+                        color(key)
+                        cr.arc(radius+(span-2*radius)*p,cy,r,0,2*pi)
+                        cr.fill()
+                    color('ink')
+                    for dy in (-4,0,4):
+                        cr.rectangle(w-d['markButton']/2-7,cy+dy-1,2,2)
+                        cr.rectangle(w-d['markButton']/2-3,cy+dy-1,10,1.5)
+                    cr.fill()
+                    if self.has_visible_focus():
+                        color('accent',.6)
+                        cr.rectangle(.5,.5,w-1,h-1)
+                        cr.stroke()
+                    return False
                 thickness=6 if d.get('expanded') else 5 if hover or self.preview is not None else 2
                 expanded=d.get('expanded')
                 if expanded:p=(10+max(0,w-20)*p)/w

@@ -105,12 +105,17 @@ sealed partial class Reverb
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
             DoubleBuffered = true;
-            hold.Tick += (_,_) => { hold.Stop(); held = true; send("context",null); };
+            hold.Tick += (_,_) => {
+                hold.Stop();
+                if(markDrag){fineScrub=true;ScrubMark(queueOrigin);}
+                else {held=true;send("context",null);}
+            };
         }
 
         public void UpdateCell(JsonElement data, Color foreground, Color tint, Color fill, Color secondary, Color selectedBackground,
                                Color background, Dictionary<string,byte[]> cache)
         {
+            if(markDrag && (!data.TryGetProperty("markToken",out var token) || token.GetInt32()!=N("markToken")))CancelScrub();
             item = data.Clone();
             role = S("role");
             AllowDrop=Flag("queueEpisode")||Flag("categoryItem");
@@ -132,7 +137,7 @@ sealed partial class Reverb
         }
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { hold.Dispose(); hoverTimer.Dispose(); picture?.Dispose(); }
+            if (disposing) { markTip?.Dispose(); hold.Dispose(); hoverTimer.Dispose(); picture?.Dispose(); }
             base.Dispose(disposing);
         }
         void HoverChanged(bool value)
@@ -150,6 +155,64 @@ sealed partial class Reverb
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); HoverChanged(true); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); HoverChanged(false); }
+        bool markDrag, fineScrub, markMoved;
+        ToolTip? markTip;
+        float TrackWidth => Math.Max(1,N("w")-N("markButton")-4);
+        float MarkFraction(int x) => x*N("w")/(Math.Max(1,Width)*TrackWidth);
+        JsonElement NearestMark(float fraction) => item.GetProperty("marks").EnumerateArray()
+            .MinBy(mark=>Math.Abs(mark[0].GetSingle()-fraction));
+        public bool CancelScrub(){
+            if(!markDrag)return false;
+            markDrag=false;preview=null;
+            hold.Stop();
+            Invalidate();
+            return true;
+        }
+        protected override void OnLostFocus(EventArgs e){
+            if(markDrag)CancelScrub();
+            base.OnLostFocus(e);
+        }
+        void ScrubMark(Point point){
+            if(point.Y-queueOrigin.Y>42*DeviceDpi/96){CancelScrub();return;}
+            if(Math.Abs(point.X-queueOrigin.X)>6*DeviceDpi/96){markMoved=true;hold.Stop();}
+            float pos=MarkFraction(point.X);
+            if(fineScrub){
+                float start=MarkFraction(queueOrigin.X);
+                float anchor=NearestMark(start)[0].GetSingle();
+                if(Math.Abs(start-anchor)*TrackWidth>10)anchor=start;
+                pos=anchor+(pos-start)*60/N("max");
+            }
+            preview=Math.Clamp(pos,0,1);
+            Invalidate();
+        }
+        void DrawMarks(Graphics g,int w,int h,float fraction){
+            float span=TrackWidth, cy=h/2f;
+            using var tint=new SolidBrush(accent);
+            using var text=new SolidBrush(ink);
+            using var surface=new SolidBrush(BackColor);
+            using var line=new SolidBrush(Color.FromArgb(46,accent));
+            g.FillRectangle(line,0,cy-2,span,4);
+            g.FillRectangle(tint,0,cy-2,span*fraction,4);
+            foreach(var mark in item.GetProperty("marks").EnumerateArray()){
+                float x=6+mark[0].GetSingle()*(span-12);
+                if(mark[1].GetBoolean()){
+                    var state=g.Save();
+                    g.TranslateTransform(x,cy);
+                    g.RotateTransform(45);
+                    using var diamond=Round(-4.5f,-4.5f,9,9,1);
+                    g.FillPath(tint,diamond);
+                    g.Restore(state);
+                }else g.FillRectangle(text,x-1,cy-7,2,14);
+                if(mark[2].GetBoolean())g.FillEllipse(surface,x-2,cy-2,4,4);
+            }
+            float radius=Flag("bar")?5:8, pos=(span-radius*2)*fraction;
+            g.FillEllipse(surface,pos,cy-radius,2*radius,2*radius);
+            g.FillEllipse(tint,pos+2,cy-radius+2,2*radius-4,2*radius-4);
+            for(int dy=-4;dy<=4;dy+=4){
+                g.FillRectangle(text,w-N("markButton")/2-7,cy+dy-1,2,2);
+                g.FillRectangle(text,w-N("markButton")/2-3,cy+dy-1,10,1.5f);
+            }
+        }
         float Fraction(int x) {
             float inset=Flag("expanded")?10*Width/(float)Math.Max(1,N("w")):0;
             return Math.Clamp((x-inset)/Math.Max(1,Width-2*inset),0,1);
@@ -157,6 +220,19 @@ sealed partial class Reverb
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            if(role=="timeline" && item.TryGetProperty("marks",out _) && e.Button is MouseButtons.Left or MouseButtons.Right){
+                if(e.Button==MouseButtons.Right || MarkFraction(e.X)>1){
+                    send("markedSeek",new[]{N("markToken"),0});
+                    return;
+                }
+                Focus();
+                queueOrigin=e.Location;
+                markDrag=true;fineScrub=markMoved=false;
+                Capture=true;
+                hold.Interval=380;hold.Start();
+                ScrubMark(e.Location);
+                return;
+            }
             if (e.Button == MouseButtons.Right) {
                 var point = PointToScreen(e.Location);
                 send("context",new[]{point.X,point.Y});
@@ -179,6 +255,14 @@ sealed partial class Reverb
                 try { DoDragDrop("Reverb queue",DragDropEffects.Move); }
                 finally { draggingQueueId=null; }
             }
+            if(markDrag){ScrubMark(e.Location);return;}
+            if(role=="timeline" && item.TryGetProperty("marks",out _)){
+                float at=MarkFraction(e.X);
+                var closest=NearestMark(at);
+                string? hint=at>1?AccessibleName:Math.Abs(at-closest[0].GetSingle())*TrackWidth<=10?closest[3].GetString():null;
+                markTip??=new ToolTip();
+                if(markTip.GetToolTip(this)!=hint)markTip.SetToolTip(this,hint);
+            }
             if (preview.HasValue) { preview=Fraction(e.X); Invalidate(); }
         }
         protected override void OnDragEnter(DragEventArgs e)
@@ -197,7 +281,12 @@ sealed partial class Reverb
         protected override void OnMouseUp(MouseEventArgs e)
         {
             hold.Stop();
-            if (preview.HasValue) {
+            if(markDrag){
+                ScrubMark(e.Location);
+                if(markDrag && e.Button==MouseButtons.Left)
+                    send("markedSeek",new object[]{N("markToken"),TrackWidth,MarkFraction(queueOrigin.X),MarkFraction(e.X),fineScrub,markMoved});
+                CancelScrub();
+            }else if (preview.HasValue) {
                 send("choose",Math.Round(Fraction(e.X)*N("max")));
                 preview=null;
             }
@@ -207,7 +296,7 @@ sealed partial class Reverb
         protected override void OnMouseCaptureChanged(EventArgs e)
         {
             base.OnMouseCaptureChanged(e);
-            if (!Capture) hold.Stop();
+            if (!Capture){hold.Stop();if(markDrag)CancelScrub();}
         }
         protected override void OnClick(EventArgs e)
         {
@@ -216,6 +305,10 @@ sealed partial class Reverb
         }
         protected override bool ProcessCmdKey(ref Message msg, Keys key)
         {
+            if(markDrag && key==Keys.Escape){CancelScrub();return true;}
+            if(role=="timeline" && item.TryGetProperty("marks",out _) && key is Keys.Enter or Keys.Space or Keys.Apps){
+                send("markedSeek",new[]{N("markToken"),0});return true;
+            }
             if (AllowDrop && key==Keys.Delete) { send("queueRemove",null); return true; }
             if (key == Keys.Apps || key == (Keys.Shift|Keys.F10)) { send("context",null); return true; }
             if (role=="chip" && key is Keys.Left or Keys.Right) {
@@ -344,7 +437,8 @@ sealed partial class Reverb
                 float position=expanded?10+fraction*(w-20):fraction*w;
                 using var line=new SolidBrush(Color.FromArgb(28,ink));
                 using var progress=new SolidBrush(expanded?Color.FromArgb(41,ink):accent);
-                if (expanded) {
+                if(item.TryGetProperty("marks",out _))DrawMarks(g,w,h,fraction);
+                else if (expanded) {
                     using var track=Round(0,h/2-3,w,6,3);
                     using var played=Round(0,h/2-3,position,6,3);
                     g.FillPath(line,track);
@@ -460,6 +554,7 @@ sealed partial class Reverb
                 } else if (picture!=null) {
                     using var mask=Round(rect.X,rect.Y,rect.Width,rect.Height,N("radius"));
                     var saved=g.Save();
+                    if(Flag("stationEpisode"))g.PixelOffsetMode=PixelOffsetMode.Half;
                     g.SetClip(mask);
                     g.InterpolationMode=InterpolationMode.HighQualityBicubic;
                     float scale=Math.Max((float)rect.Width/picture.Width,(float)rect.Height/picture.Height);

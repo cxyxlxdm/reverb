@@ -47,7 +47,42 @@
     check(!replayRange({entry:e,at:31},true)&&!replayRange({entry:{...e,live:true},at:3},true),'invalid');
     tab='library';library('notes');
     await wait(()=>$('.noteRow')?.dataset.native==='media','note-list');
-    if(stage==='notes-list'){
+    if(stage==='notes-marks'){
+      current={...e,total:30,position:1,summary:'00:02 第一章\n00:06 第二章\n00:23 第三章'};
+      state.notes.push({entry:e,text:'越界',at:31},{entry:{...e,guid:'another'},text:'另一集',at:4});
+      updateControls();invalidate();
+      await wait(()=>JSON.parse(lastFrame).footer?.[0]?.marks?.length===4 && markSource?.marks.length===5,'marks-mounted');
+      const token=markSource.token;
+      const drag=(from,to,fine=false,moved=true)=>receive({control:{
+        id:$('#seek').key,event:'markedSeek',value:[token,900,from/30,to/30,fine,moved]}});
+      drag(13.1,13.1,false,false);
+      check(current.position===13&&!audio,'note-snap');
+      drag(2,6.2);
+      check(Math.abs(current.position-6.2)<.01&&!sheet.open,'drag-no-snap');
+      drag(13.1,14.1,true);
+      check(Math.abs(current.position-15)<.01,'fine-scrub');
+      drag(6,6,false,false);
+      check(sheet.open&&sheet.querySelectorAll('.markChoice').length===2,'grouped');
+      sheet.querySelector('.markChoice').click();
+      check(current.position===6&&!audio,'choice');
+      playerPage();
+      await wait(()=>$('#expandedSeek')?.dataset.native==='media','expanded-marks');
+      closePlayer();
+      await wait(()=>JSON.parse(lastFrame).footer?.[0]?.marks?.length===4&&!sheet.open,'compact-marks');
+      document.title='TEST-MARK-LIST';
+      await wait(()=>sheet.open&&sheet.querySelectorAll('.markChoice').length===5,'native-list');
+      check(current.position===6,'cancel-gesture-'+current.position);
+      check(!sheet.textContent.includes('越界')&&!sheet.textContent.includes('另一集'),'scope');
+      const stale=sheet.querySelector('.markChoice');
+      current={...other,position:1,total:900};
+      stale.click();
+      check(current.position===1&&!audio,'stale-choice');
+      current={...e,total:30,position:11,summary:'00:02 第一章\n00:06 第二章\n00:23 第三章'};
+      updateControls();invalidate();
+      await wait(()=>markSource?.entry===current,'new-episode');
+      drag(0,24);
+      check(current.position===11&&!audio,'stale-gesture');
+    }else if(stage==='notes-list'){
       click('deleteNote');
       check(sheet.prompt.message.includes(state.notes[0].text)&&state.notes.length===3,'confirm');
       sheet.close();

@@ -12,6 +12,21 @@ layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py'))
 
 
 class LayoutChecks(unittest.TestCase):
+    def test_timeline_requires_the_grouped_note(self):
+        ref = np.full((88, 994, 3), 240, dtype=np.int16)
+        ref[7:11, :352] = (36, 105, 94)
+        for x in (70, 196, 419, 736):
+            ref[3:15, x-2:x+2] = 30
+        screen = np.zeros((690, 994, 3), dtype=np.int16)
+        screen[-88:] = ref
+        a, b = layout['contents'](screen, ref, 'notes-marks', False)
+        read = lambda im: layout['measure'](im, 'notes-marks')
+        self.assertEqual(read(a)['groupMark'], 196)
+        self.assertEqual(read(b)['thickness'], 4)
+        b[:6, 190:200] = 240
+        with self.assertRaises(ValueError):
+            read(b)
+
     def test_radio_sections_and_live_bar(self):
         screen = np.zeros((690, 994, 3), dtype=np.int16)
         ref = np.full((554, 785, 3), 255, dtype=np.int16)

@@ -148,6 +148,46 @@ def exercise_time_slider(pid, action):
         user.SendMessageW(sliders[0], message, 0x23, 0)
 
 
+def exercise_mark_list(pid):
+    title = "TEST-MARK-LIST"
+    if not WINDOWS:
+        win = subprocess.check_output(["xdotool","search","--onlyvisible","--all","--pid",str(pid),
+                                       "--name","^"+title+"$"],text=True).split()[0]
+        geom = subprocess.check_output(["xdotool","getwindowgeometry","--shell",win],text=True)
+        bounds = dict(line.split("=",1) for line in geom.splitlines())
+        width, height = int(bounds["WIDTH"]), int(bounds["HEIGHT"])
+        y = str(height-84)
+        # Cancel one gesture by pulling down, another with Esc after the
+        # long-press delay. Neither may seek or dismiss the page.
+        subprocess.run(["xdotool","windowfocus","--sync",win,
+                        "mousemove","--window",win,"95",y,"mousedown","1",
+                        "mousemove","--window",win,"181",str(height-20),"mouseup","1","sleep",".15",
+                        "mousemove","--window",win,"95",y,"mousedown","1","sleep",".45",
+                        "key","Escape","mouseup","1","sleep",".15",
+                        "mousemove","--window",win,str(width-18),y,"click","1"],check=True,timeout=6)
+        return
+    import ctypes
+    from ctypes import wintypes as w
+    user = ctypes.windll.user32
+    user.FindWindowW.restype = user.ChildWindowFromPoint.restype = w.HWND
+    main = w.HWND(user.FindWindowW(None,title))
+    owner = w.DWORD()
+    user.GetWindowThreadProcessId(main,ctypes.byref(owner))
+    assert main and owner.value==pid
+    bounds = w.RECT()
+    user.GetClientRect(main,ctypes.byref(bounds))
+    pt = w.POINT(bounds.right-14,bounds.bottom-75)
+    target = main
+    for _ in range(5):
+        child = user.ChildWindowFromPoint(target,pt)
+        if not child or child==target.value:break
+        user.MapWindowPoints(target,w.HWND(child),ctypes.byref(pt),1)
+        target = w.HWND(child)
+    assert target.value!=main.value
+    for message,buttons in ((0x201,1),(0x202,0)):
+        user.SendMessageW(target,message,buttons,pt.y<<16|pt.x)
+
+
 def exercise_controls(pid, media=False, entry=None):
     # Find real child widgets on the isolated test desktop.
     marker = "TEST-ENTRY-"+entry if entry else "TEST-MEDIA" if media else "TEST-CONTROLS"
@@ -465,6 +505,10 @@ def run(app, stage):
                     time.sleep(.3)
                     exercise_time_slider(proc.pid, action)
                     clicked.add(action)
+            if "TEST-MARK-LIST" in status and "marks" not in clicked:
+                time.sleep(.45)
+                exercise_mark_list(proc.pid)
+                clicked.add("marks")
             if "TEST-RADIO-CLEAR" in status and "radio-clear" not in clicked:
                 window_key(proc.pid, "TEST-RADIO-CLEAR", "Escape", 0x1b)
                 clicked.add("radio-clear")
@@ -771,7 +815,7 @@ def listening_tests(app, original, library):
 def notes_tests(app, original, library, headless, audio_only=False):
     checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/notes.js").read_text(encoding="utf8")
     baseline = library.read_bytes()
-    stages = ("notes-list", "notes-pick", "notes-playing", "stamps-gallery", "stamps-month", "stamps-poster", "stamps-print")
+    stages = ("notes-marks","notes-list", "notes-pick", "notes-playing", "stamps-gallery", "stamps-month", "stamps-poster", "stamps-print")
     try:
         for stage in (("notes-playing",) if audio_only else stages):
             library.write_text(json.dumps(dict(consent=1, feeds=[], history=[])), encoding="utf8")

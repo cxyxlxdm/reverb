@@ -102,6 +102,11 @@ async function translateCues(records,from) {
   if (lines.length!==records.length || lines.some(s=>!s.trim())) throw Error();
   return records.map((c,i)=>({at:c.at,text:c.text+'\n'+lines[i].trim()}));
 }
+function summaryChapters(entry){
+  const times=(entry.summary||'').split('\n').filter(s=>/^(\d+:){1,2}\d{2}/.test(s));
+  return times.map(s=>({
+    at:s.match(/^[\d:]+/)[0].split(':').reduce((n,p)=>n*60+Number(p),0),text:s.replace(/^[\d:]+\s*/,'')||s}));
+}
 async function cues(container,kind) {
   const entry=current;
   const key=readingKey(entry,kind);
@@ -207,12 +212,14 @@ async function cues(container,kind) {
     if (transcript && reason!=='readingHelp') body.append(node('p',t('readingHelp')));
   }
   function render(raw,records,original=null) {
+    if(!transcript && typeof nativeModel!=='undefined')chapterMarks(entry,records);
     const controls=[];
     if (transcript) controls.push(follow,importButton,toggle,localAction(raw,records,original));
     if (raw) controls.push(offline?action('deleteReading','close',()=>confirmAction('deleteReading',async()=>{
       try {
         await readingFile('delete',key);
         transcriptCache.delete(url);
+        if(!transcript && typeof nativeModel!=='undefined')chapterMarks(entry,[]);
         if (valid()) {offline=false;empty('emptyList');}
       } catch {notice('storage');}
     })):action('saveReading','download',()=>persist(raw,original||records)));
@@ -275,9 +282,8 @@ async function cues(container,kind) {
     }
     if (!url) {
       if (!transcript) {
-        const times=(entry.summary||'').split('\n').filter(s=>/^(\d+:){1,2}\d{2}/.test(s));
-        if (times.length) return render('',times.map(s=>({
-          at:s.match(/^[\d:]+/)[0].split(':').reduce((n,p)=>n*60+Number(p),0),text:s.replace(/^[\d:]+\s*/,'')||s})));
+        const times=summaryChapters(entry);
+        if(times.length)return render('',times);
       }
       return empty(transcript?'readingHelp':'noChapters');
     }

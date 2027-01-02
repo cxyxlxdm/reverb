@@ -537,8 +537,11 @@ class MainControls(Gtk.Overlay):
     def hotkey(self, window, e):
         key = Gdk.keyval_name(e.keyval)
         if key == "Escape":
+            if any(isinstance(cell,MediaCell) and cell.cancel_scrub() for cell in self.fields.values()):return True
             self.send(dict(id=0,event="escape"))
             return True
+        if key in ("Home","End") and isinstance(window.get_focus(),MediaCell) and window.get_focus().item['role']=='timeline':
+            return False
         if key in ("Home","End") and not isinstance(window.get_focus(), (Gtk.Entry,Gtk.TextView,Gtk.Range)):
             self.adjust.set_value(0 if key=="Home" else self.adjust.get_upper()-self.vh)
             return True
@@ -836,7 +839,7 @@ class MainControls(Gtk.Overlay):
         self.chip_box=None
         self.left=209 if s['side'] else 0  # LibraryView.Directory.width plus Divider
         short=h<640
-        if s['footer']:self.bar_height=66 if short else 84
+        if s['footer']:self.bar_height=(66 if short else 84)+(4 if s['footer'][0].get('marks') else 0)
         self.reserve=round(self.bar_height*max(0,1-max(0,time.monotonic()-self.fade-.65)/.32)**3) if self.shards else 0
         self.search_box=None
         top,bottom=52,h-(self.bar_height if s['footer'] else self.reserve)
@@ -857,8 +860,8 @@ class MainControls(Gtk.Overlay):
         login=s.get('login')
         player=s['modal']=='playerWindow'
         if s['modal']:
-            width=min(w-32,340 if s.get('volumeSheet') else 360 if login=='netease' else 420 if login else 470 if s.get('fitSheet') else 460 if s.get('replaySheet') else 380 if s.get('categoryEditor') else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
-            height=min(h-24,120 if s.get('volumeSheet') else s['loginHeight'] if login else 570 if s.get('fitSheet') else 500 if s.get('replaySheet') else 480 if s.get('categoryEditor') else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
+            width=min(w-32,420 if s.get('marksSheet') else 340 if s.get('volumeSheet') else 360 if login=='netease' else 420 if login else 470 if s.get('fitSheet') else 460 if s.get('replaySheet') else 380 if s.get('categoryEditor') else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
+            height=min(h-24,330 if s.get('marksSheet') else 120 if s.get('volumeSheet') else s['loginHeight'] if login else 570 if s.get('fitSheet') else 500 if s.get('replaySheet') else 480 if s.get('categoryEditor') else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height
@@ -925,7 +928,7 @@ class MainControls(Gtk.Overlay):
             if s['footer']:
                 seek,cover,track,*actions=s['footer']
                 art_size,mid=(40,h-26) if short else (46,h-35)
-                self.fixed.extend([(seek,0,bottom,w,14),(cover,20,mid-art_size//2,art_size,art_size),
+                self.fixed.extend([(seek,0,bottom,w,18 if seek.get('marks') else 14),(cover,20,mid-art_size//2,art_size,art_size),
                                    (track,art_size+32,mid-23,w-art_size-264,46)])
                 for c,offset in zip(actions,(200,156,110,66,27)):
                     self.fixed.append((c,w-offset-19,mid-18,38,38))
@@ -1281,6 +1284,7 @@ class MainControls(Gtk.Overlay):
             elif c['kind']=='label' and len(cells)==1:rh=max(24,self.measure(c,width)[1]+4)
             elif c.get('multi'):rh=110
             elif any(i.get('big') for i in cells):rh=54
+            elif c.get('marks'):rh=44
             elif t=='single' and c['kind']=='range':rh=23
             elif c.get('role')=='art':rh=144
             widths=[self.natural(i) for i in cells]
@@ -1597,6 +1601,9 @@ class MainControls(Gtk.Overlay):
             widget = Gtk.Button.new_with_label(item["label"])
             widget.set_relief(Gtk.ReliefStyle.NONE)
             label = widget.get_child()
+            if item.get('markChoice'):
+                label.set_xalign(0)
+                widget.set_tooltip_text(item['label'])
             label.set_ellipsize(Pango.EllipsizeMode.END)
             widget.connect("clicked", lambda *_: send("click"))
         widget.kind = kind
@@ -1713,6 +1720,7 @@ class MainControls(Gtk.Overlay):
         if item["muted"]:fg=spec["muted"]
         if item.get("sectionHeading") and spec["paper"]=="#ffffff":fg="#808080"
         if kind=="button" and not item.get("transportMode"):fg=spec["accent"]
+        if item.get('markChoice'):fg=spec['ink']
         if item.get("action")=="readPolicy":fg=spec.get("link",fg)
         if item.get("queueButton"):bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.085)',spec["ink"]
         if item["primary"]:bg,fg=spec["fill"],"white"
@@ -1772,6 +1780,8 @@ class MainControls(Gtk.Overlay):
                 old.destroy()
             for item in items:
                 ident = item["id"]
+                if ident in self.fields and self.fields[ident].kind!=item['kind']:
+                    self.fields.pop(ident).destroy()
                 if ident not in self.fields:
                     self.fields[ident] = self.make(item)
                 widget = self.fields[ident]

@@ -117,6 +117,95 @@ function palette(){
 let activeReading='';
 let lyricToken='',bound=new Map(), activePager, lastFrame='';
 const activeMedia=()=>current?.media;
+// Keep timestamps local to the current episode. Native controls need only
+// the positions and short hints, never the full notebook or stream address.
+let markSource,markSerial=0;
+function chapterMarks(entry,rows){
+  if(markSource?.entry!==entry)return;
+  markSource.chapters=rows.map((r,i)=>({at:r.at,id:'c'+i,text:r.text,note:false}));
+  markSource.version=++markSerial;
+  invalidate();
+}
+function trackMarks(duration){
+  const entry=current;
+  if(!entry || entry.live || !Number.isFinite(duration) || duration<=0 || musicPlaying())return;
+  if(markSource?.entry!==entry){
+    const source=markSource={entry,chapters:[],version:++markSerial};
+    if(entry.chapters){
+      // Never fetch on playback. The reader can supply new data later.
+      readingFile('load',readingKey(entry,'chapters')).then(raw=>{
+        if(markSource!==source || source.chapters.length || entry!==current)return;
+        raw=raw||transcriptCache.get(webUrl(entry.chapters));
+        if(raw)chapterMarks(entry,cueRecords(raw));
+      }).catch(()=>{});
+    }else if(entry.summary)chapterMarks(entry,summaryChapters(entry));
+  }
+  const key=readingKey(entry,'notes');
+  const notes=state.notes.filter(n=>readingKey(n.entry,'notes')===key);
+  if(markSource.duration!==duration || markSource.notes?.length!==notes.length ||
+      notes.some((n,i)=>n!==markSource.notes[i] || n.text!==markSource.texts[i]) || markSource.built!==markSource.version){
+    const rows=notes.map((n,i)=>({at:n.at,id:'n'+(n.id||i),text:n.text,note:true}));
+    const marks=rows.concat(markSource.chapters).filter(m=>m.at>=0&&m.at<=duration)
+      .sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id));
+    Object.assign(markSource,{notes,texts:notes.map(n=>n.text),duration,marks,built:markSource.version,token:++markSerial});
+  }
+  return markSource.marks.length?markSource:undefined;
+}
+function markGroups(marks,span,width){
+  const result=[];
+  for(const mark of marks){
+    const group=result.at(-1);
+    if(group && (mark.at-group[0].at)*width<14*span)group.push(mark);
+    else result.push([mark]);
+  }
+  return result;
+}
+function markChoices(source,marks){
+  const list=node('div');
+  let i=0;
+  function append(){
+    const end=Math.min(i+60,marks.length);
+    for(;i<end;i++){
+      const m=marks[i];
+      const title=time(m.at)+'   '+m.text.replace(/\s+/g,' ');
+      const choice=button((m.note?'◆':'▏')+'   '+title,()=>{
+        sheet.close();
+        if(current===source.entry && markSource===source)seek(m.at);
+      },'markChoice');
+      choice.title=(m.note?t('notebook'):t('chapters'))+' '+title;
+      list.append(choice);
+    }
+    if(i<marks.length){
+      const more=command('more',()=>{more.remove();append();});
+      list.append(more);
+    }
+  }
+  append();
+  modal('audioMarks',list);
+  sheet.classList.add('marksSheet');
+  sheet.firstChild.lastChild.replaceWith(command('done',()=>sheet.close(),'soft'));
+}
+function markedSeek([token,width,start,end,fine,dragged]){
+  const source=markSource;
+  if(!source || source.token!==token || current!==source.entry || sheet.open)return;
+  const {duration,marks}=source;
+  if(width===0)return markChoices(source,marks);
+  if(![width,start,end].every(Number.isFinite) || width<1)return;
+  function nearby(at,span,w){
+    let closest,dist=10*span/w;
+    for(const group of markGroups(marks,span,w)){
+      const d=Math.abs(group[0].at-at);
+      if(d<dist || (!closest&&d===dist)){dist=d;closest=group;}
+    }
+    return closest;
+  }
+  const anchor=fine?(nearby(start*duration,duration,width)?.[0].at??start*duration):0;
+  const target=fine?anchor+(end-start)*60:end*duration;
+  const at=Math.max(0,Math.min(duration,target));
+  const hit=fine?nearby(at,60,width*2):dragged?undefined:nearby(at,duration,width);
+  if(hit?.length>1)markChoices(source,hit);
+  else seek(hit?.[0].at??at);
+}
 function describe(el,kind){
   const has=k=>el.classList.contains(k),tag=el.tagName,id=el.key;
   let icon=el.children.find(c=>c.tagName==='SVG')?.className?.match(/glyph-(\w+)/)?.[1];
@@ -208,8 +297,10 @@ function describe(el,kind){
   const expanded=el.getAttribute('aria-expanded')==='true';
   if(has('genreToggle'))icon=expanded?'up':'down';
   if(el.id==='musicSource')icon='down';
+  const marks=(el.id==='seek'||el.id==='expandedSeek')&&trackMarks(+el.max);
+  if(has('markChoice'))item.markChoice=true;
   const role=item.blankSymbol?'symbol':icon==='qr' && el.closest('.siteSearch')?'scan':el.id==='musicSource'?'source':kind==='side'?'sidebar':has('exploreCard')?'genre':has('genreToggle')||has('categoryMenu')?'disclosure':
-    el.closest('.categoryTabs')?'chip':(el.id==='seek'||el.id==='expandedSeek' && el.closest('.album') && musicPlaying())?'timeline':has('cue')?'lyric':has('tile')?'tile':
+    el.closest('.categoryTabs')?'chip':(el.id==='seek'||el.id==='expandedSeek' && (marks || el.closest('.album') && musicPlaying()))?'timeline':has('cue')?'lyric':has('tile')?'tile':
     el.matches('.episode,.resume,.record,.track,.guide,.categoryItem,.resumeTime,.resumeRewind')?'row':el.matches('.cover,.vinyl,.stampCover,.channelLink,#artwork')?'art':
     !kind&&icon&&symbols[icon]&&(!text||el.id==='lineup'||item.fitStep)?'symbol':null;
   if(role){
@@ -221,6 +312,21 @@ function describe(el,kind){
       lines:el.querySelectorAll('strong,small').map(c=>({text:c.textContent,sub:c.tagName==='SMALL',size:Math.round(scale*(c.tagName==='SMALL'?(role==='tile'?11:11.5):13))}))});
     if(role==='row'&&!item.lines.length)item.lines.push({text,sub:false,size});
     if(role==='timeline')Object.assign(item,{max:+el.max||0,value:+el.value||0});
+    if(marks){
+      const compact=el.id==='seek';
+      const width=Math.max(1,compact?innerWidth-30:Math.min(440,innerWidth-32)-36-48);
+      item.markToken=marks.token;
+      item.markButton=compact?26:44;
+      item.label+=' · '+t('audioMarks');
+      if(marks.width!==width || marks.layoutToken!==marks.token){
+        marks.ticks=markGroups(marks.marks,marks.duration,width).map(group=>[
+          group[0].at/marks.duration,group.some(m=>m.note),group.length>1,
+          time(group[0].at)+' '+group[0].text.slice(0,90)]);
+        marks.width=width;
+        marks.layoutToken=marks.token;
+      }
+      item.marks=marks.ticks;
+    }
     if(role==='sidebar')item.kind='side';
     if(role==='source'){
       item.passive=false;
@@ -561,6 +667,7 @@ function renderNative(){
     activeLogin.cancel();
     if(sheet.open)sheet.close();
   }
+  if(markSource?.entry!==current)markSource=undefined;
   bound=new Map();
   const panel=privacy.open?privacy:sheet.open?sheet:$('#playerWindow');
   const p=panel?.id||'';
@@ -590,6 +697,7 @@ function renderNative(){
     volumeSheet:!!panel?.classList.contains('volumeSheet'),
     replaySheet:!!panel?.classList.contains('replaySheet'),
     categoryEditor:!!panel?.classList.contains('categoryEditor'),
+    marksSheet:!!panel?.classList.contains('marksSheet'),
     stationEditor:!!panel?.classList.contains("stationEditor"),
     trackLists:!!panel?.classList.contains('trackLists'),posterSheet:!!panel?.classList.contains('posterSheet'),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
     page:[tab,view,content.dataset.page,section,section==='music'?musicTab:'',panel?.id,view==='player'?playerTab:''].join('/'),
@@ -777,6 +885,7 @@ function receive({id,value,control,preference,viewport,mounted}){
     return;
   }
   if(!el?.isConnected||el.disabled)return;
+  if(event==='markedSeek')return markedSeek(v);
   if(event==='queueDrop')return el.queueDrop?.(v);
   if(event==='queueRemove')return el.queueRemove?.();
   if(event==='appeared')return el.onappear?.();

@@ -355,7 +355,7 @@ sealed partial class Reverb
             var foot=frame["footer"]!.AsArray();
             leftWidth=side.Count>0?209:0; // LibraryView.Directory.width plus Divider
             bool shortWindow=h<640;
-            if(foot.Count>0)barHeight=shortWindow?66:84;
+            if(foot.Count>0)barHeight=(shortWindow?66:84)+(foot[0]!["marks"]!=null?4:0);
             reserve=shards.Count==0?0:(int)(barHeight*Math.Pow(Math.Clamp(1-(Environment.TickCount64-fade-650)/320.0,0,1),3));
             searchBox=Rectangle.Empty;
             int y0=52,bottom=h-(foot.Count>0?barHeight:reserve),pad=Flag(frame,"roomyList")?8:24;
@@ -369,8 +369,8 @@ sealed partial class Reverb
             bool sharing=Flag(frame,"posterSheet"),assigning=Flag(frame,"trackLists");
             string login=Str(frame,"login");
             if(Str(frame,"modal")!="") {
-                width=Math.Min(w-32,Flag(frame,"volumeSheet")?340:login=="netease"?360:login!=""?420:Flag(frame,"fitSheet")?470:Flag(frame,"replaySheet")?460:Flag(frame,"categoryEditor")?380:Flag(frame,"stationEditor")?460:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
-                int height=Math.Min(h-24,Flag(frame,"volumeSheet")?120:login!=""?Num(frame,"loginHeight"):Flag(frame,"fitSheet")?570:Flag(frame,"replaySheet")?500:Flag(frame,"categoryEditor")?480:Flag(frame,"stationEditor")?344:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
+                width=Math.Min(w-32,Flag(frame,"marksSheet")?420:Flag(frame,"volumeSheet")?340:login=="netease"?360:login!=""?420:Flag(frame,"fitSheet")?470:Flag(frame,"replaySheet")?460:Flag(frame,"categoryEditor")?380:Flag(frame,"stationEditor")?460:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
+                int height=Math.Min(h-24,Flag(frame,"marksSheet")?330:Flag(frame,"volumeSheet")?120:login!=""?Num(frame,"loginHeight"):Flag(frame,"fitSheet")?570:Flag(frame,"replaySheet")?500:Flag(frame,"categoryEditor")?480:Flag(frame,"stationEditor")?344:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
                 modal=new((w-width)/2,(h-height)/2,width,height);
                 int inset=login!=""?Num(frame,"loginInset"):Flag(frame,"fitSheet")?20:12, horizontal=login!=""||Flag(frame,"fitSheet")?inset:18;
                 y0=modal.Y+inset;bottom=modal.Bottom-inset;x=modal.X+horizontal;width-=2*horizontal;pad=0;
@@ -437,7 +437,7 @@ sealed partial class Reverb
                 }
                 if(foot.Count>0) {
                     int artSize=shortWindow?40:46, mid=h-(shortWindow?26:35);
-                    Fixed(foot[0],0,bottom,w,14);Fixed(foot[1],20,mid-artSize/2,artSize,artSize);
+                    Fixed(foot[0],0,bottom,w,foot[0]!["marks"]!=null?18:14);Fixed(foot[1],20,mid-artSize/2,artSize,artSize);
                     Fixed(foot[2],artSize+32,mid-23,w-artSize-264,46);
                     int[] offsets={201,156,111,66,28};
                     for(int i=3;i<foot.Count;i++)Fixed(foot[i],w-offsets[i-3]-19,mid-19,38,38);
@@ -483,26 +483,26 @@ sealed partial class Reverb
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
                 if(type=="stationHeading"){
-                    cells.Add((list[0]!,new(x-2,y+Num(row,"headingOffset"),width+2,28),false));
+                    cells.Add((list[0]!,new(x-2,y+Num(row,"headingOffset")+1,width+2,26),false));
                     y+=Num(row,"height");
                     continue;
                 }
                 if(type=="station"){
                     int slot=Num(row,"height");
-                    cells.Add((list[0]!,new(x,y,width-32,slot),false));
-                    cells.Add((list[1]!,new(x+width-22,y,28,slot),false));
+                    cells.Add((list[0]!,new(x,y,width-32,slot-1),false));
+                    cells.Add((list[1]!,new(x+width-22,y,28,slot-1),false));
                     y+=slot;
                     continue;
                 }
                 if(type=="stationTitle"){
-                    cells.Add((list[0]!,new(x,0,width,24),false));
+                    cells.Add((list[0]!,new(x,0,width,22),false));
                     y=40;
                     continue;
                 }
                 if(type=="stationField"){
                     int caption=Math.Min(width/2,Math.Max(100,Measure(list[0]!)+6));
-                    cells.Add((list[0]!,new(x+10,y,caption,36),false));
-                    cells.Add((list[1]!,new(x+12+caption,y+3,width-24-caption,30),false));
+                    cells.Add((list[0]!,new(x+10,y,caption,34),false));
+                    cells.Add((list[1]!,new(x+12+caption,y+2,width-24-caption,30),false));
                     y+=37;
                     continue;
                 }
@@ -855,6 +855,7 @@ sealed partial class Reverb
                 else if(Str(c,"kind")=="label"&&list.Count==1)rh=Math.Max(24,Measure(c,width)+4);
                 else if(Flag(c,"multi"))rh=110;
                 else if(list.Any(i=>Flag(i!,"big")))rh=54;
+                else if(c["marks"]!=null)rh=44;
                 else if(type=="single"&&Str(c,"kind")=="range")rh=23;
                 else if(Str(c,"role")=="art")rh=144;
                 bool numbered=c["number"]!=null;
@@ -1103,8 +1104,11 @@ sealed partial class Reverb
         }
         if(Flag(d,"stationEpisode")){
             var lines=d["lines"]!.AsArray();
-            lines[0]!["rect"]=new JsonArray(lead,h/2-19,Math.Max(1,w-lead),20);
-            lines[1]!["rect"]=new JsonArray(lead,h/2-1,Math.Max(1,w-lead),20);
+            // Reserve the divider outside the opaque WinForms child.
+            int center=(h+1)/2;
+            if(d["image"]!=null)d["image"]![1]=center-20;
+            lines[0]!["rect"]=new JsonArray(lead,center-18,Math.Max(1,w-lead),20);
+            lines[1]!["rect"]=new JsonArray(lead,center,Math.Max(1,w-lead),20);
             return;
         }
         if(Flag(d,"channelEpisode") && !Flag(d,"note")){
@@ -1210,7 +1214,7 @@ sealed partial class Reverb
             if(frame["radioSearch"]!=null){
                 using var line=new SolidBrush(Color.FromArgb(30,C("ink")));
                 foreach(var entry in cells){
-                    int lineY=clip.Y+entry.Rect.Bottom-1-top;
+                    int lineY=clip.Y+entry.Rect.Bottom-top;
                     if(lineY<clip.Y || lineY>=clip.Bottom)continue;
                     if(Flag(entry.Cell,"sectionHeading"))g.FillRectangle(line,Px(clip.X),Px(lineY),Px(clip.Width),Px(1));
                     if(Flag(entry.Cell,"stationEpisode"))g.FillRectangle(line,Px(clip.X+52),Px(lineY),Px(clip.Width-52),Px(1));

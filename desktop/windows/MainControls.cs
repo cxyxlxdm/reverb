@@ -184,7 +184,7 @@ sealed partial class Reverb
             button.FlatStyle=FlatStyle.Flat;
             button.UseMnemonic=false;
             button.AutoEllipsis=true;
-            button.TextAlign=ContentAlignment.MiddleCenter;
+            button.TextAlign=spec.TryGetProperty("markChoice",out _)?ContentAlignment.MiddleLeft:ContentAlignment.MiddleCenter;
             button.FlatAppearance.BorderSize = 0;
             widget = button;
         }
@@ -227,7 +227,11 @@ sealed partial class Reverb
         var field = mainFields.FirstOrDefault(kv => kv.Value.Widget.ContainsFocus);
         var focused = field.Value?.Widget;
         if (focused is ComboBox { DroppedDown:true }) return base.ProcessCmdKey(ref msg,keyData);
-        if (keyData==Keys.Escape) { ActionEvent("escape"); return true; }
+        if (keyData==Keys.Escape) {
+            if(focused is MediaCell timeline && timeline.CancelScrub())return true;
+            ActionEvent("escape");
+            return true;
+        }
         if (keyData is Keys.PageUp or Keys.PageDown && focused is not TextBox {Multiline:true}) {
             ScrollPage((keyData==Keys.PageUp?-1:1)*clip.Height*9/10);
             return true;
@@ -275,6 +279,7 @@ sealed partial class Reverb
             foreach (var item in items) {
                 int id = item.GetProperty("id").GetInt32();
                 string kind = item.GetProperty("kind").GetString()!;
+                if(mainFields.TryGetValue(id,out var prior) && prior.Kind!=kind)RemoveField(id);
                 if (!mainFields.TryGetValue(id, out var field))
                     field = mainFields[id] = CreateField(id, kind, item);
                 var w = field.Widget;
@@ -306,6 +311,7 @@ sealed partial class Reverb
                 if (item.TryGetProperty("stationField",out _)) w.BackColor=toolbar;
                 if (item.TryGetProperty("stationError",out var error) && error.GetBoolean()) w.ForeColor=Color.FromArgb(220,56,56);
                 if (kind=="button" && !item.TryGetProperty("transportMode",out _)) w.ForeColor=accent;
+                if (item.TryGetProperty("markChoice",out _))w.ForeColor=ink;
                 if (spec.TryGetProperty("link",out _) && item.TryGetProperty("action",out var action) && action.GetString()=="readPolicy") w.ForeColor=Palette("link");
                 if (item.TryGetProperty("queueButton",out _)) {w.BackColor=Tint(8);w.ForeColor=ink;}
                 if (item.GetProperty("primary").GetBoolean()) {w.ForeColor=Color.White;w.BackColor=Palette("fill");}

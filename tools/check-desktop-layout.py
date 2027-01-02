@@ -17,7 +17,7 @@ SETTINGS = ('preferences', 'about', 'licenses')
 PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
          'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-audius', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
-         'modes', 'lyrics', 'playback-bar', 'radio-home', 'radio-search', 'radio-edit',
+         'modes', 'lyrics', 'playback-bar', 'notes-marks', 'radio-home', 'radio-search', 'radio-edit',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
          'inbox-empty', 'inbox-unavailable', 'subscriptions-empty', 'favorites-empty', 'downloads-empty',
          'recent-empty', 'notes-empty', 'stamps-empty', 'stats-empty')
@@ -41,8 +41,8 @@ def contents(screen, reference, key, linux):
             raise ValueError('unexpected settings content dimensions')
         x, y = (365, 150) if linux else (8, 60)
         h = 620 if linux else 591
-    elif key == 'playback-bar':
-        if (w, h) != (width, 84):
+    elif key in ('playback-bar', 'notes-marks'):
+        if (w, h) != (width, 88 if key == 'notes-marks' else 84):
             raise ValueError('unexpected playback bar dimensions')
         x, y = pad, pad + height - h
     elif key in ('modes', 'lyrics'):
@@ -175,6 +175,16 @@ def measure(image, key):
         disc, end = next((a, b) for a, b in spans(ink[:, w//2-10:w//2+10].any(axis=1)) if b-a > 90)
         return dict(disc=disc, diameter=end-disc, title=top(end+15, end+65, w//2-70, w//2+70),
                     formats=top(end+150, end+190, w//2-70, w//2+70))
+    if key == 'notes-marks':
+        # The two chapter ticks and both note diamonds extend above the
+        # horizontal bar. Require all four, including the grouped marker.
+        marks = spans((image[1:6, :w-30].max(axis=2) < 180).any(axis=0))
+        if len(marks) != 4:
+            raise ValueError(f'expected four marker groups, found {len(marks)}')
+        xs = [(a+b+1)//2 for a,b in marks]
+        track = np.flatnonzero(image[:18, 20:w//20].mean(axis=(1,2)) < 180)
+        return dict(progress=track.min(), thickness=np.ptp(track)+1, firstChapter=xs[0],
+                    groupMark=xs[1], noteMark=xs[2], lastChapter=xs[3])
     if key == 'playback-bar':
         ink = np.abs(image-image[70, 12]).max(axis=2) > 40
         progress, length = np.nonzero(ink[:14])
