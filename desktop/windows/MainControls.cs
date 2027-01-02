@@ -281,14 +281,16 @@ sealed partial class Reverb
                             w.ForeColor=selected?accent:Palette("muted");
                         } else if (!w.Enabled) w.BackColor=Tint(9);
                     }
-                    rounded.HeaderTab=kind=="segment" && item.GetProperty("header").GetBoolean();
+                    rounded.HeaderTab=kind=="segment" && (item.GetProperty("header").GetBoolean() || item.TryGetProperty("loginButton",out _));
                     if (rounded.HeaderTab) {
                         rounded.LeftEnd=selected || item.GetProperty("firstTab").GetBoolean();
                         rounded.RightEnd=selected || item.GetProperty("lastTab").GetBoolean();
                         rounded.Divider=item.GetProperty("tabDivider").GetBoolean();
                         rounded.Invalidate();
-                        w.BackColor=selected?Tint(6):toolbar;
-                        w.ForeColor=selected?ink:Palette("muted");
+                        if (item.GetProperty("header").GetBoolean()) {
+                            w.BackColor=selected?Tint(6):toolbar;
+                            w.ForeColor=selected?ink:Palette("muted");
+                        }
                     }
                 }
                 int width = Px(Read("w")), height = Px(Read("h")), y = Px(Read("y"));

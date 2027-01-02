@@ -96,7 +96,7 @@ def sms():
 
     print('ready', flush=True)
     tel = input()
-    if not (tel.isascii() and tel.isdecimal() and len(tel) == 11 and tel.startswith('1')):
+    if not (tel.isascii() and tel.isdecimal() and len(tel) == 11 and tel.startswith('1') and tel[1] >= '3'):
         return 'cancelled'
     challenge = step('sms-begin')
     if not challenge.startswith('{'):

@@ -61,7 +61,7 @@ final class Host: NSObject, NSWindowDelegate {
     @objc func submit() {
         guard !done && button.isEnabled else { return }
         let value = field.stringValue
-        guard value.range(of:code ? "^[0-9]{6}$" : "^1[0-9]{10}$",options:.regularExpression) != nil else {
+        guard value.range(of:code ? "^[0-9]{6}$" : "^1[3-9][0-9]{9}$",options:.regularExpression) != nil else {
             status.stringValue = code ? "请输入 6 位数字验证码" : "请输入 +86 手机号，限 11 位数字"
             return
         }
@@ -82,7 +82,7 @@ final class Host: NSObject, NSWindowDelegate {
             return
         }
         let text = ["ready":"输入 +86 手机号，完成浏览器验证后将发送一条短信",
-                    "sent":"已发送短信，请在 3 分钟内输入 6 位验证码","wrong-code":"验证码有误，请重新输入",
+                    "sent":"已发送短信，请在 5 分钟内输入 6 位验证码","wrong-code":"验证码有误，请重新输入",
                     "account-ok":"已登录，正在新进程中恢复会话…","restored":"已恢复，正在验证语音连播…",
                     "played":"登录、恢复和连播均通过","persistent":"登录和恢复通过","play-error":"已恢复，连播未通过",
                     "restore-error":"登录成功，恢复失败","unverified":"未能确认登录","no-session":"未取得登录凭据",

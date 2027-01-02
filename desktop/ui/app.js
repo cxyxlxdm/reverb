@@ -123,7 +123,7 @@ async function openFeed(show,add=false,refresh=false) {
     feed.art ||= show.art;
     if (existing) {
       const index=state.feeds.findIndex(f=>f.source===source);
-      if (index!==-1) {feed.navId=state.feeds[index].navId;state.feeds[index]=feed;}
+      if (index!==-1) {feed.navId=state.feeds[index].navId;feed.playMode=state.feeds[index].playMode;state.feeds[index]=feed;}
     }
     else if (add) state.feeds.unshift(feed);
     if (existing || add) save();
@@ -181,7 +181,26 @@ function channelPin(feed) {
 function showFeed(feed) {
   detail=feed;
   const subscribed=state.feeds.find(f=>f.source===feed.source);
-  navigate('detail',feed.title,[action('shareImage','share',()=>sharePoster(feed)),action('refresh','refresh',()=>openFeed(feed,false,true))]);
+  const entries=feedEntries(feed);
+  const filter=node('input');
+  filter.type='search';
+  filter.placeholder=t('episodeResults');
+  filter.hidden=true;
+  const list=node('div');
+  const visible=()=>{
+    const items=entries.filter(e=>matches(filter.value,e.title));
+    // Non-indexed metadata is local to this list, never to a favorite or a queue entry.
+    items.channel=feed;
+    return items;
+  };
+  filter.oninput=()=>{list.replaceChildren();episodes(visible(),list);};
+  const tools=[action('refresh','refresh',()=>openFeed(feed,false,true)),action('shareImage','share',()=>sharePoster(feed))];
+  if(entries.length)tools.push(action('multi','check',()=>batchQueue(visible())),action('episodeResults','search',()=>{
+    filter.hidden=!filter.hidden;
+    if(filter.hidden){filter.value='';filter.oninput();}
+    else filter.focus();
+  }));
+  navigate('detail',feed.title,tools);
   const summary=node('div','','summary');
   const meta=node('div');
   const follow=command(subscribed?'subscribed':'subscribe',()=>{
@@ -198,19 +217,32 @@ function showFeed(feed) {
     subscribed?row(follow,channelPin(subscribed)):row(follow));
   follow.prepend(glyph(subscribed?'check':'plus'));
   const ms=listenedMs(state.listenStats.find(c=>c.key===feed.source));
-  if (ms) meta.append(node('small',t('stats')+' · '+durationLabel(ms/1000)));
+  if (ms>=1000) meta.append(node('small',t('listenedTime').replace('%@',episodeDuration(ms/1000))));
   if (feed.summary) meta.append(node('p',feed.summary));
   summary.append(artwork(feed),meta);
   content.append(summary);
-  const entries=feedEntries(feed);
-  const filter=node('input');
-  filter.type='search';
-  filter.placeholder=t('episodeResults');
-  const list=node('div');
-  const visible=()=>entries.filter(e=>matches(filter.value,e.title));
-  filter.oninput=()=>{list.replaceChildren();episodes(visible(),list);};
-  content.append(row(node('h2',t('episodeResults')+' · '+entries.length),filter,action('multi','check',()=>batchQueue(visible()))),list);
-  episodes(entries,list);
+  if(!entries.length){
+    content.append(node('p',t('emptyList')),command('refresh',()=>openFeed(feed,false,true)));
+    return;
+  }
+  const heading=row(node('h2',t('episodeResults'),'episodeHeading'),filter);
+  const mode=action(channelMode(feed),'queue',()=>{
+    const next=playModes[(playModes.indexOf(channelMode(feed))+1)%playModes.length];
+    setChannelMode(feed,next);
+    updateMode();
+  });
+  function updateMode(){
+    const value=channelMode(feed);
+    mode.dataset.action=value;
+    label(mode,value);
+    mode.replaceChildren(glyph(value==='order'?'queue':value==='loop'?'repeatOne':'shuffle'));
+  }
+  mode.classList.add('channelMode');
+  mode.updateMode=updateMode;
+  updateMode();
+  heading.append(mode);
+  content.append(heading,list);
+  filter.oninput();
 }
 function submit(event) {
   event.preventDefault();

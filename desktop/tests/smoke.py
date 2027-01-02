@@ -86,7 +86,7 @@ def swipe(pid, marker):
 def exercise_controls(pid, media=False, entry=None):
     # Find real child widgets on the isolated test desktop.
     marker = "TEST-ENTRY-"+entry if entry else "TEST-MEDIA" if media else "TEST-CONTROLS"
-    digits = "10000000000" if entry=="PHONE" else "111111"
+    digits = "13000000000" if entry=="PHONE" else "111111"
     if not WINDOWS:
         window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
                                           "--name", "^" + marker + "$"], text=True).split()[0]
@@ -683,7 +683,7 @@ if __name__ == "__main__":
             run(app, stage)
 
         checks = (BASE / "tests/interaction.js").read_text(encoding="utf8")
-        for stage in ("local-empty", "bili-login", "music-login", "bili-sms", "bili-refused", "bili-code"):
+        for stage in ("channel-detail", "local-empty", "bili-login", "music-login", "bili-sms", "bili-refused", "bili-code"):
             test = checks.replace("INTERACTION_STAGE", stage)
             if stage=="bili-code":
                 test="const nativeSmsInput=true;\n"+test

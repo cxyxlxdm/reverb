@@ -45,10 +45,21 @@ sealed partial class Reverb(Sessions accounts)
                 if(message.Method!=HttpMethod.Get || message.Content!=null)throw new IOException("captcha");
             } else {
                 var body=await message.Content!.ReadAsStringAsync(token);
-                if(message.Method!=HttpMethod.Post || !body.Contains("tel=10000000000") ||
-                    (route=="web/sms/send" && (!body.Contains("challenge=test-slider") ||
-                     !body.Contains("validate=test-proof") || !body.Contains("seccode=test-only") || body.Contains("completed"))) ||
-                    !body.Contains(route=="web/sms/send"?"token=test-token":"captcha_key=test-key"))
+                var expected=new Dictionary<string,string> {
+                    ["tel"]="13000000000", ["cid"]="86", ["go_url"]="", ["source"]="main_web"
+                };
+                if(route=="web/sms/send") {
+                    expected["challenge"]="completed";
+                    expected["token"]="test-token";
+                    expected["validate"]="test-proof";
+                    expected["seccode"]="test-only";
+                } else {
+                    expected["captcha_key"]="test-key";
+                    expected["code"]="000000";
+                }
+                var fields=body.Split('&').Select(x=>x.Split('=',2)).ToDictionary(x=>x[0],x=>WebUtility.UrlDecode(x[1]));
+                if(message.Method!=HttpMethod.Post || fields.Count!=expected.Count ||
+                    expected.Any(p=>fields.GetValueOrDefault(p.Key)!=p.Value))
                     throw new IOException("SMS fields");
             }
             var result=new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)};
@@ -60,21 +71,25 @@ sealed partial class Reverb(Sessions accounts)
     async Task CheckSms()
     {
         const string flow="11111111111111111111111111111111";
-        Task<string> Step(string cmd,string route,string json,bool save=false) =>
-            Login(JsonSerializer.Serialize(new {provider="bilibili",cmd,flow,tel="10000000000",code="000000",
-                challenge="completed",validate="test-proof",seccode="test-only"}),new SmsReply(route,json,save));
-        Task<string> Start() => Step("sms-begin","captcha?source=main_web",
+        Task<string> Step(string cmd,string route,string json,bool save=false,string proof="completed") =>
+            Login(JsonSerializer.Serialize(new {provider="bilibili",cmd,flow,tel="13000000000",code="000000",
+                challenge=proof,validate="test-proof",seccode="test-only"}),new SmsReply(route,json,save));
+        Task<string> Start() => Step("sms-begin","captcha?source=main-fe",
             """{"code":0,"data":{"geetest":{"gt":"sample","challenge":"test-slider"},"token":"test-token"}}""");
         Task<string> Send() => Step("sms-send","web/sms/send","""{"code":0,"data":{"captcha_key":"test-key"}}""");
         Accounts.Forget("bilibili");
-        foreach(var (message,suffix) in new[]{("private-test-marker 10000000000",""),("人机验证失败",":slider"),("短信发送过于频繁",":limit")}) {
+        if(!(await Start()).Contains("test-slider") ||
+            await Step("sms-send","","",proof:"")!="verify-failed" ||
+            await Step("sms-send","","",proof:"bad&field")!="verify-failed" ||
+            await Step("cancel","","")!="ok")throw new IOException("Invalid slider result");
+        foreach(var (message,suffix) in new[]{("private-test-marker 13000000000",""),("人机验证失败",":slider"),("短信发送过于频繁",":limit")}) {
             if(!(await Start()).Contains("test-slider") ||
                 await Step("sms-send","web/sms/send",JsonSerializer.Serialize(new{code=86005,message}))!="rejected:86005"+suffix ||
                 await Send()!="expired" || await Step("sms-code","","")!="expired" || Accounts.Read("bilibili")!=null)
                 throw new IOException("SMS rejection isolation");
         }
-        if (await Step("sms-begin","captcha?source=main_web","""{"code":0,"data":{"type":"other"}}""")!="verify-failed" ||
-            await Step("sms-begin","captcha?source=main_web","""{"code":-400}""")!="rejected:-400" ||
+        if (await Step("sms-begin","captcha?source=main-fe","""{"code":0,"data":{"type":"other"}}""")!="verify-failed" ||
+            await Step("sms-begin","captcha?source=main-fe","""{"code":-400}""")!="rejected:-400" ||
             (await Start()).Contains("test-token") || await Step("cancel","","")!="ok" ||
             await Send()!="expired" || !(await Start()).Contains("test-slider") ||
             await Step("sms-send","web/sms/send","""{"code":-2032}""")!="too-frequent" ||

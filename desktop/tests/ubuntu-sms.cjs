@@ -38,7 +38,7 @@ createInterface({input:guest.stdout}).on('line',async line=>{
     return;
   }
   if (!status.has(line) && !/^rejected:-?\d{1,10}(?::(limit|slider))?$/.test(line)) return close();
-  if (line==='ready') waiting=/^1[0-9]{10}$/;
+  if (line==='ready') waiting=/^1[3-9][0-9]{9}$/;
   if (line==='sent'||line==='wrong-code') waiting=/^[0-9]{6}$/;
   process.stdout.write(line+'\n');
 });

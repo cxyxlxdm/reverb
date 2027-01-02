@@ -375,9 +375,13 @@ sealed partial class Reverb
             }
             if (item.TryGetProperty("symbol",out var symbol)) {
                 var rect=BoundsOf(symbol);
+                if(Flag("episodePlay")) {
+                    using var disk=new SolidBrush(Color.FromArgb(26,ink));
+                    g.FillEllipse(disk,(w-30)/2,(h-30)/2,30,30);
+                }
                 var color=Flag("big") || role=="genre" || role=="sidebar" && Flag("selected") ? Color.White :
                     role=="source" || role=="scan" || role=="sidebar" || destination && S("destination")=="personal" || Flag("selected") || Flag("current") ? accent :
-                    role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
+                    Flag("muted") || role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };
                 using var fill=new SolidBrush(color);

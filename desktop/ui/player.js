@@ -53,12 +53,29 @@ function musicPlaying() {
 // across redraws, pauses and manual back/forward, and ends after one pass.
 const playModes=['order','loop','shuffle'];
 let shuffledSource,shuffledOrder=[];
+function channelMode(feed) {
+  const mode=(state.feeds.find(f=>f.source===feed.source)||feed).playMode;
+  return playModes.includes(mode)?mode:'order';
+}
+function setChannelMode(feed,mode) {
+  const saved=state.feeds.find(f=>f.source===feed.source);
+  feed.playMode=mode;
+  if(saved){saved.playMode=mode;save();}
+  if(detail?.source===feed.source)$('.channelMode')?.updateMode();
+  if(sourceList.channel?.source===feed.source){
+    sourceList.channel.playMode=mode;
+    shuffledSource=null;
+    updateControls();
+  }
+}
 function playbackMode() {
+  if (sourceList.channel) return channelMode(sourceList.channel);
   const mode=musicPlaying()?state.prefs.musicMode??state.prefs.mode:state.prefs.mode;
   return playModes.includes(mode)?mode:'order';
 }
 function setPlaybackMode(mode) {
   if (!playModes.includes(mode)) return;
+  if (sourceList.channel) return setChannelMode(sourceList.channel,mode);
   const prefs=state.prefs;
   prefs.musicMode??=prefs.mode;
   prefs[musicPlaying()?'musicMode':'mode']=mode;
@@ -97,7 +114,7 @@ function restorePlayback() {
   }
   if (!sourceList.length && current.source) {
     const feed=state.feeds.find(f=>f.source===current.source);
-    if (feed?.episodes?.some(e=>e.media===current.media)) sourceList=feedEntries(feed);
+    if (feed?.episodes?.some(e=>e.media===current.media)) sourceList=Object.assign(feedEntries(feed),{channel:feed});
   }
 }
 function musicQueue() {
@@ -199,6 +216,11 @@ function updateControls() {
     if (!item.dataset.media) continue;
     item.classList.toggle('current',active);
     item.firstChild.replaceWith(glyph(active && playing?'pause':'play'));
+  }
+  for(const control of document.querySelectorAll('.episodePlay')){
+    const icon=playing && current?.media===control.dataset.media?'pause':'play';
+    control.replaceChildren(glyph(icon));
+    label(control,icon);
   }
   if (sheet.open) sheet.querySelector('.queueRows')?.updateLocator?.();
   timeline();

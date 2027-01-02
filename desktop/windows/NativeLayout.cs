@@ -316,9 +316,10 @@ sealed partial class Reverb
             string login=Str(frame,"login");
             if(Str(frame,"modal")!="") {
                 width=Math.Min(w-32,login=="netease"?360:login!=""?420:assigning?410:sharing?450:isPlayer?440:Flag(frame,"queue")?480:610);
-                int height=Math.Min(h-24,login=="sms"?340:login!=""?500:assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
+                int height=Math.Min(h-24,login!=""?Num(frame,"loginHeight"):assigning?420:sharing?480:isPlayer?700:Flag(frame,"queue")?540:720);
                 modal=new((w-width)/2,(h-height)/2,width,height);
-                y0=modal.Y+12;bottom=modal.Bottom-12;x=modal.X+18;width-=36;pad=0;
+                int inset=login!=""?Num(frame,"loginInset"):12, horizontal=login!=""?inset:18;
+                y0=modal.Y+inset;bottom=modal.Bottom-inset;x=modal.X+horizontal;width-=2*horizontal;pad=0;
             } else {
                 var header=frame["header"]!.AsArray();
                 var nav=header[1]!.AsArray();
@@ -349,7 +350,7 @@ sealed partial class Reverb
             }
             if(assigning)bottom-=48;
             clip=new(x,y0,width,Math.Max(1,bottom-y0));
-            int y=pad;
+            int y=pad, loginStart=-1;
             var rows=frame["body"]!.AsArray();
             bool stackShare=sharing && rows.Any(r=>Str(r!,"type")=="center" &&
                 r!["cells"]!.AsArray().Sum(button=>Natural(button!)+9)-9>width);
@@ -401,7 +402,7 @@ sealed partial class Reverb
                     }
                     y+=40;
                     for(int index=offset;index<list.Count;index++) {
-                        int linesHeight=Measure(list[index]!,infoWidth)+4;
+                        int linesHeight=Math.Min(Measure(list[index]!,infoWidth)+4,(Num(list[index]!,"size")+6)*5);
                         cells.Add((list[index]!,new(infoX,y,infoWidth,linesHeight),false));
                         y+=linesHeight+12;
                     }
@@ -499,6 +500,7 @@ sealed partial class Reverb
                 else if(type=="single"&&Str(c,"kind")=="range")rh=23;
                 else if(Str(c,"role")=="art")rh=144;
                 bool numbered=c["number"]!=null;
+                if(Flag(c,"channelEpisode"))rh=Math.Max(85,Num(c,"size")*2+59);
                 if(Flag(c,"recentHeading"))rh=Num(c,"size")+6;
                 if(numbered)rh=Math.Max(53,Num(c,"size")*2+27);
                 if(Str(c,"role")=="disclosure")rh=44;
@@ -507,7 +509,13 @@ sealed partial class Reverb
                 if(assigning && Str(c,"kind")=="check")rh=38;
                 bool video=Flag(c,"video");
                 if(video)rh=Math.Max(42,Num(c,"size")*2+16);
-                int gap=numbered || video?0:isPlayer?5:9,avail=Math.Max(1,width-gap*(list.Count-1));
+                if(login!="") {
+                    if(loginStart<0 && Flag(row,"loginContent"))loginStart=cells.Count;
+                    rh=Num(row,"loginHeight");
+                    if(Str(c,"kind")=="label" && list.Count==1)rh=Math.Max(rh,Measure(c,width));
+                    else if(c["qr"]==null)rh=Math.Max(rh,Num(c,"size")+9);
+                }
+                int gap=numbered || video || login!="" && Str(c,"kind")=="segment"?0:isPlayer?5:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
                 if(sharing && Str(c,"kind")=="check")widths[0]=Math.Min(width,Measure(c)+50);
                 if(numbered)for(int i=1;i<list.Count;i++)
@@ -534,7 +542,14 @@ sealed partial class Reverb
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
-                y+=rh+(login!=""?6:numbered || video || isDestination?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
+                y+=rh+(login!=""?Num(row,"loginGap"):numbered || video || isDestination?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
+            }
+            if(loginStart>=0 && y<clip.Height) {
+                for(int i=loginStart;i<cells.Count;i++) {
+                    var entry=cells[i];
+                    entry.Rect.Offset(0,(clip.Height-y)/2);
+                    cells[i]=entry;
+                }
             }
             WindowButtons(frame);
             requested.IntersectWith(cells.Select(row=>Num(row.Cell,"id")));
@@ -614,7 +629,7 @@ sealed partial class Reverb
             lead=d["destination"]!=null?size+12:30;
         }
         if(d["art"]!=null){
-            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(Str(d,"destination")=="playlist"?60:46,h);
+            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(Str(d,"destination")=="playlist"?60:Flag(d,"channelEpisode")?54:46,h);
             d["image"]=new JsonArray(lead,tile?0:(h-side)/2,side,side);
             d["radius"]=Math.Min(Num(d,"radius"),side/2);
             lead+=side+12;

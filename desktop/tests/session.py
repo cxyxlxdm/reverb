@@ -40,9 +40,9 @@ for name, (cookie, _, _) in SCOPES.items():
             from email.message import Message
             from io import BytesIO
             flow = '1'*32
-            def step(cmd):
-                return login.run(json.dumps(dict(provider=name, cmd=cmd, flow=flow, tel='10000000000',
-                                                  code='000000',challenge='completed',validate='test-proof',seccode='test-only')))
+            def step(cmd, proof='completed'):
+                return login.run(json.dumps(dict(provider=name, cmd=cmd, flow=flow, tel='13000000000',
+                                                  code='000000',challenge=proof,validate='test-proof',seccode='test-only')))
             def response(code, data=None, save=False, message=''):
                 stream=BytesIO(json.dumps(dict(code=code,data=data,message=message)).encode())
                 stream.headers=Message()
@@ -54,13 +54,17 @@ for name, (cookie, _, _) in SCOPES.items():
             vault.forget(name)
             with patch('login.build_opener') as opener:
                 http=opener.return_value.open
-                for message,expected in [('private-test-marker 10000000000',''),('人机验证失败',':slider'),('短信发送过于频繁',':limit')]:
+                for message,expected in [('private-test-marker 13000000000',''),('人机验证失败',':slider'),('短信发送过于频繁',':limit')]:
                     http.side_effect=[start(),response(86005,message=message)]
                     assert 'test-slider' in step('sms-begin')
                     assert step('sms-send')=='rejected:86005'+expected
                     assert step('sms-send')=='expired' and step('sms-code')=='expired' and not vault.read(name)
                 http.side_effect=[response(0,dict(type='other'))]
                 assert step('sms-begin')=='verify-failed'
+                http.side_effect=[start()]
+                assert 'test-slider' in step('sms-begin')
+                assert step('sms-send', '') == step('sms-send', 'bad&field') == 'verify-failed'
+                assert step('cancel') == 'ok'
                 http.reset_mock()
                 http.side_effect=[response(-400),start(),start(),response(-2032),start(),response(0,dict(captcha_key='test-key')),
                                   response(120),response(0,save=True)]
@@ -74,7 +78,7 @@ for name, (cookie, _, _) in SCOPES.items():
                 assert step('sms-send')=='sent' and step('sms-send')=='expired'
                 assert step('sms-code')=='wrong-code' and vault.read(name) is None
                 assert step('sms-code')=='saved' and vault.read(name)==marker and step('sms-code')=='expired'
-                captcha = 'captcha?source=main_web'
+                captcha = 'captcha?source=main-fe'
                 routes = [captcha,captcha,captcha,'web/sms/send',captcha,'web/sms/send','web/login/sms','web/login/sms']
                 assert [call.args[0].full_url for call in http.call_args_list] == [
                     'https://passport.bilibili.com/x/passport-login/' + path for path in routes]
@@ -82,13 +86,17 @@ for name, (cookie, _, _) in SCOPES.items():
                     req=invocation.args[0]
                     assert req.host=='passport.bilibili.com' and not req.has_header('Cookie')
                     assert req.get_header('Referer')=='https://passport.bilibili.com/login'
-                    assert '10000000000' not in req.full_url
+                    assert '13000000000' not in req.full_url
                     if req.data:
-                        assert req.get_method()=='POST' and b'tel=10000000000' in req.data
+                        from urllib.parse import parse_qsl
+                        assert req.get_method()=='POST'
+                        fields = parse_qsl(req.data.decode(), keep_blank_values=True, strict_parsing=True)
+                        expected = dict(cid='86', tel='13000000000', source='main_web', go_url='')
                         if req.full_url.endswith('/sms/send'):
-                            assert b'challenge=test-slider' in req.data and b'completed' not in req.data
-                            assert b'validate=test-proof' in req.data and b'seccode=test-only' in req.data
-                        assert (b'token=test-token' if req.full_url.endswith('/sms/send') else b'captcha_key=test-key') in req.data
+                            expected.update(token='test-token', challenge='completed', validate='test-proof', seccode='test-only')
+                        else:
+                            expected.update(captcha_key='test-key', code='000000')
+                        assert sorted(fields) == sorted(expected.items())
             print('Bilibili SMS native flow, cancellation, retry and session passed')
         assert marker not in vault.path(name).read_text()
         if not bili:

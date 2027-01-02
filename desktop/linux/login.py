@@ -158,33 +158,37 @@ class Login:
     def sms(self, args):
         name = 'bilibili'
         cmd, flow = args['cmd'], args['flow']
+        lifetime = 300 if cmd == 'sms-code' else 180
         if not re.fullmatch('[a-f0-9]{32}', flow):
             raise ValueError()
         with self.lock:
             if cmd == 'sms-begin':
                 pending = {'start': time.monotonic(), 'flow': flow}
                 self.active[name] = pending
-                path, form = 'captcha?source=main_web', None
+                path, form = 'captcha?source=main-fe', None
             else:
                 pending = self.active.get(name)
-                if not pending or pending.get('flow') != flow or time.monotonic()-pending['start'] > 180:
+                if not pending or pending.get('flow') != flow or time.monotonic()-pending['start'] > lifetime:
                     return 'expired'
                 if cmd == 'sms-send':
-                    if 'token' not in pending or not re.fullmatch(r'1[0-9]{10}', args['tel']):
+                    if 'token' not in pending or not re.fullmatch(r'1[3-9][0-9]{9}', args['tel']):
                         return 'expired'
                     if not all(re.fullmatch(r'[!-~]{1,512}', args[k]) for k in ('validate','seccode')):
                         return 'verify-failed'
-                    # Keep the original passport token and challenge paired.
+                    # The slider may rotate its challenge. Only the token stays local.
+                    challenge = args.get('challenge')
+                    if not isinstance(challenge, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,256}', challenge):
+                        return 'verify-failed'
                     # Consume the human verification exactly once, including on network errors.
                     pending['tel'] = args['tel']
-                    path, form = 'web/sms/send', dict(cid='1', source='main_web', tel=args['tel'],
-                        token=pending.pop('token'), challenge=pending['challenge'],
+                    path, form = 'web/sms/send', dict(cid='86', source='main_web', go_url='', tel=args['tel'],
+                        token=pending.pop('token'), challenge=challenge,
                         validate=args['validate'], seccode=args['seccode'])
                 elif cmd == 'sms-code':
                     if 'sms_key' not in pending or not re.fullmatch(r'[0-9]{6}', args['code']):
                         return 'expired'
-                    path, form = 'web/login/sms', dict(cid='1', source='main_web', tel=pending['tel'],
-                        code=args['code'], keep='true', captcha_key=pending['sms_key'])
+                    path, form = 'web/login/sms', dict(cid='86', source='main_web', go_url='', tel=pending['tel'],
+                        code=args['code'], captcha_key=pending['sms_key'])
                 else:
                     raise ValueError()
         req = Request('https://passport.bilibili.com/x/passport-login/' + path,
@@ -195,7 +199,7 @@ class Login:
             result = json.loads(stream.read(256 * 1024))
             headers = stream.headers.get_all('Set-Cookie', [])
         with self.lock:
-            if self.active.get(name) is not pending or time.monotonic()-pending['start'] > 180:
+            if self.active.get(name) is not pending or time.monotonic()-pending['start'] > lifetime:
                 return 'expired'
             status = result['code']
             if status == 86005 and cmd == 'sms-send':
@@ -221,7 +225,7 @@ class Login:
                 slider = data['geetest']
                 if not data['token'] or not slider['gt'] or not slider['challenge']:
                     return 'verify-failed'
-                pending.update(token=data['token'], challenge=slider['challenge'])
+                pending['token'] = data['token']
                 return json.dumps(dict(gt=slider['gt'], challenge=slider['challenge']))
             if cmd == 'sms-send':
                 key = result['data']['captcha_key']

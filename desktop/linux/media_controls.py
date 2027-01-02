@@ -324,9 +324,13 @@ class MediaCell(Gtk.Button):
                 text('●' if d['picked'] else '○',(4,0,24,h),17,ink,False,True)
         if 'symbol' in d:
             x,y,sw,sh = d['symbol']
+            if d.get('episodePlay'):
+                color('ink',.10)
+                cr.arc(w/2,h/2,15,0,2*pi)
+                cr.fill()
             color('white' if d.get('big') or role=='genre' or role=='sidebar' and d['selected'] else
                   'accent' if role in ('sidebar','source','scan') or d.get('destination')=='personal' or d['selected'] or d['current'] else
-                  'muted' if role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
+                  'muted' if d.get('muted') or role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
             cr.save()
             cr.translate(x,y)
             cr.scale(sw/24,sh/24)

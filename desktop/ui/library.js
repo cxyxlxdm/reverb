@@ -47,7 +47,11 @@ async function download(entry) {
 }
 async function eraseFile(entry) {
   if (current?.media===entry.media) {remember();stop();}
-  sourceList=sourceList.filter(e=>e.media!==entry.media);
+  if(sourceList.some(e=>e.media===entry.media)){
+    const remaining=sourceList.filter(e=>e.media!==entry.media);
+    if(sourceList.channel)remaining.channel=sourceList.channel;
+    sourceList=remaining;
+  }
   await call('delete',entry.id);
   delete files[entry.id];
   state.downloads=state.downloads.filter(e=>e.id!==entry.id);
@@ -166,22 +170,29 @@ function numberTrack(item,entry,index) {
   item.dataset.duration=duration(entry)?time(duration(entry)):'';
   item.dataset.artist=entry.show||'';
 }
+function episodeDuration(seconds){
+  const mins=Math.floor(seconds/60);
+  return mins>=60?t('episodeHours').replace('%lld',Math.floor(mins/60)).replace('%lld',mins%60):
+    t('episodeMinutes').replace('%lld',mins);
+}
 function episodes(entries,parent=content,byDate=false) {
   const list=node('div','','episodes');
   if (!entries.length) {parent.append(node('p',t('emptyList')));return;}
   const history=new Map(state.history.map(e=>[e.media,e]));
+  const dates=new Intl.DateTimeFormat(locales[locale],{year:'numeric',month:'long',day:'numeric'});
   let count=0,date='';
   function more() {
     for (const [offset,e] of entries.slice(count,count+60).entries()) {
       if (byDate) {
-        const next=e.date?new Date(e.date).toLocaleDateString():t('episodeResults');
+        const next=e.date?dates.format(new Date(e.date)):t('episodeResults');
         if (next!==date) list.append(node('h3',date=next));
       }
       const item=button('',()=>select(e,entries),'episode');
+      if(entries.channel)item.classList.add('channelEpisode');
       item.dataset.media=e.media;
       const progress=history.get(e.media)?.position;
-      const meta=[view!=='detail'?e.show:'',!byDate && e.date?new Date(e.date).toLocaleDateString():'',
-        e.live?t('live'):duration(e)?time(duration(e)):'',state.played.includes(e.media)?t('finished'):progress?'▶ '+time(progress):'',
+      const meta=[view!=='detail'?e.show:'',!byDate && e.date?dates.format(new Date(e.date)):'',
+        e.live?t('live'):duration(e)?(entries.channel?episodeDuration(duration(e)):time(duration(e))):'',state.played.includes(e.media)?t('finished'):progress?'▶ '+time(progress):'',
         findEntry(state.downloads,e)?t('downloads'):''].filter(Boolean);
       const details=node('div');
       details.append(node('strong',e.title),node('small',meta.join('  ·  ')));
@@ -194,7 +205,7 @@ function episodes(entries,parent=content,byDate=false) {
         link.setAttribute('aria-label',link.title);
         link.append(artwork(e));
         channelLink=link;
-      } else if (view!=='detail' || e.art) item.append(artwork(e));
+      } else item.append(artwork(e));
       item.append(details);
       if (view==='library' && section==='music') numberTrack(item,e,count+offset);
       const line=row(item);
@@ -217,7 +228,25 @@ function episodes(entries,parent=content,byDate=false) {
           line.append(move);
         }
       }
-      line.append(action('favorites','heart',()=>toggleFavorite(e),!!findEntry(state.favorites,e)),
+      if (entries.channel) {
+        const file=findEntry(state.downloads,e);
+        const saveEpisode=action(file?'eraseFile':'download',file?'check':'download',async()=>{
+          if(file)return removeFile(file);
+          saveEpisode.disabled=true;
+          await download(e);
+          if(saveEpisode.isConnected){
+            saveEpisode.disabled=false;
+            if(findEntry(state.downloads,e))refreshView();
+          }
+        });
+        saveEpisode.disabled=jobs.has(e.media)||!!e.online||!!e.live||!webUrl(e.media)||siteTrack(e)||isAudius(e.media);
+        saveEpisode.classList.add('episodeFile');
+        const icon=current?.media===e.media && audio && !audio.paused?'pause':'play';
+        const play=action(icon,icon,()=>select(e,entries));
+        play.classList.add('episodePlay');
+        play.dataset.media=e.media;
+        line.append(play,saveEpisode);
+      }else line.append(action('favorites','heart',()=>toggleFavorite(e),!!findEntry(state.favorites,e)),
         action('moreActions','moreActions',event=>view==='library' && section==='music' && (e.local || cloudSong(e) || isAudius(e.media))?
           trackLists(e,entries):options(e,event)));
       line.oncontextmenu=event=>options(e,event);
@@ -250,7 +279,7 @@ async function refreshFeeds(addresses,automatic=false) {
         if (owner!==state || !state.consent) return;
         if (before) {
           const i=state.feeds.indexOf(before);
-          if (i!==-1) state.feeds[i]={...feed,navId:before.navId};
+          if (i!==-1) state.feeds[i]={...feed,navId:before.navId,playMode:before.playMode};
         } else if (!state.feeds.some(f=>f.source===source)) state.feeds.push(feed);
       } catch {failed++;}
     }

@@ -740,14 +740,15 @@ class MainControls(Gtk.Overlay):
         player=s['modal']=='playerWindow'
         if s['modal']:
             width=min(w-32,360 if login=='netease' else 420 if login else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
-            height=min(h-24,340 if login=="sms" else 500 if login else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
+            height=min(h-24,s['loginHeight'] if login else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height
-            top+=12
-            bottom=top+height-24
-            x+=18
-            width-=36
+            inset=s.get('loginInset',12)
+            top+=inset
+            bottom=top+height-2*inset
+            x+=s.get('loginInset',18)
+            width-=2*s.get('loginInset',18)
             pad=0
         else:
             heading,nav,tools=s['header']
@@ -778,6 +779,7 @@ class MainControls(Gtk.Overlay):
         y=pad
         stack_share=sharing and any(row['type']=='center' and
             sum(self.natural(c)+9 for c in row['cells'])-9>width for row in s['body'])
+        login_start=None
         for row in s['body']:
             cells,t=row['cells'],row['type']
             if not cells:continue
@@ -817,7 +819,7 @@ class MainControls(Gtk.Overlay):
                     self.items.append((extra.pop(0),left+button_width+8,y,28,28))
                 y+=40
                 for cell in extra:
-                    height=self.measure(cell,available)[1]+4
+                    height=min(self.measure(cell,available)[1]+4,(cell['size']+6)*5)
                     self.items.append((cell,left,y,available,height))
                     y+=height+12
                 y=max(cover_top+side,y-12)+32
@@ -911,6 +913,7 @@ class MainControls(Gtk.Overlay):
             elif t=='single' and c['kind']=='range':rh=23
             elif c.get('role')=='art':rh=144
             widths=[self.natural(i) for i in cells]
+            if c.get('channelEpisode'):rh=max(85,c['size']*2+59)
             if c.get('recentHeading'):rh=c['size']+6
             if 'number' in c:
                 rh=max(53,2*c['size']+27)
@@ -922,7 +925,12 @@ class MainControls(Gtk.Overlay):
                 rh={'playlist':76,'personal':60}.get(c['destination'],44)
             if assigning and c['kind']=='check':rh=38
             if c.get('role')=='disclosure':rh=44
-            gap=0 if 'number' in c or c.get('video') else 5 if player else 9
+            if login:
+                if login_start is None and row['loginContent']:login_start=len(self.items)
+                rh=row['loginHeight']
+                if c['kind']=='label' and len(cells)==1:rh=max(rh,self.measure(c,width)[1])
+                elif 'qr' not in c:rh=max(rh,c['size']+9)
+            gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 5 if player else 9
             avail=width-gap*(len(cells)-1)
             if login and c['kind']=='segment':widths=[avail//len(cells)]*len(cells)
             if t=='single':
@@ -942,7 +950,10 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(6 if login else 0 if 'number' in c or c.get('video') or c.get('destination') else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
+            y+=rh+(row['loginGap'] if login else 0 if 'number' in c or c.get('video') or c.get('destination') else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
+        if login_start is not None and y<self.vh:
+            shift=(self.vh-y)//2
+            self.items[login_start:]=[(c,x,cy+shift,cw,ch) for c,x,cy,cw,ch in self.items[login_start:]]
         self.requested.intersection_update(c['id'] for c,*_ in self.fixed+self.items)
         self.updating=True
         self.top=max(0,min(self.top,y+pad-self.vh))
@@ -1219,7 +1230,7 @@ class MainControls(Gtk.Overlay):
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
         if item.get("sms"):
             css+=f"entry {{border:1px solid alpha({fg},.24);padding:0 10px;}}"
-        if kind=="segment" and item["header"]:
+        if kind=="segment" and (item["header"] or item.get("loginButton")):
             left=selected or item.get("firstTab")
             right=selected or item.get("lastTab")
             l,r=('6px' if left else '0'),('6px' if right else '0')
@@ -1294,7 +1305,7 @@ def media_rects(d,w,h):
         d["symbol"]=[x,(h-side)//2,side,side]
         lead=side+12 if d.get("destination") else 30
     if "art" in d:
-        side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 46,h)
+        side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 54 if d.get('channelEpisode') else 46,h)
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
         lead+=side+12

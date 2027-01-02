@@ -31,6 +31,7 @@ const symbols={
   bolt:[[14,2,4,14,11,14,10,22,21,9,14,9,14,2]],
   keys:[[2,4,22,4,22,20,2,20,2,4],[7,4,7,20],[12,4,12,20],[17,4,17,20]],
   vertical:[5,12,19].map(y=>[12,y,12,y+.2]),
+  repeatOne:[[3,11,3,8,4,6,6,5,20,5],[17,2,20,5,17,8],[21,13,21,16,20,18,18,19,4,19],[7,22,4,19,7,16],[10,11,12,9,12,15]],
   pin:[[6,3,18,3,18,5,16,7,16,12,19,15,19,16,5,16,5,15,8,12,8,7,6,5,6,3],[12,16,12,22,11.7,16]],
   search:[Array.from({length:21},(_,i)=>[10+7*Math.cos(i*Math.PI/10),10+7*Math.sin(i*Math.PI/10)]).flat(),[15,15,21,21]],
   qr:[[3,3,10,3,10,10,3,10,3,3],[14,3,21,3,21,10,14,10,14,3],[3,14,10,14,10,21,3,21,3,14],[15,14,15,17,21,17,21,21]],
@@ -104,7 +105,7 @@ function describe(el,kind){
   const inMusic=!!el.closest('.musicBody');
   const login=!!el.closest('.loginSheet');
   const points=el.closest('#heading')?15:el.closest('.posterSheet')?13:
-    login && tag==='H2'?13:el.closest('.siteHeading') && tag==='STRONG'?12:
+    login && (tag==='H2'||tag==='H3')?13:el.closest('.siteHeading') && tag==='STRONG'?12:
     {H1:22,H2:17,H3:inMusic?13:15,SMALL:login?10:11}[tag]||
     (el.closest('.pages')?12:13);
   const size=Math.round(scale*points);
@@ -114,6 +115,10 @@ function describe(el,kind){
   if (el.onappear) item.onAppear=true;
   if(el.closest('.localEmpty') || el.closest('.qrLogin')){
     item.centered=true;
+    if(has('scanHint')){
+      item.size=Math.round((el.closest('.qrLogin').dataset.provider==='netease'?13:12)*scale);
+      item.muted=el.closest('.qrLogin').dataset.provider!=='netease';
+    }
     if(tag==='SMALL')item.wrap=true;
     if(tag==='P')item.size=Math.round((login?10:12)*scale);
   }
@@ -126,6 +131,10 @@ function describe(el,kind){
   if(has('cloudTip')){item.wrap=true;item.size=Math.round(10*scale);}
   const numbered=el.dataset.trackNumber;
   const video=el.dataset.author!==undefined && !el.closest('.siteHeadline');
+  if(has('episodeHeading'))item.size=Math.round(15*scale);
+  if(has('channelEpisode')){item.channelEpisode=true;icon=null;}
+  if(has('episodePlay'))item.episodePlay=true;
+  if(has('channelMode'))item.muted=true;
   if(video)icon=null;
   if(numbered)icon=current?(audio && !audio.paused?'wave':'pause'):null;
   if((icon==='moreActions'||icon==='heart') && el.parentNode?.querySelector('.episode')?.dataset.trackNumber){
@@ -189,6 +198,7 @@ function describe(el,kind){
     if(symbols[icon]){
       Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
         weight:icon==='pause'?4:icon==='vertical'?4.5:icon==='moreActions'?3.8:1.8});
+      if(has('episodeFile'))item.strokes=icon==='download'?sidebarSymbols.download:[circlePath(12,12,10),symbols.check[0]];
       if(el.id==='lineup')item.count=text;
     }
   }else if(tag==='SELECT')Object.assign(item,{kind:'choice',text:el.children[el.selectedIndex]?.textContent||'',value:el.selectedIndex,options:el.children.map(c=>c.textContent)});
@@ -229,7 +239,7 @@ function rows(el,out=[]){
     const cells=fields(el);
     cells[0].radius=18;
     cells[3].text=(cells[3].action==='subscribed'?'✓  ':'+  ')+cells[3].text;
-    cells[1].wrap=true;
+    cells[1].wrap=cells[2].wrap=true;
     cells[1].size=Math.round(26*palette().scale);
     cells[2].size=Math.round(15*palette().scale);
     add('channel',cells);
@@ -280,12 +290,13 @@ function renderNative(){
     footer:panel||foot.hidden?[]:['#seek','#artwork','.track','#back','#play','#next','#lineup','#dismiss'].map(q=>describe($(q))),
     body,center:centerId,restore:page.restore??(!panel?main.restore:undefined)};
   // Hosts paint one continuous segmented control. Only its ends are rounded.
-  frame.header[1]?.forEach((cell,index,group)=>{
+  function segment(cell,index,group){
     if(cell.kind!=='segment')return;
     cell.firstTab=index===0;
     cell.lastTab=index===group.length-1;
     cell.tabDivider=!!group[index+1] && !cell.selected && !group[index+1].selected;
-  });
+  }
+  frame.header[1]?.forEach(segment);
   // Native modal windows own typing until submission. Keep the command's
   // unique key so a late reply cannot accept a replacement dialog.
   if(panel===sheet && sheet.prompt){
@@ -293,7 +304,24 @@ function renderNative(){
     frame.prompt={id:confirm.key,title,ok:confirm.textContent,cancel:t('cancel'),message,
       value:field?.value,limit:field?.maxLength};
   }
-  if(panel===sheet && panel.classList.contains('loginSheet'))frame.login=panel.querySelector('.smsLogin')?'sms':panel.querySelector('.qrLogin').dataset.provider;
+  if(panel===sheet && panel.classList.contains('loginSheet')){
+    const sms=!!panel.querySelector('.smsLogin');
+    frame.login=sms?'sms':panel.querySelector('.qrLogin').dataset.provider;
+    const cloud=frame.login==='netease';
+    // BilibiliFollowSheet uses one stable frame for both modes. NetEase has no picker.
+    frame.loginHeight=cloud?400:440;
+    frame.loginInset=cloud?20:16;
+    let contentStart=body.length;
+    for(const [i,row] of body.entries()){
+      const c=row.cells[0],picker=c.kind==='segment';
+      if(picker)row.cells.forEach(segment);
+      const heading=row.cells.some(v=>v.action==='close'||v.action==='cancel');
+      if(heading||picker)contentStart=i+1;
+      row.loginContent=i>=contentStart;
+      row.loginHeight=c.qr?240:heading?24:picker?28:row.type==='single'&&c.kind==='label'?16:28;
+      row.loginGap=i===body.length-1?0:heading||picker?12:cloud?16:sms?14:10;
+    }
+  }
   frame.pagerCount=activePager?.pages.length||0;
   if(frame.video)frame.searchFill=frame.paper;
   centerId=focusId=0;

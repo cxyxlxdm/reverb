@@ -42,6 +42,7 @@ function label(el, key) {
   el.setAttribute('aria-label', t(key));
 }
 Object.assign(paths,{
+  repeatOne:'M3 11V8q0-3 3-3h14m-3-3 3 3-3 3M21 13v3q0 3-3 3H4m3 3-3-3 3-3M10 11l2-2v6',
   pin:'M6 3h12v2l-2 2v5l3 3v1H5v-1l3-3V7L6 5ZM12 16v6',
   mic:'M9 6a3 3 0 1 1 6 0v5a3 3 0 1 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4M9 22h6',
   leaf:'M5 18Q-2 7 20 3Q22 24 5 18ZM3 22 16 8',
@@ -113,7 +114,8 @@ function modal(key,...children) {
   if (!children.some(c=>c?.classList?.contains('qrLogin'))) activeLogin?.cancel();
   sheet.className = '';
   sheet.prompt=null;
-  sheet.replaceChildren(row(node('h2',t(key)),action('close','close',() => sheet.close())),...children);
+  const dismiss=key==='cloudLogin'?command('cancel',()=>sheet.close(),'soft'):action('close','close',()=>sheet.close());
+  sheet.replaceChildren(row(node('h2',t(key)),dismiss),...children);
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
 }

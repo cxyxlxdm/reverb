@@ -31,8 +31,8 @@ try{
     obj.onError(fail);
     obj.onSuccess(()=>{
       const r=obj.getValidate();
-      if(!r||!r.geetest_validate)return fail();
-      submit({validate:r.geetest_validate,seccode:r.geetest_seccode||r.geetest_validate+'|jordan'});
+      if(!r||!r.geetest_challenge||!r.geetest_validate||!r.geetest_seccode)return fail();
+      submit({challenge:r.geetest_challenge,validate:r.geetest_validate,seccode:r.geetest_seccode});
     });
     obj.appendTo('#cap');
   });
@@ -61,7 +61,8 @@ try{
         if(!proof||typeof proof!=='object')return end(400);
         const {validate,seccode}=proof;
         const valid=s=>typeof s==='string' && /^[!-~]{1,512}$/.test(s);
-        const result=valid(validate)&&valid(seccode)?{validate,seccode}:null;
+        const result=safe(proof.challenge)&&valid(validate)&&valid(seccode)
+          ?{challenge:proof.challenge,validate,seccode}:null;
         end(result?204:400);
         finish(result);
       });
@@ -157,7 +158,7 @@ function smsLogin(after){
       if(result!=='sent')return fail(result==='too-frequent'?'smsLimit':result==='verify-failed'?'smsFailure':'qrFailed',result,true);
       resendAt=Date.now()+60000;
       edit(true);
-      timer=setTimeout(()=>{if(visible())fail('smsExpired');},180000);
+      timer=setTimeout(()=>{if(visible())fail('smsExpired');},300000);
     }catch{if(visible())fail('qrFailed');}
   }
   function edit(code=false){
@@ -170,7 +171,7 @@ function smsLogin(after){
     field.setAttribute('aria-label',caption);
     const next=command(code?'smsSubmit':'smsNext',submit,'primary');
     next.disabled=true;
-    field.oninput=()=>{next.disabled=busy||!(code?/^[0-9]{6}$/:/^1[0-9]{10}$/).test(field.value);};
+    field.oninput=()=>{next.disabled=busy||!(code?/^[0-9]{6}$/:/^1[3-9][0-9]{9}$/).test(field.value);};
     field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)submit();};
     async function submit(){
       if(!visible()||busy||next.disabled)return;
@@ -195,12 +196,14 @@ function smsLogin(after){
       }catch{if(visible())fail('qrFailed');}
     }
     restart.hidden=!code;
-    message.textContent=t(code?'smsSent':'smsHint');
+    message.textContent=code?'':t('smsHint');
     // Both GTK and WinForms can hide placeholder text on initial focus.
     const resend=command('smsResend',()=>{
       if(visible()&&!busy&&phone&&Date.now()>=resendAt)requestCode();
     },'soft');
-    pane.replaceChildren(row(node('span',caption),field),code?group(resend,next):next);
+    const input=row(node('span',caption),field);
+    if(code)pane.replaceChildren(node('small',t('smsSent')),input,group(resend,next));
+    else pane.replaceChildren(input,next);
     function tick(){
       if(!visible()||!resend.isConnected)return;
       const remaining=Math.ceil((resendAt-Date.now())/1000);
