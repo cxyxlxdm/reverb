@@ -132,8 +132,8 @@ function smsLogin(after){
     const field=node('input');
     field.value='';
     field.maxLength=code?6:11;
-    field.placeholder=t(code?'smsDigits':'smsPhone');
-    field.setAttribute('aria-label',field.placeholder);
+    const caption=t(code?'smsDigits':'smsPhone');
+    field.setAttribute('aria-label',caption);
     const next=command(code?'smsSubmit':'smsNext',submit,'primary');
     next.disabled=true;
     field.oninput=()=>{next.disabled=busy||!(code?/^[0-9]{6}$/:/^1[0-9]{10}$/).test(field.value);};
@@ -178,7 +178,8 @@ function smsLogin(after){
     }
     restart.hidden=!code;
     message.textContent=t(code?'smsSent':'smsHint');
-    pane.replaceChildren(field,next);
+    // Both GTK and WinForms can hide placeholder text on initial focus.
+    pane.replaceChildren(row(node('span',caption),field),next);
     field.focus();
   }
   box.append(loginTabs(true,after),node('h3',t('smsHeading')),pane,message,restart);

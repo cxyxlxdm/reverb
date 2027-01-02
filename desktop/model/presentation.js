@@ -105,6 +105,7 @@ function describe(el,kind){
     if(tag==='SMALL')item.wrap=true;
     if(tag==='P')item.size=Math.round((login?10:12)*scale);
   }
+  if(login && tag==='BUTTON')item.loginButton=true;
   if(login && tag==='INPUT'){
     item.sms=true;
     item.secret=el.maxLength===6;

@@ -114,7 +114,10 @@
         hold=false;
         click('smsTab');
         await wait(()=>entry()?.dataset.native==='search','again');
-        type('10000000000');
+        if(typeof nativeSmsInput!=='undefined'){
+          document.title='TEST-ENTRY-PHONE';
+          await wait(()=>entry()?.value==='10000000000','native-phone');
+        }else type('10000000000');
         click('smsNext');
         await wait(()=>entry()?.maxLength===6||$('.smsLogin p')?.textContent===t('smsFailure'),'sms-response');
         check(sent===1,'sms-sent');
@@ -124,7 +127,11 @@
         click('smsSubmit');
         await wait(()=>$('.smsLogin p')?.textContent===t('smsWrong'),'wrong-code');
         check(!entry().value,'cleared');
-        type('111111');
+        if(typeof nativeSmsInput!=='undefined'){
+          await wait(()=>entry()?.dataset.native==='search','mount-code');
+          document.title='TEST-ENTRY-CODE';
+          await wait(()=>entry()?.value==='111111','native-code-input');
+        }else type('111111');
         click('smsSubmit');
         await wait(()=>!sheet.open,'sms-saved');
         check(!JSON.stringify(state).includes('10000000000'),'not-persisted');

@@ -141,9 +141,11 @@ sealed partial class Reverb
         } else if (kind == "range") {
             widget = new TrackBar { TickStyle = TickStyle.None, Minimum = 0, AutoSize = false };
         } else {
+            bool segment=kind=="segment" && (spec.GetProperty("header").GetBoolean() || spec.TryGetProperty("loginButton",out _));
+            bool primaryLogin=spec.TryGetProperty("loginButton",out _) && spec.GetProperty("primary").GetBoolean();
+            bool rounded=segment || primaryLogin || spec.TryGetProperty("sharing",out _);
             Button button = kind=="music" ? new RoundedButton { Borderless=true } :
-                kind=="segment" && (spec.GetProperty("header").GetBoolean() || spec.TryGetProperty("centered",out _)) ||
-                spec.TryGetProperty("sharing",out _) ? new RoundedButton() : new Button();
+                rounded ? new RoundedButton() : new Button();
             button.FlatStyle=FlatStyle.Flat;
             button.UseMnemonic=false;
             button.AutoEllipsis=true;
@@ -270,6 +272,12 @@ sealed partial class Reverb
                 }
                 if (w is RoundedButton rounded) {
                     rounded.Surface=kind=="segment" && item.GetProperty("header").GetBoolean()?toolbar:paper;
+                    if (item.TryGetProperty("loginButton",out _)) {
+                        if (kind=="segment") {
+                            w.BackColor=selected?Color.FromArgb((paper.R*7+accent.R)/8,(paper.G*7+accent.G)/8,(paper.B*7+accent.B)/8):paper;
+                            w.ForeColor=selected?accent:Palette("muted");
+                        } else if (!w.Enabled) w.BackColor=Tint(9);
+                    }
                     if (kind=="segment" && item.GetProperty("header").GetBoolean()) {
                         w.BackColor=selected?Tint(6):toolbar;
                         w.ForeColor=selected?ink:Palette("muted");

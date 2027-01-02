@@ -1173,9 +1173,14 @@ class MainControls(Gtk.Overlay):
             fg = spec["accent"] if selected else spec["muted"]
         elif kind == "search":
             bg = spec["searchFill"] if item.get("inSearch") else spec["panel"]
+        if kind=="segment" and item.get("loginButton"):
+            bg=f'mix({spec["paper"]},{spec["accent"]},0.13)' if selected else spec["paper"]
+            fg=spec["accent"] if selected else spec["muted"]
         if item["muted"]:fg=spec["muted"]
         if kind=="button":fg=spec["accent"]
         if item["primary"]:bg,fg=spec["fill"],"white"
+        if item.get("loginButton") and item["primary"] and item["disabled"]:
+            bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.09)',spec["muted"]
         weight = 600 if selected and kind!="segment" or item["strong"] else 400
         css = f"""* {{font-family:{font_stack()};font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;
           min-height:0;min-width:0;background:{bg};color:{fg};box-shadow:none;border:0;
