@@ -385,7 +385,9 @@ sealed partial class Reverb
                 int count=1+(Height-LineHeight)/Pitch;
                 // Shape once at the native line height, keeping punctuation and
                 // fallback faces together. Never re-wrap a substring in isolation.
-                using var page=new Bitmap(Width,count*LineHeight);
+                // GDI doesn't preserve the alpha channel of an ARGB DIB.
+                // Use the article's opaque surface so antialiasing is applied once.
+                using var page=new Bitmap(Width,count*LineHeight,System.Drawing.Imaging.PixelFormat.Format32bppRgb);
                 using(var g=Graphics.FromImage(page)){
                     g.Clear(BackColor);
                     g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
@@ -395,22 +397,33 @@ sealed partial class Reverb
                 // CJK fallback can add another pixel of top bearing on lines
                 // starting with punctuation. Align the ink within the em box.
                 bool han=Text.Any(c=>c is >= '\u4e00' and <= '\u9fff');
-                int leading=Math.Max(0,(Pitch-(int)Font.Size)/2);
                 int inset=(LineHeight-Pitch)/2;
+                var leading=new int[count];
+                if(han){
+                    // The panel already includes the callout baseline offset.
+                    // Inspect the native row buffer only for the leading above each line.
+                    int contrast=Math.Max(1,Math.Abs(BackColor.G-ForeColor.G)/4);
+                    int paper=BackColor.G;
+                    int[] pixels=new int[Width];
+                    var data=page.LockBits(new Rectangle(Point.Empty,page.Size),
+                        System.Drawing.Imaging.ImageLockMode.ReadOnly,page.PixelFormat);
+                    try{
+                        for(int i=0;i<count;i++){
+                            while(leading[i]<LineHeight-Pitch){
+                                int y=i*LineHeight+leading[i];
+                                System.Runtime.InteropServices.Marshal.Copy(data.Scan0+y*data.Stride,pixels,0,Width);
+                                if(pixels.Any(pixel=>Math.Abs(((pixel>>8)&255)-paper)>=contrast))break;
+                                leading[i]++;
+                            }
+                        }
+                    }finally{page.UnlockBits(data);}
+                }
                 for(int i=0;i<count;i++){
                     int origin=i*LineHeight;
-                    int skip=0;
-                    if(han && leading>0){
-                        bool blank=true;
-                        for(int x=0;x<Width && blank;x++)
-                            blank=Math.Abs(page.GetPixel(x,origin+leading).G-BackColor.G)<Math.Abs(BackColor.G-ForeColor.G)/4;
-                        if(blank)skip=1;
-                    }
-                    int top=i==0?0:inset;
-                    int bottom=i==count-1?LineHeight:Pitch+inset;
-                    int height=Math.Min(bottom,LineHeight-skip)-top;
-                    var dest=new Rectangle(0,i*Pitch+top,Width,height);
-                    e.Graphics.DrawImage(page,dest,0,origin+top+skip,Width,height,GraphicsUnit.Pixel);
+                    int top=han?leading[i]:inset;
+                    int height=i==count-1 ? LineHeight-Math.Max(inset,top) : Pitch;
+                    var dest=new Rectangle(0,i*Pitch+inset,Width,height);
+                    e.Graphics.DrawImage(page,dest,0,origin+top,Width,height,GraphicsUnit.Pixel);
                 }
             }
         }
