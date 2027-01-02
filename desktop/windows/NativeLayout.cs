@@ -344,6 +344,11 @@ sealed partial class Reverb
         if(frame==null || layingOut || view.Width<100 || view.Height<100)return;
         layingOut=true;
         try {
+            if(!PlaceCells(false))PlaceCells(true);
+        } finally {layingOut=false;}
+        DisplayScene();
+
+        bool PlaceCells(bool reserveMusicScroll) {
             int w=Dp(view.Width),h=Dp(view.Height);
             cells.Clear();lyrics=null;modal=chipBox=Rectangle.Empty;
             var side=frame["side"]!.AsArray();
@@ -714,10 +719,18 @@ sealed partial class Reverb
                     y+=actionHeight+12;
                     continue;
                 }
-                if(type=="genres"){
-                    int columns=Math.Min(list.Count,Math.Max(1,(width+12)/147));
+                if(type is "genres" or "genreGrid"){
+                    // The header is outside ModuleScrollView. Only its body
+                    // gives up the scrollbar gutter, and only on overflow.
+                    if(type=="genres" && reserveMusicScroll){
+                        width=Math.Max(1,Math.Min(800,w-leftWidth-64-17));
+                        x=(w+leftWidth-17-width+1)/2;
+                    }
+                    int columns=type=="genreGrid"?Math.Max(1,(width+12)/147):list.Count;
                     for(int i=0;i<list.Count;i++){
-                        int col=i%columns, start=col*(width+12)/columns, end=(col+1)*(width+12)/columns-12;
+                        int col=i%columns;
+                        int start=(col*(width+12)+columns/2)/columns;
+                        int end=((col+1)*(width+12)+columns/2)/columns-12;
                         cells.Add((list[i]!,new(x+start,y+i/columns*92,end-start,80),false));
                     }
                     y+=(list.Count+columns-1)/columns*92;
@@ -729,14 +742,14 @@ sealed partial class Reverb
                         y+=44;
                         continue;
                     }
-                    int chipX=0,chip=36;
+                    int chipX=0,chip=Flag(frame,"musicHome")?34:36;
                     foreach(var element in list){
                         int chipWidth=Math.Min(width,Measure(element!)+28);
                         if(chipX+chipWidth>width){chipX=0;y+=chip+8;}
                         cells.Add((element!,new(x+chipX,y,chipWidth,chip),false));
                         chipX+=chipWidth+8;
                     }
-                    y+=chip+(Flag(frame,"music") && !Flag(frame,"musicMine")?10:12);
+                    y+=chip+(Flag(frame,"music") && !Flag(frame,"musicMine") && !Flag(frame,"musicHome")?10:12);
                     continue;
                 }
                 if(type=="resumeDeck"){
@@ -916,6 +929,10 @@ sealed partial class Reverb
                     cells[i]=entry;
                 }
             }
+            if(Flag(frame,"musicHome")){
+                y+=78; // 90 points including the final row gap.
+                if(!reserveMusicScroll && y+pad>clip.Height)return false;
+            }
             WindowButtons(frame);
             requested.IntersectWith(cells.Select(row=>Num(row.Cell,"id")));
             frame["center"]=0;
@@ -934,8 +951,8 @@ sealed partial class Reverb
             scrollbar.Value=top;
             scrollbar.Bounds=ScaleRect(new(modal.IsEmpty?w-16:x+width+2,y0,15,clip.Height));
             scrollbar.Visible=y+pad>clip.Height;
-        } finally {layingOut=false;}
-        DisplayScene();
+            return true;
+        }
     }
     void DisplayScene(){
         if(frame==null)return;

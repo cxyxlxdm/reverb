@@ -306,7 +306,7 @@ function recentSection(name) {
   else content.append(row(node('h3',t('siteRecent')),action('erase','close',()=>confirmAction('erase',()=>{
     state.siteRecent=state.siteRecent.filter(e=>e.provider!==name);changed();
   }))));
-  pageRows(content,items);
+  pageRows(content,name==='netease'?items.slice(0,3):items);
 }
 async function followingPage(uid,pn) {
   const {data}=await platformRequest('creators',{vmid:uid,pn:String(pn),ps:'50',order:'desc'});
@@ -398,7 +398,7 @@ function siteResults(name,official) {
   const caption=page.scope && name==='netease'?t('queryResults').replace('%s',()=>page.query):
     page.entry?.kind==='video'?page.title:page.entry?.kind==='creator'?page.entry.title:
     page.entry?.kind==='playlist'?t('playlist'):page.entry?.kind==='artist'?t('artistSearch'):
-    page.title||page.query||t(name);
+    page.title||page.destination||page.query||(name==='audius'?'Audius':t(name));
   const heading=row(node('strong',caption),back);
   heading.classList.add('siteHeading');
   if(native && page.scope && name==='netease'){
@@ -792,13 +792,29 @@ function searchCloud(term,page=0,scope='songSearch') {
   },page>0);
 }
 function searchAudio(term,genre) {
-  loadPage('audius',term,async()=>{
+  const title=term||genre||t('trending');
+  const task=async()=>{
     const query=new URLSearchParams({limit:'20'});
     if (term) query.set('query',term);else query.set('time','week');
     if (genre) query.set('genre',genre);
     const data=await fetchData('https://api.audius.co/v1/tracks/'+(term?'search':'trending')+'?'+query);
-    return {items:publicTracks(data.data),title:term||genre||t('trending')};
-  });
+    return {items:publicTracks(genre?data.data.filter(row=>row.genre===genre):data.data),title};
+  };
+  if(term)loadPage('audius',term,task);
+  else nested('audius',term,task,title);
+}
+function genreDisclosure(page,key,container,initial,load){
+  const expand=command(key,()=>{
+    page.expanded=container.hidden;
+    container.hidden=!page.expanded;
+    expand.setAttribute('aria-expanded',String(page.expanded));
+    if(page.expanded && !container.childElementCount)load(expand);
+  },'genreToggle');
+  expand.append(glyph('down'));
+  expand.setAttribute('aria-expanded','false');
+  container.hidden=true;
+  content.append(expand,container);
+  if(page.expanded ?? initial)expand.click();
 }
 function onlineMusic() {
   const name=musicSource,page=sitePages[name];
@@ -821,18 +837,25 @@ function onlineMusic() {
   if (name==='audius') {
     if (siteResults(name)) return;
     const tags=['Electronic','Hip-Hop/Rap','Jazz','Pop','R&B/Soul','Rock','Classical','Lo-Fi','Ambient','Folk','Reggae','Alternative','Latin','Blues','World','Country','Metal','Punk','Soundtrack','House','Techno','Deep House','Trap','Dubstep'];
-    content.append(groupBox([exploreCard('trending','music',()=>searchAudio(''))]),node('h3',t('genre')),
-      Object.assign(groupBox(tags.map((g,i)=>genreCard(g,()=>searchAudio('',g),i))),{className:'genreGrid'}));
+    const recent=state.history.filter(e=>isAudius(e.media)).slice(0,3);
+    const grid=node('div','','genreGrid');
+    content.append(groupBox([exploreCard('trending','stats',()=>searchAudio(''))]));
+    genreDisclosure(page,'genre',grid,!recent.length,()=>{
+      grid.append(...tags.map((g,i)=>genreCard(g,()=>searchAudio('',g),i)));
+    });
+    if(recent.length){
+      content.append(node('h3',t('recentTracks'),'recentHeading'));
+      episodes(recent);
+    }
     return;
   }
   if (siteResults(name,()=>website(page.link||cloudHome+'search/m/?s='+encodeURIComponent(page.query),'netease'))) return;
   content.append(groupBox([exploreCard('dailyMusic','calendar',()=>privateList('dailyMusic')),
     exploreCard('recommendedLists','queue',recommendedLists)]));
-  const expand=command('listGenres',async()=>{
-    page.expanded=tags.hidden;
-    tags.hidden=!page.expanded;
-    expand.setAttribute('aria-expanded',String(!tags.hidden));
-    if (tags.hidden || tags.childElementCount) return;
+  const tags=node('div');
+  const initial=!state.siteRecent.some(cloudSong) &&
+    !state.sitePins.some(e=>e.provider===name && e.kind==='artist');
+  genreDisclosure(page,'listGenres',tags,initial,async expand=>{
     tags.textContent=t('finding');
     try {
       const groups=page.genreGroups||await cloudTags();
@@ -842,14 +865,7 @@ function onlineMusic() {
         tags.replaceChildren();tags.hidden=true;expand.click();
       }));
     }
-  },'genreToggle');
-  const tags=node('div');
-  expand.append(glyph('down'));
-  expand.setAttribute('aria-expanded','false');
-  tags.hidden=true;
-  content.append(expand,tags);
-  if (page.expanded ?? (!state.siteRecent.some(cloudSong) &&
-      !state.sitePins.some(e=>e.provider===name && e.kind==='artist'))) expand.click();
+  });
   recentSection(name);
   for (const [kind,key] of [['artist','followedArtists'],['playlist','playlist']]) {
     const saved=state.sitePins.filter(e=>e.provider===name && e.kind===kind);

@@ -1144,12 +1144,16 @@ class MainControls(Gtk.Overlay):
                     self.items.append((cell,end,y if cell.get('playlistMenu') else y-1,cw,rh))
                 y+=rh+13
                 continue
-            if t=='genres':
-                count=min(len(cells),max(1,(width+12)//147))
+            if t in ('genres','genreGrid'):
+                # HStack fills the row. LazyVGrid retains empty columns even
+                # when a category contains fewer tags than fit across.
+                count=max(1,(width+12)//147) if t=='genreGrid' else len(cells)
+                if t=='genres' and s.get('musicHome'):
+                    x=(w+self.left-width+1)//2
                 for i,cell in enumerate(cells):
                     col=i%count
-                    left=col*(width+12)//count
-                    right=(col+1)*(width+12)//count-12
+                    left=(col*(width+12)+count//2)//count
+                    right=((col+1)*(width+12)+count//2)//count-12
                     self.items.append((cell,x+left,y+i//count*92,right-left,80))
                 y+=math.ceil(len(cells)/count)*92
                 continue
@@ -1159,7 +1163,7 @@ class MainControls(Gtk.Overlay):
                     self.playlist_strip(cells,x+(w+self.left-width)%2,y,width,32)
                     y+=44
                     continue
-                chip=36
+                chip=34 if s.get("musicHome") else 36
                 for cell in cells:
                     cw=min(width,self.measure(cell)[0]+28)
                     if pos+cw>width:
@@ -1167,7 +1171,7 @@ class MainControls(Gtk.Overlay):
                         y+=chip+8
                     self.items.append((cell,x+pos,y,cw,chip))
                     pos+=cw+8
-                y+=chip+(10 if s['music'] and not s.get('musicMine') else 12)
+                y+=chip+(10 if s['music'] and not s.get('musicMine') and not s.get('musicHome') else 12)
                 continue
             if t=='resumeDeck':
                 for cell in cells:
@@ -1320,6 +1324,7 @@ class MainControls(Gtk.Overlay):
             self.top=next((cy for cell,_,cy,_,_ in self.items if cell['id']==anchor),0)
         # Omit the final divider and gap from the scroll extent.
         if s.get('fitSheet') and any(c.get('fitChoice') for c,*_ in self.items):y-=11
+        if s.get('musicHome'):y+=78  # 12 point row gap plus 78 = SwiftUI bottom padding
         if gate:y-=14
         if s.get("pinnedPlaylist"):pad=90
         self.top=max(0,min(self.top,y+pad-self.vh))

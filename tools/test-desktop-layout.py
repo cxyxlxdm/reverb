@@ -138,7 +138,7 @@ class LayoutChecks(unittest.TestCase):
             for y in range(first, first+112, 28):
                 ref[y+2:y+11, 456:496] = 120
             self.assertEqual(layout['measure'](ref, 'licenses'),
-                             dict(firstLine=26, sectionGap=23, pitch=28, captionPitch=28))
+                             dict(firstLine=26, sectionGap=23, firstComponent=first, pitch=28, captionPitch=28))
             ref[first+54:first+69, 456:496] = 255
             with self.assertRaisesRegex(ValueError, 'component caption'):
                 layout['measure'](ref, 'licenses')
@@ -238,6 +238,35 @@ class LayoutChecks(unittest.TestCase):
         image[56:88, 342:396] = 255
         with self.assertRaisesRegex(ValueError, 'six playlist chips'):
             layout['measure'](image, 'music-pin')
+
+    def test_genre_cards_leave_unfilled_columns(self):
+        image = np.full((808, 1031, 3), 255, dtype=np.int16)
+        image[408:420, 116:170] = 30
+        image[446:458, 154:240] = 30
+        for a, b in [(116, 266), (278, 429), (441, 591), (603, 754)]:
+            image[314:394, a:b] = 90
+        ref = layout['measure'](image, 'music-genres')
+        self.assertEqual(ref['genre4Right'], 754)
+        image[314:394, 754:916] = 90
+        self.assertEqual(layout['measure'](image, 'music-genres')['genre4Right'] - ref['genre4Right'], 162)
+        image[314:394, 603:] = 255
+        with self.assertRaisesRegex(ValueError, 'expected 4 music cards'):
+            layout['measure'](image, 'music-genres')
+
+    def test_audius_grid_separates_week_and_tags(self):
+        for width, left, columns, card in [(785, 32, 4, 167), (1031, 116, 5, 150)]:
+            image = np.full((638, width, 3), 255, dtype=np.int16)
+            right = left + (card+12)*columns - 12
+            image[120:200, left:right] = 75
+            for y in (268, 360):
+                for x in range(left, right, card+12):
+                    image[y:y+80, x:x+card] = 75
+            metrics = layout['measure'](image, 'music-audius')
+            self.assertEqual(metrics, dict(chartLeft=left, chartRight=right, firstLeft=left,
+                                           firstRight=left+card, lastRight=right, genre=268, height=80, pitch=92))
+            image[360:] = 255
+            with self.assertRaisesRegex(ValueError, 'missing Audius genres'):
+                layout['measure'](image, 'music-audius')
 
     def test_wrong_music_tab(self):
         ref = np.full((808, 1031, 3), 255, dtype=np.int16)

@@ -847,12 +847,18 @@ if __name__ == "__main__":
                 checks.replace("PROVIDER_NAME", provider), encoding="utf8")
             run(app, provider)
 
+        # A restored podcast would leave a mini player on the music-only
+        # reference pages. Exercise restoration separately above.
+        before_music = library.read_bytes()
         checks = (BASE / "tests/music-home.js").read_text(encoding="utf8")
-        for stage in ("music-home", "music-genres", "music-compact"):
+        for stage in ("music-home", "music-genres", "music-compact", "music-audius"):
+            library.write_text(json.dumps(dict(consent=1, feeds=[], history=[])), encoding="utf8")
             test = checks.replace("SHOW_GENRES", json.dumps(stage == "music-genres"))
+            test = test.replace("SHOW_AUDIUS", json.dumps(stage == "music-audius"))
             test = test.replace("SMALL_WINDOW", json.dumps(stage == "music-compact"))
             (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
             run(app, stage)
+        library.write_bytes(before_music)
         library_tests(app, original, library)
         listening_tests(app, original, library)
         notes_tests(app, original, library, headless)

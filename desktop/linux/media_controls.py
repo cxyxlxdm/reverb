@@ -404,7 +404,7 @@ class MediaCell(Gtk.Button):
         if 'number' in d:
             small=d['captionSize']
             if not d['current']:text(d['number'],(0,0,34,h),small,'muted')
-            text(d['duration'],(w-55,0,55,h),small,'muted',False,True)
+            text(d['duration'],(w-55,0,55,h),small,'muted',right=True)
         if self.pic:
             self.paint_cover(cr, d, color, text)
         if d.get('destination'):

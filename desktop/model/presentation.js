@@ -437,7 +437,7 @@ function rows(el,out=[]){
     out.push({type:'vinyl',cells,heights:[150,title.size+5,help.size+4,button.size+23,formats.size+2],gaps:[24,12,24,12,0]});
   }
   else if(el.matches('.genreGrid,.categoryTabs,.siteSearch') || el.matches('.siteChoices') && el.querySelector('.exploreCard')){
-    add(el.matches('.categoryTabs')?'chips':el.matches('.siteSearch')?'siteSearch':'genres',fields(el));
+    add(el.matches('.categoryTabs')?'chips':el.matches('.siteSearch')?'siteSearch':el.matches('.genreGrid')?'genreGrid':'genres',fields(el));
   }else if(el.matches('.summary') && el.parentNode===content && view==='detail'){
     const cells=fields(el);
     cells[0].radius=18;
@@ -575,6 +575,7 @@ function renderNative(){
     pinnedPlaylist:!panel&&content.dataset.page==='pinnedPlaylist',
     musicDestination:!panel&&content.dataset.page==='musicDestination',
     videoResults:!panel&&content.dataset.page==='bilibili'&&!!sitePages.bilibili.scope,
+    musicHome:!panel&&!!content.querySelector('.genreToggle'),
     musicMine:!panel&&content.dataset.page==='music'&&musicTab==='mine',
     musicResults:!panel&&!!content.querySelector('.musicResults'),
     stats:!panel&&content.dataset.page==='stats',

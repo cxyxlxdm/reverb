@@ -145,6 +145,7 @@ enum Reference {
             for (os, width, height) in sizes {
                 let reading = LibraryReading()
                 musicTab = page
+                reading.netEase = name != "music-audius"
                 reading.musicPage = page
                 reading.musicFilter = filter
                 let store = NavigationStore.shared
@@ -154,6 +155,7 @@ enum Reference {
             }
         }
         try music("music-home")
+        try music("music-audius")
         tags = [.init(id: "风格", tags: ["流行", "民谣", "古典", "爵士"]),
                 .init(id: "场景", tags: ["清晨", "旅行", "学习", "夜晚"])]
         try music("music-genres")

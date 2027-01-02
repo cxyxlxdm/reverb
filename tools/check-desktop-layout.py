@@ -15,7 +15,7 @@ from PIL import Image
 SYSTEMS = ('ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2025', 'windows-11-arm')
 SETTINGS = ('preferences', 'about', 'licenses')
 PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
-         'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-search',
+         'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-audius', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
          'modes', 'lyrics', 'playback-bar',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
@@ -77,6 +77,14 @@ def measure(image, key):
     def top(y, bottom, left, right):
         return y + np.flatnonzero(ink[y:bottom, left:right].any(axis=1))[0]
 
+    def cards(center, count):
+        # Sample the straight sides, away from the rounded corners. The
+        # caption and icon cannot cut a full-height hole through this band.
+        edges = [(a, b) for a, b in spans(ink[center-12:center+12].any(axis=0)) if b-a > 80]
+        if len(edges) != count:
+            raise ValueError(f'expected {count} music cards, found {len(edges)}')
+        return edges
+
     if key == 'privacy':
         # 正文针对各平台撰写。比较相同的页头、正文起点和两端操作，不计段落长度。
         mark = ink[54:77, 12:100]
@@ -111,7 +119,7 @@ def measure(image, key):
         if len(details) != 4 or any(abs(a - 5 - i*28) > 6 for i, (a, b) in enumerate(details)):
             raise ValueError('missing or misplaced component caption')
         return dict(firstLine=lines[0][0], sectionGap=lines[section][0]-lines[section-1][1],
-                    pitch=lines[section+2][0]-lines[section+1][0], captionPitch=details[1][0]-details[0][0])
+                    firstComponent=first, pitch=lines[section+2][0]-first, captionPitch=details[1][0]-details[0][0])
     if key == 'preferences':
         # 用深色字形判定标题位置，避开卡片浅色边缘。
         ink = image.max(axis=2) < 140
@@ -225,8 +233,11 @@ def measure(image, key):
         x = max(32, (w-800)//2)
         if key == 'music-genres':
             start, end = next((a+260, b+260) for a, b in spans(ink[260:410].sum(axis=1) > w//3) if b-a > 55)
+            columns = cards((start+end)//2, 4)
+            bounds = {f'genre{i}{edge}': value for i, pair in enumerate(columns, 1)
+                      for edge, value in zip(('Left', 'Right'), pair)}
             return dict(genre=start, height=end-start, recent=top(400, 440, x, x+150),
-                        firstTitle=top(440, 464, x+38, x+180))
+                        firstTitle=top(440, 464, x+38, x+180), **bounds)
         if ink[130:160, x+30:x+180].mean() > .6:
             raise ValueError('music home cards visible instead of requested tab')
         title = top(135, 164, x+38, x+180)
@@ -246,12 +257,24 @@ def measure(image, key):
         if key != 'music-mine':
             result['pitch'] = top(190, 219, x+38, x+180)-title
         return result
+    if key == 'music-audius':
+        # One full-width weekly chart, then a wrapping adaptive grid.
+        chart, = cards(160, 1)
+        columns = cards(308, 5 if w >= 900 else 4)
+        bands = [(a+260, b+260) for a, b in spans(ink[260:].sum(axis=1) > w//3) if b-a > 55]
+        if len(bands) < 2:
+            raise ValueError('missing Audius genres')
+        return dict(chartLeft=chart[0], chartRight=chart[1], firstLeft=columns[0][0],
+                    firstRight=columns[0][1], lastRight=columns[-1][1], genre=bands[0][0],
+                    height=bands[0][1]-bands[0][0], pitch=bands[1][0]-bands[0][0])
     if key == 'music-home':
         card, end = next((a, b) for a, b in spans(ink[:, 50:200].any(axis=1)) if b-a >= 60)
         first = top(295, 325, 50, 200)
         last = top(401, 431, 50, 200)
+        daily, recommended = cards((card+end)//2, 2)
         return dict(card=card, height=end-card, firstTitle=first, pitch=(last-first)/2,
-                    guestTip=top(454, 490, 50, 200))
+                    guestTip=top(454, 490, 50, 200), dailyLeft=daily[0], dailyRight=daily[1],
+                    recommendedLeft=recommended[0], recommendedRight=recommended[1])
     if key == 'stats-channel':
         red, green, blue = image.transpose(2, 0, 1)
         accent = (green-red > 27) & (blue-red > 22) & (red < 155)

@@ -373,9 +373,10 @@ function settingsArticle(page){
       const components=process.platform==='win32'
         ?[['.NET','MIT'],['Windows Forms','MIT'],['Windows Media Foundation',t('systemFramework')]]
         :[['Python','PSF'],['GTK 3 / PyGObject','LGPL'],['GStreamer','LGPL']];
-      for(const [name,license] of [...components,['Node.js','MIT']])add('entry',name,12,license);
+      components.push(['Node.js','MIT']);
+      components.forEach(([name,license],i)=>add('entry',name,i===0?9:12,license));
     }
-    add('heading',t('contentSources'),22);
+    add('heading',t('contentSources'),25);
     add('caption',t('sourceNote'),6);
     const sources=['Apple iTunes Search / Marketing RSS',t('publisherRSS'),'Radio Browser','Audius',t('bilibili'),t('netease')];
     sources.forEach((name,i)=>add('entry',name,i===0?6:12));

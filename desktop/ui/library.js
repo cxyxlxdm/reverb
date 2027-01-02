@@ -462,12 +462,12 @@ function library(key) {
   }
   section=enabled(key)?key:'subscriptions';
   // MusicDiscovery 在音阁导航栈中独占一页，返回时再恢复目录、标签与滚动位置。
-  const page=sitePages.netease;
-  if(typeof nativeModel!=='undefined' && section==='music' && musicTab==='online' && musicSource==='netease' && page.destination){
+  const page=sitePages[musicSource];
+  if(typeof nativeModel!=='undefined' && section==='music' && musicTab==='online' && page?.destination){
     navigate('library',page.title||page.destination);
     $('aside').hidden=true;
     content.dataset.page='musicDestination';
-    siteResults('netease',()=>openSite('netease',page.link||cloudHome,t('netease')));
+    siteResults(musicSource,musicSource==='netease'?()=>openSite('netease',page.link||cloudHome,t('netease')):undefined);
     return;
   }
   const list=Object.keys(sections).filter(k=>enabled(k) && !['footprints','stats'].includes(k));

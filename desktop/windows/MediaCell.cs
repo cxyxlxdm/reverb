@@ -420,7 +420,7 @@ sealed partial class Reverb
             if(numbered){
                 int small=N("captionSize");
                 if(!Flag("current"))Caption(number.GetString()!,new(0,0,34,h),small,muted);
-                Caption(S("duration"),new(w-55,0,55,h),small,muted,false,true);
+                Caption(S("duration"),new(w-55,0,55,h),small,muted,right:true);
             }
             if (item.TryGetProperty("image",out var image)) {
                 RectangleF rect=BoundsOf(image);

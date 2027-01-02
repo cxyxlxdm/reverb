@@ -437,14 +437,17 @@ sealed partial class Reverb
                         TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Height;
                     int box=SystemInformation.HighContrast?single:Px((int)line.Tag!);
                     int leading=(single-box)/2;
-                    int baseline=SystemInformation.HighContrast || line.Font==articleTitle?0:
-                        line.Font==captionFont?Px(1):line.Font==heading && articleKey=="action.aboutApp"?0:Px(2);
+                    bool license=articleKey=="action.licenseTitle";
+                    int baseline=SystemInformation.HighContrast || line.Font==articleTitle || line.Font==body?0:
+                        line.Font==captionFont?(license?0:Px(1)):line.Font==heading && !license?0:Px(2);
                     line.Bounds=new Rectangle(Px(22),y-leading+baseline,available,measured);
                     int extra=Math.Max(0,measured-single);
                     // Absorb GDI's additional leading in the following paragraph
                     // gap, never inside the label's native hit or drawing area.
-                    if(!SystemInformation.HighContrast && line.Font==sceneFont && articleKey=="action.aboutApp")
-                        extra-=Math.Min(Px(3),Math.Max(0,single-box)*(measured/single-1));
+                    if(!SystemInformation.HighContrast && extra>0 && (line.Font==sceneFont || line.Font==captionFont)){
+                        int allowance=license && line.Font==sceneFont?1:3;
+                        extra-=Math.Min(Px(allowance),Math.Max(0,single-box)*(measured/single-1));
+                    }
                     y+=Math.Max(box+extra,detail?.Height??0);
                 }
                 // Leave the trailing inset outside the scrollable child. Otherwise

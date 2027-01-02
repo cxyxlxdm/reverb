@@ -16,6 +16,9 @@
     }
     const host=call;
     let signedIn=false,accountMenu=false;
+    const samples=Array.from({length:4},(_,i)=>({id:'Sample'+i,title:'Guide '+i,duration:20+i,
+      genre:i===0?'Electronic':'Jazz',is_available:true,is_unlisted:false,
+      is_streamable:true,is_stream_gated:false,access:{stream:true}}));
     call=async(op,data)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return signedIn?'yes':'no';
       if(op==='contextMenu'){
@@ -28,6 +31,8 @@
         return musicSource==='netease'?'1':'0';
       }
       if(op==='catalog')return JSON.stringify(sampleCatalog(JSON.parse(data)));
+      if(op==='feed' && data.startsWith('https://api.audius.co/v1/tracks/trending?'))
+        return JSON.stringify({url:data,body:Buffer.from(JSON.stringify({data:samples})).toString('base64')});
       if(['website','feed','browser','download','playback','login','cover'].includes(op))throw Error('offline-only');
       return host(op,data);
     };
@@ -35,7 +40,8 @@
     state.prefs.collapsed=false;
     state.prefs.art=false;
     localize();
-    state.siteRecent=parseCloud(sampleCatalog({op:'songs',fields:{s:''}}).result.songs).slice(0,3);
+    state.siteRecent=parseCloud(sampleCatalog({op:'songs',fields:{s:''}}).result.songs);
+    if(state.siteRecent.length<=3 || current || !$('footer').hidden)throw Error('initial-history');
     state.sitePins=[];
     tab='library';musicTab='online';musicSource='netease';
     library('music');
@@ -71,9 +77,26 @@
     if(rows.length!==3 || rows[2].dataset.trackNumber!=='03' || rows[0].dataset.duration!=='3:12')throw Error('numbering');
     if(toggle().getAttribute('aria-expanded')!==String(expanded))throw Error('toggle');
     const changeSource=()=>receive({control:{id:$('#musicSource').key,event:'click'}});
+    state.history=publicTracks(samples);
     await changeSource();
     await wait(()=>$('#musicSource').dataset.native==='media','audius-mounted');
     if(musicSource!=='audius'||!$('[data-action=trending]'))throw Error('source');
+    const genres=()=>$('[data-action=genre]');
+    if(genres()?.getAttribute('aria-expanded')!=='false' || document.querySelectorAll('.episode').length!==3 ||
+       !$('.episode').textContent.includes('Guide 0'))throw Error('audius-recent');
+    genres().click();
+    await wait(()=>$('.genreGrid button[data-native=media]'),'audius-expand');
+    $('.genreGrid button').click();
+    await wait(()=>content.dataset.page==='musicDestination' && sitePages.audius.items?.length===1,'audius-category');
+    receive({control:{event:'escape'}});
+    await wait(()=>genres()?.getAttribute('aria-expanded')==='true','audius-return');
+    genres().click();
+    $('[data-action=trending]').click();
+    await wait(()=>content.dataset.page==='musicDestination' && sitePages.audius.items?.length===4,'audius-week');
+    $('#heading [data-action=goBack]').click();
+    if(genres()?.getAttribute('aria-expanded')!=='false')throw Error('audius-collapse');
+    await wait(()=>$('#musicSource')?.dataset.native==='media','audius-remounted');
+    state.history=[];
     await changeSource();
     if(musicSource!=='netease'||toggle().getAttribute('aria-expanded')!==String(expanded))throw Error('source-return');
     if(expanded)await wait(()=>$('.genreGrid button[data-native=media]'),'restored-genres');
@@ -90,6 +113,13 @@
       library('music');
       await wait(()=>$('.siteSearch [data-action=scanCode]')?.dataset.native==='media' &&
         !$('.cloudTip').hidden && $('.episode')?.dataset.native==='media','return-to-guest');
+    }
+    if(SHOW_AUDIUS){
+      sitePages.audius={};
+      await changeSource();
+      await wait(()=>$('.genreGrid button[data-native=media]'),'empty-audius');
+      if(document.querySelectorAll('.genreGrid button').length!==24 || $('.recentHeading') ||
+         genres()?.getAttribute('aria-expanded')!=='true')throw Error('audius-default');
     }
     if(audio)throw Error('playback');
     document.title='TEST-PASS music-home';
