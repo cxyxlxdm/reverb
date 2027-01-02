@@ -164,7 +164,25 @@ def exercise_controls(pid, media=False, entry=None):
     user.SendMessageW(max(buttons)[1], 0xf5, 0, 0)  # BM_CLICK
 
 
-def drag_navigation(pid, window):
+def drag_queue(pid):
+    if WINDOWS:
+        import ctypes
+        from ctypes import wintypes as w
+        user=ctypes.windll.user32
+        user.FindWindowW.restype=w.HWND
+        drag_rows(pid, user.FindWindowW(None, "TEST-QUEUE-DRAG"), queue=True)
+        return
+    window=subprocess.check_output(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(pid),
+                                    "--name", "^TEST-QUEUE-DRAG$"], text=True).split()[0]
+    # 100% text, full sidebar, first to third 52-point row.
+    move=["mousemove","--window",window,"480"]
+    cmd=["xdotool","windowfocus","--sync",window,*move,"260","mousedown","1"]
+    for y in range(270,371,10):
+        cmd.extend([*move,str(y),"sleep","0.05"])
+    subprocess.run([*cmd,"mouseup","1"],check=True,timeout=5)
+
+
+def drag_rows(pid, window, queue=False):
     """Exercise actual OLE drag/drop on the interactive x64 CI desktop."""
     import ctypes
     from ctypes import wintypes as w
@@ -183,9 +201,9 @@ def drag_navigation(pid, window):
     def visit(hwnd, _):
         text = ctypes.create_unicode_buffer(64)
         user.SendMessageW(hwnd, 0x000d, len(text), ctypes.addressof(text))  # WM_GETTEXT
-        if text.value == "☰":
-            r = w.RECT()
-            user.GetWindowRect(hwnd, ctypes.byref(r))
+        r = w.RECT()
+        user.GetWindowRect(hwnd, ctypes.byref(r))
+        if (queue and r.bottom-r.top==52 and r.right-r.left>220) or (not queue and text.value=="☰"):
             handles.append(((r.top + r.bottom) // 2, (r.left + r.right) // 2))
         return True
 
@@ -193,6 +211,7 @@ def drag_navigation(pid, window):
     assert len(handles) == 3, handles
     handles.sort()
     first, x = handles[0]
+    if queue:x = handles[-1][1]
     last = handles[-1][0]
     for y in (first, last):
         target = user.WindowFromPoint(w.POINT(x, y))
@@ -383,8 +402,12 @@ def run(app, stage):
                 time.sleep(.48)
                 exercise_controls(proc.pid, True)
                 expanded = True
+            if "TEST-QUEUE-DRAG" in status and not dragged:
+                time.sleep(.45)
+                drag_queue(proc.pid)
+                dragged=True
             if "TEST-DRAG" in status and not dragged and WINDOWS and os.getenv("GITHUB_ACTIONS"):
-                drag_navigation(proc.pid, settings_window)
+                drag_rows(proc.pid, settings_window)
                 dragged = True
             if "TEST-PREFERENCES" in status and not selected:
                 settings_window = choose_theme(proc.pid)
@@ -683,9 +706,12 @@ if __name__ == "__main__":
             run(app, stage)
 
         checks = (BASE / "tests/interaction.js").read_text(encoding="utf8")
-        for stage in ("channel-detail", "channel-pick", "list-inbox", "list-favorites", "list-downloads", "list-recent",
+        for stage in ("queue-library", "queue-sheet", "queue-stop", "channel-detail", "channel-pick", "list-inbox", "list-favorites", "list-downloads", "list-recent",
                       "local-empty", "bili-login", "music-login", "bili-sms", "bili-refused", "bili-code"):
             test = checks.replace("INTERACTION_STAGE", stage)
+            if stage=="queue-library" and (not WINDOWS or
+                    os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH")=="X64"):
+                test="const nativeQueueDrag=true;\n"+test
             if stage=="bili-code":
                 test="const nativeSmsInput=true;\n"+test
             (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")

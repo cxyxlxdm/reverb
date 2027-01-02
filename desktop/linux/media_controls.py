@@ -99,10 +99,31 @@ class MediaCell(Gtk.Button):
         self.connect('clicked', self.activate_cell)
         self.connect('key-press-event', self.key)
         self.connect('destroy', self.cancel_timer)
+        if item.get('queueEpisode'):
+            target=Gtk.TargetEntry.new('application/x-reverb-queue',Gtk.TargetFlags.SAME_APP,1)
+            self.drag_source_set(Gdk.ModifierType.BUTTON1_MASK,[target],Gdk.DragAction.MOVE)
+            self.drag_source_set_icon_name('view-list-symbolic')
+            self.drag_dest_set(Gtk.DestDefaults.ALL,[target],Gdk.DragAction.MOVE)
+            self.connect('drag-begin',self.queue_drag)
+            self.connect('drag-data-get',self.queue_data)
+            self.connect('drag-data-received',self.queue_drop)
         if item['role'] == 'timeline':
             self.get_accessible().set_role(Atk.Role.SLIDER)
         if item['passive']:
             self.get_accessible().set_role(Atk.Role.IMAGE)
+
+    def queue_drag(self, *_):
+        self.held=True
+
+    def queue_data(self, widget, context, data, info, timestamp):
+        data.set(data.get_target(),8,str(self.item['id']).encode())
+
+    def queue_drop(self, widget, context, x, y, data, info, timestamp):
+        source=int(data.get_data())
+        valid=source!=self.item['id']
+        Gtk.drag_finish(context,valid,False,timestamp)
+        if valid:
+            self.send('queueDrop',source)
 
     def hover_changed(self, widget, previous):
         target = int(bool(widget.get_state_flags() & Gtk.StateFlags.PRELIGHT))
@@ -136,6 +157,9 @@ class MediaCell(Gtk.Button):
         self.queue_draw()
 
     def key(self, _, e):
+        if self.item.get('queueEpisode') and e.keyval==Gdk.KEY_Delete:
+            self.send('queueRemove')
+            return True
         if e.keyval == Gdk.KEY_Menu or (e.keyval == Gdk.KEY_F10 and e.state & Gdk.ModifierType.SHIFT_MASK):
             self.send('context')
             return True
@@ -216,7 +240,7 @@ class MediaCell(Gtk.Button):
                 attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
                 layout.set_attributes(attrs)
             layout.set_width(width*Pango.SCALE)
-            layout.set_height(height*Pango.SCALE)
+            layout.set_height(-2 if d.get("queueEpisode") and height>=size*2 else height*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
             layout.set_ellipsize(Pango.EllipsizeMode.END)
             if center:

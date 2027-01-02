@@ -287,7 +287,7 @@ sealed partial class Reverb
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
     }
-    int Natural(JsonNode c) => Flag(c,"episodeCheck")?26:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(80,Measure(c)+24):
+    int Natural(JsonNode c) => Flag(c,"episodeCheck")?26:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(80,Measure(c)+24):
         Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
         "media"=>Str(c,"role")=="symbol"?36:Str(c,"role")=="art"?52:160, "range" or "search"=>152,
         _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
@@ -512,6 +512,18 @@ sealed partial class Reverb
                 else if(type=="single"&&Str(c,"kind")=="range")rh=23;
                 else if(Str(c,"role")=="art")rh=144;
                 bool numbered=c["number"]!=null;
+                bool manual=list.Any(i=>Flag(i!,"queueEpisode"));
+                if(c["queueLines"]!=null)rh=Math.Min(rh,Num(c,"queueLines")*(Num(c,"size")+5)+4);
+                if(manual){
+                    var episode=list[^1]!;
+                    var lines=episode["lines"]!.AsArray();
+                    var first=lines[0]!;
+                    first["strong"]=true;
+                    int titleHeight=Measure(first)>width-56?2*(Num(first,"size")+6):Num(first,"size")+4;
+                    episode["titleHeight"]=titleHeight;
+                    int subtitle=lines.Count>1?Num(lines[1]!,"size")+7:0;
+                    rh=Math.Max(52,titleHeight+subtitle+8);
+                }
                 if(list.Any(i=>Flag(i!,"channelEpisode")))rh=Math.Max(85,Num(c,"size")*2+59);
                 if(Flag(c,"recentHeading"))rh=Num(c,"size")+6;
                 if(numbered)rh=Math.Max(53,Num(c,"size")*2+27);
@@ -527,7 +539,7 @@ sealed partial class Reverb
                     if(Str(c,"kind")=="label" && list.Count==1)rh=Math.Max(rh,Measure(c,width));
                     else if(c["qr"]==null)rh=Math.Max(rh,Num(c,"size")+9);
                 }
-                int gap=numbered || video || login!="" && Str(c,"kind")=="segment"?0:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
+                int gap=numbered || video || login!="" && Str(c,"kind")=="segment"?0:manual?12:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
                 if(sharing && Str(c,"kind")=="check")widths[0]=Math.Min(width,Measure(c)+50);
                 if(numbered)for(int i=1;i<list.Count;i++)
@@ -641,7 +653,7 @@ sealed partial class Reverb
             lead=d["destination"]!=null?size+12:30;
         }
         if(d["art"]!=null){
-            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(Str(d,"destination")=="playlist"?60:Flag(d,"channelEpisode")?54:46,h);
+            int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(Str(d,"destination")=="playlist"?60:Flag(d,"channelEpisode")?54:Flag(d,"queueEpisode")?44:46,h);
             d["image"]=new JsonArray(lead,tile?0:(h-side)/2,side,side);
             d["radius"]=Math.Min(Num(d,"radius"),side/2);
             lead+=side+(Flag(d,"channelEpisode")?16:12);
@@ -652,6 +664,11 @@ sealed partial class Reverb
                 int count=d["lines"]!.AsArray().Count>1?64:0;
                 line!["rect"]=index==0?new JsonArray(lead,(h-44)/2,Math.Max(1,w-lead-26-count),44):
                     new JsonArray(w-26-count,(h-20)/2,count,20);
+            } else if(Flag(d,"queueEpisode")){
+                var lines=d["lines"]!.AsArray();
+                int title=Num(d,"titleHeight"), sub=lines.Count>1?Num(lines[1]!,"size")+7:0;
+                int start=(h-title-sub)/2;
+                line!["rect"]=new JsonArray(lead,index==0?start:start+title+3,Math.Max(1,w-lead),index==0?title:sub-3);
             } else if(d["destination"]!=null){
                 int step=Math.Max(19,Num(d,"size")+5);
                 int start=(h-step*d["lines"]!.AsArray().Count)/2;

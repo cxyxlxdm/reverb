@@ -208,15 +208,11 @@ function siteRow(e,open=()=>visitItem(e),index=0,list) {
   line.classList.add('line');
   return line;
 }
-function siteOptions(e,event,list) {
+function siteOptions(e,event,list,queueActions) {
   const items=[node('strong',e.title)];
   if (siteTrack(e)) items.push(command('play',()=>visitItem(e,list),'primary'));
   else items.push(command('openSite',()=>openSite(e.provider,siteAddress(e),e.title),'primary'));
-  if (siteTrack(e)) items.push(command('nextPlay',()=>enqueue(e,true)),
-    command(findEntry(state.queue,e)?'removeEntry':'queueAdd',()=>{
-      if (findEntry(state.queue,e)) {state.queue=state.queue.filter(item=>item.media!==e.media);changed();}
-      else enqueue(e);
-    }));
+  if (siteTrack(e)) items.push(...queueCommands(e,queueActions));
   if (siteTrack(e)) items.push(command(cloudSong(e)?'shareSong':'shareImage',()=>sharePoster(e)));
   if (e.kind==='video') {
     items.push(command('parts',()=>{sheet.close();showVideo({id:e.id,part:e.part||1});}));

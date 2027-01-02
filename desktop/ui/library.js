@@ -70,16 +70,23 @@ function removeFile(e) {
     catch {notice('storage');}
   });
 }
-function options(e,event) {
-  if (siteTrack(e)) return siteOptions(e,event);
+function queueCommands(e,edits) {
+  const next=command('nextPlay',()=>enqueue(e,true));
+  if(edits)return [next,...edits];
+  const toggle=command(findEntry(state.queue,e)?'removeEntry':'queueAdd',()=>{
+    if(findEntry(state.queue,e)){
+      state.queue=state.queue.filter(item=>item.media!==e.media);
+      changed();
+    }else enqueue(e);
+  });
+  return [next,toggle];
+}
+function options(e,event,queueActions) {
+  if (siteTrack(e)) return siteOptions(e,event,undefined,queueActions);
   const done=state.played.includes(e.media);
   const actions=[
     command(findEntry(state.favorites,e)?'favoriteOff':'favorites',()=>toggleFavorite(e)),
-    command('nextPlay',()=>enqueue(e,true)),
-    command(findEntry(state.queue,e)?'removeEntry':'queueAdd',()=>{
-      if (findEntry(state.queue,e)) {state.queue=state.queue.filter(item=>item.media!==e.media);changed();}
-      else enqueue(e);
-    })];
+    ...queueCommands(e,queueActions)];
   if (!e.live) actions.push(command(done?'unplayed':'played',()=>{
     if (done) state.played=state.played.filter(id=>id!==e.media);
     else state.played.push(e.media);
@@ -177,6 +184,7 @@ function selectableEpisodes(entries,parent=content,search=null) {
     drawn=Math.max(drawn,box.querySelectorAll('.episode').length);
     visible=entries.filter(e=>(!selecting||!e.live)&&matches(filter.value,e.title,search?'':e.show));
     visible.roomy=true;
+    if(view==='inbox')visible.inbox=true;
     if(entries.channel)visible.channel=entries.channel;
     if(entries.shelf)visible.shelf=entries.shelf;
     box.replaceChildren();
@@ -239,10 +247,10 @@ function episodes(entries,parent=content,byDate=false,selection=null,initial=60)
       line.classList.add('line');
       const playingList=view==='library' && section==='music' && musicTab==='mine' &&
         state.lists.find(l=>l.name===playlist);
-      if (view==='library' && (section==='queue' || playingList)) {
-        const order=playingList?playingList.items:state.queue;
+      if (playingList) {
+        const order=playingList.items;
         for (const [key,name,delta] of [['moveUp','up',-1],['moveDown','down',1]]) {
-          const index=order.indexOf(playingList?e.media:e);
+          const index=order.indexOf(e.media);
           const move=action(key,name,()=>{
             order.splice(index+delta,0,...order.splice(index,1));
             changed();
@@ -443,21 +451,19 @@ function library(key) {
       $('#tools').append(ranges);
       if(range!=='all')entries=entries.filter(e=>(e.updated||0)>=period(range));
     }
-    if ((id==='queue'||history && range==='all') && entries.length) {
-      const clear=action(history?'clearMusicHistory':'clearQueue','trash',()=>confirmAction('erase',()=>{
-        if(history){
-          stop();
-          state.resumeList=[];
-          delete state.prefs.resumeShelf;
-        }
-        state[id]=[];
+    if (history && range==='all' && entries.length) {
+      $('#tools').append(action('clearMusicHistory','trash',()=>confirmAction('erase',()=>{
+        stop();
+        state.resumeList=[];
+        delete state.prefs.resumeShelf;
+        state.history=[];
         changed();
-      },t(history?'clearHistoryNote':'clearQueueNote'),t(history?'clearHistoryPrompt':'clearQueuePrompt')));
-      $('#tools').append(clear);
+      },t('clearHistoryNote'),t('clearHistoryPrompt'))));
     }
     if (id==='queue') {
-      if(!entries.length)content.append(node('p',t('emptyQueue')));
-      else episodes(entries);
+      const rows=node('div','','manualRows');
+      content.append(rows);
+      renderManualQueue(rows,$('#tools'));
     }else{
       if(id==='favorites'||id==='downloads'){
         entries=Object.assign(entries.slice(),{shelf:id});

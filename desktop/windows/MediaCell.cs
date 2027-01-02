@@ -81,6 +81,8 @@ sealed partial class Reverb
         readonly Action<string,object?> send;
         readonly System.Windows.Forms.Timer hold = new() { Interval = 500 };
         bool held, hover;
+        Point queueOrigin;
+        static int? draggingQueueId;
         readonly System.Windows.Forms.Timer hoverTimer = new() { Interval = 16 };
         long hoverStart;
         float highlight, highlightFrom;
@@ -110,6 +112,7 @@ sealed partial class Reverb
         {
             item = data.Clone();
             role = S("role");
+            AllowDrop=Flag("queueEpisode");
             ink = foreground; accent = tint; solid = fill; muted = secondary; selection=selectedBackground;
             BackColor = background;
             TabStop = !Flag("passive");
@@ -157,13 +160,35 @@ sealed partial class Reverb
             }
             if (e.Button != MouseButtons.Left) return;
             held=false;
+            queueOrigin=e.Location;
             if (role=="lyric") hold.Start();
             if (role=="timeline") { preview=Fraction(e.X); Capture=true; Invalidate(); }
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            if (AllowDrop && Capture && !held && e.Button==MouseButtons.Left &&
+                (Math.Abs(e.X-queueOrigin.X)>=SystemInformation.DragSize.Width ||
+                 Math.Abs(e.Y-queueOrigin.Y)>=SystemInformation.DragSize.Height)) {
+                held=true;
+                draggingQueueId=N("id");
+                try { DoDragDrop("Reverb queue",DragDropEffects.Move); }
+                finally { draggingQueueId=null; }
+            }
             if (preview.HasValue) { preview=Fraction(e.X); Invalidate(); }
+        }
+        protected override void OnDragEnter(DragEventArgs e)
+        {
+            if (draggingQueueId is int source && source!=N("id")) {
+                e.Effect=DragDropEffects.Move;
+                HoverChanged(true);
+            }
+        }
+        protected override void OnDragLeave(EventArgs e) => HoverChanged(false);
+        protected override void OnDragDrop(DragEventArgs e)
+        {
+            HoverChanged(false);
+            if (draggingQueueId is int source && source!=N("id")) send("queueDrop",source);
         }
         protected override void OnMouseUp(MouseEventArgs e)
         {
@@ -187,6 +212,7 @@ sealed partial class Reverb
         }
         protected override bool ProcessCmdKey(ref Message msg, Keys key)
         {
+            if (AllowDrop && key==Keys.Delete) { send("queueRemove",null); return true; }
             if (key == Keys.Apps || key == (Keys.Shift|Keys.F10)) { send("context",null); return true; }
             if (role=="timeline" && key is Keys.Left or Keys.Right or Keys.Home or Keys.End) {
                 int n = key switch {Keys.Home => 0, Keys.End => N("max"), Keys.Left => N("value")-5, _ => N("value")+5};

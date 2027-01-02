@@ -56,7 +56,115 @@
     tab='library';musicTab='online';musicSource='netease';
     const bili=stage.startsWith('bili-');
     library(bili?'bilibili':'music');
-    if(stage==='channel-pick'||stage.startsWith('list-')){
+    if(stage.startsWith('queue-')){
+      stop();
+      Object.assign(state.prefs,{mode:'order',scene:'daily',favoritesMode:'order'});
+      state.prefs.layouts.daily=['discover','inbox','music','library'];
+      const feed={source:'https://example.invalid/sample',title:'余音手记',
+        episodes:['清晨的街道','听一场雨','山谷里的回声','夜晚的风'].map((title,i)=>({
+          title,media:'https://example.invalid/'+i+'.wav',duration:1080}))};
+      state.feeds=[feed];
+      const [a,b,c,d]=feedEntries(feed);
+      state.favorites=[a,b,c,d];
+      const extra={title:'旅途中的声音',show:'声音日记',media:'https://example.invalid/extra.wav'};
+      const offline=call;
+      let phase='playing';
+      call=async(op,data)=>op==='playback'?JSON.stringify({phase,position:1,duration:1080}):offline(op,data);
+      const live=()=>audio?.playing;
+      const end=async()=>{
+        const old=audio;
+        phase='ended';
+        await old.poll();
+        phase='playing';
+      };
+      const setup=()=>{
+        current=a;
+        sourceList=Object.assign([a,b,c,d],{shelf:'favorites'});
+        state.queue=[extra,b,d];
+        library('queue');
+        updateControls();
+      };
+      const controls=()=> (sheet.open?sheet:content);
+      const rows=()=>controls().querySelectorAll('.queueEpisode');
+      const mounted=()=>rows()[0]?.dataset.native==='media';
+      const send=(el,event,value)=>receive({control:{id:el.key,event,value}});
+      setup();
+      await wait(mounted,'queue-mount');
+      check(content.textContent.includes(t('favorites')+' · '+c.title),'reserved');
+      const stale=rows()[0];
+      if(typeof nativeQueueDrag!=='undefined'){
+        document.title='TEST-QUEUE-DRAG';
+        await wait(()=>state.queue[2]===extra,'native-queue-drop');
+        check(!audio,'drag-does-not-play');
+      }else send(rows()[2],'queueDrop',stale.key);
+      check(state.queue[2]===extra && state.queue[0]===b,'reorder');
+      await wait(mounted,'queue-redraw');
+      send(rows()[0],'queueDrop',stale.key);
+      check(state.queue[0]===b,'stale-drag');
+      send(rows()[1],'queueRemove');
+      check(state.queue.length===2 && state.queue[1]===extra,'remove');
+      showQueue();
+      await wait(mounted,'queue-panel');
+      const clear=()=>sheet.querySelector('[data-action=clearQueue]').click();
+      clear();
+      send(sheet.prompt.confirm,'prompt',null);
+      check(sheet.open && rows().length===2 && state.queue.length===2,'cancel-clear');
+      clear();
+      send(sheet.prompt.confirm,'prompt','');
+      check(sheet.open && sheet.textContent.includes(t('emptyManual')) && !state.queue.length,'confirm-clear');
+      sheet.close();
+      setup();
+      showQueue();
+      sheet.querySelector('.queueCover').click();
+      check(!sheet.open && view==='detail' && detail===feed,'open-channel');
+      setup();
+      state.prefs.favoritesMode='loop';
+      check(continuationLabel()===t('loop')+' · '+d.title,'loop-preview');
+      state.prefs.favoritesMode='shuffle';
+      shuffledSource=sourceList;
+      shuffledOrder=[a,d,c,b];
+      check(continuationLabel().endsWith(t('unknownNext')),'shuffle-preview');
+      state.queue=[extra,b];
+      showQueue();
+      rows()[0].click();
+      check(state.queue.length===2,'keep-before-playing');
+      await wait(live,'inserted');
+      check(current.media===extra.media && state.queue.length===1 && adjacent(-1)===a,'manual-play');
+      await end();
+      await wait(live,'second');
+      check(current.media===b.media && !state.queue.length && sourceList.shelf==='favorites','manual-advance');
+      await end();
+      await wait(live,'return');
+      check(current.media===d.media && adjacent(1)===c && shuffledOrder.length===5,'shuffle-return');
+      stop();
+      state.prefs.favoritesMode='order';
+      setup();
+      state.queue=[extra,b];
+      advance(1);
+      await wait(live,'ordered');
+      await end();
+      await wait(live,'ordered-second');
+      await end();
+      await wait(live,'ordered-next');
+      check(current.media===c.media && adjacent(1)===d && adjacent(-1)===b,'source-return');
+      await wait(()=>$('.queueStop')?.dataset.native==='check','switch-mount');
+      send($('.queueStop'),'click');
+      check(sleepUntil===-1 && !content.querySelector('.queueNext'),'hide-preview');
+      await end();
+      check(sleepUntil===0 && current.media===c.media && content.querySelector('.queueNext'),'stop-once');
+      stop();
+      setup();
+      if(stage!=='queue-library'){
+        extra.title='旅途中的声音 · 从清晨第一班列车出发，听城市苏醒与远方山谷里的回声';
+        library('favorites');
+        await wait(()=>$('.episode')?.dataset.native==='media','underlying-list');
+        await sleep(350);
+        showQueue();
+        await wait(mounted,'final-panel');
+        if(stage==='queue-stop')send(sheet.querySelector('.queueStop'),'click');
+      }
+      await wait(mounted,'final-rows');
+    }else if(stage==='channel-pick'||stage.startsWith('list-')){
       const originalLanguage=state.prefs.language;
       const feed={source:'https://example.invalid/sample',title:'余音手记',
         episodes:Array.from({length:64},(_,i)=>({

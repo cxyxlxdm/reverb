@@ -106,7 +106,7 @@
       throw Error('last-controls');
     showQueue();
     if (bili) {
-      if (!sheet.textContent.includes(t('emptyQueue'))) throw Error('manual-queue');
+      if (!sheet.textContent.includes(t('emptyManual'))) throw Error('manual-queue');
     } else {
       await wait(()=>sheet.querySelector('.episode.current[data-native=media]'),'native-queue');
       if (sheet.querySelectorAll('.episode').length!==2 || state.queue[0]?.media!=='guide') throw Error('music-queue');

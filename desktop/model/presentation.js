@@ -134,6 +134,10 @@ function describe(el,kind){
   const numbered=el.dataset.trackNumber;
   const video=el.dataset.author!==undefined && !el.closest('.siteHeadline');
   if(has('episodeHeading'))item.size=Math.round(15*scale);
+  if(has('queueEpisode')){item.queueEpisode=true;icon=null;}
+  if(has('queueCover'))item.queueCover=true;
+  if(has('queueHeading')){item.muted=true;item.size=Math.round(11*scale);}
+  if(has('queueTitle')){item.wrap=true;item.queueLines=has('queueNext')?3:2;}
   if(has('channelEpisode')){item.channelEpisode=true;icon=null;}
   if(has('episodePlay'))item.episodePlay=true;
   if(has('channelLink')&&el.parentNode.querySelector('.channelEpisode'))item.roomyCover=true;
@@ -176,7 +180,7 @@ function describe(el,kind){
       item.destination=el.dataset.destination;
       item.context=true;
     }
-    if(item.bar && role==='row'){
+    if((item.bar || item.queueEpisode) && role==='row'){
       for(const line of item.lines)line.size=Math.round((line.sub?10:12)*scale);
     }
     if(item.destination==='creator')item.lines[0].size=Math.round(12*scale);
@@ -215,7 +219,10 @@ function describe(el,kind){
   else item.kind=kind||(tag==='BUTTON'?(el.closest('.musicTabs')?'music':el.closest('.segments,.musicPages,.pages')?'segment':'button'):'label');
   if(el.closest('.posterSheet')){
     item.sharing=true;
-    if(item.kind==='check')item.label=item.text;
+  }
+  if(item.kind==='check' && (item.sharing || has('queueStop'))){
+    item.toggleSwitch=true;
+    item.label=item.text;
   }
   if(!item.text&&!item.episodeCheck)item.text=label;
   if(el.matches('.stampCover'))item.large=true;
@@ -362,7 +369,11 @@ function receive({id,value,control,preference,viewport,mounted}){
   if(document.body.inert)return;
   if(event==='prompt'){
     if(!sheet.open || !sheet.prompt || control.id!==sheet.prompt.confirm.key)return;
-    if(typeof v!=='string')return sheet.close();
+    if(typeof v!=='string'){
+      const cancel=sheet.prompt.onCancel;
+      sheet.close();
+      return cancel?.();
+    }
     const {field,confirm}=sheet.prompt;
     if(field){
       if(!v.trim() || v.length>field.maxLength)return sheet.close();
@@ -388,6 +399,8 @@ function receive({id,value,control,preference,viewport,mounted}){
     return;
   }
   if(!el?.isConnected||el.disabled)return;
+  if(event==='queueDrop')return el.queueDrop?.(v);
+  if(event==='queueRemove')return el.queueRemove?.();
   if(event==='appeared')return el.onappear?.();
   if(event==='art')return fetchCover(el);
   if((event==='click'||event==='context') && el.id==='musicSource'){

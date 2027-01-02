@@ -708,6 +708,7 @@ class MainControls(Gtk.Overlay):
     def natural(self, c):
         k=c['kind']
         if c.get('episodeCheck'):return 26
+        if c.get('queueCover'):return 44
         if c.get('roomyCover'):return 54
         if c.get('big'):return 54
         if c.get('action') in ('smsSubmit','smsResend'):return max(80,self.measure(c)[0]+24)
@@ -925,6 +926,15 @@ class MainControls(Gtk.Overlay):
             elif t=='single' and c['kind']=='range':rh=23
             elif c.get('role')=='art':rh=144
             widths=[self.natural(i) for i in cells]
+            manual=any(i.get('queueEpisode') for i in cells)
+            if c.get('queueLines'):rh=min(rh,c['queueLines']*(c['size']+5)+4)
+            if manual:
+                episode=cells[-1]
+                title=episode['lines'][0]
+                long=self.measure(dict(title,strong=True))[0]>width-56
+                episode['titleHeight']=2*(title['size']+6) if long else title['size']+4
+                sub=episode['lines'][1]['size']+7 if len(episode['lines'])>1 else 0
+                rh=max(52,episode['titleHeight']+sub+8)
             if any(i.get('channelEpisode') for i in cells):rh=max(85,c['size']*2+59)
             if c.get('recentHeading'):rh=c['size']+6
             if 'number' in c:
@@ -942,7 +952,7 @@ class MainControls(Gtk.Overlay):
                 rh=row['loginHeight']
                 if c['kind']=='label' and len(cells)==1:rh=max(rh,self.measure(c,width)[1])
                 elif 'qr' not in c:rh=max(rh,c['size']+9)
-            gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 5 if player else 16 if c.get('roomyCover') else 9
+            gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 12 if manual else 5 if player else 16 if c.get('roomyCover') else 9
             avail=width-gap*(len(cells)-1)
             if login and c['kind']=='segment':widths=[avail//len(cells)]*len(cells)
             if t=='single':
@@ -1056,7 +1066,7 @@ class MainControls(Gtk.Overlay):
         elif kind == "picture":
             widget = Gtk.DrawingArea()
             widget.connect("draw",lambda w,cr:paint_picture(cr,w.item,w.get_allocated_width(),w.get_allocated_height(),self.artwork))
-        elif kind == "check" and item.get("sharing"):
+        elif kind == "check" and item.get("toggleSwitch"):
             widget = Gtk.Box(spacing=8)
             widget.caption = Gtk.Button(relief=Gtk.ReliefStyle.NONE, can_focus=False)
             widget.toggle = Gtk.Switch(valign=Gtk.Align.CENTER)
@@ -1133,7 +1143,7 @@ class MainControls(Gtk.Overlay):
         widget.revision = 0
         widget.style_key = None
         widget.css = Gtk.CssProvider()
-        if kind=="check" and item.get("sharing"):
+        if kind=="check" and item.get("toggleSwitch"):
             for child in (widget.caption,widget.toggle):
                 child.get_style_context().add_provider(widget.css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         if kind in ("media","side"):
@@ -1178,9 +1188,10 @@ class MainControls(Gtk.Overlay):
             w.set_justify(Gtk.Justification.CENTER if item.get('centered') else Gtk.Justification.LEFT)
             w.set_ellipsize(Pango.EllipsizeMode.NONE if item["wrap"] else Pango.EllipsizeMode.END)
             w.set_text(item["text"])
-        if kind=="check" and item.get("sharing"):
+        if kind=="check" and item.get("toggleSwitch"):
             w.caption.set_label(item["text"])
             label=w.caption.get_child()
+            label.set_xalign(.5 if item.get('sharing') else 0)
             label.set_ellipsize(Pango.EllipsizeMode.END)
             attrs=Pango.AttrList()
             attrs.insert(Pango.attr_font_desc_new(typeface(item["size"])))
@@ -1259,7 +1270,7 @@ class MainControls(Gtk.Overlay):
                 css+=f"button {{box-shadow:inset -1px 0 alpha({fg},.10);}}"
         if kind=="button" and item.get("sharing") and not item["primary"]:
             css+=f"button {{color:{spec['ink']};background:mix({bg},{spec['ink']},.04);border:1px solid alpha({spec['ink']},.15);}}"
-        if kind=="check" and item.get("sharing"):
+        if kind=="check" and item.get("toggleSwitch"):
             css=f"""button {{min-height:0; padding:0; background:none; border:0; color:{fg}; font-size:{item['size']}px;}}
                     switch {{min-width:34px; min-height:18px; border-radius:12px;}}
                     switch slider {{min-width:14px;min-height:14px;padding:0;margin:1px;}}
@@ -1322,10 +1333,17 @@ def media_rects(d,w,h):
         d["symbol"]=[x,(h-side)//2,side,side]
         lead=side+12 if d.get("destination") else 30
     if "art" in d:
-        side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 54 if d.get('channelEpisode') else 46,h)
+        side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 54 if d.get('channelEpisode') else 44 if d.get('queueEpisode') else 46,h)
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
         lead+=side+(16 if d.get('channelEpisode') else 12)
+    if d.get('queueEpisode'):
+        title=d['titleHeight']
+        sub=d['lines'][1]['size']+7 if len(d['lines'])>1 else 0
+        start=(h-title-sub)//2
+        d['lines'][0]['rect']=[lead,start,max(1,w-lead),title]
+        if sub:d['lines'][1]['rect']=[lead,start+title+3,max(1,w-lead),sub-3]
+        return
     if d.get('destination')=='playlist':
         count=64 if len(d['lines'])>1 else 0
         d['lines'][0]['rect']=[lead,(h-44)//2,max(1,w-lead-26-count),44]

@@ -71,7 +71,7 @@ sealed partial class Reverb
         }
     }
 
-    sealed class CreditSwitch : CheckBox
+    sealed class ToggleSwitch : CheckBox
     {
         public Color Accent;
         protected override void OnPaint(PaintEventArgs e)
@@ -131,7 +131,7 @@ sealed partial class Reverb
         } else if (kind == "label") {
             widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "check") {
-            widget = spec.TryGetProperty("sharing",out _) ? new CreditSwitch() : new CheckBox { UseMnemonic=false };
+            widget = spec.TryGetProperty("toggleSwitch",out _) ? new ToggleSwitch() : new CheckBox { UseMnemonic=false };
         } else if (kind == "search") {
             TextBox editor=spec.TryGetProperty("inSearch",out _)?new SiteSearchBox():new TextBox();
             editor.Multiline=spec.GetProperty("multi").GetBoolean();
@@ -305,7 +305,7 @@ sealed partial class Reverb
                         }
                         break;
                     case CheckBox check:
-                        if (check is CreditSwitch toggle) toggle.Accent=Palette("fill");
+                        if (check is ToggleSwitch toggle) toggle.Accent=Palette("fill");
                         check.Text=TextOf("text");
                         check.Checked=item.GetProperty("checked").GetBoolean();
                         break;
