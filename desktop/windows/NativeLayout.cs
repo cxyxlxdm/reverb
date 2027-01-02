@@ -333,7 +333,7 @@ sealed partial class Reverb
         int slot=Math.Max(73,list.Max(cell=>Measure(cell!))+20);
         Array.Fill(widths,Math.Min(slot,available/list.Count));
     }
-    int Natural(JsonNode c) => Flag(c,"categoryMenu")?Measure(c)+28:Flag(c,"previewToggle")?44:Flag(c,"episodeCheck")?26:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(50,Measure(c)+18):
+    int Natural(JsonNode c) => Flag(c,"categoryMenu")?Measure(c)+28:Flag(c,"previewToggle")?44:Flag(c,"episodeCheck")?40:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(50,Measure(c)+18):
         Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
         "media"=>Str(c,"role")=="symbol"?36:Str(c,"role")=="art"?52:160, "range" or "search"=>152,
         _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
@@ -575,7 +575,8 @@ sealed partial class Reverb
                 }
                 if(type=="libraryBlank"){
                     var heights=list.Select(v=>Flag(v!,"blankSymbol")?Num(v!,"symbolHeight"):Str(v!,"kind")=="button"?30:Math.Max(16,Measure(v!,width)+2)).ToArray();
-                    y=Math.Max(0,(clip.Height-heights.Sum()-12*(list.Count-1))/2);
+                    int totalHeight=heights.Sum()+12*(list.Count-1);
+                    y=Flag(list[0]!,"channelBlank")?y+Math.Max(0,(280-totalHeight)/2):Math.Max(0,(clip.Height-totalHeight)/2);
                     // GDI includes horizontal overhang and line leading in
                     // Measure. Keep wrapped lines when the callout is present.
                     bool tray=Str(list[0]!,"blankIcon")=="tray";
@@ -723,6 +724,7 @@ sealed partial class Reverb
                         cells.Add((line,new(infoX,y,infoWidth,linesHeight),false));
                         y+=linesHeight+12;
                     }
+                    y+=4;
                     int buttonWidth=Math.Min(infoWidth-36,Math.Max(100,Natural(list[3]!)));
                     cells.Add((list[3]!,new(infoX,y,buttonWidth,28),false));
                     int offset=4;
@@ -732,11 +734,16 @@ sealed partial class Reverb
                     }
                     y+=40;
                     for(int index=offset;index<list.Count;index++) {
-                        int linesHeight=Math.Min(Measure(list[index]!,infoWidth)+4,(Num(list[index]!,"size")+6)*5);
-                        cells.Add((list[index]!,new(infoX,y,infoWidth,linesHeight),false));
+                        int span=infoWidth;
+                        if(Flag(list[index]!,"channelDescription")){
+                            y+=6;
+                            span=Math.Min(640,infoWidth);
+                        }
+                        int linesHeight=Math.Min(Measure(list[index]!,span)+4,(Num(list[index]!,"size")+6)*5);
+                        cells.Add((list[index]!,new(infoX,y,span,linesHeight),false));
                         y+=linesHeight+12;
                     }
-                    y=Math.Max(startY+artSide,y-12)+32;
+                    y=Math.Max(startY+artSide,y-12)+28;
                     continue;
                 }
                 // The module selector and tabs stay above the list's scroll viewport.
@@ -983,7 +990,7 @@ sealed partial class Reverb
                     if(Str(c,"kind")=="label" && list.Count==1)rh=Math.Max(rh,Measure(c,width));
                     else if(c["qr"]==null)rh=Math.Max(rh,Num(c,"size")+9);
                 }
-                int gap=numbered || video || login!="" && Str(c,"kind")=="segment"?0:queueRow||note!=null?12:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
+                int gap=Flag(c,"episodeCheck") || numbered || video || login!="" && Str(c,"kind")=="segment"?0:queueRow||note!=null?12:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
                 if(Flag(c,"cloudTitle") && widths.Length==2)widths[1]=Math.Max(50,widths[1]-5);
                 if(note!=null && list.Count>=3){widths[^2]=28;widths[^1]=16;}

@@ -9,6 +9,8 @@ function circlePath(x,y,r){
   return Array.from({length:33},(_,i)=>[x+r*Math.cos(i*Math.PI/16),y+r*Math.sin(i*Math.PI/16)]).flat();
 }
 const emptySymbols={
+  waveSlash:[[2,10,2,14],[6,10,6,17],[10,14,10,20],[14,18,14,19],[10,3,10,5],[14,5,14,9],[18,7,18,13],[22,10,22,14],[2,2,22,22]],
+  cloudError:[[6,19,4,18.7,2,17.6,1,15.5,1,13,2.3,11,4.5,10,5.5,7,8,5,11,4,14,4.5,16,6,17,8,20,8.9,22,11,23,14,22,17,20,18.5,18,19,6,19],[12,8,12,12.5],[12,15.5,12,15.6]],
   books:[[2,3,5,3,5,21,2,21,2,3],[8,3,11,3,11,21,8,21,8,3],[14,4,17,3,22,20,19,21,14,4]],
   tray:[[2,12,6,5,18,5,22,12,22,19,2,19,2,12,8,12,10,15,14,15,16,12,22,12]],
   plainClock:[circlePath(12,12,10),[12,5,12,12,17,15]],
@@ -286,7 +288,13 @@ function describe(el,kind){
   }
   if(has('queueStop'))item.queueStop=true;
   if(has('queueTitle')){item.wrap=true;item.queueLines=has('queueNext')?3:2;}
-  if(has('channelEpisode')){item.channelEpisode=true;icon=null;}
+  if(has('channelEpisode')){
+    item.channelEpisode=true;
+    if(el.parentNode.querySelector('.episodeCheck'))item.episodePick=true;
+    icon=null;
+  }
+  if(has('channelDescription')){item.channelDescription=true;item.size=Math.round(13*scale);item.muted=true;}
+  if(has('channelTime')){item.size=Math.round(12*scale);item.muted=true;}
   if(has('episodePlay')||has('noteJump'))item.episodePlay=true;
   if(has('noteJump'))item.noteJump=true;
   if(el.closest('.clipBody')){item.centered=true;item.wrap=true;}
@@ -535,7 +543,15 @@ function rows(el,out=[]){
   if(el.matches('.dropdown')&&!el.matches('.always')&&innerWidth>=960)return out;
   if(el.hidden||el.tagName==='DIALOG'||el.id==='notice')return out;
   const add=(type,cells)=>{if(cells.length)out.push({type,cells});};
-  if(el.matches('.libraryBlank'))add('libraryBlank',el.children.map(child=>describe(child)));
+  if(el.matches('.libraryBlank')){
+    const cells=el.children.map(child=>describe(child));
+    if(view==='detail'){
+      cells[0].channelBlank=true;
+      Object.assign(cells[1],{strong:false,muted:true,size:Math.round(12*palette().scale)});
+      cells[2].queueButton=true;
+    }
+    add('libraryBlank',cells);
+  }
   else if(el.matches('.musicResults'))add('musicResults',fields(el));
   else if(el.matches('.musicQueueHeader')){
     const cells=fields(el);
@@ -587,6 +603,7 @@ function rows(el,out=[]){
   }else if(el.matches('.summary') && el.parentNode===content && view==='detail'){
     const cells=fields(el);
     cells[0].radius=18;
+    cells[3].queueButton=true;
     cells[3].text=(cells[3].action==='subscribed'?'✓  ':'+  ')+cells[3].text;
     cells[1].wrap=cells[2].wrap=true;
     cells[1].size=Math.round(26*palette().scale);

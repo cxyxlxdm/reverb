@@ -526,11 +526,12 @@ class MediaCell(Gtk.Button):
             color('accent' if d['selected'] else 'ink',.13 if d['selected'] else .07)
             rounded(cr,0,0,w,h,7)
             cr.fill()
-        if 'order' not in d and not d.get('note') and not d.get('queueEpisode') and (d['picked'] or self.hover and role != 'tile' and not d['passive'] and not d.get('fitChoice') or role == 'action'):
+        if 'order' not in d and not d.get('note') and not d.get('queueEpisode') and (d['picked'] or self.hover and not d.get('episodePick') and role != 'tile' and not d['passive'] and not d.get('fitChoice') or role == 'action'):
             primary = d.get('primary')
             bg = 'fill' if primary else 'accent' if d['picked'] or role == 'action' else 'ink'
-            color(bg, 1 if primary else .12 if d['picked'] else .06 if role=='action' else .06*self.hover)
-            rounded(cr,0,1,w,h-2,10)
+            color(bg, 1 if primary else .11 if d.get('episodePick') else .12 if d['picked'] else .06 if role=='action' else .06*self.hover)
+            if d.get('episodePick'):rounded(cr,-10,2,w+10,h-4,10)
+            else:rounded(cr,0,1,w,h-2,10)
             cr.fill()
         if role=='sidebar':
             if d['selected']:

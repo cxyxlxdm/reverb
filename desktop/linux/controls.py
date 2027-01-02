@@ -895,7 +895,7 @@ class MainControls(Gtk.Overlay):
         k=c['kind']
         if c.get('categoryMenu'):return self.measure(c)[0]+28
         if c.get('previewToggle'):return 44
-        if c.get('episodeCheck'):return 26
+        if c.get('episodeCheck'):return 40
         if c.get('queueCover'):return 44
         if c.get('roomyCover'):return 54
         if c.get('big'):return 54
@@ -1125,7 +1125,8 @@ class MainControls(Gtk.Overlay):
             if t=='libraryBlank':
                 heights=[i['symbolHeight'] if i.get('blankSymbol') else 30 if i['kind']=='button' else
                          max(16,self.measure(i,width)[1]+2) for i in cells]
-                y=max(0,(self.vh-sum(heights)-12*(len(cells)-1))//2)
+                total=sum(heights)+12*(len(cells)-1)
+                y=y+max(0,(280-total)//2) if cells[0].get('channelBlank') else max(0,(self.vh-total)//2)
                 # SwiftUI centers the tray with a headline and an optional
                 # callout. Keep Pango's measured extra lines at larger scales.
                 tray=cells[0].get('blankIcon')=='tray'
@@ -1249,16 +1250,21 @@ class MainControls(Gtk.Overlay):
                     height=min(self.measure(cell,available)[1]+4,cell['size']*(5 if cell is title else 2))
                     self.items.append((cell,left,y,available,height))
                     y+=height+12
+                y+=4
                 button_width=min(available-36,max(100,self.natural(follow)))
                 self.items.append((follow,left,y,button_width,28))
                 if extra and extra[0].get('role')=='symbol':
                     self.items.append((extra.pop(0),left+button_width+8,y,28,28))
                 y+=40
                 for cell in extra:
-                    height=min(self.measure(cell,available)[1]+4,(cell['size']+6)*5)
-                    self.items.append((cell,left,y,available,height))
+                    span=available
+                    if cell.get("channelDescription"):
+                        y+=6
+                        span=min(640,available)
+                    height=min(self.measure(cell,span)[1]+4,(cell['size']+6)*5)
+                    self.items.append((cell,left,y,span,height))
                     y+=height+12
-                y=max(cover_top+side,y-12)+32
+                y=max(cover_top+side,y-12)+28
                 continue
             # Keep module tabs outside the scroll viewport, including in compact mode.
             if t in ('tabs','videoTabs','sectionMenu'):
@@ -1482,7 +1488,7 @@ class MainControls(Gtk.Overlay):
                 rh=row['loginHeight']
                 if c['kind']=='label' and len(cells)==1:rh=max(rh,self.measure(c,width)[1])
                 elif 'qr' not in c:rh=max(rh,c['size']+9)
-            gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 12 if manual or note else 5 if player else 16 if c.get('roomyCover') else 9
+            gap=0 if c.get("episodeCheck") or 'number' in c or c.get('video') or login and c['kind']=='segment' else 12 if manual or note else 5 if player else 16 if c.get('roomyCover') else 9
             avail=width-gap*(len(cells)-1)
             if c.get("video") and s.get("videoResults"):avail-=1
             if login and c['kind']=='segment':widths=self.picker_widths(cells,avail)
@@ -1919,6 +1925,9 @@ class MainControls(Gtk.Overlay):
                     switch:checked {{background:{spec['fill']};}}"""
         elif kind == 'check':
             css = f"checkbutton {{color:{fg};font-size:{item['size']}px;padding:0;}}"
+            if item.get("episodeCheck"):
+                css+=f"""checkbutton {{margin:2px 0;padding-left:10px;border-radius:10px 0 0 10px;}}
+                  checkbutton:checked {{background:alpha({spec['accent']},.11);}}"""
         if kind == "range":
             css = f"""scale {{padding:0 8px;background:{bg};min-height:16px;}}
               trough {{min-height:4px;}} highlight {{background:{spec["accent"]};}}

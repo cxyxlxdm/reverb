@@ -25,7 +25,7 @@ function decode(response) {
   return {url, text:new TextDecoder(encoding).decode(bytes)};
 }
 
-async function readFeed(source, response) {
+async function readFeed(source, response, allowEmpty=false) {
   const {url,text:xml} = decode(response);
   if (/<!DOCTYPE/i.test(xml)) throw Error('invalid');
   const doc = await readXML(xml);
@@ -35,7 +35,7 @@ async function readFeed(source, response) {
   const field = (node, tag) => children(node, tag)[0]?.textContent.trim().slice(0, 500) || '';
   const atom = root.localName === 'feed';
   const channel = atom ? root : children(root, 'channel')[0];
-  if (!channel) throw Error('invalid');
+  if (!channel || !atom && !/^(rss|rdf)$/i.test(root.localName)) throw Error('invalid');
   const address = (node, key) => {
     const el = children(node,key)[0];
     return webUrl(el?.getAttribute('url') || el?.getAttribute('href'),url);
@@ -60,8 +60,8 @@ async function readFeed(source, response) {
       summary:summary(item), transcript:address(item,'transcript'), chapters:address(item,'chapters')});
     if (episodes.length === 200) break;
   }
-  if (!episodes.length) throw Error('empty');
-  return {source, title: field(channel, 'title') || new URL(source).hostname,
+  if (!episodes.length && !allowEmpty) throw Error('empty');
+  return {source, fetchedAt:Date.now(), title: field(channel, 'title') || new URL(source).hostname,
     author: field(channel, 'author'), art:art(channel), summary:summary(channel), episodes};
 }
 

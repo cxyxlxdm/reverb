@@ -560,7 +560,13 @@
       if(stage==='channel-pick'){
         tab='library';showFeed(feed);
         tool('multi').click();
+        const field=$('#content input');
+        check(field.hidden,'channel-no-empty-search');
         $('.episode').click();
+        tool('episodeResults').click();
+        check(!field.hidden,'channel-reveal-search');
+        tool('episodeResults').click();
+        check(field.hidden && $('.episodeCheck').checked,'channel-preserve-picks');
         document.querySelectorAll('.episodeCheck')[2].click();
         await wait(()=>$('.episodeCheck')?.dataset.native==='check','native-checkbox');
         check(!$('.episodePlay')&&!$('.episodeFile')&&!sheet.open&&!audio,'no-row-actions');
@@ -572,6 +578,46 @@
         if(id==='downloads')check($('[data-action=eraseFile]'),'delete-download');
         if(id==='favorites')check($('[data-action=favoriteOff]'),'unfavorite');
       }
+    }else if(stage==='channel-empty'||stage==='channel-unavailable'){
+      const source='https://example.invalid/empty';
+      const show={source,title:'余音手记',author:'余音编辑部'};
+      const rss=body=>'<rss><channel><title>'+show.title+'</title><author>'+show.author+'</author>'+body+'</channel></rss>';
+      const unavailable='<html><channel/></html>';
+      let response=unavailable;
+      const offline=call;
+      call=async(op,data)=>{
+        if(op==='feed' && data===source)
+          return JSON.stringify({url:data,body:Buffer.from(await response).toString('base64')});
+        if(op==='save')return 'ok';
+        return offline(op,data);
+      };
+      state.feeds=[];state.history=[];current=null;updateControls();
+      await openFeed(show,true);
+      check(!state.feeds.length && detail.unavailable,'channel-invalid-subscription');
+      response=rss('');
+      const retry=()=>$('.libraryBlank [data-action=retryLyrics]').click();
+      retry();
+      await wait(()=>state.feeds.length===1 && !detail.unavailable,'channel-retry-subscribe');
+      check($('.libraryBlank').textContent.includes(t('feedEmpty')),'channel-valid-empty');
+      response=rss('<item><title>清晨</title><enclosure url="https://example.invalid/offline.wav" type="audio/wav"/></item>');
+      retry();
+      await wait(()=>$('.episode'),'channel-recovered');
+      const saved=state.feeds[0];
+      for(response of [unavailable,rss('')]){
+        await openFeed(show,false,true);
+        check(state.feeds[0]===saved && $('.episode') && $('.channelOffline'),'channel-retain-cache');
+      }
+      let release;
+      response=new Promise(resolve=>{release=resolve;});
+      const late=openFeed(show,false,true);
+      library('favorites');
+      release(rss(''));
+      await late;
+      check(view==='library' && !$('.summary'),'channel-ignore-late');
+      state.feeds=[];
+      response=stage==='channel-empty'?rss(''):unavailable;
+      await openFeed(show);
+      check($('.libraryBlank').textContent.includes(t(stage==='channel-empty'?'feedEmpty':'feedUnavailable')),'channel-result');
     }else if(stage==='channel-detail'){
       const feed={source:'https://example.invalid/feed',title:'余音手记',author:'余音编辑部',
         summary:'从一段声音开始，听见日常里的细节。每一期节目分享一次录音背后的故事。',

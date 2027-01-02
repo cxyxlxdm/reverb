@@ -149,8 +149,11 @@ function selectableEpisodes(entries,parent=content,search=null) {
     previousTools=Array.from(tools.children);
     selecting=true;
     wasHidden=filter.hidden;
-    filter.hidden=false;
-    tools.replaceChildren(count,...(compact?[]:[all,submit]),done);
+    // Channel search is optional. Entering selection must not open a blank
+    // editor or clear a query the user already typed.
+    if(!search)filter.hidden=false;
+    const toggle=previousTools.find(item=>item.dataset.action==='episodeResults');
+    tools.replaceChildren(...(toggle?[toggle]:[]),count,...(compact?[]:[all,submit]),done);
     render();
   });
   // Long translations and larger type use the Mac compact count menu.

@@ -216,6 +216,24 @@ sealed partial class Reverb
         }
     }
 
+    sealed class EpisodeCheck : CheckBox
+    {
+        public Color Accent;
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            base.OnPaintBackground(e);
+            float unit=DeviceDpi/96f;
+            if(!Checked)return;
+            var g=e.Graphics;
+            var saved=g.Save();
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var path=MediaCell.Round(0,2*unit,Width+10*unit,Height-4*unit,10*unit);
+            using var tint=new SolidBrush(Color.FromArgb(28,Accent));
+            g.FillPath(tint,path);
+            g.Restore(saved);
+        }
+    }
+
     sealed class ToggleSwitch : CheckBox
     {
         public Color Accent;
@@ -294,7 +312,7 @@ sealed partial class Reverb
         } else if (kind == "label") {
             widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "check") {
-            widget = spec.TryGetProperty("toggleSwitch",out _) ? new ToggleSwitch() : new CheckBox { UseMnemonic=false };
+            widget = spec.TryGetProperty("toggleSwitch",out _) ? new ToggleSwitch() : spec.TryGetProperty("episodeCheck",out _) ? new EpisodeCheck() : new CheckBox { UseMnemonic=false };
         } else if (kind == "search") {
             bool loginInput=spec.TryGetProperty("sms",out _);
             TextBox editor=loginInput || spec.TryGetProperty("inSearch",out _)
@@ -502,6 +520,10 @@ sealed partial class Reverb
                         if (check is ToggleSwitch toggle) {
                             toggle.Accent=Palette("fill");
                             toggle.QueueStop=item.TryGetProperty("queueStop",out _);
+                        }
+                        if(check is EpisodeCheck episode){
+                            episode.Accent=Palette("accent");
+                            episode.Padding=new Padding((int)(10*episode.DeviceDpi/96f),0,0,0);
                         }
                         check.Text=TextOf("text");
                         check.Checked=item.GetProperty("checked").GetBoolean();

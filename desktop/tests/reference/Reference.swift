@@ -12,6 +12,7 @@ enum Reference {
                             (22000, "切换曲目后仍会停留在歌词页"), (28000, "即将自动播放下一首")]
     static var musicTab = 0
     static var codeEntry = false
+    static var pinned = false
     static var query = ""
     static var results: [Episode] = []
     static var tags: [NeteaseSource.Category]?
@@ -286,6 +287,34 @@ enum Reference {
             env.player.offlineManualQueue(source, extra: extra, stop: stop)
             // Exclude the native window toolbar, as for other sheet bodies.
             try capture(stop ? "queue-stop" : "queue-sheet", QueueList(onOpenChannel: { _ in }), 480, 484)
+        }
+
+        // Reset library mutations from earlier pages before capturing a channel.
+        for i in [3,2,1] { env.downloads.remove(items[i].id) }
+        let preview = Podcast(id: "offline", title: feed.title, author: "余音编辑部", artworkUrl: "",
+                              feedUrl: "https://example.invalid/feed",
+                              description: "从一段声音开始，听见日常里的细节。每一期节目分享一次录音背后的故事。")
+        let empty = Podcast(id: "empty", title: feed.title, author: "余音编辑部", artworkUrl: "",
+                            feedUrl: "https://example.invalid/empty")
+        for (os, width, height) in sizes {
+            try capture(os + "-channel-empty", PodcastDetailView(offline: empty, items: []), width, height)
+            try capture(os + "-channel-unavailable", PodcastDetailView(offline: empty, items: [], unavailable: true), width, height)
+            try capture(os + "-channel-pick", PodcastDetailView(offline: feed, items: items, picking: true), width, height)
+        }
+        pinned = true
+        env.subscriptions.addAll([preview])
+        env.listenStats.merge([ChannelListen(key: preview.feedUrl, title: preview.title, artworkUrl: "",
+                                              feedUrl: preview.feedUrl, perDevice: ["fixture":3720000])])
+        let channelItems = source.enumerated().map { i, episode -> Episode in
+            var e = episode
+            e.feedUrl = preview.feedUrl
+            e.pubDate = ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: 1787616000-Double(i)*604800))
+            return e
+        }
+        env.player.offlinePlayback(channelItems[2], at: 0)
+        for item in channelItems[1...2] { env.history.markPlayed(item.id, true) }
+        for (os, width, height) in sizes {
+            try capture(os + "-channel-detail", PodcastDetailView(offline: preview, items: channelItems), width, height-84)
         }
     }
 }

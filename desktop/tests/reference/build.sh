@@ -17,6 +17,58 @@ extension InboxStore {
     }
 }
 SWIFT
+# Capture the shipped channel view without requesting a feed. The compact
+# pin is the Mac fix from 91beea75. Only the disposable copy needs this
+# fallback until NavigationPins.swift itself contains ChannelPinButton.
+channel="$src/UI/PodcastDetailView.swift"
+sed -i '' '
+/^        \.task(id: podcast.id) { await load() }$/d
+s/NavigationPin(route: .channel(display.id))/ChannelPinButton(pinned: Reference.pinned, accent: accent, action: {})/
+' "$channel"
+if grep -q 'task(id: podcast.id)' "$channel"; then exit 1; fi
+grep -q 'ChannelPinButton(pinned: Reference' "$channel"
+if ! grep -q 'struct ChannelPinButton:' "$src/UI/NavigationPins.swift"; then
+cat >>"$channel" <<'SWIFT'
+
+struct ChannelPinButton: View {
+    let pinned: Bool
+    let accent: Color
+    let action: () -> Void
+
+    var body: some View {
+        let hint = pinned ? Text("移出导航") : Text("固定到主导航")
+        Button(action: action) {
+            Image(systemName: pinned ? "pin.fill" : "pin")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(pinned ? accent : Color.secondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .help(hint)
+        .accessibilityLabel(hint)
+        .accessibilityAddTraits(pinned ? .isSelected : [])
+    }
+}
+SWIFT
+fi
+cat >>"$channel" <<'SWIFT'
+
+extension PodcastDetailView {
+    @MainActor init(offline podcast: Podcast, items: [Episode], picking: Bool = false, unavailable: Bool = false) {
+        self.init(podcast: podcast)
+        _episodes = State(initialValue: items)
+        _sourceUnavailable = State(initialValue: unavailable)
+        let batch = EpisodeSelection()
+        if picking {
+            batch.selecting = true
+            batch.picked = [items[0].id, items[2].id]
+        }
+        _selection = StateObject(wrappedValue: batch)
+    }
+}
+SWIFT
 cat >>"$src/UI/NoteReplay.swift" <<'SWIFT'
 
 extension NoteReplaySheet {

@@ -533,9 +533,9 @@ sealed partial class Reverb
                 using var fillFit=new SolidBrush(Flag("selected")?Color.FromArgb(33,accent):Color.FromArgb(18,ink));
                 g.FillPath(fillFit,capsuleFit);
             }
-            if (!Flag("note") && !Flag("queueEpisode") && (highlight>0 && role!="tile" && !Flag("passive") && !Flag("fitChoice") || Flag("picked") || role=="action")) {
-                using var path=Round(0,1,w,h-2,10);
-                using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("picked")?30:role=="action"?15:(int)(15*highlight),
+            if (!Flag("note") && !Flag("queueEpisode") && (highlight>0 && !Flag("episodePick") && role!="tile" && !Flag("passive") && !Flag("fitChoice") || Flag("picked") || role=="action")) {
+                using var path=Flag("episodePick")?Round(-10,2,w+10,h-4,10):Round(0,1,w,h-2,10);
+                using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("episodePick")?28:Flag("picked")?30:role=="action"?15:(int)(15*highlight),
                     Flag("primary") ? solid : Flag("picked") || role=="action" ? accent : ink));
                 g.FillPath(bg,path);
             }

@@ -169,6 +169,7 @@
   "videoSource": "B 站",
   "moreVideos": "加载更多视频",
   "showResults": "节目",
+  "feedCached": "离线内容 · 上次更新 %@",
   "listenedTime": "已收听 %@",
   "episodeHours": "%lld 小时 %lld 分",
   "episodeMinutes": "%lld 分钟",

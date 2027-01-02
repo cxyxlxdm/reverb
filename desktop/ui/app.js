@@ -5,7 +5,7 @@ let genre='0', query='', lastList=[];
 const guide = {guide:true,title:'Reverb',media:'guide',show:'Reverb'};
 const fetchText = async url => decode(await call('feed',url)).text;
 const fetchData = async url => JSON.parse(await fetchText(url));
-const getFeed = async url => readFeed(url,await call('feed',url));
+const getFeed = async (url,allowEmpty=false) => readFeed(url,await call('feed',url),allowEmpty);
 function unique(list,field) {
   return Array.from(new Map(list.filter(e=>e[field]).map(e=>[e[field],e])).values());
 }
@@ -96,6 +96,9 @@ function discover(term=query) {
     render(term?unique([...localShows,...shows],'source'):shows,unique([...localEpisodes,...items],'media'));
   }).catch(()=>{if (generation===request) notice('network');}).finally(()=>title.classList.remove('loading'));
 }
+// A failed refresh leaves the last playable list intact. Only its timestamp
+// belongs to the saved feed. A transient fetch failure is local to this view.
+const staleFeeds=new WeakSet();
 async function openFeed(show,add=false,refresh=false) {
   const source=webUrl(show.source);
   if (!source || !state.consent) return notice('invalid');
@@ -103,18 +106,30 @@ async function openFeed(show,add=false,refresh=false) {
   if (existing && existing.episodes.length && !refresh) return showFeed(existing);
   const request=++generation;
   notice('loading');
-  try {
-    const feed=await getFeed(source);
-    if (request!==generation) return;
-    feed.art ||= show.art;
-    if (existing) {
-      const index=state.feeds.findIndex(f=>f.source===source);
-      if (index!==-1) {feed.navId=state.feeds[index].navId;feed.playMode=state.feeds[index].playMode;state.feeds[index]=feed;}
-    }
-    else if (add) state.feeds.unshift(feed);
-    if (existing || add) save();
-    showFeed(feed);
-  } catch { if (request===generation) notice('network'); }
+  const cached=existing?.episodes.length?existing:show.episodes?.length?show:null;
+  let feed;
+  try {feed=await getFeed(source,true);} catch { /* Render a retryable failure below. */ }
+  if(request!==generation || !state.consent)return;
+  const index=state.feeds.findIndex(f=>f.source===source);
+  const saved=state.feeds[index];
+  if(!feed?.episodes.length && cached){
+    const last=saved?.episodes.length?saved:cached;
+    staleFeeds.add(last);
+    return showFeed(last);
+  }
+  if(!feed){
+    // Never subscribe to a malformed feed. Retry should repeat the original action.
+    return showFeed({source,title:show.title||new URL(source).hostname,author:show.author||'',
+      art:show.art||'',episodes:[],unavailable:true,subscribeOnRetry:add});
+  }
+  feed.art ||= show.art;
+  if(saved){
+    feed.navId=saved.navId;
+    feed.playMode=saved.playMode;
+    state.feeds[index]=feed;
+  }else if(add)state.feeds.unshift(feed);
+  if(saved || add)save();
+  showFeed(feed);
 }
 function subscribe(address,refresh=false) {
   return openFeed({source:address},true,refresh);
@@ -206,7 +221,8 @@ function showFeed(feed) {
   filter.hidden=true;
   const list=node('div');
   entries.channel=feed;
-  const tools=[action('refresh','refresh',()=>openFeed(feed,false,true)),action('shareImage','share',()=>sharePoster(feed))];
+  const retry=()=>openFeed(feed,!!feed.subscribeOnRetry,true);
+  const tools=[action('refresh','refresh',retry),action('shareImage','share',()=>sharePoster(feed))];
   if(entries.length)tools.push(action('episodeResults','search',()=>{
     filter.hidden=!filter.hidden;
     if(filter.hidden){filter.value='';filter.oninput();}
@@ -216,6 +232,7 @@ function showFeed(feed) {
   const summary=node('div','','summary');
   const meta=node('div');
   const follow=command(subscribed?'subscribed':'subscribe',()=>{
+    if(feed.unavailable && !subscribed)return openFeed(feed,true,true);
     if (subscribed) {
       removePinnedRoute(subscribed.navId,Object.keys(state.prefs.layouts));
       state.feeds=state.feeds.filter(f=>f.source!==feed.source);
@@ -223,18 +240,25 @@ function showFeed(feed) {
     else state.feeds.unshift(feed);
     save();
     showFeed(feed);
-  },subscribed?'primary':'soft');
+  },'primary');
   if (subscribed) label(follow,'remove');
   meta.append(node('h1',feed.title),node('small',feed.author||'', 'channelAuthor'),
     subscribed?row(follow,channelPin(subscribed)):row(follow));
   follow.prepend(glyph(subscribed?'check':'plus'));
   const ms=listenedMs(state.listenStats.find(c=>c.key===feed.source));
-  if (ms>=1000) meta.append(node('small',t('listenedTime').replace('%@',episodeDuration(ms/1000))));
-  if (feed.summary) meta.append(node('p',feed.summary));
+  if (ms>=1000) meta.append(node('small',t('listenedTime').replace('%@',episodeDuration(ms/1000)),'channelTime'));
+  if (feed.summary) meta.append(node('p',feed.summary,'channelDescription'));
   summary.append(artwork(feed),meta);
   content.append(summary);
+  if(staleFeeds.has(feed)){
+    const timestamp=new Date(feed.fetchedAt);
+    const caption=Number.isFinite(timestamp.getTime())?
+      t('feedCached').replace('%@',timestamp.toLocaleString(locales[locale],{dateStyle:'short',timeStyle:'short'})):t('feedOffline');
+    content.append(node('small',caption,'channelOffline'));
+  }
   if(!entries.length){
-    content.append(node('p',t('emptyList')),command('refresh',()=>openFeed(feed,false,true)));
+    libraryBlank(feed.unavailable?'cloudError':'waveSlash',feed.unavailable?'feedUnavailable':'feedEmpty',
+      command('retryLyrics',retry,'soft'));
     return;
   }
   const heading=row(node('h2',t('episodeResults'),'episodeHeading'),filter);
