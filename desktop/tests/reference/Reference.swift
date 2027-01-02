@@ -11,6 +11,7 @@ enum Reference {
                             (9000, "时间标记支持毫秒精度"), (15000, "暂停时高亮会留在当前行"),
                             (22000, "切换曲目后仍会停留在歌词页"), (28000, "即将自动播放下一首")]
     static var musicTab = 0
+    static var codeEntry = false
     static var query = ""
     static var results: [Episode] = []
     static var tags: [NeteaseSource.Category]?
@@ -145,7 +146,11 @@ enum Reference {
         let lists = ["通勤 · 清晨的第一班车", "专注 · 午后书房", "晚安 · 安静的夜航"]
         for song in songs.prefix(3).reversed() { MusicShelf.shared.record(song) }
         try capture("music-login", NeteaseLoginView(), 360, 400)
+        try capture("bili-login", BilibiliFollowSheet(offlineQR: "https://example.invalid/preview/3"), 420, 440)
         try capture("bili-sms", BilibiliFollowSheet(offlineVideos: videos, sms: true), 420, 440)
+        codeEntry = true
+        try capture("bili-code", BilibiliFollowSheet(offlineVideos: videos, sms: true), 420, 440)
+        codeEntry = false
         let sizes = [("linux", 1240, 808), ("windows", 994, 638)]
         for (os, width, height) in sizes {
             try capture(os + "-bilibili", BilibiliFollowSheet(offlineVideos: videos), width-209, height)

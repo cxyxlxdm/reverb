@@ -723,12 +723,14 @@
         await wait(()=>entry()?.maxLength===6||$('.smsLogin p')?.textContent===t('smsFailure'),'sms-response');
         check(sent===2,'sms-sent');
         const now=Date.now;
-        check($('.smsLogin [data-action=smsResend]').disabled,'resend-delay');
+        check($('.smsLogin [data-action=smsResend]').disabled && $('.smsLogin [data-action=smsRestart]').hidden,'resend-delay');
+        check(entry().placeholder===t('smsDigits') && entry().getAttribute('aria-label')===t('smsDigits'),'code-label');
         click('smsResend');
         check(sent===2 && entry()?.maxLength===6,'no-duplicate');
         Date.now=()=>now()+61000;
         try{
           await wait(()=>!$('.smsLogin [data-action=smsResend]').disabled,'resend-enabled');
+          check(!$('.smsLogin [data-action=smsRestart]').hidden,'restart-after-delay');
           click('smsResend');
         }finally{Date.now=now;}
         await wait(()=>sent===3 && entry()?.maxLength===6,'resend');

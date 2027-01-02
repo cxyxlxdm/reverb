@@ -133,6 +133,7 @@ function smsLogin(after){
       message.textContent=t(hint)+' (86005)';
       pane.append(command('scanCode',()=>{if(visible())signIn(provider,after);},'primary'));
     }else message.textContent=code ? t('smsRejected')+' ('+code[1]+')' : t(key);
+    restart.textContent=t('smsRestart');
     restart.hidden=false;
   }
   async function requestCode(){
@@ -195,21 +196,22 @@ function smsLogin(after){
         await requestCode();
       }catch{if(visible())fail('qrFailed');}
     }
-    restart.hidden=!code;
+    restart.hidden=true;
     message.textContent=code?'':t('smsHint');
     // Keep the region code and full accessible name when the cue disappears on focus.
-    if(!code)field.placeholder=t('smsNumber');
+    field.placeholder=code?caption:t('smsNumber');
     const resend=command('smsResend',()=>{
       if(visible()&&!busy&&phone&&Date.now()>=resendAt)requestCode();
     },'soft');
-    const input=row(node('span',code?caption:'+86'),field);
-    if(code)pane.replaceChildren(node('small',t('smsSent')),input,group(resend,next));
-    else pane.replaceChildren(input,next);
+    if(code)pane.replaceChildren(node('small',t('smsSent')),field,group(resend,next));
+    else pane.replaceChildren(row(node('span','+86'),field),next);
     function tick(){
       if(!visible()||!resend.isConnected)return;
       const remaining=Math.ceil((resendAt-Date.now())/1000);
       resend.disabled=busy||remaining>0;
-      resend.textContent=t('smsResend')+(remaining>0?' ('+remaining+')':'');
+      restart.hidden=remaining>0;
+      if(!restart.hidden)restart.textContent=t('goBack');
+      resend.textContent=t('smsResend')+(remaining>0?' ('+remaining+'s)':'');
       if(remaining>0)countdown=setTimeout(tick,1000);
     }
     if(code)tick();

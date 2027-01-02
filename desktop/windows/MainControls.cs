@@ -296,9 +296,9 @@ sealed partial class Reverb
         } else if (kind == "check") {
             widget = spec.TryGetProperty("toggleSwitch",out _) ? new ToggleSwitch() : new CheckBox { UseMnemonic=false };
         } else if (kind == "search") {
-            bool phone=spec.TryGetProperty("sms",out _) && spec.GetProperty("limit").GetInt32()==11;
-            TextBox editor=phone || spec.TryGetProperty("inSearch",out _)
-                ? new SiteSearchBox(phone || spec.TryGetProperty("action",out var searchAction) && searchAction.GetString()=="radioSearch") : new TextBox();
+            bool loginInput=spec.TryGetProperty("sms",out _);
+            TextBox editor=loginInput || spec.TryGetProperty("inSearch",out _)
+                ? new SiteSearchBox(loginInput || spec.TryGetProperty("action",out var searchAction) && searchAction.GetString()=="radioSearch") : new TextBox();
             if(spec.TryGetProperty("stationField",out _))editor.TextAlign=HorizontalAlignment.Right;
             editor.Multiline=spec.GetProperty("multi").GetBoolean();
             editor.UseSystemPasswordChar=spec.TryGetProperty("secret",out var secret) && secret.GetBoolean();
@@ -488,12 +488,12 @@ sealed partial class Reverb
                     case PictureBox picture:
                         var source=item.TryGetProperty("qr",out var matrix)?matrix:item.GetProperty("poster");
                         int side=source.ValueKind==JsonValueKind.Array?Math.Min(width,Px(Read("full"))):0;
-                        bool whiteSheet=item.TryGetProperty("whiteSheet",out _);
-                        string key=side+":"+whiteSheet+":"+source.GetRawText();
+                        int qrInset=item.TryGetProperty("qrInset",out _)?Px(Read("qrInset")):0;
+                        string key=side+":"+qrInset+":"+source.GetRawText();
                         if (picture.Tag as string != key) {
                             picture.Image?.Dispose();
                             picture.SizeMode=side>0?PictureBoxSizeMode.CenterImage:PictureBoxSizeMode.Zoom;
-                            picture.Image=PaintPicture(source,side,whiteSheet);
+                            picture.Image=PaintPicture(source,side,qrInset);
                             picture.Tag=key;
                         }
                         SetClippedBounds();

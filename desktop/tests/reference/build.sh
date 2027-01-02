@@ -33,8 +33,8 @@ cat >>"$src/UI/TimeBudget.swift" <<'SWIFT'
 
 @MainActor func referenceBudget() -> some View { TimeBudgetSheet() }
 SWIFT
-# Preload the guest list before the view appears. Rendering the SMS picker
-# directly avoids mounting the QR pane, which would request a live login.
+# Only render preloaded guest views. Remove both QR tasks in the disposable
+# copy before mounting the pane, including the poll triggered by a test key.
 # Resolve loginDialog inside body, after SwiftUI installs its environment.
 bili="$src/UI/BilibiliFollowSheet.swift"
 sed -i '' 's/^        if let profile {$/        if !embedded { loginDialog } else if let profile {/' "$bili"
@@ -42,12 +42,29 @@ grep -q 'if !embedded { loginDialog }' "$bili"
 # Do not start the profile request. Use the actual profile view with two offline rows.
 sed -i '' '/^                \.task(id: profile.mid) { await openUp(profile) }$/d' "$bili"
 if grep -Fq '.task(id: profile.mid)' "$bili"; then exit 1; fi
+sed -i '' '
+/^        \.task(id: qrRefresh) {$/,/^        }$/d
+/^        \.task(id: qr?.qrcodeKey) { await pollLoop() }$/d
+' "$bili"
+if grep -Eq 'qrcodeGenerate|task.*pollLoop' "$bili"; then exit 1; fi
+sms="$src/UI/SmsLoginView.swift"
+sed -i '' '
+s/@State private var captchaKey = ""/@State private var captchaKey = Reference.codeEntry ? "offline" : ""/
+s/@State private var remaining = 0/@State private var remaining = Reference.codeEntry ? 60 : 0/
+' "$sms"
+grep -q 'captchaKey = Reference.codeEntry' "$sms"
 cat >>"$bili" <<'SWIFT'
 
 extension BilibiliFollowSheet {
     init(offlineCreator: BiliUser, uploads: [Episode]) {
         self.init(embedded: true, profile: offlineCreator)
         _upVideos = State(initialValue: uploads)
+    }
+    init(offlineQR: String) {
+        self.init(embedded: false)
+        _loginMode = State(initialValue: .qr)
+        _qr = State(initialValue: QrLogin(url: offlineQR, qrcodeKey: "offline"))
+        _qrMessage = State(initialValue: "离线样例 · 无法登录")
     }
     init(offlineVideos: [Episode], sms: Bool = false, search: String = "") {
         self.init(embedded: !sms)

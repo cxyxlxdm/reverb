@@ -102,9 +102,9 @@ def paint_picture(ctx, item, w, h, artwork):
         # round shared edges only once, also for a partially scrolled QR.
         h = item.get('full', h)
         ctx.translate(0, -item.get('offset', 0))
-        border = 1 if item.get('whiteSheet') else 4
+        border = 1 if item.get('qrInset') else 4
         modules = len(rows)+2*border
-        size = min(w, h)-(2 if border==1 else 0)
+        size = min(w, h)-2*item.get('qrInset', 0)
         if 'kind' not in item:  # printed poster
             size = max(1, size//modules)*modules
         edges = [(i*size+modules//2)//modules for i in range(border, modules-border+1)]
@@ -899,7 +899,7 @@ class MainControls(Gtk.Overlay):
         if c.get('queueCover'):return 44
         if c.get('roomyCover'):return 54
         if c.get('big'):return 54
-        if c.get('action') in ('smsSubmit','smsResend'):return max(80,self.measure(c)[0]+24)
+        if c.get('action') in ('smsSubmit','smsResend'):return max(50,self.measure(c)[0]+24)
         if c.get('role')=='art':return 52
         if c.get('role') in ('source','scan'):return self.measure(c)[0]+24
         if k=='media':return 36 if c['role']=='symbol' else 160
@@ -1489,13 +1489,15 @@ class MainControls(Gtk.Overlay):
             if t=='single':
                 widths=[rh if c.get('role')=='art' else (rh*3//4 if sharing else 300) if c['kind']=='picture' else width]
                 if c.get('centered') and c['kind']=='button':
-                    widths=[min(width,max(64,self.natural(c)+5) if c['action']=='smsNext' else max(120,self.natural(c)+20))]
+                    widths=[min(width,max(64,self.natural(c)+5) if c['action'] in ('smsNext','qrRefresh') else max(120,self.natural(c)+20))]
                 if 'qr' in c:widths=[rh]
                 if sharing and c['kind']=='check':widths=[min(width,self.measure(c)[0]+78)]
             elif t!='center':
                 flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
                 if c.get('role')=='symbol' and len(cells)>1 and cells[1]['kind']!='media':flex=1
                 widths[flex]=max(30,widths[flex]+avail-sum(widths))
+            if c.get('secret'):widths=[max(1,width-32)]
+            if c.get('cloudTitle'):rh=max(rh,self.measure(c,widths[0])[1]+2)
             if row.get('phone'):
                 prefix=self.measure(c)[0]+2
                 widths=[prefix,max(1,avail-prefix-32)]
@@ -1519,6 +1521,7 @@ class MainControls(Gtk.Overlay):
             left=x+((avail-sum(widths))//2 if t in ('center','single') or row.get('phone') else 0)
             for i,(cell,cw) in enumerate(zip(cells,widths)):
                 ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') else rh
+                if c.get('cloudTitle') and i>0:ch=min(ch,max(24,cell['size']+9))
                 rule=list_divider(cell)
                 cy=y+(rh-ch)//2-(3 if cell.get("loginTitle") else 1 if cell.get("cloudTitle") else 0)
                 self.items.append((cell,left,cy,cw,ch-int(rule)))
@@ -1676,9 +1679,9 @@ class MainControls(Gtk.Overlay):
             if item.get("sms"):
                 widget.set_input_purpose(Gtk.InputPurpose.DIGITS)
                 widget.set_visibility(not item.get("secret"))
-                if item["placeholder"] and not item.get("secret"):
+                if item["placeholder"]:
                     # GtkEntry suppresses its own cue on focus, including the initial focus.
-                    def phone_hint(entry,cr):
+                    def login_hint(entry,cr):
                         if not entry.has_focus() or entry.get_text() or entry.get_layout().get_text():
                             return False
                         layout=entry.create_pango_layout(entry.get_placeholder_text())
@@ -1688,7 +1691,7 @@ class MainControls(Gtk.Overlay):
                         cr.move_to(x+2,y)
                         PangoCairo.show_layout(cr,layout)
                         return False
-                    widget.connect_after("draw",phone_hint)
+                    widget.connect_after("draw",login_hint)
             widget.set_width_chars(1)
             if item.get('stationField'):widget.set_alignment(1)
             elif not item.get('inSearch'):

@@ -12,6 +12,26 @@ layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py'))
 
 
 class LayoutChecks(unittest.TestCase):
+    def test_bili_qr_and_sms_code_have_distinct_content(self):
+        panel = np.full((440, 420, 3), 255, dtype=np.int16)
+        panel[18:30, 16:110] = 34
+        panel[85:97, 130:290] = 112
+        panel[132:336, 108:312] = 0
+        panel[371:381, 164:256] = 145
+        panel[402:414, 177:243] = 34
+        m = layout['measure'](panel, 'bili-login')
+        self.assertEqual((m['qrX'], m['qrY'], m['qrSize'], m['refreshTop']), (210, 234, 204, 402))
+        panel[72:] = 255
+        panel[193:206, 164:255] = 34
+        panel[226:236, 150:270] = 142
+        panel[[252, 277], 32:389] = 228
+        panel[298:310, 131:215] = 95
+        m = layout['measure'](panel, 'bili-code')
+        self.assertEqual((m['codeTitle'], m['sentTop'], m['codeCenter'], m['resendTop']), (193, 226, 265, 298))
+        panel[277] = 255
+        with self.assertRaises(ValueError):
+            layout['measure'](panel, 'bili-code')
+
     def test_login_code_and_independent_labels(self):
         panel = np.full((400, 360, 3), 255, dtype=np.int16)
         panel[26:39, 20:111] = 34

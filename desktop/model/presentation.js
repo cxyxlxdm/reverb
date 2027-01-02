@@ -814,7 +814,8 @@ function renderNative(){
     const sms=!!panel.querySelector('.smsLogin');
     frame.login=sms?'sms':panel.querySelector('.qrLogin').dataset.provider;
     const cloud=frame.login==='netease';
-    const code=cloud && body.some(row=>row.cells[0].qr);
+    const hasQR=body.some(row=>row.cells[0].qr);
+    const codeEntry=sms && body.some(row=>row.cells[0].secret);
     // BilibiliFollowSheet uses one stable frame for both modes. NetEase has no picker.
     frame.loginHeight=cloud?400:440;
     frame.phoneEntry=sms && body.some(row=>row.cells[0].action==='smsNext');
@@ -825,12 +826,12 @@ function renderNative(){
       if(picker)row.cells.forEach(segment);
       const heading=row.cells.some(v=>v.action==='close'||v.action==='cancel');
       if(heading && cloud){
-        c.cloudTitle=true;
+        c.cloudTitle=c.wrap=true;
         row.cells.at(-1).queueButton=true;
       }
       // On a white sheet the surrounding whitespace is also part of the
       // quiet zone. On dark sheets keep all four modules inside the image.
-      if(code && c.qr && frame.panel==='#ffffff')c.whiteSheet=true;
+      if(c.qr && frame.panel==='#ffffff')c.qrInset=cloud?1:11;
       if(heading && !cloud){
         c.loginTitle=true;
         const close=row.cells.find(v=>v.action==='close'||v.action==='cancel');
@@ -844,10 +845,25 @@ function renderNative(){
       if(sms && row.cells.some(v=>v.sms && !v.secret))row.phone=true;
       row.loginHeight=c.qr?240:heading&&!cloud?20:picker?24:heading?24:row.type==='single'&&c.kind==='label'?16:28;
       row.loginGap=i===body.length-1?0:heading&&!cloud?6:heading||picker?12:cloud?16:sms?14:10;
-      if(code){
+      if(hasQR && !cloud && row.loginContent){
+        if(row.loginGap)row.loginGap=14;
+        if(c.action==='qrRefresh'){
+          c.queueButton=true;
+          c.primary=false;
+          row.loginHeight=24;
+        }
+      }
+      if(hasQR && cloud){
         if(heading)row.loginGap=15;
         if(c.qr)row.loginGap=13;
         if(c.scanHint && row.loginGap)row.loginGap=14;
+      }
+      if(codeEntry && row.loginContent){
+        if(c.secret)row.loginHeight=26;
+        if(c.action==='smsResend'){
+          c.queueButton=true;
+          row.loginHeight=24;
+        }
       }
       if(frame.phoneEntry && row.loginContent){
         if(i===contentStart)row.loginGap=12;

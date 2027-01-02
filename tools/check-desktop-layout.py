@@ -14,8 +14,8 @@ from PIL import Image
 
 SYSTEMS = ('ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2025', 'windows-11-arm')
 SETTINGS = ('preferences', 'about', 'licenses')
-PANELS = ('music-login', 'bili-sms', 'fit-time', 'music-queue', 'radio-edit', 'notes-pick', 'queue-sheet', 'queue-stop')
-PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-login', 'netease', 'music-home', 'stats-channel', 'fit-time',
+PANELS = ('music-login', 'bili-login', 'bili-code', 'bili-sms', 'fit-time', 'music-queue', 'radio-edit', 'notes-pick', 'queue-sheet', 'queue-stop')
+PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-login', 'bili-sms', 'bili-code', 'music-login', 'netease', 'music-home', 'stats-channel', 'fit-time',
          'bili-search', 'bili-uploads', 'music-recommended', 'music-cloud', 'music-genres', 'music-audius', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
          'modes', 'lyrics', 'playback-bar', 'notes-marks', 'radio-home', 'radio-search', 'radio-edit',
@@ -57,6 +57,8 @@ def contents(screen, reference, key, linux):
             raise ValueError('unexpected queue dimensions')
         x, y = pad + (width-w)//2, pad + (height-540)//2 + 56
     elif key in PANELS:
+        if key in ('bili-login', 'bili-code', 'bili-sms') and (w, h) != (420, 440):
+            raise ValueError('unexpected Bilibili login dimensions')
         if key == 'music-login' and (w, h) != (360, 400):
             raise ValueError('unexpected login dimensions')
         x, y = pad + (width-w)//2, pad + (height-h)//2
@@ -138,15 +140,31 @@ def measure(image, key):
         ink = image.max(axis=2) < 140
         return {name: top(y, y+36, 28, 119)
                 for name, y in [('scenes', 10), ('appearance', 238), ('content', 500)]}
-    if key == 'music-login':
+    if key in ('music-login', 'bili-login'):
         ink = np.abs(image-image[22, 200]).max(axis=2) > 40
-        ys, xs = np.nonzero(image[52:312, 56:304].max(axis=2) < 60)
+        bili = key == 'bili-login'
+        y0, y1 = (110, 355) if bili else (52, 312)
+        x0 = w//2-124
+        ys, xs = np.nonzero(image[y0:y1, x0:x0+248].max(axis=2) < 60)
         if not len(xs) or np.ptp(xs) < 143 or np.ptp(xs) != np.ptp(ys):
             raise ValueError('missing or clipped login QR')
-        return dict(loginTitle=top(14, 52, 14, 180),
-                    qrX=56+(xs.min()+xs.max()+1)/2, qrY=52+(ys.min()+ys.max()+1)/2,
-                    qrSize=np.ptp(xs)+1, hintTop=top(312, 349, 70, 290),
-                    statusTop=top(349, 389, 60, 300))
+        result = dict(loginTitle=top(12, 42, 14, 180),
+                      qrX=x0+(xs.min()+xs.max()+1)/2, qrY=y0+(ys.min()+ys.max()+1)/2,
+                      qrSize=np.ptp(xs)+1)
+        if bili:
+            return dict(result, hintTop=top(72, 110, 90, 330), statusTop=top(355, 392, 100, 320),
+                        refreshTop=top(392, 435, 175, 245))
+        return dict(result, hintTop=top(312, 349, 70, 290), statusTop=top(349, 389, 60, 300))
+    if key == 'bili-code':
+        delta = np.abs(image-image[22, 200]).max(axis=2)
+        ink = delta > 40
+        # Sample clear of both the placeholder and a blinking insertion caret.
+        field = np.flatnonzero(delta[235:304, 324] > 7)
+        if len(field) < 2 or field[-1]-field[0] < 20:
+            raise ValueError('missing verification field')
+        return dict(codeTitle=top(145, 220, 150, 270), sentTop=top(220, 249, 135, 285),
+                    codeCenter=235+(field[0]+field[-1]+1)/2,
+                    resendTop=top(285, 355, 130, 220))
     if key == 'netease':
         # The playlist opens outside the sidebar with seven two-line rows.
         x = (w-800)//2

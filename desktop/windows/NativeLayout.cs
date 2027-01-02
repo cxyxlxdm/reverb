@@ -333,7 +333,7 @@ sealed partial class Reverb
         int slot=Math.Max(73,list.Max(cell=>Measure(cell!))+20);
         Array.Fill(widths,Math.Min(slot,available/list.Count));
     }
-    int Natural(JsonNode c) => Flag(c,"categoryMenu")?Measure(c)+28:Flag(c,"previewToggle")?44:Flag(c,"episodeCheck")?26:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(80,Measure(c)+24):
+    int Natural(JsonNode c) => Flag(c,"categoryMenu")?Measure(c)+28:Flag(c,"previewToggle")?44:Flag(c,"episodeCheck")?26:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(50,Measure(c)+18):
         Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
         "media"=>Str(c,"role")=="symbol"?36:Str(c,"role")=="art"?52:160, "range" or "search"=>152,
         _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
@@ -1007,8 +1007,10 @@ sealed partial class Reverb
                     widths[flex]=Math.Max(30,widths[flex]+avail-widths.Sum());
                 }
                 if(type=="single" && Flag(c,"centered") && Str(c,"kind")=="button")
-                    widths[0]=Math.Min(width,Str(c,"action")=="smsNext"?Math.Max(64,Measure(c)+18):Math.Max(120,Natural(c)+20));
+                    widths[0]=Math.Min(width,Str(c,"action") is "smsNext" or "qrRefresh"?Math.Max(64,Measure(c)+18):Math.Max(120,Natural(c)+20));
                 if(login!="" && Str(c,"kind")=="segment")PickerWidths(list,widths,avail);
+                if(Flag(c,"secret"))widths[0]=Math.Max(1,width-32);
+                if(Flag(c,"cloudTitle"))rh=Math.Max(rh,Measure(c,widths[0])+2);
                 if(Flag(row,"phone")){
                     c["phonePrefix"]=true;
                     int prefix=Math.Max(23,Measure(c));
@@ -1041,6 +1043,7 @@ sealed partial class Reverb
                 for(int i=0;i<list.Count;i++){
                     var cell=list[i]!;
                     int ch=Str(cell,"role")=="symbol"&&!Flag(cell,"big")?Math.Min(rh,numbered?44:34):rh;
+                    if(Flag(c,"cloudTitle") && i>0)ch=Math.Min(ch,Math.Max(24,Num(cell,"size")+9));
                     bool rule=ListDivider(cell);
                     int cy=y+(rh-ch)/2-(Flag(cell,"recentHeading")?2:Flag(cell,"loginTitle")?3:0);
                     // WinForms labels include glyph padding. Match the GTK and SwiftUI baselines.
@@ -1394,12 +1397,11 @@ sealed partial class Reverb
         }
     }
 
-    Bitmap PaintPicture(JsonElement item,int size=0,bool whiteSheet=false){
+    Bitmap PaintPicture(JsonElement item,int size=0,int inset=0){
         if(item.ValueKind==JsonValueKind.Array){
-            int border=whiteSheet?1:4, modules=item.GetArrayLength()+2*border;
+            int border=inset>0?1:4, modules=item.GetArrayLength()+2*border;
             if(size<=0)size=modules*6;
             // Round adjacent module edges on the same pixel grid without interpolation.
-            int inset=whiteSheet?1:0;
             int Edge(int i)=>inset+(i*(size-2*inset)+modules/2)/modules;
             var code=new Bitmap(size,size);
             using var pen=Graphics.FromImage(code);
