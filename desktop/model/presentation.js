@@ -221,7 +221,7 @@ function renderNative(){
   if(!body.some(row=>row.type==='lyrics'))lyricToken='';
   const notice=$('#notice');
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
-  const frame={...palette(),windowLabels:['close','minimizeWindow','maximizeWindow','restoreWindow'].map(key=>t(key)),
+  const frame={...palette(),windowLabels:windowLabels(),
     posterSheet:!!panel?.classList.contains('posterSheet'),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),
     page:[tab,view,content.dataset.page,section,section==='music'?musicTab:'',panel?.id,view==='player'?playerTab:''].join('/'),
     pager:activePager?activePager.pages.indexOf(activePager.selected):-1,playing:!!audio&&!audio.paused,

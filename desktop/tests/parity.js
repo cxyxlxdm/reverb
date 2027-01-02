@@ -98,10 +98,14 @@
       check(!posterCaption({...song,media:'file:///private'},data).includes('163.com'),'mismatched-id');
       check(posterCaption(siteItem('video','BV1111111111','test',{part:2}),data).includes('?p=2'),'video-part');
       const handle=call,shares=[];
+      let menu;
       call=async(op,payload)=>{
+        if(op==='contextMenu'){menu=JSON.parse(payload);return '';}
         if(op==='share'){shares.push(JSON.parse(payload));return 'cancel';}
         return handle(op,payload);
       };
+      await $('#sheet [data-action=moreActions]').onclick();
+      check(menu?.items.map(i=>i.text).join('|')===[t('copyCaption'),t('copyImage')].join('|'),'copy-options');
       await $('#sheet [data-action=shareText]').onclick();
       await $('#sheet [data-action=shareImage]').onclick();
       check(shares.length===2 && shares[0].text===caption && !shares[0].poster &&

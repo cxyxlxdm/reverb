@@ -249,6 +249,9 @@ function home() {
   const start=state.prefs.homes[state.prefs.scene];
   return layout().includes(start)?start:layout()[0];
 }
+function windowLabels() {
+  return ['close','minimizeWindow','maximizeWindow','restoreWindow'].map(key=>t(key));
+}
 function navigate(page, title, actions=[]) {
   if (view==='player') closePlayer(false);
   if (page==='detail' && view!=='detail') columnScroll.set(tab,$('main').scrollTop);

@@ -3,7 +3,7 @@ using System.Text;
 using System.Xml.Linq;
 using System.Text.Json;
 
-sealed partial class Reverb : Form
+sealed partial class Reverb : ReverbWindow
 {
     readonly Panel view = new Scene { Dock = DockStyle.Fill, TabStop = true };
     Process? model;

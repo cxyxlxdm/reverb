@@ -5,6 +5,8 @@ using System.Drawing.Drawing2D;
 // Native logical units. Keep in sync with Theme.Metrics, RootView and GTK.
 sealed partial class Reverb
 {
+    bool CanDragTitle => unifiedTitle && frame != null && modal.IsEmpty;
+
     sealed class Scene : Panel
     {
         public Scene() { DoubleBuffered=true; }
@@ -12,8 +14,7 @@ sealed partial class Reverb
         {
             // Let the top-level window handle titlebar dragging, the system
             // menu and double-click zoom. Interactive children retain hits.
-            if (m.Msg==0x84 && FindForm() is Reverb owner && owner.unifiedTitle &&
-                owner.frame!=null && owner.modal.IsEmpty &&
+            if (m.Msg==0x84 && FindForm() is Reverb owner && owner.CanDragTitle &&
                 PointToClient(new Point((short)m.LParam.ToInt64(),(short)(m.LParam.ToInt64()>>16))).Y<owner.Px(52)) {
                 m.Result=-1;
                 return;
@@ -294,7 +295,10 @@ sealed partial class Reverb
             } else {
                 var header=frame["header"]!.AsArray();
                 var nav=header[1]!.AsArray();
-                int n=Math.Clamp((w-440)/Math.Max(1,nav.Count),76,100),a=(w-nav.Count*n)/2;
+                int n=nav.Count==1 && Str(nav[0]!,"kind")=="choice"
+                    ? Math.Clamp(Natural(nav[0]!),100,220)
+                    : Math.Clamp((w-440)/Math.Max(1,nav.Count),76,100);
+                int a=(w-nav.Count*n)/2;
                 for(int i=0;i<nav.Count;i++)Fixed(nav[i],a+i*n,12,n,28);
                 int lead=unifiedTitle?90:14;
                 foreach(var c in header[0]!.AsArray()) {

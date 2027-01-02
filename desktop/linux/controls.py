@@ -182,6 +182,59 @@ def poster(data, artwork, copy=False):
 
 
 
+def zoom_window(window):
+    if window.is_maximized():
+        window.unmaximize()
+    else:
+        window.maximize()
+
+
+def make_window_buttons(window):
+    buttons = []
+    hovered = False
+
+    def hover(_, event):
+        nonlocal hovered
+        hovered = event.type == Gdk.EventType.ENTER_NOTIFY
+        for button in buttons:
+            button.queue_draw()
+
+    def paint(button, cr, index):
+        rgb = [(255,95,87),(255,189,46),(40,200,64)][index]
+        cr.arc(10,10,6,0,math.tau)
+        cr.set_source_rgb(*(c/255 for c in rgb))
+        cr.fill_preserve()
+        cr.set_line_width(.75)
+        cr.set_source_rgba(0,0,0,.14)
+        cr.stroke()
+        if hovered or button.has_visible_focus():
+            cr.set_source_rgba(0,0,0,.65)
+            cr.set_line_width(1.3)
+            if index == 0:
+                cr.move_to(7,7); cr.line_to(13,13)
+                cr.move_to(13,7); cr.line_to(7,13)
+            else:
+                cr.move_to(6,10); cr.line_to(14,10)
+                if index == 2:
+                    cr.move_to(10,6); cr.line_to(10,14)
+            cr.stroke()
+        return True
+
+    css = Gtk.CssProvider()
+    css.load_from_data(b"button { min-width:0; min-height:0; padding:0; border:0; }")
+    for i, action in enumerate((window.close, window.iconify, lambda: zoom_window(window))):
+        button = Gtk.Button(valign=Gtk.Align.CENTER)
+        button.set_size_request(20,20)
+        button.bounds = (16+i*20,16,20,20)
+        button.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        button.connect("draw", paint, i)
+        button.connect("enter-notify-event", hover)
+        button.connect("leave-notify-event", hover)
+        button.connect("clicked", lambda _, fn=action: fn())
+        buttons.append(button)
+    return buttons
+
+
 class MainControls(Gtk.Overlay):
     def __init__(self, send, post):
         super().__init__()
@@ -231,53 +284,9 @@ class MainControls(Gtk.Overlay):
         header.get_style_context().add_provider(style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         window.set_titlebar(header)
         header.hide()
-        self.hover_buttons = False
-
-        def hover(_, event):
-            self.hover_buttons = event.type == Gdk.EventType.ENTER_NOTIFY
-            for button in self.window_buttons:
-                button.queue_draw()
-
-        def paint(button, cr, index):
-            rgb = [(255,95,87),(255,189,46),(40,200,64)][index]
-            cr.arc(10,10,6,0,math.tau)
-            cr.set_source_rgb(*(c/255 for c in rgb))
-            cr.fill_preserve()
-            cr.set_line_width(.75)
-            cr.set_source_rgba(0,0,0,.14)
-            cr.stroke()
-            if self.hover_buttons or button.has_visible_focus():
-                cr.set_source_rgba(0,0,0,.65)
-                cr.set_line_width(1.3)
-                if index == 0:
-                    cr.move_to(7,7); cr.line_to(13,13)
-                    cr.move_to(13,7); cr.line_to(7,13)
-                else:
-                    cr.move_to(6,10); cr.line_to(14,10)
-                    if index == 2:
-                        cr.move_to(10,6); cr.line_to(10,14)
-                cr.stroke()
-            return True
-
-        css = Gtk.CssProvider()
-        css.load_from_data(b"button { min-width:0; min-height:0; padding:0; border:0; }")
-        for i, action in enumerate((window.close, window.iconify, self.zoom_window)):
-            button = Gtk.Button()
-            button.bounds = (16+i*20,16,20,20)
-            button.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-            button.connect("draw", paint, i)
-            button.connect("enter-notify-event", hover)
-            button.connect("leave-notify-event", hover)
-            button.connect("clicked", lambda _, fn=action: fn())
-            self.window_buttons.append(button)
+        self.window_buttons = make_window_buttons(window)
+        for button in self.window_buttons:
             self.add_overlay(button)
-
-    def zoom_window(self):
-        window = self.get_toplevel()
-        if window.is_maximized():
-            window.unmaximize()
-        else:
-            window.maximize()
 
     def motion_setting(self, settings, _):
         self.reduced = not settings.get_property("gtk-enable-animations")
@@ -293,7 +302,7 @@ class MainControls(Gtk.Overlay):
         if self.spec and not self.spec['modal'] and e.y<52 and self.window_buttons:
             window = self.get_toplevel()
             if e.button==1 and e.type==Gdk.EventType.DOUBLE_BUTTON_PRESS:
-                self.zoom_window()
+                zoom_window(window)
             elif e.button==1:
                 window.begin_move_drag(1,int(e.x_root),int(e.y_root),e.time)
             elif e.button==3:
@@ -596,6 +605,8 @@ class MainControls(Gtk.Overlay):
         else:
             heading,nav,tools=s['header']
             n=min(100, max(76,(w-440)//max(1,len(nav))))
+            if len(nav)==1 and nav[0]['kind']=='choice':
+                n=max(100,min(220,self.natural(nav[0])))
             a=(w-len(nav)*n)//2
             for i,c in enumerate(nav):self.fixed.append((c,a+i*n,12,n,28))
             left=90 if self.window_buttons else 14
@@ -746,7 +757,7 @@ class MainControls(Gtk.Overlay):
             avail=width-gap*(len(cells)-1)
             if t=='single':
                 widths=[rh if c.get('role')=='art' else (rh*3//4 if sharing else 300) if c['kind']=='picture' else width]
-                if sharing and c['kind']=='check':widths=[min(width,self.measure(c)[0]+56)]
+                if sharing and c['kind']=='check':widths=[min(width,self.measure(c)[0]+78)]
             elif t!='center':
                 flex=next((i for i,v in enumerate(cells) if v['kind']=='search' or v.get('role')=='row'),0)
                 if c.get('role')=='symbol' and len(cells)>1 and cells[1]['kind']!='media':flex=1
@@ -962,8 +973,10 @@ class MainControls(Gtk.Overlay):
             w.set_text(item["text"])
         if kind=="check" and item.get("sharing"):
             w.caption.set_label(item["text"])
+            w.caption.get_child().set_ellipsize(Pango.EllipsizeMode.END)
             w.toggle.set_active(item["checked"])
             w.toggle.get_accessible().set_name(item["text"])
+            w.caption.set_tooltip_text(item["text"])
         elif kind in ("segment","music","button","check"):
             if w.get_label()!=item["text"]:w.set_label(item["text"])
             if kind=="check":w.set_active(item["checked"])

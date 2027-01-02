@@ -4,8 +4,15 @@ using System.Text.Json.Nodes;
 
 sealed partial class Reverb
 {
-    readonly List<WindowButton> windowButtons = new();
-    readonly bool unifiedTitle = !SystemInformation.HighContrast;
+    void WindowButtons(JsonObject spec) => SetTitleControls(view,modal.IsEmpty,
+        ColorTranslator.FromHtml(Str(spec,"toolbar")),i=>spec["windowLabels"]![i]!.GetValue<string>());
+}
+
+abstract class ReverbWindow : Form
+{
+    Control? titleSurface;
+    protected readonly List<WindowButton> windowButtons = new();
+    protected readonly bool unifiedTitle = !SystemInformation.HighContrast;
 
     // Keep WS_THICKFRAME, the system menu, DWM shadow and snap behaviour.
     // Reclaim only the caption, leaving the resize borders to Windows.
@@ -21,13 +28,16 @@ sealed partial class Reverb
             return;
         }
         base.WndProc(ref m);
-        if (unifiedTitle && m.Msg == HitTest && m.Result == Client && frame != null && modal.IsEmpty) {
+        if (unifiedTitle && m.Msg == HitTest && m.Result == Client && titleSurface != null) {
             var pt = PointToClient(new Point((short)m.LParam.ToInt64(), (short)(m.LParam.ToInt64() >> 16)));
-            if (pt.Y < Px(52)) m.Result = Caption;
+            if (pt.Y < LogicalToDeviceUnits(52)) {
+                var target=titleSurface.GetChildAtPoint(titleSurface.PointToClient(PointToScreen(pt)),GetChildAtPointSkip.Invisible);
+                if (target is null or Label) m.Result = Caption;
+            }
         }
     }
 
-    sealed class WindowButton(int index) : Button
+    protected sealed class WindowButton(int index) : Button
     {
         public bool Hover;
         protected override void OnPaint(PaintEventArgs e)
@@ -53,8 +63,10 @@ sealed partial class Reverb
         }
     }
 
-    void WindowButtons(JsonObject spec)
+    protected void SetTitleControls(Control surface, bool visible, Color color, Func<int,string> label)
     {
+        int Px(int value)=>LogicalToDeviceUnits(value);
+        titleSurface=visible?surface:null;
         if (!unifiedTitle) return;
         if (windowButtons.Count == 0) {
             void Hover(bool show) {
@@ -65,7 +77,7 @@ sealed partial class Reverb
                 button.MouseEnter+=(_,_)=>Hover(true);
                 button.MouseLeave+=(_,_)=>Hover(false);
                 windowButtons.Add(button);
-                view.Controls.Add(button);
+                surface.Controls.Add(button);
             }
             windowButtons[0].Click+=(_,_)=>Close();
             windowButtons[1].Click+=(_,_)=>WindowState=FormWindowState.Minimized;
@@ -74,9 +86,9 @@ sealed partial class Reverb
         }
         for (int i=0;i<3;i++) {
             var b=windowButtons[i];
-            b.Visible=modal.IsEmpty;
-            b.BackColor=ColorTranslator.FromHtml(Str(spec,"toolbar"));
-            b.AccessibleName=spec["windowLabels"]![i==2 && WindowState==FormWindowState.Maximized?3:i]!.GetValue<string>();
+            b.Visible=visible;
+            b.BackColor=color;
+            b.AccessibleName=label(i==2 && WindowState==FormWindowState.Maximized?3:i);
             b.SetBounds(Px(16+i*20),Px(16),Px(20),Px(20));
         }
     }
