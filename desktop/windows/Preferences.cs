@@ -356,7 +356,7 @@ sealed partial class Reverb
                     scroll.Controls.Add(caption);
                     y += Px(26);
                     var rows=group.GetProperty("rows");
-                    int index=0;
+                    int rowIndex=0;
                     foreach (var row in rows.EnumerateArray()) {
                         var key = row.GetProperty("key").GetString()!;
                         var label = row.GetProperty("label").GetString()!;
@@ -367,8 +367,8 @@ sealed partial class Reverb
                         };
                         var line = new Panel { Bounds = new Rectangle(margin, y, width, Px(height)),
                             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-                        RoundCorners(line,12,index==0,index==rows.GetArrayLength()-1);
-                        index++;
+                        RoundCorners(line,12,rowIndex==0,rowIndex==rows.GetArrayLength()-1);
+                        rowIndex++;
                         Control control;
                         switch (row.GetProperty("kind").GetString()) {
                             case "segments":
@@ -425,7 +425,7 @@ sealed partial class Reverb
                         control.Name = key;
                         line.Controls.Add(control);
                         scroll.Controls.Add(line);
-                        y += line.Height + (key=="scene" || index==rows.GetArrayLength()?0:1);
+                        y += line.Height + (key=="scene" || rowIndex==rows.GetArrayLength()?0:1);
                         if (control is TableLayoutPanel || navigation) continue;
                         control.Anchor = AnchorStyles.Top | AnchorStyles.Right;
                         control.Location = new Point(width - control.Width - Px(10), control is TrackBar?Px(29):(line.Height - control.Height) / 2);
