@@ -32,9 +32,14 @@ sealed partial class Reverb
         }
     }
 
+    // SwiftUI leaves 12 points between the text bounds. Both measurement
+    // and painting must exclude GDI's automatic glyph overhang padding.
+    const TextFormatFlags MusicTabText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+
     sealed class RoundedButton : Button
     {
         public Color Surface;
+        public bool Borderless;
         bool hover, down;
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover=true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover=down=false; Invalidate(); }
@@ -55,10 +60,10 @@ sealed partial class Reverb
                 using var tint=new SolidBrush(Color.FromArgb(down?30:14,ForeColor));
                 g.FillPath(tint,path);
             }
-            g.DrawPath(edge,path);
+            if (!Borderless) g.DrawPath(edge,path);
+            var flags=Borderless ? MusicTabText : TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix;
             TextRenderer.DrawText(g,Text,Font,ClientRectangle,Enabled?ForeColor:SystemColors.GrayText,
-                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|
-                TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+                flags|TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
             if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(ClientRectangle,-3,-3));
         }
     }
@@ -135,7 +140,8 @@ sealed partial class Reverb
         } else if (kind == "range") {
             widget = new TrackBar { TickStyle = TickStyle.None, Minimum = 0, AutoSize = false };
         } else {
-            Button button = kind=="segment" && spec.GetProperty("header").GetBoolean() ||
+            Button button = kind=="music" ? new RoundedButton { Borderless=true } :
+                kind=="segment" && spec.GetProperty("header").GetBoolean() ||
                 spec.TryGetProperty("sharing",out _) ? new RoundedButton() : new Button();
             button.FlatStyle=FlatStyle.Flat;
             button.UseMnemonic=false;

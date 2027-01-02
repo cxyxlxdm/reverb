@@ -781,21 +781,23 @@ class MainControls(Gtk.Overlay):
             # Keep module tabs outside the scroll viewport, including in compact mode.
             if t in ('tabs','videoTabs','sectionMenu'):
                 music=t=='tabs'
-                height,gap=(44,12) if music else (34,0)
+                height=44 if music else 34
                 widths=[self.natural(c) for c in cells]
                 if music:
-                    widths=[self.measure(c)[0]+2 if c['kind']=='music' else cw for c,cw in zip(cells,widths)]
+                    # The 12 pt gap is clickable, six points on each side.
+                    widths=[self.measure(c)[0]+12 if c['kind']=='music' else cw for c,cw in zip(cells,widths)]
                 if t=='sectionMenu':widths=[width]
                 if t=='videoTabs':
                     widths=[width//len(cells)]*len(cells)
                     height=28
                 left=x+(width-sum(widths))//2 if t=='videoTabs' else x
-                top+=0 if music else 16 if t=='videoTabs' else 12
+                if music:left-=6
+                else:top+=16 if t=='videoTabs' else 12
                 for cell,cw in zip(cells,widths):
                     if music and (cell['kind']=='choice' or cell.get('role')=='source'):left=x+width-cw
                     if cell['kind']=='music':self.fixed.append((cell,left,top+4,cw,height-8))
                     else:self.fixed.append((cell,left,top,cw,height))
-                    left+=cw+gap
+                    left+=cw
                 top+=height+12
                 self.vy,self.vh=top,max(1,bottom-top)
                 y=pad=0

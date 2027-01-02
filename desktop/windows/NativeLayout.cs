@@ -276,6 +276,7 @@ sealed partial class Reverb
     int Measure(JsonNode c,int width=0) {
         using var f=Typeface(Str(c,"text"),Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")||Flag(c,"strong"));
         var flags=TextFormatFlags.NoPrefix | (width>0?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine);
+        if (width==0 && Str(c,"kind")=="music") flags=MusicTabText;
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
     }
@@ -403,7 +404,7 @@ sealed partial class Reverb
                     int height=music?44:34;
                     var sizes=list.Select(i=>Natural(i!)).ToArray();
                     if(music)for(int i=0;i<list.Count;i++)
-                        if(Str(list[i]!,"kind")=="music")sizes[i]=Measure(list[i]!)+14;
+                        if(Str(list[i]!,"kind")=="music")sizes[i]=Measure(list[i]!)+12;
                     if(type=="sectionMenu")sizes[0]=width;
                     if(type=="videoTabs"){Array.Fill(sizes,width/list.Count);height=28;}
                     int left=type=="videoTabs"?x+(width-sizes.Sum())/2:x;
@@ -684,7 +685,10 @@ sealed partial class Reverb
             var mark=ScaleRect(underline);
             using var stroke=MediaCell.Round(mark.X,mark.Y,mark.Width,mark.Height,mark.Height/2f);
             g.SmoothingMode=SmoothingMode.AntiAlias;
+            var previous=g.PixelOffsetMode;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
             g.FillPath(tint,stroke);
+            g.PixelOffsetMode=previous;
         }
     }
 
