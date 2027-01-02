@@ -618,6 +618,25 @@ def instrument(ui, server):
     return not outputs
 
 
+def listening_tests(app, original, library):
+    checks = (BASE / "tests/listening.js").read_text(encoding="utf8")
+    baseline = library.read_bytes()
+    media = library.parent / "media"
+    media.mkdir(exist_ok=True)
+    try:
+        shutil.copyfile(app / "ui/guide.m4a", media / "11111111111111111111111111111111.m4a")
+        (media / "22222222222222222222222222222222.m4a").touch()
+        for stage in ("fit-time", "fit-offline", "stats-channel", "stats-day", "stats-empty"):
+            library.write_text(json.dumps(dict(consent=1, feeds=[], history=[])), encoding="utf8")
+            test = checks.replace("LISTEN_STAGE", stage)
+            (app / "ui/model.cjs").write_text(original + "\n" + test, encoding="utf8")
+            run(app, stage)
+    finally:
+        (media / "11111111111111111111111111111111.m4a").unlink(missing_ok=True)
+        (media / "22222222222222222222222222222222.m4a").unlink(missing_ok=True)
+        library.write_bytes(baseline)
+
+
 def notes_tests(app, original, library, headless, audio_only=False):
     checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/notes.js").read_text(encoding="utf8")
     baseline = library.read_bytes()
@@ -697,6 +716,7 @@ if __name__ == "__main__":
             test = test.replace("SMALL_WINDOW", json.dumps(stage == "music-compact"))
             (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
             run(app, stage)
+        listening_tests(app, original, library)
         notes_tests(app, original, library, headless)
         continuous(app, original, headless)
         checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")

@@ -94,7 +94,7 @@ def main():
         shutil.rmtree(OUT)
     prepare_ui()
     scripts = ["widgets", "seeds", "strings", "feed", "core", "online", "radio", "qr", "login", "sms", "providers",
-               "library", "poster", "listening", "reading", "native", "player", "settings", "renderer",
+               "library", "timebudget", "poster", "listening", "reading", "native", "player", "settings", "renderer",
                "updates", "sync", "presentation", "discovery", "notes", "app"]
     def module(name):
         source = BASE / "model" / (name + ".js")

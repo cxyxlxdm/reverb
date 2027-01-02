@@ -759,6 +759,7 @@ class MainControls(Gtk.Overlay):
         width=max(1,min(800 if s["music"] else 1080,w-x-32))
         if s['video']:width=w-self.left-32
         x=(w+self.left-width)//2
+        if s.get('stats'):x,width=24,w-48
         pad=0 if s["music"] else 24
         for i,button in enumerate(self.window_buttons):
             button.set_visible(not s['modal'])
@@ -769,16 +770,17 @@ class MainControls(Gtk.Overlay):
         login=s.get('login')
         player=s['modal']=='playerWindow'
         if s['modal']:
-            width=min(w-32,360 if login=='netease' else 420 if login else 460 if s.get('replaySheet') else 380 if s.get('categoryEditor') else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
-            height=min(h-24,s['loginHeight'] if login else 500 if s.get('replaySheet') else 480 if s.get('categoryEditor') else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
+            width=min(w-32,360 if login=='netease' else 420 if login else 470 if s.get('fitSheet') else 460 if s.get('replaySheet') else 380 if s.get('categoryEditor') else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
+            height=min(h-24,s['loginHeight'] if login else 570 if s.get('fitSheet') else 500 if s.get('replaySheet') else 480 if s.get('categoryEditor') else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height
-            inset=s.get('loginInset',12)
+            inset=20 if s.get('fitSheet') else s.get('loginInset',12)
             top+=inset
             bottom=top+height-2*inset
-            x+=s.get('loginInset',18)
-            width-=2*s.get('loginInset',18)
+            horizontal=inset if login or s.get('fitSheet') else 18
+            x+=horizontal
+            width-=2*horizontal
             pad=0
         else:
             heading,nav,tools=s['header']
@@ -832,6 +834,17 @@ class MainControls(Gtk.Overlay):
         for row in s['body']:
             cells,t=row['cells'],row['type']
             if not cells:continue
+            if t=='fitControls':
+                rh=26 if cells[0]['kind']=='range' else 32
+                right=x+width
+                for control in reversed(cells[1:]):
+                    cw=self.natural(control)
+                    self.fixed.append((control,right-cw,top,cw,rh))
+                    right-=cw+6
+                self.fixed.append((cells[0],x,top,max(1,right-x),rh))
+                top+=rh+8
+                self.vy,self.vh=top,max(1,bottom-top)
+                continue
             if s.get('stationEditor') and cells[-1].get('action')=='save':y=max(y,self.vh-46)
             if s.get('categoryEditor') and cells[-1].get('action')=='done':
                 right=x+width
@@ -1000,6 +1013,16 @@ class MainControls(Gtk.Overlay):
             if any(i.get('channelEpisode') for i in cells):rh=max(85,c['size']*2+59)
             note=next((v for v in cells if v.get('note')),None)
             if note:rh=note['noteHeight']
+            if c.get('statsEmpty'):
+                rh=40
+                y=max(0,(self.vh-76)//2)
+            if 'listenRatio' in c:
+                rh=58
+                c['durationWidth']=self.measure(dict(c['lines'][1],strong=False,selected=False))[0]+3
+            if c.get('fitChoice'):
+                title,show,estimate=c['lines']
+                c['titleHeight']=(title['size']+6)*(2 if self.measure(dict(title,strong=True))[0]>width else 1)
+                rh=c['titleHeight']+show['size']+estimate['size']+32
             if c.get('replayEntry'):rh=44
             if c.get('categoryItem'):rh=36
             if c.get('searchAgain'):rh=40
@@ -1040,11 +1063,11 @@ class MainControls(Gtk.Overlay):
                 widths=[max(1,int(val*avail/sum(widths))) for val in widths]
             left=x+((avail-sum(widths))//2 if t in ('center','single') else 0)
             for i,(cell,cw) in enumerate(zip(cells,widths)):
-                ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') else rh
+                ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') and not cell.get('statsEmpty') else rh
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(row['loginGap'] if login else 0 if 'number' in c or c.get('video') or c.get('destination') or note else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
+            y+=rh+(row['loginGap'] if login else 18 if 'listenRatio' in c else 0 if 'number' in c or c.get('video') or c.get('destination') or note else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
         if login_start is not None and y<self.vh:
             shift=(self.vh-y)//2
             self.items[login_start:]=[(c,x,cy+shift,cw,ch) for c,x,cy,cw,ch in self.items[login_start:]]
@@ -1396,7 +1419,7 @@ def media_rects(d,w,h):
     tile=d["role"]=="tile"
     lead=0
     if "strokes" in d:
-        side=32 if d.get("big") else 15 if d.get("trackAction") else 19
+        side=40 if d.get("statsEmpty") else 32 if d.get("big") else 15 if d.get("trackAction") else 19
         x=4 if d["role"]=="row" or "count" in d else (w-side)//2
         if d['role']=='genre':x,side=w-39,22
         if d['role']=='disclosure':x,side=w-16,16
@@ -1413,6 +1436,20 @@ def media_rects(d,w,h):
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
         lead+=side+(16 if d.get('channelEpisode') else 12)
+    if 'listenRatio' in d:
+        if 'art' in d:d['image']=[0,0,40,40]
+        lead=52 if 'art' in d else 0
+        duration=d['durationWidth']
+        d['lines'][0]['rect']=[lead,8,max(1,w-lead-duration-8),24]
+        d['lines'][1]['rect']=[w-duration,9,duration,22]
+        return
+    if d.get('fitChoice'):
+        y=0
+        for i,line in enumerate(d['lines']):
+            height=d['titleHeight'] if not i else line['size']+5
+            line['rect']=[0,y,w,height]
+            y+=height+4
+        return
     if d.get('note'):
         left=34 if 'order' in d else 0
         start=7

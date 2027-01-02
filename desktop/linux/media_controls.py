@@ -240,7 +240,7 @@ class MediaCell(Gtk.Button):
                 attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
                 layout.set_attributes(attrs)
             layout.set_width(width*Pango.SCALE)
-            layout.set_height(-2 if (d.get("note") or d.get("stamp") or d.get("queueEpisode") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
+            layout.set_height(-2 if (d.get("fitChoice") or d.get("note") or d.get("stamp") or d.get("queueEpisode") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
             layout.set_ellipsize(Pango.EllipsizeMode.END)
             if center:
@@ -315,7 +315,7 @@ class MediaCell(Gtk.Button):
             color('fill')
             cr.arc(w/2,h/2,min(w,h)/2-1,0,2*pi)
             cr.fill()
-        if d['picked'] or self.hover and role != 'tile' or role == 'action':
+        if d['picked'] or self.hover and role != 'tile' and not d['passive'] or role == 'action':
             primary = d.get('primary')
             bg = 'fill' if primary else 'accent' if d['picked'] or role == 'action' else 'ink'
             color(bg, 1 if primary else .12 if d['picked'] else .06 if role=='action' else .06*self.hover)
@@ -373,12 +373,18 @@ class MediaCell(Gtk.Button):
             cr.line_to(w-7,h/2)
             cr.line_to(w-12,h/2+5)
             cr.stroke()
-        if d.get('video') or d.get('destination'):
+        if 'listenRatio' in d:
+            fill=max(6,w*d['listenRatio'])
+            for length,ink,opacity in [(w,'ink',.08),(fill,'accent',1)]:
+                color(ink,opacity)
+                rounded(cr,0,h-10,length,10,min(5,length/2))
+                cr.fill()
+        if d.get('fitChoice') or d.get('video') or d.get('destination'):
             color('ink',.12)
             cr.rectangle(0,h-1,w,1)
             cr.fill()
         for line in d['lines']:
-            text(line['text'],line['rect'],line['size'],'muted' if line['sub'] else
+            text(line['text'],line['rect'],line['size'],'accent' if line.get('accent') else 'muted' if line['sub'] else
                  'accent' if d['current'] or part=='time' else 'ink',not line['sub'] and part not in ('time','rewind') and not d.get('categoryItem') and not d.get('searchAgain') and 'number' not in d and not d.get('video') and not d.get('stationEpisode') and not d.get('destination'),underline=title_focus and not line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']

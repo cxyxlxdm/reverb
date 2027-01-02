@@ -157,6 +157,9 @@ function describe(el,kind){
   if(has('episodePlay')||has('noteJump'))item.episodePlay=true;
   if(el.closest('.clipBody')){item.centered=true;item.wrap=true;}
   if(el.closest('.replaySheet')&&tag==='H2'&&!el.closest('.clipBody'))item.size=Math.round(13*scale);
+  if(has('fitChoice')||has('statLine'))icon=null;
+  if(has('statsEmpty')){item.statsEmpty=true;item.muted=true;}
+  if(el.closest('.fitSheet')&&tag==='H2')item.size=Math.round(13*scale);
   if(has('replayEntry')){item.replayEntry=true;item.current=true;}
   if(has('stampChip')||has('stampDay'))icon=null;
   if(has('channelLink')&&el.parentNode.querySelector('.channelEpisode'))item.roomyCover=true;
@@ -201,6 +204,16 @@ function describe(el,kind){
     }
     if((item.bar || item.queueEpisode) && role==='row'){
       for(const line of item.lines)line.size=Math.round((line.sub?10:12)*scale);
+    }
+    if(has('statLine')){
+      item.listenRatio=el.ratio;
+      item.lines[1].size=Math.round(12*scale);
+    }
+    if(has('fitChoice')){
+      item.fitChoice=true;
+      item.lines[1].size=Math.round(10*scale);
+      item.lines[2].size=Math.round(12*scale);
+      item.lines[2].accent=true;
     }
     if(has('noteRow')||has('noteChoice')){
       item.note=true;
@@ -309,7 +322,9 @@ function rows(el,out=[]){
   if(el.matches('.dropdown')&&!el.matches('.always')&&innerWidth>=960)return out;
   if(el.hidden||el.tagName==='DIALOG'||el.id==='notice')return out;
   const add=(type,cells)=>{if(cells.length)out.push({type,cells});};
-  if(el.matches('.resumeStrip')){
+  if(el.matches('.fitControls'))add('fitControls',fields(el));
+  else if(el.matches('.statLine,.statsEmpty'))add('single',[describe(el)]);
+  else if(el.matches('.resumeStrip')){
     const cells=fields(el);
     const arrows=cells[0].action==='resumePrev';
     const hint=cells.some(c=>c.cardSection==='cover'&&c.lines.length>2);
@@ -375,6 +390,8 @@ function renderNative(){
   const notice=$('#notice');
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
   const frame={...palette(),windowLabels:windowLabels(),
+    fitSheet:!!panel?.classList.contains('fitSheet'),
+    stats:!panel&&content.dataset.page==='stats',
     replaySheet:!!panel?.classList.contains('replaySheet'),
     categoryEditor:!!panel?.classList.contains('categoryEditor'),
     stationEditor:!!panel?.classList.contains("stationEditor"),

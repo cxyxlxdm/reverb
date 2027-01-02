@@ -556,7 +556,7 @@ class Reverb:
                 return
             if op == "files":
                 files = {p.name: p.as_uri() for p in MEDIA.iterdir() if p.is_file() and not p.is_symlink()
-                         and p.suffix in AUDIO}
+                         and p.suffix in AUDIO and p.stat().st_size > 0}
                 return self.reply(ident, json.dumps(files))
             if op == "delete":
                 media_file(data).unlink(missing_ok=True)
