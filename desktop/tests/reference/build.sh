@@ -17,6 +17,18 @@ extension InboxStore {
     }
 }
 SWIFT
+cat >>"$src/UI/NoteReplay.swift" <<'SWIFT'
+
+extension NoteReplaySheet {
+    init(offlineSelection: [String]) {
+        self.init()
+        _ids = State(initialValue: offlineSelection)
+    }
+}
+@MainActor func referenceReplay(_ ids: [String]) -> some View {
+    NoteReplaySheet(offlineSelection: ids)
+}
+SWIFT
 cat >>"$src/UI/TimeBudget.swift" <<'SWIFT'
 
 @MainActor func referenceBudget() -> some View { TimeBudgetSheet() }
@@ -89,6 +101,14 @@ grep -Fq 'lines = Reference.guideCues' "$library"
 cat >>"$src/Playback/PlayerController.swift" <<'SWIFT'
 
 extension PlayerController {
+    func offlineManualQueue(_ source: [Episode], extra: Episode, stop: Bool) {
+        offlinePlayback(source[0], at: 0)
+        queue = source
+        queueIndex = 0
+        activeListTag = ListTag.fav
+        userQueue = [extra, source[1], source[3]]
+        sleepEndOfEpisode = stop
+    }
     func offlineQueue(_ songs: [Episode]) {
         musicQueue = songs
         current = songs.first
@@ -123,4 +143,4 @@ if [[ ${1:-} == --compile-only ]]; then exit 0; fi
 mkdir -p desktop/build/macos-reference
 # Disallow IP connections during rendering, including future on-appear loaders.
 sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))' \
-  "$work/.build/debug/Reverb" "$PWD/desktop/build/macos-reference" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
+  "$work/.build/debug/Reverb" "$PWD/desktop/build/macos-reference" "$PWD/shared/guide/guide_intro.m4a" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN

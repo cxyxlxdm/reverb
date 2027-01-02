@@ -112,6 +112,23 @@ enum Reference {
                             LibrarySectionPage(segment: section, historyRange: .constant(.all)), width-209, height)
             }
         }
+        // Exercise the real local-only availability check without starting
+        // either transport. The second note intentionally has no local file.
+        let guide = episode(401, "沿着海岸，听风穿过松林", 30, "岛屿来信")
+        let talk = episode(402, "春天的第一封信", 900, "声音日记")
+        env.downloads.add(guide, localPath: CommandLine.arguments[2])
+        let first = env.notes.add(guide, positionMs: 6000, text: "听到这里，再回去听一次开头。", at: 1)!
+        let unavailable = env.notes.add(talk, positionMs: 412000, text: "记录这一段关于城市声音的对话", at: 2)!
+        let last = env.notes.add(guide, positionMs: 13000,
+            text: "在熟悉的路上停一会儿，留意平常没有听见的声音。潮水退去以后，沙滩上还留着一串脚印。", at: 3)!
+        let selected = [unavailable.noteId, first.noteId, last.noteId]
+        for (os, width, height) in [("linux", 1240, 808), ("windows", 994, 638)] {
+            let notes = LibrarySectionPage(segment: .notes, historyRange: .constant(.all))
+            try capture(os + "-notes-list", navigable(notes), width-209, height)
+        }
+        try capture("notes-pick", referenceReplay(selected), 460, 500)
+        for id in selected { env.notes.remove(id) }
+        env.downloads.remove(guide.id)
         // Same illustrative metadata as preview/catalog.js, without fetching media.
         let videos = [("海风从哪里来？沿着潮汐散步", "海岸观察室"), ("声音日记 · 一场山间的雨", "林间电台"),
                       ("沿河漫游，黄昏的街角", "慢速城市"), ("寻访旧城里的手艺人", "风物志"),
@@ -245,6 +262,18 @@ enum Reference {
                     .environmentObject(env.transcripts).environmentObject(env.translator)
                 try capture(os + (lyrics ? "-lyrics" : "-modes"), player, 440, min(700, height + 52 - 24))
             }
+        }
+        let source = Array(items.prefix(4))
+        env.player.offlineManualQueue(source, extra: episode(403, "旅途中的声音", 0, "声音日记"), stop: false)
+        for (os, width, height) in sizes {
+            let queue = LibrarySectionPage(segment: .queue, historyRange: .constant(.all))
+            try capture(os + "-queue-library", navigable(queue), width-209, height-84)
+        }
+        let extra = episode(403, "旅途中的声音 · 从清晨第一班列车出发，听城市苏醒与远方山谷里的回声", 0, "声音日记")
+        for stop in [false, true] {
+            env.player.offlineManualQueue(source, extra: extra, stop: stop)
+            // Exclude the native window toolbar, as for other sheet bodies.
+            try capture(stop ? "queue-stop" : "queue-sheet", QueueList(onOpenChannel: { _ in }), 480, 484)
         }
     }
 }

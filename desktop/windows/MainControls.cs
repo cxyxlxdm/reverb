@@ -52,7 +52,10 @@ sealed partial class Reverb
         {
             int inset=LogicalToDeviceUnits(10);
             double fraction=Math.Clamp((x-inset)/(double)Math.Max(1,Width-2*inset),0,1);
-            int value=Minimum+(int)Math.Round(fraction*(Maximum-Minimum));
+            SetMinute(Minimum+(int)Math.Round(fraction*(Maximum-Minimum)));
+        }
+        void SetMinute(int value)
+        {
             if(value==Value)return;
             Value=value;
             OnScroll(EventArgs.Empty);
@@ -62,6 +65,11 @@ sealed partial class Reverb
             // A stock track click moves just one page. Follow the pointer
             // immediately and continue updating after it leaves the rail.
             switch(message.Msg){
+                // The native trackbar does not reliably notify the model of
+                // Home/End after a captured drag beyond the client bounds.
+                case 0x100 when (Keys)message.WParam.ToInt32() is Keys.Home or Keys.End:
+                    SetMinute((Keys)message.WParam.ToInt32()==Keys.End?Maximum:Minimum);
+                    return;
                 case 0x201: // WM_LBUTTONDOWN
                 case 0x203: // WM_LBUTTONDBLCLK
                     Focus();
