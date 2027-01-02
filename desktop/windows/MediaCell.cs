@@ -78,7 +78,28 @@ sealed partial class Reverb
             }
             return key=="record"?null:(Bitmap)(key=="guide"?guide:mountain).Value.Clone();
         }
-        Bitmap? picture;
+        Bitmap? picture, filteredCover;
+
+        // TextureBrush applies point sampling on some GDI+ hosts. Filter at
+        // device resolution before masking, once per visible cell and size.
+        Bitmap ChannelThumbnail(Bitmap source, RectangleF bounds)
+        {
+            int width=Math.Max(1,LogicalToDeviceUnits((int)bounds.Width));
+            int height=Math.Max(1,LogicalToDeviceUnits((int)bounds.Height));
+            if(filteredCover?.Width==width && filteredCover.Height==height)return filteredCover;
+            var result=new Bitmap(width,height,PixelFormat.Format32bppPArgb);
+            using var canvas=Graphics.FromImage(result);
+            canvas.InterpolationMode=InterpolationMode.HighQualityBicubic;
+            canvas.PixelOffsetMode=PixelOffsetMode.Half;
+            using var edges=new ImageAttributes();
+            edges.SetWrapMode(WrapMode.TileFlipXY);
+            float scale=Math.Max((float)width/source.Width,(float)height/source.Height);
+            float sw=width/scale,sh=height/scale;
+            canvas.DrawImage(source,new Rectangle(0,0,width,height),
+                (source.Width-sw)/2,(source.Height-sh)/2,sw,sh,GraphicsUnit.Pixel,edges);
+            filteredCover?.Dispose();
+            return filteredCover=result;
+        }
         readonly Action<string,object?> send;
         readonly System.Windows.Forms.Timer hold = new() { Interval = 500 };
         bool held, hover;
@@ -139,6 +160,8 @@ sealed partial class Reverb
             if (item.TryGetProperty("art", out var art)) {
                 string key = art.GetString()!;
                 if (key != imageKey) {
+                    filteredCover?.Dispose();
+                    filteredCover=null;
                     picture?.Dispose();
                     picture = null;
                     picture = Cover(key,cache);
@@ -149,7 +172,7 @@ sealed partial class Reverb
         }
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { markTip?.Dispose(); hold.Dispose(); hoverTimer.Dispose(); picture?.Dispose(); }
+            if (disposing) { markTip?.Dispose(); hold.Dispose(); hoverTimer.Dispose(); picture?.Dispose(); filteredCover?.Dispose(); }
             base.Dispose(disposing);
         }
         void HoverChanged(bool value)
@@ -636,21 +659,21 @@ sealed partial class Reverb
                     using var mask=Round(rect.X,rect.Y,rect.Width,rect.Height,N("radius"));
                     var saved=g.Save();
                     g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-                    float scale=Math.Max(rect.Width/picture.Width,rect.Height/picture.Height);
-                    float pw=picture.Width*scale, ph=picture.Height*scale;
-                    float originX=rect.X+(rect.Width-pw)/2, originY=rect.Y+(rect.Height-ph)/2;
                     if(Flag("channelCover") || Flag("detailEpisode")){
                         // A GDI+ clip region has binary edges even in antialias mode.
                         // Fill the rounded path with the same centre-cropped image.
                         g.PixelOffsetMode=PixelOffsetMode.Half;
-                        using var texture=new TextureBrush(picture,WrapMode.TileFlipXY);
-                        texture.TranslateTransform(originX,originY);
-                        texture.ScaleTransform(scale,scale);
+                        var thumbnail=ChannelThumbnail(picture,rect);
+                        using var texture=new TextureBrush(thumbnail,WrapMode.TileFlipXY);
+                        texture.TranslateTransform(rect.X,rect.Y);
+                        texture.ScaleTransform(rect.Width/thumbnail.Width,rect.Height/thumbnail.Height);
                         g.FillPath(texture,mask);
                     }else{
                         if(Flag("stationEpisode"))g.PixelOffsetMode=PixelOffsetMode.Half;
                         g.SetClip(mask);
-                        g.DrawImage(picture,originX,originY,pw,ph);
+                        float scale=Math.Max(rect.Width/picture.Width,rect.Height/picture.Height);
+                        float pw=picture.Width*scale, ph=picture.Height*scale;
+                        g.DrawImage(picture,rect.X+(rect.Width-pw)/2,rect.Y+(rect.Height-ph)/2,pw,ph);
                     }
                     g.Restore(saved);
                 }
