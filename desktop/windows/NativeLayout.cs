@@ -466,12 +466,23 @@ sealed partial class Reverb
                 if(type=="libraryBlank"){
                     var heights=list.Select(v=>Flag(v!,"blankSymbol")?Num(v!,"symbolHeight"):Str(v!,"kind")=="button"?30:Math.Max(16,Measure(v!,width)+2)).ToArray();
                     y=Math.Max(0,(clip.Height-heights.Sum()-12*(list.Count-1))/2);
+                    // GDI includes horizontal overhang and line leading in
+                    // Measure. Keep wrapped lines when the callout is present.
+                    bool tray=Str(list[0]!,"blankIcon")=="tray";
+                    bool hasHint=tray && list.Count==4;
+                    if(tray && !hasHint)y=Math.Max(0,y-2);
                     for(int i=0;i<list.Count;i++){
                         var blank=list[i]!;
-                        int cw=Str(blank,"kind")=="button"?Math.Min(width,Natural(blank)+14):width;
+                        int cw=width,ch=heights[i];
                         int offset=Flag(blank,"blankSymbol")?(list.Count==2?3:6):0;
                         if(i==1 && Str(list[0]!,"blankIcon") is "heart" or "download")offset++;
-                        cells.Add((blank,new(x+(width-cw)/2,y+offset,cw,heights[i]),false));
+                        if(hasHint && i==2)offset-=3;
+                        if(Str(blank,"kind")=="button"){
+                            cw=Math.Min(width,Measure(blank)+19);
+                            ch=Math.Max(28,Num(blank,"size")+10);
+                            offset-=hasHint?6:2;
+                        }
+                        cells.Add((blank,new(x+(width-cw+1)/2,y+offset,cw,ch),false));
                         y+=heights[i]+12;
                     }
                     continue;

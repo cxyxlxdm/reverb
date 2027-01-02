@@ -12,6 +12,28 @@ layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py'))
 
 
 class LayoutChecks(unittest.TestCase):
+    def test_inbox_retry_and_discovery_use_distinct_layouts(self):
+        view = np.full((638, 994, 3), 255, dtype=np.int16)
+        view[268:302, 474:520] = 90
+        view[319:332, 440:554] = 0
+        view[345:373, 470:524] = 240
+        view[353:366, 484:510] = 50
+        measure = layout['measure']
+        result = measure(view, 'inbox-unavailable')
+        self.assertEqual((result['actionTop'], result['actionLeft'],
+                          result['actionWidth'], result['actionHeight']), (345, 470, 54, 28))
+        with self.assertRaises(ValueError):
+            measure(view, 'inbox-empty')
+        view[345:373] = 255
+        view[347:359, 389:605] = 121
+        view[375:403, 464:531] = 32
+        self.assertEqual(measure(view, 'inbox-empty')['hintTop'], 347)
+        with self.assertRaises(ValueError):
+            measure(view, 'inbox-unavailable')
+        view[375:403] = 255
+        with self.assertRaises(ValueError):
+            measure(view, 'inbox-unavailable')
+
     def test_consent_footer_stays_visible(self):
         # 标题、短线和首段不变时也要独立检查左右两边的操作。
         screen = np.full((690, 994, 3), 240, dtype=np.int16)

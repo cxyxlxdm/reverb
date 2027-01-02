@@ -936,10 +936,20 @@ class MainControls(Gtk.Overlay):
                 heights=[i['symbolHeight'] if i.get('blankSymbol') else 30 if i['kind']=='button' else
                          max(16,self.measure(i,width)[1]+2) for i in cells]
                 y=max(0,(self.vh-sum(heights)-12*(len(cells)-1))//2)
-                for cell,rh in zip(cells,heights):
-                    cw=min(width,self.natural(cell)+14) if cell['kind']=='button' else width
+                # SwiftUI centers the tray with a headline and an optional
+                # callout. Keep Pango's measured extra lines at larger scales.
+                tray=cells[0].get('blankIcon')=='tray'
+                hint=tray and len(cells)==4
+                if tray and not hint:y=max(0,y-3)
+                for index,(cell,rh) in enumerate(zip(cells,heights)):
+                    cw,ch=width,rh
                     offset=(3 if len(cells)==2 else 6) if cell.get('blankSymbol') else 0
-                    self.items.append((cell,x+(width-cw)//2,y+offset,cw,rh))
+                    if hint and index==2:offset-=4
+                    if cell['kind']=='button':
+                        cw=min(width,self.measure(cell)[0]+28)
+                        ch=max(28,cell['size']+10)
+                        offset-=7 if hint else 2
+                    self.items.append((cell,x+(width-cw+1)//2,y+offset,cw,ch))
                     y+=rh+12
                 continue
             if cells[0].get('fitEntry'):

@@ -59,7 +59,7 @@
 
 `Desktop macOS reference` 在 GitHub 的临时 Mac 上用离线样本渲染 SwiftUI 内容区。运行产物 `SwiftUI-reference` 包含两种窗口尺寸的列表、空状态、收听时长及独立面板等参考图。音阁目录页扣除 209 点侧栏，独立歌单页使用整窗宽度，参考图不含主窗口的系统装饰。B 站搜索、热门、短信登录、音乐搜索和歌单使用离线样例，Mac 截图进程禁止向外建立 IP 连接。对照时应单独检查控件坐标、文字和交互，不能将图片数量当作像素一致的证明。本地可用 `bash desktop/tests/reference/build.sh --compile-only` 检查编译，脚本只改临时源码副本。
 
-可用 [布局检查工具](../tools/check-desktop-layout.py) 复核 32 个固定场景，含独立设置窗口的关于和许可子页。首次启动页分别检查标题、短线、正文起点、完整政策链接和同意按钮。将两套工作流的截图附件按原名解压到同一目录，保留 `SwiftUI-reference` 和四个 `Screenshots-<runner>` 子目录。开发机需有 Python 3、Pillow 和 NumPy。
+可用 [布局检查工具](../tools/check-desktop-layout.py) 复核 33 个固定场景，含独立设置窗口的关于和许可子页。追更分别测量未订阅和有订阅但暂无单集的空状态，核对提示及按钮位置和尺寸。首次启动页分别检查标题、短线、正文起点、完整政策链接和同意按钮。将两套工作流的截图附件按原名解压到同一目录，保留 `SwiftUI-reference` 和四个 `Screenshots-<runner>` 子目录。开发机需有 Python 3、Pillow 和 NumPy。
 
 ```bash
 python3 tools/check-desktop-layout.py /path/to/artifacts/SwiftUI-reference /path/to/artifacts

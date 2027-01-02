@@ -72,7 +72,8 @@ enum Reference {
         }
         env.subscriptions.addAll([feed])
         env.inbox.fixture([], [feed])
-        try capture("inbox-unavailable", InboxView(onDiscover: {}), 1240, 808)
+        try capture("linux-inbox-unavailable", InboxView(onDiscover: {}), 1240, 808)
+        try capture("windows-inbox-unavailable", InboxView(onDiscover: {}), 994, 638)
         env.listenStats.merge([("岛屿来信",7200000),("声音日记",3600000),("城市漫游",1800000),("",60000)]
             .enumerated().map { index, row in
                 ChannelListen(key: String(index), title: row.0, artworkUrl: "", feedUrl: "", perDevice: ["fixture":row.1])

@@ -18,7 +18,7 @@ PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-home', 'stats-chan
          'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
-         'inbox-empty', 'subscriptions-empty', 'favorites-empty', 'downloads-empty',
+         'inbox-empty', 'inbox-unavailable', 'subscriptions-empty', 'favorites-empty', 'downloads-empty',
          'recent-empty', 'notes-empty', 'stamps-empty', 'stats-empty')
 
 
@@ -244,8 +244,26 @@ def measure(image, key):
     groups = [(a, b) for a, b in spans(center.any(axis=1)) if b-a > 6]
     start, end = groups[0]
     xs = np.flatnonzero(center[start:end].any(axis=0))
-    return dict(iconWidth=xs[-1]-xs[0]+1, iconHeight=end-start,
-                iconCenter=y+(start+end)/2, title=y+groups[1][0])
+    result = dict(iconWidth=xs[-1]-xs[0]+1, iconHeight=end-start,
+                  iconCenter=y+(start+end)/2, title=y+groups[1][0])
+    if key in ('inbox-empty', 'inbox-unavailable'):
+        # The inactive Mac capture has a light button, the active desktop
+        # capture has an accent fill. Measure the whole outline, not its text.
+        left = w//2-130
+        area = image[y:y+200, left:left+260]
+        mask = np.abs(area-image[3, 11]).max(axis=2) > 7
+        bands = [(a, b) for a, b in spans(mask.any(axis=1)) if b-a > 6]
+        if len(bands) != (4 if key == 'inbox-empty' else 3):
+            raise ValueError('missing inbox label or action')
+        if key == 'inbox-empty':
+            result['hintTop'] = y+groups[2][0]
+        a, b = bands[-1]
+        xs = np.flatnonzero(mask[a:b].any(axis=0))
+        if b-a < 20 or xs.size < 40:
+            raise ValueError('missing inbox button background')
+        result.update(actionLeft=left+xs[0], actionTop=y+a, actionWidth=xs[-1]-xs[0]+1,
+                      actionHeight=b-a)
+    return result
 
 
 def screenshot(array):
