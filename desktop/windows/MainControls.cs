@@ -488,11 +488,12 @@ sealed partial class Reverb
                     case PictureBox picture:
                         var source=item.TryGetProperty("qr",out var matrix)?matrix:item.GetProperty("poster");
                         int side=source.ValueKind==JsonValueKind.Array?Math.Min(width,Px(Read("full"))):0;
-                        string key=side+":"+source.GetRawText();
+                        bool whiteSheet=item.TryGetProperty("whiteSheet",out _);
+                        string key=side+":"+whiteSheet+":"+source.GetRawText();
                         if (picture.Tag as string != key) {
                             picture.Image?.Dispose();
                             picture.SizeMode=side>0?PictureBoxSizeMode.CenterImage:PictureBoxSizeMode.Zoom;
-                            picture.Image=PaintPicture(source,side);
+                            picture.Image=PaintPicture(source,side,whiteSheet);
                             picture.Tag=key;
                         }
                         SetClippedBounds();

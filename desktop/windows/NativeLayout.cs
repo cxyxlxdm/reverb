@@ -985,6 +985,7 @@ sealed partial class Reverb
                 }
                 int gap=numbered || video || login!="" && Str(c,"kind")=="segment"?0:queueRow||note!=null?12:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
+                if(Flag(c,"cloudTitle") && widths.Length==2)widths[1]=Math.Max(50,widths[1]-5);
                 if(note!=null && list.Count>=3){widths[^2]=28;widths[^1]=16;}
                 if(sharing && Str(c,"kind")=="check")widths[0]=Math.Min(width,Measure(c)+50);
                 if(numbered)for(int i=1;i<list.Count;i++)
@@ -1041,7 +1042,13 @@ sealed partial class Reverb
                     var cell=list[i]!;
                     int ch=Str(cell,"role")=="symbol"&&!Flag(cell,"big")?Math.Min(rh,numbered?44:34):rh;
                     bool rule=ListDivider(cell);
-                    cells.Add((cell,new(pos,y+(rh-ch)/2-(Flag(cell,"recentHeading")?2:Flag(cell,"loginTitle")?3:0),widths[i],ch-(rule?1:0)),false));
+                    int cy=y+(rh-ch)/2-(Flag(cell,"recentHeading")?2:Flag(cell,"loginTitle")?3:0);
+                    // WinForms labels include glyph padding. Match the GTK and SwiftUI baselines.
+                    int leading=Flag(cell,"cloudTitle")?4:0;
+                    if(leading>0)cy--;
+                    if(login=="netease" && Flag(row,"loginContent") && Str(cell,"kind")=="label")
+                        cy+=Flag(cell,"scanHint")?2:1;
+                    cells.Add((cell,new(pos-leading,cy,widths[i]+leading,ch-(rule?1:0)),false));
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
@@ -1387,18 +1394,19 @@ sealed partial class Reverb
         }
     }
 
-    Bitmap PaintPicture(JsonElement item,int size=0){
+    Bitmap PaintPicture(JsonElement item,int size=0,bool whiteSheet=false){
         if(item.ValueKind==JsonValueKind.Array){
-            int modules=item.GetArrayLength()+8;
+            int border=whiteSheet?1:4, modules=item.GetArrayLength()+2*border;
             if(size<=0)size=modules*6;
             // Round adjacent module edges on the same pixel grid without interpolation.
-            int Edge(int i)=>(i*size+modules/2)/modules;
+            int inset=whiteSheet?1:0;
+            int Edge(int i)=>inset+(i*(size-2*inset)+modules/2)/modules;
             var code=new Bitmap(size,size);
             using var pen=Graphics.FromImage(code);
             pen.Clear(Color.White);
-            int y=4;
+            int y=border;
             foreach(var row in item.EnumerateArray()){
-                int x=4;
+                int x=border;
                 foreach(char bit in row.GetString()!){
                     if(bit=='1')pen.FillRectangle(Brushes.Black,Edge(x),Edge(y),Edge(x+1)-Edge(x),Edge(y+1)-Edge(y));
                     x++;

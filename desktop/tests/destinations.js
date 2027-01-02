@@ -12,7 +12,7 @@
   const action=key=>$('[data-action='+key+']');
   try{
     await wait(()=>$('.tile'),'load');
-    let queries=0,uploads=0;
+    let queries=0,uploads=0,collectionCalls=0,libraryCalls=0;
     const host=call;
     call=async(op,data)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return stage==='music-cloud'?'yes':'no';
@@ -34,8 +34,16 @@
           sample.data.page.count=31;
           if(fields.pn==='2')sample.data.list.vlist[0].bvid='BV1000000099';
         }
+        if(key==='collection' && stage==='music-recommended'){
+          collectionCalls++;
+          if(collectionCalls===1)return JSON.stringify({code:500});
+          if(collectionCalls===2)return JSON.stringify({code:200,playlist:{id:fields.id,name:'空歌单',tracks:[]}});
+        }
         if(key==='profile')return JSON.stringify({code:200,account:{id:18}});
         if(key==='mine'){
+          libraryCalls++;
+          if(libraryCalls===1)return JSON.stringify({code:500});
+          if(libraryCalls===2)return JSON.stringify({code:200,playlist:[]});
           const lists=sampleCatalog({op:'recommendedLists',fields:{}}).result;
           lists[0].specialType=5;lists[0].name='我喜欢的音乐';lists[2].subscribed=true;
           lists.push({id:606,name:'晨间收听与傍晚散步'.repeat(10)});
@@ -113,6 +121,13 @@
       await ready();
       check($('.episode small').textContent==='7','count');
       check($('aside').hidden && !$('.musicTabs') && !$('.siteSearch') && $('#heading [data-action=goBack]'),'destination');
+      $('.episode').click();
+      await wait(()=>action('retryLyrics') && content.textContent.includes(t('cloudListError')),'collection-failed');
+      check(!content.querySelector('[data-action=openSite]'),'native-retry');
+      action('retryLyrics').click();
+      await wait(()=>content.textContent.includes(t('noTracks')),'empty-tracks');
+      action('goBack').click();
+      check(page().items.length===3,'back-after-retry');
       $('.episode').click();await ready();
       check(page().items.length===7,'open');
       action('goBack').click();
@@ -122,6 +137,12 @@
       action('recommendedLists').click();await ready();
     }else if(stage==='music-cloud'){
       action('mine').click();
+      $('#tools [data-action=cloudPlaylists]').click();
+      await wait(()=>action('retryLyrics') && content.textContent.includes(t('cloudLibraryError')),'personal-failed');
+      action('retryLyrics').click();
+      await wait(()=>content.textContent.includes(t('emptyCloudLibrary')),'personal-empty');
+      action('goBack').click();
+      check(musicTab==='mine','return-after-retry');
       $('#tools [data-action=cloudPlaylists]').click();
       await ready();
       check($('.episode').dataset.destination==='personal' && page().items[2].subscribed,'personal');

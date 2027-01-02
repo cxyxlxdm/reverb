@@ -50,6 +50,7 @@ class ProviderAudio extends EventTarget {
     this.readyState=0;
     this.duration=NaN;
     this.position=0;
+    this.transportRevision=0;
     this.rate=1;
     this.level=1;
   }
@@ -64,6 +65,7 @@ class ProviderAudio extends EventTarget {
   set volume(value) {this.level=value;this.change('volume',value);}
   get currentTime() {return this.position;}
   set currentTime(at) {
+    this.transportRevision++;
     this.seeking=true;
     this.position=at;
     this.emit('seeking');
@@ -75,6 +77,8 @@ class ProviderAudio extends EventTarget {
     if (this.paused) return;
     this.paused=true;
     this.playing=false;
+    this.transportRevision++;
+    if(this.readyState && !this.seeking)clearTimeout(this.timer);
     this.change('pause');
     this.emit('pause');
   }
@@ -82,6 +86,7 @@ class ProviderAudio extends EventTarget {
     this.paused=false;
     this.ended=false;
     if (this.readyState) {
+      this.transportRevision++;
       this.change('play');
       this.schedule();
     } else if (!this.started) {
@@ -119,9 +124,16 @@ class ProviderAudio extends EventTarget {
   async poll() {
     if (this.busy || this.closed) return;
     this.busy=true;
+    const revision=this.transportRevision;
     try {
       const s=JSON.parse(await this.command('status'));
       if (this.closed) return;
+      // An older position or end event must not overwrite a user seek or
+      // advance the main queue while another transport plays a note.
+      if (this.readyState && revision!==this.transportRevision) {
+        if(!this.paused || this.seeking)this.schedule();
+        return;
+      }
       if (s.phase==='error' || (s.phase==='loading' && performance.now()-this.start>20000)) {
         if (!this.readyState && this.sources.length) return await this.openNext();
         return this.fail();

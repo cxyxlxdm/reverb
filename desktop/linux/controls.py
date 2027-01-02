@@ -102,11 +102,12 @@ def paint_picture(ctx, item, w, h, artwork):
         # round shared edges only once, also for a partially scrolled QR.
         h = item.get('full', h)
         ctx.translate(0, -item.get('offset', 0))
-        modules = len(rows)+8
-        size = min(w, h)
+        border = 1 if item.get('whiteSheet') else 4
+        modules = len(rows)+2*border
+        size = min(w, h)-(2 if border==1 else 0)
         if 'kind' not in item:  # printed poster
             size = max(1, size//modules)*modules
-        edges = [(i*size+modules//2)//modules for i in range(4, modules-3)]
+        edges = [(i*size+modules//2)//modules for i in range(border, modules-border+1)]
         color(ctx, 'white')
         ctx.paint()
         color(ctx, 'black')
@@ -1417,6 +1418,7 @@ class MainControls(Gtk.Overlay):
             elif t=='single' and c['kind']=='range':rh=23
             elif c.get('role')=='art':rh=144
             widths=[self.natural(i) for i in cells]
+            if c.get('cloudTitle') and len(widths)==2:widths[1]=max(50,widths[1])
             manual=any(i.get('queueEpisode') for i in cells)
             if c.get('manualHeading'):
                 if y:y+=20
@@ -1518,7 +1520,7 @@ class MainControls(Gtk.Overlay):
             for i,(cell,cw) in enumerate(zip(cells,widths)):
                 ch=min(rh,44 if 'number' in c else 34) if cell.get('role')=='symbol' and not cell.get('big') else rh
                 rule=list_divider(cell)
-                cy=y+(rh-ch)//2-(3 if cell.get("loginTitle") else 0)
+                cy=y+(rh-ch)//2-(3 if cell.get("loginTitle") else 1 if cell.get("cloudTitle") else 0)
                 self.items.append((cell,left,cy,cw,ch-int(rule)))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
@@ -2073,7 +2075,10 @@ def media_rects(d,w,h):
         return
     if 'number' in d:
         step=max(17,d['size']+4)
-        d['lines']=[dict(line,rect=[38,h//2-step+(step+2)*i,max(1,w-98),step]) for i,line in enumerate(d['lines'])]
+        # The full-page playlist has a different text origin from the queue.
+        offset=1 if d.get('discovery') else 0
+        inset,top=38-offset,h//2-step+offset
+        d['lines']=[dict(line,rect=[inset,top+(step+2)*i,max(1,w-98),step]) for i,line in enumerate(d['lines'])]
         return
     if d.get('bar') and d['role']=='row':
         step=max(16,d['size']+3)

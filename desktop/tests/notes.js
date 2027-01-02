@@ -126,6 +126,28 @@
       check(state.notes.length===3,'cancel');
     }else if(stage==='notes-pick'||actual){
       if(actual){
+        // Deliver a delayed main-player response after the user has already
+        // paused or sought. Neither the old position nor EOS may win.
+        const probe=new ProviderAudio(e);
+        Object.assign(probe,{readyState:4,position:4.5,playing:true,paused:false});
+        let reply;
+        probe.command=cmd=>cmd==='status'?new Promise(resolve=>{reply=resolve;}):Promise.resolve();
+        const stalePause=probe.poll();
+        probe.pause();
+        reply(JSON.stringify({phase:'playing',position:5.2}));
+        await stalePause;
+        check(probe.currentTime===4.5 && probe.paused,'late-pause-position');
+        await probe.play();
+        const staleSeek=probe.poll();
+        probe.currentTime=7;
+        reply(JSON.stringify({phase:'ended',position:30}));
+        await staleSeek;
+        check(probe.currentTime===7 && !probe.ended && probe.seeking,'late-seek-ended');
+        const fresh=probe.poll();
+        reply(JSON.stringify({phase:'playing',position:7.2}));
+        await fresh;
+        check(probe.currentTime===7.2 && !probe.seeking && probe.playing,'fresh-position');
+        probe.dispose();
         state.resumePoints={[resumeKey(e)]:{positionMs:4500,durationMs:30000,updatedAtMs:Date.now()}};
         select(e,[e,other]);
         check(current.position===4.5,'resume-position');
@@ -153,8 +175,10 @@
         check(get('fullNote').hidden,'extend');
         click('nextNote');
         await wait(()=>opens===2&&pos>3.2&&(!meter||peak>.00001),'clip-2');
-        check(audio===source&&sourceList===queue&&Math.abs(source.currentTime-at)<.4&&
-          JSON.stringify(state.history)===saved&&state.queue[0]===other,'isolated');
+        check(audio===source && sourceList===queue,'isolated-source');
+        check(source.currentTime===at,'isolated-position');
+        check(JSON.stringify(state.history)===saved,'isolated-history');
+        check(state.queue[0]===other,'isolated-queue');
         click('restoreNotes');
         await wait(()=>!sheet.open&&audio===source&&audio.playing&&source.currentTime>at+.2,'restore');
         audio.pause();

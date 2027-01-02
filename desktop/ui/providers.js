@@ -370,6 +370,7 @@ function siteResults(name,official) {
   if (!page.task) return false;
   const native=typeof nativeModel!=='undefined';
   const full=['musicDestination','creatorDestination'].includes(content.dataset.page);
+  const discovery=full && name==='netease';
   const backToParent=()=>{
     sitePages[name]=page.prev||{};
     if(page.returnTab){
@@ -421,7 +422,7 @@ function siteResults(name,official) {
     const entry=page.entry;
     $('#tools').append(action(siteFavorite(entry)?'favoriteOff':'favorites','heart',()=>pinItem(entry),siteFavorite(entry)),
       action('moreActions','moreActions',event=>siteOptions(entry,event)));
-    if(entry.count>500)content.append(node('p',t('trackLimit')));
+    if(entry.count>500 || page.items?.length===500)content.append(node('p',t('trackLimit'),'discoveryLimit'));
   } else if (page.entry) {
     const header=siteRow(page.entry,()=>{
       if (['playlist','artist'].includes(page.entry.kind) && page.items?.length) return select(page.items[0],page.items);
@@ -454,15 +455,22 @@ function siteResults(name,official) {
   }
   if (!page.busy && !page.failed && page.entry?.kind==='creator' && !page.items?.length)
     content.append(node('p',t('emptyList'),'emptyState'));
-  if (page.busy) content.append(node('p',t('finding')));
-  else if (page.failed || !(page.items?.length || page.tags?.length || page.entry)) {
-    content.append(node('p',t(page.failed||'emptyList')));
-    if (official) content.append(command('openSite',official,'primary'));
-    if (page.failed) content.append(command(name==='bilibili' && page.destination?'retryLyrics':'refresh',()=>{
+  if (page.busy) content.append(node('p',t('finding'),discovery?'discoveryStatus':''));
+  else if (page.failed || !(page.items?.length || page.tags?.length || (page.entry && !discovery))) {
+    let message=page.failed||'emptyList';
+    if(discovery){
+      const library=page.accountKind==='cloudPlaylists';
+      const tracks=page.entry?.kind==='playlist' || page.accountKind==='dailyMusic';
+      if(page.failed)message=library?'cloudLibraryError':'cloudListError';
+      else message=library?'emptyCloudLibrary':tracks?'noTracks':'emptyCloudLists';
+    }
+    content.append(node('p',t(message),discovery?'discoveryStatus':''));
+    if (official && !discovery) content.append(command('openSite',official,'primary'));
+    if (page.failed) content.append(command(discovery || (name==='bilibili' && page.destination)?'retryLyrics':'refresh',()=>{
       if (page.more) return page.more();
       loadPage(name,page.query,page.task,false,page.destination,page.returnTab);
-      Object.assign(sitePages[name],{returnSource:page.returnSource,link:page.link,prev:page.prev});
-    }));
+      Object.assign(sitePages[name],{accountKind:page.accountKind,returnSource:page.returnSource,link:page.link,prev:page.prev});
+    },discovery?'discoveryRetry':''));
   } else if (page.more) {
     const next=command('more',page.more,'soft');
     if (page.entry?.kind==='creator' || page.mode==='activity') next.onappear=page.more;
@@ -611,6 +619,7 @@ function accountPage(kind,offset='',returnTab='') {
     return {items,title:t(kind),nickname:cleanName(profile.profile?.nickname||''),more:items.length && result.more && +offset<9800?
       ()=>accountPage(kind,String(+offset+result.playlist.length)):null};
   },!!offset,bili?'':t(kind),returnTab);
+  sitePages[name].accountKind=kind;
   sitePages[name].link=bili?biliHome:cloudHome;
 }
 async function privateList(kind,returnTab='') {

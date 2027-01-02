@@ -242,11 +242,18 @@ function describe(el,kind){
   if(el.closest('.localEmpty') || el.closest('.qrLogin')){
     item.centered=true;
     if(has('scanHint')){
+      item.scanHint=true;
       item.size=Math.round((el.closest('.qrLogin').dataset.provider==='netease'?13:12)*scale);
       item.muted=el.closest('.qrLogin').dataset.provider!=='netease';
     }
     if(tag==='SMALL')item.wrap=true;
     if(tag==='P')item.size=Math.round((login?10:12)*scale);
+  }
+  if(has('discoveryStatus') || has('discoveryLimit') || has('discoveryRetry')){
+    item.centered=true;
+    if(has('discoveryLimit'))item.size=Math.round(10*scale);
+    if(has('discoveryRetry'))item.queueButton=true;
+    if(has('discoveryStatus') && sitePages.netease.failed)item.muted=false;
   }
   if(login && tag==='BUTTON')item.loginButton=true;
   if(login && tag==='INPUT'){
@@ -434,6 +441,7 @@ function describe(el,kind){
     if(numbered){
       item.captionSize=Math.round(10*scale);
       item.number=numbered;
+      if(!el.closest('.queueRows') && content.dataset.page==='musicDestination')item.discovery=true;
       item.duration=el.dataset.duration;
       item.lines[1].text=el.dataset.artist;
     }
@@ -806,6 +814,7 @@ function renderNative(){
     const sms=!!panel.querySelector('.smsLogin');
     frame.login=sms?'sms':panel.querySelector('.qrLogin').dataset.provider;
     const cloud=frame.login==='netease';
+    const code=cloud && body.some(row=>row.cells[0].qr);
     // BilibiliFollowSheet uses one stable frame for both modes. NetEase has no picker.
     frame.loginHeight=cloud?400:440;
     frame.phoneEntry=sms && body.some(row=>row.cells[0].action==='smsNext');
@@ -815,7 +824,13 @@ function renderNative(){
       const c=row.cells[0],picker=c.kind==='segment';
       if(picker)row.cells.forEach(segment);
       const heading=row.cells.some(v=>v.action==='close'||v.action==='cancel');
-      if(heading && cloud)row.cells.at(-1).queueButton=true;
+      if(heading && cloud){
+        c.cloudTitle=true;
+        row.cells.at(-1).queueButton=true;
+      }
+      // On a white sheet the surrounding whitespace is also part of the
+      // quiet zone. On dark sheets keep all four modules inside the image.
+      if(code && c.qr && frame.panel==='#ffffff')c.whiteSheet=true;
       if(heading && !cloud){
         c.loginTitle=true;
         const close=row.cells.find(v=>v.action==='close'||v.action==='cancel');
@@ -829,6 +844,11 @@ function renderNative(){
       if(sms && row.cells.some(v=>v.sms && !v.secret))row.phone=true;
       row.loginHeight=c.qr?240:heading&&!cloud?20:picker?24:heading?24:row.type==='single'&&c.kind==='label'?16:28;
       row.loginGap=i===body.length-1?0:heading&&!cloud?6:heading||picker?12:cloud?16:sms?14:10;
+      if(code){
+        if(heading)row.loginGap=15;
+        if(c.qr)row.loginGap=13;
+        if(c.scanHint && row.loginGap)row.loginGap=14;
+      }
       if(frame.phoneEntry && row.loginContent){
         if(i===contentStart)row.loginGap=12;
         if(row.phone){row.loginHeight=26;row.loginGap=13;}
