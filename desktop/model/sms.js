@@ -32,7 +32,7 @@ try{
     obj.onSuccess(()=>{
       const r=obj.getValidate();
       if(!r||!r.geetest_validate)return fail();
-      submit({validate:r.geetest_validate,seccode:r.geetest_seccode||r.geetest_validate+'|jordan'});
+      submit({challenge:r.geetest_challenge,validate:r.geetest_validate,seccode:r.geetest_seccode||r.geetest_validate+'|jordan'});
     });
     obj.appendTo('#cap');
   });
@@ -62,6 +62,7 @@ try{
         const {validate,seccode}=proof;
         const valid=s=>typeof s==='string' && /^[!-~]{1,512}$/.test(s);
         const result=valid(validate)&&valid(seccode)?{validate,seccode}:null;
+        if(result && safe(proof.challenge))result.challenge=proof.challenge;
         end(result?204:400);
         finish(result);
       });
@@ -119,13 +120,38 @@ function smsLogin(after){
     send('cancel').catch(()=>{});
   }
   const restart=command('smsRestart',()=>smsLogin(after),'soft');
-  function fail(key){
+  function fail(key,result){
     clearTimeout(timer);
     phone='';
     send('cancel').catch(()=>{});
     pane.replaceChildren();
-    message.textContent=t(key);
+    const code=/^rejected:(-?\d{1,10})$/.exec(result);
+    message.textContent=code ? t('smsRejected')+' ('+code[1]+')' : t(key);
     restart.hidden=false;
+  }
+  async function requestCode(){
+    clearTimeout(timer);
+    busy=true;
+    pane.replaceChildren();
+    restart.hidden=true;
+    message.textContent=t('loading');
+    try{
+      const raw=await send('sms-begin');
+      if(!visible())return;
+      if(!raw.startsWith('{'))return fail(raw==='too-frequent'?'smsLimit':'smsFailure',raw);
+      message.textContent=t('smsBrowser');
+      restart.hidden=false;
+      const proof=await verifySlider(JSON.parse(raw),url=>send('sms-browser',{url}),controller.signal);
+      if(!visible())return;
+      if(!proof)return fail('smsFailure');
+      message.textContent=t('loading');
+      restart.hidden=true;
+      const result=await send('sms-send',{tel:phone,...proof});
+      if(!visible())return;
+      if(result!=='sent')return fail(result==='too-frequent'?'smsLimit':result==='verify-failed'?'smsFailure':'qrFailed',result);
+      edit(true);
+      timer=setTimeout(()=>{if(visible())fail('smsExpired');},180000);
+    }catch{if(visible())fail('qrFailed');}
   }
   function edit(code=false){
     busy=false;
@@ -153,33 +179,20 @@ function smsLogin(after){
             edit(true);
             message.textContent=t('smsWrong');
           }else fail(result==='expired'?'smsExpired':result==='storage-error'?'qrStorage':
-              result==='too-frequent'?'smsLimit':'qrFailed');
+              result==='too-frequent'?'smsLimit':'qrFailed',result);
           return;
         }
         phone=field.value;
-        const raw=await send('sms-begin');
-        if(!visible())return;
-        if(!raw.startsWith('{'))return fail(raw==='too-frequent'?'smsLimit':'smsFailure');
-        pane.replaceChildren();
-        message.textContent=t('smsBrowser');
-        restart.hidden=false;
-        const proof=await verifySlider(JSON.parse(raw),url=>send('sms-browser',{url}),controller.signal);
-        if(!visible())return;
-        if(!proof)return fail('smsFailure');
-        message.textContent=t('loading');
-        restart.hidden=true;
-        const result=await send('sms-send',{tel:phone,...proof});
-        phone='';
-        if(!visible())return;
-        if(result!=='sent')return fail(result==='too-frequent'?'smsLimit':result==='verify-failed'?'smsFailure':'qrFailed');
-        edit(true);
-        timer=setTimeout(()=>{if(visible())fail('smsExpired');},180000);
+        await requestCode();
       }catch{if(visible())fail('qrFailed');}
     }
     restart.hidden=!code;
     message.textContent=t(code?'smsSent':'smsHint');
     // Both GTK and WinForms can hide placeholder text on initial focus.
-    pane.replaceChildren(row(node('span',caption),field),next);
+    const buttons=code ? row(command('smsResend',()=>{
+      if(visible()&&!busy&&phone)requestCode();
+    },'soft'),next) : next;
+    pane.replaceChildren(row(node('span',caption),field),buttons);
     field.focus();
   }
   box.append(loginTabs(true,after),node('h3',t('smsHeading')),pane,message,restart);

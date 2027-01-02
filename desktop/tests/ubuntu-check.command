@@ -1,6 +1,8 @@
 #!/bin/bash
 # Only for the dedicated local Lima instance described in docs/DESKTOP.md.
 set -eu
+[[ -z "${CI:-}" ]] || exit 2
+ulimit -c 0
 set -o pipefail
 cd "$(dirname "$0")/../.."
 root="$HOME/Library/Caches/Reverb-Desktop-QA"
@@ -24,4 +26,8 @@ limactl start --yes rv
 COPYFILE_DISABLE=1 tar --no-xattrs --exclude __pycache__ -czf - desktop/linux desktop/build/Reverb/ui \
   desktop/tests/streams.py desktop/tests/clock.js desktop/tests/continuous.js desktop/tests/linux-account.py desktop/tests/linux-account.sh |
   limactl shell --workdir /tmp rv -- tar xzf -
-/usr/bin/swift desktop/tests/login-check.swift --ubuntu "$@"
+if [[ "${1:-}" == --sms ]]; then
+  /usr/bin/swift desktop/tests/ubuntu-sms.swift
+else
+  /usr/bin/swift desktop/tests/login-check.swift --ubuntu "$@"
+fi

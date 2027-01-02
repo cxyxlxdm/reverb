@@ -13,11 +13,14 @@ const forgetAccount=name=>confirmAction('forgetLogin',async()=>{
     } catch {notice('storage');}
   });
 function accountStatus(name,onStatus) {
-  const status=node('small'),forget=command('forgetLogin',()=>forgetAccount(name),'soft');
+  const status=node('small'),forget=command('forgetLogin',()=>forgetAccount(name),'danger');
   const bili=name==='bilibili';
-  const login=action(bili?'biliLink':'scanCode','person',()=>signIn(name));
-  const manage=action('loginSaved','person',()=>modal(name,node('p',t('loginSaved')),
-    ...(bili?[]:[command('cloudPlaylists',()=>{sheet.close();privateList('cloudPlaylists');})]),forget));
+  const login=action(bili?'biliLink':'scanCode',bili?'person':'qr',()=>signIn(name));
+  if (!bili) login.append(node('span',t('scanCode')));
+  const manage=action('loginSaved','person',event=>{
+    if (bili) return modal(name,node('p',t('loginSaved')),forget);
+    itemMenu(event,[command('cloudPlaylists',()=>{if(sheet.open)sheet.close();privateList('cloudPlaylists');}),forget]);
+  });
   const line=group(status,manage,login);
   line.classList.add('siteIdentity');
   manage.hidden=true;
@@ -289,7 +292,8 @@ function pageRows(box,items,open) {
 function recentSection(name) {
   const items=state.siteRecent.filter(e=>e.provider===name && (name!=='netease'||cloudSong(e)));
   if (!items.length) return;
-  content.append(row(node('h3',t(name==='netease'?'recentTracks':'siteRecent')),action('erase','close',()=>confirmAction('erase',()=>{
+  if (name==='netease') content.append(node('h3',t('recentTracks'),'recentHeading'));
+  else content.append(row(node('h3',t('siteRecent')),action('erase','close',()=>confirmAction('erase',()=>{
     state.siteRecent=state.siteRecent.filter(e=>e.provider!==name);changed();
   }))));
   pageRows(content,items);
@@ -460,10 +464,7 @@ function groupBox(buttons) {
   return box;
 }
 
-function accountSlot(name) {
-  return name==='netease'?accountStatus(name):document.createDocumentFragment();
-}
-function siteSearch(name,key,submit) {
+function siteSearch(name,key,submit,onStatus) {
   const page=sitePages[name],field=searchInput(key,submit);
   field.id=name==='bilibili'?'videoId':'songQuery';
   field.maxLength=8192;
@@ -483,7 +484,7 @@ function siteSearch(name,key,submit) {
   const box=row(search,field);
   if (typeof nativeModel!=='undefined') box.append(clear);
   search.classList.add('submitQuery');
-  if (name!=='bilibili') box.append(accountSlot(name));
+  if (name==='netease') box.append(accountStatus(name,onStatus));
 
   box.classList.add('siteSearch');
   content.append(box);
@@ -760,14 +761,16 @@ function onlineMusic() {
     musicSource=id;redrawSite(id);
   },'musicSource');
   source.id='musicSource';
-  siteSearch(name,name==='netease'?'cloudHint':'searchSong',term=>{
+  const tip=node('small',t('cloudTip'),'cloudTip');
+  tip.hidden=true;
+  siteSearch(name,name==='netease'?'cloudHint':'songFilter',term=>{
     if (!term) return resetSite(name);
     if (term.includes('://') && name==='audius') {
       if (!cloudLinks(term).length) return notice('cloudHint');
       musicSource='netease';
     }
     if (musicSource==='netease') searchCloud(term,0,page.scope||'songSearch');else searchAudio(term);
-  });
+  },saved=>{tip.hidden=saved;});
   $('.musicTabs').append(source,glyph('down'));
   if (name==='audius') {
     if (siteResults(name)) return;
@@ -808,5 +811,5 @@ function onlineMusic() {
     content.append(node('h3',t(key)));
     pageRows(content,saved,e=>e.kind==='playlist'?openCollection(e):openArtist({id:e.id,name:e.title}));
   }
-
+  content.append(tip);
 }

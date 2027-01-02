@@ -38,14 +38,15 @@ sealed partial class Reverb(Sessions accounts)
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message,CancellationToken token)
         {
-            if(message.RequestUri?.AbsoluteUri!="https://passport.bilibili.com/x/passport-login/web/"+route ||
+            if(message.RequestUri?.AbsoluteUri!="https://passport.bilibili.com/x/passport-login/"+route ||
                 message.Headers.Contains("Cookie"))throw new IOException("SMS request scope");
             if(route.StartsWith("captcha")) {
                 if(message.Method!=HttpMethod.Get || message.Content!=null)throw new IOException("captcha");
             } else {
                 var body=await message.Content!.ReadAsStringAsync(token);
                 if(message.Method!=HttpMethod.Post || !body.Contains("tel=10000000000") ||
-                    !body.Contains(route=="sms/send"?"token=test-token":"captcha_key=test-key"))
+                    (route=="web/sms/send" && !body.Contains("challenge=completed")) ||
+                    !body.Contains(route=="web/sms/send"?"token=test-token":"captcha_key=test-key"))
                     throw new IOException("SMS fields");
             }
             var result=new HttpResponseMessage(HttpStatusCode.OK){Content=new StringContent(json)};
@@ -59,17 +60,18 @@ sealed partial class Reverb(Sessions accounts)
         const string flow="11111111111111111111111111111111";
         Task<string> Step(string cmd,string route,string json,bool save=false) =>
             Login(JsonSerializer.Serialize(new {provider="bilibili",cmd,flow,tel="10000000000",code="000000",
-                validate="test-proof",seccode="test-only"}),new SmsReply(route,json,save));
+                challenge="completed",validate="test-proof",seccode="test-only"}),new SmsReply(route,json,save));
         Task<string> Start() => Step("sms-begin","captcha?source=main_web",
             """{"code":0,"data":{"geetest":{"gt":"sample","challenge":"test-slider"},"token":"test-token"}}""");
-        Task<string> Send() => Step("sms-send","sms/send","""{"code":0,"data":{"captcha_key":"test-key"}}""");
+        Task<string> Send() => Step("sms-send","web/sms/send","""{"code":0,"data":{"captcha_key":"test-key"}}""");
         Accounts.Forget("bilibili");
-        if ((await Start()).Contains("test-token") || await Step("cancel","","")!="ok" ||
+        if (await Step("sms-begin","captcha?source=main_web","""{"code":-400}""")!="rejected:-400" ||
+            (await Start()).Contains("test-token") || await Step("cancel","","")!="ok" ||
             await Send()!="expired" || !(await Start()).Contains("test-slider") ||
-            await Step("sms-send","sms/send","""{"code":-2032}""")!="too-frequent" ||
+            await Step("sms-send","web/sms/send","""{"code":-2032}""")!="too-frequent" ||
             await Send()!="expired" || !(await Start()).Contains("sample") || await Send()!="sent" ||
-            await Send()!="expired" || await Step("sms-code","login/sms","""{"code":120}""")!="wrong-code" ||
-            Accounts.Read("bilibili")!=null || await Step("sms-code","login/sms","""{"code":0}""",true)!="saved" ||
+            await Send()!="expired" || await Step("sms-code","web/login/sms","""{"code":120}""")!="wrong-code" ||
+            Accounts.Read("bilibili")!=null || await Step("sms-code","web/login/sms","""{"code":0}""",true)!="saved" ||
             Accounts.Read("bilibili")!="video-test" || await Step("sms-code","","")!="expired")
             throw new IOException("SMS fixture");
         Console.WriteLine("Bilibili SMS native flow, cancellation, retry and session passed");

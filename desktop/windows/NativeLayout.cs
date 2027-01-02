@@ -287,7 +287,7 @@ sealed partial class Reverb
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
     }
-    int Natural(JsonNode c) => Str(c,"role")=="source"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
+    int Natural(JsonNode c) => Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
         "media"=>Str(c,"role")=="symbol"?36:Str(c,"role")=="art"?52:160, "range" or "search"=>152,
         _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
     };
@@ -496,7 +496,8 @@ sealed partial class Reverb
                 else if(type=="single"&&Str(c,"kind")=="range")rh=23;
                 else if(Str(c,"role")=="art")rh=144;
                 bool numbered=c["number"]!=null;
-                if(numbered)rh=Math.Max(54,Num(c,"size")*2+28);
+                if(Flag(c,"recentHeading"))rh=Num(c,"size")+6;
+                if(numbered)rh=Math.Max(52,Num(c,"size")*2+26);
                 if(Str(c,"role")=="disclosure")rh=44;
                 bool isDestination=c["destination"]!=null;
                 if(isDestination)rh=Str(c,"destination") switch {"playlist"=>76,"personal"=>60,_=>44};
@@ -529,7 +530,7 @@ sealed partial class Reverb
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
-                y+=rh+(login!=""?6:numbered || video || isDestination?0:isPlayer?3:type=="line"?1:12);
+                y+=rh+(login!=""?6:numbered || video || isDestination?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
             }
             WindowButtons(frame);
             requested.IntersectWith(cells.Select(row=>Num(row.Cell,"id")));
@@ -602,7 +603,7 @@ sealed partial class Reverb
             if(Str(d,"role")=="genre"){x=w-39;size=22;}
             if(Str(d,"role")=="disclosure"){x=w-16;size=16;}
             if(Str(d,"role")=="sidebar"){x=6;size=19;}
-            if(Str(d,"role")=="source"){x=1;size=16;}
+            if(Str(d,"role") is "source" or "scan"){x=1;size=16;}
             if(d["number"]!=null){x=0;size=16;}
             if(Str(d,"destination")=="personal"){x=0;size=30;}
             d["symbol"]=new JsonArray(x,(h-size)/2,size,size);

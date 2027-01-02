@@ -166,17 +166,19 @@ sealed partial class Reverb
             }
             form=new() { ["cid"]="1", ["source"]="main_web" };
             if (cmd=="sms-send" && pending.Token!=null && Regex.IsMatch(Input("tel"),@"\A1[0-9]{10}\z")) {
-                path="sms/send";
+                path="web/sms/send";
                 foreach (string key in new[]{"validate","seccode"}) {
                     if (!Regex.IsMatch(Input(key),@"\A[!-~]{1,512}\z")) return "verify-failed";
                     form[key]=Input(key);
                 }
                 form["tel"]=pending.Tel=Input("tel");
-                form["challenge"]=pending.Slider!;
+                var challenge=args.TryGetProperty("challenge",out var value)?value.GetString():pending.Slider;
+                if (challenge==null || !Regex.IsMatch(challenge,@"\A[a-zA-Z0-9_-]{1,256}\z")) return "verify-failed";
+                form["challenge"]=challenge;
                 form["token"]=pending.Token;
                 pending.Token=null;
             } else if (cmd=="sms-code" && pending.SmsKey!=null && Regex.IsMatch(Input("code"),@"\A[0-9]{6}\z")) {
-                path="login/sms";
+                path="web/login/sms";
                 form["tel"]=pending.Tel!;
                 form["code"]=Input("code");
                 form["captcha_key"]=pending.SmsKey;
@@ -184,7 +186,7 @@ sealed partial class Reverb
             } else return "expired";
         }
         using var req=new HttpRequestMessage(form==null?HttpMethod.Get:HttpMethod.Post,
-            "https://passport.bilibili.com/x/passport-login/web/"+path);
+            "https://passport.bilibili.com/x/passport-login/"+path);
         if (form!=null) req.Content=new FormUrlEncodedContent(form);
         req.Headers.Add("Origin","https://passport.bilibili.com");
         using var response=await LoginRequest(req,name,transport);
@@ -196,7 +198,7 @@ sealed partial class Reverb
         if (status is -2032 or -3009) return "too-frequent";
         if (status!=0) {
             if (cmd=="sms-code" && status is -2001 or 120) return "wrong-code";
-            return status is -105 or -2001 ? "verify-failed" : "rejected";
+            return status is -105 or -2001 ? "verify-failed" : $"rejected:{status}";
         }
         if (cmd=="sms-begin") {
             var data=root.GetProperty("data");

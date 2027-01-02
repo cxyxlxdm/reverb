@@ -292,7 +292,7 @@ sealed partial class Reverb
                 for(int r=20;r<=56;r+=6)g.DrawEllipse(ring,w-28-r,h/2-r,2*r,2*r);
                 Caption(S("text"),new(14,(h-48)/2,w-64,48),N("size"),Color.White,true);
                 g.Restore(state);
-            } else if(role=="source") {
+            } else if(role is "source" or "scan") {
                 Caption(S("text"),new(20,0,w-20,h),N("size"),accent);
             } else if(role=="disclosure") {
                 Caption(S("text"),new(0,0,w-22,h),N("size"),ink,true);
@@ -376,7 +376,7 @@ sealed partial class Reverb
             if (item.TryGetProperty("symbol",out var symbol)) {
                 var rect=BoundsOf(symbol);
                 var color=Flag("big") || role=="genre" || role=="sidebar" && Flag("selected") ? Color.White :
-                    role=="source" || role=="sidebar" || destination && S("destination")=="personal" || Flag("selected") || Flag("current") ? accent :
+                    role=="source" || role=="scan" || role=="sidebar" || destination && S("destination")=="personal" || Flag("selected") || Flag("current") ? accent :
                     role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };

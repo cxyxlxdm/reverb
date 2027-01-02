@@ -4,6 +4,18 @@ const genreColors=[
   ['#983551','#D36951'],['#125E54','#469267'],['#314484','#527CB6'],['#67417B','#B36992'],
   ['#663367','#9160AE'],['#973927','#CD7130'],['#235366','#438D99'],['#98386D','#E0738A']
 ];
+// Sidebar symbols stay independent from playback and download actions.
+function circlePath(x,y,r){
+  return Array.from({length:33},(_,i)=>[x+r*Math.cos(i*Math.PI/16),y+r*Math.sin(i*Math.PI/16)]).flat();
+}
+const sidebarSymbols={
+  subscriptions:[[4,10,5,9,19,9,20,10,20,21,19,22,5,22,4,21,4,10],[5,6,19,6],[7,3,17,3]],
+  download:[circlePath(12,12,10),[12,6,12,17],[7,12,12,17,17,12]],
+  queue:[circlePath(6,6,4),[4,6,8,6],[6,4,6,8],[13,5,22,5],[13,9,22,9],[2,14,22,14],[2,19,22,19]],
+  radio:[[2,7,22,7,22,21,2,21,2,7],[4,3,20,6],circlePath(16,14,3.5),
+    ...[10,13,16,19].flatMap((y,i)=>[4,7,10].map(x=>[x+i%2,y,x+i%2+.1,y]))],
+  music:[[8,18,8,5,16,2,16,7,8,10,8,5],[8,16,4,17,3,20,5,22,8,21,9,19,9,16,8,16]]
+};
 const symbols={
   subscriptions:[[2,11,3,9,21,9,22,11,22,20,21,21,3,21,2,20,2,11],[4,6,20,6],[7,3,17,3]],
   clock:[[2,10,4,6,8,3,13,2,18,4,21,8,22,13,20,18,16,21,10,22,5,19],[2,5,2,10,7,10],[12,6,12,12,16,15]],
@@ -110,6 +122,8 @@ function describe(el,kind){
     item.sms=true;
     item.secret=el.maxLength===6;
   }
+  if(has('recentHeading'))item.recentHeading=true;
+  if(has('cloudTip')){item.wrap=true;item.size=Math.round(10*scale);}
   const numbered=el.dataset.trackNumber;
   const video=el.dataset.author!==undefined && !el.closest('.siteHeadline');
   if(video)icon=null;
@@ -119,7 +133,7 @@ function describe(el,kind){
   const expanded=el.getAttribute('aria-expanded')==='true';
   if(has('genreToggle'))icon=expanded?'up':'down';
   if(el.id==='musicSource')icon='down';
-  const role=el.id==='musicSource'?'source':kind==='side'?'sidebar':has('exploreCard')?'genre':has('genreToggle')?'disclosure':
+  const role=icon==='qr' && el.closest('.siteSearch')?'scan':el.id==='musicSource'?'source':kind==='side'?'sidebar':has('exploreCard')?'genre':has('genreToggle')?'disclosure':
     el.closest('.categoryTabs')?'chip':el.id==='seek'?'timeline':has('cue')?'lyric':has('tile')?'tile':
     el.matches('.episode,.resume,.record,.track,.guide')?'row':el.matches('.cover,.vinyl,.stampCover,.channelLink,#artwork')?'art':
     !kind&&icon&&symbols[icon]&&(!text||el.id==='lineup')?'symbol':null;
@@ -138,6 +152,7 @@ function describe(el,kind){
       item.text=el.children[el.selectedIndex].textContent;
       item.label=label+' · '+item.text;
     }
+    if(role==='scan')item.size=Math.round(12*scale);
     if(role==='genre')item.gradient=genreColors[Number(el.dataset.tone)];
     if(role==='disclosure')item.label=text;
     if(el.dataset.destination){
@@ -167,8 +182,9 @@ function describe(el,kind){
     }
     if(badge&&!badge.hidden){item.badge=badge.children.filter(c=>!c.hidden).map(c=>c.textContent);item.ratio=el.chapterProgress||0;}
     if(icon==='person' && el.closest('.siteSearch'))item.musicAccount=true;
+    const sidebarIcon=role==='sidebar' && sidebarSymbols[icon];
     if(symbols[icon]){
-      Object.assign(item,{strokes:symbols[icon],filled:item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
+      Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
         weight:icon==='pause'?4:['vertical','moreActions'].includes(icon)?3.8:1.8});
       if(el.id==='lineup')item.count=text;
     }

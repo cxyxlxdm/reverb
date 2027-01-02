@@ -681,7 +681,7 @@ class MainControls(Gtk.Overlay):
         k=c['kind']
         if c.get('big'):return 54
         if c.get('role')=='art':return 52
-        if c.get('role')=='source':return self.measure(c)[0]+24
+        if c.get('role') in ('source','scan'):return self.measure(c)[0]+24
         if k=='media':return 36 if c['role']=='symbol' else 160
         if k in ('range','search'):return 152
         return max(32,min(230,self.measure(c)[0]+(40 if k=='choice' else 20)))
@@ -882,8 +882,9 @@ class MainControls(Gtk.Overlay):
             elif t=='single' and c['kind']=='range':rh=23
             elif c.get('role')=='art':rh=144
             widths=[self.natural(i) for i in cells]
+            if c.get('recentHeading'):rh=c['size']+6
             if 'number' in c:
-                rh=max(54,2*c['size']+28)
+                rh=max(52,2*c['size']+26)
                 widths=[width-40*(len(cells)-1)]+[40]*(len(cells)-1)
             if c.get('video'):
                 rh=max(42,2*c['size']+16)
@@ -912,7 +913,7 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(6 if login else 0 if 'number' in c or c.get('video') or c.get('destination') else 3 if player else 1 if t=='line' else 12)
+            y+=rh+(6 if login else 0 if 'number' in c or c.get('video') or c.get('destination') else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
         self.requested.intersection_update(c['id'] for c,*_ in self.fixed+self.items)
         self.updating=True
         self.top=max(0,min(self.top,y+pad-self.vh))
@@ -1250,7 +1251,7 @@ def media_rects(d,w,h):
         if d['role']=='genre':x,side=w-39,22
         if d['role']=='disclosure':x,side=w-16,16
         if d['role']=='sidebar':x,side=6,19
-        if d['role']=='source':x,side=1,16
+        if d['role'] in ('source','scan'):x,side=1,16
         if 'number' in d:x,side=0,16
         if d.get('destination')=='personal':x,side=0,30
         d["symbol"]=[x,(h-side)//2,side,side]

@@ -174,19 +174,22 @@ class Login:
                         return 'expired'
                     if not all(re.fullmatch(r'[!-~]{1,512}', args[k]) for k in ('validate','seccode')):
                         return 'verify-failed'
+                    challenge = args.get('challenge',pending['challenge'])
+                    if not re.fullmatch(r'[a-zA-Z0-9_-]{1,256}', challenge):
+                        return 'verify-failed'
                     # Consume the human verification exactly once, including on network errors.
                     pending['tel'] = args['tel']
-                    path, form = 'sms/send', dict(cid='1', source='main_web', tel=args['tel'],
-                        token=pending.pop('token'), challenge=pending['challenge'],
+                    path, form = 'web/sms/send', dict(cid='1', source='main_web', tel=args['tel'],
+                        token=pending.pop('token'), challenge=challenge,
                         validate=args['validate'], seccode=args['seccode'])
                 elif cmd == 'sms-code':
                     if 'sms_key' not in pending or not re.fullmatch(r'[0-9]{6}', args['code']):
                         return 'expired'
-                    path, form = 'login/sms', dict(cid='1', source='main_web', tel=pending['tel'],
+                    path, form = 'web/login/sms', dict(cid='1', source='main_web', tel=pending['tel'],
                         code=args['code'], keep='true', captcha_key=pending['sms_key'])
                 else:
                     raise ValueError()
-        req = Request('https://passport.bilibili.com/x/passport-login/web/' + path,
+        req = Request('https://passport.bilibili.com/x/passport-login/' + path,
                       urlencode(form).encode() if form else None,
                       headers={'User-Agent':'Reverb/0.7', 'Referer':SCOPES[name][2],
                                'Origin':'https://passport.bilibili.com'})
@@ -202,7 +205,9 @@ class Login:
             if status != 0:
                 if cmd == 'sms-code' and status in (-2001, 120):
                     return 'wrong-code'
-                return 'verify-failed' if status in (-105, -2001) else 'rejected'
+                if status in (-105, -2001):
+                    return 'verify-failed'
+                return f'rejected:{status}' if type(status) is int else 'rejected'
             if cmd == 'sms-begin':
                 data = result['data']
                 slider = data['geetest']

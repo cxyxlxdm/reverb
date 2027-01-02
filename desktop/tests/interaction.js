@@ -17,7 +17,7 @@
       check(page.includes("gt:'sample'")&&!page.includes('10000000000'),'browser-scope');
       check((await fetch(origin+'/unknown')).status===404,'route');
       const post=from=>fetch(url,{method:'POST',headers:{'content-type':'application/json',origin:from},
-        body:JSON.stringify({validate:'test-proof',seccode:'test-only'})});
+        body:JSON.stringify({challenge:'completed',validate:'test-proof',seccode:'test-only'})});
       check((await post('https://example.invalid')).status===403,'origin');
       check((await post(origin)).status===204,'return');
       return 'ok';
@@ -27,16 +27,16 @@
     call=async(op,data)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return 'no';
       if(op==='login'){
-        const {cmd,url,code,tel,validate}=JSON.parse(data);
+        const {cmd,url,code,tel,challenge,validate}=JSON.parse(data);
         if(cmd==='sms-begin')return JSON.stringify({gt:'sample',challenge:'fixture'});
         if(cmd==='sms-browser'){
           if(hold){held=url;return 'ok';}
           return sliderFixture(url);
         }
         if(cmd==='sms-send'){
-          check(tel==='10000000000'&&validate==='test-proof','verified');
+          check(tel==='10000000000'&&challenge==='completed'&&validate==='test-proof','verified');
           sent++;
-          return 'sent';
+          return sent===1?'rejected:86005':'sent';
         }
         if(cmd==='sms-code')return ++attempts===1?'wrong-code':code==='111111'?'saved':'rejected';
         if(cmd==='cancel'){cancels++;return 'ok';}
@@ -114,13 +114,22 @@
         hold=false;
         click('smsTab');
         await wait(()=>entry()?.dataset.native==='search','again');
+        type('10000000000');
+        click('smsNext');
+        await wait(()=>$('.smsLogin p')?.textContent.includes('86005'),'sms-refusal');
+        check(sent===1 && !entry() && !JSON.stringify(state).includes('10000000000'),'refused');
+        click('smsRestart');
+        await wait(()=>entry()?.dataset.native==='search','restart');
         if(typeof nativeSmsInput!=='undefined'){
           document.title='TEST-ENTRY-PHONE';
           await wait(()=>entry()?.value==='10000000000','native-phone');
         }else type('10000000000');
         click('smsNext');
         await wait(()=>entry()?.maxLength===6||$('.smsLogin p')?.textContent===t('smsFailure'),'sms-response');
-        check(sent===1,'sms-sent');
+        check(sent===2,'sms-sent');
+        click('smsResend');
+        await wait(()=>sent===3 && entry()?.maxLength===6,'resend');
+        check(!entry().value,'resend-cleared');
         type('123');
         check($('.smsLogin .primary').disabled,'short-code');
         type('000000');
