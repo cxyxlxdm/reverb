@@ -618,6 +618,23 @@ def instrument(ui, server):
     return not outputs
 
 
+def notes_tests(app, original, library, headless, audio_only=False):
+    checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/notes.js").read_text(encoding="utf8")
+    baseline = library.read_bytes()
+    stages = ("notes-list", "notes-pick", "notes-playing", "stamps-gallery", "stamps-month", "stamps-poster", "stamps-print")
+    try:
+        for stage in (("notes-playing",) if audio_only else stages):
+            library.write_text(json.dumps(dict(consent=1, feeds=[], history=[])), encoding="utf8")
+            test = checks.replace("NOTES_STAGE", stage).replace("HEADLESS_AUDIO", json.dumps(headless))
+            (app / "ui/model.cjs").write_text(original + "\n" + test, encoding="utf8")
+            run(app, stage)
+            if os.getenv("GITHUB_ACTIONS") and stage in ("stamps-poster", "stamps-print"):
+                profile = Path(os.environ["REVERB_TEST_PROFILE"])
+                shutil.copyfile(profile / (stage + ".png"), BASE / "build" / (stage + "-export.png"))
+    finally:
+        library.write_bytes(baseline)
+
+
 def continuous(app, original, headless):
     checks = (BASE / "tests/clock.js").read_text(encoding="utf8") + "\n" + (BASE / "tests/continuous.js").read_text(encoding="utf8")
     if headless:
@@ -641,6 +658,7 @@ if __name__ == "__main__":
             home.mkdir(parents=True)
             (home / "library-v1.json").write_text(json.dumps(dict(consent=1,feeds=[],history=[])), encoding="utf8")
             original = (app / "ui/model.cjs").read_text(encoding="utf8")
+            notes_tests(app, original, home / "library-v1.json", False, audio_only=True)
             continuous(app, original, False)
             widget_tests(app, original, False)
             sys.exit(0)
@@ -679,6 +697,7 @@ if __name__ == "__main__":
             test = test.replace("SMALL_WINDOW", json.dumps(stage == "music-compact"))
             (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")
             run(app, stage)
+        notes_tests(app, original, library, headless)
         continuous(app, original, headless)
         checks = (BASE / "tests/preferences.js").read_text(encoding="utf8")
         if WINDOWS and os.getenv("GITHUB_ACTIONS") and os.getenv("RUNNER_ARCH") == "X64":

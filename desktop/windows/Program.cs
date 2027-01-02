@@ -257,7 +257,10 @@ sealed partial class Reverb : ReverbWindow
                     value = "ok";
                     break;
                 case "playback" when consent:
-                    value = await Playback(data);
+                    value = await primaryAudio.Run(this, data);
+                    break;
+                case "notePlayback" when consent:
+                    value = await noteAudio.Run(this, data);
                     break;
                 case "login" when consent:
                     value = await Login(data);

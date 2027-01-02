@@ -113,6 +113,7 @@ function group(...children) {
 }
 const sheet = $('#sheet');
 function modal(key,...children) {
+  if(sheet.open && sheet.classList.contains('replaySheet'))sheet.close();
   if (!children.some(c=>c?.classList?.contains('qrLogin'))) activeLogin?.cancel();
   sheet.className = '';
   sheet.prompt=null;
@@ -305,6 +306,7 @@ function navigate(page, title, actions=[]) {
 const columnDetails=new Map(),columnScroll=new Map(),detailScroll=new Map();
 let libraryRoot='subscriptions';
 function goBack() {
+  if(view==='library' && content.dataset.page==='stampMonth')return library('footprints');
   if (view==='player') return closePlayer();
   if (view==='library' && ['stats','footprints'].includes(section)) library(libraryRoot);
   else go(tab);

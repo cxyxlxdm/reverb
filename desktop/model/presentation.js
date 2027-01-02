@@ -154,7 +154,11 @@ function describe(el,kind){
   if(has('queueHeading')){item.muted=true;item.size=Math.round(11*scale);}
   if(has('queueTitle')){item.wrap=true;item.queueLines=has('queueNext')?3:2;}
   if(has('channelEpisode')){item.channelEpisode=true;icon=null;}
-  if(has('episodePlay'))item.episodePlay=true;
+  if(has('episodePlay')||has('noteJump'))item.episodePlay=true;
+  if(el.closest('.clipBody')){item.centered=true;item.wrap=true;}
+  if(el.closest('.replaySheet')&&tag==='H2'&&!el.closest('.clipBody'))item.size=Math.round(13*scale);
+  if(has('replayEntry')){item.replayEntry=true;item.current=true;}
+  if(has('stampChip')||has('stampDay'))icon=null;
   if(has('channelLink')&&el.parentNode.querySelector('.channelEpisode'))item.roomyCover=true;
   if(has('channelMode')||has('shelfMode'))item.muted=true;
   if(has('pickCount'))item.pickCount=true;
@@ -197,6 +201,22 @@ function describe(el,kind){
     }
     if((item.bar || item.queueEpisode) && role==='row'){
       for(const line of item.lines)line.size=Math.round((line.sub?10:12)*scale);
+    }
+    if(has('noteRow')||has('noteChoice')){
+      item.note=true;
+      item.context=has('noteRow');
+      item.lines.forEach((line,i)=>line.size=Math.round(scale*(i?10:13)));
+      const title=item.lines[0].size*2+10,small=item.lines[1].size+5;
+      item.noteHeight=Math.max(has('noteRow')?82:64,title+(item.lines.length-1)*small+14);
+      if(has('noteChoice'))item.order=Number(el.dataset.order);
+    }
+    if(has('stampChip')||has('stampDay')){
+      item.stamp=has('stampChip')?'seal':'day';
+      item.seal=el.dataset.seal;
+      item.day=el.dataset.day||'';
+      item.weekday=has('weekday');
+      item.context=has('stampChip');
+      item.lines.forEach((line,i)=>line.size=Math.round((i?10:11)*scale));
     }
     if(has('resume')){
       item.cardSection='cover';
@@ -326,7 +346,8 @@ function rows(el,out=[]){
     if(!cells)for(const c of cues)bound.set(c.key,c);
     lyricToken=token;
     out.push({type:'lyrics',cells,active,token});
-  }else if(el.matches('.grid'))add('grid',fields(el));
+  }else if(el.matches('.stampGrid,.stampWeek'))add(el.matches('.stampWeek')?'stampWeek':'stampGrid',fields(el));
+  else if(el.matches('.grid'))add('grid',fields(el));
   else if(el.matches('.biliTabs'))add('videoTabs',fields(el));
   else if(el.matches('.dropdown'))add('sectionMenu',fields(el));
   else if(el.matches('.row,.line,.group,.strip,.segments,.musicTabs,.actions,.pages'))add(
@@ -354,6 +375,7 @@ function renderNative(){
   const notice=$('#notice');
   if(!notice.hidden)body.unshift({type:'single',cells:[describe(notice)]});
   const frame={...palette(),windowLabels:windowLabels(),
+    replaySheet:!!panel?.classList.contains('replaySheet'),
     categoryEditor:!!panel?.classList.contains('categoryEditor'),
     stationEditor:!!panel?.classList.contains("stationEditor"),
     trackLists:!!panel?.classList.contains('trackLists'),posterSheet:!!panel?.classList.contains('posterSheet'),widget:widgetSnapshot(),music:!panel&&content.dataset.page==='music',video:!panel&&content.dataset.page==='bilibili',title:document.title||'Reverb',modal:p,queue:!!panel?.classList.contains('queueSheet'),

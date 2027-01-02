@@ -275,6 +275,37 @@ sealed partial class Reverb
                 };
                 g.DrawString(text,font,brush,rect,format);
             }
+            if(item.TryGetProperty("order",out var order)){
+                int i=order.GetInt32();
+                Caption(i==0?"○":i.ToString(),new(0,0,26,h),16,i==0?muted:accent,i>0,true);
+                using var rule=new SolidBrush(Color.FromArgb(26,ink));
+                g.FillRectangle(rule,0,h-1,w,1);
+            }
+            if(item.TryGetProperty("stamp",out var stamp)){
+                using var wash=new SolidBrush(Color.FromArgb(41,accent));
+                if(stamp.GetString()=="seal"){
+                    using var card=Round(0,0,w,h,16);
+                    using var shade=new SolidBrush(Color.FromArgb(13,ink));
+                    g.FillPath(shade,card);
+                    using var seal=Round(w/2-32,12,64,64,14);
+                    g.FillPath(wash,seal);
+                    Caption(S("seal"),new(0,12,w,64),34,accent,true,true);
+                    int i=0;
+                    foreach(var partLine in item.GetProperty("lines").EnumerateArray()){
+                        bool title=i++==0;
+                        Caption(partLine.GetProperty("text").GetString()!,new(6,title?86:128,w-12,title?38:20),
+                            partLine.GetProperty("size").GetInt32(),title?ink:muted,false,true);
+                    }
+                }else{
+                    if(Flag("selected")){
+                        using var tileShape=Round(0,0,w,h,8);
+                        g.FillPath(wash,tileShape);
+                    }
+                    Caption(S("day"),new(0,0,w,24),12,muted,false,true);
+                    Caption(S("seal"),new(0,22,w,28),16,accent,true,true);
+                }
+                return;
+            }
             var part=item.TryGetProperty("cardSection",out var section)?section.GetString():null;
             if(part!=null || Flag("guideCard")){
                 using var tintBrush=new SolidBrush(Color.FromArgb(part==null?20:18,accent));

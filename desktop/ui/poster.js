@@ -21,9 +21,9 @@ function drawPoster(canvas,entry,quote,at,credit,lyrics=false) {
   if(typeof nativeModel!=='undefined'){
     const song=entry.local || cloudSong(entry) || isAudius(entry.media);
     if (credit) shareCode??=QrCode.encode(shareHome).modules.map(row=>row.map(Number).join(''));
-    canvas.poster={title:posterText(entry.title),author:posterText(entry.show||entry.author),
+    canvas.poster={...entry.stampGrid,title:posterText(entry.title),author:posterText(entry.show||entry.author),
       quote:quote.split('\n').map(posterText).join('\n'),time:Number.isFinite(at)?time(at):'',credit,
-      layout:lyrics?'lyrics':song&&!quote?'song':'episode',code:credit?shareCode:[],scan:t('scanDownload'),
+      layout:entry.stampGrid?.layout||(lyrics?'lyrics':song&&!quote?'song':'episode'),code:credit?shareCode:[],scan:t('scanDownload'),
       cover:entry.guide?'guide':state.prefs.art && !entry.local && String(entry.art).startsWith('https:')?entry.art:'fallback'};
     invalidate();
     return;

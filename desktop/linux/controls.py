@@ -68,8 +68,9 @@ def paint_picture(ctx, item, w, h, artwork):
     data = item['poster']
     ctx.scale(w/360, h/480)
     song, lyrics = data['layout'] == 'song', data['layout'] == 'lyrics'
-    ink, sub, gold = ('#ffffff', '#a6d6cc', '#e9c779') if song or lyrics else ('#183f41', '#55706a', '#e9c779')
-    color(ctx, '#0e1416' if song or lyrics else '#faf6eb')
+    stamps=data['layout'] in ('seals','month')
+    ink, sub, gold = ('#ffffff', '#a6d6cc', '#e9c779') if song or lyrics or stamps else ('#183f41', '#55706a', '#e9c779')
+    color(ctx, '#0e1416' if song or lyrics or stamps else '#faf6eb')
     ctx.paint()
 
     def picture(key, x, y, width, height, radius=0):
@@ -111,7 +112,23 @@ def paint_picture(ctx, item, w, h, artwork):
         PangoCairo.show_layout(ctx, layout)
         ctx.restore()
 
-    if song:
+    if stamps:
+        month=data['layout']=='month'
+        text(data['title'],16,19,328,36,23,ink,True,True)
+        text(data['author'],16,55,328,23,13,sub,False,True)
+        for i,(title,value) in enumerate(data['cells']):
+            if month:
+                x,y=19+i%7*46,85+i//7*45
+                text(title,x,y,46,20,12,sub,False,True)
+                text(value,x,y+18,46,24,14,gold,True,True,10)
+            else:
+                x,y=18+i%3*108,88+i//3*80
+                color(ctx,'#183f41')
+                rounded(ctx,x+34,y,40,40,10)
+                ctx.fill()
+                text(title,x,y,108,40,22,sub,True,True)
+                text(value,x+3,y+42,102,32,10,ink,False,True)
+    elif song:
         bg = cairo.LinearGradient(0, 0, 360, 480)
         bg.add_color_stop_rgb(0, .10, .22, .22)
         bg.add_color_stop_rgb(1, .05, .08, .09)
@@ -752,8 +769,8 @@ class MainControls(Gtk.Overlay):
         login=s.get('login')
         player=s['modal']=='playerWindow'
         if s['modal']:
-            width=min(w-32,360 if login=='netease' else 420 if login else 380 if s.get('categoryEditor') else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
-            height=min(h-24,s['loginHeight'] if login else 480 if s.get('categoryEditor') else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
+            width=min(w-32,360 if login=='netease' else 420 if login else 460 if s.get('replaySheet') else 380 if s.get('categoryEditor') else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
+            height=min(h-24,s['loginHeight'] if login else 500 if s.get('replaySheet') else 480 if s.get('categoryEditor') else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height
@@ -798,7 +815,7 @@ class MainControls(Gtk.Overlay):
                 self.fixed.extend([(seek,0,bottom,w,14),(cover,20,mid-art_size//2,art_size,art_size),
                                    (track,art_size+32,mid-23,w-art_size-264,46)])
                 for i,c in enumerate(actions):self.fixed.append((c,w-228+i*45,mid-19,45,38))
-        if assigning or s.get('categoryEditor'):bottom-=48
+        if assigning or s.get('categoryEditor') or s.get('replaySheet'):bottom-=48
         self.vy,self.vh=top,max(1,bottom-top)
         y=pad
         stack_share=sharing and any(row['type']=='center' and
@@ -815,10 +832,10 @@ class MainControls(Gtk.Overlay):
                     self.fixed.append((button,right-bw,bottom+8,bw,34))
                     right-=bw+12
                 continue
-            if assigning and cells[0].get('action')=='done':
+            if (assigning and cells[0].get('action')=='done') or (s.get('replaySheet') and cells[0].get('action') in ('startNotes','endNotes','restoreNotes')):
                 self.fixed.append((cells[0],x,bottom+10,width,34))
                 continue
-            if assigning and len(cells)==2 and cells[1].get('action') in ('close','moreActions'):
+            if (assigning or s.get('replaySheet')) and len(cells)==2 and cells[1].get('action') in ('close','moreActions'):
                 self.fixed.extend([(cells[0],x,top,width-36,34),(cells[1],x+width-32,top,32,34)])
                 top+=36
                 self.vy,self.vh=top,max(1,bottom-top)
@@ -924,6 +941,17 @@ class MainControls(Gtk.Overlay):
                     self.items.append((cell,x+rx,y+ry,rw,rh))
                 y+=row['height']+28
                 continue
+            if t in ('stampGrid','stampWeek'):
+                week=t=='stampWeek'
+                columns=7 if week else max(1,(width+16)//136)
+                spacing=2 if week else 16
+                cw=min(1000 if week else 160,(width+spacing)//columns-spacing)
+                left=x+(width-columns*(cw+spacing)+spacing)//2
+                ht=26 if week and cells[0].get('weekday') else 54 if week else 160
+                for i,cell in enumerate(cells):
+                    self.items.append((cell,left+i%columns*(cw+spacing),y+i//columns*(ht+spacing),cw,ht))
+                y+=math.ceil(len(cells)/columns)*(ht+(4 if week else spacing))
+                continue
             if t=='grid':
                 count=max(1,(width+24)//234)
                 size=min(260,(width+24)//count-24)
@@ -962,6 +990,9 @@ class MainControls(Gtk.Overlay):
                 sub=episode['lines'][1]['size']+7 if len(episode['lines'])>1 else 0
                 rh=max(52,episode['titleHeight']+sub+8)
             if any(i.get('channelEpisode') for i in cells):rh=max(85,c['size']*2+59)
+            note=next((v for v in cells if v.get('note')),None)
+            if note:rh=note['noteHeight']
+            if c.get('replayEntry'):rh=44
             if c.get('categoryItem'):rh=36
             if c.get('searchAgain'):rh=40
             if c.get('guideCard'):rh=62
@@ -982,7 +1013,7 @@ class MainControls(Gtk.Overlay):
                 rh=row['loginHeight']
                 if c['kind']=='label' and len(cells)==1:rh=max(rh,self.measure(c,width)[1])
                 elif 'qr' not in c:rh=max(rh,c['size']+9)
-            gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 12 if manual else 5 if player else 16 if c.get('roomyCover') else 9
+            gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 12 if manual or note else 5 if player else 16 if c.get('roomyCover') else 9
             avail=width-gap*(len(cells)-1)
             if login and c['kind']=='segment':widths=[avail//len(cells)]*len(cells)
             if t=='single':
@@ -1374,7 +1405,15 @@ def media_rects(d,w,h):
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
         lead+=side+(16 if d.get('channelEpisode') else 12)
-    if d.get('categoryItem') or d.get('searchAgain'):
+    if d.get('note'):
+        left=34 if 'order' in d else 0
+        start=7
+        for i,line in enumerate(d['lines']):
+            lh=line['size']+5 if i else line['size']*2+10
+            line['rect']=[left,start,max(1,w-left),lh]
+            start+=lh
+        return
+    if d.get('replayEntry') or d.get('categoryItem') or d.get('searchAgain'):
         d['lines'][0]['rect']=[lead,(h-20)//2,max(1,w-lead),20]
         return
     if d.get('queueEpisode'):
