@@ -289,7 +289,7 @@ sealed partial class Reverb
             widget.Disposed += (_, _) => ((PictureBox)widget).Image?.Dispose();
         } else if (kind == "label" && spec.TryGetProperty("selectable",out _)) {
             widget = new PolicyParagraph();
-        } else if (kind == "label" && (spec.TryGetProperty("playlistHeading",out _) || spec.TryGetProperty("sectionHeading",out _))) {
+        } else if (kind == "label" && (spec.TryGetProperty("phonePrefix",out _) || spec.TryGetProperty("playlistHeading",out _) || spec.TryGetProperty("sectionHeading",out _))) {
             widget = new MeasuredHeading { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "label") {
             widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
@@ -302,7 +302,7 @@ sealed partial class Reverb
             if(spec.TryGetProperty("stationField",out _))editor.TextAlign=HorizontalAlignment.Right;
             editor.Multiline=spec.GetProperty("multi").GetBoolean();
             editor.UseSystemPasswordChar=spec.TryGetProperty("secret",out var secret) && secret.GetBoolean();
-            editor.BorderStyle=spec.TryGetProperty("sms",out _)?BorderStyle.FixedSingle:BorderStyle.None;
+            editor.BorderStyle=SystemInformation.HighContrast && spec.TryGetProperty("sms",out _)?BorderStyle.FixedSingle:BorderStyle.None;
             editor.MaxLength=spec.GetProperty("limit").GetInt32();
             widget=editor;
         } else if (kind == "choice") {
@@ -460,7 +460,7 @@ sealed partial class Reverb
                     if (item.TryGetProperty("panelTab",out _)) {
                         w.BackColor=Tint(selected?18:6);
                         w.ForeColor=ink;
-                    } else if (item.TryGetProperty("loginButton",out _) && !w.Enabled) w.BackColor=Tint(9);
+                    } else if (item.TryGetProperty("loginButton",out _) && !w.Enabled) w.BackColor=Tint(5);
                     rounded.HeaderTab=kind=="segment" && (item.GetProperty("header").GetBoolean() || item.TryGetProperty("panelTab",out _));
                     if (rounded.HeaderTab) {
                         rounded.LeftEnd=selected || item.GetProperty("firstTab").GetBoolean();
@@ -544,7 +544,8 @@ sealed partial class Reverb
                         w.Text = TextOf("text");
                         break;
                 }
-                w.SetBounds(Px(Read("x")), y + (Px(Read("h"))-height)/2, width, height);
+                int inset=item.TryGetProperty("sms",out _) && !SystemInformation.HighContrast?Px(7):0;
+                w.SetBounds(Px(Read("x"))+inset, y + (Px(Read("h"))-height)/2, Math.Max(1,width-2*inset), height);
                 if (item.GetProperty("focus").GetBoolean() && !w.Focused && ContainsFocus) w.Focus();
             }
             scrollbar.BringToFront();

@@ -39,9 +39,16 @@ SWIFT
 bili="$src/UI/BilibiliFollowSheet.swift"
 sed -i '' 's/^        if let profile {$/        if !embedded { loginDialog } else if let profile {/' "$bili"
 grep -q 'if !embedded { loginDialog }' "$bili"
+# Do not start the profile request. Use the actual profile view with two offline rows.
+sed -i '' '/^                \.task(id: profile.mid) { await openUp(profile) }$/d' "$bili"
+if grep -Fq '.task(id: profile.mid)' "$bili"; then exit 1; fi
 cat >>"$bili" <<'SWIFT'
 
 extension BilibiliFollowSheet {
+    init(offlineCreator: BiliUser, uploads: [Episode]) {
+        self.init(embedded: true, profile: offlineCreator)
+        _upVideos = State(initialValue: uploads)
+    }
     init(offlineVideos: [Episode], sms: Bool = false, search: String = "") {
         self.init(embedded: !sms)
         _hot = State(initialValue: offlineVideos)

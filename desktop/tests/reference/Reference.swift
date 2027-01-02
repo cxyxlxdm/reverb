@@ -148,6 +148,10 @@ enum Reference {
         let sizes = [("linux", 1240, 808), ("windows", 994, 638)]
         for (os, width, height) in sizes {
             try capture(os + "-bilibili", BilibiliFollowSheet(offlineVideos: videos), width-209, height)
+            let creator = BiliUser(mid: "750", uname: "海岸观察室", face: "", sign: "")
+            let uploads = [videos[0], episode(199, videos[0].title, 1300, creator.uname)]
+            try capture(os + "-bili-uploads", navigable(BilibiliFollowSheet(offlineCreator: creator, uploads: uploads)),
+                        width, height)
             let reading = LibraryReading()
             reading.videoTab = 1
             try capture(os + "-bili-search", BilibiliFollowSheet(offlineVideos: videos, search: "城市")

@@ -713,6 +713,7 @@ function renderNative(){
   const frame={...palette(),windowLabels:windowLabels(),
     fitSheet:!!panel?.classList.contains('fitSheet'),
     pinnedPlaylist:!panel&&content.dataset.page==='pinnedPlaylist',
+    creatorDestination:!panel&&content.dataset.page==='creatorDestination',
     musicDestination:!panel&&content.dataset.page==='musicDestination',
     videoResults:!panel&&content.dataset.page==='bilibili'&&!!sitePages.bilibili.scope,
     musicHome:!panel&&!!content.querySelector('.genreToggle'),
@@ -807,6 +808,7 @@ function renderNative(){
     const cloud=frame.login==='netease';
     // BilibiliFollowSheet uses one stable frame for both modes. NetEase has no picker.
     frame.loginHeight=cloud?400:440;
+    frame.phoneEntry=sms && body.some(row=>row.cells[0].action==='smsNext');
     frame.loginInset=cloud?20:16;
     let contentStart=body.length;
     for(const [i,row] of body.entries()){
@@ -816,9 +818,13 @@ function renderNative(){
       if(heading||picker)contentStart=i+1;
       row.loginContent=i>=contentStart;
       if(sms && row.cells.some(v=>v.sms && !v.secret))row.phone=true;
-      if(sms && c.action==='smsNext')frame.phoneEntry=true;
       row.loginHeight=c.qr?240:heading&&!cloud?20:picker?24:heading?24:row.type==='single'&&c.kind==='label'?16:28;
       row.loginGap=i===body.length-1?0:heading&&!cloud?6:heading||picker?12:cloud?16:sms?14:10;
+      if(frame.phoneEntry && row.loginContent){
+        if(i===contentStart)row.loginGap=12;
+        if(row.phone){row.loginHeight=26;row.loginGap=13;}
+        if(c.action==='smsNext')row.loginHeight=24;
+      }
     }
   }
   frame.pagerCount=activePager?.pages.length||0;

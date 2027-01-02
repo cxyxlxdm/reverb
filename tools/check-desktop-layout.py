@@ -16,7 +16,7 @@ SYSTEMS = ('ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2025', 'windows-11-arm')
 SETTINGS = ('preferences', 'about', 'licenses')
 PANELS = ('bili-sms', 'fit-time', 'music-queue', 'radio-edit', 'notes-pick', 'queue-sheet', 'queue-stop')
 PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
-         'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-audius', 'music-search',
+         'bili-search', 'bili-uploads', 'music-recommended', 'music-cloud', 'music-genres', 'music-audius', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
          'modes', 'lyrics', 'playback-bar', 'notes-marks', 'radio-home', 'radio-search', 'radio-edit',
          'notes-list', 'notes-pick', 'queue-library', 'queue-sheet', 'queue-stop',
@@ -60,7 +60,7 @@ def contents(screen, reference, key, linux):
         x, y = pad + (width-w)//2, pad + (height-h)//2
     else:
         # 歌单进入独立导航页。本地音乐的居中空状态按可见正文高度计算，扣除播放栏。
-        if key in ('privacy', 'music-cloud', 'music-recommended', 'music-pinned') and w != width:
+        if key in ('privacy', 'bili-uploads', 'music-cloud', 'music-recommended', 'music-pinned') and w != width:
             raise ValueError('expected full-window content')
         if w not in (width, width-209) or h != height-52-(84 if key in ('local-empty', 'radio-home', 'queue-library') else 0):
             raise ValueError('unexpected SwiftUI content dimensions')
@@ -139,7 +139,16 @@ def measure(image, key):
     if key == 'bili-sms':
         # 圆角面板改在内部取色，避开边缘抗锯齿。
         ink = np.abs(image-image[22, 200]).max(axis=2) > 51
-        return dict(smsTitle=top(145, 230, 14, 380))
+        # Look for both horizontal edges far from the blinking caret.
+        # Compare centres so that the native focus ring may be thicker.
+        delta = np.abs(image-image[22, 200]).max(axis=2)
+        field = np.flatnonzero(delta[225:267, 310] > 7)
+        button = np.flatnonzero(delta[268:312, 182:238].min(axis=1) > 7)
+        if len(field) < 2 or field[-1]-field[0] < 20 or len(button) < 18:
+            raise ValueError('incomplete SMS phone field or button')
+        return dict(smsTitle=top(145, 225, 14, 380),
+                    phoneCenter=225+(field[0]+field[-1]+1)/2,
+                    nextCenter=268+(button[0]+button[-1]+1)/2)
     if key == 'bilibili':
         titles = [a+43 for a, b in spans(ink[43:208, 13:174].any(axis=1)) if b-a >= 6]
         if len(titles) != 5:
@@ -147,6 +156,19 @@ def measure(image, key):
         byline = ink[45:70, -180:].any(axis=0)
         return dict(firstTitle=titles[0], pitch=(titles[-1]-titles[0])/4,
                     authorInset=len(byline)-1-np.flatnonzero(byline)[-1])
+    if key == 'bili-uploads':
+        # A separate creator destination has no library rail or repeated heading.
+        # Both the initial page and the automatically appended page must be visible.
+        rows = [(a, b) for a, b in spans(ink[:100, 12:176].any(axis=1)) if b-a >= 6]
+        if len(rows) != 2:
+            raise ValueError('expected two creator uploads')
+        result = dict(firstTitle=rows[0][0], pitch=rows[1][0]-rows[0][0])
+        for i, (a, b) in enumerate(rows):
+            author = np.flatnonzero(ink[a:b, -160:].any(axis=0))
+            if not len(author):
+                raise ValueError('missing upload author')
+            result['authorInset'+str(i)] = 159-author[-1]
+        return result
     if key == 'bili-search':
         first = top(85, 120, 16, 200)
         author = np.flatnonzero(ink[85:120, -180:].any(axis=0))

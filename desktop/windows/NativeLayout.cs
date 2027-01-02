@@ -325,7 +325,7 @@ sealed partial class Reverb
     int Measure(JsonNode c,int width=0) {
         using var f=Typeface(Str(c,"text"),Math.Max(8,Px(Num(c,"size"))),Flag(c,"selected")&&!Flag(c,"panelTab")&&Str(c,"role")!="chip"||Flag(c,"strong"));
         var flags=TextFormatFlags.NoPrefix | (width>0?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine);
-        if (width==0 && (Str(c,"kind")=="music" || Str(c,"role")=="chip" || Flag(c,"panelTab"))) flags=MusicTabText;
+        if (width==0 && (Flag(c,"phonePrefix") && !SystemInformation.HighContrast || Str(c,"kind")=="music" || Str(c,"role")=="chip" || Flag(c,"panelTab"))) flags=MusicTabText;
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
     }
@@ -365,6 +365,7 @@ sealed partial class Reverb
             if(Flag(frame,"stats")){width=w-48;x=24;}
             if(Flag(frame,"manualQueue")){x=leftWidth+16;width=w-x-16;pad=0;}
             if(Flag(frame,"video")){width=w-leftWidth-32;x=leftWidth+16;}
+            if(Flag(frame,"creatorDestination")){x=16;width=w-32;y0+=16;bottom-=16;pad=0;}
             isPlayer=Str(frame,"modal")=="playerWindow";
             void Fixed(JsonNode? c,int a,int b,int cw,int ch)=>cells.Add((c!,new(a,b,cw,ch),true));
             bool sharing=Flag(frame,"posterSheet"),assigning=Flag(frame,"trackLists");
@@ -450,7 +451,7 @@ sealed partial class Reverb
             using var measurePolicy=gate==null?null:new PolicyParagraph();
             if(gate!=null){
                 // PrivacyConsentView keeps the policy actions outside the scroll view.
-                x=28;width=w-56;pad=10;
+                x=28;width=w-56;pad=13;
                 Fixed(gate["title"],x-2,y0+26,width-172,21);
                 Fixed(gate["language"],w-188,y0+26,160,25);
                 y0+=72;
@@ -538,7 +539,8 @@ sealed partial class Reverb
                         probe.ResetFont();
                     }
                     cells.Add((paragraph,new(x,y,width,paragraphHeight),false));
-                    y+=paragraphHeight+14;
+                    // The native control includes two pixels below its final baseline.
+                    y+=paragraphHeight+(check?14:12);
                     continue;
                 }
                 if(type=="playerBand"){
@@ -1004,10 +1006,11 @@ sealed partial class Reverb
                     widths[flex]=Math.Max(30,widths[flex]+avail-widths.Sum());
                 }
                 if(type=="single" && Flag(c,"centered") && Str(c,"kind")=="button")
-                    widths[0]=Math.Min(width,Str(c,"action")=="smsNext"?Math.Max(64,Natural(c)+5):Math.Max(120,Natural(c)+20));
+                    widths[0]=Math.Min(width,Str(c,"action")=="smsNext"?Math.Max(64,Measure(c)+18):Math.Max(120,Natural(c)+20));
                 if(login!="" && Str(c,"kind")=="segment")PickerWidths(list,widths,avail);
                 if(Flag(row,"phone")){
-                    int prefix=Measure(c)+2;
+                    c["phonePrefix"]=true;
+                    int prefix=Math.Max(23,Measure(c));
                     widths=[prefix,Math.Max(1,avail-prefix-32)];
                 }
                 if(c["qr"]!=null)widths[0]=rh;
@@ -1046,7 +1049,7 @@ sealed partial class Reverb
             }
             if(loginStart>=0 && y<clip.Height) {
                 int shift=(clip.Height-y)/2;
-                if(Flag(frame,"phoneEntry"))shift+=Math.Min(19,shift);
+                if(Flag(frame,"phoneEntry"))shift+=Math.Min(14,shift);
                 for(int i=loginStart;i<cells.Count;i++) {
                     var entry=cells[i];
                     entry.Rect.Offset(0,shift);
@@ -1285,6 +1288,17 @@ sealed partial class Reverb
             using var card=MediaCell.Round(bounds.X,bounds.Y,bounds.Width,bounds.Height,Px(18));
             if(isPlayer)g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
             g.FillPath(panel,card);
+            if(Str(frame,"login")=="sms" && !SystemInformation.HighContrast){
+                // Frame the native EDIT on the sheet, leaving room for its
+                // entire client area and the placeholder when it has focus.
+                foreach(var (cell,rect,_) in cells){
+                    if(!Flag(cell,"sms"))continue;
+                    var box=ScaleRect(new Rectangle(rect.X,clip.Y+rect.Y-top+sheetOffset,rect.Width,rect.Height));
+                    using var shape=MediaCell.Round(box.X,box.Y,box.Width-1,box.Height-1,Px(6));
+                    using var edge=new Pen(Color.FromArgb(32,C("ink")),Math.Max(1,Px(1)));
+                    g.DrawPath(edge,shape);
+                }
+            }
             if(Flag(frame,"stationEditor")){
                 using var group=MediaCell.Round(bounds.X+Px(20),bounds.Y+Px(52-top),bounds.Width-Px(40),Px(149),Px(12));
                 g.FillPath(toolbar,group);

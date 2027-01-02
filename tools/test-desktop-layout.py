@@ -12,6 +12,34 @@ layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py'))
 
 
 class LayoutChecks(unittest.TestCase):
+    def test_sms_phone_and_disabled_button_are_separate(self):
+        panel = np.full((440, 420, 3), 255, dtype=np.int16)
+        panel[208:220, 164:255] = 34
+        panel[[235, 260], 68:382] = 232
+        panel[274:298, 178:242] = 244
+        read = lambda: layout['measure'](panel, 'bili-sms')
+        self.assertEqual(read(), dict(smsTitle=208, phoneCenter=248, nextCenter=286))
+        panel[275:298] = 255
+        with self.assertRaisesRegex(ValueError, 'incomplete SMS'):
+            read()
+
+    def test_creator_has_a_full_width_destination_and_second_page(self):
+        screen = np.full((690, 994, 3), 236, dtype=np.int16)
+        rows = screen[52:]
+        for y in (18, 49):
+            rows[y:y+12, 16:143] = 31
+            rows[y+1:y+11, -72:-16] = 120
+        read = lambda: layout['measure'](rows, 'bili-uploads')
+        self.assertEqual(read(), dict(firstTitle=18, pitch=31, authorInset0=16, authorInset1=16))
+        with self.assertRaisesRegex(ValueError, 'full-window'):
+            layout['contents'](screen, rows[:, 209:], 'bili-uploads', False)
+        rows[48:, -160:] = 236
+        with self.assertRaisesRegex(ValueError, 'missing upload author'):
+            read()
+        rows[48:] = 236
+        with self.assertRaisesRegex(ValueError, 'two creator uploads'):
+            read()
+
     def test_timeline_requires_the_grouped_note(self):
         ref = np.full((88, 994, 3), 240, dtype=np.int16)
         ref[:, :2] = 150  # Native focus halo on the active slider.

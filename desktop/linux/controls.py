@@ -936,6 +936,10 @@ class MainControls(Gtk.Overlay):
         pad=12 if s.get('musicDestination') else 0 if s['music'] else 8 if s.get('roomyList') else 24
         if s.get('manualQueue'):x,width,pad=self.left+16,w-self.left-32,0
         if s.get('pinnedPlaylist'):x,width,pad=0,w,1
+        if s.get('creatorDestination'):
+            x,width,pad=16,w-32,0
+            top+=16
+            bottom-=16
         for i,button in enumerate(self.window_buttons):
             button.set_visible(not s['modal'])
             key=3 if i==2 and self.get_toplevel().is_maximized() else i
@@ -1512,7 +1516,7 @@ class MainControls(Gtk.Overlay):
             y+=rh+(row['loginGap'] if login else 10 if c.get('fitChoice') else 18 if 'listenRatio' in c else 0 if s.get('manualQueue') or c.get('replayEntry') or 'number' in c or c.get('video') or c.get('destination') or note or episode else 3 if player else 1 if t=='line' else 14 if c.get('recentHeading') else 12)
         if login_start is not None and y<self.vh:
             shift=(self.vh-y)//2
-            if s.get('phoneEntry'):shift+=min(18,shift)
+            if s.get('phoneEntry'):shift+=min(14,shift)
             self.items[login_start:]=[(c,x,cy+shift,cw,ch) for c,x,cy,cw,ch in self.items[login_start:]]
         self.requested.intersection_update(c['id'] for c,*_ in self.fixed+self.items)
         self.updating=True
@@ -1863,7 +1867,7 @@ class MainControls(Gtk.Overlay):
         if item.get("queueButton"):bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.085)',spec["ink"]
         if item["primary"]:bg,fg=spec["fill"],"white"
         if item.get("loginButton") and item["primary"] and item["disabled"]:
-            bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.09)',spec["muted"]
+            bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.05)',spec["muted"]
         weight = 600 if selected and kind!="segment" or item["strong"] else 400
         css = f"""* {{font-family:{font_stack()};font-size:{item["size"]}px;font-weight:{weight};padding:0;margin:0;
           min-height:0;min-width:0;background:{bg};color:{fg};box-shadow:none;border:0;
@@ -1876,7 +1880,7 @@ class MainControls(Gtk.Overlay):
             css+='* {background:transparent;} entry {padding:0;}'
         if item.get('stationError'):css+='* {color:#dc3838;}'
         if item.get("sms"):
-            css+=f"entry {{border:1px solid alpha({fg},.24);padding:0 10px;}}"
+            css+=f"entry {{border:1px solid alpha({fg},.12);padding:0 6px;}} entry:focus {{box-shadow:inset 0 0 0 1px alpha({spec["accent"]},.45);}}"
         if kind=="segment" and (item["header"] or item.get("panelTab")):
             left=selected or item.get("firstTab")
             right=selected or item.get("lastTab")

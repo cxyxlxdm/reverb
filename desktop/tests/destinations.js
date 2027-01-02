@@ -30,6 +30,7 @@
         if(key==='videos')queries++;
         if(key==='uploads'){
           uploads++;
+          if(stage==='bili-creator' && uploads===2)return JSON.stringify({code:-352});
           sample.data.page.count=31;
           if(fields.pn==='2')sample.data.list.vlist[0].bvid='BV1000000099';
         }
@@ -76,13 +77,29 @@
       if(stage==='bili-creator' || stage==='bili-uploads'){
         action('creatorSearch').click();
         await ready();
+        const creators=page().items;
+        $('main').scrollTop=73;
         $('.episode').click();
-        await ready();
-        await wait(()=>uploads===2 && page().items?.length===2,'visible-footer');
-        check(!page().more && page().entry.title==='海岸观察室','creator');
+        check($('aside').hidden && $('#heading [data-action=goBack]') && !$('.siteHeading'),'creator-loading');
         if(stage==='bili-creator'){
+          await wait(()=>page().failed==='uploadsDenied' && action('retryLyrics'),'manual-retry');
+          check(page().items.length===1 && !action('more') && uploads===2,'preserve-uploads');
+          action('retryLyrics').click();
+        }
+        const expected=stage==='bili-creator'?3:2;
+        await wait(()=>uploads===expected && page().items?.length===2,'visible-footer');
+        await ready();
+        check(!page().more && page().entry.title==='海岸观察室','creator');
+        check($('#heading strong').textContent==='海岸观察室' && !$('.biliTabs') && !$('.siteSearch') &&
+          $('#tools [data-action=pinCreator]') && $('#tools [data-action=moreActions]') && !$('.siteHeading'),'creator-title');
+        if(stage==='bili-creator'){
+          receive({control:{event:'escape'}});
+          check(!$('aside').hidden && $('#videoId').value==='城市' && $('main').scrollTop===73 &&
+            page().scope==='creatorSearch' && page().items===creators && creators.length===5,'back');
+          $('.episode').click();
+          await wait(()=>page().items?.length===2,'cached-creator');
           action('goBack').click();
-          check(page().scope==='creatorSearch' && page().items.length===5,'back');
+          check(page().items===creators && uploads===expected,'cached-back');
         }
       }else if(stage==='bili-parts'){
         check($('.line').children.length===1 && !action('parts'),'video-actions-in-menu');

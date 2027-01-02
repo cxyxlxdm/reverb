@@ -461,6 +461,14 @@ function library(key) {
     return;
   }
   section=enabled(key)?key:'subscriptions';
+  const videoPage=sitePages.bilibili;
+  if(typeof nativeModel!=='undefined' && section==='bilibili' && videoPage.destination){
+    navigate('library',videoPage.destination);
+    $('aside').hidden=true;
+    content.dataset.page='creatorDestination';
+    siteResults('bilibili',()=>openSite('bilibili',videoPage.link,t('bilibili')));
+    return;
+  }
   // MusicDiscovery 在音阁导航栈中独占一页，返回时再恢复目录、标签与滚动位置。
   const page=sitePages[musicSource];
   if(typeof nativeModel!=='undefined' && section==='music' && musicTab==='online' && page?.destination){

@@ -367,7 +367,8 @@ function followingRows(page) {
 function siteResults(name,official) {
   const page=sitePages[name];
   if (!page.task) return false;
-  const native=typeof nativeModel!=='undefined',full=content.dataset.page==='musicDestination';
+  const native=typeof nativeModel!=='undefined';
+  const full=['musicDestination','creatorDestination'].includes(content.dataset.page);
   const backToParent=()=>{
     sitePages[name]=page.prev||{};
     if(page.returnTab){
@@ -408,8 +409,13 @@ function siteResults(name,official) {
   if (!full && (name!=='bilibili' || page.entry || page.prev || page.failed)) content.append(heading);
   if (page.entry?.kind==='creator') {
     const creator=page.entry;
-    heading.insertBefore(action(siteFavorite(creator)?'unpinCreator':'pinCreator','pin',()=>pinItem(creator),siteFavorite(creator)),back);
-    heading.insertBefore(action('moreActions','moreActions',event=>siteOptions(creator,event)),back);
+    const pin=action(siteFavorite(creator)?'unpinCreator':'pinCreator','pin',()=>pinItem(creator),siteFavorite(creator));
+    const menu=action('moreActions','moreActions',event=>siteOptions(creator,event));
+    if(full)$('#tools').append(pin,menu);
+    else{
+      heading.insertBefore(pin,back);
+      heading.insertBefore(menu,back);
+    }
   } else if(full && page.entry){
     const entry=page.entry;
     $('#tools').append(action(siteFavorite(entry)?'favoriteOff':'favorites','heart',()=>pinItem(entry),siteFavorite(entry)),
@@ -451,7 +457,7 @@ function siteResults(name,official) {
   else if (page.failed || !(page.items?.length || page.tags?.length || page.entry)) {
     content.append(node('p',t(page.failed||'emptyList')));
     if (official) content.append(command('openSite',official,'primary'));
-    if (page.failed) content.append(command('refresh',()=>{
+    if (page.failed) content.append(command(name==='bilibili' && page.destination?'retryLyrics':'refresh',()=>{
       if (page.more) return page.more();
       loadPage(name,page.query,page.task,false,page.destination,page.returnTab);
       Object.assign(sitePages[name],{returnSource:page.returnSource,link:page.link,prev:page.prev});
@@ -642,7 +648,7 @@ function openCreator(e,pn=1) {
     }
     return {entry:e,items:hit.items,more:hit.more?()=>openCreator(e,pn+1):null};
   };
-  if (pn===1) nested('bilibili','',task);
+  if (pn===1) nested('bilibili','',task,e.title);
   else loadPage('bilibili','',task,true);
   sitePages.bilibili.link=siteAddress(e);
 }
