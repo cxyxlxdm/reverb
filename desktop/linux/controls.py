@@ -1013,24 +1013,26 @@ class MainControls(Gtk.Overlay):
                 y+=rh+5
                 continue
             if t=='musicQueueHeader':
+                x=self.box[0]+16
+                width=self.box[2]-32
                 right=x+width
                 for action in reversed(cells[1:]):
                     cw=min(width//3,self.natural(action))
                     right-=cw
-                    self.fixed.append((action,right,top+8,cw,24))
+                    self.fixed.append((action,right,top+14,cw,24))
                     right-=8
-                self.fixed.append((cells[0],x,top+8,right-x,24))
-                top+=48
+                self.fixed.append((cells[0],x,top+13,right-x,24))
+                top+=57
                 self.vy,self.vh=top,max(1,bottom-top)
                 continue
             if t=='musicActions':
                 rh=max(24,cells[0]['size']+10)
-                end=x+width
+                end=x+width+(self.width+self.left-width)%2
                 for cell in reversed(cells):
                     cw=min(end-x,self.natural(cell) if cell['kind']=='button' else 63 if cell.get('playlistMenu') else 30)
                     if cell['kind']=='label':cw=end-x
                     end-=cw
-                    self.items.append((cell,end,y-1,cw,rh))
+                    self.items.append((cell,end,y if cell.get('playlistMenu') else y-1,cw,rh))
                 y+=rh+13
                 continue
             if t=='genres':
@@ -1045,7 +1047,7 @@ class MainControls(Gtk.Overlay):
             if t=='chips':
                 pos=0
                 if s.get('musicMine'):
-                    self.playlist_strip(cells,x,y,width,32)
+                    self.playlist_strip(cells,x+(w+self.left-width)%2,y,width,32)
                     y+=44
                     continue
                 chip=36
@@ -1493,6 +1495,7 @@ class MainControls(Gtk.Overlay):
             bg=f'mix({spec["paper"]},{fg},{.18 if selected else .055})'
         if item["muted"]:fg=spec["muted"]
         if kind=="button":fg=spec["accent"]
+        if item.get("queueButton"):bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.085)',spec["ink"]
         if item["primary"]:bg,fg=spec["fill"],"white"
         if item.get("loginButton") and item["primary"] and item["disabled"]:
             bg,fg=f'mix({spec["paper"]},{spec["ink"]},0.09)',spec["muted"]
@@ -1579,8 +1582,9 @@ def media_rects(d,w,h):
         if d.get('destination')=='personal':x,side=0,30
         if d.get('guideCard'):x,side=14,22
         if d.get('fitEntry'):x,side=11,16
-        if d.get('playlistMenu'):x,side=12,15
-        d["symbol"]=[x,(h-side)//2,side,side]
+        if d.get('playlistMenu'):x,side=12,15 if d['selected'] else 14
+        dy=1 if d.get('playlistMenu') and not d['selected'] else 0
+        d["symbol"]=[x,(h-side)//2+dy,side,side]
         lead=side+12 if d.get("destination") else 30
     if d.get('fitEntry'):
         d['lines'][0]['rect']=[33,0,w-38,h]

@@ -380,6 +380,7 @@ function rows(el,out=[]){
   else if(el.matches('.musicQueueHeader')){
     const cells=fields(el);
     cells[0].size=Math.round(13*palette().scale);
+    for(const item of cells.slice(1))item.queueButton=true;
     add('musicQueueHeader',cells);
   }
   else if(el.matches('.musicActions'))add('musicActions',fields(el));

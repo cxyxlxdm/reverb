@@ -588,15 +588,18 @@ sealed partial class Reverb
                     continue;
                 }
                 if(type=="musicQueueHeader"){
+                    // MusicQueueSheet has a 16 point inset and a fixed header above the viewport.
+                    x=modal.Left+16;
+                    width=modal.Width-32;
                     int right=x+width;
                     for(int i=list.Count-1;i>0;i--){
                         int cw=Math.Min(width/3,Natural(list[i]!));
                         right-=cw;
-                        Fixed(list[i],right,y0+8,cw,24);
+                        Fixed(list[i],right,y0+14,cw,24);
                         right-=8;
                     }
-                    Fixed(list[0],x,y0+8,right-x,24);
-                    y0+=48;
+                    Fixed(list[0],x,y0+13,right-x,24);
+                    y0+=56;
                     clip=new(x,y0,width,Math.Max(1,bottom-y0));
                     continue;
                 }
@@ -676,7 +679,7 @@ sealed partial class Reverb
                     continue;
                 }
                 var c=list[0]!;
-                y+=Num(c,"topInset");
+                y+=Num(c,"topInset")+(Flag(c,"cloudTip")?1:0);
                 int rh=type=="line" || Str(c,"role")=="row"?64:34;
                 if(Flag(c,"large"))rh=Math.Clamp(clip.Height-330,164,310);
                 else if(Str(c,"kind")=="picture")rh=c["qr"]!=null?240:stackShare?240:304;
@@ -788,7 +791,7 @@ sealed partial class Reverb
             }
             if(loginStart>=0 && y<clip.Height) {
                 int shift=(clip.Height-y)/2;
-                if(Flag(frame,"phoneEntry"))shift+=Math.Min(18,shift);
+                if(Flag(frame,"phoneEntry"))shift+=Math.Min(19,shift);
                 for(int i=loginStart;i<cells.Count;i++) {
                     var entry=cells[i];
                     entry.Rect.Offset(0,shift);
@@ -887,8 +890,9 @@ sealed partial class Reverb
             if(Str(d,"destination")=="personal"){x=0;size=30;}
             if(Flag(d,"guideCard")){x=14;size=22;}
             if(Flag(d,"fitEntry")){x=11;size=16;}
-            if(Flag(d,"playlistMenu")){x=12;size=15;}
-            d["symbol"]=new JsonArray(x,(h-size)/2,size,size);
+            if(Flag(d,"playlistMenu")){x=12;size=Flag(d,"selected")?15:13;}
+            int offsetY=Flag(d,"playlistMenu")&&!Flag(d,"selected")?1:0;
+            d["symbol"]=new JsonArray(x,(h-size)/2+offsetY,size,size);
             lead=d["destination"]!=null?size+12:30;
         }
         if(Flag(d,"fitEntry")){

@@ -395,6 +395,13 @@ def run(app, stage):
             if "TEST-PAGEDOWN" in status and "page-down" not in clicked:
                 page_down(proc.pid)
                 clicked.add("page-down")
+            if "TEST-CHIP-" in status and "chip" not in clicked:
+                key = status.split("TEST-CHIP-")[1].split()[0]
+                assert not WINDOWS and key in ("Left", "Right")
+                subprocess.run(["xdotool", "search", "--onlyvisible", "--all", "--pid", str(proc.pid),
+                                "--name", "^TEST-CHIP-" + key + "$", "windowfocus", "--sync", "key", key],
+                               check=True, timeout=5)
+                clicked.add("chip")
             if "TEST-ENTRY-" in status:
                 entry=status.split("TEST-ENTRY-")[1].split()[0]
                 if entry not in clicked:

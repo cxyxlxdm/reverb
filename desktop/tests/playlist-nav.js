@@ -47,7 +47,13 @@
       await wait(()=>$('.categoryTabs .active')?.dataset.native==='media','category-ready');
       const index=$('.categoryTabs').children.findIndex(c=>c.textContent===list.name);
       const delta=index===3?1:-1;
-      step(delta);
+      // Rebuilding the list used to destroy keyboard focus on mouse selection.
+      const selected=$('.categoryTabs .active');
+      selected.click();
+      check(focusId===$('.categoryTabs .active').key,'click-focus');
+      await wait(()=>$('.categoryTabs .active')?.dataset.native==='media','chip-ready');
+      if (process.platform==='linux') document.title='TEST-CHIP-'+(delta>0?'Right':'Left');
+      else step(delta);
       await wait(()=>playlist!==list.name && $('.categoryTabs .active')?.dataset.native==='media','next-list');
       step(-delta);
       check(playlist===list.name,'previous-list');

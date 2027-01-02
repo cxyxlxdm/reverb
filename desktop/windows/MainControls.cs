@@ -157,7 +157,7 @@ sealed partial class Reverb
         } else {
             bool segment=kind=="segment" && (spec.GetProperty("header").GetBoolean() || spec.TryGetProperty("panelTab",out _));
             bool primaryLogin=spec.TryGetProperty("loginButton",out _) && spec.GetProperty("primary").GetBoolean();
-            bool rounded=segment || primaryLogin || spec.TryGetProperty("sharing",out _);
+            bool rounded=segment || primaryLogin || spec.TryGetProperty("queueButton",out _) || spec.TryGetProperty("sharing",out _);
             Button button = kind=="music" ? new RoundedButton { Borderless=true } :
                 rounded ? new RoundedButton() : new Button();
             button.FlatStyle=FlatStyle.Flat;
@@ -279,6 +279,7 @@ sealed partial class Reverb
                 };
                 if (item.GetProperty("muted").GetBoolean()) w.ForeColor = Palette("muted");
                 if (kind=="button") w.ForeColor=accent;
+                if (item.TryGetProperty("queueButton",out _)) {w.BackColor=Tint(8);w.ForeColor=ink;}
                 if (item.GetProperty("primary").GetBoolean()) {w.ForeColor=Color.White;w.BackColor=Palette("fill");}
                 if (kind=="button" && item.TryGetProperty("sharing",out _) && !item.GetProperty("primary").GetBoolean()) {
                     w.BackColor=Tint(3);

@@ -784,6 +784,7 @@ function musicPage(heading) {
       playlist=name;
       refreshView();
       $('main').scrollTop=0;
+      $('.categoryTabs .active')?.focus();
     }
     for (const key of ['favorites','musicQueue','recent']) {
       filters.append(command(key,()=>show(key),!list && mineSource===key?'active':''));

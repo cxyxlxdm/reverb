@@ -33,6 +33,7 @@ enum Reference {
                 .environmentObject(env).environmentObject(env.player).environmentObject(env.settings)
                 .environmentObject(env.downloads).environmentObject(env.downloadManager)
                 .environmentObject(env.listenStats)
+                .tint(Theme.accent(env.settings.accentIndex))
                 .environment(\.locale, Locale(identifier: "zh_CN"))
                 .frame(width: CGFloat(width), height: CGFloat(height))
                 .background(Color(nsColor: .windowBackgroundColor))

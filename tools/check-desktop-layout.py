@@ -107,7 +107,7 @@ def measure(image, key):
     if key == 'music-queue':
         ink = np.abs(image-image[8, 180]).max(axis=2) > 40
         title = top(60, 90, 50, 190)
-        return dict(heading=top(14, 48, 12, 110), firstTitle=title, artist=top(90, 112, 50, 190),
+        return dict(heading=top(14, 48, 12, 110), firstTitle=title, artist=top(title+16, title+32, 50, 190),
                     pitch=top(113, 143, 50, 190)-title)
     if key == 'music-pinned':
         # 独立歌单从窗口左侧开始。避开最左边的序号，以前后两行标题测量行距。
@@ -130,6 +130,13 @@ def measure(image, key):
                       artist=top(164, 186, x+38, x+180))
         if key in ('music-mine', 'music-pin'):
             result['menu'] = top(99, 130, w-x-65, w-x)
+            # 标签栏底色比文字浅。沿胶囊中线取起止位置，能发现累计的字体测量误差。
+            strip = np.abs(image[71:74, x:w-x]-image[3, 11]).max(axis=2) > 10
+            chips = [(a, b) for a, b in spans(strip.any(axis=0)) if b-a > 25]
+            if len(chips) != 6:
+                raise ValueError(f'expected six playlist chips, found {len(chips)}')
+            result['chipLeft'] = chips[0][0]
+            result['chipEnd'] = chips[-1][1]
         if key != 'music-mine':
             result['pitch'] = top(190, 219, x+38, x+180)-title
         return result

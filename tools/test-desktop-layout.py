@@ -40,6 +40,33 @@ class LayoutChecks(unittest.TestCase):
         with self.assertRaises(IndexError):
             layout['measure'](np.roll(view, 209, axis=1), key)
 
+    def test_queue_separates_title_from_artist(self):
+        ref = np.full((540, 480, 3), 255, dtype=np.int16)
+        ref[32:44, 16:68] = 0
+        for y in (80, 133):
+            ref[y:y+13, 54:100] = 0
+            ref[y+20:y+29, 54:100] = 0
+        screen = np.pad(ref, ((75, 75), (257, 257), (0, 0)))
+        key = 'music-queue'
+        _, view = layout['contents'](screen, ref, key, False)
+        for shift in (0, -9):
+            metrics = layout['measure'](np.roll(view, shift, axis=0), key)
+            self.assertEqual(metrics, dict(heading=32+shift, firstTitle=80+shift, artist=100+shift, pitch=53))
+
+    def test_playlist_strip(self):
+        image = np.full((638, 785, 3), 255, dtype=np.int16)
+        for start in (32, 94, 156, 218, 280, 342):
+            image[56:88, start:start+54] = 236
+        for start in (32, 721):
+            image[106:119, start:start+25] = 20
+        for y in (148, 168, 201):
+            image[y:y+9, 70:120] = 20
+        measured = layout['measure'](image, 'music-pin')
+        self.assertEqual((measured['heading'], measured['chipLeft'], measured['chipEnd']), (106, 0, 364))
+        image[56:88, 342:396] = 255
+        with self.assertRaisesRegex(ValueError, 'six playlist chips'):
+            layout['measure'](image, 'music-pin')
+
     def test_wrong_music_tab(self):
         ref = np.full((808, 1031, 3), 255, dtype=np.int16)
         ref[120:200, 115:509] = 40
