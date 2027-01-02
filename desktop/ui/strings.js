@@ -82,11 +82,11 @@ const messages = {
     "· Radio en directo: añade una emisora, busca en Radio Browser o guarda una de las destacadas. Pulsa para escuchar o envía el audio a un dispositivo DLNA de tu red. Evita enviar enlaces privados."
   ],
   aboutMusic:[
-    "· 在线音乐：在余音中搜索和播放网易云音乐与 Audius 曲目，查看同步歌词",
-    "· 線上音樂：在餘音中搜尋和播放網易雲音樂與 Audius 曲目，檢視同步歌詞",
-    "· Online music: search and play tracks from NetEase Cloud Music and Audius, and follow synced lyrics when available.",
-    "· Musique en ligne : cherchez et écoutez des titres sur NetEase Cloud Music et Audius. Suivez les paroles synchronisées si elles sont disponibles.",
-    "· Música en línea: busca y reproduce canciones de NetEase Cloud Music y Audius. Sigue la letra sincronizada cuando esté disponible."
+    "· 在线音乐：在余音直接播放 Audius 与网易云的可用曲目，查看同步歌词。登录网易云后可查看每日推荐和个人歌单",
+    "· 線上音樂：在餘音播放 Audius 與網易雲可用的曲目，檢視同步歌詞。登入網易雲後可檢視每日推薦和個人歌單",
+    "· Online music: search and play tracks from NetEase Cloud Music and Audius, and follow synced lyrics when available. Sign in to NetEase for daily picks and personal playlists.",
+    "· Musique en ligne : cherchez et écoutez des titres sur NetEase Cloud Music et Audius. Suivez les paroles synchronisées si elles sont disponibles. Connectez-vous à NetEase pour les suggestions du jour et vos playlists.",
+    "· Música en línea: busca y reproduce canciones de NetEase Cloud Music y Audius. Sigue la letra sincronizada cuando esté disponible. Inicia sesión en NetEase para ver recomendaciones diarias y tus listas."
   ],
   aboutStorage:[
     "· 离线阅读：已保存的逐字稿与章节在断网时仍可查看。可在设置中单独清理阅读缓存或下载的音频",
@@ -248,7 +248,13 @@ Object.assign(messages, catalog.labels, {
   paired:["已同步，关闭窗口即断开", "已同步，關閉視窗即中斷", "Synced. Close to disconnect.", "Synchronisé. Fermez pour déconnecter.", "Sincronizado. Cierra para desconectar."],
   waitingEpisode:["对方暂无播放中的播客", "對方暫無播放中的播客", "No podcast playing on the other device", "Aucun podcast en cours sur l’autre appareil", "No se está reproduciendo un pódcast en el otro dispositivo"],
   takeOver:["在这台设备继续听", "在此裝置繼續收聽", "Continue on this device", "Continuer sur cet appareil", "Continuar en este dispositivo"],
-  providerHelp:["查询会将关键词或编号发给相应平台。播放时向对应平台请求音频地址，打开网易云歌词页时匿名请求歌词。选择保存登录后，仅在本机系统保护下保存该平台会话，用于授权播放、读取个人列表和重新登录。", "查詢會將關鍵詞或編號傳送至對應平台。播放時向該平台請求音訊位址，開啟網易雲歌詞頁時匿名請求歌詞。選擇儲存登入後，僅在本機系統保護下儲存該平台工作階段，用於授權播放、讀取個人清單和重新登入。", "Search terms and IDs go to the selected service. Playback requests a stream, and the lyrics tab requests lyrics anonymously. If saved, each session is protected on this device and used only for that provider’s website, private lists and playback.", "Les recherches et identifiants vont au service choisi. La lecture demande un flux et les paroles sont demandées anonymement. Si vous enregistrez la connexion, la session est protégée sur cet appareil et réservée au site, aux listes privées et à la lecture du service.", "Las búsquedas y los identificadores van al servicio elegido. La reproducción solicita el audio y la letra se pide de forma anónima. Las sesiones guardadas se protegen en este equipo y se usan para el sitio, las listas privadas y la reproducción del servicio."],
+  providerHelp:[
+    '查询会将关键词或编号发给相应平台。播放时向对应平台请求音频地址，打开网易云歌词页时按曲目编号请求同步歌词，不附带登录凭据。登录成功后，余音自动在本机通过系统保护保存该平台的会话，用于恢复登录、请求授权播放和读取个人列表。',
+    '查詢會將關鍵字或編號傳送至對應平台。播放時向該平台請求音訊位址，開啟網易雲歌詞頁時依曲目編號請求同步歌詞，不附上登入憑證。登入成功後，餘音自動透過系統保護將該平台的工作階段儲存在本機，用於恢復登入、請求授權播放與讀取個人清單。',
+    'Search terms and IDs go to the selected service. Playback requests a stream. NetEase lyrics requests include the track ID but no sign-in credentials. After sign-in, Reverb automatically saves the session on this device using system protection to restore sign-in, request authorized playback and read personal lists.',
+    'Les recherches et identifiants vont au service choisi. La lecture demande un flux. Pour les paroles, NetEase reçoit le numéro du titre sans données de connexion. Une fois la connexion établie, Reverb enregistre automatiquement la session sur cet appareil avec la protection du système pour rétablir la connexion, demander la lecture autorisée et lire vos listes.',
+    'Las búsquedas y los identificadores se envían al servicio elegido. La reproducción solicita el audio. Para la letra, NetEase recibe el identificador de la pista sin credenciales. Al iniciar sesión, Reverb guarda automáticamente la sesión en este dispositivo con la protección del sistema para restaurarla, solicitar la reproducción autorizada y consultar tus listas.'
+  ],
   siteUnavailable:["暂时无法播放。请检查账号权限、网络或音频输出。", "暫時無法播放。請檢查帳號權限、網路或音訊輸出。", "Cannot play. Check access, connection or audio output.", "Lecture impossible. Vérifiez vos droits, le réseau ou la sortie audio.", "No se puede reproducir. Comprueba el acceso, la conexión o la salida de audio."],
   loginError:['请用手机扫码登录，并检查系统钥匙串。','請用手機掃碼登入，並檢查系統鑰匙圈。','Scan to sign in and check your system keyring.','Scannez le code et vérifiez le trousseau système.','Escanea el código y revisa el llavero del sistema.'],
   loginSaved:["登录已保存在本机", "登入已儲存於本機", "Sign-in saved on this device", "Connexion enregistrée sur cet appareil", "Sesión guardada en este equipo"],

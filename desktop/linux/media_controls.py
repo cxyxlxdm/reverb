@@ -114,7 +114,9 @@ class MediaCell(Gtk.Button):
             self.connect('drag-data-get',self.queue_data)
             self.connect('drag-data-received',self.queue_drop)
         self.mark_drag=None
+        self.scrub_start=self.pointer=self.bubble=None
         if item['role'] == 'timeline':
+            self.connect('leave-notify-event',self.leave_track)
             self.connect('focus-out-event',self.cancel_scrub)
             self.connect('grab-broken-event',self.cancel_scrub)
             self.get_accessible().set_role(Atk.Role.SLIDER)
@@ -161,14 +163,24 @@ class MediaCell(Gtk.Button):
         if self.item == item and getattr(self, 'colors', None) == colors:
             return
         self.pic = artwork.image(item['art']) if 'art' in item else None
-        if self.item.get('markToken')!=item.get('markToken'):
+        if any(self.item.get(k)!=item.get(k) for k in ('markToken','scrubToken')):
             self.cancel_scrub()
+            self.leave_track()
+            self.set_tooltip_text(None)
         self.item = item
         self.colors = colors
         self.queue_draw()
 
+    def leave_track(self,*_):
+        self.pointer=None
+        if self.scrub_start is None and self.bubble is not None:
+            self.bubble.hide()
+        self.queue_draw()
+
     def cancel_scrub(self,*_):
-        if self.mark_drag is not None:
+        if self.mark_drag is not None or self.preview is not None:
+            self.scrub_start=None
+            self.leave_track()
             self.preview=self.mark_drag=None
             self.cancel_timer()
             self.queue_draw()
@@ -235,6 +247,11 @@ class MediaCell(Gtk.Button):
             self.cancel_timer()
             self.press_timer = GLib.timeout_add(500, hold)
         if self.item['role'] == 'timeline':
+            if self.item.get('scrubToken'):
+                self.grab_focus()
+                self.scrub_start=event.x
+                self.origin=self.item['value']/self.item['max']
+                self.dragging=False
             self.scrub(event.x)
         return False
 
@@ -243,9 +260,35 @@ class MediaCell(Gtk.Button):
             self.send('click')
         self.held = False
 
+    def track_hint(self, fraction):
+        seconds=int(fraction*self.item['max'])
+        minutes,seconds=divmod(seconds,60)
+        hint=f"{minutes:02}:{seconds:02}" if minutes<60 else f"{minutes//60}:{minutes%60:02}:{seconds:02}"
+        if self.scrub_start is not None and self.dragging:
+            hint+='   '+self.item['scrubCancel']
+        # A delayed system tooltip disappears while the mouse is pressed.
+        # Anchor a non-modal bubble to the track so the drag keeps its grab.
+        if self.bubble is None:
+            self.bubble=Gtk.Popover.new(self)
+            self.bubble.set_modal(False)
+            self.bubble.set_position(Gtk.PositionType.TOP)
+            self.bubble.add(Gtk.Label(margin_start=10,margin_end=10,margin_top=5,margin_bottom=5))
+        self.bubble.get_child().set_text(hint)
+        bounds=Gdk.Rectangle()
+        width=self.get_allocated_width()
+        margin=min(width//2,160)
+        bounds.x=max(margin,min(width-margin,round(width*fraction)))
+        bounds.width=bounds.height=1
+        self.bubble.set_pointing_to(bounds)
+        self.bubble.show_all()
+
     def scrub(self, x):
+        if self.scrub_start is not None:
+            self.dragging |= abs(x-self.scrub_start)>=3
+            if not self.dragging:x=self.scrub_start
         inset=10 if self.item.get('expanded') else 0
         self.preview = max(0, min(1, (x-inset) / max(self.get_allocated_width()-2*inset, 1)))
+        if self.scrub_start is not None:self.track_hint(self.preview)
         self.queue_draw()
 
     def scrub_mark(self,x,y):
@@ -274,6 +317,10 @@ class MediaCell(Gtk.Button):
             return
         if self.preview is not None:
             self.scrub(event.x)
+        elif self.item.get('scrubToken') and not event.state & Gdk.ModifierType.BUTTON1_MASK:
+            self.pointer=max(0,min(1,event.x/max(1,self.get_allocated_width())))
+            self.track_hint(self.pointer)
+            self.queue_draw()
 
     def release(self, _, event):
         self.cancel_timer()
@@ -286,7 +333,11 @@ class MediaCell(Gtk.Button):
             return False
         if self.preview is not None and event.button == 1:
             self.scrub(event.x)
-            self.send('choose', round(self.preview * self.item['max']))
+            if self.scrub_start is not None:
+                self.send('scrubSeek',[self.item['scrubToken'],self.preview])
+                self.scrub_start=None
+                self.leave_track()
+            else:self.send('choose', round(self.preview * self.item['max']))
             self.preview = None
             self.queue_draw()
 
@@ -428,7 +479,8 @@ class MediaCell(Gtk.Button):
                         cr.rectangle(.5,.5,w-1,h-1)
                         cr.stroke()
                     return False
-                thickness=6 if d.get('expanded') else 5 if hover or self.preview is not None else 2
+                target=self.preview if self.preview is not None else self.pointer
+                thickness=6 if d.get('expanded') else 5 if target is not None else 2
                 expanded=d.get('expanded')
                 if expanded:p=(10+max(0,w-20)*p)/w
                 for width, ink, a in [(w, 'ink', .11), (w*p, 'ink' if expanded else 'accent', .16 if expanded else 1)]:
@@ -444,8 +496,16 @@ class MediaCell(Gtk.Button):
                     color('white')
                     rounded(cr,left,h/2-8,20,16,8)
                     cr.fill()
-                elif hover or self.preview is not None:
-                    cr.arc(w*p,h/2,5,0,2*pi)
+                elif target is not None:
+                    if self.scrub_start is not None and self.dragging:
+                        cr.arc(4.5+(w-9)*self.origin,h/2,3.75,0,2*pi)
+                        color('paper')
+                        cr.fill_preserve()
+                        color('ink')
+                        cr.set_line_width(1.5)
+                        cr.stroke()
+                    color('accent')
+                    cr.arc(5.5+(w-11)*target,h/2,5.5,0,2*pi)
                     cr.fill()
         if d.get('big'):
             color('accent' if d.get('playerWidth') else 'fill')

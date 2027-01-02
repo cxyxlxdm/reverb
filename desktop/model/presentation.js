@@ -120,6 +120,19 @@ const activeMedia=()=>current?.media;
 // Keep timestamps local to the current episode. Native controls need only
 // the positions and short hints, never the full notebook or stream address.
 let markSource,markSerial=0;
+let scrubSource,scrubSerial=0;
+function scrubToken(duration){
+  if(scrubSource?.entry!==current || scrubSource.duration!==duration)
+    scrubSource={entry:current,duration,token:++scrubSerial};
+  return scrubSource.token;
+}
+function scrubSeek(value){
+  const source=scrubSource;
+  if(!source || source.entry!==current || !Array.isArray(value) || value[0]!==source.token)return;
+  const fraction=value[1];
+  if(!Number.isFinite(fraction) || fraction<0 || fraction>1)return;
+  seek(Math.floor(fraction*source.duration*1000)/1000);
+}
 function chapterMarks(entry,rows){
   if(markSource?.entry!==entry)return;
   markSource.chapters=rows.map((r,i)=>({at:r.at,id:'c'+i,text:r.text,note:false}));
@@ -312,6 +325,10 @@ function describe(el,kind){
       lines:el.querySelectorAll('strong,small').map(c=>({text:c.textContent,sub:c.tagName==='SMALL',size:Math.round(scale*(c.tagName==='SMALL'?(role==='tile'?11:11.5):13))}))});
     if(role==='row'&&!item.lines.length)item.lines.push({text,sub:false,size});
     if(role==='timeline')Object.assign(item,{max:+el.max||0,value:+el.value||0});
+    if(el.id==='seek' && !marks && !item.disabled && item.max>0){
+      item.scrubToken=scrubToken(item.max);
+      item.scrubCancel=t('scrubCancel');
+    }else if(el.id==='seek')scrubSource=undefined;
     if(marks){
       const compact=el.id==='seek';
       const width=Math.max(1,compact?innerWidth-30:Math.min(440,innerWidth-32)-36-48);
@@ -668,6 +685,7 @@ function renderNative(){
     if(sheet.open)sheet.close();
   }
   if(markSource?.entry!==current)markSource=undefined;
+  if(scrubSource?.entry!==current || sheet.open || $('#playerWindow'))scrubSource=undefined;
   bound=new Map();
   const panel=privacy.open?privacy:sheet.open?sheet:$('#playerWindow');
   const p=panel?.id||'';
@@ -885,6 +903,7 @@ function receive({id,value,control,preference,viewport,mounted}){
     return;
   }
   if(!el?.isConnected||el.disabled)return;
+  if(event==='scrubSeek' && el.id==='seek')return scrubSeek(v);
   if(event==='markedSeek')return markedSeek(v);
   if(event==='queueDrop')return el.queueDrop?.(v);
   if(event==='queueRemove')return el.queueRemove?.();

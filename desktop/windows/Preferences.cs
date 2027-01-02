@@ -378,20 +378,39 @@ sealed partial class Reverb
             public int LineHeight, Pitch;
             protected override void OnPaint(PaintEventArgs e)
             {
-                if(SystemInformation.HighContrast){base.OnPaint(e);return;}
-                var g=e.Graphics;
-                g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                if(Pitch<=0 || Pitch>=LineHeight || Height<=LineHeight){base.OnPaint(e);return;}
-                int inset=(LineHeight-Pitch)/2;
+                if(SystemInformation.HighContrast || Pitch<=0 || Pitch>=LineHeight || Width<=0 || Height<LineHeight){
+                    base.OnPaint(e);
+                    return;
+                }
                 int count=1+(Height-LineHeight)/Pitch;
+                // Shape once at the native line height, keeping punctuation and
+                // fallback faces together. Never re-wrap a substring in isolation.
+                using var page=new Bitmap(Width,count*LineHeight);
+                using(var g=Graphics.FromImage(page)){
+                    g.Clear(BackColor);
+                    g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    TextRenderer.DrawText(g,Text,Font,new Rectangle(Point.Empty,page.Size),ForeColor,
+                        TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix);
+                }
+                // CJK fallback can add another pixel of top bearing on lines
+                // starting with punctuation. Align the ink within the em box.
+                bool han=Text.Any(c=>c is >= '\u4e00' and <= '\u9fff');
+                int leading=Math.Max(0,(Pitch-(int)Font.Size)/2);
+                int inset=(LineHeight-Pitch)/2;
                 for(int i=0;i<count;i++){
-                    var state=g.Save();
-                    int top=i==0?0:i*Pitch+inset;
-                    int bottom=i==count-1?Height:(i+1)*Pitch+inset;
-                    g.SetClip(new Rectangle(0,top,Width,bottom-top),System.Drawing.Drawing2D.CombineMode.Intersect);
-                    TextRenderer.DrawText(g,Text,Font,new Rectangle(0,i*(Pitch-LineHeight),Width,count*LineHeight),
-                        ForeColor,TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.PreserveGraphicsClipping);
-                    g.Restore(state);
+                    int origin=i*LineHeight;
+                    int skip=0;
+                    if(han && leading>0){
+                        bool blank=true;
+                        for(int x=0;x<Width && blank;x++)
+                            blank=Math.Abs(page.GetPixel(x,origin+leading).G-BackColor.G)<Math.Abs(BackColor.G-ForeColor.G)/4;
+                        if(blank)skip=1;
+                    }
+                    int top=i==0?0:inset;
+                    int bottom=i==count-1?LineHeight:Pitch+inset;
+                    int height=Math.Min(bottom,LineHeight-skip)-top;
+                    var dest=new Rectangle(0,i*Pitch+top,Width,height);
+                    e.Graphics.DrawImage(page,dest,0,origin+top+skip,Width,height,GraphicsUnit.Pixel);
                 }
             }
         }

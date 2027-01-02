@@ -48,6 +48,30 @@
     tab='library';library('notes');
     await wait(()=>$('.noteRow')?.dataset.native==='media','note-list');
     if(stage==='notes-marks'){
+      // A regular timeline must seek only once, on release. Exercise a
+      // cancelled native drag, then a real one on the same control.
+      current={...other,media:'https://example.invalid/plain',total:120,position:9};
+      let seeks=0;
+      const originalSeek=seek;
+      seek=at=>{seeks++;originalSeek(at);};
+      updateControls();invalidate();
+      const slider=()=>JSON.parse(lastFrame).footer?.[0];
+      await wait(()=>slider()?.scrubToken,'plain-mounted');
+      const staleToken=slider().scrubToken;
+      const commit=(token,fraction)=>receive({control:{id:$('#seek').key,event:'scrubSeek',value:[token,fraction]}});
+      commit(staleToken,1.01);
+      check(!seeks,'invalid-seek');
+      document.title='TEST-PLAIN-DRAG';
+      await wait(()=>current.position>59&&current.position<61,'native-seek-'+current.position);
+      check(seeks===1&&!audio,'cancelled-or-duplicate-seek');
+      commit(staleToken,.123456);
+      check(current.position===14.814,'millisecond-seek');
+      current={...current,media:'https://example.invalid/new',position:3};
+      updateControls();invalidate();
+      await wait(()=>slider()?.scrubToken && slider().scrubToken!==staleToken,'plain-replaced');
+      commit(staleToken,.9);
+      check(current.position===3 && seeks===2,'stale-plain-seek');
+      seek=originalSeek;
       current={...e,total:30,position:1,summary:'00:02 第一章\n00:06 第二章\n00:23 第三章'};
       state.notes.push({entry:e,text:'越界',at:31},{entry:{...e,guid:'another'},text:'另一集',at:4});
       updateControls();invalidate();

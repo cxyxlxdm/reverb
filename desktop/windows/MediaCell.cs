@@ -116,6 +116,13 @@ sealed partial class Reverb
                                Color background, Dictionary<string,byte[]> cache)
         {
             if(markDrag && (!data.TryGetProperty("markToken",out var token) || token.GetInt32()!=N("markToken")))CancelScrub();
+            if(role=="timeline" && item.TryGetProperty("scrubToken",out var previous) &&
+               (!data.TryGetProperty("scrubToken",out var next) || previous.GetInt32()!=next.GetInt32())){
+                CancelScrub();
+                pointer=null;
+                markTip?.SetToolTip(this,null);
+                markTip?.Hide(this);
+            }
             item = data.Clone();
             role = S("role");
             AllowDrop=Flag("queueEpisode")||Flag("categoryItem");
@@ -154,7 +161,30 @@ sealed partial class Reverb
             hoverTimer.Start();
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); HoverChanged(true); }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); HoverChanged(false); }
+        protected override void OnMouseLeave(EventArgs e) {
+            base.OnMouseLeave(e);
+            pointer=null;
+            if(!preview.HasValue)markTip?.Hide(this);
+            HoverChanged(false);
+        }
+        float? pointer;
+        float scrubOrigin;
+        bool dragging;
+        void TrackPointer(int x){
+            if(preview.HasValue){
+                dragging |= Math.Abs(x-queueOrigin.X)*96 >= 3*DeviceDpi;
+                preview=Fraction(dragging?x:queueOrigin.X);
+            }else pointer=Fraction(x);
+            int seconds=(int)((preview??pointer??0)*N("max"));
+            string hint=seconds<3600?$"{seconds/60:00}:{seconds%60:00}":$"{seconds/3600}:{seconds/60%60:00}:{seconds%60:00}";
+            if(dragging)hint+="   "+S("scrubCancel");
+            markTip??=new ToolTip();
+            int margin=Math.Min(Width/2,LogicalToDeviceUnits(160));
+            int center=Math.Clamp(x,margin,Width-margin);
+            var size=TextRenderer.MeasureText(hint,SystemFonts.MessageBoxFont);
+            markTip.Show(hint,this,center-size.Width/2,-size.Height-LogicalToDeviceUnits(16));
+            Invalidate();
+        }
         bool markDrag, fineScrub, markMoved;
         ToolTip? markTip;
         float TrackWidth => Math.Max(1,N("w")-N("markButton")-4);
@@ -162,14 +192,16 @@ sealed partial class Reverb
         JsonElement NearestMark(float fraction) => item.GetProperty("marks").EnumerateArray()
             .MinBy(mark=>Math.Abs(mark[0].GetSingle()-fraction));
         public bool CancelScrub(){
-            if(!markDrag)return false;
-            markDrag=false;preview=null;
+            if(!markDrag && !preview.HasValue)return false;
+            markDrag=dragging=false;
+            preview=pointer=null;
+            markTip?.Hide(this);
             hold.Stop();
             Invalidate();
             return true;
         }
         protected override void OnLostFocus(EventArgs e){
-            if(markDrag)CancelScrub();
+            CancelScrub();
             base.OnLostFocus(e);
         }
         void ScrubMark(Point point){
@@ -246,7 +278,17 @@ sealed partial class Reverb
             held=false;
             queueOrigin=e.Location;
             if (role=="lyric" || Flag("video")) hold.Start();
-            if (role=="timeline") { preview=Fraction(e.X); Capture=true; Invalidate(); }
+            if (role=="timeline") {
+                Focus();
+                Capture=true;
+                preview=Fraction(e.X);
+                if(item.TryGetProperty("scrubToken",out _)){
+                    scrubOrigin=(float)N("value")/N("max");
+                    dragging=false;
+                    TrackPointer(e.X);
+                }
+                Invalidate();
+            }
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
@@ -267,7 +309,9 @@ sealed partial class Reverb
                 markTip??=new ToolTip();
                 if(markTip.GetToolTip(this)!=hint)markTip.SetToolTip(this,hint);
             }
-            if (preview.HasValue) { preview=Fraction(e.X); Invalidate(); }
+            if(role=="timeline" && item.TryGetProperty("scrubToken",out _)){
+                if(preview.HasValue || e.Button==MouseButtons.None)TrackPointer(e.X);
+            }else if (preview.HasValue) { preview=Fraction(e.X); Invalidate(); }
         }
         protected override void OnDragEnter(DragEventArgs e)
         {
@@ -291,8 +335,12 @@ sealed partial class Reverb
                     send("markedSeek",new object[]{N("markToken"),TrackWidth,MarkFraction(queueOrigin.X),MarkFraction(e.X),fineScrub,markMoved});
                 CancelScrub();
             }else if (preview.HasValue) {
-                send("choose",Math.Round(Fraction(e.X)*N("max")));
-                preview=null;
+                if(item.TryGetProperty("scrubToken",out var token)){
+                    TrackPointer(e.X);
+                    if(e.Button==MouseButtons.Left)
+                        send("scrubSeek",new object[]{token.GetInt32(),preview.GetValueOrDefault()});
+                }else send("choose",Math.Round(Fraction(e.X)*N("max")));
+                CancelScrub();
             }
             base.OnMouseUp(e);
             held=false;
@@ -300,7 +348,7 @@ sealed partial class Reverb
         protected override void OnMouseCaptureChanged(EventArgs e)
         {
             base.OnMouseCaptureChanged(e);
-            if (!Capture){hold.Stop();if(markDrag)CancelScrub();}
+            if (!Capture){hold.Stop();CancelScrub();}
         }
         protected override void OnClick(EventArgs e)
         {
@@ -309,7 +357,7 @@ sealed partial class Reverb
         }
         protected override bool ProcessCmdKey(ref Message msg, Keys key)
         {
-            if(markDrag && key==Keys.Escape){CancelScrub();return true;}
+            if(key==Keys.Escape && CancelScrub())return true;
             if(role=="timeline" && item.TryGetProperty("marks",out _) && key is Keys.Enter or Keys.Space or Keys.Apps){
                 send("markedSeek",new[]{N("markToken"),0});return true;
             }
@@ -452,13 +500,21 @@ sealed partial class Reverb
                     g.FillPath(Brushes.White,thumb);
                     g.DrawPath(Pens.Gainsboro,thumb);
                 } else {
-                    int thickness=hover || preview.HasValue?5:2;
+                    var target=preview??pointer;
+                    int thickness=target.HasValue?5:2;
                     var offset=g.PixelOffsetMode;
                     g.PixelOffsetMode=PixelOffsetMode.Half;
                     g.FillRectangle(line,0,(h-thickness)/2,w,thickness);
                     g.FillRectangle(progress,0,(h-thickness)/2,position,thickness);
                     g.PixelOffsetMode=offset;
-                    if (hover || preview.HasValue) g.FillEllipse(progress,position-5,h/2-5,10,10);
+                    if(dragging){
+                        using var outline=new Pen(ink,1.5f);
+                        using var paper=new SolidBrush(BackColor);
+                        var origin=new RectangleF((w-9)*scrubOrigin+.75f,h/2f-3.75f,7.5f,7.5f);
+                        g.FillEllipse(paper,origin);
+                        g.DrawEllipse(outline,origin);
+                    }
+                    if(target.HasValue)g.FillEllipse(progress,(w-11)*target.Value,h/2f-5.5f,11,11);
                 }
             }
             if (Flag("big")) {

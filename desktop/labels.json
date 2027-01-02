@@ -325,6 +325,7 @@
   "readPolicy": "阅读完整隐私政策",
   "declineExit": "不同意并退出",
   "consentNote": "点击「同意并继续」表示你已阅读并接受本政策。",
+  "scrubCancel": "Esc 取消",
   "policyHint": "我们如何处理你的数据",
   "privacyTitle": "隐私政策",
   "noMatches": "无匹配",

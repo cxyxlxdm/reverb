@@ -148,14 +148,23 @@ def exercise_time_slider(pid, action):
         user.SendMessageW(sliders[0], message, 0x23, 0)
 
 
-def exercise_mark_list(pid):
-    title = "TEST-MARK-LIST"
+def exercise_timeline(pid, plain=False):
+    title = "TEST-PLAIN-DRAG" if plain else "TEST-MARK-LIST"
     if not WINDOWS:
         win = subprocess.check_output(["xdotool","search","--onlyvisible","--all","--pid",str(pid),
                                        "--name","^"+title+"$"],text=True).split()[0]
         geom = subprocess.check_output(["xdotool","getwindowgeometry","--shell",win],text=True)
         bounds = dict(line.split("=",1) for line in geom.splitlines())
         width, height = int(bounds["WIDTH"]), int(bounds["HEIGHT"])
+        if plain:
+            y = str(height-79)
+            subprocess.run(["xdotool","windowfocus","--sync",win,
+                            "mousemove","--window",win,"95",y,"mousedown","1",
+                            "mousemove","--window",win,"250",y,"key","Escape","mouseup","1","sleep",".15",
+                            "mousemove","--window",win,"125",y,"mousedown","1",
+                            "mousemove","--window",win,str(width//2),y,"mouseup","1",
+                            "mousemove","--window",win,"95","180"],check=True,timeout=6)
+            return
         y = str(height-84)
         # Cancel one gesture by pulling down, another with Esc after the
         # long-press delay. Neither may seek or dismiss the page.
@@ -176,7 +185,7 @@ def exercise_mark_list(pid):
     assert main and owner.value==pid
     bounds = w.RECT()
     user.GetClientRect(main,ctypes.byref(bounds))
-    pt = w.POINT(bounds.right-14,bounds.bottom-75)
+    pt = w.POINT(bounds.right-14,bounds.bottom-(77 if plain else 75))
     target = main
     for _ in range(5):
         child = user.ChildWindowFromPoint(target,pt)
@@ -184,6 +193,19 @@ def exercise_mark_list(pid):
         user.MapWindowPoints(target,w.HWND(child),ctypes.byref(pt),1)
         target = w.HWND(child)
     assert target.value!=main.value
+    if plain:
+        user.GetClientRect(target,ctypes.byref(bounds))
+        assert bounds.right>500 and bounds.bottom<40, (bounds.right,bounds.bottom)
+        def mouse(message,x):
+            user.SendMessageW(target,message,int(message!=0x202),pt.y<<16|x)
+        mouse(0x201,95)
+        mouse(0x200,250)
+        user.SendMessageW(target,0x1F,0,0)  # WM_CANCELMODE releases mouse capture
+        mouse(0x202,250)
+        mouse(0x201,125)
+        mouse(0x200,bounds.right//2)
+        mouse(0x202,bounds.right//2)
+        return
     for message,buttons in ((0x201,1),(0x202,0)):
         user.SendMessageW(target,message,buttons,pt.y<<16|pt.x)
 
@@ -502,9 +524,13 @@ def run(app, stage):
                     time.sleep(.3)
                     exercise_time_slider(proc.pid, action)
                     clicked.add(action)
+            if "TEST-PLAIN-DRAG" in status and "plain" not in clicked:
+                time.sleep(.35)
+                exercise_timeline(proc.pid, plain=True)
+                clicked.add("plain")
             if "TEST-MARK-LIST" in status and "marks" not in clicked:
                 time.sleep(.45)
-                exercise_mark_list(proc.pid)
+                exercise_timeline(proc.pid)
                 clicked.add("marks")
             if "TEST-FIND-RADIO" in status and "radio-find" not in clicked:
                 window_key(proc.pid, "TEST-FIND-RADIO", "ctrl+f")

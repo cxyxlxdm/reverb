@@ -197,7 +197,7 @@ class Preferences(Gtk.Window):
         row.pack_end(arrow, False, False, 0)
         control.add(row)
         control.get_style_context().add_class("nav-row")
-        if index:
+        if index and key != "action.custom":
             card.pack_start(Gtk.Separator(margin_start=46, margin_end=10), False, False, 0)
         if key == "quickAccess":
             control.set_margin_bottom(10)
