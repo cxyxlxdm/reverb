@@ -438,7 +438,7 @@ sealed partial class Reverb
                 var link=gate["policy"]!;
                 int linkWidth=Measure(link)+4;
                 if(right-x<linkWidth)bottom-=32;
-                Fixed(link,x-4,bottom-1,linkWidth,24);
+                Fixed(link,x-4,bottom,linkWidth,24);
                 if(gate["error"] is JsonNode error){
                     int rh=Measure(error,width)+8;
                     bottom-=rh;

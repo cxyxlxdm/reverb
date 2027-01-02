@@ -114,6 +114,24 @@ sealed partial class Reverb
             events.Clear();
             settings.Apply(data.RootElement);
             Check(events.Count==0 && ((TrackBar)Field("fontScale")).Value==1,"silent preference refresh");
+            // Opening a shorter article after a scrolled one must start at the top.
+            foreach(int count in new[]{52,3}){
+                var spec=JsonSerializer.SerializeToElement(new {
+                    title="About", windowLabels=new[]{"Close","Minimize","Zoom","Restore"},
+                    dark=true, accent="#29776a", editing=true, groups=Array.Empty<object>(),
+                    article=new { key="action.custom",back="Back",lines=Enumerable.Range(0,count)
+                        .Select(i=>new { style="body",text="Desktop "+i,gap=i==0?0:6 }).ToArray() }
+                });
+                settings.Apply(spec);
+                var pane=(Panel)Field("preferencesArticle");
+                var first=pane.Controls[0].Controls.OfType<Label>().First();
+                int offset=pane.PointToClient(first.PointToScreen(Point.Empty)).Y;
+                int backHeight=pane.Controls[0].Controls.OfType<Button>().Sum(button=>button.Height+Px(8));
+                Check(offset>=Px(18)+backHeight && offset<=Px(28)+backHeight,"article starts at top");
+                if(count>3)pane.AutoScrollPosition=new Point(0,Px(220));
+                settings.Apply(data.RootElement);
+                Check(ReferenceEquals(custom,Field("action.custom")) && custom.Visible,"restore root controls");
+            }
             settings.Close();
             Console.WriteLine("WinForms preferences full rows, slider and mix passed");
         }

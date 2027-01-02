@@ -78,7 +78,8 @@ sealed partial class Reverb
         Color navTint;
         bool updating, editing;
         int rootScroll;
-        string returnKey = "action.custom";
+        Panel? articleScroll;
+        string? articleSignature, articleKey;
         readonly Button articleBack = new() { Text = "‹", FlatStyle=FlatStyle.Flat, Visible=false };
         Font? articleTitle;
         string? signature;
@@ -119,7 +120,7 @@ sealed partial class Reverb
         {
             if (key == Keys.Escape || key == (Keys.Control | Keys.W)) {
                 if (ActiveControl is ComboBox combo && combo.DroppedDown) combo.DroppedDown = false;
-                else if (editing && key == Keys.Escape) notify("cancel", null);
+                else if ((editing || articleScroll!=null) && key == Keys.Escape) notify("cancel", null);
                 else Close();
                 return true;
             }
@@ -161,8 +162,25 @@ sealed partial class Reverb
                 var card = dark ? Color.FromArgb(50, 50, 50) : Color.FromArgb(247,247,247);
                 var accent = ColorTranslator.FromHtml(spec.GetProperty("accent").GetString()!);
                 navTint=dark ? Color.FromArgb((accent.R+255)/2,(accent.G+255)/2,(accent.B+255)/2) : accent;
+                if (reading) {
+                    if (articleSignature!=layout) {
+                        articleScroll?.Dispose();
+                        BuildArticle(article);
+                        articleSignature=layout;
+                    }
+                    return;
+                }
+                if (articleScroll!=null) {
+                    articleScroll.Dispose();
+                    articleScroll=null;
+                    articleSignature=null;
+                    articleBack.Hide();
+                    scroll.Show();
+                    if (articleKey!=null && fields.TryGetValue(articleKey,out var origin)) origin.Select();
+                    scroll.AutoScrollPosition=new Point(0,rootScroll);
+                }
                 if (layout != signature) {
-                    Build(groups, spec.GetProperty("editing").GetBoolean(), reading ? article : null);
+                    Build(groups, spec.GetProperty("editing").GetBoolean());
                     signature = layout;
                 }
                 foreach (var group in groups) {
@@ -351,10 +369,16 @@ sealed partial class Reverb
             articleBack.Font=articleTitle;
             var muted=Color.FromArgb((ForeColor.R*62+BackColor.R*38)/100,
                 (ForeColor.G*62+BackColor.G*38)/100,(ForeColor.B*62+BackColor.B*38)/100);
-            var column=new FlowLayoutPanel {
-                FlowDirection=FlowDirection.TopDown, WrapContents=false, AutoSize=true,
-                AutoSizeMode=AutoSizeMode.GrowAndShrink, Location=new Point(Px(22),Px(24)), Margin=Padding.Empty
-            };
+            // Keep the root form alive. Windows can scroll the previously focused
+            // control back into view while a shared AutoScroll panel is being rebuilt.
+            rootScroll=-scroll.AutoScrollPosition.Y;
+            scroll.Hide();
+            articleKey=article.GetProperty("key").GetString();
+            var viewport=articleScroll=new Panel { Name="preferencesArticle", AutoScroll=true, Dock=DockStyle.Fill };
+            var column=new Panel { Location=Point.Empty, Margin=Padding.Empty };
+            Controls.Add(viewport);
+            viewport.BringToFront();
+            articleBack.BringToFront();
             if (!unifiedTitle) {
                 var back=new Button { Text=articleBack.AccessibleName, AutoSize=true };
                 back.Click+=(_,_)=>notify("cancel",null);
@@ -371,35 +395,43 @@ sealed partial class Reverb
                 });
             }
             void Reflow(){
+                int width=Math.Max(1,viewport.ClientSize.Width-Px(44));
+                int y=Px(24);
                 column.SuspendLayout();
-                int width=Math.Max(1,scroll.ClientSize.Width-Px(44));
-                foreach(Label line in column.Controls.OfType<Label>()){
-                    int height=TextRenderer.MeasureText(line.Text,line.Font,new Size(width,int.MaxValue),
+                foreach(Control line in column.Controls){
+                    if(line is not Label){
+                        line.Location=new Point(Px(22),y);
+                        y+=line.Height+Px(8);
+                        continue;
+                    }
+                    y+=line.Margin.Top;
+                    int measured=TextRenderer.MeasureText(line.Text,line.Font,new Size(width,int.MaxValue),
                         TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
-                    line.Size=new Size(width,Math.Max(Px((int)line.Tag!),height));
+                    // Center native single-line glyphs on the SwiftUI line box.
+                    // Wrapped text retains all of GDI's measured lines.
+                    int advance=measured>line.Font.Height+1 || SystemInformation.HighContrast
+                        ? measured : Px((int)line.Tag!);
+                    line.Bounds=new Rectangle(Px(22),y-(measured-advance+1)/2,width,measured);
+                    y+=advance;
                 }
+                column.Size=new Size(width+Px(44),y+Px(24));
                 column.ResumeLayout(true);
             }
-            void ResizeColumn(object? sender,EventArgs e)=>Reflow();
-            scroll.ClientSizeChanged+=ResizeColumn;
-            column.Disposed+=(_,_)=>scroll.ClientSizeChanged-=ResizeColumn;
+            viewport.ClientSizeChanged+=(_,_)=>Reflow();
             Reflow();
-            scroll.Controls.Add(column);
+            viewport.Controls.Add(column);
             if(unifiedTitle)articleBack.Select();
         }
 
-        void Build(JsonElement[] groups, bool editLayout, JsonElement? article)
+        void Build(JsonElement[] groups, bool editLayout)
         {
             var focus = fields.FirstOrDefault(kv => kv.Value.ContainsFocus).Key ?? "theme";
             int top = -scroll.AutoScrollPosition.Y;
             if (editing != editLayout) {
                 editing = editLayout;
-                if (editing) {
-                    rootScroll = top;
-                    returnKey = article?.GetProperty("key").GetString() ?? "action.custom";
-                }
+                if (editing) rootScroll = top;
                 top = editing ? 0 : rootScroll;
-                focus = editing ? "templates" : returnKey;
+                focus = editing ? "templates" : "action.custom";
             }
             scroll.SuspendLayout();
             try {
@@ -407,11 +439,6 @@ sealed partial class Reverb
                 fields.Clear();
                 while (scroll.Controls.Count > 0) scroll.Controls[0].Dispose();
                 int Px(int n) => LogicalToDeviceUnits(n);
-                if(article.HasValue){
-                    BuildArticle(article.Value);
-                    return;
-                }
-                articleBack.Hide();
                 int y = Px(20), margin = Px(20);
                 int width = scroll.ClientSize.Width - 2 * margin;
                 foreach (var group in groups) {

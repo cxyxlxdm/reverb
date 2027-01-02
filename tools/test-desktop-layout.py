@@ -35,6 +35,29 @@ class LayoutChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             layout['contents'](screen, ref[:, 209:], 'privacy', False)
 
+    def test_settings_articles(self):
+        ref = np.full((680, 520, 3), 255, dtype=np.int16)
+        screen = np.zeros((659, 536, 3), dtype=np.int16)
+        for top, height in [(27, 20), (54, 12), (73, 10), (88, 10), (121, 13), (143, 12), (158, 12)]:
+            ref[top:top+height, 24:220] = 20
+        screen[60:651, 8:528] = ref[:591]
+        _, host = layout['contents'](screen, ref, 'about', False)
+        self.assertEqual(layout['measure'](host, 'about'),
+                         dict(title=27, slogan=54, version=73, registration=88, intro=121, firstLine=143))
+        with self.assertRaises(ValueError):
+            layout['contents'](screen, ref[:620], 'licenses', False)
+        host[88:98] = 255
+        host[193:206, 24:220] = 20  # 下一节标题不能顶替缺少的备案号
+        with self.assertRaises(ValueError):
+            layout['measure'](host, 'about')
+        for wrap in (1, 2):
+            ref[:] = 255
+            for n in range(wrap):
+                ref[26+n*15:38+n*15, 24:320] = 30
+            for y in (46, 72, 100):
+                ref[y+wrap*15:y+wrap*15+12, 24:150] = 30
+            self.assertEqual(layout['measure'](ref, 'licenses'), dict(firstLine=26, sectionGap=23, pitch=28))
+
     def test_full_width_playlist(self):
         # Windows 截图的标题栏为 52 点，列表正文在整窗居中。
         ref = np.full((638, 994, 3), 255, dtype=np.int16)

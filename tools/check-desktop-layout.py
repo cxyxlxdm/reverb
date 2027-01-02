@@ -13,7 +13,8 @@ import numpy as np
 from PIL import Image
 
 SYSTEMS = ('ubuntu-24.04', 'ubuntu-24.04-arm', 'windows-2025', 'windows-11-arm')
-PAGES = ('privacy', 'preferences', 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
+SETTINGS = ('preferences', 'about', 'licenses')
+PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-sms', 'music-home', 'stats-channel', 'fit-time',
          'bili-search', 'music-recommended', 'music-cloud', 'music-genres', 'music-search',
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
@@ -28,13 +29,15 @@ def read(path):
 
 def contents(screen, reference, key, linux):
     # smoke.py 在 Xvfb 截取含 5 点边框的整屏，Windows 仅截窗口。独立设置窗另算标题栏。
-    expected = (900, 1360) if linux else (659, 536) if key == 'preferences' else (690, 994)
+    expected = (900, 1360) if linux else (659, 536) if key in SETTINGS else (690, 994)
     if screen.shape[:2] != expected:
         raise ValueError(f'unexpected screenshot size {screen.shape[:2]}, expected {expected}')
     h, w = reference.shape[:2]
     pad = 5 if linux else 0
     width, height = (1240, 860) if linux else (994, 690)
-    if key == 'preferences':
+    if key in SETTINGS:
+        if w != 520 or h != 680:
+            raise ValueError('unexpected settings content dimensions')
         x, y = (365, 150) if linux else (8, 60)
         h = 620 if linux else 591
     elif key in ('bili-sms', 'fit-time', 'music-queue'):
@@ -79,6 +82,21 @@ def measure(image, key):
                     width=xs.max()-xs.min()+1, height=ys.max()-ys.min()+1,
                     firstLine=top(77, 116, 20, 240), policy=top(h-52, h-15, 20, 220),
                     accept=h-66+buttons[-1][0])
+    if key == 'about':
+        lines = [(a, b) for a, b in spans(ink[:215, 14:235].any(axis=1)) if b-a >= 6]
+        # Check the gap before the first section as well. A missing version or
+        # registration line must not pass by shifting later captions up a slot.
+        if len(lines) < 6 or lines[0][1]-lines[0][0] < 16 or lines[4][0]-lines[3][1] < 14:
+            raise ValueError('missing app or section heading')
+        title, slogan, version, registration, intro = [a for a, b in lines[:5]]
+        return dict(title=title, slogan=slogan, version=version, registration=registration,
+                    intro=intro, firstLine=lines[5][0])
+    if key == 'licenses':
+        # 说明和组件名按平台变化。依据实际行数定位首段后的分组间距。
+        lines = [(a, b) for a, b in spans(ink[:210, 12:360].any(axis=1)) if b-a >= 5]
+        section = next(i for i in range(1, len(lines)-2) if lines[i][0]-lines[i-1][1] >= 14)
+        return dict(firstLine=lines[0][0], sectionGap=lines[section][0]-lines[section-1][1],
+                    pitch=lines[section+2][0]-lines[section+1][0])
     if key == 'preferences':
         # 用深色字形判定标题位置，避开卡片浅色边缘。
         ink = image.max(axis=2) < 140
@@ -237,7 +255,7 @@ def main():
         if not folder.exists():
             folder = args.screenshots / system / 'Screenshots'
         for key in PAGES:
-            prefix = '' if key in ('preferences', 'bili-sms', 'fit-time', 'music-queue') else 'linux-' if linux else 'windows-'
+            prefix = '' if key in (*SETTINGS, 'bili-sms', 'fit-time', 'music-queue') else 'linux-' if linux else 'windows-'
             images = delta = None
             try:
                 ref = read(args.reference / (prefix+key+'.png'))

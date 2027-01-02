@@ -182,9 +182,18 @@ class Preferences(Gtk.Window):
         self.article_back.get_accessible().set_name(article["back"])
         self.article_back.set_tooltip_text(article["back"])
         self.article_back.show()
+        # Compensate for the different leading of callout and bold heading
+        # fonts without accumulating a pixel at each paragraph.
+        previous = 0
         for line in article["lines"]:
+            shift = {"body": 1, "heading": -1}.get(line["style"], 0)
+            # List sections have a standalone header, unlike a paragraph heading.
+            if line["style"] == "heading" and article["key"] == "action.licenseTitle":
+                shift = 1
+            gap = line["gap"] + shift - previous
+            previous = shift
             label = Gtk.Label(label=line["text"], xalign=0, wrap=True, selectable=True,
-                              margin_top=line["gap"], max_width_chars=50)
+                              margin_top=gap, max_width_chars=50)
             # Match the title, callout, caption and headline line boxes, keeping
             # native wrapping and selection. Older Pango uses its natural leading.
             if hasattr(Pango, "attr_line_height_new_absolute"):

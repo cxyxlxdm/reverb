@@ -22,7 +22,14 @@ img{width:100%;display:block}
 #status.bad{color:#ab2f2e}
 #metrics{font:14px/1.7 ui-monospace,monospace;overflow-wrap:anywhere}
 #metrics span{display:inline-block;margin-right:16px}
-#pixels{font-variant-numeric:tabular-nums}
+#pixels,#sample{font-variant-numeric:tabular-nums}
+#stack.inspecting{cursor:crosshair}
+#stack:focus-visible{outline:2px solid #196a5c}
+#detail{align-items:flex-start;gap:20px}
+#detail figure{margin:0;max-width:100%}
+#detail canvas{display:block;max-width:100%;height:auto;border:1px solid #b7c9c4}
+#detail figcaption{font-size:14px}
+#sample{max-width:300px}
 </style>
 <h1>余音 · 桌面内容区对照</h1>
 <p id="summary"></p>
@@ -30,6 +37,7 @@ img{width:100%;display:block}
   <select aria-label="平台" id="platform"></select>
   <select aria-label="页面" id="page"></select>
   <button id="next">下一处位置偏差</button>
+  <button id="inspect" aria-pressed="false" aria-controls="detail">局部放大</button>
   <span id="status" role="status"></span>
 </nav>
 <section id="modes">
@@ -39,7 +47,12 @@ img{width:100%;display:block}
   <button data-mode="diff">像素差值</button>
   <input aria-label="分界位置" id="split" type="range" value="50">
 </section>
-<div id="stack">
+<section id="detail" hidden>
+  <figure><canvas id="macZoom" width="248" height="152"></canvas><figcaption id="macColor"></figcaption></figure>
+  <figure><canvas id="hostZoom" width="248" height="152"></canvas><figcaption id="hostColor"></figcaption></figure>
+  <div><output id="sample"></output><p>点击下方原图定位。聚焦原图后，用方向键逐像素移动，按住 Shift 每次移动 10 像素。</p></div>
+</section>
+<div id="stack" aria-label="内容区原图">
   <img id="host" alt="云机内容区">
   <img id="mac" alt="SwiftUI 内容区">
   <div id="divider"></div>
@@ -55,7 +68,7 @@ const $=id=>document.getElementById(id);
 const names={'ubuntu-24.04':'Ubuntu x64','ubuntu-24.04-arm':'Ubuntu Arm64',
   'windows-2025':'Windows x64','windows-11-arm':'Windows Arm64'};
 const pages={
-  privacy:'首次启动 · 隐私说明',preferences:'设置',bilibili:'哔哩哔哩 · 公开热门','bili-sms':'短信登录','bili-search':'搜索节目',
+  privacy:'首次启动 · 隐私说明',preferences:'设置',about:'关于余音',licenses:'开源许可',bilibili:'哔哩哔哩 · 公开热门','bili-sms':'短信登录','bili-search':'搜索节目',
   'music-home':'网易云音乐','music-genres':'歌单分类','music-search':'歌曲搜索',
   'music-recommended':'推荐歌单','music-cloud':'个人云歌单','music-mine':'自建歌单',
   'music-pin':'固定歌单 · 我的音乐','music-pinned':'固定歌单 · 独立入口',
@@ -66,6 +79,7 @@ const pages={
   'notes-empty':'批注 · 空状态','stamps-empty':'听觉足迹 · 空状态','stats-empty':'收听时长 · 空状态'
 };
 const labels={
+  slogan:'副标题',version:'版本',registration:'备案号',intro:'介绍标题',sectionGap:'分组间距',
   firstLine:'正文首行',policy:'完整政策链接',accept:'同意按钮',scenes:'场景',appearance:'外观',content:'内容',smsTitle:'短信标题',heading:'栏目标题',
   menu:'歌单菜单',chipLeft:'首标签左沿',chipEnd:'末标签右沿',
   firstTitle:'首行标题',pitch:'行距',authorInset:'作者右侧留白',left:'左沿',top:'上沿',
@@ -98,12 +112,64 @@ function showMode(value){
 function current(){
   return entries.find(e=>e.system===$('platform').value && e.page===$('page').value);
 }
+let inspecting=false, point;
+function detail(){
+  const source=$('host'), reference=$('mac');
+  const ready=inspecting && !$('stack').hidden && [source,reference].every(img=>img.complete && img.naturalWidth);
+  $('detail').hidden=!ready;
+  if(!ready)return;
+  const w=source.naturalWidth,h=source.naturalHeight;
+  point??=[Math.floor(w/2),Math.floor(h/2)];
+  const x=point[0]=Math.max(0,Math.min(w-1,point[0]));
+  const y=point[1]=Math.max(0,Math.min(h-1,point[1]));
+  function sample(id,name){
+    const ctx=$(id+'Zoom').getContext('2d',{willReadFrequently:true});
+    ctx.imageSmoothingEnabled=false;
+    ctx.clearRect(0,0,248,152);
+    // Draw 31 × 19 source pixels, leaving an empty border at image edges.
+    ctx.drawImage($(id),x-15,y-9,31,19,0,0,248,152);
+    const rgb=ctx.getImageData(124,76,1,1).data.slice(0,3);
+    $(id+'Color').textContent=name+' · RGB '+rgb.join(', ');
+    ctx.strokeStyle='white';ctx.lineWidth=3;ctx.strokeRect(118.5,70.5,11,11);
+    ctx.strokeStyle='black';ctx.lineWidth=1;ctx.strokeRect(118.5,70.5,11,11);
+    return rgb;
+  }
+  const a=sample('mac','macOS'),b=sample('host',$('hostName').textContent);
+  $('sample').textContent='坐标 ('+x+', '+y+') · RGB 差值 ('+Array.from(b,(v,i)=>v-a[i]).join(', ')+')';
+}
+$('inspect').onclick=()=>{
+  inspecting=!inspecting;
+  $('inspect').setAttribute('aria-pressed',String(inspecting));
+  $('stack').classList.toggle('inspecting',inspecting);
+  $('stack').tabIndex=inspecting?0:-1;
+  detail();
+  if(inspecting)$('stack').focus({preventScroll:true});
+};
+$('stack').onclick=e=>{
+  if(!inspecting)return;
+  const r=$('stack').getBoundingClientRect();
+  point=[Math.floor((e.clientX-r.left)*$('host').naturalWidth/r.width),
+         Math.floor((e.clientY-r.top)*$('host').naturalHeight/r.height)];
+  $('stack').focus({preventScroll:true});
+  detail();
+};
+$('stack').onkeydown=e=>{
+  if(!inspecting||!point)return;
+  const offset={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(!offset)return;
+  e.preventDefault();
+  point=point.map((n,i)=>n+offset[i]*(e.shiftKey?10:1));
+  detail();
+};
 function render(){
   const row=current(),max=maxDelta(row);
   $('hostName').textContent=names[row.system]||row.system;
   $('status').textContent=row.shifts?'最大位置或尺寸偏差 '+max+' 点':'缺图或无法定位';
   $('status').classList.toggle('bad',max>data.tolerance);
   $('stack').hidden=$('modes').hidden=!row.reference;
+  $('inspect').disabled=!row.reference;
+  $('detail').hidden=true;
+  point=null;
   $('metrics').replaceChildren();
   $('pixels').textContent='';
   if(!row.reference)return;
@@ -117,7 +183,8 @@ function render(){
   }
   showMode(mode);
 }
-$('host').onload=()=>{$('stack').style.width=$('host').naturalWidth+'px';};
+$('host').onload=()=>{$('stack').style.width=$('host').naturalWidth+'px';detail();};
+$('mac').onload=detail;
 $('next').disabled=exact===entries.length;
 $('next').onclick=()=>{
   const start=entries.indexOf(current());
