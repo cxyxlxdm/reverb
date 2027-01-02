@@ -466,6 +466,13 @@ function remember(ended=false) {
         return [];
       }):[];
   }
+  if(state.resumePoints){
+    const key=resumeKey(current);
+    if(state.resumePoints[key]){
+      delete state.resumePoints[key];
+      if(!Object.keys(state.resumePoints).length)delete state.resumePoints;
+    }
+  }
   state.history=[current,...state.history.filter(e=>e.media!==current.media)].slice(0,500);
   save();
 }
@@ -533,8 +540,9 @@ function select(entry,list,traversing=null,startAt=null) {
   stop({switching:true});
   sleepUntil=timer;
   sourceList=context.length?context:[entry];
-  const saved=findEntry(state.history,entry);
+  const saved=findEntry(state.history,entry)||savedProgress(entry);
   current={...entry,position:startAt??saved?.position??0};
+  if(saved?.total>0)current.total=saved.total;
   checkpoint=current.position;
   const player=audio=native||typeof nativeModel!=='undefined'?new ProviderAudio(entry):new Audio();
   // 旧播放器的 pause / ended 可能在换集后才到达。

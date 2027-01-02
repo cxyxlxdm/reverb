@@ -163,6 +163,7 @@ function backup() {
   return {version:1,subscriptions:state.feeds.map(f=>({id:f.source,title:f.title,feedUrl:f.source,
     author:f.author||'',artworkUrl:f.art||''})),
     favorites:state.favorites.filter(publicEntry).map(episode),
+    resumePoints:state.resumePoints,
     history:state.history.filter(publicEntry).map(e=>({episode:episode(e),positionMs:Math.round((e.position||0)*1000),
       updatedAt:(e.updated||0)/1000,durationMs:Math.round(duration(e)*1000)||0,played:state.played.includes(e.media)})),
     notes:state.notes.filter(n=>publicEntry(n.entry)).map(n=>({noteId:n.id||'desktop-'+n.date,createdAt:n.date,
@@ -190,9 +191,36 @@ function mergeBackup(payload) {
   const stations=(payload.stations?.items||payload.stations||[]).map(s=>stationEntry(s,s.source));
   const merged={...state};
   merged.feeds=unique([...feeds,...state.feeds],'source');
-  const sorted=[...history,...state.history].sort((a,b)=>(a.updated||0)-(b.updated||0));
-  merged.history=unique(sorted,'media').sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,500);
-  merged.played=[...new Set([...state.played,...merged.history.filter(e=>e.played).map(e=>e.media)])];
+  const points={...state.resumePoints};
+  const incoming=history.filter(row=>{
+    if(!state.resumePoints)return true;
+    const key=resumeKey(row);
+    if(state.resumePoints[key]?.updatedAtMs>=row.updated)return false;
+    delete points[key];
+    return true;
+  });
+  const sorted=[...incoming,...state.history].sort((a,b)=>(a.updated||0)-(b.updated||0));
+  const visible=unique(sorted,'media');
+  const played=new Set(state.played);
+  const imported=resumePoints(payload.resumePoints);
+  if(imported){
+    const ids=new Map(visible.map((row,i)=>[resumeKey(row),i]));
+    for(const [key,point] of Object.entries(imported)){
+      const i=ids.get(key);
+      if(i===undefined){
+        if(point.updatedAtMs>(points[key]?.updatedAtMs||0))points[key]=point;
+      }else if(point.updatedAtMs>(visible[i].updated||0)){
+        // A newer independent position updates a visible record in place.
+        // Do not mutate the live library before the whole restore succeeds.
+        played.delete(visible[i].media);
+        visible[i]={...visible[i],updated:point.updatedAtMs,played:false,
+          position:point.positionMs/1000,total:point.durationMs/1000};
+      }
+    }
+  }
+  merged.resumePoints=Object.keys(points).length?points:undefined;
+  merged.history=visible.sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,500);
+  merged.played=[...new Set([...played,...merged.history.filter(e=>e.played).map(e=>e.media)])];
   merged.notes=unique([...notes,...state.notes].map(n=>({...n,id:n.id||'desktop-'+n.date})),'id');
   merged.stations=unique([...stations,...state.stations],'media');
   merged.favorites=unique([...(payload.favorites||[]).map(read),...state.favorites],'media');
@@ -233,6 +261,7 @@ function subset(payload,keys) {
   for (const k of keys) {
     const field=backupSections[k];
     if (payload[field]) out[field]=payload[field];
+    if (k==='recent' && payload.resumePoints) out.resumePoints=payload.resumePoints;
     const extra={queue:'queue',footprints:'stamps',stats:'stats'}[k];
     if (extra && payload.desktop?.[extra]) out.desktop[extra]=payload.desktop[extra];
   }
@@ -262,7 +291,8 @@ function pickSections(payload,restore) {
   },'primary');
   for (const [k,field] of Object.entries(backupSections)) {
     const part=subset(payload,[k]);
-    const count=Math.max(part[field]?.items?.length||part[field]?.length||0,...Object.values(part.desktop).map(a=>a.length));
+    const count=Math.max(part[field]?.items?.length||part[field]?.length||0,...Object.values(part.desktop).map(a=>a.length))+
+      Object.keys(resumePoints(part.resumePoints)||{}).length;
     if (!count) continue;
     chosen.add(k);
     const input=node('input');

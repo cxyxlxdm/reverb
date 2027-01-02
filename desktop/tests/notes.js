@@ -48,6 +48,10 @@
     tab='library';library('notes');
     await wait(()=>$('.noteRow')?.dataset.native==='media','note-list');
     if(stage==='notes-marks'){
+      // Same non-playing episode and two pending entries as SwiftUI.
+      delete e.guide;
+      e.media='https://example.invalid/203.wav';
+      state.queue.push({...other,media:'https://example.invalid/queued.wav'});
       // A regular timeline must seek only once, on release. Exercise a
       // cancelled native drag, then a real one on the same control.
       current={...other,media:'https://example.invalid/plain',total:120,position:9};
@@ -93,8 +97,12 @@
       await wait(()=>$('#expandedSeek')?.dataset.native==='media','expanded-marks');
       closePlayer();
       await wait(()=>JSON.parse(lastFrame).footer?.[0]?.marks?.length===4&&!sheet.open,'compact-marks');
+      const steps=[];
+      seek=at=>{steps.push(at);originalSeek(at);};
       document.title='TEST-MARK-LIST';
       await wait(()=>sheet.open&&sheet.querySelectorAll('.markChoice').length===5,'native-list');
+      seek=originalSeek;
+      if(process.platform==='linux')check(steps.join()==='21,6','keyboard-marks-'+steps);
       check(current.position===6,'cancel-gesture-'+current.position);
       check(!sheet.textContent.includes('越界')&&!sheet.textContent.includes('另一集'),'scope');
       const stale=sheet.querySelector('.markChoice');
@@ -113,8 +121,11 @@
       check(state.notes.length===3,'cancel');
     }else if(stage==='notes-pick'||actual){
       if(actual){
+        state.resumePoints={[resumeKey(e)]:{positionMs:4500,durationMs:30000,updatedAtMs:Date.now()}};
         select(e,[e,other]);
-        await wait(()=>audio?.playing&&audio.currentTime>.3,'main-playing');
+        check(current.position===4.5,'resume-position');
+        await wait(()=>audio?.playing&&!audio.seeking&&audio.currentTime>.3,'main-playing');
+        check(audio.currentTime>=4 && !state.resumePoints && state.history[0].position>=4,'resume-guide');
       }
       const source=audio,queue=sourceList;
       click('noteReplay');

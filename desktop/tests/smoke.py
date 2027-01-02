@@ -3,6 +3,7 @@ from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from streams import streams
 import functools
+import hashlib
 import json
 import os
 import threading
@@ -131,7 +132,7 @@ def exercise_time_slider(pid, action):
     window = user.FindWindowW(None, marker)
     owner = w.DWORD()
     user.GetWindowThreadProcessId(window, ctypes.byref(owner))
-    assert window and owner.value == pid and action == "end"
+    assert window and owner.value == pid and action in ("drag", "edge", "end")
     sliders = []
 
     @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
@@ -144,6 +145,16 @@ def exercise_time_slider(pid, action):
 
     user.EnumChildWindows(w.HWND(window), find_slider, 0)
     assert len(sliders) == 1, sliders
+    def mouse(msg, x, buttons=1):
+        user.SendMessageW(sliders[0], msg, buttons, (12 << 16) | (x & 65535))
+    if action == "drag":
+        mouse(0x201, 48)  # press the thumb
+        mouse(0x200, 302)
+        return
+    if action == "edge":
+        mouse(0x200, -18)  # captured outside the rail
+        return
+    mouse(0x202, -18, 0)
     for message in (0x100, 0x101):  # WM_KEYDOWN / WM_KEYUP, VK_END
         user.SendMessageW(sliders[0], message, 0x23, 0)
 
@@ -173,6 +184,7 @@ def exercise_timeline(pid, plain=False):
                         "mousemove","--window",win,"181",str(height-20),"mouseup","1","sleep",".15",
                         "mousemove","--window",win,"95",y,"mousedown","1","sleep",".45",
                         "key","Escape","mouseup","1","sleep",".15",
+                        "key","Right","sleep",".2","key","Left","sleep",".2",
                         "mousemove","--window",win,str(width-18),y,"click","1"],check=True,timeout=6)
         return
     import ctypes
@@ -828,7 +840,12 @@ def listening_tests(app, original, library):
         shutil.copyfile(app / "ui/guide.m4a", media / "11111111111111111111111111111111.m4a")
         (media / "22222222222222222222222222222222.m4a").touch()
         for stage in ("fit-time", "fit-offline", "stats-channel", "stats-day", "stats-empty"):
-            library.write_text(json.dumps(dict(consent=1, feeds=[], history=[])), encoding="utf8")
+            profile = dict(consent=1, feeds=[], history=[])
+            if stage == "fit-time":
+                # A previous launch imported a position but no visible history.
+                key = hashlib.sha256("岛屿/未听完".encode()).hexdigest()[:16]
+                profile["resumePoints"] = {key: dict(positionMs=360500, durationMs=450500, updatedAtMs=2000)}
+            library.write_text(json.dumps(profile), encoding="utf8")
             test = checks.replace("LISTEN_STAGE", stage)
             (app / "ui/model.cjs").write_text(original + "\n" + test, encoding="utf8")
             run(app, stage)

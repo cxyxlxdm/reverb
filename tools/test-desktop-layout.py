@@ -217,6 +217,9 @@ class LayoutChecks(unittest.TestCase):
             image[y:y+12, 20:98] = 0
         for y in (59, 72):
             image[y:y+7, 117:128] = 0
+        image[99:105, 20:450] = 230
+        image[99:105, 59:79] = 255
+        image[108:110, 29:441] = 204
         image[154:163, 420:449] = 0
         for i in range(5):
             for y in (180, 200, 217):
@@ -227,6 +230,16 @@ class LayoutChecks(unittest.TestCase):
         read = lambda: layout['measure'](image, 'fit-time')
         values = read()
         self.assertEqual((values['stepWidth'], values['stepHeight'], values['lastDivider']), (11, 20, 473))
+        self.assertEqual((values['railTop'], values['railHeight'], values['tickTop'], values['tickHeight']), (99, 6, 108, 2))
+        self.assertEqual((values['thumbLeft'], values['thumbWidth']), (59, 20))
+        image[108:110] = 255
+        with self.assertRaisesRegex(ValueError, 'ticks'):
+            read()
+        image[108:110, 29:441] = 204
+        image[99:105, 59:79] = 230
+        with self.assertRaisesRegex(ValueError, 'thumb'):
+            read()
+        image[99:105, 59:79] = 255
         image[548, 20:433] = 230
         with self.assertRaisesRegex(ValueError, 'dividers'):
             read()

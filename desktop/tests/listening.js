@@ -26,6 +26,35 @@
     const file={...episode(4,'海边的日落',1620,'声音日记'),id:'11111111111111111111111111111111.m4a'};
     const feed={source:'https://example.invalid/feed',title:first.show,episodes:[first,second]};
     state.feeds=[feed];
+    if(stage==='fit-time'){
+      const partial={...first,guid:'岛屿/未听完'};
+      const key=resumeKey(partial);
+      check(savedProgress(partial)?.position===360.5 && !state.history.length,'reloaded point');
+      check(!savedProgress(first),'guid scope');
+      const original=state;
+      state={...state,feeds:[],queue:[partial]};
+      check(timeMatches(1)[0]?.entry===partial && timeMatches(1)[0].minutes===1,'saved position and duration');
+      const payload=backup(),point=payload.resumePoints[key];
+      check(!subset(payload,['subscriptions']).resumePoints &&
+        subset(payload,['recent']).resumePoints[key].durationMs===450500 &&
+        syncSnapshot().resumePoints[key].updatedAtMs===2000,'history only');
+      const incoming={episode:toEpisode(partial),positionMs:5000,updatedAt:2,played:true};
+      check(!mergeBackup({version:1,history:[incoming]}).history.length,'older history');
+      state=mergeBackup({version:1,history:[{...incoming,updatedAt:3}]});
+      check(state.history[0].position===5 && !state.resumePoints && state.played.includes(first.media),'newer history');
+      check(mergeBackup(payload).history[0].position===5,'older point');
+      const merged=mergeBackup({version:1,resumePoints:{[key]:{...point,updatedAtMs:4000}}});
+      check(merged.history[0].position===360.5 && merged.history[0].total===450.5 &&
+        !merged.history[0].played && !merged.played.includes(first.media) && state.history[0].position===5,'newer point');
+      const bad=mergeBackup({version:1,resumePoints:{[key]:{...point,positionMs:450500,updatedAtMs:5000},invalid:point}});
+      check(!bad.resumePoints && bad.history[0].position===5,'invalid points');
+      state=original;
+      library('recent');
+      tool('clearMusicHistory').click();
+      sheet.querySelector('[data-action=erase]').click();
+      check(!state.resumePoints && !backup().resumePoints,'clear invisible history');
+      state.feeds=[feed];
+    }
     if(stage.startsWith('stats-')){
       tab='library';
       library('stats');
@@ -82,14 +111,11 @@
       check(choices().length===4,'less');
       tool('fitMore').click();
       if(stage==='fit-time'){
-        // Exercise the packaged widget. On GTK, assert both ends of the drag
-        // while the button is held, so a release-only handler cannot pass.
-        if(process.platform==='linux'){
-          document.title='TEST-FIT-drag';
-          await wait(()=>+slider.value>80 && choices().length===6,'live-drag');
-          document.title='TEST-FIT-edge';
-          await wait(()=>+slider.value===0 && !choices().length,'drag-outside');
-        }
+        // Check both ends while the button is held in the packaged control.
+        document.title='TEST-FIT-drag';
+        await wait(()=>+slider.value>80 && choices().length===6,'live-drag');
+        document.title='TEST-FIT-edge';
+        await wait(()=>+slider.value===0 && !choices().length,'drag-outside');
         document.title='TEST-FIT-end';
         await wait(()=>+slider.value===179 && choices().length===6,'end-key');
       }else{

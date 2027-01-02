@@ -203,7 +203,8 @@ class MediaCell(Gtk.Button):
             return True
         if self.item['role'] == 'timeline':
             n = self.item['value']
-            value = {Gdk.KEY_Left:n-5, Gdk.KEY_Right:n+5, Gdk.KEY_Home:0, Gdk.KEY_End:self.item['max']}.get(e.keyval)
+            step = 15 if self.item.get('marks') else 5
+            value = {Gdk.KEY_Left:n-step, Gdk.KEY_Right:n+step, Gdk.KEY_Home:0, Gdk.KEY_End:self.item['max']}.get(e.keyval)
             if value is not None:
                 self.send('choose', max(0, min(value, self.item['max'])))
                 return True
@@ -460,23 +461,27 @@ class MediaCell(Gtk.Button):
                         else:rounded(cr,-1,-7,2,14,1)
                         cr.fill()
                         if multiple:
-                            color('paper')
+                            color('panel')
                             cr.arc(0,0,2,0,2*pi)
                             cr.fill()
                         cr.restore()
                     radius=5 if d['bar'] else 8
-                    for r,key in ((radius,'paper'),(radius-2,'accent')):
+                    for r,key in ((radius,'panel'),(radius-2,'accent')):
                         color(key)
                         cr.arc(radius+(span-2*radius)*p,cy,r,0,2*pi)
                         cr.fill()
-                    color('ink')
-                    for dy in (-4,0,4):
-                        cr.rectangle(w-d['markButton']/2-7,cy+dy-1,2,2)
-                        cr.rectangle(w-d['markButton']/2-3,cy+dy-1,10,1.5)
+                    color('ink', .8)
+                    x=w-d['markButton']/2
+                    for i in range(3):
+                        cr.rectangle(x-8+i,cy+4*i-4,1.5,1.5)
+                        cr.rectangle(x-5+i,cy+4*i-4,11-i,1.2)
                     cr.fill()
                     if self.has_visible_focus():
-                        color('accent',.6)
-                        cr.rectangle(.5,.5,w-1,h-1)
+                        # Return opens the marks list. Indicate that target
+                        # without outlining the entire playback strip.
+                        color('accent',.8)
+                        cr.set_line_width(1)
+                        rounded(cr,x-11.5,cy-8.5,23,17,4)
                         cr.stroke()
                     return False
                 target=self.preview if self.preview is not None else self.pointer
@@ -519,7 +524,7 @@ class MediaCell(Gtk.Button):
             color('accent' if d['selected'] else 'ink',.13 if d['selected'] else .07)
             rounded(cr,0,0,w,h,7)
             cr.fill()
-        if d['picked'] or self.hover and role != 'tile' and not d['passive'] or role == 'action':
+        if d['picked'] or self.hover and role != 'tile' and not d['passive'] and not d.get('fitChoice') or role == 'action':
             primary = d.get('primary')
             bg = 'fill' if primary else 'accent' if d['picked'] or role == 'action' else 'ink'
             color(bg, 1 if primary else .12 if d['picked'] else .06 if role=='action' else .06*self.hover)
@@ -592,7 +597,8 @@ class MediaCell(Gtk.Button):
             cr.rectangle(0,h-1,w,1)
             cr.fill()
         for line in d['lines']:
-            text(line['text'],line['rect'],line['size'],'accent' if line.get('accent') else 'muted' if line['sub'] or line.get('muted') else
+            link = ('#0a84ff' if self.colors['paper']=='#2d2f31' else '#007aff') if d.get('fitChoice') else 'accent'
+            text(line['text'],line['rect'],line['size'],link if line.get('accent') else 'muted' if line['sub'] or line.get('muted') else
                  'accent' if d['current'] or part=='time' else 'ink',not line['sub'] and not d.get('fitEntry') and part not in ('time','rewind') and not d.get('categoryItem') and not d.get('searchAgain') and 'number' not in d and not d.get('video') and not d.get('stationEpisode') and not d.get('destination'),underline=title_focus and not line['sub'], right=d.get('video') and line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']

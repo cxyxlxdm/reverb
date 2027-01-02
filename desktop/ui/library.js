@@ -248,7 +248,7 @@ function episodes(entries,parent=content,byDate=false,selection=null,initial=60)
       if(entries.roomy)item.classList.add('channelEpisode');
       item.dataset.media=e.media;
       if(!selection)readingRow(item,reading,e.media);
-      const progress=history.get(e.media)?.position;
+      const progress=(history.get(e.media)||savedProgress(e))?.position;
       const done=state.played.includes(e.media);
       if(entries.roomy)item.classList.toggle('finishedEpisode',done);
       const showDate=!byDate && (!entries.roomy || entries.channel || view==='inbox' || view==='discover');
@@ -524,13 +524,14 @@ function library(key) {
         entries=entries.filter(e=>e.updated>=start && e.updated<end.getTime());
       }
     }
-    if (history && range==='all' && entries.length) {
+    if (history && range==='all' && (entries.length || state.resumePoints)) {
       $('#tools').append(action('clearMusicHistory','trash',()=>confirmAction('erase',()=>{
         stop();
         state.resumeList=[];
         delete state.prefs.resumeShelf;
         delete state.prefs.resumeInboxFilters;
         state.history=[];
+        delete state.resumePoints;
         changed();
       },t('clearHistoryNote'),t('clearHistoryPrompt'))));
     }

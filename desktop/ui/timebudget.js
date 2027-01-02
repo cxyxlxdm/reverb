@@ -10,9 +10,9 @@ function timeMatches(minutes,offlineFiles=null) {
     const id=entry.media;
     if(!id || seen.has(id) || finished.has(id) || entry.live || (local && !local.has(id)))continue;
     seen.add(id);
-    const saved=history.get(id),active=current?.media===id;
+    const saved=history.get(id)||savedProgress(entry),active=current?.media===id;
     const position=active?(audio?.currentTime??current.position):saved?.position;
-    const playingLength=active && audio?.duration;
+    const playingLength=active && (audio?.duration>0?audio.duration:current.total);
     const length=Number.isFinite(playingLength)&&playingLength>0?playingLength:
       saved?.total>0?saved.total:duration(entry);
     const rate=isMusicItem(entry)?1:parseFloat(state.prefs.speed);

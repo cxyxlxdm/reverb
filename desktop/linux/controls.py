@@ -51,6 +51,50 @@ def color(ctx, value, alpha=1):
     ctx.set_source_rgba(rgba.red, rgba.green, rgba.blue, alpha)
 
 
+def draw_minutes(scale, cr):
+    # GtkScale still handles the grab, keyboard, RTL and accessible range.
+    if 'highcontrast' in scale.get_settings().get_property('gtk-theme-name').lower():
+        return False
+    width, cy = scale.get_allocated_width(), scale.get_allocated_height()/2
+    adjustment = scale.get_adjustment()
+    steps = max(1, round(adjustment.get_upper()-adjustment.get_lower()))
+    value = (scale.get_value()-adjustment.get_lower())/steps
+    rtl = scale.get_flippable() and scale.get_direction() == Gtk.TextDirection.RTL
+    cr.save()
+    if rtl ^ scale.get_inverted():
+        cr.translate(width, 0)
+        cr.scale(-1, 1)
+    span = max(1, width-20)
+    cx = 10+round(span*value)
+    ink = scale.get_style_context().get_color(Gtk.StateFlags.NORMAL)
+    dark = ink.red > .5
+    def shade(light, night):
+        level = (night if dark else light)/255
+        cr.set_source_rgb(level, level, level)
+    for length, light, night in ((width, 230, 78), (cx, 197, 133)):
+        shade(light, night)
+        rounded(cr, 0, cy-3, length, 6, 3)
+        cr.fill()
+    shade(204, 115)
+    for i in range(steps+1):
+        cr.rectangle(9+round(i*span/steps), cy+6, 2, 2)
+    cr.fill()
+    for r, opacity in ((11, .045), (10, .07)):
+        cr.set_source_rgba(0, 0, 0, opacity)
+        cr.arc(cx, cy+1, r, 0, math.tau)
+        cr.fill()
+    shade(248 if scale.dragging else 255, 225)
+    cr.arc(cx, cy, 10, 0, math.tau)
+    cr.fill()
+    if scale.has_visible_focus():
+        color(cr, '#007aff', .7)
+        cr.arc(cx, cy, 11, 0, math.tau)
+        cr.set_line_width(2)
+        cr.stroke()
+    cr.restore()
+    return True
+
+
 def paint_picture(ctx, item, w, h, artwork):
     if 'qr' in item:
         rows = item['qr']
@@ -1592,6 +1636,7 @@ class MainControls(Gtk.Overlay):
             widget.connect("button-press-event", begin)
             widget.connect("button-release-event", end)
             if item.get('liveRange'):
+                widget.connect("draw", draw_minutes)
                 # A fast exit can deliver GDK_LEAVE_NOTIFY with no last motion
                 # event. Update the boundary while the pointer is still down.
                 def edge(scale,event):
@@ -1771,6 +1816,8 @@ class MainControls(Gtk.Overlay):
             css = f"""scale {{padding:0 8px;background:{bg};min-height:16px;}}
               trough {{min-height:4px;}} highlight {{background:{spec["accent"]};}}
               slider {{min-width:14px;min-height:14px;margin:-6px;}}"""
+            if item.get("liveRange"):
+                css+=f"scale {{color:{fg};padding:0 10px;}}"
         if css != w.style_key:
             w.css.load_from_data(css.encode())
             w.style_key = css

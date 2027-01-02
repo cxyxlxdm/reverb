@@ -185,6 +185,30 @@ function defaults() {
       speed:'1×',volume:1,mode:'order',collapsed:false,bilibili:true,radio:true,music:true
     }};
 }
+// The shared backup stores unfinished playback separately from visible history.
+// Match ResumePoint.key on Apple platforms, without retaining a second copy of a URL.
+function resumeKey(entry){
+  if(typeof nativeModel==='undefined')return '';
+  const id=entry.guid || (entry.guide?'reverb://guide-intro':entry.media);
+  return typeof id==='string' && id ?
+    require('node:crypto').createHash('sha256').update(id).digest('hex').slice(0,16):'';
+}
+function resumePoints(raw){
+  if(!raw || typeof raw!=='object' || Array.isArray(raw))return;
+  const points={};
+  for(const [key,value] of Object.entries(raw)){
+    if(!/^[a-f0-9]{16}$/i.test(key) || !value)continue;
+    const {positionMs,durationMs,updatedAtMs}=value;
+    if(![positionMs,durationMs,updatedAtMs].every(Number.isSafeInteger) ||
+        positionMs<=0 || durationMs<0 || (durationMs && positionMs>=durationMs) || updatedAtMs<=0)continue;
+    points[key.toLowerCase()]={positionMs,durationMs,updatedAtMs};
+  }
+  return Object.keys(points).length?points:undefined;
+}
+function savedProgress(entry){
+  const point=state.resumePoints?.[resumeKey(entry)];
+  if(point)return {position:point.positionMs/1000,total:point.durationMs/1000};
+}
 function normalize(value) {
   if (value.schemaVersion > 6 || !Array.isArray(value.feeds) || !Array.isArray(value.history)) throw Error();
   const result = defaults();
@@ -200,6 +224,11 @@ function normalize(value) {
     result.prefs.fontScale=({12:90,14:100,16:115,18:130})[value.prefs.size]||100;
   result.prefs.contextualRadio=value.prefs?.contextualRadio===true;
   result.searches=normalizedSearches(result.searches);
+  result.resumePoints=resumePoints(value.resumePoints);
+  if(result.resumePoints){
+    for(const row of result.history)delete result.resumePoints[resumeKey(row)];
+    if(!Object.keys(result.resumePoints).length)delete result.resumePoints;
+  }
   delete result.prefs.size;
   return result;
 }

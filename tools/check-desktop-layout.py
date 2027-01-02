@@ -333,6 +333,17 @@ def measure(image, key):
         arrows, columns = np.nonzero(ink[50:86, 108:200])
         if not len(columns) or arrows.min() >= 16 or arrows.max() < 20:
             raise ValueError('expected paired minute arrows next to the time label')
+        # Measure the actual rail, thumb cutout and tick band independently
+        # of the native widget bounds. The sample starts at 18 minutes.
+        slider = np.abs(image[94:115]-image[22, 250]).max(axis=2) > 16
+        bands = spans(slider[:, 130:390].mean(axis=1) > .5)
+        if len(bands) != 2:
+            raise ValueError('expected minute rail and ticks')
+        (rail, bottom), (ticks, end) = bands
+        thumb = spans(~slider[(rail+bottom)//2, 36:110])
+        if len(thumb) != 1 or thumb[0][1]-thumb[0][0] < 8:
+            raise ValueError('expected minute thumb')
+        left, right = thumb[0]
         # A single-pixel divider crosses the middle of the pane. A hover
         # background or a missing last row must not count as another rule.
         rules = np.abs(image[171:550, 60:402]-image[22, 250]).max(axis=2) > 18
@@ -341,6 +352,8 @@ def measure(image, key):
             raise ValueError(f'expected four visible dividers, found {len(dividers)}')
         return dict(title=ys[0], podcast=ys[1], estimate=ys[2],
                     pitch=(ys[12]-ys[0])/4, lastEstimate=ys[-1],
+                    railTop=94+rail, railHeight=bottom-rail, tickTop=94+ticks, tickHeight=end-ticks,
+                    thumbLeft=36+left, thumbWidth=right-left,
                     stepLeft=108+columns.min(), stepTop=50+arrows.min(),
                     stepWidth=columns.max()-columns.min()+1, stepHeight=arrows.max()-arrows.min()+1,
                     timeLabel=top(50, 86, 15, 102), summary=top(142, 168, 20, 110),

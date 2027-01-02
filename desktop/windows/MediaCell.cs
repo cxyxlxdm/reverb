@@ -223,10 +223,14 @@ sealed partial class Reverb
             float span=TrackWidth, cy=h/2f;
             using var tint=new SolidBrush(accent);
             using var text=new SolidBrush(ink);
-            using var surface=new SolidBrush(BackColor);
+            using var surface=new SolidBrush(BackColor.GetBrightness()<.5f?BackColor:Color.White);
             using var line=new SolidBrush(Color.FromArgb(46,accent));
-            g.FillRectangle(line,0,cy-2,span,4);
-            g.FillRectangle(tint,0,cy-2,span*fraction,4);
+            using var rail=Round(0,cy-2,span,4,2);
+            g.FillPath(line,rail);
+            if(span*fraction>=1){
+                using var progress=Round(0,cy-2,span*fraction,4,2);
+                g.FillPath(tint,progress);
+            }
             foreach(var mark in item.GetProperty("marks").EnumerateArray()){
                 float raw=6+mark[0].GetSingle()*(span-12);
                 float x=mark[1].GetBoolean()?MathF.Floor(raw)+.5f:MathF.Round(raw);
@@ -243,9 +247,11 @@ sealed partial class Reverb
             float radius=Flag("bar")?5:8, pos=(span-radius*2)*fraction;
             g.FillEllipse(surface,pos,cy-radius,2*radius,2*radius);
             g.FillEllipse(tint,pos+2,cy-radius+2,2*radius-4,2*radius-4);
-            for(int dy=-4;dy<=4;dy+=4){
-                g.FillRectangle(text,w-N("markButton")/2-7,cy+dy-1,2,2);
-                g.FillRectangle(text,w-N("markButton")/2-3,cy+dy-1,10,1.5f);
+            using var glyph=new SolidBrush(Color.FromArgb(204,ink));
+            float center=w-N("markButton")/2f;
+            for(int i=0;i<3;i++){
+                g.FillRectangle(glyph,center-8+i,cy+4*i-4,1.5f,1.5f);
+                g.FillRectangle(glyph,center-5+i,cy+4*i-4,11-i,1.2f);
             }
             g.PixelOffsetMode=offset;
         }
@@ -368,7 +374,8 @@ sealed partial class Reverb
                 return true;
             }
             if (role=="timeline" && key is Keys.Left or Keys.Right or Keys.Home or Keys.End) {
-                int n = key switch {Keys.Home => 0, Keys.End => N("max"), Keys.Left => N("value")-5, _ => N("value")+5};
+                int step=item.TryGetProperty("marks",out _)?15:5;
+                int n = key switch {Keys.Home => 0, Keys.End => N("max"), Keys.Left => N("value")-step, _ => N("value")+step};
                 send("choose", Math.Clamp(n,0,N("max")));
                 return true;
             }
@@ -527,7 +534,7 @@ sealed partial class Reverb
                 using var fillFit=new SolidBrush(Flag("selected")?Color.FromArgb(33,accent):Color.FromArgb(18,ink));
                 g.FillPath(fillFit,capsuleFit);
             }
-            if (highlight>0 && role!="tile" && !Flag("passive") || Flag("picked") || role=="action") {
+            if (highlight>0 && role!="tile" && !Flag("passive") && !Flag("fitChoice") || Flag("picked") || role=="action") {
                 using var path=Round(0,1,w,h-2,10);
                 using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("picked")?30:role=="action"?15:(int)(15*highlight),
                     Flag("primary") ? solid : Flag("picked") || role=="action" ? accent : ink));
@@ -667,10 +674,12 @@ sealed partial class Reverb
                 g.FillRectangle(divider,0,h-1,w,1);
                 g.PixelOffsetMode=previous;
             }
+            var link=Flag("fitChoice") && !SystemInformation.HighContrast?
+                (BackColor.GetBrightness()<.5f?Color.FromArgb(10,132,255):Color.FromArgb(0,122,255)):accent;
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    line.TryGetProperty("accent",out _)?accent:sub||line.TryGetProperty("muted",out _)?muted:Flag("current")||part=="time"?accent:ink,!sub&&!Flag("fitEntry")&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub,right:Flag("video")&&sub,
+                    line.TryGetProperty("accent",out _)?link:sub||line.TryGetProperty("muted",out _)?muted:Flag("current")||part=="time"?accent:ink,!sub&&!Flag("fitEntry")&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub,right:Flag("video")&&sub,
                     alignTitle:!sub && (Flag("video") || Flag("fitChoice") || Flag("channelEpisode") && !Flag("note") ||
                         destination && S("destination")=="personal"));
             }
@@ -751,7 +760,8 @@ sealed partial class Reverb
                     Caption(count.GetString()!,new(rect.Right+3,0,w-rect.Right-3,h),11,count.GetString()=="0"?muted:accent,false,true);
             }
             if (Focused && ShowFocusCues && !titleFocus) {
-                using var outline=Round(1,1,w-2,h-2,6);
+                using var outline=role=="timeline" && item.TryGetProperty("marks",out _)?
+                    Round(w-N("markButton")/2f-11.5f,h/2f-8.5f,23,17,4):Round(1,1,w-2,h-2,6);
                 using var border=new Pen(accent);
                 g.DrawPath(border,outline);
             }

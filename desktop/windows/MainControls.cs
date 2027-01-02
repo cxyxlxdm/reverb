@@ -36,6 +36,85 @@ sealed partial class Reverb
     // and painting must exclude GDI's automatic glyph overhang padding.
     const TextFormatFlags MusicTabText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
 
+    // Keep the system TrackBar for keyboard navigation and UI Automation.
+    // The macOS minute slider uses a full rail with a 10-point thumb inset.
+    sealed class MinuteSlider : TrackBar
+    {
+        public MinuteSlider()
+        {
+            AutoSize=false;
+            TickStyle=TickStyle.None;
+            SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|
+                ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
+            ValueChanged+=(_,_)=>Invalidate();
+        }
+        void Slide(int x)
+        {
+            int inset=LogicalToDeviceUnits(10);
+            double fraction=Math.Clamp((x-inset)/(double)Math.Max(1,Width-2*inset),0,1);
+            int value=Minimum+(int)Math.Round(fraction*(Maximum-Minimum));
+            if(value==Value)return;
+            Value=value;
+            OnScroll(EventArgs.Empty);
+        }
+        protected override void WndProc(ref Message message)
+        {
+            // A stock track click moves just one page. Follow the pointer
+            // immediately and continue updating after it leaves the rail.
+            switch(message.Msg){
+                case 0x201: // WM_LBUTTONDOWN
+                case 0x203: // WM_LBUTTONDBLCLK
+                    Focus();
+                    Capture=true;
+                    Slide((short)message.LParam.ToInt64());
+                    Invalidate();
+                    return;
+                case 0x200 when Capture && (message.WParam.ToInt64() & 1)!=0: // WM_MOUSEMOVE
+                    Slide((short)message.LParam.ToInt64());
+                    return;
+                case 0x202 when Capture: // WM_LBUTTONUP
+                    Slide((short)message.LParam.ToInt64());
+                    Capture=false;
+                    Invalidate();
+                    return;
+            }
+            base.WndProc(ref message);
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g=e.Graphics;
+            g.Clear(BackColor);
+            float scale=DeviceDpi/96f;
+            g.ScaleTransform(scale,scale);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            float width=Width/scale,cy=Height/(2*scale),span=Math.Max(1,width-20);
+            int steps=Math.Max(1,Maximum-Minimum);
+            float cx=10+MathF.Round((Value-Minimum)*span/steps);
+            bool dark=BackColor.GetBrightness()<.5;
+            SolidBrush Gray(int light,int night){
+                int n=dark?night:light;
+                return new SolidBrush(Color.FromArgb(n,n,n));
+            }
+            using var rail=MediaCell.Round(0,cy-3,width,6,3);
+            using var track=Gray(230,78);
+            g.FillPath(track,rail);
+            using var filled=MediaCell.Round(0,cy-3,cx,6,3);
+            using var active=Gray(197,133);
+            g.FillPath(active,filled);
+            using var tick=Gray(204,115);
+            for(int i=0;i<=steps;i++)g.FillRectangle(tick,9+MathF.Round(i*span/steps),cy+6,2,2);
+            using var shadow=new SolidBrush(Color.FromArgb(22,Color.Black));
+            g.FillEllipse(shadow,cx-11,cy-10,22,22);
+            using var thumb=Gray(Capture?248:255,225);
+            g.FillEllipse(thumb,cx-10,cy-10,20,20);
+            if(Focused && ShowFocusCues){
+                using var focus=new Pen(SystemColors.Highlight,2);
+                g.DrawEllipse(focus,cx-11,cy-11,22,22);
+            }
+        }
+    }
+
     sealed class MeasuredHeading : Label
     {
         readonly TitleMetrics metrics=new();
@@ -174,7 +253,8 @@ sealed partial class Reverb
         } else if (kind == "choice") {
             widget = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, IntegralHeight = true };
         } else if (kind == "range") {
-            widget = new TrackBar { TickStyle = TickStyle.None, Minimum = 0, AutoSize = false };
+            widget = spec.TryGetProperty("liveRange",out _) && !SystemInformation.HighContrast ?
+                new MinuteSlider() : new TrackBar { TickStyle = TickStyle.None, Minimum = 0, AutoSize = false };
         } else {
             bool segment=kind=="segment" && (spec.GetProperty("header").GetBoolean() || spec.TryGetProperty("panelTab",out _));
             bool primaryLogin=spec.TryGetProperty("loginButton",out _) && spec.GetProperty("primary").GetBoolean();
@@ -232,7 +312,7 @@ sealed partial class Reverb
             ActionEvent("escape");
             return true;
         }
-        if (keyData is Keys.PageUp or Keys.PageDown && focused is not TextBox {Multiline:true}) {
+        if (keyData is Keys.PageUp or Keys.PageDown && focused is not (TrackBar or TextBox {Multiline:true})) {
             ScrollPage((keyData==Keys.PageUp?-1:1)*clip.Height*9/10);
             return true;
         }
