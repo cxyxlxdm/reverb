@@ -93,7 +93,7 @@ def main():
     prepare_ui()
     scripts = ["widgets", "seeds", "strings", "feed", "core", "online", "radio", "qr", "login", "sms", "providers",
                "library", "poster", "listening", "reading", "native", "player", "settings", "renderer",
-               "updates", "sync", "presentation", "app"]
+               "updates", "sync", "presentation", "discovery", "app"]
     def module(name):
         source = BASE / "model" / (name + ".js")
         return (source if source.exists() else UI / (name + ".js")).read_text(encoding="utf8")

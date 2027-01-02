@@ -53,6 +53,10 @@
 
 ## 对照 macOS
 
+发现页在没有订阅和收听记录时提供余音引导录音。继续收听最多展示最近的 15 集，可用箭头或横滑切换，点击时间从记录位置播放，也可以回退十秒。摘句只读本机已保存的逐字稿或章节，可在标题旁关闭。分类菜单支持拖动排序和上下移动。离线排序保留未显示的在线分类位置。
+
+聚焦空搜索框可查看最近 20 条搜索，点击重搜、逐条删除，或确认后清空。桌面隐私说明列出的目录搜索服务是 Apple，只有用户主动点击「同时搜索哔哩哔哩」才会将此次关键词发给哔哩哔哩。关闭在线目录或哔哩哔哩时不提供这个入口。
+
 音阁和播放栏的「待播」共用一份列表。点标题立即插播，点有频道链接的封面进入频道。拖动标题可排序，右键可上移、下移或移除，也可按 Delete 移除。清空整个列表需要确认。播客和视频会预告手动待播结束后的去向，跳过已排入待播的单集。选择「本集结束后停止播放」后隐藏预告，本集自然播完时保留待播并取消这次定时。音乐播放栏仍显示独立的音乐队列。
 
 追更、播客详情、收藏、下载和播放历史支持在原列表勾选单集。点工具栏的清单图标进入选择模式，勾选时点封面和标题都不会播放。全选只追加当前筛选结果，加入待播保留原列表次序，自动跳过重复项。窄窗、大字号及较长的翻译通过已选数量菜单操作。收藏和下载分别记住播放模式。在工具栏切换全部时间、本周或本月，只有全部时间允许清空历史。清空记录与清空待播各有独立的确认提示。
@@ -200,6 +204,8 @@ desktop/build/Reverb/reverb
 
 | 测试阶段 | 验收重点 |
 |---|---|
+| discover-guide / discover-resume | 验证空状态、时间定位、回退十秒、卡片翻页、摘句时间边界、章节回退与关闭预览。 |
+| discover-history / discover-results / discover-order | 验证重搜、删除确认、视频搜索授权与分页、分类顺序保存和取消。 |
 | radio-home / radio-search / radio-edit | 验证离线首屏、镜像失败重试、迟到结果、切页返回、编辑与删除确认、备份往返和直播禁用进度。原生响应头检查使用回环地址的余音引导录音。 |
 | queue-library / queue-sheet / queue-stop | 离线检查拖放与过期事件、删除、清空与取消、跳转频道、顺序及随机插播返回、循环预告和本集结束停止。Linux 和 Windows x64 云机执行鼠标拖放，Windows ARM64 测试队列事件 |
 | podcast | 同意前拦截、回环 RSS 与大源、支持 Range 的 25 秒无声 WAV、播放时间推进、暂停、倍速、跳转、下载、收藏、多集加入待播、批注、印记、章节、VTT、跟读、分区备份、频道时长合并和分享图 |
@@ -235,7 +241,7 @@ set "REVERB_PCM_TEST=%TEMP%\pcm.exe"
 python3 desktop/tests/smoke.py
 ```
 
-向 `codex/windows-linux-desktop`、`codex/desktop-widgets`、`codex/desktop-playback-parity` 或 `codex/desktop-radio-parity` 推送带 `[audio-test]` 标记的代码提交时，Windows 任务会在上传预览包后额外验证系统音频输出。仅在 GitHub 托管的临时云机上下载 [VB-CABLE](https://vb-audio.com/Cable/)，校验压缩包 SHA-256 和驱动目录签名后创建虚拟输出设备。用客户端的 MediaPlayer 播放余音引导录音，检查系统混音后的峰值随播放、暂停和恢复而变化。再用回环 HTTP 流跑网易云歌词和哔哩哔哩字幕两组测试，要求每组在自动切换前后都测到非零输出。此步骤不录音，不使用真实账号，也不测试实体扬声器。[四组云机验收记录](https://github.com/cxyxlxdm/reverb/actions/runs/53159399520)包括宽窗和紧凑窗口、歌词、字幕与音频输出测试。
+向 `codex/windows-linux-desktop`、`codex/desktop-widgets`、`codex/desktop-playback-parity`、`codex/desktop-radio-parity` 或 `codex/desktop-discover-parity` 推送带 `[audio-test]` 标记的代码提交时，Windows 任务会在上传预览包后额外验证系统音频输出。仅在 GitHub 托管的临时云机上下载 [VB-CABLE](https://vb-audio.com/Cable/)，校验压缩包 SHA-256 和驱动目录签名后创建虚拟输出设备。用客户端的 MediaPlayer 播放余音引导录音，检查系统混音后的峰值随播放、暂停和恢复而变化。再用回环 HTTP 流跑网易云歌词和哔哩哔哩字幕两组测试，要求每组在自动切换前后都测到非零输出。此步骤不录音，不使用真实账号，也不测试实体扬声器。[四组云机验收记录](https://github.com/cxyxlxdm/reverb/actions/runs/53159399520)包括宽窗和紧凑窗口、歌词、字幕与音频输出测试。
 
 Linux 用 GStreamer 和 PulseAudio 测试。Windows DPAPI 与 Linux 独立测试钥匙串使用虚构内容检查写入、读取、跨平台隔离和清除。Windows 还会在独立进程中恢复两站模拟凭据，依次退出并核对另一站状态与最终文件清理。另覆盖扫码界面取消、临时标识续用、删除标记过滤、模拟确认、重启与清除、投稿页 412 重试和限制提示，目录、授权结果、字幕和歌词均使用测试样例。
 

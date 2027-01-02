@@ -2,6 +2,9 @@
 // 顺序与 locales 一致。未使用浏览器的在线翻译，节目标题沿用原文。
 const locales = ['zh-Hans','zh-Hant','en','fr','es'];
 const messages = {
+  includeVideos:['同时搜索哔哩哔哩','同時搜尋嗶哩嗶哩','Also search Bilibili','Rechercher aussi sur Bilibili','Buscar también en Bilibili'],
+  resumePrev:['向左翻','向左翻','Scroll left','Défiler à gauche','Desplazar a la izquierda'],
+  resumeNext:['向右翻','向右翻','Scroll right','Défiler à droite','Desplazar a la derecha'],
   smsTab:['短信登录','簡訊登入','SMS','SMS','SMS'],
   smsHeading:['短信验证码登录','簡訊驗證碼登入','Sign in by SMS','Connexion par SMS','Iniciar sesión por SMS'],
   smsPhone:['手机号（+86）','手機號碼（+86）','Phone number (+86)','Téléphone (+86)','Teléfono (+86)'],

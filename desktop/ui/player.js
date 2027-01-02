@@ -452,7 +452,7 @@ function advance(direction,ended=false) {
   else if (direction<0) seek(0);
   else if (!ended) notice('emptyQueue');
 }
-function select(entry,list,traversing=null) {
+function select(entry,list,traversing=null,startAt=null) {
   if (!state.consent || !entry) return;
   const native=siteTrack(entry);
   if (native && !siteEnabled(entry.provider)) return notice('disabledSite');
@@ -463,6 +463,12 @@ function select(entry,list,traversing=null) {
   notice();
   if (!traversing && audio && current.media===entry.media && !audio.error) {
     if (list && list!==sourceList) { sourceList=list; state.resumeList=[]; }
+    if (startAt!==null) {
+      current.position=startAt;
+      if(audio.readyState>=1)audio.currentTime=startAt;
+      if(audio.paused || audio.ended)audio.play().catch(()=>notice('playback'));
+      return;
+    }
     if (audio.ended) audio.currentTime=0;
     if (audio.paused) audio.play().catch(()=>notice('playback'));
     else audio.pause();
@@ -477,7 +483,7 @@ function select(entry,list,traversing=null) {
   sleepUntil=timer;
   sourceList=context.length?context:[entry];
   const saved=findEntry(state.history,entry);
-  current={...entry,position:saved?.position||0};
+  current={...entry,position:startAt??saved?.position??0};
   checkpoint=current.position;
   const player=audio=native||typeof nativeModel!=='undefined'?new ProviderAudio(entry):new Audio();
   // 旧播放器的 pause / ended 可能在换集后才到达。
@@ -583,12 +589,12 @@ function parseCues(text) {
   if (/^[\s]*[\[{]/.test(text)) {
     let doc;
     try {doc=JSON.parse(text);} catch {if (!text.includes('-->')) return [{at:0,text}];}
-    if (doc) return (doc.chapters||doc.segments||doc).map(c=>({at:seconds(c.startTime??c.start??0),text:c.title||c.body||c.text}));
+    if (doc) return (doc.chapters||doc.segments||doc).map(c=>({at:seconds(c.startTime??c.start??0),end:seconds(c.endTime??c.end),text:c.title||c.body||c.text}));
   }
   if (!text.includes('-->')) return [{at:0,text}];
   return text.replace(/\r/g,'').split(/\n\s*\n/).flatMap(block=>{
-    const match=block.match(/([\d:.,]+)\s*-->[^\n]*\n([\s\S]+)/);
-    return match?[{at:seconds(match[1]),text:match[2].replace(/<[^>]+>/g,'')}]:[];
+    const match=block.match(/([\d:.,]+)\s*-->\s*([\d:.,]+)[^\n]*\n([\s\S]+)/);
+    return match?[{at:seconds(match[1]),end:seconds(match[2]),text:match[3].replace(/<[^>]+>/g,'')}]:[];
   });
 }
 function parseLrc(text) {
