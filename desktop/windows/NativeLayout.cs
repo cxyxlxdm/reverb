@@ -664,14 +664,13 @@ sealed partial class Reverb
                 if(numbered)for(int i=1;i<list.Count;i++)
                     widths[i]=Flag(list[i]!,"trackAction") && Str(list[i]!,"action")!="moreActions"?38:40;
                 if(video){
-                    Array.Fill(widths,32);
+                    widths=[width];
                     var title=c["lines"]![0]!;
-                    int textArea=width-32*(list.Count-1);
-                    int author=Math.Min(textArea/3,Measure(c["lines"]![1]!));
+                    int author=Math.Min(width/3,Measure(c["lines"]![1]!));
                     c["authorWidth"]=author;
-                    int lineCount=Measure(title)>textArea-author-10?2:1;
+                    int lineCount=Measure(title)>width-author-10?2:1;
                     if(y==0)y=-8;
-                    rh=16+(Num(title,"size")+4)*lineCount;
+                    rh=16+(Num(title,"size")+3)*lineCount;
                 }
                 if(type=="single" && !(sharing && Str(c,"kind")=="check"))widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?(sharing?rh*3/4:300):width;
                 else if(type!="center" && type!="single") {

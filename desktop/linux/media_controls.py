@@ -183,7 +183,7 @@ class MediaCell(Gtk.Button):
         if event.button != 1:
             return False
         self.held = False
-        if self.item['role'] == 'lyric':
+        if self.item['role'] == 'lyric' or self.item.get('video'):
             def hold():
                 self.press_timer = 0
                 self.held = True

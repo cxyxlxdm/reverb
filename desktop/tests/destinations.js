@@ -16,6 +16,13 @@
     const host=call;
     call=async(op,data)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return stage==='music-cloud'?'yes':'no';
+      if(op==='contextMenu'){
+        const {anchor,items}=JSON.parse(data);
+        const index=items.findIndex(item=>item.text===t('parts'));
+        check(anchor===$('.episode').key && index>=0 && items.some(item=>item.text===t('play')) &&
+          items.some(item=>item.text===t('favorites')||item.text===t('favoriteOff')),'video-menu');
+        return String(index);
+      }
       if(op==='catalog'){
         const request=JSON.parse(data),{op:key,fields}=request;
         const sample=sampleCatalog(request);
@@ -76,7 +83,9 @@
           check(page().scope==='creatorSearch' && page().items.length===5,'back');
         }
       }else if(stage==='bili-parts'){
-        action('parts').click();
+        check($('.line').children.length===1 && !action('parts'),'video-actions-in-menu');
+        receive({control:{id:$('.episode').key,event:'context'}});
+        await wait(()=>page().entry?.kind==='video','parts-via-menu');
         await ready();
         check(page().entry.title.startsWith('P1') && page().parts?.length===3 && document.querySelectorAll('.episode').length===3,'parts');
       }

@@ -179,7 +179,7 @@ function pinItem(e) {
   } else state.sitePins=siteFavorite(e)?state.sitePins.filter(p=>p.media!==e.media):[e,...state.sitePins];
   changed();
 }
-function siteRow(e,open=()=>visitItem(e),index=0,list) {
+function siteRow(e,open=()=>visitItem(e),index=0,list,headline=false) {
   const main=button('',open,'episode'),text=node('div');
   if (siteTrack(e)) {
     main.dataset.media=e.media;
@@ -200,8 +200,15 @@ function siteRow(e,open=()=>visitItem(e),index=0,list) {
   text.append(node('strong',e.title),node('small',meta));
   const playing=siteTrack(e) && current?.media===e.media && audio && !audio.paused;
   main.append(glyph(playing?'pause':e.kind==='playlist'?'queue':'play'),artwork(e),text);
+  // Mac 的视频列表整行可播放，作者贴右。次要操作保留在系统菜单和详情页。
+  if (e.kind==='video' && !headline && typeof bridge!=='undefined') {
+    main.dataset.author=e.show||'';
+    const line=row(main);
+    line.classList.add('line');
+    line.oncontextmenu=event=>siteOptions(e,event,list);
+    return line;
+  }
   const line=row(main,action(siteFavorite(e)?'favoriteOff':'favorites','heart',()=>pinItem(e),siteFavorite(e)));
-  if (e.kind==='video') main.dataset.author=e.show||'';
   if (e.kind==='video' && !e.part) line.append(action('parts','info',()=>showVideo({id:e.id,part:e.part||1})));
   if (cloudSong(e)) numberTrack(main,e,index);
   line.append(action('moreActions','moreActions',event=>cloudSong(e)?trackLists(e,list):siteOptions(e,event,list)));
@@ -396,7 +403,7 @@ function siteResults(name,official) {
     const header=siteRow(page.entry,()=>{
       if (['playlist','artist'].includes(page.entry.kind) && page.items?.length) return select(page.items[0],page.items);
       visitItem(page.entry,page.parts);
-    },0,page.parts);
+    },0,page.parts,true);
     header.classList.add('siteHeadline');
     content.append(header);
     if (page.entry.kind==='playlist' && page.entry.count>500) content.append(node('p',t('trackLimit')));

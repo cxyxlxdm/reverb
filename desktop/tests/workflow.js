@@ -166,6 +166,12 @@
         let uploadCalls=0,needOfficial=false,resumed=false,verificationChecks=0;
         let cancelled=false,opened='',resolveSlow,streamId,phase,position=0;
         call=async(op,data)=>{
+          if (op==='contextMenu') {
+            const menu=JSON.parse(data);
+            const index=menu.items.findIndex(item=>item.text===t('parts'));
+            check(index>=0 && menu.anchor===$('.episode').key,'parts-command');
+            return String(index);
+          }
           if (op==='login') {
             const cmd=JSON.parse(data).cmd;
             if (cmd==='cancel') cancelled=true;
@@ -224,7 +230,9 @@
           $('[data-action=hotVideos]').click();
           await ready('bilibili');
           check($('.episode strong').textContent==='海岸','video-title');
-          $('[data-action=parts]').click();
+          await until(()=>$('.episode').dataset.native==='media','video-row');
+          receive({control:{id:$('.episode').key,event:'context'}});
+          await until(()=>sitePages.bilibili.entry?.kind==='video','parts-menu');
           await ready('bilibili');
           check(document.querySelectorAll('.episode').length===2,'video-parts');
           document.querySelectorAll('.episode')[0].click();

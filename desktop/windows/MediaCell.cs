@@ -161,7 +161,7 @@ sealed partial class Reverb
             if (e.Button != MouseButtons.Left) return;
             held=false;
             queueOrigin=e.Location;
-            if (role=="lyric") hold.Start();
+            if (role=="lyric" || Flag("video")) hold.Start();
             if (role=="timeline") { preview=Fraction(e.X); Capture=true; Invalidate(); }
         }
         protected override void OnMouseMove(MouseEventArgs e)

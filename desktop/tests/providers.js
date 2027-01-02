@@ -76,7 +76,7 @@
       $('.musicTabs [data-action=online]').click();
       check($('.siteHeadline') && $('.episode'),'music-return');
     }
-    await ready(()=>$('.episode[data-native=media]') && $('.line .icon[data-native=media]'),'native-list');
+    await ready(()=>$('.episode[data-native=media]') && (name==='bilibili'?$('.line').children.length===1:$('.line .icon[data-native=media]')),'native-list');
     // Inspect the native viewport, not stale bindings from the first frame.
     const tabs=$(name==='bilibili'?'.biliTabs':'.musicTabs');
     const extra=Array.from({length:70},(_,i)=>node('p',String(i)));

@@ -145,7 +145,7 @@ function describe(el,kind){
   if(has('recentHeading'))item.recentHeading=true;
   if(has('cloudTip')){item.wrap=true;item.size=Math.round(10*scale);}
   const numbered=el.dataset.trackNumber;
-  const video=el.dataset.author!==undefined && !el.closest('.siteHeadline');
+  const video=el.dataset.author!==undefined;
   if(has('episodeHeading'))item.size=Math.round(15*scale);
   if(tag==='H2'&&el.closest('.stationEditor')){item.centered=true;item.size=Math.round(13*scale);}
   if(has('previewToggle')){item.previewToggle=true;item.muted=true;}
@@ -295,7 +295,7 @@ function describe(el,kind){
     }
     if(video){
       item.video=true;
-      item.lines[0].size=Math.round(11*scale);
+      item.lines[0].size=Math.round(12*scale);
       item.lines[1].size=Math.round(10*scale);
       item.lines[1].text=el.dataset.author;
     }

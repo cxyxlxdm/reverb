@@ -1064,14 +1064,14 @@ class MainControls(Gtk.Overlay):
                 rh=max(53,2*c['size']+27)
                 widths=[width]+[38 if i.get('trackAction') and i['action']!='moreActions' else 40 for i in cells[1:]]
             if c.get('video'):
-                widths=[width-32*(len(cells)-1)]+[32]*(len(cells)-1)
+                widths=[width]
                 title,author=c['lines'][:2]
                 c['authorWidth']=min(widths[0]//3,self.measure(dict(author,strong=False,selected=False))[0]+2)
                 title_width=self.measure(dict(title,strong=False,selected=False))[0]
                 lines=2 if title_width>widths[0]-c['authorWidth']-10 else 1
                 # SwiftUI has 8 points of space on both sides of each divider.
                 if y==0:y=-8
-                rh=16+(title['size']+4)*lines
+                rh=16+(title['size']+3)*lines
             if c.get('destination'):
                 rh={'playlist':76,'personal':60}.get(c['destination'],44)
             if assigning and c['kind']=='check':rh=38

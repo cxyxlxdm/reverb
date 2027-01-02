@@ -81,6 +81,11 @@
       if(!$('.cloudTip').hidden || !$('.siteSearch [data-action=scanCode]').hidden)throw Error('saved-home');
       $('[data-action=loginSaved]').click();
       await wait(()=>accountMenu,'account-menu');
+      // 与离线 SwiftUI 参考图使用同一访客状态，并检查身份切换后提示是否恢复。
+      signedIn=false;
+      library('music');
+      await wait(()=>$('.siteSearch [data-action=scanCode]')?.dataset.native==='media' &&
+        !$('.cloudTip').hidden && $('.episode')?.dataset.native==='media','return-to-guest');
     }
     if(audio)throw Error('playback');
     document.title='TEST-PASS music-home';
