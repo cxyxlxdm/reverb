@@ -402,7 +402,8 @@ sealed partial class Reverb
                     for(int i=0;i<list.Count;i++){
                         var blank=list[i]!;
                         int cw=Str(blank,"kind")=="button"?Math.Min(width,Natural(blank)+14):width;
-                        cells.Add((blank,new(x+(width-cw)/2,y,cw,heights[i]),false));
+                        int offset=Flag(blank,"blankSymbol")?(list.Count==2?3:6):0;
+                        cells.Add((blank,new(x+(width-cw)/2,y+offset,cw,heights[i]),false));
                         y+=heights[i]+12;
                     }
                     continue;
@@ -413,6 +414,12 @@ sealed partial class Reverb
                     int ch=Math.Max(24,Num(fit,"size")+9);
                     Fixed(fit,x+(width-cw)/2,y0+5,cw,ch);
                     y0+=ch+10;
+                    // Only the scrolling list loses the 16-point scroller gutter.
+                    int episodes=rows.Count(r=>r!["cells"]!.AsArray().Any(i=>Flag(i!,"channelEpisode")));
+                    if(episodes*86+2*pad>bottom-y0){
+                        width=Math.Max(1,Math.Min(1080,w-leftWidth-64-16));
+                        x=(w+leftWidth-16-width)/2;
+                    }
                     clip=new(x,y0,width,Math.Max(1,bottom-y0));
                     continue;
                 }
@@ -614,7 +621,7 @@ sealed partial class Reverb
                     int subtitle=lines.Count>1?Num(lines[1]!,"size")+7:0;
                     rh=Math.Max(52,titleHeight+subtitle+8);
                 }
-                if(list.Any(i=>Flag(i!,"channelEpisode")))rh=Math.Max(85,Num(c,"size")*2+59);
+                if(list.Any(i=>Flag(i!,"channelEpisode")))rh=Math.Max(86,Num(c,"size")*2+60);
                 var note=list.FirstOrDefault(v=>Flag(v!,"note"));
                 if(note!=null)rh=Num(note,"noteHeight");
                 if(c["listenRatio"]!=null){
@@ -689,7 +696,7 @@ sealed partial class Reverb
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
-                y+=rh+(login!=""?Num(row,"loginGap"):c["listenRatio"]!=null?18:numbered || video || isDestination || note!=null?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
+                y+=rh+(login!=""?Num(row,"loginGap"):c["listenRatio"]!=null?18:numbered || video || isDestination || note!=null || roomy!=null?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
             }
             if(loginStart>=0 && y<clip.Height) {
                 for(int i=loginStart;i<cells.Count;i++) {
@@ -796,7 +803,8 @@ sealed partial class Reverb
         if(Flag(d,"channelEpisode") && !Flag(d,"note")){
             var lines=d["lines"]!.AsArray();
             int full=Num(d,"titleHeight"),small=Num(lines[1]!,"size")+5;
-            int start=(h-full-small-3)/2,indent=Flag(d,"current")?24:0;
+            // Round up so GDI single-line captions sit on the same baseline as the cover.
+            int start=(h-full-small-3+1)/2,indent=Flag(d,"current")?24:0;
             if(indent>0){
                 if(d["art"]!=null){d["image"]![0]=0;lead-=30;}
                 d["symbol"]=new JsonArray(lead,start,18,18);

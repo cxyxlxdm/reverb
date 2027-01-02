@@ -475,6 +475,7 @@ sealed partial class Reverb
                 var color=Flag("big") || role=="genre" || role=="sidebar" && Flag("selected") ? Color.White :
                     part=="time" || Flag("guideCard") || role=="source" || role=="scan" || role=="sidebar" || destination && S("destination")=="personal" || Flag("selected") || Flag("current") ? accent :
                     Flag("muted") || role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
+                if(item.TryGetProperty("symbolColor",out var stroke))color=ColorTranslator.FromHtml(stroke.GetString()!);
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };
                 using var fill=new SolidBrush(color);

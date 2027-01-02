@@ -406,6 +406,7 @@ class MediaCell(Gtk.Button):
             color('white' if d.get('big') or role=='genre' or role=='sidebar' and d['selected'] else
                   'accent' if part=='time' or d.get('guideCard') or role in ('sidebar','source','scan') or d.get('destination')=='personal' or d['selected'] or d['current'] else
                   'muted' if d.get('muted') or role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
+            if d.get('symbolColor'):color(d['symbolColor'])
             cr.save()
             cr.translate(x,y)
             cr.scale(sw/24,sh/24)

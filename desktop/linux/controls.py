@@ -845,7 +845,8 @@ class MainControls(Gtk.Overlay):
                 y=max(0,(self.vh-sum(heights)-12*(len(cells)-1))//2)
                 for cell,rh in zip(cells,heights):
                     cw=min(width,self.natural(cell)+14) if cell['kind']=='button' else width
-                    self.items.append((cell,x+(width-cw)//2,y,cw,rh))
+                    offset=(3 if len(cells)==2 else 6) if cell.get('blankSymbol') else 0
+                    self.items.append((cell,x+(width-cw)//2,y+offset,cw,rh))
                     y+=rh+12
                 continue
             if cells[0].get('fitEntry'):
@@ -855,6 +856,12 @@ class MainControls(Gtk.Overlay):
                 self.fixed.append((fit,x+(width-cw)//2,top+5,cw,ch))
                 top+=ch+10
                 self.vy,self.vh=top,max(1,bottom-top)
+                # The clock stays centered above the scroll view. Reserve the
+                # scroller only if even single-line episodes overflow.
+                count=sum(any(i.get('channelEpisode') for i in r['cells']) for r in s['body'])
+                if count*86+2*pad>self.vh:
+                    width=max(1,min(1080,w-self.left-64-16))
+                    x=(w+self.left-16-width)//2
                 continue
             if t=='fitControls':
                 rh=24 if cells[0]['kind']=='range' else max(24,cells[0]['size']+10)
@@ -1032,7 +1039,7 @@ class MainControls(Gtk.Overlay):
                 episode['titleHeight']=2*(title['size']+6) if long else title['size']+4
                 sub=episode['lines'][1]['size']+7 if len(episode['lines'])>1 else 0
                 rh=max(52,episode['titleHeight']+sub+8)
-            if any(i.get('channelEpisode') for i in cells):rh=max(85,c['size']*2+59)
+            if any(i.get('channelEpisode') for i in cells):rh=max(86,c['size']*2+60)
             note=next((v for v in cells if v.get('note')),None)
             if note:rh=note['noteHeight']
             if 'listenRatio' in c:
@@ -1093,7 +1100,7 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(row['loginGap'] if login else 18 if 'listenRatio' in c else 0 if 'number' in c or c.get('video') or c.get('destination') or note else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
+            y+=rh+(row['loginGap'] if login else 18 if 'listenRatio' in c else 0 if 'number' in c or c.get('video') or c.get('destination') or note or episode else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
         if login_start is not None and y<self.vh:
             shift=(self.vh-y)//2
             self.items[login_start:]=[(c,x,cy+shift,cw,ch) for c,x,cy,cw,ch in self.items[login_start:]]
@@ -1488,7 +1495,7 @@ def media_rects(d,w,h):
         title=d['lines'][0]
         full=d.get('titleHeight',title['size']+6)
         small=d['lines'][1]['size']+5
-        start=(h-full-small-3)//2
+        start=(h-full-small-5)//2
         if d.get('current'):
             if 'art' in d:
                 d['image'][0]=0
@@ -1496,7 +1503,7 @@ def media_rects(d,w,h):
             d['symbol']=[lead,start,18,18]
         indent=24 if d.get('current') else 0
         title['rect']=[lead+indent,start,max(1,w-lead-indent),full]
-        d['lines'][1]['rect']=[lead,start+full+3,max(1,w-lead),small]
+        d['lines'][1]['rect']=[lead,start+full+5,max(1,w-lead),small]
         return
     if d.get('note'):
         left=34 if 'order' in d else 0

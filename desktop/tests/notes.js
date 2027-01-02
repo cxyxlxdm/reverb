@@ -94,7 +94,10 @@
         text:Object.keys(seals)[i],at:4,date:i===8?0:new Date(2024,i===7?0:1,[29,29,24,18,12,9,3,20][i],12).getTime()}));
       const months=stampCalendar([...state.stamps,state.stamps[0]]);
       check(months.get(202402).get(29).length===2&&months.get(0).get(0).length===1,'leap');
-      click('footprints');
+      check(!get('footprints'),'notes-heading');
+      await settings();
+      preferenceEvent({key:'action.footprints'});
+      check(!preferencesOpen && section==='footprints','open-gallery');
       await wait(()=>$('.stampChip')?.dataset.native==='media','gallery');
       if(stage==='stamps-poster')click('shareImage');
       if(stage==='stamps-month'||stage==='stamps-print'){

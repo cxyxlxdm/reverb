@@ -100,6 +100,7 @@ function palette(){
   const fill=({blue:'#2e6e99',red:'#ab4746',green:'#4a772b'})[accent]||'#29776a';
   return {...(dark?{paper:'#1d1e20',panel:'#2d2f31',toolbar:'#28292b',ink:'#f6f6f4',muted:'#b1b4b4'}:
     {paper:theme==='white'?'#ffffff':'#ececec',panel:'#ffffff',toolbar:'#f5f4f4',ink:'#292929',muted:'#797979'}),
+    tertiary:dark?'#636568':theme==='white'?'#bdbdbd':'#aeaeae',
     sidebar:dark?'#272727':'#d5d5d5',searchFill:dark?'#343434':'#e1e1e1',selection:dark?'#185bb5':'#086bce',
     traditional:locales[locale]==='zh-Hant',art:!!state.prefs.art,scale:Math.min(1.3,Math.max(.85,+fontScale/100||1)),fill,
     accent:dark?fill.replace(/[\da-f]{2}/gi,s=>Math.round(parseInt(s,16)*.48+132.6).toString(16)):fill};
@@ -167,7 +168,11 @@ function describe(el,kind){
   if(el.closest('.clipBody')){item.centered=true;item.wrap=true;}
   if(el.closest('.replaySheet')&&tag==='H2'&&!el.closest('.clipBody'))item.size=Math.round(13*scale);
   if(has('fitChoice')||has('statLine'))icon=null;
-  if(has('blankSymbol')){item.blankSymbol=true;item.muted=true;}
+  if(has('blankSymbol')){
+    item.blankSymbol=true;
+    if(icon!=='tray')item.symbolColor=palette().tertiary;
+    item.muted=true;
+  }
   if(has('fitEntry'))item.fitEntry=true;
   if(el.closest('.fitSheet')&&tag==='H2')item.size=Math.round(13*scale);
   if(has('replayEntry')){item.replayEntry=true;item.current=true;}
@@ -304,6 +309,11 @@ function describe(el,kind){
     if(item.blankSymbol){
       item.strokes=emptySymbols[icon]||sidebarSymbols[icon]||symbols[icon];
       item.filled=false;
+      // SF Symbols at 40 pt have different ink bounds. Preserve the shared
+      // 24-unit coordinate space used by both native path renderers.
+      const [sx,sy]=({books:[1.16,1.18],tray:[1.12,1.16],heart:[.94,.98],download:[.96,.96],
+        clock:[1.05,.96],note:[1,1.07],seal:[1.06,1.06],stats:[1.22,1]})[icon]||[1,1];
+      item.strokes=item.strokes.map(path=>path.map((v,i)=>12+(v-12)*(i%2?sy:sx)));
       item.weight=1.45;
     }else if(symbols[icon]){
       Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,

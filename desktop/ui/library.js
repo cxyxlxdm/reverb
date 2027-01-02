@@ -490,7 +490,6 @@ function library(key) {
       content.append(grid(state.feeds));
     } else libraryBlank('books','emptyFeeds');
   } else if (section==='notes' || section==='footprints') {
-    if (section==='notes') heading.append(command('footprints',()=>library('footprints')));
     showNotes(section,content);
   }
   else if (section==='bilibili') videos();

@@ -28,6 +28,8 @@
       show:feed.title,duration:600,date:Date.UTC(2026,7,25-i),updated:Date.now()
     }));
     if(stage==='reading-return'){
+      // Keep the anchor above a two-line row in both window sizes.
+      episodes[13].title='收听笔记 14 · 从城市里的早班电车出发，沿着海岸走到山谷深处，听风吹过松林，再回到街角的小书店。'.repeat(3);
       state.favorites=episodes.slice();
       library('favorites');
       await wait(()=>$('.episode')?.dataset.native==='media','favorites');

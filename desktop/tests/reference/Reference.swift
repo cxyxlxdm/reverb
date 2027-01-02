@@ -86,6 +86,21 @@ enum Reference {
                             LibrarySectionPage(segment: section, historyRange: .constant(.all)), width-209, height)
             }
         }
+        // Same illustrative metadata as preview/catalog.js, without fetching media.
+        let videos = [("海风从哪里来？沿着潮汐散步", "海岸观察室"), ("声音日记 · 一场山间的雨", "林间电台"),
+                      ("沿河漫游，黄昏的街角", "慢速城市"), ("寻访旧城里的手艺人", "风物志"),
+                      ("在家搭一间小小的录音室", "轻舟工作室")].enumerated().map { i, row in
+            episode(100+i, row.0, 1300+93*i, row.1)
+        }
+        for (i, row) in [("天亮前的车站", "星野来信"), ("松针与露水", "云层之间"), ("午后慢行", "湖畔三重奏")].enumerated().reversed() {
+            MusicShelf.shared.record(Episode(id: "netease-track:\(100+i)", title: row.0, description: "",
+                audioUrl: "netease://track/\(100+i)", artworkUrl: "", podcastTitle: row.1, durationSec: 192+7*i))
+        }
+        try capture("bili-sms", BilibiliFollowSheet(offlineVideos: videos).referenceSMS, 420, 440)
+        for (os, width, height) in [("linux", 1240, 808), ("windows", 994, 638)] {
+            try capture(os + "-bilibili", BilibiliFollowSheet(offlineVideos: videos), width-209, height)
+            try capture(os + "-music-home", MusicLibraryView().environment(\.columnActive, false), width-209, height)
+        }
         try capture("privacy", PrivacyConsentView(), 610, 720)
         try capture("preferences", SettingsView(), 520, 680)
         try capture("about", AboutView(), 520, 680)
