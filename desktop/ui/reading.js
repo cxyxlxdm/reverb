@@ -3,7 +3,11 @@
 // 草稿只在会话内保留。已保存的逐字稿独立存放，避免保存进度时重复写入。
 const drafts=new Map();
 const readingKey=(entry,kind)=>JSON.stringify([kind,entry.guid||entry.media,entry.media]);
-const readingFile=(action,key,text)=>call('reading',JSON.stringify({action,key,text}));
+async function readingFile(action,key,text){
+  const result=await call('reading',JSON.stringify({action,key,text}));
+  if(action==='clear' && typeof nativeModel!=='undefined' && current)chapterMarks(current,[]);
+  return result;
+}
 function cueRecords(text) {
   const records=parseCues(text).filter(c=>Number.isFinite(c.at) && c.at>=0 &&
     typeof c.text==='string' && c.text.trim()).sort((a,b)=>a.at-b.at);

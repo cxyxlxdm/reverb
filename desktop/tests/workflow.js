@@ -458,13 +458,16 @@
       $('#seek').dispatchEvent(new Event('change'));
       await until(() => state.history[0]?.position === 8,'seek');
       check(state.queue.length===1 && state.queue[0].media===second.media,'dequeue');
+      playerPage();
+      await until(()=>$('#expandedSeek')?.dataset.native==='range','plain-podcast-slider');
       playerPage('chapters');
       await until(()=>$('.cue')?.dataset.cue==='7','chapter-fetch');
       $('#content [data-action=saveReading]').click();
       await until(()=>$('#content [data-action=deleteReading]'),'chapter-save');
       playerPage();
       await until(()=>$('.chapterBadge:not([hidden])') && $('.inkWave') &&
-        $('#expandedSeek')?.dataset.native==='range' && $('.stampCover')?.dataset.native==='media','chapter-arc-slider');
+        $('#expandedSeek')?.dataset.native==='media' && $('.stampCover')?.dataset.native==='media','chapter-arc-slider');
+      check(markSource.entry===current && markSource.marks.some(m=>!m.note&&m.at===7&&m.text==='Sea'),'chapter-tick');
       check($('.chapterBadge').textContent.includes('1/1'),'chapter-count');
       check($('.chapterEntry span').textContent==='Sea','chapter-title');
       pref('chapterArc',false);
