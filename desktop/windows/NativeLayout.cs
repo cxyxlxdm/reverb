@@ -287,7 +287,7 @@ sealed partial class Reverb
         var result=TextRenderer.MeasureText(Str(c,"text"),f,new Size(width>0?Px(width):int.MaxValue,int.MaxValue),flags);
         return Dp(width>0?result.Height:result.Width);
     }
-    int Natural(JsonNode c) => Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(80,Measure(c)+24):
+    int Natural(JsonNode c) => Flag(c,"episodeCheck")?26:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(80,Measure(c)+24):
         Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
         "media"=>Str(c,"role")=="symbol"?36:Str(c,"role")=="art"?52:160, "range" or "search"=>152,
         _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
@@ -336,8 +336,19 @@ sealed partial class Reverb
                     Fixed(c,lead,7,size,36);lead+=size;
                 }
                 var tools=header[2]!.AsArray();
-                int stride=Math.Min(30,(a-6)/Math.Max(1,tools.Count));
-                for(int i=0;i<tools.Count;i++)Fixed(tools[i],a+nav.Count*n+2+i*stride,11,stride,30);
+                if(tools.Count>0 && Flag(tools[0]!,"pickCount")){
+                    var sizes=tools.Select(tool=>Natural(tool!)).ToArray();
+                    double factor=Math.Min(1,(double)(a-6)/sizes.Sum());
+                    int offset=a+nav.Count*n+2;
+                    for(int i=0;i<tools.Count;i++){
+                        int cw=(int)(sizes[i]*factor);
+                        Fixed(tools[i],offset,11,cw,30);
+                        offset+=cw;
+                    }
+                }else{
+                    int stride=Math.Min(30,(a-6)/Math.Max(1,tools.Count));
+                    for(int i=0;i<tools.Count;i++)Fixed(tools[i],a+nav.Count*n+2+i*stride,11,stride,30);
+                }
                 for(int i=0;i<side.Count;i++)Fixed(side[i],10,64+(int)Math.Round(i*35.5),188,35);
                 var search=frame["search"]!.AsArray();
                 if(search.Count>0){Fixed(search[0],w/2-260,58,477,34);Fixed(search[1],w/2+219,58,40,34);y0+=50;}
@@ -389,6 +400,7 @@ sealed partial class Reverb
                     cells.Add((list[0]!,new(x,y,artSide,artSide),false));
                     for(int index=1;index<=2;index++) {
                         var line=list[index]!;
+                        if(index==2 && Str(line,"text")=="")continue;
                         int linesHeight=Math.Min(Measure(line,infoWidth)+4,Num(line,"size")*(index==1?5:2));
                         cells.Add((line,new(infoX,y,infoWidth,linesHeight),false));
                         y+=linesHeight+12;
@@ -500,7 +512,7 @@ sealed partial class Reverb
                 else if(type=="single"&&Str(c,"kind")=="range")rh=23;
                 else if(Str(c,"role")=="art")rh=144;
                 bool numbered=c["number"]!=null;
-                if(Flag(c,"channelEpisode"))rh=Math.Max(85,Num(c,"size")*2+59);
+                if(list.Any(i=>Flag(i!,"channelEpisode")))rh=Math.Max(85,Num(c,"size")*2+59);
                 if(Flag(c,"recentHeading"))rh=Num(c,"size")+6;
                 if(numbered)rh=Math.Max(53,Num(c,"size")*2+27);
                 if(Str(c,"role")=="disclosure")rh=44;

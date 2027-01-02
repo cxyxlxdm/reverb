@@ -184,18 +184,12 @@ function showFeed(feed) {
   const entries=feedEntries(feed);
   const filter=node('input');
   filter.type='search';
-  filter.placeholder=t('episodeResults');
+  filter.placeholder=t('episodeFilter');
   filter.hidden=true;
   const list=node('div');
-  const visible=()=>{
-    const items=entries.filter(e=>matches(filter.value,e.title));
-    // Non-indexed metadata is local to this list, never to a favorite or a queue entry.
-    items.channel=feed;
-    return items;
-  };
-  filter.oninput=()=>{list.replaceChildren();episodes(visible(),list);};
+  entries.channel=feed;
   const tools=[action('refresh','refresh',()=>openFeed(feed,false,true)),action('shareImage','share',()=>sharePoster(feed))];
-  if(entries.length)tools.push(action('multi','check',()=>batchQueue(visible())),action('episodeResults','search',()=>{
+  if(entries.length)tools.push(action('episodeResults','search',()=>{
     filter.hidden=!filter.hidden;
     if(filter.hidden){filter.value='';filter.oninput();}
     else filter.focus();
@@ -213,7 +207,7 @@ function showFeed(feed) {
     showFeed(feed);
   },subscribed?'primary':'soft');
   if (subscribed) label(follow,'remove');
-  meta.append(node('h1',feed.title),node('small',feed.author||new URL(feed.source).hostname),
+  meta.append(node('h1',feed.title),node('small',feed.author||'', 'channelAuthor'),
     subscribed?row(follow,channelPin(subscribed)):row(follow));
   follow.prepend(glyph(subscribed?'check':'plus'));
   const ms=listenedMs(state.listenStats.find(c=>c.key===feed.source));
@@ -226,23 +220,9 @@ function showFeed(feed) {
     return;
   }
   const heading=row(node('h2',t('episodeResults'),'episodeHeading'),filter);
-  const mode=action(channelMode(feed),'queue',()=>{
-    const next=playModes[(playModes.indexOf(channelMode(feed))+1)%playModes.length];
-    setChannelMode(feed,next);
-    updateMode();
-  });
-  function updateMode(){
-    const value=channelMode(feed);
-    mode.dataset.action=value;
-    label(mode,value);
-    mode.replaceChildren(glyph(value==='order'?'queue':value==='loop'?'repeatOne':'shuffle'));
-  }
-  mode.classList.add('channelMode');
-  mode.updateMode=updateMode;
-  updateMode();
-  heading.append(mode);
+  heading.append(modeButton(()=>channelMode(feed),mode=>setChannelMode(feed,mode),'channelMode'));
   content.append(heading,list);
-  filter.oninput();
+  selectableEpisodes(entries,list,filter);
 }
 function submit(event) {
   event.preventDefault();

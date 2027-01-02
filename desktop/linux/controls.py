@@ -707,6 +707,8 @@ class MainControls(Gtk.Overlay):
 
     def natural(self, c):
         k=c['kind']
+        if c.get('episodeCheck'):return 26
+        if c.get('roomyCover'):return 54
         if c.get('big'):return 54
         if c.get('action') in ('smsSubmit','smsResend'):return max(80,self.measure(c)[0]+24)
         if c.get('role')=='art':return 52
@@ -762,8 +764,17 @@ class MainControls(Gtk.Overlay):
                 size=36 if c["kind"]=="media" else max(24,a-left-10)
                 self.fixed.append((c,left,7,size,36))
                 left+=size
-            stride=min(30,(a-6)//max(1,len(tools)))
-            for i,c in enumerate(tools):self.fixed.append((c,a+len(nav)*n+2+i*stride,11,stride,30))
+            if tools and tools[0].get('pickCount'):
+                widths=[self.natural(c) for c in tools]
+                factor=min(1,(a-6)/sum(widths))
+                offset=a+len(nav)*n+2
+                for c,size in zip(tools,widths):
+                    cw=int(size*factor)
+                    self.fixed.append((c,offset,11,cw,30))
+                    offset+=cw
+            else:
+                stride=min(30,(a-6)//max(1,len(tools)))
+                for i,c in enumerate(tools):self.fixed.append((c,a+len(nav)*n+2+i*stride,11,stride,30))
             for i,c in enumerate(s['side']):self.fixed.append((c,10,64+round(35.5*i),188,35))
             if s['search']:
                 self.fixed.extend([(s['search'][0],w//2-260,58,477,34),(s['search'][1],w//2+219,58,40,34)])
@@ -810,6 +821,7 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cover,x,y,side,side))
                 cover_top=y
                 for cell in (title,author):
+                    if cell is author and not cell['text']:continue
                     height=min(self.measure(cell,available)[1]+4,cell['size']*(5 if cell is title else 2))
                     self.items.append((cell,left,y,available,height))
                     y+=height+12
@@ -913,7 +925,7 @@ class MainControls(Gtk.Overlay):
             elif t=='single' and c['kind']=='range':rh=23
             elif c.get('role')=='art':rh=144
             widths=[self.natural(i) for i in cells]
-            if c.get('channelEpisode'):rh=max(85,c['size']*2+59)
+            if any(i.get('channelEpisode') for i in cells):rh=max(85,c['size']*2+59)
             if c.get('recentHeading'):rh=c['size']+6
             if 'number' in c:
                 rh=max(53,2*c['size']+27)
@@ -1054,8 +1066,11 @@ class MainControls(Gtk.Overlay):
             widget.toggle.connect("notify::active", lambda *_: send("click"))
             widget.toggle.connect("key-press-event",self.key,send)
         elif kind == "check":
-            widget = Gtk.CheckButton.new_with_label(item["text"])
-            widget.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+            if item.get("episodeCheck"):
+                widget = Gtk.CheckButton()
+            else:
+                widget = Gtk.CheckButton.new_with_label(item["text"])
+                widget.get_child().set_ellipsize(Pango.EllipsizeMode.END)
             widget.connect("clicked", lambda *_: send("click"))
         elif kind == "search" and item["multi"]:
             widget = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR)
@@ -1174,8 +1189,10 @@ class MainControls(Gtk.Overlay):
             w.toggle.get_accessible().set_name(item["text"])
             w.caption.set_tooltip_text(item["text"])
         elif kind in ("segment","music","button","check"):
-            if w.get_label()!=item["text"]:w.set_label(item["text"])
-            if kind=="check":w.set_active(item["checked"])
+            if not item.get("episodeCheck") and w.get_label()!=item["text"]:w.set_label(item["text"])
+            if kind=="check":
+                w.set_active(item["checked"])
+                if item.get("episodeCheck"):w.get_accessible().set_name(item["label"])
         if kind=="search" and item["multi"]:
             buf=w.get_buffer()
             if w.revision<=item["revision"] and buf.get_text(*buf.get_bounds(),False)!=item["value"]:

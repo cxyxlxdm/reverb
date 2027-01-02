@@ -56,7 +56,99 @@
     tab='library';musicTab='online';musicSource='netease';
     const bili=stage.startsWith('bili-');
     library(bili?'bilibili':'music');
-    if(stage==='channel-detail'){
+    if(stage==='channel-pick'||stage.startsWith('list-')){
+      const originalLanguage=state.prefs.language;
+      const feed={source:'https://example.invalid/sample',title:'余音手记',
+        episodes:Array.from({length:64},(_,i)=>({
+          title:['清晨的街道','听一场雨','山谷里的回声','夜晚的风'][i]||'收听笔记 '+(i+1),
+          media:'https://example.invalid/'+i+'.wav',duration:1080+i*300,date:Date.UTC(2026,7,25-i)}))};
+      const [a,b,c,d]=feedEntries(feed);
+      state.feeds=[feed];
+      state.favorites=[a,b,c,d];
+      state.downloads=[b,c,d];
+      state.history=[c,d,b,a].map(e=>({...e,updated:Date.now()}));
+      state.queue=[b];
+      Object.assign(state.prefs,{favoritesMode:'order',downloadsMode:'order',resumeShelf:''});
+      state.prefs.scene='daily';
+      state.prefs.layouts.daily=['discover','inbox','music','library'];
+      const tool=key=>$('#tools [data-action='+key+']');
+      function open(id){tab='library';library(id);}
+      open('favorites');
+      const base=state.prefs.mode;
+      $('.shelfMode').click();
+      check(state.prefs.favoritesMode==='loop' && !audio,'favorites-mode');
+      open('downloads');
+      check($('.shelfMode').dataset.action==='order','independent-downloads');
+      $('.shelfMode').click();$('.shelfMode').click();
+      check(state.prefs.mode===base && !audio,'no-global-change');
+      state.prefs.resumeShelf='downloads';
+      restorePlayback();
+      check(sourceList.shelf==='downloads' && playbackMode()==='shuffle','restore-shelf');
+      setPlaybackMode('order');
+      check($('.shelfMode').dataset.action==='order','player-updates-shelf');
+      const saved=normalize(JSON.parse(JSON.stringify(state)));
+      check(saved.prefs.favoritesMode==='loop'&&saved.prefs.downloadsMode==='order','independent-save');
+      stop();
+      // Exercise the compact toolbar and its native menu dispatch without opening a popup.
+      state.prefs.language='fr';localize();
+      open('recent');
+      const send=call;
+      call=async(op,data)=>{
+        if(op!=='contextMenu')return send(op,data);
+        const {items}=JSON.parse(data);
+        check(items.length===2 && items[0].enabled && !items[1].enabled,'compact-commands');
+        return '0';
+      };
+      tool('multi').click();
+      $('.pickCount').click();
+      await wait(()=>$('.episodeCheck')?.checked,'compact-select');
+      tool('done').click();
+      call=send;
+      state.prefs.language=locales[0];localize();
+      open('recent');
+      range='week';refreshView();
+      check(!$('.sectionTools [data-action=erase]'),'history-no-partial-clear');
+      range='all';refreshView();
+      tool('multi').click();
+      $('.episode').click();
+      check(!sheet.open && !audio && $('.episodeCheck').checked && !$('.channelLink'),'row-does-not-play');
+      open('favorites');
+      tool('multi').click();
+      check(!$('.episodeCheck').checked && tool('queueAdd').disabled,'no-shared-picks');
+      $('.episodeCheck').click();
+      const filter=$('.episodeFilter');
+      filter.value=b.title;filter.oninput();
+      tool('allSelected').click();
+      check(tool('allSelected').disabled && $('.episodeCheck').checked,'select-filtered');
+      tool('queueAdd').click();
+      check(state.queue.length===2 && state.queue[0]===b && state.queue[1]===a,'deduplicate-in-order');
+      tool('multi').click();
+      $('.episode').click();tool('queueAdd').click();
+      check(state.queue.length===2 && $('#notice').textContent===t('episodesQueued'),'no-duplicates');
+      go('inbox');
+      tool('multi').click();
+      $('#content [data-action=more]').click();
+      const checks=document.querySelectorAll('.episodeCheck');
+      check(checks.length===64,'selection-page');
+      checks[63].click();
+      tool('done').click();
+      check(!$('.episodeCheck') && document.querySelectorAll('.episode').length===64,'done-keeps-page');
+      state.prefs.language=originalLanguage;localize();
+      if(stage==='channel-pick'){
+        tab='library';showFeed(feed);
+        tool('multi').click();
+        $('.episode').click();
+        document.querySelectorAll('.episodeCheck')[2].click();
+        await wait(()=>$('.episodeCheck')?.dataset.native==='check','native-checkbox');
+        check(!$('.episodePlay')&&!$('.episodeFile')&&!sheet.open&&!audio,'no-row-actions');
+      }else{
+        const id=stage.slice(5);
+        if(id==='inbox')go('inbox');else open(id);
+        await wait(()=>$('.episodePlay')?.dataset.native==='media','row-play');
+        if(id==='downloads')check($('[data-action=eraseFile]'),'delete-download');
+        if(id==='favorites')check($('[data-action=favoriteOff]'),'unfavorite');
+      }
+    }else if(stage==='channel-detail'){
       const feed={source:'https://example.invalid/feed',title:'余音手记',author:'余音编辑部',
         summary:'从一段声音开始，听见日常里的细节。每一期节目分享一次录音背后的故事。',
         episodes:['清晨的街道','听一场雨','山谷里的回声','夜晚的风'].map((title,i)=>({

@@ -42,6 +42,8 @@ function label(el, key) {
   el.setAttribute('aria-label', t(key));
 }
 Object.assign(paths,{
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
+  checklist:'M9 5h12M9 12h12M9 19h12M2 4l2 2 3-4M2 11l2 2 3-4M2 18l2 2 3-4',
   repeatOne:'M3 11V8q0-3 3-3h14m-3-3 3 3-3 3M21 13v3q0 3-3 3H4m3 3-3-3 3-3M10 11l2-2v6',
   pin:'M6 3h12v2l-2 2v5l3 3v1H5v-1l3-3V7L6 5ZM12 16v6',
   mic:'M9 6a3 3 0 1 1 6 0v5a3 3 0 1 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4M9 22h6',
@@ -142,11 +144,11 @@ function ask(key,fn,value='') {
   field.focus();
 }
 let toast;
-function notice(key,suffix='') {
+function notice(key,suffix='',count) {
   clearTimeout(toast);
-  $('#notice').textContent = key ? t(key) + suffix : '';
+  $('#notice').textContent = key ? (count===undefined?t(key):t(key).replace('%lld',count)) + suffix : '';
   $('#notice').hidden = !key;
-  if (key && key !== 'loading') toast=setTimeout(()=>notice(),4800);
+  if (key && key !== 'loading') toast=setTimeout(()=>notice(),key==='episodesAdded'||key==='episodesQueued'?2200:4800);
 }
 
 let state, files = {}, generation = 0;

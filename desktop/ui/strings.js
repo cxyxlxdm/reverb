@@ -23,6 +23,7 @@ const messages = {
   smsRestart:['重新输入手机号','重新輸入手機號碼','Start over','Recommencer','Volver a empezar'],
   trackCount:['%d 首','%d 首','%d tracks','%d titres','%d canciones'],
   trackLimit:['仅显示前 500 首歌曲','僅顯示前 500 首歌曲','Showing the first 500 tracks','Les 500 premiers titres sont affichés','Se muestran las primeras 500 canciones'],
+  episodeFilter:['搜索单集','搜尋單集','Search episodes','Rechercher des épisodes','Buscar episodios'],
   queryResults:['“%s”的搜索结果','「%s」的搜尋結果','Results for “%s”','Résultats pour « %s »','Resultados de «%s»'],
   createdList:['自建歌单','自建歌單','Created by me','Créée par moi','Creada por mí'],
   subscribedList:['收藏的歌单','收藏的歌單','Saved playlist','Playlist enregistrée','Lista guardada'],

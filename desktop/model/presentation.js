@@ -51,6 +51,8 @@ const symbols={
   moon:[[12,3,7,5,4,9,4,15,8,20,14,21,19,18,21,14,17,15,13,13,11,9,12,3]],
   note:[[12,5,4,5,4,20,20,20,20,12],[10,15,11,11,19,3,22,6,14,14,10,15]],
   share:[[5,10,5,21,19,21,19,10],[12,15,12,3],[7,8,12,3,17,8]],
+  trash:[[3,6,21,6],[9,6,9,3,15,3,15,6],[5,6,6,21,18,21,19,6],[10,10,10,17],[14,10,14,17]],
+  checklist:[2,9,16].flatMap(y=>[[2,y+2,4,y+4,7,y],[10,y+2,21,y+2]]),
   check:[[4,12,9,17,20,6]],stats:[[5,20,5,14],[12,20,12,4],[19,20,19,10]],
   stamp:[[4,21,20,21],[5,17,5,14,10,11,9,6,12,3,15,6,14,11,19,14,19,17,5,17]],
   shelf:[[3,4,21,4,21,20,3,20,3,4],[9,4,9,20]],
@@ -134,7 +136,10 @@ function describe(el,kind){
   if(has('episodeHeading'))item.size=Math.round(15*scale);
   if(has('channelEpisode')){item.channelEpisode=true;icon=null;}
   if(has('episodePlay'))item.episodePlay=true;
-  if(has('channelMode'))item.muted=true;
+  if(has('channelLink')&&el.parentNode.querySelector('.channelEpisode'))item.roomyCover=true;
+  if(has('channelMode')||has('shelfMode'))item.muted=true;
+  if(has('pickCount'))item.pickCount=true;
+  if(has('episodeCheck'))item.episodeCheck=true;
   if(video)icon=null;
   if(numbered)icon=current?(audio && !audio.paused?'wave':'pause'):null;
   if((icon==='moreActions'||icon==='heart') && el.parentNode?.querySelector('.episode')?.dataset.trackNumber){
@@ -154,7 +159,7 @@ function describe(el,kind){
     const badge=el.querySelector('.chapterBadge');
     const picking=!!el.parentNode?.classList.contains('picking');
     Object.assign(item,{kind:'media',role,picking,picked:el.getAttribute('aria-pressed')==='true',passive:tag!=='BUTTON'&&role!=='timeline',
-      bar:!!el.closest('footer'),context:icon==='pin'||!!el.closest('.line'),resume:!!el.closest('.queueSheet')||has('resume'),
+      bar:!!el.closest('footer'),context:icon==='pin'||!!el.closest('.line')&&!el.parentNode?.querySelector('.episodeCheck'),resume:!!el.closest('.queueSheet')||has('resume'),
       lines:el.querySelectorAll('strong,small').map(c=>({text:c.textContent,sub:c.tagName==='SMALL',size:Math.round(scale*(c.tagName==='SMALL'?(role==='tile'?11:11.5):13))}))});
     if(role==='row'&&!item.lines.length)item.lines.push({text,sub:false,size});
     if(role==='timeline')Object.assign(item,{max:+el.max||0,value:+el.value||0});
@@ -212,7 +217,7 @@ function describe(el,kind){
     item.sharing=true;
     if(item.kind==='check')item.label=item.text;
   }
-  if(!item.text)item.text=label;
+  if(!item.text&&!item.episodeCheck)item.text=label;
   if(el.matches('.stampCover'))item.large=true;
   if(el.matches('.episode')&&el.closest('.line')&&!current&&!item.resume&&item.art)delete item.strokes;
   if(el.closest('.siteSearch') && (tag==='INPUT'||has('submitQuery')||item.action==='erase'))item.inSearch=true;
@@ -223,7 +228,7 @@ function describe(el,kind){
 }
 function fields(el,kind){
   if(!el||el.hidden||el.tagName==='SVG'||el.matches('.dropdown')&&!el.matches('.always')&&innerWidth>=960||el.tagName==='DIALOG'||el.id==='notice'||el.classList.contains('musicIndicator'))return [];
-  if(!el.textContent&&!el.children.length&&['DIV','SMALL','I'].includes(el.tagName))return [];
+  if(!el.textContent&&!el.children.length&&!el.matches('.channelAuthor')&&['DIV','SMALL','I'].includes(el.tagName))return [];
   if(el.tagName==='LABEL'&&el.querySelector('input'))return [describe(el.querySelector('input'))];
   if(el.matches('button,input,select,textarea,canvas,.cover')||!el.children.length)return [describe(el,kind)];
   return el.children.flatMap(c=>fields(c,kind));

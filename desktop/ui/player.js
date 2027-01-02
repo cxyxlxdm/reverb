@@ -53,6 +53,31 @@ function musicPlaying() {
 // across redraws, pauses and manual back/forward, and ends after one pass.
 const playModes=['order','loop','shuffle'];
 let shuffledSource,shuffledOrder=[];
+function modeButton(read,write,cls) {
+  const button=action(read(),'queue',()=>{
+    write(playModes[(playModes.indexOf(read())+1)%playModes.length]);
+    button.updateMode();
+  });
+  button.classList.add(cls);
+  button.updateMode=()=>{
+    const value=read();
+    button.dataset.action=value;
+    label(button,value);
+    button.replaceChildren(glyph(value==='order'?'queue':value==='loop'?'repeatOne':'shuffle'));
+  };
+  button.updateMode();
+  return button;
+}
+function shelfMode(id) {
+  const mode=state.prefs[id+'Mode'];
+  return playModes.includes(mode)?mode:'order';
+}
+function setShelfMode(id,mode) {
+  state.prefs[id+'Mode']=mode;
+  if(view==='library'&&section===id)$('.shelfMode')?.updateMode();
+  if(sourceList.shelf===id){shuffledSource=null;updateControls();}
+  save();
+}
 function channelMode(feed) {
   const mode=(state.feeds.find(f=>f.source===feed.source)||feed).playMode;
   return playModes.includes(mode)?mode:'order';
@@ -69,12 +94,14 @@ function setChannelMode(feed,mode) {
   }
 }
 function playbackMode() {
+  if (sourceList.shelf) return shelfMode(sourceList.shelf);
   if (sourceList.channel) return channelMode(sourceList.channel);
   const mode=musicPlaying()?state.prefs.musicMode??state.prefs.mode:state.prefs.mode;
   return playModes.includes(mode)?mode:'order';
 }
 function setPlaybackMode(mode) {
   if (!playModes.includes(mode)) return;
+  if (sourceList.shelf) return setShelfMode(sourceList.shelf,mode);
   if (sourceList.channel) return setChannelMode(sourceList.channel,mode);
   const prefs=state.prefs;
   prefs.musicMode??=prefs.mode;
@@ -107,6 +134,11 @@ function restorePlayback() {
   shuffledSource=null;
   if (!current) return;
   // Restore only a matching local queue, never resolve a stream at startup.
+  const shelf=state.prefs.resumeShelf;
+  if((shelf==='favorites'||shelf==='downloads') && findEntry(state[shelf],current)){
+    sourceList=Object.assign(state[shelf].slice(),{shelf});
+    return;
+  }
   if (state.resumeList?.some(e=>e.media===current.media)) {
     const local=new Map(state.tracks.map(e=>[e.media,e]));
     sourceList=state.resumeList.map(e=>e.local?local.get(e.media):e).filter(e=>e && (e.local ||
@@ -270,6 +302,7 @@ function remember(ended=false) {
   current.updated=Date.now();
   checkpoint=current.position;
   if (ended && !state.played.includes(current.media)) state.played.push(current.media);
+  state.prefs.resumeShelf=sourceList.shelf;
   if (current.media!==state.history[0]?.media || !state.resumeList?.length) {
     // Only display metadata and stable IDs. Do not persist signed stream URLs.
     state.resumeList=sourceList.length>1 && sourceList.length<=500 && (musicPlaying() || videoTrack(current))?
