@@ -20,6 +20,7 @@ PAGES = ('privacy', *SETTINGS, 'bilibili', 'bili-login', 'bili-sms', 'bili-code'
          'local-empty', 'music-history', 'music-mine', 'music-pin', 'music-pinned', 'music-queue',
          'modes', 'lyrics', 'playback-bar', 'notes-marks', 'radio-home', 'radio-search', 'radio-edit',
          'notes-list', 'notes-pick', 'queue-library', 'queue-sheet', 'queue-stop',
+         'channel-detail', 'channel-pick', 'channel-empty', 'channel-unavailable',
          'list-inbox', 'list-favorites', 'list-downloads', 'list-recent',
          'inbox-empty', 'inbox-unavailable', 'subscriptions-empty', 'favorites-empty', 'downloads-empty',
          'recent-empty', 'notes-empty', 'stamps-empty', 'stats-empty')
@@ -64,9 +65,9 @@ def contents(screen, reference, key, linux):
         x, y = pad + (width-w)//2, pad + (height-h)//2
     else:
         # 歌单进入独立导航页。本地音乐的居中空状态按可见正文高度计算，扣除播放栏。
-        if key in ('privacy', 'bili-uploads', 'netease', 'music-cloud', 'music-recommended', 'music-pinned') and w != width:
+        if key in ('privacy', 'channel-detail', 'channel-pick', 'channel-empty', 'channel-unavailable', 'bili-uploads', 'netease', 'music-cloud', 'music-recommended', 'music-pinned') and w != width:
             raise ValueError('expected full-window content')
-        if w not in (width, width-209) or h != height-52-(84 if key in ('local-empty', 'netease', 'radio-home', 'queue-library') else 0):
+        if w not in (width, width-209) or h != height-52-(84 if key in ('local-empty', 'netease', 'radio-home', 'queue-library', 'channel-detail', 'channel-pick') else 0):
             raise ValueError('unexpected SwiftUI content dimensions')
         x, y = pad + width-w, pad + 52
     host = screen[y:y+h, x:x+w]
@@ -477,6 +478,43 @@ def measure(image, key):
                     stepWidth=columns.max()-columns.min()+1, stepHeight=arrows.max()-arrows.min()+1,
                     timeLabel=top(50, 86, 15, 102), summary=top(142, 168, 20, 110),
                     speed=top(142, 168, 390, 454), divider=dividers[0], lastDivider=dividers[-1])
+    if key.startswith('channel-'):
+        edge = max(32, (w-1080)//2)
+        copy = edge+208
+        covers = [(a, b) for a, b in spans(ink[:, edge+70]) if b-a > 140]
+        if len(covers) != 1:
+            raise ValueError('missing channel artwork')
+        start, end = covers[0]
+        left, right = next((a, b) for a, b in spans(ink[start+80]) if a < edge+70 < b)
+        headers = [(a, b) for a, b in spans(ink[:230, copy:copy+180].any(axis=1)) if b-a > 6]
+        result = dict(artLeft=left, artTop=start, artWidth=right-left, artHeight=end-start, title=headers[0][0])
+        picking = key == 'channel-pick'
+        if not picking:
+            result['author'] = headers[1][0]
+        if key == 'channel-detail':
+            result.update(listened=headers[-2][0], description=headers[-1][0])
+        if key in ('channel-empty', 'channel-unavailable'):
+            # Read the state below the cover, independent of window height.
+            region = ink[230:530, w//2-125:w//2+125]
+            bands = [(a, b) for a, b in spans(region.any(axis=1)) if b-a > 6]
+            if key == 'channel-unavailable':
+                if len(bands) != 2:
+                    raise ValueError('missing channel error or retry')
+                return dict(result, message=230+bands[0][0], retry=230+bands[1][0])
+            if len(bands) != 3:
+                raise ValueError('missing channel status icon, message or retry')
+            (a, b), (label, _), (retry, _) = bands
+            cols = np.flatnonzero(region[a:b].any(axis=0))
+            return dict(result, iconWidth=cols[-1]-cols[0]+1, iconHeight=b-a,
+                        iconCenter=230+(a+b)/2, message=230+label, retry=230+retry)
+        probe = edge+(54 if picking else 14)
+        rows = [(a, b) for a, b in spans(ink[:, probe]) if a>230 and 49<=b-a<=55]
+        if len(rows) < 2:
+            raise ValueError('missing channel episodes')
+        y, bottom = rows[0]
+        col = next(a for a, b in spans(ink[y+25]) if a < probe < b)
+        return dict(result, heading=top(226, y-10, edge, edge+40),
+                    firstLeft=col, firstTop=y, rowPitch=rows[1][0]-y)
     if key.startswith('list-'):
         # 从圆角内侧找封面上下沿，再沿水平中线找左右沿。
         probe = max(32, (w-1080)//2) + 14

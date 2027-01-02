@@ -333,7 +333,7 @@ sealed partial class Reverb
         int slot=Math.Max(73,list.Max(cell=>Measure(cell!))+20);
         Array.Fill(widths,Math.Min(slot,available/list.Count));
     }
-    int Natural(JsonNode c) => Flag(c,"categoryMenu")?Measure(c)+28:Flag(c,"previewToggle")?44:Flag(c,"episodeCheck")?40:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(50,Measure(c)+18):
+    int Natural(JsonNode c) => Flag(c,"categoryMenu")?Measure(c)+28:Flag(c,"previewToggle")?44:Flag(c,"episodeCheck")?42:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(50,Measure(c)+18):
         Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
         "media"=>Str(c,"role")=="symbol"?36:Str(c,"role")=="art"?52:160, "range" or "search"=>152,
         _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
@@ -573,10 +573,28 @@ sealed partial class Reverb
                     y+=Num(row,"after");
                     continue;
                 }
+                if(type=="channelBlank"){
+                    var label=list[^2]!;
+                    var button=list[^1]!;
+                    int bh=Math.Max(24,Num(button,"size")+11), bw=Math.Min(width,Math.Max(50,Measure(button)+17));
+                    int mid=y+(280-bh-14)/2;
+                    if(list.Count==3)cells.Add((list[0]!,new(x,mid-36,width,46),false));
+                    int cy=mid+(list.Count==3?25:0);
+                    cells.Add((label,new(x,cy-5,width,24),false));
+                    cells.Add((button,new(x+(width-bw)/2,y+280-bh,bw,bh),false));
+                    y+=280;
+                    continue;
+                }
+                if(type=="channelHeading"){
+                    int headingHeight=Math.Max(19,Num(list[0]!,"size")+4);
+                    cells.Add((list[0]!,new(x,y,width-34,headingHeight),false));
+                    cells.Add((list[1]!,new(x+width-32,y,32,headingHeight),false));
+                    y+=headingHeight+8;
+                    continue;
+                }
                 if(type=="libraryBlank"){
                     var heights=list.Select(v=>Flag(v!,"blankSymbol")?Num(v!,"symbolHeight"):Str(v!,"kind")=="button"?30:Math.Max(16,Measure(v!,width)+2)).ToArray();
-                    int totalHeight=heights.Sum()+12*(list.Count-1);
-                    y=Flag(list[0]!,"channelBlank")?y+Math.Max(0,(280-totalHeight)/2):Math.Max(0,(clip.Height-totalHeight)/2);
+                    y=Math.Max(0,(clip.Height-heights.Sum()-12*(list.Count-1))/2);
                     // GDI includes horizontal overhang and line leading in
                     // Measure. Keep wrapped lines when the callout is present.
                     bool tray=Str(list[0]!,"blankIcon")=="tray";
@@ -714,21 +732,27 @@ sealed partial class Reverb
                     continue;
                 }
                 if(type=="channel") {
+                    int episodes=rows.Count(r=>r!["cells"]!.AsArray().Any(i=>Flag(i!,"channelEpisode")));
+                    if(259+86*episodes+28>clip.Height){
+                        width=Math.Max(1,Math.Min(1080,w-leftWidth-64-16));
+                        x=(w+leftWidth-width-16)/2;
+                    }
                     int artSide=Math.Min(180,width/3), startY=y;
                     int infoX=x+artSide+28, infoWidth=width-artSide-28;
                     cells.Add((list[0]!,new(x,y,artSide,artSide),false));
                     for(int index=1;index<=2;index++) {
                         var line=list[index]!;
                         if(index==2 && Str(line,"text")=="")continue;
-                        int linesHeight=Math.Min(Measure(line,infoWidth)+4,Num(line,"size")*(index==1?5:2));
+                        int pitch=Num(line,"size")+(index==1?5:4);
+                        int linesHeight=Math.Min(Measure(line)>infoWidth?Math.Max(pitch,Measure(line,infoWidth)):pitch,pitch*(index==1?3:2));
                         cells.Add((line,new(infoX,y,infoWidth,linesHeight),false));
                         y+=linesHeight+12;
                     }
                     y+=4;
-                    int buttonWidth=Math.Min(infoWidth-36,Math.Max(100,Natural(list[3]!)));
+                    int buttonWidth=Math.Min(infoWidth-36,Math.Max(112,Natural(list[3]!)));
                     cells.Add((list[3]!,new(infoX,y,buttonWidth,28),false));
                     int offset=4;
-                    if(list.Count>4 && Str(list[4]!,"role")=="symbol") {
+                    if(list.Count>4 && Str(list[4]!,"action") is "pin" or "removeRoute") {
                         cells.Add((list[4]!,new(infoX+buttonWidth+8,y,28,28),false));
                         offset++;
                     }
@@ -739,11 +763,19 @@ sealed partial class Reverb
                             y+=6;
                             span=Math.Min(640,infoWidth);
                         }
-                        int linesHeight=Math.Min(Measure(list[index]!,span)+4,(Num(list[index]!,"size")+6)*5);
-                        cells.Add((list[index]!,new(infoX,y,span,linesHeight),false));
+                        else if(Flag(list[index]!,"listeningIcon")){
+                            y+=2;
+                            cells.Add((list[index]!,new(infoX,y,15,16),false));
+                            continue;
+                        }
+                        else span-=23;
+                        int size=Num(list[index]!,"size");
+                        bool description=Flag(list[index]!,"channelDescription");
+                        int linesHeight=description?Math.Clamp(Measure(list[index]!,span),size+3,(size+3)*5):size+2;
+                        cells.Add((list[index]!,new(infoX+(description?0:23),y,span,linesHeight),false));
                         y+=linesHeight+12;
                     }
-                    y=Math.Max(startY+artSide,y-12)+28;
+                    y=Math.Max(startY+artSide,y-12)+28+(list.Any(cell=>Flag(cell!,"channelDescription"))?1:0);
                     continue;
                 }
                 // The module selector and tabs stay above the list's scroll viewport.
@@ -1172,7 +1204,7 @@ sealed partial class Reverb
         bool tile=Str(d,"role")=="tile";
         int lead=0;
         if(d["strokes"]!=null){
-            int size=Flag(d,"blankSymbol")?46:Flag(d,"big")?32:Flag(d,"trackAction")?15:19;
+            int size=Flag(d,"listeningIcon")?15:Flag(d,"blankSymbol")?46:Flag(d,"big")?32:Flag(d,"trackAction")?15:19;
             int x=Str(d,"role")=="row"||d["count"]!=null?4:(w-size)/2;
             if(Str(d,"role")=="genre"){x=w-39;size=22;}
             if(Str(d,"role")=="disclosure"){x=w-16;size=16;}
@@ -1379,6 +1411,17 @@ sealed partial class Reverb
                 }
                 g.PixelOffsetMode=previous;
             }
+        }
+        int coverIndex=cells.FindIndex(c=>!c.Fixed);
+        if(coverIndex>=0 && Flag(cells[coverIndex].Cell,"channelCover")){
+            var (_,cover,_)=cells[coverIndex];
+            var restore=g.Save();
+            g.SetClip(ScaleRect(new Rectangle(0,clip.Top,Dp(view.Width),clip.Height)),CombineMode.Intersect);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            cover.Offset(0,clip.Top-top);
+            g.ScaleTransform(view.DeviceDpi/96f,view.DeviceDpi/96f);
+            MediaCell.ChannelShadow(g,cover);
+            g.Restore(restore);
         }
         if(Flag(frame,"manualQueue") || Flag(frame,"notePicker")){
             using var line=new SolidBrush(Color.FromArgb(30,C("ink")));

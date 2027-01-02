@@ -556,7 +556,9 @@
     } else {
       const cached=state.feeds[0];
       await subscribe(url,true);
-      check(state.feeds[0]===cached && $('#notice').textContent===t('network'),'failed-refresh');
+      check(state.feeds[0]===cached && $('.episode') && cached.fetchedAt>0,'failed-refresh');
+      const updated=new Date(cached.fetchedAt).toLocaleString(locales[locale],{dateStyle:'short',timeStyle:'short'});
+      check($('.channelOffline')?.textContent===t('feedCached').replace('%@',updated),'offline-update-time');
       check(state.feeds.length === 1 && state.history[0]?.position === 8,'restore');
       check(!audio,'autoplay');
       check(listenedMs(state.listenStats[0])>=4500,'stats-restart');

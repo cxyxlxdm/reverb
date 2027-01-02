@@ -558,6 +558,7 @@
       check(!$('.episodeCheck') && document.querySelectorAll('.episode').length===64,'done-keeps-page');
       state.prefs.language=originalLanguage;localize();
       if(stage==='channel-pick'){
+        current=a;state.played=[];updateControls();
         tab='library';showFeed(feed);
         tool('multi').click();
         const field=$('#content input');
@@ -665,6 +666,9 @@
       await wait(()=>!state.downloads.length && $('.episodeFile')?.dataset.action==='download','episode-delete');
       $('.summary [data-action=pin]').click();
       check(!sheet.open && layout().length===5,'pin-direct');
+      current=feedEntries(feed)[2];
+      state.played=feed.episodes.slice(1,3).map(e=>e.media);
+      updateControls();
       go(feed.navId);
       await wait(()=>$('.summary [data-action=removeRoute]')?.dataset.native==='media' &&
          $('.episodeFile')?.dataset.native==='media' && mode()?.dataset.native==='media','channel-native');

@@ -2,6 +2,7 @@
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from streams import streams
+from xml.etree import ElementTree
 import functools
 import hashlib
 import json
@@ -614,6 +615,9 @@ def run(app, stage):
             pixels = subprocess.check_output(["convert", image, "-depth", "8", "rgb:-"])
             assert pixels.count(bytes(3)) < len(pixels)//300, "obscured widget: " + stage
         else:
+            if stage.startswith("channel-"):
+                subprocess.run(["xdotool", "mousemove", "1", "1"], check=True)
+                time.sleep(.25)
             capture(image)
         print(ascii(status))
         assert "TEST-PASS" in status, ascii(status)
@@ -632,15 +636,17 @@ def run(app, stage):
 
 class FixtureHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
-        from xml.etree import ElementTree
         action = self.headers["SOAPACTION"].strip('"').split("#")[-1]
         assert self.path == "/control" and action in ("SetAVTransportURI", "Play", "Pause", "Stop")
         doc = ElementTree.fromstring(self.rfile.read(int(self.headers["Content-Length"])))
         if action == "SetAVTransportURI":
             assert doc.find(".//CurrentURI").text == "https://example.org/test?a=1&b=2"
+        response = ("<" + action + "Response/>").encode()
         self.send_response(200)
+        self.send_header("Content-Type", "text/xml")
+        self.send_header("Content-Length", str(len(response)))
         self.end_headers()
-        self.wfile.write(("<" + action + "Response/>").encode())
+        self.wfile.write(response)
 
     def do_GET(self):
         if self.path == "/peer-ready":

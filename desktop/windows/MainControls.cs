@@ -183,7 +183,7 @@ sealed partial class Reverb
     sealed class RoundedButton : Button
     {
         public Color Surface;
-        public bool Borderless, HeaderTab, LeftEnd, RightEnd, Divider, SnapToPixels;
+        public bool Borderless, Capsule, HeaderTab, LeftEnd, RightEnd, Divider, SnapToPixels;
         bool hover, down;
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover=true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover=down=false; Invalidate(); }
@@ -199,7 +199,7 @@ sealed partial class Reverb
             float unit=DeviceDpi/96f;
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             float inset=unit/2, left=HeaderTab&&!LeftEnd?-7*unit:0, right=HeaderTab&&!RightEnd?7*unit:0;
-            using var path=MediaCell.Round(left+inset,inset,Width-left+right-unit,Height-unit,6*unit);
+            using var path=MediaCell.Round(left+inset,inset,Width-left+right-unit,Height-unit,Capsule?(Height-unit)/2:6*unit);
             using var fill=new SolidBrush(BackColor);
             using var edge=new Pen(Color.FromArgb(HeaderTab?19:26,ForeColor),unit);
             g.FillPath(fill,path);
@@ -480,6 +480,7 @@ sealed partial class Reverb
                         w.BackColor=Tint(selected?18:6);
                         w.ForeColor=ink;
                     } else if (item.TryGetProperty("loginButton",out _) && !w.Enabled) w.BackColor=Tint(5,panel);
+                    rounded.Capsule=item.TryGetProperty("channelButton",out _);
                     rounded.HeaderTab=kind=="segment" && (item.GetProperty("header").GetBoolean() || item.TryGetProperty("panelTab",out _));
                     if (rounded.HeaderTab) {
                         rounded.LeftEnd=selected || item.GetProperty("firstTab").GetBoolean();

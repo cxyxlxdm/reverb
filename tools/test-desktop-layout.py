@@ -12,6 +12,26 @@ layout = runpy.run_path(str(Path(__file__).with_name('check-desktop-layout.py'))
 
 
 class LayoutChecks(unittest.TestCase):
+    def test_channel_state_follows_header_and_requires_retry(self):
+        pic = np.full((638, 994, 3), 240, dtype=np.int16)
+        pic[24:204, 32:212] = 32
+        pic[29:54, 240:342] = 32
+        pic[75:90, 240:320] = 112
+        pic[311:351, 477:517] = 128
+        pic[368:381, 457:537] = 128
+        pic[449:461, 485:509] = 32
+        m = layout['measure'](pic, 'channel-empty')
+        self.assertEqual((m['artWidth'], m['author'], m['iconCenter'], m['retry']), (180, 75, 331, 449))
+        pic[449:461] = 240
+        with self.assertRaises(ValueError):
+            layout['measure'](pic, 'channel-empty')
+        pic[230:] = 240
+        pic[236:251, 32:62] = 32
+        pic[280:334, 72:126] = 32
+        pic[366:420, 72:126] = 32
+        m = layout['measure'](pic, 'channel-pick')
+        self.assertEqual((m['heading'], m['firstLeft'], m['rowPitch']), (236, 72, 86))
+
     def test_bili_qr_and_sms_code_have_distinct_content(self):
         panel = np.full((440, 420, 3), 255, dtype=np.int16)
         panel[18:30, 16:110] = 34

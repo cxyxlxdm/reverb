@@ -67,6 +67,14 @@ class Artwork:
         return pix, base64.b64encode(jpg).decode('ascii')
 
 
+def channel_shadow(ctx, x, y, w, h):
+    # Paint both the exposed edge and the opaque art control's four corners.
+    for radius in range(28,0,-2):
+        ctx.set_source_rgba(0,0,0,.011*(1-radius/30))
+        rounded(ctx,x-radius,y+6-radius,w+2*radius,h+2*radius,18+radius)
+        ctx.fill()
+
+
 def rounded(ctx, x, y, w, h, r):
     r = min(r, w/2, h/2)
     ctx.new_sub_path()
@@ -401,6 +409,7 @@ class MediaCell(Gtk.Button):
         color('sidebar' if role=='sidebar' else 'searchFill' if d.get('inSearch') else
               'toolbar' if d['header'] else 'panel' if d.get('resume') else 'paper')
         cr.paint()
+        if d.get('channelCover'):channel_shadow(cr,0,0,w,h)
         if 'order' in d:
             link='#0a84ff' if self.colors['paper']=='#2d2f31' else '#007aff'
             text(str(d['order'] or '○'),(0,0,26,h-2),d['lines'][0]['size'],link if d['order'] else 'muted',bool(d['order']),True)

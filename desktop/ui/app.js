@@ -246,7 +246,11 @@ function showFeed(feed) {
     subscribed?row(follow,channelPin(subscribed)):row(follow));
   follow.prepend(glyph(subscribed?'check':'plus'));
   const ms=listenedMs(state.listenStats.find(c=>c.key===feed.source));
-  if (ms>=1000) meta.append(node('small',t('listenedTime').replace('%@',episodeDuration(ms/1000)),'channelTime'));
+  if (ms>=1000){
+    const mark=node('span','','listeningIcon');
+    mark.append(glyph('headphones'));
+    meta.append(mark,node('small',t('listenedTime').replace('%@',episodeDuration(ms/1000)),'channelTime'));
+  }
   if (feed.summary) meta.append(node('p',feed.summary,'channelDescription'));
   summary.append(artwork(feed),meta);
   content.append(summary);
@@ -257,7 +261,7 @@ function showFeed(feed) {
     content.append(node('small',caption,'channelOffline'));
   }
   if(!entries.length){
-    libraryBlank(feed.unavailable?'cloudError':'waveSlash',feed.unavailable?'feedUnavailable':'feedEmpty',
+    libraryBlank(feed.unavailable?null:'waveSlash',feed.unavailable?'feedUnavailable':'feedEmpty',
       command('retryLyrics',retry,'soft'));
     return;
   }

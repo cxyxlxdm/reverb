@@ -10,7 +10,6 @@ function circlePath(x,y,r){
 }
 const emptySymbols={
   waveSlash:[[2,10,2,14],[6,10,6,17],[10,14,10,20],[14,18,14,19],[10,3,10,5],[14,5,14,9],[18,7,18,13],[22,10,22,14],[2,2,22,22]],
-  cloudError:[[6,19,4,18.7,2,17.6,1,15.5,1,13,2.3,11,4.5,10,5.5,7,8,5,11,4,14,4.5,16,6,17,8,20,8.9,22,11,23,14,22,17,20,18.5,18,19,6,19],[12,8,12,12.5],[12,15.5,12,15.6]],
   books:[[2,3,5,3,5,21,2,21,2,3],[8,3,11,3,11,21,8,21,8,3],[14,4,17,3,22,20,19,21,14,4]],
   tray:[[2,12,6,5,18,5,22,12,22,19,2,19,2,12,8,12,10,15,14,15,16,12,22,12]],
   plainClock:[circlePath(12,12,10),[12,5,12,12,17,15]],
@@ -293,7 +292,8 @@ function describe(el,kind){
     if(el.parentNode.querySelector('.episodeCheck'))item.episodePick=true;
     icon=null;
   }
-  if(has('channelDescription')){item.channelDescription=true;item.size=Math.round(13*scale);item.muted=true;}
+  if(has('channelDescription')){item.channelDescription=true;item.selectable=true;item.size=Math.round(13*scale);item.muted=true;}
+  if(has('listeningIcon')){item.listeningIcon=true;item.muted=true;}
   if(has('channelTime')){item.size=Math.round(12*scale);item.muted=true;}
   if(has('episodePlay')||has('noteJump'))item.episodePlay=true;
   if(has('noteJump'))item.noteJump=true;
@@ -473,7 +473,7 @@ function describe(el,kind){
       // 40 点图标的字面边界与行框分开。末两项是 46 点画布上的视觉中心补偿，
       // 保持文字基线不动。两端都以像素边缘为原点，允许半点偏移。
       const [sx,sy,height,dx=0,dy=0]=({
-        books:[1.18,1.18,52,.5],tray:[1.12,1.16,46,0,1],heart:[.95,1,44,.5,-.5],
+        waveSlash:[.93,1.01,46,0,-.5],books:[1.18,1.18,52,.5],tray:[1.12,1.16,46,0,1],heart:[.95,1,44,.5,-.5],
         download:[.96,.96,48,1],clock:[1.05,.96,48,-1],plainClock:[.96,.96,48],
         note:[1.04,1.07,50,.25,3],seal:[1.06,1.06,54],stats:[1.22,.99,44,0,-.5]
       })[icon]||[1,1,46];
@@ -536,7 +536,7 @@ function fields(el,kind){
   if(!el||el.hidden||el.tagName==='SVG'||el.matches('.dropdown')&&!el.matches('.always')&&innerWidth>=960||el.tagName==='DIALOG'||el.id==='notice'||el.classList.contains('musicIndicator'))return [];
   if(!el.textContent&&!el.children.length&&!el.matches('.channelAuthor')&&['DIV','SMALL','I'].includes(el.tagName))return [];
   if(el.tagName==='LABEL'&&el.querySelector('input'))return [describe(el.querySelector('input'))];
-  if(el.matches('button,input,select,textarea,canvas,.cover')||!el.children.length)return [describe(el,kind)];
+  if(el.matches('button,input,select,textarea,canvas,.cover,.listeningIcon')||!el.children.length)return [describe(el,kind)];
   return el.children.flatMap(c=>fields(c,kind));
 }
 function rows(el,out=[]){
@@ -546,11 +546,10 @@ function rows(el,out=[]){
   if(el.matches('.libraryBlank')){
     const cells=el.children.map(child=>describe(child));
     if(view==='detail'){
-      cells[0].channelBlank=true;
-      Object.assign(cells[1],{strong:false,muted:true,size:Math.round(12*palette().scale)});
-      cells[2].queueButton=true;
-    }
-    add('libraryBlank',cells);
+      Object.assign(cells.at(-2),{strong:false,muted:true,size:Math.round(12*palette().scale)});
+      Object.assign(cells.at(-1),{queueButton:true,channelButton:true});
+      add('channelBlank',cells);
+    }else add('libraryBlank',cells);
   }
   else if(el.matches('.musicResults'))add('musicResults',fields(el));
   else if(el.matches('.musicQueueHeader')){
@@ -603,7 +602,9 @@ function rows(el,out=[]){
   }else if(el.matches('.summary') && el.parentNode===content && view==='detail'){
     const cells=fields(el);
     cells[0].radius=18;
-    cells[3].queueButton=true;
+    cells[0].channelCover=true;
+    cells[1].selectable=true;
+    cells[3].queueButton=cells[3].channelButton=true;
     cells[3].text=(cells[3].action==='subscribed'?'✓  ':'+  ')+cells[3].text;
     cells[1].wrap=cells[2].wrap=true;
     cells[1].size=Math.round(26*palette().scale);
@@ -626,6 +627,10 @@ function rows(el,out=[]){
   else if(el.matches('.grid'))add('grid',fields(el));
   else if(el.matches('.biliTabs'))add('videoTabs',fields(el));
   else if(el.matches('.dropdown'))add('sectionMenu',fields(el));
+  else if(el.matches('.row') && el.querySelector('.episodeHeading')){
+    const cells=fields(el);
+    add(cells.length===2?'channelHeading':'row',cells);
+  }
   else if(el.matches('.row,.line,.group,.strip,.segments,.musicTabs,.actions,.pages'))add(
     el.matches('.line')?'line':el.matches('.musicTabs')?'tabs':el.matches('.group,.segments,.pages')?'center':'row',fields(el));
   else if(el.matches('button,select,label,input,textarea,canvas,.cover,h1,h2,h3,p,small,strong,span,summary')||!el.children.length){

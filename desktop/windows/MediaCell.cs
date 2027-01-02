@@ -395,6 +395,15 @@ sealed partial class Reverb
         }
         static Rectangle BoundsOf(JsonElement a) => new(a[0].GetInt32(),a[1].GetInt32(),a[2].GetInt32(),a[3].GetInt32());
 
+        internal static void ChannelShadow(Graphics g,Rectangle cover)
+        {
+            for(int r=28;r>0;r-=2){
+                using var shade=new SolidBrush(Color.FromArgb((int)Math.Round(3*(1-r/30.0)),Color.Black));
+                using var shape=Round(cover.X-r,cover.Y+6-r,cover.Width+2*r,cover.Height+2*r,18+r);
+                g.FillPath(shade,shape);
+            }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             if (role.Length==0) return;
@@ -411,6 +420,7 @@ sealed partial class Reverb
                 clipLeft=N("clipLeft");
             }
             g.TranslateTransform(-clipLeft,-N("offset"));
+            if(Flag("channelCover"))ChannelShadow(g,new(0,0,w,h));
             bool titleFocus=role=="row" && Flag("bar") && Focused && ShowFocusCues;
             void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false,bool underline=false,bool right=false,bool alignTitle=false)
             {

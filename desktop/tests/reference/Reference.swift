@@ -299,7 +299,7 @@ enum Reference {
         for (os, width, height) in sizes {
             try capture(os + "-channel-empty", PodcastDetailView(offline: empty, items: []), width, height)
             try capture(os + "-channel-unavailable", PodcastDetailView(offline: empty, items: [], unavailable: true), width, height)
-            try capture(os + "-channel-pick", PodcastDetailView(offline: feed, items: items, picking: true), width, height)
+            try capture(os + "-channel-pick", PodcastDetailView(offline: feed, items: items, picking: true), width, height-84)
         }
         pinned = true
         env.subscriptions.addAll([preview])

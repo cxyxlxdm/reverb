@@ -367,10 +367,13 @@ async function refreshFeeds(addresses,automatic=false) {
 }
 function libraryBlank(icon,key,action,hint){
   const box=node('div','','localEmpty libraryBlank');
-  const mark=node('span','','blankSymbol');
-  if(icon==='stats')mark.classList.add('statsEmpty');
-  mark.append(glyph(icon));
-  box.append(mark,node(action?'strong':'p',t(key)));
+  if(icon){
+    const mark=node('span','','blankSymbol');
+    if(icon==='stats')mark.classList.add('statsEmpty');
+    mark.append(glyph(icon));
+    box.append(mark);
+  }
+  box.append(node(action?'strong':'p',t(key)));
   if(hint)box.append(node('p',t(hint)));
   if(action)box.append(action);
   content.append(box);

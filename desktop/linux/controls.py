@@ -8,7 +8,7 @@ import cairo
 import gi
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gtk, Gdk, Pango, PangoCairo, GLib
-from media_controls import Artwork, MediaCell, rounded, typeface, select_script, font_stack
+from media_controls import Artwork, MediaCell, rounded, channel_shadow, typeface, select_script, font_stack
 
 
 def window_motion(window):
@@ -338,6 +338,9 @@ class PolicyParagraph(Gtk.Viewport):
         self.offset=item["offset"]
         self.label.set_size_request(item["w"],item["full"])
         self.label.set_attributes(attrs)
+        if item.get("channelDescription") or item.get("strong"):
+            self.label.set_ellipsize(Pango.EllipsizeMode.END)
+            self.label.set_lines(5 if item.get("channelDescription") else 3)
         if self.label.get_text()!=item["text"]:
             self.label.set_text(item["text"])
         self.get_vadjustment().set_value(self.offset)
@@ -848,6 +851,14 @@ class MainControls(Gtk.Overlay):
                 color(ctx,s['ink'],.10)
                 ctx.rectangle(0,self.height-self.bar_height-1,self.width,1)
                 ctx.fill()
+        if self.items and self.items[0][0].get('channelCover'):
+            _,x,y,w,h=self.items[0]
+            y+=self.vy-self.top
+            ctx.save()
+            ctx.rectangle(0,self.vy,self.width,self.vh)
+            ctx.clip()
+            channel_shadow(ctx,x,y,w,h)
+            ctx.restore()
         if s.get('manualQueue') or s.get('notePicker'):
             color(ctx,s['ink'],.12)
             for cell,x,y,w,h in self.items:
@@ -895,7 +906,7 @@ class MainControls(Gtk.Overlay):
         k=c['kind']
         if c.get('categoryMenu'):return self.measure(c)[0]+28
         if c.get('previewToggle'):return 44
-        if c.get('episodeCheck'):return 40
+        if c.get('episodeCheck'):return 42
         if c.get('queueCover'):return 44
         if c.get('roomyCover'):return 54
         if c.get('big'):return 54
@@ -1122,11 +1133,29 @@ class MainControls(Gtk.Overlay):
                     self.items.append((item,self.box[0]+item['playerX'],y+(rh-ch)//2+int(name=='artist'),cw,ch))
                 y+=rh+row['after']
                 continue
+            if t=='channelBlank':
+                # SwiftUI reserves 280 points below the header. The retry
+                # action follows the flexible StateView with a 14 point gap.
+                label,button=cells[-2:]
+                bh=max(24,button['size']+11)
+                bw=min(width,max(50,self.measure(button)[0]+24))
+                mid=y+(280-bh-14)//2
+                if len(cells)==3:self.items.append((cells[0],x,mid-35,width,46))
+                cy=mid+(25 if len(cells)==3 else 0)
+                self.items.append((label,x,cy-5,width,24))
+                self.items.append((button,x+(width-bw)//2,y+279-bh,bw,bh))
+                y+=280
+                continue
+            if t=='channelHeading':
+                rh=max(19,cells[0]['size']+4)
+                self.items.append((cells[0],x,y-1,width-34,rh))
+                self.items.append((cells[1],x+width-32,y,32,rh))
+                y+=rh+8
+                continue
             if t=='libraryBlank':
                 heights=[i['symbolHeight'] if i.get('blankSymbol') else 30 if i['kind']=='button' else
                          max(16,self.measure(i,width)[1]+2) for i in cells]
-                total=sum(heights)+12*(len(cells)-1)
-                y=y+max(0,(280-total)//2) if cells[0].get('channelBlank') else max(0,(self.vh-total)//2)
+                y=max(0,(self.vh-sum(heights)-12*(len(cells)-1))//2)
                 # SwiftUI centers the tray with a headline and an optional
                 # callout. Keep Pango's measured extra lines at larger scales.
                 tray=cells[0].get('blankIcon')=='tray'
@@ -1239,6 +1268,10 @@ class MainControls(Gtk.Overlay):
                     y+=rh+gap
                 continue
             if t=='channel':
+                count=sum(any(cell.get("channelEpisode") for cell in r["cells"]) for r in s["body"])
+                if 259+86*count+28>self.vh:
+                    width=max(1,min(1080,w-self.left-64-16))
+                    x=(w+self.left-width-16)//2
                 cover,title,author,follow,*extra=cells
                 side=min(180,width//3)
                 left=x+side+28
@@ -1247,13 +1280,15 @@ class MainControls(Gtk.Overlay):
                 cover_top=y
                 for cell in (title,author):
                     if cell is author and not cell['text']:continue
-                    height=min(self.measure(cell,available)[1]+4,cell['size']*(5 if cell is title else 2))
-                    self.items.append((cell,left,y,available,height))
+                    pitch=cell['size']+(5 if cell is title else 4)
+                    height=min(max(pitch,self.measure(cell,available)[1] if self.measure(cell)[0]>available else pitch),
+                               pitch*(3 if cell is title else 2))
+                    self.items.append((cell,left,y-int(cell is author),available,height))
                     y+=height+12
                 y+=4
-                button_width=min(available-36,max(100,self.natural(follow)))
+                button_width=min(available-36,max(112,self.natural(follow)))
                 self.items.append((follow,left,y,button_width,28))
-                if extra and extra[0].get('role')=='symbol':
+                if extra and extra[0].get('action') in ('pin','removeRoute'):
                     self.items.append((extra.pop(0),left+button_width+8,y,28,28))
                 y+=40
                 for cell in extra:
@@ -1261,10 +1296,16 @@ class MainControls(Gtk.Overlay):
                     if cell.get("channelDescription"):
                         y+=6
                         span=min(640,available)
-                    height=min(self.measure(cell,span)[1]+4,(cell['size']+6)*5)
-                    self.items.append((cell,left,y,span,height))
+                    elif cell.get('listeningIcon'):
+                        y+=2
+                        self.items.append((cell,left,y,15,16))
+                        continue
+                    else:
+                        span-=23
+                    height=min(self.measure(cell,span)[1],(cell['size']+3)*5) if cell.get('channelDescription') else cell['size']+2
+                    self.items.append((cell,left+available-span if not cell.get('channelDescription') else left,y,span,height))
                     y+=height+12
-                y=max(cover_top+side,y-12)+28
+                y=max(cover_top+side,y-12)+28+int(any(e.get("channelDescription") for e in extra))
                 continue
             # Keep module tabs outside the scroll viewport, including in compact mode.
             if t in ('tabs','videoTabs','sectionMenu'):
@@ -1895,6 +1936,7 @@ class MainControls(Gtk.Overlay):
           border-radius:6px;text-shadow:none;}}
           button:hover {{background:mix({bg},{fg},0.06);}}
           entry {{padding:0 5px;}} entry:focus {{box-shadow:inset 0 -2px {spec["accent"]};}}"""
+        if item.get('channelButton'):css+='button {border-radius:14px;}'
         if item.get('selectable'):
             css+=f"label selection {{background:{spec['accent']};color:white;}}"
         if item.get('stationField'):
@@ -1978,7 +2020,7 @@ def media_rects(d,w,h):
     tile=d["role"]=="tile"
     lead=0
     if "strokes" in d:
-        side=46 if d.get("blankSymbol") else 32 if d.get("big") else 15 if d.get("trackAction") else 19
+        side=15 if d.get('listeningIcon') else 46 if d.get("blankSymbol") else 32 if d.get("big") else 15 if d.get("trackAction") else 19
         x=4 if d["role"]=="row" or "count" in d else (w-side)//2
         if d['role']=='genre':x,side=w-39,22
         if d['role']=='disclosure':x,side=w-16,16
