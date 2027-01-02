@@ -114,7 +114,6 @@ function options(e,event) {
 // change the order in which the chosen episodes will be enqueued.
 function selectableEpisodes(entries,parent=content,search=null) {
   const tools=$('#tools'),box=node('div'),picked=new Set();
-  const historyTools=view==='library'&&section==='recent'?$('.sectionTools'):null;
   const filter=search||node('input','','episodeFilter');
   if(!search){
     filter.hidden=true;
@@ -127,7 +126,6 @@ function selectableEpisodes(entries,parent=content,search=null) {
   const enter=action('multi','checklist',()=>{
     previousTools=Array.from(tools.children);
     selecting=true;
-    if(historyTools)historyTools.hidden=true;
     wasHidden=filter.hidden;
     filter.hidden=false;
     tools.replaceChildren(count,...(compact?[]:[all,submit]),done);
@@ -157,7 +155,6 @@ function selectableEpisodes(entries,parent=content,search=null) {
   });
   function finish(){
     selecting=false;
-    if(historyTools)historyTools.hidden=false;
     picked.clear();
     tools.replaceChildren(...previousTools);
     if(wasHidden){filter.hidden=true;filter.value='';}
@@ -439,15 +436,25 @@ function library(key) {
   else {
     const id=section==='recent'?'history':section;
     let entries=state[id];
-    if (id==='history') {
-      heading.append(keys(['all','week','month'],range,v=>{range=v;refreshView();},'filter'));
-      entries=entries.filter(e=>(e.updated||0)>=period(range));
+    const history=id==='history';
+    if (history && entries.length) {
+      const ranges=keys(['all','week','month'],range,v=>{range=v;refreshView();},'filter');
+      ranges.dataset.action='historyRange';
+      $('#tools').append(ranges);
+      if(range!=='all')entries=entries.filter(e=>(e.updated||0)>=period(range));
     }
-    if ((id==='queue'||id==='history' && range==='all') && entries.length) heading.append(command('erase',()=>confirmAction('erase',()=>{
-      if (id==='history') stop();
-      state[id]=state[id].filter(e=>!entries.includes(e));
-      changed();
-    })));
+    if ((id==='queue'||history && range==='all') && entries.length) {
+      const clear=action(history?'clearMusicHistory':'clearQueue','trash',()=>confirmAction('erase',()=>{
+        if(history){
+          stop();
+          state.resumeList=[];
+          delete state.prefs.resumeShelf;
+        }
+        state[id]=[];
+        changed();
+      },t(history?'clearHistoryNote':'clearQueueNote'),t(history?'clearHistoryPrompt':'clearQueuePrompt')));
+      $('#tools').append(clear);
+    }
     if (id==='queue') {
       if(!entries.length)content.append(node('p',t('emptyQueue')));
       else episodes(entries);

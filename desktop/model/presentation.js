@@ -194,7 +194,7 @@ function describe(el,kind){
     }
     if(art&&!numbered&&!video){
       item.art=art.classList.contains('recordArt')?'record':art.dataset.art||'fallback';
-      item.radius=item.destination==='playlist'?10:role==='tile'?14:has('stampCover')?22:8;
+      item.radius=item.destination==='playlist'||item.channelEpisode||item.roomyCover?10:role==='tile'?14:has('stampCover')?22:8;
       if(art.pendingArtwork)item.needsArt=true;
     }
     if(badge&&!badge.hidden){item.badge=badge.children.filter(c=>!c.hidden).map(c=>c.textContent);item.ratio=el.chapterProgress||0;}

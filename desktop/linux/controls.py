@@ -764,8 +764,8 @@ class MainControls(Gtk.Overlay):
                 size=36 if c["kind"]=="media" else max(24,a-left-10)
                 self.fixed.append((c,left,7,size,36))
                 left+=size
-            if tools and tools[0].get('pickCount'):
-                widths=[self.natural(c) for c in tools]
+            if any(c.get('pickCount') or c['action']=='historyRange' for c in tools):
+                widths=[28 if c.get('role')=='symbol' else self.natural(c) for c in tools]
                 factor=min(1,(a-6)/sum(widths))
                 offset=a+len(nav)*n+2
                 for c,size in zip(tools,widths):
@@ -942,7 +942,7 @@ class MainControls(Gtk.Overlay):
                 rh=row['loginHeight']
                 if c['kind']=='label' and len(cells)==1:rh=max(rh,self.measure(c,width)[1])
                 elif 'qr' not in c:rh=max(rh,c['size']+9)
-            gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 5 if player else 9
+            gap=0 if 'number' in c or c.get('video') or login and c['kind']=='segment' else 5 if player else 16 if c.get('roomyCover') else 9
             avail=width-gap*(len(cells)-1)
             if login and c['kind']=='segment':widths=[avail//len(cells)]*len(cells)
             if t=='single':
@@ -1325,7 +1325,7 @@ def media_rects(d,w,h):
         side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 54 if d.get('channelEpisode') else 46,h)
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
-        lead+=side+12
+        lead+=side+(16 if d.get('channelEpisode') else 12)
     if d.get('destination')=='playlist':
         count=64 if len(d['lines'])>1 else 0
         d['lines'][0]['rect']=[lead,(h-44)//2,max(1,w-lead-26-count),44]

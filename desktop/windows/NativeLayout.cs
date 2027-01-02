@@ -336,8 +336,8 @@ sealed partial class Reverb
                     Fixed(c,lead,7,size,36);lead+=size;
                 }
                 var tools=header[2]!.AsArray();
-                if(tools.Count>0 && Flag(tools[0]!,"pickCount")){
-                    var sizes=tools.Select(tool=>Natural(tool!)).ToArray();
+                if(tools.Any(tool=>Flag(tool!,"pickCount") || Str(tool!,"action")=="historyRange")){
+                    var sizes=tools.Select(tool=>Str(tool!,"role")=="symbol"?28:Natural(tool!)).ToArray();
                     double factor=Math.Min(1,(double)(a-6)/sizes.Sum());
                     int offset=a+nav.Count*n+2;
                     for(int i=0;i<tools.Count;i++){
@@ -527,7 +527,7 @@ sealed partial class Reverb
                     if(Str(c,"kind")=="label" && list.Count==1)rh=Math.Max(rh,Measure(c,width));
                     else if(c["qr"]==null)rh=Math.Max(rh,Num(c,"size")+9);
                 }
-                int gap=numbered || video || login!="" && Str(c,"kind")=="segment"?0:isPlayer?5:9,avail=Math.Max(1,width-gap*(list.Count-1));
+                int gap=numbered || video || login!="" && Str(c,"kind")=="segment"?0:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
                 if(sharing && Str(c,"kind")=="check")widths[0]=Math.Min(width,Measure(c)+50);
                 if(numbered)for(int i=1;i<list.Count;i++)
@@ -644,7 +644,7 @@ sealed partial class Reverb
             int side=tile?w:Str(d,"role")=="art"?Math.Min(w,h):Math.Min(Str(d,"destination")=="playlist"?60:Flag(d,"channelEpisode")?54:46,h);
             d["image"]=new JsonArray(lead,tile?0:(h-side)/2,side,side);
             d["radius"]=Math.Min(Num(d,"radius"),side/2);
-            lead+=side+12;
+            lead+=side+(Flag(d,"channelEpisode")?16:12);
         }
         int index=0;
         foreach(var line in d["lines"]!.AsArray()){

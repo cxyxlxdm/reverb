@@ -121,10 +121,10 @@ function modal(key,...children) {
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
 }
-function confirmAction(key,fn,text=t('irreversible')) {
+function confirmAction(key,fn,text=t('irreversible'),title=t(key==='clearMusicHistory'?'clearMusicHistoryPrompt':key)) {
   const confirm=command(key,()=>{sheet.close();fn();},'danger');
   modal(key,node('p',text),row(node('span'),command('cancel',()=>sheet.close()),confirm));
-  sheet.prompt={confirm,title:t(key==='clearMusicHistory'?'clearMusicHistoryPrompt':key),message:text};
+  sheet.prompt={confirm,title,message:text};
 }
 function ask(key,fn,value='') {
   const field = node(key==='edit'?'textarea':'input');

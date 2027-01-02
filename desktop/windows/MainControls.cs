@@ -260,7 +260,7 @@ sealed partial class Reverb
                 w.AccessibleName = TextOf("label");
                 w.ForeColor = kind == "music" ? selected ? accent : Palette("muted") : ink;
                 w.BackColor = kind switch {
-                    "label" when item.GetProperty("header").GetBoolean() => toolbar,
+                    "label" or "button" or "choice" when item.GetProperty("header").GetBoolean() => toolbar,
                     "side" => Palette("sidebar"),
                     "segment" => selected ? panel : Tint(5),
                     "search" => item.TryGetProperty("inSearch",out _) ? Palette("searchFill") : panel,

@@ -89,6 +89,8 @@
       const saved=normalize(JSON.parse(JSON.stringify(state)));
       check(saved.prefs.favoritesMode==='loop'&&saved.prefs.downloadsMode==='order','independent-save');
       stop();
+      // Keep the footer exit animation out of the still images.
+      await sleep(1100);
       // Exercise the compact toolbar and its native menu dispatch without opening a popup.
       state.prefs.language='fr';localize();
       open('recent');
@@ -106,12 +108,27 @@
       call=send;
       state.prefs.language=locales[0];localize();
       open('recent');
-      range='week';refreshView();
-      check(!$('.sectionTools [data-action=erase]'),'history-no-partial-clear');
-      range='all';refreshView();
+      const chooseRange=value=>{
+        const select=tool('historyRange');
+        select.value=value;select.onchange();
+      };
+      for(const value of ['week','month']){
+        chooseRange(value);
+        check(!tool('clearMusicHistory'),'history-no-partial-clear');
+      }
+      chooseRange('all');
+      tool('clearMusicHistory').click();
+      check(sheet.prompt.title===t('clearHistoryPrompt')&&sheet.prompt.message===t('clearHistoryNote'),'history-warning');
+      sheet.close();
+      open('queue');
+      tool('clearQueue').click();
+      check(sheet.prompt.title===t('clearQueuePrompt')&&sheet.prompt.message===t('clearQueueNote'),'queue-warning');
+      sheet.close();
+      check(state.history.length===4 && state.queue.length===1,'cancel-keeps-items');
+      open('recent');
       tool('multi').click();
       $('.episode').click();
-      check(!sheet.open && !audio && $('.episodeCheck').checked && !$('.channelLink'),'row-does-not-play');
+      check(!tool('historyRange') && !tool('clearMusicHistory') && !sheet.open && !audio && $('.episodeCheck').checked && !$('.channelLink'),'row-does-not-play');
       open('favorites');
       tool('multi').click();
       check(!$('.episodeCheck').checked && tool('queueAdd').disabled,'no-shared-picks');
@@ -145,6 +162,7 @@
         const id=stage.slice(5);
         if(id==='inbox')go('inbox');else open(id);
         await wait(()=>$('.episodePlay')?.dataset.native==='media','row-play');
+        if(id==='recent')await wait(()=>tool('historyRange')?.dataset.native==='choice','history-menu');
         if(id==='downloads')check($('[data-action=eraseFile]'),'delete-download');
         if(id==='favorites')check($('[data-action=favoriteOff]'),'unfavorite');
       }
