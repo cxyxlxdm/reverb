@@ -818,3 +818,21 @@
 "暂无歌词" = "No lyrics available";
 "导入与音频同名的 LRC 文件，即可查看同步歌词。" = "Import an LRC file with the same name as the audio file to see synced lyrics.";
 "封面" = "Cover";
+
+/* Bilibili SMS */
+"短信登录" = "SMS";
+"短信验证码登录" = "Sign in by SMS";
+"手机号" = "Mobile number";
+"下一步" = "Next";
+"验证码已发送，请查收短信" = "Check your texts for the code.";
+"6 位验证码" = "6-digit code";
+"重新发送" = "Resend";
+"验证加载失败，请重试" = "Couldn’t load verification. Try again.";
+"验证已过期，请重试" = "Verification expired. Try again.";
+"获取验证失败，请重试" = "Couldn’t start verification. Try again.";
+"验证未通过，请重试" = "Verification failed. Try again.";
+"发送太频繁，请稍后再试" = "Too many requests. Try again later.";
+"B 站未确认短信发送，请稍后再试或切换扫码登录。" = "Bilibili didn’t confirm sending the SMS. Try later or scan a QR code.";
+"发送失败，请重试" = "Couldn’t send the code. Try again.";
+"验证码错误，请重试" = "Incorrect code. Try again.";
+"验证码已过期，请重新发送" = "Code expired. Request another.";
