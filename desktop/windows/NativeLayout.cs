@@ -330,19 +330,26 @@ sealed partial class Reverb
                 int n=nav.Count==1 && Str(nav[0]!,"kind")=="choice"
                     ? Math.Clamp(Natural(nav[0]!),100,220)
                     : Math.Clamp((w-440)/Math.Max(1,nav.Count),76,100);
-                int a=(w-nav.Count*n)/2;
-                for(int i=0;i<nav.Count;i++)Fixed(nav[i],a+i*n,12,n,28);
+                var tools=header[2]!.AsArray();
                 int lead=unifiedTitle?90:14;
+                int headingEnd=lead+10+header[0]!.AsArray().Sum(c=>Str(c!,"kind")=="media"?36:Measure(c!)+6);
+                int reserved=Math.Max(110,tools.Count*30+6);
+                if(nav.Count>0 && Str(nav[0]!,"kind")=="segment" && frame["scale"]!.GetValue<double>()>1){
+                    int preferred=nav.Max(c=>Measure(c!)+18);
+                    n=Math.Max(n,Math.Min(preferred,(w-headingEnd-reserved)/nav.Count));
+                }
+                int room=w-nav.Count*n;
+                int a=Math.Max(room/2,Math.Min(headingEnd,room-reserved));
+                for(int i=0;i<nav.Count;i++)Fixed(nav[i],a+i*n,12,n,28);
                 foreach(var c in header[0]!.AsArray()) {
                     // Compensate for the WinForms label's internal text inset only.
                     if (unifiedTitle && Str(c!,"kind")=="label") lead-=2;
                     int size=Str(c!,"kind")=="media"?36:Math.Max(24,a-lead-10);
                     Fixed(c,lead,7,size,36);lead+=size;
                 }
-                var tools=header[2]!.AsArray();
                 if(tools.Any(tool=>Flag(tool!,"pickCount") || Str(tool!,"action")=="historyRange")){
                     var sizes=tools.Select(tool=>Str(tool!,"role")=="symbol"?28:Natural(tool!)).ToArray();
-                    double factor=Math.Min(1,(double)(a-6)/sizes.Sum());
+                    double factor=Math.Min(1,(double)(room-a-6)/sizes.Sum());
                     int offset=a+nav.Count*n+2;
                     for(int i=0;i<tools.Count;i++){
                         int cw=(int)(sizes[i]*factor);
@@ -350,7 +357,7 @@ sealed partial class Reverb
                         offset+=cw;
                     }
                 }else{
-                    int stride=Math.Min(30,(a-6)/Math.Max(1,tools.Count));
+                    int stride=Math.Min(30,(room-a-6)/Math.Max(1,tools.Count));
                     for(int i=0;i<tools.Count;i++)Fixed(tools[i],a+nav.Count*n+2+i*stride,11,stride,30);
                 }
                 for(int i=0;i<side.Count;i++)Fixed(side[i],10,64+(int)Math.Round(i*35.5),188,35);
@@ -617,7 +624,7 @@ sealed partial class Reverb
                     if(Num(cell,"id")==Num(frame,"center"))top=y-(clip.Height-rh)/2;
                     pos+=widths[i]+gap;
                 }
-                y+=rh+(login!=""?Num(row,"loginGap"):numbered || video || isDestination?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
+                y+=rh+(login!=""?Num(row,"loginGap"):numbered || video || isDestination || note!=null?0:isPlayer?3:type=="line"?1:Flag(c,"recentHeading")?10:12);
             }
             if(loginStart>=0 && y<clip.Height) {
                 for(int i=loginStart;i<cells.Count;i++) {

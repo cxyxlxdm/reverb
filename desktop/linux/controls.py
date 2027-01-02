@@ -785,23 +785,31 @@ class MainControls(Gtk.Overlay):
             n=min(100, max(76,(w-440)//max(1,len(nav))))
             if len(nav)==1 and nav[0]['kind']=='choice':
                 n=max(100,min(220,self.natural(nav[0])))
-            a=(w-len(nav)*n)//2
+            # Keep navigation centered unless a translated heading needs the unused space on the right.
+            lead=90 if self.window_buttons else 14
+            heading_end=lead+10+sum(36 if c['kind']=='media' else self.measure(c)[0]+6 for c in heading)
+            reserved=max(110,len(tools)*30+6)
+            if nav and nav[0]['kind']=='segment' and s['scale']>1:
+                preferred=max(self.measure(c)[0]+18 for c in nav)
+                n=max(n,min(preferred,(w-heading_end-reserved)//len(nav)))
+            room=w-len(nav)*n
+            a=max(room//2,min(heading_end,room-reserved))
             for i,c in enumerate(nav):self.fixed.append((c,a+i*n,12,n,28))
-            left=90 if self.window_buttons else 14
+            left=lead
             for c in heading:
                 size=36 if c["kind"]=="media" else max(24,a-left-10)
                 self.fixed.append((c,left,7,size,36))
                 left+=size
             if any(c.get('pickCount') or c['action']=='historyRange' for c in tools):
                 widths=[28 if c.get('role')=='symbol' else self.natural(c) for c in tools]
-                factor=min(1,(a-6)/sum(widths))
+                factor=min(1,(room-a-6)/sum(widths))
                 offset=a+len(nav)*n+2
                 for c,size in zip(tools,widths):
                     cw=int(size*factor)
                     self.fixed.append((c,offset,11,cw,30))
                     offset+=cw
             else:
-                stride=min(30,(a-6)//max(1,len(tools)))
+                stride=min(30,(room-a-6)//max(1,len(tools)))
                 for i,c in enumerate(tools):self.fixed.append((c,a+len(nav)*n+2+i*stride,11,stride,30))
             for i,c in enumerate(s['side']):self.fixed.append((c,10,64+round(35.5*i),188,35))
             if s['search']:
@@ -1036,7 +1044,7 @@ class MainControls(Gtk.Overlay):
                 self.items.append((cell,left,y+(rh-ch)//2,cw,ch))
                 if cell['id']==s['center']:self.top=y-(self.vh-rh)//2
                 left+=cw+gap
-            y+=rh+(row['loginGap'] if login else 0 if 'number' in c or c.get('video') or c.get('destination') else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
+            y+=rh+(row['loginGap'] if login else 0 if 'number' in c or c.get('video') or c.get('destination') or note else 3 if player else 1 if t=='line' else 10 if c.get('recentHeading') else 12)
         if login_start is not None and y<self.vh:
             shift=(self.vh-y)//2
             self.items[login_start:]=[(c,x,cy+shift,cw,ch) for c,x,cy,cw,ch in self.items[login_start:]]
