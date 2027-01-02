@@ -49,22 +49,52 @@ function enqueue(entry,first=false) {
   else state.queue.push(entry);
   changed();
 }
+// File state follows the media, even if the row was recreated by a filter
+// or navigation while the native host was writing the temporary file.
+function updateEpisodeFile(button){
+  const media=button.dataset.media;
+  const job=jobs.get(media);
+  const file=state.downloads.find(e=>e.media===media);
+  const key=file?'eraseFile':'download';
+  button.disabled=!!job || !file && button.unavailable;
+  if(button.dataset.action!==key){
+    button.dataset.action=key;
+    button.replaceChildren(glyph(file?'check':'download'));
+  }
+  const caption=job?t('downloading')+(job.percent<0?'':' '+job.percent+'%'):
+    t(file?'fileSaved':button.unavailable?'fileUnavailable':'downloads');
+  button.title=caption;
+  button.setAttribute('aria-label',caption);
+}
+function updateTransfer(media){
+  if(view!=='detail')return;
+  for(const button of content.querySelectorAll('.episodeFile')){
+    if(button.dataset.media===media)updateEpisodeFile(button);
+  }
+}
 async function download(entry) {
   sheet.close();
   if (entry.online || isAudius(entry.media) || busy || jobs.has(entry.media) || localUri(entry) || !webUrl(entry.media) || entry.live) return;
   const owner=state;
-  jobs.set(entry.media,owner);
-  notice('downloading');
+  const job={percent:-1};
+  jobs.set(entry.media,job);
+  updateTransfer(entry.media);
+  if(view!=='detail')notice('downloading');
   try {
-    const result=JSON.parse(await call('download',entry.media));
+    const result=JSON.parse(await call('download',entry.media,percent=>{
+      // The final file is available only after length validation and rename.
+      if(jobs.get(entry.media)!==job || !Number.isInteger(percent) || percent<=job.percent || percent>=100)return;
+      job.percent=percent;
+      updateTransfer(entry.media);
+    }));
     if (owner!==state || !state.consent) return await call('delete',result.id);
     files[result.id]=result.uri;
     state.downloads.unshift({...entry,id:result.id,size:result.size});
     await save();
     if (!sheet.open && view==='library' && section==='downloads') refreshView();
-    notice('saved');
+    if(view!=='detail')notice('saved');
   } catch {notice('network');}
-  finally {jobs.delete(entry.media);}
+  finally {jobs.delete(entry.media);updateTransfer(entry.media);}
 }
 async function eraseFile(entry) {
   if (current?.media===entry.media) {remember();stop();}
@@ -306,17 +336,13 @@ function episodes(entries,parent=content,byDate=false,selection=null,initial=60)
         if(entries.shelf==='downloads')line.append(action('eraseFile','trash',()=>removeFile(e)));
       }
       if (entries.channel) {
-        const file=findEntry(state.downloads,e);
-        const saveEpisode=action(file?'eraseFile':'download',file?'check':'download',async()=>{
-          if(file)return removeFile(file);
-          saveEpisode.disabled=true;
-          await download(e);
-          if(saveEpisode.isConnected){
-            saveEpisode.disabled=false;
-            if(findEntry(state.downloads,e))refreshView();
-          }
+        const saveEpisode=action('download','download',()=>{
+          const file=findEntry(state.downloads,e);
+          return file?removeFile(file):download(e);
         });
-        saveEpisode.disabled=jobs.has(e.media)||!!e.online||!!e.live||!webUrl(e.media)||siteTrack(e)||isAudius(e.media);
+        saveEpisode.dataset.media=e.media;
+        saveEpisode.unavailable=!!(e.online||e.live||!webUrl(e.media)||siteTrack(e)||isAudius(e.media));
+        updateEpisodeFile(saveEpisode);
         saveEpisode.classList.add('episodeFile');
         line.append(saveEpisode);
       }else if(!entries.roomy) line.append(action('favorites','heart',()=>toggleFavorite(e),!!findEntry(state.favorites,e)),

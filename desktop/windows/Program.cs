@@ -246,7 +246,7 @@ sealed partial class Reverb : ReverbWindow
                     value = ReadBackup(data);
                     break;
                 case "download" when consent:
-                    value = JsonSerializer.Serialize(await StoreAudio(data, false));
+                    value = JsonSerializer.Serialize(await StoreAudio(data, false, progress => Post(new { id, progress })));
                     break;
                 case "music" when consent:
                     value = await ImportAudio();

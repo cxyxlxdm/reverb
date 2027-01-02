@@ -84,7 +84,7 @@ def media_file(name):
     return MEDIA / name
 
 
-def store_audio(source, local=False):
+def store_audio(source, local=False, progress=None):
     suffix = Path(source if local else urlsplit(source).path).suffix.lower()
     if not local:
         check_url(source)
@@ -98,10 +98,17 @@ def store_audio(source, local=False):
         with closing(stream), tmp.open("xb") as out:
             if not local and stream.headers.get_content_type().startswith(("text/", "image/")):
                 raise ValueError("not audio")
+            length = int(stream.headers.get("Content-Length") or 0) if not local else 0
+            last = -1
             while chunk := stream.read(128 * 1024):
                 out.write(chunk)
                 if out.tell() > 1024**3:
                     raise ValueError("audio too large")
+                if length > 0 and progress:
+                    percent = min(99, out.tell() * 100 // length)
+                    if percent > last:
+                        progress(percent)
+                        last = percent
             if not out.tell() or (not local and stream.headers.get("Content-Length") and
                                   out.tell() != int(stream.headers["Content-Length"])):
                 raise ValueError("partial audio")
@@ -584,7 +591,8 @@ class Reverb:
             if op in ("stationHead", "feed", "download", "music", "cast", "catalog"):
                 if op == "music":
                     data = self.choose(Gtk.FileChooserAction.OPEN)
-                work = {"stationHead": station_head, "catalog": lambda payload: provider.catalog(payload, self.accounts), "cast": renderer.cast, "feed": fetch, "download": lambda u: json.dumps(store_audio(u)), "music": import_audio}
+                work = {"stationHead": station_head, "catalog": lambda payload: provider.catalog(payload, self.accounts), "cast": renderer.cast, "feed": fetch, "download": lambda u: json.dumps(store_audio(
+                    u, progress=lambda p: self.post(dict(id=ident, progress=p)))), "music": import_audio}
                 self.pool.submit(work[op], data).add_done_callback(lambda job: GLib.idle_add(
                     self.reply, ident, None if job.exception() else job.result()))
                 return

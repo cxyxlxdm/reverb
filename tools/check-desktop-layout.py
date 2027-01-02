@@ -513,6 +513,14 @@ def measure(image, key):
             raise ValueError('missing channel episodes')
         y, bottom = rows[0]
         col = next(a for a, b in spans(ink[y+25]) if a < probe < b)
+        if not picking:
+            # Include the light play disk, not just the inner triangle.
+            origin = w-206
+            band = np.abs(image[y+6:bottom-6, origin:w-24]-image[3, 11]).max(axis=2)>13
+            controls = [(a, b) for a, b in spans(band.any(axis=0)) if b-a > 3]
+            if len(controls) != 2:
+                raise ValueError('missing channel play or download control')
+            result.update(playCenter=origin+sum(controls[0])/2, downloadCenter=origin+sum(controls[1])/2)
         return dict(result, heading=top(226, y-10, edge, edge+40),
                     firstLeft=col, firstTop=y, rowPitch=rows[1][0]-y)
     if key.startswith('list-'):

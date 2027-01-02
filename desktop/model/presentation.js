@@ -289,6 +289,7 @@ function describe(el,kind){
   if(has('queueTitle')){item.wrap=true;item.queueLines=has('queueNext')?3:2;}
   if(has('channelEpisode')){
     item.channelEpisode=true;
+    if(view==='detail')item.detailEpisode=true;
     if(el.parentNode.querySelector('.episodeCheck'))item.episodePick=true;
     icon=null;
   }
@@ -296,6 +297,7 @@ function describe(el,kind){
   if(has('listeningIcon')){item.listeningIcon=true;item.muted=true;}
   if(has('channelTime')){item.size=Math.round(12*scale);item.muted=true;}
   if(has('episodePlay')||has('noteJump'))item.episodePlay=true;
+  if(has('episodePlay') && view==='detail')item.channelPlay=true;
   if(has('noteJump'))item.noteJump=true;
   if(el.closest('.clipBody')){item.centered=true;item.wrap=true;}
   if(el.closest('.replaySheet')&&tag==='H2'&&!el.closest('.clipBody'))item.size=Math.round(13*scale);
@@ -505,7 +507,16 @@ function describe(el,kind){
         item.strokes=item.savedStation?[[7,12,11,16,17,8]]:[circlePath(12,12,9),...symbols.plus];
         item.weight=1.6;
       }
-      if(has('episodeFile'))item.strokes=icon==='download'?sidebarSymbols.download:[circlePath(12,12,10),symbols.check[0]];
+      if(has('episodeFile')){
+        const job=jobs.get(el.dataset.media);
+        if(job){
+          item.transfer=job.percent;
+          item.spinning=job.percent<0 && !reducedMotion.matches;
+        }
+        item.episodeFile=true;
+        item.savedEpisode=icon==='check';
+        item.strokes=item.savedEpisode?[symbols.check[0]]:[circlePath(12,12,11),[12,6,12,18],[7,13,12,18,17,13]];
+      }
       if(el.id==='lineup')item.count=text;
     }
   }else if(tag==='SELECT')Object.assign(item,{kind:'choice',text:el.children[el.selectedIndex]?.textContent||'',value:el.selectedIndex,options:el.children.map(c=>c.textContent)});
@@ -957,7 +968,7 @@ async function fetchCover(el){
     try{if(await call('cover',url)){art.dataset.art=url;invalidate();return;}}catch{}
   }
 }
-function receive({id,value,control,preference,viewport,mounted}){
+function receive({id,value,progress,control,preference,viewport,mounted}){
   if(mounted){
     for(const [key,kind] of mounted){const el=bound.get(key);if(el)el.dataset.native=kind;}
     return;
@@ -970,6 +981,7 @@ function receive({id,value,control,preference,viewport,mounted}){
   if(preference)return preferenceEvent(preference);
   if(!control){
     const req=pending.get(id);
+    if(progress!==undefined){req?.onProgress?.(progress);return;}
     if(req){pending.delete(id);value===null?req.reject(Error('network')):req.resolve(value);}
     return;
   }

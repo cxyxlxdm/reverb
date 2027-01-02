@@ -906,6 +906,7 @@ class MainControls(Gtk.Overlay):
         k=c['kind']
         if c.get('categoryMenu'):return self.measure(c)[0]+28
         if c.get('previewToggle'):return 44
+        if c.get('episodeFile'):return 28
         if c.get('episodeCheck'):return 42
         if c.get('queueCover'):return 44
         if c.get('roomyCover'):return 54
@@ -1529,7 +1530,7 @@ class MainControls(Gtk.Overlay):
                 rh=row['loginHeight']
                 if c['kind']=='label' and len(cells)==1:rh=max(rh,self.measure(c,width)[1])
                 elif 'qr' not in c:rh=max(rh,c['size']+9)
-            gap=0 if c.get("episodeCheck") or 'number' in c or c.get('video') or login and c['kind']=='segment' else 12 if manual or note else 5 if player else 16 if c.get('roomyCover') else 9
+            gap=0 if c.get("episodeCheck") or 'number' in c or c.get('video') or login and c['kind']=='segment' else 12 if manual or note or cells[-1].get('episodeFile') else 5 if player else 16 if c.get('roomyCover') else 9
             avail=width-gap*(len(cells)-1)
             if c.get("video") and s.get("videoResults"):avail-=1
             if login and c['kind']=='segment':widths=self.picker_widths(cells,avail)
@@ -2034,6 +2035,7 @@ def media_rects(d,w,h):
         if d.get('fitStep'):x,side=(w-12)//2,12
         if d.get('guideCard'):x,side=14,22
         if d.get('fitEntry'):x,side=11,16
+        if d.get('episodeFile'):x,side=(w-20)//2,20
         if d.get('stationAction'):x,side=6,16
         if d.get('replayEntry'):x,side=0,16
         if d.get('noteJump'):x,side=(w-15)//2,15

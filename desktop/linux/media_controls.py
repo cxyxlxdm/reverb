@@ -161,7 +161,7 @@ class MediaCell(Gtk.Button):
         t = min(1, max(0, (clock.get_frame_time()-self.hover_start)/180000))
         self.hover = self.hover_goal + (self.hover_from-self.hover_goal)*(1-t)**3
         widget.queue_draw()
-        if t < 1:
+        if t < 1 or self.item.get('spinning'):
             return True
         self.hover_tick = 0
         return False
@@ -176,6 +176,9 @@ class MediaCell(Gtk.Button):
             self.leave_track()
             self.set_tooltip_text(None)
         self.item = item
+        if item.get('episodeFile'):self.set_tooltip_text(item['label'])
+        if item.get('spinning') and not self.hover_tick:
+            self.hover_tick=self.add_tick_callback(self.hover_frame)
         self.colors = colors
         self.queue_draw()
 
@@ -535,7 +538,7 @@ class MediaCell(Gtk.Button):
             color('accent' if d['selected'] else 'ink',.13 if d['selected'] else .07)
             rounded(cr,0,0,w,h,7)
             cr.fill()
-        if 'order' not in d and not d.get('note') and not d.get('queueEpisode') and (d['picked'] or self.hover and not d.get('episodePick') and role != 'tile' and not d['passive'] and not d.get('fitChoice') or role == 'action'):
+        if 'order' not in d and not d.get('note') and not d.get('queueEpisode') and (d['picked'] or self.hover and not d.get('detailEpisode') and not d.get('episodePick') and role != 'tile' and not d['passive'] and not d.get('fitChoice') or role == 'action'):
             primary = d.get('primary')
             bg = 'fill' if primary else 'accent' if d['picked'] or role == 'action' else 'ink'
             color(bg, 1 if primary else .11 if d.get('episodePick') else .12 if d['picked'] else .06 if role=='action' else .06*self.hover)
@@ -640,6 +643,17 @@ class MediaCell(Gtk.Button):
                 cr.line_to(w-13,h/2+2)
                 cr.line_to(w-10,h/2-1)
                 cr.stroke()
+            if 'transfer' in d:
+                percent=d['transfer']
+                start=2*pi*(GLib.get_monotonic_time()%1000000)/1000000 if d.get('spinning') else -pi/2
+                cr.set_line_width(2)
+                color('muted',.25)
+                cr.arc(w/2,h/2,8,0,2*pi)
+                cr.stroke()
+                color('accent')
+                cr.arc(w/2,h/2,8,start,start+2*pi*(.3 if percent<0 else percent/100))
+                cr.stroke()
+                return False
             if d.get('episodePlay'):
                 color('ink',.10)
                 cr.arc(w/2,h/2,14 if d.get('noteJump') else 15,0,2*pi)
@@ -647,6 +661,12 @@ class MediaCell(Gtk.Button):
             color('white' if d.get('big') or role=='genre' or role=='sidebar' and d['selected'] else
                   'accent' if part=='time' or d.get('guideCard') or role in ('sidebar','source','scan') or d.get('destination')=='personal' or d['selected'] or d['current'] else
                   'muted' if d.get('muted') or role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
+            if d.get('episodeFile') and d['disabled']:color('muted',.4)
+            if d.get('savedEpisode'):
+                color('accent')
+                cr.arc(w/2,h/2,9,0,2*pi)
+                cr.fill()
+                color('paper')
             if d.get('symbolColor'):color(d['symbolColor'])
             cr.save()
             if d.get('fitStep'):

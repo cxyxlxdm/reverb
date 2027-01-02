@@ -11,10 +11,10 @@ const matchMedia=()=>({matches:systemDark,addEventListener(){}});
 let systemDark=false;
 function addEventListener(name,fn){listeners.set(name,fn);}
 function send(data){process.stdout.write(JSON.stringify(data)+'\n');}
-function call(op,data=''){
+function call(op,data='',onProgress){
   return new Promise((resolve,reject)=>{
     const id=++requestId;
-    pending.set(id,{resolve,reject});
+    pending.set(id,{resolve,reject,onProgress});
     send({op,data,id});
   });
 }

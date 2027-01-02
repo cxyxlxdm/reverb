@@ -333,7 +333,7 @@ sealed partial class Reverb
         int slot=Math.Max(73,list.Max(cell=>Measure(cell!))+20);
         Array.Fill(widths,Math.Min(slot,available/list.Count));
     }
-    int Natural(JsonNode c) => Flag(c,"categoryMenu")?Measure(c)+28:Flag(c,"previewToggle")?44:Flag(c,"episodeCheck")?42:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(50,Measure(c)+18):
+    int Natural(JsonNode c) => Flag(c,"categoryMenu")?Measure(c)+28:Flag(c,"previewToggle")?44:Flag(c,"episodeFile")?28:Flag(c,"episodeCheck")?42:Flag(c,"queueCover")?44:Flag(c,"roomyCover")?54:Str(c,"action") is "smsSubmit" or "smsResend"?Math.Max(50,Measure(c)+18):
         Str(c,"role") is "source" or "scan"?Measure(c)+24:Flag(c,"big")?54:Str(c,"kind") switch {
         "media"=>Str(c,"role")=="symbol"?36:Str(c,"role")=="art"?52:160, "range" or "search"=>152,
         _=>Math.Clamp(Measure(c)+(Str(c,"kind")=="choice"?40:20),32,230)
@@ -578,16 +578,16 @@ sealed partial class Reverb
                     var button=list[^1]!;
                     int bh=Math.Max(24,Num(button,"size")+11), bw=Math.Min(width,Math.Max(50,Measure(button)+17));
                     int mid=y+(280-bh-14)/2;
-                    if(list.Count==3)cells.Add((list[0]!,new(x,mid-36,width,46),false));
+                    if(list.Count==3)cells.Add((list[0]!,new(x,mid-35,width,46),false));
                     int cy=mid+(list.Count==3?25:0);
-                    cells.Add((label,new(x,cy-5,width,24),false));
+                    cells.Add((label,new(x,cy-6,width,24),false));
                     cells.Add((button,new(x+(width-bw)/2,y+280-bh,bw,bh),false));
                     y+=280;
                     continue;
                 }
                 if(type=="channelHeading"){
                     int headingHeight=Math.Max(19,Num(list[0]!,"size")+4);
-                    cells.Add((list[0]!,new(x,y,width-34,headingHeight),false));
+                    cells.Add((list[0]!,new(x,y-1,width-34,headingHeight),false));
                     cells.Add((list[1]!,new(x+width-32,y,32,headingHeight),false));
                     y+=headingHeight+8;
                     continue;
@@ -734,8 +734,8 @@ sealed partial class Reverb
                 if(type=="channel") {
                     int episodes=rows.Count(r=>r!["cells"]!.AsArray().Any(i=>Flag(i!,"channelEpisode")));
                     if(259+86*episodes+28>clip.Height){
-                        width=Math.Max(1,Math.Min(1080,w-leftWidth-64-16));
-                        x=(w+leftWidth-width-16)/2;
+                        width=Math.Max(1,Math.Min(1080,w-leftWidth-64-17));
+                        x=(w+leftWidth-width-17)/2;
                     }
                     int artSide=Math.Min(180,width/3), startY=y;
                     int infoX=x+artSide+28, infoWidth=width-artSide-28;
@@ -745,7 +745,9 @@ sealed partial class Reverb
                         if(index==2 && Str(line,"text")=="")continue;
                         int pitch=Num(line,"size")+(index==1?5:4);
                         int linesHeight=Math.Min(Measure(line)>infoWidth?Math.Max(pitch,Measure(line,infoWidth)):pitch,pitch*(index==1?3:2));
-                        cells.Add((line,new(infoX,y,infoWidth,linesHeight),false));
+                        // Rich Edit starts at the top inset, while a native Label
+                        // vertically centres the author in its line box.
+                        cells.Add((line,new(infoX,y+(index==1?4:-1),infoWidth,linesHeight),false));
                         y+=linesHeight+12;
                     }
                     y+=4;
@@ -772,7 +774,7 @@ sealed partial class Reverb
                         int size=Num(list[index]!,"size");
                         bool description=Flag(list[index]!,"channelDescription");
                         int linesHeight=description?Math.Clamp(Measure(list[index]!,span),size+3,(size+3)*5):size+2;
-                        cells.Add((list[index]!,new(infoX+(description?0:23),y,span,linesHeight),false));
+                        cells.Add((list[index]!,new(infoX+(description?0:23),y+(description?3:-1),span,linesHeight),false));
                         y+=linesHeight+12;
                     }
                     y=Math.Max(startY+artSide,y-12)+28+(list.Any(cell=>Flag(cell!,"channelDescription"))?1:0);
@@ -1022,7 +1024,7 @@ sealed partial class Reverb
                     if(Str(c,"kind")=="label" && list.Count==1)rh=Math.Max(rh,Measure(c,width));
                     else if(c["qr"]==null)rh=Math.Max(rh,Num(c,"size")+9);
                 }
-                int gap=Flag(c,"episodeCheck") || numbered || video || login!="" && Str(c,"kind")=="segment"?0:queueRow||note!=null?12:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
+                int gap=Flag(c,"episodeCheck") || numbered || video || login!="" && Str(c,"kind")=="segment"?0:queueRow||note!=null||Flag(list[^1]!,"episodeFile")?12:isPlayer?5:Flag(c,"roomyCover")?16:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
                 if(Flag(c,"cloudTitle") && widths.Length==2)widths[1]=Math.Max(50,widths[1]-5);
                 if(note!=null && list.Count>=3){widths[^2]=28;widths[^1]=16;}
@@ -1204,7 +1206,7 @@ sealed partial class Reverb
         bool tile=Str(d,"role")=="tile";
         int lead=0;
         if(d["strokes"]!=null){
-            int size=Flag(d,"listeningIcon")?15:Flag(d,"blankSymbol")?46:Flag(d,"big")?32:Flag(d,"trackAction")?15:19;
+            int size=Flag(d,"episodeFile")?20:Flag(d,"listeningIcon")?15:Flag(d,"blankSymbol")?46:Flag(d,"big")?32:Flag(d,"trackAction")?15:19;
             int x=Str(d,"role")=="row"||d["count"]!=null?4:(w-size)/2;
             if(Str(d,"role")=="genre"){x=w-39;size=22;}
             if(Str(d,"role")=="disclosure"){x=w-16;size=16;}

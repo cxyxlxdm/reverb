@@ -1011,7 +1011,7 @@ if __name__ == "__main__":
         # start a real catalog refresh before the mock transport is mounted.
         baseline = library.read_bytes()
         try:
-            for stage in ("discover-guide", "discover-resume", "discover-history", "discover-results", "discover-order", "channel-empty", "channel-unavailable"):
+            for stage in ("discover-guide", "discover-resume", "discover-history", "discover-results", "discover-order", "channel-empty", "channel-unavailable", "channel-transfers"):
                 library.write_text(json.dumps(dict(consent=1, feeds=[], history=[], prefs=dict(onlineCatalog=False))), encoding="utf8")
                 test = checks.replace("INTERACTION_STAGE", stage)
                 (app / "ui/model.cjs").write_text(original + "\n" + catalog + "\n" + test, encoding="utf8")

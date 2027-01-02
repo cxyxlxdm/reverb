@@ -14,7 +14,7 @@ sealed partial class Reverb
         return Path.Combine(Media, id);
     }
 
-    async Task<object> StoreAudio(string source, bool local)
+    async Task<object> StoreAudio(string source, bool local, Action<int>? progress = null)
     {
         var url = local ? null : new Uri(source);
         if (url != null && (url.Scheme is not ("https" or "http") || url.UserInfo.Length != 0))
@@ -32,11 +32,15 @@ sealed partial class Reverb
         try {
             await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 131072, true)) {
                 var buffer = new byte[131072];
-                int count;
+                int count, last = -1;
                 while ((count = await input.ReadAsync(buffer, timeout.Token)) > 0) {
                     size += count;
                     if (size > 1L << 30) throw new InvalidDataException();
                     await output.WriteAsync(buffer.AsMemory(0, count), timeout.Token);
+                    if (progress != null && response?.Content.Headers.ContentLength is long length && length > 0) {
+                        int percent = (int)Math.Min(99, size * 100 / length);
+                        if (percent > last) progress(last = percent);
+                    }
                 }
             }
             if (size == 0 || (response?.Content.Headers.ContentLength is long expected && size != expected))

@@ -15,9 +15,9 @@
   const clock=pcmOutput();
   const url = 'http://127.0.0.1:PORT/feed.xml';
   const send=call;
-  call=async(op,data)=>{
+  call=async(op,data,progress)=>{
     if(headless&&op==='playback'&&JSON.parse(data).id!==300)return clock.send(JSON.parse(data));
-    try {return await send(op,data);}
+    try {return await send(op,data,progress);}
     catch {
       const cmd=op==='peer'?JSON.parse(data).op:['website','playback'].includes(op)?JSON.parse(data).cmd:'';
       throw Error(op+'-'+cmd+'-'+document.title.slice(0,35));
@@ -394,7 +394,10 @@
       go('discover');
       await subscribe(url);
       check(state.feeds[0].source === url && state.feeds.length === 1,'refresh');
-      const offline = JSON.parse(await call('download', url.replace('feed.xml','audio.wav')));
+      const percentages=[];
+      const offline = JSON.parse(await call('download', url.replace('feed.xml','audio.wav'),p=>percentages.push(p)));
+      check(percentages.length>1 && percentages.at(-1)===99 &&
+        percentages.every((p,i)=>Number.isInteger(p) && p>=0 && (!i || p>percentages[i-1])),'download-progress');
       check(offline.size > 1000 && JSON.parse(await call('files'))[offline.id] === offline.uri,'download');
       check(await call('delete','../library-v1.json').then(() => false, () => true),'delete-boundary');
       document.title='TEST-WAIT-offline-tools';

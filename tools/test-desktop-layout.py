@@ -32,6 +32,25 @@ class LayoutChecks(unittest.TestCase):
         m = layout['measure'](pic, 'channel-pick')
         self.assertEqual((m['heading'], m['firstLeft'], m['rowPitch']), (236, 72, 86))
 
+    def test_channel_row_controls_move_independently(self):
+        pic = np.full((554, 994, 3), 240, dtype=np.int16)
+        pic[24:204, 32:212] = 32
+        for y in (28, 69, 145, 179):
+            pic[y:y+13, 240:342] = 90
+        pic[236:251, 32:62] = 32
+        pic[276:330, 32:86] = 32
+        pic[362:416, 32:86] = 32
+        pic[288:318, 872:902] = 219
+        pic[293:313, 921:941] = 112
+        before = layout['measure'](pic, 'channel-detail')
+        self.assertEqual((before['playCenter'], before['downloadCenter']), (887, 931))
+        pic[293:313, 921:941] = 240
+        with self.assertRaises(ValueError):
+            layout['measure'](pic, 'channel-detail')
+        pic[293:313, 925:945] = 112
+        after = layout['measure'](pic, 'channel-detail')
+        self.assertEqual((after['playCenter'], after['downloadCenter']), (887, 935))
+
     def test_bili_qr_and_sms_code_have_distinct_content(self):
         panel = np.full((440, 420, 3), 255, dtype=np.int16)
         panel[18:30, 16:110] = 34

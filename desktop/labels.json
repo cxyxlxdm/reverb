@@ -212,6 +212,8 @@
   "download": "离线下载",
   "eraseFile": "删除下载",
   "downloading": "下载中",
+  "fileSaved": "已下载 · 点击删除",
+  "fileUnavailable": "下载不可用",
   "save": "保存",
   "delete": "删除",
   "emptyQueue": "播放队列为空",

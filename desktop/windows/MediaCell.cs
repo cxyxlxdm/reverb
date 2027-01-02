@@ -99,7 +99,7 @@ sealed partial class Reverb
                 float t=Math.Min(1,(Environment.TickCount64-hoverStart)/180f);
                 float target=hover ? 1 : 0;
                 highlight=target+(highlightFrom-target)*MathF.Pow(1-t,3);
-                if (t>=1) hoverTimer.Stop();
+                if (t>=1 && !Flag("spinning")) hoverTimer.Stop();
                 Invalidate();
             };
             FlatStyle = FlatStyle.Flat;
@@ -125,6 +125,11 @@ sealed partial class Reverb
             }
             item = data.Clone();
             role = S("role");
+            if(Flag("spinning"))hoverTimer.Start();
+            if(Flag("episodeFile")){
+                markTip??=new ToolTip();
+                if(markTip.GetToolTip(this)!=S("label"))markTip.SetToolTip(this,S("label"));
+            }
             AllowDrop=Flag("queueEpisode")||Flag("categoryItem");
             ink = foreground; accent = tint; solid = fill; muted = secondary; selection=selectedBackground;
             BackColor = background;
@@ -543,7 +548,7 @@ sealed partial class Reverb
                 using var fillFit=new SolidBrush(Flag("selected")?Color.FromArgb(33,accent):Color.FromArgb(18,ink));
                 g.FillPath(fillFit,capsuleFit);
             }
-            if (!Flag("note") && !Flag("queueEpisode") && (highlight>0 && !Flag("episodePick") && role!="tile" && !Flag("passive") && !Flag("fitChoice") || Flag("picked") || role=="action")) {
+            if (!Flag("note") && !Flag("queueEpisode") && (highlight>0 && !Flag("detailEpisode") && !Flag("episodePick") && role!="tile" && !Flag("passive") && !Flag("fitChoice") || Flag("picked") || role=="action")) {
                 using var path=Flag("episodePick")?Round(-10,2,w+10,h-4,10):Round(0,1,w,h-2,10);
                 using var bg=new SolidBrush(Color.FromArgb(Flag("primary")?255:Flag("episodePick")?28:Flag("picked")?30:role=="action"?15:(int)(15*highlight),
                     Flag("primary") ? solid : Flag("picked") || role=="action" ? accent : ink));
@@ -735,6 +740,17 @@ sealed partial class Reverb
                     g.FillPath(background,shape);
                     g.DrawLines(chevron,new Point[]{new(w-16,h/2-1),new(w-13,h/2+2),new(w-10,h/2-1)});
                 }
+                if(item.TryGetProperty("transfer",out var transfer)){
+                    int percent=transfer.GetInt32();
+                    float start=Flag("spinning")?Environment.TickCount64%1000*.36f:-90;
+                    using var rail=new Pen(Color.FromArgb(64,muted),2);
+                    using var arc=new Pen(accent,2);
+                    var circle=new RectangleF(w/2f-8,h/2f-8,16,16);
+                    g.DrawEllipse(rail,circle);
+                    g.DrawArc(arc,circle,start,percent<0?108:percent*3.6f);
+                    return;
+                }
+                if(Flag("episodeFile") || Flag("channelPlay"))g.PixelOffsetMode=PixelOffsetMode.Half;
                 if(Flag("episodePlay")) {
                     using var disk=new SolidBrush(Color.FromArgb(26,ink));
                     int diameter=Flag("noteJump")?28:30;
@@ -743,6 +759,12 @@ sealed partial class Reverb
                 var color=Flag("big") || role=="genre" || role=="sidebar" && Flag("selected") ? Color.White :
                     part=="time" || Flag("guideCard") || role=="source" || role=="scan" || role=="sidebar" || destination && S("destination")=="personal" || Flag("selected") || Flag("current") ? accent :
                     Flag("muted") || role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
+                if(Flag("episodeFile") && !Enabled)color=Color.FromArgb(102,muted);
+                if(Flag("savedEpisode")){
+                    using var disk=new SolidBrush(accent);
+                    g.FillEllipse(disk,w/2f-9,h/2f-9,18,18);
+                    color=BackColor;
+                }
                 if(item.TryGetProperty("symbolColor",out var stroke))color=ColorTranslator.FromHtml(stroke.GetString()!);
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };

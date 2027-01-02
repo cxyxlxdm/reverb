@@ -24,7 +24,8 @@
     }
     let sent=0,attempts=0,hold=false,held;
 
-    call=async(op,data)=>{
+    let transfer;
+    call=async(op,data,progress)=>{
       if(op==='website' && JSON.parse(data).cmd==='saved')return 'no';
       if(op==='login'){
         const {cmd,url,code,tel,challenge,validate}=JSON.parse(data);
@@ -43,8 +44,10 @@
         if(cmd==='begin')return 'https://example.invalid/preview/'+(++refreshes);
         if(cmd==='poll')return 'waiting';
       }
-      if(stage==='channel-detail' && op==='download' && data==='https://example.invalid/0.wav')
+      if(stage==='channel-detail' && op==='download' && data==='https://example.invalid/0.wav'){
+        await new Promise((resolve,reject)=>{transfer={progress,resolve,reject};});
         return JSON.stringify({id:'episode-test',size:30,uri:'file:///episode-test'});
+      }
       if(stage==='channel-detail' && op==='delete' && data==='episode-test')return 'ok';
       if(op==='catalog')return JSON.stringify(sampleCatalog(JSON.parse(data)));
       if(['website','feed','browser','login','playback','cover','download'].includes(op))throw Error('offline-only');
@@ -579,6 +582,22 @@
         if(id==='downloads')check($('[data-action=eraseFile]'),'delete-download');
         if(id==='favorites')check($('[data-action=favoriteOff]'),'unfavorite');
       }
+    }else if(stage==='channel-transfers'){
+      const feed={source:'https://example.invalid/feed',title:'余音手记',author:'余音编辑部',
+        episodes:['清晨的街道','听一场雨','山谷里的回声','夜晚的风'].map((title,i)=>({
+          title,media:'https://example.invalid/'+i+'.wav',live:i===3,duration:1080+i*300,date:Date.UTC(2026,7,25-i*7)}))};
+      const [first,second,third]=feedEntries(feed);
+      state.feeds=[feed];
+      state.downloads=[{...third,id:'episode-test'}];
+      current=null;updateControls();
+      jobs.set(first.media,{percent:62});
+      jobs.set(second.media,{percent:-1});
+      showFeed(feed);
+      const buttons=Array.from(document.querySelectorAll('.episodeFile'));
+      await wait(()=>buttons.length===4 && buttons.every(b=>b.dataset.native==='media'),'transfer-buttons');
+      check(buttons.map(b=>b.disabled?1:0).join('')==='1101','transfer-disabled');
+      check(buttons[0].title.includes('62%') && buttons[1].title===t('downloading') &&
+        buttons[2].title===t('fileSaved') && buttons[3].title===t('fileUnavailable'),'transfer-labels');
     }else if(stage==='channel-empty'||stage==='channel-unavailable'){
       const source='https://example.invalid/empty';
       const show={source,title:'余音手记',author:'余音编辑部'};
@@ -656,7 +675,24 @@
       check(document.querySelectorAll('.episode').length===4 && field.hidden,'channel-reset');
       check($('.episodePlay') && $('.episodeFile').dataset.action==='download','channel-actions');
       $('.episodeFile').click();
+      await wait(()=>transfer && $('.episodeFile').disabled,'unknown-length');
+      check(describe($('.episodeFile')).transfer===-1,'episode-wait-length');
+      transfer.progress(40);
+      transfer.progress(20);
+      transfer.progress(100);
+      check(describe($('.episodeFile')).transfer===40 && $('.episodeFile').title.includes('40%'),'episode-progress');
+      transfer.reject(Error('partial'));
+      await wait(()=>!$('.episodeFile').disabled,'episode-retry');
+      check(!state.downloads.length && $('.episodeFile').dataset.action==='download','episode-partial');
+      transfer=null;
+      $('.episodeFile').click();
+      await wait(()=>transfer,'episode-restart');
+      transfer.progress(62);
+      showFeed(feed);
+      check($('.episodeFile').disabled && describe($('.episodeFile')).transfer===62,'episode-progress-remount');
+      transfer.resolve();
       await wait(()=>$('.episodeFile')?.dataset.action==='eraseFile','episode-downloaded');
+      check(!$('.episodeFile').disabled && describe($('.episodeFile')).savedEpisode,'episode-ready');
       $('.episodeFile').click();
       check(sheet.open && sheet.prompt && state.downloads.length===1,'episode-confirm');
       receive({control:{id:sheet.prompt.confirm.key,event:'prompt',value:null}});
