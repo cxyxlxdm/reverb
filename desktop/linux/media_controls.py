@@ -250,7 +250,7 @@ class MediaCell(Gtk.Button):
                 attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
                 layout.set_attributes(attrs)
             layout.set_width(width*Pango.SCALE)
-            layout.set_height(-2 if (d.get("channelEpisode") or d.get("video") or d.get("fitChoice") or d.get("note") or d.get("stamp") or d.get("queueEpisode") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
+            layout.set_height(-2 if (d.get("channelEpisode") or d.get("video") or d.get("fitChoice") or d.get("note") or d.get("stamp") or d.get("queueEpisode") or d.get("destination") in ("personal","playlist") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
             layout.set_ellipsize(Pango.EllipsizeMode.END)
             if right:
@@ -328,6 +328,10 @@ class MediaCell(Gtk.Button):
             color('fill')
             cr.arc(w/2,h/2,min(w,h)/2-1,0,2*pi)
             cr.fill()
+        if d.get('fitStep'):
+            color('ink',.08)
+            rounded(cr,0,0,w,h,4)
+            cr.fill()
         if d.get('fitEntry'):
             color('accent' if d['selected'] else 'ink',.13 if d['selected'] else .07)
             rounded(cr,0,0,w,h,7)
@@ -385,10 +389,11 @@ class MediaCell(Gtk.Button):
             self.paint_cover(cr, d, color, text)
         if d.get('destination'):
             color('muted',.75)
-            cr.set_line_width(1.6)
-            cr.move_to(w-12,h/2-5)
-            cr.line_to(w-7,h/2)
-            cr.line_to(w-12,h/2+5)
+            inset=8 if d.get('discovery') else 12
+            cr.set_line_width(1.2 if d.get('discovery') else 1.6)
+            cr.move_to(w-inset,h/2-5)
+            cr.line_to(w-inset+5,h/2)
+            cr.line_to(w-inset,h/2+5)
             cr.stroke()
         if 'listenRatio' in d:
             fill=max(6,w*d['listenRatio'])

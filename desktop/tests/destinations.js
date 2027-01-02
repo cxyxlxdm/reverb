@@ -37,6 +37,7 @@
         if(key==='mine'){
           const lists=sampleCatalog({op:'recommendedLists',fields:{}}).result;
           lists[0].specialType=5;lists[0].name='我喜欢的音乐';lists[2].subscribed=true;
+          lists.push({id:606,name:'晨间收听与傍晚散步'.repeat(10)});
           return JSON.stringify({code:200,playlist:lists});
         }
         if(key==='myCollection'){
@@ -107,6 +108,7 @@
       $('#tools [data-action=cloudPlaylists]').click();
       await ready();
       check($('.episode').dataset.destination==='personal' && page().items[2].subscribed,'personal');
+      check(page().items[3].title.length>64 && document.querySelectorAll('.episode').length===4,'long-title');
       $('.episode').click();await ready();
       check(content.textContent.includes(t('trackLimit')),'limit');
       action('goBack').click();

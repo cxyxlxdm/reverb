@@ -72,7 +72,10 @@
       const choices=()=>sheet.querySelectorAll('.fitChoice');
       await wait(()=>slider.dataset.native==='range'&&offline.dataset.native==='check','controls');
       check(choices().length===5,'initial');
-      tool('fitLess').click();
+      const controls=rows(sheet.querySelector('.fitStepper'))[0];
+      check(controls.cells[3].fitStep==='up' && controls.cells[4].fitStep==='down' &&
+        controls.cells[3].kind==='media' && controls.cells[3].label.includes('1'),'stepper');
+      receive({control:{id:tool('fitLess').key,event:'click'}});
       check(choices().length===4,'less');
       tool('fitMore').click();
       slider.value=179;slider.emit('change');

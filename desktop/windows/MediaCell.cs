@@ -58,6 +58,7 @@ sealed partial class Reverb
     // capture and accessibility. Only visible cells have native window handles.
     sealed class MediaCell : Button
     {
+        readonly TitleMetrics titleMetrics=new();
         JsonElement item;
         Color ink, accent, solid, muted, selection;
         string role = "", imageKey = "";
@@ -255,7 +256,7 @@ sealed partial class Reverb
             }
             g.TranslateTransform(-clipLeft,-N("offset"));
             bool titleFocus=role=="row" && Flag("bar") && Focused && ShowFocusCues;
-            void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false,bool underline=false,bool right=false)
+            void Caption(string text,Rectangle rect,int size,Color color,bool bold=false,bool center=false,bool underline=false,bool right=false,bool alignTitle=false)
             {
                 if(rect.Width<=0 || rect.Height<=0 || text.Length==0)return;
                 // Single-line captions use the same GDI rasterizer as native controls.
@@ -267,6 +268,7 @@ sealed partial class Reverb
                     using var face=Typeface(text,LogicalToDeviceUnits(size),bold,underline);
                     var flags=TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|
                         TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis;
+                    if(alignTitle)bounds.Y+=titleMetrics.Offset(text,face,bounds.Size);
                     if(center)flags|=TextFormatFlags.HorizontalCenter;
                     if(right)flags|=TextFormatFlags.Right;
                     var saved=g.Save();
@@ -467,8 +469,9 @@ sealed partial class Reverb
             }
             bool destination=item.TryGetProperty("destination",out _);
             if(destination){
-                using var arrow=new Pen(Color.FromArgb(191,muted),1.6f);
-                g.DrawLines(arrow,new Point[]{new(w-12,h/2-5),new(w-7,h/2),new(w-12,h/2+5)});
+                int inset=Flag("discovery")?8:12;
+                using var arrow=new Pen(Color.FromArgb(191,muted),Flag("discovery")?1.2f:1.6f);
+                g.DrawLines(arrow,new Point[]{new(w-inset,h/2-5),new(w-inset+5,h/2),new(w-inset,h/2+5)});
             }
             if(item.TryGetProperty("listenRatio",out var listenRatio)){
                 float filledWidth=Math.Max(6,MathF.Round(w*listenRatio.GetSingle(),MidpointRounding.AwayFromZero));
@@ -489,7 +492,9 @@ sealed partial class Reverb
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    line.TryGetProperty("accent",out _)?accent:sub||line.TryGetProperty("muted",out _)?muted:Flag("current")||part=="time"?accent:ink,!sub&&!Flag("fitEntry")&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub,right:Flag("video")&&sub);
+                    line.TryGetProperty("accent",out _)?accent:sub||line.TryGetProperty("muted",out _)?muted:Flag("current")||part=="time"?accent:ink,!sub&&!Flag("fitEntry")&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub,right:Flag("video")&&sub,
+                    alignTitle:!sub && (Flag("video") || Flag("fitChoice") || Flag("channelEpisode") && !Flag("note") ||
+                        destination && S("destination")=="personal"));
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");
@@ -502,6 +507,7 @@ sealed partial class Reverb
                 var rect=BoundsOf(symbol);
                 // GDI+ 默认把整数坐标放在像素中心，空状态的图标和 Cairo 相差半点。
                 var oldOffset = g.PixelOffsetMode;
+                if (destination && S("destination")=="personal")g.PixelOffsetMode=PixelOffsetMode.Half;
                 if (Flag("blankSymbol")) {
                     g.PixelOffsetMode = PixelOffsetMode.Half;
                     // GDI+ clips the outer antialiased edge on these outlines.
@@ -513,6 +519,11 @@ sealed partial class Reverb
                         rect.Y--;
                         rect.Height++;
                     }
+                }
+                if(item.TryGetProperty("fitStep",out _)){
+                    using var surface=new SolidBrush(Color.FromArgb(20,ink));
+                    using var shape=Round(0,0,w,h,4);
+                    g.FillPath(surface,shape);
                 }
                 if(Flag("playlistMenu")){
                     using var background=new SolidBrush(Color.FromArgb(19,ink));

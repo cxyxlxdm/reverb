@@ -415,7 +415,8 @@ sealed partial class Reverb
                         TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Height;
                     int box=SystemInformation.HighContrast?single:Px((int)line.Tag!);
                     int leading=(single-box)/2;
-                    int baseline=line.Font==articleTitle || SystemInformation.HighContrast?0:Px(2);
+                    int baseline=SystemInformation.HighContrast || line.Font==articleTitle?0:
+                        line.Font==captionFont?Px(1):line.Font==heading && articleKey=="action.aboutApp"?0:Px(2);
                     line.Bounds=new Rectangle(Px(22),y-leading+baseline,width,measured);
                     y+=box+Math.Max(0,measured-single);
                 }

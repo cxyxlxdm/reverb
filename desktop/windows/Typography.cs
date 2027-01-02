@@ -12,6 +12,50 @@ sealed partial class Reverb
         return names;
     }
 
+    // GDI centres the font cell, including unused ascent. For compact Han
+    // titles, align the ink of a single run to the em box, as in GTK. Retain
+    // only the last measurement on the visible control, never the bitmap.
+    sealed class TitleMetrics
+    {
+        (string Text,string Face,FontStyle Style,int Em,int Width,int Height) last;
+        int shift;
+
+        public int Offset(string text,Font font,Size box)
+        {
+            int em=(int)font.Size;
+            if(SystemInformation.HighContrast || box.Height<em+2 || box.Height>96 ||
+               box.Width<em || !text.Any(c=>c is >= '\u4e00' and <= '\u9fff'))return 0;
+            int width=Math.Min(box.Width,em*20);
+            var key=(text,font.Name,font.Style,em,width,box.Height);
+            if(last==key)return shift;
+            last=key;
+            shift=0;
+            using var sample=new Bitmap(width,box.Height);
+            using (var g=Graphics.FromImage(sample)){
+                g.Clear(Color.White);
+                g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                TextRenderer.DrawText(g,text,font,new Rectangle(Point.Empty,sample.Size),Color.Black,
+                    TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|
+                    TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+            }
+            var bounds=sample.LockBits(new Rectangle(Point.Empty,sample.Size),
+                System.Drawing.Imaging.ImageLockMode.ReadOnly,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try {
+                var pixels=new int[width];
+                int target=(box.Height-em+1)/2;
+                int limit=Math.Max(1,em/10);
+                for(int y=0;y<=target+limit;y++){
+                    System.Runtime.InteropServices.Marshal.Copy(bounds.Scan0+y*bounds.Stride,pixels,0,width);
+                    if(pixels.Any(pixel=>(pixel&255)<204)){
+                        shift=Math.Clamp(target-y,-limit,limit);
+                        break;
+                    }
+                }
+            } finally { sample.UnlockBits(bounds); }
+            return shift;
+        }
+    }
+
     static bool Traditional;
     static string Face(string text, bool bold)
     {

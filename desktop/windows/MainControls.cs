@@ -36,6 +36,20 @@ sealed partial class Reverb
     // and painting must exclude GDI's automatic glyph overhang padding.
     const TextFormatFlags MusicTabText = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
 
+    sealed class PlaylistHeading : Label
+    {
+        readonly TitleMetrics metrics=new();
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if(SystemInformation.HighContrast){base.OnPaint(e);return;}
+            var bounds=ClientRectangle;
+            bounds.Y+=metrics.Offset(Text,Font,bounds.Size);
+            e.Graphics.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            TextRenderer.DrawText(e.Graphics,Text,Font,bounds,ForeColor,MusicTabText|
+                TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+        }
+    }
+
     sealed class RoundedButton : Button
     {
         public Color Surface;
@@ -140,6 +154,8 @@ sealed partial class Reverb
         } else if (kind == "label" && spec.TryGetProperty("selectable",out _)) {
             widget = new TextBox { ReadOnly=true, Multiline=true, WordWrap=true, AutoSize=false,
                 BorderStyle=BorderStyle.None, TabStop=false, ScrollBars=ScrollBars.None };
+        } else if (kind == "label" && spec.TryGetProperty("playlistHeading",out _)) {
+            widget = new PlaylistHeading { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "label") {
             widget = new Label { AutoEllipsis=true, UseMnemonic=false, TextAlign=ContentAlignment.MiddleLeft };
         } else if (kind == "check") {
@@ -189,9 +205,11 @@ sealed partial class Reverb
                 menu.SelectionChangeCommitted += (_, _) => SendControl(id, "choose", menu.SelectedIndex);
                 break;
             case TrackBar slider:
+                bool live=spec.TryGetProperty("liveRange",out _);
                 slider.MouseDown += (_, _) => field.Tracking = true;
-                slider.MouseUp += (_, _) => { field.Tracking = false; SendControl(id, "choose", slider.Value); };
-                slider.Scroll += (_, _) => { if (!field.Tracking && !slider.Capture) SendControl(id, "choose", slider.Value); };
+                slider.MouseCaptureChanged += (_, _) => { if(live && !slider.Capture)field.Tracking=false; };
+                slider.MouseUp += (_, _) => { field.Tracking = false; if(!live)SendControl(id, "choose", slider.Value); };
+                slider.Scroll += (_, _) => { if (live || !field.Tracking && !slider.Capture) SendControl(id, "choose", slider.Value); };
                 break;
             default:
                 widget.Click += (_, _) => SendControl(id, "click");

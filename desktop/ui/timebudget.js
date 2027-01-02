@@ -24,7 +24,9 @@ function timeMatches(minutes,offlineFiles=null) {
 }
 function timeBudgetSheet(){
   let minutes=18,available=null;
-  const timeLabel=node('strong'),count=node('span'),list=node('div');
+  const minutesValue=node('strong'),count=node('strong'),list=node('div');
+  const summary=row(node('span',t('fitCount')),count,node('span',parseFloat(state.prefs.speed)+'×'));
+  summary.classList.add('fitSummary');
   const slider=node('input'),offline=node('input'),filter=node('label');
   slider.type='range';
   slider.max=179; // The native range starts at zero.
@@ -54,16 +56,17 @@ function timeBudgetSheet(){
   less.dataset.action='fitLess';
   more.dataset.action='fitMore';
   for(const [control,sign] of [[less,'−'],[more,'+']])control.title=sign+' 1 '+t('minutes');
-  const speed=node('small',parseFloat(state.prefs.speed)+'×');
+  const stepper=row(node('span',t('fitHave')),minutesValue,node('span',t('minutes')),more,less);
+  stepper.classList.add('fitStepper');
   function update(value,keepPosition=false){
     minutes=Math.max(1,Math.min(180,value));
     slider.value=minutes-1;
     less.disabled=minutes===1;
     more.disabled=minutes===180;
-    timeLabel.textContent=[t('fitHave'),minutes,t('minutes')].join(' ');
-    slider.title=timeLabel.textContent;
+    minutesValue.textContent=String(minutes);
+    slider.title=[t('fitHave'),minutes,t('minutes')].join(' ');
     const matches=timeMatches(minutes,available);
-    count.textContent=t('fitCount')+'  '+matches.length;
+    count.textContent=String(matches.length);
     list.replaceChildren();
     if(!matches.length)list.append(node('p',t('fitNone')));
     for(const match of matches){
@@ -78,7 +81,7 @@ function timeBudgetSheet(){
     }
     if(!keepPosition)sheet.scrollTop=0;
   }
-  modal('fitTime',row(timeLabel,less,more),slider,filter,row(count,speed),list);
+  modal('fitTime',stepper,slider,filter,summary,list);
   sheet.classList.add('fitSheet');
   sheet.firstChild.lastChild.replaceWith(command('fitClear',()=>sheet.close(),'soft'));
   for(const child of sheet.children)if(child!==list)child.classList.add('fitControls');

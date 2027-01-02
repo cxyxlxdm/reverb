@@ -181,6 +181,10 @@ function describe(el,kind){
     item.muted=true;
   }
   if(has('fitEntry'))item.fitEntry=true;
+  if(el.dataset.action==='fitMore'||el.dataset.action==='fitLess'){
+    item.fitStep=el.dataset.action==='fitMore'?'up':'down';
+    icon=item.fitStep;
+  }
   if(el.closest('.fitSheet')&&tag==='H2')item.size=Math.round(13*scale);
   if(has('replayEntry')){item.replayEntry=true;item.current=true;}
   if(has('stampChip')||has('stampDay'))icon=null;
@@ -201,7 +205,7 @@ function describe(el,kind){
   const role=item.blankSymbol?'symbol':icon==='qr' && el.closest('.siteSearch')?'scan':el.id==='musicSource'?'source':kind==='side'?'sidebar':has('exploreCard')?'genre':has('genreToggle')||has('categoryMenu')?'disclosure':
     el.closest('.categoryTabs')?'chip':el.id==='seek'?'timeline':has('cue')?'lyric':has('tile')?'tile':
     el.matches('.episode,.resume,.record,.track,.guide,.categoryItem,.resumeTime,.resumeRewind')?'row':el.matches('.cover,.vinyl,.stampCover,.channelLink,#artwork')?'art':
-    !kind&&icon&&symbols[icon]&&(!text||el.id==='lineup')?'symbol':null;
+    !kind&&icon&&symbols[icon]&&(!text||el.id==='lineup'||item.fitStep)?'symbol':null;
   if(role){
     const art=has('cover')?el:el.querySelector('.cover,.recordArt');
     const badge=el.querySelector('.chapterBadge');
@@ -332,6 +336,7 @@ function describe(el,kind){
     }else if(symbols[icon]){
       Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,
         weight:icon==='pause'?4:icon==='vertical'?4.5:icon==='moreActions'?3.8:1.8});
+      if(item.fitStep)item.weight=3;
       if(el.closest('.musicActions') && ['moreActions','pin'].includes(icon)){
         item.playlistMenu=true;
         item.weight=1.9;
@@ -389,8 +394,14 @@ function rows(el,out=[]){
     // 原生复选框和摘要的点击区自带上下留白。统一扣除后，首条结果不会被下推，见 G21。
     const cells=fields(el);
     if(!cells.length)return out;
-    const gap=cells[0].kind==='range'?10:cells[0].kind==='check'?4:cells.at(-1).kind==='label'?6:8;
-    out.push({type:'fitControls',cells,gap});
+    const group=el.matches('.fitStepper')?'stepper':el.matches('.fitSummary')?'summary':cells[0].kind;
+    if(group==='summary')for(const cell of cells)cell.muted=true;
+    if(group==='range')cells[0].liveRange=true;
+    if(cells.at(-1).action==='fitClear')cells.at(-1).queueButton=true;
+    // At 100%: header y20, stepper y56, slider centre y102, toggle y130,
+    // summary y158. Keep the scrolling results below all five controls.
+    const gap={stepper:8,range:4,check:4,summary:6}[group]??12;
+    out.push({type:'fitControls',cells,group,gap});
   }
   else if(el.matches('.statLine'))add('single',[describe(el)]);
   else if(el.matches('.resumeStrip')){

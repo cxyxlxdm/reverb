@@ -124,7 +124,8 @@ enum Reference {
             try capture(os + "-bili-search", BilibiliFollowSheet(offlineVideos: videos, search: "城市")
                 .environment(\.libraryReading, reading), width-209, height)
             for personal in [false, true] {
-                let page = MusicDiscovery(offlineLists: lists, personal: personal)
+                let names = personal ? lists + [String(repeating: "晨间收听与傍晚散步", count: 10)] : lists
+                let page = MusicDiscovery(offlineLists: names, personal: personal)
                 try capture(os + (personal ? "-music-cloud" : "-music-recommended"), navigable(page), width, height)
             }
         }

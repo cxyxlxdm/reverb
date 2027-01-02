@@ -493,14 +493,35 @@ sealed partial class Reverb
                 }
                 if(type=="fitControls"){
                     int controlHeight=Str(list[0]!,"kind")=="range"?24:Math.Max(24,Num(list[0]!,"size")+10);
-                    int right=x+width;
-                    for(int i=list.Count-1;i>0;i--){
-                        int cw=Natural(list[i]!);
-                        Fixed(list[i],right-cw,y0,cw,controlHeight);
-                        right-=cw+6;
+                    string group=Str(row,"group");
+                    if(group is "stepper" or "summary"){
+                        bool step=group=="stepper";
+                        if(step)controlHeight=Math.Max(26,controlHeight);
+                        int numberWidth=Measure(list[1]!);
+                        int spare=width-numberWidth-8-(step?36:8);
+                        int unitWidth=Math.Min(Measure(list[2]!),Math.Max(1,spare/2));
+                        int captionWidth=Math.Max(1,Math.Min(Measure(list[0]!),spare-unitWidth));
+                        int numberX=x+captionWidth+3;
+                        int unitX=step?numberX+numberWidth+3:x+width-unitWidth;
+                        Fixed(list[0],x-3,y0,captionWidth,controlHeight);
+                        Fixed(list[1],numberX,y0,numberWidth,controlHeight);
+                        Fixed(list[2],unitX,y0,unitWidth,controlHeight);
+                        if(step){
+                            int stepX=unitX+unitWidth+5;
+                            Fixed(list[3],stepX,y0,20,controlHeight/2);
+                            Fixed(list[4],stepX,y0+controlHeight/2,20,controlHeight-controlHeight/2);
+                        }
+                    }else{
+                        int right=x+width;
+                        for(int i=list.Count-1;i>0;i--){
+                            int cw=Natural(list[i]!);
+                            Fixed(list[i],right-cw,y0,cw,controlHeight);
+                            right-=cw+6;
+                        }
+                        Fixed(list[0],x,y0,Math.Max(1,right-x),controlHeight);
                     }
-                    Fixed(list[0],x,y0,Math.Max(1,right-x),controlHeight);
                     y0+=controlHeight+Num(row,"gap");
+                    if(group=="summary")width-=17;
                     clip=new(x,y0,width,Math.Max(1,bottom-y0));
                     continue;
                 }
@@ -642,7 +663,9 @@ sealed partial class Reverb
                         var action=list[i]!;
                         int cw=Math.Min(end-x,Str(action,"kind") switch {"button"=>Natural(action),"label"=>width,_=>Flag(action,"playlistMenu")?63:30});
                         end-=cw;
-                        cells.Add((action,new(end,y+(Str(action,"kind")=="button"?-2:-1),cw,actionHeight),false));
+                        bool heading=Str(action,"kind")=="label";
+                        if(heading)action["playlistHeading"]=true;
+                        cells.Add((action,new(end,heading?y: y+(Str(action,"kind")=="button"?-2:-1),cw,actionHeight),false));
                     }
                     y+=actionHeight+12;
                     continue;
@@ -759,6 +782,12 @@ sealed partial class Reverb
                 if(Str(c,"role")=="disclosure")rh=44;
                 bool isDestination=c["destination"]!=null;
                 if(isDestination)rh=Str(c,"destination") switch {"playlist"=>76,"personal"=>60,_=>44};
+                if(Str(c,"destination")=="personal"){
+                    var title=c["lines"]![0]!;
+                    int full=(Num(title,"size")+6)*(Measure(title)>width-68?2:1);
+                    c["titleHeight"]=full;
+                    rh=Math.Max(rh,full+Num(c["lines"]![1]!,"size")+9);
+                }
                 if(assigning && Str(c,"kind")=="check")rh=38;
                 bool video=Flag(c,"video");
                 if(login!="") {
@@ -837,6 +866,9 @@ sealed partial class Reverb
             int anchor=Num(frame,"readingTarget");
             frame.Remove("readingTarget");
             if(anchor!=0)top=cells.FirstOrDefault(r=>!r.Fixed && Num(r.Cell,"id")==anchor).Rect.Top;
+            // The last result has no following row. Exclude the inter-row gap
+            // from scroll extent, or five results acquire a spurious scrollbar.
+            if(Flag(frame,"fitSheet") && cells.Any(r=>Flag(r.Cell,"fitChoice")))y-=12;
             if(gate!=null)y-=14;
             if(Flag(frame,"pinnedPlaylist"))pad=90;
             top=Math.Clamp(top,0,Math.Max(0,y+pad-clip.Height));
@@ -921,13 +953,14 @@ sealed partial class Reverb
             if(Str(d,"role")=="sidebar"){x=6;size=19;}
             if(Str(d,"role") is "source" or "scan"){x=1;size=16;}
             if(d["number"]!=null){x=0;size=16;}
-            if(Str(d,"destination")=="personal"){x=0;size=30;}
+            if(Str(d,"destination")=="personal"){size=Math.Min(30,Num(d,"size")+1);x=(30-size)/2;}
+            if(d["fitStep"]!=null){size=12;x=(w-size)/2;}
             if(Flag(d,"guideCard")){x=14;size=22;}
             if(Flag(d,"fitEntry")){x=11;size=16;}
             if(Flag(d,"playlistMenu")){x=12;size=Flag(d,"selected")?15:13;}
             int offsetY=Flag(d,"playlistMenu")&&!Flag(d,"selected")?1:0;
             d["symbol"]=new JsonArray(x,(h-size)/2+offsetY,size,size);
-            lead=d["destination"]!=null?size+12:30;
+            lead=Str(d,"destination")=="personal"?42:d["destination"]!=null?size+12:30;
         }
         if(Flag(d,"fitEntry")){
             d["lines"]![0]!["rect"]=new JsonArray(33,0,w-38,h);
@@ -983,13 +1016,17 @@ sealed partial class Reverb
                 int title=Num(d,"titleHeight"), sub=lines.Count>1?Num(lines[1]!,"size")+7:0;
                 int start=(h-title-sub)/2;
                 line!["rect"]=new JsonArray(lead,index==0?start:start+title+3,Math.Max(1,w-lead),index==0?title:sub-3);
+            } else if(Str(d,"destination")=="personal"){
+                int title=Num(d,"titleHeight"),small=Num(d["lines"]![1]!,"size")+9;
+                int start=(h-title-small)/2+2;
+                line!["rect"]=new JsonArray(lead,index==0?start:start+title,Math.Max(1,w-lead-26),index==0?title:small);
             } else if(d["destination"]!=null){
                 int step=Math.Max(19,Num(d,"size")+5);
-                int start=(h-step*d["lines"]!.AsArray().Count)/2+(Str(d,"destination")=="personal"?1:0);
+                int start=(h-step*d["lines"]!.AsArray().Count)/2;
                 line!["rect"]=new JsonArray(lead,start+index*step,Math.Max(1,w-lead-26),step);
             } else if(Flag(d,"video")){
                 int byline=Num(d,"authorWidth");
-                line!["rect"]=index==0?new JsonArray(0,3,w-byline-10,h-3):new JsonArray(w-byline-1,(h-20)/2+1,byline,20);
+                line!["rect"]=index==0?new JsonArray(0,8,w-byline-10,h-16):new JsonArray(w-byline-1,(h-20)/2+1,byline,20);
             } else if(d["number"]!=null) {
                 int step=Math.Max(17,Num(d,"size")+4);
                 line!["rect"]=new JsonArray(38,h/2-step+(step+2)*index,Math.Max(1,w-98),step);

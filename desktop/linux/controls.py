@@ -941,13 +941,32 @@ class MainControls(Gtk.Overlay):
                 continue
             if t=='fitControls':
                 rh=24 if cells[0]['kind']=='range' else max(24,cells[0]['size']+10)
-                right=x+width
-                for control in reversed(cells[1:]):
-                    cw=self.natural(control)
-                    self.fixed.append((control,right-cw,top,cw,rh))
-                    right-=cw+6
-                self.fixed.append((cells[0],x,top,max(1,right-x),rh))
+                group=row['group']
+                if group in ('stepper','summary'):
+                    step=group=='stepper'
+                    if step:rh=max(26,rh)
+                    # Leave the count and speed visible even in long translations.
+                    sizes=[self.measure(c)[0] for c in cells[:3]]
+                    spare=width-sizes[1]-8-(36 if step else 8)
+                    sizes[2]=min(sizes[2],max(1,spare//2))
+                    sizes[0]=max(1,min(sizes[0],spare-sizes[2]))
+                    pos=x
+                    for i,cw in enumerate(sizes):
+                        if i==2 and not step:pos=x+width-cw
+                        self.fixed.append((cells[i],pos,top,cw,rh))
+                        pos+=cw+8
+                    if step:
+                        self.fixed.append((cells[3],pos,top,20,rh//2))
+                        self.fixed.append((cells[4],pos,top+rh//2,20,rh-rh//2))
+                else:
+                    right=x+width
+                    for control in reversed(cells[1:]):
+                        cw=self.natural(control)
+                        self.fixed.append((control,right-cw,top,cw,rh))
+                        right-=cw+6
+                    self.fixed.append((cells[0],x,top,max(1,right-x),rh))
                 top+=rh+row['gap']
+                if group=='summary':width-=17
                 self.vy,self.vh=top,max(1,bottom-top)
                 continue
             if s.get('stationEditor') and cells[-1].get('action')=='save':y=max(y,self.vh-46)
@@ -1184,6 +1203,11 @@ class MainControls(Gtk.Overlay):
                 rh=16+(title['size']+4)*lines
             if c.get('destination'):
                 rh={'playlist':76,'personal':60}.get(c['destination'],44)
+                if c['destination']=='personal':
+                    title=c['lines'][0]
+                    wraps=self.measure(dict(title,strong=False,selected=False))[0]>width-68
+                    c['titleHeight']=(title['size']+6)*(2 if wraps else 1)
+                    rh=max(rh,c['titleHeight']+c['lines'][1]['size']+9)
             if assigning and c['kind']=='check':rh=38
             if c.get('role')=='disclosure':rh=44
             if login:
@@ -1236,6 +1260,7 @@ class MainControls(Gtk.Overlay):
         anchor=s.pop('readingTarget',None)
         if anchor:
             self.top=next((cy for cell,_,cy,_,_ in self.items if cell['id']==anchor),0)
+        if s.get('fitSheet') and any(c.get('fitChoice') for c,*_ in self.items):y-=12
         if gate:y-=14
         if s.get("pinnedPlaylist"):pad=90
         self.top=max(0,min(self.top,y+pad-self.vh))
@@ -1421,10 +1446,10 @@ class MainControls(Gtk.Overlay):
 
             def end(*_):
                 widget.dragging = False
-                send("choose", round(widget.get_value()))
+                if not item.get('liveRange'):send("choose", round(widget.get_value()))
             widget.connect("button-press-event", begin)
             widget.connect("button-release-event", end)
-            widget.connect("value-changed", lambda w: None if w.dragging else send("choose", round(w.get_value())))
+            widget.connect("value-changed", lambda w: None if w.dragging and not item.get("liveRange") else send("choose", round(w.get_value())))
         else:
             widget = Gtk.Button.new_with_label(item["label"])
             widget.set_relief(Gtk.ReliefStyle.NONE)
@@ -1623,13 +1648,17 @@ def media_rects(d,w,h):
         if d['role']=='sidebar':x,side=6,19
         if d['role'] in ('source','scan'):x,side=1,16
         if 'number' in d:x,side=0,16
-        if d.get('destination')=='personal':x,side=0,30
+        # The 30 point SwiftUI frame centres a body-size symbol.
+        if d.get('destination')=='personal':
+            side=min(30,d['size']+1)
+            x=(30-side)//2
+        if d.get('fitStep'):x,side=(w-12)//2,12
         if d.get('guideCard'):x,side=14,22
         if d.get('fitEntry'):x,side=11,16
         if d.get('playlistMenu'):x,side=12,15 if d['selected'] else 14
         dy=1 if d.get('playlistMenu') and not d['selected'] else 0
         d["symbol"]=[x,(h-side)//2+dy,side,side]
-        lead=side+12 if d.get("destination") else 30
+        lead=42 if d.get("destination")=="personal" else side+12 if d.get("destination") else 30
     if d.get('fitEntry'):
         d['lines'][0]['rect']=[33,0,w-38,h]
         return
@@ -1689,6 +1718,14 @@ def media_rects(d,w,h):
         count=64 if len(d['lines'])>1 else 0
         d['lines'][0]['rect']=[lead,(h-44)//2,max(1,w-lead-26-count),44]
         if count:d['lines'][1]['rect']=[w-26-count,(h-20)//2,count,20]
+        return
+    if d.get('destination')=='personal':
+        title,subtitle=d['lines']
+        full=d['titleHeight']
+        small=subtitle['size']+9
+        start=(h-full-small)//2
+        title['rect']=[lead,start,max(1,w-lead-26),full]
+        subtitle['rect']=[lead,start+full+1,max(1,w-lead-26),small]
         return
     if d.get('destination'):
         step=max(19,d['size']+5)
