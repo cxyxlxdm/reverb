@@ -481,6 +481,10 @@ class MainControls(Gtk.Overlay):
                 self.start = time.monotonic()
                 self.travel = -76 if spec['pager']<prev['pager'] else 76
                 self.animate()
+        elif prev and spec['search'] and not self.reduced and min(prev['pager'],spec['pager'])>=0 and abs(prev['pager']-spec['pager'])==1:
+            self.start=time.monotonic()
+            self.travel=76 if spec['pager']>prev['pager'] else -76
+            self.animate()
         if not prev or not spec['modal'] or spec['modal']=='privacy':
             self.behind=None
         elif not prev['modal']:
@@ -626,7 +630,7 @@ class MainControls(Gtk.Overlay):
             if now-self.fade>=1.06:self.shards=[]
             if now-self.fade>=.65 and self.reserve:self.layout()
         self.display()
-        if self.shards or now-self.appear<.32 or now-self.start<.16 or now-self.sheet_start<.18 or self.destination is not None:
+        if self.shards or now-self.appear<.32 or now-self.start<.22 or now-self.sheet_start<.18 or self.destination is not None:
             return True
         self.tick=0
         return False
@@ -665,7 +669,11 @@ class MainControls(Gtk.Overlay):
                 ctx.rectangle(self.left-1,52,1,height)
                 ctx.fill()
             if self.search_box:
-                if s['video']:
+                if s['video'] or s['search']:
+                    if s['search']:
+                        color(ctx,s['panel'])
+                        rounded(ctx,*self.search_box,8)
+                        ctx.fill()
                     color(ctx,s['muted'],.35)
                     rounded(ctx,*self.search_box,8)
                     ctx.set_line_width(1)
@@ -707,6 +715,8 @@ class MainControls(Gtk.Overlay):
 
     def natural(self, c):
         k=c['kind']
+        if c.get('categoryMenu'):return self.measure(c)[0]+28
+        if c.get('previewToggle'):return 44
         if c.get('episodeCheck'):return 26
         if c.get('queueCover'):return 44
         if c.get('roomyCover'):return 54
@@ -742,8 +752,8 @@ class MainControls(Gtk.Overlay):
         login=s.get('login')
         player=s['modal']=='playerWindow'
         if s['modal']:
-            width=min(w-32,360 if login=='netease' else 420 if login else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
-            height=min(h-24,s['loginHeight'] if login else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
+            width=min(w-32,360 if login=='netease' else 420 if login else 380 if s.get('categoryEditor') else 460 if s.get("stationEditor") else 410 if assigning else 450 if sharing else 440 if player else 480 if s['queue'] else 610)
+            height=min(h-24,s['loginHeight'] if login else 480 if s.get('categoryEditor') else 344 if s.get("stationEditor") else 420 if assigning else 480 if sharing else 700 if player else 540 if s['queue'] else 720)
             top=(h-height)//2
             x=(w-width)//2
             self.box=x,top,width,height
@@ -778,7 +788,9 @@ class MainControls(Gtk.Overlay):
                 for i,c in enumerate(tools):self.fixed.append((c,a+len(nav)*n+2+i*stride,11,stride,30))
             for i,c in enumerate(s['side']):self.fixed.append((c,10,64+round(35.5*i),188,35))
             if s['search']:
-                self.fixed.extend([(s['search'][0],w//2-260,58,477,34),(s['search'][1],w//2+219,58,40,34)])
+                self.search_box=(w//2-260,60,520,34)
+                self.fixed.extend([(s['search'][1],w//2-254,62,28,30),(s['search'][0],w//2-222,62,444,30)])
+                if len(s['search'])>2:self.fixed.append((s['search'][2],w//2+226,62,28,30))
                 top+=50
             if s['footer']:
                 seek,cover,track,*actions=s['footer']
@@ -786,7 +798,7 @@ class MainControls(Gtk.Overlay):
                 self.fixed.extend([(seek,0,bottom,w,14),(cover,20,mid-art_size//2,art_size,art_size),
                                    (track,art_size+32,mid-23,w-art_size-264,46)])
                 for i,c in enumerate(actions):self.fixed.append((c,w-228+i*45,mid-19,45,38))
-        if assigning:bottom-=48
+        if assigning or s.get('categoryEditor'):bottom-=48
         self.vy,self.vh=top,max(1,bottom-top)
         y=pad
         stack_share=sharing and any(row['type']=='center' and
@@ -796,6 +808,13 @@ class MainControls(Gtk.Overlay):
             cells,t=row['cells'],row['type']
             if not cells:continue
             if s.get('stationEditor') and cells[-1].get('action')=='save':y=max(y,self.vh-46)
+            if s.get('categoryEditor') and cells[-1].get('action')=='done':
+                right=x+width
+                for button in reversed(cells[1:]):
+                    bw=max(70,self.natural(button))
+                    self.fixed.append((button,right-bw,bottom+8,bw,34))
+                    right-=bw+12
+                continue
             if assigning and cells[0].get('action')=='done':
                 self.fixed.append((cells[0],x,bottom+10,width,34))
                 continue
@@ -899,6 +918,12 @@ class MainControls(Gtk.Overlay):
                     pos+=cw+8
                 y+=48
                 continue
+            if t=='resumeDeck':
+                for cell in cells:
+                    rx,ry,rw,rh=cell['deckRect']
+                    self.items.append((cell,x+rx,y+ry,rw,rh))
+                y+=row['height']+28
+                continue
             if t=='grid':
                 count=max(1,(width+24)//234)
                 size=min(260,(width+24)//count-24)
@@ -937,6 +962,9 @@ class MainControls(Gtk.Overlay):
                 sub=episode['lines'][1]['size']+7 if len(episode['lines'])>1 else 0
                 rh=max(52,episode['titleHeight']+sub+8)
             if any(i.get('channelEpisode') for i in cells):rh=max(85,c['size']*2+59)
+            if c.get('categoryItem'):rh=36
+            if c.get('searchAgain'):rh=40
+            if c.get('guideCard'):rh=62
             if c.get('stationEpisode'):rh=max(48,c['size']*2+14)
             if c.get('recentHeading'):rh=c['size']+6
             if 'number' in c:
@@ -996,7 +1024,7 @@ class MainControls(Gtk.Overlay):
         s=self.spec
         if not s:return
         self.sheet_offset = round(14 * max(0, 1-(time.monotonic()-self.sheet_start)/.18)**3)
-        phase=max(0,1-(time.monotonic()-self.start)/.16)
+        phase=max(0,1-(time.monotonic()-self.start)/(.22 if self.spec['search'] else .16))
         dx=0 if self.reduced else round(phase**3*self.travel)+self.drag_offset(self.distance)
         centers=[]
         self.underline=self.wave=None
@@ -1023,7 +1051,8 @@ class MainControls(Gtk.Overlay):
         lift=round(self.bar_height*math.exp(-6*t)*math.cos(5*t)) if t<1 else 0
         for c,x,y,w,h in self.fixed:place(c,x,y+lift if c.get('bar') else y,w,h)
         for c,x,y,w,h in self.items:
-            place(c,x+dx,self.vy+y-self.top,w,h,self.vy,self.vy+self.vh)
+            shift=0 if s['search'] and s['pager']>=0 and not c.get('cardSection') else dx
+            place(c,x+shift,self.vy+y-self.top,w,h,self.vy,self.vy+self.vh)
         if self.lyrics:
             x,y,w,h=self.lyric_box
             y-=self.top
@@ -1324,6 +1353,7 @@ class MainControls(Gtk.Overlay):
 
 
 def media_rects(d,w,h):
+    if d.get('cardSection'):return
     tile=d["role"]=="tile"
     lead=0
     if "strokes" in d:
@@ -1335,13 +1365,18 @@ def media_rects(d,w,h):
         if d['role'] in ('source','scan'):x,side=1,16
         if 'number' in d:x,side=0,16
         if d.get('destination')=='personal':x,side=0,30
+        if d.get('guideCard'):x,side=14,22
         d["symbol"]=[x,(h-side)//2,side,side]
         lead=side+12 if d.get("destination") else 30
+    if d.get('guideCard'):lead=48
     if "art" in d:
         side=w if tile else min(w,h) if d["role"]=="art" else min(60 if d.get("destination")=="playlist" else 54 if d.get('channelEpisode') else 44 if d.get('queueEpisode') else 40 if d.get('stationEpisode') else 46,h)
         d["image"]=[lead,0 if tile else (h-side)//2,side,side]
         d["radius"]=min(d["radius"],side//2)
         lead+=side+(16 if d.get('channelEpisode') else 12)
+    if d.get('categoryItem') or d.get('searchAgain'):
+        d['lines'][0]['rect']=[lead,(h-20)//2,max(1,w-lead),20]
+        return
     if d.get('queueEpisode'):
         title=d['titleHeight']
         sub=d['lines'][1]['size']+7 if len(d['lines'])>1 else 0

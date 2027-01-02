@@ -99,7 +99,7 @@ class MediaCell(Gtk.Button):
         self.connect('clicked', self.activate_cell)
         self.connect('key-press-event', self.key)
         self.connect('destroy', self.cancel_timer)
-        if item.get('queueEpisode'):
+        if item.get('queueEpisode') or item.get('categoryItem'):
             target=Gtk.TargetEntry.new('application/x-reverb-queue',Gtk.TargetFlags.SAME_APP,1)
             self.drag_source_set(Gdk.ModifierType.BUTTON1_MASK,[target],Gdk.DragAction.MOVE)
             self.drag_source_set_icon_name('view-list-symbolic')
@@ -240,7 +240,7 @@ class MediaCell(Gtk.Button):
                 attrs.insert(Pango.attr_underline_new(Pango.Underline.SINGLE))
                 layout.set_attributes(attrs)
             layout.set_width(width*Pango.SCALE)
-            layout.set_height(-2 if d.get("queueEpisode") and height>=size*2 else height*Pango.SCALE)
+            layout.set_height(-2 if (d.get("queueEpisode") or d.get("cardSection")=="cover") and height>=size*2 else height*Pango.SCALE)
             layout.set_wrap(Pango.WrapMode.WORD_CHAR)
             layout.set_ellipsize(Pango.EllipsizeMode.END)
             if center:
@@ -259,6 +259,23 @@ class MediaCell(Gtk.Button):
         color('sidebar' if role=='sidebar' else 'searchFill' if d.get('inSearch') else
               'toolbar' if d['header'] else 'panel' if d.get('resume') else 'paper')
         cr.paint()
+        part=d.get('cardSection')
+        if part or d.get('guideCard'):
+            color('accent',.07 if part else .08)
+            if part:
+                rounded(cr,-108 if part=='rewind' else 0,0 if part=='cover' else -16,270,h+16,16)
+            else:
+                rounded(cr,0,0,w,h,12)
+            cr.fill()
+            if part=='cover':
+                for width,ink,alpha in [(242,'ink',.12),(242*d['ratio'],'accent',1)]:
+                    color(ink,alpha)
+                    cr.rectangle(14,h-3,width,3)
+                    cr.fill()
+        if d.get('searchAgain'):
+            color('ink',.12)
+            cr.rectangle(0,h-1,w,1)
+            cr.fill()
         if role == 'timeline':
             if d['max'] and not d['disabled']:
                 p = self.preview if self.preview is not None else d['value']/d['max']
@@ -312,7 +329,7 @@ class MediaCell(Gtk.Button):
         elif role in ('source','scan'):
             text(d['text'],(20,0,w-20,h),d['size'],'accent')
         elif role=='disclosure':
-            text(d['text'],(0,0,w-22,h),d['size'],'ink',True)
+            text(d['text'],(0,0,w-22,h),d['size'],'accent' if d.get('categoryMenu') else 'ink',not d.get('categoryMenu'))
         elif role=='chip':
             tint='accent' if d['selected'] else 'ink'
             color(tint,.12 if d['selected'] else .065)
@@ -338,7 +355,7 @@ class MediaCell(Gtk.Button):
             cr.fill()
         for line in d['lines']:
             text(line['text'],line['rect'],line['size'],'muted' if line['sub'] else
-                 'accent' if d['current'] else 'ink',not line['sub'] and 'number' not in d and not d.get('video') and not d.get('stationEpisode') and not d.get('destination'),underline=title_focus and not line['sub'])
+                 'accent' if d['current'] or part=='time' else 'ink',not line['sub'] and part not in ('time','rewind') and not d.get('categoryItem') and not d.get('searchAgain') and 'number' not in d and not d.get('video') and not d.get('stationEpisode') and not d.get('destination'),underline=title_focus and not line['sub'])
         if role in ('lyric', 'action'):
             active = d['picked'] if d['picking'] else d['current']
             pad = 27 if d['picking'] else 8
@@ -353,7 +370,7 @@ class MediaCell(Gtk.Button):
                 cr.arc(w/2,h/2,15,0,2*pi)
                 cr.fill()
             color('white' if d.get('big') or role=='genre' or role=='sidebar' and d['selected'] else
-                  'accent' if role in ('sidebar','source','scan') or d.get('destination')=='personal' or d['selected'] or d['current'] else
+                  'accent' if part=='time' or d.get('guideCard') or role in ('sidebar','source','scan') or d.get('destination')=='personal' or d['selected'] or d['current'] else
                   'muted' if d.get('muted') or role=='disclosure' or d.get('inSearch') or d['context'] or d['disabled'] else 'ink')
             cr.save()
             cr.translate(x,y)

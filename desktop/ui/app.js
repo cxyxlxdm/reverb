@@ -44,55 +44,42 @@ async function onlineResults(term,region,category) {
   const results=(await fetchData(base+'lookup?entity=podcast&country='+region+'&id='+ids.filter(id=>/^\d+$/.test(id)).join(','))).results;
   return [appleShows(results),[]];
 }
-function searchHistory() {
-  if ($('#query').value || !state.searches.length || view!=='discover') return;
-  const list = node('div','','history');
-  list.append(row(node('h2',t('searchHistory')),command('erase',()=>{
-    state.searches=[];save();discover('');
-  })));
-  state.searches.forEach(text=>list.append(button(text,()=>discover(text))));
-  content.replaceChildren(list);
-  generation++;
-}
 function discover(term=query) {
   query=term;
   $('#query').value=query;
   navigate('discover',t('discover'),[action('refresh','refresh',()=>discover()),action('mix','shuffle',mix)]);
   const request=generation;
   const region=catalogRegion();
-  if (!term) {
-    const pending=state.history.filter(e=>e.position>=10 && e.total && e.position<=e.total*.95 && !state.played.includes(e.media)).slice(0,15);
-    if (pending.length) {
-      const strip=node('div','','strip');
-      for (const e of pending) {
-        const item=button('',()=>select(e),'resume');
-        item.append(artwork(e),group(node('strong',e.title),node('small',e.show+' · '+time(e.position))));
-        strip.append(item);
-      }
-      content.append(node('h2',t('continue')),strip);
-    } else if (!state.feeds.length && !state.history.length) {
-      const intro=button('',()=>select({...guide,title:t('guide')}),'guide');
-      intro.append(glyph('play'),group(node('strong',t('guide')),node('small',t('guideLength'))));
-      content.append(intro);
-    }
-  }
-  const title=node('h2',t(term?'showResults':'catalog'));
+  if(!term)continueListening();
+  const title=node('h2',t(term?'showResults':'catalog'),term?'episodeHeading':'');
   const header=row(title);
-  if (!term) header.append(
-    keys(state.prefs.onlineCatalog?genres:genres.slice(0,6),genre,v=>{genre=v;discover();},'category'));
+  if(!term){
+    const choices=discoverGenres();
+    if(!choices.includes(genre))genre='0';
+    header.append(categoryButton(choices));
+  }
   const results=node('div');
   content.append(header,results);
   const localShows=term ? unique([...state.feeds,...Object.values(catalog.seeds).flat()].filter(s=>matches(term,s.title,s.author)),'source')
     : catalog.seeds[seedRegion()+':'+genre] || [];
   const localEpisodes=term?allEpisodes().filter(e=>matches(term,e.title,e.show)):[];
-  function render(shows,items) {
+  let podcasts=localShows,episodesFound=localEpisodes;
+  const videos=[];
+  const more=term && state.prefs.onlineCatalog && siteEnabled('bilibili') && term.length<=250 && !term.includes('://') ?
+    discoveryVideos(term,items=>{videos.push(...items);render(podcasts,episodesFound);}) : null;
+  function render(shows,found) {
+    podcasts=shows;
+    episodesFound=found;
+    const items=unique([...found,...videos],'media');
     results.replaceChildren();
+    header.hidden=!!term&&!shows.length;
     if (shows.length) results.append(grid(shows));
     if (items.length) {
-      results.append(node('h2',t('episodeResults')));
-      episodes(items,results);
+      results.append(node('h2',t('episodeResults'),'episodeHeading'));
+      episodes(Object.assign(items,{roomy:true,discovery:true}),results);
     }
     if (!shows.length && !items.length) results.append(node('p',t(term?'noMatch':'emptyList')));
+    if(more)results.append(more);
   }
   render(localShows,localEpisodes);
   if (!state.prefs.onlineCatalog) return;
@@ -248,7 +235,7 @@ function submit(event) {
     return subscribe(address);
   }
   if (term) {
-    state.searches=[term,...state.searches.filter(x=>x!==term)].slice(0,20);
+    state.searches=normalizedSearches([term,...state.searches]);
     save();
   }
   discover(term);
@@ -261,8 +248,9 @@ function localize() {
   document.querySelectorAll('[data-i]').forEach(el=>el.textContent=t(el.dataset.i));
   $('#query').placeholder=t('input');
   label($('#query'),'input');
-  label($('#add'),'add');
-  $('#add').replaceChildren(glyph('right'));
+  label($('#add'),'input');
+  label($('#clearDiscover'),'erase');
+  $('#add').replaceChildren(glyph('search'));
   $('#searchIcon').replaceChildren(glyph('search'));
   applyTheme();
 }
@@ -284,10 +272,20 @@ async function init() {
   if(typeof nativeModel!=="undefined") desktopControls.start();
   matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>settings(false));
   state=defaults();
-  localize();
   $('form').onsubmit=submit;
+  const clear=action('erase','close',()=>discover(''));
+  clear.id='clearDiscover';
+  $('form').append(clear);
+  localize();
   $('#query').onfocus=searchHistory;
-  $('#query').oninput=e=>{if (!e.target.value) discover('');};
+  $('#query').oninput=e=>{
+    if(!e.target.value)discover('');
+    else if(content.querySelector('.history')) {
+      const draft=e.target.value;
+      discover('');
+      e.target.value=draft;
+    }
+  };
   for (const key of ['onlineCatalog','art']) {
     const el=node('input');
     el.type='checkbox';

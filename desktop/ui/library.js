@@ -222,7 +222,7 @@ function episodes(entries,parent=content,byDate=false,selection=null,initial=60)
       if(entries.roomy)item.classList.add('channelEpisode');
       item.dataset.media=e.media;
       const progress=history.get(e.media)?.position;
-      const meta=[view!=='detail'?e.show:'',!byDate && (!entries.roomy||entries.channel||view==='inbox') && e.date?dates.format(new Date(e.date)):'',
+      const meta=[entries.discovery&&videoTrack(e)?t('videoSource'):'',view!=='detail'?e.show:'',!byDate && (!entries.roomy||entries.channel||view==='inbox'||view==='discover') && e.date?dates.format(new Date(e.date)):'',
         e.live?t('live'):duration(e)?(entries.roomy?episodeDuration(duration(e)):time(duration(e))):'',state.played.includes(e.media)?t('finished'):progress?'▶ '+time(progress):'',
         findEntry(state.downloads,e)?t('downloads'):''].filter(Boolean);
       const details=node('div');

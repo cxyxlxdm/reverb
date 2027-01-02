@@ -56,7 +56,129 @@
     tab='library';musicTab='online';musicSource='netease';
     const bili=stage.startsWith('bili-');
     library(bili?'bilibili':'music');
-    if(stage.startsWith('radio-')){
+    if(stage.startsWith('discover-')){
+      stop();
+      state.feeds=[];state.history=[];state.played=[];state.searches=[];
+      Object.assign(state.prefs,{onlineCatalog:false,categoryOrder:[],resumePreview:true,bilibili:true});
+      const offline=call;
+      const at=(box,key)=>box.querySelector('[data-action='+key+']');
+      const send=(el,event,value)=>receive({control:{id:el.key,event,value}});
+      let menu=0,videoPages=0,requests=0,position=0,reads=0;
+      call=async(op,data)=>{
+        if(op==='contextMenu'){
+          menu=JSON.parse(data).items.length;
+          return String(menu-1);
+        }
+        if(op==='playback'){
+          const req=JSON.parse(data);
+          if(req.cmd==='seek')position=req.value;
+          return JSON.stringify({phase:'playing',position,duration:1200});
+        }
+        if(op==='reading'){
+          const {key,action}=JSON.parse(data);
+          const [kind,,url]=JSON.parse(key);
+          check(action==='load'&&!url.includes('token'),'preview-scope');
+          reads++;
+          if(url.endsWith('1'))return kind==='chapters'?'{"chapters":[{"startTime":2,"title":"第二章 · 夜色里的海岸"}]}':'';
+          return 'WEBVTT\n\n00:01.000 --> 00:03.000\n海浪从很远的地方来。\n\n00:04.000 --> 00:06.000\n海风吹过灯塔。\n\n00:07.000 --> 00:49.000\n未听到的内容。';
+        }
+        if(op==='feed'){
+          requests++;
+          check(data.startsWith('https://itunes.apple.com/search?'),'only-apple');
+          return JSON.stringify({url:data,body:Buffer.from('{"results":[]}').toString('base64')});
+        }
+        if(op==='catalog'){
+          const req=JSON.parse(data);
+          check(req.op==='videos'&&req.fields.keyword==='海岸','keyword-scope');
+          const page=++videoPages;
+          return JSON.stringify({code:0,data:{numPages:2,result:[{bvid:'BV111111111'+page,title:'海岸线 · '+page,author:'沿途风景',duration:312}]}});
+        }
+        return offline(op,data);
+      };
+      tab='discover';discover('');
+      await wait(()=>$('.guide')?.dataset.native==='media','first-run');
+      check(!requests&&!videoPages&&!reads,'offline');
+      if(stage==='discover-order'){
+        send($('.categoryMenu'),'click');
+        await wait(()=>sheet.querySelector('.categoryItem')?.dataset.native==='media','order-window');
+        const rows=()=>sheet.querySelectorAll('.categoryItem');
+        check(menu===7&&rows().length===6,'seed-categories');
+        send(rows()[2],'queueDrop',rows()[0].key);
+        check(rows()[2].textContent===t('0'),'category-drop');
+        at(sheet,'cancel').click();
+        check(!state.prefs.categoryOrder.length,'category-cancel');
+        sortCategories(discoverGenres());
+        sheet.querySelectorAll('[data-action=moveDown]')[0].click();
+        at(sheet,'done').click();
+        check(discoverGenres()[1]==='0'&&state.prefs.categoryOrder.length===genres.length,'category-save');
+        state.prefs.onlineCatalog=true;
+        sortCategories(discoverGenres());
+        await wait(()=>sheet.querySelector('.categoryItem')?.dataset.native==='media','order-remount');
+      }else if(stage==='discover-resume'){
+        const feed='https://example.invalid/feed';
+        state.history=Array.from({length:18},(_,i)=>({title:['山与海之间的一段旅程，在灯塔下等待日出','寻找安静的声音','沿着日落的方向','回家的航线'][i]||'风景 '+i,
+          media:'https://example.invalid/audio/'+i,source:feed,show:'岛屿来信',position:30+i*8,total:1200,updated:200-i})).reverse();
+        state.history.push({media:'skip',position:96,total:100,updated:900});
+        check(!permitsResumeHint({...state.history[0],media:feed+'?token=private'})&&
+          !permitsResumeHint({...state.history[0],source:feed+'?api_key=x'}),'private');
+        check(!previousSentence('00:00.000 --> 00:03.000\nEarlier.',64),'stale-cue');
+        discover('');
+        const first=()=>$('.resume');
+        await wait(()=>$('.previewLine')&&content.textContent.includes('第二章')&&first()?.dataset.native==='media','preview');
+        check(first().dataset.media.endsWith('/0')&&first().textContent.includes('海风吹过灯塔。')&&!content.textContent.includes('未听到'),'preview-boundary');
+        check(content.textContent.includes('第二章'),'chapter-fallback');
+        at(content,'resumeNext').click();
+        check(first().dataset.media.endsWith('/1'),'arrow');
+        at(content,'resumePrev').click();
+        await wait(()=>first()?.dataset.native==='media','before-swipe');
+        receive({control:{id:0,event:'page',value:1}});
+        await wait(()=>first()?.dataset.native==='media'&&first().dataset.media.endsWith('/1'),'swipe');
+        receive({control:{id:0,event:'page',value:-1}});
+        await wait(()=>first()?.dataset.media.endsWith('/0'),'swipe-back');
+        $('.resumeRewind').click();
+        await wait(()=>position===20&&audio.playing,'rewind');
+        $('.resumeTime').click();
+        check(position===30&&!audio.paused,'play-at');
+        stop();
+        state.history[0].position=30;
+        at(content,'resumeHintOff').click();
+        check(!$('.previewLine')&&state.prefs.resumePreview===false,'preview-off');
+        at(content,'resumeHintOn').click();
+        await wait(()=>$('.previewLine'),'preview-on');
+      }else if(stage!=='discover-guide'){
+        const trimmed=normalizedSearches([' x ','x',null,' ','海'.repeat(120),...Array.from({length:30},(_,i)=>String(i))]);
+        check(trimmed.length===20&&trimmed[0]==='x'&&trimmed[1].length===100,'history-limit');
+        const terms=['海岸','城市夜航','周末访谈','山间回声'];
+        state.searches=terms.slice();
+        const field=$('#query');
+        await wait(()=>field.dataset.native==='search','field');
+        send(field,'focus');
+        at(content,'delete').click();
+        check(!state.searches.includes('海岸')&&state.searches.length===3,'remove-one');
+        at(content,'erase').click();
+        check(sheet.prompt.title===t('clearSearchPrompt')&&state.searches.length===3,'confirm-first');
+        sheet.close();
+        at(content,'erase').click();
+        sheet.prompt.confirm.click();
+        check(!state.searches.length&&$('.guide'),'clear-history');
+        state.searches=terms.slice();
+        searchHistory();
+        if(stage==='discover-history')await wait(()=>$('.searchAgain')?.dataset.native==='media','history');
+        else{
+          state.feeds=[{source:'https://example.invalid/rss',title:'声音日记',episodes:[{title:'海岸散步',media:'https://example.invalid/local',duration:1600}]}];
+          state.prefs.onlineCatalog=true;
+          $('.searchAgain').click();
+          await wait(()=>requests===2&&$('.channelEpisode')?.dataset.native==='media','local-result');
+          check(!videoPages&&state.searches.length===4,'explicit-bili');
+          const videos=()=>at(content,'includeVideos');
+          videos().click();
+          await wait(()=>videoPages===1&&videos().textContent===t('moreVideos'),'bili-first');
+          videos().click();
+          await wait(()=>document.querySelectorAll('.channelEpisode').length===3,'bili-second');
+          check(requests===2&&videos().hidden&&videoPages===2,'no-apple-refetch');
+        }
+      }
+    }else if(stage.startsWith('radio-')){
       stop();
       state.stations=[];
       Object.assign(state.prefs,{radio:true,onlineCatalog:false});

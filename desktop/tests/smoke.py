@@ -706,7 +706,8 @@ if __name__ == "__main__":
             run(app, stage)
 
         checks = (BASE / "tests/interaction.js").read_text(encoding="utf8")
-        for stage in ("radio-home", "radio-search", "radio-edit", "queue-library", "queue-sheet", "queue-stop", "channel-detail", "channel-pick", "list-inbox", "list-favorites", "list-downloads", "list-recent",
+        for stage in ("discover-guide", "discover-resume", "discover-history", "discover-results", "discover-order",
+                      "radio-home", "radio-search", "radio-edit", "queue-library", "queue-sheet", "queue-stop", "channel-detail", "channel-pick", "list-inbox", "list-favorites", "list-downloads", "list-recent",
                       "local-empty", "bili-login", "music-login", "bili-sms", "bili-refused", "bili-code"):
             test = checks.replace("INTERACTION_STAGE", stage)
             if stage=="queue-library" and (not WINDOWS or

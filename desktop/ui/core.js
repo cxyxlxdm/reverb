@@ -194,6 +194,7 @@ function normalize(value) {
   result.prefs = {...result.prefs,...value.prefs};
   if (value.prefs?.size && !value.prefs.fontScale)
     result.prefs.fontScale=({12:90,14:100,16:115,18:130})[value.prefs.size]||100;
+  result.searches=normalizedSearches(result.searches);
   delete result.prefs.size;
   return result;
 }

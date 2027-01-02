@@ -112,7 +112,7 @@ sealed partial class Reverb
         {
             item = data.Clone();
             role = S("role");
-            AllowDrop=Flag("queueEpisode");
+            AllowDrop=Flag("queueEpisode")||Flag("categoryItem");
             ink = foreground; accent = tint; solid = fill; muted = secondary; selection=selectedBackground;
             BackColor = background;
             TabStop = !Flag("passive");
@@ -275,6 +275,22 @@ sealed partial class Reverb
                 };
                 g.DrawString(text,font,brush,rect,format);
             }
+            var part=item.TryGetProperty("cardSection",out var section)?section.GetString():null;
+            if(part!=null || Flag("guideCard")){
+                using var tintBrush=new SolidBrush(Color.FromArgb(part==null?20:18,accent));
+                using var shape=part==null?Round(0,0,w,h,12):Round(part=="rewind"?-108:0,part=="cover"?0:-16,270,h+16,16);
+                g.FillPath(tintBrush,shape);
+                if(part=="cover"){
+                    using var track=new SolidBrush(Color.FromArgb(31,ink));
+                    using var played=new SolidBrush(accent);
+                    g.FillRectangle(track,14,h-3,242,3);
+                    g.FillRectangle(played,14,h-3,242*item.GetProperty("ratio").GetSingle(),3);
+                }
+            }
+            if(Flag("searchAgain")){
+                using var border=new SolidBrush(Color.FromArgb(31,ink));
+                g.FillRectangle(border,0,h-1,w,1);
+            }
             if (role=="timeline" && Enabled && N("max")>0) {
                 float position=(preview??(float)N("value")/N("max"))*w;
                 using var line=new SolidBrush(Color.FromArgb(28,ink));
@@ -321,7 +337,7 @@ sealed partial class Reverb
             } else if(role is "source" or "scan") {
                 Caption(S("text"),new(20,0,w-20,h),N("size"),accent);
             } else if(role=="disclosure") {
-                Caption(S("text"),new(0,0,w-22,h),N("size"),ink,true);
+                Caption(S("text"),new(0,0,w-22,h),N("size"),Flag("categoryMenu")?accent:ink,!Flag("categoryMenu"));
             } else if(role=="chip") {
                 var tint=Flag("selected")?accent:ink;
                 using var capsule=Round(0,0,w,h,h/2);
@@ -396,7 +412,7 @@ sealed partial class Reverb
             foreach (var line in item.GetProperty("lines").EnumerateArray()) {
                 bool sub=line.GetProperty("sub").GetBoolean();
                 Caption(line.GetProperty("text").GetString()!,BoundsOf(line.GetProperty("rect")),line.GetProperty("size").GetInt32(),
-                    sub?muted:Flag("current")?accent:ink,!sub&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub);
+                    sub?muted:Flag("current")||part=="time"?accent:ink,!sub&&part!="time"&&part!="rewind"&&!Flag("categoryItem")&&!Flag("searchAgain")&&!numbered&&!Flag("video")&&!Flag("stationEpisode")&&!destination,underline:titleFocus&&!sub);
             }
             if (role is "lyric" or "action") {
                 bool active=Flag("picking")?Flag("picked"):Flag("current");
@@ -412,7 +428,7 @@ sealed partial class Reverb
                     g.FillEllipse(disk,(w-30)/2,(h-30)/2,30,30);
                 }
                 var color=Flag("big") || role=="genre" || role=="sidebar" && Flag("selected") ? Color.White :
-                    role=="source" || role=="scan" || role=="sidebar" || destination && S("destination")=="personal" || Flag("selected") || Flag("current") ? accent :
+                    part=="time" || Flag("guideCard") || role=="source" || role=="scan" || role=="sidebar" || destination && S("destination")=="personal" || Flag("selected") || Flag("current") ? accent :
                     Flag("muted") || role=="disclosure" || Flag("inSearch") || Flag("context") || !Enabled ? muted : ink;
                 using var pen=new Pen(color,item.GetProperty("weight").GetSingle()*rect.Width/24) {
                     StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round };
