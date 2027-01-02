@@ -311,9 +311,16 @@ function describe(el,kind){
       item.filled=false;
       // SF Symbols at 40 pt have different ink bounds. Preserve the shared
       // 24-unit coordinate space used by both native path renderers.
-      const [sx,sy]=({books:[1.16,1.18],tray:[1.12,1.16],heart:[.94,.98],download:[.96,.96],
-        clock:[1.05,.96],note:[1,1.07],seal:[1.06,1.06],stats:[1.22,1]})[icon]||[1,1];
-      item.strokes=item.strokes.map(path=>path.map((v,i)=>12+(v-12)*(i%2?sy:sx)));
+      // The third value is the symbol's line box in StateView. Its height
+      // affects the following caption even at the same 40-point font size.
+      const [sx,sy,height]=({
+        books:[1.16,1.18,52],tray:[1.12,1.16,46],heart:[.94,.98,44],
+        download:[.96,.96,48],clock:[1.05,.96,48],plainClock:[.96,.96,48],
+        note:[1,1.07,50],seal:[1.06,1.06,54],stats:[1.22,1,44]
+      })[icon]||[1,1,46];
+      item.symbolHeight=height;
+      const cy=icon==='note'?13:12;
+      item.strokes=item.strokes.map(path=>path.map((v,i)=>i%2?cy+(v-12)*sy:12+(v-12)*sx));
       item.weight=1.45;
     }else if(symbols[icon]){
       Object.assign(item,{strokes:sidebarIcon||symbols[icon],filled:!!sidebarIcon&&icon==='music'||item.destination==='personal'&&icon==='heart'||['play','prev','skip'].includes(icon)||['heart','pin'].includes(icon)&&selected,

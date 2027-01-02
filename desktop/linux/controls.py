@@ -840,7 +840,7 @@ class MainControls(Gtk.Overlay):
             cells,t=row['cells'],row['type']
             if not cells:continue
             if t=='libraryBlank':
-                heights=[46 if i.get('blankSymbol') else 30 if i['kind']=='button' else
+                heights=[i['symbolHeight'] if i.get('blankSymbol') else 30 if i['kind']=='button' else
                          max(16,self.measure(i,width)[1]+2) for i in cells]
                 y=max(0,(self.vh-sum(heights)-12*(len(cells)-1))//2)
                 for cell,rh in zip(cells,heights):

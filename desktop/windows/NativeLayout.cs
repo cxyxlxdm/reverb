@@ -397,7 +397,7 @@ sealed partial class Reverb
                 if(list.Count==0)continue;
                 var type=Str(row,"type");
                 if(type=="libraryBlank"){
-                    var heights=list.Select(v=>Flag(v!,"blankSymbol")?46:Str(v!,"kind")=="button"?30:Math.Max(16,Measure(v!,width)+2)).ToArray();
+                    var heights=list.Select(v=>Flag(v!,"blankSymbol")?Num(v!,"symbolHeight"):Str(v!,"kind")=="button"?30:Math.Max(16,Measure(v!,width)+2)).ToArray();
                     y=Math.Max(0,(clip.Height-heights.Sum()-12*(list.Count-1))/2);
                     for(int i=0;i<list.Count;i++){
                         var blank=list[i]!;
