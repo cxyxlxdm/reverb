@@ -661,7 +661,7 @@ sealed partial class Reverb
                         int cw=check?Math.Min(width,Natural(control)+12):width;
                         int ch=check?Math.Max(24,Num(control,"size")+10):Math.Max(16,Measure(control,width));
                         cells.Add((control,new(x+(width-cw)/2,y,cw,ch),false));
-                        y+=ch+(check?3:10);
+                        y+=ch+(check?4:10);
                         continue;
                     }
                 }
@@ -1332,12 +1332,18 @@ sealed partial class Reverb
         }
         if(Flag(frame,"manualQueue") || Flag(frame,"notePicker")){
             using var line=new SolidBrush(Color.FromArgb(30,C("ink")));
+            // A one-pixel rule sits between opaque child controls.
+            // The rounded sheet background uses antialiasing, so snap only
+            // these rules to the device grid before restoring the transform.
+            var previous=g.PixelOffsetMode;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
             foreach(var entry in cells){
                 if(entry.Fixed || !ListDivider(entry.Cell))continue;
                 int lineY=clip.Y+entry.Rect.Bottom-top;
                 if(lineY>=clip.Y && lineY<clip.Bottom)
                     g.FillRectangle(line,Px(clip.X),Px(lineY+sheetOffset),Px(clip.Width),Px(1));
             }
+            g.PixelOffsetMode=previous;
         }
         using var tint=new SolidBrush(C("accent"));
         Effects(g,C("accent"));

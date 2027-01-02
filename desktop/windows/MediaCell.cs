@@ -666,16 +666,12 @@ sealed partial class Reverb
                 g.FillPath(timeBrush,durationBar);
                 g.PixelOffsetMode=barOffsetMode;
             }
-            if(Flag("queueEpisode")){
-                int inset=item.TryGetProperty("art",out _)?56:0;
-                using var rule=new SolidBrush(Color.FromArgb(29,ink));
-                g.FillRectangle(rule,inset,h-1,w-inset,1);
-            }
-            if(Flag("fitChoice") || Flag("video") || destination && !Flag("discovery")){
+            if(Flag("queueEpisode") || Flag("fitChoice") || Flag("video") || destination && !Flag("discovery")){
                 var previous=g.PixelOffsetMode;
                 g.PixelOffsetMode=PixelOffsetMode.Half;
+                int inset=Flag("queueEpisode") && item.TryGetProperty("art",out _)?56:0;
                 using var divider=new SolidBrush(Color.FromArgb(29,ink));
-                g.FillRectangle(divider,0,h-1,w,1);
+                g.FillRectangle(divider,inset,h-1,Math.Max(0,w-inset),1);
                 g.PixelOffsetMode=previous;
             }
             var link=(Flag("fitChoice")||Flag("replayEntry")) && !SystemInformation.HighContrast?
