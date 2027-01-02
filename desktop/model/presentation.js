@@ -542,7 +542,9 @@ function musicPlayerRows({toolbar,cover,tabs,title,transport,controls,box}){
   actions[3].strokes=[[3,7,12,7],[3,11,12,11],[3,15,10,15],[16,18,16,5,21,4,21,7,16,8],circlePath(13,18,2.5)];
   actions[1].size=points(12);
   actions[1].transportMode=true;
-  const modeWidth=Math.min(164,locale<2?points(48):points(98));
+  // Reserve the longest mode in each translation so the surrounding buttons
+  // remain stationary when cycling order, loop and shuffle.
+  const modeWidth=Math.min(bodyWidth-146,points(locale<2?48:locales[locale]==='en'?128:160));
   band('actions',actions,44,0,[[-modeWidth/2-62,38],[-31,modeWidth],[modeWidth/2+3,44],[modeWidth/2+59,44]]);
   return out;
 }

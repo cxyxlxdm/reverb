@@ -437,7 +437,9 @@ class MediaCell(Gtk.Button):
             ink = 'white' if d.get('primary') else 'accent' if active or role=='action' else 'muted'
             if role=='lyric' and active and not d['picking']:
                 ink='#0a84ff' if self.colors['paper']=='#2d2f31' else '#007aff'
-            text(d['label'],(pad,0,w-pad-8,h),d['size'],ink,active,True)
+            # Align the 48-point music row's CJK baseline without moving the hit area.
+            baseline=-1 if role=='lyric' and h==48 else 0
+            text(d['label'],(pad,baseline,w-pad-8,h),d['size'],ink,active,True)
             if d['picking']:
                 text('●' if d['picked'] else '○',(4,0,24,h),17,ink,False,True)
         if 'symbol' in d:

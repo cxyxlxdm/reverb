@@ -1545,6 +1545,10 @@ class MainControls(Gtk.Overlay):
             widget.css.load_from_data(b"button { padding:0; border:0; min-width:0; min-height:0; }")
         widget.get_style_context().add_provider(widget.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         widget.connect("key-press-event", self.key, send)
+        # GtkButton owns a separate event window. Forward wheel events even
+        # when the pointer is resting on playback mode or the page picker.
+        if kind in ('button','segment') and 'playerWidth' in item:
+            widget.add_events(Gdk.EventMask.SCROLL_MASK | Gdk.EventMask.SMOOTH_SCROLL_MASK)
         widget.connect("scroll-event", self.wheel, send)
         self.add_overlay(widget)
         return widget

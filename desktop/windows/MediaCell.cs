@@ -525,7 +525,8 @@ sealed partial class Reverb
                 var color=Flag("primary")?Color.White:active || role=="action"?accent:muted;
                 if (role=="lyric" && active && !Flag("picking"))
                     color=BackColor.GetBrightness()<.5f?Color.FromArgb(10,132,255):Color.FromArgb(0,122,255);
-                Caption(S("label"),new(pad,0,w-pad-(role=="action"?1:8),h),N("size"),color,active,true);
+                int baseline=role=="lyric" && h==48?1:0;
+                Caption(S("label"),new(pad,baseline,w-pad-(role=="action"?1:8),h),N("size"),color,active,true);
                 if (Flag("picking")) Caption(Flag("picked")?"●":"○",new(4,0,24,h),17,color,false,true);
             }
             if (item.TryGetProperty("symbol",out var symbol)) {
