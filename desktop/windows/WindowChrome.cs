@@ -1,5 +1,4 @@
 using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
 sealed partial class Reverb
@@ -14,19 +13,22 @@ abstract class ReverbWindow : Form
     protected readonly List<WindowButton> windowButtons = new();
     protected readonly bool unifiedTitle = !SystemInformation.HighContrast;
 
-    // Keep WS_THICKFRAME, the system menu, DWM shadow and snap behaviour.
-    // Reclaim only the caption, leaving the resize borders to Windows.
+    // Remove the caption at creation. Reclaiming only its client space
+    // still lets Windows paint over the custom buttons in WM_PRINT.
+    // Keep the sizing frame, system menu and minimize/maximize styles.
+    protected override CreateParams CreateParams
+    {
+        get {
+            const int CaptionStyle=0x00C00000;
+            var cp=base.CreateParams;
+            if (unifiedTitle) cp.Style &= ~CaptionStyle;
+            return cp;
+        }
+    }
+
     protected override void WndProc(ref Message m)
     {
-        const int CalcSize = 0x83, HitTest = 0x84, Client = 1, Caption = 2;
-        if (unifiedTitle && m.Msg == CalcSize && m.WParam != 0 && m.LParam != 0) {
-            int left = Marshal.ReadInt32(m.LParam), top = Marshal.ReadInt32(m.LParam, 4);
-            base.WndProc(ref m);
-            int border = Math.Max(0, Marshal.ReadInt32(m.LParam) - left);
-            Marshal.WriteInt32(m.LParam, 4, top + border);
-            m.Result = 0;
-            return;
-        }
+        const int HitTest = 0x84, Client = 1, Caption = 2;
         base.WndProc(ref m);
         if (unifiedTitle && m.Msg == HitTest && m.Result == Client && titleSurface != null) {
             var pt = PointToClient(new Point((short)m.LParam.ToInt64(), (short)(m.LParam.ToInt64() >> 16)));
@@ -45,6 +47,7 @@ abstract class ReverbWindow : Form
             var g = e.Graphics;
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
             g.ScaleTransform(Width/20f,Height/20f);
             var tint = index switch { 0=>0xff5f57, 1=>0xffbd2e, _=>0x28c840 };
             using var fill = new SolidBrush(Color.FromArgb(tint | unchecked((int)0xff000000)));

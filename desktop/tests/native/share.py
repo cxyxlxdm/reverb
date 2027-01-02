@@ -21,7 +21,17 @@ while Gtk.events_pending():
 origin = view.translate_coordinates(owner.window, 0, 0)
 assert origin and origin[1] <= 10, origin
 assert len(view.window_buttons)==3
-print("GTK unified titlebar passed", origin)
+settings = host["Preferences"](owner.window, lambda *_: None)
+settings.apply({"title": "Settings", "windowLabels": ["Close","Minimize","Zoom","Restore"],
+                "dark": False, "accent": "#29776a", "raise": True, "editing": False,
+                "groups": [{"label": "Settings", "help": "", "rows": [{"key": "theme", "kind": "choice",
+                            "options": ["Light","Dark"], "label": "Theme", "value": 0}]}]})
+while Gtk.events_pending():
+    Gtk.main_iteration_do(False)
+sizes = [(b.get_allocated_width(),b.get_allocated_height()) for b in settings.window_buttons]
+assert len(sizes)==3 and all(w>=20 and h>=20 for w,h in sizes), sizes
+settings.destroy()
+print("GTK unified titlebar passed", origin, sizes)
 seen = []
 folder = Path(GLib.get_user_runtime_dir()) / "reverb-share"
 before = set(folder.glob("*"))

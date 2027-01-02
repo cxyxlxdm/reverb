@@ -276,7 +276,7 @@ sealed partial class Reverb
             cells.Clear();lyrics=null;modal=Rectangle.Empty;
             var side=frame["side"]!.AsArray();
             var foot=frame["footer"]!.AsArray();
-            leftWidth=side.Count>0?208:0;
+            leftWidth=side.Count>0?209:0; // LibraryView.Directory.width plus Divider
             bool shortWindow=h<640;
             if(foot.Count>0)barHeight=shortWindow?66:84;
             reserve=shards.Count==0?0:(int)(barHeight*Math.Pow(Math.Clamp(1-(Environment.TickCount64-fade-650)/320.0,0,1),3));
@@ -590,17 +590,25 @@ sealed partial class Reverb
             g.FillRectangle(toolbar,0,0,view.Width,Px(52));
             bool footer=frame["footer"]!.AsArray().Count>0;
             using var side=new SolidBrush(C("sidebar"));
-            g.FillRectangle(side,0,Px(52),Px(leftWidth),view.Height-Px(52)-(footer?Px(barHeight):0));
+            if (leftWidth>0) {
+                int height=view.Height-Px(52)-(footer?Px(barHeight):0);
+                g.FillRectangle(side,0,Px(52),Px(leftWidth-1),height);
+                using var edge=new SolidBrush(Color.FromArgb(26,C("ink")));
+                g.FillRectangle(edge,Px(leftWidth-1),Px(52),Px(leftWidth)-Px(leftWidth-1),height);
+            }
             if(footer){
                 using var divider=new SolidBrush(Color.FromArgb(26,C("ink")));
                 g.FillRectangle(divider,0,view.Height-Px(barHeight+1),view.Width,Px(1));
             }
             if(!searchBox.IsEmpty){
                 g.SmoothingMode=SmoothingMode.AntiAlias;
+                var previous=g.PixelOffsetMode;
+                g.PixelOffsetMode=PixelOffsetMode.Half;
                 var field=ScaleRect(searchBox);
                 using var shape=MediaCell.Round(field.X,field.Y,field.Width,field.Height,Px(14));
                 using var brush=new SolidBrush(C("searchFill"));
                 g.FillPath(brush,shape);
+                g.PixelOffsetMode=previous;
             }
         }
         using var tint=new SolidBrush(C("accent"));

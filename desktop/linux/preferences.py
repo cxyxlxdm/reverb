@@ -205,7 +205,7 @@ class Preferences(Gtk.Window):
             #reverb-preferences .card {{background-color:{panel};border:1px solid {edge};border-radius:12px;}}
             #reverb-preferences separator {{background:{edge};min-height:1px;}}
             #reverb-preferences button {{background:{panel};border-color:{edge};color:{ink};box-shadow:none;text-shadow:none;}}
-            #reverb-preferences headerbar button {{min-height:0;min-width:0;padding:0;border:0;}}
+            #reverb-preferences headerbar button {{min-height:20px;min-width:20px;margin:0;padding:0;border:0;}}
             #reverb-preferences button:hover {{background:{edge};}}
             #reverb-preferences button.radio:checked {{background:alpha({accent},.16);border-color:transparent;}}
             #reverb-preferences scale highlight {{background:{accent};}}

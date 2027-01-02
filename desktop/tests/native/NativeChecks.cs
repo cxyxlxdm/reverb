@@ -48,6 +48,17 @@ sealed partial class Reverb
             var hit=System.Windows.Forms.Message.Create(Handle,0x84,0,(IntPtr)((screen.Y<<16)|(screen.X&65535)));
             WndProc(ref hit);
             Check(hit.Result==2,"draggable caption");
+            Check((CreateParams.Style & 0x00C00000)==0,"single titlebar");
+            using (var capture=new Bitmap(Width,Height)) {
+                DrawToBitmap(capture,new Rectangle(Point.Empty,Size));
+                Point dot=windowButtons[0].PointToScreen(new Point(Px(10),Px(10)));
+                int red=0;
+                for (int y=-Px(6);y<=Px(6);y++) {
+                    var pixel=capture.GetPixel(dot.X-Left,dot.Y-Top+y);
+                    if (pixel.R>200 && pixel.G<145 && pixel.B<145) red++;
+                }
+                Check(red>=Px(10),"unobstructed title controls");
+            }
             windowButtons[2].PerformClick();
             Check(WindowState==FormWindowState.Maximized,"zoom");
             windowButtons[2].PerformClick();

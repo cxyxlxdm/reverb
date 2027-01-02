@@ -201,6 +201,8 @@ def make_window_buttons(window):
 
     def paint(button, cr, index):
         rgb = [(255,95,87),(255,189,46),(40,200,64)][index]
+        cr.translate(button.get_allocated_width()/2-10, button.get_allocated_height()/2-10)
+        cr.new_path()
         cr.arc(10,10,6,0,math.tau)
         cr.set_source_rgb(*(c/255 for c in rgb))
         cr.fill_preserve()
@@ -221,7 +223,7 @@ def make_window_buttons(window):
         return True
 
     css = Gtk.CssProvider()
-    css.load_from_data(b"button { min-width:0; min-height:0; padding:0; border:0; }")
+    css.load_from_data(b"button { min-width:20px; min-height:20px; margin:0; padding:0; border:0; }")
     for i, action in enumerate((window.close, window.iconify, lambda: zoom_window(window))):
         button = Gtk.Button(valign=Gtk.Align.CENTER)
         button.set_size_request(20,20)
@@ -523,9 +525,14 @@ class MainControls(Gtk.Overlay):
             color(ctx,s['toolbar'])
             ctx.rectangle(0,0,self.width,52)
             ctx.fill()
-            color(ctx,s['sidebar'])
-            ctx.rectangle(0,52,self.left,self.height-52-(self.bar_height if s['footer'] else 0))
-            ctx.fill()
+            if self.left:
+                height=self.height-52-(self.bar_height if s['footer'] else 0)
+                color(ctx,s['sidebar'])
+                ctx.rectangle(0,52,self.left-1,height)
+                ctx.fill()
+                color(ctx,s['ink'],.10)
+                ctx.rectangle(self.left-1,52,1,height)
+                ctx.fill()
             if self.search_box:
                 color(ctx,s['searchFill'])
                 rounded(ctx,*self.search_box,14)
@@ -574,7 +581,7 @@ class MainControls(Gtk.Overlay):
         s=self.spec
         w,h=self.width,self.height
         self.fixed,self.items,self.lyrics=[],[],[]
-        self.left=208 if s['side'] else 0
+        self.left=209 if s['side'] else 0  # LibraryView.Directory.width plus Divider
         short=h<640
         if s['footer']:self.bar_height=66 if short else 84
         self.reserve=round(self.bar_height*max(0,1-max(0,time.monotonic()-self.fade-.65)/.32)**3) if self.shards else 0
@@ -973,7 +980,11 @@ class MainControls(Gtk.Overlay):
             w.set_text(item["text"])
         if kind=="check" and item.get("sharing"):
             w.caption.set_label(item["text"])
-            w.caption.get_child().set_ellipsize(Pango.EllipsizeMode.END)
+            label=w.caption.get_child()
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            attrs=Pango.AttrList()
+            attrs.insert(Pango.attr_font_desc_new(typeface(item["size"])))
+            label.set_attributes(attrs)
             w.toggle.set_active(item["checked"])
             w.toggle.get_accessible().set_name(item["text"])
             w.caption.set_tooltip_text(item["text"])
@@ -1034,6 +1045,7 @@ class MainControls(Gtk.Overlay):
         if kind=="check" and item.get("sharing"):
             css=f"""button {{min-height:0; padding:0; background:none; border:0; color:{fg}; font-size:{item['size']}px;}}
                     switch {{min-width:34px; min-height:18px; border-radius:12px;}}
+                    switch slider {{min-width:14px;min-height:14px;padding:0;margin:1px;}}
                     switch:checked {{background:{spec['fill']};}}"""
         elif kind == 'check':
             css = f"checkbutton {{color:{fg};font-size:{item['size']}px;padding:0;}}"
