@@ -816,3 +816,21 @@
 "暂无歌词" = "Paroles indisponibles";
 "导入与音频同名的 LRC 文件，即可查看同步歌词。" = "Importez un fichier LRC portant le même nom que le fichier audio pour afficher les paroles synchronisées.";
 "封面" = "Pochette";
+
+/* Bilibili SMS */
+"短信登录" = "SMS";
+"短信验证码登录" = "Connexion par SMS";
+"手机号" = "Numéro de mobile";
+"下一步" = "Suivant";
+"验证码已发送，请查收短信" = "Consultez vos SMS pour obtenir le code.";
+"6 位验证码" = "Code à 6 chiffres";
+"重新发送" = "Renvoyer";
+"验证加载失败，请重试" = "Chargement impossible. Réessayez.";
+"验证已过期，请重试" = "Vérification expirée. Réessayez.";
+"获取验证失败，请重试" = "Impossible de lancer la vérification. Réessayez.";
+"验证未通过，请重试" = "Échec de la vérification. Réessayez.";
+"发送太频繁，请稍后再试" = "Trop de demandes. Réessayez plus tard.";
+"B 站未确认短信发送，请稍后再试或切换扫码登录。" = "Bilibili n’a pas confirmé l’envoi du SMS. Réessayez plus tard ou scannez le code QR.";
+"发送失败，请重试" = "Échec de l’envoi. Réessayez.";
+"验证码错误，请重试" = "Code incorrect. Réessayez.";
+"验证码已过期，请重新发送" = "Code expiré. Demandez-en un autre.";
