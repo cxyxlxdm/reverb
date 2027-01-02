@@ -885,8 +885,8 @@ class MainControls(Gtk.Overlay):
             widths=[self.natural(i) for i in cells]
             if c.get('recentHeading'):rh=c['size']+6
             if 'number' in c:
-                rh=max(52,2*c['size']+26)
-                widths=[width-40*(len(cells)-1)]+[40]*(len(cells)-1)
+                rh=max(53,2*c['size']+27)
+                widths=[width]+[38 if i.get('trackAction') and i['action']!='moreActions' else 40 for i in cells[1:]]
             if c.get('video'):
                 rh=max(42,2*c['size']+16)
                 widths=[width-32*(len(cells)-1)]+[32]*(len(cells)-1)
@@ -1247,7 +1247,7 @@ def media_rects(d,w,h):
     tile=d["role"]=="tile"
     lead=0
     if "strokes" in d:
-        side=32 if d.get("big") else 19
+        side=32 if d.get("big") else 15 if d.get("trackAction") else 19
         x=4 if d["role"]=="row" or "count" in d else (w-side)//2
         if d['role']=='genre':x,side=w-39,22
         if d['role']=='disclosure':x,side=w-16,16

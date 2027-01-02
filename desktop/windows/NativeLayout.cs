@@ -498,7 +498,7 @@ sealed partial class Reverb
                 else if(Str(c,"role")=="art")rh=144;
                 bool numbered=c["number"]!=null;
                 if(Flag(c,"recentHeading"))rh=Num(c,"size")+6;
-                if(numbered)rh=Math.Max(52,Num(c,"size")*2+26);
+                if(numbered)rh=Math.Max(53,Num(c,"size")*2+27);
                 if(Str(c,"role")=="disclosure")rh=44;
                 bool isDestination=c["destination"]!=null;
                 if(isDestination)rh=Str(c,"destination") switch {"playlist"=>76,"personal"=>60,_=>44};
@@ -508,7 +508,8 @@ sealed partial class Reverb
                 int gap=numbered || video?0:isPlayer?5:9,avail=Math.Max(1,width-gap*(list.Count-1));
                 int[] widths=list.Select(i=>Natural(i!)).ToArray();
                 if(sharing && Str(c,"kind")=="check")widths[0]=Math.Min(width,Measure(c)+50);
-                if(numbered)Array.Fill(widths,40);
+                if(numbered)for(int i=1;i<list.Count;i++)
+                    widths[i]=Flag(list[i]!,"trackAction") && Str(list[i]!,"action")!="moreActions"?38:40;
                 if(video)Array.Fill(widths,32);
                 if(type=="single" && !(sharing && Str(c,"kind")=="check"))widths[0]=Str(c,"role")=="art"?rh:Str(c,"kind")=="picture"?(sharing?rh*3/4:300):width;
                 else if(type!="center" && type!="single") {
@@ -599,7 +600,7 @@ sealed partial class Reverb
         bool tile=Str(d,"role")=="tile";
         int lead=0;
         if(d["strokes"]!=null){
-            int size=Flag(d,"big")?32:19;
+            int size=Flag(d,"big")?32:Flag(d,"trackAction")?15:19;
             int x=Str(d,"role")=="row"||d["count"]!=null?4:(w-size)/2;
             if(Str(d,"role")=="genre"){x=w-39;size=22;}
             if(Str(d,"role")=="disclosure"){x=w-16;size=16;}
